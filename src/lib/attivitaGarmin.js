@@ -35,9 +35,11 @@ export const nomeTipoAttivita = (tipo) => TIPI_ATTIVITA[tipo] || 'Attività'
 
 // Gli stessi tipi di corsa di `_shared/abbinaGarmin.ts`: solo per questi il
 // passo al km ha senso.
-const CORSA = new Set(['RUNNING', 'TREADMILL_RUNNING', 'TRAIL_RUNNING', 'TRACK_RUNNING'])
+export const CORSA = new Set(['RUNNING', 'TREADMILL_RUNNING', 'TRAIL_RUNNING', 'TRACK_RUNNING'])
 
-const positivo = (n) => Number.isFinite(n) && n > 0
+export const eCorsa = (tipo) => CORSA.has(tipo)
+
+export const positivo = (n) => Number.isFinite(n) && n > 0
 
 /** L'orologio che l'ha registrata, «Forerunner 265»; vuoto se manca o è «unknown». */
 export function dispositivoGarmin(attivita) {
@@ -76,9 +78,9 @@ export function minutiVeri(attivita) {
   return positivo(attivita?.durata_s) ? Math.round(attivita.durata_s / 60) : null
 }
 
-const chilometri = (metri) => `${(Math.round(metri / 100) / 10).toFixed(1).replace('.', ',')} km`
+export const chilometri = (metri) => `${(Math.round(metri / 100) / 10).toFixed(1).replace('.', ',')} km`
 
-function passo(velocitaMs) {
+export function passo(velocitaMs) {
   const sec = Math.round(1000 / velocitaMs)
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} /km`
 }
