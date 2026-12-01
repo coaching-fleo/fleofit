@@ -57,7 +57,7 @@ import { liveActivityDaChiedere, liveActivityAttiva, salvaPreferenzaLiveActivity
 import FoglioLiveActivity from '../components/FoglioLiveActivity'
 import FoglioPersoneTV from '../components/FoglioPersoneTV'
 import { bloccoPerPersone, bloccoAScaglioni, personeRicordate, ricordaPersone } from '../lib/personeTV'
-import { tvCollegata, ricordaTV, dimenticaTV } from '../lib/codiceTV'
+import { tvCollegata, tvRicordata, ricordaTV, dimenticaTV } from '../lib/codiceTV'
 import { BRAND, RUNNING, GYM, coloreCategoria, conVelo } from '../lib/colori'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
@@ -399,6 +399,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // Il codice del QR inquadrato a scheda aperta (`?tv=<c>&chiedi=1`): finché c'è,
   // la scheda chiede «Vuoi mandare in TV questo?» (FoglioChiediTV, ruling 7).
   const [codiceDaChiedere, setCodiceDaChiedere] = useState(null)
+  // La TV a cui il telefono è già collegato con un ALTRO workout: toccando «TV»
+  // la scheda chiede se passare questo a quella TV, senza QR né codice (01/12/2026).
+  const [tvDaPassare, setTvDaPassare] = useState(null)
   const apriFoglioTV = () => { giroFoglioTV.current++; setErroreTVIniziale(null); setTvModalOpen(true) }
   const chiudiFoglioTV = () => { giroFoglioTV.current++; setTvModalOpen(false) }
   const [tvQui, setTvQui] = useState(() => ({ workoutId: id, codice: tvCollegata(id) }))
@@ -1068,7 +1071,11 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   const collegaTV = async (codice) => {
     try {
       const { data, error: fetchErr } = await supabase.from('tv_sessions').select('*').eq('code', codice).single()
-      if (fetchErr || !data) return { errore: 'Codice TV non trovato o scaduto.' }
+      if (fetchErr || !data) {
+        // La TV ricordata non c'è più (spenta, scaduta): non la si ripropone.
+        if (tvRicordata() === codice) dimenticaTV()
+        return { errore: 'Codice TV non trovato o scaduto.' }
+      }
 
       const { error } = await supabase.from('tv_sessions').update({
         workout_id: id,
@@ -2385,7 +2392,8 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           <IconaStato etichetta="Scollega TV" icona={MonitorUp} accesa colore="#ef4444"
             onClick={handleDisconnectTV} />
         ) : (
-          <IconaStato etichetta="TV" icona={MonitorUp} onClick={apriFoglioTV} />
+          <IconaStato etichetta="TV" icona={MonitorUp}
+            onClick={() => { const c = tvRicordata(); if (c) setTvDaPassare(c); else apriFoglioTV() }} />
         )}
       </TestataScheda>
       {desktop ? (
@@ -2886,6 +2894,16 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           onChiudi={() => setCodiceDaChiedere(null)}
           onSi={() => { const c = codiceDaChiedere; setCodiceDaChiedere(null); collegaDaLink(c) }}
           onAltro={() => { const c = codiceDaChiedere; setCodiceDaChiedere(null); navigate(`/collega-tv/${c}?altro=1`) }}
+        />
+      )}
+      {tvDaPassare && (
+        <FoglioChiediTV
+          titolo={workout.title}
+          sottotitolo={`Il telefono è collegato alla TV ${tvDaPassare}.`}
+          etichettaAltro="Un'altra TV"
+          onChiudi={() => setTvDaPassare(null)}
+          onSi={() => { const c = tvDaPassare; setTvDaPassare(null); collegaDaLink(c) }}
+          onAltro={() => { setTvDaPassare(null); apriFoglioTV() }}
         />
       )}
       {tvModalOpen && (

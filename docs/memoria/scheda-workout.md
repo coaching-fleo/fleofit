@@ -919,6 +919,22 @@ la virgola; intervallo dal più lento al più veloce, `10,9 – 12,0 km/h`.
   Garmin» (`suTapisRoulant` di `attivitaGarmin.js`), per atleta e coach.
 Test: `tapisRoulant.test.js`, `WorkoutDetailTapis.test.jsx`, `WorkoutDetailGarmin.test.jsx`.
 
+## 9-tv-passa-workout. Un altro workout sulla TV già collegata (01/12/2026)
+Richiesta del committente: collegato il telefono alla TV con un workout, aprendo un altro workout
+si deve poterlo mandare sulla stessa TV **senza ricaricare la TV, riinquadrare il QR o riscrivere il codice**.
+- `tvRicordata()` di `src/lib/codiceTV.js`: il codice dell'ultima TV collegata, su **qualunque** workout
+  (sempre e solo in memoria, come in 9-tv-riapertura: chiusa l'app si riparte da zero).
+- Sulla scheda di un altro workout il bottone «TV» non apre più il foglio del codice ma `FoglioChiediTV`
+  («Vuoi mandare in TV questo?», sottotitolo «Il telefono è collegato alla TV <codice>.»): «Sì» →
+  `collegaDaLink` (stessa strada del QR: aggiorna `tv_sessions`, apre il telecomando se c'è il timer
+  guidato); «Un'altra TV» → il foglio del codice di sempre. La scheda di prima perde «Scollega TV»
+  (la TV ricordata è una sola).
+- Se la TV ricordata non esiste più («Codice TV non trovato o scaduto.») `collegaTV` la dimentica, e si
+  apre il foglio del codice con l'errore.
+- Testi scritti dall'implementatore, da far leggere al committente: il sottotitolo e «Un'altra TV».
+- Test in `WorkoutDetailTV.test.jsx` («passare un altro workout alla TV già collegata»), visti fallire
+  togliendo il ramo. **Non provato su una TV vera né sul telefono vero.**
+
 ## 9-tv-carosello. La TV nuova: locandina, carosello e pausa (26/11/2026)
 Richiesta del committente: sulla sua TV 4K la TV di prima veniva piccola, e voleva «la sensazione
 della lavagna del box» senza confusione. Scelta la **proposta D** fra i prototipi di

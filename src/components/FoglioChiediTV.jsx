@@ -11,10 +11,15 @@ import { separaCodice } from '../lib/codiceWorkout'
 // 🔴 z-[250]: sta sopra il timer a tutto schermo (z-[200] in WorkoutDetail),
 // sotto la reazione del timer (z-[300]).
 //
+// Dal 01/12/2026 la stessa domanda la fa anche il bottone «TV» di una scheda
+// quando il telefono è già collegato a una TV con un ALTRO workout: «Sì» passa
+// questo workout a quella TV, e il secondo bottone («Un'altra TV») apre il foglio
+// del codice. Per questo il secondo bottone e il sottotitolo arrivano da fuori.
+//
 // La X (`aria-label="Chiudi"`) chiude e basta: il tasto indietro di Android la
 // usa (src/lib/indietroAndroid.js).
 
-export default function FoglioChiediTV({ titolo, onSi, onAltro, onChiudi }) {
+export default function FoglioChiediTV({ titolo, onSi, onAltro, onChiudi, sottotitolo = null, etichettaAltro = 'No, un altro' }) {
   const nome = separaCodice(titolo).nome || 'Senza titolo'
   const bottoneGrande = 'w-full min-h-[56px] flex items-center justify-center gap-2.5 rounded-2xl font-bold text-[16px] transition active:scale-[.98]'
 
@@ -33,12 +38,13 @@ export default function FoglioChiediTV({ titolo, onSi, onAltro, onChiudi }) {
             <X size={20} />
           </button>
         </div>
+        {sottotitolo && <p className="mt-1 text-sm text-gray-400">{sottotitolo}</p>}
         <div className="mt-4 rounded-2xl bg-[#111111] border border-[#333] px-4 py-3.5">
           <span className="block text-lg font-black tracking-tight text-white truncate">{nome}</span>
         </div>
         <div className="mt-4 flex flex-col gap-3">
           <button onClick={onSi} className={`${bottoneGrande} bg-brand text-black hover:brightness-110`}>Sì</button>
-          <button onClick={onAltro} className={`${bottoneGrande} bg-[#2a2a2a] text-white hover:bg-[#333]`}>No, un altro</button>
+          <button onClick={onAltro} className={`${bottoneGrande} bg-[#2a2a2a] text-white hover:bg-[#333]`}>{etichettaAltro}</button>
         </div>
       </div>
     </div>,

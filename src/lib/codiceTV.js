@@ -37,6 +37,13 @@ let collegata = null
 export const tvCollegata = (workoutId) =>
   collegata && collegata.workoutId === workoutId ? collegata.codice : null
 
+/**
+ * Il codice dell'ultima TV collegata da questo telefono, su QUALUNQUE workout,
+ * o `null`. Serve a passare un altro workout sulla stessa TV senza riinquadrare
+ * il QR né riscrivere il codice (richiesta del committente, 01/12/2026).
+ */
+export const tvRicordata = () => (collegata ? collegata.codice : null)
+
 export const ricordaTV = (workoutId, codice) => { collegata = { workoutId, codice } }
 
 export const dimenticaTV = () => { collegata = null }

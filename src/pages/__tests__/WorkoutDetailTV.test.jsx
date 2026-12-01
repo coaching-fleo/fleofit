@@ -193,6 +193,52 @@ describe('alla riapertura', () => {
   })
 })
 
+describe('passare un altro workout alla TV già collegata', () => {
+  // Richiesta del committente (01/12/2026): collegato il telefono alla TV con un
+  // workout, su un altro workout «TV» deve poterlo mandare lì, senza QR né codice.
+  async function toccaTV() {
+    apriScheda()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Scheda di prova' })).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: /^TV$/ }))
+  }
+
+  it('«Sì» collega questo workout alla stessa TV, senza il foglio del codice', async () => {
+    ricordaTV('w2', '4321')
+    await toccaTV()
+    const foglio = screen.getByRole('dialog', { name: /Vuoi mandare in TV questo/i })
+    expect(within(foglio).getByText(/TV 4321/)).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(tv.stato.aggiornamenti).toEqual([expect.objectContaining({ code: '4321', workout_id: 'w1' })]))
+    expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument()
+    expect(tvCollegata('w1')).toBe('4321')
+    expect(tvCollegata('w2')).toBeNull()
+    expect(await screen.findByRole('button', { name: /Scollega TV/i })).toBeInTheDocument()
+  })
+
+  it('«Un\'altra TV» apre il foglio del codice e non tocca la TV ricordata', async () => {
+    ricordaTV('w2', '4321')
+    await toccaTV()
+    await userEvent.click(screen.getByRole('button', { name: "Un'altra TV" }))
+    expect(screen.getByRole('dialog', { name: /Trasmetti in TV/i })).toBeInTheDocument()
+    expect(tv.stato.aggiornamenti).toEqual([])
+  })
+
+  it('se la TV ricordata non esiste più, apre il foglio con l\'errore e la dimentica', async () => {
+    ricordaTV('w2', '9999')
+    await toccaTV()
+    await userEvent.click(screen.getByRole('button', { name: 'Sì' }))
+    const foglio = await screen.findByRole('dialog', { name: /Trasmetti in TV/i })
+    expect(within(foglio).getByText('Codice TV non trovato o scaduto.')).toBeInTheDocument()
+    expect(tvCollegata('w2')).toBeNull()
+  })
+
+  it('senza una TV ricordata, «TV» apre subito il foglio del codice', async () => {
+    await toccaTV()
+    expect(screen.queryByRole('dialog', { name: /Vuoi mandare in TV questo/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /Trasmetti in TV/i })).toBeInTheDocument()
+  })
+})
+
 describe('collegare la TV dal web', () => {
   it('apre subito il campo del codice, senza la scelta del QR', async () => {
     const foglio = await apriFoglioTV()

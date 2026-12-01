@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { codiceDaQR, contenutoQR } from '../codiceTV'
+import { codiceDaQR, contenutoQR, tvRicordata, tvCollegata, ricordaTV, dimenticaTV } from '../codiceTV'
 
 describe('contenutoQR', () => {
   it('scrive il link della TV con il codice a quattro cifre', () => {
@@ -27,5 +27,17 @@ describe('codiceDaQR', () => {
 
   it('torna indietro da contenutoQR', () => {
     expect(codiceDaQR(contenutoQR('4321'))).toBe('4321')
+  })
+})
+
+describe('tvRicordata', () => {
+  it('dà il codice della TV collegata anche da un altro workout', () => {
+    dimenticaTV()
+    expect(tvRicordata()).toBeNull()
+    ricordaTV('w1', '4321')
+    expect(tvRicordata()).toBe('4321')
+    expect(tvCollegata('w2')).toBeNull()
+    dimenticaTV()
+    expect(tvRicordata()).toBeNull()
   })
 })
