@@ -984,6 +984,19 @@ Ritorno alla TV di prima: `docs/superpowers/plans/2026-11-26-tv-redesign-ritorno
   la regola della preparazione), presentazione in `TVDashboardUI.jsx` (`RigaCartaTV.test.jsx` al
   posto di `EsercizioTV.test.jsx`, stessi controlli sull'intensità con le persone). Timer, beep,
   audio e canale realtime di `TVDashboard.jsx` non sono cambiati.
+- **Il passaggio locandina ↔ carosello** (01/12/2026, richiesta del committente: «un fade brutto,
+  vorrei qualcosa di SaaS»). Era una dissolvenza incrociata di 800ms, e lo slide di 160px **non si
+  muoveva**: `translate-x-*` di Tailwind 4 scrive la proprietà `translate`, la transizione elencava
+  solo `transform`, e la pagina che usciva saltava al primo fotogramma. Ora (classi `.tv-pagina`,
+  `.tv-pezzo`, `.tv-pezzo-luce` in `src/index.css`, variabili `--tv-*`): chi esce arretra (scala .97)
+  e sfuma in 0,26s; chi entra arriva 0,14s dopo, coi pezzi che salgono di 36px in cascata (70ms
+  l'uno), tutto finito in ~0,7s. Transizioni, non keyframe: «Workout sulla TV» premuto due volte
+  riparte da dove si trova. Meno movimento = solo dissolvenza.
+  🔴 **Dentro un nodo `data-adatta` si sfuma e basta**: un figlio spostato in giù allarga lo
+  `scrollHeight`, e `useAdattaTesto` (che misura proprio al cambio) portava i blocchi della
+  locandina a 14px. Per questo la griglia sale tutta insieme e i blocchi dentro solo sfumano.
+  Misurato nell'ambiente di prova: nessun fotogramma perso, testo a 43,5px (griglia) e 39,7px (carta).
+  **Non provato su una TV vera.**
 - Provato nell'ambiente di prova (TV in una scheda, telefono nell'altra): locandina, preparazione,
   Cash In, pausa, ON/OFF al lavoro e nel riposo, persone, pausa prima del Cash Out, fine; locandina
   di corsa e Gym. **Non provato su una TV vera né sul telefono vero.**

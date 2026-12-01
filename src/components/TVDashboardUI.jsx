@@ -207,9 +207,9 @@ const POZZETTO = {
   boxShadow: 'inset 0 .12em .35em rgba(0,0,0,.75), inset 0 0 0 1px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.05)',
 }
 
-function BloccoLocandina({ voce, classeIntensita, adesso = false }) {
+function BloccoLocandina({ voce, classeIntensita, adesso = false, i = 0 }) {
   return (
-    <div className="relative min-w-0 flex flex-col">
+    <div className="tv-pezzo-luce relative min-w-0 flex flex-col" style={{ '--i': i }}>
       {voce.pausaPrima && (
         // La pausa prima del blocco: un cerchio verde nello spazio fra le due carte.
         <span title="Pausa" aria-label="Pausa"
@@ -291,10 +291,10 @@ export function LocandinaTV({
   return (
     <section aria-hidden={!visibile}
       style={{ background: 'radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.035), transparent 60%)' }}
-      className={`absolute inset-0 px-[64px] pt-[40px] pb-[34px] flex flex-col transition-[opacity,transform] duration-[800ms] ease-out ${
-        visibile ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-[160px] pointer-events-none'}`}>
+      data-visibile={visibile}
+      className="tv-pagina absolute inset-0 px-[64px] pt-[40px] pb-[34px] flex flex-col">
       {/* In alto, su una riga: il logo, il titolo con categoria e numeri, l'audio. */}
-      <div className="shrink-0 flex items-center gap-[36px]">
+      <div className="tv-pezzo shrink-0 flex items-center gap-[36px]">
         <Logo altezza={70} className="-ml-[4px] shrink-0" />
         <div className="flex-1 min-w-0 pl-[36px] border-l-2 border-white/10">
           <div className="flex items-center gap-[24px] text-[24px] font-medium text-gray-400 whitespace-nowrap">
@@ -311,28 +311,28 @@ export function LocandinaTV({
         <AudioTV audioAttivo={audioAttivo} />
       </div>
       {nota && !soloNota && (
-        <p className="shrink-0 mt-[18px] max-w-[1600px] text-[26px] leading-[1.4] text-gray-400 line-clamp-2 whitespace-pre-line">{nota}</p>
+        <p className="tv-pezzo shrink-0 mt-[18px] max-w-[1600px] text-[26px] leading-[1.4] text-gray-400 line-clamp-2 whitespace-pre-line">{nota}</p>
       )}
 
       {/* I blocchi, nell'ordine in cui si fanno. */}
       {soloNota ? (
-        <div className="flex-1 min-h-0 mt-[34px] rounded-[32px] bg-gradient-to-b from-[#1c1c1f] to-[#161618] px-[48px] py-[40px] overflow-hidden">
+        <div className="tv-pezzo flex-1 min-h-0 mt-[34px] rounded-[32px] bg-gradient-to-b from-[#1c1c1f] to-[#161618] px-[48px] py-[40px] overflow-hidden">
           <p className="text-[38px] leading-[1.5] text-gray-200 whitespace-pre-line break-words">
             {nota || 'Allenamento libero: il cronometro parte dal telefono.'}
           </p>
         </div>
       ) : (
-        <div className="flex-1 min-h-0 mt-[22px] overflow-hidden">
+        <div className="tv-pezzo flex-1 min-h-0 mt-[22px] overflow-hidden" style={{ '--i': 2 }}>
           <div ref={refLista} data-adatta="griglia"
             className="h-full overflow-hidden text-[30px] grid gap-x-[1.4em] gap-y-[.55em] pb-[.6em]"
             style={{ gridTemplateColumns: `repeat(${colonne}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${righe}, 1fr)` }}>
-            {voci.map((v, k) => <BloccoLocandina key={v.id} voce={v} classeIntensita={classeIntensitaRiga} adesso={inCorso?.blocco === k} />)}
+            {voci.map((v, k) => <BloccoLocandina key={v.id} voce={v} classeIntensita={classeIntensitaRiga} adesso={inCorso?.blocco === k} i={2 + k} />)}
           </div>
         </div>
       )}
 
       {/* In fondo: cosa fare per partire. */}
-      <div className="shrink-0 mt-[20px] h-[60px] flex items-center gap-[22px]">
+      <div className="tv-pezzo shrink-0 mt-[20px] h-[60px] flex items-center gap-[22px]" style={{ '--i': 2 + Math.min(voci.length, 8) }}>
         {inCorso ? (
           // Il workout richiamato dal telefono a timer partito: il tempo continua qui sotto.
           <div className="flex items-center gap-[22px]">
@@ -369,7 +369,7 @@ export function LocandinaTV({
  */
 function TestataInCorso({ titolo, audioAttivo }) {
   return (
-    <div className="absolute left-[72px] right-[72px] top-[40px] h-[80px] flex items-center gap-[30px]">
+    <div className="tv-pezzo absolute left-[72px] right-[72px] top-[40px] h-[80px] flex items-center gap-[30px]">
       <Logo altezza={66} />
       <span className="min-w-0 flex-1 truncate text-[30px] font-medium text-gray-400 pl-[30px] border-l-2 border-white/10">{titolo}</span>
       <AudioTV audioAttivo={audioAttivo} />
@@ -381,7 +381,7 @@ function TestataInCorso({ titolo, audioAttivo }) {
 function TimerInCorso({ fase, colore, compito, poi, tempo, inPausa, avanzamento, coloreCifre }) {
   return (
     <>
-      <div className="absolute left-[72px] right-[72px] top-[140px] h-[214px] flex items-center gap-[60px]">
+      <div className="tv-pezzo absolute left-[72px] right-[72px] top-[140px] h-[214px] flex items-center gap-[60px]" style={{ '--i': 1 }}>
         <div className="flex-1 min-w-0 flex flex-col gap-[14px]">
           <div className="flex items-center gap-[14px] text-[30px] font-semibold" style={{ color: colore }}>
             <i aria-hidden="true" className="w-[14px] h-[14px] rounded-full bg-current" />
@@ -406,7 +406,7 @@ function TimerInCorso({ fase, colore, compito, poi, tempo, inPausa, avanzamento,
           </div>
         )}
       </div>
-      <div aria-hidden="true" className="absolute left-[72px] right-[72px] top-[366px] h-[4px] rounded-full bg-white/[.07] overflow-hidden">
+      <div aria-hidden="true" className="tv-pezzo absolute left-[72px] right-[72px] top-[366px] h-[4px] rounded-full bg-white/[.07] overflow-hidden" style={{ '--i': 1 }}>
         <span className="block h-full transition-[width,background-color] duration-1000 ease-linear"
           style={{ width: `${Math.min(1, Math.max(0, avanzamento ?? 0)) * 100}%`, background: colore }} />
       </div>
@@ -566,11 +566,11 @@ export function InCorsoTV({
   const passo = LARGHEZZA_CARTA - SOVRAPPOSIZIONE
   return (
     <section aria-hidden={!visibile}
-      className={`absolute inset-0 transition-[opacity,transform] duration-[800ms] ease-out ${
-        visibile ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-[160px] pointer-events-none'}`}>
+      data-visibile={visibile}
+      className="tv-pagina absolute inset-0">
       <TestataInCorso titolo={titolo} audioAttivo={audioAttivo} />
       <TimerInCorso {...timer} />
-      <div ref={refCarosello} className="absolute left-0 right-0 top-[394px] h-[630px]">
+      <div ref={refCarosello} className="tv-pezzo absolute left-0 right-0 top-[394px] h-[630px]" style={{ '--i': 2 }}>
         <div className="absolute left-0 top-0 h-full flex transition-transform duration-[900ms] ease-out"
           style={{ transform: `translateX(${960 - corrente * passo - LARGHEZZA_CARTA / 2}px)` }}>
           {carte.map(c => (
@@ -579,7 +579,7 @@ export function InCorsoTV({
           ))}
         </div>
       </div>
-      <div aria-hidden="true" className="absolute left-0 right-0 bottom-[22px] flex justify-center gap-[14px]">
+      <div aria-hidden="true" className="tv-pezzo absolute left-0 right-0 bottom-[22px] flex justify-center gap-[14px]" style={{ '--i': 3 }}>
         {carte.filter(c => c.tappa.tipo !== 'fine').map((c, j) => {
           const ora = j === corrente
           const pausa = c.tappa.tipo === 'pausa'

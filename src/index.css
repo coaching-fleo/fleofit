@@ -539,8 +539,52 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 .notifica-accenno { animation: notificaAccenno 1.1s .55s cubic-bezier(.33, 1, .68, 1) both; }
 
+/* ── TV: il passaggio fra locandina e carosello (01/12/2026) ──────────────
+   Prima era una dissolvenza incrociata di 800ms con uno slide che NON si
+   muoveva: `translate-x-*` di Tailwind 4 scrive la proprietà `translate`, e la
+   transizione elencava solo `transform`, così la pagina che usciva saltava di
+   160px al primo fotogramma e poi sfumava. Ora la pagina che esce arretra
+   (scala .97) e sfuma in fretta; quella che entra arriva poco dopo, e i suoi
+   pezzi salgono in cascata (`.tv-pezzo` con `--i`). Transizioni e non
+   keyframe: «Workout sulla TV» si può premere due volte di fila, e una
+   transizione riparte da dove si trova invece che da capo. */
+:root {
+  --tv-esce: .26s;
+  --tv-entra: .5s;
+  --tv-attesa: .14s;
+  --tv-scarto: 70ms;
+}
+.tv-pagina {
+  transition: opacity var(--tv-esce) var(--cascata-curva), transform var(--tv-esce) var(--cascata-curva);
+}
+.tv-pagina[data-visibile="true"] { transition-delay: var(--tv-attesa); }
+.tv-pagina[data-visibile="false"] { opacity: 0; transform: scale(.97); pointer-events: none; }
+.tv-pezzo {
+  transition: opacity var(--tv-entra) var(--cascata-curva), transform var(--tv-entra) var(--cascata-curva);
+  transition-delay: calc(var(--tv-attesa) + var(--i, 0) * var(--tv-scarto));
+}
+/* 🔴 Dentro un nodo `data-adatta` si sfuma soltanto: un figlio spostato in giù
+   allarga lo `scrollHeight` del contenitore, e `useAdattaTesto` (che misura
+   proprio nel momento del cambio) crede che il testo non ci stia e lo porta al
+   minimo. Successo alla prima prova, coi blocchi della locandina a 14px. */
+.tv-pezzo-luce {
+  transition: opacity var(--tv-entra) var(--cascata-curva);
+  transition-delay: calc(var(--tv-attesa) + var(--i, 0) * var(--tv-scarto));
+}
+/* Nascosti i pezzi tornano giù solo quando la pagina è già sparita. */
+.tv-pagina[data-visibile="false"] .tv-pezzo {
+  opacity: 0; transform: translateY(36px);
+  transition: opacity 0s var(--tv-esce), transform 0s var(--tv-esce);
+}
+.tv-pagina[data-visibile="false"] .tv-pezzo-luce {
+  opacity: 0;
+  transition: opacity 0s var(--tv-esce);
+}
+
 /* Nessuna si esegue per chi ha chiesto meno movimento. */
 @media (prefers-reduced-motion: reduce) {
+  /* La TV resta una dissolvenza: niente scala, niente salita. */
+  .tv-pagina[data-visibile="false"], .tv-pagina[data-visibile="false"] .tv-pezzo { transform: none; }
   .hero-transition { animation: none; }
   .anello-progresso { animation: none !important; }
   .sheet-in, .velo-in, .schermata-esce { animation: none; }
