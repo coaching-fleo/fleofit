@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { leggiAttivita, giornoLocale } from '../../../supabase/functions/_shared/attivitaGarmin.ts'
+import { leggiAttivita, giornoLocale, leggiVoce } from '../../../supabase/functions/_shared/attivitaGarmin.ts'
 import fixture from './fixtures/garminAttivita.json'
 
 describe('giornoLocale', () => {
@@ -41,15 +41,15 @@ describe('leggiAttivita', () => {
       tipo: 'RUNNING',
       durata_s: 2520,
       distanza_m: 8190.5,
-      dati: { fc_media: 152, fc_max: 171, velocita_media_ms: 3.25, dislivello_m: 42, calorie: 540, dispositivo: 'forerunner 265' },
+      dati: { fc_media: 152, fc_max: 171, velocita_media_ms: 3.25, dislivello_m: 42, calorie: 540, passi: 7400, activity_id: '1000000001', dispositivo: 'forerunner 265' },
     })
   })
   it('omette le chiavi assenti, durata/distanza null se mancano', () => {
     expect(r[1].distanza_m).toBeNull()
-    expect(r[1].dati).toEqual({ fc_media: 118, calorie: 310, dispositivo: 'forerunner 265' })
+    expect(r[1].dati).toEqual({ fc_media: 118, calorie: 310, activity_id: '1000000002', dispositivo: 'forerunner 265' })
   })
   it('manuale: true solo se manual === true', () => {
-    expect(r[2].dati).toEqual({ manuale: true })
+    expect(r[2].dati).toEqual({ activity_id: '1000000004', manuale: true })
     expect(r[2].giorno).toBe('2026-10-29') // 23:26 UTC + 1h
   })
   it('non porta posizione né nome', () => {
@@ -68,5 +68,20 @@ describe('leggiAttivita', () => {
     const t = Date.UTC(2026, 9, 28, 23, 30) / 1000
     const [a] = leggiAttivita({ activities: [{ userId: 'u', summaryId: '1', activityType: 'X', startTimeInSeconds: t }] })
     expect(a.giorno).toBe('2026-10-28')
+  })
+})
+
+describe('leggiVoce: campi della corsa', () => {
+  const base = { userId: 'u', summaryId: 's1', activityType: 'RUNNING', startTimeInSeconds: 1793212200 }
+  it('il riepilogo salva activity_id e cadenza', () => {
+    const a = leggiVoce({ ...base, activityId: 42, averageRunCadenceInStepsPerMinute: 172, maxRunCadenceInStepsPerMinute: 180, maxSpeedInMetersPerSecond: 4.2, steps: 900 })
+    expect(a.dati.activity_id).toBe('42')
+    expect(a.dati.cadenza_media).toBe(172)
+    expect(a.dati.cadenza_max).toBe(180)
+    expect(a.dati.velocita_max_ms).toBe(4.2)
+    expect(a.dati.passi).toBe(900)
+  })
+  it('senza activityId la chiave non c\'è', () => {
+    expect(leggiVoce(base).dati).not.toHaveProperty('activity_id')
   })
 })

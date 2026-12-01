@@ -25,6 +25,10 @@ const CAMPI_DATI: [string, string][] = [
   ['velocita_media_ms', 'averageSpeedInMetersPerSecond'],
   ['dislivello_m', 'totalElevationGainInMeters'],
   ['calorie', 'activeKilocalories'],
+  ['cadenza_media', 'averageRunCadenceInStepsPerMinute'],
+  ['cadenza_max', 'maxRunCadenceInStepsPerMinute'],
+  ['velocita_max_ms', 'maxSpeedInMetersPerSecond'],
+  ['passi', 'steps'],
 ];
 
 const numero = (v: unknown): number | null =>
@@ -38,7 +42,7 @@ export function giornoLocale(inizioSec: number, offsetSec: number): string {
   return new Date((inizioSec + offsetSec) * 1000).toISOString().slice(0, 10);
 }
 
-function leggiVoce(v: unknown): AttivitaGarmin | null {
+export function leggiVoce(v: unknown): AttivitaGarmin | null {
   if (!v || typeof v !== 'object') return null;
   const a = v as Record<string, unknown>;
   const garminUserId = testo(a.userId);
@@ -52,6 +56,9 @@ function leggiVoce(v: unknown): AttivitaGarmin | null {
     const n = numero(a[campo]);
     if (n !== null) dati[chiave] = n;
   }
+  // L'id dell'attività arriva come numero: si tiene come stringa, fuori dal ciclo numerico.
+  const activityId = testo(a.activityId);
+  if (activityId) dati.activity_id = activityId;
   const dispositivo = testo(a.deviceName);
   if (dispositivo) dati.dispositivo = dispositivo;
   if (a.manual === true) dati.manuale = true;
