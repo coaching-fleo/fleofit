@@ -76,7 +76,7 @@ describe('la scheda di un allenamento di corsa', () => {
     apriScheda()
     await attendi()
     expect(screen.getByRole('button', { name: /Segna come completato/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^TV$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Trasmetti in TV/ })).toBeInTheDocument()
 
     expect(screen.queryByRole('menuitem', { name: /Esporta PDF/i })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Altre azioni/i }))

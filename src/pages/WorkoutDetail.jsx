@@ -115,7 +115,7 @@ import { ChipGruppi, FoglioNomeGruppo } from '../components/GruppiUI'
 import { alternaGruppo, gruppoUguale } from '../lib/gruppiAtleti'
 import { elencoGruppi, creaGruppo } from '../lib/gruppiAtletiDb'
 import {
-  TestataScheda, IconaStato, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
+  TestataScheda, BottoneTV, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
   BloccoScheda, RigaEsercizio, IntestazioneSezione, CardNota, EsitoCompletato,
   RigaAssegnazione, ElencoAssegnazioni, MAX_RIGHE_ASSEGNAZIONI, RIGHE_ASSEGNAZIONI_ANTEPRIMA, BottoneTuttiAssegnati, GradimentoWorkout, CtaVetro, BottoneStoria,
 } from '../components/WorkoutDetailUI'
@@ -1105,11 +1105,21 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     } else {
       setTvQui({ workoutId: id, codice: null })
       dimenticaTV()
-      setAlertInfo({ title: 'Scollegato', message: 'La TV è tornata alla schermata iniziale.', type: 'success' })
+      // Niente alert di successo: la conferma l'ha appena chiesta, e la
+      // pillola che torna «TV» è già la risposta.
       setTimerOpen(false)
       setTimerMinimized(false)
     }
   }
+
+  // Prima un tocco sulla pillola rossa scollegava subito, anche a metà
+  // allenamento davanti al gruppo. Ora chiede.
+  const chiediScollegaTV = () => setConfirmInfo({
+    title: 'Scollegare la TV?',
+    message: `La TV ${connectedTvCode} torna alla schermata iniziale.`,
+    confirmLabel: 'Scollega',
+    onConfirm: handleDisconnectTV,
+  })
 
   const buildPDFDoc = async () => {
     const jsPDF = await caricaPdf()
@@ -2388,13 +2398,10 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           spengono durante l'allenamento. Duplica, Modifica, gli export e
           Elimina — che sono comandi, e si usano una volta — stanno nel menu. */}
       <TestataScheda onIndietro={indietro} onMenu={() => setMenuOpen(true)}>
-        {connectedTvCode ? (
-          <IconaStato etichetta="Scollega TV" icona={MonitorUp} accesa colore="#ef4444"
-            onClick={handleDisconnectTV} />
-        ) : (
-          <IconaStato etichetta="TV" icona={MonitorUp}
-            onClick={() => { const c = tvRicordata(); if (c) setTvDaPassare(c); else apriFoglioTV() }} />
-        )}
+        <BottoneTV collegata={!!connectedTvCode}
+          onClick={connectedTvCode
+            ? chiediScollegaTV
+            : () => { const c = tvRicordata(); if (c) setTvDaPassare(c); else apriFoglioTV() }} />
       </TestataScheda>
       {desktop ? (
         // Desktop: a sinistra ciò che si legge (titolo, riepilogo, blocchi), a

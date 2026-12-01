@@ -1039,3 +1039,18 @@ completato, ascoltare il vocale, o aprire la sua scheda atleta.
 - z-[145]: si apre anche sopra `FoglioAssegnati` (140), sotto il `CustomConfirm` (150).
 - Il foglio legge l'assegnazione da `assignments` per id: tolta col cestino, sparisce da solo.
 - Test: `WorkoutDetailAssegnati.test.jsx`, `riscontroAtleta.test.js`. **Non provato sul telefono vero.**
+
+## 9-tv-bottone. Il bottone TV della testata si capisce (01/12/2026)
+Segnalato dal committente: «il tasto non si capisce bene». Era un `IconaStato`: un cerchio
+grigio con la sola icona `MonitorUp` (si legge come «carica» o «condividi schermo»), e da collegato
+diventava **rosso**, il colore dell'errore, con un tocco che scollegava subito, senza chiedere.
+- Ora è `BottoneTV` di `WorkoutDetailUI.jsx`: una pillola **con la parola**. Spenta: icona `Cast` + «TV»
+  (nome accessibile «Trasmetti in TV»). Collegata: la stessa icona e «TV», ma verdi (nome «TV collegata: scollega»).
+  «In TV» e il puntino scartati dal committente: «brutto», meglio la stessa icona colorata.
+- Il tocco da collegata apre `CustomConfirm` «Scollegare la TV?» («La TV <codice> torna alla schermata
+  iniziale.», bottone «Scollega»). Tolto l'alert «Scollegato» dopo: la pillola che torna «TV» basta.
+- `IconaStato` è stato tolto: la TV era l'ultimo a usarlo (il cardio in testata non c'è più).
+- Test: `WorkoutDetailTV.test.jsx` («il bottone TV della testata»), visto fallire togliendo la conferma.
+  Provato nella demo nel browser, nei due stati, a 280, 320, 375, 768 (tablet) e 1280 (desktop, layout a due
+  colonne): non va a capo (`whitespace-nowrap`, pensato per il testo ingrandito di Android) e non fa
+  scorrere la pagina in orizzontale. **Non provato sul telefono.**

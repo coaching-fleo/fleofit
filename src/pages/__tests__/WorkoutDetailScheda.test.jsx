@@ -240,7 +240,7 @@ describe('la testata e il menu', () => {
     await attendi()
     expect(screen.queryByRole('button', { name: /^Duplica$/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Elimina$/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^TV$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Trasmetti in TV/ })).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /Altre azioni/i }))
     const menu = screen.getByRole('menu')

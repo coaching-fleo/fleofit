@@ -17,7 +17,7 @@
 // lettura la stessa cosa che ha visto in scrittura.
 
 import { createPortal } from 'react-dom'
-import { ChevronLeft, MoreHorizontal, ChevronDown, Activity, Check, User, ThumbsUp, ThumbsDown, Minus, Repeat, ChevronRight, CalendarDays } from 'lucide-react'
+import { ChevronLeft, MoreHorizontal, ChevronDown, Activity, Check, User, ThumbsUp, ThumbsDown, Minus, Repeat, ChevronRight, CalendarDays, Cast } from 'lucide-react'
 import { CARD, LABEL, RIGA, VETRO } from '../lib/stiliCard'
 import { useBottomSheet } from '../useBottomSheet'
 import { SpinaBlocco, DurataBlocco, NumeroEsercizio } from './CreaWorkoutUI'
@@ -53,20 +53,26 @@ export function TestataScheda({ onIndietro, onMenu, children }) {
 }
 
 /**
- * Un'icona di stato nella testata: spenta è vetro, accesa prende il colore di
- * ciò che sta segnalando e, se ha un valore da dire (i battiti), lo dice.
+ * Il bottone TV della testata (01/12/2026). Era un'icona tonda (`IconaStato`, tolta):
+ * un cerchio grigio con `MonitorUp`, che si leggeva come «carica» o
+ * «condividi schermo», e da acceso diventava ROSSO — il colore dell'errore —
+ * con un tocco che scollegava subito. Ora è una pillola con la parola:
+ * spenta dice «TV» con l'icona Cast, il segno che tutti conoscono per
+ * «manda a uno schermo»; accesa resta la stessa (icona e «TV») ma
+ * verde: il colore dice che è attiva (scelta del committente, 01/12/2026). Il tocco da accesa chiede conferma: lo decide chi la monta.
+ * Il nome accessibile contiene la parola visibile (WCAG 2.5.3).
  */
-export function IconaStato({ etichetta, icona: Icona, accesa, colore, valore, onClick, pulsa }) {
-  const stile = accesa && colore
-    ? { background: `${colore}24`, borderColor: `${colore}57`, color: colore }
-    : undefined
+export function BottoneTV({ collegata, onClick }) {
   return (
-    <button type="button" onClick={() => { vibraScelta(); onClick?.() }} aria-label={etichetta} aria-pressed={!!accesa} title={etichetta}
-      className={`shrink-0 h-11 rounded-full flex items-center justify-center gap-1.5 transition
-                  hover:border-white/25 ${valore ? 'px-3.5' : 'w-11'} ${accesa ? 'border' : `${VETRO} text-gray-400`}`}
-      style={stile}>
-      <Icona size={18} className={pulsa ? 'animate-pulse' : ''} aria-hidden="true" />
-      {valore && <span className="text-xs font-extrabold tracking-[.03em]">{valore}</span>}
+    <button type="button" onClick={() => { vibraScelta(); onClick?.() }}
+      aria-label={collegata ? 'TV collegata: scollega' : 'Trasmetti in TV'}
+      title={collegata ? 'Collegato alla TV' : 'Trasmetti in TV'}
+      className={`shrink-0 whitespace-nowrap h-11 pl-3 pr-3.5 rounded-full flex items-center gap-2 transition active:scale-[.97]
+                  text-[13px] font-extrabold tracking-[.02em] ${collegata
+        ? 'bg-green-500/[.14] border border-green-500/40 text-green-400 hover:border-green-500/60'
+        : `${VETRO} text-gray-200 hover:border-white/25`}`}>
+      <Cast size={17} aria-hidden="true" />
+      TV
     </button>
   )
 }
