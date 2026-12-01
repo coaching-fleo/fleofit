@@ -30,3 +30,8 @@ tools/app-store-schermate/out/
 
 # Banco di prova del piano IA: risultati locali delle prove (costano, non si versionano)
 tools/prova-piano-ia/risultati/
+
+# Chiavi locali (mai su git)
+.env
+.env.*
+tools/staging/out/

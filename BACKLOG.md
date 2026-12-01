@@ -65,7 +65,7 @@
 Il coach li vuole **fondamentali**, ma li definirà più avanti, anche con proposte nostre. Linee guida già date
 (`docs/superpowers/specs/2026-11-27-metodo-team.md`, §7): diversi per **doppia** (3000 m di corsa, 1000 m di
 SkiErg e di Rower, 50 wall ball) e **singola** (5000 m di corsa, 2000 m di SkiErg e di Rower, 100 wall ball).
-Mancano: ogni quanto, come misurare forza e rapporto peso-potenza, come i risultati cambiano il piano.
+Ogni quanto è deciso (§7: alternati nelle settimane di scarico, e un test conta come seduta intensa). Mancano: come misurare forza e rapporto peso-potenza, come i risultati cambiano il piano.
 Perché conta: senza test il piano non sa chi ha davanti (§6.7). Blocca: le decisioni del coach.
 
 ## ⏳ Promemoria notifiche — provare sul telefono (19/11/2026)

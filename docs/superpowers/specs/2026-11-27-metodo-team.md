@@ -1,5 +1,8 @@
 # Metodo del team PUSHFIT — regole raccolte dal coach
 
+> 👤 **Per chi**: per ora **solo gli atleti di PUSHFIT AI** (iscritti dallo Store, senza coach).
+> «Genera con IA» dei coach non usa ancora queste regole (decisione del committente, 30/11/2026).
+
 Data: 27/11/2026 · risposte del coach, raccolte in sessione. Alimentano `REGOLE_PREDEFINITE`
 (`src/lib/pianoIA/regole.js`) e le istruzioni dell'IA (spec `2026-11-27-pushfit-ai-design.md`).
 
@@ -44,13 +47,23 @@ Data: 27/11/2026 · risposte del coach, raccolte in sessione. Alimentano `REGOLE
 
 | Livello | Seduta normale | Lungo di corsa |
 |---|---|---|
-| Principiante | 45′ | da definire |
-| Intermedio | 60′ | da definire |
+| Principiante | 45′ | segue il livello di **corsa** (§16) |
+| Intermedio | 60′ | segue il livello di **corsa** (§16) |
 | Avanzato | 75′ | 90′ |
 
-> ⏳ Ancora aperto in §2.1: il tetto delle sedute Hyrox «molto dure» a settimana. Il coach dice
-> che dipende dal tipo di blocco (AMRAP, For Time, ON/OFF) e che **il lavoro più duro è quello
-> molto corto**. La corsa si tratta a parte, più avanti.
+**Sedute ad alta intensità a settimana** (Hyrox intensi + corse di qualità, contate insieme)
+
+| Livello | Massimo |
+|---|---|
+| Principiante | 1 |
+| Intermedio | 2 |
+| Avanzato | 3–4 |
+
+- Quanto è dura una seduta Hyrox dipende dal **tipo di blocco** (AMRAP, For Time, ON/OFF):
+  **il lavoro molto corto è il più duro**.
+- **Due giorni intensi di fila**: vietati per principiante e intermedio; per l'**avanzato a volte sì**.
+- 🔴 **Mai due corse di qualità in due giorni di fila**, a nessun livello.
+- E sempre: mai due intensità nello stesso giorno (§6.6).
 
 ## 3. L'obiettivo dell'atleta: formato di gara e tempo
 
@@ -251,8 +264,19 @@ Partendo dai 12 allenamenti dell'avanzato (13 con gli ergometri), si toglie. Ese
 | Ergometri | **1000 m**: uno su **SkiErg** e uno su **Rower** | **2000 m**: uno su **SkiErg** e uno su **Rower** |
 | Wall ball | **50** wall ball | **100** wall ball |
 
-- Da aggiungere: come misurare **forza** e **rapporto peso-potenza**, ogni quanto ripetere i test,
-  e come si leggono i risultati (cosa cambia nel piano).
+**Ogni quanto** (confermato dal coach il 30/11/2026)
+- I test cadono nelle **settimane di scarico** (ogni 4 settimane), **alternati**:
+  settimana 4 **corsa**, settimana 8 **ergometri + wall ball**, settimana 12 **corsa**, e così via.
+  Ogni test torna ogni 8 settimane; in una settimana di scarico c'è **un solo test duro**.
+- L'atleta può anche **fare un test quando vuole**, se se la sente. Se nei giorni prima ha fatto
+  allenamenti duri, l'app lo **avvisa**.
+
+> 🔴 **Un test conta come un lavoro di alta intensità**, cioè come una seduta di qualità.
+> Il giorno del test e quello dopo **niente altro lavoro intenso**. Il test non va «dimenticato»
+> nel conto delle intensità solo perché si chiama test (§2.1, §6.6).
+
+- Da aggiungere: come misurare **forza** e **rapporto peso-potenza**, e come si leggono i
+  risultati (cosa cambia nel piano).
 
 ## 8. Principianti: cosa sì e cosa no
 
@@ -325,4 +349,224 @@ Partendo dai 12 allenamenti dell'avanzato (13 con gli ergometri), si toglie. Ese
   palestra. Esempi:
   - esercizi **completi** e corsa **a metà**;
   - oppure **metà e metà** (metà esercizi, metà corsa).
-- ⏳ Come costruire queste prove: da parlarne col coach.
+
+**Le prove a volume ridotto** (confermate dal coach il 30/11/2026)
+
+| Formato | Com'è fatto | Per chi |
+|---|---|---|
+| **Corsa a metà** | 8 stazioni complete, corsa 8 × 500 m invece di 8 × 1 km | intermedi e avanzati |
+| **Metà gara** | 4 stazioni con le loro 4 corse (es. le prime 4, o le ultime 4, più dure da stanchi) | tutti, anche i principianti |
+| **Stazioni a metà** | 8 × 1 km di corsa, ogni stazione dimezzata (500 m SkiErg, 50 wall ball…) | chi deve lavorare sulla corsa |
+
+- **Quando**: **una volta**, **3–5 settimane prima della gara**. Mai nelle ultime 2 settimane (tapering).
+- Conta come una **seduta ad alta intensità** (come un test, §7).
+
+## 14. Programmi base
+
+### 14.1 «La mia prima Hyrox» · 12 settimane · 3 sedute (principiante)
+
+Ogni settimana: **1 Hyrox + 1 corsa + 1 forza** (confermato dal coach).
+
+| Settimane | Fase | Cosa si fa |
+|---|---|---|
+| 1–3 | Base | imparare le 8 stazioni, corsa lenta |
+| 4 | Scarico (−10%) | + test |
+| 5–7 | Costruzione | blocchi un po' più lunghi, un po' di corsa compromessa |
+| 8 | Scarico (−10%) | + test |
+| 9–10 | Specifico | lavori più vicini alla gara, ON/OFF sotto l'8 |
+| 11–12 | Tapering | volume −20% e poi −30%, gara a fine settimana 12 |
+
+### 14.2 «Migliorare il tempo» · 12 settimane · 4 sedute (intermedio)
+
+Ogni settimana: **1 Hyrox + 2 corse (1 lenta, 1 di qualità) + 1 forza** (confermato dal coach).
+
+| Settimane | Fase | Cosa si fa |
+|---|---|---|
+| 1–3 | Costruzione | volume che sale del 5–10% a settimana |
+| 4 | Scarico (−20%) | + test |
+| 5–7 | Costruzione | più intensità: ON/OFF, AMRAP, corsa compromessa |
+| 8 | Scarico (−20%) | + test |
+| 9–10 | Specifico | passi di gara, prove a volume ridotto (§13) |
+| 11–12 | Tapering | volume −20% e poi −30%, intensità alta |
+
+## 15. Chi non va in palestra (tutti i livelli)
+
+Va bene per **tutti i livelli** (confermato dal coach).
+
+1. **Questionario**: si chiede **dove si allena** (palestra Hyrox, palestra normale, casa, solo
+   all'aperto) e **che attrezzatura ha** (manubri, kettlebell, palla medica, tapis roulant, bici).
+2. **Forza**: si fa **a casa** con quello che ha (manubri, kettlebell) o **a corpo libero**.
+   La regola «almeno 1 seduta di forza» resta (§6.7).
+3. **Hyrox**: solo le stazioni possibili (burpee broad jump, affondi e farmer con i manubri,
+   wall ball o le sue alternative §11) **più la corsa**. Slitta ed ergometri non si mettono.
+4. **L'app lo dice all'atleta**, in modo semplice: senza palestra si prepara lo stesso, ma slitta
+   ed ergometri li proverà solo in gara; se può, una volta al mese li provi in una palestra Hyrox.
+
+## 16. Tre livelli, non uno
+
+Un principiante di Hyrox non è per forza un principiante di corsa o di forza. Quindi l'atleta ha
+**tre livelli separati** (principiante, intermedio, avanzato):
+
+| Livello | Cosa decide | Come si capisce (questionario, poi test) |
+|---|---|---|
+| **Hyrox** | stazioni, workout Hyrox, simulazioni, intensità dei blocchi | esperienza di gara e di Hyrox |
+| **Corsa** | il lungo, le corse di qualità, la corsa in più al posto della bici | **km di corsa a settimana**; **tempo sui 5 o 10 km**, se lo sa |
+| **Forza** | quante sedute in palestra (chi è forte può scendere a 1, §6.7); se si possono dare esercizi di supporto con sovraccarico (thruster, front squat) anche a un principiante Hyrox | **da quanto si allena con i pesi** (mai · <1 anno · 1–3 anni · >3 anni); **quante volte a settimana oggi** (0 · 1–2 · 3+) |
+
+**Il lungo segue il livello di corsa** (confermato dal coach):
+
+| Livello di corsa | Lungo massimo |
+|---|---|
+| Principiante | 50′ |
+| Intermedio | 70′ |
+| Avanzato | 90′ |
+
+- Niente massimali e niente peso corporeo: sono esclusi dall'app (decisione del committente del
+  13/10/2026). Il **rapporto peso-potenza** di cui parla il coach resta fuori finché non si decide
+  diversamente.
+
+## 17. La corsa
+
+### 17.1 Le zone (Z1–Z5): da dove si calcolano
+
+- Le zone si ricavano dal **passo**: dal **test sui 5000 m** (di preferenza) oppure dal **PB attuale**
+  sui **10 km** o sulla **mezza maratona (21 km)**.
+- Non dalla fatica percepita, non dalla frequenza cardiaca.
+
+### 17.2 Il calcolo delle zone
+
+1. Si prende il **passo dei 5000 m**. Se l'atleta ha solo il 10 km o la mezza, il passo dei 5000 si
+   stima con la formula di Riegel (T₂ = T₁ × (D₂/D₁)^1,06).
+2. A quel passo si aggiungono gli scarti di ogni zona. Il coach vuole **range larghi**: il limite
+   lento di ogni zona è **5″ più lento** della prima proposta.
+
+| Zona | A cosa serve | Scarto sul passo dei 5000 m |
+|---|---|---|
+| **Z1** | recupero, defaticamento | +1:30 – +2:05 /km |
+| **Z2** | corsa lenta, lungo | +1:00 – +1:25 /km |
+| **Z3** | medio | +0:30 – +0:50 /km |
+| **Z4** | soglia | +0:10 – +0:25 /km |
+| **Z5** | ripetute corte | passo dei 5000 m o più veloce |
+
+**Esempio del coach: 10 km in 38:00** (3:48 /km) → 5000 m stimati 18:14 (**3:39 /km**)
+
+| Zona | Passo |
+|---|---|
+| Z1 | 5:09 – 5:44 /km |
+| Z2 | 4:39 – 5:04 /km |
+| Z3 | 4:09 – 4:29 /km |
+| Z4 | 3:49 – 4:04 /km |
+| Z5 | 3:39 /km e sotto |
+
+### 17.3 Le corse di qualità: ripetute e fartlek, adattate a ogni atleta
+
+> 🔴 Principio del committente: **niente tabelle uguali per tutti** («di tabelle e di applicazioni
+> ce n'è già pieno il mondo»). L'IA serve a capire **di cosa ha bisogno quell'atleta**.
+
+**Perché** (detto dal committente)
+- L'atleta **migliora di più in gara**, perché lavora sul suo punto debole.
+- **Non si annoia e resta abbonato**, perché gli allenamenti non sono sempre uguali.
+- **Sente che dietro c'è un coach vero**: è questo che distingue PUSHFIT dalle app con le tabelle.
+
+**Tipologie** (valide, ma mai fisse): ripetute corte, ripetute lunghe, fartlek, medio continuo,
+progressivo. Le zone sono quelle della §17.2.
+
+| Tipo | Esempio (solo esempio) | Zona |
+|---|---|---|
+| Ripetute corte | 10 × 400 m, rec. 1′ | Z5 |
+| Ripetute lunghe | 5 × 1000 m, rec. 2′ | Z4–Z5 |
+| Fartlek | 30′ alternando 2′ forte e 1′ piano | Z4 / Z2 |
+| Medio continuo | 20–30′ di fila | Z3 |
+| Progressivo | 40′ da Z2 a Z4 | Z2 → Z4 |
+
+**Regole**
+- **Mai sempre le stesse distanze** (non sempre 10 × 400, non sempre 5 × 1000).
+- Si guarda **dove l'atleta va sviluppato di più**, usando tutto ciò che sappiamo di lui
+  (questionario, test, storia degli allenamenti, dati).
+- Atleta **più resistente che veloce** → per un periodo **ripetute più corte** (300, 400, 600 m),
+  per sviluppare la **velocità di base**, che è molto importante.
+- Atleta **più veloce che resistente** → **ripetute più lunghe** (1000, 1200, 1600, anche 2000 m).
+- Le distanze **dipendono molto dall'atleta**.
+
+**Quando è fatto bene**
+- Gli allenamenti **non sono uguali per tutti** e **non ripetono sempre le stesse distanze**.
+- Ogni proposta è **legata a un bisogno dell'atleta**, ricavato dalle informazioni e dai dati.
+- Ogni corsa di qualità porta **una riga che spiega all'atleta il perché**
+  (es. «Ripetute corte: lavoriamo sulla tua velocità di base»).
+- Il coach, guardando le proposte **alla cieca**, **le riconosce come sue**: le firmerebbe.
+- **Il test successivo migliora**, soprattutto nel punto debole su cui si è lavorato.
+- Due atleti diversi con lo stesso programma ricevono **corse diverse**, e si vede perché.
+
+### 17.4 Che atleta ho davanti: veloce o resistente, e la corsa nell'Hyrox
+
+**Veloce o resistente: si usano insieme i tempi e quello che dice l'atleta**
+- I **tempi** (es. 5000 m contro 10/21 km, §17.2).
+- **Quello che dice lui**: nel **primo questionario** l'atleta dice se accusa di più gli
+  allenamenti **lunghi** o quelli **corti, di velocità**. È molto importante basarsi su di lui.
+- **Come reagisce nelle corse compromesse** (corsa e stazioni attaccate): molto importante.
+
+**La corsa nell'Hyrox non è la corsa normale**
+- Chi va forte nell'Hyrox **corre bene da stanco dopo gli esercizi**, e **fa bene gli esercizi
+  da stanco dopo la corsa**.
+- La corsa è importantissima, ma **dentro i workout Hyrox c'è solo ogni tanto**, non sempre:
+  dipende dal workout.
+- Per ogni workout Hyrox va deciso se metterci **la corsa** o se è meglio **evitarla e usare solo
+  gli ergometri**. ⏳ Quali workout con la corsa e quali senza: da definire.
+
+**Prima domanda: dove può correre durante un workout Hyrox?**
+- Nel questionario si chiede se, mentre fa un workout Hyrox, ha **il tapis roulant**, la possibilità
+  di **correre all'aperto** (fuori dalla palestra o da casa) e **quali ergometri** ha.
+- La corsa all'aperto va bene quanto il tapis roulant.
+- Se **non può correre** durante il workout → i workout Hyrox si fanno **solo con gli ergometri**.
+- Il motivo: in un workout Hyrox serve **il momento in cui il cuore sale**, quello che in gara fa la
+  corsa. Senza corsa lo fa un ergometro: **SkiErg** o **Rower**, e **ogni tanto l'Air Bike**.
+- Le tre cose più importanti su cui lavorare restano **corsa, SkiErg e Rower**.
+
+**Chi può correre: quando la corsa va dentro i workout Hyrox** (esempi, non numeri fissi)
+- La corsa si può mettere in **tutti** i tipi di blocco: **AMRAP, For Time, ON/OFF, EMOM**.
+- Si **varia**, guardando **quanta corsa fa l'atleta nella settimana** (corse a parte comprese).
+- **Gambe stanche** → niente workout intensi con la corsa.
+- Di norma la corsa nei workout ci sarebbe sempre, ma non serve se l'atleta corre già abbastanza
+  nelle altre sedute. Si chiede all'atleta **quante volte corre a settimana**.
+- Chi **non può correre molto fuori** (per mille motivi) → **tante corse compromesse** nei workout.
+- Chi **corre già tanto per conto suo** (4–6 volte a settimana, magari viene dal running) → nei
+  workout Hyrox la corsa **si può togliere**, o si mette **poca** (esempio: una corsa ogni 7–8 stazioni).
+
+**Quando è fatto bene (§17.4)**
+- Due atleti con lo stesso programma, uno che corre tanto fuori e uno che non può correre,
+  ricevono **workout Hyrox diversi** (corsa dentro o no, e quanta).
+- Chi non ha tapis roulant né modo di correre fuori **non riceve mai** un workout con la corsa dentro.
+- Con le **gambe stanche** (lungo o qualità il giorno prima, o «Come stai» basso) **non arriva** un
+  workout intenso con la corsa.
+- Il profilo **veloce o resistente** dell'atleta **si vede** nelle scelte, e l'app glielo dice in una riga.
+
+## 18. AMRAP, For Time e ON/OFF lungo la preparazione
+
+**Perché**: servono a singole e doppie. Gli **AMRAP lunghi** sono molto importanti per tutti e due,
+ma **soprattutto per la singola**, che in gara lavora a intensità più bassa.
+
+**In preparazione (lontano dalla gara)**
+- AMRAP **più lunghi** e a **intensità più bassa**. **Mai** cercare un'intensità molto alta nell'AMRAP.
+- L'AMRAP è come **il lungo lento della corsa** (solo un paragone).
+- Scopo: **resistenza aerobica** e **forza resistente muscolare**, cioè costruire **la base**.
+
+**Avvicinandosi alla gara**
+- Servono **intensità molto più alte**.
+- **For Time**: un solo giro, una sequenza di esercizi da fare il prima possibile.
+- **ON/OFF**: più la gara è vicina, più **l'ON si accorcia rispetto all'OFF** (più pausa = più
+  intensità). Esempio già dato: 50/10 → 40/20 → 30/30 (§3).
+- L'AMRAP si può ancora usare, ma **non troppo vicino** alla gara e **molto più corto**.
+- Dopo un lungo periodo di preparazione fatta bene, gli AMRAP **si accorciano sempre di più** verso
+  la gara. Come nella corsa: la settimana prima della gara il lungo si riduce tantissimo, non ha
+  senso fare lunghi infiniti prima della gara.
+
+**I tempi** (confermati dal coach il 30/11/2026, preparazione di 12 settimane)
+
+| Settimane alla gara | AMRAP | For Time e ON/OFF |
+|---|---|---|
+| **12 → 7** (preparazione) | **lunghi**: 30–45′, intensità 6–7 | pochi |
+| **6 → 4** (specifico) | **medi**: 15–25′ | più frequenti, ON/OFF che si accorciano |
+| **3 → 2** | **corti**: massimo 10–12′ | i più importanti |
+| **ultima settimana** | **niente AMRAP** | For Time corti, pochi ON/OFF brevi |
+
+- Preparazione più corta (es. 6 settimane): si parte direttamente dagli AMRAP **medi**.

@@ -6,8 +6,17 @@ import './lib/esitoLink'
 import { createClient } from '@supabase/supabase-js'
 import { clientDemo } from './supabaseDemo'
 
-const supabaseUrl = 'https://riyqtcssllupakjtoehj.supabase.co/'
-const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJpeXF0Y3NzbGx1cGFranRvZWhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNjQzOTMsImV4cCI6MjA5MzY0MDM5M30.5JOedCA0vljWtLktcNuBe7tZ72rFqmqY2SWt6uUg7ro'
+// Lo STAGING del Piano IA (dal 01/12/2026, docs/memoria/piano-ia.md): con le due
+// variabili VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY l'app parla con un altro
+// progetto Supabase. Le hanno solo la preview Vercel del branch `pushfit-ai` e
+// `npm run staging` (che legge .env.staging). Senza, cioè sul sito e nelle app
+// degli Store, resta il database vero. Vite le scrive nel bundle al build: chi
+// non le ha non porta traccia dello staging.
+const PRODUZIONE_URL = 'https://riyqtcssllupakjtoehj.supabase.co/'
+const PRODUZIONE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJpeXF0Y3NzbGx1cGFranRvZWhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgwNjQzOTMsImV4cCI6MjA5MzY0MDM5M30.5JOedCA0vljWtLktcNuBe7tZ72rFqmqY2SWt6uUg7ro'
+const conStaging = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
+const supabaseUrl = conStaging ? import.meta.env.VITE_SUPABASE_URL : PRODUZIONE_URL
+const supabaseKey = conStaging ? import.meta.env.VITE_SUPABASE_ANON_KEY : PRODUZIONE_KEY
 
 // 🔴 AMBIENTE DI PROVA — `npm run demo`, cioè VITE_DEMO=1.
 //

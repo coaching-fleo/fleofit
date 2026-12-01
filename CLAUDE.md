@@ -727,6 +727,7 @@ Il primo è quello mancato a maggio; storia e motivi in `docs/memoria/app-store.
 ```bash
 grep -l "demo@fleofit.it" dist/assets/*.js                                  # DEVE stampare un file
 grep -l "AMBIENTE DI PROVA\|at-sara\|pushfit_demo_db" ios/App/App/public/assets/*.js   # NON deve stampare niente
+grep -l "wzjbdkbgjarajtgvomvs" ios/App/App/public/assets/*.js android/app/src/main/assets/public/assets/*.js   # lo STAGING del Piano IA: NON deve stampare niente
 grep -rl "Apple Health\|NSHealth\|capacitor-health\|developer.healthkit" ios/App/App/public/assets/ ios/App/App/*.plist ios/App/App/App.entitlements ios/App/CapApp-SPM/Package.swift   # NON deve stampare niente
 ```
 Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
