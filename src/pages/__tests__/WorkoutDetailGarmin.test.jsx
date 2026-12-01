@@ -273,4 +273,32 @@ describe('«Vedi la corsa» (interruttore corsa_garmin)', () => {
     await new Promise(r => setTimeout(r, 20))
     expect(screen.queryByRole('button', { name: 'Vedi la corsa' })).not.toBeInTheDocument()
   })
+
+  // Le due schede del recap («La tua corsa», «Km per km»): `apriRecap` passa
+  // `corsaGarmin` solo con l'interruttore acceso e i dettagli leggibili.
+  const recapDopoFatto = async () => {
+    const utente = userEvent.setup()
+    apri({ url: '/workout/w1?athlete_id=u1&rpe=1' })
+    await attendi()
+    await screen.findByText('Garmin Forerunner 265')
+    await utente.click(await screen.findByRole('button', { name: /Fatto!/ }))
+    const recap = await screen.findByRole('dialog', { name: /Recap/ })
+    await utente.click(within(recap).getByRole('button', { name: 'Scheda successiva' }))
+    return recap
+  }
+
+  it('acceso: il recap porta «La tua corsa» subito dopo «fatto»', async () => {
+    ctrl.stato.garmin = [CORSA]
+    const recap = await recapDopoFatto()
+    expect(within(recap).getByText('La tua corsa')).toBeInTheDocument()
+    expect(within(recap).getAllByText('Misurata da Garmin Forerunner 265').length).toBeGreaterThan(0)
+  })
+
+  it('spento: il recap è quello di prima', async () => {
+    ctrl.stato.garmin = [CORSA]
+    globalThis.funzioniSpente = ['corsa_garmin']
+    const recap = await recapDopoFatto()
+    expect(within(recap).queryByText('La tua corsa')).not.toBeInTheDocument()
+    expect(within(recap).getByText('Ti è piaciuto questo allenamento?')).toBeInTheDocument()
+  })
 })

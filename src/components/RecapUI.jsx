@@ -27,6 +27,11 @@ import { useNumeroCheSale } from '../useNumeroCheSale'
 import { useBottomSheet } from '../useBottomSheet'
 import { menoMovimento } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
+import { numeriCorsa, dettagliCorsa } from '../lib/corsaGarmin'
+import { fonteGarmin } from '../lib/attivitaGarmin'
+import FormaPercorso from './corsa/FormaPercorso'
+import GraficoCorsa from './corsa/GraficoCorsa'
+import TabellaParziali from './corsa/TabellaParziali'
 
 /** Il triplo `r g b` che `.alone` vuole nella sua variabile. */
 const rgbDi = (hex) => {
@@ -42,6 +47,19 @@ const rgbDi = (hex) => {
  * guardarla ma non a leggerla. Chi ne vuole di più tiene premuto.
  */
 const DURATA_SCHEDA = 6000
+
+/**
+ * Le schede che restano a schermo più di `DURATA_SCHEDA`.
+ *
+ * Le due della corsa di Garmin portano un grafico di passo e FC lungo i km e
+ * una tabella con una riga per km (venti e più in una mezza maratona): sono le
+ * più dense del recap, più dell'andamento a otto barre per cui i sei secondi
+ * sono stati scelti. Dieci secondi, cioè almeno quanto la scheda più lunga di
+ * oggi e in più il tempo di seguire una linea da un capo all'altro. Una mappa
+ * per tipo e non un `DURATA_SCHEDA` più lungo: le altre schede restano al
+ * ritmo che il committente ha visto e approvato.
+ */
+const DURATA_PER_TIPO = { corsa: 10000, kmPerKm: 10000 }
 
 /** Oltre questo tempo il dito non ha toccato: ha TENUTO, e voleva la pausa. */
 const MS_TENUTA = 220
@@ -457,8 +475,64 @@ function SchedaGradimento({ colore, scelta, onScegli }) {
   )
 }
 
+/**
+ * La corsa dell'orologio (src/lib/corsaGarmin.js): la forma del percorso, i
+ * numeri grandi, passo e FC lungo i km.
+ *
+ * 🔴 «Misurata da Garmin [modello]» sta SUBITO sotto i numeri: è la regola di
+ * marchio di Garmin, la fonte attaccata ai dati che misura. Senza forma (tapis
+ * roulant) il riquadro non c'è, e nessun numero mancante diventa uno zero:
+ * `numeriCorsa` toglie la cella invece di riempirla.
+ */
+function SchedaCorsa({ dati, colore }) {
+  const d = dettagliCorsa(dati.attivita)
+  const numeri = numeriCorsa(dati.attivita)
+  return (
+    <div className="cascata flex flex-col gap-5">
+      <Testata occhiello="La tua corsa" titolo="Com'è andata, dall'orologio" colore={colore} />
+
+      {d?.forma && (
+        <div className="flex justify-center">
+          <FormaPercorso forma={d.forma} lato={150} />
+        </div>
+      )}
+
+      {numeri.length > 0 && (
+        <div className={`${CARD} px-3 py-5 flex items-start gap-1`}>
+          {numeri.map(n => (
+            <Cella key={n.chiave} valore={n.valore} unita={n.unita} etichetta={n.etichetta} />
+          ))}
+        </div>
+      )}
+      <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
+
+      {d?.serie && (
+        <div className={`${CARD} p-4`}>
+          <GraficoCorsa serie={d.serie} mostra={['passo', 'fc']} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** I parziali al km, il più veloce nel colore della corsia. */
+function SchedaKm({ dati, colore }) {
+  const d = dettagliCorsa(dati.attivita)
+  return (
+    <div className="cascata flex flex-col gap-5">
+      <Testata occhiello="Km per km" titolo="Il tuo ritmo, chilometro dopo chilometro" colore={colore} />
+      <div className={`${CARD} px-4 py-3`}>
+        <TabellaParziali dettagli={d} colore={colore} />
+      </div>
+      <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
+    </div>
+  )
+}
+
 const SCHEDE = {
   fatto: SchedaFatto,
+  corsa: SchedaCorsa,
+  kmPerKm: SchedaKm,
   gradimento: SchedaGradimento,
   settimana: SchedaSettimana,
   andamento: SchedaAndamento,
@@ -570,19 +644,21 @@ export function FoglioRecap({ recap, onChiudi, onApri, onLibero, onGradimento, c
   // sull'ultima e si fermerebbe lì — e quando le altre arrivano nessuno lo
   // farebbe ripartire. Aspettando `caricamento`, il numero di schede è già
   // quello definitivo quando l'orologio si accende.
+  const tipoCorrente = corrente?.tipo
   const attivo = !caricamento && !menoMovimento() && schede.length > 0 && corrente?.tipo !== 'gradimento'
   useEffect(() => {
     if (!attivo) return
     let frame
     let trascorso = 0
     let ultimoIstante = performance.now()
+    const durata = DURATA_PER_TIPO[tipoCorrente] ?? DURATA_SCHEDA
 
     const passo = (ora) => {
       const dt = ora - ultimoIstante
       ultimoIstante = ora
       if (!inPausa.current) trascorso += dt
 
-      const quota = Math.min(1, trascorso / DURATA_SCHEDA)
+      const quota = Math.min(1, trascorso / durata)
       setProgresso(quota)
 
       if (quota >= 1) {
@@ -596,7 +672,7 @@ export function FoglioRecap({ recap, onChiudi, onApri, onLibero, onGradimento, c
 
     frame = requestAnimationFrame(passo)
     return () => cancelAnimationFrame(frame)
-  }, [indice, attivo, schede.length])
+  }, [indice, attivo, schede.length, tipoCorrente])
 
   /**
    * Una risposta vera. Si salva subito e si passa alla scheda dopo con un

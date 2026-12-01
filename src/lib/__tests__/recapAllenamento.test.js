@@ -326,3 +326,49 @@ describe('costruisciRecap con la durata di Garmin', () => {
     expect(durata(costruisciRecap({ aw, oggi: OGGI })).valore).toBe('33')
   })
 })
+
+describe('costruisciRecap con la corsa di Garmin', () => {
+  // Una corsa INVENTATA, con i dettagli nella forma di `compattaCorsa.ts`.
+  const attivita = (parziali) => ({
+    tipo: 'RUNNING', distanza_m: 5300,
+    dati: { velocita_media_ms: 3.2, fc_media: 150, dettagli: { versione: 1, parziali } },
+  })
+  const conDettagli = attivita([
+    { km: 1, passo_s: 315, fc: 140 },
+    { km: 2, passo_s: 305, fc: 150 },
+    { km: 5.3, passo_s: 300, fc: 155 },
+  ])
+  const awCorsa = riga('2026-09-22', 'completed', { sections: CORSA() })
+  const tipi = (r) => r.slide.map(s => s.tipo)
+
+  it('con la corsa di Garmin: fatto, corsa, kmPerKm, gradimento…', () => {
+    const r = costruisciRecap({ aw: { ...awCorsa, corsaGarmin: { attivita: conDettagli } }, oggi: OGGI })
+    expect(tipi(r).slice(0, 4)).toEqual(['fatto', 'corsa', 'kmPerKm', 'gradimento'])
+    expect(r.slide[1].attivita).toBe(conDettagli)
+    expect(r.slide[2].attivita).toBe(conDettagli)
+  })
+
+  it('un solo km intero: niente kmPerKm', () => {
+    const corta = attivita([{ km: 1, passo_s: 315 }, { km: 1.4, passo_s: 300 }])
+    const r = costruisciRecap({ aw: { ...awCorsa, corsaGarmin: { attivita: corta } }, oggi: OGGI })
+    expect(tipi(r)).toContain('corsa')
+    expect(tipi(r)).not.toContain('kmPerKm')
+  })
+
+  it('senza corsaGarmin il recap è quello di prima', () => {
+    expect(tipi(costruisciRecap({ aw: awCorsa, oggi: OGGI }))).not.toContain('corsa')
+    expect(tipi(costruisciRecap({ aw: { ...awCorsa, corsaGarmin: null }, oggi: OGGI }))).not.toContain('corsa')
+  })
+
+  it('una corsaGarmin senza dettagli leggibili non accende niente', () => {
+    const senza = { tipo: 'RUNNING', distanza_m: 5000, dati: {} }
+    const r = costruisciRecap({ aw: { ...awCorsa, corsaGarmin: { attivita: senza } }, oggi: OGGI })
+    expect(tipi(r)).not.toContain('corsa')
+    expect(tipi(r)).not.toContain('kmPerKm')
+  })
+
+  it('il recap minimo (lettura fallita) tiene le due schede: non leggono niente', () => {
+    const r = recapMinimo({ aw: { ...awCorsa, corsaGarmin: { attivita: conDettagli } }, oggi: OGGI })
+    expect(tipi(r)).toEqual(['fatto', 'corsa', 'kmPerKm', 'gradimento'])
+  })
+})

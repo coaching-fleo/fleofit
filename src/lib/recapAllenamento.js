@@ -26,6 +26,7 @@ import { categoriaDi } from './categorie'
 import { rpeDichiarato } from './rpe'
 import { celleStoria } from './recapStoria'
 import { SOGLIA_STABILE } from './andamento'
+import { dettagliCorsa } from './corsaGarmin'
 import {
   durataWorkout, numeroBlocchi, serieGiorni, minutiSettimana,
   scartoMinutiSettimana, MINIMO_PRECEDENTI,
@@ -318,6 +319,22 @@ export function costruisciRecap({ aw, storico = [], totaleCompletati = null, ogg
 
   const slide = [fatto]
 
+  // La corsa dell'orologio (src/lib/corsaGarmin.js), subito dopo «fatto» e
+  // PRIMA del gradimento: è la stessa seduta vista dai numeri veri, e il
+  // parere si dà meglio dopo averli guardati. `corsaGarmin` lo mette solo
+  // `apriRecap`, e solo con l'interruttore `corsa_garmin` acceso.
+  // ⚠️ Si ricontrolla `dettagliCorsa`: una corsa senza dettagli leggibili
+  // farebbe una scheda vuota, e qui le schede si TOLGONO invece di svuotarsi.
+  // «Km per km» solo con almeno due km interi: un km solo è una riga, non un
+  // confronto, e lo spezzone finale non fa classifica.
+  const corsa = aw?.corsaGarmin?.attivita
+  const dettagli = dettagliCorsa(corsa)
+  if (dettagli) {
+    slide.push({ tipo: 'corsa', attivita: corsa })
+    const kmInteri = (Array.isArray(dettagli.parziali) ? dettagli.parziali : []).filter(p => Number.isInteger(p?.km))
+    if (kmInteri.length >= 2) slide.push({ tipo: 'kmPerKm', attivita: corsa })
+  }
+
   // Il parere sull'allenamento (src/lib/gradimento.js), subito dopo «fatto»:
   // è il momento in cui la seduta è ancora nelle gambe, e le schede che
   // seguono parlano d'altro — la settimana, le otto settimane, il prossimo.
@@ -379,8 +396,13 @@ export function costruisciRecap({ aw, storico = [], totaleCompletati = null, ogg
   return { categoria, titolo: fatto.titolo, slide }
 }
 
+// ⚠️ Anche le due schede della corsa restano: leggono solo l'attività che
+// `apriRecap` ha già in mano, nessuna richiesta al server.
+const SCHEDE_SENZA_LETTURE = new Set(['fatto', 'corsa', 'kmPerKm', 'gradimento'])
+
 /**
- * Il recap ridotto alle schede che non leggono niente: «fatto» e il gradimento.
+ * Il recap ridotto alle schede che non leggono niente: «fatto», le due della
+ * corsa di Garmin (se ci sono) e il gradimento.
  *
  * 🔴 È la risposta a una lettura fallita — offline, o il server che non
  * risponde — e non un caso di ripiego cosmetico. Senza di lui la strada era
@@ -397,5 +419,5 @@ export function recapMinimo({ aw, oggi = new Date() } = {}) {
   const { slide, categoria, titolo } = costruisciRecap({ aw, storico: [], totaleCompletati: null, oggi })
   // ⚠️ Anche il gradimento resta: non ha bisogno di nessuna lettura, e
   // offline la sua risposta finisce nella coda come il completamento.
-  return { categoria, titolo, slide: slide.filter(s => s.tipo === 'fatto' || s.tipo === 'gradimento') }
+  return { categoria, titolo, slide: slide.filter(s => SCHEDE_SENZA_LETTURE.has(s.tipo)) }
 }

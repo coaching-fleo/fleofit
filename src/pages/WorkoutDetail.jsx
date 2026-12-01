@@ -806,6 +806,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
       // La durata vera dell'orologio, se c'è (src/lib/attivitaGarmin.js).
       minutiGarmin: minutiVeri(attivitaGarmin),
       fonteGarmin: attivitaGarmin ? fonteGarmin(attivitaGarmin) : null,
+      // Le schede «La tua corsa» e «Km per km» (src/lib/recapAllenamento.js):
+      // solo con l'interruttore `corsa_garmin` acceso e i dettagli leggibili.
+      corsaGarmin: conDettagliCorsa ? { attivita: attivitaGarmin } : null,
     })
   }
 
