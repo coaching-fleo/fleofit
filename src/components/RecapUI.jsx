@@ -22,12 +22,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, X, ArrowRight, Flame, Plus, Trophy, Clock, Lock, ThumbsUp, ThumbsDown } from 'lucide-react'
 import { CARD, LABEL, VETRO, BOTTONE_BRAND, BOTTONE_QUIETO, TONO_VERDETTO } from '../lib/stiliCard'
 import { corsia, parolaPezzi } from '../lib/categorie'
-import { coloreCategoria } from '../lib/colori'
+import { coloreCategoria, RUNNING } from '../lib/colori'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import { useBottomSheet } from '../useBottomSheet'
 import { menoMovimento } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
-import { numeriCorsa, dettagliCorsa } from '../lib/corsaGarmin'
+import { numeriCorsa, dettagliCorsa, serieDisegnabile } from '../lib/corsaGarmin'
 import { fonteGarmin } from '../lib/attivitaGarmin'
 import FormaPercorso from './corsa/FormaPercorso'
 import GraficoCorsa from './corsa/GraficoCorsa'
@@ -484,9 +484,17 @@ function SchedaGradimento({ colore, scelta, onScegli }) {
  * roulant) il riquadro non c'è, e nessun numero mancante diventa uno zero:
  * `numeriCorsa` toglie la cella invece di riempirla.
  */
+const MOSTRA_RECAP = ['passo', 'fc']
+
 function SchedaCorsa({ dati, colore }) {
   const d = dettagliCorsa(dati.attivita)
   const numeri = numeriCorsa(dati.attivita)
+  // ⚠️ Il riquadro del grafico c'è solo se il grafico ha qualcosa da
+  // disegnare: un riquadro vuoto è uno zero travestito.
+  const conGrafico = serieDisegnabile(d?.serie, MOSTRA_RECAP)
+  // La fonte sta attaccata ai dati: sotto i numeri, o sotto il grafico se i
+  // numeri mancano; senza nessuno dei due non c'è niente da attribuire.
+  const fonte = <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
   return (
     <div className="cascata flex flex-col gap-5">
       <Testata occhiello="La tua corsa" titolo="Com'è andata, dall'orologio" colore={colore} />
@@ -504,25 +512,30 @@ function SchedaCorsa({ dati, colore }) {
           ))}
         </div>
       )}
-      <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
+      {numeri.length > 0 && fonte}
 
-      {d?.serie && (
-        <div className={`${CARD} p-4`}>
-          <GraficoCorsa serie={d.serie} mostra={['passo', 'fc']} />
+      {conGrafico && (
+        <div data-riquadro="grafico" className={`${CARD} p-4`}>
+          <GraficoCorsa serie={d.serie} mostra={MOSTRA_RECAP} />
         </div>
       )}
+      {numeri.length === 0 && conGrafico && fonte}
     </div>
   )
 }
 
-/** I parziali al km, il più veloce nel colore della corsia. */
+/**
+ * I parziali al km. La testata prende il colore della categoria, ma il km più
+ * veloce è sempre `RUNNING`: è il colore della corsa, lo stesso di forma e
+ * grafico, anche quando la corsa sta su un workout Custom o Hyrox.
+ */
 function SchedaKm({ dati, colore }) {
   const d = dettagliCorsa(dati.attivita)
   return (
     <div className="cascata flex flex-col gap-5">
       <Testata occhiello="Km per km" titolo="Il tuo ritmo, chilometro dopo chilometro" colore={colore} />
       <div className={`${CARD} px-4 py-3`}>
-        <TabellaParziali dettagli={d} colore={colore} />
+        <TabellaParziali dettagli={d} colore={RUNNING} />
       </div>
       <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
     </div>
@@ -640,9 +653,10 @@ export function FoglioRecap({ recap, onChiudi, onApri, onLibero, onGradimento, c
   // Il tempo della scheda.
   //
   // ⚠️ Non parte finché la lettura è in corso, e non è una cautela generica:
-  // durante il caricamento il recap ha UNA scheda, quindi il tempo scadrebbe
-  // sull'ultima e si fermerebbe lì — e quando le altre arrivano nessuno lo
-  // farebbe ripartire. Aspettando `caricamento`, il numero di schede è già
+  // durante il caricamento il recap ha solo le schede di `recapMinimo`
+  // («fatto», le due della corsa di Garmin se ci sono, il gradimento), quindi
+  // il tempo arriverebbe all'ultima di quelle e si fermerebbe lì — e quando le
+  // altre arrivano nessuno lo farebbe ripartire. Aspettando `caricamento`, il numero di schede è già
   // quello definitivo quando l'orologio si accende.
   const tipoCorrente = corrente?.tipo
   const attivo = !caricamento && !menoMovimento() && schede.length > 0 && corrente?.tipo !== 'gradimento'

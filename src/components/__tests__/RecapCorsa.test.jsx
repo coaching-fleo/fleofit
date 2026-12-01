@@ -3,6 +3,7 @@ import { render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FoglioRecap } from '../RecapUI'
 import { costruisciRecap } from '../../lib/recapAllenamento'
+import { RUNNING } from '../../lib/colori'
 
 // Perché questo test esiste
 // ─────────────────────────
@@ -43,9 +44,9 @@ const aw = {
   minutiGarmin: 17, fonteGarmin: 'Garmin Forerunner 265',
 }
 
-const apri = (conCorsa = true) => {
+const apri = (conCorsa = true, { sections = aw.workouts.sections, corsa = attivita } = {}) => {
   const recap = costruisciRecap({
-    aw: { ...aw, corsaGarmin: conCorsa ? { attivita } : null },
+    aw: { ...aw, workouts: { ...aw.workouts, sections }, corsaGarmin: conCorsa ? { attivita: corsa } : null },
     storico: [], totaleCompletati: 10, oggi: OGGI,
   })
   return render(<FoglioRecap recap={recap} onChiudi={() => {}} />)
@@ -96,11 +97,53 @@ describe('le schede della corsa di Garmin nel recap', () => {
     expect(within(tabella).getAllByRole('row').filter(r => r.querySelector('td'))).toHaveLength(4)
     const veloce = tabella.querySelector('[data-piu-veloce]')
     expect(veloce.textContent).toContain('5:00')
-    // Il colore della corsia, non una classe fissa.
-    expect(veloce.querySelector('td:nth-child(2)').style.color).not.toBe('')
     // Poi si torna al recap di sempre.
     await avanti(utente)
     expect(screen.getByText('Ti è piaciuto questo allenamento?')).toBeTruthy()
+  })
+
+  it('🔴 il km più veloce è sempre nel colore della corsa (RUNNING), anche su un workout Custom', async () => {
+    // Una corsa libera arrivata dall'orologio è un workout Custom: la testata
+    // prende il magenta della categoria, ma forma, grafico e km più veloce
+    // restano azzurri (vincolo «Colore della corsa: RUNNING di colori.js»).
+    const utente = userEvent.setup()
+    apri(true, { sections: { category: 'Custom', isAutonomous: true } })
+    await avanti(utente)
+    await avanti(utente)
+    expect(occhiello()).toBe('Km per km')
+    const cella = screen.getByRole('table', { name: 'Parziali' }).querySelector('[data-piu-veloce] td:nth-child(2)')
+    const atteso = document.createElement('span')
+    atteso.style.color = RUNNING
+    expect(cella.style.color || getComputedStyle(cella).color).toBe(atteso.style.color)
+  })
+
+  it('senza un grafico disegnabile il suo riquadro non c\'è', async () => {
+    const utente = userEvent.setup()
+    const corsa = { ...attivita, dati: { ...attivita.dati, dettagli: {
+      ...attivita.dati.dettagli, serie: { km: [0, null], passo_s: [300, null], fc: [140, null] },
+    } } }
+    apri(true, { corsa })
+    await avanti(utente)
+    expect(occhiello()).toBe('La tua corsa')
+    expect(document.querySelector('[data-riquadro="grafico"]')).toBeNull()
+    expect(screen.getByText('Misurata da Garmin Forerunner 265')).toBeTruthy()
+  })
+
+  it('senza numeri la fonte va sotto il grafico, e senza nessuno dei due non c\'è', async () => {
+    const utente = userEvent.setup()
+    const senzaNumeri = { ...attivita, distanza_m: null, dati: { ...attivita.dati, velocita_media_ms: null, fc_media: null, cadenza_media: null } }
+    const { unmount } = apri(true, { corsa: senzaNumeri })
+    await avanti(utente)
+    const grafico = document.querySelector('[data-riquadro="grafico"]')
+    const fonte = screen.getByText('Misurata da Garmin Forerunner 265')
+    expect(grafico.compareDocumentPosition(fonte) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    unmount()
+
+    const vuota = { ...senzaNumeri, dati: { ...senzaNumeri.dati, dettagli: { ...attivita.dati.dettagli, serie: null } } }
+    apri(true, { corsa: vuota })
+    await avanti(utente)
+    expect(occhiello()).toBe('La tua corsa')
+    expect(screen.queryByText(/Misurata da/)).toBeNull()
   })
 
   it('senza corsaGarmin le due schede non ci sono', async () => {

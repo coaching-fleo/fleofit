@@ -1,4 +1,4 @@
-import { formattaPasso } from '../../lib/corsaGarmin'
+import { formattaPasso, serieDisegnabile } from '../../lib/corsaGarmin'
 import { RUNNING, EVENTO, conVelo } from '../../lib/colori'
 
 // Il grafico della corsa lungo i km: passo (RUNNING), FC (grigio, sovrapposta)
@@ -29,12 +29,13 @@ function tratti(km, valori, y) {
 const kmTesto = (k) => `${String(Math.round(k * 10) / 10).replace('.', ',')} km`
 
 export default function GraficoCorsa({ serie, mostra = ['passo', 'fc', 'alt'] }) {
-  const km = Array.isArray(serie?.km) ? serie.km : []
+  // ⚠️ La stessa domanda che si fa chi incornicia il grafico (il recap): se
+  // qui si torna `null`, là il riquadro non deve esserci.
+  if (!serieDisegnabile(serie, mostra)) return null
+  const km = serie.km
   const kmValidi = km.filter(valido)
-  if (kmValidi.length < 2) return null
   const kmMin = Math.min(...kmValidi)
   const kmMax = Math.max(...kmValidi)
-  if (kmMax <= kmMin) return null
   const x = (k) => M.sx + ((k - kmMin) / (kmMax - kmMin)) * (L - M.sx - M.dx)
 
   const serieDi = (chiave) => (mostra.includes(chiave) && Array.isArray(serie[chiave === 'passo' ? 'passo_s' : chiave])

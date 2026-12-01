@@ -115,6 +115,27 @@ export function confrontoGiri(dettagli) {
 
 const num = (v) => Math.round(v * 10) / 10
 
+/** La chiave della serie salvata per ogni linea del grafico. */
+const CHIAVE_SERIE = { passo: 'passo_s', fc: 'fc', alt: 'alt' }
+
+/**
+ * Il grafico della corsa ha qualcosa da disegnare? Servono almeno due km
+ * validi e diversi, e una delle serie MOSTRATE con due punti di fila (passo e
+ * FC solo se > 0: uno zero è un buco, non una misura). La usano `GraficoCorsa`
+ * per tornare `null` e chi lo incornicia per non lasciare un riquadro vuoto.
+ */
+export function serieDisegnabile(serie, mostra = ['passo', 'fc', 'alt']) {
+  const km = Array.isArray(serie?.km) ? serie.km : []
+  const kmValidi = km.filter(Number.isFinite)
+  if (kmValidi.length < 2 || Math.max(...kmValidi) <= Math.min(...kmValidi)) return false
+  return mostra.some(chiave => {
+    const valori = serie[CHIAVE_SERIE[chiave]]
+    if (!Array.isArray(valori)) return false
+    const buono = (v) => Number.isFinite(v) && (chiave === 'alt' || v > 0)
+    return valori.some((v, i) => i > 0 && buono(v) && buono(valori[i - 1]) && Number.isFinite(km[i]) && Number.isFinite(km[i - 1]))
+  })
+}
+
 /**
  * Il percorso come segmenti SVG, uno per fascia di passo consecutiva, in un
  * quadrato di `lato` px con 8 px di margine. Ogni segmento riparte dall'ultimo

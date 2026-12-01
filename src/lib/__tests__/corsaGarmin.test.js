@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   FUNZIONE_CORSA, TOLLERANZA_S, dettagliCorsa, numeriCorsa, righeParziali,
-  confrontoGiri, tracciaForma, formattaPasso,
+  confrontoGiri, tracciaForma, formattaPasso, serieDisegnabile,
 } from '../corsaGarmin'
 
 describe('costanti', () => {
@@ -110,5 +110,24 @@ describe('tracciaForma', () => {
   it('senza forma → lista vuota', () => {
     expect(tracciaForma(null, 100)).toEqual([])
     expect(tracciaForma({ punti: [[0, 0, 1]] }, 100)).toEqual([])
+  })
+})
+
+describe('serieDisegnabile', () => {
+  const serie = { km: [0, 1, 2], passo_s: [300, 310, 305], fc: [140, 150, 155], alt: [10, 12, 11] }
+  it('vero con almeno due punti consecutivi di una serie mostrata', () => {
+    expect(serieDisegnabile(serie, ['passo', 'fc'])).toBe(true)
+    expect(serieDisegnabile({ km: [0, 1, 2], passo_s: [null, 300, 310] }, ['passo'])).toBe(true)
+  })
+  it('falso con meno di due km validi, o con km tutti uguali', () => {
+    expect(serieDisegnabile({ ...serie, km: [0, null, null] }, ['passo'])).toBe(false)
+    expect(serieDisegnabile({ ...serie, km: [1, 1, 1] }, ['passo'])).toBe(false)
+    expect(serieDisegnabile(null, ['passo'])).toBe(false)
+  })
+  it('falso se le sole serie mostrate non hanno due punti di fila (zeri e buchi non contano)', () => {
+    expect(serieDisegnabile({ km: [0, 1, 2], passo_s: [300, null, 0], fc: [], alt: [10, 12, 11] }, ['passo', 'fc'])).toBe(false)
+    // L'altitudine c'è, ma non è fra quelle mostrate.
+    expect(serieDisegnabile({ km: [0, 1, 2], alt: [10, 12, 11] }, ['passo', 'fc'])).toBe(false)
+    expect(serieDisegnabile({ km: [0, 1, 2], alt: [10, 12, 11] }, ['alt'])).toBe(true)
   })
 })
