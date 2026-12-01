@@ -68,7 +68,7 @@ const attendi = () => waitFor(() => expect(screen.getByRole('heading', { name: /
 // anche altrove (il workout di oggi, «Volume» nella fascia, «Assegna il …»):
 // i test che parlano di un'altra sezione guardano fuori da lui.
 const fuoriDalCalendario = (testo) => screen.getAllByText(testo)
-  .filter(el => !el.closest('section[aria-label^="Calendario"]'))
+  .filter(el => !el.closest('section[aria-label^="Calendario"]') && !el.closest('section[aria-label="Questa settimana"]'))
 const apriMenu = async () => {
   await userEvent.click(screen.getByLabelText('Altre azioni'))
   return screen.findByRole('menu')

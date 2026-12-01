@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Settimana — calendario</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#050505;color:#fff;font-family:Inter,-apple-system,sans-serif;padding:32px}
+h1{font-size:22px;font-weight:900;margin-bottom:4px}
+.sub{color:#9ca3af;font-size:14px;margin-bottom:28px}
+h2{font-size:15px;color:#9ca3af;font-weight:700;margin:36px 0 14px;text-transform:uppercase;letter-spacing:.08em}
+.fila{display:flex;gap:28px;flex-wrap:wrap}
+.opz{width:360px}.opz>b{display:block;font-size:16px;margin-bottom:4px}
+.opz>p{color:#9ca3af;font-size:13px;line-height:1.4;margin-bottom:12px;min-height:54px}
+.tel{background:#0B0B0B;border:1px solid #222;border-radius:32px;padding:18px 16px}
+.card{background:#1e1e1e;border:1px solid #2a2a2a;border-radius:24px;padding:16px}
+.testa{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.testa b{font-size:17px;font-weight:900}.testa span{font-size:12px;color:#9ca3af;font-weight:600}
+.fake{height:64px;border-radius:18px;background:#161618;border:1px dashed #2a2a2a;margin-top:12px;display:flex;align-items:center;justify-content:center;color:#4b5563;font-size:12px}
+.g{color:#9ca3af}.y{color:#f1c517}
+/* A agenda */
+.ag{display:grid;grid-template-columns:46px 1fr;border-top:1px solid #2a2a2a}
+.ag:first-of-type{border-top:0}
+.ag .d{padding:10px 0;font-size:11px;font-weight:800;color:#9ca3af;line-height:1.2}
+.ag .d em{display:block;font-style:normal;font-size:18px;color:#fff;font-weight:900}
+.ag.oggi .d,.ag.oggi .d em{color:#f1c517}
+.ag ul{list-style:none;padding:10px 0;display:flex;flex-direction:column;gap:6px}
+.ag li{font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.ag li i{font-style:normal;color:#9ca3af;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vuoto{color:#4b5563;font-size:13px;padding:10px 0}
+/* B colonne */
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.gc{background:#161618;border-radius:10px;padding:6px 4px;min-height:150px}
+.gc .h{text-align:center;font-size:10px;color:#9ca3af;font-weight:800;margin-bottom:6px;line-height:1.3}
+.gc .h em{display:block;font-style:normal;font-size:15px;color:#fff}
+.gc.oggi{box-shadow:inset 0 0 0 1.5px #f1c517}.gc.oggi .h,.gc.oggi .h em{color:#f1c517}
+.ev{font-size:9.5px;font-weight:700;background:#262628;border-radius:5px;padding:4px 3px;margin-bottom:3px;line-height:1.2;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.piu{font-size:9.5px;color:#9ca3af;text-align:center}
+/* C testata di testo */
+.giorni{display:flex;justify-content:space-between;border-bottom:1px solid #2a2a2a;margin-bottom:10px}
+.giorni div{flex:1;text-align:center;padding:4px 0 10px;font-size:11px;color:#6b7280;font-weight:700;position:relative}
+.giorni div em{display:block;font-style:normal;font-size:17px;color:#d1d5db;font-weight:800}
+.giorni .sel em,.giorni .sel{color:#fff}
+.giorni .sel::after{content:"";position:absolute;left:25%;right:25%;bottom:-1px;height:2px;background:#f1c517}
+.giorni .og em{color:#f1c517}
+.giorni div b{display:block;width:4px;height:4px;border-radius:50%;background:#6b7280;margin:5px auto 0}
+.riga{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #262628;font-size:14px;font-weight:700}
+.riga:first-of-type{border-top:0}.riga i{font-style:normal;color:#9ca3af;font-weight:500;font-size:13px}
+</style></head><body>
+<h1>La settimana come calendario</h1>
+<div class="sub">Niente colori di andamento, niente pillole. Giallo solo per oggi. Settimana lun 30 nov – dom 6 dic, oggi mercoledì 2.</div>
+
+<h2>Home coach: in cima</h2>
+<div class="fila">
+<div class="opz"><b>A · Agenda della settimana</b><p>I sette giorni uno sotto l'altro, e accanto chi si allena e cosa. Si legge come un'agenda di carta. Con tanti atleti ogni giorno mostra i primi e «+N».</p>
+<div class="tel"><div class="card"><div class="testa"><b>Questa settimana</b><span>30 nov – 6 dic</span></div>
+<div class="ag"><div class="d">LUN<em>30</em></div><ul><li>Sara V.<i>Threshold Hyrox</i></li><li>Andrea C.<i>Lento Z2</i></li><li class="g">+ altri 6</li></ul></div>
+<div class="ag"><div class="d">MAR<em>1</em></div><ul><li>Marco R.<i>Ripetute 8×400</i></li><li>Giulia P.<i>Forza gambe</i></li></ul></div>
+<div class="ag oggi"><div class="d">OGGI<em>2</em></div><ul><li>Sara V.<i>Lento Z2</i></li><li>Luca B.<i>EMOM 20′</i></li><li class="g">+ altri 9</li></ul></div>
+<div class="ag"><div class="d">GIO<em>3</em></div><ul><li>Andrea C.<i>Simulazione</i></li></ul></div>
+<div class="ag"><div class="d">VEN<em>4</em></div><div class="vuoto">Niente in programma</div></div>
+<div class="ag"><div class="d">SAB<em>5</em></div><ul><li>Giulia P.<i>Lungo 18 km</i></li><li class="g">+ altri 4</li></ul></div>
+<div class="ag"><div class="d">DOM<em>6</em></div><div class="vuoto">Niente in programma</div></div>
+</div></div></div>
+
+<div class="opz"><b>B · Settimana in colonne</b><p>Come la vista settimana di un calendario: sette colonne, dentro i nomi. Tutta la settimana in un riquadro, ma i testi sono piccoli.</p>
+<div class="tel"><div class="card"><div class="testa"><b>Questa settimana</b><span>30 nov – 6 dic</span></div>
+<div class="grid">
+<div class="gc"><div class="h">L<em>30</em></div><div class="ev">Sara</div><div class="ev">Andrea</div><div class="ev">Marco</div><div class="piu">+5</div></div>
+<div class="gc"><div class="h">M<em>1</em></div><div class="ev">Marco</div><div class="ev">Giulia</div></div>
+<div class="gc oggi"><div class="h">Me<em>2</em></div><div class="ev">Sara</div><div class="ev">Luca</div><div class="ev">Elena</div><div class="piu">+8</div></div>
+<div class="gc"><div class="h">G<em>3</em></div><div class="ev">Andrea</div></div>
+<div class="gc"><div class="h">V<em>4</em></div></div>
+<div class="gc"><div class="h">S<em>5</em></div><div class="ev">Giulia</div><div class="ev">Sara</div><div class="piu">+3</div></div>
+<div class="gc"><div class="h">D<em>6</em></div></div>
+</div></div><div class="fake">resto della Home</div></div></div>
+
+<div class="opz"><b>C · Giorni in testa, il giorno sotto</b><p>In alto i sette giorni come testo semplice, senza riquadri (un puntino se c'è qualcosa). Tocchi un giorno e sotto vedi chi si allena. Si apre su oggi.</p>
+<div class="tel"><div class="card"><div class="testa"><b>Dicembre</b><span>30 nov – 6 dic</span></div>
+<div class="giorni"><div>L<em>30</em><b></b></div><div>M<em>1</em><b></b></div><div class="sel og">Me<em>2</em><b></b></div><div>G<em>3</em><b></b></div><div>V<em>4</em></div><div>S<em>5</em><b></b></div><div>D<em>6</em></div></div>
+<div class="riga">Sara V.<i>Lento Z2</i></div><div class="riga">Luca B.<i>EMOM 20′</i></div><div class="riga">Elena M.<i>Ripetute 6×1000</i></div><div class="riga g" style="font-weight:600">Tutti gli 11 ›</div>
+</div><div class="fake">resto della Home</div></div></div>
+</div>
+
+<h2>Scheda atleta: sotto la foto</h2>
+<div class="fila">
+<div class="opz"><b>A · Agenda della settimana</b><p>Stessa forma della Home: un giorno per riga, il titolo dell'allenamento accanto. Tocchi e apri l'allenamento.</p>
+<div class="tel"><div class="card"><div class="testa"><b>Questa settimana</b><span>30 nov – 6 dic</span></div>
+<div class="ag"><div class="d">LUN<em>30</em></div><ul><li>Threshold Hyrox<i>62′</i></li></ul></div>
+<div class="ag"><div class="d">MAR<em>1</em></div><ul><li>Ripetute 8×400<i>50′</i></li></ul></div>
+<div class="ag oggi"><div class="d">OGGI<em>2</em></div><ul><li>Lento Z2<i>45′</i></li></ul></div>
+<div class="ag"><div class="d">GIO<em>3</em></div><div class="vuoto">Riposo</div></div>
+<div class="ag"><div class="d">VEN<em>4</em></div><ul><li>Forza gambe<i>60′</i></li></ul></div>
+<div class="ag"><div class="d">SAB<em>5</em></div><ul><li>Simulazione<i>90′</i></li></ul></div>
+<div class="ag"><div class="d">DOM<em>6</em></div><div class="vuoto">Riposo</div></div>
+</div></div></div>
+
+<div class="opz"><b>C · Giorni in testa, il giorno sotto</b><p>Stessa forma della C della Home: più bassa, ma per vedere un altro giorno lo devi toccare.</p>
+<div class="tel"><div class="card"><div class="testa"><b>Dicembre</b><span>30 nov – 6 dic</span></div>
+<div class="giorni"><div>L<em>30</em><b></b></div><div>M<em>1</em><b></b></div><div class="sel og">Me<em>2</em><b></b></div><div>G<em>3</em></div><div>V<em>4</em><b></b></div><div>S<em>5</em><b></b></div><div>D<em>6</em></div></div>
+<div class="riga">Lento Z2<i>45′</i></div>
+</div><div class="fake">obiettivo, come sta andando…</div></div></div>
+</div>
+</body></html>

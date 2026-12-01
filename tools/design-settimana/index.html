@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><title>Settimana — bozze</title>
+<style>
+:root{--bg:#0B0B0B;--card:#1e1e1e;--b:#2a2a2a;--brand:#f1c517;--run:#0094C6;--hy:#f1c517;--gym:#14B8A6;--cus:#D11149;--ok:#22c55e;--ko:#ef4444}
+*{box-sizing:border-box;margin:0}
+body{background:#050505;color:#fff;font-family:Inter,-apple-system,sans-serif;padding:32px}
+h1{font-size:22px;font-weight:900;margin-bottom:4px}
+.sub{color:#9ca3af;font-size:14px;margin-bottom:28px}
+h2{font-size:15px;color:#9ca3af;font-weight:700;margin:36px 0 14px;text-transform:uppercase;letter-spacing:.08em}
+.fila{display:flex;gap:28px;flex-wrap:wrap}
+.opz{width:360px}
+.opz>b{display:block;font-size:16px;margin-bottom:4px}
+.opz>p{color:#9ca3af;font-size:13px;line-height:1.4;margin-bottom:12px;min-height:54px}
+.tel{background:var(--bg);border:1px solid #222;border-radius:32px;padding:18px 16px}
+.card{background:linear-gradient(180deg,#232325,#1b1b1d);border:1px solid var(--b);border-radius:24px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
+.k{font-size:12px;color:#9ca3af;font-weight:600}
+.big{font-size:30px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big small{font-size:15px;color:#9ca3af;font-weight:700}
+.muted{color:#6b7280}
+.fake{height:64px;border-radius:18px;background:#161618;border:1px dashed #2a2a2a;margin-top:12px;display:flex;align-items:center;justify-content:center;color:#4b5563;font-size:12px}
+/* A colonne */
+.cols{display:flex;gap:8px;align-items:flex-end;height:120px;margin-top:16px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.stack{width:100%;max-width:26px;display:flex;flex-direction:column-reverse;border-radius:8px;overflow:hidden}
+.stack i{display:block}
+.lbl{font-size:11px;color:#6b7280;font-weight:700}
+.oggi .lbl{color:var(--brand)}
+.oggi .stack{outline:2px solid var(--brand);outline-offset:2px}
+.legenda{display:flex;gap:14px;margin-top:14px;font-size:11px;color:#9ca3af}
+.legenda span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;background:var(--c)}
+/* B binario */
+.bin{position:relative;margin:22px 4px 4px;display:flex;justify-content:space-between}
+.bin::before{content:"";position:absolute;left:10px;right:10px;top:13px;height:2px;background:#2f2f33}
+.bin .fill{position:absolute;left:10px;top:13px;height:2px;background:linear-gradient(90deg,#3a3a3e,var(--brand))}
+.n{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;width:28px}
+.d{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:var(--bg)}
+.n .lbl{font-size:11px}
+.n.oggi .d{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--brand)}
+/* C frase */
+.spark{margin-top:14px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:#111;border:1px solid #333;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;margin:10px 6px 0 0}
+/* righe atleta */
+.rg{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid #262628}
+.rg:first-of-type{border-top:0}
+.gg{width:34px;font-size:12px;color:#9ca3af;font-weight:800}
+.dot{width:8px;height:8px;border-radius:50%}
+.t{flex:1;font-size:14px;font-weight:700}
+.t small{display:block;font-size:11px;color:#6b7280;font-weight:600}
+.st{font-size:11px;font-weight:800}
+.bars{display:flex;gap:8px;align-items:flex-end;height:96px;margin-top:16px}
+.bar{flex:1;border-radius:7px}
+</style></head><body>
+<h1>Settimana in vista: come vanno gli atleti</h1>
+<div class="sub">Bozze, dati inventati. Settimana lun 30 nov – dom 6 dic, oggi è mercoledì. Niente pillole dei giorni.</div>
+
+<h2>Home coach: in cima, al posto della card gialla</h2>
+<div class="fila">
+
+<div class="opz"><b>A · Colonne della settimana</b>
+<p>Ogni giorno è una colonna: verde = fatti, rosso = saltati, grigio = da fare. In alto il numero che conta. Si capisce subito quale giorno è andato male.</p>
+<div class="tel"><div class="card">
+<div class="k">Questa settimana</div>
+<div class="big">31 <small>di 54 fatti</small> <span style="color:var(--ko);font-size:15px">· 4 saltati</span></div>
+<div class="cols">
+ <div class="col"><div class="stack"><i style="height:62px;background:var(--ok)"></i><i style="height:8px;background:var(--ko)"></i></div><span class="lbl">L</span></div>
+ <div class="col"><div class="stack"><i style="height:44px;background:var(--ok)"></i><i style="height:24px;background:var(--ko)"></i></div><span class="lbl">M</span></div>
+ <div class="col oggi"><div class="stack"><i style="height:30px;background:var(--ok)"></i><i style="height:46px;background:#3a3a3e"></i></div><span class="lbl">Me</span></div>
+ <div class="col"><div class="stack"><i style="height:58px;background:#3a3a3e"></i></div><span class="lbl">G</span></div>
+ <div class="col"><div class="stack"><i style="height:50px;background:#3a3a3e"></i></div><span class="lbl">V</span></div>
+ <div class="col"><div class="stack"><i style="height:70px;background:#3a3a3e"></i></div><span class="lbl">S</span></div>
+ <div class="col"><div class="stack"><i style="height:14px;background:#3a3a3e"></i></div><span class="lbl">D</span></div>
+</div>
+<div class="legenda"><span style="--c:var(--ok)">fatti</span><span style="--c:var(--ko)">saltati</span><span style="--c:#3a3a3e">da fare</span></div>
+</div><div class="fake">resto della Home</div></div></div>
+
+<div class="opz"><b>B · Binario</b>
+<p>Una linea che avanza fino a oggi; ogni giorno è un cerchio con la percentuale fatta. Più leggero, meno numeri, il ritmo della settimana si vede come un percorso.</p>
+<div class="tel"><div class="card">
+<div class="k">Settimana al</div>
+<div class="big">57% <small>· 4 saltati</small></div>
+<div class="bin"><div class="fill" style="width:36%"></div>
+ <div class="n"><div class="d" style="border:2px solid var(--ok);color:var(--ok)">9</div><span class="lbl">L</span></div>
+ <div class="n"><div class="d" style="border:2px solid var(--ko);color:var(--ko)">6</div><span class="lbl">M</span></div>
+ <div class="n oggi"><div class="d" style="border:2px solid #555;color:#fff">4</div><span class="lbl" style="color:var(--brand)">Me</span></div>
+ <div class="n"><div class="d" style="border:2px dashed #3a3a3e;color:#6b7280">8</div><span class="lbl">G</span></div>
+ <div class="n"><div class="d" style="border:2px dashed #3a3a3e;color:#6b7280">7</div><span class="lbl">V</span></div>
+ <div class="n"><div class="d" style="border:2px dashed #3a3a3e;color:#6b7280">10</div><span class="lbl">S</span></div>
+ <div class="n"><div class="d" style="border:2px dashed #3a3a3e;color:#6b7280">2</div><span class="lbl">D</span></div>
+</div>
+<div class="k" style="margin-top:14px">Nel cerchio: allenamenti fatti (passati) o previsti (futuri)</div>
+</div><div class="fake">resto della Home</div></div></div>
+
+<div class="opz"><b>C · La frase e la curva</b>
+<p>Prima le parole («martedì il giorno peggiore»), poi una curva sottile di quanto si completa. Dice cosa guardare, non solo i numeri; i chip aprono le liste.</p>
+<div class="tel"><div class="card">
+<div class="k">Questa settimana</div>
+<div style="font-size:20px;font-weight:900;line-height:1.25;margin-top:4px">Fatto il <span style="color:var(--brand)">86%</span> di quello previsto finora.</div>
+<svg class="spark" viewBox="0 0 300 60" width="100%"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1c517" stop-opacity=".35"/><stop offset="1" stop-color="#f1c517" stop-opacity="0"/></linearGradient></defs>
+<path d="M10 12 L55 30 L100 18" fill="none" stroke="#f1c517" stroke-width="3" stroke-linecap="round"/><path d="M10 12 L55 30 L100 18 L100 60 L10 60Z" fill="url(#g)"/>
+<path d="M100 18 L145 22 L190 22 L235 22 L290 22" stroke="#3a3a3e" stroke-width="2" stroke-dasharray="4 5" fill="none"/>
+<circle cx="100" cy="18" r="5" fill="#f1c517"/>
+<g font-size="10" fill="#6b7280" font-weight="700"><text x="6" y="58">L</text><text x="51" y="58">M</text><text x="94" y="58" fill="#f1c517">Me</text><text x="141" y="58">G</text><text x="186" y="58">V</text><text x="231" y="58">S</text><text x="284" y="58">D</text></g></svg>
+<span class="chip"><span class="dot" style="background:var(--ko)"></span>4 saltati ›</span><span class="chip">Martedì il giorno peggiore ›</span>
+</div><div class="fake">resto della Home</div></div></div>
+</div>
+
+<h2>Scheda atleta: subito sotto la foto</h2>
+<div class="fila">
+
+<div class="opz"><b>A · Binario dell'atleta</b>
+<p>Sette punti su una linea, nel colore della categoria: pieno = fatto, vuoto = da fare, X rossa = saltato, puntino = riposo. Una riga sola, si legge in un secondo.</p>
+<div class="tel"><div class="card">
+<div style="display:flex;justify-content:space-between"><span class="k">Questa settimana</span><span class="k" style="color:#fff">2 di 5 fatti</span></div>
+<div class="bin"><div class="fill" style="width:36%"></div>
+ <div class="n"><div class="d" style="background:var(--hy);color:#000">✓</div><span class="lbl">L</span></div>
+ <div class="n"><div class="d" style="border:2px solid var(--ko);color:var(--ko)">✕</div><span class="lbl">M</span></div>
+ <div class="n oggi"><div class="d" style="background:var(--run);color:#fff">✓</div><span class="lbl" style="color:var(--brand)">Me</span></div>
+ <div class="n"><div class="d"><span class="dot" style="background:#3a3a3e"></span></div><span class="lbl">G</span></div>
+ <div class="n"><div class="d" style="border:2px solid var(--gym)"></div><span class="lbl">V</span></div>
+ <div class="n"><div class="d" style="border:2px solid var(--hy)"></div><span class="lbl">S</span></div>
+ <div class="n"><div class="d"><span class="dot" style="background:#3a3a3e"></span></div><span class="lbl">D</span></div>
+</div>
+</div><div class="fake">obiettivo, come sta andando…</div></div></div>
+
+<div class="opz"><b>B · Agenda corta</b>
+<p>Solo i giorni con un allenamento, una riga ciascuno con stato e RPE. Più testo, nessun simbolo da imparare; più alta delle altre.</p>
+<div class="tel"><div class="card">
+<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span class="k">Questa settimana</span><span class="k" style="color:#fff">2 di 5 fatti</span></div>
+<div class="rg"><span class="gg">LUN</span><span class="dot" style="background:var(--hy)"></span><span class="t">Threshold Hyrox<small>RPE 7 · 62 min</small></span><span class="st" style="color:var(--ok)">Fatto</span></div>
+<div class="rg"><span class="gg">MAR</span><span class="dot" style="background:var(--run)"></span><span class="t">Ripetute 8×400</span><span class="st" style="color:var(--ko)">Saltato</span></div>
+<div class="rg"><span class="gg" style="color:var(--brand)">OGGI</span><span class="dot" style="background:var(--run)"></span><span class="t">Lento Z2<small>RPE 4 · 45 min</small></span><span class="st" style="color:var(--ok)">Fatto</span></div>
+<div class="rg"><span class="gg">VEN</span><span class="dot" style="background:var(--gym)"></span><span class="t">Forza gambe</span><span class="st muted">Da fare</span></div>
+<div class="rg"><span class="gg">SAB</span><span class="dot" style="background:var(--hy)"></span><span class="t">Simulazione</span><span class="st muted">Da fare</span></div>
+</div></div></div>
+
+<div class="opz"><b>C · Barre del carico</b>
+<p>Ogni giorno una barra alta quanto i minuti, nel colore della categoria: piena = fatta, contorno = da fare, rossa tratteggiata = saltata. Mostra anche quanto pesa la settimana.</p>
+<div class="tel"><div class="card">
+<div class="k">Questa settimana</div>
+<div class="big">107 <small>di 290 min · 2 di 5</small></div>
+<div class="bars">
+ <div class="bar" style="height:70%;background:var(--hy)"></div>
+ <div class="bar" style="height:55%;border:2px dashed var(--ko)"></div>
+ <div class="bar" style="height:50%;background:var(--run);outline:2px solid var(--brand);outline-offset:3px"></div>
+ <div class="bar" style="height:4%;background:#2a2a2a"></div>
+ <div class="bar" style="height:60%;border:2px solid var(--gym)"></div>
+ <div class="bar" style="height:95%;border:2px solid var(--hy)"></div>
+ <div class="bar" style="height:4%;background:#2a2a2a"></div>
+</div>
+<div style="display:flex;gap:8px;margin-top:6px">
+ <span class="lbl" style="flex:1;text-align:center">L</span><span class="lbl" style="flex:1;text-align:center">M</span><span class="lbl" style="flex:1;text-align:center;color:var(--brand)">Me</span><span class="lbl" style="flex:1;text-align:center">G</span><span class="lbl" style="flex:1;text-align:center">V</span><span class="lbl" style="flex:1;text-align:center">S</span><span class="lbl" style="flex:1;text-align:center">D</span></div>
+</div><div class="fake">obiettivo, come sta andando…</div></div></div>
+</div>
+</body></html>

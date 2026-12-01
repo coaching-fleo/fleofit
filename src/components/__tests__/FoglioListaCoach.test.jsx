@@ -58,7 +58,8 @@ describe('FoglioListaCoach', () => {
     const onScegli = vi.fn(); const onChiudi = vi.fn()
     monta({ persone: molti(2), onScegli, onChiudi })
     await utente.click(screen.getByText('Atleta 0'))
-    expect(onScegli).toHaveBeenCalledWith(expect.objectContaining({ chiave: 'p0' }))
+    // Il secondo argomento è dove stava la lista, per il ritorno (01/12/2026).
+    expect(onScegli).toHaveBeenCalledWith(expect.objectContaining({ chiave: 'p0' }), { testo: '', quante: 60, top: 0 })
     await utente.click(screen.getByRole('button', { name: 'Chiudi' }))
     await vi.waitFor(() => expect(onChiudi).toHaveBeenCalled())
   })

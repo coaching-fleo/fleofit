@@ -7,9 +7,9 @@
 // La X ha aria-label="Chiudi": è quella che il tasto indietro di Android
 // cerca (src/lib/indietroAndroid.js).
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Search, ChevronRight } from 'lucide-react'
+import { X, Search, ChevronRight, Check } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { battito } from '../lib/aptica'
 import { corsia } from '../lib/categorie'
@@ -28,13 +28,22 @@ const TONI_PILLOLA = {
 
 const atleti = (n) => `${n} ${n === 1 ? 'atleta' : 'atleti'}`
 
-export default function FoglioListaCoach({ titolo, persone = [], filtri = [], filtroIniziale = 0, laterale = false, onScegli, onFiltro, onChiudi }) {
+export default function FoglioListaCoach({ titolo, persone = [], filtri = [], filtroIniziale = 0, laterale = false, ripreso = null, onScegli, onFiltro, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
-  const [testo, setTesto] = useState('')
+  // `ripreso` (01/12/2026): al ritorno da una scheda tornano anche ricerca, blocchi e scorrimento.
+  const [testo, setTesto] = useState(() => ripreso?.testo ?? '')
   const [filtro, setFiltro] = useState(filtroIniziale)
-  const [quante, setQuante] = useState(BLOCCO_LISTA)
+  const [quante, setQuante] = useState(() => Math.max(BLOCCO_LISTA, ripreso?.quante || 0))
+  const corpo = useRef(null)
 
-  useEffect(() => { battito() }, [])
+  useEffect(() => { if (!ripreso) battito() }, [ripreso])
+  const rimesso = useRef(false)
+  useLayoutEffect(() => {
+    if (rimesso.current || !ripreso || !corpo.current) return
+    rimesso.current = true
+    corpo.current.scrollTop = ripreso.top || 0
+  }, [ripreso])
+  const scegli = (p) => onScegli?.(p, { testo, quante, top: corpo.current?.scrollTop || 0 })
   // Un filtro o una ricerca nuovi ripartono dal primo blocco.
   const cerca = (t) => { setTesto(t); setQuante(BLOCCO_LISTA) }
   const filtra = (i) => { setFiltro(i); setQuante(BLOCCO_LISTA); onFiltro?.(i) }
@@ -78,7 +87,7 @@ export default function FoglioListaCoach({ titolo, persone = [], filtri = [], fi
           </button>
         </div>
 
-        <label className="mx-4 mt-3.5 h-11 px-3.5 rounded-[14px] bg-[#0f0f10] border border-white/[.07] shadow-[inset_0_1px_3px_rgba(0,0,0,.6)] flex items-center gap-2.5
+        <label className="shrink-0 mx-4 mt-3.5 h-11 px-3.5 rounded-[14px] bg-[#0f0f10] border border-white/[.07] shadow-[inset_0_1px_3px_rgba(0,0,0,.6)] flex items-center gap-2.5
                           focus-within:border-brand transition-colors">
           <Search size={17} className="text-gray-500 shrink-0" aria-hidden="true" />
           <input type="search" value={testo} onChange={(e) => cerca(e.target.value)}
@@ -87,7 +96,7 @@ export default function FoglioListaCoach({ titolo, persone = [], filtri = [], fi
         </label>
 
         {filtri.length > 1 && (
-          <div className="mt-3 px-4 flex gap-2 overflow-x-auto hide-scrollbar">
+          <div className="mt-3 px-4 flex gap-2 overflow-x-auto hide-scrollbar shrink-0">
             {filtri.map((f, i) => (
               <button key={f.etichetta} type="button" onClick={() => filtra(i)} aria-pressed={filtro === i}
                 className={`shrink-0 h-8 px-3 rounded-full text-[13px] font-bold border transition ${
@@ -98,18 +107,30 @@ export default function FoglioListaCoach({ titolo, persone = [], filtri = [], fi
           </div>
         )}
 
-        <ul className="mt-2 px-2 pb-4 flex-1 overflow-y-auto">
+        <ul ref={corpo} className="mt-2 px-2 pb-4 flex-1 overflow-y-auto">
           {mostrate.map(p => {
             const c = p.categoria ? corsia(p.categoria) : null
             return (
               <li key={p.chiave}>
-                <button type="button" onClick={() => onScegli?.(p)}
+                <button type="button" onClick={() => scegli(p)}
                   className="w-full px-2 py-2.5 rounded-2xl flex items-center gap-3 text-left transition hover:bg-white/[.04] active:scale-[.99]">
                   <span className={`w-1 self-stretch rounded-full ${c ? c.dot : 'bg-transparent'}`} aria-hidden="true" />
                   <Volto foto={p.foto} nome={p.nome} />
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] font-bold text-white truncate">{p.nome}</span>
                     {p.sotto && <span className="block text-[13px] text-gray-400 truncate">{p.sotto}</span>}
+                    {/* Più allenamenti lo stesso giorno: tutti sulla stessa riga. */}
+                    {p.allenamenti && (
+                      <span className="mt-1 flex flex-wrap gap-1.5">
+                        {p.allenamenti.map(ch => (
+                          <span key={ch.id} className="inline-flex items-center gap-1.5 min-w-0 max-w-full h-6 pl-1.5 pr-2 rounded-lg bg-white/[.05] border border-white/[.07]">
+                            <i className={`w-1.5 h-1.5 rounded-full shrink-0 ${corsia(ch.categoria).dot}`} aria-hidden="true" />
+                            <span className="text-[12.5px] font-semibold text-gray-300 truncate">{ch.titolo}</span>
+                            {ch.completato && <Check size={13} className="text-green-400 shrink-0" aria-label="fatto" />}
+                          </span>
+                        ))}
+                      </span>
+                    )}
                   </span>
                   {p.pillola
                     ? <span className={`shrink-0 px-2.5 py-1 rounded-full border text-xs font-bold ${TONI_PILLOLA[p.pillola.tono] || TONI_PILLOLA.neutro}`}>{p.pillola.testo}</span>

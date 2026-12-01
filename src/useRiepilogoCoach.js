@@ -10,6 +10,7 @@ import { useLocation, useNavigationType } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { useCruscottoCoach } from './useCruscottoCoach'
+import { grigliaTeam, giorniSettimana } from './lib/calendarioTeam'
 import { corsia } from './lib/categorie'
 import { anteprimaSeduta } from './lib/anteprimaSeduta'
 import { rpeDichiarato, testoNota } from './lib/rpe'
@@ -117,14 +118,16 @@ export function useRiepilogoCoach({
     return {
       ...f,
       filtroIniziale: lista.filtroIndice ?? f.filtroIniziale,
+      // Al ritorno (POP) anche la ricerca scritta e lo scorrimento della lista.
+      ripreso: ripresa?.lista === lista ? (lista.dove ?? null) : null,
       onFiltro: (i) => { filtroScelto.current = i },
-      onScegli: (p) => {
+      onScegli: (p, dove = null) => {
         // Una lista che apre il foglio veloce resta dov'è: non si esce dalla Home.
         if (f.apreFoglio) return onScegli(p)
         // Col foglio aperto il body è `position: fixed` e window.scrollY vale 0:
         // la posizione vera sta nel suo `top` (useScorrimentoBloccato).
         const scrollY = posizionePagina()
-        listaDaRiprendere = { key, scrollY, lista: { ...lista, filtroIndice: filtroScelto.current ?? lista.filtroIndice } }
+        listaDaRiprendere = { key, scrollY, lista: { ...lista, filtroIndice: filtroScelto.current ?? lista.filtroIndice, dove } }
         onScegli(p)
       },
     }
@@ -157,6 +160,26 @@ export function useRiepilogoCoach({
             sotto: r.motivi.join(' · '), pillola: { testo: `Intensità ${r.intensita}`, tono: 'male' }, workoutId: r.workoutId, atletaId: r.id })),
           onScegli: seduta,
         }
+      // PROVA (01/12/2026): «Visualizza tutto» sotto la settimana in cima. Una riga per
+      // ATLETA, con tutti i suoi allenamenti di quel giorno; il tocco apre la scheda atleta.
+      case 'settimana': {
+        const persone = grigliaTeam(atleti || [], assegnazioni || [], giorniSettimana(parseISO(lista.data)))
+          .map(r => ({ r, chips: r.celle.find(c => c.data === lista.data)?.chips || [] }))
+          .filter(x => x.chips.length)
+          .map(({ r, chips }) => ({ chiave: r.id, nome: r.nome, foto: r.foto, categoria: chips[0].categoria,
+            categorie: chips.map(c => c.categoria), allenamenti: chips, atletaId: r.id }))
+        const titolo = format(parseISO(lista.data), 'EEEE d MMMM', { locale: it })
+        return {
+          titolo: titolo.charAt(0).toUpperCase() + titolo.slice(1),
+          persone,
+          filtri: [{ etichetta: 'Tutti', prova: null },
+            { etichetta: 'Fatto', prova: p => p.allenamenti.every(c => c.completato) },
+            { etichetta: 'Da fare', prova: p => p.allenamenti.some(c => !c.completato) },
+            ...CATEGORIE_RIEPILOGO.filter(c => persone.some(p => p.categorie.includes(c)))
+              .map(c => ({ etichetta: corsia(c).etichetta, prova: p => p.categorie.includes(c) }))],
+          onScegli: (p) => onApriAtleta({ id: p.atletaId }),
+        }
+      }
       case 'feedback': {
         const persone = feedback.map(f => ({ chiave: f.id, nome: f.nome, foto: f.foto, categoria: f.categoria,
           sotto: `${f.titolo} · ${f.quando}`, dato: f }))
@@ -216,7 +239,7 @@ export function useRiepilogoCoach({
       default: return null
     }
     }
-  }, [key, lista, conti, nomeIntero, feedback, fermi, scaduti, segnali, onApriAtleta, onApriFeedback, onApriScaduto, onApriSeduta, onCrea])
+  }, [key, lista, ripresa, atleti, assegnazioni, conti, nomeIntero, feedback, fermi, scaduti, segnali, onApriAtleta, onApriFeedback, onApriScaduto, onApriSeduta, onCrea])
 
   // La nota sopra il calendario conta come la card «Da programmare» (chi ha
   // almeno un giorno vuoto nei prossimi 3), non come la copertura della Home
@@ -274,5 +297,6 @@ export function useRiepilogoCoach({
     sedutaAperta, apriSeduta, chiudiSeduta: () => setSeduta(null), vaiAtletaDaSeduta, vaiAllenamentoDaSeduta,
     filaRipresa: ripresa?.seduta?.fila ?? null, corpoSedutaRipreso: ripresa?.seduta?.corpo ?? null,
     ricordaCalendario, posizioneCalendario: ripresa?.calendario ?? null,
-    ricordaFoglioCalendario, foglioCalendarioRipreso: ripresa?.foglioCalendario ?? null }
+    ricordaFoglioCalendario, foglioCalendarioRipreso: ripresa?.foglioCalendario ?? null,
+    giornoSettimanaRipreso: ripresa?.lista?.tipo === 'settimana' ? ripresa.lista.data : null }
 }

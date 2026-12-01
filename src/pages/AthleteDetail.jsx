@@ -26,6 +26,7 @@ import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { categoriaDi, corsia } from '../lib/categorie'
 import { coloreCategoria, conVelo } from '../lib/colori'
 import { separaCodice } from '../lib/codiceWorkout'
+import SettimanaInVista from '../components/SettimanaInVista'
 import { anteprimaSeduta } from '../lib/anteprimaSeduta'
 import { NumeriSeduta, SequenzaSeduta } from '../components/SedutaUI'
 import { gradimentoDi } from '../lib/gradimento'
@@ -864,6 +865,16 @@ export default function AthleteDetail() {
       )}
     </>
   )
+  // PROVA (01/12/2026): la settimana corrente sotto la foto.
+  const pSettimana = role !== 'athlete' && !isOwnProfile && (
+    <SettimanaInVista vuoto="Riposo" voci={(workouts || []).filter(w => w?.completed_date && w.workouts).map(w => ({
+      id: w.id, data: w.completed_date,
+      titolo: separaCodice(w.workouts.title || '').nome || 'Allenamento',
+      categoria: categoriaDi(w.workouts.sections),
+      stato: w.status === 'completed' ? 'Fatto' : null,
+      onTocca: () => navigate(`/workout/${w.workouts.id}?athlete_id=${id}`),
+    }))} />
+  )
   // L'obiettivo: la prima cosa sotto la foto, col numero più grande della pagina.
   const pObiettivo = nextEvent && (
     <CardObiettivo
@@ -1124,6 +1135,7 @@ export default function AthleteDetail() {
       ) : (
         <>
           {pIdentita}
+          {pSettimana}
           {pObiettivo}
           {pDati}
           {pOggi}

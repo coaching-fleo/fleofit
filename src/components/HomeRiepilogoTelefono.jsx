@@ -9,7 +9,9 @@
 // desktop dalla barra laterale.
 
 import { useRiepilogoCoach } from '../useRiepilogoCoach'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import SettimanaInVista from './SettimanaInVista'
+import { grigliaTeam, giorniSettimana } from '../lib/calendarioTeam'
 import FoglioListaCoach from './FoglioListaCoach'
 import FoglioCalendario from './FoglioCalendario'
 import FoglioSedutaOggi from './FoglioSedutaOggi'
@@ -23,6 +25,11 @@ export default function HomeRiepilogoTelefono(props) {
   const { caricamento, feedback = [], fermi = [], scaduti = [], onApriSeduta, onReport, onCalendario } = props
   const r = useRiepilogoCoach(props)
   const [calendarioIntero, setCalendarioIntero] = useState(() => !!r.foglioCalendarioRipreso)
+  // PROVA (01/12/2026): la settimana corrente in cima. Sotto i giorni solo «Visualizza
+  // tutto», che apre la lista del giorno nello stesso foglio dei feedback (una riga per atleta).
+  const vociSettimana = useMemo(() => grigliaTeam(props.atleti || [], props.assegnazioni || [], giorniSettimana(new Date()))
+    .flatMap(x => x.celle.flatMap(c => c.chips.map(ch => ({ id: ch.id, data: c.data, titolo: x.nome, categoria: ch.categoria })))),
+  [props.atleti, props.assegnazioni])
   const apriGara = (g) => { if (g.workoutId) onApriSeduta({ workoutId: g.workoutId, atletaId: g.atleti[0]?.id }) }
 
   if (caricamento) return (<>
@@ -33,6 +40,8 @@ export default function HomeRiepilogoTelefono(props) {
   </>)
 
   return (<>
+    <SettimanaInVista voci={vociSettimana} giornoIniziale={r.giornoSettimanaRipreso}
+      onVisualizza={(data) => r.apri({ tipo: 'settimana', data })} />
     <div className="flex flex-col gap-2.5">
       <CartaOggi compatto stati={r.stati} perCategoria={r.perCategoria} onApri={(filtro) => r.apri({ tipo: 'oggi', filtro })} />
       <AvvisoStannoMale righe={r.allarmi} onApri={() => r.apri({ tipo: 'allarmi' })}
