@@ -5,6 +5,7 @@
 // disegno normalizzato 0–1 (senza scala né posizione) e non include i primi e gli
 // ultimi ZONA_PRIVACY_M metri, dove di solito c'è casa.
 import type { Campione } from './dettagliGarmin.ts';
+import type { PassoProgramma } from './programmaCorsa.ts';
 
 export const ZONA_PRIVACY_M = 200;
 export const PUNTI_FORMA = 300;
@@ -49,9 +50,8 @@ export type DettagliCorsa = {
   giri: Giro[];
   serie: Serie | null;
   forma: Forma | null;
-  // Il programma confrontato con i giri (Task 3, programmaCorsa.ts, lo restringe
-  // a `PassoProgramma[]`). `compattaCorsa` non lo imposta mai.
-  programma?: unknown[];
+  // Il programma confrontato con i giri. `compattaCorsa` non lo imposta mai.
+  programma?: PassoProgramma[];
 };
 
 const passoDa = (v: number | null): number | null =>
