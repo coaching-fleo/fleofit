@@ -933,7 +933,11 @@ si deve poterlo mandare sulla stessa TV **senza ricaricare la TV, riinquadrare i
   apre il foglio del codice con l'errore.
 - Testi scritti dall'implementatore, da far leggere al committente: il sottotitolo e «Un'altra TV».
 - Test in `WorkoutDetailTV.test.jsx` («passare un altro workout alla TV già collegata»), visti fallire
-  togliendo il ramo. **Non provato su una TV vera né sul telefono vero.**
+  togliendo il ramo. ✅ **Provato dal committente sul telefono con una TV vera il 01/12/2026: funziona.**
+  ⚠️ La prima prova era fallita solo perché l'app sul telefono era una copia vecchia (`npm run ios` non
+  rifatto): pubblicare il sito non aggiorna l'app installata.
+- Limite noto: la TV ricordata vive in memoria, quindi una pagina ricaricata o l'app chiusa la dimenticano
+  e si torna a QR o codice.
 
 ## 9-tv-carosello. La TV nuova: locandina, carosello e pausa (26/11/2026)
 Richiesta del committente: sulla sua TV 4K la TV di prima veniva piccola, e voleva «la sensazione
