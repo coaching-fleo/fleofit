@@ -695,3 +695,121 @@ attività e invii), senza toccare schema né policy (`stato_garmin` ammette già
 - ⚠️ Rimasto aperto (minore): `scollega` di uno staff la cui riga `athletes` è nel cestino dà 403;
   i token restano finché non passa la cancellazione.
 - Test: `garmin.test.js`, `garminServer.test.js`, `staffServer.test.js`, `ImpostazioniGarmin.test.jsx`.
+
+## La corsa nel dettaglio (01/12/2026)
+> Spec: `docs/superpowers/specs/2026-12-01-corsa-garmin-dettagli-design.md`; piano:
+> `docs/superpowers/plans/2026-12-01-corsa-garmin-dettagli.md`. ✍️ **Codice scritto, in attesa
+> di policy, deploy e interruttore** (passi sotto). Schema **non toccato**: tutto sta in
+> `garmin_attivita.dati.dettagli` (jsonb), che atleta e suo coach già leggono. Interruttore
+> `funzioni_app.nome = 'corsa_garmin'`, **spento** (riga assente = spento).
+
+Il webhook riceve anche il Push `activityDetails` (i campioni nel tempo e i giri) e, **solo per le
+corse** (`RUNNING`, `TREADMILL_RUNNING`, `TRAIL_RUNNING`, `TRACK_RUNNING`), li riduce a un
+pacchetto piccolo: parziali al km, giri, tre serie per il grafico e la **forma** del percorso,
+**senza coordinate**. L'atleta lo vede nel recap («La tua corsa», «Km per km»), atleta e coach
+nella scheda workout e nella voce grigia del calendario («Vedi la corsa»), con «Programma e
+realtà» quando la corsa era stata mandata all'orologio.
+
+### Cosa c'è, dove
+| Cosa | Dove |
+|---|---|
+| Lettura del Push `activityDetails` (`leggiDettagli`, tipo `Campione`, `CORSA_GARMIN`) | `supabase/functions/_shared/dettagliGarmin.ts` |
+| I campioni ridotti a `{ versione: 1, parziali, giri, serie, forma }` (`compattaCorsa`, `ZONA_PRIVACY_M` = 200, `PUNTI_FORMA` = 300, `PUNTI_SERIE` = 200) | `supabase/functions/_shared/compattaCorsa.ts` |
+| Il programma mandato all'orologio, un passo per giro (`programmaDaGarmin`, `programmaPerGiri`) | `supabase/functions/_shared/programmaCorsa.ts` |
+| Riepilogo e dettagli si **uniscono** in `dati` (`unisciDati`) | `supabase/functions/_shared/unisciDati.ts`, usata da `salva` in `garmin-webhook/attivita.ts` e da `dettagli.ts` |
+| Il Push dei dettagli: riga, programma, salvataggio (`gestisciDettagli`) | `supabase/functions/garmin-webhook/dettagli.ts`, chiamata da `garmin-webhook/index.ts` **dopo** i riepiloghi |
+| Il riepilogo salva anche `activity_id`, `cadenza_media`, `cadenza_max`, `velocita_max_ms`, `passi` | `supabase/functions/_shared/attivitaGarmin.ts` |
+| Backfill `activityDetails` (al collegamento, 30 giorni; al recupero di `sincronizza`, 7 giorni) | `TipoBackfill` in `_shared/garminRegole.ts`, `TIPI_BACKFILL` e `azioneAtleta` in `garmin-auth/index.ts` |
+| Logica dell'app: `FUNZIONE_CORSA`, `dettagliCorsa`, `numeriCorsa`, `righeParziali`, `confrontoGiri`, `tracciaForma`, `serieDisegnabile` | `src/lib/corsaGarmin.js` |
+| Forma, grafico (passo/FC/quota, SVG a mano), parziali, giri | `src/components/corsa/` (`FormaPercorso`, `GraficoCorsa`, `TabellaParziali`, `TabellaGiri`) |
+| Il foglio «Vedi la corsa» (pigro) | `src/components/FoglioCorsaGarmin.jsx`; il bottone in `CardDaGarmin` e `FoglioAttivitaGarmin` (da `WorkoutDetail`, `Calendar`, `CalendarioAtleta`) |
+| Schede del recap `corsa` e `kmPerKm` | `costruisciRecap`/`recapMinimo` di `src/lib/recapAllenamento.js`, `RecapUI.jsx`, `apriRecap` in `WorkoutDetail` |
+| Ambiente di prova: dettagli INVENTATI di `ga-1` (corsa di ieri di Sara, con programma) e `ga-2` (libera, senza), riga `garmin_invii`, interruttore acceso | `src/demoSemi.js` + `src/demoCorsa.json` (generato da `src/lib/__tests__/demoCorsa.genera.js`, confrontato da `demoCorsa.test.js`) |
+| Policy: la voce «Attività» (IT) e «Garmin Connect data» (EN) | `public/privacy-policy.html` (versione 2026-12-01) |
+| Test | `dettagliGarmin.test.js`, `compattaCorsa.test.js`, `programmaCorsa.test.js`, `unisciDati.test.js`, `corsaGarmin.test.js`, `recapAllenamento.test.js`, `demoCorsa.test.js`, `CardDaGarmin.test.jsx`, `FoglioCorsaGarmin.test.jsx`, `RecapCorsa.test.jsx`, `WorkoutDetailGarmin.test.jsx`, `CalendarioGarmin.test.jsx`, `demoGarmin.test.jsx` |
+
+### Decisioni e costi
+- **Forma A** (decisa dal committente): solo la forma del giro, colorata per passo in cinque
+  fasce, nessuna mappa di strade. Si tolgono i primi e gli ultimi **200 m**, si proietta in
+  metri, si semplifica (≤ 300 punti) e si normalizza in 0–1: **latitudine e longitudine non
+  arrivano mai al database**. Tapis roulant o niente GPS: niente forma, le schermate la saltano.
+- **I campioni grezzi non si salvano mai.** Il pacchetto sta sotto i 25 000 caratteri per una
+  corsa di 2 ore (provato in `compattaCorsa.test.js`).
+- **Ordine d'arrivo**: se i dettagli arrivano prima del riepilogo, la riga nasce dal `summary` che
+  portano dentro, per lo stesso `gestisci` del riepilogo (una riga, un completamento, una
+  notifica). Il riepilogo che arriva dopo trova la riga e non riabbina.
+- **Programma e realtà** solo se: l'assegnazione abbinata ha una riga `garmin_invii` in stato
+  `inviato`, la `firma` coincide con quella del workout di **oggi** (cambiato dopo l'invio =
+  l'orologio ha eseguito un'altra cosa, niente confronto), e i giri sono **esattamente** quanti i
+  passi del programma espanso (ripetute comprese). Se no, solo i giri: meglio niente che un
+  abbinamento sbagliato. Tolleranza: ±5 s/km oltre i limiti del passo chiesto; zone, «Libero»,
+  «Gara», «All out» si mostrano senza giudizio. Il confronto non va nel recap (è una festa).
+- **Interruttore** `corsa_garmin` come Scarpe e Team (`useFunzione`). Spento = nessuna scheda nel
+  recap, nessun «Vedi la corsa»; **il server salva comunque** i dettagli (servono alla prova).
+- Il recap legge l'attività **quando si apre**: se i dettagli non sono ancora arrivati, le due
+  schede non ci sono (nessun «in arrivo»), e la corsa resta in «Vedi la corsa».
+- **Demo**: i dettagli stanno in un JSON statico perché `demoSemi.js` non deve importare da
+  `supabase/functions/` per la corsa (codice del server nel bundle). Il JSON non è scritto a mano:
+  lo produce `compattaCorsa` su campioni inventati, e il test lo rigenera e lo confronta
+  (`RIGENERA_DEMO_CORSA=1 npx vitest run src/lib/__tests__/demoCorsa.test.js` per riscriverlo).
+  Il JSON non finisce in `dist` (verificato il 01/12 cercando la `firma` nei chunk).
+
+### ⚠️ Limiti noti (dalle revisioni)
+- 🔴 **Corsa fra riepilogo e dettagli**: `salva` (attivita.ts) e `dettagli.ts` fanno
+  lettura → unione → scrittura di `dati`, non un `dati || nuovi` atomico: servirebbe una RPC,
+  cioè una migrazione (schema congelato). Due Push della stessa attività **nello stesso istante**
+  possono perdere l'uno l'altro. Rimedio, best-effort: il recupero di `sincronizza` (garmin-auth)
+  chiede anche il backfill `activityDetails` degli ultimi 7 giorni, che li rimette; se Garmin
+  rifiuta quel backfill (finestra, 409) i dettagli persi restano persi.
+- `dettagli.ts` non ricontrolla `athletes.deleted_at` quando la riga di `garmin_attivita` esiste
+  già: aggiorna i dettagli anche di un atleta nel cestino (la riga sparisce con la cancellazione
+  vera). Quando la riga non c'è passa da `gestisci`, che il controllo lo fa.
+- Il programma si confronta solo se il workout **non è stato cambiato dopo l'invio** (firma) e se
+  i giri sono **uguali** ai passi: un giro in più premuto a mano, o un passo saltato
+  sull'orologio, e il confronto non c'è.
+- La forma è disegnata da campioni ogni pochi secondi: su una pista o un anello ripetuto le
+  linee si sovrappongono (è il giro vero, non un errore).
+
+### ⚠️ DA VERIFICARE al primo Push vero
+- I **nomi dei campi** di `samples` e `laps` (`dettagliGarmin.ts`, presi dallo Swagger
+  `ClientActivityDetail`): `startTimeInSeconds`, `totalDistanceInMeters`, `speedMetersPerSecond`,
+  `heartRate`, `elevationInMeters`, `stepsPerMinute`, `latitudeInDegree`, `longitudeInDegree`,
+  `timerDurationInSeconds`.
+- Il **suffisso `-detail`** del `summaryId` dei dettagli: il `garmin_id` si ricava dal `summary`
+  interno o togliendo il suffisso. Se è diverso, due righe per la stessa corsa.
+- Il **limite del backfill `activityDetails`** (finestra massima, 409 per i doppioni).
+- **Quanto passa fra i due Push** (riepilogo e dettagli), dai log di `garmin-webhook`: se i
+  dettagli arrivano spesso minuti dopo, l'atleta che tocca subito la push vede il recap senza le
+  due schede, e si riparla di trattenere la push.
+- Il foglio `FoglioGarmin.jsx` dice ancora «Non le tracce GPS dei percorsi.»: dopo il sì alla
+  policy va allineata (testo pubblico nell'app, quindi serve lo stesso sì).
+
+### Pesi (build del 01/12/2026)
+| Chunk | Prima del piano (`da6d9e5`) | Dopo | Δ |
+|---|---|---|---|
+| `index` | 639,94 KB | 640,02 KB | +0,08 |
+| `WorkoutDetail` | 127,00 KB | 127,60 KB | +0,60 |
+| `RecapDati` (il chunk di `RecapUI`) | 25,27 KB | 26,99 KB | +1,72 |
+| `FoglioCorsaGarmin` (pigro, nuovo) | — | 6,33 KB | — |
+| `TabellaParziali` · `corsaGarmin` (pigri, nuovi, condivisi con il recap) | — | 5,14 · 3,03 KB | — |
+
+⚠️ `index` era **già sopra il limite di 620 KB prima di questo piano** (639,94 KB a `da6d9e5`, e
+lo stesso a `2ba5cb1`): non l'ha portato su questo lavoro, che aggiunge 0,08 KB. Va ritrovato
+chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a parte.
+
+### Passi del committente, in ordine
+1. Approvare il testo della policy (`public/privacy-policy.html`, voce «Attività» e la voce
+   inglese «Garmin Connect data», versione 2026-12-01) e pubblicarlo (`git push origin app:main`,
+   **solo su sua richiesta**). Va pubblicata **prima** del passo 4.
+2. `supabase functions deploy garmin-webhook --no-verify-jwt` e
+   `supabase functions deploy garmin-auth --no-verify-jwt`.
+3. `insert into funzioni_app (nome, stato) values ('corsa_garmin', 'admin') on conflict (nome) do nothing;`
+   (un dato, non una migrazione): accesa solo per gli admin.
+4. Portale Garmin, *Endpoint Configuration*: accendere **«ACTIVITY - Activity Details»** con lo
+   stesso indirizzo del webhook.
+5. Una corsa vera; poi
+   `select garmin_id, length(dati::text), dati->'dettagli'->'parziali' from garmin_attivita order by ricevuto_at desc limit 3;`
+   e i log di `garmin-webhook` (tempo fra riepilogo e dettagli, «dettagli di corsa N salvati»).
+6. `update funzioni_app set stato = 'tutti' where nome = 'corsa_garmin';`
+7. Valutare l'etichetta privacy di App Store Connect (con le coordinate non salvate,
+   probabilmente «Posizione» non serve) e la dichiarazione al programma sviluppatori Garmin.

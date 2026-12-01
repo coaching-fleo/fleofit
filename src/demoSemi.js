@@ -26,13 +26,19 @@ import {
 
 // Le schede (caratteristiche) e le foto locali dei modelli: servono solo alla demo.
 import schedeScarpe from '../tools/scarpe/schede.json'
+// Le due corse di Sara viste dall'orologio («Vedi la corsa», recap): parziali, giri,
+// serie, forma e programma. JSON statico, mai scritto a mano: lo produce `compattaCorsa`
+// su campioni INVENTATI (src/lib/__tests__/demoCorsa.genera.js), e demoCorsa.test.js
+// controlla che coincida. ⚠️ Niente import da supabase/functions qui per la corsa:
+// porterebbe codice del server nel bundle.
+import demoCorsa from './demoCorsa.json'
 // Le foto stanno in tools/scarpe/foto e la demo gira solo sul server di sviluppo (`npm run demo`),
 // che serve i file della radice così come sono: l'URL è scritto a mano. ⚠️ Niente
 // `import.meta.glob`/`new URL` verso le PNG: Vite le copierebbe in dist/assets anche nella
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 28   // 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 29   // 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -639,26 +645,53 @@ const scarpe_uso = (aws) => {
 // `demo:atleta` di default. Una abbinata da sola alla corsa di ieri (card «Da
 // Garmin» nella scheda) e una libera in un sabato senza allenamento (voce grigia
 // nel calendario, con «Abbina a…»). Nessun dato vero.
+// Dal 01/12/2026 hanno anche `dati.dettagli` («La corsa nel dettaglio»): durata,
+// distanza e medie vengono dagli stessi campioni inventati dei dettagli
+// (src/demoCorsa.json), così i numeri della card e del foglio tornano fra loro.
+// La corsa di ieri era stata mandata all'orologio (`garmin_invii`), quindi porta
+// il programma giro per giro: «Programma e realtà».
 // ⚠️ Il sabato è il primo, andando indietro, senza niente di Sara in calendario:
 // il sabato della settimana scorsa, di martedì, è il giorno della gara di Torino
 // (`giorno(-3)`), e la voce «libera» finiva accanto a un evento.
 const sabatoLibero = (aws) => [nellaSettimana(-1, 5), nellaSettimana(-2, 5)]
   .find(g => !aws.some(a => a.athlete_id === 'at-sara' && a.completed_date === g))
 
+const datiCorsa = (c, extra) => ({
+  dispositivo: 'Forerunner 265', fc_media: c.fc_media, fc_max: c.fc_max, velocita_media_ms: c.velocita_media_ms,
+  cadenza_media: c.cadenza_media, dislivello_m: c.dislivello_m, ...extra, manuale: false, dettagli: c.dettagli,
+})
+
+const corsaDiIeriDi = (aws) =>
+  aws.find(a => a.athlete_id === 'at-sara' && a.workout_id === 'w-corsa' && a.completed_date === giorno(-1))
+
 const garmin_attivita = (aws) => {
-  const corsaDiIeri = aws.find(a => a.athlete_id === 'at-sara' && a.workout_id === 'w-corsa' && a.completed_date === giorno(-1))
+  const corsaDiIeri = corsaDiIeriDi(aws)
   const sabato = sabatoLibero(aws)
   const base = { athlete_id: 'at-sara', creato_at: new Date().toISOString() }
+  const { ripetute, libera } = demoCorsa
   return [
     { ...base, id: 'ga-1', garmin_id: 'demo-1', giorno: giorno(-1), inizio: `${giorno(-1)}T07:10:00Z`,
-      tipo: 'RUNNING', durata_s: 2700, distanza_m: 8400,
-      dati: { dispositivo: 'Forerunner 265', fc_media: 158, fc_max: 176, velocita_media_ms: 3.11, dislivello_m: 42, calorie: 590, manuale: false },
+      tipo: 'RUNNING', durata_s: ripetute.durata_s, distanza_m: ripetute.distanza_m,
+      dati: datiCorsa(ripetute, { calorie: 590 }),
       athlete_workout_id: corsaDiIeri?.id ?? null, abbinamento: 'auto' },
     { ...base, id: 'ga-2', garmin_id: 'demo-2', giorno: sabato, inizio: `${sabato}T08:30:00Z`,
-      tipo: 'RUNNING', durata_s: 1800, distanza_m: 5000,
-      dati: { dispositivo: 'Forerunner 265', fc_media: 142, fc_max: 158, velocita_media_ms: 2.78, calorie: 380, manuale: false },
+      tipo: 'RUNNING', durata_s: libera.durata_s, distanza_m: libera.distanza_m,
+      dati: datiCorsa(libera, { calorie: 380 }),
       athlete_workout_id: null, abbinamento: null },
   ]
+}
+
+// La corsa di ieri mandata all'orologio (Fase 3): la riga «Sull'orologio» della
+// scheda e il programma dei dettagli. La firma è quella del workout «Ripetute
+// 6×800» com'è andato a Garmin (calcolata dal generatore di demoCorsa.json).
+const garmin_invii = (aws) => {
+  const corsaDiIeri = corsaDiIeriDi(aws)
+  if (!corsaDiIeri) return []
+  return [{
+    athlete_workout_id: corsaDiIeri.id, athlete_id: 'at-sara', garmin_workout_id: 'demo-w-1',
+    garmin_schedule_id: 'demo-s-1', data: giorno(-1), stato: 'inviato', errore: null,
+    firma: demoCorsa.ripetute.firma, aggiornato_at: fa(2),
+  }]
 }
 
 // «Recupero» (Fase 2, 29/10/2026): 35 giorni INVENTATI per Sara, normali, poi le
@@ -698,6 +731,7 @@ export function semi() {
     come_stai: come_stai(),
     garmin_attivita: garmin_attivita(aws),
     garmin_giornate: garmin_giornate(),
+    garmin_invii: garmin_invii(aws),
     messaggi_coach: messaggi_coach(),
     modelli_blocco: modelli_blocco(),
     gruppi_atleti: gruppi_atleti(),
@@ -710,9 +744,10 @@ export function semi() {
     scarpe_catalogo: scarpe_catalogo(),
     scarpe_atleta: scarpe_atleta(),
     scarpe_uso: scarpe_uso(aws),
-    // Nella demo le Scarpe sono accese: l'interruttore vero (funzioni_app) parte spento.
-    // Con VITE_DEMO_SPENTE=1 (gli screenshot dell'App Store) restano spente come nell'app inviata.
-    funzioni_app: ['scarpe', 'team'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+    // Nella demo Scarpe, Team e la corsa nel dettaglio di Garmin sono accesi: l'interruttore
+    // vero (funzioni_app) parte spento. Con VITE_DEMO_SPENTE=1 (gli screenshot dell'App Store)
+    // restano spenti come nell'app inviata.
+    funzioni_app: ['scarpe', 'team', 'corsa_garmin'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
     team: team(),
     team_membri: team_membri(),
     team_sfide: team_sfide(),

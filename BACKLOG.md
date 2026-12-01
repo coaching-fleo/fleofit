@@ -151,7 +151,17 @@ provate dal committente con l'atleta di prova: `docs/memoria/garmin.md`.
 3. ⏸️ **Hyrox e Gym all'orologio: IN PAUSA** (decisione del committente, 29/10/2026). Hyrox non
    esiste come categoria su Garmin: va pensato bene come tradurre EMOM, AMRAP, For Time a time
    cap, ON/OFF e le serie Gym nei passi di Garmin. Si riprende con brainstorming → spec → piano.
-4. Piccole: un'attività cancellata su Connect resta da noi (il webhook non gestisce le
+4. 🏃 **La corsa nel dettaglio (01/12/2026)** — codice scritto, spento (`funzioni_app.corsa_garmin`
+   assente). Perché conta: l'atleta rivede la corsa km per km nel recap e il coach vede se le
+   ripetute sono state fatte al passo chiesto. Passi del committente, in ordine
+   (`docs/memoria/garmin.md`, «La corsa nel dettaglio»): (1) **sì al testo della policy** e
+   pubblicarla con `app:main` (solo su sua richiesta) **prima** del portale; (2) deploy di
+   `garmin-webhook` e `garmin-auth` (`--no-verify-jwt`); (3) riga `corsa_garmin` in `funzioni_app`
+   a `admin`; (4) portale Garmin: «ACTIVITY - Activity Details» sullo stesso indirizzo del webhook;
+   (5) una corsa vera, controllo della riga e dei log; (6) `corsa_garmin` a `tutti`; (7) etichetta
+   privacy di App Store Connect e dichiarazione Garmin. Con il sì alla policy va allineata anche
+   la frase «Non le tracce GPS dei percorsi.» di `FoglioGarmin.jsx`.
+5. Piccole: un'attività cancellata su Connect resta da noi (il webhook non gestisce le
    cancellazioni); la push «Registrato da Garmin» non è arrivata sull'app di Xcode (da capire se
    arrivano le altre); «punteggio» del sonno da aggiungere alla policy (testo pubblico: serve un sì).
 

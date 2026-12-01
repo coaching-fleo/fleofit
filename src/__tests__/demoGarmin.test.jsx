@@ -5,6 +5,9 @@ import { CardSmaltire } from '../components/CruscottoCoachUI'
 import { cosaGuardare } from '../lib/cosaGuardare'
 import { segnaliRecupero, serieRecupero, segnaliTeam } from '../lib/recuperoGarmin'
 import { righeDaGarmin, vociLibere } from '../lib/attivitaGarmin'
+import { FUNZIONE_CORSA, dettagliCorsa, confrontoGiri } from '../lib/corsaGarmin'
+import { costruisciRecap } from '../lib/recapAllenamento'
+import FoglioCorsaGarmin from '../components/FoglioCorsaGarmin'
 
 // Le attività Garmin della demo (INVENTATE) servono a vedere, in
 // `npm run demo:atleta`, la card «Da Garmin» e la voce grigia del calendario.
@@ -57,6 +60,55 @@ describe('le giornate Garmin della demo', () => {
       const { unmount } = render(<CardSmaltire voci={voci} compatto={compatto} onApri={() => {}} />)
       expect(screen.getAllByText('Recupero')).toHaveLength(3)
       unmount()
+    }
+  })
+})
+
+// «La corsa nel dettaglio» (01/12/2026): i dettagli INVENTATI delle due corse di
+// Sara stanno in src/demoCorsa.json (prodotti da `compattaCorsa`, vedi
+// src/lib/__tests__/demoCorsa.test.js). In `npm run demo:atleta` si vedono
+// «Vedi la corsa», le schede del recap e «Programma e realtà».
+describe('la corsa nel dettaglio della demo', () => {
+  const db = semi()
+  const corsaDiIeri = db.garmin_attivita.find(a => a.id === 'ga-1')
+  const libera = db.garmin_attivita.find(a => a.id === 'ga-2')
+
+  it("l'interruttore «corsa_garmin» è acceso nella demo", () => {
+    expect(db.funzioni_app).toContainEqual(expect.objectContaining({ nome: FUNZIONE_CORSA, stato: 'tutti' }))
+  })
+
+  it('la corsa di ieri ha i dettagli, il programma giro per giro e le schede del recap', () => {
+    const d = dettagliCorsa(corsaDiIeri)
+    expect(d).not.toBeNull()
+    expect(d.programma).toHaveLength(d.giri.length)
+    const confronto = confrontoGiri(d)
+    expect(confronto.map(r => r.tipo)).toContain('Recupero')
+    expect(confronto.filter(r => r.tipo === 'Corsa').every(r => r.esito === 'dentro')).toBe(true)
+    const aw = db.athlete_workouts.find(a => a.id === corsaDiIeri.athlete_workout_id)
+    const recap = costruisciRecap({ aw: { ...aw, workouts: db.workouts.find(w => w.id === aw.workout_id), corsaGarmin: { attivita: corsaDiIeri } } })
+    expect(recap.slide.map(s => s.tipo)).toEqual(expect.arrayContaining(['corsa', 'kmPerKm']))
+  })
+
+  it("l'invio all'orologio della corsa di ieri c'è, ed è «inviato»", () => {
+    expect(db.garmin_invii).toContainEqual(expect.objectContaining({
+      athlete_workout_id: corsaDiIeri.athlete_workout_id, athlete_id: 'at-sara', stato: 'inviato',
+    }))
+  })
+
+  it('«Vedi la corsa» mostra il programma per la corsa di ieri, i soli giri per quella libera', () => {
+    const { unmount } = render(<FoglioCorsaGarmin attivita={corsaDiIeri} onChiudi={() => {}} />)
+    expect(screen.getByRole('region', { name: 'Programma e realtà' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Parziali al km' })).toBeTruthy()
+    unmount()
+    expect(dettagliCorsa(libera)?.programma).toBeUndefined()
+    render(<FoglioCorsaGarmin attivita={libera} onChiudi={() => {}} />)
+    expect(screen.queryByRole('region', { name: 'Programma e realtà' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Giri' })).toBeTruthy()
+  })
+
+  it('nessuna coordinata nei dettagli', () => {
+    for (const a of [corsaDiIeri, libera]) {
+      expect(JSON.stringify(a.dati.dettagli)).not.toMatch(/"(lat|lon|latitude|longitude)/i)
     }
   })
 })
