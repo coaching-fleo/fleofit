@@ -80,6 +80,10 @@ import RigaOrologio from '../components/RigaOrologio'
 // Pigra: la card serve solo dove c'è un'attività dell'orologio, e il chunk
 // della scheda deve restare leggero (CLAUDE.md §2).
 const CardDaGarmin = lazy(() => import('../components/CardDaGarmin'))
+// «Vedi la corsa»: grafici e tabelle solo per chi lo apre.
+const FoglioCorsaGarmin = lazy(() => import('../components/FoglioCorsaGarmin'))
+import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
+import { useFunzione } from '../useFunzione'
 import { annullaAbbinamento, minutiVeri, fonteGarmin } from '../lib/attivitaGarmin'
 import { RigaAvviso, AvvisoEsteso, PrevisioneNonDisponibile } from '../components/PrevisioneUI'
 import { sottotitoloBlocco, specificheEsercizio } from '../lib/rigaBlocco'
@@ -350,6 +354,11 @@ export default function WorkoutDetail() {
   const [garmin, setGarmin] = useState({ awId: null, attivita: null })
   const attivitaGarmin = garmin.awId === athleteWorkoutId ? garmin.attivita : null
   const [annullaGarminInCorso, setAnnullaGarminInCorso] = useState(false)
+  // «Vedi la corsa» (src/lib/corsaGarmin.js): solo con l'interruttore acceso
+  // (`null` finché non si sa = spento) e una corsa con i dettagli.
+  const corsaAccesa = useFunzione(FUNZIONE_CORSA)
+  const [corsaAperta, setCorsaAperta] = useState(false)
+  const conDettagliCorsa = corsaAccesa === true && !!dettagliCorsa(attivitaGarmin)
   const rpeDaLinkFatto = useRef(false)
   // Il foglio RPE aperto dalla push di Garmin: chiuso con «Annulla», si va lo stesso al recap.
   const rpeDaLink = useRef(false)
@@ -2247,7 +2256,14 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         <Suspense fallback={null}>
           {/* Un allenamento libero nato da Garmin (`daGarmin`, garmin-webhook) È l'attività:
               «Non era questo» lo lascerebbe vuoto e da fare. Si cancella come ogni libero. */}
-          <CardDaGarmin attivita={attivitaGarmin} onNonEraQuesto={s.daGarmin === true ? undefined : chiediAnnullaGarmin} inCorso={annullaGarminInCorso} />
+          <CardDaGarmin attivita={attivitaGarmin} onNonEraQuesto={s.daGarmin === true ? undefined : chiediAnnullaGarmin} inCorso={annullaGarminInCorso}
+            onVediCorsa={conDettagliCorsa ? () => setCorsaAperta(true) : undefined} />
+          {/* Un Suspense suo: mentre il foglio arriva, la card non deve sparire. */}
+          {corsaAperta && conDettagliCorsa && (
+            <Suspense fallback={null}>
+              <FoglioCorsaGarmin attivita={attivitaGarmin} onChiudi={() => setCorsaAperta(false)} />
+            </Suspense>
+          )}
         </Suspense>
       )}
       {/* NOTA VOCALE */}

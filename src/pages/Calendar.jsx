@@ -15,6 +15,8 @@ import { categoriaDi } from '../lib/categorie'
 import { metaWorkout } from '../lib/rigaArchivio'
 import { rpeDichiarato } from '../lib/rpe'
 import { leggiAttivitaPeriodo, vociLibere, candidatiAbbina, abbinaA } from '../lib/attivitaGarmin'
+import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
+import { useFunzione } from '../useFunzione'
 import {
   griglia, indicizzaPerGiorno, chiaveGiorno, segnoGiorno, riepilogoMese,
   riepilogoGiorno, etichettaSessione, etichettaGiorno, etichettaMese,
@@ -30,6 +32,8 @@ import { useSchermoLargo, eDesktop } from '../useDesktop'
 // Pigro: il foglio serve solo a chi tocca una voce Garmin, e porta con sé
 // le righe e il foglio a scomparsa (~4 KB) che il calendario non usa.
 const FoglioAttivitaGarmin = lazy(() => import('../components/FoglioAttivitaGarmin'))
+// «Vedi la corsa»: grafici e tabelle solo per chi lo apre (CLAUDE.md §2).
+const FoglioCorsaGarmin = lazy(() => import('../components/FoglioCorsaGarmin'))
 
 // La settimana del team sul desktop (src/useDesktop.js): pigra, il telefono
 // non la scarica mai.
@@ -58,6 +62,8 @@ export default function Calendar() {
   // (spec Garmin §3), e quella aperta nel foglio «Abbina a…».
   const [libere, setLibere] = useState([])
   const [attivitaAperta, setAttivitaAperta] = useState(null)
+  const [corsaAperta, setCorsaAperta] = useState(null)
+  const corsaAccesa = useFunzione(FUNZIONE_CORSA)
   useRicorda('calendario', user?.id, ripresa, {
     mese: currentMonth.getTime(), giorno: selectedDay.getTime(), workouts, caricato: !loading,
   })
@@ -304,7 +310,16 @@ export default function Calendar() {
           attivita={attivitaAperta}
           candidati={candidatiAbbina(workouts, String(attivitaAperta.giorno).slice(0, 10), libere)}
           onAbbina={abbina}
-          onChiudi={() => setAttivitaAperta(null)} />
+          onChiudi={() => setAttivitaAperta(null)}
+          // Il foglio della corsa prende il posto di questo: uno solo aperto.
+          onVediCorsa={corsaAccesa && dettagliCorsa(attivitaAperta)
+            ? () => { setCorsaAperta(attivitaAperta); setAttivitaAperta(null) }
+            : undefined} />
+        </Suspense>
+      )}
+      {corsaAperta && (
+        <Suspense fallback={null}>
+          <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)} />
         </Suspense>
       )}
 

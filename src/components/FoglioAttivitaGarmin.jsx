@@ -18,10 +18,14 @@ import { dataBreve } from '../lib/spostaAllenamento'
  * no si resta qui, con la lista ancora in mano, per riprovare (l'errore lo
  * mostra la pagina con il CustomAlert).
  *
+ * «Vedi la corsa» solo se la pagina passa `onVediCorsa` (interruttore
+ * `corsa_garmin` acceso e corsa con i dettagli): la pagina chiude questo foglio
+ * e apre `FoglioCorsaGarmin` al suo posto, così ce n'è sempre uno solo aperto.
+ *
  * ⚠️ Il tasto indietro di Android la chiude perché ha la X «Chiudi»
  * (src/lib/indietroAndroid.js).
  */
-export default function FoglioAttivitaGarmin({ attivita, candidati = [], onAbbina, onChiudi }) {
+export default function FoglioAttivitaGarmin({ attivita, candidati = [], onAbbina, onChiudi, onVediCorsa }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   const [inCorso, setInCorso] = useState(null)
   const titolo = nomeTipoAttivita(attivita?.tipo)
@@ -64,6 +68,14 @@ export default function FoglioAttivitaGarmin({ attivita, candidati = [], onAbbin
         <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-4 pb-2">
           <div className="rounded-2xl bg-white/[.05] border border-white/[.08] p-3.5">
             <RigheGarmin attivita={attivita} />
+            {onVediCorsa && (
+              <div className="flex justify-start pt-3">
+                <button type="button" onClick={onVediCorsa}
+                  className="px-3 py-1.5 rounded-full text-[12px] font-bold text-running bg-running/10 border border-running/30">
+                  Vedi la corsa
+                </button>
+              </div>
+            )}
           </div>
 
           <section aria-label="Abbina a…" className="flex flex-col gap-2">

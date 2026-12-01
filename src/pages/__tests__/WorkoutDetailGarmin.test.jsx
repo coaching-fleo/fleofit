@@ -230,3 +230,47 @@ describe('il recap con l\'attività di Garmin', () => {
     await waitFor(() => expect(within(recap).getByText('42')).toBeInTheDocument())
   })
 })
+
+// Nei test gli interruttori sono accesi (src/test/setup.js); spento con
+// `globalThis.funzioniSpente`.
+describe('«Vedi la corsa» (interruttore corsa_garmin)', () => {
+  // Una corsa INVENTATA con i dettagli salvati da garmin-webhook (versione 1).
+  const CORSA = {
+    ...ATTIVITA, tipo: 'RUNNING', distanza_m: 3000, durata_s: 900,
+    dati: { ...ATTIVITA.dati, velocita_media_ms: 3.33, dettagli: {
+      versione: 1,
+      parziali: [1, 2, 3].map(km => ({ km, tempo_s: 300, passo_s: 300, fc: 150 })),
+      serie: { km: [0, 1, 2, 3], passo_s: [300, 300, 300, 300], fc: [140, 150, 155, 160], alt: [10, 12, 11, 10] },
+      giri: [], forma: null, programma: null,
+    } },
+  }
+
+  it('spento: nessun bottone, anche con i dettagli', async () => {
+    ctrl.stato.garmin = [CORSA]
+    globalThis.funzioniSpente = ['corsa_garmin']
+    apri()
+    await attendi()
+    expect(await screen.findByText('Garmin Forerunner 265')).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByRole('button', { name: 'Vedi la corsa' })).not.toBeInTheDocument()
+  })
+
+  it('acceso: il bottone apre il foglio con i parziali', async () => {
+    ctrl.stato.garmin = [CORSA]
+    const utente = userEvent.setup()
+    apri()
+    await attendi()
+    await utente.click(await screen.findByRole('button', { name: 'Vedi la corsa' }))
+    expect(await screen.findByRole('table', { name: 'Parziali' })).toBeInTheDocument()
+    await utente.click(screen.getAllByRole('button', { name: 'Chiudi' }).at(-1))
+    await waitFor(() => expect(screen.queryByRole('table', { name: 'Parziali' })).not.toBeInTheDocument())
+  })
+
+  it('acceso ma senza dettagli (Hyrox): nessun bottone', async () => {
+    apri()
+    await attendi()
+    expect(await screen.findByText('Garmin Forerunner 265')).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByRole('button', { name: 'Vedi la corsa' })).not.toBeInTheDocument()
+  })
+})

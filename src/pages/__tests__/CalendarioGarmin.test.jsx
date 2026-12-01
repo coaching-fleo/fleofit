@@ -52,3 +52,28 @@ it('il coach non vede voci Garmin, e non le legge', async () => {
   expect(screen.queryByRole('button', { name: /Garmin ·/ })).not.toBeInTheDocument()
   expect(finto.chiamateA('garmin_attivita')).toHaveLength(0)
 })
+
+it('una corsa con i dettagli: «Vedi la corsa» prende il posto del foglio', async () => {
+  dati.attivita = [{ ...dati.attivita[0], distanza_m: 3000, dati: { dettagli: {
+    versione: 1, parziali: [1, 2, 3].map(km => ({ km, tempo_s: 300, passo_s: 300, fc: 150 })),
+    serie: null, giri: [], forma: null, programma: null,
+  } } }]
+  montaPagina(<Calendar />, { role: 'athlete' })
+  const utente = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42′/ }))
+  const foglio = await screen.findByRole('dialog', { name: 'Garmin · Corsa' })
+  await utente.click(within(foglio).getByRole('button', { name: 'Vedi la corsa' }))
+  expect(await screen.findByRole('table', { name: 'Parziali' })).toBeInTheDocument()
+  // Uno solo aperto: il foglio «Abbina a…» se n'è andato.
+  expect(screen.queryByRole('region', { name: 'Abbina a…' })).not.toBeInTheDocument()
+})
+
+it('con l\'interruttore spento la voce grigia non ha «Vedi la corsa»', async () => {
+  globalThis.funzioniSpente = ['corsa_garmin']
+  dati.attivita = [{ ...dati.attivita[0], dati: { dettagli: { versione: 1, parziali: [] } } }]
+  montaPagina(<Calendar />, { role: 'athlete' })
+  const utente = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42′/ }))
+  await screen.findByRole('dialog', { name: 'Garmin · Corsa' })
+  expect(screen.queryByRole('button', { name: 'Vedi la corsa' })).not.toBeInTheDocument()
+})

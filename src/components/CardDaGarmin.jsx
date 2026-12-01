@@ -12,7 +12,10 @@ const GRIGIO = '#9ca3af'
 // fonte accanto al titolo della vista, non in una riga piccola in fondo.
 // La lettura e la scrittura stanno in WorkoutDetail: il recap ha bisogno della
 // stessa attività per la durata vera.
-export default function CardDaGarmin({ attivita, onNonEraQuesto, inCorso = false }) {
+// «Vedi la corsa» c'è solo se la pagina passa `onVediCorsa`: lo fa quando
+// l'interruttore `corsa_garmin` è acceso e la corsa ha i dettagli
+// (src/lib/corsaGarmin.js); il foglio lo apre la pagina, pigro.
+export default function CardDaGarmin({ attivita, onNonEraQuesto, inCorso = false, onVediCorsa }) {
   return (
     <CardNota etichetta={fonteGarmin(attivita)} icona={Watch} colore={GRIGIO}>
       {suTapisRoulant(attivita) && (
@@ -21,12 +24,20 @@ export default function CardDaGarmin({ attivita, onNonEraQuesto, inCorso = false
         </span>
       )}
       <RigheGarmin attivita={attivita} />
-      {onNonEraQuesto && (
-        <div className="flex justify-end">
-          <button type="button" onClick={onNonEraQuesto} disabled={inCorso}
-            className="shrink-0 text-[12px] font-bold text-gray-300 disabled:opacity-50">
-            Non era questo allenamento
-          </button>
+      {(onNonEraQuesto || onVediCorsa) && (
+        <div className="flex items-center justify-between gap-3">
+          {onVediCorsa ? (
+            <button type="button" onClick={onVediCorsa}
+              className="shrink-0 px-3 py-1.5 rounded-full text-[12px] font-bold text-running bg-running/10 border border-running/30">
+              Vedi la corsa
+            </button>
+          ) : <span />}
+          {onNonEraQuesto && (
+            <button type="button" onClick={onNonEraQuesto} disabled={inCorso}
+              className="shrink-0 text-[12px] font-bold text-gray-300 disabled:opacity-50">
+              Non era questo allenamento
+            </button>
+          )}
         </div>
       )}
     </CardNota>

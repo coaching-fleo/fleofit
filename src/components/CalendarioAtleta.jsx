@@ -14,12 +14,16 @@ import {
   IntestazioneGiorno, RigaSessione, AggiungiGiorno, VuotoGiorno, RigaGarmin,
 } from './CalendarioUI'
 import { vociLibere, candidatiAbbina } from '../lib/attivitaGarmin'
+import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
+import { useFunzione } from '../useFunzione'
 import { CalendarDays } from 'lucide-react'
 import { RigaApribile } from './SchedaAtletaUI'
 
 // Pigro: il foglio serve solo a chi tocca una voce Garmin, e porta con sé
 // le righe e il foglio a scomparsa (~4 KB) che il calendario non usa.
 const FoglioAttivitaGarmin = lazy(() => import('./FoglioAttivitaGarmin'))
+// «Vedi la corsa»: grafici e tabelle solo per chi lo apre (CLAUDE.md §2).
+const FoglioCorsaGarmin = lazy(() => import('./FoglioCorsaGarmin'))
 
 /**
  * Il calendario di UN atleta, nella sua scheda (27/10/2026).
@@ -59,6 +63,8 @@ export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAs
   const [giornoScelto, setGiornoScelto] = useState(() => new Date())
   const [libere, setLibere] = useState([])
   const [attivitaAperta, setAttivitaAperta] = useState(null)
+  const [corsaAperta, setCorsaAperta] = useState(null)
+  const corsaAccesa = useFunzione(FUNZIONE_CORSA)
   const [rilettura, setRilettura] = useState(0)
 
   // Si segue `giornoDaMostrare` durante il render, non in un effetto: è lo
@@ -178,7 +184,16 @@ export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAs
           // Dallo storico intero: a cavallo del mese il giorno vicino c'è.
           candidati={candidatiAbbina(tutti, String(attivitaAperta.giorno).slice(0, 10), libere)}
           onAbbina={abbina}
-          onChiudi={() => setAttivitaAperta(null)} />
+          onChiudi={() => setAttivitaAperta(null)}
+          // Il foglio della corsa prende il posto di questo: uno solo aperto.
+          onVediCorsa={corsaAccesa && dettagliCorsa(attivitaAperta)
+            ? () => { setCorsaAperta(attivitaAperta); setAttivitaAperta(null) }
+            : undefined} />
+        </Suspense>
+      )}
+      {corsaAperta && (
+        <Suspense fallback={null}>
+          <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)} />
         </Suspense>
       )}
     </section>
