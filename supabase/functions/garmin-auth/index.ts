@@ -85,8 +85,8 @@ async function togliRegistrazioneVecchia(admin: any, athleteId: string, nuovoUse
  */
 const GIORNI_RECUPERO = 7;
 
-/** I tipi chiesti al collegamento: attività, e il recupero (giornata, sonno, HRV) per avere il riferimento di 14 giorni dal primo giorno. */
-const TIPI_BACKFILL: TipoBackfill[] = ['activities', 'dailies', 'sleeps', 'hrv'];
+/** I tipi chiesti al collegamento: attività (riepiloghi e dettagli delle corse), e il recupero (giornata, sonno, HRV) per avere il riferimento di 14 giorni dal primo giorno. */
+const TIPI_BACKFILL: TipoBackfill[] = ['activities', 'activityDetails', 'dailies', 'sleeps', 'hrv'];
 
 /** Dopo il collegamento si chiedono a Garmin gli ultimi 30 giorni; un errore non rompe il collegamento, né ferma gli altri tipi. */
 async function chiediBackfill(access: string, athleteId: string): Promise<void> {
@@ -328,6 +328,14 @@ async function azioneAtleta(req: Request): Promise<Response> {
         console.warn(`garmin-auth: recupero attività non chiesto per ${utente.id}${status ? ` (HTTP ${status})` : ''}`);
         return risposta({ ok: true, collegato: true, nuovi, garmin: false });
       }
+    }
+    // Anche i dettagli delle corse: rimettono quelli persi (la corsa nota di
+    // `salva` in garmin-webhook/attivita.ts). Un errore qui si logga e basta.
+    try {
+      await chiediBackfillGarmin(access, 'activityDetails', aSec - GIORNI_RECUPERO * 86400, aSec);
+    } catch (e) {
+      const status = (e as { status?: number }).status;
+      if (status !== 409) console.warn(`garmin-auth: recupero dettagli non chiesto per ${utente.id}${status ? ` (HTTP ${status})` : ''}`);
     }
     console.log(`garmin-auth: recupero di ${GIORNI_RECUPERO} giorni chiesto per ${utente.id}`);
     return risposta({ ok: true, collegato: true, nuovi });

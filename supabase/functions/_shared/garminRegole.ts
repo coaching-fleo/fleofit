@@ -220,8 +220,8 @@ export function ammessoAllaProva(atletaId: string, elenco: string | undefined): 
   return !!atletaId && ammessi.includes(atletaId);
 }
 
-/** I tipi di riepilogo che si possono chiedere in backfill. `bodyComps` NON c'è, di proposito (mai peso né composizione). */
-export type TipoBackfill = 'activities' | 'dailies' | 'sleeps' | 'hrv';
+/** I tipi di riepilogo che si possono chiedere in backfill. `bodyComps` NON c'è, di proposito (mai peso né composizione). `activityDetails`: i campioni delle corse (dettagli.ts del webhook). */
+export type TipoBackfill = 'activities' | 'activityDetails' | 'dailies' | 'sleeps' | 'hrv';
 
 /** L'indirizzo del backfill di un tipo, per un intervallo in secondi epoch UTC. */
 export function urlBackfill(tipo: TipoBackfill, daSec: number, aSec: number): string {

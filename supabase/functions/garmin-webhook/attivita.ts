@@ -9,6 +9,7 @@
 import type { AttivitaGarmin } from "../_shared/attivitaGarmin.ts"
 import { scegliAbbinamento, diventaLibero, titoloLibero, minutiMinimi, GIORNI_MASSIMI, type Candidato } from "../_shared/abbinaGarmin.ts"
 import { scollegaAtleta } from "../_shared/garmin.ts"
+import { unisciDati } from "../_shared/unisciDati.ts"
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -16,7 +17,7 @@ type Admin = any;
 type Atleta = { athleteId: string; collegatoAt: string | null; stato: string };
 
 /** Dal garmin_user_id al collegamento; null se non lo conosciamo. */
-async function collegamentoDi(admin: Admin, garminUserId: string): Promise<Atleta | null> {
+export async function collegamentoDi(admin: Admin, garminUserId: string): Promise<Atleta | null> {
   const { data, error } = await admin.from('garmin_collegamenti')
     .select('athlete_id, collegato_at, stato').eq('garmin_user_id', garminUserId).maybeSingle();
   if (error) throw new Error(`ricerca atleta: ${error.message}`);
@@ -51,6 +52,15 @@ async function avvisa(corpo: Record<string, unknown>, cosa: string, id: string):
  * Salva l'attività senza MAI toccare `athlete_workout_id` e `abbinamento` di una
  * riga che esiste già (Review Focus 1 e 3): prima un insert che non fa niente
  * se c'è, poi l'update delle sole colonne che vengono da Garmin.
+ *
+ * `dati` si UNISCE a quello salvato (`unisciDati`): il riepilogo rimandato
+ * (backfill, «sincronizza») non cancella i `dettagli` scritti dal Push
+ * `activityDetails` (dettagli.ts).
+ * ⚠️ Corsa nota: è lettura-modifica-scrittura, non un `dati || nuovi` atomico
+ * (servirebbe una RPC, cioè una migrazione). Due Push della stessa attività
+ * nello stesso istante (riepilogo e dettagli) possono ancora perdere l'uno
+ * l'altro. Rimedio: il backfill `activityDetails` di `sincronizza`
+ * (garmin-auth) li rimanda, e il giro dopo li rimette.
  */
 async function salva(admin: Admin, athleteId: string, a: AttivitaGarmin): Promise<void> {
   const daGarmin = {
@@ -65,12 +75,16 @@ async function salva(admin: Admin, athleteId: string, a: AttivitaGarmin): Promis
   const { error: e1 } = await admin.from('garmin_attivita')
     .upsert([{ garmin_id: a.garmin_id, athlete_id: athleteId, ...daGarmin }], { onConflict: 'garmin_id', ignoreDuplicates: true });
   if (e1) throw new Error(`insert: ${e1.message}`);
+  const { data: vecchia, error: eLett } = await admin.from('garmin_attivita')
+    .select('dati').eq('garmin_id', a.garmin_id).eq('athlete_id', athleteId).maybeSingle();
+  if (eLett) throw new Error(`dati non letti: ${eLett.message}`);
+  daGarmin.dati = unisciDati(vecchia?.dati ?? null, a.dati);
   const { error: e2 } = await admin.from('garmin_attivita').update(daGarmin).eq('garmin_id', a.garmin_id).eq('athlete_id', athleteId); // un vecchio account Garmin passato ad altri non tocca le righe del primo
   if (e2) throw new Error(`update: ${e2.message}`);
 }
 
-/** Una sola attività, dal Push al completamento. Lancia: chi chiama logga. */
-async function gestisci(admin: Admin, a: AttivitaGarmin): Promise<'salvata' | 'completata' | 'creata' | 'saltata'> {
+/** Una sola attività, dal Push al completamento. Lancia: chi chiama logga. La usa anche dettagli.ts, quando i dettagli arrivano prima del riepilogo. */
+export async function gestisci(admin: Admin, a: AttivitaGarmin): Promise<'salvata' | 'completata' | 'creata' | 'saltata'> {
   const coll = await collegamentoDi(admin, a.garminUserId);
   if (!coll) { console.warn('garmin-webhook: attività di un utente Garmin sconosciuto, saltata'); return 'saltata'; }
 
