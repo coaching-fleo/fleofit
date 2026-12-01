@@ -639,9 +639,15 @@ const scarpe_uso = (aws) => {
 // `demo:atleta` di default. Una abbinata da sola alla corsa di ieri (card «Da
 // Garmin» nella scheda) e una libera in un sabato senza allenamento (voce grigia
 // nel calendario, con «Abbina a…»). Nessun dato vero.
+// ⚠️ Il sabato è il primo, andando indietro, senza niente di Sara in calendario:
+// il sabato della settimana scorsa, di martedì, è il giorno della gara di Torino
+// (`giorno(-3)`), e la voce «libera» finiva accanto a un evento.
+const sabatoLibero = (aws) => [nellaSettimana(-1, 5), nellaSettimana(-2, 5)]
+  .find(g => !aws.some(a => a.athlete_id === 'at-sara' && a.completed_date === g))
+
 const garmin_attivita = (aws) => {
   const corsaDiIeri = aws.find(a => a.athlete_id === 'at-sara' && a.workout_id === 'w-corsa' && a.completed_date === giorno(-1))
-  const sabato = nellaSettimana(-1, 5)
+  const sabato = sabatoLibero(aws)
   const base = { athlete_id: 'at-sara', creato_at: new Date().toISOString() }
   return [
     { ...base, id: 'ga-1', garmin_id: 'demo-1', giorno: giorno(-1), inizio: `${giorno(-1)}T07:10:00Z`,

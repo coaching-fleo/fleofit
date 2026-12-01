@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import app from '../../App.jsx?raw'
-import semi from '../../demoSemi.js?raw'
+import { semi } from '../../demoSemi.js'
 
 vi.mock('../scarpeDb', () => ({
   leggiScarpeAtleta: vi.fn(),
@@ -20,8 +20,11 @@ describe('ogni extra del registro è completo', () => {
   it.each(EXTRA)('$id ha la rotta in App.jsx dentro SoloSeAccesa', (e) => {
     expect(app).toContain(`path="${e.rotta}" element={<SoloSeAccesa nome="${e.interruttore}">`)
   })
+  // Si guarda il seme vero, non il suo testo: dal 18/11 la riga è costruita con un
+  // `.map` (VITE_DEMO_SPENTE spegne tutto per gli screenshot dello Store), e il
+  // confronto col sorgente falliva anche con la riga al suo posto.
   it.each(EXTRA)('$id ha la riga nel seme della demo', (e) => {
-    expect(semi).toContain(`{ nome: '${e.interruttore}', stato: 'tutti'`)
+    expect(semi().funzioni_app).toContainEqual(expect.objectContaining({ nome: e.interruttore, stato: 'tutti' }))
   })
   it.each(EXTRA)('$id ha una descrizione per ogni ruolo in cui compare', (e) => {
     for (const r of e.ruoli) expect(e.descrizione[r]).toBeTruthy()
