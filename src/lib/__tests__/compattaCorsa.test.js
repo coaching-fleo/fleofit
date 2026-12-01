@@ -203,4 +203,31 @@ describe('compattaCorsa', () => {
   it('nessun campione → parziali e giri vuoti, serie e forma null', () => {
     expect(compattaCorsa([], [])).toEqual({ versione: 1, parziali: [], giri: [], serie: null, forma: null })
   })
+
+  it('serie: in una corsa lunga una sosta di 45 s non è un picco di passo', () => {
+    // 20 km a 3,1 m/s (323 s/km), con un semaforo di 45 s al km 10: finestre da 100 m
+    const out = []
+    let i = 0
+    let d = 0
+    for (; d < 10000; d += 3.1) out.push(campione(i++, d, 3.1, null))
+    for (let k = 0; k < 45; k++) out.push(campione(i++, d, 0, null))
+    for (; d <= 20000; d += 3.1) out.push(campione(i++, d, 3.1, null))
+    const s = compattaCorsa(out, []).serie
+    const validi = s.passo_s.filter((x) => x != null)
+    expect(Math.max(...validi)).toBeLessThan(323 * 1.5)
+    expect(s.passo_s.some((x) => x === null)).toBe(true)
+  })
+
+  it('l\'ultimo spezzone non si scambia per un km intero (3960 m)', () => {
+    const km = compattaCorsa(corsa(3960), []).parziali.map((x) => x.km)
+    expect(km).toEqual([1, 2, 3, 3.9])
+    expect(Number.isInteger(km[3])).toBe(false)
+  })
+
+  it('un giro che comincia fuori dai campioni non dà una riga a zero', () => {
+    const g = compattaCorsa(corsa(3200), [T0, T0 + 400, T0 + 5000]).giri
+    expect(g).toHaveLength(2)
+    expect(g.map((x) => x.n)).toEqual([1, 2])
+    g.forEach((x) => { expect(x.tempo_s).toBeGreaterThan(0); expect(x.distanza_m).toBeGreaterThan(0) })
+  })
 })

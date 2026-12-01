@@ -166,7 +166,8 @@ function calcolaParziali(campioni: Campione[], clock: (c: Campione) => number): 
       prec = c.alt;
     }
     parziali.push({
-      km: fine % 1000 === 0 ? fine / 1000 : Math.round((fine / 1000) * 10) / 10,
+      // Lo spezzone finale (≥ 100 m) ha sempre un decimale: troncato, così 3960 m è 3.9 e mai «4».
+      km: fine % 1000 === 0 ? fine / 1000 : Math.floor(fine / 100) / 10,
       tempo_s: Math.round(tempo),
       passo_s: distanza > 0 && tempo > 0 ? passoDa(distanza / tempo) : null,
       fc: mediaFcCampioni(dentro),
@@ -186,7 +187,8 @@ function calcolaGiri(campioni: Campione[], laps: number[], clock: (c: Campione) 
   const partenze = [...laps].sort((a, b) => a - b);
   const ultimoT = campioni[campioni.length - 1].t;
   const tempoCampione = (c: Campione) => clock(c);
-  return partenze.map((inizio, i) => {
+  const giri: Giro[] = [];
+  partenze.forEach((inizio, i) => {
     const ultimo = i === partenze.length - 1;
     const fine = ultimo ? ultimoT : partenze[i + 1];
     const dentro = campioni.filter((c) => c.t >= inizio && (ultimo ? c.t <= fine : c.t < fine));
@@ -196,14 +198,17 @@ function calcolaGiri(campioni: Campione[], laps: number[], clock: (c: Campione) 
     const d1 = allIstante(campioni, fine, (c) => c.d);
     const distanza = d0 !== null && d1 !== null ? Math.max(0, d1 - d0) : null;
     const tempo = Math.max(0, t1 - t0);
-    return {
-      n: i + 1,
+    // Un giro fuori dai campioni (o di durata nulla) non è una riga a zero: si salta.
+    if (inizio > ultimoT || tempo <= 0) return;
+    giri.push({
+      n: giri.length + 1,
       distanza_m: distanza === null ? null : Math.round(distanza),
       tempo_s: Math.round(tempo),
       passo_s: distanza !== null && distanza > 0 && tempo > 0 ? passoDa(distanza / tempo) : null,
       fc: mediaFcCampioni(dentro),
-    };
+    });
   });
+  return giri;
 }
 
 // ------------------------------------------------------------------- serie
@@ -223,8 +228,12 @@ function calcolaSerie(campioni: Campione[]): Serie | null {
   const serie: Serie = { km: [], passo_s: [], fc: [], alt: [] };
   finestre.forEach((f, k) => {
     serie.km.push(Math.round(((k + 0.5) * larghezza) / 10) / 100);
-    // La media della velocità: una finestra con una sosta pesa poco e diventa un buco.
-    serie.passo_s.push(passoDa(media(f.map((c) => c.v))));
+    // Il passo dai soli campioni in movimento; se la finestra è per lo più ferma
+    // (semaforo, sosta) è un buco, non un picco.
+    const inMoto = f.filter((c) => c.v !== null && c.v >= VELOCITA_MIN);
+    serie.passo_s.push(
+      inMoto.length > 0 && inMoto.length * 2 >= f.length ? passoDa(media(inMoto.map((c) => c.v))) : null,
+    );
     serie.fc.push(arrotonda(media(f.map((c) => c.fc))));
     serie.alt.push(arrotonda(media(f.map((c) => c.alt)), 1));
   });
