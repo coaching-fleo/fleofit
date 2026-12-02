@@ -16,6 +16,7 @@
 
 import { CheckCircle2, ChevronRight, Plus, Activity } from 'lucide-react'
 import { useNumeroCheSale } from '../useNumeroCheSale'
+import Logo from './Logo'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 // CARD, LABEL e la tabella delle corsie vivono in lib/ perché HomeCoachUI.jsx
@@ -25,21 +26,23 @@ import { CARD, LABEL, RIGA, META } from '../lib/stiliCard'
 import { corsia } from '../lib/categorie'
 
 
-// ── Header: data e saluto, azioni in vetro ────────────────────────────────
-// Il logo FLEOFIT esce dalla Home: è già nella splash e nell'icona dell'app, e
-// qui occupava la riga più importante dello schermo per dire una cosa che
-// l'utente sa già.
-export function HeaderHome({ saluto, nome, dataOggi, settimana, motivazione, azioni }) {
+// ── Header: logo, saluto e nome ───────────────────────────────────────────
+// Il logo PUSHFIT torna in cima alla Home per scelta del committente
+// (02/12/2026, docs/superpowers/specs/2026-12-02-home-atleta-ordine-design.md):
+// logo grande con le azioni sulla stessa riga, sotto il saluto e il nome su due
+// righe strette. Data, settimana e frase motivazionale sono uscite: la data la
+// dice già la striscia dei sette giorni.
+export function HeaderHome({ saluto, nome, azioni }) {
   return (
-    <div className="flex items-start justify-between gap-3 px-0.5 pt-1.5 pb-0.5">
-      <div className="min-w-0">
-        <p className={`${META} mb-[3px] first-letter:uppercase`}>
-          {dataOggi}{settimana ? ` · Settimana ${settimana}` : ''}
-        </p>
-        <h1 className="text-[26px] font-black tracking-[-.03em] leading-[1.12] text-white text-balance">{saluto}, {nome}</h1>
-        {motivazione && <p className="mt-1 text-[12.5px] font-medium text-brand/80 line-clamp-2">{motivazione}</p>}
+    <div className="px-0.5 pt-1.5 pb-0.5">
+      <div className="flex items-center justify-between gap-3">
+        <Logo altezza={28} />
+        <div className="flex items-center gap-2 shrink-0">{azioni}</div>
       </div>
-      <div className="flex items-center gap-2 shrink-0">{azioni}</div>
+      <div className="mt-2.5 leading-[1.05] min-w-0">
+        <p className="text-[17px] font-bold text-gray-400">{saluto},</p>
+        <h1 className="text-[26px] font-black tracking-[-.03em] leading-[1.1] text-white break-words">{nome}</h1>
+      </div>
     </div>
   )
 }

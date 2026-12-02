@@ -4,9 +4,8 @@ import { useNavigate, useNavigationType } from 'react-router-dom'
 import { Settings, CheckCircle2, X, Edit, Trash2, AlertTriangle, Bell, BellRing, WifiOff, RefreshCw, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
-import { startOfWeek, endOfWeek, format, parseISO, differenceInDays, startOfDay, getISOWeek } from 'date-fns'
+import { startOfWeek, endOfWeek, format, parseISO, differenceInDays, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { getDailyMotivation } from './motivations'
 import CustomDatePicker from '../components/CustomDatePicker'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import { createPortal } from 'react-dom'
@@ -476,10 +475,6 @@ export default function Home() {
       setSyncingQueue(false)
     }
   }
-
-  const randomMotiv = useMemo(() => {
-    return getDailyMotivation()
-  }, [])
 
   // Riempie la Home partendo dallo storico dell'atleta: allenamento di oggi,
   // prossimi, evento, settimana e statistiche settimanali.
@@ -1385,9 +1380,7 @@ setNotifications(prev => {
           return (
             <div className="mb-3.5 cascata-voce">
               <HeaderHome
-                saluto={getGreeting()} nome={userName} motivazione={randomMotiv}
-                dataOggi={format(new Date(), 'EEE d MMMM', { locale: it })}
-                settimana={getISOWeek(new Date())}
+                saluto={getGreeting()} nome={userName}
                 azioni={azioni}
               />
             </div>
