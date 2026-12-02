@@ -46,9 +46,12 @@ function GiorniRotaia({ giorni, scelto, oggi, perGiorno, onScegli }) {
  * @param vuoto    testo del giorno senza niente
  * @param massimo  righe mostrate prima di «Tutti»
  * @param onTutti  (data) => apre l'elenco intero del giorno
+ * @param rigaVoce (voce) => ReactNode — opzionale: la riga la disegna chi chiama
+ *                 (la scheda atleta del coach, con le sue azioni; 02/12/2026).
+ *                 ⚠️ Mai importare qui pezzi della scheda: questo file sta nel chunk della Home.
  */
 export default function SettimanaInVista({ voci = [], vuoto = 'Niente in programma', massimo = 4, onTutti,
-  giornoIniziale = null, onVisualizza = null }) {
+  giornoIniziale = null, onVisualizza = null, rigaVoce = null }) {
   const oggi = chiave(new Date())
   const giorni = useMemo(() => {
     const lun = startOfWeek(new Date(), { weekStartsOn: 1 })
@@ -100,7 +103,7 @@ export default function SettimanaInVista({ voci = [], vuoto = 'Niente in program
             <p className="px-1.5 py-3 text-sm text-gray-500">{vuoto}</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
-              {mostrate.map(v => (
+              {mostrate.map(v => rigaVoce ? <li key={v.id}>{rigaVoce(v)}</li> : (
                 <li key={v.id}>
                   <button type="button" onClick={v.onTocca}
                     className="w-full flex items-stretch gap-3 rounded-[10px] bg-white/[.035] border border-white/[.06] shadow-[inset_0_1px_0_rgba(255,255,255,.04)] pr-3 text-left transition hover:bg-white/[.06]">
