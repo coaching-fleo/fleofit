@@ -529,6 +529,16 @@ scheda atleta (`TestataAtleta` in `SchedaAtletaUI`). Le regole:
 - Niente bottoni dentro bottoni: con `onClick` la testata intera è un bottone *sotto* il testo;
   se negli slot servono bottoni veri, niente `onClick`.
 
+### La scheda atleta sul telefono e il profilo (02/12/2026)
+- **Coach, telefono**: niente foto grande. `TestataCompatta`: bottoni vetro 40px, tondo 52px con
+  bordo `brand` (monogramma giallo senza foto), nome 20px peso 900. Sotto la **rotaia** della
+  settimana (come la Home), poi i **riquadri** `RiquadriAtleta`: superficie `SUPERFICIE`, raggio
+  24px, il largo «Segue il programma» con la cifra a 40px e le dieci tacche, poi griglia 2
+  colonne (un riquadro dispari in fondo va largo). Sul desktop resta la testata con foto qui sotto.
+- **Profilo dell'atleta**: «basic». Titolo «Profilo» 24px, avatar 96px con bollino `brand` e
+  matita, nome 24px, coach in grigio; gruppi su `SUPERFICIE` con titolo 17px e righe a cerchio
+  `#232327` 38px + icona Lucide `gray-300` + freccia. Mai emoji, mai fogli dal basso.
+
 ### La scheda atleta (ridisegnata il 25/11/2026)
 Lo stile del foglio veloce esteso a tutta la pagina (`AthleteDetail`, pezzi in
 `SchedaAtletaUI` e `SedutaUI`). L'ordine è del committente: **testata con foto → obiettivo →

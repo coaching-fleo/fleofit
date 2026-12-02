@@ -351,3 +351,43 @@ Claude, «lo cambiamo insieme». Regola grafica in `DESIGN.md`, «La scheda atle
 
 ## Il coach sposta la data dalla scheda atleta (26/11/2026)
 «Sposta» su Oggi, In programma e nel calendario dell'atleta. Tutto in `calendario.md` §9-sposta-coach.
+
+
+## 9-scheda-compatta. Coach a riquadri, profilo dell'atleta basic (02/12/2026)
+
+Il committente: sul telefono la foto in cima (`TestataAtleta`, 312px) «occupa veramente troppo
+spazio». Riferimenti: un cruscotto a riquadri per il coach, una pagina profilo «basic» per
+l'atleta. Spec `docs/superpowers/specs/2026-12-02-scheda-atleta-e-profilo-design.md`, piano
+`docs/superpowers/plans/2026-12-02-scheda-atleta-e-profilo.md`. **Il desktop non è cambiato.**
+
+### Perché il profilo è «basic»
+Parole del committente: la Home diventa il vero profilo dell'atleta (dati, note, storico, segna
+fatto); `/profile` è la pagina delle **informazioni e dell'account**, dove un domani passerà
+l'abbonamento all'app. Le righe con i dati vanno bene «per ora». Chi aggiunge qui pensa account,
+non cruscotto.
+
+### Cosa c'è ora
+- **Coach, telefono** (`compatta` in `AthleteDetail`): `TestataCompatta` (indietro, tondo 52px,
+  nome `<h1>`, anagrafica e social, «…»), poi la **settimana lunedì–domenica** (`SettimanaInVista`
+  con `rigaVoce`: ogni workout con lo stato e Segna fatto · Nota · Sposta · Elimina), poi
+  `RiquadriAtleta` («Segue il programma» largo, poi Obiettivo, Sforzo, Carico+volume, Come sta oggi),
+  la frase, il Recupero Garmin, e sotto tutto come prima. **La sezione «Oggi» non c'è più** sul
+  telefono del coach: oggi è il giorno aperto della settimana.
+- **«Saltato»** non è nel database: `statoInSettimana` (`src/lib/statoSettimana.js`) = da fare con
+  data prima di oggi. Oggi resta «Da fare».
+- **Atleta, `/profile`** (`profiloAtleta`): `ProfiloAtletaUI.jsx` — titolo, avatar con la matita,
+  nome, «Coach <nome>» (`leggiMioCoach`), «Dal tuo coach» (solo `pausaAtleta.testo`), gruppi
+  «Il mio allenamento» e «Account». **Niente menu «…»**, niente fogli dal basso, icone Lucide.
+  Social e anagrafica stanno solo in «Modifica profilo».
+- **Sotto-pagine** `/profile/:sezione` (`SEZIONI_PROFILO`: `andamento`, `prossimi`, `record`),
+  stessa `AthleteDetail`. «Storico» porta a `/storico`, «Le mie scarpe» a `/scarpe`.
+
+### ⚠️ Da sapere
+- Il parametro è `sezione`, **mai** `id`: `id = paramId || user?.id` leggerebbe «andamento» come atleta.
+- Uno staff o una sezione sconosciuta su `/profile/...` → `<Navigate to="/profile" replace />`.
+- L'atleta non chiude più dal profilo un allenamento **passato** (prima: dallo storico in pagina).
+  Lo fa dalla Home o dallo Storico. Scelta registrata, da riguardare se il committente lo chiede.
+- `SettimanaInVista` sta nel chunk della Home: le righe della scheda arrivano da fuori con
+  `rigaVoce`, non si importa niente della scheda lì dentro.
+- `index` pesava già **640 KB** prima di questo lavoro (sopra il `chunkSizeWarningLimit` 620):
+  il lavoro aggiunge 0,1 KB. Da guardare a parte.

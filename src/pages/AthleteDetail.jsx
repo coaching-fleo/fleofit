@@ -1206,9 +1206,11 @@ export default function AthleteDetail() {
           className="w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 text-gray-200 grid place-items-center transition active:scale-95 hover:text-white">
           <ChevronLeft size={21} aria-hidden="true" />
         </button>
-        <h1 className="text-[22px] font-black tracking-[-.03em] text-white">{SEZIONI_PROFILO[sezione]}</h1>
+        <h1 className="flex-1 text-[22px] font-black tracking-[-.03em] text-white">{SEZIONI_PROFILO[sezione]}</h1>
+        {sezione === 'andamento' && <span className="text-[13px] font-bold text-muted tabular-nums">{`${GIORNI_ADERENZA} giorni`}</span>}
       </header>
-      {sezione === 'andamento' && pDati}
+      {/* Il titolo è già la pagina: qui niente «Come stai andando» ripetuto sotto. */}
+      {sezione === 'andamento' && <>{pAndamento}{pRecupero}</>}
       {sezione === 'prossimi' && <>{pObiettivo}{pOggi}{pPiano}</>}
       {sezione === 'record' && pRecord}
     </>

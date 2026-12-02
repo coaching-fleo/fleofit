@@ -99,11 +99,12 @@ describe('Il profilo basic', () => {
 })
 
 describe('Le sotto-pagine del profilo', () => {
-  it('/profile/andamento mostra «Come stai andando»', async () => {
+  it('/profile/andamento mostra i numeri, con un titolo solo', async () => {
     monta('/profile/andamento')
-    expect(await screen.findByRole('heading', { name: 'Come stai andando' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Come sto andando' })).toBeInTheDocument()
     expect(screen.getByText('30 giorni')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Come sto andando' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Andamento' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Come stai andando' })).toBeNull()
   })
 
   it('/profile/record mostra i record e il bottone per aggiungerne', async () => {

@@ -328,8 +328,12 @@ export function RiquadriAtleta({ aderenza, sforzo, carico, volume, obiettivo, co
       <div key="comestai" className={TESSERA}>
         <span className={ETICHETTA_NUMERO}>Come sta oggi</span>
         <b className="block mt-1 text-[22px] leading-tight font-black tracking-[-.02em] text-white">{fascia.etichetta}</b>
-        <span className="mt-1.5 block text-[12px] font-bold leading-snug text-gray-400">
-          {DOMANDE.map(d => parolaRisposta(d, comeStai[d.chiave]) && `${d.titolo} ${parolaRisposta(d, comeStai[d.chiave]).toLowerCase()}`).filter(Boolean).join(' · ')}
+        <span className="mt-2 flex flex-col gap-0.5 text-[12px] font-bold leading-snug">
+          {DOMANDE.filter(d => parolaRisposta(d, comeStai[d.chiave])).map(d => (
+            <span key={d.chiave} className="text-muted">
+              {d.titolo.split(' ')[0]} <span className="text-gray-200 lowercase">{parolaRisposta(d, comeStai[d.chiave])}</span>
+            </span>
+          ))}
         </span>
       </div>
     ),
@@ -342,13 +346,13 @@ export function RiquadriAtleta({ aderenza, sforzo, carico, volume, obiettivo, co
         role="group" aria-label={nessuno ? 'Aderenza: niente assegnato' : `Aderenza ${aderenza.percentuale}%, ${aderenza.fatti}/${aderenza.assegnati} allenamenti`}>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <span className="block text-[13px] font-extrabold text-white/85">Segue il programma</span>
+            <span className="block text-[13px] font-extrabold text-white/85 whitespace-nowrap">Segue il programma</span>
             <b className="block mt-1.5 text-[40px] leading-none font-black tracking-[-.05em] text-white tabular-nums">
               {nessuno ? '—' : <>{aderenza.percentuale}<small className={UNITA}>%</small></>}
             </b>
           </div>
           <span className="pb-1 text-right text-[13px] font-extrabold text-gray-300">
-            {nessuno ? 'niente assegnato' : `${aderenza.fatti} su ${aderenza.assegnati} fatti · ultimi 30 giorni`}
+            {nessuno ? 'niente assegnato' : <>{`${aderenza.fatti} su ${aderenza.assegnati} fatti`}<span className="block text-[12px] font-bold text-muted">ultimi 30 giorni</span></>}
           </span>
         </div>
         <Tacche piene={nessuno ? 0 : Math.round(aderenza.percentuale / 10)} colore={BRAND} />
@@ -430,26 +434,26 @@ export function RigaProssimo({ giorno, mese, settimana, titolo, categoria, color
         {onFatto && (
           <button type="button" onClick={onFatto} aria-label={fatto ? 'Fatto' : 'Segna fatto'} aria-pressed={fatto}
             title={fatto ? 'Segna come da fare' : 'Segna fatto'}
-            className={`shrink-0 w-11 grid place-items-center transition ${fatto ? 'text-green-400' : 'text-muted hover:text-green-400'}`}>
+            className={`shrink-0 ${giorno ? 'w-11' : 'w-9'} grid place-items-center transition ${fatto ? 'text-green-400' : 'text-muted hover:text-green-400'}`}>
             {fatto ? <CheckCircle2 size={19} aria-hidden="true" /> : <Circle size={19} aria-hidden="true" />}
           </button>
         )}
         {onNota && (
           <button type="button" onClick={onNota} aria-expanded={notaAperta} aria-label="Nota"
-            className={`relative shrink-0 w-11 grid place-items-center transition ${notaAperta ? 'text-white' : 'text-muted hover:text-white'}`}>
+            className={`relative shrink-0 ${giorno ? 'w-11' : 'w-9'} grid place-items-center transition ${notaAperta ? 'text-white' : 'text-muted hover:text-white'}`}>
             <MessageSquareText size={18} aria-hidden="true" />
             {conNota && !notaAperta && <i className="absolute top-[calc(50%-12px)] right-2 w-2 h-2 rounded-full" style={{ background: colore }} aria-hidden="true" />}
           </button>
         )}
         {onSposta && (
           <button type="button" onClick={onSposta} aria-label="Sposta l'allenamento" title="Sposta a un altro giorno"
-            className="shrink-0 w-11 grid place-items-center text-muted hover:text-brand transition">
+            className={`shrink-0 ${giorno ? 'w-11' : 'w-9'} grid place-items-center text-muted hover:text-brand transition`}>
             <CalendarClock size={17} aria-hidden="true" />
           </button>
         )}
         {onRimuovi && (
           <button type="button" onClick={onRimuovi} aria-label="Elimina l'allenamento" title="Rimuovi assegnazione"
-            className="shrink-0 w-11 grid place-items-center text-muted hover:text-red-500 transition">
+            className={`shrink-0 ${giorno ? 'w-11' : 'w-9 mr-1'} grid place-items-center text-muted hover:text-red-500 transition`}>
             <Trash2 size={17} aria-hidden="true" />
           </button>
         )}

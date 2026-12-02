@@ -100,8 +100,8 @@ describe('L\'eroe «come sta andando»', () => {
   it('dà del tu sul proprio profilo, e della terza persona al coach', async () => {
     // Dal 02/12/2026 i dati dell'atleta stanno in /profile/andamento.
     montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a1', email: 'a@f.it' }, percorso: '/profile/andamento', rotta: '/profile/:sezione' })
-    await screen.findByRole('heading', { level: 1, name: 'Come sto andando' })
-    expect(screen.getByRole('heading', { name: 'Come stai andando' })).toBeInTheDocument()
+    // Lì il titolo è in prima persona, «Come sto andando» (la riga del profilo).
+    expect(await screen.findByRole('heading', { level: 1, name: 'Come sto andando' })).toBeInTheDocument()
   })
 
   it('la frase accompagna i numeri invece di lasciarli soli', async () => {
@@ -381,7 +381,7 @@ describe('La scheda compatta del coach', () => {
     comeCoach()
     await attendi()
     expect(screen.getByText('Segue il programma')).toBeInTheDocument()
-    expect(screen.getByText('1 su 3 fatti · ultimi 30 giorni')).toBeInTheDocument()
+    expect(screen.getByText(/^1 su 3 fatti/)).toHaveTextContent('1 su 3 fattiultimi 30 giorni')
   })
 
   it('senza niente assegnato scrive «—», mai 0%', async () => {
