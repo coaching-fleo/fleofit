@@ -1781,7 +1781,8 @@
     },
     {
      "tipo": "recupero",
-     "obiettivo": "libero"
+     "obiettivo": "libero",
+     "etichetta": "Camminata"
     },
     {
      "tipo": "corsa",
@@ -1791,7 +1792,8 @@
     },
     {
      "tipo": "recupero",
-     "obiettivo": "libero"
+     "obiettivo": "libero",
+     "etichetta": "Camminata"
     },
     {
      "tipo": "corsa",
@@ -1801,7 +1803,8 @@
     },
     {
      "tipo": "recupero",
-     "obiettivo": "libero"
+     "obiettivo": "libero",
+     "etichetta": "Camminata"
     },
     {
      "tipo": "corsa",
@@ -1811,7 +1814,8 @@
     },
     {
      "tipo": "recupero",
-     "obiettivo": "libero"
+     "obiettivo": "libero",
+     "etichetta": "Camminata"
     },
     {
      "tipo": "corsa",
@@ -1821,7 +1825,8 @@
     },
     {
      "tipo": "recupero",
-     "obiettivo": "libero"
+     "obiettivo": "libero",
+     "etichetta": "Camminata"
     },
     {
      "tipo": "corsa",
@@ -1831,7 +1836,8 @@
     },
     {
      "tipo": "recupero",
-     "obiettivo": "libero"
+     "obiettivo": "libero",
+     "etichetta": "Camminata"
     },
     {
      "tipo": "defaticamento",

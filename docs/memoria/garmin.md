@@ -744,6 +744,12 @@ realtà» quando la corsa era stata mandata all'orologio.
   passi del programma espanso (ripetute comprese). Se no, solo i giri: meglio niente che un
   abbinamento sbagliato. Tolleranza: ±5 s/km oltre i limiti del passo chiesto; zone, «Libero»,
   «Gara», «All out» si mostrano senza giudizio. Il confronto non va nel recap (è una festa).
+  Dal 02/12/2026 (scelta del committente): l'esito **colora il passo fatto** (verde dentro,
+  arancione fuori) con una riga di legenda sotto, **niente pallino** — stava solo su alcune
+  righe e sbilanciava la colonna. E i passi senza obiettivo mostrano la parola del coach
+  («Camminata», «Da fermo»…): all'orologio vanno come `OPEN` e la parola resta solo in testa
+  alla `description`, da cui `programmaDaGarmin` la ripesca (`etichetta`, solo fra le parole
+  ammesse dal builder, mai le note).
 - **Interruttore** `corsa_garmin` come Scarpe e Team (`useFunzione`). Spento = nessuna scheda nel
   recap, nessun «Vedi la corsa»; **il server salva comunque** i dettagli (servono alla prova).
 - Il recap legge l'attività **quando si apre**: se i dettagli non sono ancora arrivati, le due

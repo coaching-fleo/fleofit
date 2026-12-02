@@ -10,6 +10,17 @@ export type PassoProgramma = {
   lento_s?: number
   veloce_s?: number // s/km
   zona?: number
+  // Solo con obiettivo «libero»: la parola del coach («Camminata», «Da fermo»…).
+  etichetta?: string
+}
+
+// I ritmi senza numero che il builder ammette: all'orologio vanno come passo
+// senza obiettivo, e la parola resta solo in testa alla descrizione.
+const ETICHETTE = ['Libero', 'Camminata', 'Da fermo', 'All out', 'Gara']
+
+const etichettaDi = (descrizione?: string): string | undefined => {
+  const prima = (descrizione ?? '').split(' · ')[0].trim()
+  return ETICHETTE.find(e => e.toLowerCase() === prima.toLowerCase())
 }
 
 const TIPO: Record<string, PassoProgramma['tipo']> = {
@@ -29,6 +40,9 @@ const passoDa = (s: GarminWorkoutStep): PassoProgramma => {
   } else if (s.targetType === 'HEART_RATE' && s.targetValue) {
     p.obiettivo = 'zona'
     p.zona = s.targetValue
+  } else {
+    const etichetta = etichettaDi(s.description)
+    if (etichetta) p.etichetta = etichetta
   }
   return p
 }

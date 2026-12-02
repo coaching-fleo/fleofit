@@ -144,6 +144,7 @@ describe('confrontoGiri', () => {
     const z = confrontoGiri(mk(330, 'zona', { zona: 2 }).dettagli)[0]
     expect(z).toMatchObject({ chiesto: 'Z2', esito: null })
     expect(confrontoGiri(mk(330, 'libero').dettagli)[0]).toMatchObject({ chiesto: 'Libero', esito: null })
+    expect(confrontoGiri(mk(690, 'libero', { etichetta: 'Camminata' }).dettagli)[0]).toMatchObject({ chiesto: 'Camminata', esito: null })
   })
   it('passo del giro nullo → «—» e nessun esito', () => {
     const r = confrontoGiri(mk(null, 'passo', { veloce_s: 240, lento_s: 250 }).dettagli)[0]

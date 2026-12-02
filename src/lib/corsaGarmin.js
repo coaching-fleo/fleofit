@@ -123,7 +123,7 @@ const TIPI_PROGRAMMA = {
 
 function chiestoDi(p) {
   if (p.obiettivo === 'zona') return positivo(p.zona) ? `Z${p.zona}` : null
-  if (p.obiettivo === 'libero') return 'Libero'
+  if (p.obiettivo === 'libero') return p.etichetta || 'Libero'
   const veloce = formattaPasso(p.veloce_s)
   const lento = formattaPasso(p.lento_s)
   if (veloce && lento) return `${veloce}–${lento} /km`

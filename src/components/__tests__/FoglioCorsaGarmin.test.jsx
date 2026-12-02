@@ -63,7 +63,12 @@ describe('FoglioCorsaGarmin', () => {
     const sezione = screen.getByRole('region', { name: 'Programma e realtà' })
     expect(within(sezione).getByText('Chiesto')).toBeTruthy()
     expect(within(sezione).getByText('4:00–4:10 /km')).toBeTruthy()
-    expect(sezione.querySelector('[data-esito="dentro"]')).toBeTruthy()
+    // L'esito colora il passo fatto: niente pallino accanto, che sbilancia la colonna.
+    const dentro = sezione.querySelector('[data-esito="dentro"]')
+    expect(dentro.textContent).toContain('/km')
+    expect(dentro.className).toContain('text-green-400')
+    expect(sezione.querySelector('.rounded-full')).toBeNull()
+    expect(within(sezione).getByText(/in verde i giri nel passo chiesto/i)).toBeTruthy()
     // I giri sono già nel confronto: la tabella «Giri» non si ripete.
     expect(screen.queryByRole('table', { name: 'Giri' })).toBeNull()
   })

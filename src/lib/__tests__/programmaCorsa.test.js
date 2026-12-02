@@ -21,6 +21,16 @@ describe('programmaDaGarmin', () => {
       { type: 'run', duration: '5 km', paceMin: '5:00' } ] } })
     expect(programmaDaGarmin(w)[0]).toMatchObject({ obiettivo: 'passo', lento_s: 305, veloce_s: 295 })
   })
+  it('un passo senza obiettivo tiene la parola del coach («Camminata», «Da fermo»), non le note', () => {
+    const w = corsaVersoGarmin({ title: 'x', sections: { category: 'Running', steps: [
+      { type: 'repeat', rounds: '1', runDuration: '400m', runPaceMin: '4:00', recDuration: '2 min', recPaceMin: 'Camminata' },
+      { type: 'recover', duration: '1 min', paceMin: 'Da fermo', notes: 'bevi' },
+      { type: 'cooldown', duration: '5 min', notes: 'sciolto' } ] } })
+    const p = programmaDaGarmin(w)
+    expect(p[1]).toMatchObject({ obiettivo: 'libero', etichetta: 'Camminata' })
+    expect(p[2]).toMatchObject({ obiettivo: 'libero', etichetta: 'Da fermo' })
+    expect(p[3].etichetta).toBeUndefined()
+  })
 })
 
 describe('programmaPerGiri', () => {

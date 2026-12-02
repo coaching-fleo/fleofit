@@ -2,10 +2,12 @@ import { confrontoGiri, formattaPasso } from '../../lib/corsaGarmin'
 import { chilometri, positivo } from '../../lib/attivitaGarmin'
 
 // I giri dell'orologio. Con un programma (l'allenamento mandato all'orologio)
-// diventa il confronto «chiesto ↔ fatto», con il pallino verde (dentro, ±5 s/km)
-// o arancione (fuori); senza programma, solo i giri.
+// diventa il confronto «chiesto ↔ fatto»: il passo fatto è verde se dentro
+// (±5 s/km), arancione se fuori, bianco se non c'era un passo da rispettare.
+// Niente pallino accanto (02/12/2026, scelta del committente): sbilanciava la
+// colonna, perché solo alcune righe lo avevano.
 
-const ESITI = { dentro: 'bg-green-500', fuori: 'bg-orange-500' }
+const ESITI = { dentro: 'text-green-400', fuori: 'text-orange-400' }
 const TESTO_ESITO = { dentro: 'dentro il passo chiesto', fuori: 'fuori dal passo chiesto' }
 
 function tempo(s) {
@@ -18,7 +20,9 @@ export default function TabellaGiri({ dettagli }) {
   const confronto = confrontoGiri(dettagli)
   if (confronto) {
     if (confronto.length === 0) return null
+    const conEsito = confronto.some(r => r.esito)
     return (
+      <>
       <table aria-label="Confronto con il programma" className="w-full text-[13px] tabular-nums">
         <thead>
           <tr className="text-[10.5px] text-gray-500 text-left">
@@ -36,19 +40,21 @@ export default function TabellaGiri({ dettagli }) {
               </td>
               <td className="py-1.5 pr-2 text-gray-300">{r.chiesto || '—'}</td>
               <td className="py-1.5">
-                <span className="flex items-center gap-2 font-bold text-white">
-                  {r.esito && (
-                    <span data-esito={r.esito} className={`w-2 h-2 rounded-full shrink-0 ${ESITI[r.esito]}`}>
-                      <span className="sr-only">{TESTO_ESITO[r.esito]}</span>
-                    </span>
-                  )}
+                <span data-esito={r.esito || undefined} className={`font-bold ${ESITI[r.esito] || 'text-white'}`}>
                   {r.fatto}
+                  {r.esito && <span className="sr-only"> · {TESTO_ESITO[r.esito]}</span>}
                 </span>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {conEsito && (
+        <p className="mt-2 text-[11px] text-gray-500">
+          In verde i giri nel passo chiesto, in arancione quelli fuori (con 5 s/km di margine).
+        </p>
+      )}
+      </>
     )
   }
 
