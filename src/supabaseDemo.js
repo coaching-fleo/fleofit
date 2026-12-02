@@ -133,13 +133,37 @@ function leggiSelezione(testo) {
   return { colonne, relazioni }
 }
 
+/**
+ * Le colonne JSON di PostgREST: `dati->fc_media`, `fc:dati->fc_media`,
+ * `dettagli_v:dati->dettagli->versione` (e `->>` per il testo). Senza alias la
+ * chiave è l'ultimo passo; un passo che manca dà `null`, come il database.
+ */
+function colonnaJson(c) {
+  const m = /^(?:([a-z_][a-z0-9_]*)\s*:\s*)?([a-z_][a-z0-9_]*)\s*((?:->>?\s*[a-z0-9_]+\s*)+)$/i.exec(c)
+  if (!m) return null
+  const passi = [...m[3].matchAll(/(->>?)\s*([a-z0-9_]+)/gi)].map(([, op, chiave]) => ({ op, chiave }))
+  return {
+    nome: m[1] || passi[passi.length - 1].chiave,
+    leggi: (riga) => {
+      let v = riga[m[2]]
+      for (const { chiave } of passi) v = v != null && typeof v === 'object' ? v[chiave] : undefined
+      if (v === undefined || v === null) return null
+      return passi[passi.length - 1].op === '->>' && typeof v !== 'string' ? JSON.stringify(v) : v
+    },
+  }
+}
+
 function proietta(riga, tabella, selezione) {
   if (!riga) return riga
   const { colonne, relazioni } = selezione
   const fuori = {}
 
   if (colonne.includes('*') || colonne.length === 0) Object.assign(fuori, riga)
-  else for (const c of colonne) if (c in riga) fuori[c] = riga[c]
+  else for (const c of colonne) {
+    const json = colonnaJson(c)
+    if (json) fuori[json.nome] = json.leggi(riga)
+    else if (c in riga) fuori[c] = riga[c]
+  }
 
   for (const rel of relazioni) {
     const def = RELAZIONI[tabella]?.[rel.nome]

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import FoglioCorsaGarmin from '../FoglioCorsaGarmin'
 
@@ -71,5 +71,44 @@ describe('FoglioCorsaGarmin', () => {
   it('un buco nella serie interrompe la linea del passo', () => {
     render(<FoglioCorsaGarmin attivita={corsa()} onChiudi={() => {}} />)
     expect(document.querySelectorAll('[data-linea="passo"]')).toHaveLength(2)
+  })
+})
+
+// Dal calendario la riga arriva senza i dettagli (leggiAttivitaPeriodo legge
+// solo `dettagli_v`): il foglio li scarica all'apertura, uno alla volta.
+describe('FoglioCorsaGarmin aperto dal calendario', () => {
+  const dalCalendario = () => {
+    const a = corsa()
+    const { dettagli, ...riepilogo } = a.dati
+    return { attivita: { ...a, dati: riepilogo, dettagli_v: 1 }, dettagli }
+  }
+
+  it('scarica i dettagli all\'apertura: prima «Carico…», poi parziali e forma', async () => {
+    const { attivita, dettagli } = dalCalendario()
+    let rispondi
+    const leggiDettagli = vi.fn(() => new Promise(r => { rispondi = r }))
+    render(<FoglioCorsaGarmin attivita={attivita} leggiDettagli={leggiDettagli} onChiudi={() => {}} />)
+    expect(leggiDettagli).toHaveBeenCalledWith('g1')
+    expect(screen.getByText('Carico la corsa…')).toBeTruthy()
+    // I numeri del riepilogo ci sono già.
+    expect(screen.getByText('Passo medio')).toBeTruthy()
+    rispondi(dettagli)
+    expect(await screen.findByRole('table', { name: 'Parziali' })).toBeTruthy()
+    expect(screen.getByLabelText('Forma del percorso')).toBeTruthy()
+    expect(screen.queryByText('Carico la corsa…')).toBeNull()
+  })
+
+  it('se la lettura fallisce (o torna vuota) lo dice, e il foglio resta', async () => {
+    const { attivita } = dalCalendario()
+    render(<FoglioCorsaGarmin attivita={attivita} leggiDettagli={async () => null} onChiudi={() => {}} />)
+    expect(await screen.findByText(/Non riesco a caricare i dettagli della corsa/)).toBeTruthy()
+    expect(screen.queryByRole('table', { name: 'Parziali' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Chiudi' })).toBeTruthy()
+  })
+
+  it('con i dettagli già in mano (la scheda workout) non scarica niente', () => {
+    const leggiDettagli = vi.fn()
+    render(<FoglioCorsaGarmin attivita={corsa()} leggiDettagli={leggiDettagli} onChiudi={() => {}} />)
+    expect(leggiDettagli).not.toHaveBeenCalled()
   })
 })

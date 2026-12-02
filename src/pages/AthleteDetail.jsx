@@ -50,7 +50,7 @@ import CalendarioAtleta from '../components/CalendarioAtleta'
 import { assegnaAtleta } from '../lib/coachAtleti'
 import { gruppiDi } from '../lib/gruppiAtleti'
 import { leggiStatoGarmin } from '../lib/garmin'
-import { leggiAttivitaPeriodo, abbinaA } from '../lib/attivitaGarmin'
+import { leggiAttivitaPeriodo, leggiDettagliCorsa, abbinaA } from '../lib/attivitaGarmin'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
 import RecapAllenamento from '../components/RecapAllenamento'
@@ -302,6 +302,8 @@ export default function AthleteDetail() {
   // ⚠️ `useCallback`: CalendarioAtleta rilegge quando cambia, e una funzione
   // nuova a ogni render vorrebbe dire una lettura a ogni render.
   const leggiLibere = useCallback((da, a) => leggiAttivitaPeriodo(supabase, id, da, a), [id])
+  // Il mese non porta i dettagli delle corse: «Vedi la corsa» li scarica all'apertura.
+  const leggiDettagli = useCallback((garminId) => leggiDettagliCorsa(supabase, garminId), [])
 
   // «Abbina a…» dal foglio dell'attività: l'assegnazione si completa, e lo
   // storico si ricarica in silenzio come dopo le altre modifiche.
@@ -985,6 +987,7 @@ export default function AthleteDetail() {
       puoSpostare={(w) => spostabile(w.sections)}
       giornoDaMostrare={giornoDaMostrare}
       leggiLibere={leggiLibere}
+      leggiDettagli={leggiDettagli}
       onAbbina={abbinaAttivita}
     />
   )

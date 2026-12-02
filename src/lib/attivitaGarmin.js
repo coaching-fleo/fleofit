@@ -164,17 +164,64 @@ export async function abbinaA(supabase, attivita, athleteWorkoutId) {
  * un'app senza Garmin) vale come «nessuna attività»: il calendario resta
  * quello di sempre, mai una pagina rotta per un dato in più.
  */
+// I campi di `dati` che il calendario legge davvero: `righeDaGarmin`,
+// `numeriCorsa`, `fonteGarmin`. Se un foglio aperto dal calendario ne legge
+// uno nuovo, va aggiunto qui.
+const CAMPI_RIEPILOGO = ['fc_media', 'fc_max', 'velocita_media_ms', 'dislivello_m', 'calorie', 'cadenza_media', 'dispositivo']
+
+const SELEZIONE_PERIODO = [
+  'garmin_id', 'giorno', 'tipo', 'durata_s', 'distanza_m', 'athlete_workout_id', 'abbinamento',
+  ...CAMPI_RIEPILOGO.map(c => `${c}:dati->${c}`),
+  // Solo la versione dei dettagli: dice se c'è «Vedi la corsa» (haDettagliCorsa).
+  'dettagli_v:dati->dettagli->versione',
+].join(', ')
+
+// La riga torna nella forma di sempre: `dati` con i soli campi presenti.
+function rigaDelPeriodo(r) {
+  const riga = { ...r, dati: {}, dettagli_v: r.dettagli_v ?? null }
+  for (const c of CAMPI_RIEPILOGO) {
+    delete riga[c]
+    if (r[c] != null) riga.dati[c] = r[c]
+  }
+  return riga
+}
+
+/**
+ * ⚠️ NON legge `dati` intero: con i dettagli delle corse (parziali, serie,
+ * forma) un mese di maratone sarebbe un download pesante a ogni apertura del
+ * calendario. Legge i soli numeri del riepilogo (`CAMPI_RIEPILOGO`) più
+ * `dettagli_v`; i dettagli di una corsa si scaricano quando si apre il suo
+ * foglio (`leggiDettagliCorsa`).
+ */
 export async function leggiAttivitaPeriodo(supabase, athleteId, da, a) {
   if (!supabase || !athleteId) return []
   try {
     const { data, error } = await supabase.from('garmin_attivita')
-      .select('garmin_id, giorno, tipo, durata_s, distanza_m, dati, athlete_workout_id, abbinamento')
+      .select(SELEZIONE_PERIODO)
       .eq('athlete_id', athleteId)
       .gte('giorno', da)
       .lte('giorno', a)
-    return error ? [] : (data || [])
+    return error ? [] : (data || []).map(rigaDelPeriodo)
   } catch {
     return []
+  }
+}
+
+/**
+ * I dettagli di UNA corsa (`dati.dettagli`), per «Vedi la corsa» aperto dal
+ * calendario. `null` se la lettura fallisce o non c'è niente: chi chiama lo
+ * dice, mai una pagina rotta.
+ */
+export async function leggiDettagliCorsa(supabase, garminId) {
+  if (!supabase || !garminId) return null
+  try {
+    const { data, error } = await supabase.from('garmin_attivita')
+      .select('dettagli:dati->dettagli')
+      .eq('garmin_id', garminId)
+      .maybeSingle()
+    return error ? null : (data?.dettagli ?? null)
+  } catch {
+    return null
   }
 }
 

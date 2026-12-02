@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
@@ -19,14 +20,33 @@ import TabellaGiri from './corsa/TabellaGiri'
  *
  * ⚠️ Pigro dappertutto (`lazy()`): la scheda e il calendario non devono
  * portarsi dietro grafici e tabelle (CLAUDE.md §2).
+ * ⚠️ Dal calendario la riga arriva SENZA i dettagli (`leggiAttivitaPeriodo`
+ * legge solo `dettagli_v`): il foglio li scarica all'apertura con
+ * `leggiDettagli(garmin_id)`, mostrando intanto i numeri del riepilogo. Se la
+ * lettura fallisce lo dice, e il foglio resta.
  * ⚠️ Il tasto indietro di Android lo chiude perché ha la X «Chiudi»
  * (src/lib/indietroAndroid.js).
  */
-export default function FoglioCorsaGarmin({ attivita, onChiudi }) {
+export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   const titolo = nomeTipoAttivita(attivita?.tipo)
   const giorno = dataBreve(String(attivita?.giorno || '').slice(0, 10))
-  const d = dettagliCorsa(attivita)
+  const inMano = dettagliCorsa(attivita)
+  const daScaricare = !inMano && !!leggiDettagli && !!attivita?.garmin_id
+  // { stato: 'carico' | 'pronto' | 'errore', dettagli }
+  const [scaricati, setScaricati] = useState(() => ({ stato: daScaricare ? 'carico' : 'pronto', dettagli: null }))
+  useEffect(() => {
+    if (!daScaricare) return
+    let vivo = true
+    Promise.resolve(leggiDettagli(attivita.garmin_id)).catch(() => null).then(dettagli => {
+      if (!vivo) return
+      const validi = dettagliCorsa({ ...attivita, dati: { ...(attivita.dati || {}), dettagli } })
+      setScaricati(validi ? { stato: 'pronto', dettagli: validi } : { stato: 'errore', dettagli: null })
+    })
+    return () => { vivo = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [daScaricare, attivita?.garmin_id])
+  const d = inMano || scaricati.dettagli
   const numeri = numeriCorsa(attivita)
   const confronto = confrontoGiri(d)
   const conForma = tracciaForma(d?.forma, 160).length > 0
@@ -84,6 +104,18 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi }) {
                 </div>
               ))}
             </dl>
+          )}
+
+          {scaricati.stato === 'carico' && (
+            <div role="status" className="rounded-2xl bg-white/[.03] border border-white/[.08] p-4 flex flex-col gap-2">
+              <div aria-hidden="true" className="h-24 rounded-xl bg-white/[.05] animate-pulse" />
+              <p className="text-[12px] text-gray-500">Carico la corsa…</p>
+            </div>
+          )}
+          {scaricati.stato === 'errore' && (
+            <p role="status" className="rounded-2xl bg-white/[.03] border border-white/[.08] p-4 text-[13px] text-gray-400">
+              Non riesco a caricare i dettagli della corsa. Riprova più tardi.
+            </p>
           )}
 
           {d?.serie && <GraficoCorsa serie={d.serie} />}

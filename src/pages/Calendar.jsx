@@ -14,8 +14,8 @@ import { vibraSuccesso } from '../lib/aptica'
 import { categoriaDi } from '../lib/categorie'
 import { metaWorkout } from '../lib/rigaArchivio'
 import { rpeDichiarato } from '../lib/rpe'
-import { leggiAttivitaPeriodo, vociLibere, candidatiAbbina, abbinaA } from '../lib/attivitaGarmin'
-import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
+import { leggiAttivitaPeriodo, leggiDettagliCorsa, vociLibere, candidatiAbbina, abbinaA } from '../lib/attivitaGarmin'
+import { FUNZIONE_CORSA, haDettagliCorsa } from '../lib/corsaGarmin'
 import { useFunzione } from '../useFunzione'
 import {
   griglia, indicizzaPerGiorno, chiaveGiorno, segnoGiorno, riepilogoMese,
@@ -312,14 +312,16 @@ export default function Calendar() {
           onAbbina={abbina}
           onChiudi={() => setAttivitaAperta(null)}
           // Il foglio della corsa prende il posto di questo: uno solo aperto.
-          onVediCorsa={corsaAccesa && dettagliCorsa(attivitaAperta)
+          onVediCorsa={corsaAccesa && haDettagliCorsa(attivitaAperta)
             ? () => { setCorsaAperta(attivitaAperta); setAttivitaAperta(null) }
             : undefined} />
         </Suspense>
       )}
       {corsaAperta && (
         <Suspense fallback={null}>
-          <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)} />
+          {/* Il mese non porta i dettagli: il foglio li scarica all'apertura. */}
+          <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)}
+            leggiDettagli={(id) => leggiDettagliCorsa(supabase, id)} />
         </Suspense>
       )}
 

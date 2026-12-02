@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   righeDaGarmin, nomeTipoAttivita, TIPI_ATTIVITA, durataGarmin, minutiVeri,
   annullaAbbinamento, abbinaA, vociLibere, candidatiAbbina, dispositivoGarmin, fonteGarmin, leggiAttivitaPeriodo,
-  suTapisRoulant,
+  suTapisRoulant, leggiDettagliCorsa,
 } from '../attivitaGarmin'
 import { fintoSupabase } from '../../test/fintoSupabase'
 
@@ -225,7 +225,7 @@ describe('leggiAttivitaPeriodo', () => {
   it('una sola lettura: l\'atleta, il periodo, abbinate comprese', async () => {
     const f = fintoSupabase({ garmin_attivita: [{ garmin_id: 'g1' }] })
     const righe = await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-10-01', '2026-10-31')
-    expect(righe).toEqual([{ garmin_id: 'g1' }])
+    expect(righe).toEqual([{ garmin_id: 'g1', dati: {}, dettagli_v: null }])
     expect(f.chiamateA('garmin_attivita', 'select')).toHaveLength(1)
     expect(f.chiamateA('garmin_attivita', 'eq')[0].args).toEqual(['athlete_id', 'at1'])
     expect(f.chiamateA('garmin_attivita', 'is')).toHaveLength(0)
@@ -233,9 +233,46 @@ describe('leggiAttivitaPeriodo', () => {
     expect(f.chiamateA('garmin_attivita', 'lte')[0].args).toEqual(['giorno', '2026-10-31'])
   })
 
+  it('🔴 non scarica i dettagli delle corse: solo i numeri del riepilogo e la versione dei dettagli', async () => {
+    // Una maratona porta con sé parziali, serie e forma: il calendario di un
+    // mese ne leggerebbe decine. I dettagli si scaricano all'apertura del foglio.
+    const f = fintoSupabase({ garmin_attivita: [{
+      garmin_id: 'g1', tipo: 'RUNNING', fc_media: 150, fc_max: null, velocita_media_ms: 3.2,
+      dispositivo: 'Forerunner 265', dettagli_v: 1,
+    }] })
+    const [riga] = await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-10-01', '2026-10-31')
+    const colonne = f.chiamateA('garmin_attivita', 'select')[0].args[0].split(',').map(c => c.trim())
+    expect(colonne).not.toContain('dati')
+    expect(colonne).toContain('fc_media:dati->fc_media')
+    expect(colonne).toContain('dispositivo:dati->dispositivo')
+    expect(colonne).toContain('dettagli_v:dati->dettagli->versione')
+    expect(colonne.some(c => /dati->dettagli($|,)/.test(c))).toBe(false)
+    // La riga torna nella forma di sempre: `dati` con i soli campi presenti.
+    expect(riga).toEqual({
+      garmin_id: 'g1', tipo: 'RUNNING', dettagli_v: 1,
+      dati: { fc_media: 150, velocita_media_ms: 3.2, dispositivo: 'Forerunner 265' },
+    })
+    expect(righeDaGarmin(riga).map(r => r.etichetta)).toEqual(['Passo', 'FC media'])
+  })
+
   it('un errore di lettura vale come nessuna attività', async () => {
     const f = fintoSupabase({}, { erroreSu: ['garmin_attivita'] })
     expect(await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-10-01', '2026-10-31')).toEqual([])
     expect(await leggiAttivitaPeriodo(null, 'at1', '2026-10-01', '2026-10-31')).toEqual([])
+  })
+})
+
+describe('leggiDettagliCorsa', () => {
+  it('scarica i dettagli di UNA corsa, per id', async () => {
+    const dettagli = { versione: 1, parziali: [{ km: 1, passo_s: 300 }] }
+    const f = fintoSupabase({ garmin_attivita: [{ dettagli }] })
+    expect(await leggiDettagliCorsa(f.supabase, 'g1')).toEqual(dettagli)
+    expect(f.chiamateA('garmin_attivita', 'select')[0].args[0]).toBe('dettagli:dati->dettagli')
+    expect(f.chiamateA('garmin_attivita', 'eq')[0].args).toEqual(['garmin_id', 'g1'])
+  })
+  it('errore, riga assente o niente supabase → null', async () => {
+    expect(await leggiDettagliCorsa(fintoSupabase({}, { erroreSu: ['garmin_attivita'] }).supabase, 'g1')).toBeNull()
+    expect(await leggiDettagliCorsa(fintoSupabase({ garmin_attivita: [] }).supabase, 'g1')).toBeNull()
+    expect(await leggiDettagliCorsa(null, 'g1')).toBeNull()
   })
 })

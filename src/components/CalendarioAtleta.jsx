@@ -14,7 +14,7 @@ import {
   IntestazioneGiorno, RigaSessione, AggiungiGiorno, VuotoGiorno, RigaGarmin,
 } from './CalendarioUI'
 import { vociLibere, candidatiAbbina } from '../lib/attivitaGarmin'
-import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
+import { FUNZIONE_CORSA, haDettagliCorsa } from '../lib/corsaGarmin'
 import { useFunzione } from '../useFunzione'
 import { CalendarDays } from 'lucide-react'
 import { RigaApribile } from './SchedaAtletaUI'
@@ -50,14 +50,15 @@ const FoglioCorsaGarmin = lazy(() => import('./FoglioCorsaGarmin'))
  * Garmin (28/10/2026): le attività dell'orologio non abbinate sono voci grigie
  * nel giorno. L'UNICA lettura che parte da qui, e solo a calendario aperto: la
  * fa `leggiLibere(da, a)` della scheda, una per mese mostrato, così questo
- * file resta senza `supabase`. «Abbina a…» lo scrive `onAbbina(attivita, awId)`
+ * file resta senza `supabase`. I dettagli di una corsa («Vedi la corsa») li
+ * scarica `leggiDettagli(garminId)` della scheda. «Abbina a…» lo scrive `onAbbina(attivita, awId)`
  * della scheda, che ricarica lo storico; qui si rilegge il mese.
  */
 // `onSposta(w)` (26/11/2026): il coach sposta la riga (§9-sposta-coach);
 // `puoSpostare(w)` dice riga per riga se il bottone c'è (no sui liberi).
 // `giornoDaMostrare` ('yyyy-MM-dd'): quando cambia, il calendario va a quel giorno
 // — dopo uno spostamento si vede dove è finito, come nella pagina Calendario.
-export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAssegna, leggiLibere, onAbbina, onSposta, puoSpostare, giornoDaMostrare }) {
+export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAssegna, leggiLibere, leggiDettagli, onAbbina, onSposta, puoSpostare, giornoDaMostrare }) {
   const [aperto, setAperto] = useState(false)
   const [mese, setMese] = useState(() => new Date())
   const [giornoScelto, setGiornoScelto] = useState(() => new Date())
@@ -186,14 +187,14 @@ export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAs
           onAbbina={abbina}
           onChiudi={() => setAttivitaAperta(null)}
           // Il foglio della corsa prende il posto di questo: uno solo aperto.
-          onVediCorsa={corsaAccesa && dettagliCorsa(attivitaAperta)
+          onVediCorsa={corsaAccesa && haDettagliCorsa(attivitaAperta)
             ? () => { setCorsaAperta(attivitaAperta); setAttivitaAperta(null) }
             : undefined} />
         </Suspense>
       )}
       {corsaAperta && (
         <Suspense fallback={null}>
-          <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)} />
+          <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)} leggiDettagli={leggiDettagli} />
         </Suspense>
       )}
     </section>

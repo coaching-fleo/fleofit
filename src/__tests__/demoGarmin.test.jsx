@@ -1,11 +1,12 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { semi } from '../demoSemi'
 import { render, screen } from '@testing-library/react'
 import { CardSmaltire } from '../components/CruscottoCoachUI'
 import { cosaGuardare } from '../lib/cosaGuardare'
 import { segnaliRecupero, serieRecupero, segnaliTeam } from '../lib/recuperoGarmin'
-import { righeDaGarmin, vociLibere } from '../lib/attivitaGarmin'
-import { FUNZIONE_CORSA, dettagliCorsa, confrontoGiri } from '../lib/corsaGarmin'
+import { righeDaGarmin, vociLibere, leggiAttivitaPeriodo, leggiDettagliCorsa } from '../lib/attivitaGarmin'
+import { clientDemo, azzeraDemo } from '../supabaseDemo'
+import { FUNZIONE_CORSA, dettagliCorsa, confrontoGiri, haDettagliCorsa } from '../lib/corsaGarmin'
 import { costruisciRecap } from '../lib/recapAllenamento'
 import FoglioCorsaGarmin from '../components/FoglioCorsaGarmin'
 
@@ -110,5 +111,25 @@ describe('la corsa nel dettaglio della demo', () => {
     for (const a of [corsaDiIeri, libera]) {
       expect(JSON.stringify(a.dati.dettagli)).not.toMatch(/"(lat|lon|latitude|longitude)/i)
     }
+  })
+})
+
+// Il calendario legge il mese con le colonne JSON di PostgREST
+// (`fc_media:dati->fc_media`, `dettagli_v:dati->dettagli->versione`) e i
+// dettagli all'apertura del foglio: la demo deve rispondere come il database.
+describe('il calendario della demo legge le corse come il database', () => {
+  it('il mese senza dettagli, poi i dettagli di una corsa sola', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    azzeraDemo()
+    const db = clientDemo()
+    const ga = semi().garmin_attivita.find(a => a.id === 'ga-2')
+    const mese = await leggiAttivitaPeriodo(db, ga.athlete_id, '2000-01-01', '2100-01-01')
+    const riga = mese.find(r => r.garmin_id === ga.garmin_id)
+    expect(riga.dati.dettagli).toBeUndefined()
+    expect(riga.dati.dispositivo).toBe(ga.dati.dispositivo)
+    expect(riga.dettagli_v).toBe(1)
+    expect(haDettagliCorsa(riga)).toBe(true)
+    const dettagli = await leggiDettagliCorsa(db, ga.garmin_id)
+    expect(dettagli).toEqual(ga.dati.dettagli)
   })
 })
