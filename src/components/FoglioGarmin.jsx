@@ -67,7 +67,7 @@ export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true
               {/* Cosa riceviamo: le due voci della policy, sezione 3. */}
               <ul className="flex flex-col gap-2.5">
                 <Voce icona={Activity} titolo="Le tue attività">
-                  Tipo, durata, distanza, passo, frequenza cardiaca. Non le tracce GPS dei percorsi.
+                  Tipo, durata, distanza, passo, frequenza cardiaca. Del percorso solo la forma, senza partenza e arrivo: nessuna coordinata salvata.
                 </Voce>
                 <Voce icona={Moon} titolo="Il tuo recupero">
                   Sonno, variabilità della frequenza cardiaca (HRV), frequenza cardiaca a riposo, stress.

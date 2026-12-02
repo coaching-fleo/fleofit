@@ -720,13 +720,13 @@ realtà» quando la corsa era stata mandata all'orologio.
 | Il Push dei dettagli: riga, programma, salvataggio (`gestisciDettagli`) | `supabase/functions/garmin-webhook/dettagli.ts`, chiamata da `garmin-webhook/index.ts` **dopo** i riepiloghi |
 | Il riepilogo salva anche `activity_id`, `cadenza_media`, `cadenza_max`, `velocita_max_ms`, `passi` | `supabase/functions/_shared/attivitaGarmin.ts` |
 | Backfill `activityDetails` (al collegamento, 30 giorni; al recupero di `sincronizza`, 7 giorni) | `TipoBackfill` in `_shared/garminRegole.ts`, `TIPI_BACKFILL` e `azioneAtleta` in `garmin-auth/index.ts` |
-| Logica dell'app: `FUNZIONE_CORSA`, `dettagliCorsa`, `numeriCorsa`, `righeParziali`, `confrontoGiri`, `tracciaForma`, `serieDisegnabile` | `src/lib/corsaGarmin.js` |
+| Logica dell'app: `FUNZIONE_CORSA`, `dettagliCorsa`, `haDettagliCorsa`, `numeriCorsa`, `righeParziali`, `parzialiInBreve`, `confrontoGiri`, `tracciaForma`, `serieDisegnabile` | `src/lib/corsaGarmin.js` |
 | Forma, grafico (passo/FC/quota, SVG a mano), parziali, giri | `src/components/corsa/` (`FormaPercorso`, `GraficoCorsa`, `TabellaParziali`, `TabellaGiri`) |
 | Il foglio «Vedi la corsa» (pigro) | `src/components/FoglioCorsaGarmin.jsx`; il bottone in `CardDaGarmin` e `FoglioAttivitaGarmin` (da `WorkoutDetail`, `Calendar`, `CalendarioAtleta`) |
 | Schede del recap `corsa` e `kmPerKm` | `costruisciRecap`/`recapMinimo` di `src/lib/recapAllenamento.js`, `RecapUI.jsx`, `apriRecap` in `WorkoutDetail` |
 | Ambiente di prova: dettagli INVENTATI di `ga-1` (corsa di ieri di Sara, con programma) e `ga-2` (libera, senza), riga `garmin_invii`, interruttore acceso | `src/demoSemi.js` + `src/demoCorsa.json` (generato da `src/lib/__tests__/demoCorsa.genera.js`, confrontato da `demoCorsa.test.js`) |
 | Policy: la voce «Attività» (IT) e «Garmin Connect data» (EN) | `public/privacy-policy.html` (versione 2026-12-01) |
-| Test | `dettagliGarmin.test.js`, `compattaCorsa.test.js`, `programmaCorsa.test.js`, `unisciDati.test.js`, `corsaGarmin.test.js`, `recapAllenamento.test.js`, `demoCorsa.test.js`, `CardDaGarmin.test.jsx`, `FoglioCorsaGarmin.test.jsx`, `RecapCorsa.test.jsx`, `WorkoutDetailGarmin.test.jsx`, `CalendarioGarmin.test.jsx`, `demoGarmin.test.jsx` |
+| Test | `dettagliGarmin.test.js`, `compattaCorsa.test.js`, `programmaCorsa.test.js`, `unisciDati.test.js`, `corsaGarmin.test.js`, `recapAllenamento.test.js`, `demoCorsa.test.js`, `CardDaGarmin.test.jsx`, `FoglioCorsaGarmin.test.jsx`, `RecapCorsa.test.jsx`, `WorkoutDetailGarmin.test.jsx`, `CalendarioGarmin.test.jsx`, `demoGarmin.test.jsx`, `garminWebhookDettagli.test.js`, `attivitaGarminApp.test.js` |
 
 ### Decisioni e costi
 - **Forma A** (decisa dal committente): solo la forma del giro, colorata per passo in cinque
@@ -753,6 +753,22 @@ realtà» quando la corsa era stata mandata all'orologio.
   lo produce `compattaCorsa` su campioni inventati, e il test lo rigenera e lo confronta
   (`RIGENERA_DEMO_CORSA=1 npx vitest run src/lib/__tests__/demoCorsa.test.js` per riscriverlo).
   Il JSON non finisce in `dist` (verificato il 01/12 cercando la `firma` nei chunk).
+- **Il calendario legge i dettagli solo all'apertura** (revisione finale, 02/12/2026):
+  `leggiAttivitaPeriodo` non scarica `dati` intero, solo i numeri del riepilogo
+  (`CAMPI_RIEPILOGO`, colonne JSON `fc_media:dati->fc_media`…) più
+  `dettagli_v:dati->dettagli->versione`, che decide «Vedi la corsa» (`haDettagliCorsa`).
+  `FoglioCorsaGarmin` scarica `dati->dettagli` di quella corsa sola (`leggiDettagliCorsa`), con
+  «Carico la corsa…» e un messaggio se fallisce. La scheda workout legge la riga intera, come
+  prima. ⚠️ Un campo di `dati` nuovo letto da un foglio del calendario va aggiunto a
+  `CAMPI_RIEPILOGO`. La demo (`src/supabaseDemo.js`, `colonnaJson`) capisce le stesse colonne.
+- **L'altitudine della serie è RELATIVA** al punto più basso (0,1 m, `calcolaSerie`): al grafico
+  basta il profilo, la quota vera direbbe dove si corre. Il dislivello dei parziali viene dai
+  campioni, non dalla serie.
+- «Km per km» del recap mostra al più 10 righe (`parzialiInBreve`): la scheda non scorre. I primi
+  km, poi sempre il più veloce e l'ultimo, con «⋯» fra i salti e «Altri N km in “Vedi la corsa”».
+- `dettagliCorsa` rifiuta un pacchetto vuoto: servono parziali, un grafico disegnabile o una
+  forma. Dal calendario la versione non basta a saperlo: il foglio lo scopre all'apertura e dice
+  che non riesce a caricare i dettagli.
 
 ### ⚠️ Limiti noti (dalle revisioni)
 - 🔴 **Corsa fra riepilogo e dettagli**: `salva` (attivita.ts) e `dettagli.ts` fanno
@@ -781,8 +797,15 @@ realtà» quando la corsa era stata mandata all'orologio.
 - **Quanto passa fra i due Push** (riepilogo e dettagli), dai log di `garmin-webhook`: se i
   dettagli arrivano spesso minuti dopo, l'atleta che tocca subito la push vede il recap senza le
   due schede, e si riparla di trattenere la push.
-- Il foglio `FoglioGarmin.jsx` dice ancora «Non le tracce GPS dei percorsi.»: dopo il sì alla
-  policy va allineata (testo pubblico nell'app, quindi serve lo stesso sì).
+- **Giri contro passi del programma**: il confronto vuole giri **==** passi. Al primo Push vero
+  va loggato il numero di giri accanto alla lunghezza del programma, e il tempo fra il Push del
+  riepilogo e quello dei dettagli. Garmin registra spesso un **giro in più in coda** (il tratto
+  dopo l'ultimo passo, fino allo stop): se succede, il confronto non c'è mai, e va deciso se
+  ignorare l'ultimo giro corto.
+- ✅ Il foglio `FoglioGarmin.jsx` non dice più «Non le tracce GPS dei percorsi.» (02/12/2026):
+  ora «Del percorso solo la forma, senza partenza e arrivo: nessuna coordinata salvata.», e la
+  policy non si contraddice più («non raccoglie la posizione del tuo telefono», rimando alla
+  sezione 3). Testo pubblico nell'app: va col sì alla policy.
 
 ### Pesi (build del 01/12/2026)
 | Chunk | Prima del piano (`da6d9e5`) | Dopo | Δ |
