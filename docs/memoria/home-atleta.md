@@ -310,3 +310,13 @@ La gara ha già il suo banner («Prossimo obiettivo») e resta un pallino nell'a
 ⚠️ `upcomingWorkouts` invece tiene **tutto**, gare comprese, e non è più tagliato a tre: lo usa
 `senzaStorico` per sapere se c'è qualcosa in programma, e una gara conta. Test: `HomeVuoti.test.jsx`.
 Lo stesso vale per la card del coach «Il tuo allenamento» (`mioAllenamento.js`, `home-coach.md`).
+
+## La settimana in cima (PROVA, 02/12/2026)
+
+Su richiesta del committente la Home atleta apre con la stessa «rotaia» dei sette giorni
+della Home coach (`SettimanaInVista`), dentro `SettimanaAtleta.jsx`, **pigro** in `Home.jsx`
+perché porta `codiceWorkout` (in testa finirebbe in `index`, HomeChunk.test.jsx). Si apre su
+oggi; sotto i giorni l'elenco delle sedute del giorno scelto (come nella scheda atleta), non
+«Visualizza tutto» come il coach. Non compare al giorno 1 (`vuoto`). ⚠️ La seduta di oggi ora
+compare due volte (nell'elenco e nella card grande): i test che cercavano il titolo con
+`getByText` cercano il `heading`.

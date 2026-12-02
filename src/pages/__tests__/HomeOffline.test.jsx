@@ -47,7 +47,7 @@ vi.mock('@capacitor/network', () => ({
 
 const Home = (await import('../Home')).default
 
-const attendiCaricamento = () => waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+const attendiCaricamento = () => waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
 const coda = () => JSON.parse(window.localStorage.getItem(CHIAVE_CODA) || 'null')
 
 beforeEach(() => {

@@ -53,7 +53,7 @@ function Pastiglia({ icona: Icona, tono = 'neutro', pieno = false }) {
  * database non sono le impostazioni: era l'icona di una delle cinque card
  * promossa a simbolo dell'intera pagina.
  */
-/** Senza `onIndietro` niente freccia: sul desktop c'è la barra laterale. */
+/** Senza `onIndietro` niente freccia: sul desktop c'è la barra in alto. */
 export function TestataImpostazioni({ onIndietro }) {
   return (
     <div className={`flex items-center gap-3 ${onIndietro ? 'py-1.5' : 'pt-4 pb-2'}`}>

@@ -91,7 +91,7 @@ describe('il recap si apre quando l atleta chiude un allenamento', () => {
     Object.values(aptica).forEach(f => f.mockClear())
     const utente = userEvent.setup()
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
     expect(aptica.vibraSuccesso).not.toHaveBeenCalled()
     await completa(utente)
     await screen.findByRole('dialog', { name: /Recap/ })
@@ -102,7 +102,7 @@ describe('il recap si apre quando l atleta chiude un allenamento', () => {
   it("porta il titolo e l'RPE appena dichiarato", async () => {
     const utente = userEvent.setup()
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
     await completa(utente)
 
     const recap = await screen.findByRole('dialog', { name: /Recap/ })
@@ -124,7 +124,7 @@ describe('il recap si apre quando l atleta chiude un allenamento', () => {
     ctrl.storico.valore = storicoPieno()
     const utente = userEvent.setup()
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
     await completa(utente)
 
     await screen.findByRole('dialog', { name: /Recap/ })
@@ -136,7 +136,7 @@ describe('il recap si apre quando l atleta chiude un allenamento', () => {
     await avanti()
     expect(screen.getByText('Ti è piaciuto questo allenamento?')).toBeInTheDocument()
     await avanti()
-    expect(screen.getByText('Questa settimana')).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog', { name: /Recap/ })).getByText('Questa settimana')).toBeInTheDocument()
     await avanti()
     expect(screen.getByText('Come stai andando')).toBeInTheDocument()
     await avanti()
@@ -170,13 +170,13 @@ describe('il recap si apre quando l atleta chiude un allenamento', () => {
   it('si chiude, e la Home resta dov era', async () => {
     const utente = userEvent.setup()
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
     await completa(utente)
 
     await screen.findByRole('dialog', { name: /Recap/ })
     await utente.click(screen.getByRole('button', { name: /Chiudi il recap/ }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Recap/ })).not.toBeInTheDocument())
-    expect(screen.getByText('Hyrox Forza')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument()
   })
 
   it('al COACH non si apre: non è il suo allenamento', async () => {
@@ -204,7 +204,7 @@ describe('il gradimento nel recap', () => {
 
   const apriSulGradimento = async (utente) => {
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
     await completa(utente)
     await screen.findByRole('dialog', { name: /Recap/ })
     await utente.click(screen.getByRole('button', { name: 'Scheda successiva' }))
@@ -240,7 +240,7 @@ describe('il gradimento nel recap', () => {
     // registrarla gonfierebbe gli indifferenti con chi non è stato interpellato.
     const utente = userEvent.setup()
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Hyrox Forza')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
     await completa(utente)
     await screen.findByRole('dialog', { name: /Recap/ })
     await utente.click(screen.getByRole('button', { name: /Chiudi il recap/ }))

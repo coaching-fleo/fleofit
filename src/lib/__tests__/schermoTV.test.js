@@ -42,6 +42,17 @@ describe('le pause nella sequenza del timer', () => {
     const iPausa = seq.findIndex(p => p.id === 'pausa-3')
     expect(seq[iPausa - 1].id).toBe('blk-2-2-2-on')
   })
+  it('dopo ogni pausa, 5 secondi di preparazione prima del blocco', () => {
+    const seq = buildTimerSequence(workout)
+    const i = seq.findIndex(p => p.id === 'pausa-2')
+    expect(seq[i + 1]).toMatchObject({ id: 'via-2', type: 'prep', duration: 5, blocco: 2 })
+    expect(seq[i + 2].id).toBe('blk-2-1-0-on')
+    const j = seq.findIndex(p => p.id === 'pausa-3')
+    expect(seq[j + 1]).toMatchObject({ id: 'via-3', type: 'prep', duration: 5 })
+    expect(seq[j + 2].id).toBe('blk-3')
+    // Un telefono che non li ha (`via: false`): la sequenza delle pause di prima.
+    expect(buildTimerSequence(workout, { via: false }).some(p => p.id.startsWith('via-'))).toBe(false)
+  })
   it('con `pause: false` la sequenza è quella di prima (le app vecchie)', () => {
     const seq = buildTimerSequence(workout, { pause: false })
     expect(seq.some(p => p.pausa)).toBe(false)
@@ -102,6 +113,15 @@ describe('il carosello', () => {
     const tappe = tappeCarosello(BLOCCHI, seq)
     expect(tappaCorrente(tappe, doveSiamo('pausa-2'))).toBe(2)
     expect(tappaCorrente(tappe, doveSiamo('done'))).toBe(tappe.length - 1)
+  })
+  it('nella preparazione dopo la pausa siamo già sulla carta del blocco, con «Si parte da qui»', () => {
+    expect(doveSiamo('via-2')).toEqual({ tipo: 'via', k: 2 })
+    const s = stato('via-2')
+    expect(s.tappe[s.corrente]).toEqual({ tipo: 'blocco', k: 2 })
+    expect(s.carte[s.corrente]).toMatchObject({ ora: true, prep: true, poi: 0, adesso: null })
+    // Con più persone, ognuno vede dove partirà.
+    const p = stato('via-2', PERSONE)
+    expect(p.carte[p.corrente].chi.map(r => r.map(x => x.nome))).toEqual([['A'], ['B'], []])
   })
   it('nel riposo di un ON/OFF il prossimo esercizio è «poi», e la carta è in riposo', () => {
     const s = stato('blk-2-1-0-off')

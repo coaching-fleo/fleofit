@@ -10,7 +10,7 @@
 // `compatto` = telefono.
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowRight, ChevronRight, CalendarPlus, MessageCircle, ChartNoAxesColumn, BookOpen } from 'lucide-react'
+import { ArrowRight, ChevronRight, CalendarDays, CalendarPlus, MessageCircle, ChartNoAxesColumn, BookOpen } from 'lucide-react'
 import { corsia } from '../lib/categorie'
 import { Volto, PolsoTeam, Cella } from './CruscottoCoachUI'
 import { CARD } from '../lib/stiliCard'
@@ -47,67 +47,76 @@ export function TitoloSezione({ children, azione, onAzione, nota }) {
   )
 }
 
-// ── La card gialla ─────────────────────────────────────────────────────────
+// ── La card di oggi ────────────────────────────────────────────────────────
+//
+// 02/12/2026: non più il blocco giallo pieno ma la CARTA della PUSHFIT TV
+// (CartaTV di TVDashboardUI): fondo scuro caldo, filo giallo in alto, pillola
+// in alto a sinistra, titolo bianco, sottotitolo grigio, righe come gli esercizi
+// della TV e piede sotto un filo. Il giallo sta solo nei segni (pillola, filo,
+// cifre), come la carta della TV quando è «ora».
 
-/** Sul giallo il giallo non si vede: Hyrox diventa nero, le altre restano col loro colore. */
-const SU_GIALLO = { Hyrox: 'bg-[#0B0B0B]', Running: 'bg-running', Gym: 'bg-gym', Custom: 'bg-custom' }
+/** Lo sfondo e l'ombra della carta TV «ora», col filo giallo PUSHFIT. */
+const SFONDO_OGGI = 'bg-[linear-gradient(170deg,#26241b,#18170f_60%,#161618)] ' +
+  'shadow-[0_30px_56px_-30px_rgba(0,0,0,.9),inset_0_3px_0_#f1c517]'
+
+const STATI_OGGI = [
+  ['da fare', 'daFare', 'da fare'],
+  ['in corso', 'inCorso', 'in corso'],
+  ['fatti', 'fatti', 'fatto'],
+]
 
 export function CartaOggi({ stati, perCategoria = [], onApri, compatto = false }) {
-  const { daFare, inCorso, fatti, totale } = stati
+  const { fatti, totale } = stati
   const pct = totale ? Math.round((fatti / totale) * 100) : 0
-  const r = 24, giro = 2 * Math.PI * r
+  const sotto = fatti ? `${pct}% fatto · tocca una riga per vedere chi` : 'Tocca una riga per vedere chi'
   return (
     <section aria-label="Oggi"
-      className={`relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#f8c83a] via-brand to-[#e6aa0e] text-[#111] ${compatto ? 'p-5' : 'p-6'}
-                  shadow-[0_30px_56px_-26px_rgba(241,197,23,.7),0_2px_6px_rgba(0,0,0,.35),inset_0_1px_0_rgba(255,255,255,.55),inset_0_-1px_0_rgba(0,0,0,.14)]`}>
-      <span aria-hidden="true" className="absolute -right-[60px] -top-[50px] w-[240px] h-[240px] rounded-full
-        bg-[repeating-radial-gradient(circle,transparent_0_18px,rgba(0,0,0,.07)_18px_30px)]" />
-      {totale === 0 ? (
-        <div className="relative">
-          <p className="text-[13px] font-bold opacity-70">Oggi</p>
-          <h2 className="mt-1 text-[26px] leading-[1.08] font-black tracking-[-.03em]">Nessun allenamento oggi</h2>
-        </div>
-      ) : (<>
-        <div className="relative pr-16">
-          <p className="text-[13px] font-bold opacity-70">Oggi · {totale} in programma</p>
-          <h2 className="mt-1 text-[28px] leading-[1.04] font-black tracking-[-.035em] max-w-[260px] tabular-nums">
-            {fatti ? `${fatti} di ${totale} ${fatti === 1 ? 'ha' : 'hanno'} già finito` : 'Nessuno ha ancora finito'}
-          </h2>
-        </div>
-        <span className="absolute right-[18px] top-[18px] w-[58px] h-[58px]" role="img" aria-label={fatti ? `${pct}% fatto` : 'Ancora niente di fatto'}>
-          <svg viewBox="0 0 58 58" className="w-[58px] h-[58px] -rotate-90" aria-hidden="true">
-            <circle cx="29" cy="29" r={r} fill="none" stroke="rgba(0,0,0,.12)" strokeWidth="5" />
-            <circle cx="29" cy="29" r={r} fill="none" stroke="#0B0B0B" strokeWidth="5" strokeLinecap="round"
-              strokeDasharray={`${(giro * pct) / 100} ${giro}`} />
-          </svg>
-          <b className="absolute inset-0 grid place-items-center text-sm font-black">{fatti ? `${pct}%` : '—'}</b>
+      className={`relative overflow-hidden rounded-[28px] text-white ${SFONDO_OGGI} ${compatto ? 'px-5 pt-5 pb-4' : 'px-6 pt-6 pb-5'}`}>
+      <div className="flex items-center gap-3">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand/[.12] text-brand text-[13px] font-bold">
+          <CalendarDays size={15} aria-hidden="true" /> Oggi
         </span>
-        <div className="relative mt-4 grid grid-cols-3 gap-2">
-          {[['da fare', daFare, 'bg-[#0B0B0B]/50'], ['in corso', inCorso, 'bg-[#0B0B0B]/75'], ['fatti', fatti, 'bg-[#0B0B0B]']].map(([nome, n, pallino]) => (
-            <button key={nome} type="button" onClick={() => onApri(nome === 'fatti' ? 'fatto' : nome)}
-              aria-label={`${n} ${nome}`}
-              className="rounded-2xl bg-black/[.07] hover:bg-black/[.12] border border-black/[.06] shadow-[inset_0_1px_0_rgba(255,255,255,.28)]
-                         px-2.5 pt-2.5 pb-2 text-left transition active:scale-[.98]">
-              {/* Zero: «da fare» finiti è ✓, «in corso» e «fatti» non ancora è «—». Mai «0». */}
-              <b className="block text-[24px] leading-none font-black tracking-[-.035em] tabular-nums">{n || (nome === 'da fare' ? '✓' : '—')}</b>
-              <span className="mt-1 flex items-center gap-1.5 text-xs font-extrabold opacity-75">
-                <i className={`w-[7px] h-[7px] rounded-full ${pallino}`} aria-hidden="true" />{nome}
-              </span>
-            </button>
-          ))}
-        </div>
-        {perCategoria.length > 0 && (<>
-          <div className="relative mt-4 flex h-2 rounded-full gap-0.5 overflow-hidden bg-black/[.08] shadow-[inset_0_1px_2px_rgba(0,0,0,.18)]" aria-hidden="true">
-            {perCategoria.map(([c, n]) => <span key={c} style={{ flex: n }} className={`h-full ${SU_GIALLO[c] || 'bg-[#0B0B0B]'}`} />)}
+        <span className="flex-1" />
+        {totale > 0 && <span className="text-[13px] font-medium text-gray-400 tabular-nums">{totale} in programma</span>}
+      </div>
+      {totale === 0 ? (
+        <h2 className="mt-3 text-[26px] leading-[1.08] font-bold tracking-[-.025em]">Nessun allenamento oggi</h2>
+      ) : (<>
+        <h2 className="mt-3 text-[26px] leading-[1.08] font-bold tracking-[-.025em] tabular-nums">
+          {fatti ? `${fatti} di ${totale} ${fatti === 1 ? 'ha' : 'hanno'} già finito` : 'Nessuno ha ancora finito'}
+        </h2>
+        <p className="mt-1.5 text-[14px] text-gray-400 truncate">{sotto}</p>
+        <ul className="mt-3 -mx-2">
+          {STATI_OGGI.map(([nome, chiave, filtro], i) => {
+            const n = stati[chiave]
+            return (
+              <li key={nome}>
+                <button type="button" onClick={() => onApri(filtro)} aria-label={`${n} ${nome}`}
+                  className="w-full flex items-center gap-3 px-2 py-2 rounded-xl text-left transition hover:bg-white/[.04] active:scale-[.99]">
+                  <span className="w-3 text-[12px] font-medium text-gray-500 tabular-nums">{i + 1}</span>
+                  <span className="flex-1 text-[16px] font-bold first-letter:uppercase">{nome}</span>
+                  {/* Zero: «da fare» finiti è ✓, «in corso» e «fatti» non ancora è «—». Mai «0». */}
+                  <b className={`text-[16px] font-bold tabular-nums ${n ? 'text-brand' : 'text-gray-500'}`}>{n || (nome === 'da fare' ? '✓' : '—')}</b>
+                  <ChevronRight size={16} className="text-gray-600" aria-hidden="true" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        {perCategoria.length > 0 && (
+          <div className="mt-2 pt-3 border-t border-white/[.07]">
+            <div className="flex h-1.5 rounded-full gap-0.5 overflow-hidden bg-white/[.06]" aria-hidden="true">
+              {perCategoria.map(([c, n]) => <span key={c} style={{ flex: n }} className={`h-full ${corsia(c).dot}`} />)}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] text-gray-400">
+              {perCategoria.map(([c, n]) => (
+                <span key={c} className="inline-flex items-center gap-1.5">
+                  <i className={`w-2 h-2 rounded-[2px] ${corsia(c).dot}`} aria-hidden="true" />{corsia(c).etichetta} <b className="font-semibold text-gray-200">{n}</b>
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="relative mt-2 flex flex-wrap gap-3 text-[11.5px] font-extrabold">
-            {perCategoria.map(([c, n]) => (
-              <span key={c} className="inline-flex items-center gap-1.5 opacity-80">
-                <i className={`w-2 h-2 rounded-[2px] ${SU_GIALLO[c] || 'bg-[#0B0B0B]'}`} aria-hidden="true" />{corsia(c).etichetta} <b>{n}</b>
-              </span>
-            ))}
-          </div>
-        </>)}
+        )}
       </>)}
     </section>
   )
@@ -186,13 +195,18 @@ const PILLOLA_STATO = (r) => (
         : ['bg-black/45 text-gray-200', 'Da fare']
 )
 
-function CardFoto({ r, onApri, compatto }) {
+// Misure della card: telefono (compatto), desktop di prima, e `piccola` per la
+// Home desktop dal 02/12/2026 (il committente le voleva più piccole).
+const MISURA_FOTO = (compatto, piccola) => compatto ? 'w-[148px] h-[196px] rounded-3xl'
+  : piccola ? 'w-[100px] h-[128px] rounded-[18px]' : 'w-[124px] h-[160px] rounded-[20px]'
+
+function CardFoto({ r, onApri, compatto, piccola = false }) {
   const c = corsia(r.categoria)
   const [tono, testo] = PILLOLA_STATO(r)
   const nome = (r.nome || '').split(' ')[0]
   return (
     <button type="button" onClick={() => onApri(r)} aria-label={`${r.nome}, ${testo}`}
-      className={`${compatto ? 'w-[148px] h-[196px] rounded-3xl' : 'w-[124px] h-[160px] rounded-[20px]'} shrink-0 snap-start relative overflow-hidden bg-[#1e1e1e] text-left
+      className={`${MISURA_FOTO(compatto, piccola)} shrink-0 snap-start relative overflow-hidden bg-[#1e1e1e] text-left
                   shadow-[0_18px_30px_-18px_rgba(0,0,0,.95)] ${r.stato === 'completato' ? 'opacity-55 saturate-50' : ''} transition active:scale-[.98]`}>
       {r.foto
         ? <img src={r.foto} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
@@ -215,7 +229,7 @@ function CardFoto({ r, onApri, compatto }) {
 }
 
 /** La fila delle foto: 20 alla volta, le altre arrivano scorrendo. Nessuno resta fuori. */
-export function FilaOggi({ righe = [], onApri, onTutti, compatto = false, posizione = null }) {
+export function FilaOggi({ righe = [], onApri, onTutti, compatto = false, piccola = false, posizione = null }) {
   // Al ritorno (indietro) riparte con le card che erano disegnate e dov'era.
   const [quante, setQuante] = useState(() => Math.max(BLOCCO_FILA, posizione?.quante || 0))
   const fila = useRef(null)
@@ -239,10 +253,10 @@ export function FilaOggi({ righe = [], onApri, onTutti, compatto = false, posizi
   return (
     <div ref={fila} onScroll={suScorri} data-fila-oggi
       className={`flex gap-2.5 overflow-x-auto hide-scrollbar snap-x snap-mandatory pb-1 ${compatto ? '-mx-4 px-4' : ''}`}>
-      {righe.slice(0, quante).map(r => <CardFoto key={`${r.id}-${r.workoutId}`} r={r} onApri={tocca} compatto={compatto} />)}
+      {righe.slice(0, quante).map(r => <CardFoto key={`${r.id}-${r.workoutId}`} r={r} onApri={tocca} compatto={compatto} piccola={piccola} />)}
       {restano > 0 && (
         <button type="button" onClick={onTutti}
-          className={`${compatto ? 'w-[148px] h-[196px] rounded-3xl' : 'w-[124px] h-[160px] rounded-[20px]'} shrink-0 snap-start bg-white/[.025] border-[1.5px] border-dashed border-white/[.12]
+          className={`${MISURA_FOTO(compatto, piccola)} shrink-0 snap-start bg-white/[.025] border-[1.5px] border-dashed border-white/[.12]
                       flex flex-col items-center justify-center gap-1.5 text-gray-300 text-sm font-extrabold`}>
           <b className="text-[26px] font-black text-white">+{restano}</b>Vedi tutti
         </button>
@@ -448,8 +462,11 @@ export function CalendarioProssimi({ piano, nota, desktop = false, massimo = MAS
     fn(...a)
   }
   // Telefono: colonne fisse che si scorrono. Desktop: le due settimane si dividono la riga.
+  // 150 + 48 (02/12/2026): nella Home desktop il calendario divide la riga con
+  // una colonna da 360px, e a 1440px le due settimane ci devono stare intere;
+  // con 176 + 56 scorreva di lato e lo snap lo lasciava a metà, senza «oggi».
   const colonne = { gridTemplateColumns: desktop
-    ? `176px repeat(${piano.giorni.length}, minmax(56px, 1fr))`
+    ? `150px repeat(${piano.giorni.length}, minmax(48px, 1fr))`
     : `128px repeat(${piano.giorni.length}, 64px)` }
   const nomeFisso = 'sticky left-0 z-10 bg-[#1a1a1d] self-stretch flex items-center gap-2 pl-4 pr-2 min-w-0 shadow-[8px_0_10px_-8px_rgba(0,0,0,.8)]'
   // Nel foglio desktop la griglia sta tutta in larghezza: niente scorrimento di
@@ -467,7 +484,10 @@ export function CalendarioProssimi({ piano, nota, desktop = false, massimo = MAS
         {desktop && <LegendaCalendario />}
       </div>}
       <div className="relative">
-      <div ref={scatola} data-calendario
+      {/* Desktop: lo snap allinea i giorni sotto la colonna dei nomi (ferma),
+          non al bordo: senza, se il riquadro scorre di lato, lo snap lo
+          spostava da solo di un giorno e «oggi» finiva nascosto (02/12/2026). */}
+      <div ref={scatola} data-calendario style={desktop && !testaFerma ? { scrollPaddingLeft: 156 } : undefined}
         onScroll={scorreDentro ? (e) => { const el = e.currentTarget; setAltroSotto(el.scrollTop + el.clientHeight < el.scrollHeight - 2) } : undefined}
         className={testaFerma ? 'pr-5' : `relative overflow-x-auto hide-scrollbar snap-x snap-proximity overscroll-x-contain pr-4 ${scorreDentro ? 'overflow-y-auto' : ''}`}>
         <div className={`${desktop ? 'min-w-full' : 'w-max'} flex flex-col gap-1.5`}>

@@ -92,12 +92,15 @@ export const RIGHE_CALENDARIO_TELEFONO = 6
 
 /**
  * Quante righe del calendario si vedono sul desktop, dall'altezza della finestra.
- * Il riquadro non supera circa metà finestra, così sopra e sotto resta la Home da
- * scorrere; mai meno di 8 righe, mai più di 15. Una riga è 36px (cella 30 + spazio 6).
+ * Dal 02/12/2026 il calendario è il pezzo grande della Home desktop, ma non
+ * occupa la finestra: sotto deve affacciarsi il resto della Home (richiesta del
+ * committente, lo stesso giorno). Il riquadro scorre, quindi non serve vederli
+ * tutti. Circa il 45% della finestra, fra 6 e 10 righe. Una riga è 36px
+ * (cella 30 + spazio 6).
  */
 export function righeCalendarioDesktop(altezzaFinestra) {
   const h = Number(altezzaFinestra) || 0
-  return Math.min(15, Math.max(8, Math.floor((h * 0.5 - 40) / 36)))
+  return Math.min(10, Math.max(6, Math.floor((h * 0.45 - 60) / 36)))
 }
 
 /**

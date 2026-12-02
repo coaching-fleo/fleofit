@@ -31,8 +31,8 @@ describe('minutiCodice', () => {
 
 describe('codiceHyrox', () => {
   it('sigle dei soli blocchi di lavoro, nell ordine, più durata e RPE', () => {
-    // 10 warmup + 5 cash in + 24 EMOM + 30 For Time = 69 → 70
-    expect(codiceHyrox([warmup, cashIn, emom, forTime])).toMatch(/^EM\+FT 70′ @\d+$/)
+    // 10 warmup + 3 cash in (500 m SkiErg, tempo limite) + 24 EMOM + 30 For Time = 67 → 65
+    expect(codiceHyrox([warmup, cashIn, emom, forTime])).toMatch(/^EM\+FT 65′ @\d+$/)
   })
 
   it('oltre tre blocchi di lavoro scrive «+N» invece di allungarsi', () => {

@@ -981,6 +981,13 @@ Ritorno alla TV di prima: `docs/superpowers/plans/2026-11-26-tv-redesign-ritorno
   TV costruisce la sequenza con le pause (`buildTimerSequence(workout, { pause })`). Un'app vecchia
   non le ha: con indici diversi `statoTV` non saprebbe più andare avanti da sola, e il carosello
   mostrerebbe carte di pausa che il telefono non attraversa.
+- **5 secondi di preparazione dopo la pausa** (02/12/2026, richiesta del committente): premuto
+  Avanti sulla pausa non si parte di colpo. Step `via-<blocco>`, tipo `prep`, durata
+  `PREPARAZIONE_DOPO_PAUSA` (5), con un **beep corto a ogni secondo** e il lungo sullo zero —
+  la regola è `beepCorto` di `avanzaTimer.js`, la stessa per telefono e TV (la preparazione
+  iniziale resta coi beep solo sugli ultimi tre). Sulla TV sta già sulla carta del blocco che viene,
+  con «Si parte da qui» (`doveSiamo` → `{ tipo: 'via' }`). Stesso giro delle pause: il telefono
+  manda `via: true` e solo allora la TV li mette nella sequenza.
 - **Il testo si adatta** (`src/useAdattaTesto.js`): ricerca binaria sulla `font-size` dei nodi con
   `data-adatta` (`griglia` per la locandina, `carta` per il carosello). 🔴 Le righe di una carta stanno in fondo con `mt-auto` e **non**
   `justify-end`: con justify-end ciò che non ci sta esce dall'alto, `scrollHeight` non lo vede, e il

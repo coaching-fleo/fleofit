@@ -189,6 +189,8 @@ export const doveSiamo = (stepId) => {
   const k = parseInt(parti[1], 10)
   if (!Number.isFinite(k)) return null
   if (parti[0] === 'pausa') return { tipo: 'pausa', k }
+  // I secondi di preparazione dopo la pausa stanno sulla carta del blocco che viene.
+  if (parti[0] === 'via') return { tipo: 'via', k }
   if (parti[0] === 'blk') return { tipo: 'blocco', k }
   return null
 }
@@ -215,7 +217,8 @@ export const tappeCarosello = (blocks = [], sequenza = []) => {
 export const tappaCorrente = (tappe, dove) => {
   if (!dove || dove.tipo === 'prep' || dove.tipo === 'libero') return 0
   if (dove.tipo === 'fine') return tappe.length - 1
-  const j = tappe.findIndex(t => t.tipo === dove.tipo && t.k === dove.k)
+  const tipo = dove.tipo === 'via' ? 'blocco' : dove.tipo
+  const j = tappe.findIndex(t => t.tipo === tipo && t.k === dove.k)
   return j >= 0 ? j : 0
 }
 
@@ -270,7 +273,7 @@ export const statoCarosello = ({ blocks = [], sequenza = [], step = null, person
   const attivoFinito = !!gruppo && !!bAttivo && bloccoAScaglioni(bAttivo)
     && esercizioInCorso(bAttivo, attivo, idStep) == null
     && esercizioInArrivo(bAttivo, attivo, idStep) == null
-  const da = dove?.tipo === 'pausa' ? dove.k : attivoFinito ? attivo + 1 : attivo
+  const da = dove?.tipo === 'pausa' || dove?.tipo === 'via' ? dove.k : attivoFinito ? attivo + 1 : attivo
   const bloccoPersone = gruppo && dove?.tipo !== 'fine'
     ? blocks.findIndex((b, i) => i >= da && bloccoAScaglioni(b)) : -1
 
@@ -297,7 +300,7 @@ export const statoCarosello = ({ blocks = [], sequenza = [], step = null, person
     }
 
     if (tappa.tipo === 'pausa' || !ora) return base
-    base.prep = dove?.tipo === 'prep'
+    base.prep = dove?.tipo === 'prep' || dove?.tipo === 'via'
     base.riposo = step?.type === 'rest'
     base.giro = base.prep ? null : giroInCorso(b, idStep)
     if (!base.chi) {

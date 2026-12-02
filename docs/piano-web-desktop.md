@@ -155,6 +155,7 @@ Regola d'oro: **sotto i 1024 px non cambia un pixel, e nelle app native non camb
   apre il sito dal PC vede l'app di oggi in una colonna centrata (decisione del
   committente, 13/10/2026). ⚠️ L'admin che simula l'atleta (`adminRoleOverride`) deve
   vedere la versione atleta: la condizione legge il ruolo **effettivo**.
+- ⚠️ **Dal 02/12/2026 la barra è IN ALTO** (`BarraAlta`, `docs/memoria/home-coach.md`), non più laterale.
 - **Guscio**: barra laterale a sinistra al posto della capsula (Home, Calendario, Atleti,
   Crea, Report, Impostazioni), barra in alto con la ricerca IA già esistente
   (`RicercaCoach`) aperta da ⌘K, campanella delle notifiche.

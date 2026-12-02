@@ -97,6 +97,16 @@ export const pausePrima = (blocks = []) => {
   return indici
 }
 
+/**
+ * I secondi di preparazione fra una pausa e il blocco che viene (02/12/2026,
+ * richiesta del committente): finita la pausa con «Avanti» non si parte di
+ * colpo, c'è un conto alla rovescia con un beep a ogni secondo.
+ */
+export const PREPARAZIONE_DOPO_PAUSA = 5
+
+/** Lo step di preparazione dopo una pausa: id `via-<blocco>`. */
+export const eViaDopoPausa = (step) => typeof step?.id === 'string' && step.id.startsWith('via-')
+
 /** «Pronti per l'EMOM», «Pronti per il Cash Out». */
 const prontiPer = (tipo = '') => `Pronti per ${/^[aeiouAEIOU]/.test(tipo) ? `l'${tipo}` : `il ${tipo}`}`
 
@@ -109,8 +119,12 @@ const prontiPer = (tipo = '') => `Pronti per ${/^[aeiouAEIOU]/.test(tipo) ? `l'$
  * Una pausa è un CRONOMETRO (`type: 'stopwatch'`): sale e finisce solo con
  * «Avanti» sul telefono, come il Cash In. `pausa: true` e `blocco` (l'indice del
  * blocco che viene dopo) servono alla TV per disegnarla.
+ *
+ * `via`: dopo ogni pausa, `PREPARAZIONE_DOPO_PAUSA` secondi a scendere
+ * (`via-<blocco>`, tipo `prep`) prima del blocco. Come le pause, la TV li mette
+ * solo se il telefono dice di averli (`via: true` nel `timer_state`).
  */
-export const buildTimerSequence = (workout, { pause = true } = {}) => {
+export const buildTimerSequence = (workout, { pause = true, via = true } = {}) => {
   // Senza questa guardia un workout di corsa cadrebbe nel ramo Hyrox e
   // produrrebbe una sequenza senza senso. Il chiamante controlla già
   // haTimerGuidato, ma la funzione non deve dipendere dalla sua correttezza.
@@ -132,6 +146,9 @@ export const buildTimerSequence = (workout, { pause = true } = {}) => {
     blocks.forEach((b, i) => {
       if (conPausa.has(i)) {
         seq.push({ id: `pausa-${i}`, title: 'PAUSA', subtitle: `Poi ${b.type}`, duration: 0, theme: 'rest', type: 'stopwatch', pausa: true, blocco: i, task: prontiPer(b.type) });
+        if (via) {
+          seq.push({ id: `via-${i}`, title: 'Preparazione', subtitle: `Poi ${b.type}`, duration: PREPARAZIONE_DOPO_PAUSA, theme: 'prep', type: 'prep', blocco: i, task: 'Preparati!' });
+        }
       }
       const exNames = (b.exercises || []).map(e => e.name).join(' • ');
       

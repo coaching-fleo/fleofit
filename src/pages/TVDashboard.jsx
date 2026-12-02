@@ -201,9 +201,11 @@ export default function TVDashboard() {
   // telefono dice di averle: un'app vecchia sugli Store non le ha, e con la
   // sequenza diversa la TV non saprebbe più andare avanti da sola.
   const pauseDalTelefono = timerState?.pause === true
+  // Lo stesso per i 5 secondi di preparazione dopo la pausa (02/12/2026).
+  const viaDalTelefono = timerState?.via === true
   const sequenza = useMemo(
-    () => (workout ? buildTimerSequence(workout, { pause: pauseDalTelefono }) : []),
-    [workout, pauseDalTelefono],
+    () => (workout ? buildTimerSequence(workout, { pause: pauseDalTelefono, via: viaDalTelefono }) : []),
+    [workout, pauseDalTelefono, viaDalTelefono],
   )
   const [adesso, setAdesso] = useState(() => Date.now())
   useEffect(() => {
@@ -424,7 +426,7 @@ export default function TVDashboard() {
     // nel blocco a scaglioni il timer rimanda ai colori delle righe.
     const inGruppo = !!carosello?.inGruppo
     const accento = ACCENTO_TEMA[passo?.theme] || BRAND
-    const fase = [nomeFase(passo), /^Round/.test(passo?.subtitle || '') || passo?.pausa ? passo.subtitle : '']
+    const fase = [nomeFase(passo), /^Round/.test(passo?.subtitle || '') || passo?.blocco != null ? passo.subtitle : '']
       .filter(Boolean).join(' · ')
 
     // Il piede della carta di pausa: chi parte da dove, o come aggiungere le persone.

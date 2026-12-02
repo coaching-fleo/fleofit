@@ -1,3 +1,5 @@
+import { eViaDopoPausa } from './timerSequence'
+
 // Dove si trova il timer guidato dopo `secondi` secondi, partendo dal passo
 // `idx` con `timeLeft` secondi sul quadrante.
 //
@@ -66,6 +68,12 @@ export function statoTV(ricevuto, sequence, adesso) {
   return { ...ricevuto, timeLeft: sale ? timeLeft + secondi : Math.max(0, timeLeft - secondi) }
 }
 
+// Il beep corto a `restante` secondi dalla fine del passo: sugli ultimi tre,
+// e in TUTTA la preparazione dopo una pausa (02/12/2026), un secondo per beep.
+// Telefono e TV usano questa stessa regola.
+export const beepCorto = (step, restante) =>
+  restante >= 1 && (restante <= 3 || eViaDopoPausa(step))
+
 // Quale beep suona la TV passando da `prima` a `adesso`: 'corto' sugli ultimi
 // tre secondi, 'lungo' sullo zero, 'finale' sullo zero dell'ultimo passo.
 // Solo quando il tempo scende di UN secondo nello stesso passo, come sul
@@ -77,7 +85,7 @@ export function beepTV(prima, adesso) {
   if (tipo === 'stopwatch' || tipo === 'done') return null
   if (prima.timeLeft - adesso.timeLeft !== 1) return null
   if (adesso.timeLeft === 0) return adesso.step?.nextTask === 'Workout terminato 🎉' ? 'finale' : 'lungo'
-  if (adesso.timeLeft <= 3) return 'corto'
+  if (beepCorto(adesso.step, adesso.timeLeft)) return 'corto'
   return null
 }
 

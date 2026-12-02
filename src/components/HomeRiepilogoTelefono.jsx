@@ -33,7 +33,7 @@ export default function HomeRiepilogoTelefono(props) {
   const apriGara = (g) => { if (g.workoutId) onApriSeduta({ workoutId: g.workoutId, atletaId: g.atleti[0]?.id }) }
 
   if (caricamento) return (<>
-    <div className="rounded-[28px] bg-brand/20 h-[230px] animate-pulse" />
+    <div className="rounded-[28px] bg-[#1f1e19] h-[230px] animate-pulse" />
     <div className="grid grid-cols-2 gap-2.5">
       <div className="rounded-3xl bg-[#1e1e1e] h-[150px] animate-pulse" /><div className="rounded-3xl bg-[#1e1e1e] h-[150px] animate-pulse" />
     </div>

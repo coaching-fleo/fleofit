@@ -222,11 +222,12 @@ describe('Gli atleti in pausa', () => {
     expect(screen.queryByLabelText('Scheda: Luca Rossi')).not.toBeInTheDocument()
   })
 
-  it('la testata dice quanti sono in pausa, altrimenti i numeri sotto sembrano sbagliati', async () => {
+  it('dal 02/12/2026 la testata non conta più atleti e pause: solo logo e «Coach»', async () => {
     montaCoach()
     await attendi('Da smaltire')
-    expect(screen.getByText(/1 in pausa/)).toBeInTheDocument()
-    expect(screen.getByText(/3 atleti/)).toBeInTheDocument()
+    expect(screen.queryByText(/1 in pausa/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/3 atleti/)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Coach')
   })
 
   it('la query degli atleti si porta `notes`, dove vive la pausa', async () => {
@@ -325,10 +326,10 @@ describe('La Home dell\'admin non è anche la Home di un atleta', () => {
     expect(within(testata).getByAltText('PUSHFIT')).toBeInTheDocument()
   })
 
-  it('la testata dice quanti atleti segue, e la settimana ISO non c\'è più', async () => {
+  it('la testata non ha data né numero di atleti, e la settimana ISO non c\'è più', async () => {
     montaAdmin()
     await attendi('Da smaltire')
-    expect(screen.getByText(/· 3 atleti/)).toBeInTheDocument()
+    expect(screen.queryByText(/· 3 atleti/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Settimana \d+/)).not.toBeInTheDocument()
   })
 })

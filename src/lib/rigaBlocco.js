@@ -13,6 +13,7 @@
 
 import { haIncremento, testoForTime, testoTimeCap } from './incremento'
 import { testoBox } from './esercizi'
+import { tempoLimiteCash } from './stimaWorkout'
 
 /** «1 esercizio» / «3 esercizi». Zero non si scrive: un blocco vuoto lo dice da sé. */
 const esercizi = (n) => (n === 1 ? '1 esercizio' : `${n} esercizi`)
@@ -78,7 +79,10 @@ export const parametriBlocco = (block, { senzaGiri = false } = {}) => {
       // Il rest esiste solo FRA i round: su un round solo non si nomina, che è
       // anche la regola con cui `durataBlocco` lo conta (round − 1 volte).
       const rest = r > 1 && pieno(p.rest) ? `${p.rest} rest` : ''
-      return [r > 1 ? round(r) : '', rest].filter(Boolean).join(' · ')
+      // Il tempo limite (02/12/2026): quanto ci vuole, in linea di massima.
+      const limite = tempoLimiteCash(block)
+      const testoLimite = limite > 0 ? `tempo limite ${Math.round(limite / 60)}′` : ''
+      return [r > 1 ? round(r) : '', rest, testoLimite].filter(Boolean).join(' · ')
     }
     default:
       return null

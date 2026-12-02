@@ -110,6 +110,16 @@ describe('beepTV — i beep sulla TV seguono il suo orologio', () => {
     expect(beepTV(stato(2, 1, ultimo), stato(2, 0, ultimo))).toBe('finale')
   })
 
+  it('nella preparazione dopo una pausa un beep corto a ogni secondo', () => {
+    const via = { id: 'via-2', type: 'prep', duration: 5 }
+    expect(beepTV(stato(1, 5, via), stato(1, 4, via))).toBe('corto')
+    expect(beepTV(stato(1, 4, via), stato(1, 3, via))).toBe('corto')
+    expect(beepTV(stato(1, 1, via), stato(1, 0, via))).toBe('lungo')
+    // La preparazione iniziale resta com'era: solo gli ultimi tre.
+    const prep = { id: 'prep', type: 'prep', duration: 10 }
+    expect(beepTV(stato(0, 6, prep), stato(0, 5, prep))).toBeNull()
+  })
+
   it('niente beep su un salto (il telefono che corregge) né sul cronometro', () => {
     expect(beepTV(stato(1, 10), stato(1, 2))).toBeNull()
     expect(beepTV(stato(1, 2), stato(1, 2))).toBeNull()

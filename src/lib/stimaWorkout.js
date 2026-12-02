@@ -18,6 +18,7 @@
 
 import { parseDuration } from './timerSequence'
 import { intervalliDi } from './stazioniEmom'
+import { isSled, isCarry } from './esercizi'
 
 /** Un'esecuzione tranquilla di una ripetizione a corpo libero o con carico. */
 export const SECONDI_PER_REP = 3
@@ -48,8 +49,69 @@ export const SECONDI_ESERCIZIO_IGNOTO = 60
  * cui l'interfaccia continua a scrivere «≈» davanti a questi numeri.
  */
 export const MINUTI_GIRO_FOR_TIME = 15
-/** Cash In e Cash Out: blocchi di apertura e chiusura, più corti. */
-export const MINUTI_GIRO_CASH = 5
+/**
+ * Cash In e Cash Out: il TEMPO LIMITE si calcola dagli esercizi (02/12/2026,
+ * richiesta del committente). Prima era un forfait di 5 minuti a giro,
+ * qualunque cosa contenesse: SkiErg + Row da 1000 m dichiaravano 5 minuti
+ * invece di 10.
+ *
+ * Il metro di riferimento l'ha dato il committente: **SkiErg e Row da 1000 m
+ * sono 5 minuti ciascuno**, cioè 30″ ogni 100 m. Sul totale si lascia un
+ * leggero eccesso (`MARGINE_CASH`) e si arrotonda al minuto pieno sopra: è
+ * un'indicazione di quanto ci vuole, non un cronometro di gara.
+ */
+export const SECONDI_100M_CASH = {
+  ergo: 30,     // SkiErg, Row, tapis: 1000 m = 5:00
+  run: 30,      // 1 km di corsa = 5:00
+  bike: 15,     // Assault/Echo Bike: 1000 m = 2:30
+  // 50 m di sled = 4′: in gara sono 3′ (il committente, 02/12/2026), e qui
+  // si lascia molto più tempo apposta. Con il margine, 50 m danno 5′.
+  sled: 480,
+  altro: 60,    // carry, lunges, burpees broad jump, bear crawl…
+}
+/**
+ * L'eccesso sul tempo limite del Cash In/Out: +15% sul lavoro, più una pausa
+ * fra un esercizio e l'altro (02/12/2026, il committente: «stare con un pelo
+ * di eccesso, magari uno fa un po' più di pausa tra una cosa e l'altra»).
+ */
+export const MARGINE_CASH = 1.15
+export const SECONDI_CAMBIO_CASH = 15
+
+const BIKE = ['Assault Bike', 'Echo Bike']
+const ERGO_LENTI = ['SkiErg', 'Rowing', 'TrueForm Runner', 'Curve Treadmill']
+
+/** I secondi di un esercizio dentro un Cash In/Out, con il metro del coach. */
+export const durataEsercizioCash = (ex) => {
+  if (!ex) return 0
+  if (ex.name === 'Rest' || (ex.exTime && ex.exTime !== '-')) return durataEsercizio(ex)
+  const metri = metriDi(ex.meters)
+  if (metri === null) return durataEsercizio(ex)
+  const nome = ex.name || ''
+  const passo = BIKE.includes(nome) ? SECONDI_100M_CASH.bike
+    : ERGO_LENTI.includes(nome) ? SECONDI_100M_CASH.ergo
+      : nome === 'Run' || nome === 'Shuttle Run' ? SECONDI_100M_CASH.run
+        : isSled(nome) ? SECONDI_100M_CASH.sled
+          : isCarry(nome) ? SECONDI_100M_CASH.altro
+            : SECONDI_100M_CASH.altro
+  return Math.round((metri / 100) * passo)
+}
+
+/**
+ * Il tempo limite di un Cash In/Out, in secondi: esercizi × giri, più il
+ * margine, arrotondato al minuto sopra, più il rest fra i giri. `0` su un
+ * blocco vuoto, che non è stimabile.
+ */
+export const tempoLimiteCash = (block) => {
+  const esercizi = block?.exercises || []
+  if (esercizi.length === 0) return 0
+  const giri = giriBlocco(block)
+  const cambi = (esercizi.length - 1) * SECONDI_CAMBIO_CASH
+  const lavoro = (esercizi.reduce((t, ex) => t + durataEsercizioCash(ex), 0) + cambi) * giri
+  const conMargine = Math.ceil((lavoro * MARGINE_CASH) / 60) * 60
+  // Il rest esiste solo FRA i round, quindi se ne contano round − 1.
+  const rest = giri > 1 ? parseDuration(block.params?.rest) * (giri - 1) : 0
+  return conMargine + rest
+}
 
 /** I blocchi che portano il lavoro centrale — quelli che meritano il tratto pieno. */
 export const BLOCCHI_DI_LAVORO = new Set(['ON/OFF', 'EMOM', 'AMRAP', 'For Time', 'Interval'])
@@ -156,8 +218,9 @@ export const durataBlocco = (block) => {
       // esercizi il giro vale un intervallo solo.
       return (parseDuration(p.on || '1:00') + parseDuration(p.off || '1:00')) *
         giri * Math.max(esercizi.length, 1)
-    // ⚠️ «For Time» e «Cash In/Out» sono cronometri liberi: il tempo lo fa
-    // l'atleta, e si stimano a forfait per giro (vedi MINUTI_GIRO_FOR_TIME).
+    // ⚠️ «For Time» è un cronometro libero, stimato a forfait per giro (vedi
+    // MINUTI_GIRO_FOR_TIME). «Cash In/Out» ha il suo tempo limite dagli
+    // esercizi (`tempoLimiteCash`).
     // «Interval» no — lì ogni esercizio dichiara il proprio `exTime`, quindi
     // la somma è un dato e non una stima.
     case 'For Time':
@@ -172,13 +235,8 @@ export const durataBlocco = (block) => {
     case 'Interval':
       return sommaEsercizi(esercizi) * giri
     case 'Cash In':
-    case 'Cash Out': {
-      if (esercizi.length === 0) return 0
-      // Il rest esiste solo FRA i round, quindi se ne contano round − 1: la
-      // stessa regola che governa la riga di riepilogo del blocco chiuso.
-      const rest = giri > 1 ? parseDuration(p.rest) * (giri - 1) : 0
-      return MINUTI_GIRO_CASH * 60 * giri + rest
-    }
+    case 'Cash Out':
+      return tempoLimiteCash(block)
     default:
       return sommaEsercizi(esercizi)
   }

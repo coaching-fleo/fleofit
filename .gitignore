@@ -30,3 +30,7 @@ tools/app-store-schermate/out/
 
 # Bozze del brainstorming (superpowers)
 .superpowers/
+
+# File con chiavi e password: mai su GitHub
+.env.staging
+tools/staging/out/

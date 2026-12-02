@@ -73,14 +73,14 @@ describe('durataWorkout', () => {
     ] })).toBe(12)
   })
 
-  it('For Time e Cash In hanno una stima fissa, perché non hanno durata', () => {
+  it('For Time ha una stima fissa, Cash In un tempo limite dagli esercizi', () => {
     // ⚠️ I blocchi portano ora un esercizio, e non è un dettaglio del test: dal
     // 09/09/2026 il forfait si applica solo a un blocco che contiene qualcosa,
     // perché un blocco ancora vuoto non è «lungo zero» — è non stimabile, e la
     // scheda ci scrive «—» invece di «0:00» (§9-undecies punto 2).
     const es = [{ reps: '10' }]
     expect(durataWorkout({ category: 'Hyrox', blocks: [{ type: 'For Time', params: { rounds: '2' }, exercises: es }] })).toBe(30)
-    expect(durataWorkout({ category: 'Hyrox', blocks: [{ type: 'Cash In', params: { rounds: '3' }, exercises: es }] })).toBe(15)
+    expect(durataWorkout({ category: 'Hyrox', blocks: [{ type: 'Cash In', params: { rounds: '3' }, exercises: es }] })).toBe(2)
   })
 
   // 🔴 La proprietà che BACKLOG #40 esisteva per ottenere, e che con due
@@ -95,7 +95,7 @@ describe('durataWorkout', () => {
     ]
     const somma = blocks.reduce((t, b) => t + durataBlocco(b), 0) / 60
     expect(durataWorkout({ category: 'Hyrox', blocks })).toBe(Math.round(somma))
-    expect(durataWorkout({ category: 'Hyrox', blocks })).toBe(58)
+    expect(durataWorkout({ category: 'Hyrox', blocks })).toBe(66)
   })
 
   it('un workout senza durate vale 45 minuti, non zero', () => {

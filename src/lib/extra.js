@@ -2,7 +2,7 @@
 //
 // Un extra è una funzione fuori dal cuore dell'app (le Scarpe, più avanti palestre
 // e biglietti) con un interruttore suo in `funzioni_app`. Barra dell'atleta,
-// Libreria del coach, barra laterale desktop, pagina Extra e card in Home leggono
+// Libreria del coach, barra in alto del desktop, pagina Extra e card in Home leggono
 // SOLO da qui (con useExtra / useAvvisiExtra): un extra nuovo = una voce qui, una
 // rotta in App.jsx dentro <SoloSeAccesa nome=interruttore>, una riga nel seme della
 // demo e in funzioni_app. Lo controlla src/lib/__tests__/extra.test.js.

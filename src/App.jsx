@@ -68,9 +68,9 @@ function TeamIndice() {
 }
 const Login = lazy(() => import('./pages/Login'))
 const Landing = lazy(() => import('./pages/Landing'))
-// La barra laterale del desktop (solo coach, solo web, finestra ≥ 1024px): pigra,
+// La barra in alto del desktop (BarraAlta, dal 02/12/2026; prima laterale) (solo coach, solo web, finestra ≥ 1024px): pigra,
 // così il chunk d'ingresso del telefono non cresce (CLAUDE.md §2).
-const BarraLaterale = lazy(() => import('./components/BarraLaterale'))
+const BarraAlta = lazy(() => import('./components/BarraAlta'))
 
 
 
@@ -617,14 +617,16 @@ function ProtectedRoute() {
           non da un `pb-16` scritto qui: la barra è alta quanto è alta, e
           questo numero deve seguirla da solo. */}
       {desktop ? (
-        // Il desktop: barra laterale a sinistra, la pagina a destra. Niente
-        // tab bar. Le pagine non ancora ridisegnate restano la loro colonna
-        // centrata, dentro l'area a destra.
-        <div className="flex min-h-screen">
-          <Suspense fallback={<div className="w-[232px] shrink-0 bg-[#0f0f0f]" />}>
-            <BarraLaterale />
+        // Il desktop: la barra con le voci IN ALTO (dal 02/12/2026; prima era
+        // laterale), la pagina sotto. Niente tab bar. Le pagine non ancora
+        // ridisegnate restano la loro colonna centrata.
+        // Il bagliore caldo in alto sta QUI, dietro barra e pagina insieme: se
+        // lo disegna la pagina, comincia sotto la barra e fa un taglio netto.
+        <div className="min-h-screen bg-[radial-gradient(120%_60%_at_50%_0%,#17160f_0%,#0B0B0B_58%)]">
+          <Suspense fallback={<div className="h-20" />}>
+            <BarraAlta />
           </Suspense>
-          <main className="flex-1 min-w-0">
+          <main className="min-w-0">
             <Suspense fallback={<div className="min-h-[60vh]" />}>
               <Outlet />
             </Suspense>

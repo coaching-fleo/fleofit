@@ -107,12 +107,13 @@ describe('il riepilogo in cima alla scheda', () => {
   it('dice durata, blocchi e RPE atteso — gli stessi tre numeri del builder', async () => {
     apri()
     await attendi()
-    // 8:00 di WarmUp + il forfait del Cash In (5 min) + 24 × 1:00 di EMOM.
+    // 8:00 di WarmUp + il tempo limite del Cash In (11 min, dai suoi esercizi,
+    // dal 02/12/2026) + 24 × 1:00 di EMOM.
     // ⚠️ Era 34 min fino al 09/09/2026, quando il Cash In valeva i 550 m dei
     // suoi esercizi: dalla chiusura di BACKLOG #40 i blocchi a cronometro
     // libero si stimano a forfait per giro, ed è la ragione per cui questo
     // numero coincide finalmente con quello della Home.
-    expect(cella('Durata')).toBe('37min')
+    expect(cella('Durata')).toBe('43min')
     expect(cella('Blocchi')).toBe('3')
     expect(cella('RPE atteso')).toBeTruthy()
     // Dal 02/09 c'è anche il carico previsto, che è il prodotto delle altre due
@@ -120,7 +121,7 @@ describe('il riepilogo in cima alla scheda', () => {
     // ⚠️ 292 e non più 269 perché la durata è salita a 37: il carico resta il
     // PRODOTTO delle due celle accanto (37 × 7,9), che è l'invariante che
     // questo numero protegge — non la cifra in sé.
-    expect(cella('Carico')).toBe('≈292')
+    expect(cella('Carico')).toBe('≈331')
   })
 
   it('su un allenamento chiuso mostra l’RPE DELL’ATLETA, non quello atteso', async () => {
@@ -184,7 +185,7 @@ describe('i blocchi', () => {
     expect(blocchi().getByText('1 esercizio · ogni 1:00 × 24')).toBeInTheDocument()
     // Il Cash In è su un round solo: «1 round» sarebbe rumore, e il numero di
     // esercizi resta l'unica cosa da dire.
-    expect(blocchi().getByText('2 esercizi')).toBeInTheDocument()
+    expect(blocchi().getByText('2 esercizi · tempo limite 11′')).toBeInTheDocument()
     // 24 round da un minuto: la durata sta in testa alla riga, non nel sottotitolo.
     expect(blocchi().getByText('24:00')).toBeInTheDocument()
   })
@@ -564,7 +565,7 @@ describe('Il numero che sale', () => {
     apri()
     await attendi()
     // 37 è il valore d'arrivo (vedi il test del riepilogo qui sopra).
-    expect(cella('Durata')).not.toBe('37min')
+    expect(cella('Durata')).not.toBe('43min')
   })
 })
 

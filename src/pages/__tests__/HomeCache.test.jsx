@@ -81,6 +81,6 @@ describe('La Home si dipinge dalla cache prima della rete', () => {
     montaPagina(<Home />, { role: 'athlete' })
 
     expect(screen.queryByText('Solo dal server')).not.toBeInTheDocument()
-    expect(await screen.findByText('Solo dal server')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Solo dal server' })).toBeInTheDocument()
   })
 })

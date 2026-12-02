@@ -32,6 +32,8 @@ import VoiceRecorder from '../components/VoiceRecorder'
 import { durataWorkout, numeroBlocchi, rpeAtteso, mediaRpeCategoria, serieGiorni, barreUltimiGiorni,
          senzaStorico, minutiSettimana, scartoMinutiSettimana, MINIMO_PRECEDENTI } from '../lib/statistiche'
 import { categoriaDi, parolaPezzi } from '../lib/categorie'
+// La settimana in cima alla Home atleta (02/12/2026): pigra, porta `codiceWorkout`.
+const SettimanaAtleta = lazy(() => import('../components/SettimanaAtleta'))
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { gradimentoDi } from '../lib/gradimento'
 import { HeaderHome, BottoneVetro, HeroOggi, AnelloSettimana, CellaSerie, CellaVolume, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
@@ -1305,7 +1307,7 @@ setNotifications(prev => {
        sale MENTRE i suoi figli salgono è movimento doppio, e nel riferimento il
        contenitore è fermo — si muovono solo gli elementi. L'entrata la fanno
        `cascata-voce` sulla testata e `cascata` sui due rami. */
-    <div className={desktop ? 'min-h-screen bg-[radial-gradient(120%_60%_at_50%_0%,#17160f_0%,#0B0B0B_58%)]' : `px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
+    <div className={desktop ? 'min-h-screen' : `px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
                     min-h-screen bg-[radial-gradient(120%_60%_at_50%_0%,#17160f_0%,#0B0B0B_58%)]`}>
       {/* ── HOME COACH, DESKTOP ─────────────────────────────────────────────
           Al posto della testata e del ramo coach qui sotto: stessi dati, stesse
@@ -1394,17 +1396,7 @@ setNotifications(prev => {
 
         return (
           <div className="mb-3.5 cascata-voce">
-            {/* `atletiCoach` è già senza COACHING_ID (il filtro sta nel fetch):
-                il totale qui è quello della rubrica, non uno più grande. Gli
-                atleti in pausa restano nel totale e si dichiarano a parte —
-                «9 atleti · 2 in pausa» — altrimenti i numeri delle sezioni
-                sotto, che la pausa la escludono, sembrerebbero sbagliati. */}
-            <HeaderCoach
-              dataOggi={format(new Date(), 'EEE d MMMM', { locale: it })}
-              atleti={atletiCoach.length}
-              inPausa={inPausa}
-              azioni={azioni}
-            />
+            <HeaderCoach azioni={azioni} />
             <BarraRicerca onApri={() => setRicercaAperta(true)} />
           </div>
         )
@@ -1512,6 +1504,13 @@ setNotifications(prev => {
             </>
           ) : (
           <>
+          {/* PROVA (02/12/2026): la settimana in cima, la stessa «rotaia» della
+              Home coach (SettimanaInVista). Qui sotto i giorni c'è l'elenco
+              delle sedute del giorno scelto, come nella scheda atleta. */}
+          <Suspense fallback={<div className="rounded-[16px] bg-[#1a1a1c] h-[150px] animate-pulse" />}>
+            <SettimanaAtleta storico={storicoAtleta}
+              onApri={(w) => navigate(`/workout/${w.workouts.id}?athlete_id=${user.id}`)} />
+          </Suspense>
           {todayWorkouts.length > 0 ? (
             todayWorkouts.map((todayWorkout) => {
               const sections = todayWorkout.workouts?.sections

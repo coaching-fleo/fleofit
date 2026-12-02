@@ -71,7 +71,7 @@ describe('Dal coach in Home atleta', () => {
     ctrl.messaggi = [msg('m1', '2026-10-10T10:00:00Z')]
     window.localStorage.setItem(CHIAVE_VISTO, JSON.stringify('2026-10-10T10:00:00Z'))
     monta()
-    await screen.findByText('Hyrox Forza')
+    await screen.findByRole('heading', { name: 'Hyrox Forza' })
     await waitFor(() => expect(finto.chiamate.some(c => c.tabella === 'messaggi_coach')).toBe(true))
     expect(screen.queryByText('Dal coach')).not.toBeInTheDocument()
   })
@@ -86,14 +86,14 @@ describe('Dal coach in Home atleta', () => {
 
   it('senza messaggi non c\'è card', async () => {
     monta()
-    await screen.findByText('Hyrox Forza')
+    await screen.findByRole('heading', { name: 'Hyrox Forza' })
     expect(screen.queryByText('Dal coach')).not.toBeInTheDocument()
   })
 
   it('un avviso precedente all\'iscrizione non compare', async () => {
     ctrl.messaggi = [msg('m1', '2025-12-01T10:00:00Z')]
     monta({ iscritto: '2026-01-01T00:00:00Z' })
-    await screen.findByText('Hyrox Forza')
+    await screen.findByRole('heading', { name: 'Hyrox Forza' })
     await waitFor(() => expect(finto.chiamate.some(c => c.tabella === 'messaggi_coach')).toBe(true))
     expect(screen.queryByText('Dal coach')).not.toBeInTheDocument()
   })
@@ -102,7 +102,7 @@ describe('Dal coach in Home atleta', () => {
     ctrl.messaggi = [msg('m1', '2026-10-10T10:00:00Z')]
     ctrl.errore = true
     monta()
-    expect(await screen.findByText('Hyrox Forza')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument()
     expect(screen.queryByText('Dal coach')).not.toBeInTheDocument()
   })
 })
@@ -117,7 +117,7 @@ describe('La bacheca dalla Home coach', () => {
 
   it('l\'atleta non ha il megafono in testata', async () => {
     monta()
-    expect(await screen.findByText('Hyrox Forza')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Apri la bacheca dei messaggi')).not.toBeInTheDocument()
   })
 })

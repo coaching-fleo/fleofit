@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   durataEsercizio, durataBlocco, rpeAtteso, riepilogoWorkout,
   minutiStimati, mmss, decimale, SECONDI_ESERCIZIO_IGNOTO,
-  MINUTI_GIRO_FOR_TIME, MINUTI_GIRO_CASH,
+  MINUTI_GIRO_FOR_TIME, tempoLimiteCash,
 } from '../stimaWorkout'
 
 // Perché questi test esistono
@@ -90,13 +90,26 @@ describe('la durata di un blocco', () => {
   it('Cash In conta il rest FRA i round, quindi round − 1 volte', () => {
     // Con tre round i riposi sono due. Contarne tre gonfia ogni Cash In del
     // progetto, ed è la stessa regola della riga di riepilogo del blocco.
+    // 10 reps = 30″ × 3 giri = 90″, +15% = 104″ → 2′; più due rest da 1′.
     const b = { type: 'Cash In', params: { rounds: '3', rest: '1:00' }, exercises: [{ reps: '10' }] }
-    expect(durataBlocco(b)).toBe(MINUTI_GIRO_CASH * 60 * 3 + 60 * 2)
+    expect(durataBlocco(b)).toBe(120 + 60 * 2)
   })
 
   it('con un round solo il rest non esiste, anche se è scritto', () => {
     const b = { type: 'Cash In', params: { rounds: '1', rest: '5:00' }, exercises: [{ reps: '10' }] }
-    expect(durataBlocco(b)).toBe(MINUTI_GIRO_CASH * 60)
+    expect(durataBlocco(b)).toBe(60)
+  })
+
+  it('tempo limite del Cash: SkiErg e Row da 1000 m sono 5′ ciascuno, con un leggero eccesso', () => {
+    const ski = { name: 'SkiErg', meters: '1000m' }
+    const row = { name: 'Rowing', meters: '1000m' }
+    // 10′ di lavoro + 15″ di cambio, +15% = 11′47″ → 12′.
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [ski, row] })).toBe(12 * 60)
+    // Il contenuto conta: con un solo ergometro il tempo scende.
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [ski] })).toBe(6 * 60)
+    expect(tempoLimiteCash({ type: 'Cash Out', params: {}, exercises: [] })).toBe(0)
+    // Lo sled: in gara 50 m sono 3′, qui 4′ e col margine 5′.
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [{ name: 'Sled Push', meters: '50m' }] })).toBe(5 * 60)
   })
 
   // 🔴 Questo test ha preso una svista vera il 09/09/2026: introducendo il
@@ -223,7 +236,8 @@ describe('il riepilogo dello step 2', () => {
   it('somma le durate e conta i blocchi', () => {
     const r = riepilogoWorkout(blocchi)
     expect(r.blocchi).toBe(3)
-    expect(r.secondi).toBe(480 + 1440 + MINUTI_GIRO_CASH * 60)
+    // Cash Out: 40 reps = 120″ + 15″ di cambio, +15% = 155″ → 3′.
+    expect(r.secondi).toBe(480 + 1440 + 180)
   })
 
   it('marca come «lavoro» solo i blocchi centrali: è la barra a dover distinguere', () => {

@@ -1,6 +1,6 @@
 // La sezione Extra (spec docs/superpowers/specs/2026-11-12-sezione-extra-design.md §2):
 // una card per ogni extra acceso. L'atleta ci arriva dalla barra (`/extra`), il
-// desktop dalla barra laterale. Il coach sul telefono trova gli extra come voci
+// desktop dalla barra in alto. Il coach sul telefono trova gli extra come voci
 // della Libreria (src/pages/Libreria.jsx). Cosa fa ogni extra lo decide la sua pagina.
 
 import { useEffect, useState } from 'react'

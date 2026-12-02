@@ -330,7 +330,7 @@ describe('2c · Il giorno di riposo', () => {
 
   it('con un allenamento oggi il riposo non compare affatto', async () => {
     monta([seduta('2026-09-09', { stato: 'pending', titolo: 'Hyrox Oggi' })])
-    expect(await screen.findByText('Hyrox Oggi')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Hyrox Oggi' })).toBeInTheDocument()
     expect(screen.queryByText(/Oggi non ti alleni/)).not.toBeInTheDocument()
   })
 })
@@ -345,7 +345,7 @@ describe('Una lettura fallita non si legge come «non hai niente»', () => {
     window.localStorage.setItem(chiaveCacheWorkout('u1'),
       JSON.stringify([seduta('2026-09-09', { stato: 'pending', titolo: 'Dalla cache' })]))
     monta([])
-    expect(screen.getByText('Dalla cache')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Dalla cache' })).toBeInTheDocument()
     expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
     // E quando la rete (vuota) risponde, comanda lei: è il comportamento
     // esistente, e va detto perché è l'unico caso in cui il giorno 1 arriva

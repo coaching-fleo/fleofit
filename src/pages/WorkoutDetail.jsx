@@ -51,7 +51,7 @@ import { testoBox } from '../lib/esercizi'
 import { sincronizzaBadge } from '../lib/badge'
 import { isVoiceNoteValid } from '../lib/notaVocale'
 import { buildTimerSequence, getNormalizedBlocks, haTimerGuidato } from '../lib/timerSequence'
-import { avanzaSequenza, tornaIndietro, puoTornareIndietro } from '../lib/avanzaTimer'
+import { avanzaSequenza, tornaIndietro, puoTornareIndietro, beepCorto } from '../lib/avanzaTimer'
 import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../lib/sessioneAudio'
 import { liveActivityDaChiedere, liveActivityAttiva, salvaPreferenzaLiveActivity, statoLiveActivity, programmaLiveActivity, avviaLiveActivity, aggiornaLiveActivity, chiudiLiveActivity } from '../lib/liveActivity'
 import FoglioLiveActivity from '../components/FoglioLiveActivity'
@@ -3168,7 +3168,7 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
         // `persone`: chi fa l'allenamento insieme e da dove parte (src/lib/personeTV.js).
         // `pause`: questa sequenza ha le pause dopo il Cash In e prima del Cash
         // Out (26/11/2026); la TV la ricostruisce uguale solo se lo sa.
-        payload: { currentIdx, timeLeft, isRunning, step: sequence[currentIdx], persone, pause: true, mostraWorkout: workoutSullaTV }
+        payload: { currentIdx, timeLeft, isRunning, step: sequence[currentIdx], persone, pause: true, via: true, mostraWorkout: workoutSullaTV }
       }).catch(()=>{});
     }
     if (liveChannelRef.current) {
@@ -3365,7 +3365,7 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
         // Dopo una sospensione il salto è grande: si aggiorna il numero, in
         // silenzio, senza suonare i secondi che l'atleta non ha sentito.
         if (salto === 1) {
-          if (restante >= 1 && restante <= 3) {
+          if (beepCorto(sequence[currentIdx], restante)) {
             playBeep(600, 'sine', 0.2, false);
           } else if (restante === 0) {
             const nextStep = sequence[currentIdx + 1];

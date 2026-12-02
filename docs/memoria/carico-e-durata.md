@@ -241,3 +241,18 @@ esercizi 5–7 non comparivano mai.
   salvato porta la durata vecchia finché il workout non viene riaperto e salvato.
 - L'EMOM **non** cambia: lì i round restano gli intervalli (`stazioniEmom.js`).
 - Le istruzioni di `ai-workout` (`regole.ts`) lo dicono all'IA: pubblicate il 13/10/2026 (versione 24).
+
+## Cash In/Out: il tempo limite dagli esercizi (02/12/2026)
+
+Richiesta del committente: il Cash In/Out non vale più 5′ fissi a giro, ma un
+**tempo limite** calcolato dagli esercizi (`tempoLimiteCash` di
+`stimaWorkout.js`). Metro dato dal committente: **SkiErg e Row da 1000 m = 5′
+ciascuno** (30″ ogni 100 m). Gli altri passi (`SECONDI_100M_CASH`): corsa 30″,
+bike 15″, **sled 4′ ogni 50 m** (in gara sono 3′: il committente vuole molto più tempo; col margine 50 m = 5′), il resto a distanza 1′ ogni 100 m; reps e tempi come
+`durataEsercizio`. Fra un esercizio e l'altro si contano 15″ di cambio
+(`SECONDI_CAMBIO_CASH`), sul lavoro si mette un eccesso (`MARGINE_CASH`, +15%:
+il committente ha chiesto «un pelo di eccesso ancora», partendo dal 10%) e si
+arrotonda al minuto sopra, poi si aggiunge il rest fra i giri:
+SkiErg + Row 1000 m = **12′**. È un'indicazione, non un cronometro.
+La scheda lo scrive anche nel sottotitolo: «2 esercizi · tempo limite 12′».
+Il forfait di 15′ del For Time vecchio (a round) resta com'era.

@@ -373,7 +373,7 @@ la cifra di «Da guardare», l'icona e la freccia nel cerchio di Leggi (giallo) 
 il pallino della categoria sulle foto, le barre sottili dei giorni e della card gialla, le note del
 team. Superfici piene di colore: solo la card di oggi e il rosso di chi sta male.
 E ancora (11/11/2026): **niente banner Scarpe nella Riepilogo** (telefono e desktop). Sul desktop
-le Scarpe sono una voce della `BarraLaterale`, visibile solo se `useFunzione('scarpe')` è accesa;
+le Scarpe sono una voce della `BarraLaterale` (dal 02/12/2026 `BarraAlta`, voce «Extra»), visibile solo se `useFunzione('scarpe')` è accesa;
 sul telefono il coach ci arriva da Impostazioni. La Home classica il banner lo tiene. Sul desktop
 le foto di «In allenamento oggi» sono 124×160 (erano 160×214); sul telefono restano 148×196.
 E ancora (11/11/2026): **i «Prossimi giorni» sono il calendario della proposta B2**, non più le card
@@ -510,3 +510,56 @@ Richiesta del committente: il coach si assegna i workout e li fa come un atleta.
   (`scheda-workout.md`). Test: `HomeMioAllenamento.test.jsx`, `mioAllenamento.test.js`.
 - Spec e piano: `docs/superpowers/specs/2026-11-18-coach-si-allena-design.md`,
   `docs/superpowers/plans/2026-11-18-coach-si-allena.md`.
+
+## La testata è solo marchio (02/12/2026)
+
+Su richiesta del committente `HeaderCoach` (telefono) ha perso la riga sopra il logo
+(«mer 2 dicembre · 9 atleti · 2 in pausa»): resta il logo grande (`altezza={26}`, era 15)
+con «Coach» piccolo accanto (13px, era 19), allineato in basso. Il desktop
+(`HomeRiepilogoDesktop`, `HomeCoachDesktop`) tiene ancora data e conteggio nella sua
+intestazione: la richiesta era per la homepage dell'app.
+
+### La card «Oggi» come la carta della TV (02/12/2026)
+
+Il committente ha chiesto che il blocco giallo pieno della Home coach («X di Y hanno già finito»,
+`CartaOggi` di `RiepilogoCoachUI.jsx`) prendesse l'aspetto della carta della PUSHFIT TV
+(`CartaTV` di `TVDashboardUI.jsx`), **in giallo PUSHFIT e non in verde**. Ora: fondo scuro caldo
+`170deg,#26241b → #18170f → #161618` con il filo giallo in alto (`inset 0 3px 0 #f1c517`), pillola
+«Oggi» gialla su `brand/12` in alto a sinistra, «N in programma» grigio a destra (come «Prossimo
+blocco»), titolo bianco, sottotitolo grigio, i tre stati come le righe degli esercizi della TV
+(indice grigio, nome bianco, cifra gialla a destra) e la barra delle categorie nel piede sotto un
+filo, con Hyrox tornato giallo. Lo zero resta ✓ / «—». Lo scheletro di caricamento in
+`HomeRiepilogoTelefono` non è più giallo. La «card gialla» citata sopra è questa.
+
+## Desktop: voci in alto e calendario grande (02/12/2026)
+
+Richiesta del committente, su una tavola di dashboard di riferimento: **solo l'impostazione**,
+non lo stile a vetro (colori e carte restano i nostri, §6).
+- **`BarraAlta`** (`src/components/BarraAlta.jsx`) prende il posto di `BarraLaterale` in
+  `App.jsx`, per **tutte** le pagine desktop: logo a sinistra, le voci in una capsula di
+  pillole al centro (la voce attiva è la pillola bianca), a destra ricerca (⌘K resta qui),
+  «Crea workout» giallo (solo «+» sotto `xl`) e il tondo con le iniziali che porta alle
+  Impostazioni. Il logo sta libero, senza capsula intorno. Il bagliore caldo dello sfondo sta sul
+  contenitore del desktop in `App.jsx`, dietro barra e pagina: se lo disegna la Home comincia
+  sotto la barra e fa un taglio netto. **Non è `sticky`**: Archivio e builder hanno già i pannelli fermi in alto.
+  Sotto `xl` le pillole si stringono; se non bastano, la capsula scorre di lato.
+- **`HomeRiepilogoDesktop`**: testata su UNA riga — il saluto con la data sotto a sinistra (il tondo
+  col numero del giorno è stato tolto: ripeteva la data e non si capiva), «Nuovo workout» + calendario + notifiche a destra («Messaggi» è una voce della
+  barra). Su due righe, come nella tavola, spingeva il resto sotto la piega.
+  Sotto, in quest'ordine (secondo giro del committente, lo stesso giorno): **i volti di chi
+  si allena oggi** in una riga lunga che scorre (card `piccola`, 100×128, più piccole di quelle del telefono), poi (dal disegno del committente,
+  terzo giro) **il calendario a sinistra** e a destra, in linea con lui (stesso inizio e
+  stessa fine, il titolo sta sopra tutti e due), l'avviso rosso di chi sta male, Feedback e
+  Da programmare affiancati e la carta Oggi. Le righe del calendario non vengono più dalla
+  finestra ma dall'altezza della colonna destra (ResizeObserver in `HomeRiepilogoDesktop`):
+  la colonna è `self-start`, se no stirata non calerebbe mai, poi Da guardare · Il team · Gare, Analisi e Report. La prima prova, il
+  calendario grande in cima con le schede in colonna accanto, è stata scartata: «troppo
+  grande, devo poter vedere le informazioni sotto».
+- `righeCalendarioDesktop` è `(altezza × 0,45 − 60) / 36`, fra 6 e 10 righe. Prima prova
+  `(altezza − 300) / 36` (8–18): il committente l'ha bocciata subito, «troppo grande, devo
+  poter vedere le informazioni sotto». Il riquadro scorre, non serve vedere tutti gli atleti.
+- Il calendario desktop ha colonne `150px + 48px` (erano 176 + 56), scelte quando divideva
+  la riga con una colonna da 360px; restano. 🔴 E `scrollPaddingLeft: 156` sul riquadro: quando scorreva di
+  lato, lo snap allineava il primo giorno al bordo, **sotto** la colonna ferma dei nomi, e
+  spostava da solo il riquadro di un giorno — «oggi» spariva senza che nessuno avesse scorso.
+- La Home classica desktop (`HomeCoachDesktop`) non è cambiata, se non per la barra.

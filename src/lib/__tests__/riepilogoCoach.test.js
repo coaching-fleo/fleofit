@@ -86,12 +86,13 @@ describe('riepilogoCoach', () => {
   })
 
   describe('righeCalendarioDesktop', () => {
-    it('segue l\'altezza della finestra fra 8 e 15 righe', () => {
-      expect(righeCalendarioDesktop(650)).toBe(8)   // 1366×768
-      expect(righeCalendarioDesktop(780)).toBe(9)   // 1440×900
-      expect(righeCalendarioDesktop(950)).toBe(12)  // 1920×1080
-      expect(righeCalendarioDesktop(1300)).toBe(15) // 2560×1440
-      expect(righeCalendarioDesktop(undefined)).toBe(8)
+    it('segue l\'altezza della finestra fra 6 e 10 righe', () => {
+      expect(righeCalendarioDesktop(560)).toBe(6)   // finestra bassa
+      expect(righeCalendarioDesktop(650)).toBe(6)   // 1366×768
+      expect(righeCalendarioDesktop(780)).toBe(8)   // 1440×900
+      expect(righeCalendarioDesktop(950)).toBe(10)  // 1920×1080
+      expect(righeCalendarioDesktop(1300)).toBe(10) // 2560×1440
+      expect(righeCalendarioDesktop(undefined)).toBe(6)
     })
   })
 })
