@@ -27,3 +27,6 @@ dist-ssr
 .claude/
 .impeccable/config.local.json
 tools/app-store-schermate/out/
+
+# Bozze del brainstorming (superpowers)
+.superpowers/
