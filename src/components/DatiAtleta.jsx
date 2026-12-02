@@ -10,13 +10,14 @@
 // 🔴 PIGRO in Home.jsx: porta recuperoGarmin, riepilogoRecupero e CardRecupero,
 // che in testa a Home finirebbero in `index` (CLAUDE.md §2, HomeChunk.test.jsx).
 
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
 import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
+// Diretto, non pigro: è già pigro questo file intero (un solo chunk da scaricare).
+import CardRecupero from './CardRecupero'
 
-const CardRecupero = lazy(() => import('./CardRecupero'))
 
 export default function DatiAtleta({ athleteId, altrimenti = null }) {
   // undefined = in lettura · [] = niente o errore · righe
@@ -45,9 +46,5 @@ export default function DatiAtleta({ athleteId, altrimenti = null }) {
 
   if (giornate === undefined) return null
   if (!riepilogo) return altrimenti
-  return (
-    <Suspense fallback={null}>
-      <CardRecupero riepilogo={riepilogo} proprio />
-    </Suspense>
-  )
+  return <CardRecupero riepilogo={riepilogo} proprio />
 }

@@ -62,7 +62,8 @@ describe('Home mostra il workout di oggi', () => {
   it('lo elenca e lo conta come da fare', async () => {
     montaPagina(<Home />)
     await attendiCaricamento()
-    expect(screen.getByLabelText(/0 allenamenti completati su 1/)).toBeInTheDocument()
+    // L'anello sta nel bento, che dal 02/12/2026 arriva da DatiAtleta (pigro, dopo la lettura Garmin).
+    expect(await screen.findByLabelText(/0 allenamenti completati su 1/, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Completa$/ })).toBeInTheDocument()
   })
 

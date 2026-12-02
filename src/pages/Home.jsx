@@ -54,6 +54,7 @@ import { daRiaprire } from '../lib/ricercaSospesa'
 // dietro per ogni atleta che apre l'app (CLAUDE.md §2, peso di `index`).
 const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
 const DagliExtra = lazy(() => import('../components/DagliExtra'))
+const DatiAtleta = lazy(() => import('../components/DatiAtleta')) // Garmin o settimana, 02/12/2026
 // La Home del coach sulla versione desktop (src/useDesktop.js): pigra, il
 // telefono non la scarica mai.
 import { useSchermoLargo, eDesktop } from '../useDesktop'
@@ -1497,9 +1498,9 @@ setNotifications(prev => {
             </>
           ) : (
           <>
-          {/* PROVA (02/12/2026): la settimana in cima, la stessa «rotaia» della
-              Home coach (SettimanaInVista). Qui sotto i giorni c'è l'elenco
-              delle sedute del giorno scelto, come nella scheda atleta. */}
+          {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
+              coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
+              ma non per oggi: oggi ha la card grande subito sotto. */}
           <Suspense fallback={<div className="rounded-[16px] bg-[#1a1a1c] h-[150px] animate-pulse" />}>
             <SettimanaAtleta storico={storicoAtleta}
               onApri={(w) => navigate(`/workout/${w.workouts.id}?athlete_id=${user.id}`)} />
@@ -1592,7 +1593,11 @@ setNotifications(prev => {
           {/* Il bento. La settimana non è più nascosta dietro uno swipe non
               segnalato: l'anello dice quanto manca, i sette punti sotto sono
               la traccia, non il contenuto. */}
-          {weeklyStatus.length > 0 && (
+          {/* I dati dell'atleta (02/12/2026): con il Garmin la sezione «Recupero»,
+              senza il bento della settimana qui sotto (`altrimenti`). Pigro:
+              DatiAtleta porta recuperoGarmin e CardRecupero, fuori da `index`. */}
+          <Suspense fallback={null}>
+            <DatiAtleta athleteId={user?.id} altrimenti={weeklyStatus.length > 0 ? (
             <div className="grid grid-cols-[1.05fr_1fr] gap-3.5">
               {/* ⚠️ Nella prima settimana l'anello a 1/4 non deve leggersi come
                   un ritardo: cambia solo come si chiama la cifra, non la cifra. */}
@@ -1630,7 +1635,8 @@ setNotifications(prev => {
                 )}
               </div>
             </div>
-          )}
+          ) : null} />
+          </Suspense>
 
           {/* Scende sotto il bento: è importante, non urgente. L'urgente è oggi.
               ⚠️ `BannerObiettivoVuoto` sta SOLO nella prima settimana: al giorno

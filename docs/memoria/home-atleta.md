@@ -311,12 +311,23 @@ La gara ha già il suo banner («Prossimo obiettivo») e resta un pallino nell'a
 `senzaStorico` per sapere se c'è qualcosa in programma, e una gara conta. Test: `HomeVuoti.test.jsx`.
 Lo stesso vale per la card del coach «Il tuo allenamento» (`mioAllenamento.js`, `home-coach.md`).
 
-## La settimana in cima (PROVA, 02/12/2026)
+## Il nuovo ordine (02/12/2026)
 
-Su richiesta del committente la Home atleta apre con la stessa «rotaia» dei sette giorni
-della Home coach (`SettimanaInVista`), dentro `SettimanaAtleta.jsx`, **pigro** in `Home.jsx`
-perché porta `codiceWorkout` (in testa finirebbe in `index`, HomeChunk.test.jsx). Si apre su
-oggi; sotto i giorni l'elenco delle sedute del giorno scelto (come nella scheda atleta), non
-«Visualizza tutto» come il coach. Non compare al giorno 1 (`vuoto`). ⚠️ La seduta di oggi ora
-compare due volte (nell'elenco e nella card grande): i test che cercavano il titolo con
-`getByText` cercano il `heading`.
+Deciso col committente (spec `docs/superpowers/specs/2026-12-02-home-atleta-ordine-design.md`,
+piano `docs/superpowers/plans/2026-12-02-home-atleta-ordine.md`). Dall'alto:
+1. **Testata** (`HeaderHome`): logo PUSHFIT (`<Logo altezza={28} />`) e campanella sulla stessa
+   riga; sotto «Buongiorno,» (grigio) e il nome (h1) su due righe. **Usciti**: data, settimana ISO,
+   frase motivazionale (`getDailyMotivation` non si chiama più dalla Home). Niente foto: si vede
+   già nel profilo.
+2. **I 7 giorni** (`SettimanaAtleta` → `SettimanaInVista` con `senzaElencoOggi`): con oggi scelto
+   sotto i giorni non c'è niente, l'elenco compare solo toccando un altro giorno. Così la seduta
+   di oggi non compare più due volte.
+3. **Allenamento di oggi**: `HeroOggi` com'era (o le card di riposo).
+4. **Messaggio del coach** (`cardDalCoach`), solo se non visto.
+5. **Dati** (`DatiAtleta.jsx`, **pigro**): con giornate Garmin la sezione «Recupero»
+   (`CardRecupero`, `proprio`); senza dati o con la lettura fallita il bento della settimana,
+   che Home passa come `altrimenti`. Mentre legge non mostra niente (evita il salto).
+6. Poi, invariati: invito al risultato, gara in arrivo, «In arrivo», Extra.
+Il test dell'ordine è in `HomeMessaggi.test.jsx` («ordine: giorni, oggi, coach, dati»).
+⚠️ Un `beforeEach(() => fn.mockReset())` senza graffe restituisce il finto, e vitest lo esegue
+come pulizia a fine test: con un finto che lancia, il test fallisce con l'errore del finto.

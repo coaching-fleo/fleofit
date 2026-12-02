@@ -120,4 +120,19 @@ describe('La bacheca dalla Home coach', () => {
     expect(await screen.findByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Apri la bacheca dei messaggi')).not.toBeInTheDocument()
   })
+
+  // Il nuovo ordine (02/12/2026, docs/superpowers/specs/2026-12-02-home-atleta-ordine-design.md):
+  // sette giorni → allenamento di oggi → messaggio del coach → dati (qui senza Garmin: la settimana).
+  it('ordine: giorni, oggi, coach, dati', async () => {
+    ctrl.messaggi = [msg('m1', '2026-10-10T10:00:00Z')]
+    monta()
+    const giorni = await screen.findByRole('region', { name: 'Questa settimana' })
+    const oggi = await screen.findByRole('heading', { name: 'Hyrox Forza' })
+    const coach = await screen.findByText('Domani niente sessione')
+    const dati = await screen.findByText(/^Settimana( 1)?$/)
+    const prima = (a, b) => expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    prima(giorni, oggi)
+    prima(oggi, coach)
+    prima(coach, dati)
+  })
 })
