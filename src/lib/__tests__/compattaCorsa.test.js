@@ -192,6 +192,16 @@ describe('compattaCorsa', () => {
     expect(c.versione).toBe(1)
   })
 
+  it('serie: l\'altitudine è relativa al punto più basso (0 m), non la quota vera', () => {
+    // Al grafico serve solo il profilo; la quota assoluta direbbe dove si corre.
+    const s = compattaCorsa(senzaGps(3000), []).serie
+    const alt = s.alt.filter((x) => x !== null)
+    expect(alt.length).toBeGreaterThan(1)
+    expect(Math.min(...alt)).toBe(0)
+    expect(Math.max(...alt)).toBeLessThan(11)
+    for (const x of alt) expect(Math.round(x * 10) / 10).toBe(x)
+  })
+
   it('serie: finestra senza valori → null, mai zero', () => {
     const nudi = senzaGps(3000).map((c) => ({ ...c, fc: null, alt: null }))
     const s = compattaCorsa(nudi, []).serie

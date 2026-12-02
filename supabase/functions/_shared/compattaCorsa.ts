@@ -235,8 +235,15 @@ function calcolaSerie(campioni: Campione[]): Serie | null {
       inMoto.length > 0 && inMoto.length * 2 >= f.length ? passoDa(media(inMoto.map((c) => c.v))) : null,
     );
     serie.fc.push(arrotonda(media(f.map((c) => c.fc))));
-    serie.alt.push(arrotonda(media(f.map((c) => c.alt)), 1));
+    serie.alt.push(media(f.map((c) => c.alt)));
   });
+  // L'altitudine si salva RELATIVA al punto più basso (0,1 m): al grafico basta
+  // il profilo, e la quota vera direbbe dove si corre.
+  const quote = serie.alt.filter((a): a is number => a !== null);
+  if (quote.length > 0) {
+    const minimo = Math.min(...quote);
+    serie.alt = serie.alt.map((a) => (a === null ? null : arrotonda(a - minimo, 1)));
+  }
   return serie;
 }
 

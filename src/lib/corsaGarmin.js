@@ -11,11 +11,29 @@ export const TOLLERANZA_S = 5
 
 const MARGINE = 8
 
-/** I dettagli salvati, se di una corsa e di una versione che conosciamo. */
+/**
+ * I dettagli salvati, se di una corsa e di una versione che conosciamo, e se
+ * c'è qualcosa da mostrare: parziali, un grafico disegnabile o una forma. Un
+ * pacchetto vuoto (corsa senza campioni) non apre un foglio vuoto.
+ */
 export function dettagliCorsa(attivita) {
   if (!attivita || !eCorsa(attivita.tipo)) return null
   const d = attivita.dati?.dettagli
-  return d && d.versione === 1 ? d : null
+  if (!d || d.versione !== 1) return null
+  const conParziali = Array.isArray(d.parziali) && d.parziali.length > 0
+  const conForma = Array.isArray(d.forma?.punti) && d.forma.punti.length >= 2
+  return conParziali || conForma || serieDisegnabile(d.serie) ? d : null
+}
+
+/**
+ * «Vedi la corsa» si può offrire? Con i dettagli in mano (la scheda workout
+ * legge la riga intera), o con la sola versione letta dal calendario
+ * (`dettagli_v` di `leggiAttivitaPeriodo`): lì i dettagli si scaricano
+ * all'apertura del foglio, uno alla volta.
+ */
+export function haDettagliCorsa(attivita) {
+  if (!attivita || !eCorsa(attivita.tipo)) return false
+  return !!dettagliCorsa(attivita) || attivita.dettagli_v === 1
 }
 
 /** «5:07» da secondi al km; `null` se il dato manca. */
@@ -43,11 +61,14 @@ export function numeriCorsa(attivita) {
 
 const kmTesto = (km) => String(km).replace('.', ',')
 
+// Solo le parti che ci sono: «+7», «−5» o «+7 −5», mai «+0».
 function dislivelloTesto(p) {
   const su = positivo(p.salita_m) ? Math.round(p.salita_m) : 0
   const giu = positivo(p.discesa_m) ? Math.round(p.discesa_m) : 0
-  if (!su && !giu) return null
-  return `+${su} −${giu}`
+  const parti = []
+  if (su) parti.push(`+${su}`)
+  if (giu) parti.push(`−${giu}`)
+  return parti.length ? parti.join(' ') : null
 }
 
 /** Una riga per parziale al km (l'ultimo spezzone con il decimale). */
@@ -65,6 +86,32 @@ export function righeParziali(dettagli) {
     dislivello: dislivelloTesto(p),
     piuVeloce: Number.isInteger(p.km) && migliore !== null && p.passo_s === migliore,
   }))
+}
+
+/**
+ * I parziali per uno spazio che non scorre (la scheda «Km per km» del recap):
+ * al più `massimo` righe. I primi km, poi sempre il più veloce e l'ultimo se
+ * stanno oltre, con una riga `{ salto: true }` dove si saltano dei km.
+ * `nascosti` = quante righe restano fuori (si vedono in «Vedi la corsa»).
+ */
+export function parzialiInBreve(dettagli, massimo = 10) {
+  const tutte = righeParziali(dettagli)
+  if (tutte.length <= massimo) return { righe: tutte, nascosti: 0 }
+  const veloce = tutte.findIndex(r => r.piuVeloce)
+  const ultima = tutte.length - 1
+  // Quanti km «di testa» restano dopo aver fatto posto a più veloce e ultimo.
+  let testa = massimo
+  for (let giro = 0; giro < 2; giro++) {
+    const extra = new Set([veloce, ultima].filter(i => i >= testa))
+    testa = massimo - extra.size
+  }
+  const tenute = [...tutte.keys()].filter(i => i < testa || i === veloce || i === ultima)
+  const righe = []
+  tenute.forEach((i, k) => {
+    if (k > 0 && i - tenute[k - 1] > 1) righe.push({ salto: true })
+    righe.push(tutte[i])
+  })
+  return { righe, nascosti: tutte.length - tenute.length }
 }
 
 const TIPI_PROGRAMMA = {

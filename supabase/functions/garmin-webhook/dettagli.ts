@@ -86,8 +86,14 @@ async function gestisciVoce(admin: Admin, v: DettagliGrezzi): Promise<'salvati' 
     }
   }
 
+  // `dati` si rilegge ADESSO, non com'era all'inizio della voce: fra le due
+  // letture (programma, firma) un Push del riepilogo può averlo riscritto, e
+  // la fusione partirebbe da una copia vecchia. La finestra resta, ma stretta.
+  const fresca = await leggiRiga(admin, riepilogo.garmin_id, coll.athleteId);
+  if (!fresca) return 'saltati'; // riga sparita nel frattempo (atleta eliminato)
+
   const { error } = await admin.from('garmin_attivita')
-    .update({ dati: unisciDati(riga.dati, { dettagli }) })
+    .update({ dati: unisciDati(fresca.dati, { dettagli }) })
     .eq('garmin_id', riepilogo.garmin_id).eq('athlete_id', coll.athleteId);
   if (error) throw new Error(`dettagli non salvati: ${error.message}`);
   return 'salvati';

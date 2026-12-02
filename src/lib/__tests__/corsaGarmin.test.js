@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   FUNZIONE_CORSA, TOLLERANZA_S, dettagliCorsa, numeriCorsa, righeParziali,
   confrontoGiri, tracciaForma, formattaPasso, serieDisegnabile,
+  haDettagliCorsa, parzialiInBreve,
 } from '../corsaGarmin'
 
 describe('costanti', () => {
@@ -13,8 +14,18 @@ describe('costanti', () => {
 
 describe('dettagliCorsa', () => {
   it('torna i dettagli di versione 1 di una corsa', () => {
-    const d = { versione: 1, parziali: [] }
+    const d = { versione: 1, parziali: [{ km: 1, passo_s: 300 }] }
     expect(dettagliCorsa({ tipo: 'TRAIL_RUNNING', dati: { dettagli: d } })).toBe(d)
+  })
+  it('un pacchetto vuoto non è una corsa da mostrare: serve almeno parziali, grafico o forma', () => {
+    const vuoto = { versione: 1, parziali: [], giri: [], serie: null, forma: null }
+    expect(dettagliCorsa({ tipo: 'RUNNING', dati: { dettagli: vuoto } })).toBeNull()
+    const conSerie = { ...vuoto, serie: { km: [0, 1], passo_s: [300, 300], fc: [null, null], alt: [null, null] } }
+    expect(dettagliCorsa({ tipo: 'RUNNING', dati: { dettagli: conSerie } })).toBe(conSerie)
+    const conForma = { ...vuoto, forma: { punti: [[0, 0, 1], [1, 1, 2]] } }
+    expect(dettagliCorsa({ tipo: 'RUNNING', dati: { dettagli: conForma } })).toBe(conForma)
+    const formaVuota = { ...vuoto, forma: { punti: [] }, serie: { km: [0], passo_s: [300] } }
+    expect(dettagliCorsa({ tipo: 'RUNNING', dati: { dettagli: formaVuota } })).toBeNull()
   })
   it('senza dettagli o di versione ignota → null', () => {
     expect(dettagliCorsa({ tipo: 'RUNNING', dati: {} })).toBeNull()
@@ -67,6 +78,52 @@ describe('righeParziali', () => {
   })
   it('senza parziali → lista vuota', () => {
     expect(righeParziali(null)).toEqual([])
+  })
+  it('solo discesa (o solo salita): si mostra solo la parte che c\'è, mai «+0»', () => {
+    const r = righeParziali({ parziali: [
+      { km: 1, passo_s: 300, salita_m: 0, discesa_m: 5 },
+      { km: 2, passo_s: 300, salita_m: 7, discesa_m: null },
+    ] })
+    expect(r[0].dislivello).toBe('−5')
+    expect(r[1].dislivello).toBe('+7')
+  })
+})
+
+describe('parzialiInBreve', () => {
+  const lunga = (n, veloce) => ({ parziali: Array.from({ length: n }, (_, i) => ({
+    km: i + 1, passo_s: i + 1 === veloce ? 250 : 300 + (i % 3),
+  })) })
+  it('fino al massimo: tutte le righe, niente salti', () => {
+    const b = parzialiInBreve(lunga(8, 3), 10)
+    expect(b.righe).toHaveLength(8)
+    expect(b.nascosti).toBe(0)
+    expect(b.righe.some(r => r.salto)).toBe(false)
+  })
+  it('una mezza maratona: i primi km, poi il più veloce e l\'ultimo, con i salti', () => {
+    const d = lunga(21, 15)
+    d.parziali.push({ km: 21.1, passo_s: 290 })
+    const b = parzialiInBreve(d, 10)
+    const km = b.righe.filter(r => !r.salto).map(r => r.km)
+    expect(km).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '15', '21,1'])
+    expect(b.righe.filter(r => r.salto)).toHaveLength(2)
+    expect(b.righe.find(r => r.km === '15').piuVeloce).toBe(true)
+    expect(b.nascosti).toBe(12)
+  })
+  it('il più veloce già fra i primi: resta solo l\'ultimo in fondo', () => {
+    const b = parzialiInBreve(lunga(30, 2), 10)
+    expect(b.righe.filter(r => !r.salto).map(r => r.km)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '30'])
+    expect(b.nascosti).toBe(20)
+  })
+})
+
+describe('haDettagliCorsa', () => {
+  it('con i dettagli in mano, o con la sola versione letta dal calendario', () => {
+    expect(haDettagliCorsa({ tipo: 'RUNNING', dati: { dettagli: { versione: 1, parziali: [{ km: 1, passo_s: 300 }] } } })).toBe(true)
+    expect(haDettagliCorsa({ tipo: 'RUNNING', dati: {}, dettagli_v: 1 })).toBe(true)
+    expect(haDettagliCorsa({ tipo: 'RUNNING', dati: {}, dettagli_v: 2 })).toBe(false)
+    expect(haDettagliCorsa({ tipo: 'CYCLING', dati: {}, dettagli_v: 1 })).toBe(false)
+    expect(haDettagliCorsa({ tipo: 'RUNNING', dati: {} })).toBe(false)
+    expect(haDettagliCorsa(null)).toBe(false)
   })
 })
 
