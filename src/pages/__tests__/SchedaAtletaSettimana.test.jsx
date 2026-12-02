@@ -96,6 +96,17 @@ describe('La settimana del coach', () => {
     expect(within(forza).getByRole('button', { name: 'Segna fatto' })).toHaveAttribute('aria-pressed', 'true')
   })
 
+  it('«Prossimi allenamenti» non ripete quelli della settimana in cima', async () => {
+    // Richiesta del committente (02/12/2026): togliere il doppione.
+    dati.assegnazioni.push(riga('aw4', '2026-12-04', 'pending', 'Venerdì in settimana'))
+    dati.assegnazioni.push(riga('aw5', '2026-12-10', 'pending', 'Giovedì prossimo'))
+    comeCoach()
+    await settimana()
+    const prossimi = screen.getByRole('list', { name: 'Prossimi allenamenti in programma' })
+    expect(within(prossimi).getByText('Giovedì prossimo')).toBeInTheDocument()
+    expect(within(prossimi).queryByText('Venerdì in settimana')).toBeNull()
+  })
+
   it('«Nota» apre la nota sotto la riga', async () => {
     comeCoach()
     const s = await settimana()

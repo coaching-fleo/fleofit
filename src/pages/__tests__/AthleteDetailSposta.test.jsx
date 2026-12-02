@@ -27,10 +27,13 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 const AthleteDetail = (await import('../AthleteDetail')).default
 const { dataBreve, giornoBreve } = await import('../../lib/spostaAllenamento')
 
+// L'allenamento sta dopo questa settimana (dal 02/12/2026 «Prossimi allenamenti»
+// del coach mostra solo quelli: la settimana in corso sta in cima); la meta è
+// domani, fra i sette giorni che il foglio propone.
+const fraDieci = format(addDays(new Date(), 10), 'yyyy-MM-dd')
 const domani = format(addDays(new Date(), 1), 'yyyy-MM-dd')
-const dopodomani = format(addDays(new Date(), 2), 'yyyy-MM-dd')
 const riga = (id) => ({
-  id, completed_date: domani, status: 'pending', notes: null, voice_note_url: null, athlete_id: 'a1',
+  id, completed_date: fraDieci, status: 'pending', notes: null, voice_note_url: null, athlete_id: 'a1',
   workouts: { id: 'w1', title: 'Hyrox Strength', sections: { category: 'Hyrox', blocks: [] } },
 })
 
@@ -55,10 +58,10 @@ describe('Il coach sposta dalla scheda atleta', () => {
     comeCoach()
     const user = userEvent.setup()
     await user.click((await screen.findAllByRole('button', { name: "Sposta l'allenamento" }))[0])
-    await user.click(screen.getByRole('button', { name: dataBreve(dopodomani) }))
-    await user.click(screen.getByRole('button', { name: `Sposta a ${giornoBreve(dopodomani)}` }))
+    await user.click(screen.getByRole('button', { name: dataBreve(domani) }))
+    await user.click(screen.getByRole('button', { name: `Sposta a ${giornoBreve(domani)}` }))
     await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'update')).toHaveLength(1))
-    expect(finto.chiamateA('athlete_workouts', 'update')[0].args[0]).toEqual({ completed_date: dopodomani })
+    expect(finto.chiamateA('athlete_workouts', 'update')[0].args[0]).toEqual({ completed_date: domani })
     expect(finto.chiamateA('workouts', 'update')).toHaveLength(0)
   })
 

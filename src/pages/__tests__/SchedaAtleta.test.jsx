@@ -78,7 +78,9 @@ beforeEach(() => {
     riga(giorno(-2), 'completed', { rpe: 8 }),
     riga(giorno(-4), 'pending'),                       // saltato: pesa sull'aderenza
     riga(oggi(), 'pending', { titolo: 'Hyrox Strength #4' }),
-    riga(giorno(2), 'pending', { titolo: 'Long Run 14 km' }),
+    // Fra 8 giorni: sempre DOPO questa settimana, l'unica parte che «Prossimi
+    // allenamenti» mostra al coach dal 02/12/2026 (prima la settimana è in cima).
+    riga(giorno(8), 'pending', { titolo: 'Long Run 14 km' }),
   ]
   finto.chiamate.length = 0
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -352,7 +354,7 @@ describe('I dialoghi centrati', () => {
   // tw-animate-css, che NON è installato e genera zero CSS. L'entrata non
   // c'era, e la carta era quella di prima del rework.
   it('la conferma di rimozione entra davvero, e il velo sfuma con lei', async () => {
-    dati.assegnazioni = [riga(giorno(2), 'pending')]
+    dati.assegnazioni = [riga(giorno(8), 'pending')]
     comeCoach()
     await attendi()
     await userEvent.click(screen.getAllByLabelText("Elimina l'allenamento")[0])

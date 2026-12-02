@@ -13,7 +13,7 @@ import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useFunzione } from '../useFunzione'
 import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings } from 'lucide-react'
 import { vibraSuccesso } from '../lib/aptica'
-import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays } from 'date-fns'
+import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import CustomDatePicker from '../components/CustomDatePicker'
@@ -1022,15 +1022,19 @@ export default function AthleteDetail() {
       )}
     </>
   )
+  // Sul telefono del coach la settimana in cima mostra già lunedì–domenica:
+  // qui solo quello che viene DOPO, senza doppioni (committente, 02/12/2026).
+  const fineSettimana = format(endOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  const prossimiInLista = compatta ? upcomingWorkoutsList.filter(w => w.completed_date > fineSettimana) : upcomingWorkoutsList
   const pProssimi = (
     <>
       {/* ⚠️ «Prossimi» NON è nell'artboard, e resta lo stesso. L'artboard
           disegna una giornata; togliere gli allenamenti già programmati
           vorrebbe dire che il coach non può più vedere cos'ha assegnato senza
           aprire il calendario, e l'atleta non sa cosa lo aspetta domani. */}
-      {upcomingWorkoutsList.length > 0 && (
+      {prossimiInLista.length > 0 && (
         <ul className={`${SUPERFICIE} p-1.5 flex flex-col`} aria-label="Prossimi allenamenti in programma">
-          {upcomingWorkoutsList.map(entry => {
+          {prossimiInLista.map(entry => {
             const cat = categoriaDi(entry.workouts?.sections)
             const giorno = parseISO(entry.completed_date)
             const auto = entry.workouts?.sections?.isAutonomous === true
@@ -1070,9 +1074,9 @@ export default function AthleteDetail() {
       onAbbina={abbinaAttivita}
     />
   )
-  const pPiano = (upcomingWorkoutsList.length > 0 || pCalendario) && (
+  const pPiano = (prossimiInLista.length > 0 || pCalendario) && (
     <section className="flex flex-col gap-3" aria-label="In programma">
-      <TitoloSezione titolo="Prossimi allenamenti" dettaglio={upcomingWorkoutsList.length || null} />
+      <TitoloSezione titolo="Prossimi allenamenti" dettaglio={prossimiInLista.length || null} />
       {pProssimi}
       {pCalendario}
     </section>
