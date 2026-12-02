@@ -5,7 +5,11 @@
 // stessa della scheda atleta del coach, in modalità `proprio`). Senza dati, o se
 // la lettura fallisce: `altrimenti`, il riquadro della settimana che passa Home.
 // Finché la lettura è in corso non si mostra niente: mostrare la settimana e poi
-// sostituirla col Garmin farebbe saltare la pagina.
+// sostituirla col Garmin farebbe saltare la pagina. Ma al massimo `attesaMs`:
+// supabase-js non ha un tempo limite, e con la rete debole della palestra la
+// settimana (già in cache) non comparirebbe mai. Scaduto il tempo, la settimana.
+// Dati «fermi» (nessuna notte da ieri: orologio scollegato o non portato) →
+// la settimana, non «Dati fermi» in Home per sei settimane (revisione 02/12/2026).
 //
 // 🔴 PIGRO in Home.jsx: porta recuperoGarmin, riepilogoRecupero e CardRecupero,
 // che in testa a Home finirebbero in `index` (CLAUDE.md §2, HomeChunk.test.jsx).
@@ -19,7 +23,7 @@ import { leggiComeStai } from '../lib/comeStai'
 import CardRecupero from './CardRecupero'
 
 
-export default function DatiAtleta({ athleteId, altrimenti = null }) {
+export default function DatiAtleta({ athleteId, altrimenti = null, attesaMs = 2500 }) {
   // undefined = in lettura · [] = niente o errore · righe
   const [giornate, setGiornate] = useState(undefined)
   const [comeStai, setComeStai] = useState(null)
@@ -29,22 +33,25 @@ export default function DatiAtleta({ athleteId, altrimenti = null }) {
     setComeStai(null)
     if (!athleteId) { setGiornate([]); return undefined }
     let vivo = true
+    let deciso = false // chi arriva prima fra lettura e tempo massimo decide; l'altro non cambia più niente
+    const decidi = (r) => { if (vivo && !deciso) { deciso = true; setGiornate(r) } }
+    const scaduto = setTimeout(() => decidi([]), attesaMs)
     const a = oggiItalia()
     // La stessa finestra della scheda atleta (AthleteDetail): 28 giorni di media
     // prima della fila di notti storte, che può arrivare a 14.
     const da = new Date(Date.parse(`${a}T00:00:00Z`) - (GIORNI_LETTURA - 1) * 86400000).toISOString().slice(0, 10)
     Promise.resolve().then(() => leggiGiornate(supabase, athleteId, da, a))
-      .then(r => { if (vivo) setGiornate(r || []) })
-      .catch(() => { if (vivo) setGiornate([]) })
+      .then(r => decidi(r || []))
+      .catch(() => decidi([]))
     leggiComeStai(athleteId, a).then(r => { if (vivo) setComeStai(r || null) }).catch(() => {})
-    return () => { vivo = false }
-  }, [athleteId])
+    return () => { vivo = false; clearTimeout(scaduto) }
+  }, [athleteId, attesaMs])
 
   const riepilogo = useMemo(
     () => (giornate?.length ? riepilogoRecupero(giornate, { comeStai, proprio: true }) : null),
     [giornate, comeStai])
 
   if (giornate === undefined) return null
-  if (!riepilogo) return altrimenti
+  if (!riepilogo || riepilogo.stato === 'fermo') return altrimenti
   return <CardRecupero riepilogo={riepilogo} proprio />
 }

@@ -326,7 +326,10 @@ piano `docs/superpowers/plans/2026-12-02-home-atleta-ordine.md`). Dall'alto:
 4. **Messaggio del coach** (`cardDalCoach`), solo se non visto.
 5. **Dati** (`DatiAtleta.jsx`, **pigro**): con giornate Garmin la sezione «Recupero»
    (`CardRecupero`, `proprio`); senza dati o con la lettura fallita il bento della settimana,
-   che Home passa come `altrimenti`. Mentre legge non mostra niente (evita il salto).
+   che Home passa come `altrimenti`. Mentre legge non mostra niente (evita il salto), ma al
+   massimo `attesaMs` (2,5 s): supabase-js non ha un tempo limite e con la rete debole la settimana
+   non comparirebbe mai. Chi arriva prima fra lettura e tempo decide. Dati `fermo` (nessuna notte
+   da ieri) → la settimana, non «Dati fermi» per sei settimane.
 6. Poi, invariati: invito al risultato, gara in arrivo, «In arrivo», Extra.
 Il test dell'ordine è in `HomeMessaggi.test.jsx` («ordine: giorni, oggi, coach, dati»).
 ⚠️ Un `beforeEach(() => fn.mockReset())` senza graffe restituisce il finto, e vitest lo esegue
