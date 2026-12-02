@@ -24,6 +24,7 @@ import { Share } from '@capacitor/share'
 import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { categoriaDi, corsia } from '../lib/categorie'
+import { statoInSettimana } from '../lib/statoSettimana'
 import { coloreCategoria, conVelo } from '../lib/colori'
 import { separaCodice } from '../lib/codiceWorkout'
 import SettimanaInVista from '../components/SettimanaInVista'
@@ -867,15 +868,32 @@ export default function AthleteDetail() {
       )}
     </>
   )
-  // PROVA (01/12/2026): la settimana corrente sotto la foto.
+  // La settimana in cima alla scheda del coach (02/12/2026, spec
+  // 2026-12-02-scheda-atleta-e-profilo): ogni workout con il suo stato e le
+  // azioni che prima stavano in «Oggi» — segna fatto, nota, sposta, elimina.
+  // Le righe le disegna questa pagina (`rigaVoce`): SettimanaInVista sta nel
+  // chunk della Home e non deve importare niente da qui.
+  const oggiStr = format(new Date(), 'yyyy-MM-dd')
   const pSettimana = role !== 'athlete' && !isOwnProfile && (
-    <SettimanaInVista vuoto="Riposo" voci={(workouts || []).filter(w => w?.completed_date && w.workouts).map(w => ({
-      id: w.id, data: w.completed_date,
-      titolo: separaCodice(w.workouts.title || '').nome || 'Allenamento',
-      categoria: categoriaDi(w.workouts.sections),
-      stato: w.status === 'completed' ? 'Fatto' : null,
-      onTocca: () => navigate(`/workout/${w.workouts.id}?athlete_id=${id}`),
-    }))} />
+    <SettimanaInVista vuoto="Riposo" massimo={Infinity}
+      voci={(workouts || []).filter(w => w?.completed_date && w.workouts).map(w => ({
+        id: w.id, data: w.completed_date, aw: w,
+        titolo: separaCodice(w.workouts.title || '').nome || 'Allenamento',
+        categoria: categoriaDi(w.workouts.sections),
+      }))}
+      rigaVoce={({ aw, titolo, categoria }) => (
+        <ul className="contents">
+          <ProssimoConNota entry={aw} role={role}
+            onUpdateNote={updateWorkoutNote} onUploadVoiceNote={uploadVoiceNote} onDeleteVoiceNote={deleteVoiceNote}
+            titolo={titolo} categoria={corsia(categoria).etichetta} colore={coloreCategoria(categoria)}
+            stato={statoInSettimana(aw, oggiStr)}
+            fatto={aw.status === 'completed'}
+            onFatto={() => toggleWorkoutStatus(aw.id, aw.status, aw.completed_date)}
+            onApri={() => navigate(`/workout/${aw.workouts.id}?athlete_id=${id}`)}
+            onRimuovi={() => requestRemoveWorkout(aw.id)}
+            onSposta={spostabile(aw.workouts?.sections) ? () => apriSposta(aw, aw.workouts.id, aw.workouts.title) : null} />
+        </ul>
+      )} />
   )
   // L'obiettivo: la prima cosa sotto la foto, col numero più grande della pagina.
   const pObiettivo = nextEvent && (

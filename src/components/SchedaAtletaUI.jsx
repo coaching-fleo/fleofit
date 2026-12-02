@@ -11,7 +11,7 @@
 // con quanto carico, era nella terza tab, dietro due tocchi e quattro grafici
 // che non si parlavano. Ora è la prima cosa in pagina, e le tab non ci sono più.
 
-import { CalendarClock, Camera, ChevronDown, ChevronLeft, ChevronRight, Footprints, Layers, MessageSquareText, Mic, MoreHorizontal, Trash2, UserCog, UsersRound } from 'lucide-react'
+import { CalendarClock, Camera, CheckCircle2, Circle, ChevronDown, ChevronLeft, ChevronRight, Footprints, Layers, MessageSquareText, Mic, MoreHorizontal, Trash2, UserCog, UsersRound } from 'lucide-react'
 import { ETICHETTA_NUMERO } from './SedutaUI'
 import TestataFoto from './TestataFoto'
 import { BOTTONE_SU_FOTO, PILLOLA_SU_FOTO } from '../lib/testataFoto'
@@ -262,23 +262,29 @@ export function BarraFasce({ distribuzione }) {
  * chiusa, la riga ne mostra l'inizio, così si vede chi l'ha già.
  */
 // `onSposta` (26/11/2026): il coach sposta la data, §9-sposta-coach.
+// Nella settimana del coach (02/12/2026) la riga è senza colonna del giorno
+// (il giorno è già nella rotaia), dice lo `stato` e porta «Segna fatto».
+const COLORE_STATO = { Fatto: 'text-green-400', Saltato: 'text-red-400' }
 export function RigaProssimo({ giorno, mese, settimana, titolo, categoria, colore, dettaglio, onApri, onRimuovi, onSposta,
-  anteprimaNota, vocale = false, notaAperta = false, onNota, children }) {
+  anteprimaNota, vocale = false, notaAperta = false, onNota, stato, onFatto, fatto = false, children }) {
   const conNota = !!anteprimaNota || vocale
   return (
     <li className={`flex flex-col rounded-[18px] transition-colors ${notaAperta ? 'bg-white/[.04]' : ''}`}>
       <div className="relative flex items-stretch">
         <button type="button" onClick={onApri}
-          className="flex-1 min-w-0 flex items-center gap-4 py-3 pl-4 pr-2 text-left transition hover:bg-white/[.04] rounded-[18px]">
-          <span className="shrink-0 w-11 text-center">
-            <span className="block text-[11px] font-extrabold uppercase tracking-[.08em] text-muted">{settimana}</span>
-            <b className="block text-[24px] leading-none font-black tracking-[-.03em] text-white tabular-nums">{giorno}</b>
-            <span className="block mt-0.5 text-[11px] font-bold text-muted">{mese}</span>
-          </span>
+          className={`flex-1 min-w-0 flex items-center gap-4 py-3 ${giorno ? 'pl-4' : 'pl-3.5'} pr-2 text-left transition hover:bg-white/[.04] rounded-[18px]`}>
+          {giorno && (
+            <span className="shrink-0 w-11 text-center">
+              <span className="block text-[11px] font-extrabold uppercase tracking-[.08em] text-muted">{settimana}</span>
+              <b className="block text-[24px] leading-none font-black tracking-[-.03em] text-white tabular-nums">{giorno}</b>
+              <span className="block mt-0.5 text-[11px] font-bold text-muted">{mese}</span>
+            </span>
+          )}
           <span className="flex-1 min-w-0">
             <span className="flex items-center gap-1.5 text-[12px] font-extrabold text-white/70">
               <i className="w-2 h-2 rounded-full shrink-0" style={{ background: colore, boxShadow: `0 0 8px ${conVelo(colore, 0.5)}` }} aria-hidden="true" />
               {categoria}{dettaglio && <span className="font-bold text-muted">· {dettaglio}</span>}
+              {stato && <span className={`ml-auto pl-2 shrink-0 font-extrabold ${COLORE_STATO[stato] || 'text-muted'}`}>{stato}</span>}
             </span>
             <b className="mt-0.5 block text-[16px] leading-snug font-extrabold text-white line-clamp-2 break-words">{titolo}</b>
             {conNota && !notaAperta && (
@@ -288,8 +294,15 @@ export function RigaProssimo({ giorno, mese, settimana, titolo, categoria, color
               </span>
             )}
           </span>
-          {!onRimuovi && !onNota && !onSposta && <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />}
+          {!onRimuovi && !onNota && !onSposta && !onFatto && <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />}
         </button>
+        {onFatto && (
+          <button type="button" onClick={onFatto} aria-label={fatto ? 'Fatto' : 'Segna fatto'} aria-pressed={fatto}
+            title={fatto ? 'Segna come da fare' : 'Segna fatto'}
+            className={`shrink-0 w-11 grid place-items-center transition ${fatto ? 'text-green-400' : 'text-muted hover:text-green-400'}`}>
+            {fatto ? <CheckCircle2 size={19} aria-hidden="true" /> : <Circle size={19} aria-hidden="true" />}
+          </button>
+        )}
         {onNota && (
           <button type="button" onClick={onNota} aria-expanded={notaAperta} aria-label="Nota"
             className={`relative shrink-0 w-11 grid place-items-center transition ${notaAperta ? 'text-white' : 'text-muted hover:text-white'}`}>
