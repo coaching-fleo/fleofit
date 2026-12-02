@@ -935,9 +935,10 @@ function App() {
             <Route path="/create" element={<CreateWorkout />} />
             <Route path="/athletes" element={<Athletes />} />
             <Route path="/athletes/:id" element={<AthleteDetail />} />
-            <Route path="/profile" element={<AthleteDetail />} />
-            {/* Le sotto-pagine del profilo dell'atleta (02/12/2026): andamento, prossimi, record. */}
-            <Route path="/profile/:sezione" element={<AthleteDetail />} />
+            {/* Le sotto-pagine del profilo dell'atleta (02/12/2026): andamento, prossimi, record.
+                Una rotta sola col segmento facoltativo: passando dal profilo a una sotto-pagina
+                la pagina NON si rimonta, e i dati non si ricaricano. */}
+            <Route path="/profile/:sezione?" element={<AthleteDetail />} />
             <Route path="/workout/:id" element={<SchedaWorkout />} />
             <Route path="/archive" element={<WorkoutsArchive />} />
             <Route path="/storico" element={<WorkoutsArchive storico />} />
