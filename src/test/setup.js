@@ -6,18 +6,22 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   globalThis.funzioniSpente = undefined
+  globalThis.funzioniLente = undefined
 })
 
 // Gli interruttori delle funzioni (funzioni_app, 06/11/2026): nei test sono
 // ACCESI, così i test di una funzione non devono sapere che esiste
 // l'interruttore. Per provarne una spenta: `globalThis.funzioniSpente = ['scarpe']`
 // (torna accesa dopo ogni test). La logica vera si prova in funzioniApp.test.js.
+// `globalThis.funzioniLente = 100`: la risposta arriva dopo 100 ms, come una
+// rete lenta (per provare chi deve aspettare l'interruttore).
 vi.mock('../lib/funzioniApp', async (importOriginal) => {
   const vero = await importOriginal()
   const spenta = (nome) => (globalThis.funzioniSpente || []).includes(nome)
+  const attesa = () => (globalThis.funzioniLente ? new Promise(r => setTimeout(r, globalThis.funzioniLente)) : null)
   return {
     ...vero,
-    statoFunzione: async (nome) => (spenta(nome) ? 'spenta' : 'tutti'),
+    statoFunzione: async (nome) => { await attesa(); return spenta(nome) ? 'spenta' : 'tutti' },
     funzioneAttiva: async (nome) => !spenta(nome),
   }
 })

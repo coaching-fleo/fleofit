@@ -294,6 +294,17 @@ describe('«Vedi la corsa» (interruttore corsa_garmin)', () => {
     expect(within(recap).getAllByText('Misurata da Garmin Forerunner 265').length).toBeGreaterThan(0)
   })
 
+  it('🔴 dalla push con l\'RPE già dato, il recap aspetta l\'interruttore: «La tua corsa» c\'è anche se arriva tardi', async () => {
+    ctrl.stato.garmin = [CORSA]
+    ctrl.stato.assegnazioni = assegnazione('[RPE: 7/10]\n')
+    globalThis.funzioniLente = 150
+    const utente = userEvent.setup()
+    apri({ url: '/workout/w1?athlete_id=u1&rpe=1' })
+    const recap = await screen.findByRole('dialog', { name: /Recap/ }, { timeout: 2000 })
+    await utente.click(within(recap).getByRole('button', { name: 'Scheda successiva' }))
+    expect(within(recap).getByText('La tua corsa')).toBeInTheDocument()
+  })
+
   it('spento: il recap è quello di prima', async () => {
     ctrl.stato.garmin = [CORSA]
     globalThis.funzioniSpente = ['corsa_garmin']

@@ -814,13 +814,16 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
 
   // Dal 30/10/2026 il link finisce SEMPRE sul recap, come i complimenti di Strava
   // e Runna: con l'RPE già dichiarato ci va dritto, altrimenti dopo «Fatto!» o
-  // «Annulla». Aspetta la lettura dell'attività Garmin, che dà al recap la durata vera.
+  // «Annulla». Aspetta la lettura dell'attività Garmin, che dà al recap la durata vera,
+  // e l'interruttore `corsa_garmin` (`null` finché non si sa): deciso prima, il
+  // recap perderebbe «La tua corsa» e «Km per km» per una rete lenta.
   const chiedeRpe = searchParams.get('rpe') === '1'
   const garminLetto = garmin.awId === athleteWorkoutId
+  const corsaDecisa = corsaAccesa !== null
   useEffect(() => {
     if (!chiedeRpe || loading || rpeDaLinkFatto.current) return
     const mio = athleteWorkoutId && isOwnProfile
-    if (mio && !garminLetto) return
+    if (mio && (!garminLetto || !corsaDecisa)) return
     rpeDaLinkFatto.current = true
     if (mio) {
       // Al giro dopo, come le altre aperture dal ciclo della pagina.
@@ -833,7 +836,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     }
     setSearchParams(p => { const n = new URLSearchParams(p); n.delete('rpe'); return n }, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chiedeRpe, loading, athleteWorkoutId, garminLetto])
+  }, [chiedeRpe, loading, athleteWorkoutId, garminLetto, corsaDecisa])
 
   const annullaRpe = () => {
     setShowRpeModal(false)
