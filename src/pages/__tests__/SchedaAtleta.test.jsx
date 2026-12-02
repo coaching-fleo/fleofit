@@ -123,8 +123,9 @@ describe('Le tre tab', () => {
     await attendi()
     expect(screen.queryByRole('button', { name: /^Statistiche$/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Diario$/ })).not.toBeInTheDocument()
-    // I quattro grafici della tab sono diventati l'anello e le due celle.
-    expect(fuoriDalCalendario('Volume')).toHaveLength(1)
+    // I quattro grafici della tab sono diventati l'anello e le due celle; dal
+    // 02/12/2026 sul telefono del coach il volume sta nel riquadro del carico.
+    expect(within(screen.getByRole('region', { name: 'Dati' })).getAllByText(/^Volume/)).toHaveLength(1)
     expect(screen.getByText('Sforzo')).toBeInTheDocument()
   })
 
@@ -229,10 +230,12 @@ describe('Quello che il redesign NON toglie', () => {
   })
 
   it('l\'allenamento di oggi è in pagina, non dentro una sezione da aprire', async () => {
+    // Dal 02/12/2026 non c'è più la sezione «Oggi» sul telefono del coach:
+    // oggi è il giorno aperto della settimana in cima (spec 2026-12-02).
     comeCoach()
     await attendi()
-    expect(screen.getByText('Oggi')).toBeInTheDocument()
-    expect(fuoriDalCalendario('Hyrox Strength #4')).toHaveLength(1)
+    const s = screen.getByRole('region', { name: 'Questa settimana' })
+    expect(within(s).getByText('Hyrox Strength #4')).toBeInTheDocument()
   })
 })
 
@@ -365,5 +368,55 @@ describe('I dialoghi centrati', () => {
     CARTA_MODALE.split(' ').forEach((classe) => expect(carta).toHaveClass(classe))
     expect([...carta.classList].some((c) => c.startsWith('animate-in'))).toBe(false)
     expect(carta.parentElement).toHaveClass('velo-in')
+  })
+})
+
+// La scheda compatta del coach sul telefono (02/12/2026, spec
+// 2026-12-02-scheda-atleta-e-profilo): la foto grande non c'è più, la prima
+// cosa è la settimana, poi «Segue il programma» e i riquadri.
+describe('La scheda compatta del coach', () => {
+  it('il nome resta un h1, ma la testata con la foto non c\'è', async () => {
+    const { container } = comeCoach()
+    await attendi()
+    expect(container.querySelector('[data-modo-foto]')).toBeNull()
+  })
+
+  it('«Segue il programma» dice la percentuale e quanti su quanti', async () => {
+    comeCoach()
+    await attendi()
+    expect(screen.getByText('Segue il programma')).toBeInTheDocument()
+    expect(screen.getByText('1 su 3 fatti · ultimi 30 giorni')).toBeInTheDocument()
+  })
+
+  it('senza niente assegnato scrive «—», mai 0%', async () => {
+    dati.assegnazioni = []
+    comeCoach()
+    await attendi()
+    expect(screen.getByRole('group', { name: 'Aderenza: niente assegnato' })).toHaveTextContent('—')
+    expect(screen.queryByLabelText(/Aderenza 0%/)).toBeNull()
+  })
+
+  it('l\'obiettivo è un riquadro, solo se c\'è una gara', async () => {
+    comeCoach()
+    await attendi()
+    expect(screen.queryByRole('button', { name: /^Obiettivo:/ })).toBeNull()
+  })
+
+  it('con una gara il riquadro conta i giorni', async () => {
+    dati.assegnazioni.push({
+      id: 'ev1', completed_date: giorno(10), status: 'pending', notes: null, voice_note_url: null,
+      workouts: { id: 'wev', title: 'Hyrox Milano', sections: { category: 'Event', isEvent: true, isAutonomous: true } },
+    })
+    comeCoach()
+    await attendi()
+    expect(screen.getByRole('button', { name: /^Obiettivo: Hyrox Milano, fra 10 giorni/ })).toBeInTheDocument()
+  })
+
+  it('la sezione «Oggi» non c\'è più: oggi sta nella settimana', async () => {
+    comeCoach()
+    await attendi()
+    expect(screen.queryByRole('region', { name: 'Oggi' })).toBeNull()
+    const s = screen.getByRole('region', { name: 'Questa settimana' })
+    expect(within(s).getByText('Hyrox Strength #4')).toBeInTheDocument()
   })
 })

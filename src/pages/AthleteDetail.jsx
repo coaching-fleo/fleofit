@@ -43,6 +43,7 @@ import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARTA_MODALE,
 import { MenuScheda } from '../components/WorkoutDetailUI'
 import { BarraAzioni, CtaPrimaria, BottoneQuadrato } from '../components/CreaWorkoutUI'
 import {
+  TestataCompatta, RiquadriAtleta,
   TestataAtleta, IconaSocial, CardAnalisi, CardObiettivo, TitoloSezione, RigaProssimo, SUPERFICIE, GRUPPO_RIGHE,
   RigaApribile, RigaAzione, PillolaPausa, RigaCoach, RigaScarpeCoach, RigaTeamCoach, RigaGruppiCoach,
 } from '../components/SchedaAtletaUI'
@@ -772,6 +773,25 @@ export default function AthleteDetail() {
       </button>
     </div>
   ) : null
+  const socialAtleta = <>
+          <IconaSocial
+            etichetta={athlete.instagram_url ? 'Apri Instagram' : 'Aggiungi il profilo Instagram'}
+            icona={InstagramIcon} colore={athlete.instagram_url ? '#e1306c' : null}
+            href={athlete.instagram_url
+              ? (athlete.instagram_url.startsWith('http') ? athlete.instagram_url : `https://instagram.com/${athlete.instagram_url.replace(/^@/, '')}`)
+              : null}
+            onClick={() => setSocialModalType('instagram')} />
+          <IconaSocial
+            etichetta={athlete.strava_url ? 'Apri Strava' : 'Aggiungi il profilo Strava'}
+            icona={Activity} colore={athlete.strava_url ? '#fc4c02' : null}
+            href={athlete.strava_url || null}
+            onClick={() => setSocialModalType('strava')} />
+        </>
+  const pillolaPausa = pausaAtleta.inPausa && role !== 'athlete' ? (
+          <PillolaPausa dal={pausaAtleta.dal
+            ? format(parseISO(pausaAtleta.dal), parseISO(pausaAtleta.dal).getFullYear() === new Date().getFullYear() ? 'd MMM' : 'd MMM yyyy', { locale: it })
+            : null} />
+        ) : null
   const pIdentita = (
     <>
       {/* 🔴 La pillola «In pausa» è nascosta all'atleta, e non è pudore: questa
@@ -792,25 +812,8 @@ export default function AthleteDetail() {
         nome={`${athlete.name} ${athlete.surname || ''}`.trim()}
         onErroreFoto={() => setAthlete({ ...athlete, photo_url: null })}
         anagrafica={anagrafica}
-        social={<>
-          <IconaSocial
-            etichetta={athlete.instagram_url ? 'Apri Instagram' : 'Aggiungi il profilo Instagram'}
-            icona={InstagramIcon} colore={athlete.instagram_url ? '#e1306c' : null}
-            href={athlete.instagram_url
-              ? (athlete.instagram_url.startsWith('http') ? athlete.instagram_url : `https://instagram.com/${athlete.instagram_url.replace(/^@/, '')}`)
-              : null}
-            onClick={() => setSocialModalType('instagram')} />
-          <IconaSocial
-            etichetta={athlete.strava_url ? 'Apri Strava' : 'Aggiungi il profilo Strava'}
-            icona={Activity} colore={athlete.strava_url ? '#fc4c02' : null}
-            href={athlete.strava_url || null}
-            onClick={() => setSocialModalType('strava')} />
-        </>}
-        pillola={pausaAtleta.inPausa && role !== 'athlete' ? (
-          <PillolaPausa dal={pausaAtleta.dal
-            ? format(parseISO(pausaAtleta.dal), parseISO(pausaAtleta.dal).getFullYear() === new Date().getFullYear() ? 'd MMM' : 'd MMM yyyy', { locale: it })
-            : null} />
-        ) : null}
+        social={socialAtleta}
+        pillola={pillolaPausa}
       />
       </div>
       {/* ⚠️ È `pausaAtleta.testo`, mai `athlete.notes` grezzo: il marcatore
@@ -834,6 +837,44 @@ export default function AthleteDetail() {
       }}
       settimane={andamento.settimane}
       delta={andamento.carico.delta}
+      frase={andamento.frase.testo}
+      dettaglio={andamento.frase.dettaglio} />
+  )
+  // Il telefono del coach (02/12/2026, spec 2026-12-02-scheda-atleta-e-profilo):
+  // testata compatta al posto della foto grande, e i numeri a riquadri.
+  const compatta = !desktop && !isOwnProfile && role !== 'athlete'
+  const pTestataCompatta = (
+    <>
+      <TestataCompatta
+        onIndietro={indietro}
+        onMenu={() => setMenuAperto(true)}
+        onAggiungiFoto={() => setShowEditModal(true)}
+        foto={athlete.photo_url}
+        nome={`${athlete.name} ${athlete.surname || ''}`.trim()}
+        onErroreFoto={() => setAthlete({ ...athlete, photo_url: null })}
+        anagrafica={anagrafica}
+        social={socialAtleta}
+        pillola={pillolaPausa} />
+      {pausaAtleta.testo && <p className="text-sm text-muted whitespace-pre-wrap text-pretty">{pausaAtleta.testo}</p>}
+    </>
+  )
+  const pRiquadri = (
+    <RiquadriAtleta
+      aderenza={andamento.aderenza}
+      volume={{ minuti: andamento.volume.minuti, nota: testoDelta, notaColore: coloreDelta }}
+      sforzo={{
+        valore: andamento.sforzo.medio != null ? String(andamento.sforzo.medio).replace('.', ',') : '—',
+        unita: andamento.sforzo.medio != null ? 'RPE' : null,
+        distribuzione: andamento.sforzo.distribuzione,
+        nota: andamento.sforzo.quanti > 0 ? `${andamento.sforzo.duri} su ${andamento.sforzo.quanti} da 7 in su` : 'nessun RPE dichiarato',
+      }}
+      carico={{ delta: andamento.carico.delta, settimane: andamento.settimane }}
+      obiettivo={nextEvent ? {
+        titolo: separaCodice(nextEvent.workouts.title).nome || nextEvent.workouts.title,
+        giorni: countdownDays,
+        onClick: () => navigate(`/workout/${nextEvent.workouts.id}?athlete_id=${id}`),
+      } : null}
+      comeStai={comeStaiOggi}
       frase={andamento.frase.testo}
       dettaglio={andamento.frase.dettaglio} />
   )
@@ -1154,9 +1195,22 @@ export default function AthleteDetail() {
           </div>
         </>
       ) : (
+        compatta ? (
+        <>
+          {pTestataCompatta}
+          {pSettimana}
+          {pRiquadri}
+          {pRecupero}
+          {pPiano}
+          {pProfilo}
+          {pScarpe}
+          {pNote}
+          {pStoricoRecord}
+          {pBarra}
+        </>
+        ) : (
         <>
           {pIdentita}
-          {pSettimana}
           {pObiettivo}
           {pDati}
           {pOggi}
@@ -1167,6 +1221,7 @@ export default function AthleteDetail() {
           {pStoricoRecord}
           {pBarra}
         </>
+        )
       )}
 
       {menuAperto && <MenuScheda etichetta="Azioni sull'atleta" onChiudi={() => setMenuAperto(false)} voci={vociMenu} />}

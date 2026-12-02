@@ -16,6 +16,7 @@ import { ETICHETTA_NUMERO } from './SedutaUI'
 import TestataFoto from './TestataFoto'
 import { BOTTONE_SU_FOTO, PILLOLA_SU_FOTO } from '../lib/testataFoto'
 import { RIGA } from '../lib/stiliCard'
+import { DOMANDE, fasciaComeStai, parolaRisposta, punteggio } from '../lib/comeStai'
 import { BRAND, conVelo } from '../lib/colori'
 import { testoKm } from '../lib/kmScarpe'
 
@@ -65,6 +66,48 @@ export function TestataAtleta({
         </button>
       )}
       azione={azioni} />
+  )
+}
+
+// ── La testata compatta (02/12/2026) ─────────────────────────────────────
+// Sul telefono del coach la foto da 312px prendeva il primo schermo, e la
+// risposta per cui il coach apre la scheda («segue il programma?») stava
+// sotto. Ora la foto è un tondo da 52px accanto al nome; il desktop tiene
+// TestataAtleta. Spec docs/superpowers/specs/2026-12-02-scheda-atleta-e-profilo-design.md.
+const VETRO = 'w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 backdrop-blur-xl text-gray-200 flex items-center justify-center transition active:scale-95 hover:text-white'
+const iniziali = (nome = '') => nome.trim().split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase()
+
+export function TestataCompatta({ foto, nome, anagrafica, social, pillola, onErroreFoto, onIndietro, onMenu, onAggiungiFoto }) {
+  return (
+    <header className="flex items-center gap-3 pt-1">
+      {onIndietro && (
+        <button type="button" aria-label="Torna indietro" onClick={onIndietro} className={VETRO}>
+          <ChevronLeft size={21} aria-hidden="true" />
+        </button>
+      )}
+      {foto ? (
+        <img src={foto} alt="" onError={onErroreFoto}
+          className="w-[52px] h-[52px] shrink-0 rounded-full object-cover border-2 border-brand" />
+      ) : (
+        <button type="button" onClick={onAggiungiFoto} aria-label="Aggiungi foto" disabled={!onAggiungiFoto}
+          className="w-[52px] h-[52px] shrink-0 rounded-full border-2 border-brand bg-brand/10 text-brand text-[18px] font-black grid place-items-center">
+          {iniziali(nome) || <Camera size={18} aria-hidden="true" />}
+        </button>
+      )}
+      <div className="flex-1 min-w-0">
+        <h1 className="text-[20px] leading-tight font-black tracking-[-.02em] text-white truncate">{nome}</h1>
+        {(anagrafica || social) && (
+          <div className="mt-0.5 flex items-center gap-2 min-w-0">
+            {anagrafica && <p className="text-[12.5px] font-semibold text-gray-400 truncate">{anagrafica}</p>}
+            {social && <span className="flex items-center gap-2.5 shrink-0">{social}</span>}
+          </div>
+        )}
+        {pillola && <div className="mt-1.5">{pillola}</div>}
+      </div>
+      <button type="button" aria-label="Altre azioni" onClick={onMenu} className={VETRO}>
+        <MoreHorizontal size={20} aria-hidden="true" />
+      </button>
+    </header>
   )
 }
 
@@ -154,7 +197,7 @@ export function CardObiettivo({ titolo, data, giorni, onClick }) {
 }
 
 /** Dieci tacche: la stessa misura dell'intensità del foglio veloce. */
-function Tacche({ piene, colore, totale = 10 }) {
+export function Tacche({ piene, colore, totale = 10 }) {
   return (
     <span className="mt-2 flex gap-[3px]" aria-hidden="true">
       {Array.from({ length: totale }, (_, i) => (
@@ -230,6 +273,94 @@ export function CardAnalisi({ aderenza, volume, sforzo, settimane, delta, frase,
         </p>
       </div>
       {children}
+    </section>
+  )
+}
+
+// ── I riquadri (02/12/2026) ──────────────────────────────────────────────
+// I numeri di CardAnalisi rimontati a griglia, sul telefono del coach. Il largo
+// in testa risponde alla domanda del committente: «se segue il programma».
+// Un riquadro che non ha dati non c'è, e la griglia si richiude.
+const TESSERA = `${SUPERFICIE} p-4 min-w-0`
+
+export function RiquadriAtleta({ aderenza, sforzo, carico, volume, obiettivo, comeStai, frase, dettaglio }) {
+  const nessuno = aderenza.assegnati === 0
+  const massimo = Math.max(...carico.settimane.map(s => s.load), 1)
+  const suGiu = carico.delta == null ? null : carico.delta >= 0
+  const fascia = comeStai ? fasciaComeStai(punteggio(comeStai)) : null
+  const piccoli = [
+    obiettivo && (
+      <button key="obiettivo" type="button" onClick={obiettivo.onClick}
+        aria-label={`Obiettivo: ${obiettivo.titolo}, ${obiettivo.giorni <= 0 ? 'oggi' : obiettivo.giorni === 1 ? 'domani' : `fra ${obiettivo.giorni} giorni`}`}
+        className={`${TESSERA} text-left transition hover:border-white/25 active:scale-[.99]`}
+        style={{ backgroundImage: 'radial-gradient(90% 120% at 100% 0%, rgba(255,255,255,.09), transparent 60%)' }}>
+        <span className="flex items-center gap-1.5 text-[12px] font-extrabold text-white/85">
+          <i className="w-1.5 h-1.5 rounded-full bg-white" aria-hidden="true" />Obiettivo
+        </span>
+        <b className={CIFRA}>{obiettivo.giorni <= 0 ? 'Oggi' : obiettivo.giorni === 1 ? 'Domani' : <>{obiettivo.giorni}<small className={UNITA}>gg</small></>}</b>
+        <span className="mt-1.5 block text-[12.5px] font-bold text-gray-300 truncate">{obiettivo.titolo}</span>
+      </button>
+    ),
+    <div key="sforzo" className={TESSERA}>
+      <span className={ETICHETTA_NUMERO}>Sforzo</span>
+      <b className={CIFRA}>{sforzo.valore}{sforzo.unita && <small className={UNITA}>{sforzo.unita}</small>}</b>
+      {sforzo.distribuzione && <BarraFasce distribuzione={sforzo.distribuzione} />}
+      <span className="mt-1.5 block text-[12px] font-bold leading-snug text-muted">{sforzo.nota}</span>
+    </div>,
+    <div key="carico" className={TESSERA}>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className={ETICHETTA_NUMERO}>Carico</span>
+        {suGiu !== null && (
+          <span className={`text-[13px] font-extrabold tabular-nums ${suGiu ? 'text-green-400' : 'text-orange-400'}`}>{suGiu ? '+' : ''}{carico.delta}%</span>
+        )}
+      </span>
+      <div className="mt-2 flex items-end gap-1.5 h-[38px]" role="img"
+        aria-label={carico.settimane.map(s => `${s.breve}: ${Math.round(s.load)} punti`).join(', ')}>
+        {carico.settimane.map((s, i) => {
+          const ultima = i === carico.settimane.length - 1
+          return <div key={s.startStr} className="flex-1 rounded-[5px]"
+            style={{ height: `${Math.max((s.load / massimo) * 38, s.load > 0 ? 3 : 0)}px`, background: ultima ? BRAND : 'rgba(255,255,255,.14)' }} />
+        })}
+      </div>
+      <span className="mt-1.5 block text-[12px] font-bold text-muted">Volume <b className="text-white tabular-nums">{volume.minuti}</b> min · <span className={volume.notaColore}>{volume.nota}</span></span>
+    </div>,
+    fascia && (
+      <div key="comestai" className={TESSERA}>
+        <span className={ETICHETTA_NUMERO}>Come sta oggi</span>
+        <b className="block mt-1 text-[22px] leading-tight font-black tracking-[-.02em] text-white">{fascia.etichetta}</b>
+        <span className="mt-1.5 block text-[12px] font-bold leading-snug text-gray-400">
+          {DOMANDE.map(d => parolaRisposta(d, comeStai[d.chiave]) && `${d.titolo} ${parolaRisposta(d, comeStai[d.chiave]).toLowerCase()}`).filter(Boolean).join(' · ')}
+        </span>
+      </div>
+    ),
+  ].filter(Boolean)
+
+  return (
+    <section className="flex flex-col gap-3" aria-label="Dati">
+      <TitoloSezione titolo="Come sta andando" dettaglio="30 giorni" />
+      <div className={`${SUPERFICIE} p-5`}
+        role="group" aria-label={nessuno ? 'Aderenza: niente assegnato' : `Aderenza ${aderenza.percentuale}%, ${aderenza.fatti}/${aderenza.assegnati} allenamenti`}>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <span className="block text-[13px] font-extrabold text-white/85">Segue il programma</span>
+            <b className="block mt-1.5 text-[40px] leading-none font-black tracking-[-.05em] text-white tabular-nums">
+              {nessuno ? '—' : <>{aderenza.percentuale}<small className={UNITA}>%</small></>}
+            </b>
+          </div>
+          <span className="pb-1 text-right text-[13px] font-extrabold text-gray-300">
+            {nessuno ? 'niente assegnato' : `${aderenza.fatti} su ${aderenza.assegnati} fatti · ultimi 30 giorni`}
+          </span>
+        </div>
+        <Tacche piene={nessuno ? 0 : Math.round(aderenza.percentuale / 10)} colore={BRAND} />
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        {piccoli.map((el, i) => (
+          <div key={el.key} className={`flex ${i === piccoli.length - 1 && piccoli.length % 2 ? 'col-span-2' : ''} [&>*]:flex-1`}>{el}</div>
+        ))}
+      </div>
+      <p className="px-1 text-[14px] leading-[1.45] text-gray-200 text-pretty">
+        {frase}{dettaglio && <span className="text-muted"> {dettaglio}</span>}
+      </p>
     </section>
   )
 }
