@@ -27,7 +27,7 @@ import { useNumeroCheSale } from '../useNumeroCheSale'
 import { useBottomSheet } from '../useBottomSheet'
 import { menoMovimento } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
-import { numeriCorsa, dettagliCorsa, serieDisegnabile } from '../lib/corsaGarmin'
+import { numeriCorsa, dettagliCorsa, serieDisegnabile, parzialiInBreve } from '../lib/corsaGarmin'
 import { fonteGarmin } from '../lib/attivitaGarmin'
 import FormaPercorso from './corsa/FormaPercorso'
 import GraficoCorsa from './corsa/GraficoCorsa'
@@ -528,14 +528,27 @@ function SchedaCorsa({ dati, colore }) {
  * I parziali al km. La testata prende il colore della categoria, ma il km più
  * veloce è sempre `RUNNING`: è il colore della corsa, lo stesso di forma e
  * grafico, anche quando la corsa sta su un workout Custom o Hyrox.
+ *
+ * ⚠️ La scheda NON scorre (il contenuto è `pointer-events-none`, vedi
+ * `FoglioRecap`): al più `RIGHE_KM` righe (`parzialiInBreve`), con il più
+ * veloce e l'ultimo sempre dentro. Il resto sta in «Vedi la corsa», e
+ * «Misurata da…» resta sullo schermo anche in una maratona.
  */
+const RIGHE_KM = 10
+
 function SchedaKm({ dati, colore }) {
   const d = dettagliCorsa(dati.attivita)
+  const { righe, nascosti } = parzialiInBreve(d, RIGHE_KM)
   return (
     <div className="cascata flex flex-col gap-5">
       <Testata occhiello="Km per km" titolo="Il tuo ritmo, chilometro dopo chilometro" colore={colore} />
       <div className={`${CARD} px-4 py-3`}>
-        <TabellaParziali dettagli={d} colore={RUNNING} />
+        <TabellaParziali righe={righe} colore={RUNNING} />
+        {nascosti > 0 && (
+          <p className="pt-2 text-[12px] text-gray-500">
+            {nascosti === 1 ? 'Un altro km' : `Altri ${nascosti} km`} in “Vedi la corsa”
+          </p>
+        )}
       </div>
       <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
     </div>

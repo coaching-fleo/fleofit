@@ -102,6 +102,27 @@ describe('le schede della corsa di Garmin nel recap', () => {
     expect(screen.getByText('Ti è piaciuto questo allenamento?')).toBeTruthy()
   })
 
+  it('🔴 una mezza maratona non esce dallo schermo: al più 10 righe, il più veloce e l\'ultimo sempre dentro', async () => {
+    // La scheda non scorre (il contenuto è `pointer-events-none`): 22 righe
+    // spingerebbero la tabella e «Misurata da…» fuori dallo schermo.
+    const lunghi = Array.from({ length: 21 }, (_, i) => ({ km: i + 1, tempo_s: 300, passo_s: i === 14 ? 270 : 300, fc: 150, salita_m: null, discesa_m: null }))
+    lunghi.push({ km: 21.1, tempo_s: 30, passo_s: 300, fc: 152, salita_m: null, discesa_m: null })
+    const corsa = { ...attivita, distanza_m: 21100, dati: { ...attivita.dati, dettagli: { ...attivita.dati.dettagli, parziali: lunghi } } }
+    const utente = userEvent.setup()
+    apri(true, { corsa })
+    await avanti(utente)
+    await avanti(utente)
+    expect(occhiello()).toBe('Km per km')
+    const tabella = screen.getByRole('table', { name: 'Parziali' })
+    const righe = [...tabella.querySelectorAll('tbody tr:not([data-salto])')]
+    expect(righe).toHaveLength(10)
+    expect(righe.at(-1).textContent).toContain('21,1')
+    expect(tabella.querySelector('[data-piu-veloce]').textContent).toContain('4:30')
+    expect(tabella.querySelectorAll('[data-salto]')).toHaveLength(2)
+    expect(screen.getByText('Altri 12 km in “Vedi la corsa”')).toBeTruthy()
+    expect(screen.getByText('Misurata da Garmin Forerunner 265')).toBeTruthy()
+  })
+
   it('🔴 il km più veloce è sempre nel colore della corsa (RUNNING), anche su un workout Custom', async () => {
     // Una corsa libera arrivata dall'orologio è un workout Custom: la testata
     // prende il magenta della categoria, ma forma, grafico e km più veloce
