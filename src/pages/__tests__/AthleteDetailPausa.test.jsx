@@ -105,11 +105,10 @@ describe('Quello che l\'atleta NON deve vedere', () => {
     montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a5', email: 'a@f.it' } })
     await attendiScheda()
     expect(screen.queryByText(/In pausa dal/i)).not.toBeInTheDocument()
-    // E nemmeno il comando: nel menu dell'atleta la pausa non esiste proprio.
-    // Prima bastava che la pillola non ci fosse — ma un comando raggiungibile
-    // avrebbe raccontato lo stesso la stessa cosa, con un tocco in più.
-    const voci = (await vociDelMenu()).map(v => v.textContent)
-    expect(voci.some(t => /pausa|Riattiva/i.test(t))).toBe(false)
+    // E nemmeno il comando. Dal 02/12/2026 il profilo dell'atleta non ha più
+    // il menu «Altre azioni»: la pausa non è raggiungibile in nessun modo.
+    expect(screen.queryByLabelText('Altre azioni')).not.toBeInTheDocument()
+    expect(screen.queryByText(/pausa|Riattiva/i)).not.toBeInTheDocument()
   })
 })
 
@@ -118,7 +117,9 @@ describe('La modale «Modifica profilo»', () => {
     dati.atleta = { ...BASE, notes: formatNotePausa('2026-08-20', 'Infortunio') }
     montaPagina(<AthleteDetail />, { role: ruolo, user: utente })
     await attendiScheda()
-    await scegliDalMenu(/Modifica scheda/)
+    // L'atleta (dal 02/12/2026) la apre dalla riga «Modifica profilo», il coach dal menu.
+    if (ruolo === 'athlete') await userEvent.click(screen.getByRole('button', { name: 'Modifica profilo' }))
+    else await scegliDalMenu(/Modifica scheda/)
     const campo = await screen.findByPlaceholderText(/Note biografiche/)
     expect(campo).toHaveValue('Infortunio')          // niente marcatore nel campo
     await userEvent.click(screen.getByRole('button', { name: /^Salva/ }))

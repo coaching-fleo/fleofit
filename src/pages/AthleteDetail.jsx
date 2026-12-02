@@ -3,7 +3,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } fro
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { leggiTutta } from '../lib/backup'
 import { createPortal } from 'react-dom'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
 import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
@@ -11,7 +11,7 @@ import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useFunzione } from '../useFunzione'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings } from 'lucide-react'
 import { vibraSuccesso } from '../lib/aptica'
 import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -48,6 +48,8 @@ import {
   RigaApribile, RigaAzione, PillolaPausa, RigaCoach, RigaScarpeCoach, RigaTeamCoach, RigaGruppiCoach,
 } from '../components/SchedaAtletaUI'
 import FoglioCoach from '../components/FoglioCoach'
+import { TestaProfilo, NotaCoach, GruppoProfilo, RigaProfilo } from '../components/ProfiloAtletaUI'
+import { coachSalvato, leggiMioCoach } from '../lib/coach'
 import CalendarioAtleta from '../components/CalendarioAtleta'
 import { assegnaAtleta } from '../lib/coachAtleti'
 import { gruppiDi } from '../lib/gruppiAtleti'
@@ -94,8 +96,13 @@ const CardRecupero = lazy(() => import('../components/CardRecupero')) // Garmin 
 // «Scarpe da corsa»: la card del profilo, pigra come le altre card che non tutti vedono.
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
 
+// Le sotto-pagine del profilo dell'atleta e il loro titolo (02/12/2026).
+const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record' }
+
 export default function AthleteDetail() {
-  const { id: paramId } = useParams()
+  // `sezione`: le sotto-pagine del profilo dell'atleta, /profile/:sezione (02/12/2026).
+  // ⚠️ Non si chiama `id`: «andamento» verrebbe letto come l'id di un atleta.
+  const { id: paramId, sezione } = useParams()
   const { role, user } = useAuth()
   // Sul desktop (solo coach, src/useDesktop.js) la scheda va su due colonne e
   // storico e record partono aperti: lo spazio c'è.
@@ -167,6 +174,17 @@ export default function AthleteDetail() {
   const conScarpe = role === 'athlete' && isOwnProfile
   const scarpaCompletamento = useScarpaCompletamento(conScarpe ? id : null, { setAlertInfo })
   const scarpe = scarpaCompletamento.scarpe
+
+  // Il profilo «basic» dell'atleta (02/12/2026): sotto il nome, chi lo segue.
+  // Prima la cache del dispositivo, poi la risposta di `mio-coach`.
+  const profiloAtleta = role === 'athlete' && isOwnProfile
+  const [nomeCoach, setNomeCoach] = useState(() => (profiloAtleta ? coachSalvato(user?.id) : null))
+  useEffect(() => {
+    if (!profiloAtleta || !user?.id) return undefined
+    let vivo = true
+    leggiMioCoach(supabase, user.id).then(n => { if (vivo) setNomeCoach(n || null) })
+    return () => { vivo = false }
+  }, [profiloAtleta, user?.id])
 
   // Vista coach (spec §2): le scarpe dell'atleta che guarda, SOLO lettura. Non
   // passa dall'hook del completamento (che scrive): una lettura pigra, con
@@ -696,6 +714,8 @@ export default function AthleteDetail() {
       .sort((a, b) => a.completed_date.localeCompare(b.completed_date)),
   }), [workouts, todayStr])
 
+  // Le sotto-pagine sono solo dell'atleta; una sconosciuta o uno staff tornano a /profile.
+  if (sezione && (role !== 'athlete' || !SEZIONI_PROFILO[sezione])) return <Navigate to="/profile" replace />
   if (loading) return <div className="p-6 text-muted">Caricamento scheda atleta...</div>
   if (!athlete) return <div className="p-6 text-red-400">Atleta non trovato.</div>
 
@@ -1079,6 +1099,30 @@ export default function AthleteDetail() {
       )}
     </div>
   )
+  const pRecord = (
+    <div className="flex flex-col gap-3 pb-1">
+      {prs.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {prs.map(pr => (
+            <button key={pr.id} type="button" onClick={() => { setEditingPr(pr); setPrModalOpen(true); }}
+              className={`${CARD} p-4 text-left hover:border-brand/40 transition`}>
+              <p className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-1">{pr.exercise}</p>
+              <p className="text-white font-bold text-2xl">{pr.value}</p>
+              <p className="text-muted text-xs mt-1">{format(parseISO(pr.date), 'd MMMM yyyy', { locale: it })}</p>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="px-1 text-sm text-muted text-pretty">
+          Nessun record personale. Massimali di forza e migliori tempi di corsa si tengono qui.
+        </p>
+      )}
+      <button onClick={() => { setEditingPr(null); setPrModalOpen(true); }}
+        className={`${RIGA} w-full px-[15px] py-[13px] flex items-center gap-3 text-sm font-bold text-white hover:bg-white/[.055] transition`}>
+        <Plus size={18} className="shrink-0 text-muted" aria-hidden="true" /> Aggiungi personal record
+      </button>
+    </div>
+  )
   const pStoricoRecord = (
     <>
       {/* Le due tab che restavano diventano due righe che si aprono in pagina.
@@ -1117,30 +1161,7 @@ export default function AthleteDetail() {
           icona={Trophy} titolo="Personal record" conteggio={prs.length}
           aperta={prAperti} onToggle={() => setPrAperti(v => !v)} />
 
-        {prAperti && (
-          <div className="flex flex-col gap-3 pb-1">
-            {prs.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {prs.map(pr => (
-                  <button key={pr.id} type="button" onClick={() => { setEditingPr(pr); setPrModalOpen(true); }}
-                    className={`${CARD} p-4 text-left hover:border-brand/40 transition`}>
-                    <p className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-1">{pr.exercise}</p>
-                    <p className="text-white font-bold text-2xl">{pr.value}</p>
-                    <p className="text-muted text-xs mt-1">{format(parseISO(pr.date), 'd MMMM yyyy', { locale: it })}</p>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="px-1 text-sm text-muted text-pretty">
-                Nessun record personale. Massimali di forza e migliori tempi di corsa si tengono qui.
-              </p>
-            )}
-            <button onClick={() => { setEditingPr(null); setPrModalOpen(true); }}
-              className={`${RIGA} w-full px-[15px] py-[13px] flex items-center gap-3 text-sm font-bold text-white hover:bg-white/[.055] transition`}>
-              <Plus size={18} className="shrink-0 text-muted" aria-hidden="true" /> Aggiungi personal record
-            </button>
-          </div>
-        )}
+        {prAperti && pRecord}
 
         {/* L'allenamento libero lo inserisce l'atleta: per il coach esiste il
             builder, che è nella barra qui sotto. */}
@@ -1149,6 +1170,47 @@ export default function AthleteDetail() {
             onClick={() => { setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null }); setAutonomousModalOpen(true); }} />
         )}
       </div>
+    </>
+  )
+  // Il profilo dell'atleta, telefono (02/12/2026, spec 2026-12-02-scheda-atleta-e-profilo).
+  const nuovoLibero = () => { setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null }); setAutonomousModalOpen(true) }
+  const pProfiloBasic = (
+    <>
+      <TestaProfilo
+        foto={athlete.photo_url}
+        nome={`${athlete.name} ${athlete.surname || ''}`.trim()}
+        coach={nomeCoach}
+        onModifica={() => setShowEditModal(true)}
+        onErroreFoto={() => setAthlete({ ...athlete, photo_url: null })} />
+      {/* ⚠️ `pausaAtleta.testo`, mai `athlete.notes` grezzo (§9-decies). */}
+      <NotaCoach testo={pausaAtleta.testo} />
+      <GruppoProfilo titolo="Il mio allenamento">
+        <RigaProfilo icona={TrendingUp} titolo="Come sto andando" onClick={() => navigate('/profile/andamento')} />
+        <RigaProfilo icona={CalendarDays} titolo="Prossimi allenamenti" onClick={() => navigate('/profile/prossimi')} />
+        <RigaProfilo icona={FolderArchive} titolo="Storico" onClick={() => navigate('/storico')} />
+        <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />
+        {scarpe && <RigaProfilo icona={Footprints} titolo="Le mie scarpe" onClick={() => navigate('/scarpe')} />}
+        <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />
+      </GruppoProfilo>
+      <GruppoProfilo titolo="Account">
+        <RigaProfilo icona={Pencil} titolo="Modifica profilo" onClick={() => setShowEditModal(true)} />
+        <RigaProfilo icona={Settings} titolo="Impostazioni" onClick={() => navigate('/settings')} />
+      </GruppoProfilo>
+    </>
+  )
+  // Una sotto-pagina del profilo: indietro, il titolo, e solo quel pezzo.
+  const pSezione = sezione && SEZIONI_PROFILO[sezione] && (
+    <>
+      <header className="flex items-center gap-3 pt-1">
+        <button type="button" aria-label="Torna indietro" onClick={() => navigate('/profile')}
+          className="w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 text-gray-200 grid place-items-center transition active:scale-95 hover:text-white">
+          <ChevronLeft size={21} aria-hidden="true" />
+        </button>
+        <h1 className="text-[22px] font-black tracking-[-.03em] text-white">{SEZIONI_PROFILO[sezione]}</h1>
+      </header>
+      {sezione === 'andamento' && pDati}
+      {sezione === 'prossimi' && <>{pObiettivo}{pOggi}{pPiano}</>}
+      {sezione === 'record' && pRecord}
     </>
   )
   const pBarra = (
@@ -1195,7 +1257,11 @@ export default function AthleteDetail() {
           </div>
         </>
       ) : (
-        compatta ? (
+        profiloAtleta ? (
+        <>
+          {sezione ? pSezione : pProfiloBasic}
+        </>
+        ) : compatta ? (
         <>
           {pTestataCompatta}
           {pSettimana}

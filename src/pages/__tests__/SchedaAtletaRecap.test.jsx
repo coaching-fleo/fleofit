@@ -46,7 +46,8 @@ const comeCoach = () => montaPagina(<AthleteDetail />, {
   role: 'admin', user: { id: 'coach', email: 'c@f.it' },
   percorso: '/athletes/a1', rotta: '/athletes/:id',
 })
-const comeAtleta = () => montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a1', email: 'a@f.it' } })
+// Dal 02/12/2026 il profilo dell'atleta è a righe: oggi e i prossimi stanno in /profile/prossimi.
+const comeAtleta = () => montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a1', email: 'a@f.it' }, percorso: '/profile/prossimi', rotta: '/profile/:sezione' })
 
 const attendi = () => waitFor(() =>
   expect(screen.getByRole('heading', { name: /Marco Ferrero/ })).toBeInTheDocument())
@@ -68,10 +69,13 @@ beforeEach(() => {
 
 describe('il recap dalla scheda atleta', () => {
   it("si apre all'atleta che chiude un allenamento sul proprio profilo", async () => {
+    // Dal 02/12/2026 l'atleta chiude dal suo profilo solo quello di oggi, in
+    // /profile/prossimi: lo storico è la pagina Storico, i dati stanno nella Home.
+    dati.assegnazioni = [{ ...daFare()[0], completed_date: giorno(0) }]
     const utente = userEvent.setup()
     comeAtleta()
-    await attendi()
-    await chiudiAllenamento(utente)
+    await utente.click(await screen.findByRole('button', { name: /^Segna fatto$/ }))
+    await utente.click(await screen.findByRole('button', { name: /Fatto!/ }))
     expect(await screen.findByRole('dialog', { name: /Recap/ })).toBeInTheDocument()
   })
 

@@ -278,11 +278,11 @@ describe('/scarpe — scrittura del catalogo negata (42501)', () => {
 describe('Card «Le mie scarpe» nel profilo', () => {
   const profilo = () => montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a1', email: 'a@f.it' } })
 
-  it('c\'è, con la principale', async () => {
+  // Dal 02/12/2026 il profilo dell'atleta è a righe: la card è diventata la
+  // riga «Le mie scarpe», che apre /scarpe (dove c'è la principale).
+  it('c\'è la riga', async () => {
     profilo()
-    const card = await screen.findByRole('link', { name: /Le mie scarpe/ })
-    expect(card).toHaveAttribute('href', '/scarpe')
-    expect(within(card).getByText(/Clifton 10/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Le mie scarpe' })).toBeInTheDocument()
   })
 
   it('non c\'è se le tabelle mancano', async () => {
@@ -290,7 +290,7 @@ describe('Card «Le mie scarpe» nel profilo', () => {
     profilo()
     await screen.findByRole('heading', { name: /Sara Bianchi/ })
     await waitFor(() => expect(db.leggiScarpeAtleta).toHaveBeenCalled())
-    expect(screen.queryByRole('link', { name: /Le mie scarpe/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Le mie scarpe' })).not.toBeInTheDocument()
     expect(alert.mostraErrore).not.toHaveBeenCalled()
   })
 })

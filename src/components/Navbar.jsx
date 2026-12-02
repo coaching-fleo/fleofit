@@ -147,7 +147,7 @@ export default function Navbar() {
           <Voce a="/storico" icona={History}>Storico</Voce>
           <Voce a="/calendar" icona={Calendar}>Calendario</Voce>
           <VoceExtra />
-          <Voce a="/profile" icona={User}>Profilo</Voce>
+          <Voce a="/profile" icona={User} anche={['/profile']}>Profilo</Voce>
         </>) : (<>
           {/* Il coach (proposta A, 11/11/2026): due voci, il «+», due voci.
               Prima il builder era la voce «Workout» col manubrio. */}

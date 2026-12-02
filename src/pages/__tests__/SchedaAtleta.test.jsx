@@ -64,11 +64,6 @@ const comeCoach = () => montaPagina(<AthleteDetail />, {
 })
 const comeAtleta = () => montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a1', email: 'a@f.it' } })
 const attendi = () => waitFor(() => expect(screen.getByRole('heading', { name: /Marco Ferrero/ })).toBeInTheDocument())
-// Dal 27/10/2026 il calendario dell'atleta ripete in pagina testi che stanno
-// anche altrove (il workout di oggi, «Volume» nella fascia, «Assegna il …»):
-// i test che parlano di un'altra sezione guardano fuori da lui.
-const fuoriDalCalendario = (testo) => screen.getAllByText(testo)
-  .filter(el => !el.closest('section[aria-label^="Calendario"]') && !el.closest('section[aria-label="Questa settimana"]'))
 const apriMenu = async () => {
   await userEvent.click(screen.getByLabelText('Altre azioni'))
   return screen.findByRole('menu')
@@ -103,8 +98,9 @@ describe('L\'eroe «come sta andando»', () => {
   })
 
   it('dà del tu sul proprio profilo, e della terza persona al coach', async () => {
-    comeAtleta()
-    await attendi()
+    // Dal 02/12/2026 i dati dell'atleta stanno in /profile/andamento.
+    montaPagina(<AthleteDetail />, { role: 'athlete', user: { id: 'a1', email: 'a@f.it' }, percorso: '/profile/andamento', rotta: '/profile/:sezione' })
+    await screen.findByRole('heading', { level: 1, name: 'Come sto andando' })
     expect(screen.getByRole('heading', { name: 'Come stai andando' })).toBeInTheDocument()
   })
 
@@ -189,12 +185,12 @@ describe('Il menu delle tre puntine', () => {
   })
 
   it('all\'atleta non offre né esportazione né pausa', async () => {
+    // Dal 02/12/2026 il profilo dell'atleta non ha il menu: c'è solo «Modifica profilo».
     comeAtleta()
     await attendi()
-    const menu = await apriMenu()
-    expect(within(menu).getByRole('menuitem', { name: 'Modifica scheda' })).toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: /Esporta/ })).not.toBeInTheDocument()
-    expect(within(menu).queryByRole('menuitem', { name: /pausa/i })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Altre azioni')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Modifica profilo' })).toBeInTheDocument()
+    expect(screen.queryByText(/Esporta|pausa/i)).not.toBeInTheDocument()
   })
 })
 
@@ -335,7 +331,7 @@ describe('La cancellazione del proprio account è salita in Impostazioni', () =>
   it('🔴 sul PROPRIO profilo non c’è più: ora sta in Impostazioni', async () => {
     comeAtleta()
     await attendi()
-    await apriModifica()
+    await userEvent.click(screen.getByRole('button', { name: 'Modifica profilo' }))
 
     expect(await screen.findByText('Salva Modifiche')).toBeInTheDocument()
     expect(screen.queryByText(/Elimina profilo/i)).not.toBeInTheDocument()

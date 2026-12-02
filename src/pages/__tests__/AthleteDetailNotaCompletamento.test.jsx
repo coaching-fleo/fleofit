@@ -29,7 +29,8 @@ const assegnazione = (status, data = oggi()) => ([{
   workouts: { id: 'w1', title: 'Hyrox Strength #1', sections: { category: 'Hyrox', blocks: [] } },
 }])
 
-const apri = () => montaPagina(<AthleteDetail />, { role: 'athlete', user: UTENTE })
+// Dal 02/12/2026 il profilo dell'atleta è a righe: oggi e i prossimi stanno in /profile/prossimi.
+const apri = () => montaPagina(<AthleteDetail />, { role: 'athlete', user: UTENTE, percorso: '/profile/prossimi', rotta: '/profile/:sezione' })
 // Le card di oggi e quelle dei prossimi giorni hanno due placeholder diversi.
 const campoNota = () => screen.findByPlaceholderText(/note dell'atleta su questo workout/i)
 const scriviEConferma = async (utente, testo) => {

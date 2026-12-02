@@ -35,7 +35,8 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 const AthleteDetail = (await import('../AthleteDetail')).default
 
 const monta = (proprio = false) => montaPagina(<AthleteDetail />, proprio
-  ? { role: 'athlete', user: { id: 'a5', email: 'a@f.it' }, percorso: '/profile', rotta: '/profile' }
+  // Dal 02/12/2026 il recupero dell'atleta sta in /profile/andamento.
+  ? { role: 'athlete', user: { id: 'a5', email: 'a@f.it' }, percorso: '/profile/andamento', rotta: '/profile/:sezione' }
   : { role: 'coach', user: { id: 'coach', email: 'c@f.it' }, percorso: '/athletes/a5', rotta: '/athletes/:id' })
 
 beforeEach(() => {
