@@ -17,14 +17,16 @@ describe('SettimanaInVista', () => {
     expect(screen.getByRole('button', { name: /Workout 1/ })).toBeInTheDocument()
   })
 
-  it('con rigaVoce le righe le disegna chi chiama', () => {
-    render(<SettimanaInVista voci={voci(2)} rigaVoce={v => <span data-testid="r">{v.titolo}</span>} />)
+  it('con rigaVoce le righe le disegna chi chiama, ognuna col suo <li>', () => {
+    const { container } = render(<SettimanaInVista voci={voci(2)} rigaVoce={v => <li key={v.id} data-testid="r">{v.titolo}</li>} />)
     expect(screen.getAllByTestId('r')).toHaveLength(2)
+    // Niente <li> dentro un altro <li>: VoiceOver perderebbe l'elenco.
+    expect(container.querySelector('li li')).toBeNull()
     expect(screen.queryByRole('button', { name: /Workout 0/ })).toBeNull()
   })
 
   it('con massimo Infinity le mostra tutte, senza «Tutti i …»', () => {
-    render(<SettimanaInVista voci={voci(6)} massimo={Infinity} rigaVoce={v => <span data-testid="r">{v.titolo}</span>} />)
+    render(<SettimanaInVista voci={voci(6)} massimo={Infinity} rigaVoce={v => <li key={v.id} data-testid="r">{v.titolo}</li>} />)
     expect(screen.getAllByTestId('r')).toHaveLength(6)
     expect(screen.queryByText(/Tutti i 6/)).toBeNull()
   })

@@ -18,7 +18,8 @@ const iniziali = (nome = '') => nome.trim().split(/\s+/).filter(Boolean).map(p =
 export function TestaProfilo({ foto, nome, coach, onModifica, onErroreFoto }) {
   return (
     <header className="flex flex-col items-center text-center">
-      <h2 className="self-start px-1 text-[24px] font-black tracking-[-.03em] text-white">Profilo</h2>
+      {/* Non è un heading: il titolo della pagina è il nome, l'<h1> qui sotto. */}
+      <p className="self-start px-1 text-[24px] font-black tracking-[-.03em] text-white">Profilo</p>
       <div className="relative mt-4">
         {foto ? (
           <img src={foto} alt="" onError={onErroreFoto} className="w-24 h-24 rounded-full object-cover" />
@@ -27,7 +28,7 @@ export function TestaProfilo({ foto, nome, coach, onModifica, onErroreFoto }) {
             {iniziali(nome) || '·'}
           </span>
         )}
-        <button type="button" onClick={onModifica} aria-label="Modifica la foto"
+        <button type="button" onClick={onModifica} aria-label="Modifica foto e dati"
           className="absolute right-0 bottom-0.5 w-8 h-8 rounded-full bg-brand text-black grid place-items-center border-[3px] border-[#0B0B0B] hover:brightness-110 transition">
           <Pencil size={14} aria-hidden="true" />
         </button>

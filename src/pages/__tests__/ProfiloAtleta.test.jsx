@@ -17,6 +17,11 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 
 const AthleteDetail = (await import('../AthleteDetail')).default
 
+function Indirizzo() {
+  const { pathname } = useLocation()
+  return <output aria-label="indirizzo">{pathname}</output>
+}
+
 function Dove() {
   const { pathname } = useLocation()
   return <p>Sei su {pathname}</p>
@@ -25,6 +30,7 @@ function Dove() {
 const monta = (percorso = '/profile', { role = 'athlete', user = { id: 'a1', email: 'a@f.it' } } = {}) => render(
   <MemoryRouter initialEntries={[percorso]}>
     <AuthContext.Provider value={{ user, role }}>
+      <Indirizzo />
       <Routes>
         <Route path="/profile" element={<AthleteDetail />} />
         <Route path="/profile/:sezione" element={<AthleteDetail />} />
@@ -51,6 +57,9 @@ describe('Il profilo basic', () => {
     }
     expect(screen.queryByRole('heading', { name: 'Come stai andando' })).toBeNull()
     expect(screen.queryByLabelText('Altre azioni')).toBeNull()
+    // Un titolo solo, il nome: «Profilo» non è un heading prima dell'h1.
+    expect(screen.queryByRole('heading', { name: 'Profilo' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Modifica foto e dati' })).toBeInTheDocument()
   })
 
   it('la nota del coach sta sotto il nome, senza il marcatore della pausa', async () => {
@@ -119,9 +128,16 @@ describe('Le sotto-pagine del profilo', () => {
     expect(screen.queryByRole('region', { name: /^Calendario/ })).toBeNull()
   })
 
+  it('/profile/prossimi senza niente in programma lo dice', async () => {
+    monta('/profile/prossimi')
+    await screen.findByRole('heading', { level: 1, name: 'Prossimi allenamenti' })
+    expect(await screen.findByText('Niente in programma per ora.')).toBeInTheDocument()
+  })
+
   it('una sezione che non esiste torna al profilo', async () => {
     monta('/profile/boh')
     await attendi()
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile$/)
     expect(screen.getByRole('button', { name: 'Come sto andando' })).toBeInTheDocument()
   })
 
@@ -129,6 +145,7 @@ describe('Le sotto-pagine del profilo', () => {
     dati.atleta = { ...dati.atleta, id: 'c1' }
     monta('/profile/andamento', { role: 'admin', user: { id: 'c1', email: 'c@f.it' } })
     await attendi()
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile$/)
     expect(screen.queryByRole('heading', { level: 1, name: 'Come sto andando' })).toBeNull()
   })
 

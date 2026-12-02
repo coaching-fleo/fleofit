@@ -78,6 +78,24 @@ describe('La settimana del coach', () => {
     expect(within(forza).getByRole('button', { name: "Sposta l'allenamento" })).toBeInTheDocument()
   })
 
+  it('una gara passata non è «Saltato», e non si segna fatta', async () => {
+    dati.assegnazioni.push(riga('ev1', '2026-12-01', 'pending', 'Gara 10 km', { category: 'Event', isEvent: true, isAutonomous: true }))
+    comeCoach()
+    const s = await settimana()
+    await userEvent.click(within(s).getAllByRole('tab')[1])
+    const gara = within(s).getByText('Gara 10 km').closest('li')
+    expect(within(gara).queryByText('Saltato')).toBeNull()
+    expect(within(gara).queryByRole('button', { name: 'Segna fatto' })).toBeNull()
+  })
+
+  it('«Segna fatto» tiene il suo nome e dice lo stato con aria-pressed', async () => {
+    dati.assegnazioni[0] = { ...dati.assegnazioni[0], status: 'completed' }
+    comeCoach()
+    const s = await settimana()
+    const forza = within(s).getByText('Hyrox Strength').closest('li')
+    expect(within(forza).getByRole('button', { name: 'Segna fatto' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('«Nota» apre la nota sotto la riga', async () => {
     comeCoach()
     const s = await settimana()

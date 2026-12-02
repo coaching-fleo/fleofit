@@ -47,6 +47,18 @@ beforeEach(() => {
 })
 
 describe('La sezione Recupero nella scheda atleta', () => {
+  it('con Garmin «Come sta oggi» non si ripete nei riquadri: c\'è già nel Recupero', async () => {
+    monta()
+    await screen.findByRole('region', { name: 'Recupero' })
+    expect(within(screen.getByRole('region', { name: 'Dati' })).queryByText('Come sta oggi')).toBeNull()
+  })
+
+  it('senza Garmin «Come sta oggi» è un riquadro', async () => {
+    dati.giornate = []
+    monta()
+    expect(await within(await screen.findByRole('region', { name: 'Dati' })).findByText('Come sta oggi')).toBeInTheDocument()
+  })
+
   it('il coach vede la frase, le tessere tinte e come ha detto di stare', async () => {
     monta()
     const sezione = await screen.findByRole('region', { name: 'Recupero' })

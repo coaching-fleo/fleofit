@@ -432,7 +432,7 @@ export function RigaProssimo({ giorno, mese, settimana, titolo, categoria, color
           {!onRimuovi && !onNota && !onSposta && !onFatto && <ChevronRight size={17} className="shrink-0 text-muted" aria-hidden="true" />}
         </button>
         {onFatto && (
-          <button type="button" onClick={onFatto} aria-label={fatto ? 'Fatto' : 'Segna fatto'} aria-pressed={fatto}
+          <button type="button" onClick={onFatto} aria-label="Segna fatto" aria-pressed={fatto}
             title={fatto ? 'Segna come da fare' : 'Segna fatto'}
             className={`shrink-0 ${giorno ? 'w-11' : 'w-9'} grid place-items-center transition ${fatto ? 'text-green-400' : 'text-muted hover:text-green-400'}`}>
             {fatto ? <CheckCircle2 size={19} aria-hidden="true" /> : <Circle size={19} aria-hidden="true" />}

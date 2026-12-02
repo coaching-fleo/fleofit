@@ -894,7 +894,8 @@ export default function AthleteDetail() {
         giorni: countdownDays,
         onClick: () => navigate(`/workout/${nextEvent.workouts.id}?athlete_id=${id}`),
       } : null}
-      comeStai={comeStaiOggi}
+      // Con Garmin le risposte stanno già nella tessera del Recupero: qui sarebbero un doppione.
+      comeStai={riepilogo?.comeStai ? null : comeStaiOggi}
       frase={andamento.frase.testo}
       dettaglio={andamento.frase.dettaglio} />
   )
@@ -943,17 +944,16 @@ export default function AthleteDetail() {
         categoria: categoriaDi(w.workouts.sections),
       }))}
       rigaVoce={({ aw, titolo, categoria }) => (
-        <ul className="contents">
-          <ProssimoConNota entry={aw} role={role}
+          <ProssimoConNota key={aw.id} entry={aw} role={role}
             onUpdateNote={updateWorkoutNote} onUploadVoiceNote={uploadVoiceNote} onDeleteVoiceNote={deleteVoiceNote}
             titolo={titolo} categoria={corsia(categoria).etichetta} colore={coloreCategoria(categoria)}
-            stato={statoInSettimana(aw, oggiStr)}
+            // Una gara non è un allenamento: niente «Saltato» e niente «Segna fatto» (RPE).
+            stato={aw.workouts?.sections?.isEvent ? null : statoInSettimana(aw, oggiStr)}
             fatto={aw.status === 'completed'}
-            onFatto={() => toggleWorkoutStatus(aw.id, aw.status, aw.completed_date)}
+            onFatto={aw.workouts?.sections?.isEvent ? null : () => toggleWorkoutStatus(aw.id, aw.status, aw.completed_date)}
             onApri={() => navigate(`/workout/${aw.workouts.id}?athlete_id=${id}`)}
             onRimuovi={() => requestRemoveWorkout(aw.id)}
             onSposta={spostabile(aw.workouts?.sections) ? () => apriSposta(aw, aw.workouts.id, aw.workouts.title) : null} />
-        </ul>
       )} />
   )
   // L'obiettivo: la prima cosa sotto la foto, col numero più grande della pagina.
@@ -1211,7 +1211,9 @@ export default function AthleteDetail() {
       </header>
       {/* Il titolo è già la pagina: qui niente «Come stai andando» ripetuto sotto. */}
       {sezione === 'andamento' && <>{pAndamento}{pRecupero}</>}
-      {sezione === 'prossimi' && <>{pObiettivo}{pOggi}{pPiano}</>}
+      {sezione === 'prossimi' && (nextEvent || todayWorkoutsList.length > 0 || upcomingWorkoutsList.length > 0
+        ? <>{pObiettivo}{pOggi}{pPiano}</>
+        : <p className="px-1 text-sm text-muted">Niente in programma per ora.</p>)}
       {sezione === 'record' && pRecord}
     </>
   )
