@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { format } from 'date-fns'
 import SettimanaInVista from '../SettimanaInVista'
 
@@ -29,5 +29,34 @@ describe('SettimanaInVista', () => {
     render(<SettimanaInVista voci={voci(6)} massimo={Infinity} rigaVoce={v => <li key={v.id} data-testid="r">{v.titolo}</li>} />)
     expect(screen.getAllByTestId('r')).toHaveLength(6)
     expect(screen.queryByText(/Tutti i 6/)).toBeNull()
+  })
+
+  // Home atleta (02/12/2026): oggi ha già la card grande, la striscia non la ripete.
+  describe('senzaElencoOggi', () => {
+    afterEach(() => vi.useRealTimers())
+    const sedute = () => [
+      { id: 'a', data: '2026-12-02', titolo: 'Ripetute 6×800', categoria: 'Running', onTocca: () => {} },
+      { id: 'b', data: '2026-12-03', titolo: 'Scarico', categoria: 'Hyrox', onTocca: () => {} },
+    ]
+    const tab = (n) => screen.getAllByRole('tab').find(t => t.textContent.replace(/\D/g, '') === String(n))
+
+    it('oggi non ripete le sedute, un altro giorno sì, e tornando su oggi sparisce', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-02T10:00:00'))
+      render(<SettimanaInVista voci={sedute()} senzaElencoOggi />)
+      expect(screen.queryByText('Ripetute 6×800')).toBeNull()
+      expect(screen.queryByText('Niente in programma')).toBeNull()
+      fireEvent.click(tab(3))
+      expect(screen.getByText('Scarico')).toBeInTheDocument()
+      fireEvent.click(tab(2))
+      expect(screen.queryByText('Ripetute 6×800')).toBeNull()
+    })
+
+    it('senza il prop oggi mostra l\'elenco come prima', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-02T10:00:00'))
+      render(<SettimanaInVista voci={sedute()} />)
+      expect(screen.getByText('Ripetute 6×800')).toBeInTheDocument()
+    })
   })
 })

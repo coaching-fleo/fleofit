@@ -46,12 +46,14 @@ function GiorniRotaia({ giorni, scelto, oggi, perGiorno, onScegli }) {
  * @param vuoto    testo del giorno senza niente
  * @param massimo  righe mostrate prima di «Tutti»
  * @param onTutti  (data) => apre l'elenco intero del giorno
+ * @param senzaElencoOggi  Home atleta (02/12/2026): con oggi scelto, sotto i giorni NIENTE —
+ *                 l'allenamento di oggi ha già la sua card grande, ripeterlo era un doppione.
  * @param rigaVoce (voce) => <li> — opzionale: la riga (col suo <li>) la disegna chi chiama
  *                 (la scheda atleta del coach, con le sue azioni; 02/12/2026).
  *                 ⚠️ Mai importare qui pezzi della scheda: questo file sta nel chunk della Home.
  */
 export default function SettimanaInVista({ voci = [], vuoto = 'Niente in programma', massimo = 4, onTutti,
-  giornoIniziale = null, onVisualizza = null, rigaVoce = null }) {
+  giornoIniziale = null, onVisualizza = null, rigaVoce = null, senzaElencoOggi = false }) {
   const oggi = chiave(new Date())
   const giorni = useMemo(() => {
     const lun = startOfWeek(new Date(), { weekStartsOn: 1 })
@@ -97,7 +99,7 @@ export default function SettimanaInVista({ voci = [], vuoto = 'Niente in program
           </span>
           {delGiorno.length > 0 && <ChevronRight size={17} className="text-brand" />}
         </button>
-      ) : (
+      ) : senzaElencoOggi && scelto === oggi ? null : (
       <div className="mt-3">
           {delGiorno.length === 0 ? (
             <p className="px-1.5 py-3 text-sm text-gray-500">{vuoto}</p>

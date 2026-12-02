@@ -1,7 +1,8 @@
-// SettimanaAtleta — la settimana in cima alla Home atleta (PROVA, 02/12/2026).
+// SettimanaAtleta — la settimana in cima alla Home atleta (02/12/2026).
 //
 // La stessa «rotaia» della Home coach (SettimanaInVista), ma sotto i giorni c'è
-// l'elenco delle sedute del giorno scelto, come nella scheda atleta. Pigra in
+// l'elenco delle sedute del giorno scelto, come nella scheda atleta — ma non per
+// oggi, che ha già la card grande subito sotto (`senzaElencoOggi`). Pigra in
 // Home.jsx: porta `codiceWorkout`, che in testa finirebbe in `index` (HomeChunk.test.jsx).
 
 import { useMemo } from 'react'
@@ -17,5 +18,5 @@ export default function SettimanaAtleta({ storico = [], onApri }) {
     stato: w.status === 'completed' ? 'Fatto' : null,
     onTocca: () => onApri(w),
   })), [storico, onApri])
-  return <SettimanaInVista vuoto="Riposo" voci={voci} />
+  return <SettimanaInVista vuoto="Riposo" voci={voci} senzaElencoOggi />
 }
