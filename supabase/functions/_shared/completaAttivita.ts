@@ -327,6 +327,11 @@ export async function adottaDaApple(
     if (error) throw new Error(`Garmin non abbinata al posto della Apple: ${error.message}`);
     adottata = !!prese?.length;
   }
+  // Se la Apple che si stacca aveva creato un allenamento libero, resta lì da solo
+  // (la Garmin non lo conosce): lo si segnala nei log, solo con gli id.
+  if (a.athlete_workout_id) {
+    console.warn(`completaAttivita: la Apple ${a.id} lascia l'allenamento ${a.athlete_workout_id} di ${athleteId} (Garmin ${garminId})`);
+  }
   await segnaApple(admin, athleteId, a.id, a.dati, garminId, true);
   return adottata ? 'adottata' : 'segnata';
 }

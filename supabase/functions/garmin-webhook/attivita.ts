@@ -85,7 +85,12 @@ export async function gestisci(admin: Admin, a: AttivitaGarmin): Promise<'salvat
   await salva(admin, coll.athleteId, a);
   // La stessa seduta registrata anche dall'Apple Watch (spec §5.4): se la Apple
   // aveva già deciso, la Garmin ne prende il posto e non si decide di nuovo.
-  if (await adottaDaApple(admin, coll.athleteId, a.garmin_id, a.inizio) === 'adottata') return 'salvata';
+  // Un errore sul lato Apple non deve fermare la decisione di Garmin: si logga (solo id) e si prosegue.
+  try {
+    if (await adottaDaApple(admin, coll.athleteId, a.garmin_id, a.inizio) === 'adottata') return 'salvata';
+  } catch (e) {
+    console.error(`garmin-webhook: lato Apple non letto per ${coll.athleteId}/${a.garmin_id}: ${e instanceof Error ? e.message : 'errore'}`);
+  }
   return await decidi(admin, FONTE_GARMIN, coll, atleta, a.garmin_id, a.inizio);
 }
 

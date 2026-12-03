@@ -274,7 +274,13 @@ describe('adottaDaApple: Garmin arriva dopo Apple', () => {
         apple_attivita: [rigaApple('ap1', ore('07', '01'), { athlete_workout_id: 'aw1', abbinamento: 'auto' })],
       },
     })
-    expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('adottata')
+    const avvisi = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('adottata')
+      // la Apple staccata aveva un workout: si logga, con gli id e basta
+      expect(avvisi).toHaveBeenCalledTimes(1)
+      expect(avvisi.mock.calls[0][0]).toContain('aw1')
+    } finally { avvisi.mockRestore() }
     const [g] = scritture(query, 'garmin_attivita')
     expect(g.valori).toEqual({ athlete_workout_id: 'aw1', abbinamento: 'auto' })
     expect(g.filtri).toEqual(expect.arrayContaining([
@@ -371,5 +377,17 @@ describe('gestisci di Garmin con una Apple della stessa seduta', () => {
     expect(query.some((q) => q.tabella === 'athlete_workouts' && q.op === 'select')).toBe(true)
     const [ap] = scritture(query, 'apple_attivita')
     expect(ap.valori.dati.doppioneDi).toBe('g1')
+  })
+
+  it('un errore sul lato Apple non ferma la decisione di Garmin: si logga e decidi corre', async () => {
+    const { gestisci } = await import(/* @vite-ignore */ PERCORSO_WEBHOOK)
+    const tabelle = base(rigaApple('ap1', ore('07', '02')))
+    const { admin, query } = fintoListe({ tabelle, errori: { apple_attivita: { code: '500', message: 'giù' } } })
+    const avvisi = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await gestisci(admin, push)).toBe('creata')
+      expect(query.some((q) => q.tabella === 'athlete_workouts' && q.op === 'select')).toBe(true)
+    } finally { avvisi.mockRestore(); errori.mockRestore() }
   })
 })
