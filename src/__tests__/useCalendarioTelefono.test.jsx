@@ -66,7 +66,7 @@ describe('sincronizzaCalendario', () => {
     db.risposta = { data: [riga(1), { ...riga(3), athlete_id: 'altro' }], error: null }
     await sincronizzaCalendario('u1')
     expect(db.filtri).toEqual([['eq', 'athlete_id', 'u1'], ['gte', 'completed_date', oggi]])
-    expect(leggiStato('u1')).toEqual({ acceso: true, calendarioId: 'cal', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|🏋️ W1` } } })
+    expect(leggiStato('u1')).toEqual({ acceso: true, calendarioId: 'cal', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|PUSHFIT - W1` } } })
   })
 
   it('due sincronizzazioni insieme non creano doppioni', async () => {
@@ -77,7 +77,7 @@ describe('sincronizzaCalendario', () => {
   })
 
   it('calendario ricreato: si riscrivono tutti gli eventi', async () => {
-    scriviStato('u1', { acceso: true, calendarioId: 'vecchio', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|🏋️ W1` } } })
+    scriviStato('u1', { acceso: true, calendarioId: 'vecchio', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|PUSHFIT - W1` } } })
     nativo.assicuraCalendario.mockResolvedValue('nuovo')
     await sincronizzaCalendario('u1')
     expect(nativo.applicaDiff.mock.calls[0][1].crea.map(e => e.chiave)).toEqual(['1', '2'])
@@ -128,7 +128,7 @@ describe('spegniCalendario', () => {
   })
 
   it('riacceso dopo, ritrova il suo calendario e non riscrive gli eventi', async () => {
-    scriviStato('u1', { acceso: true, calendarioId: 'cal', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|🏋️ W1` } } })
+    scriviStato('u1', { acceso: true, calendarioId: 'cal', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|PUSHFIT - W1` } } })
     await sincronizzaCalendario('u1')
     expect(nativo.applicaDiff.mock.calls[0][1].crea.map(e => e.chiave)).toEqual(['2'])
   })

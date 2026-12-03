@@ -2,9 +2,7 @@
 // cambiare rispetto a quanto già scritto. Logica pura, senza plugin: il ponte
 // nativo è in calendarioNativo.js. Design: docs/superpowers/specs/2026-12-03-calendario-telefono-design.md
 import { separaCodice } from './codiceWorkout'
-
-export const EMOJI_CATEGORIA = { Hyrox: '🏋️', Running: '🏃', Gym: '💪', Custom: '⚡', Event: '🏁' }
-const EMOJI_RISERVA = '⚡'
+import { NOME_APP } from './marchio'
 
 /**
  * Gli eventi che il calendario deve avere: un promemoria di tutta la giornata
@@ -17,9 +15,8 @@ export function eventiVoluti(righe, oggi) {
     const w = r?.workouts
     const giorno = r?.completed_date
     if (!w || !giorno || giorno < oggi) continue
-    const emoji = EMOJI_CATEGORIA[w.sections?.category] || EMOJI_RISERVA
     const { nome } = separaCodice(w.title)
-    const titolo = `${emoji} ${nome}`.trim()
+    const titolo = `${NOME_APP} - ${nome}`
     eventi.push({ chiave: String(r.id), giorno, titolo, firma: `${giorno}|${titolo}` })
   }
   return eventi

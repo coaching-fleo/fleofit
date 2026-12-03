@@ -395,8 +395,11 @@ telefono e vederla come un atleta, icona e nome compresi).
 Richiesta del committente, sul modello di Runna: l'atleta accende **«Calendario del
 telefono»** (Impostazioni, riga sotto Live Activity, solo atleta vero e solo app) e i
 suoi workout compaiono nel calendario di iPhone o Android come **promemoria di tutta la
-giornata**. Il workout si legge solo nell'app: l'evento ha titolo (emoji della categoria
-+ nome senza codice) e la nota «Apri PUSHFIT per vederlo». Design e piano:
+giornata**. Il workout si legge solo nell'app: l'evento ha titolo **«PUSHFIT - nome»**
+(nome senza codice, **niente emoji**: scelta del committente dopo la prova su iPhone del
+03/12/2026; all'inizio c'era l'emoji della categoria) e la nota «Apri PUSHFIT per
+vederlo». Cambiare il titolo cambia la firma: gli eventi già scritti si aggiornano da
+soli alla prossima apertura. ✅ Provato su iPhone dal committente il 03/12/2026. Design e piano:
 `docs/superpowers/specs/2026-12-03-calendario-telefono-design.md`,
 `docs/superpowers/plans/2026-12-03-calendario-telefono.md`.
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { eventiVoluti, diffEventi, inizioGiornoMs, EMOJI_CATEGORIA } from '../calendarioTelefono'
+import { eventiVoluti, diffEventi, inizioGiornoMs } from '../calendarioTelefono'
 
 const riga = (id, giorno, title, category) => ({
   id, completed_date: giorno, workouts: { title, sections: category ? { category } : {} },
@@ -16,14 +16,14 @@ describe('eventiVoluti', () => {
     expect(r.map(e => e.chiave)).toEqual(['2', '3'])
   })
 
-  it('toglie il codice dal titolo e mette l\'emoji della categoria', () => {
+  it('titolo «PUSHFIT - nome», senza codice e senza emoji (richiesta del committente)', () => {
     const [e] = eventiVoluti([riga(7, '2026-12-03', 'Engine · EM 24′ @8', 'Hyrox')], '2026-12-03')
-    expect(e).toEqual({ chiave: '7', giorno: '2026-12-03', titolo: '🏋️ Engine', firma: '2026-12-03|🏋️ Engine' })
+    expect(e).toEqual({ chiave: '7', giorno: '2026-12-03', titolo: 'PUSHFIT - Engine', firma: '2026-12-03|PUSHFIT - Engine' })
   })
 
-  it('gara con la bandiera, categoria sconosciuta col fulmine', () => {
+  it('stesso formato per gare e categorie sconosciute', () => {
     const r = eventiVoluti([riga(1, '2026-12-04', 'HYROX Milano', 'Event'), riga(2, '2026-12-04', 'Boh', null)], '2026-12-03')
-    expect(r.map(e => e.titolo)).toEqual([`${EMOJI_CATEGORIA.Event} HYROX Milano`, '⚡ Boh'])
+    expect(r.map(e => e.titolo)).toEqual(['PUSHFIT - HYROX Milano', 'PUSHFIT - Boh'])
   })
 })
 
