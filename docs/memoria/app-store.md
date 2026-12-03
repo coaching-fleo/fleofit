@@ -634,5 +634,5 @@ Con il «Calendario del telefono» (`docs/memoria/impostazioni.md`) l'app chiede
 `NSCalendarsUsageDescription` per iOS 16 e precedenti) in `Info.plist`, testo «PUSHFIT scrive
 i tuoi allenamenti in un calendario PUSHFIT e legge solo quello.». Se il revisore chiede
 perché non basta la sola scrittura: serve a ritrovare gli eventi già scritti e spostarli
-quando il coach cambia un workout. Il permesso si chiede solo al tocco sulla riga in
-Impostazioni, mai all'avvio.
+quando il coach cambia un workout. Il permesso si chiede solo al tocco sulla riga
+(profilo → «App e dispositivi connessi» → Calendari), mai all'avvio.

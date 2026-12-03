@@ -1,5 +1,6 @@
 // Calendario del telefono: lo stato su QUESTO dispositivo, per utente.
 // { acceso, calendarioId, eventi: { [athleteWorkoutId]: { eventoId, firma } } }
+import { Capacitor } from '@capacitor/core'
 import { leggiJson, scriviJson } from './offlineQueue'
 
 export const chiaveCalendario = (uid) => `pushfit_calendario_${uid}`
@@ -13,4 +14,9 @@ export function leggiStato(uid) {
 
 export function scriviStato(uid, stato) {
   return scriviJson(chiaveCalendario(uid), stato)
+}
+
+/** Solo nell'app, solo l'atleta vero: l'admin in anteprima non scrive nel suo calendario. */
+export function calendarioPossibile() {
+  return Capacitor.isNativePlatform() && localStorage.getItem('adminRoleOverride') !== 'athlete'
 }

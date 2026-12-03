@@ -393,7 +393,9 @@ telefono e vederla come un atleta, icona e nome compresi).
 ## Calendario del telefono (03/12/2026)
 
 Richiesta del committente, sul modello di Runna: l'atleta accende **«Calendario del
-telefono»** (Impostazioni, riga sotto Live Activity, solo atleta vero e solo app) e i
+telefono»** (dal 03/12/2026, scelta del committente, nel profilo: «App e dispositivi
+connessi» → gruppo **Calendari**, che sul web non c'è; il primo giorno stava in
+Impostazioni sotto Live Activity; solo atleta vero e solo app, `calendarioPossibile()`) e i
 suoi workout compaiono nel calendario di iPhone o Android come **promemoria di tutta la
 giornata**. Il workout si legge solo nell'app: l'evento ha titolo **«PUSHFIT - nome»**
 (nome senza codice, **niente emoji**: scelta del committente dopo la prova su iPhone del

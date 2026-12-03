@@ -1,11 +1,13 @@
-// «Calendario del telefono» in Impostazioni: accende il calendario «PUSHFIT»
-// con i promemoria dei workout. Il permesso si chiede al primo tocco, mai
-// all'avvio. Spegnere cancella il calendario. Solo atleta, solo app: chi monta
-// questa riga decide se mostrarla.
+// «Calendario del telefono»: accende il calendario «PUSHFIT» con i promemoria
+// dei workout. Sta nel profilo, «App e dispositivi connessi» → Calendari (dal
+// 03/12/2026, scelta del committente; prima era in Impostazioni), con l'aspetto
+// di `RigaProfilo` e un interruttore. Il permesso si chiede al primo tocco, mai
+// all'avvio. Spegnere cancella il calendario. Chi la monta controlla prima
+// `calendarioPossibile()` (src/lib/calendarioStato.js).
 import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { CalendarDays } from 'lucide-react'
-import { RigaInterruttore, Separatore } from './ImpostazioniUI'
+import { Interruttore } from './ImpostazioniUI'
 import { statoPermesso, chiediPermesso } from '../lib/calendarioNativo'
 import { leggiStato, scriviStato } from '../lib/calendarioStato'
 import { spegniCalendario } from '../lib/sincronizzaCalendario'
@@ -62,10 +64,15 @@ export default function RigaCalendarioTelefono({ uid }) {
     : 'Spento: i promemoria restano nell\'app'
 
   return (
-    <>
-      <Separatore />
-      <RigaInterruttore icona={CalendarDays} tono="brand" titolo={TITOLO}
-        dettaglio={dettaglio} attivo={acceso && !negato} onCambia={cambia} occupato={occupato} />
-    </>
+    <div className="w-full -mx-1 px-1 py-2.5 flex items-center gap-3.5">
+      <span className="w-[38px] h-[38px] shrink-0 rounded-full bg-[#232327] grid place-items-center text-gray-300">
+        <CalendarDays size={18} aria-hidden="true" />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[15px] font-bold text-white">{TITOLO}</span>
+        <span className="block text-[13px] font-semibold text-muted text-pretty">{dettaglio}</span>
+      </span>
+      <Interruttore attivo={acceso && !negato} onCambia={cambia} occupato={occupato} etichetta={TITOLO} />
+    </div>
   )
 }
