@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import { montaPagina } from '../../test/montaPagina'
 
-// La barra e gli Extra (spec 2026-11-12 §1): l'atleta ha la voce Extra solo con
-// almeno un extra acceso, prima di Profilo; il coach ha «Libreria» al posto di
+// La barra e gli Extra (spec 2026-11-12 §1). Dal 03/12/2026 l'atleta non ha più
+// la voce Extra: le Scarpe stanno nel profilo; il coach ha «Libreria» al posto di
 // «Archivio», senza pallino.
 
 const dati = await vi.hoisted(async () => ({ extra: [], aperti: new Set() }))
@@ -30,17 +30,15 @@ describe('Navbar ed Extra', () => {
     montaPagina(<Navbar />)
     expect(voci()).toEqual(['Home', 'Storico', 'Calendario', 'Profilo'])
   })
-  it('atleta, un extra acceso: Extra prima di Profilo', () => {
-    dati.extra = [{ id: 'scarpe' }]
-    montaPagina(<Navbar />)
-    expect(voci()).toEqual(['Home', 'Storico', 'Calendario', 'Extra', 'Profilo'])
-    expect(screen.getByRole('link', { name: 'Extra' })).toHaveAttribute('href', '/extra')
-  })
-  it('atleta con un avviso aperto: la voce ha il pallino', () => {
-    dati.extra = [{ id: 'scarpe' }]
+  it('🔴 atleta, un extra acceso con un avviso: niente voce Extra (03/12/2026, le Scarpe stanno nel profilo)', () => {
+    dati.extra = [{ id: 'scarpe', rotta: '/scarpe' }]
     dati.aperti = new Set(['scarpe'])
     montaPagina(<Navbar />)
-    expect(screen.getByRole('link', { name: 'Extra, novità' })).toHaveAttribute('href', '/extra')
+    expect(voci()).toEqual(['Home', 'Storico', 'Calendario', 'Profilo'])
+  })
+  it('atleta dentro le Scarpe: Profilo resta acceso', () => {
+    montaPagina(<Navbar />, { percorso: '/scarpe/3' })
+    expect(screen.getByRole('link', { name: 'Profilo' })).toHaveClass('text-brand')
   })
   it('coach: «Libreria» su /archive, senza pallino anche con avvisi', () => {
     dati.extra = [{ id: 'scarpe' }]

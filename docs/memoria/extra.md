@@ -50,3 +50,15 @@ Spariti: «Catalogo scarpe» in Impostazioni, la voce «Scarpe» della barra lat
 `index` da **627,93 KB** (già sopra la soglia di 620 prima del lavoro) a **631,15 KB**: +3,2, cioè registro,
 `useExtra`, `useAvvisiExtra`, `avvisiExtra` e due icone, che la barra deve avere. Pagina e card sono pigre
 (`Extra` 1,05 KB, `DagliExtra` 0,44 KB). Lint invariato: 29 problemi, come al commit di partenza.
+
+
+## L'atleta non ha più la voce «Extra» nella barra (03/12/2026)
+
+Scelta del committente: l'unico extra acceso per l'atleta erano le Scarpe, che dal
+03/12/2026 stanno nel profilo («Le mie cose», `docs/memoria/scheda-atleta.md`,
+«9-dispositivi-connessi»). La barra dell'atleta torna a quattro voci: Home, Storico,
+Calendario, Profilo. `VoceExtra` è stata tolta da `Navbar.jsx`; Profilo resta acceso
+anche su `/scarpe/*`. La rotta `/extra` e la pagina restano (nessun link le apre più
+per l'atleta), e con loro il pallino degli avvisi, che l'atleta non vede più.
+**Anche Team andrà nel profilo** (oggi l'atleta lo trova in Impostazioni → «I miei
+team»): BACKLOG. Il coach non cambia: gli Extra stanno nella Libreria.

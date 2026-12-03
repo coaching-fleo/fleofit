@@ -125,3 +125,22 @@
 3. **Nota per il revisore** (App Store Connect): «Impostazioni → Apple Watch → Collega. Un
    allenamento registrato sull'Apple Watch compare, alla riapertura di PUSHFIT, come allenamento
    completato con durata, distanza, calorie e battiti.»
+
+
+## L'icona ufficiale di Apple Health nel profilo (03/12/2026)
+
+- Nel profilo dell'atleta (`/profile/dispositivi`, gruppo «Applicazioni») la riga si
+  chiama **«Apple Health»** (non «Apple Salute»: è il nome che Apple chiede) e ha
+  l'**icona ufficiale** dell'app Salute, a colori.
+- File: `public/apple/apple-health.png`, costante `ICONA_APPLE_HEALTH` in
+  `src/lib/appleWatch.js`. È `Icon - Apple Health.png` (1920×1920, angoli già
+  trasparenti) dal disco `Icon-Apple-Health.dmg` di Apple Design Resources
+  (`https://devimages-cdn.apple.com/design/resources/download/Icon-Apple-Health.dmg`),
+  copiato identico (`cmp`), **mai ritoccato**: niente maschere, filtri o versioni nostre.
+- 🔒 **Licenza**: il disco si apre solo accettando il «Developer Artwork License
+  Agreement for HealthKit»; **il committente l'ha accettata il 03/12/2026** in sessione.
+  Permette l'uso **solo nell'interfaccia dell'app iOS** (e negli screenshot dell'app),
+  per chi è nell'Apple Developer Program. **Vietato**: sito, landing, social, materiale
+  promozionale, e qualunque modifica. La riga c'è solo su iPhone, quindi il sito non
+  la mostra mai (il PNG sta comunque in `public/`, come la tile di Garmin).
+- Se Apple cambia l'icona, si riscarica il disco e si sostituisce il file così com'è.

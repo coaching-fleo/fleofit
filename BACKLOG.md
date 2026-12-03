@@ -61,6 +61,26 @@
 > [PRODUCT.md](PRODUCT.md) · Design system: [DESIGN.md](DESIGN.md)
 
 
+## 💡 Team nel profilo dell'atleta (03/12/2026)
+
+Il committente vuole Team **dentro il profilo** («Le mie cose»), come le Scarpe. Oggi
+l'atleta lo apre da Impostazioni → «I miei team» (con l'interruttore `team` acceso).
+La voce «Extra» della barra è già stata tolta (`docs/memoria/extra.md`).
+
+## 💡 Calendario del telefono — collegarlo dal profilo (03/12/2026)
+
+Il profilo dell'atleta ha «App e dispositivi connessi» con la riga **Calendario**
+spenta («Presto»). Intenzione del committente: collegare gli allenamenti al
+calendario del telefono, **iPhone o Android secondo il dispositivo**
+(`Capacitor.getPlatform()`).
+✅ **Il collegamento c'è** (03/12/2026): riga «Calendario del telefono» nel gruppo
+Calendari di `/profile/dispositivi` (tolta da Impostazioni), calendario «PUSHFIT»
+scritto dall'app con `@ebarooni/capacitor-calendar`, niente web
+(`docs/memoria/impostazioni.md`, «Calendario del telefono»). ✅ Provato su iPhone.
+**Manca**: la prova su Android (prima del Play Store) e la prossima versione sugli
+Store. L'invito in Home la prima volta è rimandato.
+`docs/memoria/scheda-atleta.md`, «9-dispositivi-connessi».
+
 ## ⏳ Promemoria notifiche — provare sul telefono (19/11/2026)
 Arriva con la 1.2.5. Prove del committente, su iPhone e Android:
 1. Account atleta senza notifiche (permesso mai chiesto), con un workout assegnato: apri l'app → compare «Non perderti un allenamento»; «Attiva» → richiesta del sistema → le push arrivano.

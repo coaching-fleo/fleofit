@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { AuthContext } from '../../App'
 import { montaPagina, UTENTE } from '../../test/montaPagina'
 import { TESTO_CONSENSO_GARMIN, TILE_GARMIN_CONNECT, MESSAGGI_ESITO, GARMIN_IN_ARRIVO } from '../../lib/garmin'
 
@@ -42,7 +43,14 @@ function Indirizzo() {
   return <output data-testid="indirizzo">{l.pathname + l.search}</output>
 }
 
-const montaAtleta = (opzioni = {}) => montaPagina(<><Settings /><Indirizzo /></>, { role: 'athlete', ...opzioni })
+// Dal 03/12/2026 l'atleta ha Garmin nel profilo (src/useDispositivi.jsx, test in
+// ProfiloAtleta.test.jsx): in Impostazioni resta il coach che si allena, con la
+// riga in `athletes`. La logica è la stessa, questi test la coprono da qui.
+const COACH = { ...UTENTE, email: 'coach@fleofit.it' }
+const montaAtleta = (opzioni = {}) => {
+  ctrl.atleti.valore = [{ id: UTENTE.id }]
+  return montaPagina(<><Settings /><Indirizzo /></>, { role: 'coach', user: COACH, ...opzioni })
+}
 
 const COLLEGATO = [{ stato: 'attivo', collegato_at: '2026-11-03T10:00:00Z', permessi: ['ACTIVITY_EXPORT', 'HEALTH_EXPORT'], invia_workout: true }]
 
@@ -222,7 +230,7 @@ describe('La riga Garmin in Impostazioni', () => {
     unmount()
 
     window.localStorage.setItem('adminRoleOverride', 'athlete')
-    montaAtleta()
+    montaPagina(<Settings />, { role: 'athlete' })
     await screen.findByRole('button', { name: /Informativa privacy/ })
     expect(screen.queryByText(/Garmin/)).not.toBeInTheDocument()
     expect(finto.supabase.rpc).not.toHaveBeenCalled()
@@ -232,5 +240,24 @@ describe('La riga Garmin in Impostazioni', () => {
     montaAtleta({ percorso: '/settings?garmin=errore&motivo=altro_account', rotta: '/settings' })
     expect(await screen.findByText(MESSAGGI_ESITO.motivi.altro_account)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByTestId('indirizzo')).toHaveTextContent(/^\/settings$/))
+  })
+
+  it('🔴 l\'atleta non ha più la riga qui: sta nel profilo (03/12/2026)', async () => {
+    ctrl.stato.valore = COLLEGATO
+    montaPagina(<Settings />, { role: 'athlete' })
+    await screen.findByRole('button', { name: /Informativa privacy/ })
+    expect(screen.queryByText(/Garmin/)).not.toBeInTheDocument()
+  })
+
+  it('🔴 il ritorno da Garmin di un atleta si gira al profilo, con l\'esito', async () => {
+    render(
+      <MemoryRouter initialEntries={['/settings?garmin=ok']}>
+        <AuthContext.Provider value={{ user: UTENTE, role: 'athlete' }}>
+          <Routes><Route path="/settings" element={<Settings />} /><Route path="*" element={null} /></Routes>
+          <Indirizzo />
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    await waitFor(() => expect(screen.getByTestId('indirizzo')).toHaveTextContent('/profile/dispositivi?garmin=ok'))
   })
 })

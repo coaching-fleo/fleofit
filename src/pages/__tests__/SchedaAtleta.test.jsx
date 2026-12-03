@@ -307,7 +307,7 @@ describe('Garmin in anagrafica', () => {
     finto.supabase.rpc.mockImplementation(impl)
   })
 
-  it('l\'atleta sul suo profilo non lo vede (ce l\'ha in Impostazioni)', async () => {
+  it('l\'atleta sul suo profilo non ha la scritta dell\'anagrafica (Garmin sta in /profile/dispositivi)', async () => {
     dati.garmin = [{ stato: 'attivo', collegato_at: `${anno}-11-03T10:00:00Z`, permessi: [] }]
     comeAtleta()
     await attendi()

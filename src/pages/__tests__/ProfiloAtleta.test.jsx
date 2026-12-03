@@ -3,23 +3,36 @@ import { screen, render, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
+import { TILE_GARMIN_CONNECT } from '../../lib/garmin'
+import { ICONA_APPLE_HEALTH } from '../../lib/appleWatch'
 
 // Il profilo dell'atleta «basic» (02/12/2026, spec 2026-12-02-scheda-atleta-e-profilo):
 // titolo, avatar, nome, il coach, la nota del coach e due gruppi di righe.
 // I dati stanno dietro le righe, in pagine loro: niente fogli dal basso.
 
-const dati = await vi.hoisted(async () => ({ atleta: null, coach: null }))
+const dati = await vi.hoisted(async () => ({ atleta: null, coach: null, garmin: [], iphone: false }))
+// Salute c'è solo su iPhone: qui la si accende a comando, insieme all'interruttore `apple_watch`.
+vi.mock('../../lib/saluteAllenamenti', () => ({
+  saluteDisponibile: () => Promise.resolve(dati.iphone),
+  chiediPermessoSalute: () => Promise.resolve(true),
+  leggiAllenamentiNuovi: () => Promise.resolve({ allenamenti: [], ancora: null }),
+  confermaAncora: () => Promise.resolve(),
+}))
+vi.mock('../../useFunzione', async (originale) => {
+  const vero = await originale()
+  return { useFunzione: (nome) => (nome === 'apple_watch' ? dati.iphone : vero.useFunzione(nome)) }
+})
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
-  return fintoSupabase(() => ({ athletes: [dati.atleta], athlete_workouts: [], personal_records: [] }))
+  return fintoSupabase(() => ({ athletes: [dati.atleta], athlete_workouts: [], personal_records: [], 'rpc:stato_garmin': dati.garmin }))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 
 const AthleteDetail = (await import('../AthleteDetail')).default
 
 function Indirizzo() {
-  const { pathname } = useLocation()
-  return <output aria-label="indirizzo">{pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output aria-label="indirizzo">{pathname + search}</output>
 }
 
 function Dove() {
@@ -44,7 +57,10 @@ const attendi = () => screen.findByRole('heading', { level: 1, name: 'Marco Ferr
 beforeEach(() => {
   localStorage.clear()
   dati.atleta = { id: 'a1', name: 'Marco', surname: 'Ferrero', photo_url: null, notes: null }
+  dati.garmin = []
+  dati.iphone = false
   finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'no' } }))
+  finto.supabase.rpc.mockClear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
@@ -153,5 +169,151 @@ describe('Le sotto-pagine del profilo', () => {
     monta('/profile/record')
     await userEvent.click(await screen.findByRole('button', { name: 'Torna indietro' }))
     expect(await screen.findByRole('button', { name: 'Come sto andando' })).toBeInTheDocument()
+  })
+})
+
+// «App e dispositivi connessi» (03/12/2026, sul modello di Runna): una riga in
+// cima al profilo apre /profile/dispositivi, con Applicazioni, Calendari e Orologi.
+describe('App e dispositivi connessi', () => {
+  it('è la prima riga in cima, e apre la sua pagina', async () => {
+    monta()
+    await attendi()
+    const cose = screen.getByRole('region', { name: 'Le mie cose' })
+    const allenamento = screen.getByRole('region', { name: 'Il mio allenamento' })
+    expect(cose.compareDocumentPosition(allenamento) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Sul profilo i dispositivi non si leggono: solo sulla loro pagina.
+    expect(finto.supabase.rpc).not.toHaveBeenCalledWith('stato_garmin', expect.anything())
+    await userEvent.click(screen.getByRole('button', { name: 'App e dispositivi connessi' }))
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile\/dispositivi$/)
+    expect(await screen.findByRole('heading', { level: 1, name: 'App e dispositivi connessi' })).toBeInTheDocument()
+  })
+
+  it('sul web la pagina ha Orologi con Garmin, e niente Calendari (il calendario è solo nell\'app)', async () => {
+    monta('/profile/dispositivi')
+    await screen.findByRole('heading', { level: 1, name: 'App e dispositivi connessi' })
+    const orologi = await screen.findByRole('region', { name: 'Orologi' })
+    expect(orologi).toContainElement(screen.getByRole('button', { name: 'Garmin Connect, Non collegato' }))
+    // Fuori da iPhone niente Salute: il gruppo Applicazioni non c'è.
+    expect(screen.queryByRole('region', { name: 'Applicazioni' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Calendari' })).toBeNull()
+    // Garmin con la sua tile ufficiale, non un'icona nostra.
+    expect(orologi.querySelector('img').getAttribute('src')).toBe(TILE_GARMIN_CONNECT)
+  })
+
+  // Il calendario del telefono sta qui dal 03/12/2026 (prima in Impostazioni).
+  it('nell\'app: Calendari dopo Orologi, con l\'interruttore «Calendario del telefono»', async () => {
+    const { Capacitor } = await import('@capacitor/core')
+    const prima = { n: Capacitor.isNativePlatform, p: Capacitor.getPlatform, a: Capacitor.isPluginAvailable }
+    Capacitor.isNativePlatform = () => true
+    Capacitor.getPlatform = () => 'ios'
+    Capacitor.isPluginAvailable = () => false
+    try {
+      monta('/profile/dispositivi')
+      const orologi = await screen.findByRole('region', { name: 'Orologi' })
+      const calendari = await screen.findByRole('region', { name: 'Calendari' })
+      expect(calendari).toContainElement(screen.getByRole('switch', { name: 'Calendario del telefono' }))
+      // L'ordine del committente: Orologi, poi Calendari.
+      expect(orologi.compareDocumentPosition(calendari) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    } finally {
+      Capacitor.isNativePlatform = prima.n
+      Capacitor.getPlatform = prima.p
+      Capacitor.isPluginAvailable = prima.a
+    }
+  })
+
+  it('su iPhone: Applicazioni in cima, «Apple Health» con l\'icona ufficiale, e apre il suo foglio', async () => {
+    dati.iphone = true
+    monta('/profile/dispositivi')
+    const app = await screen.findByRole('region', { name: 'Applicazioni' })
+    const orologi = await screen.findByRole('region', { name: 'Orologi' })
+    expect(app.compareDocumentPosition(orologi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const riga = screen.getByRole('button', { name: 'Apple Health, Non collegato' })
+    expect(riga.querySelector('img').getAttribute('src')).toBe(ICONA_APPLE_HEALTH)
+    await userEvent.click(riga)
+    expect(await screen.findByRole('dialog', { name: 'Apple Watch' })).toBeInTheDocument()
+  })
+
+  it('Garmin apre il suo foglio', async () => {
+    dati.garmin = [{ stato: 'attivo', collegato_at: '2026-11-03T10:00:00Z', permessi: [], invia_workout: true }]
+    monta('/profile/dispositivi')
+    await userEvent.click(await screen.findByRole('button', { name: /Garmin Connect, Collegato/ }))
+    expect(await screen.findByRole('dialog', { name: 'Garmin Connect' })).toBeInTheDocument()
+  })
+
+  it('senza la funzione SQL (PGRST202) niente Orologi', async () => {
+    dati.garmin = { error: { code: 'PGRST202' } }
+    monta('/profile/dispositivi')
+    await screen.findByRole('heading', { level: 1, name: 'App e dispositivi connessi' })
+    await waitFor(() => expect(finto.supabase.rpc).toHaveBeenCalledWith('stato_garmin', { atleta: 'a1' }))
+    expect(screen.queryByRole('region', { name: 'Orologi' })).toBeNull()
+  })
+
+  it('🔴 il ritorno da Garmin: il messaggio, e il parametro sparisce', async () => {
+    monta('/profile/dispositivi?garmin=ok')
+    await waitFor(() => expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile\/dispositivi$/))
+    expect(await screen.findByText(/Garmin collegato/)).toBeInTheDocument()
+  })
+})
+
+// Il flicker (03/12/2026): il profilo e le sotto-pagine sono la stessa pagina, e
+// passare dall'una all'altra ricaricava l'atleta («Caricamento scheda atleta...»).
+describe('Avanti e indietro nel profilo', () => {
+  it('🔴 entrando e tornando non si ricarica niente, e la pagina non sparisce', async () => {
+    monta()
+    await attendi()
+    const letture = () => finto.chiamate.filter(c => c.tabella === 'athletes').length
+    const prima = letture()
+    await userEvent.click(screen.getByRole('button', { name: 'App e dispositivi connessi' }))
+    expect(screen.queryByText(/Caricamento scheda atleta/)).toBeNull()
+    await screen.findByRole('heading', { level: 1, name: 'App e dispositivi connessi' })
+    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
+    expect(screen.queryByText(/Caricamento scheda atleta/)).toBeNull()
+    await attendi()
+    expect(letture()).toBe(prima)
+  })
+
+  it('avanti entra da destra, indietro da sinistra; alla prima apertura nessuno dei due', async () => {
+    monta()
+    const contenuto = () => screen.getByRole('heading', { level: 1 }).closest('.flex-col.gap-7')
+    await attendi()
+    expect(contenuto()).not.toHaveClass('passo-entra')
+    expect(contenuto()).not.toHaveClass('ritorno-entra')
+    await userEvent.click(screen.getByRole('button', { name: 'Come sto andando' }))
+    await screen.findByRole('heading', { level: 1, name: 'Come sto andando' })
+    expect(contenuto()).toHaveClass('passo-entra')
+    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
+    await attendi()
+    expect(contenuto()).toHaveClass('ritorno-entra')
+  })
+})
+
+// Tornando da una voce il profilo riprende dov'era (03/12/2026): «Torna indietro»
+// è un indietro nella history, e il profilo rimette lo scorrimento segnato.
+describe('Il profilo si ricorda dov\'eri', () => {
+  it('🔴 scorro, entro in una voce, torno: lo scorrimento torna dov\'era', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    monta()
+    await attendi()
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+    window.dispatchEvent(new Event('scroll'))
+    await userEvent.click(screen.getByRole('button', { name: 'Personal record' }))
+    await screen.findByRole('heading', { level: 1, name: 'Personal record' })
+    // Nella sotto-pagina si scorre altrove: non deve cambiare il punto del profilo.
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    window.dispatchEvent(new Event('scroll'))
+    scrollTo.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
+    await attendi()
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile$/)
+    expect(scrollTo).toHaveBeenCalledWith(0, 640)
+    scrollTo.mockRestore()
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
+  it('«Torna indietro» da una voce aperta direttamente porta al profilo', async () => {
+    monta('/profile/record')
+    await userEvent.click(await screen.findByRole('button', { name: 'Torna indietro' }))
+    await attendi()
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile$/)
   })
 })

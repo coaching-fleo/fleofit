@@ -1,5 +1,5 @@
 import { eStaff, eAdmin } from '../lib/ruoli'
-import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { leggiTutta } from '../lib/backup'
 import { createPortal } from 'react-dom'
@@ -11,7 +11,11 @@ import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useFunzione } from '../useFunzione'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings } from 'lucide-react'
+import { useDispositivi } from '../useDispositivi'
+import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone } from 'lucide-react'
+import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
+import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
 import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -53,7 +57,7 @@ import { coachSalvato, leggiMioCoach } from '../lib/coach'
 import CalendarioAtleta from '../components/CalendarioAtleta'
 import { assegnaAtleta } from '../lib/coachAtleti'
 import { gruppiDi } from '../lib/gruppiAtleti'
-import { leggiStatoGarmin } from '../lib/garmin'
+import { leggiStatoGarmin, TILE_GARMIN_CONNECT } from '../lib/garmin'
 import { leggiAttivitaPeriodo, leggiDettagliCorsa, abbinaA } from '../lib/attivitaGarmin'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
@@ -97,7 +101,7 @@ const CardRecupero = lazy(() => import('../components/CardRecupero')) // Garmin 
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
 
 // Le sotto-pagine del profilo dell'atleta e il loro titolo (02/12/2026).
-const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record' }
+const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record', dispositivi: 'App e dispositivi connessi' }
 
 export default function AthleteDetail() {
   // `sezione`: le sotto-pagine del profilo dell'atleta, /profile/:sezione (02/12/2026).
@@ -110,6 +114,10 @@ export default function AthleteDetail() {
   const id = paramId || user?.id
   const navigate = useNavigate()
   const indietro = useIndietro('/athletes')
+  // Dalle sotto-pagine del profilo si torna INDIETRO nella history, non si apre
+  // `/profile` di nuovo: una pagina aperta di nuovo parte in cima (`ScrollInCima`),
+  // e il committente vuole ritrovare il punto in cui era (03/12/2026).
+  const indietroProfilo = useIndietro('/profile')
   const isOwnProfile = id === user?.id
   const [athlete, setAthlete] = useState(null)
   const [workouts, setWorkouts] = useState([])
@@ -178,6 +186,43 @@ export default function AthleteDetail() {
   // Il profilo «basic» dell'atleta (02/12/2026): sotto il nome, chi lo segue.
   // Prima la cache del dispositivo, poi la risposta di `mio-coach`.
   const profiloAtleta = role === 'athlete' && isOwnProfile
+  // Il verso del passaggio fra il profilo e una sua sotto-pagina (03/12/2026):
+  // entrando si arriva da destra (`passo-entra`), tornando da sinistra
+  // (`ritorno-entra`), come il resto dell'app. Alla prima apertura nessuno dei
+  // due: la pagina ha già la sua entrata. (Stato aggiustato durante il render,
+  // il modo che React indica per «cosa è cambiato dall'ultima volta».)
+  const [sezionePrima, setSezionePrima] = useState(sezione)
+  const [versoProfilo, setVersoProfilo] = useState(null)
+  if (sezione !== sezionePrima) {
+    setSezionePrima(sezione)
+    setVersoProfilo(sezione ? 'avanti' : 'indietro')
+  }
+
+  // Tornando da una sotto-pagina il profilo riprende dov'era (03/12/2026).
+  // `useRipresa` qui non basta: è legato al MONTAGGIO della pagina, e profilo e
+  // sotto-pagine sono la stessa pagina montata una volta. Si segna quindi lo
+  // scorrimento mentre si è sul profilo, e lo si rimette al ritorno prima del
+  // primo fotogramma (layout effect: niente lampo in cima).
+  // ⚠️ Si segna con un ascoltatore e non all'uscita: quando la sotto-pagina è
+  // già nel DOM, la pagina è più corta e lo scorrimento è già stato schiacciato.
+  const scorrimentoProfilo = useRef(0)
+  useEffect(() => {
+    if (!profiloAtleta || sezione) return undefined
+    const segna = () => { scorrimentoProfilo.current = window.scrollY }
+    window.addEventListener('scroll', segna, { passive: true })
+    return () => window.removeEventListener('scroll', segna)
+  }, [profiloAtleta, sezione])
+  useLayoutEffect(() => {
+    if (profiloAtleta && !sezione && versoProfilo === 'indietro') window.scrollTo(0, scorrimentoProfilo.current)
+  }, [profiloAtleta, sezione, versoProfilo])
+  // «App e dispositivi connessi», /profile/dispositivi (03/12/2026): Garmin e
+  // Apple Watch, con la stessa logica di Impostazioni (src/useDispositivi.jsx).
+  // Il ritorno da Garmin arriva qui (Impostazioni lo gira per l'atleta).
+  const suDispositivi = profiloAtleta && sezione === 'dispositivi'
+  const dispositivi = useDispositivi({
+    user, role, attivo: suDispositivi, percorso: '/profile/dispositivi',
+    riceviEsito: suDispositivi, setAlertInfo, setConfirmInfo,
+  })
   const [nomeCoach, setNomeCoach] = useState(() => (profiloAtleta ? coachSalvato(user?.id) : null))
   useEffect(() => {
     if (!profiloAtleta || !user?.id) return undefined
@@ -247,13 +292,19 @@ export default function AthleteDetail() {
   const [estrattiNote, setEstrattiNote] = useState([])
   const [statoNote, setStatoNote] = useState('caricamento')
 
+  // 🔴 Niente `navigate` fra le dipendenze (03/12/2026): con `BrowserRouter` la
+  // funzione cambia a OGNI cambio d'indirizzo, e il profilo e le sue sotto-pagine
+  // (/profile, /profile/dispositivi…) sono questa stessa pagina. Con `navigate`
+  // qui, ogni tocco su una riga ricaricava l'atleta da capo: «Caricamento
+  // scheda atleta...» per un attimo, cioè il flicker segnalato dal committente.
   useEffect(() => {
     if (role === 'athlete' && !isOwnProfile) {
       navigate('/')
       return
     }
     fetchAthleteData()
-  }, [id, role, isOwnProfile, navigate])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, role, isOwnProfile])
 
   // «Dalle note»: prima si legge quello che c'è (si disegna subito), poi, solo
   // se qualche nota aspetta, si chiede a `estrai-note` di analizzarla e si
@@ -1188,12 +1239,17 @@ export default function AthleteDetail() {
         onErroreFoto={() => setAthlete({ ...athlete, photo_url: null })} />
       {/* ⚠️ `pausaAtleta.testo`, mai `athlete.notes` grezzo (§9-decies). */}
       <NotaCoach testo={pausaAtleta.testo} />
+      {/* In cima (03/12/2026, sul modello di Runna mostrato dal committente):
+          una riga che apre la pagina di app, calendario e orologi. */}
+      <GruppoProfilo titolo="Le mie cose">
+        <RigaProfilo icona={MonitorSmartphone} titolo="App e dispositivi connessi" onClick={() => navigate('/profile/dispositivi')} />
+        {scarpe && <RigaProfilo icona={Footprints} titolo="Le mie scarpe" onClick={() => navigate('/scarpe')} />}
+      </GruppoProfilo>
       <GruppoProfilo titolo="Il mio allenamento">
         <RigaProfilo icona={TrendingUp} titolo="Come sto andando" onClick={() => navigate('/profile/andamento')} />
         <RigaProfilo icona={CalendarDays} titolo="Prossimi allenamenti" onClick={() => navigate('/profile/prossimi')} />
         <RigaProfilo icona={FolderArchive} titolo="Storico" onClick={() => navigate('/storico')} />
         <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />
-        {scarpe && <RigaProfilo icona={Footprints} titolo="Le mie scarpe" onClick={() => navigate('/scarpe')} />}
         <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />
       </GruppoProfilo>
       <GruppoProfilo titolo="Account">
@@ -1202,11 +1258,42 @@ export default function AthleteDetail() {
       </GruppoProfilo>
     </>
   )
+  // «App e dispositivi connessi» (03/12/2026): tre gruppi, come le categorie di
+  // Runna, nell'ordine del committente: Applicazioni (Apple Health, solo su
+  // iPhone con l'interruttore), Orologi (Garmin Connect, se `stato_garmin`
+  // risponde), Calendari (il calendario del telefono, solo nell'app:
+  // RigaCalendarioTelefono, docs/memoria/impostazioni.md). Apple Health e Garmin con le loro
+  // icone ufficiali, a colori: sono app, e così si capisce di cosa si parla.
+  const pDispositivi = (
+    <>
+      <p className="px-1 -mt-2 text-[14px] leading-[1.5] text-gray-400 text-pretty">
+        Collega i tuoi dispositivi: gli allenamenti che fai arrivano da soli, e il coach li vede.
+      </p>
+      {dispositivi.mostraApple && (
+        <GruppoProfilo titolo="Applicazioni">
+          <RigaProfilo icona={HeartPulse} immagine={ICONA_APPLE_HEALTH} titolo="Apple Health" dettaglio={dispositivi.dettaglioApple}
+            occupato={dispositivi.occupato === 'apple'} onClick={dispositivi.apriApple} />
+        </GruppoProfilo>
+      )}
+      {dispositivi.mostraGarmin && (
+        <GruppoProfilo titolo="Orologi">
+          <RigaProfilo icona={Watch} immagine={TILE_GARMIN_CONNECT} titolo="Garmin Connect" dettaglio={dispositivi.dettaglioGarmin}
+            occupato={dispositivi.occupato === 'garmin'} onClick={dispositivi.apriGarmin} />
+        </GruppoProfilo>
+      )}
+      {/* Il calendario del telefono (03/12/2026): solo nell'app, solo l'atleta vero. */}
+      {calendarioPossibile() && user?.id && (
+        <GruppoProfilo titolo="Calendari">
+          <RigaCalendarioTelefono uid={user.id} />
+        </GruppoProfilo>
+      )}
+    </>
+  )
   // Una sotto-pagina del profilo: indietro, il titolo, e solo quel pezzo.
   const pSezione = sezione && SEZIONI_PROFILO[sezione] && (
     <>
       <header className="flex items-center gap-3 pt-1">
-        <button type="button" aria-label="Torna indietro" onClick={() => navigate('/profile')}
+        <button type="button" aria-label="Torna indietro" onClick={indietroProfilo}
           className="w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 text-gray-200 grid place-items-center transition active:scale-95 hover:text-white">
           <ChevronLeft size={21} aria-hidden="true" />
         </button>
@@ -1219,6 +1306,7 @@ export default function AthleteDetail() {
         ? <>{pObiettivo}{pOggi}{pPiano}</>
         : <p className="px-1 text-sm text-muted">Niente in programma per ora.</p>)}
       {sezione === 'record' && pRecord}
+      {sezione === 'dispositivi' && pDispositivi}
     </>
   )
   const pBarra = (
@@ -1267,7 +1355,12 @@ export default function AthleteDetail() {
       ) : (
         profiloAtleta ? (
         <>
-          {sezione ? pSezione : pProfiloBasic}
+          {/* `key`: a ogni passaggio il contenuto rientra, e l'animazione riparte. */}
+          <div key={sezione || 'profilo'} className={`flex flex-col gap-7 ${
+            versoProfilo === 'avanti' ? 'passo-entra' : versoProfilo === 'indietro' ? 'ritorno-entra' : ''}`}>
+            {sezione ? pSezione : pProfiloBasic}
+          </div>
+          {dispositivi.fogli}
         </>
         ) : compatta ? (
         <>

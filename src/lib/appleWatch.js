@@ -12,6 +12,16 @@ import { funzioneAttiva } from './funzioniApp'
 import { leggiJson, scriviJson } from './offlineQueue'
 import { NOME_APP } from './marchio'
 
+/**
+ * L'icona ufficiale dell'app Salute, per la riga «Apple Health» del profilo
+ * (/profile/dispositivi). È il PNG di Apple (`Icon-Apple-Health.dmg`, Design
+ * Resources, 1920×1920, angoli già trasparenti) copiato SENZA ritocchi: la
+ * licenza HealthKit accettata dal committente il 03/12/2026 vieta di
+ * modificarlo e permette di usarlo SOLO nell'interfaccia dell'app iOS, non sul
+ * sito o sui social (docs/memoria/apple-watch.md). La riga c'è solo su iPhone.
+ */
+export const ICONA_APPLE_HEALTH = '/apple/apple-health.png'
+
 export const FUNZIONE_APPLE = 'apple_watch'
 export const VERSIONE_CONSENSO_APPLE = 1
 

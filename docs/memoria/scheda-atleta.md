@@ -391,3 +391,64 @@ non cruscotto.
   `rigaVoce`, non si importa niente della scheda lì dentro.
 - `index` pesava già **640 KB** prima di questo lavoro (sopra il `chunkSizeWarningLimit` 620):
   il lavoro aggiunge 0,1 KB. Da guardare a parte.
+
+
+## 9-dispositivi-connessi. «App e dispositivi connessi» in cima al profilo (03/12/2026)
+
+Richiesta del committente, con due schermate di Runna come modello: in cima al
+profilo dell'atleta (`/profile`) il gruppo **«Le mie cose»** con la riga **«App e
+dispositivi connessi»** (e «Le mie scarpe», spostata lì). La riga apre la
+sotto-pagina **`/profile/dispositivi`**: una frase, poi, in quest'ordine (scelto dal
+committente), **Applicazioni** (Apple Health, solo su iPhone con l'interruttore),
+**Orologi** (Garmin Connect, se `stato_garmin` risponde) e **Calendari** («Connetti
+il calendario», «Presto»). Apple Health e Garmin hanno le **icone ufficiali a colori**
+(`RigaProfilo` con `immagine`): sono app, e il committente le vuole riconoscibili.
+Licenza dell'icona Apple: `docs/memoria/apple-watch.md`.
+⚠️ Il primo tentativo metteva le righe direttamente nel profilo: il committente
+voleva **una riga che apre una pagina**, come Runna.
+
+- La logica di Garmin e Apple Watch è uscita da `Settings.jsx` ed è in
+  **`src/useDispositivi.jsx`**: stato, collega/scollega, interruttore dei workout,
+  i due fogli (`FoglioGarmin`, `FoglioAppleWatch`, gli stessi di prima). Lo usano
+  il profilo (atleta) e Impostazioni, dove la sezione «Dispositivi» resta **solo per
+  il coach che si allena** (ha il profilo atleta, ma non la pagina profilo basic).
+- Il ritorno da Garmin arriva sempre a `/settings?garmin=…` (lo scrivono il server,
+  `_shared/garminRegole.ts`, e `rottaDaDeepLinkGarmin`): per l'**atleta** Impostazioni
+  lo gira a `/profile/dispositivi?garmin=…` e quella pagina mostra l'esito. Non si è toccato il
+  server: le app già sugli Store continuano a funzionare.
+- Le righe mostrano lo stato sotto il titolo (`RigaProfilo` ha preso `dettaglio`,
+  `presto`, `occupato`). Garmin si vede solo se `stato_garmin` risponde, Apple solo
+  su iPhone con l'interruttore `apple_watch` acceso: come prima.
+- **Calendario**: per ora solo una riga spenta con la pillola «Presto». L'intenzione
+  del committente è collegarlo al calendario del telefono — iPhone o Android secondo
+  il dispositivo (BACKLOG).
+- ⚠️ In Impostazioni la riga Apple, finché Garmin non ha risposto, sta in una sezione
+  sua e poi si sposta sotto Garmin (nodo nuovo): i test aspettano prima Garmin.
+- L'icona della riga è `MonitorSmartphone`, non `LayoutGrid`: quella è già l'icona di
+  «Extra» nella barra in basso.
+- I dispositivi si leggono solo sulla sotto-pagina (`attivo` del hook), non a ogni
+  apertura del profilo.
+
+### Il flicker fra profilo e sotto-pagine (03/12/2026)
+
+Segnalato dal committente: toccando una riga del profilo, e tornando indietro, tutto
+«flickerava». 🔴 Causa: `/profile` e `/profile/:sezione` sono la STESSA pagina
+(`AthleteDetail`), e l'effetto che carica l'atleta aveva `navigate` fra le dipendenze.
+Con `BrowserRouter` `navigate` cambia identità a ogni cambio d'indirizzo: ogni tocco
+ricaricava l'atleta e per un attimo mostrava «Caricamento scheda atleta...». Tolto
+`navigate` dalle dipendenze (la stessa trappola era già costata in `DeeplinkHandler`).
+Ora il passaggio ha un verso: entrando il contenuto arriva da destra (`passo-entra`),
+tornando da sinistra (`ritorno-entra`), con `key` sulla sezione; alla prima apertura
+nessuno dei due. Test in `ProfiloAtleta.test.jsx`, «Avanti e indietro nel profilo».
+
+### Tornando da una voce il profilo riprende dov'era (03/12/2026)
+
+Richiesta del committente. Due pezzi, in `AthleteDetail`:
+- «Torna indietro» delle sotto-pagine è `useIndietro('/profile')`, cioè un indietro
+  nella history: con `navigate('/profile')` era una pagina NUOVA, e `ScrollInCima`
+  la portava in cima.
+- `useRipresa` qui non serve: è legato al montaggio, e profilo e sotto-pagine sono
+  la stessa pagina montata una volta. Si segna `window.scrollY` con un ascoltatore
+  mentre si è sul profilo (all'uscita la pagina è già corta e lo scorrimento già
+  schiacciato) e lo si rimette in un layout effect al ritorno (`versoProfilo ===
+  'indietro'`). Vale anche per il tasto indietro di sistema.

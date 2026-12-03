@@ -14,7 +14,7 @@ const ctrl = await vi.hoisted(async () => ({ permesso: { valore: true } }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
-  return fintoSupabase(() => ({ 'rpc:stato_garmin': [], athletes: [] }))
+  return fintoSupabase(() => ({ 'rpc:stato_garmin': [], athletes: [{ id: 'u1' }] }))
 })
 
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
@@ -49,7 +49,11 @@ beforeEach(() => {
 
 async function apriFoglio() {
   const utente = userEvent.setup()
-  montaPagina(<Settings />, { role: 'athlete' })
+  // Dal 03/12/2026 l'atleta lo ha nel profilo: qui il coach con il profilo atleta.
+  montaPagina(<Settings />, { role: 'coach', user: { ...UTENTE, email: 'coach@fleofit.it' } })
+  // Prima Garmin: finché non risponde, la riga Apple sta in una sezione sua e
+  // poi si sposta sotto Garmin (un nodo nuovo: il tocco andrebbe a vuoto).
+  await screen.findByRole('button', { name: /Garmin Connect/ })
   const riga = await screen.findByRole('button', { name: /Apple Watch/ })
   await utente.click(riga)
   const foglio = await screen.findByRole('dialog', { name: 'Apple Watch' })

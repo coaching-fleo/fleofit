@@ -1,9 +1,8 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Home, Calendar, Users, User, Library, History, Plus, LayoutGrid } from 'lucide-react'
+import { Home, Calendar, Users, User, Library, History, Plus } from 'lucide-react'
 import { useAuth } from '../App'
 import { useTastieraAperta } from '../useTastiera'
 import { useExtra } from '../useExtra'
-import { useAvvisiExtra } from '../useAvvisiExtra'
 
 // La tab bar dell'artboard `Home Coach.dc.html`, opzione 2b.
 //
@@ -92,19 +91,6 @@ function Crea() {
 }
 
 /**
- * La voce Extra dell'atleta (spec 2026-11-12 §1). Un componente a parte perché
- * solo l'atleta legge gli avvisi per il pallino: il coach non li mostra nella
- * barra, e leggerli lì scaricherebbe dati per niente a ogni avvio.
- * `extra` è `null` mentre si legge: allora la voce non c'è, non compare per poi sparire.
- */
-function VoceExtra() {
-  const extra = useExtra()
-  const { aperti } = useAvvisiExtra()
-  if (!extra?.length) return null
-  return <Voce a="/extra" icona={LayoutGrid} pallino={aperti.size > 0}>Extra</Voce>
-}
-
-/**
  * La voce Libreria del coach (12/11/2026): apre il MENÙ /libreria e resta accesa
  * dentro le sue voci — Archivio, Modelli, ogni extra acceso. Niente pallino:
  * il coach vede le novità nella Libreria stessa.
@@ -146,8 +132,10 @@ export default function Navbar() {
               `/archive` resta, per «Cerca nell'archivio» della TV. */}
           <Voce a="/storico" icona={History}>Storico</Voce>
           <Voce a="/calendar" icona={Calendar}>Calendario</Voce>
-          <VoceExtra />
-          <Voce a="/profile" icona={User} anche={['/profile']}>Profilo</Voce>
+          {/* Niente più «Extra» (03/12/2026, scelta del committente): le Scarpe
+              stanno nel profilo («Le mie cose»), e lì andrà anche Team. Profilo
+              resta acceso anche dentro le Scarpe. La rotta /extra resta. */}
+          <Voce a="/profile" icona={User} anche={['/profile', '/scarpe']}>Profilo</Voce>
         </>) : (<>
           {/* Il coach (proposta A, 11/11/2026): due voci, il «+», due voci.
               Prima il builder era la voce «Workout» col manubrio. */}

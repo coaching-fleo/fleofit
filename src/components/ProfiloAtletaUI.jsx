@@ -7,7 +7,9 @@
 // la pagina profilo di un'app qualunque — titolo, avatar, nome, gruppi di righe.
 // È la pagina delle INFORMAZIONI e dell'ACCOUNT (un domani anche
 // l'abbonamento); i dati dell'atleta stanno nella Home. Niente fogli dal basso:
-// ogni riga apre una pagina. Icone solo Lucide, monocolore.
+// ogni riga apre una pagina. Unica eccezione, «App e dispositivi connessi»
+// (03/12/2026): Garmin e Apple Watch aprono i loro fogli di sempre
+// (src/useDispositivi.jsx). Icone solo Lucide, monocolore.
 
 import { ChevronRight, MessageSquareText, Pencil } from 'lucide-react'
 import { SUPERFICIE } from './SchedaAtletaUI'
@@ -62,16 +64,35 @@ export function GruppoProfilo({ titolo, children }) {
   )
 }
 
-/** Una riga: icona in un cerchio, titolo, freccia. */
-export function RigaProfilo({ icona: Icona, titolo, onClick }) {
+/**
+ * Una riga: icona in un cerchio, titolo, freccia.
+ * `dettaglio` (facoltativo) è la riga piccola sotto il titolo («Collegato · dal…»).
+ * `immagine` (facoltativa) al posto di `icona`: l'icona ufficiale di un'app, a colori.
+ * `presto`: la funzione non c'è ancora — niente tocco, niente freccia, la pillola «Presto».
+ */
+export function RigaProfilo({ icona: Icona, immagine, titolo, dettaglio, presto = false, occupato = false, onClick }) {
   return (
-    <button type="button" onClick={onClick}
-      className="w-full -mx-1 px-1 py-2.5 flex items-center gap-3.5 text-left rounded-xl transition hover:bg-white/[.04]">
-      <span className="w-[38px] h-[38px] shrink-0 rounded-full bg-[#232327] text-gray-300 grid place-items-center">
-        <Icona size={18} aria-hidden="true" />
+    <button type="button" onClick={presto ? undefined : onClick} disabled={presto || occupato}
+      aria-label={dettaglio ? `${titolo}, ${dettaglio}` : presto ? `${titolo}, in arrivo` : undefined}
+      className={`w-full -mx-1 px-1 py-2.5 flex items-center gap-3.5 text-left rounded-xl transition ${presto ? 'cursor-default' : 'hover:bg-white/[.04]'}`}>
+      {/* `immagine`: l'icona ufficiale di un'app (Garmin Connect, Apple Health),
+          a colori e senza ritocchi — niente cerchio, niente filtri (linee guida dei marchi). */}
+      {immagine ? (
+        <img src={immagine} alt="" aria-hidden="true" className="w-[38px] h-[38px] shrink-0 object-contain" />
+      ) : (
+        <span className={`w-[38px] h-[38px] shrink-0 rounded-full bg-[#232327] grid place-items-center ${presto ? 'text-gray-500' : 'text-gray-300'}`}>
+          <Icona size={18} aria-hidden="true" />
+        </span>
+      )}
+      <span className="flex-1 min-w-0">
+        <span className={`block text-[15px] font-bold truncate ${presto ? 'text-gray-400' : 'text-white'}`}>{titolo}</span>
+        {dettaglio && <span className="block text-[13px] font-semibold text-muted truncate">{dettaglio}</span>}
       </span>
-      <span className="flex-1 min-w-0 text-[15px] font-bold text-white truncate">{titolo}</span>
-      <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
+      {presto ? (
+        <span className="shrink-0 px-2.5 py-1 rounded-full bg-white/[.06] border border-white/10 text-[11px] font-bold text-gray-400">Presto</span>
+      ) : (
+        <ChevronRight size={18} className={`shrink-0 text-muted ${occupato ? 'animate-pulse' : ''}`} aria-hidden="true" />
+      )}
     </button>
   )
 }

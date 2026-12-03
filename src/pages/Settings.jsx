@@ -18,7 +18,6 @@ import { PushNotifications } from '@capacitor/push-notifications'
 import { FCM } from '@capacitor-community/fcm'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { Browser } from '@capacitor/browser'
 import { CHIAVE_ULTIMO_EXPORT, etichettaRuolo, riassuntoBackup, riassuntoCodici, senzaPassword } from '../lib/rigaImpostazioni'
 import { CARD } from '../lib/stiliCard'
 import { tokenDiQuestoDispositivo, esitoNotificaTest } from '../lib/notificaTest'
@@ -27,10 +26,6 @@ import {
   RigaPericolo, RigaPieghevole, Separatore, Sezione, TestataImpostazioni,
 } from '../components/ImpostazioniUI'
 import FoglioSegnalazione from '../components/FoglioSegnalazione'
-import FoglioGarmin from '../components/FoglioGarmin'
-import FoglioAppleWatch from '../components/FoglioAppleWatch'
-import { FUNZIONE_APPLE, statoAppleWatch, accendiAppleWatch, spegniAppleWatch, sincronizzaAppleWatch } from '../lib/appleWatch'
-import { saluteDisponibile, chiediPermessoSalute } from '../lib/saluteAllenamenti'
 import { FoglioPdf } from '../components/FoglioPdf'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
@@ -43,10 +38,9 @@ import { leggiHomeClassica, scriviHomeClassica } from '../lib/homeClassica'
 import { apriInformativa } from '../lib/informativa'
 import { leggiCoda } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
-import { GARMIN_IN_ARRIVO, VERSIONE_CONSENSO_GARMIN, dataCollegamento, leggiStatoGarmin, messaggioEsito, puoCollegareGarmin, ritornoGarmin } from '../lib/garmin'
+import { useDispositivi } from '../useDispositivi'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
-import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 
 export default function Settings() {
   const navigate = useNavigate()
@@ -120,67 +114,17 @@ export default function Settings() {
     try { return localStorage.getItem(CHIAVE_ULTIMO_EXPORT) } catch { return null }
   })
   const [versione, setVersione] = useState(null)
-  // Garmin Connect (src/lib/garmin.js). `disponibile: false` finché non è letto,
-  // e per sempre se `stato_garmin` non esiste ancora: la riga semplicemente non c'è.
-  const [garmin, setGarmin] = useState({ disponibile: false, stato: null, dal: null, permessi: [], inviaWorkout: false })
-  const [foglioGarminAperto, setFoglioGarminAperto] = useState(false)
-  const inviaInCorso = useRef(false)
-  const [inviaOccupato, setInviaOccupato] = useState(false)
-
-  // Il coach si allena anche lui (18/11/2026): Garmin anche allo staff, ma solo
-  // se ha una riga in `athletes` (collegamento e attività sono legati a quella).
-  // L'atleta non fa questa lettura: la riga ce l'ha per costruzione.
-  const staffVero = (role === 'coach' || role === 'admin') && !isSimulatingAthlete
-  const [haProfilo, setHaProfilo] = useState(false)
+  // Garmin e Apple Watch (src/useDispositivi.jsx). Dal 03/12/2026 l'atleta li
+  // ha in cima al profilo: qui restano per il coach che si allena. Il ritorno
+  // da Garmin arriva sempre qui (lo scrive il server): l'atleta lo si gira a /profile/dispositivi.
+  const dispositivi = useDispositivi({
+    user, role, attivo: role !== 'athlete', percorso: '/settings',
+    riceviEsito: role !== 'athlete', setAlertInfo, setConfirmInfo,
+  })
+  const esitoGarmin = new URLSearchParams(location.search).get('garmin')
   useEffect(() => {
-    if (!staffVero || !user?.id) return
-    let vivo = true
-    supabase.from('athletes').select('id').eq('id', user.id).is('deleted_at', null).maybeSingle()
-      .then(({ data }) => { if (vivo) setHaProfilo(!!data?.id) }, () => {})
-    return () => { vivo = false }
-  }, [staffVero, user?.id])
-  const garminVisibile = puoCollegareGarmin({ role, simulando: isSimulatingAthlete, haProfilo })
-
-  // Apple Watch: solo su iPhone (Salute), con l'interruttore acceso, e NON dipende da Garmin.
-  const funzioneApple = useFunzione(FUNZIONE_APPLE)
-  const [saluteOk, setSaluteOk] = useState(false)
-  useEffect(() => {
-    let vivo = true
-    saluteDisponibile().then(ok => { if (vivo) setSaluteOk(ok === true) }, () => {})
-    return () => { vivo = false }
-  }, [])
-  const appleVisibile = saluteOk && funzioneApple === true && garminVisibile
-  const [apple, setApple] = useState(() => statoAppleWatch(user?.id))
-  const [foglioAppleAperto, setFoglioAppleAperto] = useState(false)
-
-  useEffect(() => {
-    if (!garminVisibile || !user?.id) return
-    let vivo = true
-    leggiStatoGarmin(supabase, user.id).then(s => { if (vivo) setGarmin(s) })
-    return () => { vivo = false }
-  }, [garminVisibile, user?.id])
-
-  /**
-   * Il ritorno da Garmin: `/settings?garmin=ok|errore[&motivo=…]`, dal sito
-   * direttamente o dal deep link `fleofit://garmin` (App.jsx, DeeplinkHandler).
-   * Si pulisce subito l'indirizzo (`replace`: un «indietro» non deve rimostrare
-   * l'esito), si rilegge lo stato e POI si mostra il messaggio.
-   * ⚠️ Niente `vivo` qui: pulire l'indirizzo rifà girare l'effetto, e un
-   * cleanup che spegne la promessa farebbe sparire il messaggio.
-   */
-  const parametri = new URLSearchParams(location.search)
-  const esitoGarmin = parametri.get('garmin')
-  const motivoGarmin = parametri.get('motivo')
-  useEffect(() => {
-    if (!esitoGarmin) return
-    const info = messaggioEsito(esitoGarmin, motivoGarmin)
-    navigate('/settings', { replace: true })
-    const rilettura = garminVisibile && user?.id ? leggiStatoGarmin(supabase, user.id) : Promise.resolve(null)
-    rilettura.then(s => {
-      if (s) setGarmin(s)
-      setAlertInfo(info)
-    })
-  }, [esitoGarmin, motivoGarmin, garminVisibile, user?.id, navigate])
+    if (role === 'athlete' && esitoGarmin) navigate(`/profile/dispositivi${location.search}`, { replace: true })
+  }, [role, esitoGarmin, location.search, navigate])
 
   useEffect(() => {
     const checkSubscription = async () => {
@@ -448,123 +392,6 @@ export default function Settings() {
         navigate('/login')
       }
     })
-  }
-
-  /**
-   * «Collega»: `garmin-auth` / `inizia` prepara il PKCE lato server e risponde
-   * con l'indirizzo di Garmin. Sul nativo si apre nel browser in-app (il ritorno
-   * è il deep link `fleofit://garmin`), sul web nella stessa scheda.
-   */
-  const collegaGarmin = async () => {
-    setOperazione('garmin')
-    try {
-      const { data, error } = await supabase.functions.invoke('garmin-auth', {
-        body: { azione: 'inizia', consenso: VERSIONE_CONSENSO_GARMIN, ritorno: ritornoGarmin() },
-      })
-      if (error) {
-        // Prima dell'approvazione di Garmin il server lascia passare solo gli
-        // atleti di prova; agli altri risponde 403 `non_ancora`. Il corpo sta
-        // nella Response di `error.context` (FunctionsHttpError).
-        let motivo = null
-        try { motivo = (await error.context?.json?.())?.error ?? null } catch { /* resta l'errore generico */ }
-        if (motivo === 'non_ancora') {
-          setAlertInfo({ title: GARMIN_IN_ARRIVO.titolo, message: GARMIN_IN_ARRIVO.testo, type: 'success' })
-          return
-        }
-        throw error
-      }
-      // Senza indirizzo non c'è niente da aprire: lo si dice, come un errore.
-      if (!data?.url) throw new Error('garmin-auth senza url')
-      if (Capacitor.isNativePlatform()) await Browser.open({ url: data.url })
-      else window.location.assign(data.url)
-    } catch (e) {
-      console.error('Collegamento Garmin non avviato:', e)
-      setAlertInfo({ title: 'Garmin non collegato', message: 'Non siamo riusciti ad avviare il collegamento con Garmin: riprova fra qualche minuto.', type: 'error' })
-    } finally {
-      setOperazione(null)
-    }
-  }
-
-  /** «Collega Apple Watch»: permesso di Salute, interruttore locale, prima lettura. */
-  const collegaApple = async () => {
-    setOperazione('apple')
-    // `chiediPermessoSalute` non lancia mai: torna false se la richiesta non si è potuta mostrare.
-    const mostrato = await chiediPermessoSalute()
-    if (!mostrato) {
-      setOperazione(null)
-      setAlertInfo({ title: 'Apple Watch non collegato', message: 'Non siamo riusciti a chiedere l\'accesso a Salute: riprova fra qualche minuto e controlla in Salute che l\'accesso non sia bloccato.', type: 'error' })
-      return
-    }
-    accendiAppleWatch(user.id, new Date())
-    setApple(statoAppleWatch(user.id))
-    sincronizzaAppleWatch(supabase, user)
-    setOperazione(null)
-  }
-
-  /** «Scollega»: spegne solo il locale, quello che è già arrivato resta. */
-  const scollegaApple = () => {
-    setConfirmInfo({
-      title: 'Scollegare Apple Watch?',
-      message: `${NOME_APP} smetterà di leggere da Salute gli allenamenti del tuo Apple Watch. Quelli già arrivati restano.`,
-      confirmLabel: 'Sì, scollega',
-      onConfirm: () => {
-        setConfirmInfo(null)
-        spegniAppleWatch(user.id)
-        setApple(statoAppleWatch(user.id))
-        setFoglioAppleAperto(false)
-        setAlertInfo({ title: 'Apple Watch scollegato', message: 'Non leggiamo più gli allenamenti del tuo Apple Watch.', type: 'success' })
-      }
-    })
-  }
-
-  /** «Scollega»: il server avvisa Garmin e cancella i dati arrivati (policy, sezione 3). */
-  const scollegaGarmin = () => {
-    setConfirmInfo({
-      title: 'Scollegare Garmin?',
-      message: `${NOME_APP} smetterà di ricevere i dati del tuo Garmin e cancellerà quelli già arrivati. Puoi ricollegarlo quando vuoi.`,
-      confirmLabel: 'Sì, scollega',
-      onConfirm: async () => {
-        setConfirmInfo(null)
-        setOperazione('garmin')
-        const { error } = await supabase.functions.invoke('garmin-auth', { body: { azione: 'scollega' } })
-          .catch(e => ({ error: e }))
-        setOperazione(null)
-        if (error) {
-          console.error('Scollegamento Garmin non riuscito:', error)
-          setAlertInfo({ title: 'Errore', message: 'Non siamo riusciti a scollegare Garmin: riprova fra qualche minuto.', type: 'error' })
-          return
-        }
-        setFoglioGarminAperto(false)
-        // Lo stato si scrive qui e non si rilegge: una rilettura fallita
-        // (`disponibile: false`) farebbe sparire la riga appena scollegata.
-        setGarmin({ disponibile: true, stato: null, dal: null, permessi: [], inviaWorkout: false })
-        setAlertInfo({ title: 'Garmin scollegato', message: 'Non riceviamo più i dati del tuo Garmin.', type: 'success' })
-      }
-    })
-  }
-
-  /**
-   * L'interruttore «Manda i workout all'orologio»: aggiornamento ottimistico.
-   * Lo salva `garmin-training` (l'atleta non ha policy di scrittura sulla tabella):
-   * se non risponde bene si torna indietro e si avvisa.
-   */
-  const cambiaInviaWorkout = async (acceso) => {
-    // Una chiamata alla volta: il ref è sincrono, lo state no (doppio tocco).
-    if (inviaInCorso.current) return
-    inviaInCorso.current = true
-    setInviaOccupato(true)
-    const prima = garmin.inviaWorkout
-    setGarmin(g => ({ ...g, inviaWorkout: acceso }))
-    const { data, error } = await supabase.functions.invoke('garmin-training', { body: { azione: 'invia_workout', acceso } })
-      .catch(e => ({ data: null, error: e }))
-    if (error || !data?.ok) {
-      console.error('Interruttore workout Garmin non salvato:', error ?? data)
-      // Se nel frattempo l'atleta ha scollegato Garmin, non si riporta in vita lo stato.
-      setGarmin(g => (g.stato === 'attivo' ? { ...g, inviaWorkout: prima } : g))
-      setAlertInfo({ title: 'Errore', message: 'Non siamo riusciti a cambiare l\'impostazione: riprova fra qualche minuto.', type: 'error' })
-    }
-    inviaInCorso.current = false
-    setInviaOccupato(false)
   }
 
   const handleEnableNotifications = async () => {
@@ -949,9 +776,6 @@ export default function Settings() {
           </>
         )}
 
-        {/* Calendario del telefono: solo l'atleta vero, solo nell'app (design 2026-12-03). */}
-        {atletaVero && user?.id && Capacitor.isNativePlatform() && <RigaCalendarioTelefono uid={user.id} />}
-
       </CartaAccount>
     </>
   )
@@ -1069,15 +893,9 @@ export default function Settings() {
     </>
   )
   const quandoConsenso = atletaVero ? dataConsenso(user) : null
-  const dettaglioApple = apple.acceso
-    ? (dataCollegamento(apple.attivatoAt) ? `Collegato · dal ${dataCollegamento(apple.attivatoAt)}` : 'Collegato')
-    : 'Non collegato'
-  const dettaglioGarmin = garmin.stato === 'attivo'
-    ? (dataCollegamento(garmin.dal) ? `Collegato · dal ${dataCollegamento(garmin.dal)}` : 'Collegato')
-    : garmin.stato === 'da_ricollegare' ? 'Da ricollegare' : 'Non collegato'
-  const rigaApple = appleVisibile && (
-    <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dettaglioApple}
-      onClick={() => setFoglioAppleAperto(true)} occupato={operazione === 'apple'} />
+  const rigaApple = dispositivi.mostraApple && (
+    <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dispositivi.dettaglioApple}
+      onClick={dispositivi.apriApple} occupato={dispositivi.occupato === 'apple'} />
   )
   const pPrivacy = (
     <>
@@ -1089,18 +907,18 @@ export default function Settings() {
             onClick={() => navigate('/team')} />
         </Sezione>
       )}
-      {/* ── Dispositivi: l'atleta vero o il coach con il profilo atleta, e solo se `stato_garmin` esiste ── */}
-      {garminVisibile && garmin.disponibile && (
+      {/* ── Dispositivi: il coach con il profilo atleta (l'atleta li ha nel profilo), e solo se `stato_garmin` esiste ── */}
+      {dispositivi.mostraGarmin && (
         <Sezione etichetta="Dispositivi">
-          <RigaAzione icona={Watch} titolo="Garmin Connect" dettaglio={dettaglioGarmin}
-            onClick={() => setFoglioGarminAperto(true)} occupato={operazione === 'garmin'} />
+          <RigaAzione icona={Watch} titolo="Garmin Connect" dettaglio={dispositivi.dettaglioGarmin}
+            onClick={dispositivi.apriGarmin} occupato={dispositivi.occupato === 'garmin'} />
           {rigaApple && (<>
             <Separatore />
             {rigaApple}
           </>)}
         </Sezione>
       )}
-      {rigaApple && !(garminVisibile && garmin.disponibile) && (
+      {rigaApple && !dispositivi.mostraGarmin && (
         <Sezione etichetta="Dispositivi">
           {rigaApple}
         </Sezione>
@@ -1204,21 +1022,7 @@ export default function Settings() {
           onAttivaNotifiche={toggleNotifiche} />
       )}
 
-      {foglioGarminAperto && garminVisibile && garmin.disponibile && (
-        <FoglioGarmin
-          stato={garmin.stato} dal={garmin.dal} permessi={garmin.permessi}
-          inviaWorkout={garmin.inviaWorkout} inviaOccupato={inviaOccupato} onInviaWorkout={cambiaInviaWorkout}
-          occupato={operazione === 'garmin'}
-          onCollega={collegaGarmin} onScollega={scollegaGarmin} onInformativa={apriInformativa}
-          onChiudi={() => setFoglioGarminAperto(false)} />
-      )}
-
-      {foglioAppleAperto && appleVisibile && (
-        <FoglioAppleWatch
-          acceso={apple.acceso} attivatoAt={apple.attivatoAt} occupato={operazione === 'apple'}
-          onAccendi={collegaApple} onSpegni={scollegaApple} onInformativa={apriInformativa}
-          onChiudi={() => setFoglioAppleAperto(false)} />
-      )}
+      {dispositivi.fogli}
 
       {passwordModalOpen && createPortal(
         <PasswordModal
