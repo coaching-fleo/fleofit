@@ -107,27 +107,27 @@ done
 [[ $RESIDUI -eq 0 ]] && echo "✅ nessuna traccia dell'ambiente di prova"
 
 # 10. HealthKit — il rilievo 2.5.1 del 20/09/2026 (CLAUDE.md §9-quatertricies).
-#     Apple guarda il BINARIO, non il sorgente: basta che il framework resti
-#     linkato o che una chiave NSHealth* sopravviva nell'Info.plist perché la
-#     build venga respinta, anche senza una riga di codice che lo chiami. Le
-#     quattro tracce escono in momenti diversi — il plugin, l'entitlement, le
-#     stringhe d'uso e il link al framework — e ognuna da sola è mezza verità.
+#     Dal 03/12/2026 HealthKit c'è DI NUOVO, ma solo in LETTURA (Apple Watch,
+#     docs/memoria/apple-watch.md): l'app ha una funzione primaria che lo
+#     giustifica. Il controllo si capovolge: devono esserci l'entitlement e
+#     NSHealthShareUsageDescription; NON devono esserci chiavi di scrittura né il
+#     vecchio plugin `capacitor-health` (che appendeva righe alle note). Apple
+#     guarda il BINARIO: il link a HealthKit.framework ora è atteso. Il
+#     `Package.swift` non sta nell'ipa: lo copre il grep di CLAUDE.md §9.
 SALUTE=0
-if print -r -- "$ENT" | grep -q "com.apple.developer.healthkit"; then
-  echo "❌ HealthKit: entitlement ancora presente"; SALUTE=$((SALUTE + 1))
+if ! print -r -- "$ENT" | grep -q "com.apple.developer.healthkit"; then
+  echo "❌ HealthKit: manca l'entitlement (serve per leggere gli allenamenti dell'Watch)"; SALUTE=$((SALUTE + 1))
 fi
-for chiave in NSHealthShareUsageDescription NSHealthUpdateUsageDescription; do
-  if /usr/libexec/PlistBuddy -c "Print :$chiave" "$APP/Info.plist" >/dev/null 2>&1; then
-    echo "❌ HealthKit: $chiave ancora nell'Info.plist"; SALUTE=$((SALUTE + 1))
-  fi
-done
-if otool -L "$BIN" 2>/dev/null | grep -q "HealthKit.framework"; then
-  echo "❌ HealthKit: framework ancora linkato al binario"; SALUTE=$((SALUTE + 1))
+if ! /usr/libexec/PlistBuddy -c "Print :NSHealthShareUsageDescription" "$APP/Info.plist" >/dev/null 2>&1; then
+  echo "❌ HealthKit: manca NSHealthShareUsageDescription nell'Info.plist"; SALUTE=$((SALUTE + 1))
 fi
-if grep -rqs -- "Apple Health" "$APP" 2>/dev/null; then
-  echo "❌ HealthKit: la scritta «Apple Health» è ancora nel bundle web"; SALUTE=$((SALUTE + 1))
+if /usr/libexec/PlistBuddy -c "Print :NSHealthUpdateUsageDescription" "$APP/Info.plist" >/dev/null 2>&1; then
+  echo "❌ HealthKit: NSHealthUpdateUsageDescription nell'Info.plist (l'app deve solo leggere)"; SALUTE=$((SALUTE + 1))
 fi
-[[ $SALUTE -eq 0 ]] && echo "✅ HealthKit: nessuna traccia (entitlement, Info.plist, framework, bundle)"
+if grep -rqs -- "capacitor-health" "$APP" 2>/dev/null; then
+  echo "❌ HealthKit: il vecchio plugin capacitor-health è tornato nel bundle"; SALUTE=$((SALUTE + 1))
+fi
+[[ $SALUTE -eq 0 ]] && echo "✅ HealthKit: solo lettura (entitlement e NSHealthShare presenti, nessuna chiave di scrittura, nessun capacitor-health)"
 
 # 11. Bluetooth — la fascia cardio è uscita il 21/09/2026 (§9-quintricies), ed è
 #     lo stesso genere di residuo di HealthKit: un plugin ancora elencato in
