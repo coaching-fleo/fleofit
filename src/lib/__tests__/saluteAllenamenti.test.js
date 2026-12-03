@@ -1,0 +1,111 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+
+const { plugin, stato } = vi.hoisted(() => ({
+  plugin: {
+    disponibile: vi.fn(),
+    richiediPermesso: vi.fn(),
+    leggiNuovi: vi.fn(),
+    confermaAncora: vi.fn(),
+  },
+  stato: { nativo: false, piattaforma: 'web' },
+}))
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: {
+    isNativePlatform: () => stato.nativo,
+    getPlatform: () => stato.piattaforma,
+  },
+  registerPlugin: () => plugin,
+}))
+
+import {
+  saluteDisponibile,
+  chiediPermessoSalute,
+  leggiAllenamentiNuovi,
+  confermaAncora,
+} from '../saluteAllenamenti'
+
+const suIphone = () => {
+  stato.nativo = true
+  stato.piattaforma = 'ios'
+}
+
+beforeEach(() => {
+  Object.values(plugin).forEach((f) => f.mockReset())
+  stato.nativo = false
+  stato.piattaforma = 'web'
+})
+
+describe('saluteAllenamenti, fuori da iPhone', () => {
+  it('sul web nulla è disponibile e il plugin non viene chiamato', async () => {
+    expect(await saluteDisponibile()).toBe(false)
+    expect(await chiediPermessoSalute()).toBe(false)
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    await expect(confermaAncora('abc')).resolves.toBeUndefined()
+    Object.values(plugin).forEach((f) => expect(f).not.toHaveBeenCalled())
+  })
+
+  it('su Android nemmeno', async () => {
+    stato.nativo = true
+    stato.piattaforma = 'android'
+    expect(await saluteDisponibile()).toBe(false)
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    Object.values(plugin).forEach((f) => expect(f).not.toHaveBeenCalled())
+  })
+})
+
+describe('saluteAllenamenti, su iPhone', () => {
+  it('disponibile secondo il plugin', async () => {
+    suIphone()
+    plugin.disponibile.mockResolvedValueOnce({ disponibile: true })
+    expect(await saluteDisponibile()).toBe(true)
+    plugin.disponibile.mockResolvedValueOnce({ disponibile: false })
+    expect(await saluteDisponibile()).toBe(false)
+  })
+
+  it('un plugin che rifiuta non fa mai lanciare', async () => {
+    suIphone()
+    plugin.disponibile.mockRejectedValue(new Error('x'))
+    plugin.richiediPermesso.mockRejectedValue(new Error('x'))
+    plugin.leggiNuovi.mockRejectedValue(new Error('x'))
+    plugin.confermaAncora.mockRejectedValue(new Error('x'))
+    expect(await saluteDisponibile()).toBe(false)
+    expect(await chiediPermessoSalute()).toBe(false)
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    await expect(confermaAncora('abc')).resolves.toBeUndefined()
+  })
+
+  it('un plugin che lancia in modo sincrono non fa lanciare', async () => {
+    suIphone()
+    plugin.leggiNuovi.mockImplementation(() => { throw new Error('sync') })
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+  })
+
+  it('il permesso è vero se la richiesta è stata mostrata', async () => {
+    suIphone()
+    plugin.richiediPermesso.mockResolvedValueOnce({ mostrato: true })
+    expect(await chiediPermessoSalute()).toBe(true)
+  })
+
+  it('passa allenamenti e ancora, e ripulisce risposte storte', async () => {
+    suIphone()
+    const a = { uuid: 'U1', tipoApple: 'running', daWatch: true }
+    plugin.leggiNuovi.mockResolvedValueOnce({ allenamenti: [a], ancora: 'QUJD' })
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [a], ancora: 'QUJD' })
+    plugin.leggiNuovi.mockResolvedValueOnce({ allenamenti: 'no', ancora: 5 })
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    plugin.leggiNuovi.mockResolvedValueOnce(undefined)
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+  })
+
+  it('conferma l\'ancora ricevuta, e ignora un\'ancora vuota', async () => {
+    suIphone()
+    plugin.confermaAncora.mockResolvedValue(undefined)
+    await confermaAncora('QUJD')
+    expect(plugin.confermaAncora).toHaveBeenCalledWith({ ancora: 'QUJD' })
+    plugin.confermaAncora.mockClear()
+    await confermaAncora('')
+    await confermaAncora(null)
+    expect(plugin.confermaAncora).not.toHaveBeenCalled()
+  })
+})
