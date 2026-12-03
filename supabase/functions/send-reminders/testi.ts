@@ -4,6 +4,13 @@
 
 export const SUFFISSO_DA_GARMIN = ' · da Garmin'
 
+/** Le sole fonti ammesse nei testi: ogni altro valore si tratta come assente. */
+export const FONTI_AMMESSE = ['Garmin', 'Apple Watch'] as const
+export type Fonte = typeof FONTI_AMMESSE[number]
+export function fonteAmmessa(v: unknown): Fonte | null {
+  return FONTI_AMMESSE.find(f => f === v) ?? null
+}
+
 export type TestoNotifica = { title: string; bodyMsg: string }
 
 export const TITOLO_REGISTRATO = '👋 Nuovo atleta'
@@ -17,7 +24,10 @@ export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
     bodyMsg = `${body.workoutTitle}: "${body.noteText}"`
   } else if (body.action === 'completed') {
     title = `✅ Workout completato!`
-    bodyMsg = `${body.athleteName} ha completato: ${body.workoutTitle}${body.daGarmin === true ? SUFFISSO_DA_GARMIN : ''}`
+    // Con `fonte` valida il suffisso è «· da <fonte>»; `daGarmin` senza fonte resta «· da Garmin» (app vecchie).
+    const fonte = fonteAmmessa(body.fonte)
+    const suffisso = fonte ? ` · da ${fonte}` : (body.daGarmin === true ? SUFFISSO_DA_GARMIN : '')
+    bodyMsg = `${body.athleteName} ha completato: ${body.workoutTitle}${suffisso}`
   } else if (body.action === 'custom_workout') {
     title = `🏃‍♂️ Nuovo allenamento libero`
     bodyMsg = `${body.athleteName} ha aggiunto: ${body.workoutTitle}`
@@ -42,10 +52,10 @@ export const TITOLO_GARMIN_REGISTRATO = '🎉 Allenamento completato!'
  * è la fonte del completamento (linee guida di marchio Garmin). Il link apre
  * la scheda, il «Com'è andata?» e poi il recap (`?rpe=1`, WorkoutDetail).
  */
-export function testoGarminRegistrato(workoutTitle: string, workoutId: string, athleteId: string) {
+export function testoGarminRegistrato(workoutTitle: string, workoutId: string, athleteId: string, fonte: string = 'Garmin') {
   return {
     title: TITOLO_GARMIN_REGISTRATO,
-    bodyMsg: `Complimenti! ${workoutTitle} · registrato da Garmin. Com'è andata?`,
+    bodyMsg: `Complimenti! ${workoutTitle} · registrato da ${fonteAmmessa(fonte) ?? 'Garmin'}. Com'è andata?`,
     route: `/workout/${workoutId}?athlete_id=${athleteId}&rpe=1`,
   }
 }

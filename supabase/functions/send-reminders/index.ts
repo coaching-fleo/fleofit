@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
 import { atletaNotificaCoach, atletiDi, coachDi, destinatariNotificaCoach, idStaff, nomeDi, ruoloStaff } from "../_shared/staff.ts"
-import { TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
+import { fonteAmmessa, TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
@@ -698,7 +698,7 @@ serve(async (req) => {
       if (subError) throw subError;
 
       const titolo = (assegnazione.workouts as any)?.title || 'Allenamento';
-      const { title, bodyMsg, route } = testoGarminRegistrato(titolo, assegnazione.workout_id, assegnazione.athlete_id);
+      const { title, bodyMsg, route } = testoGarminRegistrato(titolo, assegnazione.workout_id, assegnazione.athlete_id, fonteAmmessa(body.fonte) ?? 'Garmin');
       const { data: dbNotifs, error: dbErr } = await supabase.from('notifications').insert({
         user_id: assegnazione.athlete_id, title, message: bodyMsg, route,
       }).select();
@@ -773,7 +773,9 @@ serve(async (req) => {
 
       // «· da Garmin» lo dice solo il webhook (chiamante di servizio): da un atleta o da
       // un coach il flag si ignora, il testo direbbe un dato verificato che non lo è.
-      const { title, bodyMsg } = testoNotificaCoach({ ...corpo, daGarmin: body.daGarmin === true && chiamante.servizio });
+      const { title, bodyMsg } = testoNotificaCoach({ ...corpo, daGarmin: body.daGarmin === true && chiamante.servizio,
+        // Come daGarmin: la fonte la dichiara solo il chiamante di servizio.
+        fonte: chiamante.servizio ? fonteAmmessa(body.fonte) : null });
 
       // 🔴 Prima la campanella, POI le push (11/11/2026). Fino a qui, un coach
       // senza dispositivi iscritti alle push non riceveva nemmeno la notifica

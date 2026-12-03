@@ -15,6 +15,14 @@ describe('testoNotificaCoach', () => {
   it('completed con daGarmin aggiunge il suffisso', () => {
     expect(testoNotificaCoach({ ...base, action: 'completed', daGarmin: true }).bodyMsg).toBe('Sara ha completato: Sled · da Garmin')
   })
+  it('completed con fonte Apple Watch, e daGarmin senza fonte resta Garmin', () => {
+    expect(testoNotificaCoach({ ...base, action: 'completed', fonte: 'Apple Watch' }).bodyMsg).toBe('Sara ha completato: Sled · da Apple Watch')
+    expect(testoNotificaCoach({ ...base, action: 'completed', fonte: 'Garmin', daGarmin: true }).bodyMsg).toBe('Sara ha completato: Sled · da Garmin')
+  })
+  it('una fonte non ammessa si ignora; custom_workout non la riceve', () => {
+    expect(testoNotificaCoach({ ...base, action: 'completed', fonte: 'Strava' }).bodyMsg).toBe('Sara ha completato: Sled')
+    expect(testoNotificaCoach({ ...base, action: 'custom_workout', fonte: 'Apple Watch' }).bodyMsg).toBe('Sara ha aggiunto: Sled')
+  })
   it('daGarmin non tocca le altre azioni', () => {
     expect(testoNotificaCoach({ ...base, action: 'custom_workout', daGarmin: true }).bodyMsg).toBe('Sara ha aggiunto: Sled')
   })
@@ -32,6 +40,13 @@ describe('testoGarminRegistrato', () => {
       bodyMsg: "Complimenti! Sled · registrato da Garmin. Com'è andata?",
       route: '/workout/w1?athlete_id=a1&rpe=1',
     })
+  })
+})
+
+describe('testoGarminRegistrato con fonte', () => {
+  it('Apple Watch; fonte non ammessa torna Garmin', () => {
+    expect(testoGarminRegistrato('Lungo', 'w1', 'a1', 'Apple Watch').bodyMsg).toBe("Complimenti! Lungo · registrato da Apple Watch. Com'è andata?")
+    expect(testoGarminRegistrato('Lungo', 'w1', 'a1', 'Boh').bodyMsg).toBe("Complimenti! Lungo · registrato da Garmin. Com'è andata?")
   })
 })
 
