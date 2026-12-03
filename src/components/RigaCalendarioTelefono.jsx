@@ -6,8 +6,9 @@ import { useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { CalendarDays } from 'lucide-react'
 import { RigaInterruttore, Separatore } from './ImpostazioniUI'
-import { statoPermesso, chiediPermesso, cancellaCalendario } from '../lib/calendarioNativo'
-import { leggiStato, scriviStato, STATO_SPENTO } from '../lib/calendarioStato'
+import { statoPermesso, chiediPermesso } from '../lib/calendarioNativo'
+import { leggiStato, scriviStato } from '../lib/calendarioStato'
+import { spegniCalendario } from '../lib/sincronizzaCalendario'
 import { sincronizzaPigro } from '../useCalendarioTelefono'
 import { NOME_APP } from '../lib/marchio'
 
@@ -36,17 +37,19 @@ export default function RigaCalendarioTelefono({ uid }) {
     if (occupato) return
     setOccupato(true)
     try {
-      if (acceso) {
-        await cancellaCalendario(leggiStato(uid).calendarioId)
-        scriviStato(uid, { ...STATO_SPENTO, eventi: {} })
+      if (acceso && !negato) {
+        // Dalla coda della sincronizzazione: prima si ferma, poi si cancella.
+        await spegniCalendario(uid)
         setAcceso(false)
-        setNegato(false)
       } else if (await chiediPermesso()) {
+        // Accendere, o riaccendere dopo il permesso tolto: l'id del calendario
+        // resta quello di prima, così non ne nasce un secondo.
         scriviStato(uid, { ...leggiStato(uid), acceso: true })
         setAcceso(true)
         setNegato(false)
         sincronizzaPigro(uid)
       } else {
+        // Negato: non si spegne niente. iOS non richiede due volte, la riga dice dove ridarlo.
         setNegato(true)
       }
     } finally {

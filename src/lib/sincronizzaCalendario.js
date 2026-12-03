@@ -6,8 +6,8 @@
 import { format } from 'date-fns'
 import { supabase } from '../supabaseClient'
 import { eventiVoluti, diffEventi } from './calendarioTelefono'
-import { statoPermesso, assicuraCalendario, applicaDiff } from './calendarioNativo'
-import { leggiStato, scriviStato } from './calendarioStato'
+import { statoPermesso, assicuraCalendario, applicaDiff, cancellaCalendario } from './calendarioNativo'
+import { leggiStato, scriviStato, STATO_SPENTO } from './calendarioStato'
 
 async function unGiro(uid) {
   const stato = leggiStato(uid)
@@ -22,11 +22,14 @@ async function unGiro(uid) {
   const calendarioId = await assicuraCalendario(stato.calendarioId)
   // Calendario nuovo (cancellato a mano dall'atleta): gli eventi vecchi non ci sono più.
   const salvati = calendarioId === stato.calendarioId ? stato.eventi : {}
+  // L'id si salva SUBITO: se l'atleta spegne a metà, spegniCalendario deve
+  // sapere quale calendario cancellare, anche se l'ha appena creato questo giro.
+  if (calendarioId !== stato.calendarioId) scriviStato(uid, { ...leggiStato(uid), calendarioId, eventi: salvati })
   const voluti = eventiVoluti(data.filter(r => r.athlete_id === uid), oggi)
-  const eventi = await applicaDiff(calendarioId, diffEventi(voluti, salvati), salvati)
-  // Spento mentre lavoravamo: non lo si riaccende scrivendo sopra.
-  if (!leggiStato(uid).acceso) return
-  scriviStato(uid, { acceso: true, calendarioId, eventi })
+  const vivo = () => leggiStato(uid).acceso
+  const eventi = await applicaDiff(calendarioId, diffEventi(voluti, salvati), salvati, vivo)
+  // `acceso` si rilegge: se è stato spento intanto, resta spento.
+  scriviStato(uid, { ...leggiStato(uid), calendarioId, eventi })
 }
 
 // 🔒 Una sincronizzazione per utente alla volta: chi arriva mentre una è in
@@ -47,4 +50,20 @@ export function sincronizzaCalendario(uid) {
   })().finally(() => corse.delete(uid))
   corse.set(uid, nuova)
   return nuova.fine
+}
+
+/**
+ * Spegne il calendario del telefono passando dalla stessa coda: prima segna
+ * «spento» (la sincronizzazione in corso smette di scrivere), poi aspetta che
+ * finisca, poi cancella il calendario «PUSHFIT» con tutti i suoi eventi.
+ * Se il telefono rifiuta (permesso tolto) l'id resta: riaccendendo lo si
+ * ritrova invece di crearne un secondo.
+ */
+export async function spegniCalendario(uid) {
+  if (!uid) return
+  scriviStato(uid, { ...leggiStato(uid), acceso: false })
+  while (corse.has(uid)) await corse.get(uid).fine.catch(() => {})
+  const stato = leggiStato(uid)
+  if (await cancellaCalendario(stato.calendarioId)) scriviStato(uid, { ...STATO_SPENTO, eventi: {} })
+  else scriviStato(uid, { ...stato, acceso: false })
 }

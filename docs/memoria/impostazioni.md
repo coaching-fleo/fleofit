@@ -423,6 +423,19 @@ giornata**. Il workout si legge solo nell'app: l'evento ha titolo (emoji della c
 - ⚠️ `sincronizzaCalendario.js` si carica **pigro** (`sincronizzaPigro`): porta il plugin, e
   il chunk `index` non deve crescere (CLAUDE.md §2). Misurato il 03/12: il plugin sta in un
   chunk suo da 5,4 KB.
+- 🔴 **Fine evento = inizio** (revisione del 03/12): per la libreria la fine di un evento di
+  tutta la giornata è INCLUSA. Con la mezzanotte dopo, ogni workout occupava due giorni.
+- 🔴 **Spegnere passa da `spegniCalendario`**, nella stessa coda: segna spento, aspetta la
+  sincronizzazione in corso (che controlla `vivo()` prima di ogni scrittura), poi cancella.
+  Su iOS un evento scritto su un calendario già cancellato finisce nel calendario
+  **personale**. Se il telefono rifiuta la cancellazione l'id resta, per ritrovarlo.
+- Il permesso si legge con lo scope di **lettura**: su iOS 17 «Solo aggiunta di eventi»
+  risponde «granted» alla scrittura. Con il permesso tolto, il tocco sulla riga lo
+  richiede e **non spegne**.
+- Su iPhone il calendario nasce **«Sul mio iPhone»** se c'è (in iCloud un iPad farebbe il
+  suo e i workout comparirebbero due volte); se manca finisce in iCloud: limite noto.
+  Un «PUSHFIT» locale già presente si riprende invece di farne un secondo.
+- `modifyEvent` fallito: si ricrea l'evento solo se è «non trovato» (`EB-CLDR-0002`).
 - Nessuna modifica al database. Arriva agli atleti solo con una versione nuova sugli Store.
 - ⏳ Da provare sul telefono (committente): accendere e accettare il permesso; vedere gli
   eventi nel calendario «PUSHFIT»; dal coach spostare e cancellare un workout, riaprire

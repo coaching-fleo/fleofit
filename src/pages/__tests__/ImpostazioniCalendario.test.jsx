@@ -23,10 +23,12 @@ const nativo = vi.hoisted(() => ({
   cancellaCalendario: vi.fn(() => Promise.resolve()),
 }))
 const sincro = vi.hoisted(() => ({ sincronizzaPigro: vi.fn(() => Promise.resolve()) }))
+const spegni = vi.hoisted(() => ({ spegniCalendario: vi.fn(() => Promise.resolve()) }))
 
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/calendarioNativo', () => nativo)
 vi.mock('../../useCalendarioTelefono', () => sincro)
+vi.mock('../../lib/sincronizzaCalendario', () => spegni)
 vi.mock('@capacitor/push-notifications', () => ({
   PushNotifications: {
     checkPermissions: vi.fn(() => Promise.resolve({ receive: 'prompt' })),
@@ -106,14 +108,42 @@ describe('«Calendario del telefono» in Impostazioni', () => {
     expect(await screen.findByText(/Spento da iOS/)).toBeInTheDocument()
   })
 
-  it('spegnendo cancella il calendario PUSHFIT', async () => {
+  it('spegnendo passa da spegniCalendario (ferma la sincronizzazione, poi cancella)', async () => {
     window.localStorage.setItem(CHIAVE, JSON.stringify({ acceso: true, calendarioId: 'cal', eventi: { 1: { eventoId: 'e', firma: 'f' } } }))
     const utente = userEvent.setup()
     montaPagina(<Settings />, { role: 'athlete' })
     const interruttore = await screen.findByRole('switch', { name: NOME })
     await waitFor(() => expect(interruttore).toHaveAttribute('aria-checked', 'true'))
     await utente.click(interruttore)
-    await waitFor(() => expect(nativo.cancellaCalendario).toHaveBeenCalledWith('cal'))
-    expect(JSON.parse(window.localStorage.getItem(CHIAVE))).toEqual({ acceso: false, calendarioId: null, eventi: {} })
+    await waitFor(() => expect(spegni.spegniCalendario).toHaveBeenCalledWith(UTENTE.id))
+    await waitFor(() => expect(interruttore).toHaveAttribute('aria-checked', 'false'))
+  })
+
+  // 🔴 Revisione del 03/12/2026: con il permesso tolto la riga è spenta, e il
+  // tocco (che vuole RIACCENDERE) spegneva tutto, perdendo l'id del calendario:
+  // riaccendendo ne nasceva un secondo «PUSHFIT», e il primo restava con i suoi eventi.
+  it('permesso tolto: il tocco richiede il permesso e NON spegne', async () => {
+    window.localStorage.setItem(CHIAVE, JSON.stringify({ acceso: true, calendarioId: 'cal', eventi: {} }))
+    ctrl.permesso = 'denied'
+    ctrl.concesso = false
+    const utente = userEvent.setup()
+    montaPagina(<Settings />, { role: 'athlete' })
+    await screen.findByText(/Spento da iOS/)
+    await utente.click(screen.getByRole('switch', { name: NOME }))
+    await waitFor(() => expect(nativo.chiediPermesso).toHaveBeenCalled())
+    expect(spegni.spegniCalendario).not.toHaveBeenCalled()
+    expect(JSON.parse(window.localStorage.getItem(CHIAVE)).calendarioId).toBe('cal')
+  })
+
+  it('permesso ridato: il tocco riaccende e sincronizza', async () => {
+    window.localStorage.setItem(CHIAVE, JSON.stringify({ acceso: true, calendarioId: 'cal', eventi: {} }))
+    ctrl.permesso = 'denied'
+    ctrl.concesso = true
+    const utente = userEvent.setup()
+    montaPagina(<Settings />, { role: 'athlete' })
+    await screen.findByText(/Spento da iOS/)
+    await utente.click(screen.getByRole('switch', { name: NOME }))
+    await waitFor(() => expect(screen.getByRole('switch', { name: NOME })).toHaveAttribute('aria-checked', 'true'))
+    expect(sincro.sincronizzaPigro).toHaveBeenCalledWith(UTENTE.id)
   })
 })
