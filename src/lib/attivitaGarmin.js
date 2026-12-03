@@ -205,9 +205,10 @@ const SELEZIONE_PERIODO = [
   'dettagli_v:dati->dettagli->versione',
 ].join(', ')
 
-// Apple: niente dettagli delle corse (fase 2), più il segno del doppione.
+// Apple: le stesse colonne (dal 03/12/2026 anche i dettagli delle corse, tappa 2),
+// più il segno del doppione.
 const SELEZIONE_PERIODO_APPLE = [
-  'apple_id', ...COLONNE_PERIODO, 'doppione:dati->doppioneDi',
+  'apple_id', ...COLONNE_PERIODO, 'dettagli_v:dati->dettagli->versione', 'doppione:dati->doppioneDi',
 ].join(', ')
 
 // La riga torna nella forma di sempre: `dati` con i soli campi presenti.
@@ -283,15 +284,17 @@ export async function leggiAttivitaAssegnazione(supabase, awId) {
 
 /**
  * I dettagli di UNA corsa (`dati.dettagli`), per «Vedi la corsa» aperto dal
- * calendario. `null` se la lettura fallisce o non c'è niente: chi chiama lo
- * dice, mai una pagina rotta.
+ * calendario: dalla tabella della riga (Garmin o Apple Watch). `null` se la
+ * lettura fallisce o non c'è niente: chi chiama lo dice, mai una pagina rotta.
  */
-export async function leggiDettagliCorsa(supabase, garminId) {
-  if (!supabase || !garminId) return null
+export async function leggiDettagliCorsa(supabase, attivita) {
+  const id = idAttivita(attivita)
+  if (!supabase || !id) return null
+  const { tabella, chiave } = tabellaDi(attivita)
   try {
-    const { data, error } = await supabase.from('garmin_attivita')
+    const { data, error } = await supabase.from(tabella)
       .select('dettagli:dati->dettagli')
-      .eq('garmin_id', garminId)
+      .eq(chiave, id)
       .maybeSingle()
     return error ? null : (data?.dettagli ?? null)
   } catch {

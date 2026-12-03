@@ -321,7 +321,7 @@ export default function Calendar() {
         <Suspense fallback={null}>
           {/* Il mese non porta i dettagli: il foglio li scarica all'apertura. */}
           <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)}
-            leggiDettagli={(id) => leggiDettagliCorsa(supabase, id)} />
+            leggiDettagli={(attivita) => leggiDettagliCorsa(supabase, attivita)} />
         </Suspense>
       )}
 

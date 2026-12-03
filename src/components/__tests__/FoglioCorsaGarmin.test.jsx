@@ -93,7 +93,7 @@ describe('FoglioCorsaGarmin aperto dal calendario', () => {
     let rispondi
     const leggiDettagli = vi.fn(() => new Promise(r => { rispondi = r }))
     render(<FoglioCorsaGarmin attivita={attivita} leggiDettagli={leggiDettagli} onChiudi={() => {}} />)
-    expect(leggiDettagli).toHaveBeenCalledWith('g1')
+    expect(leggiDettagli).toHaveBeenCalledWith(attivita)
     expect(screen.getByText('Carico la corsa…')).toBeTruthy()
     // I numeri del riepilogo ci sono già.
     expect(screen.getByText('Passo medio')).toBeTruthy()

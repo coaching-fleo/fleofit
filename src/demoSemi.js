@@ -38,7 +38,7 @@ import demoCorsa from './demoCorsa.json'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 30   // 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 31   // 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -700,9 +700,14 @@ const apple_attivita = (aws) => {
       dati: { calorie: 580, fc_media: 151, dispositivo: 'Apple Watch', doppioneDi: 'demo-1' },
       athlete_workout_id: null, abbinamento: null },
   ]
+  // Tappa 2: i numeri e i dettagli vengono dai campioni inventati della corsa
+  // «libera» (demoCorsa.json), senza giri: l'Apple Watch non ha il tasto lap.
+  const c = demoCorsa.libera
   if (corsa) righe.push({ ...base, apple_id: '5d1a9e3b-7c42-4f08-8b6e-2a9c0e4d7f13', giorno: corsa.completed_date,
-    inizio: `${corsa.completed_date}T18:05:00Z`, tipo: 'RUNNING', durata_s: 4140, distanza_m: 12050,
-    dati: { calorie: 720, fc_media: 143, fc_max: 162, tipoApple: 37, indoor: false, dispositivo: 'Apple Watch' },
+    inizio: `${corsa.completed_date}T18:05:00Z`, tipo: 'RUNNING', durata_s: c.durata_s, distanza_m: c.distanza_m,
+    dati: { calorie: 410, fc_media: c.fc_media, fc_max: c.fc_max, velocita_media_ms: c.velocita_media_ms,
+      cadenza_media: c.cadenza_media, dislivello_m: c.dislivello_m, tipoApple: 'running', indoor: false,
+      dispositivo: 'Apple Watch', dettagli: { ...c.dettagli, giri: [] } },
     athlete_workout_id: corsa.id, abbinamento: 'auto' })
   return righe
 }

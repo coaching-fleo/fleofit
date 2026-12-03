@@ -267,14 +267,22 @@ describe('leggiDettagliCorsa', () => {
   it('scarica i dettagli di UNA corsa, per id', async () => {
     const dettagli = { versione: 1, parziali: [{ km: 1, passo_s: 300 }] }
     const f = fintoSupabase({ garmin_attivita: [{ dettagli }] })
-    expect(await leggiDettagliCorsa(f.supabase, 'g1')).toEqual(dettagli)
+    expect(await leggiDettagliCorsa(f.supabase, { garmin_id: 'g1' })).toEqual(dettagli)
     expect(f.chiamateA('garmin_attivita', 'select')[0].args[0]).toBe('dettagli:dati->dettagli')
     expect(f.chiamateA('garmin_attivita', 'eq')[0].args).toEqual(['garmin_id', 'g1'])
   })
   it('errore, riga assente o niente supabase → null', async () => {
-    expect(await leggiDettagliCorsa(fintoSupabase({}, { erroreSu: ['garmin_attivita'] }).supabase, 'g1')).toBeNull()
-    expect(await leggiDettagliCorsa(fintoSupabase({ garmin_attivita: [] }).supabase, 'g1')).toBeNull()
-    expect(await leggiDettagliCorsa(null, 'g1')).toBeNull()
+    expect(await leggiDettagliCorsa(fintoSupabase({}, { erroreSu: ['garmin_attivita'] }).supabase, { garmin_id: 'g1' })).toBeNull()
+    expect(await leggiDettagliCorsa(fintoSupabase({ garmin_attivita: [] }).supabase, { garmin_id: 'g1' })).toBeNull()
+    expect(await leggiDettagliCorsa(null, { garmin_id: 'g1' })).toBeNull()
+    expect(await leggiDettagliCorsa(fintoSupabase({}).supabase, null)).toBeNull()
+  })
+  it('una corsa dell\'Apple Watch si legge da apple_attivita', async () => {
+    const dettagli = { versione: 1, parziali: [{ km: 1, passo_s: 310 }] }
+    const f = fintoSupabase({ apple_attivita: [{ dettagli }] })
+    expect(await leggiDettagliCorsa(f.supabase, { apple_id: 'a1' })).toEqual(dettagli)
+    expect(f.chiamateA('apple_attivita', 'eq')[0].args).toEqual(['apple_id', 'a1'])
+    expect(f.chiamateA('garmin_attivita', 'select')).toHaveLength(0)
   })
 })
 
@@ -297,18 +305,19 @@ describe('Apple Watch', () => {
     const f = fintoSupabase({
       garmin_attivita: [{ garmin_id: 'g1', giorno: '2026-12-01' }],
       apple_attivita: [
-        { apple_id: 'a1', giorno: '2026-12-01', fc_media: 140, doppione: null },
+        { apple_id: 'a1', giorno: '2026-12-01', fc_media: 140, doppione: null, dettagli_v: 1 },
         { apple_id: 'a2', giorno: '2026-12-01', doppione: 'g1' },
       ],
     })
     const righe = await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-12-01', '2026-12-31')
     expect(righe).toEqual([
       { garmin_id: 'g1', giorno: '2026-12-01', dati: {}, dettagli_v: null },
-      { apple_id: 'a1', giorno: '2026-12-01', dati: { fc_media: 140 }, dettagli_v: null },
+      { apple_id: 'a1', giorno: '2026-12-01', dati: { fc_media: 140 }, dettagli_v: 1 },
     ])
     const colonne = f.chiamateA('apple_attivita', 'select')[0].args[0].split(',').map(c => c.trim())
     expect(colonne).toContain('apple_id')
     expect(colonne).toContain('doppione:dati->doppioneDi')
+    expect(colonne).toContain('dettagli_v:dati->dettagli->versione')
     expect(colonne).not.toContain('dati')
     expect(f.chiamateA('apple_attivita', 'eq')[0].args).toEqual(['athlete_id', 'at1'])
     expect(f.chiamateA('apple_attivita', 'gte')[0].args).toEqual(['giorno', '2026-12-01'])

@@ -51,7 +51,7 @@ const FoglioCorsaGarmin = lazy(() => import('./FoglioCorsaGarmin'))
  * nel giorno. L'UNICA lettura che parte da qui, e solo a calendario aperto: la
  * fa `leggiLibere(da, a)` della scheda, una per mese mostrato, così questo
  * file resta senza `supabase`. I dettagli di una corsa («Vedi la corsa») li
- * scarica `leggiDettagli(garminId)` della scheda. «Abbina a…» lo scrive `onAbbina(attivita, awId)`
+ * scarica `leggiDettagli(attivita)` della scheda. «Abbina a…» lo scrive `onAbbina(attivita, awId)`
  * della scheda, che ricarica lo storico; qui si rilegge il mese.
  */
 // `onSposta(w)` (26/11/2026): il coach sposta la riga (§9-sposta-coach);

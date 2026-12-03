@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { VETRO } from '../lib/stiliCard'
-import { nomeTipoAttivita, fonteVisibile } from '../lib/attivitaGarmin'
+import { nomeTipoAttivita, fonteVisibile, idAttivita } from '../lib/attivitaGarmin'
 import { dettagliCorsa, numeriCorsa, confrontoGiri, tracciaForma } from '../lib/corsaGarmin'
 import { dataBreve } from '../lib/spostaAllenamento'
 import FormaPercorso from './corsa/FormaPercorso'
@@ -22,7 +22,7 @@ import TabellaGiri from './corsa/TabellaGiri'
  * portarsi dietro grafici e tabelle (CLAUDE.md §2).
  * ⚠️ Dal calendario la riga arriva SENZA i dettagli (`leggiAttivitaPeriodo`
  * legge solo `dettagli_v`): il foglio li scarica all'apertura con
- * `leggiDettagli(garmin_id)`, mostrando intanto i numeri del riepilogo. Se la
+ * `leggiDettagli(attivita)` (Garmin o Apple Watch), mostrando intanto i numeri del riepilogo. Se la
  * lettura fallisce lo dice, e il foglio resta.
  * ⚠️ Il tasto indietro di Android lo chiude perché ha la X «Chiudi»
  * (src/lib/indietroAndroid.js).
@@ -32,20 +32,20 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
   const titolo = nomeTipoAttivita(attivita?.tipo)
   const giorno = dataBreve(String(attivita?.giorno || '').slice(0, 10))
   const inMano = dettagliCorsa(attivita)
-  const daScaricare = !inMano && !!leggiDettagli && !!attivita?.garmin_id
+  const daScaricare = !inMano && !!leggiDettagli && !!idAttivita(attivita)
   // { stato: 'carico' | 'pronto' | 'errore', dettagli }
   const [scaricati, setScaricati] = useState(() => ({ stato: daScaricare ? 'carico' : 'pronto', dettagli: null }))
   useEffect(() => {
     if (!daScaricare) return
     let vivo = true
-    Promise.resolve(leggiDettagli(attivita.garmin_id)).catch(() => null).then(dettagli => {
+    Promise.resolve(leggiDettagli(attivita)).catch(() => null).then(dettagli => {
       if (!vivo) return
       const validi = dettagliCorsa({ ...attivita, dati: { ...(attivita.dati || {}), dettagli } })
       setScaricati(validi ? { stato: 'pronto', dettagli: validi } : { stato: 'errore', dettagli: null })
     })
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [daScaricare, attivita?.garmin_id])
+  }, [daScaricare, idAttivita(attivita)])
   const d = inMano || scaricati.dettagli
   const numeri = numeriCorsa(attivita)
   const confronto = confrontoGiri(d)

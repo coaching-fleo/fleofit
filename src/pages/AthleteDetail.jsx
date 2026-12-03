@@ -374,7 +374,7 @@ export default function AthleteDetail() {
   // nuova a ogni render vorrebbe dire una lettura a ogni render.
   const leggiLibere = useCallback((da, a) => leggiAttivitaPeriodo(supabase, id, da, a), [id])
   // Il mese non porta i dettagli delle corse: «Vedi la corsa» li scarica all'apertura.
-  const leggiDettagli = useCallback((garminId) => leggiDettagliCorsa(supabase, garminId), [])
+  const leggiDettagli = useCallback((attivita) => leggiDettagliCorsa(supabase, attivita), [])
 
   // «Abbina a…» dal foglio dell'attività: l'assegnazione si completa, e lo
   // storico si ricarica in silenzio come dopo le altre modifiche.

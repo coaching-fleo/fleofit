@@ -129,7 +129,7 @@ describe('il calendario della demo legge le corse come il database', () => {
     expect(riga.dati.dispositivo).toBe(ga.dati.dispositivo)
     expect(riga.dettagli_v).toBe(1)
     expect(haDettagliCorsa(riga)).toBe(true)
-    const dettagli = await leggiDettagliCorsa(db, ga.garmin_id)
+    const dettagli = await leggiDettagliCorsa(db, ga)
     expect(dettagli).toEqual(ga.dati.dettagli)
   })
 })
@@ -157,7 +157,7 @@ describe("le attività Apple Watch della demo", () => {
     const riga = mese.find(r => r.apple_id === abbinata.apple_id)
     // Gli id delle assegnazioni cambiano a ogni azzeramento: basta che sia abbinata.
     expect(riga.athlete_workout_id).toBeTruthy()
-    expect(riga.dati.fc_media).toBe(143)
+    expect(riga.dati.fc_media).toBe(abbinata.dati.fc_media)
     expect(vociLibere(mese, doppione.giorno).some(v => v.id === doppione.apple_id)).toBe(false)
   })
 
@@ -167,5 +167,23 @@ describe("le attività Apple Watch della demo", () => {
     const { data } = await demo.from('apple_attivita').select('*').eq('apple_id', abbinata.apple_id)
     const r = await leggiAttivitaAssegnazione(demo, data[0].athlete_workout_id)
     expect(r?.apple_id).toBe(abbinata.apple_id)
+  })
+})
+
+// Tappa 2 (03/12/2026): la corsa Apple abbinata di Sara ha i dettagli, come le Garmin.
+describe('la corsa Apple Watch della demo nel dettaglio', () => {
+  it('ha dettagli versione 1, senza giri né coordinate, e si scarica dal calendario', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    azzeraDemo()
+    const db = clientDemo()
+    const corsa = semi().apple_attivita.find(a => a.athlete_workout_id)
+    expect(corsa.dati.dettagli.versione).toBe(1)
+    expect(corsa.dati.dettagli.giri).toEqual([])
+    expect(JSON.stringify(corsa.dati.dettagli)).not.toMatch(/"(lat|lon|latitude|longitude)/i)
+    const mese = await leggiAttivitaPeriodo(db, corsa.athlete_id, '2000-01-01', '2100-01-01')
+    const riga = mese.find(r => r.apple_id === corsa.apple_id)
+    expect(riga.dettagli_v).toBe(1)
+    expect(haDettagliCorsa(riga)).toBe(true)
+    expect(await leggiDettagliCorsa(db, riga)).toEqual(corsa.dati.dettagli)
   })
 })
