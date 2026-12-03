@@ -1,13 +1,15 @@
 // garmin-webhook · le attività del Push: si salvano in garmin_attivita e, se le
 // regole lo permettono (`scegliAbbinamento`, abbinaGarmin.ts), completano il
-// workout assegnato quel giorno e avvisano coach e atleta.
+// workout assegnato quel giorno e avvisano coach e atleta. Il completamento
+// (`decidi`) sta in _shared/completaAttivita.ts, uguale per l'Apple Watch.
 // Piano: docs/superpowers/plans/2026-10-28-garmin-fase-1-attivita.md (Task 5).
 //
 // Ogni attività ha il suo try/catch: una che fallisce non ferma le altre.
 // 🔒 Nei log solo id e conteggi: mai tipo, durate, numeri o corpi di Garmin.
 
 import type { AttivitaGarmin } from "../_shared/attivitaGarmin.ts"
-import { scegliAbbinamento, diventaLibero, titoloLibero, minutiMinimi, GIORNI_MASSIMI, type Candidato } from "../_shared/abbinaGarmin.ts"
+import { GIORNI_MASSIMI } from "../_shared/abbinaGarmin.ts"
+import { decidi, FONTE_GARMIN } from "../_shared/completaAttivita.ts"
 import { scollegaAtleta } from "../_shared/garmin.ts"
 import { unisciDati } from "../_shared/unisciDati.ts"
 
@@ -22,30 +24,6 @@ export async function collegamentoDi(admin: Admin, garminUserId: string): Promis
     .select('athlete_id, collegato_at, stato').eq('garmin_user_id', garminUserId).maybeSingle();
   if (error) throw new Error(`ricerca atleta: ${error.message}`);
   return data ? { athleteId: data.athlete_id, collegatoAt: data.collegato_at ?? null, stato: data.stato } : null;
-}
-
-/** I minuti stimati del workout (`sections.durataStimata`, scritto dal builder); null sui workout vecchi. */
-const durataStimata = (sections: Record<string, unknown> | null | undefined): number | null => {
-  const v = sections?.durataStimata;
-  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
-};
-
-/** Chiama send-reminders con la service role; un errore si logga e basta (non annulla il completamento). */
-async function avvisa(corpo: Record<string, unknown>, cosa: string, id: string): Promise<void> {
-  try {
-    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/send-reminders`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(corpo),
-    });
-    await r.body?.cancel().catch(() => {});
-    if (!r.ok) console.error(`garmin-webhook: notifica ${cosa} per ${id} non mandata (HTTP ${r.status})`);
-  } catch (e) {
-    console.error(`garmin-webhook: notifica ${cosa} per ${id} non mandata:`, (e as Error).message);
-  }
 }
 
 /**
@@ -105,161 +83,7 @@ export async function gestisci(admin: Admin, a: AttivitaGarmin): Promise<'salvat
   }
 
   await salva(admin, coll.athleteId, a);
-  return await decidi(admin, coll, atleta, a.garmin_id, a.inizio);
-}
-
-/**
- * Dopo il salvataggio: completa un workout assegnato, o crea l'allenamento
- * libero, o lascia la voce grigia. La usa il Push e `rivalutaSalvate` (il
- * recupero dall'app), quindi legge tutto dalla riga salvata.
- */
-async function decidi(
-  admin: Admin, coll: Atleta, atleta: { name?: string; surname?: string },
-  garminId: string, inizio: string,
-): Promise<'salvata' | 'completata' | 'creata'> {
-  const a = { garmin_id: garminId };
-  if (!coll.collegatoAt) return 'salvata';
-  // Il backfill (prima del collegamento) non completa mai: si risparmiano due letture.
-  // L'autorità resta scegliAbbinamento, che fa lo stesso controllo.
-  if (Date.parse(inizio) < Date.parse(coll.collegatoAt)) return 'salvata';
-
-  // Riletta: abbinamento e athlete_workout_id sono quelli veri della riga.
-  const { data: riga, error: eRiga } = await admin.from('garmin_attivita')
-    .select('giorno, tipo, durata_s, inizio, abbinamento, athlete_workout_id')
-    .eq('garmin_id', a.garmin_id).eq('athlete_id', coll.athleteId).maybeSingle();
-  if (eRiga || !riga) throw new Error(`riga non riletta: ${eRiga?.message ?? 'assente'}`);
-
-  const { data: righe, error: eCand } = await admin.from('athlete_workouts')
-    .select('id, status, completed_date, workout_id, workouts(title, sections)')
-    .eq('athlete_id', coll.athleteId).eq('completed_date', riga.giorno);
-  if (eCand) throw new Error(`candidati non letti: ${eCand.message}`);
-
-  // deno-lint-ignore no-explicit-any
-  const assegnazioni = (righe ?? []) as any[];
-  const candidati: Candidato[] = assegnazioni.map((r) => ({
-    id: r.id,
-    giorno: r.completed_date,
-    categoria: typeof r.workouts?.sections?.category === 'string' ? r.workouts.sections.category : null,
-    completato: r.status === 'completed',
-    durataStimataMin: durataStimata(r.workouts?.sections),
-  }));
-
-  const regole = {
-    attivita: riga, collegatoAt: coll.collegatoAt, adesso: new Date().toISOString(),
-    // Solo per le prove: GARMIN_MINUTI_MINIMI abbassa i 10 minuti (abbinaGarmin.ts).
-    minutiMinimi: minutiMinimi(Deno.env.get('GARMIN_MINUTI_MINIMI')),
-  };
-  const scelto = scegliAbbinamento({ ...regole, candidati });
-  const athleteName = [atleta.name, atleta.surname].filter(Boolean).join(' ') || 'Atleta';
-  if (!scelto) {
-    // Le assegnazioni che hanno già la loro attività (la corsa del mattino non
-    // ferma la bici della sera): una lettura sola, sugli id del giorno.
-    const ids = assegnazioni.map((r) => r.id);
-    let conAttivita = new Set<string>();
-    if (ids.length) {
-      const { data: legate, error: eLeg } = await admin.from('garmin_attivita')
-        .select('athlete_workout_id').in('athlete_workout_id', ids);
-      if (eLeg) throw new Error(`attività legate non lette: ${eLeg.message}`);
-      conAttivita = new Set((legate ?? []).map((l: { athlete_workout_id: string }) => l.athlete_workout_id));
-    }
-    const conLegate = candidati.map((c) => ({ ...c, haAttivita: conAttivita.has(c.id) }));
-    if (!diventaLibero({ ...regole, candidati: conLegate })) return 'salvata';
-    const titoli = assegnazioni.map((r) => r.workouts?.title).filter(Boolean);
-    return await creaLibero(admin, a.garmin_id, coll.athleteId, athleteName, riga, titoli);
-  }
-
-  // Solo se ancora da fare (Review Focus 4): un update che non tocca niente =
-  // l'atleta l'ha già segnato, o un altro Push è arrivato prima. Nessuna notifica.
-  // Solo lo stato, come «Segna come completato» dell'app: RPE e note restano vuoti,
-  // completed_date è il giorno programmato e non si tocca.
-  const { data: toccate, error: eUp } = await admin.from('athlete_workouts')
-    .update({ status: 'completed' }).eq('id', scelto).neq('status', 'completed').select('id');
-  if (eUp) throw new Error(`completamento: ${eUp.message}`);
-  if (!toccate?.length) return 'salvata';
-
-  const { data: abbinate, error: eAbb } = await admin.from('garmin_attivita')
-    .update({ athlete_workout_id: scelto, abbinamento: 'auto' })
-    .eq('garmin_id', a.garmin_id).is('athlete_workout_id', null).is('abbinamento', null)
-    .select('garmin_id');
-  if (eAbb) console.error(`garmin-webhook: ${scelto} completato ma abbinamento non salvato:`, eAbb.message);
-  else if (!abbinate?.length) console.warn(`garmin-webhook: attività ${a.garmin_id} già abbinata altrove, workout ${scelto} completato senza attività collegata`);
-  console.log(`garmin-webhook: ${scelto} completato da un'attività Garmin`);
-
-  const assegnazione = assegnazioni.find((r) => r.id === scelto);
-  await avvisa({
-    mode: 'coach_notification',
-    action: 'completed',
-    daGarmin: true,
-    athleteId: coll.athleteId,
-    athleteName,
-    workoutTitle: assegnazione?.workouts?.title || 'Workout',
-    route: `/workout/${assegnazione?.workout_id}?athlete_id=${coll.athleteId}`,
-  }, 'al coach', scelto);
-  await avvisa({ mode: 'garmin_registrato', athlete_workout_id: scelto }, "all'atleta", scelto);
-  return 'completata';
-}
-
-/**
- * L'allenamento libero da Garmin: un Custom completato, come l'«Aggiungi
- * allenamento libero» della Home, con `sections.daGarmin` (la scheda non offre
- * «Non era questo allenamento»: si cancella come ogni libero).
- * Prima si PRENDE l'attività (`abbinamento = 'auto'` solo se ancora libera):
- * due Push della stessa attività (orologio e Connect) non creano due allenamenti.
- * Se workout o assegnazione non nascono, si torna indietro e l'attività resta
- * voce grigia; il Push dopo ci riprova.
- */
-async function creaLibero(
-  admin: Admin, garminId: string, athleteId: string, athleteName: string,
-  riga: { giorno: string; tipo: string }, titoli: string[],
-): Promise<'creata' | 'salvata'> {
-  const { data: presa, error: ePresa } = await admin.from('garmin_attivita')
-    .update({ abbinamento: 'auto' })
-    .eq('garmin_id', garminId).eq('athlete_id', athleteId)
-    .is('athlete_workout_id', null).is('abbinamento', null)
-    .select('garmin_id');
-  if (ePresa) throw new Error(`attività non presa: ${ePresa.message}`);
-  if (!presa?.length) return 'salvata';
-
-  const title = titoloLibero(riga.tipo, riga.giorno, titoli);
-  let workoutId: string | null = null;
-  let awId: string | null = null;
-  try {
-    const { data: w, error: eW } = await admin.from('workouts').insert({
-      title,
-      date: riga.giorno,
-      sections: { category: 'Custom', isAutonomous: true, daGarmin: true },
-      creato_da: athleteId, // come se l'avesse aggiunto l'atleta: la policy di lettura passa da lì
-    }).select('id').single();
-    if (eW) throw new Error(`workout: ${eW.message}`);
-    workoutId = w.id;
-    const { data: aw, error: eAw } = await admin.from('athlete_workouts').insert({
-      athlete_id: athleteId, workout_id: workoutId, completed_date: riga.giorno, status: 'completed', notes: '',
-    }).select('id').single();
-    if (eAw) throw new Error(`assegnazione: ${eAw.message}`);
-    awId = aw.id;
-    const { error: eLega } = await admin.from('garmin_attivita')
-      .update({ athlete_workout_id: aw.id }).eq('garmin_id', garminId).eq('athlete_id', athleteId);
-    if (eLega) throw new Error(`attività non legata: ${eLega.message}`);
-    console.log(`garmin-webhook: attività ${garminId} diventata l'allenamento libero ${aw.id}`);
-
-    await avvisa({
-      mode: 'coach_notification',
-      action: 'custom_workout',
-      athleteId,
-      athleteName,
-      workoutTitle: title,
-      route: `/workout/${workoutId}?athlete_id=${athleteId}`,
-    }, 'al coach', aw.id);
-    await avvisa({ mode: 'garmin_registrato', athlete_workout_id: aw.id }, "all'atleta", aw.id);
-    return 'creata';
-  } catch (e) {
-    // Indietro: assegnazione, workout e la presa dell'attività.
-    if (awId) await admin.from('athlete_workouts').delete().eq('id', awId);
-    if (workoutId) await admin.from('workouts').delete().eq('id', workoutId);
-    await admin.from('garmin_attivita').update({ abbinamento: null, athlete_workout_id: null })
-      .eq('garmin_id', garminId).eq('athlete_id', athleteId);
-    throw e;
-  }
+  return await decidi(admin, FONTE_GARMIN, coll, atleta, a.garmin_id, a.inizio);
 }
 
 /**
@@ -287,7 +111,7 @@ export async function rivalutaSalvate(admin: Admin, athleteId: string): Promise<
     if (error) throw new Error(error.message);
     for (const r of righe ?? []) {
       try {
-        if (await decidi(admin, coll, atleta, r.garmin_id, r.inizio) !== 'salvata') fatte++;
+        if (await decidi(admin, FONTE_GARMIN, coll, atleta, r.garmin_id, r.inizio) !== 'salvata') fatte++;
       } catch (e) {
         console.error(`garmin: rivalutazione di ${r.garmin_id} non riuscita:`, (e as Error).message);
       }
