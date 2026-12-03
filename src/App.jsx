@@ -99,6 +99,7 @@ import { gestisciIndietro, puoTornareIndietro } from './lib/indietroAndroid'
 import { eUnLinkDiRecupero, recuperoInCorso, avviaRecupero, chiudiRecupero } from './lib/recuperoPassword'
 import { leggiErroreLink, segnalaLinkFallito } from './lib/esitoLink'
 import { rottaDaDeepLinkGarmin, recuperaAttivitaGarmin, recuperoPerRuolo } from './lib/garmin'
+import { sincronizzaAppleWatch } from './lib/appleWatch'
 import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
@@ -340,6 +341,19 @@ function ProtectedRoute() {
   useEffect(() => {
     if (!recuperoPerRuolo(role) || !utente) return
     const prova = () => { recuperaAttivitaGarmin(supabase, utente) }
+    prova()
+    const quandoTorna = () => { if (document.visibilityState === 'visible') prova() }
+    document.addEventListener('visibilitychange', quandoTorna)
+    return () => document.removeEventListener('visibilitychange', quandoTorna)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- conta l'utente, non l'oggetto sessione rinnovato a ogni token
+  }, [role, utente?.id, utente?.last_sign_in_at])
+
+  // Apple Watch: gli allenamenti nuovi partono all'apertura e quando l'app
+  // torna in primo piano (src/lib/appleWatch.js: lo spegne l'interruttore
+  // locale, e una pausa di 60 secondi evita le letture ravvicinate).
+  useEffect(() => {
+    if (!recuperoPerRuolo(role) || !utente) return
+    const prova = () => { sincronizzaAppleWatch(supabase, utente) }
     prova()
     const quandoTorna = () => { if (document.visibilityState === 'visible') prova() }
     document.addEventListener('visibilitychange', quandoTorna)
