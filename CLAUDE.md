@@ -656,6 +656,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_live_activity` (true/false: la Live Activity del timer; assente = la domanda non è ancora stata fatta),
   `pushfit_messaggio_bozza`, `pushfit_messaggi_visto_fino` (bacheca «Dal coach»),
   `pushfit_apple_watch_<uid>` (l'interruttore Apple Watch di quell'utente su questo dispositivo: quando l'ha acceso e la versione del consenso, `src/lib/appleWatch.js`),
+  `pushfit_apple_giornate_<uid>` (l'ultimo giorno di recupero dell'Apple Watch mandato al server, fuso del telefono, `src/lib/appleWatch.js`),
   `pushfit_garmin_recupero_<uid>` (giorno e login dell'ultimo recupero delle attività Garmin, `docs/memoria/garmin.md`),
   `pushfit_coach_<uid>` (il nome del coach dell'ultima risposta di `mio-coach`: «… ti segue da oggi» senza rete, `src/lib/coach.js`),
   `pushfit_ruolo_<uid>` (il ruolo dell'ultimo accesso con la rete: serve all'avvio senza rete, `src/lib/avvioSenzaRete.js`),

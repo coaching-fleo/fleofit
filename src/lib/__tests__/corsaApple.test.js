@@ -8,10 +8,14 @@ import { describe, it, expect } from 'vitest'
 // contate come corsa, tapis roulant senza passo) e, peggio, le coordinate
 // potrebbero finire nel database. Qui si prova tutto senza Deno né rete.
 
+// Percorsi in una variabile: con la stringa scritta, `tsc -b` della build seguirebbe
+// l'import fino al codice Deno delle Edge Function (Cannot find name 'Deno').
+const PERCORSO_1 = '../../../supabase/functions/_shared/corsaApple.ts'
+const PERCORSO_2 = '../../../supabase/functions/_shared/compattaCorsa.ts'
 const { leggiSerieApple, campioniDaApple, riassuntoCorsa, MASSIMO_PUNTI } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/_shared/corsaApple.ts')
+  await import(/* @vite-ignore */ PERCORSO_1)
 const { compattaCorsa } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/_shared/compattaCorsa.ts')
+  await import(/* @vite-ignore */ PERCORSO_2)
 
 const UUID = '5d1a9e3b-7c42-4f08-8b6e-2a9c0e4d7f13'
 const INIZIO = '2026-12-03T07:00:00Z'

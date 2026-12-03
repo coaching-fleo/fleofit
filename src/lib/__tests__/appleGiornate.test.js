@@ -7,12 +7,17 @@ import { describe, it, expect, vi } from 'vitest'
 // «ha dormito 0 ore» (falso «Dorme meno di 6 ore»), un numero storto non deve
 // entrare, e la riga deve essere SEMPRE dell'atleta autenticato.
 
+// Percorsi in una variabile: con la stringa scritta, `tsc -b` della build seguirebbe
+// l'import fino al codice Deno delle Edge Function (Cannot find name 'Deno').
+const PERCORSO_1 = '../../../supabase/functions/_shared/appleWatch.ts'
+const PERCORSO_2 = '../../../supabase/functions/apple-attivita/giornate.ts'
+const PERCORSO_3 = '../../../supabase/functions/apple-attivita/gestisci.ts'
 const { leggiGiornataApple, MASSIMO_GIORNATE } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/_shared/appleWatch.ts')
+  await import(/* @vite-ignore */ PERCORSO_1)
 const { gestisciGiornate } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/apple-attivita/giornate.ts')
+  await import(/* @vite-ignore */ PERCORSO_2)
 const { gestisciLotto, LottoNonValido } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/apple-attivita/gestisci.ts')
+  await import(/* @vite-ignore */ PERCORSO_3)
 
 const ADESSO = '2026-12-03T10:00:00.000Z'
 const voce = (extra = {}) => ({

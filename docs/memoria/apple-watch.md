@@ -12,8 +12,10 @@
 
 ## Stato
 - ✅ **Tappa 1 scritta** (commit da `0dc633f` a `b1e2083` più quello di questo file). Test e build verdi.
-- ⏳ Niente è ancora provato su un Apple Watch vero, né applicato al database.
-- ⏳ **Tappe 2 e 3**: ognuna ha un piano ancora da scrivere, **dopo** che il committente ha provato la 1.
+- ✅ **Tappe 2 e 3 scritte il 03/12/2026** (piano `docs/superpowers/plans/2026-12-03-apple-watch-2-3-corsa-recupero.md`,
+  commit da `a690d6f`). Il committente ha chiesto di procedere **prima** della prova della tappa 1: la prova sul
+  telefono ora copre tutte e tre.
+- ⏳ Niente è ancora provato su un Apple Watch vero, né applicato al database. Nessun SQL nuovo per le tappe 2 e 3.
 
 ## Cosa c'è, dove
 
@@ -37,6 +39,11 @@
 | `src/demoSemi.js` | dati finti dell'Watch per `npm run demo` |
 | `public/privacy-policy.html` | sezione 3-bis (IT) e «Apple Watch (Apple Health)» (EN), versione 03/12/2026 |
 | `tools/verifica-ipa.sh` | controllo 10 capovolto: ora HealthKit deve esserci, **solo in lettura** |
+| `supabase/functions/_shared/corsaApple.ts` | tappa 2: le serie di una corsa (percorso, distanza, battiti, passi, pause) diventano `Campione[]` per lo stesso `compattaCorsa` di Garmin; `riassuntoCorsa` (velocità in movimento, cadenza) |
+| `supabase/functions/apple-attivita/corsa.ts` | tappa 2: `gestisciCorsa` (corpo `{ corsa }`) e `corseSenzaDettagli` (nella risposta di ogni lotto) |
+| `supabase/functions/apple-attivita/giornate.ts` | tappa 3: `gestisciGiornate`, upsert in `apple_giornate`; `leggiGiornataApple` in `_shared/appleWatch.ts` |
+| `supabase/functions/apple-attivita/errori.ts` | `LottoNonValido` (riesportato da `gestisci.ts`) |
+| `src/lib/recuperoGarmin.js` | tappa 3: `unisciGiornate` (Garmin + Apple in una riga per giorno, `fonti`), `nomeFonti`; `leggiGiornate`/`leggiGiornateFra` leggono le due tabelle |
 
 ## Decisioni e scarti dalla spec
 - **Tipo Apple sconosciuto → `SPORT_APPLE`, non `OTHER`.** `OTHER` avrebbe potuto completare un
@@ -68,6 +75,30 @@
   Health Connect resta escluso.
 - Chiave locale: `pushfit_apple_watch_<uid>` (`CLAUDE.md` §8).
 
+### Tappe 2 e 3 (03/12/2026)
+- **Una sola Edge Function**: `apple-attivita` riceve allenamenti, `giornate` (insieme all'ultimo lotto) e,
+  in chiamate a parte, `{ corsa }`. Si ripubblica, niente funzioni nuove.
+- **Il plugin manda le serie separate, l'unione la fa il server in TS** (`corsaApple.ts`): si prova con
+  Vitest, il Swift resta semplice. Coordinate e campioni passano dal server e **non si salvano**.
+- **Ogni sincronizzazione fa almeno una chiamata** (anche con `allenamenti: []`): la risposta porta
+  `corseSenzaDettagli` (le corse degli ultimi 7 giorni senza `dati.dettagli`, massimo 3), così un invio
+  di dettagli fallito si riprova da solo.
+- Apple non ha i giri: `giri: []`, «Giri» e «Programma e realtà» non compaiono.
+- **Recupero**: `unisciGiornate` è l'unico punto che mescola le fonti. Stesso giorno: vince Garmin chiave
+  per chiave. 🔴 L'HRV si tiene della **sola fonte dell'ultimo giorno con un HRV**, per atleta (SDNN e
+  RMSSD non si confrontano). Le righe portano `fonti`; card «Recupero» e «Da guardare» dicono «Garmin»,
+  «Apple Watch» o «Garmin e Apple Watch» (`nomeFonti`). La fonte resta sempre: le linee guida Garmin la vogliono.
+- Le ore di sonno contano anche `asleepUnspecified` (Watch senza fasi); zero ore = niente riga di sonno.
+  Il sonno conta solo se registrato da un Watch; il giorno è quello del risveglio (risvegli fra le 18 di
+  ieri e le 18 di oggi). HRV = media dei campioni SDNN dentro la finestra del sonno (senza sonno, 0–8).
+- `minuti_esercizio` (gli «Esercizio» di Apple) **non** è `minuti_intensi` di Garmin: chiave diversa.
+- **Consenso versione 2**: chi aveva collegato con la tappa 1 risulta scollegato e deve ricollegare; il
+  ricollegamento rimostra il permesso di Salute per i tipi nuovi.
+- Chiave locale `pushfit_apple_giornate_<uid>`: l'ultimo giorno mandato (fuso del telefono). Si rilegge
+  da lì meno 2 giorni, la prima volta 30 giorni.
+- Demo: la corsa Apple di Sara ha i dettagli (da `demoCorsa.libera`, senza giri); Giulia ha 30 giornate
+  solo Apple (il Recupero «da Apple Watch»).
+
 ## Trappole
 - 🔴 **iOS non dice all'app se il permesso di lettura è stato concesso**: per una lettura negata
   la query torna semplicemente vuota. Sul telefono va provato «negato, poi concesso dopo»: gli
@@ -94,15 +125,20 @@
   Il collegamento nuovo ricomincia però da `attivatoAt`: quelli più vecchi di 7 giorni non contano.
 - **`index` misura 641,37 KB dopo queste correzioni** (641,29 prima: +0,08), già sopra i 620 del
   `chunkSizeWarningLimit` e ai ~616 annotati nel `CLAUDE.md`: la crescita non viene da qui.
+- **`index` misura 643,63 KB dopo le tappe 2 e 3** (+2,26 KB: la fusione delle giornate e la doppia
+  lettura stanno in moduli caricati all'avvio). `WorkoutDetail` 127,25 KB.
+- `runningSpeed` **non** si chiede a Salute: esiste solo da iOS 16 e l'app parte da iOS 15 (la build
+  Xcode falliva); la velocità viene dal GPS o dalla distanza.
+- Il Swift delle tappe 2 e 3 è compilato con Xcode (simulatore generico, senza firma) il 03/12/2026, ma
+  **non provato** su un telefono vero: le letture di Salute si vedono solo lì.
 - 🔴 **Rilievo 2.5.1** (HealthKit senza funzione primaria, `app-store.md`, «2.5.1 — Apple Health è
   uscito del tutto»): la nota per il revisore deve mostrare il **percorso visibile** all'utente
   (Impostazioni → Apple Watch → Collega, e l'allenamento che compare completato), non solo dire che
   HealthKit c'è.
 
 ## Da fare
-1. **Tappa 2** (dettagli della corsa: `leggiCorsa`, `compattaCorsa`, forma del percorso senza
-   coordinate) e **tappa 3** (recupero: `apple_giornate`, `recuperoGarmin.js` che legge le due
-   fonti, HRV per fonte): un piano ciascuno, da scrivere dopo la prova della tappa 1.
+1. ~~Tappe 2 e 3~~: scritte il 03/12/2026. Sul telefono: **ricollegare** (consenso 2), una corsa
+   all'aperto → «Vedi la corsa»; la mattina dopo, Recupero nella propria scheda atleta.
 2. **Passi del committente** (spec §8):
    1. Applicare `supabase/schema/apple_watch_2026-12-03.sql` dal SQL editor, poi `tools/verifica-apple.sql`.
    2. Capability **HealthKit** sull'App ID `it.federicoleo.fleofit` (Apple Developer → Identifiers).

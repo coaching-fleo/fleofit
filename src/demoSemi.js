@@ -38,7 +38,7 @@ import demoCorsa from './demoCorsa.json'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 31   // 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 32   // 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -744,6 +744,24 @@ const garmin_giornate = () => {
   return righe
 }
 
+// «Apple Watch» tappa 3 (03/12/2026): 30 giorni INVENTATI di recupero per Giulia,
+// che nella demo ha solo l'Apple Watch: la card «Recupero» dice «da Apple Watch».
+// Valori nella norma (niente segnali), l'HRV è SDNN, più basso di quello Garmin.
+// Niente Body Battery né stress: l'Apple Watch non li misura.
+const apple_giornate = () => {
+  const righe = []
+  for (let i = 30; i >= 1; i--) {
+    const v = (i * 3) % 5 - 2
+    righe.push({
+      athlete_id: 'at-giulia', giorno: giorno(-i), aggiornato_at: new Date().toISOString(),
+      giornata: { passi: 9400 + v * 300, calorie: 480 + v * 10, minuti_esercizio: 38 + v, fc_riposo: 55 + (v > 0 ? 1 : 0) },
+      sonno: { ore: 7.1 + v * 0.1, profondo_min: 62, leggero_min: 250, rem_min: 98, sveglio_min: 18 },
+      hrv: { media_notte: 44 + v },
+    })
+  }
+  return righe
+}
+
 /** Il database iniziale. Chiamata a ogni azzeramento, così le date si rifanno. */
 export function semi() {
   // Una volta sola: gli id delle assegnazioni avanzano a ogni chiamata, e gli
@@ -763,6 +781,7 @@ export function semi() {
     garmin_attivita: garmin_attivita(aws),
     apple_attivita: apple_attivita(aws),
     garmin_giornate: garmin_giornate(),
+    apple_giornate: apple_giornate(),
     garmin_invii: garmin_invii(aws),
     messaggi_coach: messaggi_coach(),
     modelli_blocco: modelli_blocco(),

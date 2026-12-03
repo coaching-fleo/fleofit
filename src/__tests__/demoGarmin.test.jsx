@@ -187,3 +187,20 @@ describe('la corsa Apple Watch della demo nel dettaglio', () => {
     expect(await leggiDettagliCorsa(db, riga)).toEqual(corsa.dati.dettagli)
   })
 })
+
+// Tappa 3 (03/12/2026): Giulia ha SOLO l'Apple Watch, così nella demo il Recupero
+// dice «da Apple Watch» (su Sara vincerebbe Garmin e non si vedrebbe).
+describe('il recupero Apple Watch della demo', () => {
+  it('30 giornate inventate di Giulia, lette come «da Apple Watch»', async () => {
+    const righe = semi().apple_giornate
+    expect(righe).toHaveLength(30)
+    expect(righe.every(r => r.athlete_id === 'at-giulia' && r.sonno.ore > 0)).toBe(true)
+    expect(semi().garmin_giornate.some(r => r.athlete_id === 'at-giulia')).toBe(false)
+    azzeraDemo()
+    const { leggiGiornate } = await import('../lib/recuperoGarmin')
+    const { riepilogoRecupero } = await import('../lib/riepilogoRecupero')
+    const lette = await leggiGiornate(clientDemo(), 'at-giulia', '2000-01-01', '2100-01-01')
+    expect(lette).toHaveLength(30)
+    expect(riepilogoRecupero(lette).fonte).toBe('Apple Watch')
+  })
+})

@@ -43,7 +43,7 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // I tipi letti. iOS ripropone la schermata solo per i tipi nuovi: chi ha
     // collegato con la tappa 1 li vede al ricollegamento (consenso versione 2).
-    // Tappa 2: percorso, passi, velocità di corsa. Tappa 3: battito a riposo,
+    // Tappa 2: percorso e passi (la velocità viene dal GPS o dalla distanza). Tappa 3: battito a riposo,
     // HRV, minuti di esercizio, sonno. Mai peso, composizione corporea o altro.
     private var tipiLettura: Set<HKObjectType> {
         var tipi: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
@@ -51,7 +51,7 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         let quantita: [HKQuantityTypeIdentifier] = [
             .heartRate, .activeEnergyBurned,
             .distanceWalkingRunning, .distanceCycling, .distanceSwimming,
-            .stepCount, .runningSpeed,
+            .stepCount,
             .restingHeartRate, .heartRateVariabilitySDNN, .appleExerciseTime,
         ]
         for id in quantita {

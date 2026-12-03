@@ -7,10 +7,14 @@ import { describe, it, expect } from 'vitest'
 // un altro atleta, cancellare i numeri del riepilogo, toccare un doppione.
 // `corseSenzaDettagli` è il modo in cui un invio fallito si riprova da solo.
 
+// Percorsi in una variabile: con la stringa scritta, `tsc -b` della build seguirebbe
+// l'import fino al codice Deno delle Edge Function (Cannot find name 'Deno').
+const PERCORSO_1 = '../../../supabase/functions/apple-attivita/corsa.ts'
+const PERCORSO_2 = '../../../supabase/functions/apple-attivita/gestisci.ts'
 const { gestisciCorsa, corseSenzaDettagli, CORSE_PER_VOLTA } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/apple-attivita/corsa.ts')
+  await import(/* @vite-ignore */ PERCORSO_1)
 const { LottoNonValido } =
-  await import(/* @vite-ignore */ '../../../supabase/functions/apple-attivita/gestisci.ts')
+  await import(/* @vite-ignore */ PERCORSO_2)
 
 const UUID = '5d1a9e3b-7c42-4f08-8b6e-2a9c0e4d7f13'
 const ADESSO = '2026-12-03T10:00:00.000Z'
