@@ -289,7 +289,9 @@ esce solo con tutte e tre** (una funzione HealthKit a metà è il rischio 2.5.1)
 ## 8. Passi del committente (quando il codice c'è)
 1. Sì alla migrazione (tabella, riga di `funzioni_app` e le due funzioni del cestino) e applicarla a mano.
 2. Capability HealthKit sull'App ID `it.federicoleo.fleofit`.
-3. `supabase functions deploy apple-attivita`, e ripubblicare `send-reminders` se cambiano i testi.
+3. Le quattro funzioni in quest'ordine, un comando per riga: `supabase functions deploy send-reminders`,
+   `supabase functions deploy garmin-webhook --no-verify-jwt`, `supabase functions deploy garmin-auth --no-verify-jwt`
+   (importa `rivalutaSalvate` da `garmin-webhook`), `supabase functions deploy apple-attivita`.
 4. Prova sul telefono con un Apple Watch: un allenamento da 10′ in un giorno con una Corsa
    assegnata, poi uno in un giorno vuoto.
 5. Privacy policy e nota per il revisore prima dell'invio della versione che lo porta.

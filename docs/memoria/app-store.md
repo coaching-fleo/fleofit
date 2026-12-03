@@ -208,9 +208,9 @@ della configurazione Debug).
 > ⚠️ Il terzo cerca i **marcatori**, non la parola «health»: `@supabase/realtime-js`
 > porta nel bundle un `primaryPassedHealthCheck` che con un grep generico fa scattare
 > l'allarme a ogni build — e un controllo che grida sempre è un controllo che si smette
-> di leggere. ⚠️ Ed è solo un'anticipazione: HealthKit entra nel binario anche da un
-> plugin che nessuno chiama, e lì lo vede solo `otool -L` sull'`.ipa` esportato — è il
-> controllo **10** di `tools/verifica-ipa.sh`.
+> di leggere. ⚠️ Ed è solo un'anticipazione: i marcatori del binario li vede davvero solo
+> `otool -L` sull'`.ipa` esportato — è il controllo **10** di `tools/verifica-ipa.sh`, che dal
+> 03/12/2026 (HealthKit ora c'è, in lettura) cerca l'accesso in **scrittura** e `capacitor-health`.
 > ⚠️ Il secondo si fa su `ios/App/App/public`, non su `dist`: è quella la copia che Xcode
 > compila, e le due divergono ogni volta che si salta `npx cap sync ios` (§2).
 > Attenzione a `grep -c` su più file: stampa una riga per file (quasi tutte `:0`) ed esce con

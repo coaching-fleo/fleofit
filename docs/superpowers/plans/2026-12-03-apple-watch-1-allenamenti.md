@@ -267,6 +267,10 @@
 ## Dopo il piano (passi del committente)
 1. Applicare `supabase/schema/apple_watch_2026-12-03.sql` dal SQL editor, poi `tools/verifica-apple.sql`.
 2. Capability **HealthKit** sull'App ID `it.federicoleo.fleofit` (Apple Developer → Identifiers).
-3. `supabase functions deploy apple-attivita`, `garmin-webhook --no-verify-jwt`, `send-reminders`.
+3. Le quattro funzioni in quest'ordine, un comando per riga (`send-reminders` prima, o i completamenti Apple escono col testo «Garmin»; `garmin-auth` perché importa `rivalutaSalvate` da `garmin-webhook`):
+   `supabase functions deploy send-reminders`
+   `supabase functions deploy garmin-webhook --no-verify-jwt`
+   `supabase functions deploy garmin-auth --no-verify-jwt`
+   `supabase functions deploy apple-attivita`
 4. `npm run ios`, compilare sul telefono, Impostazioni → Apple Watch → Collega; un allenamento di 10′ con l'Watch in un giorno con una Corsa assegnata, poi uno in un giorno vuoto; riaprire l'app.
 5. `select tipo, dati->>'tipoApple', count(*) from apple_attivita group by 1, 2;` per correggere la tabella dei tipi.

@@ -83,6 +83,22 @@
 - La policy si modifica su `app` ma **si pubblica con `app:main`**: va pubblicata **prima** di
   inviare la versione in revisione.
 
+## Rischi accettati
+- **Apple e Garmin negli stessi secondi**: una sincronizzazione Apple e un push Garmin della stessa
+  seduta che corrono insieme possono completare due volte (raro, accettato).
+- Dopo che Garmin ha preso il posto di un allenamento libero creato da Apple, il titolo dice ancora
+  «da Apple Watch» (solo estetica); se la Apple staccata aveva un libero, resta lì e si segnala nei log.
+- I battiti nella finestra dell'allenamento possono mescolare le fonti: lo si risolve nella tappa 2.
+- **L'ancora di HealthKit è per utente** (`pushfit_salute_ancora_<uid>`, sul telefono) e **resta dopo
+  «Scollega»**: gli allenamenti registrati da scollegati arrivano al ricollegamento (decisione presa).
+  Il collegamento nuovo ricomincia però da `attivatoAt`: quelli più vecchi di 7 giorni non contano.
+- **`index` misura 641,37 KB dopo queste correzioni** (641,29 prima: +0,08), già sopra i 620 del
+  `chunkSizeWarningLimit` e ai ~616 annotati nel `CLAUDE.md`: la crescita non viene da qui.
+- 🔴 **Rilievo 2.5.1** (HealthKit senza funzione primaria, `app-store.md`, «2.5.1 — Apple Health è
+  uscito del tutto»): la nota per il revisore deve mostrare il **percorso visibile** all'utente
+  (Impostazioni → Apple Watch → Collega, e l'allenamento che compare completato), non solo dire che
+  HealthKit c'è.
+
 ## Da fare
 1. **Tappa 2** (dettagli della corsa: `leggiCorsa`, `compattaCorsa`, forma del percorso senza
    coordinate) e **tappa 3** (recupero: `apple_giornate`, `recuperoGarmin.js` che legge le due
@@ -90,7 +106,16 @@
 2. **Passi del committente** (spec §8):
    1. Applicare `supabase/schema/apple_watch_2026-12-03.sql` dal SQL editor, poi `tools/verifica-apple.sql`.
    2. Capability **HealthKit** sull'App ID `it.federicoleo.fleofit` (Apple Developer → Identifiers).
-   3. `supabase functions deploy apple-attivita`, `garmin-webhook --no-verify-jwt`, `send-reminders`.
+   3. Le quattro funzioni, **in quest'ordine**, un comando per riga:
+      ```bash
+      supabase functions deploy send-reminders
+      supabase functions deploy garmin-webhook --no-verify-jwt
+      supabase functions deploy garmin-auth --no-verify-jwt
+      supabase functions deploy apple-attivita
+      ```
+      `send-reminders` va per prima, altrimenti i completamenti dell'Apple Watch escono col vecchio
+      testo «registrato da Garmin»; `garmin-auth` va ripubblicata perché importa `rivalutaSalvate` da
+      `garmin-webhook/attivita.ts`, che qui è cambiato.
    4. `npm run ios`, compilare sul telefono, Impostazioni → Apple Watch → Collega; un allenamento
       di 10′ con l'Watch in un giorno con una Corsa assegnata, poi uno in un giorno vuoto; riaprire l'app.
    5. `select tipo, dati->>'tipoApple', count(*) from apple_attivita group by 1, 2;` per correggere
