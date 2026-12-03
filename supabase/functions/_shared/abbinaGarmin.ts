@@ -139,14 +139,14 @@ const GIORNI_SETTIMANA = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab']
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 
 /**
- * «Corsa da Garmin · mer 28 ott», con (2), (3)… se l'atleta ne ha già uno uguale
+ * «Corsa da Garmin · mer 28 ott» (`fonte` = 'Apple Watch' per Apple), con (2), (3)… se l'atleta ne ha già uno uguale
  * quel giorno. Il giorno è scritto come `generaTitolo` di `workoutTitle.js`
  * (date-fns, `EEE d MMM`, it). Niente durata nel titolo: « · 42′» sembrerebbe
  * un codice a `separaCodice`.
  */
-export function titoloLibero(tipo: string, giorno: string, esistenti: string[] = []): string {
+export function titoloLibero(tipo: string, giorno: string, esistenti: string[] = [], fonte = 'Garmin'): string {
   const d = new Date(`${giorno.slice(0, 10)}T12:00:00Z`)
-  const base = `${NOMI_TIPI[tipo] ?? 'Attività'} da Garmin · ${GIORNI_SETTIMANA[d.getUTCDay()]} ${d.getUTCDate()} ${MESI[d.getUTCMonth()]}`
+  const base = `${NOMI_TIPI[tipo] ?? 'Attività'} da ${fonte} · ${GIORNI_SETTIMANA[d.getUTCDay()]} ${d.getUTCDate()} ${MESI[d.getUTCMonth()]}`
   let titolo = base
   let n = 2
   while (esistenti.includes(titolo)) titolo = `${base} (${n++})`

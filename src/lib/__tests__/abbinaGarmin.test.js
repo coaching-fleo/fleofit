@@ -203,4 +203,8 @@ describe('titolo dell’allenamento libero da Garmin', () => {
   it('i nomi dei tipi sono gli stessi dell’app', () => {
     for (const [tipo, nome] of Object.entries(TIPI_ATTIVITA)) expect(NOMI_TIPI[tipo]).toBe(nome)
   })
+  it('la fonte è un parametro: Apple Watch, e Garmin se manca', () => {
+    expect(titoloLibero('RUNNING', '2026-12-03', [], 'Apple Watch')).toBe('Corsa da Apple Watch · gio 3 dic')
+    expect(titoloLibero('RUNNING', '2026-12-03')).toBe('Corsa da Garmin · gio 3 dic')
+  })
 })
