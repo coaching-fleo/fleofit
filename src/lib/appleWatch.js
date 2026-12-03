@@ -23,7 +23,9 @@ import { NOME_APP } from './marchio'
 export const ICONA_APPLE_HEALTH = '/apple/apple-health.png'
 
 export const FUNZIONE_APPLE = 'apple_watch'
-export const VERSIONE_CONSENSO_APPLE = 1
+// 2 dal 03/12/2026 (tappe 2 e 3): dati nuovi, consenso nuovo. Il ricollegamento
+// rimostra anche il permesso di Salute per i tipi nuovi.
+export const VERSIONE_CONSENSO_APPLE = 2
 
 /** Fra due sincronizzazioni dello stesso utente passano almeno tanti ms. */
 const PAUSA_MS = 60 * 1000
@@ -32,6 +34,34 @@ const PAUSA_MS = 60 * 1000
 export const LOTTO_APPLE = 50
 
 const chiave = (uid) => `pushfit_apple_watch_${uid}`
+/** L'ultimo giorno di recupero mandato al server (tappa 3), `yyyy-MM-dd`. */
+const chiaveGiornate = (uid) => `pushfit_apple_giornate_${uid}`
+
+/** Giornate al massimo in una chiamata (il server ne accetta 31). */
+export const MASSIMO_GIORNATE_APPLE = 31
+const GIORNI_INDIETRO = 29 // oggi compreso: 30 giorni, come il primo backfill di Garmin
+const GIORNI_RILETTI = 2   // il sonno e l'HRV di ieri possono arrivare dopo
+
+// Giorni di calendario nel fuso del telefono: Salute li conta così.
+const giornoLocale = (d) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const spostaGiorno = (giorno, n) => {
+  const [a, m, g] = giorno.split('-').map(Number)
+  return giornoLocale(new Date(a, m - 1, g + n))
+}
+
+/**
+ * Da quale giorno rileggere le giornate: la prima volta gli ultimi 30 giorni,
+ * poi dall'ultimo mandato meno due (il sonno arriva in ritardo), mai più
+ * indietro di 30 giorni.
+ */
+export function daQuandoGiornate(uid, adesso = new Date(), storage) {
+  const limite = spostaGiorno(giornoLocale(adesso), -GIORNI_INDIETRO)
+  const ultimo = uid ? leggiJson(chiaveGiornate(uid), null, storage) : null
+  if (typeof ultimo !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(ultimo)) return limite
+  const da = spostaGiorno(ultimo, -GIORNI_RILETTI)
+  return da > limite ? da : limite
+}
 
 /** Ultima sincronizzazione iniziata, per utente (solo in memoria). */
 const ultimaPartenza = new Map()
@@ -77,25 +107,46 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
     ultimaPartenza.set(utente.id, ora)
 
     const { allenamenti, ancora } = await salute.leggiAllenamentiNuovi(utente.id)
+
+    // Tappa 3: le giornate viaggiano con l'ultima chiamata. Una lettura che
+    // fallisce non ferma gli allenamenti.
+    let giornate = []
+    try {
+      if (salute.leggiGiornateApple) {
+        const lette = await salute.leggiGiornateApple(daQuandoGiornate(utente.id, adesso, storage))
+        giornate = Array.isArray(lette) ? lette.slice(-MASSIMO_GIORNATE_APPLE) : []
+      }
+    } catch {
+      giornate = []
+    }
+    const conGiornate = (corpo) => (giornate.length ? { ...corpo, giornate } : corpo)
+    const giornateMandate = () => { if (giornate.length) scriviJson(chiaveGiornate(utente.id), giornoLocale(adesso), storage) }
+
     let risposta = null
     if (!allenamenti?.length) {
       // Niente di nuovo: una chiamata vuota comunque, perché il server dice
       // quali corse aspettano ancora i dettagli (un invio fallito si riprova).
       // L'ancora avanza qualunque sia l'esito: non c'era niente da perdere.
-      const { data } = await supabase.functions.invoke('apple-attivita', { body: { allenamenti: [], attivatoAt } })
+      const { data, error } = await supabase.functions.invoke('apple-attivita', {
+        body: conGiornate({ allenamenti: [], attivatoAt }),
+      })
       risposta = data
+      if (!error) giornateMandate()
       if (ancora) await salute.confermaAncora(ancora, utente.id)
     } else {
       // A lotti, perché dopo una lunga pausa possono essere tanti. Se un lotto
       // fallisce l'ancora non avanza e al prossimo giro si rimanda tutto: è sicuro,
       // il server salva con upsert su `apple_id` e ignora i doppioni.
       for (let i = 0; i < allenamenti.length; i += LOTTO_APPLE) {
+        const ultimo = i + LOTTO_APPLE >= allenamenti.length
+        const corpo = { allenamenti: allenamenti.slice(i, i + LOTTO_APPLE), attivatoAt }
         const { data, error } = await supabase.functions.invoke('apple-attivita', {
-          body: { allenamenti: allenamenti.slice(i, i + LOTTO_APPLE), attivatoAt },
+          body: ultimo ? conGiornate(corpo) : corpo,
         })
         if (error) return false
         risposta = data
       }
+      giornateMandate()
       if (ancora) await salute.confermaAncora(ancora, utente.id)
     }
     await mandaCorse(supabase, salute, risposta?.corseSenzaDettagli)
@@ -128,4 +179,4 @@ async function mandaCorse(supabase, salute, ids) {
 
 /** Il testo fisso del consenso, mostrato nel foglio di Impostazioni. */
 export const TESTO_CONSENSO_APPLE =
-  `Con il tuo consenso ${NOME_APP} legge da Salute gli allenamenti registrati dal tuo Apple Watch: tipo, durata, distanza, calorie e battiti. Li usa per segnare come fatti i tuoi allenamenti e li mostra a te e al tuo coach. Non salviamo la tua posizione. Puoi scollegare quando vuoi, da qui o da Salute.`
+  `Con il tuo consenso ${NOME_APP} legge da Salute gli allenamenti registrati dal tuo Apple Watch: tipo, durata, distanza, calorie e battiti; per le corse anche i parziali, il passo e la forma del percorso, senza la posizione. Legge anche il recupero: passi, minuti di esercizio, battito a riposo, sonno e HRV. Li usa per segnare come fatti i tuoi allenamenti e li mostra a te e al tuo coach. Non salviamo la tua posizione. Puoi scollegare quando vuoi, da qui o da Salute.`

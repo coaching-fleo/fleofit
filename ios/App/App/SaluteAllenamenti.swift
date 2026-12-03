@@ -27,6 +27,7 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "leggiNuovi", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confermaAncora", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "leggiCorsa", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "leggiGiornate", returnType: CAPPluginReturnPromise),
     ]
 
     private let negozio = HKHealthStore()
@@ -42,13 +43,16 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // I tipi letti. iOS ripropone la schermata solo per i tipi nuovi: chi ha
     // collegato con la tappa 1 li vede al ricollegamento (consenso versione 2).
-    // Tappa 2: percorso, passi, velocità di corsa.
+    // Tappa 2: percorso, passi, velocità di corsa. Tappa 3: battito a riposo,
+    // HRV, minuti di esercizio, sonno. Mai peso, composizione corporea o altro.
     private var tipiLettura: Set<HKObjectType> {
         var tipi: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
+        if let sonno = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { tipi.insert(sonno) }
         let quantita: [HKQuantityTypeIdentifier] = [
             .heartRate, .activeEnergyBurned,
             .distanceWalkingRunning, .distanceCycling, .distanceSwimming,
             .stepCount, .runningSpeed,
+            .restingHeartRate, .heartRateVariabilitySDNN, .appleExerciseTime,
         ]
         for id in quantita {
             if let t = HKObjectType.quantityType(forIdentifier: id) { tipi.insert(t) }
@@ -124,6 +128,11 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     // MARK: - Riepilogo di un allenamento
+
+    /// Un campione registrato da un Apple Watch (per il sonno).
+    private static func daWatch(_ r: HKSourceRevision) -> Bool {
+        r.productType?.hasPrefix("Watch") ?? false
+    }
 
     /// Solo gli allenamenti registrati da un Apple Watch.
     private static func daWatch(_ w: HKWorkout) -> Bool {
@@ -410,6 +419,141 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         if let da = aperta { fuori.append([rel(da), rel(w.endDate)] as [JSValue]) }
         return fuori
+    }
+
+    // MARK: - Tappa 3: le giornate (recupero)
+
+    private static let formatoGiorno: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone.current
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+    private static let giorniMassimi = 40
+
+    /// Per ogni giorno da `da` a oggi (fuso del telefono): passi, calorie attive,
+    /// minuti di esercizio, battito a riposo, le fasi del sonno della notte che
+    /// FINISCE quel giorno (il giorno è quello del risveglio, come Garmin) e la
+    /// media dell'HRV di quella notte. Il sonno conta solo se registrato da un
+    /// Apple Watch. I nomi li legge `leggiGiornataApple` sul server.
+    @objc func leggiGiornate(_ call: CAPPluginCall) {
+        let cal = Calendar.current
+        guard HKHealthStore.isHealthDataAvailable(),
+              let testo = call.getString("da"), let inizio = Self.formatoGiorno.date(from: testo) else {
+            call.resolve(["giornate": []])
+            return
+        }
+        let oggi = cal.startOfDay(for: Date())
+        var giorni: [Date] = []
+        var g = cal.startOfDay(for: inizio)
+        while g <= oggi && giorni.count < Self.giorniMassimi {
+            giorni.append(g)
+            guard let dopo = cal.date(byAdding: .day, value: 1, to: g) else { break }
+            g = dopo
+        }
+        guard let primo = giorni.first, let fine = cal.date(byAdding: .day, value: 1, to: oggi) else {
+            call.resolve(["giornate": []])
+            return
+        }
+
+        let coda = DispatchQueue(label: "pushfit.salute.giornate")
+        let gruppo = DispatchGroup()
+        var passi: [Date: Double] = [:], calorie: [Date: Double] = [:], esercizio: [Date: Double] = [:], riposo: [Date: Double] = [:]
+        var sonno: [HKCategorySample] = []
+        var hrv: [HKQuantitySample] = []
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+
+        let somme: [(HKQuantityTypeIdentifier, HKStatisticsOptions, HKUnit, (([Date: Double]) -> Void))] = [
+            (.stepCount, .cumulativeSum, .count(), { v in passi = v }),
+            (.activeEnergyBurned, .cumulativeSum, .kilocalorie(), { v in calorie = v }),
+            (.appleExerciseTime, .cumulativeSum, .minute(), { v in esercizio = v }),
+            (.restingHeartRate, .discreteAverage, bpm, { v in riposo = v }),
+        ]
+        for (id, opzioni, unita, salva) in somme {
+            gruppo.enter()
+            perGiorno(id, opzioni, unita, da: primo, a: fine) { v in coda.async { salva(v); gruppo.leave() } }
+        }
+
+        // Sonno e HRV: dalla sera prima del primo giorno.
+        let daSera = cal.date(byAdding: .hour, value: -6, to: primo) ?? primo
+        if let tipo = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
+            gruppo.enter()
+            campioni(tipo, da: daSera, a: fine) { r in coda.async { sonno = (r as? [HKCategorySample] ?? []).filter { Self.daWatch($0.sourceRevision) }; gruppo.leave() } }
+        }
+        if let tipo = HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN) {
+            gruppo.enter()
+            campioni(tipo, da: daSera, a: fine) { r in coda.async { hrv = r as? [HKQuantitySample] ?? []; gruppo.leave() } }
+        }
+
+        gruppo.notify(queue: coda) {
+            let righe: [JSValue] = giorni.map { giorno in
+                var riga: JSObject = ["giorno": Self.formatoGiorno.string(from: giorno)]
+                if let v = passi[giorno] { riga["passi"] = v.rounded() }
+                if let v = calorie[giorno] { riga["calorie"] = v.rounded() }
+                if let v = esercizio[giorno] { riga["minuti_esercizio"] = v.rounded() }
+                if let v = riposo[giorno] { riga["fc_riposo"] = v.rounded() }
+
+                // La notte che finisce questo giorno: risvegli fra le 18 di ieri e le 18 di oggi.
+                let apre = cal.date(byAdding: .hour, value: -6, to: giorno) ?? giorno
+                let chiude = cal.date(byAdding: .hour, value: 18, to: giorno) ?? giorno
+                let notte = sonno.filter { $0.endDate > apre && $0.endDate <= chiude }
+                var minuti: [Int: Double] = [:]
+                for c in notte { minuti[c.value, default: 0] += c.endDate.timeIntervalSince(c.startDate) / 60 }
+                // Valori di HKCategoryValueSleepAnalysis: 0 a letto (ignorato), 1 dorme
+                // senza fase, 2 sveglio, 3 core, 4 profondo, 5 REM (le fasi da iOS 16).
+                if !notte.isEmpty {
+                    riga["sonno"] = [
+                        "nonspecificato_min": (minuti[1] ?? 0).rounded(),
+                        "sveglio_min": (minuti[2] ?? 0).rounded(),
+                        "core_min": (minuti[3] ?? 0).rounded(),
+                        "profondo_min": (minuti[4] ?? 0).rounded(),
+                        "rem_min": (minuti[5] ?? 0).rounded(),
+                    ] as JSObject
+                }
+
+                // HRV: dentro la finestra del sonno di quella notte; senza sonno, 0–8 del giorno.
+                let dormito = notte.filter { $0.value != 0 && $0.value != 2 }
+                let finestraDa = dormito.map(\.startDate).min() ?? giorno
+                let finestraA = dormito.map(\.endDate).max() ?? (cal.date(byAdding: .hour, value: 8, to: giorno) ?? giorno)
+                let ms = HKUnit.secondUnit(with: .milli)
+                let valori = hrv.filter { $0.startDate >= finestraDa && $0.startDate <= finestraA }
+                    .map { $0.quantity.doubleValue(for: ms) }
+                if !valori.isEmpty { riga["hrv_media"] = Self.arrotonda(valori.reduce(0, +) / Double(valori.count), 1) }
+                return riga
+            }
+            call.resolve(["giornate": righe])
+        }
+    }
+
+    /// Un valore per giorno (somma o media), con le statistiche di Salute che
+    /// tolgono già i doppioni fra iPhone e Watch.
+    private func perGiorno(_ id: HKQuantityTypeIdentifier, _ opzioni: HKStatisticsOptions, _ unita: HKUnit,
+                           da: Date, a: Date, fatto: @escaping ([Date: Double]) -> Void) {
+        guard let tipo = HKObjectType.quantityType(forIdentifier: id) else { fatto([:]); return }
+        let query = HKStatisticsCollectionQuery(
+            quantityType: tipo,
+            quantitySamplePredicate: HKQuery.predicateForSamples(withStart: da, end: a, options: []),
+            options: opzioni, anchorDate: da, intervalComponents: DateComponents(day: 1)
+        )
+        query.initialResultsHandler = { _, risultati, _ in
+            var fuori: [Date: Double] = [:]
+            risultati?.enumerateStatistics(from: da, to: a) { s, _ in
+                let q = opzioni == .cumulativeSum ? s.sumQuantity() : s.averageQuantity()
+                if let q = q { fuori[Calendar.current.startOfDay(for: s.startDate)] = q.doubleValue(for: unita) }
+            }
+            fatto(fuori)
+        }
+        negozio.execute(query)
+    }
+
+    private func campioni(_ tipo: HKSampleType, da: Date, a: Date, fatto: @escaping ([HKSample]) -> Void) {
+        let query = HKSampleQuery(
+            sampleType: tipo, predicate: HKQuery.predicateForSamples(withStart: da, end: a, options: []),
+            limit: HKObjectQueryNoLimit, sortDescriptors: nil
+        ) { _, r, _ in fatto(r ?? []) }
+        negozio.execute(query)
     }
 
     // MARK: - Ancora

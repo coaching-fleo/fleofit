@@ -80,3 +80,14 @@ export async function leggiCorsaApple(uuid) {
   const r = await chiama('leggiCorsa', { uuid })
   return r?.corsa && typeof r.corsa === 'object' ? r.corsa : null
 }
+
+/**
+ * Tappa 3: le giornate da `da` (`yyyy-MM-dd`, fuso del telefono) a oggi: passi,
+ * calorie attive, minuti di esercizio, battito a riposo, fasi del sonno della
+ * notte che finisce quel giorno, HRV della notte. `[]` fuori da iPhone o su errore.
+ */
+export async function leggiGiornateApple(da) {
+  if (!suIphone() || typeof da !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(da)) return []
+  const r = await chiama('leggiGiornate', { da })
+  return Array.isArray(r?.giornate) ? r.giornate : []
+}

@@ -7,6 +7,7 @@ const { plugin, stato } = vi.hoisted(() => ({
     leggiNuovi: vi.fn(),
     confermaAncora: vi.fn(),
     leggiCorsa: vi.fn(),
+    leggiGiornate: vi.fn(),
   },
   stato: { nativo: false, piattaforma: 'web' },
 }))
@@ -25,6 +26,7 @@ import {
   leggiAllenamentiNuovi,
   confermaAncora,
   leggiCorsaApple,
+  leggiGiornateApple,
 } from '../saluteAllenamenti'
 
 const suIphone = () => {
@@ -150,5 +152,26 @@ describe('leggiCorsaApple', () => {
     expect(await leggiCorsaApple(UUID)).toBeNull()
     plugin.leggiCorsa.mockImplementationOnce(() => { throw new Error('sincrono') })
     expect(await leggiCorsaApple(UUID)).toBeNull()
+  })
+})
+
+describe('leggiGiornateApple', () => {
+  it('sul web [] senza chiamare il plugin', async () => {
+    expect(await leggiGiornateApple('2026-11-04')).toEqual([])
+    expect(plugin.leggiGiornate).not.toHaveBeenCalled()
+  })
+  it('su iPhone le giornate del plugin dal giorno chiesto', async () => {
+    suIphone()
+    plugin.leggiGiornate.mockResolvedValueOnce({ giornate: [{ giorno: '2026-12-03', passi: 100 }] })
+    expect(await leggiGiornateApple('2026-11-04')).toEqual([{ giorno: '2026-12-03', passi: 100 }])
+    expect(plugin.leggiGiornate).toHaveBeenCalledWith({ da: '2026-11-04' })
+  })
+  it('giorno malformato, risposta storta o errore: []', async () => {
+    suIphone()
+    expect(await leggiGiornateApple('ieri')).toEqual([])
+    plugin.leggiGiornate.mockResolvedValueOnce({ giornate: 'x' })
+    expect(await leggiGiornateApple('2026-11-04')).toEqual([])
+    plugin.leggiGiornate.mockRejectedValueOnce(new Error('no'))
+    expect(await leggiGiornateApple('2026-11-04')).toEqual([])
   })
 })

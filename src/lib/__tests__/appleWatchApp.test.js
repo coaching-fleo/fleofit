@@ -5,7 +5,7 @@ vi.mock('../funzioniApp', () => ({ funzioneAttiva: vi.fn() }))
 import { funzioneAttiva } from '../funzioniApp'
 import {
   statoAppleWatch, accendiAppleWatch, spegniAppleWatch, sincronizzaAppleWatch,
-  azzeraSincronizzazioneApple, VERSIONE_CONSENSO_APPLE,
+  azzeraSincronizzazioneApple, VERSIONE_CONSENSO_APPLE, daQuandoGiornate, TESTO_CONSENSO_APPLE,
 } from '../appleWatch'
 
 const memoria = () => {
@@ -149,5 +149,58 @@ describe('sincronizzaAppleWatch', () => {
     expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(2)
     expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1', 'u1')
     expect(p.salute.leggiCorsaApple).toHaveBeenCalledTimes(2)
+  })
+})
+
+// Tappa 3: le giornate (sonno, HRV, battito a riposo, passi).
+describe('giornate', () => {
+  const T = new Date(2026, 11, 3, 10, 0) // 3 dicembre, ora locale
+  it('consenso versione 2: quello della tappa 1 vale spento (dati nuovi, consenso nuovo)', () => {
+    expect(VERSIONE_CONSENSO_APPLE).toBe(2)
+    const s = memoria()
+    s.setItem('pushfit_apple_watch_u1', JSON.stringify({ attivatoAt: T0.toISOString(), consenso: 1 }))
+    expect(statoAppleWatch('u1', s).acceso).toBe(false)
+    expect(TESTO_CONSENSO_APPLE).toMatch(/sonno/)
+    expect(TESTO_CONSENSO_APPLE).toMatch(/percorso/)
+  })
+  it('daQuandoGiornate: prima volta 30 giorni, poi gli ultimi 3, mai oltre 30', () => {
+    const s = memoria()
+    expect(daQuandoGiornate('u1', T, s)).toBe('2026-11-04')
+    s.setItem('pushfit_apple_giornate_u1', JSON.stringify('2026-12-02'))
+    expect(daQuandoGiornate('u1', T, s)).toBe('2026-11-30')
+    s.setItem('pushfit_apple_giornate_u1', JSON.stringify('2026-09-01'))
+    expect(daQuandoGiornate('u1', T, s)).toBe('2026-11-04')
+    s.setItem('pushfit_apple_giornate_u1', JSON.stringify('rotto'))
+    expect(daQuandoGiornate('u1', T, s)).toBe('2026-11-04')
+  })
+  it('le giornate viaggiano nell\'ultima chiamata, al massimo 31, e il giorno avanza', async () => {
+    const tanti = Array.from({ length: 120 }, (_, i) => ({ a: i }))
+    const p = prepara({ nuovi: tanti })
+    const giornate = Array.from({ length: 33 }, (_, i) => ({ giorno: `g${i}` }))
+    p.salute.leggiGiornateApple = vi.fn().mockResolvedValue(giornate)
+    await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })
+    expect(p.salute.leggiGiornateApple).toHaveBeenCalledWith('2026-11-04')
+    const corpi = p.invoke.mock.calls.map((c) => c[1].body)
+    expect(corpi[0].giornate).toBeUndefined()
+    expect(corpi[2].giornate).toEqual(giornate.slice(-31))
+    expect(JSON.parse(p.storage.getItem('pushfit_apple_giornate_u1'))).toBe('2026-12-03')
+  })
+  it('senza allenamenti nuovi vanno nella chiamata vuota', async () => {
+    const p = prepara({ nuovi: [] })
+    p.salute.leggiGiornateApple = vi.fn().mockResolvedValue([{ giorno: '2026-12-03' }])
+    await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })
+    expect(p.invoke.mock.calls[0][1].body).toMatchObject({ allenamenti: [], giornate: [{ giorno: '2026-12-03' }] })
+  })
+  it('chiamata fallita: il giorno salvato non avanza', async () => {
+    const p = prepara({ nuovi: [], errore: { message: 'no' } })
+    p.salute.leggiGiornateApple = vi.fn().mockResolvedValue([{ giorno: '2026-12-03' }])
+    await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })
+    expect(p.storage.getItem('pushfit_apple_giornate_u1')).toBeNull()
+  })
+  it('una lettura delle giornate che fallisce non ferma gli allenamenti', async () => {
+    const p = prepara()
+    p.salute.leggiGiornateApple = vi.fn().mockRejectedValue(new Error('x'))
+    expect(await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })).toBe(2)
+    expect(p.invoke.mock.calls[0][1].body.giornate).toBeUndefined()
   })
 })
