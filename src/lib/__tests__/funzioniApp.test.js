@@ -4,8 +4,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // qui si prova il modulo vero, con un finto Supabase che risponde come vogliamo.
 vi.unmock('../funzioniApp')
 
-const ctrl = vi.hoisted(() => ({ risposta: { data: null, error: null }, lancia: false, letture: 0 }))
+const ctrl = vi.hoisted(() => ({ risposta: { data: null, error: null }, lancia: false, letture: 0, sessione: { user: { id: 'u1' } }, ascolti: [] }))
 vi.mock('../../supabaseClient', () => ({ supabase: {
+  auth: {
+    getSession: async () => ({ data: { session: ctrl.sessione }, error: null }),
+    onAuthStateChange: (fn) => {
+      ctrl.ascolti.push(fn)
+      return { data: { subscription: { unsubscribe: () => { ctrl.ascolti = ctrl.ascolti.filter(f => f !== fn) } } } }
+    },
+  },
   from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => {
     ctrl.letture += 1
     if (ctrl.lancia) throw new Error('rete assente')
@@ -21,6 +28,8 @@ beforeEach(() => {
   ctrl.risposta = { data: null, error: null }
   ctrl.lancia = false
   ctrl.letture = 0
+  ctrl.sessione = { user: { id: 'u1' } }
+  ctrl.ascolti = []
 })
 
 describe('funzioneVisibile', () => {
@@ -71,6 +80,41 @@ describe('statoFunzione', () => {
     await statoFunzione('scarpe')
     azzeraFunzioni(); ctrl.lancia = true
     expect(await statoFunzione('scarpe')).toBe('spenta')
+  })
+})
+
+// 03/12/2026: all'avvio l'app entra con la sessione salvata mentre quella vera
+// si carica; una lettura partita in quel momento arrivava SENZA accesso, la
+// policy (solo `authenticated`) rispondeva [] e l'app salvava «spenta».
+describe('statoFunzione senza accesso', () => {
+  it('aspetta l\'accesso prima di leggere', async () => {
+    ctrl.sessione = null
+    ctrl.risposta = { data: { stato: 'tutti' }, error: null }
+    const p = statoFunzione('apple_watch')
+    await new Promise(r => setTimeout(r, 0))
+    expect(ctrl.letture).toBe(0)
+    ctrl.sessione = { user: { id: 'u1' } }
+    ctrl.ascolti.forEach(f => f('SIGNED_IN', ctrl.sessione))
+    expect(await p).toBe('tutti')
+    expect(ctrl.letture).toBe(1)
+    expect(ctrl.ascolti).toHaveLength(0)
+  })
+  it('se l\'accesso non arriva: ultima risposta salvata, niente scritto, e la volta dopo riprova', async () => {
+    vi.useFakeTimers()
+    try {
+      ctrl.sessione = null
+      localStorage.setItem('pushfit_funzioni', JSON.stringify({ apple_watch: 'admin' }))
+      const p = statoFunzione('apple_watch')
+      await vi.advanceTimersByTimeAsync(15000)
+      expect(await p).toBe('admin')
+      expect(ctrl.letture).toBe(0)
+      expect(JSON.parse(localStorage.getItem('pushfit_funzioni'))).toEqual({ apple_watch: 'admin' })
+      ctrl.sessione = { user: { id: 'u1' } }
+      ctrl.risposta = { data: { stato: 'tutti' }, error: null }
+      expect(await statoFunzione('apple_watch')).toBe('tutti')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

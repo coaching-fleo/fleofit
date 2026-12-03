@@ -40,10 +40,34 @@ const noti = new Map()
 /** Lo stato già letto in questo avvio, o `null` se la lettura non è finita. */
 export const statoNoto = (nome) => noti.get(nome) ?? null
 
+// 🔴 La policy di `funzioni_app` è solo per `authenticated`: una lettura senza
+// accesso non dà errore, dà [] — cioè «riga assente = spenta», salvata come
+// risposta vera. Succedeva all'avvio (03/12/2026): l'app entra con la sessione
+// salvata (src/lib/avvioSenzaRete.js) mentre quella del client si carica ancora.
+// Quindi si legge solo con l'accesso pronto, aspettandolo al massimo così:
+const ATTESA_ACCESSO_MS = 10000
+
+async function accessoPronto() {
+  const { data } = await supabase.auth.getSession()
+  if (data?.session) return true
+  return new Promise((fatto) => {
+    let sub = null
+    const fine = (esito) => { clearTimeout(timer); sub?.unsubscribe(); fatto(esito) }
+    const timer = setTimeout(() => fine(false), ATTESA_ACCESSO_MS)
+    sub = supabase.auth.onAuthStateChange((_evento, s) => { if (s) fine(true) }).data.subscription
+  })
+}
+
 async function leggiStato(nome) {
   const salvati = leggiJson(CHIAVE, {})
   const ultimo = STATI_FUNZIONE.includes(salvati[nome]) ? salvati[nome] : 'spenta'
   try {
+    if (!(await accessoPronto())) {
+      // Niente accesso: l'ultima risposta salvata, senza scrivere niente, e la
+      // prossima richiesta riprova invece di tenersi questa per tutto l'avvio.
+      letture.delete(nome)
+      return ultimo
+    }
     const { data, error } = await supabase.from('funzioni_app').select('stato').eq('nome', nome).maybeSingle()
     if (error) return ultimo
     const stato = STATI_FUNZIONE.includes(data?.stato) ? data.stato : 'spenta'
