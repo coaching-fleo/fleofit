@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } fro
 import { useNavigate, useNavigationType } from 'react-router-dom'
 import { Settings, CheckCircle2, X, Edit, Trash2, AlertTriangle, Bell, BellRing, WifiOff, RefreshCw, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import { sincronizzaPigro } from '../useCalendarioTelefono'
 import { useAuth } from '../App'
 import { startOfWeek, endOfWeek, format, parseISO, differenceInDays, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -1280,6 +1281,8 @@ setNotifications(prev => {
       setAutonomousModalOpen(false)
       setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
       setRefreshTick(t => t + 1)
+      // Il calendario del telefono non aspetta la prossima apertura (non fa nulla se è spento).
+      if (role === 'athlete') sincronizzaPigro(user.id)
     } catch (err) {
       mostraErrore("Errore: " + err.message)
     }

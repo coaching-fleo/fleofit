@@ -109,6 +109,7 @@ import Logo from './components/Logo'
 import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
 import { chiudiAnteprimaSeNonAdmin } from './lib/anteprimaAtleta'
+import { useCalendarioTelefono } from './useCalendarioTelefono'
 
 // I campi del profilo. ⚠️ `min-w-0` e `appearance-none` non sono cosmetica: su
 // iOS un `<input type="date">` ignora `w-full` e si allarga quanto il suo
@@ -325,6 +326,8 @@ function ProtectedRoute() {
   // con dati letti prima — è così che l'onboarding tornava dopo la conferma
   // (02/11/2026).
   const giro = useRef(0)
+  // Calendario del telefono: promemoria dei workout nel calendario «PUSHFIT» (solo atleta, solo app).
+  useCalendarioTelefono(session?.user?.id, role)
 
   // `html.desktop` azzera l'altezza della tab bar (src/index.css): le pagine e
   // le barre `sticky` che la leggono si adattano da sole, senza saperlo.
