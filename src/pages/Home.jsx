@@ -170,7 +170,7 @@ export default function Home() {
   // finestra di `assegnazioniCoach`, e ciascuna che fallisce lascia `[]`: la
   // sezione che ne dipende si spegne, la Home no.
   const [comeStaiCoach, setComeStaiCoach] = useState([])
-  const [giornateCoach, setGiornateCoach] = useState([]) // Garmin · Recupero: righe di garmin_giornate, ultimi 31 giorni
+  const [giornateCoach, setGiornateCoach] = useState([]) // Garmin · Recupero: righe di garmin_giornate e apple_giornate fuse (leggiGiornateFra), ultimi 31 giorni
   const [estrattiCoach, setEstrattiCoach] = useState([])
   const [gareCoach, setGareCoach] = useState([])
   // Si torna con il tasto indietro da un risultato della ricerca: il foglio si

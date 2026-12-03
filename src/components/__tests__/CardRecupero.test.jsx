@@ -95,4 +95,16 @@ describe('CardRecupero', () => {
     expect(screen.getByText(/Ultimo dato: lun 26/)).toBeTruthy()
     expect(screen.queryByText(/stanotte/)).toBeNull()
   })
+
+  it('dice da quale orologio vengono i dati: Garmin, Apple Watch o tutti e due', () => {
+    const { unmount } = disegna(storto())
+    expect(screen.getByText('da Garmin')).toBeTruthy()
+    unmount()
+    const apple = storto().map(r => ({ ...r, fonti: ['apple'] }))
+    const secondo = disegna(apple)
+    expect(screen.getByText('da Apple Watch')).toBeTruthy()
+    secondo.unmount()
+    disegna(storto().map((r, i) => ({ ...r, fonti: i % 2 ? ['apple'] : ['garmin'] })))
+    expect(screen.getByText('da Garmin e Apple Watch')).toBeTruthy()
+  })
 })

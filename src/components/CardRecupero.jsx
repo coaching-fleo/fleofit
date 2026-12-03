@@ -201,7 +201,7 @@ export default function CardRecupero({ riepilogo, oggi = new Date(), proprio = f
   const segnali = stato === 'segnali'
   return (
     <section className="flex flex-col gap-2.5" aria-label="Recupero">
-      <TitoloSezione titolo="Recupero" dettaglio="da Garmin" />
+      <TitoloSezione titolo="Recupero" dettaglio={`da ${riepilogo.fonte || 'Garmin'}`} />
       <Tessera fuori={segnali} data-stato={stato}>
         <Capo icona={Watch} nome={titolo} fuori={segnali} dettaglio={giorni ? `da ${giorni} notti` : null} />
         <p className="mt-2.5 text-[15px] leading-[1.45] text-gray-200 text-pretty">

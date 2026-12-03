@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  serieRecupero, segnaliRecupero, segnaliTeam, leggiGiornate, leggiGiornateFra, METRICHE,
+  serieRecupero, segnaliRecupero, segnaliTeam, leggiGiornate, leggiGiornateFra, METRICHE, unisciGiornate, nomeFonti,
 } from '../recuperoGarmin'
 import { riepilogoRecupero, etichettaGiorno, GIORNI_LETTURA } from '../riepilogoRecupero'
 import { fintoSupabase } from '../../test/fintoSupabase'
@@ -119,12 +119,16 @@ describe('letture', () => {
     spia.mockRestore()
   })
   it('legge a pagine da mille', async () => {
-    const pagine = [Array(1000).fill({ athlete_id: 'a' }), Array(5).fill({ athlete_id: 'a' })]
+    // Giorni tutti diversi: la fusione con le giornate Apple tiene una riga per atleta e giorno.
+    const riga = (i) => ({ athlete_id: 'a', giorno: `g${String(i).padStart(5, '0')}` })
+    const pagine = [Array.from({ length: 1000 }, (_, i) => riga(i)), Array.from({ length: 5 }, (_, i) => riga(1000 + i))]
     const ranges = []
     let n = 0
     const catena = { select: () => catena, gte: () => catena, lte: () => catena, order: () => catena,
       range: (da, a) => { ranges.push([da, a]); return Promise.resolve({ data: pagine[n++], error: null }) } }
-    const out = await leggiGiornateFra({ from: () => catena }, 'a', 'b')
+    const vuota = { select: () => vuota, gte: () => vuota, lte: () => vuota, order: () => vuota,
+      range: () => Promise.resolve({ data: [], error: null }) }
+    const out = await leggiGiornateFra({ from: (t) => (t === 'garmin_giornate' ? catena : vuota) }, 'a', 'b')
     expect(out).toHaveLength(1005)
     expect(ranges).toEqual([[0, 999], [1000, 1999]])
   })
@@ -325,5 +329,78 @@ describe('etichettaGiorno', () => {
     expect(etichettaGiorno(giorno(0), OGGI)).toBe('stanotte')
     expect(etichettaGiorno(giorno(1), OGGI)).toBe('stanotte')
     expect(etichettaGiorno(giorno(3), OGGI)).toBe('lun 26')
+  })
+})
+
+// Apple Watch, tappa 3: le giornate di Apple accanto a quelle di Garmin.
+describe('unisciGiornate', () => {
+  it('stesso giorno con le due fonti: vince Garmin, Apple riempie ciò che Garmin non ha', () => {
+    const g = [{ athlete_id: 'a1', giorno: '2026-10-28', giornata: { fc_riposo: 50 }, sonno: null, hrv: { media_notte: 60 } }]
+    const a = [{ athlete_id: 'a1', giorno: '2026-10-28', giornata: { fc_riposo: 55, passi: 9000 }, sonno: { ore: 7.2 }, hrv: { media_notte: 40 } }]
+    const [r] = unisciGiornate(g, a)
+    expect(r.giornata).toEqual({ fc_riposo: 50, passi: 9000 })
+    expect(r.sonno).toEqual({ ore: 7.2 })
+    expect(r.hrv).toEqual({ media_notte: 60 })
+  })
+
+  it('HRV: se l\'ultimo giorno è di Apple, le HRV Garmin dei giorni prima spariscono', () => {
+    const g = [{ athlete_id: 'a1', giorno: '2026-10-20', hrv: { media_notte: 60 }, giornata: { fc_riposo: 50 } }]
+    const a = [{ athlete_id: 'a1', giorno: '2026-10-28', hrv: { media_notte: 40 } }]
+    const out = unisciGiornate(g, a)
+    expect(out.find(r => r.giorno === '2026-10-20').hrv).toBeNull()
+    expect(out.find(r => r.giorno === '2026-10-20').giornata).toEqual({ fc_riposo: 50 })
+    expect(out.find(r => r.giorno === '2026-10-28').hrv).toEqual({ media_notte: 40 })
+  })
+
+  it('chi cambia orologio non riceve un falso «HRV sotto la media»', () => {
+    const garmin = righe('hrv', ripeti(60, 20), 4)
+    const apple = righe('hrv', ripeti(40, 3), 1)
+    expect(tipi(unisciGiornate(garmin, apple))).not.toContain('hrv')
+    // Senza la regola della fonte unica il segnale scatterebbe: la prova che il test morde.
+    expect(tipi([...garmin, ...apple])).toContain('hrv')
+  })
+
+  it('sonno e FC a riposo si mescolano fra le fonti', () => {
+    const garmin = righe('sonno', ripeti(5, 2), 2)
+    const apple = righe('sonno', [5], 1)
+    expect(segnaliRecupero(unisciGiornate(garmin, apple), OGGI)).toContainEqual(expect.objectContaining({ tipo: 'sonno', giorni: 3 }))
+  })
+
+  it('atleti diversi non si toccano, ordine per giorno poi atleta', () => {
+    const out = unisciGiornate(
+      [{ athlete_id: 'b', giorno: '2026-10-27', hrv: { media_notte: 60 } }],
+      [{ athlete_id: 'a', giorno: '2026-10-28', hrv: { media_notte: 40 } }, { athlete_id: 'a', giorno: '2026-10-27', sonno: { ore: 7 } }],
+    )
+    expect(out.map(r => `${r.giorno}/${r.athlete_id}`)).toEqual(['2026-10-27/a', '2026-10-27/b', '2026-10-28/a'])
+    expect(out.find(r => r.athlete_id === 'b').hrv).toEqual({ media_notte: 60 })
+  })
+
+  it('leggiGiornate legge anche apple_giornate; se non c\'è restano le Garmin', async () => {
+    const f = fintoSupabase({
+      garmin_giornate: [{ athlete_id: 'a1', giorno: '2026-10-27', sonno: { ore: 6 } }],
+      apple_giornate: [{ athlete_id: 'a1', giorno: '2026-10-28', sonno: { ore: 7 } }],
+    })
+    expect(await leggiGiornate(f.supabase, 'a1', '2026-10-01', '2026-10-29')).toHaveLength(2)
+    expect(f.chiamateA('apple_giornate', 'eq')[0].args).toEqual(['athlete_id', 'a1'])
+    const g = fintoSupabase({ garmin_giornate: [{ athlete_id: 'a1', giorno: '2026-10-27' }] }, { erroreSu: ['apple_giornate'], codiceErrore: 'PGRST205' })
+    expect(await leggiGiornateFra(g.supabase, 'a', 'b')).toHaveLength(1)
+  })
+
+  it('ogni riga dice da quali orologi viene, e nomeFonti lo dice in italiano', () => {
+    const out = unisciGiornate(
+      [{ athlete_id: 'a', giorno: '2026-10-27', sonno: { ore: 7 } }, { athlete_id: 'a', giorno: '2026-10-28', sonno: { ore: 7 } }],
+      [{ athlete_id: 'a', giorno: '2026-10-28', sonno: { ore: 6 } }, { athlete_id: 'a', giorno: '2026-10-29', sonno: { ore: 6 } }],
+    )
+    expect(out.map(r => r.fonti)).toEqual([['garmin'], ['garmin', 'apple'], ['apple']])
+    expect(nomeFonti(out)).toBe('Garmin e Apple Watch')
+    expect(nomeFonti(out.slice(2))).toBe('Apple Watch')
+    expect(nomeFonti(out.slice(0, 1))).toBe('Garmin')
+    expect(nomeFonti([{ giorno: 'x' }])).toBe('Garmin')
+  })
+
+  it('segnaliTeam porta la fonte di ogni atleta', () => {
+    const apple = unisciGiornate([], righe('sonno', ripeti(5, 3), 1, 'a1'))
+    const [a] = segnaliTeam([{ id: 'a1', nome: 'Bea' }], apple, OGGI)
+    expect(a.fonte).toBe('Apple Watch')
   })
 })

@@ -1,5 +1,7 @@
 // Garmin · Recupero (29/10/2026): i segnali e le serie a 28 giorni, dalle righe
 // di `garmin_giornate` (docs/memoria/garmin.md). Logica pura + due letture.
+// Dal 03/12/2026 anche di `apple_giornate` (Apple Watch): le letture le fondono
+// con `unisciGiornate`, e tutto il resto non sa da quale orologio vengono.
 //
 // 🔴 Il riferimento è PERSONALE: la media dei 28 giorni PRIMA della fila di
 // giorni sotto esame (così il calo non abbassa la sua stessa media), e conta
@@ -129,8 +131,9 @@ export function segnaliTeam(atleti, righe, oggi = new Date()) {
   }
   const out = []
   for (const a of atleti || []) {
-    const segnali = segnaliRecupero(perAtleta.get(a.id) || [], oggi)
-    if (segnali.length) out.push({ id: a.id, nome: nomeAtleta(a), foto: a.photo_url || a.foto || null, segnali })
+    const sue = perAtleta.get(a.id) || []
+    const segnali = segnaliRecupero(sue, oggi)
+    if (segnali.length) out.push({ id: a.id, nome: nomeAtleta(a), foto: a.photo_url || a.foto || null, fonte: nomeFonti(sue), segnali })
   }
   return out
 }
@@ -141,7 +144,7 @@ const PAGINA = 1000
 const COLONNE = 'athlete_id, giorno, giornata, sonno, hrv'
 const tabellaAssente = (error) => error && (error.code === '42P01' || error.code === 'PGRST205')
 
-async function leggiAPagine(costruisci) {
+async function leggiAPagine(costruisci, tabella) {
   const tutte = []
   for (let pagina = 0; ; pagina++) {
     const { data, error } = await costruisci()
@@ -149,7 +152,7 @@ async function leggiAPagine(costruisci) {
       .order('athlete_id', { ascending: true })
       .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
     if (error) {
-      if (!tabellaAssente(error)) console.error('Garmin, lettura giornate fallita:', error)
+      if (!tabellaAssente(error)) console.error(`Lettura giornate fallita (${tabella}):`, error)
       return []
     }
     tutte.push(...(data || []))
@@ -157,12 +160,97 @@ async function leggiAPagine(costruisci) {
   }
 }
 
-/** Le giornate di un atleta fra due giorni. `[]` se la tabella non c'è o la lettura fallisce. */
-export const leggiGiornate = (supabase, athleteId, da, a) =>
-  leggiAPagine(() => supabase.from('garmin_giornate').select(COLONNE)
-    .eq('athlete_id', athleteId).gte('giorno', da).lte('giorno', a))
+// ── Apple Watch (tappa 3, 03/12/2026): le giornate di Apple accanto a Garmin ──
 
-/** Le giornate di tutti gli atleti visibili fra due giorni (la RLS filtra per coach). */
-export const leggiGiornateFra = (supabase, da, a) =>
-  leggiAPagine(() => supabase.from('garmin_giornate').select(COLONNE)
-    .gte('giorno', da).lte('giorno', a))
+const COLONNE_GIORNATA = ['giornata', 'sonno', 'hrv']
+const oggetto = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null)
+const haHrv = (r) => numero(r?.hrv?.media_notte) != null
+
+/** Una colonna: le chiavi di Garmin vincono se sono numeri, quelle di Apple riempiono il resto. */
+function fondiColonna(g, a) {
+  const og = oggetto(g)
+  const oa = oggetto(a)
+  if (!og && !oa) return null
+  const out = { ...(oa || {}) }
+  for (const [k, v] of Object.entries(og || {})) {
+    if (numero(v) != null || !(k in out)) out[k] = v
+  }
+  return out
+}
+
+/**
+ * Le giornate di Garmin e di Apple Watch in una riga per atleta e giorno.
+ * Stesso giorno con le due fonti: vince Garmin, chiave per chiave (Apple riempie
+ * ciò che Garmin non ha). 🔴 L'HRV no: Apple misura SDNN, Garmin RMSSD, e il
+ * riferimento personale a 28 giorni non deve mescolarle. Per ogni atleta si tiene
+ * l'HRV della sola fonte dell'ultimo giorno che ne ha uno; l'altra si toglie.
+ * Così chi cambia orologio non riceve un falso «HRV sotto la media».
+ */
+export function unisciGiornate(garmin = [], apple = []) {
+  const chiave = (r) => `${r.athlete_id}|${r.giorno}`
+  const perGiorno = new Map()
+  for (const [fonte, righe] of [['garmin', garmin], ['apple', apple]]) {
+    for (const r of righe || []) {
+      if (!r) continue
+      const k = chiave(r)
+      if (!perGiorno.has(k)) perGiorno.set(k, { athlete_id: r.athlete_id, giorno: r.giorno })
+      perGiorno.get(k)[fonte] = r
+    }
+  }
+
+  // La fonte dell'HRV di ogni atleta: quella dell'ultimo giorno con un HRV (Garmin vince a parità).
+  const fonteHrv = new Map()
+  for (const v of perGiorno.values()) {
+    const fonte = haHrv(v.garmin) ? 'garmin' : haHrv(v.apple) ? 'apple' : null
+    if (!fonte) continue
+    const prima = fonteHrv.get(v.athlete_id)
+    if (!prima || v.giorno > prima.giorno) fonteHrv.set(v.athlete_id, { giorno: v.giorno, fonte })
+  }
+
+  const out = []
+  for (const v of perGiorno.values()) {
+    const fonti = ['garmin', 'apple'].filter(f => v[f])
+    const riga = { athlete_id: v.athlete_id, giorno: v.giorno, fonti }
+    for (const c of COLONNE_GIORNATA) {
+      if (c === 'hrv') {
+        const buona = fonteHrv.get(v.athlete_id)?.fonte
+        riga.hrv = buona ? (oggetto(v[buona]?.hrv) || null) : fondiColonna(v.garmin?.hrv, v.apple?.hrv)
+      } else {
+        riga[c] = fondiColonna(v.garmin?.[c], v.apple?.[c])
+      }
+    }
+    out.push(riga)
+  }
+  return out.sort((x, y) => String(x.giorno).localeCompare(String(y.giorno)) || String(x.athlete_id).localeCompare(String(y.athlete_id)))
+}
+
+const NOMI_FONTI = { garmin: 'Garmin', apple: 'Apple Watch' }
+
+/**
+ * Da quali orologi vengono le righe, da mostrare accanto ai dati: «Garmin»,
+ * «Apple Watch» o «Garmin e Apple Watch». Le righe senza `fonti` sono di Garmin
+ * (lette prima di Apple Watch). 🔴 Le linee guida di marchio Garmin vogliono la
+ * fonte accanto ai dati derivati: mai toglierla.
+ */
+export function nomeFonti(righe) {
+  const viste = new Set()
+  for (const r of righe || []) for (const f of (Array.isArray(r?.fonti) && r.fonti.length ? r.fonti : ['garmin'])) viste.add(f)
+  const nomi = ['garmin', 'apple'].filter(f => viste.has(f)).map(f => NOMI_FONTI[f])
+  return nomi.length ? nomi.join(' e ') : NOMI_FONTI.garmin
+}
+
+/** Le giornate di un atleta fra due giorni, Garmin e Apple fuse. `[]` se le tabelle non ci sono o la lettura fallisce. */
+export async function leggiGiornate(supabase, athleteId, da, a) {
+  const leggi = (tabella) => leggiAPagine(() => supabase.from(tabella).select(COLONNE)
+    .eq('athlete_id', athleteId).gte('giorno', da).lte('giorno', a), tabella)
+  const [garmin, apple] = await Promise.all([leggi('garmin_giornate'), leggi('apple_giornate')])
+  return unisciGiornate(garmin, apple)
+}
+
+/** Le giornate di tutti gli atleti visibili fra due giorni (la RLS filtra per coach), Garmin e Apple fuse. */
+export async function leggiGiornateFra(supabase, da, a) {
+  const leggi = (tabella) => leggiAPagine(() => supabase.from(tabella).select(COLONNE)
+    .gte('giorno', da).lte('giorno', a), tabella)
+  const [garmin, apple] = await Promise.all([leggi('garmin_giornate'), leggi('apple_giornate')])
+  return unisciGiornate(garmin, apple)
+}

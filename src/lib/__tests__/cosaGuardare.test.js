@@ -66,4 +66,9 @@ describe('cosaGuardare — segnali di recupero Garmin', () => {
     const voci = cosaGuardare({ recupero })
     expect(voci.every(v => v.riga.startsWith('Garmin · '))).toBe(true)
   })
+
+  it('Apple Watch: la voce dice la sua fonte (tappa 3)', () => {
+    const voci = cosaGuardare({ recupero: [{ id: 'y', nome: 'Bea', fonte: 'Apple Watch', segnali: [{ tipo: 'sonno', giorni: 3, testo: 'Dorme meno di 6 ore da 3 notti' }] }] })
+    expect(voci[0].riga).toBe('Apple Watch · Dorme meno di 6 ore da 3 notti')
+  })
 })

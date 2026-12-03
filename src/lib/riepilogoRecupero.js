@@ -6,7 +6,7 @@
 // in modo statico dalla Home e finisce nel chunk `index` (CLAUDE.md §2); questo
 // lo usano solo la scheda atleta e la card, che sono pigre.
 import {
-  segnaliRecupero, oggiItalia, aggiungiGiorni, valoriPer, riferimentoPrima, numero, metrica,
+  segnaliRecupero, oggiItalia, aggiungiGiorni, valoriPer, riferimentoPrima, numero, metrica, nomeFonti,
   GIORNI_RIFERIMENTO, FILA_MASSIMA, MINIMO_GIORNI, ORE_SONNO,
 } from './recuperoGarmin'
 import { DOMANDE, parolaRisposta } from './comeStai'
@@ -146,6 +146,8 @@ export function riepilogoRecupero(righe, { comeStai = null, oggi = new Date(), p
     giorni: stato === 'segnali' ? Math.max(...segnali.map(s => s.giorni)) : null,
     frase: fraseRecupero({ stato, segnali, tessere, notti, ultimo, oggi, comeStai, proprio }),
     sonno, tessere, comeStai: comeStai || null,
+    // Da quale orologio: «Garmin», «Apple Watch» o tutti e due (recuperoGarmin.js).
+    fonte: nomeFonti(righe),
   }
 }
 
