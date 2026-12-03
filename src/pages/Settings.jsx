@@ -487,17 +487,17 @@ export default function Settings() {
   /** «Collega Apple Watch»: permesso di Salute, interruttore locale, prima lettura. */
   const collegaApple = async () => {
     setOperazione('apple')
-    try {
-      await chiediPermessoSalute()
-      accendiAppleWatch(user.id, new Date())
-      setApple(statoAppleWatch(user.id))
-      sincronizzaAppleWatch(supabase, user)
-    } catch (e) {
-      console.error('Collegamento Apple Watch non riuscito:', e)
-      setAlertInfo({ title: 'Apple Watch non collegato', message: 'Non siamo riusciti a chiedere l\'accesso a Salute: riprova fra qualche minuto.', type: 'error' })
-    } finally {
+    // `chiediPermessoSalute` non lancia mai: torna false se la richiesta non si è potuta mostrare.
+    const mostrato = await chiediPermessoSalute()
+    if (!mostrato) {
       setOperazione(null)
+      setAlertInfo({ title: 'Apple Watch non collegato', message: 'Non siamo riusciti a chiedere l\'accesso a Salute: riprova fra qualche minuto e controlla in Salute che l\'accesso non sia bloccato.', type: 'error' })
+      return
     }
+    accendiAppleWatch(user.id, new Date())
+    setApple(statoAppleWatch(user.id))
+    sincronizzaAppleWatch(supabase, user)
+    setOperazione(null)
   }
 
   /** «Scollega»: spegne solo il locale, quello che è già arrivato resta. */
@@ -1071,6 +1071,10 @@ export default function Settings() {
   const dettaglioGarmin = garmin.stato === 'attivo'
     ? (dataCollegamento(garmin.dal) ? `Collegato · dal ${dataCollegamento(garmin.dal)}` : 'Collegato')
     : garmin.stato === 'da_ricollegare' ? 'Da ricollegare' : 'Non collegato'
+  const rigaApple = appleVisibile && (
+    <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dettaglioApple}
+      onClick={() => setFoglioAppleAperto(true)} occupato={operazione === 'apple'} />
+  )
   const pPrivacy = (
     <>
       {/* ── Team: l'atleta, con l'interruttore acceso ── */}
@@ -1086,16 +1090,15 @@ export default function Settings() {
         <Sezione etichetta="Dispositivi">
           <RigaAzione icona={Watch} titolo="Garmin Connect" dettaglio={dettaglioGarmin}
             onClick={() => setFoglioGarminAperto(true)} occupato={operazione === 'garmin'} />
-          {appleVisibile && (
-            <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dettaglioApple}
-              onClick={() => setFoglioAppleAperto(true)} occupato={operazione === 'apple'} />
-          )}
+          {rigaApple && (<>
+            <Separatore />
+            {rigaApple}
+          </>)}
         </Sezione>
       )}
-      {appleVisibile && !(garminVisibile && garmin.disponibile) && (
+      {rigaApple && !(garminVisibile && garmin.disponibile) && (
         <Sezione etichetta="Dispositivi">
-          <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dettaglioApple}
-            onClick={() => setFoglioAppleAperto(true)} occupato={operazione === 'apple'} />
+          {rigaApple}
         </Sezione>
       )}
       <Sezione etichetta="Privacy">
