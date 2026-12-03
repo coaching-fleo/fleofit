@@ -77,24 +77,52 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
     ultimaPartenza.set(utente.id, ora)
 
     const { allenamenti, ancora } = await salute.leggiAllenamentiNuovi(utente.id)
+    let risposta = null
     if (!allenamenti?.length) {
-      // Niente di nuovo: l'ancora avanza comunque.
+      // Niente di nuovo: una chiamata vuota comunque, perché il server dice
+      // quali corse aspettano ancora i dettagli (un invio fallito si riprova).
+      // L'ancora avanza qualunque sia l'esito: non c'era niente da perdere.
+      const { data } = await supabase.functions.invoke('apple-attivita', { body: { allenamenti: [], attivatoAt } })
+      risposta = data
       if (ancora) await salute.confermaAncora(ancora, utente.id)
-      return 0
+    } else {
+      // A lotti, perché dopo una lunga pausa possono essere tanti. Se un lotto
+      // fallisce l'ancora non avanza e al prossimo giro si rimanda tutto: è sicuro,
+      // il server salva con upsert su `apple_id` e ignora i doppioni.
+      for (let i = 0; i < allenamenti.length; i += LOTTO_APPLE) {
+        const { data, error } = await supabase.functions.invoke('apple-attivita', {
+          body: { allenamenti: allenamenti.slice(i, i + LOTTO_APPLE), attivatoAt },
+        })
+        if (error) return false
+        risposta = data
+      }
+      if (ancora) await salute.confermaAncora(ancora, utente.id)
     }
-    // A lotti, perché dopo una lunga pausa possono essere tanti. Se un lotto
-    // fallisce l'ancora non avanza e al prossimo giro si rimanda tutto: è sicuro,
-    // il server salva con upsert su `apple_id` e ignora i doppioni.
-    for (let i = 0; i < allenamenti.length; i += LOTTO_APPLE) {
-      const { error } = await supabase.functions.invoke('apple-attivita', {
-        body: { allenamenti: allenamenti.slice(i, i + LOTTO_APPLE), attivatoAt },
-      })
-      if (error) return false
-    }
-    if (ancora) await salute.confermaAncora(ancora, utente.id)
-    return allenamenti.length
+    await mandaCorse(supabase, salute, risposta?.corseSenzaDettagli)
+    return allenamenti?.length ? allenamenti.length : 0
   } catch {
     return false
+  }
+}
+
+/** Corse senza dettagli chieste dal server, per sincronizzazione. */
+export const CORSE_PER_VOLTA = 3
+
+/**
+ * Tappa 2: le corse che il server non ha ancora nel dettaglio, una alla volta.
+ * Un errore su una corsa non ferma le altre: alla prossima apertura il server
+ * le richiede.
+ */
+async function mandaCorse(supabase, salute, ids) {
+  if (!Array.isArray(ids)) return
+  for (const id of ids.filter(x => typeof x === 'string' && x).slice(0, CORSE_PER_VOLTA)) {
+    try {
+      const corsa = await salute.leggiCorsaApple(id)
+      if (!corsa) continue
+      await supabase.functions.invoke('apple-attivita', { body: { corsa } })
+    } catch {
+      // la prossima volta
+    }
   }
 }
 

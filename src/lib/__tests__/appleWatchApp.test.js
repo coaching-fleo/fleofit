@@ -24,6 +24,7 @@ function prepara({ errore = null, nuovi = [{ a: 1 }, { a: 2 }], disponibile = tr
     saluteDisponibile: vi.fn().mockResolvedValue(disponibile),
     leggiAllenamentiNuovi: vi.fn().mockResolvedValue({ allenamenti: nuovi, ancora: 'A1' }),
     confermaAncora: vi.fn().mockResolvedValue(undefined),
+    leggiCorsaApple: vi.fn(async (id) => ({ uuid: id, inizio: '2026-12-03T07:00:00Z', distanza: [[0, 0], [60, 180]] })),
   }
   return { storage, invoke, supabase, salute }
 }
@@ -77,10 +78,11 @@ describe('sincronizzaAppleWatch', () => {
     expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(false)
     expect(p.salute.confermaAncora).not.toHaveBeenCalled()
   })
-  it('nessun allenamento nuovo: niente invoke, l\'ancora avanza', async () => {
+  it('nessun allenamento nuovo: chiama comunque apple-attivita con allenamenti vuoti, l\'ancora avanza', async () => {
     const p = prepara({ nuovi: [] })
-    expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(0)
-    expect(p.invoke).not.toHaveBeenCalled()
+    expect(await sincronizzaAppleWatch(p.supabase, utente, { adesso: T0, storage: p.storage, salute: p.salute })).toBe(0)
+    expect(p.invoke).toHaveBeenCalledTimes(1)
+    expect(p.invoke.mock.calls[0][1].body).toMatchObject({ allenamenti: [], attivatoAt: T0.toISOString() })
     expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1', 'u1')
   })
   it('due chiamate a meno di 60 secondi: la seconda non legge', async () => {
@@ -114,5 +116,38 @@ describe('sincronizzaAppleWatch', () => {
     const p = prepara()
     p.salute.leggiAllenamentiNuovi.mockRejectedValue(new Error('x'))
     expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(false)
+  })
+
+  it('per ogni corsa senza dettagli legge la corsa e la manda (al massimo 3)', async () => {
+    const p = prepara()
+    p.invoke.mockResolvedValueOnce({ data: { corseSenzaDettagli: ['c1', 'c2', 'c3', 'c4'] }, error: null })
+    expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(2)
+    expect(p.salute.leggiCorsaApple.mock.calls.map((c) => c[0])).toEqual(['c1', 'c2', 'c3'])
+    const corse = p.invoke.mock.calls.slice(1).map((c) => c[1].body)
+    expect(corse.map((b) => b.corsa.uuid)).toEqual(['c1', 'c2', 'c3'])
+    expect(corse.every((b) => b.allenamenti === undefined)).toBe(true)
+  })
+  it('la lista arriva dall\'ultima chiamata anche senza allenamenti nuovi', async () => {
+    const p = prepara({ nuovi: [] })
+    p.invoke.mockResolvedValueOnce({ data: { corseSenzaDettagli: ['c1'] }, error: null })
+    await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })
+    expect(p.invoke.mock.calls[1][1].body.corsa.uuid).toBe('c1')
+  })
+  it('una corsa che il plugin non trova non si manda', async () => {
+    const p = prepara()
+    p.invoke.mockResolvedValueOnce({ data: { corseSenzaDettagli: ['c1', 'c2'] }, error: null })
+    p.salute.leggiCorsaApple.mockResolvedValueOnce(null)
+    await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })
+    expect(p.invoke.mock.calls.slice(1).map((c) => c[1].body.corsa.uuid)).toEqual(['c2'])
+  })
+  it('un invio di corsa fallito non ferma le altre né l\'ancora, e non cambia il ritorno', async () => {
+    const p = prepara()
+    p.invoke
+      .mockResolvedValueOnce({ data: { corseSenzaDettagli: ['c1', 'c2'] }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: 'no' } })
+    p.salute.leggiCorsaApple.mockImplementationOnce(async () => { throw new Error('x') })
+    expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(2)
+    expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1', 'u1')
+    expect(p.salute.leggiCorsaApple).toHaveBeenCalledTimes(2)
   })
 })
