@@ -57,11 +57,18 @@ describe('inizioCollegamentoApple', () => {
   it('vince la prima riga ricevuta', () => {
     expect(inizioCollegamentoApple('2026-11-20T10:00:00Z', '2026-12-01T00:00:00Z', ADESSO)).toBe('2026-11-20T10:00:00Z')
   })
-  it('senza prima riga, l\'attivazione se è nelle ultime 24 ore', () => {
+  it('senza prima riga, l\'attivazione se è negli ultimi giorni', () => {
     expect(inizioCollegamentoApple(null, '2026-12-03T08:00:00Z', ADESSO)).toBe('2026-12-03T08:00:00Z')
   })
-  it('non più indietro di 24 ore', () => {
-    expect(inizioCollegamentoApple(null, '2026-11-25T08:00:00Z', ADESSO)).toBe('2026-12-02T09:00:00.000Z')
+  it('collega lunedì, si allena mercoledì, apre l\'app venerdì: la seduta di mercoledì conta', () => {
+    const attivazione = '2026-11-30T09:00:00Z' // lunedì
+    const venerdi = '2026-12-04T09:00:00Z'
+    const inizio = inizioCollegamentoApple(null, attivazione, venerdi)
+    expect(inizio).toBe(attivazione)
+    expect(Date.parse('2026-12-02T07:00:00Z')).toBeGreaterThanOrEqual(Date.parse(inizio)) // mercoledì
+  })
+  it('non più indietro di GIORNI_MASSIMI giorni', () => {
+    expect(inizioCollegamentoApple(null, '2026-11-20T08:00:00Z', ADESSO)).toBe('2026-11-26T09:00:00.000Z')
   })
   it('senza attivazione, adesso', () => {
     expect(inizioCollegamentoApple(null, null, ADESSO)).toBe(ADESSO)

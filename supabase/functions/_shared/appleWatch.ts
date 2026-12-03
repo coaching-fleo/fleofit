@@ -4,6 +4,8 @@
 // (Task successivi) e le prova Vitest. Le regole di completamento restano
 // quelle di `abbinaGarmin.ts`, senza copie.
 
+import { GIORNI_MASSIMI } from './abbinaGarmin.ts'
+
 /** Due allenamenti dello stesso atleta che cominciano a meno di così sono la stessa seduta. */
 export const MINUTI_DOPPIONE = 5
 /** Quanti allenamenti al massimo in un solo invio. */
@@ -61,7 +63,8 @@ export function stessaSeduta(inizioA: string, inizioB: string): boolean {
 /**
  * Da quando gli allenamenti di Apple contano: la prima riga già ricevuta (resta
  * anche dopo una reinstallazione); se non ce n'è, l'attivazione, ma mai più
- * indietro di 24 ore e mai nel futuro; senza attivazione, adesso.
+ * indietro di `GIORNI_MASSIMI` giorni (gli stessi oltre cui un allenamento non completa
+ * più nulla) e mai nel futuro; senza attivazione, adesso.
  */
 export function inizioCollegamentoApple(
   primaRicevuta: string | null, attivatoAt: string | null, adesso: string,
@@ -71,7 +74,7 @@ export function inizioCollegamentoApple(
   const att = attivatoAt ? Date.parse(attivatoAt) : NaN
   if (!Number.isFinite(att)) return adesso
   if (att >= ora) return adesso
-  const limite = ora - GIORNO_MS
+  const limite = ora - GIORNI_MASSIMI * GIORNO_MS
   return att < limite ? new Date(limite).toISOString() : (attivatoAt as string)
 }
 
