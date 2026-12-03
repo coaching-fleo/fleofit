@@ -4,7 +4,7 @@ import { X, ChevronRight } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { VETRO } from '../lib/stiliCard'
 import RigheGarmin from './RigheGarmin'
-import { nomeTipoAttivita, fonteGarmin } from '../lib/attivitaGarmin'
+import { nomeTipoAttivita, fonteVisibile, fonteAttivita } from '../lib/attivitaGarmin'
 import { separaCodice } from '../lib/codiceWorkout'
 import { dataBreve } from '../lib/spostaAllenamento'
 
@@ -42,7 +42,7 @@ export default function FoglioAttivitaGarmin({ attivita, candidati = [], onAbbin
   return createPortal(
     <div className="fixed inset-0 z-[100] flex flex-col justify-end">
       <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/85 ${classeVelo}`} style={stileVelo} />
-      <div role="dialog" aria-modal="true" aria-label={`Garmin · ${titolo}`}
+      <div role="dialog" aria-modal="true" aria-label={`${fonteAttivita(attivita) === 'apple' ? 'Apple Watch' : 'Garmin'} · ${titolo}`}
         className={`relative w-full max-w-2xl mx-auto bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-4
                     pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] flex flex-col
                     shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}
@@ -56,7 +56,7 @@ export default function FoglioAttivitaGarmin({ attivita, candidati = [], onAbbin
           <div className="flex-1 min-w-0">
             <h2 className="text-[17px] font-extrabold tracking-[-.015em] text-white truncate">{titolo}</h2>
             <p className="text-[12px] text-gray-500 truncate">
-              {fonteGarmin(attivita)}{giorno ? ` · ${giorno}` : ''}
+              {fonteVisibile(attivita)}{giorno ? ` · ${giorno}` : ''}
             </p>
           </div>
           <button type="button" aria-label="Chiudi" onClick={chiudi}

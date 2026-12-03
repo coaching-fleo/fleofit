@@ -1,5 +1,9 @@
 // «Da Garmin»: come si leggono e si correggono, dall'app, le attività
 // dell'orologio salvate in `garmin_attivita` (docs/memoria/garmin.md).
+// Dal 03/12/2026 anche quelle dell'Apple Watch, in `apple_attivita`: stesse
+// colonne, chiave `apple_id`, tipi nel vocabolario di Garmin. Il nome del file
+// resta quello di prima. Una riga Apple con `dati.doppioneDi` è la stessa seduta
+// di una Garmin (vince Garmin): non si mostra MAI, da nessuna parte.
 // Logica pura più le due scritture permesse dalla policy «abbinamento»:
 // l'app può cambiare SOLO `athlete_workout_id` e `abbinamento`.
 
@@ -59,6 +63,27 @@ export function fonteGarmin(attivita) {
   return /^garmin\b/i.test(d) ? d : `Garmin ${d}`
 }
 
+/** Da quale tabella viene la riga: `apple_attivita` ha `apple_id`. */
+export const fonteAttivita = (attivita) => (attivita?.apple_id ? 'apple' : 'garmin')
+
+/** La chiave della riga, nella sua tabella. */
+export const idAttivita = (attivita) => (fonteAttivita(attivita) === 'apple' ? attivita.apple_id : attivita?.garmin_id)
+
+// Tabella e chiave per le scritture: le policy delle due sono uguali.
+const TABELLE = {
+  garmin: { tabella: 'garmin_attivita', chiave: 'garmin_id' },
+  apple: { tabella: 'apple_attivita', chiave: 'apple_id' },
+}
+const tabellaDi = (attivita) => TABELLE[fonteAttivita(attivita)]
+
+/**
+ * La fonte da mostrare: «Apple Watch», oppure «Garmin [modello]» come lo
+ * chiedono le linee guida di marchio Garmin (`fonteGarmin`) — che valgono SOLO
+ * per le righe di Garmin.
+ */
+export const fonteVisibile = (attivita) =>
+  (fonteAttivita(attivita) === 'apple' ? 'Apple Watch' : fonteGarmin(attivita))
+
 /**
  * La corsa è stata fatta sul tapis roulant: l'atleta ha avviato l'allenamento
  * con il profilo Tapis roulant dell'orologio (spec 2026-11-26-tapis-roulant).
@@ -115,9 +140,10 @@ export function righeDaGarmin(attivita) {
  * da fare.
  */
 export async function annullaAbbinamento(supabase, attivita) {
-  const { error } = await supabase.from('garmin_attivita')
+  const { tabella, chiave } = tabellaDi(attivita)
+  const { error } = await supabase.from(tabella)
     .update({ athlete_workout_id: null, abbinamento: 'atleta' })
-    .eq('garmin_id', attivita.garmin_id)
+    .eq(chiave, idAttivita(attivita))
   // `fallito`: quale scrittura non è andata ('attivita' o 'workout'), così la
   // pagina dice il vero quando l'attività è staccata ma il workout no.
   if (error) return { error, tornaDaFare: false, fallito: 'attivita' }
@@ -139,11 +165,12 @@ export async function annullaAbbinamento(supabase, attivita) {
  * abbinamento fatto nel frattempo. Se non si aggiorna nessuna riga: errore.
  */
 export async function abbinaA(supabase, attivita, athleteWorkoutId) {
-  const { data, error } = await supabase.from('garmin_attivita')
+  const { tabella, chiave } = tabellaDi(attivita)
+  const { data, error } = await supabase.from(tabella)
     .update({ athlete_workout_id: athleteWorkoutId, abbinamento: 'atleta' })
-    .eq('garmin_id', attivita.garmin_id)
+    .eq(chiave, idAttivita(attivita))
     .is('athlete_workout_id', null)
-    .select('garmin_id')
+    .select(chiave)
   if (error) return { error }
   if (!data || data.length === 0) return { error: { message: 'attività già abbinata' } }
   // Solo lo stato, come «Segna come completato»: RPE e note restano all'atleta.
@@ -169,16 +196,24 @@ export async function abbinaA(supabase, attivita, athleteWorkoutId) {
 // uno nuovo, va aggiunto qui.
 const CAMPI_RIEPILOGO = ['fc_media', 'fc_max', 'velocita_media_ms', 'dislivello_m', 'calorie', 'cadenza_media', 'dispositivo']
 
+const COLONNE_PERIODO = ['giorno', 'tipo', 'durata_s', 'distanza_m', 'athlete_workout_id', 'abbinamento',
+  ...CAMPI_RIEPILOGO.map(c => `${c}:dati->${c}`)]
+
 const SELEZIONE_PERIODO = [
-  'garmin_id', 'giorno', 'tipo', 'durata_s', 'distanza_m', 'athlete_workout_id', 'abbinamento',
-  ...CAMPI_RIEPILOGO.map(c => `${c}:dati->${c}`),
+  'garmin_id', ...COLONNE_PERIODO,
   // Solo la versione dei dettagli: dice se c'è «Vedi la corsa» (haDettagliCorsa).
   'dettagli_v:dati->dettagli->versione',
+].join(', ')
+
+// Apple: niente dettagli delle corse (fase 2), più il segno del doppione.
+const SELEZIONE_PERIODO_APPLE = [
+  'apple_id', ...COLONNE_PERIODO, 'doppione:dati->doppioneDi',
 ].join(', ')
 
 // La riga torna nella forma di sempre: `dati` con i soli campi presenti.
 function rigaDelPeriodo(r) {
   const riga = { ...r, dati: {}, dettagli_v: r.dettagli_v ?? null }
+  delete riga.doppione
   for (const c of CAMPI_RIEPILOGO) {
     delete riga[c]
     if (r[c] != null) riga.dati[c] = r[c]
@@ -195,16 +230,55 @@ function rigaDelPeriodo(r) {
  */
 export async function leggiAttivitaPeriodo(supabase, athleteId, da, a) {
   if (!supabase || !athleteId) return []
-  try {
-    const { data, error } = await supabase.from('garmin_attivita')
-      .select(SELEZIONE_PERIODO)
-      .eq('athlete_id', athleteId)
-      .gte('giorno', da)
-      .lte('giorno', a)
-    return error ? [] : (data || []).map(rigaDelPeriodo)
-  } catch {
-    return []
+  // Le due tabelle insieme, ognuna con il suo errore: la tabella Apple può non
+  // esserci ancora (42P01/PGRST205), e allora restano le Garmin.
+  const leggi = async (tabella, selezione) => {
+    try {
+      const { data, error } = await supabase.from(tabella)
+        .select(selezione)
+        .eq('athlete_id', athleteId)
+        .gte('giorno', da)
+        .lte('giorno', a)
+      return error ? [] : (data || [])
+    } catch {
+      return []
+    }
   }
+  const [garmin, apple] = await Promise.all([
+    leggi('garmin_attivita', SELEZIONE_PERIODO),
+    leggi('apple_attivita', SELEZIONE_PERIODO_APPLE),
+  ])
+  return [...garmin, ...apple.filter(r => !r.doppione)].map(rigaDelPeriodo)
+}
+
+const COLONNE_ASSEGNAZIONE = 'tipo, durata_s, distanza_m, dati, athlete_workout_id, abbinamento, ricevuto_at'
+
+/**
+ * L'attività di UNA assegnazione, per la card della scheda: dalle due tabelle,
+ * la ricevuta più di recente se ce n'è una per parte. I doppioni Apple non
+ * contano. Un errore (rete, tabella che non c'è) vale «nessuna» per quella
+ * tabella: la card semplicemente non c'è.
+ * ⚠️ Non `maybeSingle`: due attività sulla stessa assegnazione la farebbero
+ * fallire, e la card sparirebbe.
+ */
+export async function leggiAttivitaAssegnazione(supabase, awId) {
+  if (!supabase || !awId) return null
+  const leggi = async (tabella, chiave) => {
+    try {
+      const { data, error } = await supabase.from(tabella)
+        .select(`${chiave}, ${COLONNE_ASSEGNAZIONE}`)
+        .eq('athlete_workout_id', awId).order('ricevuto_at', { ascending: false }).limit(5)
+      return error ? [] : (data || []).filter(r => !r?.dati?.doppioneDi)
+    } catch {
+      return []
+    }
+  }
+  const [garmin, apple] = await Promise.all([
+    leggi('garmin_attivita', 'garmin_id'),
+    leggi('apple_attivita', 'apple_id'),
+  ])
+  const quando = (r) => Date.parse(r?.ricevuto_at) || 0
+  return [garmin[0], apple[0]].filter(Boolean).sort((x, y) => quando(y) - quando(x))[0] ?? null
 }
 
 /**
@@ -235,7 +309,7 @@ export function vociLibere(attivita, giorno) {
     .filter(a => a && !a.athlete_workout_id && String(a.giorno || '').slice(0, 10) === giorno)
     .map(a => {
       const durata = durataGarmin(a.durata_s)
-      return { id: a.garmin_id, testo: `${fonteGarmin(a)} · ${nomeTipoAttivita(a.tipo)}${durata ? ` ${durata}` : ''}`, attivita: a }
+      return { id: idAttivita(a), testo: `${fonteVisibile(a)} · ${nomeTipoAttivita(a.tipo)}${durata ? ` ${durata}` : ''}`, attivita: a }
     })
 }
 

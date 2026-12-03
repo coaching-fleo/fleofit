@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { VETRO } from '../lib/stiliCard'
-import { nomeTipoAttivita, fonteGarmin } from '../lib/attivitaGarmin'
+import { nomeTipoAttivita, fonteVisibile } from '../lib/attivitaGarmin'
 import { dettagliCorsa, numeriCorsa, confrontoGiri, tracciaForma } from '../lib/corsaGarmin'
 import { dataBreve } from '../lib/spostaAllenamento'
 import FormaPercorso from './corsa/FormaPercorso'
@@ -70,7 +70,7 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
             <h2 className="text-[17px] font-extrabold tracking-[-.015em] text-white truncate">{titolo}</h2>
             {/* La fonte attaccata ai dati: linee guida di marchio Garmin. */}
             <p className="text-[12px] text-gray-500 truncate">
-              <span>{fonteGarmin(attivita)}</span>{giorno && <span> · {giorno}</span>}
+              <span>{fonteVisibile(attivita)}</span>{giorno && <span> · {giorno}</span>}
             </p>
           </div>
           <button type="button" aria-label="Chiudi" onClick={chiudi}

@@ -28,7 +28,7 @@ import { useBottomSheet } from '../useBottomSheet'
 import { menoMovimento } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
 import { numeriCorsa, dettagliCorsa, serieDisegnabile, parzialiInBreve } from '../lib/corsaGarmin'
-import { fonteGarmin } from '../lib/attivitaGarmin'
+import { fonteVisibile } from '../lib/attivitaGarmin'
 import FormaPercorso from './corsa/FormaPercorso'
 import GraficoCorsa from './corsa/GraficoCorsa'
 import TabellaParziali from './corsa/TabellaParziali'
@@ -494,7 +494,7 @@ function SchedaCorsa({ dati, colore }) {
   const conGrafico = serieDisegnabile(d?.serie, MOSTRA_RECAP)
   // La fonte sta attaccata ai dati: sotto i numeri, o sotto il grafico se i
   // numeri mancano; senza nessuno dei due non c'è niente da attribuire.
-  const fonte = <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
+  const fonte = <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteVisibile(dati.attivita)}</p>
   return (
     <div className="cascata flex flex-col gap-5">
       <Testata occhiello="La tua corsa" titolo="Com'è andata, dall'orologio" colore={colore} />
@@ -550,7 +550,7 @@ function SchedaKm({ dati, colore }) {
           </p>
         )}
       </div>
-      <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteGarmin(dati.attivita)}</p>
+      <p className="text-[13px] text-gray-400 -mt-3">Misurata da {fonteVisibile(dati.attivita)}</p>
     </div>
   )
 }

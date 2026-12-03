@@ -84,7 +84,7 @@ const CardDaGarmin = lazy(() => import('../components/CardDaGarmin'))
 const FoglioCorsaGarmin = lazy(() => import('../components/FoglioCorsaGarmin'))
 import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
 import { useFunzione } from '../useFunzione'
-import { annullaAbbinamento, minutiVeri, fonteGarmin } from '../lib/attivitaGarmin'
+import { annullaAbbinamento, minutiVeri, fonteVisibile, fonteAttivita, leggiAttivitaAssegnazione } from '../lib/attivitaGarmin'
 import { RigaAvviso, AvvisoEsteso, PrevisioneNonDisponibile } from '../components/PrevisioneUI'
 import { sottotitoloBlocco, specificheEsercizio } from '../lib/rigaBlocco'
 import { recapStoria } from '../lib/recapStoria'
@@ -674,21 +674,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     setLoading(false)
   }
 
-  // Una lettura che fallisce (tabella assente, niente permesso) vale nessuna
-  // attività: la card semplicemente non c'è.
-  const leggiAttivitaGarmin = useCallback(async (awId) => {
-    if (!awId) return null
-    try {
-      const { data, error } = await supabase.from('garmin_attivita')
-        .select('garmin_id, tipo, durata_s, distanza_m, dati, athlete_workout_id, abbinamento')
-        // ⚠️ Non `maybeSingle`: due attività sulla stessa assegnazione la
-        // farebbero fallire, e la card sparirebbe. Si mostra la più recente.
-        .eq('athlete_workout_id', awId).order('ricevuto_at', { ascending: false }).limit(1)
-      return error ? null : (data?.[0] ?? null)
-    } catch {
-      return null
-    }
-  }, [])
+  // Garmin o Apple Watch (`leggiAttivitaAssegnazione`): una lettura che fallisce
+  // (tabella assente, niente permesso) vale nessuna attività, e la card non c'è.
+  const leggiAttivitaGarmin = useCallback((awId) => leggiAttivitaAssegnazione(supabase, awId), [])
 
   useEffect(() => {
     let vivo = true
@@ -705,11 +693,12 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     const attivita = attivitaGarmin
     if (!attivita) return
     const daGarmin = attivita.abbinamento === 'auto'
+    const di = fonteAttivita(attivita) === 'apple' ? 'dell’Apple Watch' : 'di Garmin'
     setConfirmInfo({
       title: 'Non era questo allenamento?',
       message: daGarmin
-        ? 'L’attività di Garmin si stacca da questo allenamento, che torna da fare.'
-        : 'L’attività di Garmin si stacca da questo allenamento.',
+        ? `L’attività ${di} si stacca da questo allenamento, che torna da fare.`
+        : `L’attività ${di} si stacca da questo allenamento.`,
       confirmLabel: 'Stacca',
       onConfirm: async () => {
         setAnnullaGarminInCorso(true)
@@ -728,7 +717,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           title: 'Errore',
           message: fallito === 'workout'
             ? 'L’attività è staccata, ma l’allenamento non è tornato da fare: riprova dal tasto dello stato'
-            : 'Impossibile staccare l’attività di Garmin',
+            : `Impossibile staccare l’attività ${di}`,
           type: 'error',
         })
       },
@@ -805,7 +794,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
       workouts: { id: workout?.id, title: workout?.title, sections: workout?.sections },
       // La durata vera dell'orologio, se c'è (src/lib/attivitaGarmin.js).
       minutiGarmin: minutiVeri(attivitaGarmin),
-      fonteGarmin: attivitaGarmin ? fonteGarmin(attivitaGarmin) : null,
+      fonteGarmin: attivitaGarmin ? fonteVisibile(attivitaGarmin) : null,
       // Le schede «La tua corsa» e «Km per km» (src/lib/recapAllenamento.js):
       // solo con l'interruttore `corsa_garmin` acceso e i dettagli leggibili.
       corsaGarmin: conDettagliCorsa ? { attivita: attivitaGarmin } : null,
@@ -2260,9 +2249,10 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
       {/* DA GARMIN: ogni categoria, anche Hyrox e Gym si completano dall'orologio */}
       {athleteWorkoutId && attivitaGarmin && (
         <Suspense fallback={null}>
-          {/* Un allenamento libero nato da Garmin (`daGarmin`, garmin-webhook) È l'attività:
-              «Non era questo» lo lascerebbe vuoto e da fare. Si cancella come ogni libero. */}
-          <CardDaGarmin attivita={attivitaGarmin} onNonEraQuesto={s.daGarmin === true ? undefined : chiediAnnullaGarmin} inCorso={annullaGarminInCorso}
+          {/* Un allenamento libero nato dall'orologio (`daGarmin`, garmin-webhook; `daApple`,
+              apple-attivita) È l'attività: «Non era questo» lo lascerebbe vuoto e da fare.
+              Si cancella come ogni libero. */}
+          <CardDaGarmin attivita={attivitaGarmin} onNonEraQuesto={s.daGarmin === true || s.daApple === true ? undefined : chiediAnnullaGarmin} inCorso={annullaGarminInCorso}
             onVediCorsa={conDettagliCorsa ? () => setCorsaAperta(true) : undefined} />
           {/* Un Suspense suo: mentre il foglio arriva, la card non deve sparire. */}
           {corsaAperta && conDettagliCorsa && (

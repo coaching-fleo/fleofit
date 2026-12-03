@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 import { CardSmaltire } from '../components/CruscottoCoachUI'
 import { cosaGuardare } from '../lib/cosaGuardare'
 import { segnaliRecupero, serieRecupero, segnaliTeam } from '../lib/recuperoGarmin'
-import { righeDaGarmin, vociLibere, leggiAttivitaPeriodo, leggiDettagliCorsa } from '../lib/attivitaGarmin'
+import { righeDaGarmin, vociLibere, leggiAttivitaPeriodo, leggiDettagliCorsa, fonteVisibile, leggiAttivitaAssegnazione } from '../lib/attivitaGarmin'
 import { clientDemo, azzeraDemo } from '../supabaseDemo'
 import { FUNZIONE_CORSA, dettagliCorsa, confrontoGiri, haDettagliCorsa } from '../lib/corsaGarmin'
 import { costruisciRecap } from '../lib/recapAllenamento'
@@ -131,5 +131,41 @@ describe('il calendario della demo legge le corse come il database', () => {
     expect(haDettagliCorsa(riga)).toBe(true)
     const dettagli = await leggiDettagliCorsa(db, ga.garmin_id)
     expect(dettagli).toEqual(ga.dati.dettagli)
+  })
+})
+
+// «Apple Watch» (03/12/2026): una corsa INVENTATA di Sara in `apple_attivita`,
+// abbinata, e il doppione della corsa Garmin di ieri, che non si vede mai.
+describe("le attività Apple Watch della demo", () => {
+  const db = semi()
+  const abbinata = db.apple_attivita.find(a => a.athlete_workout_id)
+  const doppione = db.apple_attivita.find(a => a.dati.doppioneDi)
+
+  it('una è abbinata da sola a una corsa completata di Sara, senza Garmin', () => {
+    expect(abbinata.abbinamento).toBe('auto')
+    const aw = db.athlete_workouts.find(x => x.id === abbinata.athlete_workout_id)
+    expect(aw).toMatchObject({ athlete_id: 'at-sara', status: 'completed' })
+    expect(db.garmin_attivita.some(g => g.athlete_workout_id === aw.id)).toBe(false)
+    expect(fonteVisibile(abbinata)).toBe('Apple Watch')
+  })
+
+  it('il doppione della corsa Garmin di ieri non compare nel mese', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    azzeraDemo()
+    const mese = await leggiAttivitaPeriodo(clientDemo(), 'at-sara', '2000-01-01', '2100-01-01')
+    expect(mese.some(r => r.apple_id === doppione.apple_id)).toBe(false)
+    const riga = mese.find(r => r.apple_id === abbinata.apple_id)
+    // Gli id delle assegnazioni cambiano a ogni azzeramento: basta che sia abbinata.
+    expect(riga.athlete_workout_id).toBeTruthy()
+    expect(riga.dati.fc_media).toBe(143)
+    expect(vociLibere(mese, doppione.giorno).some(v => v.id === doppione.apple_id)).toBe(false)
+  })
+
+  it('la scheda della corsa legge la riga Apple', async () => {
+    azzeraDemo()
+    const demo = clientDemo()
+    const { data } = await demo.from('apple_attivita').select('*').eq('apple_id', abbinata.apple_id)
+    const r = await leggiAttivitaAssegnazione(demo, data[0].athlete_workout_id)
+    expect(r?.apple_id).toBe(abbinata.apple_id)
   })
 })

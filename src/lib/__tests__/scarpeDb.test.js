@@ -62,7 +62,7 @@ describe('tabelleAssenti', () => {
 })
 
 describe('leggiScarpeAtleta', () => {
-  it('fa esattamente 4 letture e somma iniziali + usi, con l\'orologio che vince', async () => {
+  it('fa esattamente 5 letture e somma iniziali + usi, con l\'orologio che vince', async () => {
     ctrl.tabelle = {
       scarpe_atleta: [{ id: 's1', km_iniziali: 100, soglia_km: 700, catalogo_id: 'c1', marca: 'Nike', modello: 'Pegasus 41' }],
       scarpe_uso: [
@@ -77,7 +77,7 @@ describe('leggiScarpeAtleta', () => {
     }
     const r = await leggiScarpeAtleta('at1')
     expect(finto.chiamate.filter(c => c.metodo === 'select').map(c => c.tabella))
-      .toEqual(['scarpe_atleta', 'scarpe_uso', 'athlete_workouts', 'garmin_attivita'])
+      .toEqual(['scarpe_atleta', 'scarpe_uso', 'athlete_workouts', 'garmin_attivita', 'apple_attivita'])
     expect(r.disponibile).toBe(true)
     const s = r.scarpe[0]
     expect(s.km).toBe(115)
@@ -106,6 +106,37 @@ describe('leggiScarpeAtleta', () => {
     const s = r.scarpe[0]
     expect(s.usi.map(u => u.athlete_workout_id)).toEqual(['a1'])
     expect(s.km).toBe(105)
+  })
+  it('Apple Watch: i km dalla Apple se Garmin non c\'è, mai sommati, mai da un doppione', async () => {
+    ctrl.tabelle = {
+      scarpe_atleta: [{ id: 's1', km_iniziali: 100, soglia_km: 700 }],
+      scarpe_uso: [
+        { athlete_workout_id: 'a1', scarpa_id: 's1' },
+        { athlete_workout_id: 'a2', scarpa_id: 's1' },
+        { athlete_workout_id: 'a3', scarpa_id: 's1' },
+      ],
+      athlete_workouts: ['a1', 'a2', 'a3'].map(id => ({ id, status: 'completed', completed_date: '2026-12-01', workouts: { title: 'Corsa', sections: corsa } })),
+      garmin_attivita: [{ athlete_workout_id: 'a1', distanza_m: 10000 }],
+      apple_attivita: [
+        { athlete_workout_id: 'a1', distanza_m: 9000, doppione: null },
+        { athlete_workout_id: 'a2', distanza_m: 8000, doppione: null },
+        { athlete_workout_id: 'a3', distanza_m: 20000, doppione: 'g9' },
+      ],
+    }
+    const s = (await leggiScarpeAtleta('at1')).scarpe[0]
+    const km = Object.fromEntries(s.usi.map(u => [u.athlete_workout_id, [u.km, u.fonte]]))
+    expect(km).toEqual({ a1: [10, 'orologio'], a2: [8, 'orologio'], a3: [5, 'stima'] })
+    expect(s.km).toBe(123)
+  })
+  it('Apple Watch: un errore sulla tabella Apple non rompe le scarpe', async () => {
+    ctrl.tabelle = {
+      scarpe_atleta: [{ id: 's1', km_iniziali: 100, soglia_km: 700 }],
+      scarpe_uso: [{ athlete_workout_id: 'a1', scarpa_id: 's1' }],
+      athlete_workouts: [{ id: 'a1', status: 'completed', completed_date: '2026-12-01', workouts: { title: 'Corsa', sections: corsa } }],
+      garmin_attivita: [{ athlete_workout_id: 'a1', distanza_m: 10000 }],
+    }
+    ctrl.guasti = ['apple_attivita']
+    expect((await leggiScarpeAtleta('at1')).scarpe[0].km).toBe(110)
   })
   it('con tabelle assenti torna non disponibile senza lanciare', async () => {
     ctrl.guasti = ['scarpe_atleta']

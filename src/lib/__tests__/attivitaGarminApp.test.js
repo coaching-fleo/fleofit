@@ -3,6 +3,7 @@ import {
   righeDaGarmin, nomeTipoAttivita, TIPI_ATTIVITA, durataGarmin, minutiVeri,
   annullaAbbinamento, abbinaA, vociLibere, candidatiAbbina, dispositivoGarmin, fonteGarmin, leggiAttivitaPeriodo,
   suTapisRoulant, leggiDettagliCorsa,
+  fonteAttivita, idAttivita, fonteVisibile, leggiAttivitaAssegnazione,
 } from '../attivitaGarmin'
 import { fintoSupabase } from '../../test/fintoSupabase'
 
@@ -274,5 +275,99 @@ describe('leggiDettagliCorsa', () => {
     expect(await leggiDettagliCorsa(fintoSupabase({}, { erroreSu: ['garmin_attivita'] }).supabase, 'g1')).toBeNull()
     expect(await leggiDettagliCorsa(fintoSupabase({ garmin_attivita: [] }).supabase, 'g1')).toBeNull()
     expect(await leggiDettagliCorsa(null, 'g1')).toBeNull()
+  })
+})
+
+// ── Apple Watch (03/12/2026): le stesse funzioni leggono e correggono anche
+// `apple_attivita`. Le righe «doppione» (la stessa seduta di Garmin) non si
+// vedono MAI; un errore sulla tabella Apple vale «nessuna», Garmin resta.
+describe('Apple Watch', () => {
+  const apple = { apple_id: 'a1', giorno: '2026-12-01', tipo: 'RUNNING', durata_s: 2520, athlete_workout_id: null, dati: {} }
+
+  it('fonteAttivita, idAttivita e fonteVisibile', () => {
+    expect(fonteAttivita(apple)).toBe('apple')
+    expect(fonteAttivita({ garmin_id: 'g1' })).toBe('garmin')
+    expect(idAttivita(apple)).toBe('a1')
+    expect(idAttivita({ garmin_id: 'g1' })).toBe('g1')
+    expect(fonteVisibile(apple)).toBe('Apple Watch')
+    expect(fonteVisibile({ garmin_id: 'g1', dati: { dispositivo: 'Forerunner 265' } })).toBe('Garmin Forerunner 265')
+  })
+
+  it('leggiAttivitaPeriodo unisce le due tabelle e toglie i doppioni', async () => {
+    const f = fintoSupabase({
+      garmin_attivita: [{ garmin_id: 'g1', giorno: '2026-12-01' }],
+      apple_attivita: [
+        { apple_id: 'a1', giorno: '2026-12-01', fc_media: 140, doppione: null },
+        { apple_id: 'a2', giorno: '2026-12-01', doppione: 'g1' },
+      ],
+    })
+    const righe = await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-12-01', '2026-12-31')
+    expect(righe).toEqual([
+      { garmin_id: 'g1', giorno: '2026-12-01', dati: {}, dettagli_v: null },
+      { apple_id: 'a1', giorno: '2026-12-01', dati: { fc_media: 140 }, dettagli_v: null },
+    ])
+    const colonne = f.chiamateA('apple_attivita', 'select')[0].args[0].split(',').map(c => c.trim())
+    expect(colonne).toContain('apple_id')
+    expect(colonne).toContain('doppione:dati->doppioneDi')
+    expect(colonne).not.toContain('dati')
+    expect(f.chiamateA('apple_attivita', 'eq')[0].args).toEqual(['athlete_id', 'at1'])
+    expect(f.chiamateA('apple_attivita', 'gte')[0].args).toEqual(['giorno', '2026-12-01'])
+    expect(f.chiamateA('apple_attivita', 'lte')[0].args).toEqual(['giorno', '2026-12-31'])
+  })
+
+  it('la tabella Apple che non c\'è (PGRST205): restano le Garmin', async () => {
+    const f = fintoSupabase({ garmin_attivita: [{ garmin_id: 'g1' }] }, { erroreSu: ['apple_attivita'], codiceErrore: 'PGRST205' })
+    expect(await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-12-01', '2026-12-31'))
+      .toEqual([{ garmin_id: 'g1', dati: {}, dettagli_v: null }])
+  })
+
+  it('abbinaA e annullaAbbinamento scrivono su apple_attivita, per apple_id', async () => {
+    const f = fintoSupabase({ apple_attivita: [{ apple_id: 'x' }] })
+    expect(await abbinaA(f.supabase, { apple_id: 'x' }, 'aw1')).toEqual({ error: null })
+    expect(f.chiamateA('apple_attivita', 'update')[0].args[0]).toEqual({ athlete_workout_id: 'aw1', abbinamento: 'atleta' })
+    expect(f.chiamateA('apple_attivita', 'eq')[0].args).toEqual(['apple_id', 'x'])
+    expect(f.chiamateA('garmin_attivita')).toHaveLength(0)
+
+    const g = fintoSupabase()
+    const r = await annullaAbbinamento(g.supabase, { apple_id: 'x', athlete_workout_id: 'aw1', abbinamento: 'auto' })
+    expect(r).toEqual({ error: null, tornaDaFare: true, fallito: null })
+    expect(g.chiamateA('apple_attivita', 'eq')[0].args).toEqual(['apple_id', 'x'])
+    expect(g.chiamateA('garmin_attivita')).toHaveLength(0)
+  })
+
+  it('vociLibere di una Apple: «Apple Watch · Corsa 42′», con id apple_id', () => {
+    expect(vociLibere([apple], '2026-12-01')).toEqual([{ id: 'a1', testo: 'Apple Watch · Corsa 42′', attivita: apple }])
+  })
+
+  describe('leggiAttivitaAssegnazione', () => {
+    it('una sola delle due: quella', async () => {
+      const f = fintoSupabase({ apple_attivita: [{ apple_id: 'a1', ricevuto_at: '2026-12-01T10:00:00Z', dati: {} }] })
+      expect((await leggiAttivitaAssegnazione(f.supabase, 'aw1')).apple_id).toBe('a1')
+      expect(f.chiamateA('apple_attivita', 'eq')[0].args).toEqual(['athlete_workout_id', 'aw1'])
+      expect(f.chiamateA('garmin_attivita', 'eq')[0].args).toEqual(['athlete_workout_id', 'aw1'])
+    })
+    it('tutte e due: la ricevuta più di recente', async () => {
+      const f = fintoSupabase({
+        garmin_attivita: [{ garmin_id: 'g1', ricevuto_at: '2026-12-01T09:00:00Z', dati: {} }],
+        apple_attivita: [{ apple_id: 'a1', ricevuto_at: '2026-12-01T10:00:00Z', dati: {} }],
+      })
+      expect((await leggiAttivitaAssegnazione(f.supabase, 'aw1')).apple_id).toBe('a1')
+      const g = fintoSupabase({
+        garmin_attivita: [{ garmin_id: 'g1', ricevuto_at: '2026-12-01T11:00:00Z', dati: {} }],
+        apple_attivita: [{ apple_id: 'a1', ricevuto_at: '2026-12-01T10:00:00Z', dati: {} }],
+      })
+      expect((await leggiAttivitaAssegnazione(g.supabase, 'aw1')).garmin_id).toBe('g1')
+    })
+    it('un doppione Apple non conta mai', async () => {
+      const f = fintoSupabase({
+        apple_attivita: [{ apple_id: 'a1', ricevuto_at: '2026-12-01T10:00:00Z', dati: { doppioneDi: 'g1' } }],
+      })
+      expect(await leggiAttivitaAssegnazione(f.supabase, 'aw1')).toBeNull()
+    })
+    it('errore sulla tabella Apple: resta la Garmin; niente awId: null', async () => {
+      const f = fintoSupabase({ garmin_attivita: [{ garmin_id: 'g1', dati: {} }] }, { erroreSu: ['apple_attivita'], codiceErrore: 'PGRST205' })
+      expect((await leggiAttivitaAssegnazione(f.supabase, 'aw1')).garmin_id).toBe('g1')
+      expect(await leggiAttivitaAssegnazione(f.supabase, null)).toBeNull()
+    })
   })
 })

@@ -20,4 +20,10 @@ describe('CardDaGarmin', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vedi la corsa' }))
     expect(apri).toHaveBeenCalledTimes(1)
   })
+
+  it('una riga Apple Watch si intitola «Da Apple Watch», senza Garmin', () => {
+    render(<CardDaGarmin attivita={{ apple_id: 'a1', tipo: 'RUNNING', durata_s: 2520, distanza_m: 8000, dati: { fc_media: 150 } }} />)
+    expect(screen.getByText('Da Apple Watch')).toBeTruthy()
+    expect(screen.queryByText(/Garmin/)).toBeNull()
+  })
 })

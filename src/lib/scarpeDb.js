@@ -29,6 +29,7 @@ const SCARPE = 'scarpe_atleta'
 const USI = 'scarpe_uso'
 const ALLENAMENTI = 'athlete_workouts'
 const ATTIVITA = 'garmin_attivita'
+const ATTIVITA_APPLE = 'apple_attivita'
 
 /** La tabella non c'è (migrazione non applicata): non è un errore da mostrare. */
 export const tabelleAssenti = (error) =>
@@ -121,8 +122,8 @@ export async function eliminaModelloCatalogo(id) {
 // ── Scarpe dell'atleta ──────────────────────────────────────────────────────
 
 /**
- * Le scarpe di un atleta con i km e gli allenamenti fatti. Esattamente quattro
- * letture (scarpe, usi, allenamenti, attività dell'orologio). Con le tabelle
+ * Le scarpe di un atleta con i km e gli allenamenti fatti. Esattamente cinque
+ * letture (scarpe, usi, allenamenti, attività di Garmin e dell'Apple Watch). Con le tabelle
  * assenti torna `{ disponibile: false, scarpe: [] }`; ogni altro errore lancia.
  */
 export async function leggiScarpeAtleta(athleteId) {
@@ -156,6 +157,15 @@ export async function leggiScarpeAtleta(athleteId) {
     if (erroreAtt) {
       if (!tabelleAssenti(erroreAtt)) throw erroreAtt
     } else attivita = att || []
+    // Apple Watch (03/12/2026): conta solo dove Garmin non c'è (mai sommate), e
+    // mai un doppione della seduta di Garmin. Un errore qualsiasi vale «nessuna»:
+    // la tabella può non esserci ancora, e le scarpe non si rompono per lei.
+    const { data: attApple, error: erroreApple } = await supabase
+      .from(ATTIVITA_APPLE).select('athlete_workout_id, distanza_m, doppione:dati->doppioneDi').in('athlete_workout_id', idAw)
+    if (!erroreApple) {
+      const conGarmin = new Set(attivita.map(a => a.athlete_workout_id))
+      attivita = [...attivita, ...(attApple || []).filter(a => !a.doppione && !conGarmin.has(a.athlete_workout_id))]
+    }
   }
   // Solo gli allenamenti COMPLETATI: un uso rimasto su uno tornato «da fare»
   // (annulla offline, il coach che lo riapre, una togliScarpa fallita) non

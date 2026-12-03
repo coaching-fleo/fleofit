@@ -38,7 +38,7 @@ import demoCorsa from './demoCorsa.json'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 29   // 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 30   // 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -681,6 +681,32 @@ const garmin_attivita = (aws) => {
   ]
 }
 
+// «Apple Watch» (03/12/2026): due attività INVENTATE per Sara in `apple_attivita`.
+// Una abbinata da sola alla sua corsa completata più recente prima di ieri (card
+// «Da Apple Watch» nella scheda, km sulla scarpa); l'altra è il DOPPIONE della
+// corsa Garmin di ieri (`doppioneDi`, partita 2 minuti dopo): non deve comparire
+// da nessuna parte, ed è qui per provarlo. Nessun dato vero.
+const corsaAppleDi = (aws) => aws
+  .filter(a => a.athlete_id === 'at-sara' && a.status === 'completed' && ['w-corsa', 'w-corsa2'].includes(a.workout_id)
+    && a.completed_date < giorno(-1))
+  .sort((x, y) => y.completed_date.localeCompare(x.completed_date))[0]
+
+const apple_attivita = (aws) => {
+  const corsa = corsaAppleDi(aws)
+  const base = { athlete_id: 'at-sara', ricevuto_at: new Date().toISOString() }
+  const righe = [
+    { ...base, apple_id: 'b6f3c2a0-0d1e-4c55-9a77-1f0e2d3c4b5a', giorno: giorno(-1), inizio: `${giorno(-1)}T07:12:00Z`,
+      tipo: 'RUNNING', durata_s: demoCorsa.ripetute.durata_s, distanza_m: demoCorsa.ripetute.distanza_m,
+      dati: { calorie: 580, fc_media: 151, dispositivo: 'Apple Watch', doppioneDi: 'demo-1' },
+      athlete_workout_id: null, abbinamento: null },
+  ]
+  if (corsa) righe.push({ ...base, apple_id: '5d1a9e3b-7c42-4f08-8b6e-2a9c0e4d7f13', giorno: corsa.completed_date,
+    inizio: `${corsa.completed_date}T18:05:00Z`, tipo: 'RUNNING', durata_s: 4140, distanza_m: 12050,
+    dati: { calorie: 720, fc_media: 143, fc_max: 162, tipoApple: 37, indoor: false, dispositivo: 'Apple Watch' },
+    athlete_workout_id: corsa.id, abbinamento: 'auto' })
+  return righe
+}
+
 // La corsa di ieri mandata all'orologio (Fase 3): la riga «Sull'orologio» della
 // scheda e il programma dei dettagli. La firma è quella del workout «Ripetute
 // 6×800» com'è andato a Garmin (calcolata dal generatore di demoCorsa.json).
@@ -730,6 +756,7 @@ export function semi() {
     personal_records: personal_records.map(p => ({ ...p })),
     come_stai: come_stai(),
     garmin_attivita: garmin_attivita(aws),
+    apple_attivita: apple_attivita(aws),
     garmin_giornate: garmin_giornate(),
     garmin_invii: garmin_invii(aws),
     messaggi_coach: messaggi_coach(),
