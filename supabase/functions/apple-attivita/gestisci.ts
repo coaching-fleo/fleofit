@@ -7,16 +7,24 @@
 import { GIORNI_MASSIMI } from "../_shared/abbinaGarmin.ts"
 import { FONTE_APPLE, decidi, segnaDoppioneApple } from "../_shared/completaAttivita.ts"
 import { MASSIMO_LOTTO, inizioCollegamentoApple, leggiRiepilogoApple } from "../_shared/appleWatch.ts"
+import { corseSenzaDettagli } from "./corsa.ts"
 
 const GIORNO_MS = 24 * 60 * 60 * 1000
 
-/** Corpo non valido: index.ts lo traduce in 400. */
-export class LottoNonValido extends Error {}
+import { LottoNonValido } from "./errori.ts"
+export { LottoNonValido }
 
-export type EsitoLotto = { salvate: number; completate: number; create: number; scartate: number }
+export type EsitoLotto = {
+  salvate: number; completate: number; create: number; scartate: number
+  /** Corse dell'Watch ancora senza dettagli: l'app le legge e le manda (tappa 2). */
+  corseSenzaDettagli: string[]
+}
 
-type Dipendenze = { decidi: typeof decidi; segnaDoppioneApple: typeof segnaDoppioneApple }
-const REALI: Dipendenze = { decidi, segnaDoppioneApple }
+type Dipendenze = {
+  decidi: typeof decidi; segnaDoppioneApple: typeof segnaDoppioneApple
+  corseSenzaDettagli?: typeof corseSenzaDettagli
+}
+const REALI: Dipendenze = { decidi, segnaDoppioneApple, corseSenzaDettagli }
 
 // deno-lint-ignore no-explicit-any
 type Admin = any
@@ -73,6 +81,13 @@ export async function gestisciLotto(
       console.warn(`apple-attivita: riga ${riga.apple_id} non decisa: ${(e as Error).message}`)
     }
   }
-  console.log(`apple-attivita: ${athleteId} salvate=${salvate} completate=${completate} create=${create} scartate=${scartate}`)
-  return { salvate, completate, create, scartate }
+  // 4. Le corse ancora senza dettagli: un errore qui non tocca il lotto.
+  let senzaDettagli: string[] = []
+  try {
+    senzaDettagli = await (dip.corseSenzaDettagli ?? corseSenzaDettagli)(admin, athleteId, adesso)
+  } catch (e) {
+    console.warn(`apple-attivita: corse senza dettagli non lette: ${(e as Error).message}`)
+  }
+  console.log(`apple-attivita: ${athleteId} salvate=${salvate} completate=${completate} create=${create} scartate=${scartate} corseSenzaDettagli=${senzaDettagli.length}`)
+  return { salvate, completate, create, scartate, corseSenzaDettagli: senzaDettagli }
 }

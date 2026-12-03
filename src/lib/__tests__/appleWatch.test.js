@@ -91,8 +91,17 @@ describe('leggiRiepilogoApple', () => {
     expect(r).toEqual({
       apple_id: UUID.toLowerCase(), inizio: '2026-12-03T07:00:00.000Z', giorno: '2026-12-03', tipo: 'RUNNING',
       durata_s: 2700, distanza_m: 8000,
-      dati: { calorie: 600, fc_media: 152, fc_max: 178, tipoApple: 'running', indoor: false, app: 'Allenamento', dispositivo: 'Apple Watch' },
+      dati: { calorie: 600, fc_media: 152, fc_max: 178, tipoApple: 'running', indoor: false, app: 'Allenamento', dispositivo: 'Apple Watch', velocita_media_ms: 2.963 },
     })
+  })
+  it('velocita_media_ms solo per le corse con distanza', () => {
+    expect(leggiRiepilogoApple(valido({ tipoApple: 'walking' }), ADESSO).dati.velocita_media_ms).toBeUndefined()
+    expect(leggiRiepilogoApple(valido({ distanza_m: null }), ADESSO).dati.velocita_media_ms).toBeUndefined()
+  })
+  it('dislivello_m fuori scala si scarta', () => {
+    expect(leggiRiepilogoApple(valido({ dislivello_m: 85 }), ADESSO).dati.dislivello_m).toBe(85)
+    expect(leggiRiepilogoApple(valido({ dislivello_m: 20000 }), ADESSO).dati.dislivello_m).toBeUndefined()
+    expect(leggiRiepilogoApple(valido({ dislivello_m: -3 }), ADESSO).dati.dislivello_m).toBeUndefined()
   })
   it('scarta ciò che non va', () => {
     expect(leggiRiepilogoApple(valido({ daWatch: false }), ADESSO)).toBeNull()
@@ -115,7 +124,7 @@ describe('leggiRiepilogoApple', () => {
   })
   it('nessun altro campo finisce in dati', () => {
     const r = leggiRiepilogoApple(valido({ intruso: 'x', email: 'a@b.it' }), ADESSO)
-    expect(Object.keys(r.dati).sort()).toEqual(['app', 'calorie', 'dispositivo', 'fc_max', 'fc_media', 'indoor', 'tipoApple'])
+    expect(Object.keys(r.dati).sort()).toEqual(['app', 'calorie', 'dispositivo', 'fc_max', 'fc_media', 'indoor', 'tipoApple', 'velocita_media_ms'])
     expect(JSON.stringify(r)).not.toContain('intruso')
   })
 })

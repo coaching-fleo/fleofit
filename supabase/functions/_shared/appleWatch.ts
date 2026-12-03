@@ -5,6 +5,7 @@
 // quelle di `abbinaGarmin.ts`, senza copie.
 
 import { GIORNI_MASSIMI } from './abbinaGarmin.ts'
+import { CORSA_GARMIN } from './dettagliGarmin.ts'
 
 /** Due allenamenti dello stesso atleta che cominciano a meno di così sono la stessa seduta. */
 export const MINUTI_DOPPIONE = 5
@@ -87,6 +88,7 @@ export type RiepilogoApple = {
   distanza_m: number | null
   dati: {
     calorie?: number; fc_media?: number; fc_max?: number
+    velocita_media_ms?: number; dislivello_m?: number
     tipoApple: string; indoor: boolean; app?: string; dispositivo?: string
   }
 }
@@ -135,14 +137,20 @@ export function leggiRiepilogoApple(x: unknown, adesso: string = new Date().toIS
   const fcMax = numero(o.fc_max, 300); if (fcMax !== undefined) dati.fc_max = fcMax
   const app = testo(o.app); if (app) dati.app = app
   const dispositivo = testo(o.dispositivo); if (dispositivo) dati.dispositivo = dispositivo
+  const dislivello = numero(o.dislivello_m, 10_000); if (dislivello !== undefined) dati.dislivello_m = dislivello
+  const tipo = tipoDaApple(tipoApple, indoor)
+  const distanza = numero(o.distanza_m, 1_000_000) ?? null
+  // Tappa 2: la velocità media di una corsa, sul tempo totale. Quando arrivano
+  // i dettagli la sostituisce quella in movimento (`riassuntoCorsa`).
+  if (CORSA_GARMIN.has(tipo) && distanza) dati.velocita_media_ms = Math.round((distanza / durata) * 1000) / 1000
 
   return {
     apple_id: o.uuid.toLowerCase(),
     inizio: inizioIso,
     giorno: giornoRoma(inizioIso),
-    tipo: tipoDaApple(tipoApple, indoor),
+    tipo,
     durata_s: durata,
-    distanza_m: numero(o.distanza_m, 1_000_000) ?? null,
+    distanza_m: distanza,
     dati,
   }
 }

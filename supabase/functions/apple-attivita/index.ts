@@ -1,7 +1,8 @@
 // apple-attivita — riceve dall'app iOS gli allenamenti registrati da un Apple
 // Watch (letti da HealthKit in sola lettura), li salva e completa/crea
 // l'allenamento. POST { allenamenti: unknown[], attivatoAt: string | null }
-// con il JWT dell'atleta → 200 { salvate, completate, create, scartate }.
+// con il JWT dell'atleta → 200 { salvate, completate, create, scartate, corseSenzaDettagli }.
+// Tappa 2: POST { corsa: {...} } → i dettagli di UNA corsa (corsa.ts) → 200 { corsa }.
 //
 // `verify_jwt = true` (supabase/config.toml): il gateway controlla il JWT, e qui
 // l'identità si verifica comunque a mano con `auth.getUser`. Si usa la service role per scrivere, ma l'atleta è sempre
@@ -11,6 +12,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
 import { MASSIMO_LOTTO } from "../_shared/appleWatch.ts"
 import { LottoNonValido, gestisciLotto } from "./gestisci.ts"
+import { gestisciCorsa } from "./corsa.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,10 +36,11 @@ serve(async (req) => {
 
   // Corpo troppo grande: si rifiuta prima di leggerlo.
   if (Number(req.headers.get('content-length') ?? 0) > MASSIMO_BYTE) return risposta(413, { error: 'corpo troppo grande' })
-  let corpo: { allenamenti?: unknown; attivatoAt?: unknown }
+  let corpo: { allenamenti?: unknown; attivatoAt?: unknown; corsa?: unknown }
   try { corpo = await req.json() } catch { return risposta(400, { error: 'corpo non valido' }) }
   // Forma del corpo controllata prima di toccare il database.
-  if (!corpo || !Array.isArray(corpo.allenamenti) || corpo.allenamenti.length > MASSIMO_LOTTO) {
+  const conCorsa = !!corpo && typeof corpo.corsa === 'object' && corpo.corsa !== null && corpo.allenamenti === undefined
+  if (!corpo || (!conCorsa && (!Array.isArray(corpo.allenamenti) || corpo.allenamenti.length > MASSIMO_LOTTO))) {
     return risposta(400, { error: 'allenamenti non valido' })
   }
 
@@ -48,6 +51,7 @@ serve(async (req) => {
   if (!atleta || atleta.deleted_at != null) return risposta(403, { error: 'non è un atleta' })
 
   try {
+    if (conCorsa) return risposta(200, { corsa: await gestisciCorsa(admin, auth.user.id, corpo.corsa) })
     const esito = await gestisciLotto(admin, auth.user.id, corpo, new Date().toISOString(), atleta)
     return risposta(200, esito)
   } catch (e) {

@@ -151,3 +151,19 @@ describe('gestisciLotto', () => {
     await expect(gestisciLotto(admin, 'a1', { allenamenti: new Array(MASSIMO_LOTTO + 1).fill(0) }, ADESSO, atleta)).rejects.toThrow()
   })
 })
+
+describe('gestisciLotto · corse senza dettagli', () => {
+  it('risponde con corseSenzaDettagli anche con allenamenti vuoti', async () => {
+    const { admin } = finto()
+    const dip = { decidi: vi.fn(), segnaDoppioneApple: vi.fn(), corseSenzaDettagli: vi.fn(async () => ['x1', 'x2']) }
+    const r = await gestisciLotto(admin, 'a1', { allenamenti: [], attivatoAt: null }, ADESSO, atleta, dip)
+    expect(r.corseSenzaDettagli).toEqual(['x1', 'x2'])
+    expect(dip.corseSenzaDettagli).toHaveBeenCalledWith(admin, 'a1', ADESSO)
+  })
+  it('se la lettura fallisce la lista è vuota e il lotto va bene', async () => {
+    const { admin } = finto()
+    const dip = { decidi: vi.fn(), segnaDoppioneApple: vi.fn(), corseSenzaDettagli: vi.fn(async () => { throw new Error('boom') }) }
+    const r = await gestisciLotto(admin, 'a1', { allenamenti: [], attivatoAt: null }, ADESSO, atleta, dip)
+    expect(r.corseSenzaDettagli).toEqual([])
+  })
+})
