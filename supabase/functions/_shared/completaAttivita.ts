@@ -8,6 +8,8 @@
 // 🔒 Nei log solo id e conteggi: mai tipo, durate o numeri.
 
 import { scegliAbbinamento, diventaLibero, titoloLibero, minutiMinimi, type Candidato } from "./abbinaGarmin.ts"
+import { MINUTI_DOPPIONE, stessaSeduta } from "./appleWatch.ts"
+import { unisciDati } from "./unisciDati.ts"
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -219,4 +221,112 @@ async function creaLibero(
       .eq(fonte.chiave, id).eq('athlete_id', athleteId);
     throw e;
   }
+}
+
+// ── Doppioni nei due versi (spec §5.4) ─────────────────────────────────────
+// Due orologi che registrano la STESSA seduta (inizi a meno di MINUTI_DOPPIONE
+// minuti, stesso atleta) danno un allenamento solo, e vince Garmin. Il criterio
+// è l'orario, mai il giorno né «ha un Garmin collegato»: il Garmin la mattina e
+// l'Apple Watch la sera contano tutti e due. Il segno sta in
+// `apple_attivita.dati.doppioneDi` (nessuna colonna nuova); `abbinamento =
+// 'atleta'` fa sì che `decidi` non tocchi più quella riga.
+
+type RigaSeduta = {
+  id: string; inizio: string; athlete_workout_id: string | null;
+  abbinamento: string | null; dati: Record<string, unknown> | null;
+};
+
+/**
+ * Le righe di `fonte` dello stesso atleta nella stessa seduta di `inizio`,
+ * senza quelle già doppione, dalla più vicina. Tabella assente → null.
+ */
+async function righeStessaSeduta(
+  admin: Admin, fonte: Fonte, athleteId: string, inizio: string,
+): Promise<RigaSeduta[] | null> {
+  const t = Date.parse(inizio);
+  if (!Number.isFinite(t)) return [];
+  const margine = MINUTI_DOPPIONE * 60_000;
+  const { data, error } = await admin.from(fonte.tabella)
+    .select(`${fonte.chiave}, inizio, athlete_workout_id, abbinamento, dati`)
+    .eq('athlete_id', athleteId)
+    .gte('inizio', new Date(t - margine).toISOString())
+    .lte('inizio', new Date(t + margine).toISOString());
+  if (error) {
+    if (tabellaAssente(error)) return null;
+    throw new Error(`stessa seduta non letta (${fonte.tabella}): ${error.message}`);
+  }
+  // deno-lint-ignore no-explicit-any
+  return ((data ?? []) as any[])
+    // Per sicurezza: il filtro della query è a estremi inclusi, stessaSeduta no.
+    .filter((r) => typeof r.inizio === 'string' && stessaSeduta(r.inizio, inizio))
+    .filter((r) => !(r.dati && typeof r.dati === 'object' && 'doppioneDi' in r.dati))
+    .map((r) => ({
+      id: r[fonte.chiave], inizio: r.inizio, athlete_workout_id: r.athlete_workout_id ?? null,
+      abbinamento: r.abbinamento ?? null, dati: r.dati ?? null,
+    }))
+    .sort((a, b) => Math.abs(Date.parse(a.inizio) - t) - Math.abs(Date.parse(b.inizio) - t));
+}
+
+/** Segna la riga Apple come doppione della Garmin: si stacca da ogni workout e `decidi` non la tocca più. */
+async function segnaApple(
+  admin: Admin, athleteId: string, appleId: string, dati: Record<string, unknown> | null,
+  garminId: string, stacca: boolean,
+): Promise<void> {
+  const valori: Record<string, unknown> = {
+    ...(stacca ? { athlete_workout_id: null } : {}),
+    abbinamento: 'atleta',
+    dati: unisciDati(dati, { doppioneDi: garminId }),
+  };
+  const { error } = await admin.from(FONTE_APPLE.tabella).update(valori)
+    .eq(FONTE_APPLE.chiave, appleId).eq('athlete_id', athleteId);
+  if (error) throw new Error(`doppione non segnato: ${error.message}`);
+  console.log(`${FONTE_APPLE.tabella}: attività ${appleId} doppione di ${garminId}`);
+}
+
+/**
+ * Apple arriva DOPO Garmin: se lo stesso atleta ha in `garmin_attivita` la
+ * stessa seduta, la riga Apple (già salvata) prende `dati.doppioneDi` e
+ * `abbinamento = 'atleta'` e non completa né crea niente. Vero se l'ha segnata.
+ */
+export async function segnaDoppioneApple(
+  admin: Admin, athleteId: string, appleId: string, inizio: string,
+): Promise<boolean> {
+  const garmin = await righeStessaSeduta(admin, FONTE_GARMIN, athleteId, inizio);
+  if (!garmin?.length) return false;
+  const { data: apple, error } = await admin.from(FONTE_APPLE.tabella)
+    .select('dati').eq(FONTE_APPLE.chiave, appleId).eq('athlete_id', athleteId).maybeSingle();
+  if (error) throw new Error(`riga Apple non letta: ${error.message}`);
+  await segnaApple(admin, athleteId, appleId, apple?.dati ?? null, garmin[0].id, false);
+  return true;
+}
+
+/**
+ * Garmin arriva DOPO Apple (il webhook spesso tarda): la usa `gestisci` di
+ * Garmin dopo il salvataggio e prima di `decidi`.
+ * - 'adottata': la Apple aveva già deciso (completato, creato il libero o
+ *   rifiutato): la Garmin ne prende il posto, `athlete_workout_id` e
+ *   `abbinamento` compresi, e la Apple si stacca. Niente secondo libero e
+ *   niente notifiche: atleta e coach le hanno già avute.
+ * - 'segnata': la Apple diventa doppione, ma la Garmin decide da sé (`decidi`).
+ * - 'nessuna': nessuna Apple nella stessa seduta (o la tabella non c'è ancora).
+ */
+export async function adottaDaApple(
+  admin: Admin, athleteId: string, garminId: string, inizio: string,
+): Promise<'adottata' | 'segnata' | 'nessuna'> {
+  const apple = await righeStessaSeduta(admin, FONTE_APPLE, athleteId, inizio);
+  if (!apple?.length) return 'nessuna';
+  const a = apple[0];
+  let adottata = false;
+  if (a.abbinamento != null) {
+    // Solo se la Garmin è ancora libera: una scelta già fatta su di lei resta.
+    const { data: prese, error } = await admin.from(FONTE_GARMIN.tabella)
+      .update({ athlete_workout_id: a.athlete_workout_id, abbinamento: a.abbinamento })
+      .eq(FONTE_GARMIN.chiave, garminId).eq('athlete_id', athleteId)
+      .is('athlete_workout_id', null).is('abbinamento', null)
+      .select(FONTE_GARMIN.chiave);
+    if (error) throw new Error(`Garmin non abbinata al posto della Apple: ${error.message}`);
+    adottata = !!prese?.length;
+  }
+  await segnaApple(admin, athleteId, a.id, a.dati, garminId, true);
+  return adottata ? 'adottata' : 'segnata';
 }

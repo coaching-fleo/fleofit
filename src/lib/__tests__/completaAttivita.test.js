@@ -159,3 +159,217 @@ describe('decidi con Garmin', () => {
     expect(await decidi(admin, FONTE_GARMIN, coll, atleta, 'g1', inizio)).toBe('salvata')
   })
 })
+
+// ── Doppioni nei due versi (spec §5.4) ─────────────────────────────────────
+// Due orologi che registrano la stessa seduta (inizi a meno di 5 minuti) non
+// devono dare due allenamenti: vince Garmin. Ma solo per l'orario: un Garmin
+// la mattina e un Apple Watch la sera danno tutti e due.
+
+const { segnaDoppioneApple, adottaDaApple } = await import(/* @vite-ignore */ PERCORSO)
+const PERCORSO_WEBHOOK = '../../../supabase/functions/garmin-webhook/attivita.ts'
+
+/**
+ * Finto admin a liste: `tabelle[t]` sono le righe di quella tabella. Le
+ * select con gte/lte filtrano su `inizio` e `athlete_id`; maybeSingle torna
+ * la prima riga che passa gli eq. `errori[t]` fa fallire ogni lettura di t.
+ */
+function fintoListe({ tabelle = {}, errori = {} }) {
+  const query = []
+  const admin = {
+    from(tabella) {
+      const q = { tabella, op: 'select', filtri: [], valori: null, colonne: null }
+      query.push(q)
+      const passa = (r) => q.filtri.every(([op, k, v]) => {
+        if (op === 'eq') return r[k] === v
+        if (op === 'gte') return Date.parse(r[k]) >= Date.parse(v)
+        if (op === 'lte') return Date.parse(r[k]) <= Date.parse(v)
+        if (op === 'is') return (r[k] ?? null) === v
+        return true
+      })
+      const risposta = (singola) => {
+        if (errori[tabella] && q.op === 'select') return { data: null, error: errori[tabella] }
+        const righe = (tabelle[tabella] ?? []).filter(passa)
+        if (q.op === 'select') return { data: singola ? (righe[0] ?? null) : righe, error: null }
+        if (q.op === 'update') return { data: righe.map(() => ({ id: 'x' })), error: null }
+        if (q.op === 'insert') return { data: { id: `${tabella}-nuovo` }, error: null }
+        return { data: null, error: null }
+      }
+      const b = {
+        select: (c) => { if (q.op === 'select') q.colonne = c; return b },
+        eq: (k, v) => { q.filtri.push(['eq', k, v]); return b },
+        neq: (k, v) => { q.filtri.push(['neq', k, v]); return b },
+        is: (k, v) => { q.filtri.push(['is', k, v]); return b },
+        in: (k, v) => { q.filtri.push(['in', k, v]); return b },
+        gte: (k, v) => { q.filtri.push(['gte', k, v]); return b },
+        lte: (k, v) => { q.filtri.push(['lte', k, v]); return b },
+        order: () => b,
+        update: (v) => { q.op = 'update'; q.valori = v; return b },
+        upsert: (v) => { q.op = 'upsert'; q.valori = v; return b },
+        insert: (v) => { q.op = 'insert'; q.valori = v; return b },
+        delete: () => { q.op = 'delete'; return b },
+        single: async () => risposta(true),
+        maybeSingle: async () => risposta(true),
+        then: (ok, ko) => Promise.resolve(risposta(false)).then(ok, ko),
+      }
+      return b
+    },
+  }
+  return { admin, query }
+}
+
+const ore = (hh, mm) => `${GIORNO}T${hh}:${mm}:00.000Z`
+const rigaGarmin = (id, inizio, extra = {}) => ({
+  garmin_id: id, athlete_id: 'a1', inizio, athlete_workout_id: null, abbinamento: null, dati: {}, ...extra,
+})
+const rigaApple = (id, inizio, extra = {}) => ({
+  apple_id: id, athlete_id: 'a1', inizio, athlete_workout_id: null, abbinamento: null, dati: { fc: 1 }, ...extra,
+})
+const scritture = (query, tabella) => query.filter((q) => q.tabella === tabella && q.op !== 'select')
+
+describe('segnaDoppioneApple: Apple arriva dopo Garmin', () => {
+  it('Garmin alle 07:00, Apple alle 07:02: la Apple prende doppioneDi e abbinamento «atleta», nessun workout toccato', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: { garmin_attivita: [rigaGarmin('g1', ore('07', '00'))], apple_attivita: [rigaApple('ap1', ore('07', '02'))] },
+    })
+    expect(await segnaDoppioneApple(admin, 'a1', 'ap1', ore('07', '02'))).toBe(true)
+    const [up] = scritture(query, 'apple_attivita')
+    expect(up.op).toBe('update')
+    expect(up.valori).toEqual({ abbinamento: 'atleta', dati: { fc: 1, doppioneDi: 'g1' } })
+    expect(up.filtri).toContainEqual(['eq', 'apple_id', 'ap1'])
+    expect(up.filtri).toContainEqual(['eq', 'athlete_id', 'a1'])
+    expect(query.some((q) => q.tabella === 'athlete_workouts' || q.tabella === 'workouts')).toBe(false)
+    expect(scritture(query, 'garmin_attivita')).toEqual([])
+    expect(corpi).toEqual([])
+  })
+
+  it('Garmin alle 07:00, Apple alle 19:00: nessun doppione, la Apple non si tocca', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: { garmin_attivita: [rigaGarmin('g1', ore('07', '00'))], apple_attivita: [rigaApple('ap1', ore('19', '00'))] },
+    })
+    expect(await segnaDoppioneApple(admin, 'a1', 'ap1', ore('19', '00'))).toBe(false)
+    expect(scritture(query, 'apple_attivita')).toEqual([])
+  })
+
+  it('una Garmin di un altro atleta alla stessa ora non conta', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: { garmin_attivita: [rigaGarmin('g9', ore('07', '00'), { athlete_id: 'a2' })], apple_attivita: [rigaApple('ap1', ore('07', '01'))] },
+    })
+    expect(await segnaDoppioneApple(admin, 'a1', 'ap1', ore('07', '01'))).toBe(false)
+    expect(scritture(query, 'apple_attivita')).toEqual([])
+  })
+
+  it('a 5 minuti esatti non è la stessa seduta', async () => {
+    const { admin } = fintoListe({
+      tabelle: { garmin_attivita: [rigaGarmin('g1', ore('07', '00'))], apple_attivita: [rigaApple('ap1', ore('07', '05'))] },
+    })
+    expect(await segnaDoppioneApple(admin, 'a1', 'ap1', ore('07', '05'))).toBe(false)
+  })
+})
+
+describe('adottaDaApple: Garmin arriva dopo Apple', () => {
+  it('Apple già abbinata: la Garmin ne prende il posto, la Apple si stacca con doppioneDi, nessuna notifica', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: {
+        garmin_attivita: [rigaGarmin('g1', ore('07', '00'))],
+        apple_attivita: [rigaApple('ap1', ore('07', '01'), { athlete_workout_id: 'aw1', abbinamento: 'auto' })],
+      },
+    })
+    expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('adottata')
+    const [g] = scritture(query, 'garmin_attivita')
+    expect(g.valori).toEqual({ athlete_workout_id: 'aw1', abbinamento: 'auto' })
+    expect(g.filtri).toEqual(expect.arrayContaining([
+      ['eq', 'garmin_id', 'g1'], ['eq', 'athlete_id', 'a1'], ['is', 'athlete_workout_id', null], ['is', 'abbinamento', null],
+    ]))
+    const [ap] = scritture(query, 'apple_attivita')
+    expect(ap.valori).toEqual({ athlete_workout_id: null, abbinamento: 'atleta', dati: { fc: 1, doppioneDi: 'g1' } })
+    expect(ap.filtri).toContainEqual(['eq', 'apple_id', 'ap1'])
+    expect(query.some((q) => q.tabella === 'athlete_workouts' || q.tabella === 'workouts')).toBe(false)
+    expect(corpi).toEqual([])
+  })
+
+  it('Apple abbinata ma la Garmin non è più libera: la Apple si segna lo stesso, «segnata»', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: {
+        garmin_attivita: [rigaGarmin('g1', ore('07', '00'), { abbinamento: 'atleta' })],
+        apple_attivita: [rigaApple('ap1', ore('07', '01'), { athlete_workout_id: 'aw1', abbinamento: 'auto' })],
+      },
+    })
+    expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('segnata')
+    const [ap] = scritture(query, 'apple_attivita')
+    expect(ap.valori.dati.doppioneDi).toBe('g1')
+  })
+
+  it('Apple libera: «segnata», solo la Apple prende doppioneDi', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: { garmin_attivita: [rigaGarmin('g1', ore('07', '00'))], apple_attivita: [rigaApple('ap1', ore('06', '57'))] },
+    })
+    expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('segnata')
+    expect(scritture(query, 'garmin_attivita')).toEqual([])
+    const [ap] = scritture(query, 'apple_attivita')
+    expect(ap.valori).toEqual({ athlete_workout_id: null, abbinamento: 'atleta', dati: { fc: 1, doppioneDi: 'g1' } })
+  })
+
+  it('Apple alle 19:00 e Garmin alle 07:00: «nessuna», la Apple non si tocca', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: { garmin_attivita: [rigaGarmin('g1', ore('07', '00'))], apple_attivita: [rigaApple('ap1', ore('19', '00'), { abbinamento: 'auto', athlete_workout_id: 'aw1' })] },
+    })
+    expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('nessuna')
+    expect(scritture(query, 'apple_attivita')).toEqual([])
+    expect(scritture(query, 'garmin_attivita')).toEqual([])
+  })
+
+  it('una Apple già doppione di un\'altra Garmin non si riprende; fra due candidate vince la più vicina', async () => {
+    const { admin, query } = fintoListe({
+      tabelle: {
+        garmin_attivita: [rigaGarmin('g2', ore('07', '00'))],
+        apple_attivita: [
+          rigaApple('ap0', ore('07', '00'), { abbinamento: 'atleta', dati: { doppioneDi: 'g1' } }),
+          rigaApple('ap1', ore('07', '04')),
+          rigaApple('ap2', ore('06', '59')),
+        ],
+      },
+    })
+    expect(await adottaDaApple(admin, 'a1', 'g2', ore('07', '00'))).toBe('segnata')
+    const scritte = scritture(query, 'apple_attivita')
+    expect(scritte).toHaveLength(1)
+    expect(scritte[0].filtri).toContainEqual(['eq', 'apple_id', 'ap2'])
+  })
+
+  it('apple_attivita che non esiste ancora: «nessuna», senza errori', async () => {
+    const { admin } = fintoListe({ errori: { apple_attivita: { code: 'PGRST205', message: 'manca' } } })
+    expect(await adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).toBe('nessuna')
+  })
+
+  it('un altro errore di lettura si lancia', async () => {
+    const { admin } = fintoListe({ errori: { apple_attivita: { code: '500', message: 'giù' } } })
+    await expect(adottaDaApple(admin, 'a1', 'g1', ore('07', '00'))).rejects.toThrow()
+  })
+})
+
+describe('gestisci di Garmin con una Apple della stessa seduta', () => {
+  const push = { garmin_id: 'g1', garminUserId: 'gu1', inizio: ore('07', '00'), giorno: GIORNO, tipo: 'RUNNING', durata_s: 1800, distanza_m: 5000, dati: {} }
+  const base = (apple) => ({
+    garmin_collegamenti: [{ garmin_user_id: 'gu1', athlete_id: 'a1', collegato_at: '2026-11-01T00:00:00Z', stato: 'attivo' }],
+    athletes: [{ id: 'a1', name: 'Sara', surname: 'Rossi', deleted_at: null }],
+    garmin_attivita: [rigaGarmin('g1', ore('07', '00'), { giorno: GIORNO, tipo: 'RUNNING', durata_s: 1800 })],
+    apple_attivita: [apple],
+    athlete_workouts: [],
+  })
+
+  it('adottata: «salvata» senza passare da decidi (nessun completamento, nessun libero, nessuna notifica)', async () => {
+    const { gestisci } = await import(/* @vite-ignore */ PERCORSO_WEBHOOK)
+    const { admin, query } = fintoListe({ tabelle: base(rigaApple('ap1', ore('07', '02'), { athlete_workout_id: 'aw1', abbinamento: 'auto' })) })
+    expect(await gestisci(admin, push)).toBe('salvata')
+    expect(query.some((q) => q.tabella === 'athlete_workouts' || q.tabella === 'workouts')).toBe(false)
+    expect(corpi).toEqual([])
+  })
+
+  it('Apple libera: segnata, e decidi di Garmin corre (crea il libero da Garmin)', async () => {
+    const { gestisci } = await import(/* @vite-ignore */ PERCORSO_WEBHOOK)
+    const { admin, query } = fintoListe({ tabelle: base(rigaApple('ap1', ore('07', '02'))) })
+    expect(await gestisci(admin, push)).toBe('creata')
+    expect(query.some((q) => q.tabella === 'athlete_workouts' && q.op === 'select')).toBe(true)
+    const [ap] = scritture(query, 'apple_attivita')
+    expect(ap.valori.dati.doppioneDi).toBe('g1')
+  })
+})

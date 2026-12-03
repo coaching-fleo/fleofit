@@ -9,7 +9,7 @@
 
 import type { AttivitaGarmin } from "../_shared/attivitaGarmin.ts"
 import { GIORNI_MASSIMI } from "../_shared/abbinaGarmin.ts"
-import { decidi, FONTE_GARMIN } from "../_shared/completaAttivita.ts"
+import { adottaDaApple, decidi, FONTE_GARMIN } from "../_shared/completaAttivita.ts"
 import { scollegaAtleta } from "../_shared/garmin.ts"
 import { unisciDati } from "../_shared/unisciDati.ts"
 
@@ -83,6 +83,9 @@ export async function gestisci(admin: Admin, a: AttivitaGarmin): Promise<'salvat
   }
 
   await salva(admin, coll.athleteId, a);
+  // La stessa seduta registrata anche dall'Apple Watch (spec §5.4): se la Apple
+  // aveva già deciso, la Garmin ne prende il posto e non si decide di nuovo.
+  if (await adottaDaApple(admin, coll.athleteId, a.garmin_id, a.inizio) === 'adottata') return 'salvata';
   return await decidi(admin, FONTE_GARMIN, coll, atleta, a.garmin_id, a.inizio);
 }
 
