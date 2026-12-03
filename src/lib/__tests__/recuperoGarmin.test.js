@@ -403,4 +403,13 @@ describe('unisciGiornate', () => {
     const [a] = segnaliTeam([{ id: 'a1', nome: 'Bea' }], apple, OGGI)
     expect(a.fonte).toBe('Apple Watch')
   })
+
+  it('lo 0 ore di Garmin (orologio non al polso) non copre il sonno vero di Apple', () => {
+    const [r] = unisciGiornate(
+      [{ athlete_id: 'a', giorno: '2026-10-28', sonno: { ore: 0, profondo_min: 0 }, giornata: { passi: 0, fc_riposo: 50 } }],
+      [{ athlete_id: 'a', giorno: '2026-10-28', sonno: { ore: 7, profondo_min: 60 }, giornata: { passi: 9000 } }],
+    )
+    expect(r.sonno).toEqual({ ore: 7, profondo_min: 60 })
+    expect(r.giornata).toEqual({ passi: 9000, fc_riposo: 50 })
+  })
 })

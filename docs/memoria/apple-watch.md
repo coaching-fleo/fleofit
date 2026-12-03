@@ -81,13 +81,21 @@
 - **Il plugin manda le serie separate, l'unione la fa il server in TS** (`corsaApple.ts`): si prova con
   Vitest, il Swift resta semplice. Coordinate e campioni passano dal server e **non si salvano**.
 - **Ogni sincronizzazione fa almeno una chiamata** (anche con `allenamenti: []`): la risposta porta
-  `corseSenzaDettagli` (le corse degli ultimi 7 giorni senza `dati.dettagli`, massimo 3), così un invio
-  di dettagli fallito si riprova da solo.
+  `corseSenzaDettagli` (le corse **arrivate** negli ultimi 2 giorni, `ricevuto_at`, senza `dati.dettagli`,
+  massimo 3), così un invio di dettagli fallito si riprova da solo, e uno che non riesce mai smette.
+- Corse senza distanza né battiti (permessi negati) o con un pacchetto vuoto: **non si scrive niente**,
+  la corsa si ripropone. Un pacchetto vuoto salvato resterebbe per sempre e romperebbe «Vedi la corsa».
+- Il plugin sfoltisce ogni serie sopra i **7000 punti** (primo e ultimo sempre): il server ne rifiuta
+  oltre 15000, e una corsa rifiutata non avrebbe mai i dettagli.
 - Apple non ha i giri: `giri: []`, «Giri» e «Programma e realtà» non compaiono.
 - **Recupero**: `unisciGiornate` è l'unico punto che mescola le fonti. Stesso giorno: vince Garmin chiave
   per chiave. 🔴 L'HRV si tiene della **sola fonte dell'ultimo giorno con un HRV**, per atleta (SDNN e
   RMSSD non si confrontano). Le righe portano `fonti`; card «Recupero» e «Da guardare» dicono «Garmin»,
   «Apple Watch» o «Garmin e Apple Watch» (`nomeFonti`). La fonte resta sempre: le linee guida Garmin la vogliono.
+- 🔴 **Lo 0 di Garmin su ore di sonno e passi è «orologio non al polso»**, non una misura: nella fusione
+  conta come assente (un sonno Garmin a 0 ore si toglie tutto), così non copre il sonno vero di Apple.
+- L'HRV entra solo se misurata da un Watch (`daWatch`), come il sonno: le altre app in Salute no.
+- La chiave delle giornate avanza solo se il server risponde `giornate > 0`.
 - Le ore di sonno contano anche `asleepUnspecified` (Watch senza fasi); zero ore = niente riga di sonno.
   Il sonno conta solo se registrato da un Watch; il giorno è quello del risveglio (risvegli fra le 18 di
   ieri e le 18 di oggi). HRV = media dei campioni SDNN dentro la finestra del sonno (senza sonno, 0–8).
@@ -127,6 +135,10 @@
   `chunkSizeWarningLimit` e ai ~616 annotati nel `CLAUDE.md`: la crescita non viene da qui.
 - **`index` misura 643,63 KB dopo le tappe 2 e 3** (+2,26 KB: la fusione delle giornate e la doppia
   lettura stanno in moduli caricati all'avvio). `WorkoutDetail` 127,25 KB.
+- Rimandati dalla revisione finale (ritocchi o casi rari): fasi del sonno scritte da più app sul Watch
+  sommate senza togliere le sovrapposizioni; una pausa manuale dentro una automatica chiusa dal primo
+  `motionResumed`; il fuso di `formatoGiorno` in Swift letto una volta sola (viaggi ad app aperta); la
+  velocità del grafico sfumata a cavallo di una pausa (i parziali sono giusti).
 - `runningSpeed` **non** si chiede a Salute: esiste solo da iOS 16 e l'app parte da iOS 15 (la build
   Xcode falliva); la velocità viene dal GPS o dalla distanza.
 - Il Swift delle tappe 2 e 3 è compilato con Xcode (simulatore generico, senza firma) il 03/12/2026, ma

@@ -32,6 +32,15 @@ const corsa = (extra = {}) => ({
 })
 
 describe('FoglioCorsaGarmin', () => {
+  it('VoiceOver legge la fonte vera: una corsa Apple non si chiama «Garmin»', () => {
+    const { garmin_id, ...resto } = corsa()
+    const apple = { ...resto, apple_id: 'a1', dati: { ...resto.dati, dispositivo: undefined } }
+    render(<FoglioCorsaGarmin attivita={apple} onChiudi={() => {}} />)
+    const foglio = screen.getByRole('dialog')
+    expect(foglio.getAttribute('aria-label')).toMatch(/^Apple Watch · /)
+    expect(garmin_id).toBe('g1')
+  })
+
   it('il foglio mostra forma, parziali e la fonte Garmin', () => {
     render(<FoglioCorsaGarmin attivita={corsa()} onChiudi={() => {}} />)
     expect(screen.getByLabelText('Forma del percorso')).toBeTruthy()

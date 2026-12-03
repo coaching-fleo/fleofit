@@ -166,10 +166,22 @@ const COLONNE_GIORNATA = ['giornata', 'sonno', 'hrv']
 const oggetto = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null)
 const haHrv = (r) => numero(r?.hrv?.media_notte) != null
 
-/** Una colonna: le chiavi di Garmin vincono se sono numeri, quelle di Apple riempiono il resto. */
+/**
+ * Una colonna: le chiavi di Garmin vincono se sono numeri, quelle di Apple riempiono il resto.
+ * 🔴 Lo 0 di Garmin su ore di sonno e passi vuol dire «orologio non al polso», non una
+ * misura: conta come assente. Un sonno Garmin a 0 ore si toglie tutto (le sue fasi a 0
+ * coprirebbero quelle vere di Apple).
+ */
 function fondiColonna(g, a) {
-  const og = oggetto(g)
+  let og = oggetto(g)
   const oa = oggetto(a)
+  if (og && oa) {
+    if ('ore' in og && !(numero(og.ore) > 0)) og = null
+    else if ('passi' in og && !(numero(og.passi) > 0)) {
+      const { passi: _tolti, ...resto } = og
+      og = resto
+    }
+  }
   if (!og && !oa) return null
   const out = { ...(oa || {}) }
   for (const [k, v] of Object.entries(og || {})) {

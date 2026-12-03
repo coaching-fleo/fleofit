@@ -177,6 +177,7 @@ describe('giornate', () => {
     const tanti = Array.from({ length: 120 }, (_, i) => ({ a: i }))
     const p = prepara({ nuovi: tanti })
     const giornate = Array.from({ length: 33 }, (_, i) => ({ giorno: `g${i}` }))
+    p.invoke.mockResolvedValue({ data: { giornate: 31 }, error: null })
     p.salute.leggiGiornateApple = vi.fn().mockResolvedValue(giornate)
     await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })
     expect(p.salute.leggiGiornateApple).toHaveBeenCalledWith('2026-11-04')
@@ -187,6 +188,7 @@ describe('giornate', () => {
   })
   it('senza allenamenti nuovi vanno nella chiamata vuota', async () => {
     const p = prepara({ nuovi: [] })
+    p.invoke.mockResolvedValueOnce({ data: { giornate: 1 }, error: null })
     p.salute.leggiGiornateApple = vi.fn().mockResolvedValue([{ giorno: '2026-12-03' }])
     await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })
     expect(p.invoke.mock.calls[0][1].body).toMatchObject({ allenamenti: [], giornate: [{ giorno: '2026-12-03' }] })
@@ -202,5 +204,13 @@ describe('giornate', () => {
     p.salute.leggiGiornateApple = vi.fn().mockRejectedValue(new Error('x'))
     expect(await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })).toBe(2)
     expect(p.invoke.mock.calls[0][1].body.giornate).toBeUndefined()
+  })
+
+  it('il server risponde bene ma non ha salvato le giornate: il giorno non avanza', async () => {
+    const p = prepara({ nuovi: [] })
+    p.invoke.mockResolvedValueOnce({ data: { giornate: 0, corseSenzaDettagli: [] }, error: null })
+    p.salute.leggiGiornateApple = vi.fn().mockResolvedValue([{ giorno: '2026-12-03' }])
+    await sincronizzaAppleWatch(p.supabase, utente, { adesso: T, storage: p.storage, salute: p.salute })
+    expect(p.storage.getItem('pushfit_apple_giornate_u1')).toBeNull()
   })
 })

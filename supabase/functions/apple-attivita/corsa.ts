@@ -15,7 +15,7 @@ import { LottoNonValido } from "./errori.ts"
 
 /** Quante corse senza dettagli si chiedono all'app per volta. */
 export const CORSE_PER_VOLTA = 3
-const GIORNI_DETTAGLI = 7
+const GIORNI_DETTAGLI = 2
 const GIORNO_MS = 86400_000
 
 // deno-lint-ignore no-explicit-any
@@ -39,7 +39,12 @@ export async function gestisciCorsa(admin: Admin, athleteId: string, corpo: unkn
   if (!riga || !riga.tipo || !CORSA_GARMIN.has(riga.tipo) || riga.dati?.doppioneDi) return 'saltata'
 
   const campioni = campioniDaApple(serie)
+  // Senza distanza né battiti (permessi negati, dati non ancora sincronizzati dal Watch)
+  // non c'è niente da mostrare: non si scrive, così la corsa si ripropone più tardi
+  // invece di restare per sempre con un pacchetto vuoto.
+  if (!campioni.some((c) => c.d !== null || c.fc !== null)) return 'saltata'
   const dettagli = compattaCorsa(campioni, [], { tapis: riga.tipo === 'TREADMILL_RUNNING' })
+  if (!dettagli.parziali.length && !dettagli.serie && !dettagli.forma) return 'saltata'
   const riassunto = riassuntoCorsa(campioni)
 
   // `dati` si rilegge adesso, come per Garmin: la fusione parte dalla copia più fresca.
@@ -53,14 +58,19 @@ export async function gestisciCorsa(admin: Admin, athleteId: string, corpo: unkn
   return 'salvata'
 }
 
-/** Le corse recenti dell'atleta ancora senza dettagli: l'app le legge e le manda. */
+/**
+ * Le corse dell'atleta ancora senza dettagli, arrivate negli ultimi giorni: l'app le
+ * legge e le manda. Conta l'ARRIVO, non la partenza: una corsa sincronizzata tardi ha
+ * i suoi tentativi, e una che non riesce mai (serie troppo lunga, cancellata da Salute)
+ * smette di essere chiesta dopo GIORNI_DETTAGLI giorni.
+ */
 export async function corseSenzaDettagli(admin: Admin, athleteId: string, adesso: string): Promise<string[]> {
   const limite = new Date(Date.parse(adesso) - GIORNI_DETTAGLI * GIORNO_MS).toISOString()
   const { data, error } = await admin.from('apple_attivita')
     .select('apple_id')
     .eq('athlete_id', athleteId)
     .in('tipo', [...CORSA_GARMIN])
-    .gte('inizio', limite)
+    .gte('ricevuto_at', limite)
     .is('dati->dettagli', null)
     .is('dati->doppioneDi', null)
     .order('inizio', { ascending: false })

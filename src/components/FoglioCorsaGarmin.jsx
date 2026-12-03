@@ -55,7 +55,7 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
   return createPortal(
     <div className="fixed inset-0 z-[100] flex flex-col justify-end">
       <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/85 ${classeVelo}`} style={stileVelo} />
-      <div role="dialog" aria-modal="true" aria-label={`Garmin · ${titolo}`}
+      <div role="dialog" aria-modal="true" aria-label={`${fonteVisibile(attivita)} · ${titolo}`}
         className={`relative w-full max-w-2xl mx-auto bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-4
                     pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[90dvh] flex flex-col
                     shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}

@@ -120,7 +120,8 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
       giornate = []
     }
     const conGiornate = (corpo) => (giornate.length ? { ...corpo, giornate } : corpo)
-    const giornateMandate = () => { if (giornate.length) scriviJson(chiaveGiornate(utente.id), giornoLocale(adesso), storage) }
+    // Il giorno avanza solo se il server dice di averle salvate: se no si rimandano.
+    const giornateMandate = (r) => { if (giornate.length && r?.giornate > 0) scriviJson(chiaveGiornate(utente.id), giornoLocale(adesso), storage) }
 
     let risposta = null
     if (!allenamenti?.length) {
@@ -131,7 +132,7 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
         body: conGiornate({ allenamenti: [], attivatoAt }),
       })
       risposta = data
-      if (!error) giornateMandate()
+      if (!error) giornateMandate(risposta)
       if (ancora) await salute.confermaAncora(ancora, utente.id)
     } else {
       // A lotti, perché dopo una lunga pausa possono essere tanti. Se un lotto
@@ -146,7 +147,7 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
         if (error) return false
         risposta = data
       }
-      giornateMandate()
+      giornateMandate(risposta)
       if (ancora) await salute.confermaAncora(ancora, utente.id)
     }
     await mandaCorse(supabase, salute, risposta?.corseSenzaDettagli)

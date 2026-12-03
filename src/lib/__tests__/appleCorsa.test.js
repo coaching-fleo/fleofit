@@ -108,14 +108,25 @@ describe('gestisciCorsa', () => {
   })
 })
 
+describe('gestisciCorsa · pacchetto vuoto', () => {
+  it('serie tutte vuote (permessi negati): non scrive niente, la corsa si riproporrà', async () => {
+    const { admin, query } = finto(corsa)
+    const vuota = { uuid: UUID, inizio: '2026-12-03T07:00:00Z', percorso: [], distanza: [], fc: [], passi: [], pause: [] }
+    expect(await gestisciCorsa(admin, 'a1', vuota)).toBe('saltata')
+    expect(query.some((q) => q.op === 'update')).toBe(false)
+  })
+})
+
 describe('corseSenzaDettagli', () => {
-  it('le corse degli ultimi 7 giorni senza dettagli né doppione, le più recenti, al massimo 3', async () => {
+  it('le corse arrivate negli ultimi 2 giorni senza dettagli né doppione, le più recenti, al massimo 3', async () => {
     const { admin, query } = finto(null, { righe: [{ apple_id: 'x1' }, { apple_id: 'x2' }] })
     expect(await corseSenzaDettagli(admin, 'a1', ADESSO)).toEqual(['x1', 'x2'])
     const q = query[0]
     expect(q.tabella).toBe('apple_attivita')
     expect(q.filtri).toContainEqual(['eq', 'athlete_id', 'a1'])
-    expect(q.filtri).toContainEqual(['gte', 'inizio', '2026-11-26T10:00:00.000Z'])
+    // Conta l'arrivo, non la partenza: una corsa arrivata tardi ha i suoi tentativi,
+    // e una che non riesce mai smette dopo due giorni.
+    expect(q.filtri).toContainEqual(['gte', 'ricevuto_at', '2026-12-01T10:00:00.000Z'])
     expect(q.filtri).toContainEqual(['is', 'dati->dettagli', null])
     expect(q.filtri).toContainEqual(['is', 'dati->doppioneDi', null])
     expect(q.filtri.find((f) => f[0] === 'in')[2]).toContain('RUNNING')

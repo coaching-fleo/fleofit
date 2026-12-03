@@ -342,13 +342,26 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         gruppo.notify(queue: coda) {
+            let s = Self.sfoltisci
             fatto([
                 "uuid": w.uuid.uuidString,
                 "inizio": Self.formatoData.string(from: w.startDate),
-                "percorso": percorso, "distanza": distanza, "fc": fc, "passi": passi,
+                "percorso": s(percorso), "distanza": s(distanza), "fc": s(fc), "passi": s(passi),
                 "pause": Self.pause(w, rel),
             ])
         }
+    }
+
+    /// Il server rifiuta una serie oltre 15000 punti (MASSIMO_PUNTI di corsaApple.ts), e una
+    /// corsa rifiutata non avrebbe mai i suoi dettagli. Sopra i 7000 si tiene un punto ogni
+    /// tanti, sempre il primo e l'ultimo: un ultramaratoneta perde risoluzione, non la corsa.
+    static let PUNTI_MASSIMI = 7000
+    private static func sfoltisci(_ a: [JSValue]) -> [JSValue] {
+        guard a.count > PUNTI_MASSIMI else { return a }
+        let passo = Int((Double(a.count) / Double(PUNTI_MASSIMI - 1)).rounded(.up))
+        var fuori = stride(from: 0, to: a.count - 1, by: passo).map { a[$0] }
+        fuori.append(a[a.count - 1])
+        return fuori
     }
 
     /// I campioni di un tipo durante l'allenamento, dello stesso orologio che l'ha registrato.
@@ -484,7 +497,8 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         if let tipo = HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN) {
             gruppo.enter()
-            campioni(tipo, da: daSera, a: fine) { r in coda.async { hrv = r as? [HKQuantitySample] ?? []; gruppo.leave() } }
+            // Solo l'HRV misurata dal Watch: un'altra app in Salute ne scrive con un metodo diverso.
+            campioni(tipo, da: daSera, a: fine) { r in coda.async { hrv = (r as? [HKQuantitySample] ?? []).filter { Self.daWatch($0.sourceRevision) }; gruppo.leave() } }
         }
 
         gruppo.notify(queue: coda) {
