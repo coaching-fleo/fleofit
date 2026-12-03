@@ -496,7 +496,8 @@ entrypoint = "./functions/garmin-training/index.ts"
 
 [functions.apple-attivita]
 enabled = true
-# false come `garmin-auth`: l'identità dell'atleta si verifica a mano con auth.getUser.
-verify_jwt = false
+# true: il gateway controlla il JWT; la funzione verifica comunque l'utente a
+# mano con auth.getUser (non toglierlo). Nessuno la chiama senza JWT.
+verify_jwt = true
 import_map = "./functions/apple-attivita/deno.json"
 entrypoint = "./functions/apple-attivita/index.ts"

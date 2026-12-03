@@ -9,6 +9,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
+import { MASSIMO_LOTTO } from "../_shared/appleWatch.ts"
 import { LottoNonValido, gestisciLotto } from "./gestisci.ts"
 
 const corsHeaders = {
@@ -16,6 +17,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
+const MASSIMO_BYTE = 1_000_000
 const risposta = (status: number, body: unknown) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
 })
@@ -30,8 +32,14 @@ serve(async (req) => {
   const { data: auth, error: authErr } = await anonimo.auth.getUser(token)
   if (authErr || !auth?.user) return risposta(401, { error: 'non autenticato' })
 
+  // Corpo troppo grande: si rifiuta prima di leggerlo.
+  if (Number(req.headers.get('content-length') ?? 0) > MASSIMO_BYTE) return risposta(413, { error: 'corpo troppo grande' })
   let corpo: { allenamenti?: unknown; attivatoAt?: unknown }
   try { corpo = await req.json() } catch { return risposta(400, { error: 'corpo non valido' }) }
+  // Forma del corpo controllata prima di toccare il database.
+  if (!corpo || !Array.isArray(corpo.allenamenti) || corpo.allenamenti.length > MASSIMO_LOTTO) {
+    return risposta(400, { error: 'allenamenti non valido' })
+  }
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   const { data: atleta, error: eAtleta } = await admin.from('athletes')
