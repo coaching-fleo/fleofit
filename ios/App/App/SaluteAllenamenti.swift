@@ -1,5 +1,6 @@
 import Foundation
 import HealthKit
+import CoreLocation
 import Capacitor
 
 // Apple Watch, tappa 1 (03/12/2026): legge da Salute gli allenamenti
@@ -25,6 +26,7 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "richiediPermesso", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "leggiNuovi", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "confermaAncora", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "leggiCorsa", returnType: CAPPluginReturnPromise),
     ]
 
     private let negozio = HKHealthStore()
@@ -38,13 +40,15 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     private static let giorniSenzaAncora: Double = 7
 
-    // I tipi letti nella tappa 1. Le tappe 2 e 3 aggiungeranno i loro:
-    // iOS ripropone la schermata solo per i tipi nuovi.
+    // I tipi letti. iOS ripropone la schermata solo per i tipi nuovi: chi ha
+    // collegato con la tappa 1 li vede al ricollegamento (consenso versione 2).
+    // Tappa 2: percorso, passi, velocità di corsa.
     private var tipiLettura: Set<HKObjectType> {
-        var tipi: Set<HKObjectType> = [HKObjectType.workoutType()]
+        var tipi: Set<HKObjectType> = [HKObjectType.workoutType(), HKSeriesType.workoutRoute()]
         let quantita: [HKQuantityTypeIdentifier] = [
             .heartRate, .activeEnergyBurned,
             .distanceWalkingRunning, .distanceCycling, .distanceSwimming,
+            .stepCount, .runningSpeed,
         ]
         for id in quantita {
             if let t = HKObjectType.quantityType(forIdentifier: id) { tipi.insert(t) }
@@ -188,6 +192,7 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
             "fc_max": valore(fcMax),
             "app": w.sourceRevision.source.name,
             "dispositivo": valore(w.device?.name),
+            "dislivello_m": valore((w.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity)?.doubleValue(for: .meter())),
             "daWatch": true,
         ]
     }
@@ -248,6 +253,163 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
         case .other: return "other"
         default: return "altro_\(t.rawValue)"
         }
+    }
+
+    // MARK: - Tappa 2: una corsa nel dettaglio
+
+    /// Le serie grezze di UNA corsa registrata dal Watch, separate come Salute le
+    /// tiene. L'unione in campioni la fa il server (`_shared/corsaApple.ts`), che
+    /// NON salva coordinate: tiene solo la forma, senza i primi e gli ultimi 200 m.
+    /// Ogni `t` è in secondi dall'inizio dell'allenamento.
+    @objc func leggiCorsa(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable(),
+              let testo = call.getString("uuid"), let id = UUID(uuidString: testo) else {
+            call.resolve(["corsa": NSNull()])
+            return
+        }
+        let query = HKSampleQuery(
+            sampleType: HKObjectType.workoutType(), predicate: HKQuery.predicateForObject(with: id),
+            limit: 1, sortDescriptors: nil
+        ) { [weak self] _, campioni, _ in
+            guard let self = self, let w = campioni?.first as? HKWorkout,
+                  w.workoutActivityType == .running, Self.daWatch(w) else {
+                call.resolve(["corsa": NSNull()])
+                return
+            }
+            self.serieCorsa(w) { corsa in call.resolve(["corsa": corsa]) }
+        }
+        negozio.execute(query)
+    }
+
+    private static func arrotonda(_ x: Double, _ decimali: Double) -> Double {
+        let f = pow(10, decimali)
+        return (x * f).rounded() / f
+    }
+
+    private func serieCorsa(_ w: HKWorkout, fatto: @escaping (JSObject) -> Void) {
+        let coda = DispatchQueue(label: "pushfit.salute.corsa")
+        let gruppo = DispatchGroup()
+        var percorso: [JSValue] = [], distanza: [JSValue] = [], fc: [JSValue] = [], passi: [JSValue] = []
+        let rel = { (d: Date) -> Double in Self.arrotonda(d.timeIntervalSince(w.startDate), 1) }
+
+        gruppo.enter()
+        campioniQuantita(w, .distanceWalkingRunning) { righe in
+            var somma = 0.0
+            let fuori: [JSValue] = righe.sorted { $0.endDate < $1.endDate }.map { c in
+                somma += c.quantity.doubleValue(for: .meter())
+                return [rel(c.endDate), Self.arrotonda(somma, 1)] as [JSValue]
+            }
+            coda.async { distanza = fuori; gruppo.leave() }
+        }
+        gruppo.enter()
+        campioniQuantita(w, .heartRate) { righe in
+            let bpm = HKUnit.count().unitDivided(by: .minute())
+            let fuori: [JSValue] = righe.map { [rel($0.startDate), $0.quantity.doubleValue(for: bpm).rounded()] as [JSValue] }
+            coda.async { fc = fuori; gruppo.leave() }
+        }
+        gruppo.enter()
+        campioniQuantita(w, .stepCount) { righe in
+            let fuori: [JSValue] = righe.compactMap { c in
+                let secondi = c.endDate.timeIntervalSince(c.startDate)
+                guard secondi >= 1 else { return nil }
+                let spm = c.quantity.doubleValue(for: .count()) / secondi * 60
+                return [rel(c.endDate), spm.rounded()] as [JSValue]
+            }
+            coda.async { passi = fuori; gruppo.leave() }
+        }
+        gruppo.enter()
+        puntiPercorso(w) { punti in
+            var ultimo = -Double.infinity
+            var fuori: [JSValue] = []
+            for p in punti.sorted(by: { $0.timestamp < $1.timestamp }) {
+                let t = rel(p.timestamp)
+                guard t >= 0, t - ultimo >= 2 else { continue } // un punto ogni 2 s basta
+                ultimo = t
+                let alt: JSValue = p.verticalAccuracy >= 0 ? Self.arrotonda(p.altitude, 1) : NSNull()
+                let v: JSValue = p.speed >= 0 ? Self.arrotonda(p.speed, 2) : NSNull()
+                fuori.append([t, Self.arrotonda(p.coordinate.latitude, 6), Self.arrotonda(p.coordinate.longitude, 6), alt, v] as [JSValue])
+            }
+            coda.async { percorso = fuori; gruppo.leave() }
+        }
+
+        gruppo.notify(queue: coda) {
+            fatto([
+                "uuid": w.uuid.uuidString,
+                "inizio": Self.formatoData.string(from: w.startDate),
+                "percorso": percorso, "distanza": distanza, "fc": fc, "passi": passi,
+                "pause": Self.pause(w, rel),
+            ])
+        }
+    }
+
+    /// I campioni di un tipo durante l'allenamento, dello stesso orologio che l'ha registrato.
+    private func campioniQuantita(_ w: HKWorkout, _ id: HKQuantityTypeIdentifier,
+                                  fatto: @escaping ([HKQuantitySample]) -> Void) {
+        guard let tipo = HKObjectType.quantityType(forIdentifier: id) else { fatto([]); return }
+        var parti = [HKQuery.predicateForSamples(withStart: w.startDate, end: w.endDate, options: [])]
+        if let d = w.device {
+            parti.append(HKQuery.predicateForObjects(from: [d]))
+        } else {
+            parti.append(HKQuery.predicateForObjects(from: w.sourceRevision.source))
+        }
+        let query = HKSampleQuery(
+            sampleType: tipo, predicate: NSCompoundPredicate(andPredicateWithSubpredicates: parti),
+            limit: HKObjectQueryNoLimit,
+            sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]
+        ) { _, campioni, _ in
+            fatto(campioni as? [HKQuantitySample] ?? [])
+        }
+        negozio.execute(query)
+    }
+
+    /// Tutti i punti GPS dell'allenamento (vuoto sul tapis roulant).
+    private func puntiPercorso(_ w: HKWorkout, fatto: @escaping ([CLLocation]) -> Void) {
+        let query = HKSampleQuery(
+            sampleType: HKSeriesType.workoutRoute(), predicate: HKQuery.predicateForObjects(from: w),
+            limit: HKObjectQueryNoLimit, sortDescriptors: nil
+        ) { [weak self] _, campioni, _ in
+            guard let self = self else { fatto([]); return }
+            let percorsi = campioni as? [HKWorkoutRoute] ?? []
+            if percorsi.isEmpty { fatto([]); return }
+            let coda = DispatchQueue(label: "pushfit.salute.percorso")
+            let gruppo = DispatchGroup()
+            var punti: [CLLocation] = []
+            for percorso in percorsi {
+                gruppo.enter()
+                var chiuso = false
+                let q = HKWorkoutRouteQuery(route: percorso) { _, posizioni, finito, errore in
+                    coda.async {
+                        if chiuso { return }
+                        punti.append(contentsOf: posizioni ?? [])
+                        if finito || errore != nil { chiuso = true; gruppo.leave() }
+                    }
+                }
+                self.negozio.execute(q)
+            }
+            gruppo.notify(queue: coda) { fatto(punti) }
+        }
+        negozio.execute(query)
+    }
+
+    /// Le pause dell'allenamento come coppie [da, a], in secondi dall'inizio.
+    private static func pause(_ w: HKWorkout, _ rel: (Date) -> Double) -> [JSValue] {
+        var fuori: [JSValue] = []
+        var aperta: Date?
+        let eventi = (w.workoutEvents ?? []).sorted { $0.dateInterval.start < $1.dateInterval.start }
+        for e in eventi {
+            switch e.type {
+            case .pause, .motionPaused:
+                if aperta == nil { aperta = e.dateInterval.start }
+            case .resume, .motionResumed:
+                if let da = aperta {
+                    fuori.append([rel(da), rel(e.dateInterval.start)] as [JSValue])
+                    aperta = nil
+                }
+            default: break
+            }
+        }
+        if let da = aperta { fuori.append([rel(da), rel(w.endDate)] as [JSValue]) }
+        return fuori
     }
 
     // MARK: - Ancora

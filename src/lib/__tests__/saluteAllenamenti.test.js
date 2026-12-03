@@ -6,6 +6,7 @@ const { plugin, stato } = vi.hoisted(() => ({
     richiediPermesso: vi.fn(),
     leggiNuovi: vi.fn(),
     confermaAncora: vi.fn(),
+    leggiCorsa: vi.fn(),
   },
   stato: { nativo: false, piattaforma: 'web' },
 }))
@@ -23,6 +24,7 @@ import {
   chiediPermessoSalute,
   leggiAllenamentiNuovi,
   confermaAncora,
+  leggiCorsaApple,
 } from '../saluteAllenamenti'
 
 const suIphone = () => {
@@ -123,5 +125,30 @@ describe('saluteAllenamenti, su iPhone', () => {
     await confermaAncora('QUJD', '')
     expect(plugin.leggiNuovi).not.toHaveBeenCalled()
     expect(plugin.confermaAncora).not.toHaveBeenCalled()
+  })
+})
+
+describe('leggiCorsaApple', () => {
+  const UUID = '5d1a9e3b-7c42-4f08-8b6e-2a9c0e4d7f13'
+  it('sul web torna null senza chiamare il plugin', async () => {
+    expect(await leggiCorsaApple(UUID)).toBeNull()
+    expect(plugin.leggiCorsa).not.toHaveBeenCalled()
+  })
+  it('su iPhone torna la corsa del plugin', async () => {
+    suIphone()
+    const corsa = { uuid: UUID, inizio: '2026-12-03T07:00:00Z', percorso: [], distanza: [[0, 0]], fc: [], passi: [], pause: [] }
+    plugin.leggiCorsa.mockResolvedValueOnce({ corsa })
+    expect(await leggiCorsaApple(UUID)).toEqual(corsa)
+    expect(plugin.leggiCorsa).toHaveBeenCalledWith({ uuid: UUID })
+  })
+  it('uuid vuoto, corsa assente o plugin che lancia: null', async () => {
+    suIphone()
+    expect(await leggiCorsaApple('')).toBeNull()
+    plugin.leggiCorsa.mockResolvedValueOnce({ corsa: null })
+    expect(await leggiCorsaApple(UUID)).toBeNull()
+    plugin.leggiCorsa.mockRejectedValueOnce(new Error('no'))
+    expect(await leggiCorsaApple(UUID)).toBeNull()
+    plugin.leggiCorsa.mockImplementationOnce(() => { throw new Error('sincrono') })
+    expect(await leggiCorsaApple(UUID)).toBeNull()
   })
 })

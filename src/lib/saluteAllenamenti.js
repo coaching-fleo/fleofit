@@ -69,3 +69,14 @@ export async function confermaAncora(ancora, uid) {
   if (!suIphone() || typeof ancora !== 'string' || !ancora || typeof uid !== 'string' || !uid) return
   await chiama('confermaAncora', { ancora, uid })
 }
+
+/**
+ * Tappa 2: le serie grezze di UNA corsa del Watch (percorso, distanza, battiti,
+ * passi, pause), da mandare alla Edge Function che le riduce come per Garmin.
+ * `null` fuori da iPhone, se la corsa non c'è o su errore.
+ */
+export async function leggiCorsaApple(uuid) {
+  if (!suIphone() || typeof uuid !== 'string' || !uuid) return null
+  const r = await chiama('leggiCorsa', { uuid })
+  return r?.corsa && typeof r.corsa === 'object' ? r.corsa : null
+}
