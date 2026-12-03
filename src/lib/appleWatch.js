@@ -10,6 +10,7 @@
 import * as saluteReale from './saluteAllenamenti'
 import { funzioneAttiva } from './funzioniApp'
 import { leggiJson, scriviJson } from './offlineQueue'
+import { NOME_APP } from './marchio'
 
 export const FUNZIONE_APPLE = 'apple_watch'
 export const VERSIONE_CONSENSO_APPLE = 1
@@ -86,3 +87,7 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
     return false
   }
 }
+
+/** Il testo fisso del consenso, mostrato nel foglio di Impostazioni. */
+export const TESTO_CONSENSO_APPLE =
+  `Con il tuo consenso ${NOME_APP} legge da Salute gli allenamenti registrati dal tuo Apple Watch: tipo, durata, distanza, calorie e battiti. Li usa per segnare come fatti i tuoi allenamenti e li mostra a te e al tuo coach. Non salviamo la tua posizione. Puoi scollegare quando vuoi, da qui o da Salute.`

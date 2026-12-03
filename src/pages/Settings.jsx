@@ -28,6 +28,9 @@ import {
 } from '../components/ImpostazioniUI'
 import FoglioSegnalazione from '../components/FoglioSegnalazione'
 import FoglioGarmin from '../components/FoglioGarmin'
+import FoglioAppleWatch from '../components/FoglioAppleWatch'
+import { FUNZIONE_APPLE, statoAppleWatch, accendiAppleWatch, spegniAppleWatch, sincronizzaAppleWatch } from '../lib/appleWatch'
+import { saluteDisponibile, chiediPermessoSalute } from '../lib/saluteAllenamenti'
 import { FoglioPdf } from '../components/FoglioPdf'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
@@ -136,6 +139,18 @@ export default function Settings() {
     return () => { vivo = false }
   }, [staffVero, user?.id])
   const garminVisibile = puoCollegareGarmin({ role, simulando: isSimulatingAthlete, haProfilo })
+
+  // Apple Watch: solo su iPhone (Salute), con l'interruttore acceso, e NON dipende da Garmin.
+  const funzioneApple = useFunzione(FUNZIONE_APPLE)
+  const [saluteOk, setSaluteOk] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    saluteDisponibile().then(ok => { if (vivo) setSaluteOk(ok === true) }, () => {})
+    return () => { vivo = false }
+  }, [])
+  const appleVisibile = saluteOk && funzioneApple === true && garminVisibile
+  const [apple, setApple] = useState(() => statoAppleWatch(user?.id))
+  const [foglioAppleAperto, setFoglioAppleAperto] = useState(false)
 
   useEffect(() => {
     if (!garminVisibile || !user?.id) return
@@ -467,6 +482,38 @@ export default function Settings() {
     } finally {
       setOperazione(null)
     }
+  }
+
+  /** «Collega Apple Watch»: permesso di Salute, interruttore locale, prima lettura. */
+  const collegaApple = async () => {
+    setOperazione('apple')
+    try {
+      await chiediPermessoSalute()
+      accendiAppleWatch(user.id, new Date())
+      setApple(statoAppleWatch(user.id))
+      sincronizzaAppleWatch(supabase, user)
+    } catch (e) {
+      console.error('Collegamento Apple Watch non riuscito:', e)
+      setAlertInfo({ title: 'Apple Watch non collegato', message: 'Non siamo riusciti a chiedere l\'accesso a Salute: riprova fra qualche minuto.', type: 'error' })
+    } finally {
+      setOperazione(null)
+    }
+  }
+
+  /** «Scollega»: spegne solo il locale, quello che è già arrivato resta. */
+  const scollegaApple = () => {
+    setConfirmInfo({
+      title: 'Scollegare Apple Watch?',
+      message: `${NOME_APP} smetterà di leggere da Salute gli allenamenti del tuo Apple Watch. Quelli già arrivati restano.`,
+      confirmLabel: 'Sì, scollega',
+      onConfirm: () => {
+        setConfirmInfo(null)
+        spegniAppleWatch(user.id)
+        setApple(statoAppleWatch(user.id))
+        setFoglioAppleAperto(false)
+        setAlertInfo({ title: 'Apple Watch scollegato', message: 'Non leggiamo più gli allenamenti del tuo Apple Watch.', type: 'success' })
+      }
+    })
   }
 
   /** «Scollega»: il server avvisa Garmin e cancella i dati arrivati (policy, sezione 3). */
@@ -1018,6 +1065,9 @@ export default function Settings() {
     </>
   )
   const quandoConsenso = atletaVero ? dataConsenso(user) : null
+  const dettaglioApple = apple.acceso
+    ? (dataCollegamento(apple.attivatoAt) ? `Collegato · dal ${dataCollegamento(apple.attivatoAt)}` : 'Collegato')
+    : 'Non collegato'
   const dettaglioGarmin = garmin.stato === 'attivo'
     ? (dataCollegamento(garmin.dal) ? `Collegato · dal ${dataCollegamento(garmin.dal)}` : 'Collegato')
     : garmin.stato === 'da_ricollegare' ? 'Da ricollegare' : 'Non collegato'
@@ -1036,6 +1086,16 @@ export default function Settings() {
         <Sezione etichetta="Dispositivi">
           <RigaAzione icona={Watch} titolo="Garmin Connect" dettaglio={dettaglioGarmin}
             onClick={() => setFoglioGarminAperto(true)} occupato={operazione === 'garmin'} />
+          {appleVisibile && (
+            <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dettaglioApple}
+              onClick={() => setFoglioAppleAperto(true)} occupato={operazione === 'apple'} />
+          )}
+        </Sezione>
+      )}
+      {appleVisibile && !(garminVisibile && garmin.disponibile) && (
+        <Sezione etichetta="Dispositivi">
+          <RigaAzione icona={Watch} titolo="Apple Watch" dettaglio={dettaglioApple}
+            onClick={() => setFoglioAppleAperto(true)} occupato={operazione === 'apple'} />
         </Sezione>
       )}
       <Sezione etichetta="Privacy">
@@ -1144,6 +1204,13 @@ export default function Settings() {
           occupato={operazione === 'garmin'}
           onCollega={collegaGarmin} onScollega={scollegaGarmin} onInformativa={apriInformativa}
           onChiudi={() => setFoglioGarminAperto(false)} />
+      )}
+
+      {foglioAppleAperto && appleVisibile && (
+        <FoglioAppleWatch
+          acceso={apple.acceso} attivatoAt={apple.attivatoAt} occupato={operazione === 'apple'}
+          onAccendi={collegaApple} onSpegni={scollegaApple} onInformativa={apriInformativa}
+          onChiudi={() => setFoglioAppleAperto(false)} />
       )}
 
       {passwordModalOpen && createPortal(
