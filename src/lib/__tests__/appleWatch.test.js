@@ -82,7 +82,7 @@ describe('leggiRiepilogoApple', () => {
   it('un riepilogo valido', () => {
     const r = leggiRiepilogoApple(valido(), ADESSO)
     expect(r).toEqual({
-      apple_id: UUID, inizio: '2026-12-03T07:00:00Z', giorno: '2026-12-03', tipo: 'RUNNING',
+      apple_id: UUID.toLowerCase(), inizio: '2026-12-03T07:00:00.000Z', giorno: '2026-12-03', tipo: 'RUNNING',
       durata_s: 2700, distanza_m: 8000,
       dati: { calorie: 600, fc_media: 152, fc_max: 178, tipoApple: 'running', indoor: false, app: 'Allenamento', dispositivo: 'Apple Watch' },
     })
@@ -110,5 +110,35 @@ describe('leggiRiepilogoApple', () => {
     const r = leggiRiepilogoApple(valido({ intruso: 'x', email: 'a@b.it' }), ADESSO)
     expect(Object.keys(r.dati).sort()).toEqual(['app', 'calorie', 'dispositivo', 'fc_max', 'fc_media', 'indoor', 'tipoApple'])
     expect(JSON.stringify(r)).not.toContain('intruso')
+  })
+})
+
+describe('input non fidato', () => {
+  it('tipi con nomi del prototipo non diventano funzioni', () => {
+    expect(tipoDaApple('constructor', false)).toBe('SPORT_APPLE')
+    expect(tipoDaApple('toString', false)).toBe('SPORT_APPLE')
+    expect(leggiRiepilogoApple(valido({ tipoApple: '__proto__' }), ADESSO).tipo).toBe('SPORT_APPLE')
+    expect(leggiRiepilogoApple(valido({ tipoApple: 5 }), ADESSO)).toBeNull()
+  })
+  it('date solo ISO con fuso esplicito, normalizzate', () => {
+    expect(leggiRiepilogoApple(valido({ inizio: '2026-12-03T07:00:00' }), ADESSO)).toBeNull()
+    expect(leggiRiepilogoApple(valido({ inizio: 'Thu Dec 03 2026 (x)' }), ADESSO)).toBeNull()
+    expect(leggiRiepilogoApple(valido({ fine: '2026-12-03T07:45:00' }), ADESSO)).toBeNull()
+    const r = leggiRiepilogoApple(valido({ inizio: '2026-12-03T08:00:00+01:00', fine: '2026-12-03T08:45:00+01:00' }), ADESSO)
+    expect(r.inizio).toBe('2026-12-03T07:00:00.000Z')
+    expect(r.giorno).toBe('2026-12-03')
+  })
+  it('apple_id in minuscolo', () => {
+    expect(leggiRiepilogoApple(valido(), ADESSO).apple_id).toBe(UUID.toLowerCase())
+  })
+  it('sopra il massimo si scarta solo il campo', () => {
+    const r = leggiRiepilogoApple(valido({ distanza_m: 1e308, calorie: 20001, fc_media: 301, fc_max: 301 }), ADESSO)
+    expect(r.distanza_m).toBeNull()
+    expect(r.dati.calorie).toBeUndefined()
+    expect(r.dati.fc_media).toBeUndefined()
+    expect(r.dati.fc_max).toBeUndefined()
+    const ok = leggiRiepilogoApple(valido({ distanza_m: 1_000_000, calorie: 20000, fc_media: 300 }), ADESSO)
+    expect(ok.distanza_m).toBe(1_000_000)
+    expect(ok.dati.fc_media).toBe(300)
   })
 })

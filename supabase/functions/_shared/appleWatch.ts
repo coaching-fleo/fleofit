@@ -40,7 +40,8 @@ export function tipoDaApple(tipoApple: string, indoor: boolean): string {
     case 'cycling': return indoor ? 'INDOOR_CYCLING' : 'CYCLING'
     case 'swimming': return indoor ? 'LAP_SWIMMING' : 'OPEN_WATER_SWIMMING'
   }
-  return TIPI[tipoApple] ?? 'SPORT_APPLE'
+  // hasOwn: 'constructor' o '__proto__' non devono pescare dal prototipo.
+  return Object.hasOwn(TIPI, tipoApple) ? TIPI[tipoApple] : 'SPORT_APPLE'
 }
 
 const FORMATO_GIORNO = new Intl.DateTimeFormat('en-CA', {
@@ -89,8 +90,16 @@ export type RiepilogoApple = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-const numero = (v: unknown): number | undefined =>
-  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined
+const numero = (v: unknown, max: number): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : undefined
+
+// ISO-8601 con fuso esplicito (Z o ±hh:mm): le date libere o senza fuso non si leggono.
+const ISO_CON_FUSO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/
+const dataIso = (v: unknown): number | null => {
+  if (typeof v !== 'string' || v.length > 40 || !ISO_CON_FUSO.test(v)) return null
+  const t = Date.parse(v)
+  return Number.isFinite(t) ? t : null
+}
 const testo = (v: unknown, max = 80): string | undefined =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined
 
@@ -104,32 +113,33 @@ export function leggiRiepilogoApple(x: unknown, adesso: string = new Date().toIS
   const o = x as Record<string, unknown>
   if (o.daWatch !== true) return null
   if (typeof o.uuid !== 'string' || !UUID.test(o.uuid)) return null
-  if (typeof o.inizio !== 'string' || typeof o.fine !== 'string') return null
-  const inizio = Date.parse(o.inizio)
-  const fine = Date.parse(o.fine)
-  if (!Number.isFinite(inizio) || !Number.isFinite(fine) || fine <= inizio) return null
+  const inizio = dataIso(o.inizio)
+  const fine = dataIso(o.fine)
+  if (inizio === null || fine === null || fine <= inizio) return null
+  const inizioIso = new Date(inizio).toISOString()
   const durata = o.durata_s
   if (typeof durata !== 'number' || !Number.isFinite(durata) || durata <= 0 || durata > 86400) return null
   const ora = Date.parse(adesso)
   if (inizio > ora + 10 * 60_000 || inizio < ora - 400 * GIORNO_MS) return null
+  if (typeof o.tipoApple !== 'string') return null
   const tipoApple = testo(o.tipoApple, 60)
   if (!tipoApple) return null
   const indoor = o.indoor === true
 
   const dati: RiepilogoApple['dati'] = { tipoApple, indoor }
-  const calorie = numero(o.calorie); if (calorie !== undefined) dati.calorie = calorie
-  const fcMedia = numero(o.fc_media); if (fcMedia !== undefined) dati.fc_media = fcMedia
-  const fcMax = numero(o.fc_max); if (fcMax !== undefined) dati.fc_max = fcMax
+  const calorie = numero(o.calorie, 20_000); if (calorie !== undefined) dati.calorie = calorie
+  const fcMedia = numero(o.fc_media, 300); if (fcMedia !== undefined) dati.fc_media = fcMedia
+  const fcMax = numero(o.fc_max, 300); if (fcMax !== undefined) dati.fc_max = fcMax
   const app = testo(o.app); if (app) dati.app = app
   const dispositivo = testo(o.dispositivo); if (dispositivo) dati.dispositivo = dispositivo
 
   return {
-    apple_id: o.uuid,
-    inizio: o.inizio,
-    giorno: giornoRoma(o.inizio),
+    apple_id: o.uuid.toLowerCase(),
+    inizio: inizioIso,
+    giorno: giornoRoma(inizioIso),
     tipo: tipoDaApple(tipoApple, indoor),
     durata_s: durata,
-    distanza_m: numero(o.distanza_m) ?? null,
+    distanza_m: numero(o.distanza_m, 1_000_000) ?? null,
     dati,
   }
 }
