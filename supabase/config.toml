@@ -493,3 +493,10 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/garmin-training/deno.json"
 entrypoint = "./functions/garmin-training/index.ts"
+
+[functions.apple-attivita]
+enabled = true
+# false come `garmin-auth`: l'identità dell'atleta si verifica a mano con auth.getUser.
+verify_jwt = false
+import_map = "./functions/apple-attivita/deno.json"
+entrypoint = "./functions/apple-attivita/index.ts"
