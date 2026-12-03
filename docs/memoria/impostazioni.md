@@ -389,3 +389,42 @@ telefono e vederla come un atleta, icona e nome compresi).
 - Risponde subito, la push parte in sottofondo con `EdgeRuntime.waitUntil`. Non scrive in
   `notifications`; se Firebase la rifiuta, scrive lì «Notifica di prova non consegnata» col motivo.
 - ✅ `send-reminders` pubblicata il 20/11/2026 con questo modo (è la stessa funzione del sito e dei promemoria: controllare che il `morning` del giorno dopo sia andato).
+
+## Calendario del telefono (03/12/2026)
+
+Richiesta del committente, sul modello di Runna: l'atleta accende **«Calendario del
+telefono»** (Impostazioni, riga sotto Live Activity, solo atleta vero e solo app) e i
+suoi workout compaiono nel calendario di iPhone o Android come **promemoria di tutta la
+giornata**. Il workout si legge solo nell'app: l'evento ha titolo (emoji della categoria
++ nome senza codice) e la nota «Apri PUSHFIT per vederlo». Design e piano:
+`docs/superpowers/specs/2026-12-03-calendario-telefono-design.md`,
+`docs/superpowers/plans/2026-12-03-calendario-telefono.md`.
+
+- **Libreria**: `@ebarooni/capacitor-calendar` **8.12.1** (versione esatta: la 9 vuole
+  Capacitor 9). Scelta del committente al posto di un plugin nostro.
+- **Calendario dedicato «PUSHFIT»** giallo `#f1c517` (su Android un account locale):
+  l'atleta lo nasconde con un tocco, e spegnere lo cancella tutto. Se l'atleta lo cancella
+  a mano, la sincronizzazione lo ricrea e riscrive gli eventi.
+- 🔴 **iOS chiede l'accesso COMPLETO** (`NSCalendarsFullAccessUsageDescription`), non quello
+  di sola scrittura: con la sola scrittura iOS non lascia creare un calendario né ritrovare
+  gli eventi per spostarli o cancellarli, e i workout spostati dal coach diventerebbero
+  doppioni. Android: `READ_CALENDAR` + `WRITE_CALENDAR`.
+- **Cosa entra**: gli `athlete_workouts` dell'atleta con `completed_date` da oggi in avanti,
+  gare comprese. Il passato no.
+- **Quando si aggiorna**: all'avvio, al ritorno in primo piano (`appStateChange`) e dopo un
+  allenamento libero salvato in Home. Con l'app chiusa no: un workout spostato dal coach si
+  sistema alla prossima apertura.
+- **Come**: `calendarioTelefono.js` (puro) calcola gli eventi voluti e la differenza con la
+  mappa salvata (`pushfit_calendario_<uid>`: workout → id evento + firma); `calendarioNativo.js`
+  la applica senza mai lanciare; quello che fallisce resta fuori dalla mappa e si riprova.
+- 🔒 **Il lucchetto** (`sincronizzaCalendario.js`): una sincronizzazione per utente alla
+  volta, chi arriva intanto chiede un altro giro. Senza, avvio e ritorno in primo piano
+  ravvicinati scrivevano ogni evento due volte.
+- ⚠️ `sincronizzaCalendario.js` si carica **pigro** (`sincronizzaPigro`): porta il plugin, e
+  il chunk `index` non deve crescere (CLAUDE.md §2). Misurato il 03/12: il plugin sta in un
+  chunk suo da 5,4 KB.
+- Nessuna modifica al database. Arriva agli atleti solo con una versione nuova sugli Store.
+- ⏳ Da provare sul telefono (committente): accendere e accettare il permesso; vedere gli
+  eventi nel calendario «PUSHFIT»; dal coach spostare e cancellare un workout, riaprire
+  l'app e controllare; negare il permesso dalle impostazioni del telefono e rileggere la
+  riga; spegnere e controllare che il calendario sparisca. Su iPhone **e** Android.

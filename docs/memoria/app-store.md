@@ -626,3 +626,13 @@ Apple taglia davvero lo si vede solo con l'anteprima di App Store Connect. Scelt
 del 18/11, dopo una prima versione bocciata: **logo molto grande** al centro (riempie l'area sicura),
 «Allenati. Migliora.», Home coach e Home atleta ai lati, **niente persone** (le foto degli atleti sullo
 sfondo erano «oscene»), **niente timer**.
+
+## Permesso del calendario (03/12/2026)
+
+Con il «Calendario del telefono» (`docs/memoria/impostazioni.md`) l'app chiede l'accesso
+**completo** al calendario: `NSCalendarsFullAccessUsageDescription` (e
+`NSCalendarsUsageDescription` per iOS 16 e precedenti) in `Info.plist`, testo «PUSHFIT scrive
+i tuoi allenamenti in un calendario PUSHFIT e legge solo quello.». Se il revisore chiede
+perché non basta la sola scrittura: serve a ritrovare gli eventi già scritti e spostarli
+quando il coach cambia un workout. Il permesso si chiede solo al tocco sulla riga in
+Impostazioni, mai all'avvio.
