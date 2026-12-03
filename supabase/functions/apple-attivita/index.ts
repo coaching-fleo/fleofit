@@ -2,6 +2,7 @@
 // Watch (letti da HealthKit in sola lettura), li salva e completa/crea
 // l'allenamento. POST { allenamenti: unknown[], attivatoAt: string | null }
 // con il JWT dell'atleta → 200 { salvate, completate, create, scartate, corseSenzaDettagli }.
+// Tappa 3: anche { giornate: unknown[] } insieme agli allenamenti → 200 { …, giornate }.
 // Tappa 2: POST { corsa: {...} } → i dettagli di UNA corsa (corsa.ts) → 200 { corsa }.
 //
 // `verify_jwt = true` (supabase/config.toml): il gateway controlla il JWT, e qui
@@ -36,7 +37,7 @@ serve(async (req) => {
 
   // Corpo troppo grande: si rifiuta prima di leggerlo.
   if (Number(req.headers.get('content-length') ?? 0) > MASSIMO_BYTE) return risposta(413, { error: 'corpo troppo grande' })
-  let corpo: { allenamenti?: unknown; attivatoAt?: unknown; corsa?: unknown }
+  let corpo: { allenamenti?: unknown; attivatoAt?: unknown; corsa?: unknown; giornate?: unknown }
   try { corpo = await req.json() } catch { return risposta(400, { error: 'corpo non valido' }) }
   // Forma del corpo controllata prima di toccare il database.
   const conCorsa = !!corpo && typeof corpo.corsa === 'object' && corpo.corsa !== null && corpo.allenamenti === undefined

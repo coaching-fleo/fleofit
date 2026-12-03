@@ -154,3 +154,67 @@ export function leggiRiepilogoApple(x: unknown, adesso: string = new Date().toIS
     dati,
   }
 }
+
+// ── Tappa 3: le giornate (recupero) ──────────────────────────────────────────
+
+/** Al massimo tante giornate in un invio (la prima volta l'app ne manda 30). */
+export const MASSIMO_GIORNATE = 31
+
+const GIORNO_ISO = /^\d{4}-\d{2}-\d{2}$/
+
+export type GiornataApple = {
+  giorno: string
+  giornata: Record<string, number> | null
+  sonno: Record<string, number> | null
+  hrv: Record<string, number> | null
+}
+
+const nelRange = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : undefined
+
+/** Mette in `o` solo i valori validi; torna `null` se non ne è entrato nessuno. */
+function colonna(valori: [string, number | undefined][]): Record<string, number> | null {
+  const o: Record<string, number> = {}
+  for (const [k, v] of valori) if (v !== undefined) o[k] = v
+  return Object.keys(o).length ? o : null
+}
+
+/**
+ * Una giornata come la manda il plugin iOS, nei nomi di `garmin_giornate`
+ * (`_shared/giornateGarmin.ts`), o null se il giorno non va. Solo i campi noti:
+ * mai peso né altro. Le ore di sonno sono le fasi dormite (lo sveglio non conta,
+ * come Garmin) e si scrivono solo se > 0: zero vuol dire orologio non al polso.
+ */
+export function leggiGiornataApple(x: unknown, adesso: string = new Date().toISOString()): GiornataApple | null {
+  if (!x || typeof x !== 'object') return null
+  const o = x as Record<string, unknown>
+  if (typeof o.giorno !== 'string' || !GIORNO_ISO.test(o.giorno)) return null
+  const t = Date.parse(`${o.giorno}T12:00:00Z`)
+  const ora = Date.parse(adesso)
+  if (!Number.isFinite(t) || t > ora + 1 * GIORNO_MS || t < ora - 40 * GIORNO_MS) return null
+
+  const giornata = colonna([
+    ['passi', nelRange(o.passi, 0, 200_000)],
+    ['calorie', nelRange(o.calorie, 0, 20_000)],
+    ['minuti_esercizio', nelRange(o.minuti_esercizio, 0, 1440)],
+    ['fc_riposo', nelRange(o.fc_riposo, 20, 200)],
+  ])
+
+  let sonno: Record<string, number> | null = null
+  const s = o.sonno && typeof o.sonno === 'object' ? o.sonno as Record<string, unknown> : null
+  if (s) {
+    const min = (v: unknown) => nelRange(v, 0, 1440)
+    const profondo = min(s.profondo_min), core = min(s.core_min), rem = min(s.rem_min)
+    const nonspec = min(s.nonspecificato_min), sveglio = min(s.sveglio_min)
+    const dormiti = (profondo ?? 0) + (core ?? 0) + (rem ?? 0) + (nonspec ?? 0)
+    if (dormiti > 0) {
+      sonno = colonna([
+        ['ore', Math.round((dormiti / 60) * 100) / 100],
+        ['profondo_min', profondo], ['leggero_min', core], ['rem_min', rem], ['sveglio_min', sveglio],
+      ])
+    }
+  }
+
+  const hrv = colonna([['media_notte', nelRange(o.hrv_media, 1, 300)]])
+  return { giorno: o.giorno, giornata, sonno, hrv }
+}

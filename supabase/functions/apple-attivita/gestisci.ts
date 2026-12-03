@@ -8,6 +8,7 @@ import { GIORNI_MASSIMI } from "../_shared/abbinaGarmin.ts"
 import { FONTE_APPLE, decidi, segnaDoppioneApple } from "../_shared/completaAttivita.ts"
 import { MASSIMO_LOTTO, inizioCollegamentoApple, leggiRiepilogoApple } from "../_shared/appleWatch.ts"
 import { corseSenzaDettagli } from "./corsa.ts"
+import { gestisciGiornate } from "./giornate.ts"
 
 const GIORNO_MS = 24 * 60 * 60 * 1000
 
@@ -18,19 +19,22 @@ export type EsitoLotto = {
   salvate: number; completate: number; create: number; scartate: number
   /** Corse dell'Watch ancora senza dettagli: l'app le legge e le manda (tappa 2). */
   corseSenzaDettagli: string[]
+  /** Giornate salvate (tappa 3). */
+  giornate: number
 }
 
 type Dipendenze = {
   decidi: typeof decidi; segnaDoppioneApple: typeof segnaDoppioneApple
   corseSenzaDettagli?: typeof corseSenzaDettagli
+  gestisciGiornate?: typeof gestisciGiornate
 }
-const REALI: Dipendenze = { decidi, segnaDoppioneApple, corseSenzaDettagli }
+const REALI: Dipendenze = { decidi, segnaDoppioneApple, corseSenzaDettagli, gestisciGiornate }
 
 // deno-lint-ignore no-explicit-any
 type Admin = any
 
 export async function gestisciLotto(
-  admin: Admin, athleteId: string, corpo: { allenamenti?: unknown; attivatoAt?: unknown },
+  admin: Admin, athleteId: string, corpo: { allenamenti?: unknown; attivatoAt?: unknown; giornate?: unknown },
   adesso: string, atleta: { name?: string; surname?: string } = {}, dip: Dipendenze = REALI,
 ): Promise<EsitoLotto> {
   const lista = corpo?.allenamenti
@@ -81,13 +85,23 @@ export async function gestisciLotto(
       console.warn(`apple-attivita: riga ${riga.apple_id} non decisa: ${(e as Error).message}`)
     }
   }
-  // 4. Le corse ancora senza dettagli: un errore qui non tocca il lotto.
+  // 4. Le giornate (tappa 3): un errore qui non tocca gli allenamenti.
+  let giornate = 0
+  if (corpo.giornate !== undefined) {
+    try {
+      giornate = await (dip.gestisciGiornate ?? gestisciGiornate)(admin, athleteId, corpo.giornate, adesso)
+    } catch (e) {
+      console.warn(`apple-attivita: giornate non salvate: ${(e as Error).message}`)
+    }
+  }
+
+  // 5. Le corse ancora senza dettagli: un errore qui non tocca il lotto.
   let senzaDettagli: string[] = []
   try {
     senzaDettagli = await (dip.corseSenzaDettagli ?? corseSenzaDettagli)(admin, athleteId, adesso)
   } catch (e) {
     console.warn(`apple-attivita: corse senza dettagli non lette: ${(e as Error).message}`)
   }
-  console.log(`apple-attivita: ${athleteId} salvate=${salvate} completate=${completate} create=${create} scartate=${scartate} corseSenzaDettagli=${senzaDettagli.length}`)
-  return { salvate, completate, create, scartate, corseSenzaDettagli: senzaDettagli }
+  console.log(`apple-attivita: ${athleteId} salvate=${salvate} completate=${completate} create=${create} scartate=${scartate} corseSenzaDettagli=${senzaDettagli.length} giornate=${giornate}`)
+  return { salvate, completate, create, scartate, corseSenzaDettagli: senzaDettagli, giornate }
 }
