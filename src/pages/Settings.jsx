@@ -46,6 +46,7 @@ import { useFunzione } from '../useFunzione'
 import { GARMIN_IN_ARRIVO, VERSIONE_CONSENSO_GARMIN, dataCollegamento, leggiStatoGarmin, messaggioEsito, puoCollegareGarmin, ritornoGarmin } from '../lib/garmin'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
+import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 
 export default function Settings() {
   const navigate = useNavigate()
@@ -947,6 +948,9 @@ export default function Settings() {
               attivo={laAttiva} onCambia={cambiaLiveActivity} />
           </>
         )}
+
+        {/* Calendario del telefono: solo l'atleta vero, solo nell'app (design 2026-12-03). */}
+        {atletaVero && user?.id && Capacitor.isNativePlatform() && <RigaCalendarioTelefono uid={user.id} />}
 
       </CartaAccount>
     </>
