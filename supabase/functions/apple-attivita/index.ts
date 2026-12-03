@@ -3,8 +3,8 @@
 // l'allenamento. POST { allenamenti: unknown[], attivatoAt: string | null }
 // con il JWT dell'atleta → 200 { salvate, completate, create, scartate }.
 //
-// `verify_jwt = false` come `garmin-auth`: l'identità si verifica qui a mano con
-// `auth.getUser`. Si usa la service role per scrivere, ma l'atleta è sempre
+// `verify_jwt = true` (supabase/config.toml): il gateway controlla il JWT, e qui
+// l'identità si verifica comunque a mano con `auth.getUser`. Si usa la service role per scrivere, ma l'atleta è sempre
 // quello del JWT.
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
