@@ -68,7 +68,8 @@ describe('sincronizzaAppleWatch', () => {
     const r = await sincronizzaAppleWatch(p.supabase, utente, { adesso: T0, storage: p.storage, salute: p.salute })
     expect(r).toBe(2)
     expect(p.invoke).toHaveBeenCalledWith('apple-attivita', { body: { allenamenti: [{ a: 1 }, { a: 2 }], attivatoAt: T0.toISOString() } })
-    expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1')
+    expect(p.salute.leggiAllenamentiNuovi).toHaveBeenCalledWith('u1')
+    expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1', 'u1')
     expect(p.invoke.mock.invocationCallOrder[0]).toBeLessThan(p.salute.confermaAncora.mock.invocationCallOrder[0])
   })
   it('errore del server: l\'ancora NON avanza', async () => {
@@ -80,7 +81,7 @@ describe('sincronizzaAppleWatch', () => {
     const p = prepara({ nuovi: [] })
     expect(await sincronizzaAppleWatch(p.supabase, utente, { storage: p.storage, salute: p.salute })).toBe(0)
     expect(p.invoke).not.toHaveBeenCalled()
-    expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1')
+    expect(p.salute.confermaAncora).toHaveBeenCalledWith('A1', 'u1')
   })
   it('due chiamate a meno di 60 secondi: la seconda non legge', async () => {
     const p = prepara()

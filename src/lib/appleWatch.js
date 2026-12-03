@@ -66,10 +66,10 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
     if (prima !== undefined && ora - prima < PAUSA_MS) return false
     ultimaPartenza.set(utente.id, ora)
 
-    const { allenamenti, ancora } = await salute.leggiAllenamentiNuovi()
+    const { allenamenti, ancora } = await salute.leggiAllenamentiNuovi(utente.id)
     if (!allenamenti?.length) {
       // Niente di nuovo: l'ancora avanza comunque.
-      if (ancora) await salute.confermaAncora(ancora)
+      if (ancora) await salute.confermaAncora(ancora, utente.id)
       return 0
     }
     // A lotti, perché dopo una lunga pausa possono essere tanti. Se un lotto
@@ -81,7 +81,7 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
       })
       if (error) return false
     }
-    if (ancora) await salute.confermaAncora(ancora)
+    if (ancora) await salute.confermaAncora(ancora, utente.id)
     return allenamenti.length
   } catch {
     return false

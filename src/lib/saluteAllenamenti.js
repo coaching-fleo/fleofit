@@ -51,20 +51,21 @@ export async function chiediPermessoSalute() {
 /**
  * Gli allenamenti registrati dal Watch dopo l'ultima ancora confermata (senza
  * ancora: gli ultimi 7 giorni). La nuova ancora NON è salvata: si conferma con
- * `confermaAncora` solo dopo che il server li ha ricevuti.
+ * `confermaAncora` solo dopo che il server li ha ricevuti. L'ancora è per
+ * utente (`uid`): senza, non si legge niente.
  * @returns {Promise<{ allenamenti: object[]; ancora: string | null }>}
  */
-export async function leggiAllenamentiNuovi() {
-  if (!suIphone()) return { ...VUOTO, allenamenti: [] }
-  const r = await chiama('leggiNuovi')
+export async function leggiAllenamentiNuovi(uid) {
+  if (!suIphone() || typeof uid !== 'string' || !uid) return { ...VUOTO, allenamenti: [] }
+  const r = await chiama('leggiNuovi', { uid })
   return {
     allenamenti: Array.isArray(r?.allenamenti) ? r.allenamenti : [],
     ancora: typeof r?.ancora === 'string' && r.ancora ? r.ancora : null,
   }
 }
 
-/** Salva sul telefono l'ancora ricevuta da `leggiAllenamentiNuovi`. */
-export async function confermaAncora(ancora) {
-  if (!suIphone() || typeof ancora !== 'string' || !ancora) return
-  await chiama('confermaAncora', { ancora })
+/** Salva sul telefono, per quell'utente, l'ancora ricevuta da `leggiAllenamentiNuovi`. */
+export async function confermaAncora(ancora, uid) {
+  if (!suIphone() || typeof ancora !== 'string' || !ancora || typeof uid !== 'string' || !uid) return
+  await chiama('confermaAncora', { ancora, uid })
 }

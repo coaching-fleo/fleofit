@@ -40,8 +40,8 @@ describe('saluteAllenamenti, fuori da iPhone', () => {
   it('sul web nulla è disponibile e il plugin non viene chiamato', async () => {
     expect(await saluteDisponibile()).toBe(false)
     expect(await chiediPermessoSalute()).toBe(false)
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
-    await expect(confermaAncora('abc')).resolves.toBeUndefined()
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [], ancora: null })
+    await expect(confermaAncora('abc', 'u1')).resolves.toBeUndefined()
     Object.values(plugin).forEach((f) => expect(f).not.toHaveBeenCalled())
   })
 
@@ -49,7 +49,7 @@ describe('saluteAllenamenti, fuori da iPhone', () => {
     stato.nativo = true
     stato.piattaforma = 'android'
     expect(await saluteDisponibile()).toBe(false)
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [], ancora: null })
     Object.values(plugin).forEach((f) => expect(f).not.toHaveBeenCalled())
   })
 })
@@ -71,14 +71,14 @@ describe('saluteAllenamenti, su iPhone', () => {
     plugin.confermaAncora.mockRejectedValue(new Error('x'))
     expect(await saluteDisponibile()).toBe(false)
     expect(await chiediPermessoSalute()).toBe(false)
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
-    await expect(confermaAncora('abc')).resolves.toBeUndefined()
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [], ancora: null })
+    await expect(confermaAncora('abc', 'u1')).resolves.toBeUndefined()
   })
 
   it('un plugin che lancia in modo sincrono non fa lanciare', async () => {
     suIphone()
     plugin.leggiNuovi.mockImplementation(() => { throw new Error('sync') })
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [], ancora: null })
   })
 
   it('il permesso è vero se la richiesta è stata mostrata', async () => {
@@ -91,21 +91,37 @@ describe('saluteAllenamenti, su iPhone', () => {
     suIphone()
     const a = { uuid: 'U1', tipoApple: 'running', daWatch: true }
     plugin.leggiNuovi.mockResolvedValueOnce({ allenamenti: [a], ancora: 'QUJD' })
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [a], ancora: 'QUJD' })
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [a], ancora: 'QUJD' })
     plugin.leggiNuovi.mockResolvedValueOnce({ allenamenti: 'no', ancora: 5 })
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [], ancora: null })
     plugin.leggiNuovi.mockResolvedValueOnce(undefined)
-    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    expect(await leggiAllenamentiNuovi('u1')).toEqual({ allenamenti: [], ancora: null })
   })
 
   it('conferma l\'ancora ricevuta, e ignora un\'ancora vuota', async () => {
     suIphone()
     plugin.confermaAncora.mockResolvedValue(undefined)
-    await confermaAncora('QUJD')
-    expect(plugin.confermaAncora).toHaveBeenCalledWith({ ancora: 'QUJD' })
+    await confermaAncora('QUJD', 'u1')
+    expect(plugin.confermaAncora).toHaveBeenCalledWith({ ancora: 'QUJD', uid: 'u1' })
     plugin.confermaAncora.mockClear()
-    await confermaAncora('')
-    await confermaAncora(null)
+    await confermaAncora('', 'u1')
+    await confermaAncora(null, 'u1')
+    expect(plugin.confermaAncora).not.toHaveBeenCalled()
+  })
+
+  it('l\'ancora è per utente: la lettura passa l\'uid, e senza uid il plugin non si chiama', async () => {
+    suIphone()
+    plugin.leggiNuovi.mockClear()
+    plugin.leggiNuovi.mockResolvedValue({ allenamenti: [], ancora: null })
+    await leggiAllenamentiNuovi('u1')
+    expect(plugin.leggiNuovi).toHaveBeenCalledWith({ uid: 'u1' })
+    plugin.leggiNuovi.mockClear()
+    plugin.confermaAncora.mockClear()
+    expect(await leggiAllenamentiNuovi()).toEqual({ allenamenti: [], ancora: null })
+    expect(await leggiAllenamentiNuovi('')).toEqual({ allenamenti: [], ancora: null })
+    await confermaAncora('QUJD')
+    await confermaAncora('QUJD', '')
+    expect(plugin.leggiNuovi).not.toHaveBeenCalled()
     expect(plugin.confermaAncora).not.toHaveBeenCalled()
   })
 })

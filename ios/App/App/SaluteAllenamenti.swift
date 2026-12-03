@@ -29,6 +29,13 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let negozio = HKHealthStore()
     private static let chiaveAncora = "pushfit_salute_ancora"
+    /// L'ancora è PER UTENTE: due account sullo stesso iPhone non devono dividerla,
+    /// o gli allenamenti del secondo non arriverebbero mai. Resta anche dopo «Scollega».
+    private static func chiave(_ uid: String) -> String { "\(chiaveAncora)_\(uid)" }
+    private static func utente(_ call: CAPPluginCall) -> String? {
+        guard let uid = call.getString("uid")?.trimmingCharacters(in: .whitespaces), !uid.isEmpty else { return nil }
+        return uid
+    }
     private static let giorniSenzaAncora: Double = 7
 
     // I tipi letti nella tappa 1. Le tappe 2 e 3 aggiungeranno i loro:
@@ -64,21 +71,29 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func confermaAncora(_ call: CAPPluginCall) {
+        guard let uid = Self.utente(call) else {
+            call.reject("utente_mancante")
+            return
+        }
         guard let ancora = call.getString("ancora"), !ancora.isEmpty,
               Data(base64Encoded: ancora) != nil else {
             call.reject("ancora_non_valida")
             return
         }
-        UserDefaults.standard.set(ancora, forKey: Self.chiaveAncora)
+        UserDefaults.standard.set(ancora, forKey: Self.chiave(uid))
         call.resolve()
     }
 
     @objc func leggiNuovi(_ call: CAPPluginCall) {
+        guard let uid = Self.utente(call) else {
+            call.reject("utente_mancante")
+            return
+        }
         guard HKHealthStore.isHealthDataAvailable() else {
             call.resolve(["allenamenti": [], "ancora": NSNull()])
             return
         }
-        let ancora = Self.ancoraSalvata()
+        let ancora = Self.ancoraSalvata(uid)
         // Senza ancora (prima volta, o ancora illeggibile): solo l'ultima settimana.
         let predicato: NSPredicate? = ancora == nil
             ? HKQuery.predicateForSamples(
@@ -237,8 +252,8 @@ public class SaluteAllenamentiPlugin: CAPPlugin, CAPBridgedPlugin {
 
     // MARK: - Ancora
 
-    private static func ancoraSalvata() -> HKQueryAnchor? {
-        guard let testo = UserDefaults.standard.string(forKey: chiaveAncora),
+    private static func ancoraSalvata(_ uid: String) -> HKQueryAnchor? {
+        guard let testo = UserDefaults.standard.string(forKey: chiave(uid)),
               let dati = Data(base64Encoded: testo) else { return nil }
         return try? NSKeyedUnarchiver.unarchivedObject(ofClass: HKQueryAnchor.self, from: dati)
     }
