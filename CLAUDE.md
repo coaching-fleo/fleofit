@@ -115,6 +115,11 @@
    ✅ **applicata a mano dal committente il 19/11/2026**, verifica con 13 casi passata): gli admin vedono e ripristinano il cestino di **tutti** i coach
    (ridefinisce la funzione `cestino_mio`, nessuna tabella; `supabase/schema/cestino_admin_2026-11-19.sql`,
    `docs/memoria/cestino.md`). Anche `demo@fleofit.it`, rischio accettato.
+   ⏳ **Sedicesima eccezione** (03/12/2026, sì esplicito in sessione, «Sì, approvo tutto»; **da scrivere e
+   applicare a mano**): **Apple Watch** — tabelle `apple_attivita` e `apple_giornate`, riga
+   `apple_watch` di `funzioni_app`, e le due funzioni del cestino (`cestino_copia`,
+   `ripristina_workout`) ridefinite per copiare anche `apple_attivita`. ⚠️ **Non solo additiva**
+   (`docs/superpowers/specs/2026-12-03-apple-watch-design.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`
