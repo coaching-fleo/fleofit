@@ -17,6 +17,9 @@ export const VERSIONE_CONSENSO_APPLE = 1
 /** Fra due sincronizzazioni dello stesso utente passano almeno tanti ms. */
 const PAUSA_MS = 60 * 1000
 
+/** Allenamenti per ogni chiamata: il server ne accetta al massimo 200 e 1 MB di corpo. */
+export const LOTTO_APPLE = 50
+
 const chiave = (uid) => `pushfit_apple_watch_${uid}`
 
 /** Ultima sincronizzazione iniziata, per utente (solo in memoria). */
@@ -68,8 +71,15 @@ export async function sincronizzaAppleWatch(supabase, utente, { adesso = new Dat
       if (ancora) await salute.confermaAncora(ancora)
       return 0
     }
-    const { error } = await supabase.functions.invoke('apple-attivita', { body: { allenamenti, attivatoAt } })
-    if (error) return false
+    // A lotti, perché dopo una lunga pausa possono essere tanti. Se un lotto
+    // fallisce l'ancora non avanza e al prossimo giro si rimanda tutto: è sicuro,
+    // il server salva con upsert su `apple_id` e ignora i doppioni.
+    for (let i = 0; i < allenamenti.length; i += LOTTO_APPLE) {
+      const { error } = await supabase.functions.invoke('apple-attivita', {
+        body: { allenamenti: allenamenti.slice(i, i + LOTTO_APPLE), attivatoAt },
+      })
+      if (error) return false
+    }
     if (ancora) await salute.confermaAncora(ancora)
     return allenamenti.length
   } catch {
