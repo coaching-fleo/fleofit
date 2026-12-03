@@ -70,4 +70,9 @@
          riga requestPermissions() torna «denied» senza mostrare nessun
          dialogo, e la push arriva ma non si vede. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Calendario del telefono (03/12/2026): il calendario «PUSHFIT» con i
+         promemoria degli allenamenti. Lettura e scrittura servono entrambe per
+         ritrovare gli eventi già scritti e spostarli. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 </manifest>
