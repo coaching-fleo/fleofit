@@ -51,7 +51,13 @@ begin
      and column_name in ('athlete_workout_id', 'abbinamento');
   if n <> 2 then raise exception 'update atteso su 2 colonne di apple_attivita, trovate %', n; end if;
 
-  -- niente update su apple_giornate
+  -- niente insert/delete su apple_attivita
+  select count(*) into n from information_schema.table_privileges
+   where table_schema = 'public' and table_name = 'apple_attivita'
+     and grantee in ('authenticated', 'anon') and privilege_type in ('INSERT', 'DELETE');
+  if n > 0 then raise exception 'insert/delete concessi su apple_attivita'; end if;
+
+  -- niente scritture su apple_giornate
   select count(*) into n from information_schema.column_privileges
    where table_schema = 'public' and table_name = 'apple_giornate'
      and grantee = 'authenticated' and privilege_type in ('UPDATE', 'INSERT', 'DELETE');

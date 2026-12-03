@@ -55,9 +55,13 @@ create policy "apple_attivita lettura" on public.apple_attivita
   as permissive for select to authenticated
   using (athlete_id = auth.uid() or public.mio_atleta(athlete_id));
 
+-- Su Supabase una tabella nuova dà ALL a `authenticated`: si toglie tutto e si
+-- ridà solo la lettura (scrive la Edge Function, mai il client).
+revoke all on public.apple_attivita from anon, authenticated;
+grant select on public.apple_attivita to authenticated;
+
 -- L'abbinamento lo può correggere chi la vede, ma SOLO quelle due colonne:
 -- il grant per colonna impedisce di toccare durata, distanza, dati…
-revoke update on public.apple_attivita from authenticated;
 grant update (athlete_workout_id, abbinamento) on public.apple_attivita to authenticated;
 
 create policy "apple_attivita abbinamento" on public.apple_attivita
@@ -86,6 +90,9 @@ create table public.apple_giornate (
 );
 
 alter table public.apple_giornate enable row level security;
+
+revoke all on public.apple_giornate from anon, authenticated;
+grant select on public.apple_giornate to authenticated;
 
 create policy "apple_giornate lettura" on public.apple_giornate
   as permissive for select to authenticated
