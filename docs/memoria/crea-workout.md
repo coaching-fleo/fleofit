@@ -1871,3 +1871,45 @@ scelta la **A**. Spec e piano in `docs/superpowers/specs|plans/2026-11-26-crea-w
 - I test che andavano al passo 2 con «nome + Costruisci» ora toccano la card
   (`/Hyrox/` di solito); `alPasso2(nome)` di `CreaWorkoutBuilder.test.jsx` scrive il
   nome nel foglio.
+
+
+## Nel tempo che resta (04/12/2026)
+
+Richiesta del committente: in un EMOM o in un ON/OFF «20 burpees, e nel tempo
+che resta un altro esercizio», mostrato sulla stessa riga con un più:
+**«20 Burpees + Max Wall Balls»**. Spec e piano in
+`docs/superpowers/specs|plans/2026-12-04-esercizio-nel-tempo-che-resta*`.
+
+### Il dato
+`exercise.poi = { name, reps | meters | exTime, kg?, ergoPace?, speed? }`,
+**senza `id`** (i Modelli di blocco ridanno gli id solo agli oggetti negli
+array). Senza quantità vale `reps: "Max"`. Vale **solo** in EMOM e ON/OFF:
+altrove si ignora in lettura (`poiDi`) e si toglie (`cambiaTipoBlocco`,
+`preparaBlocchiIA`). Tutto in `src/lib/tempoCheResta.js`. Niente migrazioni.
+
+### Cosa c'è ora
+- Builder: aprendo un esercizio di EMOM/ON/OFF, la card «Nel tempo che resta»
+  con «+ Aggiungi un esercizio» → un secondo `ExercisePicker` (`perPoi`: parte
+  da Max, senza durata della stazione, aumento, intensità e note). Pieno, si
+  tocca per cambiarlo e si toglie con la X. La riga del blocco dice
+  `nomeRiga` e sotto `specificheRiga` (le misure stanno già nel nome).
+- Scheda, PDF (`Min.1  20 Burpees + Max Wall Balls  …`), TV (`righeBlocco`) e
+  timer (il compito della fase) usano `nomeRiga`/`specificheRiga`.
+- 🔴 La riga resta **un intervallo** (o i suoi `intervals`): timer, durata,
+  numerazione «2–3» e RPE atteso non cambiano.
+- IA: paragrafo «NEL TEMPO CHE RESTA» in `ai-workout/regole.ts`, e `poi` nella
+  lista dei campi da non toccare in modifica.
+
+### ⚠️ Da sapere
+1. Le app già sugli Store (≤1.2.4, e la 1.2.5 se esce prima) **ignorano `poi`**:
+   vedono «Burpees · 20 reps» senza il secondo esercizio, con i tempi giusti.
+2. Non c'è in «Da un testo scritto» (`leggiWorkout`), e
+   `reportAtleta.movimentiDi` non conta il secondo esercizio (è «Max»: non si sa).
+3. `cambiaTipoBlocco` uscendo da un EMOM ora pulisce `intervals` partendo dagli
+   esercizi già ripuliti (prima ripartiva dagli originali e rimetteva anche gli
+   aumenti tolti un passo prima).
+
+Test: `tempoCheResta.test.js` (10), più in `timerSequence`, `schermoTV`,
+`cambiaTipoBlocco`, `blocchiIA` e `CreaWorkoutBuilder.test.jsx` («nel tempo
+che resta», 5, timeout 20 s). Mutazioni prese: `poiDi` che ignora il tipo
+(2 rossi), `handleConfirm` che non scrive `poi` (4 rossi).

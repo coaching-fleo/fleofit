@@ -27,6 +27,7 @@ Le modifiche fatte dopo la versione **1.2.0**, in vendita sullo Store: build `1.
 - Un workout già svolto da un atleta **non si può più modificare**: si può duplicare.
 - **Tutto si cambia da dentro**: esercizio, tipo di blocco, tipo di fase della corsa e fase della Gym si cambiano aprendoli, senza eliminare e rifare.
 - Negli **EMOM** un esercizio può durare **più minuti di fila** come stazione continua («minuti 2–3: vogatore»): il timer non riparte a metà.
+- Negli **EMOM** e negli **ON/OFF** una riga può avere un secondo esercizio **«nel tempo che resta»**: «20 Burpees + Max Wall Balls». Si aggiunge aprendo l'esercizio, parte da Max e vale anche a distanza; scheda, PDF, TV e timer lo mostrano sulla stessa riga. Lo capisce anche «Genera con IA».
 - Nuova categoria **Gym** per le schede da palestra: oltre 170 esercizi e macchinari generici divisi per gruppo muscolare, serie × ripetizioni × carico × recupero, intervalli di ripetizioni («8–12»), RIR e cadenza, superserie e circuiti, riscaldamento e defaticamento, e se serve le serie una per una (piramidale, riscaldamento, drop set, cedimento). Anche qui c'è «Genera con IA». L'atleta spunta le serie e a ogni spunta parte il **timer di recupero**.
 
 ## Archivio (coach)
