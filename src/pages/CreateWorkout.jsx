@@ -1700,9 +1700,9 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
               {conPoi && selected !== 'Rest' && (
                 <div className={`${CARD} px-4 py-[15px] flex flex-col gap-3`} data-tempo-che-resta>
                   <div className="flex items-center justify-between gap-3">
-                    <span className={LABEL}>Nel tempo che resta</span>
+                    <span className={`${LABEL} whitespace-nowrap`}>Nel tempo che resta</span>
                     <span className="text-[12.5px] font-bold text-muted">
-                      {workoutType === 'EMOM' ? 'Fino allo scadere del minuto' : 'Fino alla fine dell’ON'}
+                      {workoutType === 'EMOM' ? 'Fino a fine minuto' : 'Fino a fine ON'}
                     </span>
                   </div>
                   {poi ? (
@@ -1832,10 +1832,14 @@ function ExerciseRow({ ex, tipo, index, total, etichetta, aumento, onAumento, on
       <NumeroEsercizio n={etichetta ?? index + 1} />
 
       <div className="flex-1 min-w-0 cursor-pointer group self-stretch flex flex-col justify-center" onClick={() => onEdit && onEdit(ex)}>
-        <p className="text-sm font-bold text-white truncate group-hover:text-brand transition">{conPoi ? nomeRiga(ex, tipo) : ex.name}</p>
-        <p className="mt-0.5 text-[11.5px] font-semibold tracking-[.02em] text-muted truncate">
-          {[dettaglio, ex.notes].filter(Boolean).join(' · ') || '—'}
-        </p>
+        {/* «20 Burpees + Max Wall Balls» va a capo invece di finire troncato a metà. */}
+        <p className={`text-sm font-bold text-white group-hover:text-brand transition ${conPoi ? 'leading-snug text-pretty' : 'truncate'}`}>{conPoi ? nomeRiga(ex, tipo) : ex.name}</p>
+        {/* Con il secondo esercizio le misure stanno nel nome: il «—» non serve. */}
+        {(!conPoi || dettaglio || ex.notes) && (
+          <p className="mt-0.5 text-[11.5px] font-semibold tracking-[.02em] text-muted truncate">
+            {[dettaglio, ex.notes].filter(Boolean).join(' · ') || '—'}
+          </p>
+        )}
         {/* L'incremento a ogni giro (src/lib/incremento.js), su una riga sua: è
             l'informazione nuova, e in coda alle misure finiva troncata. */}
         {onAumento && (
