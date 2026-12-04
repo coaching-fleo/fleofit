@@ -118,9 +118,11 @@ export const sottotitoloBlocco = (block, opzioni) => {
  * ripetizioni. `isErgo` arriva da fuori perché la tassonomia degli ergometri
  * vive in src/lib/constants.js e non va ricopiata.
  */
-export const specificheEsercizio = (ex, isErgo = () => false) => {
+export const specificheEsercizio = (ex, isErgo = () => false, { senzaMisura = false } = {}) => {
   if (!ex) return ''
-  const misura = pieno(ex.exTime)
+  // `senzaMisura`: quando la misura sta già nel nome della riga, «20 Burpees +
+  // Max Wall Balls» (src/lib/tempoCheResta.js).
+  const misura = senzaMisura ? '' : pieno(ex.exTime)
     ? ex.exTime
     : pieno(ex.meters)
       ? ex.meters
