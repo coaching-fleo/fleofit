@@ -60,6 +60,7 @@ export const specificheRiga = (ex, tipo, isErgo = () => false) => {
 
 /** Una copia dell'esercizio senza il secondo. */
 export const senzaPoi = (ex) => {
-  const { poi: _poi, ...resto } = ex || {}
-  return resto
+  const copia = { ...(ex || {}) }
+  delete copia.poi
+  return copia
 }

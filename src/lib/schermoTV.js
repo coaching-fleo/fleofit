@@ -12,7 +12,7 @@ import { ERGOMETERS } from './constants'
 import { etichetteStazioni } from './stazioniEmom'
 import { haIncremento, testoAumento, giriForTime } from './incremento'
 import { durataBlocco, mmss, BLOCCHI_DI_LAVORO } from './stimaWorkout'
-import { specificheEsercizio } from './rigaBlocco'
+import { nomeRiga, specificheRiga } from './tempoCheResta'
 import { blockHint } from './blockHints'
 import { partiRipetuta, etichettaParte } from './ripetute'
 import { gruppiInOrdine, tipoGruppo, NOME_TIPO_GRUPPO, serieDi, riassuntoEsercizio, FASI_GYM, faseDi } from './gym'
@@ -98,8 +98,9 @@ export const righeBlocco = (b) => {
   return esercizi.map((ex, i) => ({
     id: ex.id ?? i,
     numero: numerato ? etichette[i] : null,
-    nome: ex.name || 'Esercizio',
-    specifiche: [specificheEsercizio(ex, isErgo), haIncremento(b) ? testoAumento(ex) : ''].filter(Boolean).join(' · '),
+    // «20 Burpees + Max Wall Balls» in EMOM e ON/OFF (src/lib/tempoCheResta.js).
+    nome: nomeRiga(ex, b.type) || 'Esercizio',
+    specifiche: [specificheRiga(ex, b.type, isErgo), haIncremento(b) ? testoAumento(ex) : ''].filter(Boolean).join(' · '),
     intensita: pieno(ex.intensity) ? ex.intensity : null,
   }))
 }

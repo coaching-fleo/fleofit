@@ -10,6 +10,7 @@ import { ERGOMETERS } from './constants'
 import { testoBox } from './esercizi'
 import { fasiEmom } from './stazioniEmom'
 import { haIncremento, testoAumento, giriForTime } from './incremento'
+import { poiDi, nomeRiga, specificheRiga } from './tempoCheResta'
 
 const isErgo = (name) => ERGOMETERS.includes(name)
 
@@ -157,8 +158,10 @@ export const buildTimerSequence = (workout, { pause = true, via = true } = {}) =
         ? (blocco.exercises || []).map(ex => [taskDi(ex), testoAumento(ex)].filter(Boolean).join(' ')).join(' • ')
         : '';
 
-      const taskDi = (ex) => {
+      const taskDi = (ex, tipo) => {
         if (!ex) return null;
+        // «20 Burpees + Max Wall Balls» (src/lib/tempoCheResta.js): solo EMOM e ON/OFF.
+        if (poiDi(ex, tipo)) return [nomeRiga(ex, tipo), specificheRiga(ex, tipo, isErgo)].filter(Boolean).join(' · ');
         const detail = ex.exTime && ex.exTime !== '-' ? ex.exTime : ((ex.meters && ex.meters !== '-') ? ex.meters : (ex.reps && ex.reps !== '-' ? `${ex.reps} reps` : ''));
         const paceStr = isErgo(ex.name) && ex.ergoPace && ex.ergoPace !== '-' && ex.ergoPace !== 'Libero' ? `@ ${ex.ergoPace}` : '';
         const kgStr = ex.kg ? `${ex.kg}kg` : '';
@@ -183,7 +186,7 @@ export const buildTimerSequence = (workout, { pause = true, via = true } = {}) =
         for(let r=1; r<=rounds; r++) {
           esercizi.forEach((ex, k) => {
            const dove = esercizi.length > 1 ? ` · ${k + 1}/${esercizi.length}` : '';
-           seq.push({ id: `blk-${i}-${r}-${k}-on`, title: 'WORK (ON)', subtitle: `Round ${r}/${rounds}${dove}`, duration: onSec, theme: 'hyrox', type: 'work', task: taskDi(ex) || 'Lavoro' });
+           seq.push({ id: `blk-${i}-${r}-${k}-on`, title: 'WORK (ON)', subtitle: `Round ${r}/${rounds}${dove}`, duration: onSec, theme: 'hyrox', type: 'work', task: taskDi(ex, b.type) || 'Lavoro' });
            if (seguitoDaRest && r === rounds && k === esercizi.length - 1) return;
            seq.push({ id: `blk-${i}-${r}-${k}-off`, title: 'REST (OFF)', subtitle: `Round ${r}/${rounds}${dove}`, duration: offSec, theme: 'rest', type: 'rest', task: 'Riposo' });
           });
@@ -196,7 +199,7 @@ export const buildTimerSequence = (workout, { pause = true, via = true } = {}) =
         // lavoro continuo.
         fasiEmom(b.exercises || [], rounds).forEach(({ esercizio, primo, ultimo }) => {
            const giri = ultimo > primo ? `${primo}–${ultimo}` : `${primo}`;
-           seq.push({ id: `blk-${i}-${primo}`, title: 'EMOM', subtitle: `Round ${giri}/${rounds}`, duration: intSec * (ultimo - primo + 1), theme: 'emom', type: 'work', task: taskDi(esercizio) || 'EMOM' });
+           seq.push({ id: `blk-${i}-${primo}`, title: 'EMOM', subtitle: `Round ${giri}/${rounds}`, duration: intSec * (ultimo - primo + 1), theme: 'emom', type: 'work', task: taskDi(esercizio, b.type) || 'EMOM' });
         });
       } else if (b.type === 'AMRAP') {
         const sec = parseDuration(b.params?.duration || '10:00');

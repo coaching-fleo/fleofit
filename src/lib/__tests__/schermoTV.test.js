@@ -167,3 +167,12 @@ describe('nomeFase', () => {
     expect(nomeFase({ title: 'Preparazione' })).toBe('Preparazione')
   })
 })
+
+describe('nel tempo che resta sulla TV', () => {
+  const conPoi = { id: 'b', name: 'Burpees', reps: '20', poi: { name: 'Wall Balls', reps: 'Max' } }
+  it('la riga dell ON/OFF dice «20 Burpees + Max Wall Balls», fuori no', async () => {
+    const { righeBlocco } = await import('../schermoTV')
+    expect(righeBlocco({ type: 'ON/OFF', exercises: [conPoi] })[0].nome).toBe('20 Burpees + Max Wall Balls')
+    expect(righeBlocco({ type: 'AMRAP', exercises: [conPoi] })[0].nome).toBe('Burpees')
+  })
+})

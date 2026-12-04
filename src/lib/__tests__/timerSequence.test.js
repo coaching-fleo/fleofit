@@ -325,3 +325,33 @@ describe('For Time con i giri (28/10/2026)', () => {
     expect(ft[0].subtitle).toBe('4 giri · Time cap')
   })
 })
+
+describe('nel tempo che resta (src/lib/tempoCheResta.js)', () => {
+  const conPoi = { name: 'Burpees', reps: '20', poi: { name: 'Wall Balls', reps: 'Max' } }
+
+  it('la fase dell EMOM dice «20 Burpees + Max Wall Balls»', () => {
+    const seq = buildTimerSequence(hyrox([
+      { id: 1, type: 'EMOM', params: { interval: '1:00', rounds: '2' }, exercises: [conPoi] },
+    ]))
+    const fasi = seq.filter(s => s.title === 'EMOM')
+    expect(fasi).toHaveLength(2)
+    fasi.forEach(f => expect(f.task.startsWith('20 Burpees + Max Wall Balls')).toBe(true))
+  })
+
+  it('la fase ON dell ON/OFF dice «20 Burpees + Max Wall Balls»', () => {
+    const seq = buildTimerSequence(hyrox([
+      { id: 1, type: 'ON/OFF', params: { on: '0:40', off: '0:20', rounds: '1' }, exercises: [conPoi] },
+    ]))
+    expect(seq.find(s => s.title === 'WORK (ON)').task.startsWith('20 Burpees + Max Wall Balls')).toBe(true)
+  })
+
+  it('una stazione su due minuti resta una fase sola da 2:00', () => {
+    const seq = buildTimerSequence(hyrox([
+      { id: 1, type: 'EMOM', params: { interval: '1:00', rounds: '2' }, exercises: [{ ...conPoi, intervals: '2' }] },
+    ]))
+    const fasi = seq.filter(s => s.title === 'EMOM')
+    expect(fasi).toHaveLength(1)
+    expect(fasi[0].duration).toBe(120)
+    expect(fasi[0].subtitle).toBe('Round 1–2/2')
+  })
+})

@@ -86,10 +86,11 @@ import { FUNZIONE_CORSA, dettagliCorsa } from '../lib/corsaGarmin'
 import { useFunzione } from '../useFunzione'
 import { annullaAbbinamento, minutiVeri, fonteVisibile, fonteAttivita, leggiAttivitaAssegnazione } from '../lib/attivitaGarmin'
 import { RigaAvviso, AvvisoEsteso, PrevisioneNonDisponibile } from '../components/PrevisioneUI'
-import { sottotitoloBlocco, specificheEsercizio } from '../lib/rigaBlocco'
+import { sottotitoloBlocco } from '../lib/rigaBlocco'
 import { recapStoria } from '../lib/recapStoria'
 import { riepilogoGym, righeTestoGym, gruppiPerElenco } from '../lib/gym'
 import { etichetteStazioni } from '../lib/stazioniEmom'
+import { poiDi, nomeRiga, specificheRiga } from '../lib/tempoCheResta'
 import { haIncremento, testoAumento, testoForTime, giriForTime } from '../lib/incremento'
 import { daChiedere, leggiIgnorate, tempoDallaNota, senzaRisultato, conRisultatoDi } from '../lib/risultatoGara'
 // «Com'è andata?» sulle gare HYROX già corse: pigro, perché compare solo lì
@@ -1357,7 +1358,10 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
              const aumentoStr = haIncremento(block) && testoAumento(ex) ? `  (${testoAumento(ex)})` : ''
              
              let cx = 25
-             let baseStr = `${prefix}${ex.name}  ${detail}${paceStr}${kgStr}${aumentoStr}`
+             // «20 Burpees + Max Wall Balls» (src/lib/tempoCheResta.js): misure già nel nome.
+             let baseStr = poiDi(ex, block.type)
+               ? `${prefix}${nomeRiga(ex, block.type)}  ${specificheRiga(ex, block.type, isErgo)}`
+               : `${prefix}${ex.name}  ${detail}${paceStr}${kgStr}${aumentoStr}`
              doc.text(baseStr, cx, y)
              cx += doc.getTextWidth(baseStr)
 
@@ -2178,8 +2182,8 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
                   <RigaEsercizio
                     key={ex.id || i}
                     numero={numerato ? etichette[i] : null}
-                    nome={ex.name}
-                    specifiche={[specificheEsercizio(ex, isErgo), incremento ? testoAumento(ex) : ''].filter(Boolean).join(' · ')}
+                    nome={nomeRiga(ex, block.type)}
+                    specifiche={[specificheRiga(ex, block.type, isErgo), incremento ? testoAumento(ex) : ''].filter(Boolean).join(' · ')}
                     note={ex.notes}
                     intensita={ex.intensity}
                     classeIntensita={getIntensityColor(ex.intensity)}
