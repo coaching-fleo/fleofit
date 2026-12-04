@@ -20,6 +20,7 @@ import { riepilogoWorkout, minutiStimati, decimale } from './stimaWorkout'
 import { categoriaDi, corsia } from './categorie'
 import { riepilogoGym } from './gym'
 import { partiRipetuta } from './ripetute'
+import { poiDi } from './tempoCheResta'
 
 /** L'ordine in cui le corsie compaiono nei filtri. Hyrox prima: è la specialità. */
 export const ORDINE_CORSIE = ['Hyrox', 'Running', 'Gym', 'Custom', 'Event']
@@ -178,7 +179,7 @@ export const testoCercabile = (workout) => {
 
   for (const blocco of getNormalizedBlocks(workout || {})) {
     parti.push(blocco?.type, blocco?.notes)
-    for (const esercizio of blocco?.exercises || []) parti.push(esercizio?.name, esercizio?.notes)
+    for (const esercizio of blocco?.exercises || []) parti.push(esercizio?.name, esercizio?.notes, poiDi(esercizio, blocco?.type)?.name)
   }
   for (const gruppo of sezioni.gym || []) {
     parti.push(gruppo?.note)
@@ -321,9 +322,10 @@ const chiaveEsercizio = (nome) => String(nome ?? '').toLowerCase().replace(/[^a-
 export const eserciziFiltrabili = (workout) => {
   const presenti = new Set()
   for (const b of getNormalizedBlocks(workout || {})) {
-    for (const ex of b?.exercises || []) {
-      const k = chiaveEsercizio(ex?.name)
-      const e = ESERCIZI_FILTRABILI.find(f => f.chiavi.includes(k))
+    // Anche il secondo esercizio «nel tempo che resta» (src/lib/tempoCheResta.js).
+    for (const nome of (b?.exercises || []).flatMap(ex => [ex?.name, poiDi(ex, b?.type)?.name])) {
+      const k = chiaveEsercizio(nome)
+      const e = k && ESERCIZI_FILTRABILI.find(f => f.chiavi.includes(k))
       if (e) presenti.add(e.id)
     }
   }

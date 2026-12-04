@@ -1481,7 +1481,8 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
     : scheda === 'tutti' ? [...IN_CIMA_HYROX, ...HYROX_EXERCISES.filter(ex => !IN_CIMA_HYROX.includes(ex))]
     : (FAMIGLIE_HYROX.find(f => f.id === scheda)?.voci || [])
   const LIMITE_LISTA = 40
-  const visibili = search ? filtered.slice(0, LIMITE_LISTA) : listaScheda
+  // Nel secondo foglio niente Rest: il tempo che resta è già riposo (src/lib/tempoCheResta.js).
+  const visibili = (search ? filtered.slice(0, LIMITE_LISTA) : listaScheda).filter(ex => !perPoi || ex !== 'Rest')
   const nascosti = search ? filtered.length - visibili.length : 0
   const scegliScheda = (id, bottone) => {
     vibraScelta()
@@ -1537,7 +1538,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
       box: conBox(selected) && box !== '-' ? box.replace(' cm', '') : undefined,
       intensity: selected === 'Rest' ? undefined : intensity,
       intervals: workoutType === 'EMOM' && intervalli > 1 ? String(intervalli) : undefined,
-      poi: conPoi && poi ? poi : undefined,
+      poi: conPoi && poi && selected !== 'Rest' ? poi : undefined,
       // Con l'incremento spento l'aumento non si mostra ma si tiene, per
       // quando lo si riaccende (src/lib/incremento.js, `disattivaIncremento`).
       ...(conAumento

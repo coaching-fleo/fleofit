@@ -203,3 +203,12 @@ describe('recapStoria — il modello completo', () => {
     expect(recapStoria({ sections: { steps: [] } }, {}).etichettaCategoria).toBe('Running')
   })
 })
+
+describe('nel tempo che resta nella storia', () => {
+  it('la riga dice «20 Burpees + Max Wall Balls»', () => {
+    const righe = righeAllenamento({ sections: { category: 'Hyrox', blocks: [
+      { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, exercises: [{ name: 'Burpees', reps: '20', poi: { name: 'Wall Balls', reps: 'Max' } }] },
+    ] } })
+    expect(JSON.stringify(righe)).toContain('20 Burpees + Max Wall Balls')
+  })
+})

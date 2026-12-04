@@ -298,3 +298,13 @@ describe('nelloStorico', () => {
     expect(nelloStorico({ date: null, status: 'completed' }, oggi)).toBe(false)
   })
 })
+
+describe('nel tempo che resta nell archivio', () => {
+  const w = { title: 'T', sections: { category: 'Hyrox', blocks: [
+    { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, exercises: [{ name: 'Burpees', reps: '20', poi: { name: 'Rowing', meters: '200m' } }] },
+  ] } }
+  it('il secondo esercizio conta per il filtro e per la ricerca', () => {
+    expect(eserciziFiltrabili(w).has('Rowing')).toBe(true)
+    expect(testoCercabile(w)).toContain('rowing')
+  })
+})

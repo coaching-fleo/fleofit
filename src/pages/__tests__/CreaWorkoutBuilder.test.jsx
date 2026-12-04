@@ -1312,6 +1312,15 @@ describe('nel tempo che resta', { timeout: 20000 }, () => {
     expect(screen.getByText('20 Burpees + Max Wall Balls')).toBeInTheDocument()
   })
 
+  it('cambiando il primo esercizio in Rest il secondo non resta attaccato', async () => {
+    await burpeesPiuWallBalls()
+    await userEvent.click(screen.getByText('20 Burpees + Max Wall Balls'))
+    await userEvent.click(screen.getByRole('button', { name: /Cambia esercizio/ }))
+    await scegli('Rest')
+    await userEvent.click(screen.getByRole('button', { name: /Salva modifiche/ }))
+    expect(screen.queryByText(/\+ Max Wall Balls/)).not.toBeInTheDocument()
+  })
+
   it('si toglie dalla X', async () => {
     await burpeesPiuWallBalls()
     await userEvent.click(screen.getByText('20 Burpees + Max Wall Balls'))

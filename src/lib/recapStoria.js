@@ -29,8 +29,9 @@ import { it } from 'date-fns/locale'
 import { categoriaDi, corsia } from './categorie'
 import { dataValida, riepilogoCorsa } from './rigaArchivio'
 import { getNormalizedBlocks } from './timerSequence'
-import { parametriBlocco, specificheEsercizio } from './rigaBlocco'
+import { parametriBlocco } from './rigaBlocco'
 import { ERGOMETERS } from './constants'
+import { nomeRiga, specificheRiga } from './tempoCheResta'
 import { riepilogoWorkout, minutiStimati, decimale } from './stimaWorkout'
 import { gruppiPerElenco, riepilogoGym } from './gym'
 import { partiRipetuta, etichettaParte } from './ripetute'
@@ -73,8 +74,9 @@ const gruppiBlocchi = (blocchi = []) => blocchi.map(b => ({
   },
   esercizi: (b?.exercises || []).map(ex => ({
     genere: 'esercizio',
-    nome: pieno(ex?.name) ? ex.name : 'Esercizio',
-    specifiche: specificheEsercizio(ex, isErgo),
+    // «20 Burpees + Max Wall Balls» in EMOM e ON/OFF (src/lib/tempoCheResta.js).
+    nome: pieno(ex?.name) ? nomeRiga(ex, b?.type) : 'Esercizio',
+    specifiche: specificheRiga(ex, b?.type, isErgo),
   })),
 }))
 

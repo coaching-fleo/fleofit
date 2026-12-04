@@ -60,3 +60,16 @@ describe('nel tempo che resta', () => {
     expect(senzaPoi({ name: 'A', poi: { name: 'B' } })).toEqual({ name: 'A' })
   })
 })
+
+describe('nel tempo che resta: i casi della revisione', () => {
+  it('un Rest non ha un tempo che resta, e non lo è', () => {
+    expect(poiDi({ name: 'Rest', meters: '1:00', poi: { name: 'Wall Balls' } }, 'EMOM')).toBeNull()
+    expect(poiValido({ name: 'Rest' })).toBeNull()
+  })
+
+  it('l altezza della box del secondo esercizio si tiene e si vede', () => {
+    const ex = { name: 'Burpees', reps: '20', poi: { name: 'Burpees Box Jump', reps: 'Max', box: '60' } }
+    expect(poiDi(ex, 'EMOM').box).toBe('60')
+    expect(specificheRiga(ex, 'EMOM', () => false)).toContain('60')
+  })
+})

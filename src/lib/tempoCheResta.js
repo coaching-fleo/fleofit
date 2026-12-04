@@ -15,12 +15,13 @@ import { specificheEsercizio } from './rigaBlocco'
 export const TIPI_CON_POI = ['EMOM', 'ON/OFF']
 
 const pieno = (v) => v != null && String(v).trim() !== '' && v !== '-'
-const CAMPI = ['reps', 'meters', 'exTime', 'kg', 'ergoPace', 'speed']
+const CAMPI = ['reps', 'meters', 'exTime', 'kg', 'ergoPace', 'speed', 'box']
 
 /** Il secondo esercizio ripulito: solo il nome e le misure piene; senza quantità vale «Max». */
 export const poiValido = (poi) => {
   const nome = typeof poi?.name === 'string' ? poi.name.trim() : ''
-  if (!nome) return null
+  // Un Rest non riempie il tempo che resta: il tempo che resta È già riposo.
+  if (!nome || nome === 'Rest') return null
   const fuori = { name: nome }
   CAMPI.forEach(c => { if (pieno(poi[c])) fuori[c] = String(poi[c]).trim() })
   if (!fuori.reps && !fuori.meters && !fuori.exTime) fuori.reps = 'Max'
@@ -28,7 +29,7 @@ export const poiValido = (poi) => {
 }
 
 /** Il secondo esercizio di una riga, se il blocco lo ammette; sennò null. */
-export const poiDi = (ex, tipo) => (TIPI_CON_POI.includes(tipo) ? poiValido(ex?.poi) : null)
+export const poiDi = (ex, tipo) => (TIPI_CON_POI.includes(tipo) && ex?.name !== 'Rest' ? poiValido(ex?.poi) : null)
 
 /** La quantità in breve: il tempo, sennò i metri, sennò le ripetizioni («20», «Max»). */
 export const quantitaBreve = (ex) => {

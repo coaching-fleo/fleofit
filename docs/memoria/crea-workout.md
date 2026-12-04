@@ -1903,7 +1903,14 @@ altrove si ignora in lettura (`poiDi`) e si toglie (`cambiaTipoBlocco`,
 ### ⚠️ Da sapere
 1. Le app già sugli Store (≤1.2.4, e la 1.2.5 se esce prima) **ignorano `poi`**:
    vedono «Burpees · 20 reps» senza il secondo esercizio, con i tempi giusti.
-2. Non c'è in «Da un testo scritto» (`leggiWorkout`), e
+   ⚠️ E se un coach **modifica quella riga da un'app vecchia**, il suo foglio
+   ricostruisce l'esercizio senza `poi`: il secondo esercizio si perde.
+2. Un Rest non ha né dà un tempo che resta: `poiDi` lo ignora sul Rest, il
+   secondo foglio non offre Rest, `handleConfirm` non scrive `poi` su un Rest.
+   Il secondo esercizio conta anche nel filtro Row/Ski e nella ricerca
+   dell'Archivio (`rigaArchivio`) e nella storia Instagram (`recapStoria`).
+   Non conta nei km delle scarpe, in `storicoEsercizio` e in `ricercaCoach`.
+2-bis. Non c'è in «Da un testo scritto» (`leggiWorkout`), e
    `reportAtleta.movimentiDi` non conta il secondo esercizio (è «Max»: non si sa).
 3. `cambiaTipoBlocco` uscendo da un EMOM ora pulisce `intervals` partendo dagli
    esercizi già ripuliti (prima ripartiva dagli originali e rimetteva anche gli
