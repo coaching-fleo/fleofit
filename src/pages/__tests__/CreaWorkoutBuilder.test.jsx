@@ -1263,3 +1263,61 @@ describe('ON/OFF: ripetizioni e distanza partono da Max', () => {
     expect(screen.getByRole('button', { name: 'Max' })).toHaveAttribute('aria-pressed', 'false')
   })
 })
+
+// Tanti passi digitati: sotto il carico della suite intera stanno oltre i 5 s.
+describe('nel tempo che resta', { timeout: 20000 }, () => {
+  // Richiesta del committente (04/12/2026): in EMOM e ON/OFF «20 burpees, e nel
+  // tempo che resta un altro esercizio», mostrato «20 Burpees + Max Wall Balls»
+  // (src/lib/tempoCheResta.js).
+  const scegli = async (nome) => {
+    await userEvent.type(screen.getByPlaceholderText(/Cerca o scrivi/), nome)
+    await userEvent.click(await screen.findByRole('button', { name: `Scegli ${nome}` }))
+  }
+  const burpeesPiuWallBalls = async (tipo = 'EMOM') => {
+    await alPasso2()
+    await aggiungiBlocco(tipo)
+    await userEvent.click(screen.getByRole('button', { name: /^Esercizio$/ }))
+    await scegli('Burpees')
+    await userEvent.click(screen.getByRole('button', { name: /^Scrivi Ripetizioni/ }))
+    await userEvent.clear(screen.getByLabelText('Scrivi Ripetizioni'))
+    await userEvent.type(screen.getByLabelText('Scrivi Ripetizioni'), '20{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi un esercizio nel tempo che resta' }))
+    await scegli('Wall Balls')
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi nel tempo che resta' }))
+    await userEvent.click(screen.getByRole('button', { name: /Aggiungi esercizio/ }))
+  }
+
+  it('il secondo esercizio si aggiunge e la riga dice A + B', async () => {
+    await burpeesPiuWallBalls()
+    expect(screen.getByText('20 Burpees + Max Wall Balls')).toBeInTheDocument()
+  })
+
+  it('c è anche nell ON/OFF', async () => {
+    await burpeesPiuWallBalls('ON/OFF')
+    expect(screen.getByText('20 Burpees + Max Wall Balls')).toBeInTheDocument()
+  })
+
+  it('c è solo in EMOM e ON/OFF', async () => {
+    await alPasso2()
+    await aggiungiBlocco('AMRAP')
+    await userEvent.click(screen.getByRole('button', { name: /^Esercizio$/ }))
+    await scegli('Rowing')
+    expect(screen.queryByRole('button', { name: 'Aggiungi un esercizio nel tempo che resta' })).not.toBeInTheDocument()
+  })
+
+  it('cambiare il primo esercizio tiene il secondo', async () => {
+    await burpeesPiuWallBalls()
+    await userEvent.click(screen.getByText('20 Burpees + Max Wall Balls'))
+    await userEvent.click(screen.getByRole('button', { name: /Salva modifiche/ }))
+    expect(screen.getByText('20 Burpees + Max Wall Balls')).toBeInTheDocument()
+  })
+
+  it('si toglie dalla X', async () => {
+    await burpeesPiuWallBalls()
+    await userEvent.click(screen.getByText('20 Burpees + Max Wall Balls'))
+    await userEvent.click(screen.getByRole('button', { name: 'Togli l esercizio nel tempo che resta'.replace(' l ', " l'") }))
+    await userEvent.click(screen.getByRole('button', { name: /Salva modifiche/ }))
+    expect(screen.queryByText(/\+ Max Wall Balls/)).not.toBeInTheDocument()
+    expect(screen.getByText('Burpees')).toBeInTheDocument()
+  })
+})

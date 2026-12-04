@@ -41,6 +41,7 @@ import { scriviJson } from '../lib/offlineQueue'
 import { preparaBlocchiIA } from '../lib/blocchiIA'
 import { iaDellaCategoria, haGiaContenuto } from '../lib/iaCategorie'
 import { intervalliDi, etichetteStazioni, MASSIMO_INTERVALLI } from '../lib/stazioniEmom'
+import { TIPI_CON_POI, poiDi, poiValido, quantitaBreve, nomeRiga, specificheRiga } from '../lib/tempoCheResta'
 import { TIPI_CON_INCREMENTO, haIncremento, attivaIncremento, disattivaIncremento, campoIncremento, aumentoDi, testoAumento, esercizioAlGiro, giriDiEsempio, testoForTime, giriForTime, TIME_CAP_PREDEFINITO } from '../lib/incremento'
 import { parseDuration } from '../lib/timerSequence'
 import { riepilogoGym } from '../lib/gym'
@@ -1208,14 +1209,15 @@ function CartaEsercizio({ nome, onClick }) {
   )
 }
 
-function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, intervalloBlocco, conAumento = false }) {
+function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, intervalloBlocco, conAumento = false, perPoi = false }) {
   const [search, setSearch] = useState(initialExercise?.name || '')
   const [selected, setSelected] = useState(initialExercise?.name || null)
   const [hybridMode, setHybridMode] = useState(initialExercise?.meters && initialExercise.meters !== '-' ? 'distance' : 'reps')
   const [runPaceMode, setRunPaceMode] = useState(initialExercise?.speed && initialExercise.speed !== '-' ? 'speed' : 'pace')
   // In un ON/OFF si lavora per tutto il tempo «on»: ripetizioni e distanza
   // partono da Max (richiesta del committente, 28/10/2026). Il peso e il passo no.
-  const inizioOnOff = workoutType === 'ON/OFF' ? 'Max' : '-'
+  // Anche il secondo esercizio «nel tempo che resta» parte da Max (src/lib/tempoCheResta.js).
+  const inizioOnOff = workoutType === 'ON/OFF' || perPoi ? 'Max' : '-'
   const [meters, setMeters] = useState(initialExercise?.meters || inizioOnOff)
   const [ergoPace, setErgoPace] = useState(initialExercise?.ergoPace || '-')
   const [speed, setSpeed] = useState(initialExercise?.speed || '-')
@@ -1235,6 +1237,11 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // Solo con l'incremento acceso (src/lib/incremento.js): di quanto sale
   // l'esercizio a ogni giro. 0 = resta uguale (lo sled, un peso fisso).
   const [aumento, setAumento] = useState(() => aumentoDi(initialExercise))
+  // Solo in EMOM e ON/OFF: il secondo esercizio, quello «nel tempo che resta»
+  // («20 Burpees + Max Wall Balls»). Si sceglie con un secondo foglio uguale.
+  const conPoi = !perPoi && TIPI_CON_POI.includes(workoutType)
+  const [poi, setPoi] = useState(() => poiDi(initialExercise, workoutType))
+  const [pickerPoi, setPickerPoi] = useState(false)
 
   // Quale scheda del foglio misure è aperta. Se non c'è più (l'esercizio ibrido
   // è passato da ripetizioni a distanza) si torna alla prima.
@@ -1530,6 +1537,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
       box: conBox(selected) && box !== '-' ? box.replace(' cm', '') : undefined,
       intensity: selected === 'Rest' ? undefined : intensity,
       intervals: workoutType === 'EMOM' && intervalli > 1 ? String(intervalli) : undefined,
+      poi: conPoi && poi ? poi : undefined,
       // Con l'incremento spento l'aumento non si mostra ma si tiene, per
       // quando lo si riaccende (src/lib/incremento.js, `disattivaIncremento`).
       ...(conAumento
@@ -1657,7 +1665,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
 
               <FoglioMisure misure={misure} attiva={schedaAttiva} onAttiva={setAttiva} />
 
-              {workoutType === 'EMOM' && (
+              {workoutType === 'EMOM' && !perPoi && (
                 <div className={`${CARD} px-4 py-[15px] flex flex-col gap-3`}>
                   <div className="flex items-center justify-between gap-3">
                     <span className={LABEL}>Durata della stazione</span>
@@ -1688,11 +1696,42 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
                 </div>
               )}
 
+              {conPoi && selected !== 'Rest' && (
+                <div className={`${CARD} px-4 py-[15px] flex flex-col gap-3`} data-tempo-che-resta>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={LABEL}>Nel tempo che resta</span>
+                    <span className="text-[12.5px] font-bold text-muted">
+                      {workoutType === 'EMOM' ? 'Fino allo scadere del minuto' : 'Fino alla fine dell’ON'}
+                    </span>
+                  </div>
+                  {poi ? (
+                    <div className="flex items-center gap-2">
+                      <button type="button" aria-label="Cambia l'esercizio nel tempo che resta"
+                        onClick={() => { battito(); setPickerPoi(true) }}
+                        className="flex-1 min-w-0 min-h-11 rounded-xl px-3.5 text-left bg-brand/15 border border-brand/40 text-brand text-[13.5px] font-extrabold truncate transition active:scale-[.98]">
+                        + {[quantitaBreve(poi), poi.name].filter(Boolean).join(' ')}
+                      </button>
+                      <button type="button" aria-label="Togli l'esercizio nel tempo che resta"
+                        onClick={() => { battito(); setPoi(null) }}
+                        className="shrink-0 w-11 h-11 rounded-xl bg-white/[.055] border border-white/10 text-muted hover:text-red-400 flex items-center justify-center transition active:scale-95">
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button type="button" aria-label="Aggiungi un esercizio nel tempo che resta"
+                      onClick={() => { battito(); setPickerPoi(true) }}
+                      className="min-h-11 rounded-xl border border-dashed border-white/25 text-muted hover:border-white/40 text-[13px] font-extrabold flex items-center justify-center gap-2 transition active:scale-[.98]">
+                      <Plus size={15} aria-hidden="true" /> Aggiungi un esercizio
+                    </button>
+                  )}
+                </div>
+              )}
+
               {conAumento && selected !== 'Rest' && (
                 <CardAumento campo={campoAumento} valore={aumento} onChange={setAumento} quantita={quantita()} />
               )}
 
-              {selected !== 'Rest' && (
+              {selected !== 'Rest' && !perPoi && (
                 <div className={`${CARD} px-4 py-[15px] flex flex-col gap-3`}>
                   <div className="flex items-center justify-between">
                     <span className={LABEL}>Intensità</span>
@@ -1705,13 +1744,13 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
                 </div>
               )}
 
-              <RigaTesto
+              {!perPoi && <RigaTesto
                 icona={FileText}
                 etichetta="Note dell'esercizio"
                 placeholder="Note (es. vai a cedimento…)"
                 valore={notes}
                 onChange={setNotes}
-              />
+              />}
 
             </div>
           )}
@@ -1721,9 +1760,22 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
       {selected && (
         <div className="shrink-0 px-4 pt-3 pb-[calc(13px+env(safe-area-inset-bottom))] border-t border-white/[.07] bg-[#0B0B0B]/[.9] backdrop-blur-xl flex">
           <CtaPrimaria onClick={handleConfirm} icona={initialExercise ? Save : Plus}>
-            {initialExercise ? 'Salva modifiche' : 'Aggiungi esercizio'}
+            {perPoi
+              ? (initialExercise ? 'Salva nel tempo che resta' : 'Aggiungi nel tempo che resta')
+              : (initialExercise ? 'Salva modifiche' : 'Aggiungi esercizio')}
           </CtaPrimaria>
         </div>
+      )}
+
+      {/* Il secondo foglio, per l'esercizio «nel tempo che resta»: si apre sopra a questo. */}
+      {pickerPoi && (
+        <ExercisePicker
+          perPoi
+          workoutType={workoutType}
+          initialExercise={poi}
+          onClose={() => setPickerPoi(false)}
+          onAdd={ex => setPoi(poiValido(ex))}
+        />
       )}
     </div>,
     document.body
@@ -1731,12 +1783,14 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
 }
 
 // ─── BLOCCO ESERCIZIO ─────────────────────────────────────────
-function ExerciseRow({ ex, index, total, etichetta, aumento, onAumento, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, onEdit, touchHandlers, onDuplicate }) {
+function ExerciseRow({ ex, tipo, index, total, etichetta, aumento, onAumento, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, onEdit, touchHandlers, onDuplicate }) {
 
   // Il numero c'è sempre, non solo su EMOM e ON/OFF: lì è il minuto, altrove è
   // l'ordine — e l'ordine di un blocco è un'informazione, non un dettaglio.
   // In un EMOM una stazione continua dice i suoi minuti: «2–3».
-  const dettaglio = dettaglioEsercizio(ex)
+  // «20 Burpees + Max Wall Balls» (src/lib/tempoCheResta.js): le misure stanno nel nome.
+  const conPoi = Boolean(poiDi(ex, tipo))
+  const dettaglio = conPoi ? specificheRiga(ex, tipo, isErgo) : dettaglioEsercizio(ex)
 
   return (
     <div
@@ -1777,7 +1831,7 @@ function ExerciseRow({ ex, index, total, etichetta, aumento, onAumento, onRemove
       <NumeroEsercizio n={etichetta ?? index + 1} />
 
       <div className="flex-1 min-w-0 cursor-pointer group self-stretch flex flex-col justify-center" onClick={() => onEdit && onEdit(ex)}>
-        <p className="text-sm font-bold text-white truncate group-hover:text-brand transition">{ex.name}</p>
+        <p className="text-sm font-bold text-white truncate group-hover:text-brand transition">{conPoi ? nomeRiga(ex, tipo) : ex.name}</p>
         <p className="mt-0.5 text-[11.5px] font-semibold tracking-[.02em] text-muted truncate">
           {[dettaglio, ex.notes].filter(Boolean).join(' · ') || '—'}
         </p>
@@ -2154,7 +2208,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
               <div className={`flex flex-col gap-2 ${giriFT ? 'border-l-2 border-brand/50 pl-2.5 ml-1.5' : ''}`} data-drag-container>
                 {esercizi.map((ex, i) => (
                   <ExerciseRow 
-                    key={ex.id} ex={ex} index={i} total={esercizi.length}
+                    key={ex.id} ex={ex} tipo={block.type} index={i} total={esercizi.length}
                     etichetta={etichette[i]}
                     aumento={incremento ? testoAumento(ex) : ''}
                     onAumento={incremento ? setEsercizioAumento : null}
