@@ -1922,3 +1922,15 @@ Test: `tempoCheResta.test.js` (10), più in `timerSequence`, `schermoTV`,
 `cambiaTipoBlocco`, `blocchiIA` e `CreaWorkoutBuilder.test.jsx` («nel tempo
 che resta», 5, timeout 20 s). Mutazioni prese: `poiDi` che ignora il tipo
 (2 rossi), `handleConfirm` che non scrive `poi` (4 rossi).
+
+### L'ON/OFF dell'IA parte da Max (04/12/2026)
+Richiesta del committente: chiedendo all'IA esercizi in un ON/OFF, senza un
+numero detto vanno a **Max**, come nel builder (`inizioOnOff`). Due livelli:
+la regola in `ai-workout/regole.ts` (paragrafo ON/OFF) e il ripiego
+`quantitaOnOff` in `preparaBlocchiIA`: se l'IA non scrive né reps né meters né
+exTime, mette `reps: "Max"` (o `meters: "Max"` su distanze, ergometri, Run).
+Tempo e Rest non si toccano. ⚠️ Se l'IA inventa un numero non detto, il
+ripiego non lo vede: lo impedisce solo la regola. ⏳ `ai-workout` **da
+ripubblicare** (finché non lo è vale solo il ripiego in app).
+Test: «ON/OFF: senza un numero si lavora a Max» in `blocchiIA.test.js`
+(mutazione presa: ripiego tolto, 2 rossi).

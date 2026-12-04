@@ -12,7 +12,7 @@
 
 import { intervalliDi } from './stazioniEmom'
 import { poiDi } from './tempoCheResta'
-import { conBox } from './esercizi'
+import { conBox, isDistance, isTimed } from './esercizi'
 import { TIPI_CON_INCREMENTO, TIME_CAP_PREDEFINITO } from './incremento'
 import { basso, passoCorsa, quantoCorsa, trovaEsercizio } from './leggiWorkout'
 import { campiVecchiRipetuta, intensitaRipetuta, MAX_PARTI } from './ripetute'
@@ -74,6 +74,16 @@ const senzaIntensita = (ex) => ex?.name === 'Rest'
  * riporta i nomi a quelli del picker e normalizza la durata delle stazioni EMOM. Non tocca nient'altro: quello che
  * Gemini ha scritto resta com'è.
  */
+// Nell'ON/OFF si lavora per tutto l'ON: senza un numero detto, l'esercizio è
+// «Max» (richiesta del committente, 04/12/2026), come nel builder. Max di
+// metri sulle distanze e sugli ergometri; il tempo e il Rest non si toccano.
+const misuraPiena = (v) => v != null && String(v).trim() !== '' && v !== '-'
+const quantitaOnOff = (tipo, nome, ex) => {
+  if (tipo !== 'ON/OFF' || !nome || nome === 'Rest' || isTimed(nome)) return {}
+  if ([ex?.reps, ex?.meters, ex?.exTime].some(misuraPiena)) return {}
+  return isDistance(nome) || nome === 'Run' ? { meters: 'Max' } : { reps: 'Max' }
+}
+
 export function preparaBlocchiIA(blocchi) {
   if (!Array.isArray(blocchi)) return []
   return blocchi
@@ -97,6 +107,7 @@ export function preparaBlocchiIA(blocchi) {
           return {
             ...resto,
             ...(resto.name !== undefined ? { name: nomeCanonico(resto.name) } : {}),
+            ...quantitaOnOff(b.type, nomeCanonico(resto.name), resto),
             ...(valore ? { intensity: valore } : {}),
             ...(intervalli ? { intervals: intervalli } : {}),
             ...(altezza ? { box: altezza } : {}),

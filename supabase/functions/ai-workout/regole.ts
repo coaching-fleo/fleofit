@@ -138,6 +138,10 @@ Esempio: { "name": "Burpees", "reps": "20", "intensity": "8", "poi": { "name": "
 ON/OFF: "rounds" sono i GIRI DEL CIRCUITO, non gli intervalli. Ogni giro fa TUTTI gli esercizi
 del blocco, un ON + un OFF ciascuno: con 7 esercizi e "rounds": "4" sono 28 intervalli.
 Esempio: "50 on 10 off, 4 giri di 7 esercizi" → "params": { "on": "0:50", "off": "0:10", "rounds": "4" }.
+- Nell'ON/OFF si lavora per TUTTO l'ON: ogni esercizio ha "reps": "Max" (o "meters": "Max" per
+  ergometri, corsa e distanze), A MENO CHE l'utente non dica un numero ("12 burpees", "200 m di row").
+  Non inventare ripetizioni o metri che l'utente non ha detto.
+  Esempio: { "name": "Burpees", "reps": "Max", "intensity": "8" }, { "name": "Rowing", "meters": "Max", "intensity": "7" }
 
 FOR TIME: è sempre a TEMPO (time cap): "params": { "timecap": "20:00" } (stringa m:ss). Se il tempo
 non è detto, usa "20:00". Se la richiesta dice quante volte ripetere gli esercizi ("4 giri", "3 rounds

@@ -180,3 +180,33 @@ describe('nel tempo che resta (src/lib/tempoCheResta.js)', () => {
     expect('poi' in con('EMOM', { name: '' })).toBe(false)
   })
 })
+
+describe('ON/OFF: senza un numero si lavora a Max', () => {
+  // Richiesta del committente (04/12/2026): nell'ON/OFF si lavora per tutto
+  // l'ON, quindi un esercizio senza quantità detta è «Max», come nel builder.
+  const onOff = (ex, type = 'ON/OFF') => preparaBlocchiIA([{ type, params: { on: '0:40', off: '0:20', rounds: '3' }, exercises: [ex] }])[0].exercises[0]
+
+  it('le ripetizioni mancanti diventano Max', () => {
+    expect(onOff({ name: 'Burpees' }).reps).toBe('Max')
+    expect(onOff({ name: 'Wall Balls', reps: '-', kg: '6' }).reps).toBe('Max')
+  })
+
+  it('su un ergometro o una distanza è Max di metri', () => {
+    const row = onOff({ name: 'Rowing' })
+    expect(row.meters).toBe('Max')
+    expect(row.reps).toBeUndefined()
+  })
+
+  it('un numero detto resta il suo', () => {
+    expect(onOff({ name: 'Burpees', reps: '12' }).reps).toBe('12')
+    expect(onOff({ name: 'Rowing', meters: '200m' }).meters).toBe('200m')
+  })
+
+  it('un esercizio a tempo e il Rest non si toccano', () => {
+    expect(onOff({ name: 'Rest' }).reps).toBeUndefined()
+  })
+
+  it('fuori dall ON/OFF non cambia niente', () => {
+    expect(onOff({ name: 'Burpees' }, 'AMRAP').reps).toBeUndefined()
+  })
+})
