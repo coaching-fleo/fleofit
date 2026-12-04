@@ -1899,6 +1899,8 @@ altrove si ignora in lettura (`poiDi`) e si toglie (`cambiaTipoBlocco`,
   numerazione «2–3» e RPE atteso non cambiano.
 - IA: paragrafo «NEL TEMPO CHE RESTA» in `ai-workout/regole.ts`, e `poi` nella
   lista dei campi da non toccare in modifica.
+  ✅ **Pubblicata il 04/12/2026: `ai-workout` versione 46** (condivisa col
+  sito, dove `poi` viene ignorato).
 
 ### ⚠️ Da sapere
 1. Le app già sugli Store (≤1.2.4, e la 1.2.5 se esce prima) **ignorano `poi`**:
