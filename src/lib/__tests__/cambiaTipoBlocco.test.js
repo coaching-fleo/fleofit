@@ -90,3 +90,17 @@ describe('«Cambia tipo di blocco» con l incremento a ogni giro (src/lib/increm
     expect(dopo.exercises[0].reps).toBe('10')
   })
 })
+
+describe('nel tempo che resta (src/lib/tempoCheResta.js)', () => {
+  const emom = { id: 1, type: 'EMOM', params: { interval: '1:00', rounds: '10' }, exercises: [ex('Burpees', { poi: { name: 'Wall Balls', reps: 'Max' } })] }
+
+  it('verso un blocco senza intervalli fissi il secondo esercizio si toglie', () => {
+    for (const tipo of ['AMRAP', 'For Time', 'Cash In']) {
+      expect(cambiaTipoBlocco(emom, tipo).exercises.every(e => !('poi' in e))).toBe(true)
+    }
+  })
+
+  it('fra EMOM e ON/OFF resta', () => {
+    expect(cambiaTipoBlocco(emom, 'ON/OFF').exercises[0].poi).toEqual({ name: 'Wall Balls', reps: 'Max' })
+  })
+})

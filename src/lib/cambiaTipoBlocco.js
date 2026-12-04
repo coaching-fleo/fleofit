@@ -26,6 +26,7 @@ import { leggiEsercizio } from './leggiWorkout'
 import { HYROX_EXERCISES, testoBox } from './esercizi'
 import { INTENSITA_PREDEFINITA } from './blocchiIA'
 import { TIPI_CON_INCREMENTO, TIME_CAP_PREDEFINITO, haIncremento } from './incremento'
+import { TIPI_CON_POI, senzaPoi } from './tempoCheResta'
 
 const PARAMETRI = {
   WarmUp: ['duration'],
@@ -105,6 +106,11 @@ export const cambiaTipoBlocco = (block, tipo) => {
       })
     }
   }
+  // Il secondo esercizio «nel tempo che resta» esiste solo in EMOM e ON/OFF
+  // (src/lib/tempoCheResta.js): altrove non c'è un tempo che resta.
+  if (!TIPI_CON_POI.includes(tipo) && Array.isArray(fuori.exercises)) {
+    fuori.exercises = fuori.exercises.map(ex => (ex && 'poi' in ex ? senzaPoi(ex) : ex))
+  }
   const daTesto = SENZA_ESERCIZI.has(block.type)
   const aTesto = SENZA_ESERCIZI.has(tipo)
   if (aTesto && !daTesto && (block.exercises || []).length > 0) {
@@ -122,7 +128,7 @@ export const cambiaTipoBlocco = (block, tipo) => {
   // `intervals` (una stazione su più minuti) esiste solo in un EMOM:
   // src/lib/stazioniEmom.js. Fuori di lì conterebbe round che non ci sono.
   if (Array.isArray(block.exercises) && block.type === 'EMOM') {
-    fuori.exercises = block.exercises.map(ex => {
+    fuori.exercises = fuori.exercises.map(ex => {
       const senza = { ...ex }
       delete senza.intervals
       return senza

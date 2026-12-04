@@ -66,7 +66,7 @@ spostare, sostituire ${parti} o esercizi), oppure un'aggiunta.
 - Restituisci l'allenamento COMPLETO dopo la modifica: l'intero elenco di ${parti}, comprese le parti che non cambiano.
 - Tutto ciò che la richiesta non tocca resta IDENTICO: stesso elenco di ${parti} nello stesso ordine,
   stessi esercizi, stessi campi e valori (reps, meters, kg, box, ergoPace, speed, exTime, intensity,
-  intervals, incremento, aumento, timecap, notes, params, duration, pace, serie, recupero, durata, rir, cadenza, dettaglio). Non aggiungere, togliere o riscrivere campi di tua iniziativa.
+  intervals, poi, incremento, aumento, timecap, notes, params, duration, pace, serie, recupero, durata, rir, cadenza, dettaglio). Non aggiungere, togliere o riscrivere campi di tua iniziativa.
 - Se la richiesta aggiunge qualcosa senza dire dove, mettilo in fondo.
 - Se la richiesta indica una parte per posizione ("il secondo", "l'ultimo") contali nell'ordine dell'array.
 `
@@ -125,6 +125,15 @@ con il campo "intervals" = quanti intervalli dura, come stringa ("2", "3"…, ma
 - Senza indicazioni di più minuti non mettere "intervals" (vale 1).
 - "intervals" esiste solo nei blocchi "EMOM".
 - "rounds" dell'EMOM resta il numero TOTALE di intervalli (minuti), stazioni lunghe comprese.
+
+NEL TEMPO CHE RESTA (EMOM e ON/OFF): se l'utente dice di fare un numero fisso di un esercizio e,
+nel tempo che resta dell'intervallo (o dell'ON), un altro esercizio (es. "20 burpees e nel tempo
+che resta wall ball", "15 kettlebell swing, poi max double unders fino al minuto"), scrivi UNA SOLA
+riga con il primo esercizio e il campo "poi" = il secondo esercizio, con "reps": "Max" se non è
+indicata una quantità (oppure "meters" se è a distanza).
+Esempio: { "name": "Burpees", "reps": "20", "intensity": "8", "poi": { "name": "Wall Balls", "reps": "Max", "kg": "6" } }
+- NON scrivere il secondo esercizio come riga separata: varrebbe un intervallo suo.
+- "poi" esiste solo nei blocchi "EMOM" e "ON/OFF", ha solo name, reps/meters/exTime, kg, ergoPace.
 
 ON/OFF: "rounds" sono i GIRI DEL CIRCUITO, non gli intervalli. Ogni giro fa TUTTI gli esercizi
 del blocco, un ON + un OFF ciascuno: con 7 esercizi e "rounds": "4" sono 28 intervalli.

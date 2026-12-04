@@ -11,6 +11,7 @@
  */
 
 import { intervalliDi } from './stazioniEmom'
+import { poiDi } from './tempoCheResta'
 import { conBox } from './esercizi'
 import { TIPI_CON_INCREMENTO, TIME_CAP_PREDEFINITO } from './incremento'
 import { basso, passoCorsa, quantoCorsa, trovaEsercizio } from './leggiWorkout'
@@ -86,6 +87,9 @@ export function preparaBlocchiIA(blocchi) {
         id: Math.random(),
         exercises: (Array.isArray(b.exercises) ? b.exercises : []).map(ex => {
           const { intensity, intervals: _intervals, aumento, box, ...resto } = ex || {}
+          delete resto.poi
+          // «Nel tempo che resta» (src/lib/tempoCheResta.js): solo in EMOM e ON/OFF.
+          const poi = poiDi(ex, b.type)
           const altezza = boxValida(nomeCanonico(resto.name), box)
           const valore = senzaIntensita(ex) ? undefined : (intensitaValida(intensity) ?? INTENSITA_PREDEFINITA)
           const intervalli = intervalliValidi(b.type, ex)
@@ -96,6 +100,7 @@ export function preparaBlocchiIA(blocchi) {
             ...(valore ? { intensity: valore } : {}),
             ...(intervalli ? { intervals: intervalli } : {}),
             ...(altezza ? { box: altezza } : {}),
+            ...(poi ? { poi: { ...poi, name: nomeCanonico(poi.name) } } : {}),
             ...(conIncremento && Number.isFinite(n) && n !== 0 ? { aumento: String(n) } : {}),
             id: Math.random(),
           }

@@ -166,3 +166,17 @@ describe('l incremento a ogni giro dall IA (src/lib/incremento.js)', () => {
     expect(b.exercises[0]).not.toHaveProperty('aumento')
   })
 })
+
+describe('nel tempo che resta (src/lib/tempoCheResta.js)', () => {
+  const con = (type, poi) => preparaBlocchiIA([{ type, exercises: [{ name: 'Burpees', reps: '20', poi }] }])[0].exercises[0]
+
+  it('in un EMOM il secondo esercizio si tiene, ripulito e con il nome del picker', () => {
+    expect(con('EMOM', { name: 'wall balls', intensity: '8' }).poi).toEqual({ name: 'Wall Balls', reps: 'Max' })
+    expect(con('ON/OFF', { name: 'Rowing', meters: '200m' }).poi).toEqual({ name: 'Rowing', meters: '200m' })
+  })
+
+  it('fuori da EMOM e ON/OFF, o senza nome, si toglie', () => {
+    expect('poi' in con('For Time', { name: 'Wall Balls' })).toBe(false)
+    expect('poi' in con('EMOM', { name: '' })).toBe(false)
+  })
+})
