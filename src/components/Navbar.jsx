@@ -1,8 +1,9 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Home, Calendar, Users, User, Library, History, Plus } from 'lucide-react'
+import { Home, Calendar, Users, User, Library, History, Plus, Building2 } from 'lucide-react'
 import { useAuth } from '../App'
 import { useTastieraAperta } from '../useTastiera'
 import { useExtra } from '../useExtra'
+import { useCentroAtleta } from '../useCentroAtleta'
 
 // La tab bar dell'artboard `Home Coach.dc.html`, opzione 2b.
 //
@@ -110,6 +111,8 @@ export default function Navbar() {
   // mentre si digita: facciamo lo stesso. La stessa regola vale per la barra
   // «Salva workout» del builder, da cui l'hook condiviso.
   const tastieraAperta = useTastieraAperta()
+  const centro = useCentroAtleta()
+  const soloCentro = role === 'athlete' && centro?.tipo === 'solo-centro'
 
   if (tastieraAperta) return null
 
@@ -124,9 +127,14 @@ export default function Navbar() {
                       rounded-full bg-[#1e1e22]/[.88] border border-white/[.09]
                       backdrop-blur-[22px] backdrop-saturate-[1.7]
                       shadow-[0_12px_30px_-8px_rgba(0,0,0,.7),inset_0_1px_0_rgba(255,255,255,.06)]">
-        <Voce a="/" icona={Home}>Home</Voce>
+        {/* L'atleta solo centro (piano 3, spec §6.3): la Home è il centro, e
+            la barra porta solo ciò che gli serve — Centro · Storico · Profilo. */}
+        {soloCentro ? <Voce a="/" icona={Building2}>Centro</Voce> : <Voce a="/" icona={Home}>Home</Voce>}
 
-        {role === 'athlete' ? (<>
+        {soloCentro ? (<>
+          <Voce a="/storico" icona={History}>Storico</Voce>
+          <Voce a="/profile" icona={User} anche={['/profile', '/scarpe']}>Profilo</Voce>
+        </>) : role === 'athlete' ? (<>
           {/* L'atleta non ha l'archivio (11/11/2026, scelta del committente):
               al suo posto lo storico dei suoi allenamenti già fatti. La rotta
               `/archive` resta, per «Cerca nell'archivio» della TV. */}

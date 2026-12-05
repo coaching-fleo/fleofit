@@ -16,7 +16,7 @@ import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
 import { serveConsenso, datiConsenso } from './lib/consenso'
 import { erroreProfilo } from './lib/profiloAtleta'
-import Home from './pages/Home'
+import HomeOCentro from './components/HomeOCentro'
 
 // Caricate su richiesta: l'avvio non deve pagare PDF, IA, BLE e TV.
 const Calendar = lazy(() => import('./pages/Calendar'))
@@ -952,7 +952,7 @@ function App() {
           {/* Un solo <ProtectedRoute> per tutte le pagine private: è la route
               di layout, e le pagine sono sue figlie. Non riavvolgerne nessuna. */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<HomeOCentro />} />
             <Route path="/calendar" element={<Calendar />} />
             <Route path="/create" element={<CreateWorkout />} />
             <Route path="/athletes" element={<Athletes />} />

@@ -35,6 +35,7 @@ import { categoriaDi, parolaPezzi } from '../lib/categorie'
 const SettimanaAtleta = lazy(() => import('../components/SettimanaAtleta'))
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { gradimentoDi } from '../lib/gradimento'
+import CardCentro from '../components/centro/CardCentro'
 import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
 import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          BannerObiettivoVuoto,
@@ -1357,6 +1358,8 @@ setNotifications(prev => {
                 saluto={getGreeting()} nome={userName}
                 azioni={azioni}
               />
+              {/* Il centro, per chi ha anche il coach personal (piano 3). */}
+              <CardCentro />
             </div>
           )
         }

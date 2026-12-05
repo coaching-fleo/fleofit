@@ -8,6 +8,8 @@ import { montaPagina } from '../../test/montaPagina'
 
 const dati = await vi.hoisted(async () => ({ extra: [], aperti: new Set() }))
 vi.mock('../../useExtra', () => ({ useExtra: () => dati.extra }))
+const centro = await vi.hoisted(async () => ({ info: { tipo: 'personal', centri: [] } }))
+vi.mock('../../useCentroAtleta', () => ({ useCentroAtleta: () => centro.info }))
 const avvisi = vi.hoisted(() => ({ chiamate: 0 }))
 vi.mock('../../useAvvisiExtra', () => ({
   useAvvisiExtra: () => { avvisi.chiamate += 1; return { primo: null, altri: 0, aperti: dati.aperti, chiudi: () => {} } },
@@ -19,7 +21,24 @@ const voci = () => within(screen.getByRole('navigation', { name: 'Navigazione pr
   .getAllByRole('link').map(l => l.getAttribute('aria-label') || l.textContent)
 
 describe('Navbar ed Extra', () => {
-  beforeEach(() => { dati.extra = []; dati.aperti = new Set(); avvisi.chiamate = 0 })
+  beforeEach(() => { dati.extra = []; dati.aperti = new Set(); avvisi.chiamate = 0; centro.info = { tipo: 'personal', centri: [] } })
+
+  // Il Centro (piano 3, spec §6.3): l'atleta solo centro ha Centro · Storico · Profilo.
+  it('atleta solo centro: Centro, Storico, Profilo', () => {
+    centro.info = { tipo: 'solo-centro', centri: [{ id: 'c1', nome: 'CrossFit Demo' }] }
+    montaPagina(<Navbar />)
+    expect(voci()).toEqual(['Centro', 'Storico', 'Profilo'])
+    expect(screen.getByRole('link', { name: 'Centro' })).toHaveAttribute('href', '/')
+  })
+  it('atleta centro + personal, o mentre si legge: la barra di oggi', () => {
+    centro.info = { tipo: 'entrambi', centri: [{ id: 'c1', nome: 'X' }] }
+    const { unmount } = montaPagina(<Navbar />)
+    expect(voci()).toEqual(['Home', 'Storico', 'Calendario', 'Profilo'])
+    unmount()
+    centro.info = null
+    montaPagina(<Navbar />)
+    expect(voci()).toContain('Calendario')
+  })
 
   it('atleta, tutto spento: quattro voci', () => {
     montaPagina(<Navbar />)
