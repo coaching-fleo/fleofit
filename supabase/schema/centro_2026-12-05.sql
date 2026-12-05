@@ -297,8 +297,9 @@ begin
   end if;
   insert into public.centri (nome, titolare_id) values (btrim(p_nome), u) returning id into c;
   -- Il segnaposto: senza autore e senza centro, così lo cambia solo un admin.
-  insert into public.workouts (title, sections, coach_notes, creato_da)
-  values ('Allenamento al ' || btrim(p_nome),
+  -- `date` è obbligatoria in produzione (scoperto applicando, 05/12/2026).
+  insert into public.workouts (title, date, sections, coach_notes, creato_da)
+  values ('Allenamento al ' || btrim(p_nome), public.oggi_roma(),
           '{"category": "Custom", "isAutonomous": true, "segnapostoCentro": true}'::jsonb,
           'Il workout di questa lezione si vede con l''app aggiornata.',
           null)
@@ -490,8 +491,8 @@ begin
     -- essere assegnato ad atleti personal, e non deve diventare modificabile
     -- (o cancellabile, con la loro storia) da tutti i coach del centro.
     if (select w.centro_id from public.workouts w where w.id = p_workout) is distinct from centro then
-      insert into public.workouts (title, sections, coach_notes, creato_da, centro_id)
-      select w.title, w.sections, w.coach_notes, auth.uid(), centro
+      insert into public.workouts (title, date, sections, coach_notes, creato_da, centro_id)
+      select w.title, coalesce(w.date, public.oggi_roma()), w.sections, w.coach_notes, auth.uid(), centro
         from public.workouts w where w.id = p_workout
       returning id into copia;
       p_workout := copia;

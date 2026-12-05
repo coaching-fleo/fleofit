@@ -174,9 +174,9 @@ begin
     insert into public.centro_classi (centro_id, nome, giorni, ora, durata_min, posti)
     values (ce, 'WOD', array[1,2,3,4,5,6,7]::smallint[], '23:59', 60, 1)
     returning id into cl;
-    insert into public.workouts (title, sections, centro_id) values ('Verifica W1', '{"category":"Hyrox"}', ce) returning id into w1;
-    insert into public.workouts (title, sections, centro_id) values ('Verifica W2', '{"category":"Hyrox"}', ce) returning id into w2;
-    insert into public.workouts (title, sections, centro_id) values ('Verifica W3', '{"category":"Hyrox"}', ce) returning id into w3;
+    insert into public.workouts (title, date, sections, centro_id) values ('Verifica W1', oggi, '{"category":"Hyrox"}', ce) returning id into w1;
+    insert into public.workouts (title, date, sections, centro_id) values ('Verifica W2', oggi, '{"category":"Hyrox"}', ce) returning id into w2;
+    insert into public.workouts (title, date, sections, centro_id) values ('Verifica W3', oggi, '{"category":"Hyrox"}', ce) returning id into w3;
 
     perform pg_temp.torna();
     select count(*) into n from public.centro_lezioni where classe_id = cl;
@@ -484,7 +484,7 @@ begin
 
     -- ── 19. un workout personal assegnato a una lezione si COPIA ─────────
     perform pg_temp.come(c, pg_temp.mail(c));
-    insert into public.workouts (title, sections) values ('Verifica personal', '{"category":"Hyrox"}') returning id into wp;
+    insert into public.workouts (title, date, sections) values ('Verifica personal', oggi, '{"category":"Hyrox"}') returning id into wp;
     perform public.centro_assegna(array[l5], wp);
     perform pg_temp.torna();
     select workout_id into copia from public.centro_lezioni where id = l5;
@@ -500,7 +500,7 @@ begin
     end if;
     -- Il workout del centro non cambia autore, e non si attacca a un centro altrui.
     perform pg_temp.come(t, pg_temp.mail(t));
-    insert into public.workouts (title, sections, centro_id) values ('Verifica del titolare', '{}', ce) returning id into wt;
+    insert into public.workouts (title, date, sections, centro_id) values ('Verifica del titolare', oggi, '{}', ce) returning id into wt;
     perform pg_temp.come(c, pg_temp.mail(c));
     if pg_temp.righe(format('update public.workouts set title = ''Cambiato'' where id = %L', wt)) <> 1 then
       raise exception 'FALLITO: 19. un coach del centro non modifica un workout del centro';
@@ -508,7 +508,7 @@ begin
     perform pg_temp.deve_fallire(format('update public.workouts set creato_da = %L where id = %L', c, wt),
       '19. un coach del centro si prende un workout del titolare');
     perform pg_temp.come(k, pg_temp.mail(k));
-    perform pg_temp.deve_fallire(format('insert into public.workouts (title, sections, centro_id) values (''Intruso'', ''{}'', %L)', ce),
+    perform pg_temp.deve_fallire(format('insert into public.workouts (title, date, sections, centro_id) values (''Intruso'', current_date, ''{}'', %L)', ce),
       '19. un coach esterno attacca un workout a un centro');
 
     -- Il segnaposto non lo cambia né lo cancella nessun coach del centro

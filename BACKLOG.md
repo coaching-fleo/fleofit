@@ -5,8 +5,8 @@
 
 > 🏟️ **Centro: box, palestre e studi (05/12/2026)**, `docs/memoria/centro.md`. Fatto il piano 1
 > (migrazione **scritta e provata in locale, NON applicata**, logica pura e accesso ai dati). Da fare:
-> (1) il **sì del committente** alla migrazione `supabase/schema/centro_2026-12-05.sql`, poi applicarla a
-> mano e lanciare `tools/verifica-centro.sql`; (2) i piani 2 (titolare e coach), 3 (atleta) e 4
+> (1) ✅ migrazione applicata il 05/12/2026; ⏳ applicare `centro_correzione_2026-12-05.sql` e rilanciare
+> `tools/verifica-centro.sql`; (2) i piani 2 (titolare e coach), 3 (atleta) e 4
 > (ingresso col link, scadenze, uscita). Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla

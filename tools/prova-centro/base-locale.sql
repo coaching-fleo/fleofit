@@ -51,7 +51,7 @@ create table public.athletes (
 );
 create table public.workouts (
   id uuid primary key default gen_random_uuid(),
-  title text not null, date date, sections jsonb default '{}', coach_notes text,
+  title text not null, date date not null, sections jsonb default '{}', coach_notes text,  -- date obbligatoria come in produzione (05/12/2026)
   athlete_id uuid,
   creato_da uuid references auth.users (id) on delete set null default auth.uid()
 );

@@ -16,9 +16,15 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
 
 ## Stato
 
-- ⏳ **Migrazione scritta, NON applicata**: `supabase/schema/centro_2026-12-05.sql`. È la
-  diciassettesima eccezione allo schema congelato (CLAUDE.md §0, 0-bis): **serve un sì
-  esplicito del committente**, poi si applica a mano.
+- ✅ **Migrazione applicata a mano dal committente il 05/12/2026** (sì esplicito in sessione;
+  controlli preliminari della sezione 0 puliti: le sei policy attese, nessuna in più):
+  `supabase/schema/centro_2026-12-05.sql`, diciassettesima eccezione (CLAUDE.md §0, 0-bis).
+- 🔴 **La prima verifica in produzione si è fermata** su `centro_crea`: in produzione
+  `workouts.date` è **NOT NULL**, nella copia locale no. Segnaposto e copia nascevano senza
+  data. Corretto con `supabase/schema/centro_correzione_2026-12-05.sql` (ridefinisce solo
+  `centro_crea` e `centro_assegna`); la copia locale ora ha `date not null` come la produzione.
+  Provato in locale: versione applicata + correzione + verifica = PASSATI.
+  ⏳ Da applicare la correzione, poi rilanciare `tools/verifica-centro.sql`.
 - ✅ Provata in locale: `tools/prova-centro/prova.sh` monta una copia ridotta del
   database (`tools/prova-centro/base-locale.sql`), applica la migrazione e lancia
   `tools/verifica-centro.sql`. Esito `TUTTI I CONTROLLI DEL CENTRO SONO PASSATI`.
