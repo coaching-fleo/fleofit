@@ -82,7 +82,10 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
     ...prenota('k-wod-1830', fattaIl, ['at-elisa']),
     ...prenota('k-wod-07', feriale2, ['at-marco', 'at-chiara', 'at-andrea']),
   ]
-  return { centri, workouts, centro_membri, centro_classi, centro_lezioni, centro_prenotazioni, centro_inviti: [] }
+  // Piano 4: un link d'invito mandato e non ancora usato.
+  const centro_inviti = [{ codice: 'LUCA2345', centro_id: CENTRO_DEMO, nome_atleta: 'Luca', scadenza: sposta(oggi, 30),
+    creato_da: coach, creato_il: creatoIl, usato_da: null, usato_il: null }]
+  return { centri, workouts, centro_membri, centro_classi, centro_lezioni, centro_prenotazioni, centro_inviti }
 }
 
 /**
@@ -235,6 +238,43 @@ export function rpcCentro(d, nomeRpc, a = {}, { utente, account }) {
       const m = (d.centro_membri || []).find(x => x.centro_id === a.p_centro && x.utente_id === a.p_utente)
       if (m?.ruolo === 'titolare') errore('il titolare non si toglie')
       d.centro_membri = (d.centro_membri || []).filter(x => x !== m)
+      return null
+    }
+    // Piano 4: gli inviti e il rinnovo, come le funzioni SQL.
+    case 'crea_invito_centro': {
+      const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+      d.centro_inviti ||= []
+      let codice
+      do {
+        codice = Array.from({ length: 8 }, () => alfabeto[Math.floor(Math.random() * alfabeto.length)]).join('')
+      } while (d.centro_inviti.some(i => i.codice === codice))
+      d.centro_inviti.push({ codice, centro_id: a.p_centro, nome_atleta: String(a.p_nome || '').trim() || null,
+        scadenza: a.p_scadenza ?? null, creato_da: utente?.id ?? null, creato_il: new Date().toISOString(), usato_da: null, usato_il: null })
+      return codice
+    }
+    case 'info_invito_centro': {
+      const i = (d.centro_inviti || []).find(x => x.codice === String(a.p_codice || '').trim().toUpperCase())
+      const c = i && (d.centri || []).find(x => x.id === i.centro_id)
+      return c ? [{ centro: c.nome, valido: i.usato_da === null }] : []
+    }
+    case 'riscatta_invito_centro': {
+      const io = utente?.id
+      const i = (d.centro_inviti || []).find(x => x.codice === String(a.p_codice || '').trim().toUpperCase())
+      if (!io || !i) return null
+      if (i.usato_da) return i.usato_da === io ? i.centro_id : null
+      d.centro_membri ||= []
+      const m = d.centro_membri.find(x => x.centro_id === i.centro_id && x.utente_id === io)
+      if (!m) d.centro_membri.push({ centro_id: i.centro_id, utente_id: io, ruolo: 'atleta', scadenza: i.scadenza, creato_il: new Date().toISOString() })
+      else if (m.ruolo === 'atleta') m.scadenza = i.scadenza
+      i.usato_da = io
+      i.usato_il = new Date().toISOString()
+      return i.centro_id
+    }
+    case 'centro_rinnova': {
+      const titolare = (d.centro_membri || []).some(m => m.centro_id === a.p_centro && m.utente_id === utente?.id && m.ruolo === 'titolare')
+      if (!titolare) errore('non autorizzato')
+      const m = (d.centro_membri || []).find(x => x.centro_id === a.p_centro && x.utente_id === a.p_atleta && x.ruolo === 'atleta')
+      if (m) m.scadenza = a.p_scadenza
       return null
     }
     default:

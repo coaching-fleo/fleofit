@@ -204,3 +204,34 @@ describe('demo: mio-coach', () => {
     expect(data.nome).toBeNull()
   })
 })
+
+describe('demo: inviti e rinnovo (piano 4)', () => {
+  const titolare = '0118e43f-8791-4fd6-8032-bee028334c99'
+  const ctx = (id) => ({ utente: { id }, account: {} })
+
+  it('un invito in attesa nei semi', () => {
+    const d = semi()
+    expect(d.centro_inviti).toEqual([expect.objectContaining({ centro_id: 'centro-demo', nome_atleta: 'Luca', usato_da: null })])
+  })
+
+  it('crea → info → riscatta: monouso, lo stesso utente può ripassare', () => {
+    const d = semi()
+    const codice = rpcCentro(d, 'crea_invito_centro', { p_centro: 'centro-demo', p_nome: 'Ugo', p_scadenza: dopo(30) }, ctx(titolare))
+    expect(codice).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{8}$/)
+    expect(rpcCentro(d, 'info_invito_centro', { p_codice: codice }, ctx(titolare))).toEqual([{ centro: 'CrossFit Demo', valido: true }])
+    expect(rpcCentro(d, 'riscatta_invito_centro', { p_codice: codice }, ctx('at-x'))).toBe('centro-demo')
+    expect(d.centro_membri.find(m => m.utente_id === 'at-x')).toEqual(expect.objectContaining({ ruolo: 'atleta', scadenza: dopo(30) }))
+    expect(rpcCentro(d, 'info_invito_centro', { p_codice: codice }, ctx(titolare))).toEqual([{ centro: 'CrossFit Demo', valido: false }])
+    expect(rpcCentro(d, 'riscatta_invito_centro', { p_codice: codice }, ctx('at-y'))).toBeNull()
+    expect(rpcCentro(d, 'riscatta_invito_centro', { p_codice: codice }, ctx('at-x'))).toBe('centro-demo')
+    expect(rpcCentro(d, 'info_invito_centro', { p_codice: 'ZZZZZZZZ' }, ctx(titolare))).toEqual([])
+  })
+
+  it('centro_rinnova: il titolare sì, un coach del centro no', () => {
+    const d = semi()
+    rpcCentro(d, 'centro_rinnova', { p_centro: 'centro-demo', p_atleta: 'at-paolo', p_scadenza: dopo(30) }, ctx(titolare))
+    expect(d.centro_membri.find(m => m.utente_id === 'at-paolo').scadenza).toBe(dopo(30))
+    const coach = d.centro_membri.find(m => m.ruolo === 'coach').utente_id
+    expect(() => rpcCentro(d, 'centro_rinnova', { p_centro: 'centro-demo', p_atleta: 'at-paolo', p_scadenza: dopo(60) }, ctx(coach))).toThrow()
+  })
+})
