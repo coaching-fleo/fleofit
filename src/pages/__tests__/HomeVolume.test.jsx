@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { startOfWeek, format } from 'date-fns'
 import { montaPagina } from '../../test/montaPagina'
 import { durataWorkout } from '../../lib/statistiche'
@@ -63,8 +63,9 @@ const seduta = (n, rpe) => ({
   workouts: { id: `w${n}`, title: `Ripetute 6×800 · ${n}`, sections: RIPETUTE },
 })
 
-/** La cella «Volume · RPE» del bento. */
-const cellaVolume = () => within(screen.getByText('Volume · RPE').closest('div'))
+/** La carta Trio della settimana (05/12/2026): i minuti stanno nella frase, l'RPE nell'anello «Fatica». */
+const cartaTrio = () => screen.findByRole('region', { name: 'La tua settimana' }, { timeout: 4000 })
+const minutiNellaFrase = async (n) => within(await cartaTrio()).getByText(new RegExp(`, ${n} minuti in tutto`))
 
 beforeEach(() => {
   // Tre completate: sotto MINIMO_PRECEDENTI la Home mostra la cella bloccata
@@ -84,8 +85,7 @@ describe('i minuti della settimana nella Home', () => {
     expect(attesi).toBeLessThan(400)   // la guardia sull'ordine di grandezza
 
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Volume · RPE')).toBeInTheDocument())
-    expect(cellaVolume().getByText(String(attesi))).toBeInTheDocument()
+    expect(await minutiNellaFrase(attesi)).toBeInTheDocument()
   })
 
   it('usa la STESSA funzione di tutte le altre schermate', async () => {
@@ -95,8 +95,7 @@ describe('i minuti della settimana nella Home', () => {
     // il primo e cadrebbe qui, ed è esattamente il difetto che non si nota.
     dati.righe = [seduta(0, 8), seduta(1, 8), seduta(2, 8), seduta(3, 8)]
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Volume · RPE')).toBeInTheDocument())
-    expect(cellaVolume().getByText(String(durataWorkout(RIPETUTE) * 4))).toBeInTheDocument()
+    expect(await minutiNellaFrase(durataWorkout(RIPETUTE) * 4)).toBeInTheDocument()
   })
 
   it("l'RPE medio non conta il 5 di ripiego di chi non l'ha segnato", async () => {
@@ -105,15 +104,14 @@ describe('i minuti della settimana nella Home', () => {
     // nella media come se fosse una misura — è la regola di §9-octies, ed è
     // anche ciò che rende questo numero uguale a quello del recap.
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Volume · RPE')).toBeInTheDocument())
-    expect(cellaVolume().getByText('7.0')).toBeInTheDocument()
-    expect(cellaVolume().queryByText('6.3')).not.toBeInTheDocument()
+    const carta = within(await cartaTrio())
+    expect(carta.getByRole('img', { name: 'Fatica 7,0 su 10' })).toBeInTheDocument()
+    expect(carta.queryByRole('img', { name: /Fatica 6,3/ })).not.toBeInTheDocument()
   })
 
   it("senza nessun RPE dichiarato scrive «-», non un numero inventato", async () => {
     dati.righe = [seduta(0, null), seduta(1, null), seduta(2, null)]
     montaPagina(<Home />)
-    await waitFor(() => expect(screen.getByText('Volume · RPE')).toBeInTheDocument())
-    expect(cellaVolume().getByText('-')).toBeInTheDocument()
+    expect(within(await cartaTrio()).getByRole('img', { name: 'Fatica: nessun dato' })).toBeInTheDocument()
   })
 })

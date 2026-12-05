@@ -64,9 +64,7 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(OGGI)
   window.localStorage.clear()
-  // Questi test provano la Home coach CLASSICA (il cruscotto), che dal 10/11/2026
-  // sta dietro l'interruttore «Home classica»: la Riepilogo ha i suoi (HomeRiepilogo.test.jsx).
-  window.localStorage.setItem('pushfit_home_classica', 'true')
+  // Dal 05/12/2026 la Home coach è solo la «Riepilogo» (la «Home classica» è stata tolta).
   ctrl.righe = []
   ctrl.atleti = []
 })
@@ -149,7 +147,7 @@ describe('La cascata sulla Home atleta', () => {
 
 // ─────────────────────────────────────────────────────────────────────────
 describe('La cascata sulla Home coach', () => {
-  // 🔴 SERVE UN FEEDBACK VERO: senza, «Da smaltire» resta vuota e il test
+  // 🔴 SERVE UN FEEDBACK VERO: senza, la Home resta vuota e il test
   // sulla sfocatura guarderebbe una pagina con meno elementi del vero.
   const montaCoach = ({ conFeedback = true } = {}) => {
     ctrl.atleti = [{ id: 'a1', name: 'Luca', surname: 'Rossi', photo_url: null, notes: null }]
@@ -165,7 +163,7 @@ describe('La cascata sulla Home coach', () => {
 
   it('il contenitore del ramo coach la dichiara, e riparte dalla voce 1', async () => {
     montaCoach()
-    const sezione = await screen.findByText('Da smaltire')
+    const sezione = await screen.findByText('In allenamento oggi')
     const padre = sezione.closest('.cascata')
     expect(padre).not.toBeNull()
     expect(padre.children.length).toBeGreaterThan(1)
@@ -192,16 +190,15 @@ describe('La cascata sulla Home coach', () => {
   // jsdom — si vede solo sul telefono.
   it('la radice della pagina non ha più `page-transition`', async () => {
     montaCoach()
-    const padre = (await screen.findByText('Da smaltire')).closest('.cascata')
+    const padre = (await screen.findByText('In allenamento oggi')).closest('.cascata')
     expect(document.querySelector('.page-transition')).toBeNull()
     expect(padre.closest('.page-transition')).toBeNull()
   })
 
   it('nessuna card è una sfocatura e nessuna porta una seconda entrata', async () => {
     montaCoach()
-    // Il feedback c'è davvero: senza questa riga il test guarda una pagina
-    // più povera di quella vera.
-    expect(await screen.findByText(/Tutto liscio/i)).toBeInTheDocument()
+    // La pagina è carica (la Riepilogo non cita il feedback: lo conta).
+    expect(await screen.findByText('In allenamento oggi')).toBeInTheDocument()
     const padre = document.querySelector('.cascata')
     expect([...padre.children].filter((el) => el.classList.contains('hero-transition'))).toHaveLength(0)
     const sfocati = [...padre.querySelectorAll('*')]

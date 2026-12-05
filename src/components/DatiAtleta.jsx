@@ -1,8 +1,8 @@
 // DatiAtleta — i dati dell'atleta nella sua Home (02/12/2026).
 // Spec: docs/superpowers/specs/2026-12-02-home-atleta-ordine-design.md
 //
-// Con il Garmin collegato e dei dati: la sezione «Recupero» (CardRecupero, la
-// stessa della scheda atleta del coach, in modalità `proprio`). Senza dati, o se
+// Con il Garmin collegato e dei dati: la carta Trio del recupero (05/12/2026;
+// prima era CardRecupero, che resta nella scheda atleta del coach). Senza dati, o se
 // la lettura fallisce: `altrimenti`, il riquadro della settimana che passa Home.
 // Finché la lettura è in corso non si mostra niente: mostrare la settimana e poi
 // sostituirla col Garmin farebbe saltare la pagina. Ma al massimo `attesaMs`:
@@ -20,10 +20,14 @@ import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
 import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
 // Diretto, non pigro: è già pigro questo file intero (un solo chunk da scaricare).
-import CardRecupero from './CardRecupero'
+import CardTrio from './CardTrio'
+import { trioGarmin, trioSettimana, trioVuoto } from '../lib/trioDati'
 
 
-export default function DatiAtleta({ athleteId, altrimenti = null, attesaMs = 2500 }) {
+// Dal 05/12/2026 entrambi i rami sono la carta «Trio» (CardTrio): con `settimana`
+// (gli argomenti di `trioSettimana`) il ramo senza orologio è la Trio della
+// settimana; `altrimenti` resta per chi passa un nodo suo.
+export default function DatiAtleta({ athleteId, settimana = null, altrimenti = null, attesaMs = 2500 }) {
   // undefined = in lettura · [] = niente o errore · righe
   const [giornate, setGiornate] = useState(undefined)
   const [comeStai, setComeStai] = useState(null)
@@ -52,6 +56,11 @@ export default function DatiAtleta({ athleteId, altrimenti = null, attesaMs = 25
     [giornate, comeStai])
 
   if (giornate === undefined) return null
-  if (!riepilogo || riepilogo.stato === 'fermo') return altrimenti
-  return <CardRecupero riepilogo={riepilogo} proprio />
+  const garmin = riepilogo && riepilogo.stato !== 'fermo' ? trioGarmin(riepilogo) : null
+  // Un orologio senza nessuno dei tre numeri (Apple Watch: niente Body Battery,
+  // stress né punteggio del sonno) → la settimana, non tre trattini.
+  if (!garmin || trioVuoto(garmin)) {
+    return settimana ? <CardTrio trio={trioSettimana(settimana)} /> : altrimenti
+  }
+  return <CardTrio trio={garmin} />
 }

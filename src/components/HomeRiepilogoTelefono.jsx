@@ -2,9 +2,9 @@
 //
 // Numeri che aprono liste: la pagina ha la stessa lunghezza con 11 o con 500
 // atleti (docs/superpowers/specs/2026-11-10-home-coach-riepilogo-design.md).
-// Pigra come HomeCoachTelefono, per la stessa ragione: i conti del cruscotto
-// pesano e l'atleta non li scarica. Testata, ricerca e Live restano in Home.jsx.
-// La Home di prima resta dietro «Home classica» (src/lib/homeClassica.js).
+// Pigra: i conti del cruscotto pesano e l'atleta non li scarica. Testata,
+// ricerca e Live restano in Home.jsx. La Home di prima («Home classica») è stata
+// tolta il 05/12/2026.
 // Niente banner Scarpe (11/11/2026): il coach le apre da Impostazioni, sul
 // desktop dalla barra laterale.
 

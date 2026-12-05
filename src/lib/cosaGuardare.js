@@ -1,4 +1,4 @@
-// La lista «Da guardare» della Home coach desktop (src/components/HomeCoachDesktop.jsx).
+// La lista «Da guardare» (nata per la Home coach desktop di prima, tolta il 05/12/2026).
 // Logica pura: riceve le righe già calcolate da src/lib/statisticheCoach.js.
 
 /**

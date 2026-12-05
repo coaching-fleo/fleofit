@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { montaPagina } from '../../test/montaPagina'
 
 // Perché questi test esistono
@@ -143,72 +143,24 @@ describe('2a · Il giorno 1', () => {
 
 // ─────────────────────────────────────────────────────────────────────────
 describe('2b · La prima settimana', () => {
-  // 🔴 «Primo dato» porta i minuti di QUELL'allenamento, non il totale della
-  // settimana. Qui il primo completato è della settimana SCORSA, quindi
-  // `weeklyStats.time` vale 0: una cella che leggesse il totale settimanale
-  // scriverebbe «0 min» sotto una data e un RPE veri. È l'unica configurazione
-  // in cui le due letture si separano — con un solo completato dentro la
-  // settimana coincidono, e la mutazione non cadrebbe.
-  // ⚠️ DUE completati, non uno, ed è quello che rende il test capace di cadere:
-  // `storicoAtleta` arriva in ordine ASCENDENTE, quindi «il primo dato» è
-  // `completati[0]`. Con un solo completato `[0]` e `.at(-1)` coincidono, e la
-  // mutazione sull'ordine passerebbe inosservata finché un atleta non ne ha due.
-  it('mostra il PRIMO allenamento come dato: minuti suoi, giorno e RPE', async () => {
-    monta([
-      seduta('2026-09-02', { minuti: 55, rpe: 8, id: 'primo' }),
-      seduta('2026-09-08', { minuti: 35, rpe: 6, id: 'secondo' }),
-      seduta('2026-09-09', { stato: 'pending', titolo: 'Hyrox Oggi' }),
-    ])
-    const cella = (await screen.findByText('Primo dato')).closest('div')
-    expect(cella).toHaveTextContent('55')
-    expect(cella).toHaveTextContent('mer 2')
-    expect(cella).toHaveTextContent('RPE 8')
-    // 35 è insieme il secondo allenamento E il totale della settimana in corso:
-    // una cella che leggesse `weeklyStats.time`, o l'ultimo invece del primo,
-    // scriverebbe quel numero. Nessuna delle due darebbe un errore.
-    expect(cella).not.toHaveTextContent('35')
-  })
+  // Dal 05/12/2026 la carta Trio (`trioDati.js`) sostituisce il bento: nella
+  // prima settimana la «Fatica» resta spenta finché gli allenamenti non bastano
+  // a fare una media (`MINIMO_PRECEDENTI`). ⚠️ `rpeDichiarato` e non
+  // `parseNotesAndRpe`: un 5 di ripiego sarebbe un numero inventato.
+  const trio = () => screen.findByRole('region', { name: 'La tua settimana' }, { timeout: 4000 })
 
-  // ⚠️ `rpeDichiarato` e non `parseNotesAndRpe`: il secondo torna 5 quando il
-  // marcatore manca, e quel 5 comparirebbe come la PRIMA misura della vita
-  // dell'atleta — un numero inventato nel punto in cui pesa di più.
-  it('senza RPE dichiarato la voce sparisce, non diventa 5', async () => {
-    monta([
-      seduta('2026-09-02', { minuti: 55 }),
-      seduta('2026-09-09', { stato: 'pending', titolo: 'Hyrox Oggi' }),
-    ])
-    const cella = (await screen.findByText('Primo dato')).closest('div')
-    expect(cella).toHaveTextContent('55')
-    expect(cella).not.toHaveTextContent('RPE')
-  })
-
-  it('la media RPE è una cella bloccata che dichiara la soglia e il progresso', async () => {
+  it('nella prima settimana la Fatica è spenta, non la media di un solo RPE', async () => {
     monta([
       seduta('2026-09-08', { minuti: 40, rpe: 7 }),
       seduta('2026-09-09', { stato: 'pending', titolo: 'Hyrox Oggi' }),
     ])
-    expect(await screen.findByText('Media RPE')).toBeInTheDocument()
-    expect(screen.getByText('1/3')).toBeInTheDocument()
-    expect(screen.queryByText('Volume · RPE')).not.toBeInTheDocument()
-    expect(screen.queryByText('Serie')).not.toBeInTheDocument()
+    const carta = within(await trio())
+    expect(carta.getByRole('img', { name: 'Fatica: nessun dato' })).toBeInTheDocument()
+    expect(carta.queryByRole('img', { name: /Fatica 7/ })).toBeNull()
   })
 
-  it('l\'anello si chiama «Settimana 1 · iniziata», non «completati»', async () => {
-    monta([
-      seduta('2026-09-08', { rpe: 7 }),
-      seduta('2026-09-09', { stato: 'pending', titolo: 'Hyrox Oggi' }),
-    ])
-    expect(await screen.findByText('Settimana 1')).toBeInTheDocument()
-    expect(screen.getByText('iniziata')).toBeInTheDocument()
-    expect(screen.queryByText('completati')).not.toBeInTheDocument()
-  })
-
-  // 🔴 Il caso che il conteggio delle RIGHE lascia passare. Cinque allenamenti
-  // assegnati e nessuno completato: `storicoAtleta.length` vale 5, quindi con
-  // quel criterio la prima settimana sarebbe finita e l'atleta leggerebbe
-  // «Serie: 0 giorni» e «0 min» — proprio gli zeri che questo rework toglie.
-  // Sono i completati a decidere.
-  it('con soli assegnati e nessun completato resta la prima settimana', async () => {
+  // 🔴 Cinque assegnati e nessun completato: niente «0 fatti», niente «0 giorni».
+  it('con soli assegnati e nessun completato nessuna cella mostra uno zero', async () => {
     monta([
       seduta('2026-09-08', { stato: 'pending' }),
       seduta('2026-09-09', { stato: 'pending', titolo: 'Hyrox Oggi' }),
@@ -216,12 +168,10 @@ describe('2b · La prima settimana', () => {
       seduta('2026-09-11', { stato: 'pending' }),
       seduta('2026-09-12', { stato: 'pending' }),
     ])
-    expect(await screen.findByText('Primo dato')).toBeInTheDocument()
-    expect(screen.queryByText('Serie')).not.toBeInTheDocument()
-    expect(screen.queryByText('Volume · RPE')).not.toBeInTheDocument()
-    // ⚠️ E la cella «Primo dato» qui NON ha la barra: «0/1» sarebbe di nuovo
-    // uno zero, ed è il motivo per cui `soglia` è facoltativa.
-    expect(screen.queryByText('0/1')).not.toBeInTheDocument()
+    const carta = within(await trio())
+    expect(carta.getByRole('img', { name: 'Fatti: nessun dato' })).toBeInTheDocument()
+    expect(carta.getByRole('img', { name: 'Di fila: nessun dato' })).toBeInTheDocument()
+    expect(carta.queryByText('0')).toBeNull()
   })
 
   it('l\'obiettivo non fissato prende il posto del countdown', async () => {
@@ -232,17 +182,15 @@ describe('2b · La prima settimana', () => {
     expect(await screen.findByLabelText('Fissa il tuo obiettivo')).toBeInTheDocument()
   })
 
-  it('dal terzo allenamento tornano serie e volume', async () => {
+  it('dal terzo allenamento si accende la Fatica', async () => {
     monta([
       seduta('2026-09-07', { rpe: 7, id: 'a' }),
       seduta('2026-09-08', { rpe: 8, id: 'b' }),
       seduta('2026-09-09', { rpe: 6, id: 'c' }),
     ])
-    expect(await screen.findByText('Serie')).toBeInTheDocument()
-    expect(screen.getByText('Volume · RPE')).toBeInTheDocument()
-    expect(screen.getByText('completati')).toBeInTheDocument()
-    expect(screen.queryByText('Primo dato')).not.toBeInTheDocument()
-    expect(screen.queryByText('Media RPE')).not.toBeInTheDocument()
+    const carta = within(await trio())
+    expect(carta.getByRole('img', { name: 'Fatica 7,0 su 10' })).toBeInTheDocument()
+    expect(carta.getByRole('img', { name: /^Di fila \d+ giorni$/ })).toBeInTheDocument()
     // Con lo storico in pagina, chiedere di nuovo l'obiettivo è rumore.
     expect(screen.queryByLabelText('Fissa il tuo obiettivo')).not.toBeInTheDocument()
   })

@@ -12,7 +12,7 @@
 // Pigra: il telefono non la scarica mai. Le Scarpe NON stanno qui (11/11/2026):
 // sul desktop sono una voce della barra in alto (Extra).
 
-import { Bell, Radio, ArrowRight, CalendarDays } from 'lucide-react'
+import { Bell, Radio, CalendarDays } from 'lucide-react'
 import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { useRiepilogoCoach } from '../useRiepilogoCoach'
@@ -31,7 +31,7 @@ export default function HomeRiepilogoDesktop(props) {
   const {
     saluto, nome, dataOggi, intestazione, live = [], caricamento, notificheDaLeggere = 0,
     feedback = [], fermi = [], scaduti = [],
-    onNotifiche, onNuovoWorkout, onCalendario, onGuardaLive, onApriSeduta, onReport, onAnalisi,
+    onNotifiche, onCalendario, onGuardaLive, onApriSeduta, onReport, onAnalisi,
     mio = null, // la card «Il tuo allenamento» (18/11/2026), già pronta da Home.jsx
   } = props
   const r = useRiepilogoCoach(props)
@@ -71,8 +71,8 @@ export default function HomeRiepilogoDesktop(props) {
       <div className="w-full max-w-[1320px] flex flex-col gap-5">
 
         {/* Testata come la tavola di riferimento del 02/12/2026, ma su UNA riga:
-            il saluto con la data sotto a sinistra (il tondo col giorno tolto: ripeteva la data), CTA e notifiche a
-            destra. Su due righe spingeva il resto della Home sotto la piega. */}
+            il saluto con la data sotto a sinistra (il tondo col giorno tolto: ripeteva la data), calendario e notifiche a
+            destra. «Nuovo workout» tolto il 05/12/2026: ripeteva «Crea workout» della barra in alto. Su due righe spingeva il resto della Home sotto la piega. */}
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex items-center gap-4 min-w-0">
             <div className="min-w-0">
@@ -87,10 +87,6 @@ export default function HomeRiepilogoDesktop(props) {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <button type="button" onClick={onNuovoWorkout}
-              className="inline-flex items-center gap-2 h-12 px-6 rounded-full bg-brand text-black text-sm font-extrabold transition hover:brightness-110">
-              Nuovo workout <ArrowRight size={18} strokeWidth={2.5} aria-hidden="true" />
-            </button>
             <button type="button" onClick={onCalendario} aria-label="Apri il calendario"
               className="w-12 h-12 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] text-gray-200 flex items-center justify-center transition hover:text-white hover:border-[#444]">
               <CalendarDays size={19} aria-hidden="true" />

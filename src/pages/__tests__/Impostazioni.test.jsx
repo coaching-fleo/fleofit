@@ -525,21 +525,11 @@ describe('Niente «Catalogo scarpe» in Impostazioni', () => {
   })
 })
 
-describe('L\'interruttore «Home classica» (solo staff)', () => {
-  // La Home coach «Riepilogo» (10/11/2026) sostituisce il cruscotto, che resta
-  // dietro questo interruttore, per dispositivo.
-  it('un coach lo vede e il tocco lo salva sul dispositivo', async () => {
-    const utente = userEvent.setup()
+describe('«Home classica» non c\'è più', () => {
+  // Tolta il 05/12/2026: la Home coach è solo la «Riepilogo».
+  it('nemmeno un coach vede l\'interruttore', async () => {
     montaCoach()
-    const interruttore = await screen.findByRole('switch', { name: 'Home classica' })
-    expect(interruttore).toHaveAttribute('aria-checked', 'false')
-    await utente.click(interruttore)
-    expect(window.localStorage.getItem('pushfit_home_classica')).toBe('true')
-    expect(interruttore).toHaveAttribute('aria-checked', 'true')
-  })
-
-  it('all\'atleta non si mostra', () => {
-    montaAtleta()
+    expect(await screen.findByRole('button', { name: /Codici invito/ })).toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: 'Home classica' })).not.toBeInTheDocument()
   })
 })

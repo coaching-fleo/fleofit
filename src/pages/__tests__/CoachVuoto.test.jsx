@@ -29,7 +29,6 @@ beforeEach(() => {
   window.localStorage.clear()
   // Questi test provano la Home coach CLASSICA (il cruscotto), che dal 10/11/2026
   // sta dietro l'interruttore «Home classica»: la Riepilogo ha i suoi (HomeRiepilogo.test.jsx).
-  window.localStorage.setItem('pushfit_home_classica', 'true')
 })
 
 describe('un coach senza dati', () => {

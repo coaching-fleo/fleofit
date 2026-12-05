@@ -4,8 +4,9 @@
 // porta dietro le regole di «Dalle note» (supabase/functions/estrai-note/
 // regole.ts) e la griglia del calendario. Importato da Home.jsx finirebbe nel
 // chunk d'ingresso, che scarica anche ogni atleta: +26 KB misurati il
-// 14/10/2026 (CLAUDE.md §2). Lo importano solo i due pezzi pigri del coach,
-// HomeCoachDesktop e HomeCoachTelefono.
+// 14/10/2026 (CLAUDE.md §2). Lo importano solo i pezzi pigri del coach
+// (oggi useRiepilogoCoach; HomeCoachDesktop e HomeCoachTelefono, la «Home
+// classica», sono stati tolti il 05/12/2026).
 
 import { useMemo } from 'react'
 import { aderenzaTeam, rpeTeam, comeStaTeam, gareInArrivo, oggiConComeSta, segnaliProgramma,

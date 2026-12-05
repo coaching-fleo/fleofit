@@ -62,21 +62,23 @@ beforeEach(() => {
 })
 
 
-describe('Home coach: Riepilogo o classica', () => {
+describe('Home coach: la Riepilogo', () => {
   it('senza interruttore c\'è la Riepilogo', async () => {
     montaCoach()
     await attendi('In allenamento oggi')
     expect(screen.queryByText('Da smaltire')).not.toBeInTheDocument()
   })
 
-  it('con «Home classica» acceso torna il cruscotto', async () => {
+  // La «Home classica» è stata tolta il 05/12/2026: una chiave rimasta sul
+  // dispositivo non deve più riportare il cruscotto.
+  it('la vecchia chiave «Home classica» non riporta il cruscotto', async () => {
     window.localStorage.setItem('pushfit_home_classica', 'true')
     montaCoach()
-    await attendi('Da smaltire')
-    expect(screen.queryByText('In allenamento oggi')).not.toBeInTheDocument()
+    await attendi('In allenamento oggi')
+    expect(screen.queryByText('Da smaltire')).not.toBeInTheDocument()
   })
 
-  it('il contatore dei fermi conta tutti, non i 4 della classica', async () => {
+  it('il contatore dei fermi conta tutti, non solo i primi 4', async () => {
     ctrl.atleti.valore = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map(id => atleta(id, `Nome ${id}`))
     ctrl.assegnazioni.valore = ctrl.atleti.valore.map(a => riga(`v-${a.id}`, a.id, -10))
     montaCoach()

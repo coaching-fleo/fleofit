@@ -77,4 +77,41 @@ describe('DatiAtleta', () => {
       expect(screen.queryByRole('region', { name: 'Recupero' })).toBeNull()
     } finally { vi.useRealTimers() }
   })
+
+  // La carta Trio (05/12/2026): con `settimana` anche il ramo senza orologio è una Trio.
+  const settimana = { fatti: 2, totale: 5, rpe: 8, serie: 1, minuti: 105, rpeAttiva: true }
+
+  it('con Garmin la carta Trio del recupero, con i tre anelli', async () => {
+    leggiGiornate.mockResolvedValue(righe())
+    render(<DatiAtleta athleteId="at-1" settimana={settimana} />)
+    expect(await screen.findByRole('region', { name: 'Recupero' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Recupero 62' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Sonno 80' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Stress 30' })).toBeInTheDocument()
+    expect(screen.queryByText('HRV notte')).toBeNull()
+  })
+
+  it('senza Garmin la carta Trio della settimana', async () => {
+    leggiGiornate.mockResolvedValue([])
+    render(<DatiAtleta athleteId="at-1" settimana={settimana} />)
+    expect(await screen.findByRole('region', { name: 'La tua settimana' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Fatti 2 su 5' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Fatica 8,0 su 10' })).toBeInTheDocument()
+  })
+
+  it('un dato che manca è un trattino, non uno zero', async () => {
+    leggiGiornate.mockResolvedValue([])
+    render(<DatiAtleta athleteId="at-1" settimana={{ ...settimana, rpe: '-' }} />)
+    expect(await screen.findByRole('img', { name: 'Fatica: nessun dato' })).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  // Revisione 05/12: l'Apple Watch (e un Garmin che manda solo HRV e FC) non ha
+  // Body Battery, stress né punteggio del sonno. Tre trattini non dicono niente:
+  // meglio la carta della settimana.
+  it('se l\'orologio non ha nessuno dei tre dati mostra la settimana', async () => {
+    leggiGiornate.mockResolvedValue(righe().map(r => ({ ...r, giornata: { fc_riposo: 52 }, sonno: { ore: 7.4 } })))
+    render(<DatiAtleta athleteId="at-1" settimana={settimana} />)
+    expect(await screen.findByRole('region', { name: 'La tua settimana' })).toBeInTheDocument()
+  })
 })

@@ -146,3 +146,11 @@ export const BOTTONE_BRAND = `${BOTTONE_MODALE} bg-brand text-black font-black h
 /** Il distruttivo: rosso, e mai la primaria di un dialogo che non elimina. */
 export const BOTTONE_PERICOLO = `${BOTTONE_MODALE} bg-red-600 text-white font-black hover:bg-red-500 ` +
   'shadow-[0_14px_26px_-10px_rgba(220,38,38,.55),inset_0_1px_0_rgba(255,255,255,.25)]'
+
+// ── Lo stile «Trio» della Home atleta (05/12/2026) ──────────────────────────
+// La carta dei dati (CardTrio) e le card SOTTO i dati: scura e morbida, bordo
+// quasi invisibile, ombra lunga. Etichette in tondo, non in maiuscoletto.
+// Spec: docs/superpowers/specs/2026-12-05-home-atleta-stile-design.md
+export const CARTA_TRIO = 'rounded-[26px] bg-[#161618] border border-white/[.06] ' +
+  'shadow-[0_10px_30px_rgba(0,0,0,.45),inset_0_1px_0_rgba(255,255,255,.05)]'
+export const ETICHETTA_TRIO = 'text-[13px] font-bold text-gray-400'

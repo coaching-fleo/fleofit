@@ -16,7 +16,6 @@ import { battito, vibraPresa, vibraSuccesso } from '../lib/aptica'
 import { Network } from '@capacitor/network'
 import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
 import { leggiJson, scriviJson, leggiCoda, accodaSuStorage, chiaveCacheWorkout, CHIAVE_CODA } from '../lib/offlineQueue'
-import { leggiHomeClassica } from '../lib/homeClassica'
 import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
 import RpeModal from '../components/RpeModal'
@@ -36,9 +35,9 @@ import { categoriaDi, parolaPezzi } from '../lib/categorie'
 const SettimanaAtleta = lazy(() => import('../components/SettimanaAtleta'))
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { gradimentoDi } from '../lib/gradimento'
-import { HeaderHome, BottoneVetro, HeroOggi, AnelloSettimana, CellaSerie, CellaVolume, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
+import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
 import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
-         CellaPrimoDato, CellaBloccata, BannerObiettivoVuoto,
+         BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
 import { coachSalvato, leggiMioCoach } from '../lib/coach'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
@@ -56,15 +55,11 @@ import { daRiaprire } from '../lib/ricercaSospesa'
 const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
 const DagliExtra = lazy(() => import('../components/DagliExtra'))
 const DatiAtleta = lazy(() => import('../components/DatiAtleta')) // Garmin o settimana, 02/12/2026
-// La Home del coach sulla versione desktop (src/useDesktop.js): pigra, il
-// telefono non la scarica mai.
 import { useSchermoLargo, eDesktop } from '../useDesktop'
-const HomeCoachDesktop = lazy(() => import('../components/HomeCoachDesktop'))
-// Il corpo della Home coach sul telefono: pigro anche lui, perché i conti del
-// cruscotto pesano e l'atleta non deve scaricarli (src/useCruscottoCoach.js).
-const HomeCoachTelefono = lazy(() => import('../components/HomeCoachTelefono'))
-// La Home coach «Riepilogo» (10/11/2026): numeri che aprono liste. La Home di
-// prima (le due qui sopra) resta dietro l'interruttore «Home classica».
+// La Home coach «Riepilogo» (10/11/2026): numeri che aprono liste. Pigra, sul
+// desktop e sul telefono: i conti del cruscotto pesano e l'atleta non deve
+// scaricarli (src/useCruscottoCoach.js). La Home di prima («Home classica») è
+// stata tolta il 05/12/2026: non serviva più.
 const HomeRiepilogoDesktop = lazy(() => import('../components/HomeRiepilogoDesktop'))
 const HomeRiepilogoTelefono = lazy(() => import('../components/HomeRiepilogoTelefono'))
 // «Il tuo allenamento» (18/11/2026): pigra perché la vede solo il coach e porta
@@ -87,8 +82,6 @@ import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARD_BASE, CARTA_
  * 60 giorni restiamo sotto il centinaio di righe per un atleta normale.
  */
 const GIORNI_STORICO = 60
-/** Quante barre ha lo sparkline della cella "Serie". */
-const BARRE_SPARKLINE = 6
 
 /**
  * Le assegnazioni che il coach ha già lette.
@@ -99,15 +92,6 @@ const BARRE_SPARKLINE = 6
  * il "letto" è per dispositivo, non per account.
  */
 const chiaveFeedbackVisti = (uid) => `pushfit_feedback_visti_${uid}`
-
-/**
- * Quanti atleti fermi entrano nell'eroe.
- *
- * Non è un limite estetico: oltre quattro nomi l'eroe smette di essere una
- * chiamata all'azione e diventa una lista, e una lista di persone da chiamare
- * non si chiama. Chi ne ha di più li trova tutti in Atleti.
- */
-const MASSIMO_FERMI_IN_HOME = 4
 
 /**
  * «scaduto mercoledì» finché il giorno della settimana è ancora univoco, poi
@@ -902,7 +886,6 @@ setNotifications(prev => {
   // indietro rispetto ai dati — è il difetto corretto in Calendar e
   // AthleteDetail il 26/08 (CLAUDE.md §9-septies).
   const serie = useMemo(() => serieGiorni(storicoAtleta), [storicoAtleta])
-  const sparkline = useMemo(() => barreUltimiGiorni(storicoAtleta, BARRE_SPARKLINE), [storicoAtleta])
 
   // ── I tre stati senza storico (09/09/2026) ──────────────────────────────
   //
@@ -947,7 +930,6 @@ setNotifications(prev => {
   // fetch): `[0]` è il più VECCHIO, che è proprio «il primo dato». Con l'ordine
   // opposto qui servirebbe `.at(-1)`, e nessuno se ne accorgerebbe finché
   // l'atleta non ha due allenamenti.
-  const primoDato = completati[0] || null
 
   // I due numeri della settimana, contati una volta sola invece che dentro il
   // JSX: `AnelloSettimana` fa la stessa riduzione al suo interno, e una terza
@@ -968,7 +950,6 @@ setNotifications(prev => {
   // denominatore onesto dell'eroe — «2 di 7» quando due dei nove si sono fermati.
   const inPausa = useMemo(() => contaInPausa(atletiCoach), [atletiCoach])
   const fermi = useMemo(() => atletiFermi(atletiCoach, assegnazioniCoach), [atletiCoach, assegnazioniCoach])
-  const scaduti = useMemo(() => allenamentiScaduti(atletiCoach, assegnazioniCoach), [atletiCoach, assegnazioniCoach])
   const coperturaTre = useMemo(() => copertura(atletiCoach, assegnazioniCoach), [atletiCoach, assegnazioniCoach])
   // ⚠️ L'elenco dei già letti si legge QUI e non in un useEffect con setState.
   // Non è pigrizia: un effetto che scrive stato al montaggio è un render in più
@@ -1025,22 +1006,12 @@ setNotifications(prev => {
     [atletiCoach, assegnazioniCoach, inCorsoOra]
   )
 
-  const scadutiConQuando = useMemo(() => scaduti.map(x => ({ ...x, quando: quandoScaduto(x) })), [scaduti])
-  const fermiInHome = useMemo(() => fermi.slice(0, MASSIMO_FERMI_IN_HOME), [fermi])
-  // Quale Home coach: la «Riepilogo» o, con l'interruttore acceso, quella di prima.
-  // La Riepilogo riceve le liste INTERE (fermi e scaduti): dietro ogni numero
-  // c'è la lista completa; la classica resta con i suoi tagli.
-  const homeClassica = useMemo(() => leggiHomeClassica(), [])
   const apriMioAllenamento = () => {
     if (mioAllenamento) navigate(`/workout/${mioAllenamento.workoutId}?athlete_id=${user.id}`)
   }
-  const CorpoCoachDesktop = homeClassica ? HomeCoachDesktop : HomeRiepilogoDesktop
-  const CorpoCoachTelefono = homeClassica ? HomeCoachTelefono : HomeRiepilogoTelefono
-  const scadutiTutti = useMemo(() => (homeClassica ? null
-    : allenamentiScaduti(atletiCoach, assegnazioniCoach, { limite: Infinity }).map(x => ({ ...x, quando: quandoScaduto(x) }))),
-  [homeClassica, atletiCoach, assegnazioniCoach])
-  const fermiCoach = homeClassica ? fermiInHome : fermi
-  const scadutiCoach = homeClassica ? scadutiConQuando : scadutiTutti
+  // La Home riceve le liste INTERE (fermi e scaduti): dietro ogni numero c'è la lista completa.
+  const scadutiCoach = useMemo(() => allenamentiScaduti(atletiCoach, assegnazioniCoach, { limite: Infinity })
+    .map(x => ({ ...x, quando: quandoScaduto(x) })), [atletiCoach, assegnazioniCoach])
   const creaPer = ({ atletaId, data }) => navigate(`/create?athlete_id=${atletaId}&date=${data}`)
   const apriSeduta = (x) => navigate(`/workout/${x.workoutId}?athlete_id=${x.atletaId}`)
 
@@ -1310,11 +1281,11 @@ setNotifications(prev => {
                     min-h-screen bg-[radial-gradient(120%_60%_at_50%_0%,#17160f_0%,#0B0B0B_58%)]`}>
       {/* ── HOME COACH, DESKTOP ─────────────────────────────────────────────
           Al posto della testata e del ramo coach qui sotto: stessi dati, stesse
-          callback, un'altra disposizione (src/components/HomeCoachDesktop.jsx).
+          callback, un'altra disposizione (src/components/HomeRiepilogoDesktop.jsx).
           Le modali in fondo a questa pagina restano condivise. */}
       {desktop && (
         <Suspense fallback={<div className="min-h-screen" />}>
-          <CorpoCoachDesktop
+          <HomeRiepilogoDesktop
             saluto={getGreeting()} nome={nome || userName}
             dataOggi={format(new Date(), 'EEEE d MMMM', { locale: it })}
             intestazione={`${atletiCoach.length} atleti${inPausa > 0 ? ` · ${inPausa} in pausa` : ''}`}
@@ -1322,7 +1293,7 @@ setNotifications(prev => {
             atleti={atletiCoach} assegnazioni={assegnazioniCoach} comeStai={comeStaiCoach}
             estratti={estrattiCoach} righeGare={gareCoach} copertura={coperturaTre}
             feedback={feedback.elementi} recupero={recuperoCoach}
-            fermi={fermiCoach}
+            fermi={fermi}
             scaduti={scadutiCoach}
             squadra={squadra}
             onCrea={creaPer}
@@ -1331,7 +1302,6 @@ setNotifications(prev => {
             live={liveVisibili}
             notificheDaLeggere={unreadCount}
             onNotifiche={openNotifications}
-            onNuovoWorkout={() => navigate('/create')}
             onCalendario={() => navigate('/calendar')}
             onGuardaLive={guardaLive}
             onApriFeedback={apriFeedback}
@@ -1443,14 +1413,14 @@ setNotifications(prev => {
               onGuarda={() => guardaLive(la)} />
           ))}
 
-          {/* Il corpo: pigro, src/components/HomeCoachTelefono.jsx. */}
+          {/* Il corpo: pigro, src/components/HomeRiepilogoTelefono.jsx. */}
           <Suspense fallback={<div className="rounded-[20px] border border-[#2a2a2a] bg-[#1e1e1e] h-[104px] animate-pulse" />}>
-            <CorpoCoachTelefono
+            <HomeRiepilogoTelefono
               caricamento={loadingRecent}
               atleti={atletiCoach} assegnazioni={assegnazioniCoach} comeStai={comeStaiCoach}
               estratti={estrattiCoach} righeGare={gareCoach} copertura={coperturaTre}
               squadra={squadra}
-              feedback={feedback.elementi} recupero={recuperoCoach} fermi={fermiCoach} scaduti={scadutiCoach}
+              feedback={feedback.elementi} recupero={recuperoCoach} fermi={fermi} scaduti={scadutiCoach}
               onCrea={creaPer}
               onCalendario={() => navigate('/calendar')}
               onApriAtleta={(a) => navigate(`/athletes/${a.id}`)}
@@ -1596,49 +1566,17 @@ setNotifications(prev => {
           {/* Il bento. La settimana non è più nascosta dietro uno swipe non
               segnalato: l'anello dice quanto manca, i sette punti sotto sono
               la traccia, non il contenuto. */}
-          {/* I dati dell'atleta (02/12/2026): con il Garmin la sezione «Recupero»,
-              senza il bento della settimana qui sotto (`altrimenti`). Pigro:
-              DatiAtleta porta recuperoGarmin e CardRecupero, fuori da `index`. */}
+          {/* I dati dell'atleta: dal 05/12/2026 la carta «Trio» (tre anelli e una
+              frase), del recupero con l'orologio, della settimana senza. Pigro:
+              DatiAtleta porta recuperoGarmin e CardTrio, fuori da `index`. */}
           <Suspense fallback={null}>
-            <DatiAtleta athleteId={user?.id} altrimenti={weeklyStatus.length > 0 ? (
-            <div className="grid grid-cols-[1.05fr_1fr] gap-3.5">
-              {/* ⚠️ Nella prima settimana l'anello a 1/4 non deve leggersi come
-                  un ritardo: cambia solo come si chiama la cifra, non la cifra. */}
-              <AnelloSettimana weeklyStatus={weeklyStatus}
-                etichetta={primaSettimana ? 'Settimana 1' : 'Settimana'}
-                stato={primaSettimana ? 'iniziata' : 'completati'}
-                onGiorno={(w) => navigate(`/workout/${w.workoutId}?athlete_id=${user.id}`)} />
-              <div className="flex flex-col gap-3.5">
-                {primaSettimana ? (
-                  <>
-                    {/* Il primo allenamento completato è un DATO, non un
-                        contatore a 1: minuti, giorno e RPE di QUELLA seduta.
-                        Finché non ce n'è nemmeno uno, la cella dichiara cosa
-                        la accende invece di mostrare un contatore a zero. */}
-                    {primoDato ? (
-                      <CellaPrimoDato minuti={durataWorkout(primoDato.workouts?.sections)}
-                        data={primoDato.completed_date} rpe={rpeDichiarato(primoDato.notes)} />
-                    ) : (
-                      <CellaBloccata etichetta="Primo dato" testo="Arriva col primo allenamento che completi." />
-                    )}
-                    {/* ⚠️ Su uno o due allenamenti `weeklyStats.avgRpe` è una
-                        media di uno o due numeri: la cella bloccata non è una
-                        decorazione, è il motivo per cui quella media non si
-                        mostra. La soglia è `MINIMO_PRECEDENTI`, la stessa che
-                        `mediaRpeCategoria` usa già per tacere. */}
-                    <CellaBloccata etichetta="Media RPE"
-                      testo={<>Si accende dopo<br />{MINIMO_PRECEDENTI} allenamenti</>}
-                      fatti={completati.length} soglia={MINIMO_PRECEDENTI} />
-                  </>
-                ) : (
-                  <>
-                    <CellaSerie giorni={serie} ultime={sparkline} />
-                    <CellaVolume minuti={weeklyStats.time} rpe={weeklyStats.avgRpe} />
-                  </>
-                )}
-              </div>
-            </div>
-          ) : null} />
+            <DatiAtleta athleteId={user?.id} settimana={weeklyStatus.length > 0 ? {
+              fatti: settimana.fatti, totale: settimana.assegnati, rpe: weeklyStats.avgRpe,
+              serie, minuti: weeklyStats.time,
+              // Nella prima settimana la media di uno o due RPE non si mostra
+              // (`MINIMO_PRECEDENTI`, la stessa soglia di `mediaRpeCategoria`).
+              rpeAttiva: !primaSettimana || completati.length >= MINIMO_PRECEDENTI,
+            } : null} />
           </Suspense>
 
           {/* Scende sotto il bento: è importante, non urgente. L'urgente è oggi.

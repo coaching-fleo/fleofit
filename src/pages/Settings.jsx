@@ -3,7 +3,7 @@ import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, LayoutList, FileText, Send } from 'lucide-react'
+import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -34,7 +34,6 @@ import { aggiungiCoach, togliCoach, normalizzaEmail } from '../lib/coachAtleti'
 import { liveActivityPossibile, preferenzaLiveActivity, salvaPreferenzaLiveActivity, liveActivityConsentite } from '../lib/liveActivity'
 import { datiTecnici } from '../lib/segnalazione'
 import { dataConsenso } from '../lib/consenso'
-import { leggiHomeClassica, scriviHomeClassica } from '../lib/homeClassica'
 import { apriInformativa } from '../lib/informativa'
 import { leggiCoda } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
@@ -63,8 +62,6 @@ export default function Settings() {
   const desktop = eDesktop(useSchermoLargo(), role)
   const isSimulatingAthlete = localStorage.getItem('adminRoleOverride') === 'athlete'
   // La Home coach di prima (cruscotto), dietro un interruttore del dispositivo (10/11/2026).
-  const [homeClassica, setHomeClassica] = useState(() => leggiHomeClassica())
-  const cambiaHomeClassica = () => { const v = !homeClassica; scriviHomeClassica(v); setHomeClassica(v) }
   // Solo admin (D9). Mentre si simula l'atleta il ruolo è `athlete`, ma
   // l'interruttore deve restare per tornare indietro: l'override lo applica
   // `App.jsx` ai soli admin, quindi se c'è, chi guarda è un admin.
@@ -818,10 +815,6 @@ export default function Settings() {
             <RigaAzione icona={FileText} titolo="PDF delle schede"
               dettaglio={templatePdf?.nome ? `Coach ${templatePdf.nome}` : 'Nome e note in fondo ai tuoi PDF'}
               onClick={apriFoglioPdf} occupato={operazione === 'pdf'} />
-            <Separatore />
-            <RigaInterruttore icona={LayoutList} titolo="Home classica"
-              dettaglio="La Home coach di prima, con le persone in elenco. Vale su questo dispositivo."
-              attivo={homeClassica} onCambia={cambiaHomeClassica} />
             {/* Il catalogo scarpe sta negli Extra, dalla Libreria (spec 2026-11-12). */}
             {teamAcceso && (<>
             <Separatore />

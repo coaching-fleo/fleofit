@@ -334,3 +334,19 @@ piano `docs/superpowers/plans/2026-12-02-home-atleta-ordine.md`). Dall'alto:
 Il test dell'ordine è in `HomeMessaggi.test.jsx` («ordine: giorni, oggi, coach, dati»).
 ⚠️ Un `beforeEach(() => fn.mockReset())` senza graffe restituisce il finto, e vitest lo esegue
 come pulizia a fine test: con un finto che lancia, il test fallisce con l'errore del finto.
+
+## Lo stile «Trio» (05/12/2026)
+
+Deciso col committente su prove in localhost (spec `docs/superpowers/specs/2026-12-05-home-atleta-stile-design.md`,
+piano `docs/superpowers/plans/2026-12-05-home-atleta-stile.md`). Riferimento: Bevel, «minimal ma d'impatto», su fondo scuro.
+- I dati sotto l'allenamento di oggi sono la **carta Trio** (`CardTrio`): tre anelli affiancati e la frase
+  nella stessa carta. **Niente emoji.** I numeri li prepara `src/lib/trioDati.js`:
+  con l'orologio `trioGarmin` (Recupero = Body Battery caricata, Sonno = punteggio, Stress = media),
+  senza `trioSettimana` (Fatti/assegnati, Fatica = RPE media, Di fila). Un dato che manca è «—».
+- Il bento della settimana (`AnelloSettimana`, `CellaSerie`, `CellaVolume`, `CellaPrimoDato`,
+  `CellaBloccata`) **non si usa più** nel ramo atleta; nella prima settimana la Fatica resta spenta
+  sotto `MINIMO_PRECEDENTI` (`rpeAttiva`). `CardRecupero` resta solo nella scheda atleta del coach.
+- **«Solo sotto»**: le card sotto i dati (`InvitoRisultato`, `BannerObiettivo`, le righe di
+  `ListaInArrivo`) usano `CARTA_TRIO` ed `ETICHETTA_TRIO` di `stiliCard.js`. I 7 giorni e `HeroOggi`
+  restano come prima, per scelta del committente. Test: `trioDati.test.js`, `DatiAtleta.test.jsx`,
+  `HomeAtletaTrio.test.jsx`.

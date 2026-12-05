@@ -22,7 +22,7 @@ import { it } from 'date-fns/locale'
 // CARD, LABEL e la tabella delle corsie vivono in lib/ perché HomeCoachUI.jsx
 // usa le stesse: esportarle da QUESTO file costerebbe il Fast Refresh
 // dell'intero modulo (react-refresh/only-export-components).
-import { CARD, LABEL, RIGA, META } from '../lib/stiliCard'
+import { CARD, LABEL, CARTA_TRIO, ETICHETTA_TRIO } from '../lib/stiliCard'
 import { corsia } from '../lib/categorie'
 
 
@@ -270,9 +270,9 @@ export function CellaVolume({ minuti, rpe }) {
 export function BannerObiettivo({ evento, giorni, onOpen }) {
   return (
     <button onClick={onOpen}
-      className={`${CARD} w-full text-left px-[18px] py-4 flex items-center justify-between gap-3.5 transition hover:border-brand/40 active:scale-[.99]`}>
+      className={`${CARTA_TRIO} w-full text-left px-5 py-4 flex items-center justify-between gap-3.5 transition hover:bg-[#1a1a1c] active:scale-[.99]`}>
       <div className="min-w-0">
-        <p className={LABEL}>Prossimo obiettivo</p>
+        <p className={ETICHETTA_TRIO}>Prossimo obiettivo</p>
         <p className="mt-1.5 text-[17px] font-black tracking-[-.02em] text-white truncate">{evento.workouts.title}</p>
         <p className="mt-0.5 text-[12.5px] font-medium text-muted capitalize">
           {format(parseISO(evento.completed_date), 'EEEE d MMMM', { locale: it })}
@@ -280,7 +280,7 @@ export function BannerObiettivo({ evento, giorni, onOpen }) {
       </div>
       <div className="text-right shrink-0">
         <span className="block text-[38px] font-black tracking-[-.05em] text-white leading-[.9]">{giorni}</span>
-        <span className={`${LABEL} text-brand tracking-[.14em]`}>{giorni === 1 ? 'giorno' : 'giorni'}</span>
+        <span className="text-[13px] font-bold text-brand">{giorni === 1 ? 'giorno' : 'giorni'}</span>
       </div>
     </button>
   )
@@ -298,8 +298,8 @@ export function ListaInArrivo({ items = [], onOpen, onAggiungiLibero, azioniRiga
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-baseline justify-between mt-1.5">
-        <h3 className="text-[15px] font-extrabold tracking-[-.01em] text-white">In arrivo</h3>
-        <span className={LABEL}>Prossimi giorni</span>
+        <h3 className="px-1 text-[19px] font-extrabold tracking-[-.02em] text-white">In arrivo</h3>
+        <span className={ETICHETTA_TRIO}>Prossimi giorni</span>
       </div>
       {items.map(w => {
         const s = w.workouts?.sections || {}
@@ -307,7 +307,7 @@ export function ListaInArrivo({ items = [], onOpen, onAggiungiLibero, azioniRiga
         const cat = grezza === 'Autonomo' || s.isAutonomous === true ? 'Custom' : grezza
         return (
           <div key={w.id} onClick={() => onOpen(w)}
-            className={`${RIGA} px-4 py-3.5 flex items-center gap-3 cursor-pointer transition hover:bg-white/[.06]`}>
+            className={`${CARTA_TRIO} px-4 py-3.5 flex items-center gap-3 cursor-pointer transition hover:bg-[#1a1a1c]`}>
             <span aria-hidden="true" className={`w-[3px] self-stretch rounded-full ${corsia(cat).dot}`} />
             <div className="flex-1 min-w-0">
               <p className="text-[14.5px] font-bold text-white truncate">{w.workouts.title}</p>

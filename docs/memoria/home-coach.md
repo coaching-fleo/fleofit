@@ -563,3 +563,18 @@ non lo stile a vetro (colori e carte restano i nostri, §6).
   lato, lo snap allineava il primo giorno al bordo, **sotto** la colonna ferma dei nomi, e
   spostava da solo il riquadro di un giorno — «oggi» spariva senza che nessuno avesse scorso.
 - La Home classica desktop (`HomeCoachDesktop`) non è cambiata, se non per la barra.
+
+
+## «Home classica» tolta (05/12/2026)
+
+Decisione del committente: «non serve più». Tolti l'interruttore in Impostazioni,
+`src/lib/homeClassica.js`, `HomeCoachDesktop.jsx` e `HomeCoachTelefono.jsx` (il cruscotto
+di prima). La Home coach è solo la «Riepilogo» (`HomeRiepilogoDesktop`,
+`HomeRiepilogoTelefono`), che riceve le liste intere di fermi e scaduti. Una chiave
+`pushfit_home_classica` rimasta su un dispositivo non fa più niente (test in
+`HomeRiepilogo.test.jsx`). I test del cruscotto sono usciti da `HomeCoach.test.jsx`;
+quelli che aspettavano «Da smaltire» solo come segno di pagina carica ora aspettano
+«In allenamento oggi». Restano `CruscottoCoachUI`, `useCruscottoCoach` e `cosaGuardare`:
+li usa anche la Riepilogo.
+Stesso giorno: tolto «Nuovo workout» dalla testata della Home desktop, ripeteva «Crea
+workout» della barra in alto.
