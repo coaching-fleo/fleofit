@@ -7,7 +7,7 @@ import Capacitor
 // registrati da un Apple Watch, per segnarli come fatti e mostrarli al coach.
 // Il JS è src/lib/saluteAllenamenti.js; esiste solo su iPhone.
 //
-// 🔒 SOLO LETTURA: `toShare: nil`, mai NSHealthUpdateUsageDescription, nessun
+// 🔒 SOLO LETTURA: `toShare: nil` (NSHealthUpdateUsageDescription c'è solo perché Apple la pretende al caricamento, ITMS-90683), nessun
 // pacchetto npm di Salute (il rifiuto del 20/09/2026, app-store.md
 // §9-quatertricies). È un plugin DELL'APP, come LettoreQR: lo registra
 // FleoBridgeViewController (in LettoreTesto.swift).

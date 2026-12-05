@@ -44,6 +44,8 @@
 	<string>PUSHFIT usa la fotocamera per fotografare un workout scritto, su una lavagna o un foglio, e trasformarlo in blocchi, per la foto del profilo e per inquadrare il codice QR della TV.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>PUSHFIT legge gli allenamenti, il sonno e il recupero registrati dal tuo Apple Watch per segnare gli allenamenti come fatti e mostrarli al tuo coach.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>PUSHFIT non scrive nulla in Salute: legge soltanto gli allenamenti, il sonno e il recupero del tuo Apple Watch per mostrarli a te e al tuo coach.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>PUSHFIT scrive i tuoi allenamenti in un calendario PUSHFIT e legge solo quello.</string>
 	<key>NSCalendarsUsageDescription</key>

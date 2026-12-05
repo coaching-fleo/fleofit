@@ -736,7 +736,7 @@ Il primo è quello mancato a maggio; storia e motivi in `docs/memoria/app-store.
 ```bash
 grep -l "demo@fleofit.it" dist/assets/*.js                                  # DEVE stampare un file
 grep -l "AMBIENTE DI PROVA\|at-sara\|pushfit_demo_db" ios/App/App/public/assets/*.js   # NON deve stampare niente
-grep -rl "NSHealthUpdate\|capacitor-health" ios/App/App/*.plist ios/App/CapApp-SPM/Package.swift   # NON deve stampare niente (dal 03/12/2026 HealthKit c'è, solo in lettura: `apple-watch.md`)
+grep -rl "capacitor-health" ios/App/CapApp-SPM/Package.swift; grep -n "toShare:" ios/App/App/SaluteAllenamenti.swift   # il primo NIENTE, il secondo solo `toShare: nil` (dal 05/12/2026 NSHealthUpdateUsageDescription c'è: Apple la pretende, `apple-watch.md`)
 ```
 Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 

@@ -2,7 +2,7 @@
 
 Le modifiche fatte dopo la versione **1.2.0**, in vendita sullo Store: build `1.2.0 (3)`, archiviata il
 09/10/2026 alle 10:40 dal commit `799b119`. La **1.2.1** è stata inviata il 14/10/2026 dal codice di
-`c315006`; la **1.2.2** il 26/10/2026 da `261a8e4`. Poi 1.2.3 e 1.2.4 (approvate); il prossimo aggiornamento è la **1.2.5**, con le novità qui sotto.
+`c315006`; la **1.2.2** il 26/10/2026 da `261a8e4`. Poi 1.2.3 e 1.2.4 (approvate) e la 1.2.5; il prossimo aggiornamento è la **1.2.6** (preparata il 05/12/2026 dal codice di `ba43505`).
 
 > ⚠️ Fino al 14/10/2026 questo file contava dalla 1.1.0 e credeva la 1.2.0 mai caricata: era
 > stata caricata e approvata. Le voci già uscite con la 1.2.0 stanno in fondo, per storia.
@@ -94,6 +94,34 @@ Da fare DOPO che il committente ha applicato `multi_coach_2026-10-15.sql`; prima
 - Scheda di un atleta da admin: «Coach: <nome>» apre la scelta; sceglierne un altro sposta l'atleta (la riga si aggiorna). Un coach non vede la riga.
 - Nessun coach compare fra i propri atleti (Atleti, Home, Analisi, report, messaggi).
 - Tasto indietro Android: chiude il foglio.
+
+## Testo per App Store Connect — «Novità di questa versione» (1.2.6)
+
+> Preparato il 05/12/2026 dai commit dopo la 1.2.5 (da `3991a97` a `ba43505`).
+> **Fuori**, perché dietro un interruttore o non ancora provati: la corsa Garmin nel dettaglio «Vedi la corsa» (`corsa_garmin`), Scarpe e Team. Fuori
+> anche la versione desktop (solo web) e «Centro» (solo progetto, niente nell'app).
+
+```
+NOVITÀ PER GLI ATLETI
+• Collega il tuo Apple Watch: gli allenamenti registrati arrivano nell'app già completati, con sonno e recupero.
+• Home nuova: i giorni della settimana, l'allenamento di oggi, il messaggio del coach e i dati dell'orologio.
+• Profilo rinnovato, con «App e dispositivi connessi».
+• Calendario del telefono: gli allenamenti compaiono nel calendario dell'iPhone e si aggiornano da soli.
+• Corsa sul tapis roulant: un tocco e i ritmi diventano km/h.
+• TV rinnovata: locandina prima del via e un altro workout si passa alla TV senza ricollegarla.
+• Facendo uno screenshot di un allenamento si apre la storia pronta da condividere.
+• Recupero Garmin a tessere, con sonno e notti della settimana.
+• Promemoria per attivare le notifiche, senza insistere.
+
+NOVITÀ PER I COACH
+• Cestino dei workout: un workout eliminato si recupera per 14 giorni.
+• Sposta la data di un allenamento, per un atleta o per tutti: l'atleta riceve un avviso.
+• Scheda dell'atleta ridisegnata, con la settimana in cima e lo stato di ogni allenamento.
+• EMOM e ON/OFF: «e nel tempo che resta» un secondo esercizio sulla stessa riga.
+• Crea workout più veloce: tocchi la categoria e parti.
+
+• Correzioni e miglioramenti.
+```
 
 ## Testo per App Store Connect — «Novità di questa versione» (1.2.5)
 

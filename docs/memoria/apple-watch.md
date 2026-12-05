@@ -117,7 +117,10 @@
 - 🔴 `npm run ios` prima di Xcode, come sempre (§2): la copia in `ios/App/App/public` non si
   aggiorna da sola.
 - Controllo 10 di `tools/verifica-ipa.sh` e terzo grep del §9: ora HealthKit **deve** esserci in
-  lettura. Se un giorno ricompare `NSHealthUpdateUsageDescription` o `capacitor-health`, è un errore.
+  lettura. Se un giorno ricompare `capacitor-health`, o `toShare:` diverso da `nil`, è un errore.
+  ⚠️ **05/12/2026, caricamento della 1.2.6 rifiutato (ITMS-90683)**: con l'entitlement HealthKit Apple
+  pretende ANCHE `NSHealthUpdateUsageDescription`, pur leggendo soltanto. Aggiunta con una frase che
+  dice che l'app non scrive nulla; la sola lettura la garantisce `toShare: nil`.
 - Se `deno.lock` cambia dopo un `deno check`, `git checkout -- deno.lock`.
 - La policy si modifica su `app` ma **si pubblica con `app:main`**: va pubblicata **prima** di
   inviare la versione in revisione.

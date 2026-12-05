@@ -121,13 +121,16 @@ fi
 if ! /usr/libexec/PlistBuddy -c "Print :NSHealthShareUsageDescription" "$APP/Info.plist" >/dev/null 2>&1; then
   echo "❌ HealthKit: manca NSHealthShareUsageDescription nell'Info.plist"; SALUTE=$((SALUTE + 1))
 fi
-if /usr/libexec/PlistBuddy -c "Print :NSHealthUpdateUsageDescription" "$APP/Info.plist" >/dev/null 2>&1; then
-  echo "❌ HealthKit: NSHealthUpdateUsageDescription nell'Info.plist (l'app deve solo leggere)"; SALUTE=$((SALUTE + 1))
+# Dal 05/12/2026 la chiave di scrittura DEVE esserci: Apple rifiuta il caricamento
+# (ITMS-90683) se c'è l'entitlement HealthKit senza tutte e due le frasi. La sola
+# lettura la garantisce il codice (`toShare: nil` in SaluteAllenamenti.swift).
+if ! /usr/libexec/PlistBuddy -c "Print :NSHealthUpdateUsageDescription" "$APP/Info.plist" >/dev/null 2>&1; then
+  echo "❌ HealthKit: manca NSHealthUpdateUsageDescription (Apple rifiuta il caricamento, ITMS-90683)"; SALUTE=$((SALUTE + 1))
 fi
 if grep -rqs -- "capacitor-health" "$APP" 2>/dev/null; then
   echo "❌ HealthKit: il vecchio plugin capacitor-health è tornato nel bundle"; SALUTE=$((SALUTE + 1))
 fi
-[[ $SALUTE -eq 0 ]] && echo "✅ HealthKit: solo lettura (entitlement e NSHealthShare presenti, nessuna chiave di scrittura, nessun capacitor-health)"
+[[ $SALUTE -eq 0 ]] && echo "✅ HealthKit: solo lettura (entitlement e NSHealthShare presenti, NSHealthUpdate presente per Apple, nessun capacitor-health)"
 
 # 11. Bluetooth — la fascia cardio è uscita il 21/09/2026 (§9-quintricies), ed è
 #     lo stesso genere di residuo di HealthKit: un plugin ancora elencato in
