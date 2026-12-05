@@ -530,6 +530,30 @@ begin
     perform pg_temp.deve_fallire('select public.centro_genera_lezioni()', '21. un atleta genera le lezioni');
     perform pg_temp.deve_fallire(format('select public.atleta_attivo(%L, %L)', ce, a2), '21. un atleta chiede lo stato dell''abbonamento di un altro');
 
+    -- ── 23. i coach del centro con il nome: li legge solo il suo staff ──
+    -- (centro_coach_2026-12-05.sql: se non è applicata, questo caso si ferma
+    -- con «function … does not exist»)
+    perform pg_temp.come(t, pg_temp.mail(t));
+    if (select count(*) from public.centro_coach(ce)) <> 2 then
+      raise exception 'FALLITO: 23. il titolare non vede sé e il suo coach';
+    end if;
+    if not exists (select 1 from public.centro_coach(ce) x where x.utente_id = c and x.ruolo = 'coach' and x.email = pg_temp.mail(c)) then
+      raise exception 'FALLITO: 23. il coach del centro non ha ruolo o email';
+    end if;
+    perform pg_temp.come(c, pg_temp.mail(c));
+    if (select count(*) from public.centro_coach(ce)) <> 2 then
+      raise exception 'FALLITO: 23. un coach del centro non vede i colleghi';
+    end if;
+    perform pg_temp.come(t2, pg_temp.mail(t2));
+    if (select count(*) from public.centro_coach(ce)) <> 0 then
+      raise exception 'FALLITO: 23. il titolare di un altro centro vede i coach di questo';
+    end if;
+    perform pg_temp.come(p, pg_temp.mail(p));
+    if (select count(*) from public.centro_coach(ce)) <> 0 then
+      raise exception 'FALLITO: 23. un atleta vede i coach del centro (con l''email)';
+    end if;
+    perform pg_temp.torna();
+
     -- ── 22. un titolare che cancella l'account non blocca la pulizia ────
     perform pg_temp.torna();
     begin

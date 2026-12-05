@@ -155,3 +155,16 @@ describe('centroDb — le letture e le scritture del coach (piano 2)', () => {
     expect(filtri).toContain('limit')
   })
 })
+
+describe('centroDb — i coach del centro', () => {
+  it('leggiCoachCentro: le righe della funzione', async () => {
+    const righe = [{ utente_id: 'u1', ruolo: 'titolare', nome: 'Ale', cognome: 'P', email: 'a@b.it' }]
+    ctrl.tabelle = { 'rpc:centro_coach': righe }
+    await expect(db.leggiCoachCentro('c1')).resolves.toEqual({ disponibile: true, coach: righe })
+    expect(attivo().supabase.rpc).toHaveBeenCalledWith('centro_coach', { p_centro: 'c1' })
+  })
+  it('leggiCoachCentro: funzione non ancora applicata = non disponibile', async () => {
+    ctrl.tabelle = { 'rpc:centro_coach': { error: { code: 'PGRST202', message: 'x' } } }
+    await expect(db.leggiCoachCentro('c1')).resolves.toEqual({ disponibile: false, coach: [] })
+  })
+})

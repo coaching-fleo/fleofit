@@ -13,6 +13,7 @@ vi.mock('../../lib/centroDb', async (orig) => ({
   leggiCentro: vi.fn(async (id) => ({ disponibile: true, centro: stato.centro?.id === id ? stato.centro : null })),
   leggiClassi: vi.fn(async () => ({ disponibile: true, classi: stato.classi })),
   salvaClasse: vi.fn(async (r) => r),
+  leggiCoachCentro: vi.fn(async () => ({ disponibile: true, coach: [{ utente_id: 'u1', ruolo: 'titolare', nome: 'Marco', cognome: 'T', email: 'm@t.it' }] })),
   leggiLezioni: vi.fn(async (c, dal, al) => { stato.lette.push([dal, al]); return { disponibile: true, lezioni: [] } }),
 }))
 
@@ -107,7 +108,9 @@ describe('Centro — Classi', () => {
   it('il titolare ha anche la scheda Coach', async () => {
     stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'titolare' }]
     monta('/centro/c1')
-    expect(await screen.findByRole('button', { name: 'Coach' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Coach' }))
+    expect(await screen.findByLabelText('Email del coach')).toBeInTheDocument()
+    expect(await screen.findByText('Tu')).toBeInTheDocument()
   })
 })
 

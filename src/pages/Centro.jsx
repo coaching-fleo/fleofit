@@ -22,6 +22,7 @@ import { useSchermoLargo, eDesktop } from '../useDesktop'
 import ClassiUI from '../components/centro/ClassiUI'
 import FoglioClasse from '../components/centro/FoglioClasse'
 import SettimanaCentro from '../components/centro/SettimanaCentro'
+import CoachUI from '../components/centro/CoachUI'
 
 export default function Centro() {
   const { id } = useParams()
@@ -83,7 +84,7 @@ function PaginaCentro({ id, ruolo }) {
 const NOMI_SCHEDE = { settimana: 'Settimana', classi: 'Classi', coach: 'Coach' }
 
 function ContenutoCentro({ centro, ruolo }) {
-  const { role } = useAuth() || {}
+  const { role, user } = useAuth() || {}
   const laterale = eDesktop(useSchermoLargo(), role)
   const [params, setParams] = useSearchParams()
   const schede = ruolo === 'titolare' ? ['settimana', 'classi', 'coach'] : ['settimana', 'classi']
@@ -138,6 +139,8 @@ function ContenutoCentro({ centro, ruolo }) {
       {scheda === 'classi' && (
         <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva} />
       )}
+
+      {scheda === 'coach' && <CoachUI centro={centro} io={user?.id} />}
 
       {classeAperta !== undefined && (
         <FoglioClasse classe={classeAperta} centroId={centro.id} laterale={laterale}

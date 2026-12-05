@@ -161,6 +161,20 @@ export async function workoutDaScegliere(centroId, testo = '') {
   return (data || []).filter(w => !w.sections?.segnapostoCentro)
 }
 
+/**
+ * Titolare e coach del centro, col nome e l'email (funzione `centro_coach`,
+ * supabase/schema/centro_coach_2026-12-05.sql). Finché non è applicata:
+ * `disponibile: false`, e la scheda Coach mostra solo «Aggiungi».
+ */
+export async function leggiCoachCentro(centroId) {
+  const { data, error } = await supabase.rpc('centro_coach', { p_centro: centroId })
+  if (error) {
+    if (assente(error)) return { disponibile: false, coach: [] }
+    throw error
+  }
+  return { disponibile: true, coach: data || [] }
+}
+
 /** Il nome del centro di un invito e se vale ancora; `null` se l'invito non esiste. */
 export async function infoInvito(codice) {
   const righe = await rpc('info_invito_centro', { p_codice: normalizzaInvito(codice) })
