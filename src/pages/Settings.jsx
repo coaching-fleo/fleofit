@@ -3,7 +3,7 @@ import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send } from 'lucide-react'
+import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send, Building2 } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -30,6 +30,7 @@ import { FoglioPdf } from '../components/FoglioPdf'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
 import { FoglioGestioneCoach } from '../components/FoglioCoach'
+import FoglioCentri from '../components/centro/FoglioCentri'
 import { aggiungiCoach, togliCoach, normalizzaEmail } from '../lib/coachAtleti'
 import { liveActivityPossibile, preferenzaLiveActivity, salvaPreferenzaLiveActivity, liveActivityConsentite } from '../lib/liveActivity'
 import { datiTecnici } from '../lib/segnalazione'
@@ -98,6 +99,8 @@ export default function Settings() {
   const [codici, setCodici] = useState(null)
   // Gestione dei coach (solo admin): `staff` è null finché non è letto.
   const [foglioCoachAperto, setFoglioCoachAperto] = useState(false)
+  // I centri (box, palestre, studi): li crea l'admin (piano 2 del Centro).
+  const [foglioCentriAperto, setFoglioCentriAperto] = useState(false)
   const [staff, setStaff] = useState(null)
   const [conteggiCoach, setConteggiCoach] = useState({})
   const [erroreStaff, setErroreStaff] = useState(null)
@@ -827,6 +830,10 @@ export default function Settings() {
             <RigaAzione icona={Users} titolo="Coach"
               dettaglio="Chi lavora nell'app e di chi sono gli atleti"
               onClick={apriGestioneCoach} />
+            <Separatore />
+            <RigaAzione icona={Building2} titolo="Centri"
+              dettaglio="Box, palestre e studi: crea un centro e il suo titolare"
+              onClick={() => setFoglioCentriAperto(true)} />
             </>)}
           </Sezione>
 
@@ -1000,6 +1007,10 @@ export default function Settings() {
           // sito, dal telefono apre l'app o lo Store (src/lib/linkInvito.js).
           onCopiaLink={(c) => copiaTesto(linkInvito(c.code), 'Link')}
           onElimina={eliminaCodice} />
+      )}
+
+      {foglioCentriAperto && eAdmin(role) && (
+        <FoglioCentri laterale={desktop} onChiudi={() => setFoglioCentriAperto(false)} />
       )}
 
       {foglioCoachAperto && eAdmin(role) && (

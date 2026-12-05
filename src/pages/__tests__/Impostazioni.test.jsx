@@ -563,3 +563,19 @@ describe('«PDF delle schede» (template del PDF del coach)', () => {
     expect(screen.queryByRole('button', { name: /PDF delle schede/ })).not.toBeInTheDocument()
   })
 })
+
+describe('La voce «Centri» (solo admin)', () => {
+  const montaRuolo = (role) => montaPagina(<Settings />, {
+    role, user: { ...UTENTE, email: 'federico_leo@hotmail.it' },
+  })
+  it('l\'admin la vede e apre il foglio dei centri', async () => {
+    montaRuolo('admin')
+    await userEvent.click(await screen.findByRole('button', { name: /^Centri/ }))
+    expect(await screen.findByRole('dialog', { name: 'Centri' })).toBeInTheDocument()
+  })
+  it('un coach no', async () => {
+    montaRuolo('coach')
+    await screen.findByRole('button', { name: /Codici invito/i })
+    expect(screen.queryByRole('button', { name: /^Centri/ })).not.toBeInTheDocument()
+  })
+})
