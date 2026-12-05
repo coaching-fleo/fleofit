@@ -1734,7 +1734,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     timer: timerOpen,
     altroAperto: storiaAperta || menuOpen || showRpeModal || assignModalOpen || tvModalOpen
       || !!alertInfo || !!confirmInfo || showDeleteConfirm || autonomousModalOpen || spostaAperto
-      || !!foglioComeStai || corsaAperta || showSuccessModal || domandaLiveActivity,
+      || !!foglioComeStai || corsaAperta || showSuccessModal || domandaLiveActivity
+      || !!recapAw || !!spostaCoach || !!assegnatoAperto || tuttiAssegnati || nomeGruppoAperto
+      || !!codiceDaChiedere || !!tvDaPassare,
   })
   useEffect(() => { screenshotApreStoria.current = apreStoriaOra }, [apreStoriaOra])
   useEffect(() => ascoltaScreenshot(() => {
