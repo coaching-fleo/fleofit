@@ -120,6 +120,10 @@
    `apple_watch` di `funzioni_app`, e le due funzioni del cestino (`cestino_copia`,
    `ripristina_workout`) ridefinite per copiare anche `apple_attivita`. ⚠️ **Non solo additiva**
    (`docs/superpowers/specs/2026-12-03-apple-watch-design.md`).
+   ⏳ **Diciassettesima eccezione** (05/12/2026, **scritta e provata in locale, NON applicata: serve il sì
+   esplicito**): il **Centro** — sei tabelle `centri`/`centro_*`, colonne `athlete_workouts.lezione_id` e
+   `workouts.centro_id`, cron `centro-lezioni`; ⚠️ **non solo additiva** (ridefinisce `vedo_workout` e le
+   policy di modifica di `workouts`) (`supabase/schema/centro_2026-12-05.sql`, `docs/memoria/centro.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`
@@ -408,6 +412,7 @@ staging, **schema congelato** (§0, 0-bis).
 | `pdf_coach` | ⏳ **scritta l'11/11/2026, da applicare a mano** (`supabase/schema/pdf_coach_2026-11-11.sql`; `docs/memoria/scheda-workout.md`): una riga per coach, `nome_firma` (≤60) in testa al PDF della scheda e `note_finali` (≤600) nel riquadro «NOTE AGGIUNTIVE». Il PDF usa la riga di `workouts.creato_da`, se no quella di chi esporta. Legge il coach, lo staff, i suoi atleti e chi ha un suo workout; scrive solo il coach sulla sua riga, mai `demo@fleofit.it`. Si legge e scrive **solo** con `src/lib/templatePdf.js`. Nel backup notturno |
 | `gruppi_atleti` | ✅ **c'è nel database** (controllo del 16/11/2026) (`supabase/schema/gruppi_atleti_2026-11-16.sql`; `docs/memoria/atleti.md`): i gruppi del coach (`nome` ≤40, `atleti` uuid[]), solo una scorciatoia del foglio «Assegna Workout». Policy unica come `modelli_blocco`: solo il coach proprietario, anche un admin vede solo i suoi. L'atleta non li vede. Gli id nell'array che il coach non vede più si ignorano (`src/lib/gruppiAtleti.js`). Senza la tabella l'app nasconde tutto. Nel backup notturno |
 | `cestino_workout` | ✅ **applicata il 19/11/2026** (con l'admin che vede tutto: `cestino_admin_2026-11-19.sql`) (`supabase/schema/cestino_workout_2026-11-19.sql`; `docs/memoria/cestino.md`): una riga per workout eliminato, con la `copia` jsonb di tutto ciò che aveva attaccato. La scrive SOLO il trigger `cestino_copia` (prima di ogni delete su `workouts`, anche dalle app vecchie); fuori gli allenamenti liberi (autore = un atleta). Il coach vede le sue, gli admin tutte. Nessun delete dal client: la svuota il cron dopo 14 giorni. Si ripristina solo con `ripristina_workout`. Senza la tabella l'app nasconde tutto. Nel backup notturno |
+| `centri` · `centro_membri` · `centro_classi` · `centro_lezioni` · `centro_prenotazioni` · `centro_inviti` | ⏳ **scritta il 05/12/2026, NON applicata** (`supabase/schema/centro_2026-12-05.sql`; `docs/memoria/centro.md`): box, palestre e studi — classi a orario fisso, lezioni generate 28 giorni avanti, prenotazioni con posti massimi, inviti monouso (separati da `invitation_codes` apposta). Scadenza con **3 giorni** di tolleranza, contata in Italia. Il coach personal vede che un suo atleta è stato al centro, **non** il workout. Interruttore `centro` spento. Nel backup notturno |
 | `personal_records` · `notifications` · `push_subscriptions` · `invitation_codes` · `tv_sessions` | `push_subscriptions.badge_count` è riletto da `send-reminders`: il badge si scrive solo con `sincronizzaBadge` (§8) |
 
 - 🔴 **Dal 16/10/2026 lo staff si cambia in UN posto: la tabella `staff`** (admin e coach).
@@ -787,6 +792,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `useDesktop.js`, `BarraAlta` (era `BarraLaterale`), `HomeCoachDesktop`, `CalendarioTeam`, `calendarioTeam.js`, `cosaGuardare.js`, `CreaWorkoutDesktop`, `AtletiDesktop`, `ArchivioDesktop`, `tabellaAtleti.js`, ogni cosa della versione desktop (solo coach) | `../piano-web-desktop.md` |
 | `Landing.jsx`, `Landing.css`, `LandingApp.jsx`, `landingDati.js`, `src/assets/landing/`, `tools/landing-schermate/` | `landing.md` |
 | `cestino.js`, `cestinoDb.js`, `Cestino.jsx`, `CestinoUI`, `FoglioRipristino`, il trigger `cestino_copia`, `tools/verifica-cestino.sql`, il testo della conferma di eliminazione nella scheda | `cestino.md` |
+| `centro.js`, `centroDb.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/` | `centro.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |
 | le funzionalità per sommi capi | `funzionalita.md` |

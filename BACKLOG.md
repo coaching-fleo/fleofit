@@ -3,6 +3,12 @@
 > 🧩 **Dal 02/10/2026 un backlog solo per le app native**, branch `app` (iOS + Android). Le voci
 > Android stanno nella sezione 🤖; tutte le altre valgono per il codice condiviso o per iOS.
 
+> 🏟️ **Centro: box, palestre e studi (05/12/2026)**, `docs/memoria/centro.md`. Fatto il piano 1
+> (migrazione **scritta e provata in locale, NON applicata**, logica pura e accesso ai dati). Da fare:
+> (1) il **sì del committente** alla migrazione `supabase/schema/centro_2026-12-05.sql`, poi applicarla a
+> mano e lanciare `tools/verifica-centro.sql`; (2) i piani 2 (titolare e coach), 3 (atleta) e 4
+> (ingresso col link, scadenze, uscita). Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
+
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla
 > sulla TV 4K vera e col telefono vero (locandina, pausa dopo il Cash In che finisce con Avanti, persone);
 > (2) la pausa cambia il timer sul telefono, quindi arriva con la prossima versione sugli Store; (3) **la

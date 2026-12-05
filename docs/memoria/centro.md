@@ -1,0 +1,88 @@
+# Il Centro: box, palestre e studi
+
+> Spec: `docs/superpowers/specs/2026-12-05-centro-design.md` (approvata il 05/12/2026).
+> Piani: `docs/superpowers/plans/2026-12-05-centro-1-database.md` (database e logica pura);
+> i piani 2 (coach/titolare), 3 (atleta) e 4 (ingresso, scadenze, uscita) si scrivono dopo.
+
+## Cos'è
+
+Un terzo tipo di cliente oltre al coach singolo: il **centro** (box, palestra, studio) dà
+l'app a tutti i suoi iscritti. Il titolare (un coach che gestisce anche il centro) o un
+coach abilitato creano le **classi** a orario fisso, ci attaccano i **workout** del
+giorno; gli atleti si **prenotano** (posti massimi) e vedono il workout della lezione,
+anche prima di prenotarsi. Un atleta può stare in più centri e avere anche un coach
+personal: le due cose restano separate. Nome deciso dal committente: **Centro** (non
+«box»). Nelle schermate dell'atleta, dove si può, si legge il nome vero del centro.
+
+## Stato
+
+- ⏳ **Migrazione scritta, NON applicata**: `supabase/schema/centro_2026-12-05.sql`. È la
+  diciassettesima eccezione allo schema congelato (CLAUDE.md §0, 0-bis): **serve un sì
+  esplicito del committente**, poi si applica a mano.
+- ✅ Provata in locale: `tools/prova-centro/prova.sh` monta una copia ridotta del
+  database (`tools/prova-centro/base-locale.sql`), applica la migrazione e lancia
+  `tools/verifica-centro.sql`. Esito `TUTTI I CONTROLLI DEL CENTRO SONO PASSATI`.
+  Le rotture fatte apposta (coach personal che legge il contenuto, tolleranza a 4
+  giorni, centro che vede la storia di chi ha tolto, un posto in più, posti occupati
+  letti da un estraneo) vengono fermate.
+- ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso). Nessuna
+  schermata ancora: arrivano con i piani 2–4, dietro l'interruttore `centro` (spento).
+
+## Ordine di applicazione
+
+1. **Backup** (`db-backup.yml` lanciato a mano, o export dalle Impostazioni).
+2. I **controlli della sezione 0** del file SQL: le policy di oggi su `workouts` e
+   `athlete_workouts`, e la `vedo_workout` di oggi. Una policy permissiva in più si
+   somma in OR e riapre quello che la migrazione tiene chiuso: se compare, ci si ferma.
+3. La **migrazione** (una transazione).
+4. **`tools/verifica-centro.sql`** nell'SQL editor: deve finire con
+   `TUTTI I CONTROLLI DEL CENTRO SONO PASSATI`. Serve un admin in `staff` che non sia
+   il demo. Non lascia tracce.
+5. Il backup notturno conosce già le tabelle (`TABLES` di `db-backup.yml`): finché la
+   migrazione manca le salta con un avviso.
+
+## Le tabelle e le funzioni
+
+`centri` · `centro_membri` (titolare/coach/atleta, `scadenza` per l'atleta) ·
+`centro_classi` (giorni 1=lun…7=dom, ora, durata, posti, `attiva`) · `centro_lezioni`
+(una per classe e giorno, generate 28 giorni avanti; `spostata` = ora cambiata a mano) ·
+`centro_prenotazioni` · `centro_inviti` · `athlete_workouts.lezione_id` ·
+`workouts.centro_id` · `funzioni_app` `centro` (spenta) · cron `centro-lezioni` 00:20 UTC.
+
+Funzioni per l'app (tutte in `centroDb.js`): `centro_crea` (admin, non il demo),
+`centro_aggiungi_coach` / `centro_togli_membro` / `centro_rinnova` (titolare),
+`centro_atleti`, `centro_prenotati` (staff del centro), `centro_occupati` (membri: solo
+numeri), `prenota` / `cancella_prenotazione`, `centro_assegna` (le quattro assegnazioni),
+`crea_invito_centro`, `info_invito_centro` (anche senza login), `riscatta_invito_centro`.
+
+## Le regole, e dove stanno
+
+- **Scadenza con 3 giorni di tolleranza**: il giorno della scadenza è attivo, i 3 dopo
+  «scaduto», dal 4° «sospeso» (non vede i workout futuri, non prenota, le prenotazioni
+  da oggi in poi le toglie la pulizia notturna). Scadenza assente = non scade mai.
+  🔴 La regola sta in **due posti**: `atleta_attivo` + lo `stato` di `centro_atleti` in
+  SQL, `statoAbbonamento` in `centro.js`. Cambiarne uno solo = l'app dice «attivo» a chi
+  il database tratta da sospeso.
+- **I giorni si contano in Italia** (`oggi_roma()`, `oggiRoma()`), mai `current_date`
+  né il `Date` del telefono.
+- **Il coach personal** vede la riga `athlete_workouts` di una lezione al centro del suo
+  atleta (data, fatto, RPE) ma **non il workout**: in `vedo_workout` il ramo
+  `mio_atleta` vale solo per `lezione_id is null`. Se è anche coach di quel centro, vede tutto.
+- **Tolto un atleta**, il centro non vede più la sua storia (`vedo_riga_centro` chiede
+  che sia ancora atleta del centro); l'atleta la tiene, contenuto compreso.
+- **Il workout di una lezione cambia solo con `centro_assegna`**: la colonna non è
+  scrivibile dal client (grant per colonna), così le righe degli atleti restano allineate
+  (trigger `centro_lezioni_workout`). Una riga già fatta non cambia mai.
+- **Le lezioni non si cancellano** se hanno una storia (`lezione_id` è `on delete
+  restrict`): si annullano. Le classi si spengono (`attiva = false`).
+- 🔴 **`centro_inviti` è separata da `invitation_codes` apposta**: `App.jsx` legge
+  `invitation_codes … eq('used_by', uid).maybeSingle()`, che va in errore con due righe
+  dello stesso utente — chi entra in un secondo centro ne avrebbe due. Il piano 4 deve
+  far passare il cancello di `ProtectedRoute` anche a chi è atleta di un centro.
+- **Prenotare richiede la riga `athletes`** (`centro_prenotazioni.atleta_id` → `athletes`):
+  il piano 4 deve garantirla all'ingresso di un atleta solo-centro.
+- ⚠️ **Aperto per il piano 4**: lo staff, anche un coach solo-centro, può ancora creare
+  codici in `invitation_codes` via API. La regola «i codici del coach del centro sono del
+  centro» oggi sta solo nell'interfaccia.
+- La concorrenza sull'ultimo posto è risolta dal `for update` in `prenota`, ma la verifica
+  la prova solo in sequenza, non con due sessioni insieme.
