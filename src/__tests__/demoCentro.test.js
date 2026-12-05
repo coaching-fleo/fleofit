@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { clientDemo, azzeraDemo } from '../supabaseDemo'
 import { oggiRoma } from '../lib/centro'
+import { rpcCentro } from '../demoCentro'
 
 // Il Centro nell'ambiente di prova (piano 2, Task 9). La demo non ha trigger
 // né funzioni SQL: demoCentro.js fa quello che fa il database
@@ -54,6 +55,17 @@ describe('demo: il centro', () => {
     const db = clientDemo()
     const { data } = await db.rpc('centro_coach', { p_centro: 'centro-demo' })
     expect(data.map(c => c.ruolo)).toEqual(['titolare', 'coach'])
+  })
+
+  it('centro_coach: l\'email la vede solo il titolare', () => {
+    const d = { athletes: [], staff: [], centro_membri: [
+      { centro_id: 'c', utente_id: 't', ruolo: 'titolare' },
+      { centro_id: 'c', utente_id: 'k', ruolo: 'coach' },
+    ] }
+    const account = { 't@x.it': 't', 'k@x.it': 'k' }
+    const per = (id) => rpcCentro(d, 'centro_coach', { p_centro: 'c' }, { utente: { id }, account })
+    expect(per('t').map(r => r.email)).toEqual(['t@x.it', 'k@x.it'])
+    expect(per('k').map(r => r.email)).toEqual([null, null])
   })
 
   it('centro_assegna: copia un workout non del centro; rifiuta il passato', async () => {

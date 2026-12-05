@@ -120,11 +120,16 @@ export function rpcCentro(d, nomeRpc, a = {}, { utente, account }) {
       return (d.centro_membri || []).filter(m => m.centro_id === a.p_centro && m.ruolo === 'atleta')
         .map(m => ({ utente_id: m.utente_id, nome: nome(d, m.utente_id).name ?? null, cognome: nome(d, m.utente_id).surname ?? null,
           scadenza: m.scadenza, stato: statoAbbonamento(m.scadenza, oggiRoma()) }))
-    case 'centro_coach':
+    case 'centro_coach': {
+      // L'email solo al titolare o a un admin (centro_coach_2026-12-05.sql).
+      const io = utente?.id
+      const titolare = (d.centro_membri || []).some(m => m.centro_id === a.p_centro && m.utente_id === io && m.ruolo === 'titolare')
+        || (d.staff || []).some(s => s.ruolo === 'admin' && s.email === emailDi(io))
       return (d.centro_membri || []).filter(m => m.centro_id === a.p_centro && m.ruolo !== 'atleta')
         .sort((x, y) => (x.ruolo === 'titolare' ? -1 : y.ruolo === 'titolare' ? 1 : 0))
         .map(m => ({ utente_id: m.utente_id, ruolo: m.ruolo, nome: nome(d, m.utente_id).name ?? null,
-          cognome: nome(d, m.utente_id).surname ?? null, email: emailDi(m.utente_id) }))
+          cognome: nome(d, m.utente_id).surname ?? null, email: titolare ? emailDi(m.utente_id) : null }))
+    }
     case 'centro_assegna': {
       const ids = a.p_lezioni || []
       const lez = (d.centro_lezioni || []).filter(l => ids.includes(l.id))

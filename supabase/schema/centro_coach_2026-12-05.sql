@@ -12,6 +12,8 @@
 -- Una sola funzione, ADDITIVA: nessuna tabella, colonna o policy cambia.
 -- Righe titolare e coach di quel centro, col nome (se ha una riga in
 -- `athletes`) e l'email; vuota per chi non è staff di quel centro.
+-- L'EMAIL la vede solo il titolare (o un admin, che entra come titolare):
+-- agli altri coach arriva `null` (decisione del committente, 05/12/2026).
 -- Dopo: tools/verifica-centro.sql (caso 23).
 -- ═══════════════════════════════════════════════════════════════════════════
 
@@ -20,7 +22,8 @@ begin;
 create or replace function public.centro_coach(p_centro uuid)
 returns table(utente_id uuid, ruolo text, nome text, cognome text, email text)
 language sql stable security definer set search_path = '' as $$
-  select m.utente_id, m.ruolo, a.name, a.surname, u.email::text
+  select m.utente_id, m.ruolo, a.name, a.surname,
+         case when public.titolare_centro(p_centro) then u.email::text end
     from public.centro_membri m
     left join public.athletes a on a.id = m.utente_id
     left join auth.users u on u.id = m.utente_id

@@ -37,9 +37,11 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   (spento): vedi «Le schermate del coach» qui sotto.
 - ⏳ **`supabase/schema/centro_coach_2026-12-05.sql` è una PROPOSTA, NON applicata**: serve
   un nuovo sì esplicito (schema congelato). È una funzione sola, `centro_coach(p_centro)`, che
-  dà al titolare i nomi e le email dei coach del centro. Finché manca, la scheda Coach permette
+  dà allo staff del centro i nomi dei coach; **l'email solo al titolare** (e agli admin): agli
+  altri coach arriva `null` (decisione del committente, 05/12/2026). Finché manca, la scheda Coach permette
   di aggiungere e mostra «L'elenco dei coach arriva con il prossimo aggiornamento del database.».
-  Provata in locale (`prova.sh` la applica; `SENZA_COACH=1` per saltarla), caso 23 della verifica.
+  Provata in locale (`prova.sh` la applica; `SENZA_COACH=1` per saltarla), caso 23 della verifica,
+  che finché la funzione manca si salta con «SALTATO: 23.».
 
 ## Le schermate del coach (piano 2)
 

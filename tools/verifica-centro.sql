@@ -530,7 +530,7 @@ begin
     perform pg_temp.deve_fallire('select public.centro_genera_lezioni()', '21. un atleta genera le lezioni');
     perform pg_temp.deve_fallire(format('select public.atleta_attivo(%L, %L)', ce, a2), '21. un atleta chiede lo stato dell''abbonamento di un altro');
 
-    -- ── 23. i coach del centro con il nome: li legge solo il suo staff ──
+    -- ── 23. i coach del centro con il nome: li legge solo il suo staff; l'email solo il titolare ──
     -- (centro_coach_2026-12-05.sql: finché non è applicata, il caso si salta
     -- con un avviso, così la verifica resta usabile in produzione)
     if to_regprocedure('public.centro_coach(uuid)') is null then
@@ -546,6 +546,9 @@ begin
     perform pg_temp.come(c, pg_temp.mail(c));
     if (select count(*) from public.centro_coach(ce)) <> 2 then
       raise exception 'FALLITO: 23. un coach del centro non vede i colleghi';
+    end if;
+    if exists (select 1 from public.centro_coach(ce) x where x.email is not null) then
+      raise exception 'FALLITO: 23. un coach (non titolare) vede le email dei colleghi';
     end if;
     perform pg_temp.come(t2, pg_temp.mail(t2));
     if (select count(*) from public.centro_coach(ce)) <> 0 then
