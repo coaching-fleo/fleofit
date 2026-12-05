@@ -17,6 +17,9 @@ do $$ begin create role anon nologin; exception when duplicate_object then null;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 grant usage on schema public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
+-- Come su Supabase: anche le funzioni nuove hanno EXECUTE diretto ad anon e authenticated
+-- (revocarlo a PUBLIC non basta).
+alter default privileges in schema public grant execute on functions to anon, authenticated;
 
 -- ── auth finto ─────────────────────────────────────────────────────────────
 create schema auth;

@@ -22,9 +22,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
 - ✅ Provata in locale: `tools/prova-centro/prova.sh` monta una copia ridotta del
   database (`tools/prova-centro/base-locale.sql`), applica la migrazione e lancia
   `tools/verifica-centro.sql`. Esito `TUTTI I CONTROLLI DEL CENTRO SONO PASSATI`.
-  Le rotture fatte apposta (coach personal che legge il contenuto, tolleranza a 4
-  giorni, centro che vede la storia di chi ha tolto, un posto in più, posti occupati
-  letti da un estraneo) vengono fermate.
+  22 casi; ogni regola qui sotto è stata rotta apposta almeno una volta e il caso
+  giusto si è fermato.
 - ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso). Nessuna
   schermata ancora: arrivano con i piani 2–4, dietro l'interruttore `centro` (spento).
 
@@ -73,6 +72,35 @@ numeri), `prenota` / `cancella_prenotazione`, `centro_assegna` (le quattro asseg
 - **Il workout di una lezione cambia solo con `centro_assegna`**: la colonna non è
   scrivibile dal client (grant per colonna), così le righe degli atleti restano allineate
   (trigger `centro_lezioni_workout`). Una riga già fatta non cambia mai.
+- **Le righe delle lezioni portano il giorno della lezione in `completed_date`**: è il
+  giorno programmato, come nelle assegnazioni del coach; senza, calendario e Storico
+  non le vedono.
+- **Le righe delle lezioni le scrivono solo le funzioni** (trigger
+  `athlete_workouts_lezione_valida`, che si applica a `authenticated`/`anon`): dal client
+  nessuno crea, stacca (`lezione_id = null`) o si copia la riga di una lezione, nessuno
+  si assegna il workout di un centro di cui non è staff, e il coach personal la vede
+  soltanto. Una riga «fatta» resta all'atleta solo se la lezione è **già cominciata**:
+  segnarla fatta in anticipo non salva il workout dalla pulizia o dall'uscita.
+- **Un workout che non è del centro si assegna come COPIA** (`centro_assegna`): l'originale
+  può essere assegnato ad atleti personal e non deve diventare modificabile o
+  cancellabile (con la loro storia) da tutti i coach del centro. Un workout non cambia
+  autore dal client (trigger `workouts_centro_valido`) e si attacca a un centro solo da
+  chi ne è staff. ⚠️ La copia porta lo stesso titolo, codice compreso: il piano 2 decide
+  se rigenerare il codice.
+- **Il titolare non fa coach l'atleta di un coach personal**: diventare coach del centro
+  vuol dire entrare in `staff`.
+- **Funzioni di servizio chiuse**: `centro_genera_lezioni`, `centro_pulizia_giornaliera` e
+  `atleta_attivo(c, u)` non si chiamano dall'app. ⚠️ Su Supabase le funzioni nuove hanno
+  EXECUTE **diretto** ad `authenticated` (default privileges): toglierlo a PUBLIC non basta.
+  La copia locale lo riproduce.
+- **Un titolare può cancellare l'account** (`centri.titolare_id` è `on delete set null`):
+  con `restrict` il cron di mezzanotte che cancella gli account si sarebbe fermato.
+- 🔴 **Le app già sugli Store e le righe delle lezioni**: il coach personal di un atleta
+  che va anche al centro riceve la riga della lezione **senza** il workout (`workouts`
+  null, per scelta). `AthleteDetail` delle versioni vecchie legge `w.workouts.title` senza
+  controllo e andrebbe in errore. Finché quelle versioni sono in giro, **nessun atleta in
+  comune fra un centro e un coach personal** (decisione da prendere col committente prima
+  del piano 3).
 - **Le lezioni non si cancellano** se hanno una storia (`lezione_id` è `on delete
   restrict`): si annullano. Le classi si spengono (`attiva = false`).
 - 🔴 **`centro_inviti` è separata da `invitation_codes` apposta**: `App.jsx` legge

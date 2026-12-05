@@ -96,7 +96,7 @@ declare
   cl uuid;                                -- la classe (1 posto, tutti i giorni)
   oggi date;
   l1 uuid; l2 uuid; l3 uuid; l4 uuid; l5 uuid; lieri uuid;
-  w1 uuid; w2 uuid; w3 uuid;
+  w1 uuid; w2 uuid; w3 uuid; wp uuid; wt uuid; copia uuid;
   codice text; esito text; n int;
   codici_prima int; coach_atleti_prima int;
 begin
@@ -168,9 +168,9 @@ begin
     insert into public.centro_classi (centro_id, nome, giorni, ora, durata_min, posti)
     values (ce, 'WOD', array[1,2,3,4,5,6,7]::smallint[], '23:59', 60, 1)
     returning id into cl;
-    insert into public.workouts (title, sections) values ('Verifica W1', '{"category":"Hyrox"}') returning id into w1;
-    insert into public.workouts (title, sections) values ('Verifica W2', '{"category":"Hyrox"}') returning id into w2;
-    insert into public.workouts (title, sections) values ('Verifica W3', '{"category":"Hyrox"}') returning id into w3;
+    insert into public.workouts (title, sections, centro_id) values ('Verifica W1', '{"category":"Hyrox"}', ce) returning id into w1;
+    insert into public.workouts (title, sections, centro_id) values ('Verifica W2', '{"category":"Hyrox"}', ce) returning id into w2;
+    insert into public.workouts (title, sections, centro_id) values ('Verifica W3', '{"category":"Hyrox"}', ce) returning id into w3;
 
     perform pg_temp.torna();
     select count(*) into n from public.centro_lezioni where classe_id = cl;
@@ -182,6 +182,10 @@ begin
     select id into l5 from public.centro_lezioni where classe_id = cl and data = oggi + 5;
     insert into public.centro_lezioni (classe_id, centro_id, data, ora, durata_min, posti)
     values (cl, ce, oggi - 1, '09:00', 60, 1) returning id into lieri;
+    -- A1 ieri c'era, con W1, e l'ha segnata fatta: è la sua storia.
+    update public.centro_lezioni set workout_id = w1 where id = lieri;
+    insert into public.centro_prenotazioni (lezione_id, atleta_id) values (lieri, a1);
+    update public.athlete_workouts set status = 'completed' where athlete_id = a1 and lezione_id = lieri;
 
     select count(*) into codici_prima from public.invitation_codes;
     select count(*) into coach_atleti_prima from public.coach_atleti;
@@ -235,6 +239,12 @@ begin
     if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L and workout_id = %L',
                             a1, l1, w1)) <> 1 then
       raise exception 'FALLITO: 5. dopo la prenotazione A1 non ha la riga del workout';
+    end if;
+    -- completed_date è il giorno programmato (come le assegnazioni del coach):
+    -- senza, la lezione sparisce da calendario e Storico.
+    if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L and completed_date = %L',
+                            a1, l1, oggi + 1)) <> 1 then
+      raise exception 'FALLITO: 5. la riga della lezione non porta la data della lezione';
     end if;
 
     -- ── 6. cambiare il workout non tocca chi l'ha già fatto ──────────────
@@ -318,7 +328,6 @@ begin
     perform pg_temp.torna();
     update public.centro_membri set scadenza = oggi - 4 where centro_id = ce and utente_id = a1;
     perform pg_temp.come(a1, pg_temp.mail(a1));
-    if public.atleta_attivo(ce) then raise exception 'FALLITO: 10. al 4° giorno dalla scadenza A1 è ancora attivo'; end if;
     esito := public.prenota(l4);
     if esito <> 'non_attivo' then raise exception 'FALLITO: 10. A1 sospeso prenota: «%»', esito; end if;
     if pg_temp.conta(format('select 1 from public.workouts where id = %L', w3)) <> 0 then
@@ -332,8 +341,11 @@ begin
     if exists (select 1 from public.centro_prenotazioni where atleta_id = a1 and lezione_id = l5) then
       raise exception 'FALLITO: 10. la pulizia non ha tolto la prenotazione futura di A1 sospeso';
     end if;
-    if not exists (select 1 from public.athlete_workouts where athlete_id = a1 and lezione_id = l1) then
-      raise exception 'FALLITO: 10. la pulizia ha tolto la lezione già fatta da A1';
+    if not exists (select 1 from public.athlete_workouts where athlete_id = a1 and lezione_id = lieri) then
+      raise exception 'FALLITO: 10. la pulizia ha tolto la lezione di ieri, fatta da A1';
+    end if;
+    if exists (select 1 from public.athlete_workouts where athlete_id = a1 and lezione_id = l1) then
+      raise exception 'FALLITO: 10. la lezione di domani, segnata fatta in anticipo, resta ad A1 sospeso';
     end if;
 
     -- ── 11. il titolare toglie: il centro perde la storia, l'atleta no ──
@@ -350,7 +362,7 @@ begin
       raise exception 'FALLITO: 11. tolto A2, la riga non fatta è rimasta';
     end if;
     perform pg_temp.come(a1, pg_temp.mail(a1));
-    if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L', a1, l1)) <> 1
+    if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L', a1, lieri)) <> 1
        or pg_temp.conta(format('select 1 from public.workouts where id = %L', w1)) <> 1 then
       raise exception 'FALLITO: 11. tolto A1, ha perso la sua lezione fatta (o il suo contenuto)';
     end if;
@@ -370,7 +382,9 @@ begin
     perform pg_temp.torna();
     update public.centro_membri set scadenza = oggi - 3 where centro_id = ce and utente_id = p;
     perform pg_temp.come(p, pg_temp.mail(p));
-    if not public.atleta_attivo(ce) then raise exception 'FALLITO: 12. al 3° giorno dalla scadenza P è già sospeso'; end if;
+    if pg_temp.conta(format('select 1 from public.workouts where id = %L', w3)) <> 1 then
+      raise exception 'FALLITO: 12. al 3° giorno dalla scadenza P non vede più i workout futuri';
+    end if;
     perform pg_temp.come(t, pg_temp.mail(t));
     if (select stato from public.centro_atleti(ce) where utente_id = p) <> 'scaduto' then
       raise exception 'FALLITO: 12. centro_atleti non dice «scaduto» al 3° giorno';
@@ -425,6 +439,80 @@ begin
     if (select count(*) from public.coach_atleti) <> coach_atleti_prima then
       raise exception 'FALLITO: 15. gli inviti del centro hanno scritto in coach_atleti';
     end if;
+
+    -- ── 17. le righe delle lezioni le scrivono solo prenota e centro_assegna ─
+    perform pg_temp.come(p, pg_temp.mail(p));
+    if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L', p, l3)) <> 1 then
+      raise exception 'FALLITO: 17. preparazione: P non ha la riga della sua lezione';
+    end if;
+    perform pg_temp.deve_fallire(format('update public.athlete_workouts set lezione_id = null where athlete_id = %L and lezione_id = %L', p, l3),
+      '17. l''atleta stacca la sua riga dalla lezione (il coach personal leggerebbe il workout)');
+    perform pg_temp.deve_fallire(format('insert into public.athlete_workouts (athlete_id, workout_id, status) values (%L, %L, ''pending'')', p, w3),
+      '17. l''atleta si copia il workout di una lezione come allenamento suo');
+    perform pg_temp.come(k, pg_temp.mail(k));
+    perform pg_temp.deve_fallire(format('update public.athlete_workouts set status = ''completed'' where athlete_id = %L and lezione_id = %L', p, l3),
+      '17. il coach personal modifica la riga di una lezione al centro');
+    perform pg_temp.deve_fallire(format('delete from public.athlete_workouts where athlete_id = %L and lezione_id = %L', p, l3),
+      '17. il coach personal cancella la riga di una lezione al centro');
+
+    -- ── 18. «fatta» in anticipo non salva una lezione futura dalla pulizia ─
+    perform pg_temp.come(p, pg_temp.mail(p));
+    perform pg_temp.righe(format('update public.athlete_workouts set status = ''completed'' where athlete_id = %L and lezione_id = %L', p, l3));
+    perform pg_temp.torna();
+    update public.centro_membri set scadenza = oggi - 10 where centro_id = ce and utente_id = p;
+    perform public.centro_pulizia_giornaliera();
+    if exists (select 1 from public.athlete_workouts where athlete_id = p and lezione_id = l3) then
+      raise exception 'FALLITO: 18. una lezione futura segnata fatta resta a chi è sospeso (col suo contenuto)';
+    end if;
+    update public.centro_membri set scadenza = null where centro_id = ce and utente_id = p;
+
+    -- ── 19. un workout personal assegnato a una lezione si COPIA ─────────
+    perform pg_temp.come(c, pg_temp.mail(c));
+    insert into public.workouts (title, sections) values ('Verifica personal', '{"category":"Hyrox"}') returning id into wp;
+    perform public.centro_assegna(array[l5], wp);
+    perform pg_temp.torna();
+    select workout_id into copia from public.centro_lezioni where id = l5;
+    if copia = wp or copia is null then
+      raise exception 'FALLITO: 19. la lezione punta al workout personal invece che a una copia';
+    end if;
+    if (select centro_id from public.workouts where id = wp) is not null then
+      raise exception 'FALLITO: 19. il workout personal è diventato del centro';
+    end if;
+    if (select centro_id from public.workouts where id = copia) is distinct from ce
+       or (select title from public.workouts where id = copia) <> 'Verifica personal' then
+      raise exception 'FALLITO: 19. la copia non è del centro o ha perso il titolo';
+    end if;
+    -- Il workout del centro non cambia autore, e non si attacca a un centro altrui.
+    perform pg_temp.come(t, pg_temp.mail(t));
+    insert into public.workouts (title, sections, centro_id) values ('Verifica del titolare', '{}', ce) returning id into wt;
+    perform pg_temp.come(c, pg_temp.mail(c));
+    if pg_temp.righe(format('update public.workouts set title = ''Cambiato'' where id = %L', wt)) <> 1 then
+      raise exception 'FALLITO: 19. un coach del centro non modifica un workout del centro';
+    end if;
+    perform pg_temp.deve_fallire(format('update public.workouts set creato_da = %L where id = %L', c, wt),
+      '19. un coach del centro si prende un workout del titolare');
+    perform pg_temp.come(k, pg_temp.mail(k));
+    perform pg_temp.deve_fallire(format('insert into public.workouts (title, sections, centro_id) values (''Intruso'', ''{}'', %L)', ce),
+      '19. un coach esterno attacca un workout a un centro');
+
+    -- ── 20. il titolare non trasforma in coach l'atleta di un personal ───
+    perform pg_temp.come(t, pg_temp.mail(t));
+    perform pg_temp.deve_fallire(format('select public.centro_aggiungi_coach(%L, %L)', ce, pg_temp.mail(p)),
+      '20. il titolare fa coach (staff) un atleta seguito da un coach personal');
+
+    -- ── 21. le funzioni di servizio non si chiamano dall'app ────────────
+    perform pg_temp.come(p, pg_temp.mail(p));
+    perform pg_temp.deve_fallire('select public.centro_pulizia_giornaliera()', '21. un atleta lancia la pulizia notturna');
+    perform pg_temp.deve_fallire('select public.centro_genera_lezioni()', '21. un atleta genera le lezioni');
+    perform pg_temp.deve_fallire(format('select public.atleta_attivo(%L, %L)', ce, a2), '21. un atleta chiede lo stato dell''abbonamento di un altro');
+
+    -- ── 22. un titolare che cancella l'account non blocca la pulizia ────
+    perform pg_temp.torna();
+    begin
+      delete from auth.users where id = t2;
+    exception when others then
+      raise exception 'FALLITO: 22. cancellare l''account di un titolare fallisce (%): il cron di mezzanotte si fermerebbe', sqlerrm;
+    end;
 
     -- ── 16. la pulizia notturna è in calendario, l'interruttore è spento ─
     if not exists (select 1 from cron.job where jobname = 'centro-lezioni') then

@@ -46,6 +46,7 @@
 --   -- e si rimettono quelle di multi_coach_2026-10-15.sql (§5, «workouts»)
 --   -- e la vedo_workout di workout_tutti_hotmail_2026-10-26.sql
 --   drop trigger athlete_workouts_lezione_valida on public.athlete_workouts;
+--   drop trigger workouts_centro_valido on public.workouts;
 --   alter table public.athlete_workouts drop column lezione_id;
 --   alter table public.workouts drop column centro_id;
 --   drop table public.centro_inviti, public.centro_prenotazioni,
@@ -61,7 +62,8 @@
 --     public.info_invito_centro(text), public.riscatta_invito_centro(text),
 --     public.centro_genera_lezioni(uuid), public.centro_pulizia_giornaliera(),
 --     public.centro_classe_cambiata(), public.centro_prenotazione_cambiata(),
---     public.centro_lezione_workout_cambiato(), public.athlete_workouts_lezione_valida();
+--     public.centro_lezione_workout_cambiato(), public.athlete_workouts_lezione_valida(),
+--     public.workouts_centro_valido(), public.centro_del_workout(uuid);
 --   delete from public.funzioni_app where nome = 'centro';
 -- ═══════════════════════════════════════════════════════════════════════════
 
@@ -88,7 +90,8 @@ begin;
 create table public.centri (
   id          uuid primary key default gen_random_uuid(),
   nome        text not null check (char_length(btrim(nome)) between 1 and 60),
-  titolare_id uuid not null references auth.users (id) on delete restrict,
+  -- set null: il cron che a mezzanotte cancella gli account non deve fermarsi su un titolare.
+  titolare_id uuid references auth.users (id) on delete set null,
   creato_il   timestamptz not null default now()
 );
 
@@ -283,6 +286,11 @@ begin
   if u is null then
     return false;
   end if;
+  -- Diventare coach del centro vuol dire entrare in `staff` (serve per creare
+  -- workout): l'atleta di un coach personal non ci finisce per mano di un titolare.
+  if exists (select 1 from public.coach_atleti where athlete_id = u) then
+    raise exception 'è l''atleta di un coach personal' using errcode = '42501';
+  end if;
   insert into public.centro_membri (centro_id, utente_id, ruolo) values (p_centro, u, 'coach')
     on conflict (centro_id, utente_id) do update set ruolo = 'coach', scadenza = null
     where public.centro_membri.ruolo = 'atleta';
@@ -290,8 +298,8 @@ begin
   return true;
 end $$;
 
--- Il titolare toglie qualcuno. Un atleta perde le prenotazioni da oggi in
--- poi (il trigger gli toglie le righe non fatte) e il centro non vede più la
+-- Il titolare toglie qualcuno. Un atleta perde le prenotazioni delle lezioni
+-- non ancora iniziate (il trigger gli toglie le righe non fatte) e il centro non vede più la
 -- sua storia; la storia resta a lui. Un coach esce dal centro ma resta in
 -- staff (può avere atleti personal): lo toglie un admin, se serve.
 create or replace function public.centro_togli_membro(p_centro uuid, p_utente uuid) returns void
@@ -307,7 +315,8 @@ begin
   delete from public.centro_prenotazioni p
    using public.centro_lezioni l
    where p.lezione_id = l.id and l.centro_id = p_centro
-     and p.atleta_id = p_utente and l.data >= public.oggi_roma();
+     and p.atleta_id = p_utente
+     and ((l.data + l.ora) at time zone 'Europe/Rome') > now();
   delete from public.centro_membri where centro_id = p_centro and utente_id = p_utente;
 end $$;
 
@@ -413,14 +422,15 @@ end $$;
 -- Le quattro assegnazioni della spec §6.2 sono tutte questa chiamata: una
 -- lezione, tutte quelle del giorno, quelle scelte, una per volta.
 -- `p_workout` null = togli. Rifiuta le lezioni passate e quelle di centri dove
--- chi chiama non è staff. Un workout del coach senza centro diventa «del
--- centro»: da lì lo modificano anche gli altri coach. Ritorna quante lezioni
--- sono cambiate.
+-- chi chiama non è staff. Un workout che non è del centro si assegna come
+-- copia «del centro» (la modificano tutti i coach del centro; l'originale
+-- resta di chi l'ha scritto). Ritorna quante lezioni sono cambiate.
 create or replace function public.centro_assegna(p_lezioni uuid[], p_workout uuid) returns int
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   n int;
   centro uuid;
+  copia uuid;
 begin
   if exists (select 1 from public.centro_lezioni l
              where l.id = any(p_lezioni) and not public.staff_centro(l.centro_id)) then
@@ -430,6 +440,9 @@ begin
              where l.id = any(p_lezioni) and l.data < public.oggi_roma()) then
     raise exception 'lezione passata' using errcode = '22023';
   end if;
+  if (select count(distinct l.centro_id) from public.centro_lezioni l where l.id = any(p_lezioni)) > 1 then
+    raise exception 'lezioni di centri diversi' using errcode = '22023';
+  end if;
   if p_workout is not null then
     if not exists (select 1 from public.workouts w
                    where w.id = p_workout
@@ -437,8 +450,16 @@ begin
       raise exception 'workout non trovato' using errcode = '42501';
     end if;
     select l.centro_id into centro from public.centro_lezioni l where l.id = any(p_lezioni) limit 1;
-    update public.workouts set centro_id = centro
-     where id = p_workout and centro_id is null and creato_da = auth.uid();
+    -- Un workout che non è di questo centro si COPIA: quello di partenza può
+    -- essere assegnato ad atleti personal, e non deve diventare modificabile
+    -- (o cancellabile, con la loro storia) da tutti i coach del centro.
+    if (select w.centro_id from public.workouts w where w.id = p_workout) is distinct from centro then
+      insert into public.workouts (title, sections, coach_notes, creato_da, centro_id)
+      select w.title, w.sections, w.coach_notes, auth.uid(), centro
+        from public.workouts w where w.id = p_workout
+      returning id into copia;
+      p_workout := copia;
+    end if;
   end if;
   update public.centro_lezioni set workout_id = p_workout
    where id = any(p_lezioni) and workout_id is distinct from p_workout;
@@ -545,15 +566,16 @@ begin
   return n;
 end $$;
 
--- Ogni notte: le lezioni nuove, e via le prenotazioni da oggi in poi di chi è
--- sospeso o non è più nel centro (il trigger toglie le righe non fatte).
+-- Ogni notte: le lezioni nuove, e via le prenotazioni delle lezioni non ancora
+-- iniziate di chi è sospeso o non è più nel centro (il trigger toglie le righe).
 create or replace function public.centro_pulizia_giornaliera() returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   perform public.centro_genera_lezioni();
   delete from public.centro_prenotazioni p
    using public.centro_lezioni l
-   where p.lezione_id = l.id and l.data >= public.oggi_roma()
+   where p.lezione_id = l.id
+     and ((l.data + l.ora) at time zone 'Europe/Rome') > now()
      and not public.atleta_attivo(l.centro_id, p.atleta_id);
 end $$;
 
@@ -572,25 +594,31 @@ create trigger centro_classi_lezioni
   for each row execute function public.centro_classe_cambiata();
 
 -- Prenotato a una lezione con un workout = ha la sua riga in athlete_workouts
--- (così fatto, RPE, storico, timer e scheda funzionano come oggi). Cancellata
--- la prenotazione, la riga va via SOLO se non è fatta.
+-- (così fatto, RPE, storico, timer e scheda funzionano come oggi), con il
+-- giorno della lezione in completed_date: è il giorno programmato, come nelle
+-- assegnazioni del coach (AthleteDetail), e calendario e Storico lo leggono lì.
 create or replace function public.centro_prenotazione_cambiata() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   w uuid;
+  giorno date;
 begin
   if tg_op = 'INSERT' then
-    select workout_id into w from public.centro_lezioni where id = new.lezione_id;
+    select workout_id, data into w, giorno from public.centro_lezioni where id = new.lezione_id;
     if w is not null and not exists (select 1 from public.athlete_workouts
                                      where lezione_id = new.lezione_id and athlete_id = new.atleta_id) then
-      insert into public.athlete_workouts (athlete_id, workout_id, lezione_id, status)
-      values (new.atleta_id, w, new.lezione_id, 'pending');
+      insert into public.athlete_workouts (athlete_id, workout_id, lezione_id, status, completed_date)
+      values (new.atleta_id, w, new.lezione_id, 'pending', giorno);
     end if;
     return new;
   end if;
-  delete from public.athlete_workouts
-   where lezione_id = old.lezione_id and athlete_id = old.atleta_id
-     and status is distinct from 'completed';
+  -- Una riga «fatta» resta solo se la lezione è già cominciata: segnarla fatta
+  -- in anticipo non deve lasciare il workout a chi esce o è sospeso.
+  delete from public.athlete_workouts aw
+   using public.centro_lezioni l
+   where l.id = old.lezione_id and aw.lezione_id = old.lezione_id and aw.athlete_id = old.atleta_id
+     and (aw.status is distinct from 'completed'
+          or ((l.data + l.ora) at time zone 'Europe/Rome') > now());
   return old;
 end $$;
 create trigger centro_prenotazioni_righe
@@ -609,8 +637,8 @@ begin
   end if;
   update public.athlete_workouts set workout_id = new.workout_id
    where lezione_id = new.id and status is distinct from 'completed';
-  insert into public.athlete_workouts (athlete_id, workout_id, lezione_id, status)
-  select p.atleta_id, new.workout_id, new.id, 'pending'
+  insert into public.athlete_workouts (athlete_id, workout_id, lezione_id, status, completed_date)
+  select p.atleta_id, new.workout_id, new.id, 'pending', new.data
     from public.centro_prenotazioni p
    where p.lezione_id = new.id
      and not exists (select 1 from public.athlete_workouts aw
@@ -622,24 +650,80 @@ create trigger centro_lezioni_workout
   for each row when (old.workout_id is distinct from new.workout_id)
   execute function public.centro_lezione_workout_cambiato();
 
--- Dal client nessuno attacca una riga a una lezione a cui non è prenotato
--- (si nasconderebbe al coach personal, o comparirebbe al centro). Le funzioni
--- e i trigger qui sopra girano come proprietario e passano.
+-- Il centro di un workout: il suo `centro_id`, o quello di una lezione che lo
+-- usa. Null = non è del centro. (security definer: il trigger qui sotto gira
+-- come chi scrive, che non vede tutte le lezioni.)
+create or replace function public.centro_del_workout(w uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select coalesce(
+    (select x.centro_id from public.workouts x where x.id = w),
+    (select l.centro_id from public.centro_lezioni l where l.workout_id = w limit 1))
+$$;
+
+-- Le righe delle lezioni le scrivono SOLO prenota, centro_assegna e i
+-- trigger (girano come proprietario e qui passano). Dal client:
+--  · nessuno crea o stacca una riga di lezione (staccata, il coach personal
+--    leggerebbe il workout; copiata, l'atleta lo terrebbe dopo l'uscita);
+--  · nessuno si assegna il workout di un centro di cui non è staff;
+--  · il coach personal non modifica né cancella la riga di una lezione del
+--    suo atleta (la vede soltanto); l'atleta la segna fatta, lo staff del centro sì.
 create or replace function public.athlete_workouts_lezione_valida() returns trigger
 language plpgsql set search_path = '' as $$
+declare
+  centro uuid;
 begin
-  if current_user in ('authenticated', 'anon')
-     and new.lezione_id is not null
-     and (tg_op = 'INSERT' or new.lezione_id is distinct from old.lezione_id)
-     and not exists (select 1 from public.centro_prenotazioni p
-                     where p.lezione_id = new.lezione_id and p.atleta_id = new.athlete_id) then
-    raise exception 'lezione non prenotata' using errcode = '42501';
+  if current_user not in ('authenticated', 'anon') then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'INSERT' and new.lezione_id is not null then
+    raise exception 'le righe delle lezioni nascono dalla prenotazione' using errcode = '42501';
+  end if;
+  if tg_op = 'UPDATE' and new.lezione_id is distinct from old.lezione_id then
+    raise exception 'la lezione di una riga non si cambia' using errcode = '42501';
+  end if;
+  if tg_op in ('UPDATE', 'DELETE') and old.lezione_id is not null
+     and old.athlete_id is distinct from auth.uid()
+     and not exists (select 1 from public.centro_lezioni l where l.id = old.lezione_id
+                     and public.staff_centro(l.centro_id)) then
+    raise exception 'riga di una lezione al centro' using errcode = '42501';
+  end if;
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  if tg_op = 'INSERT' or new.workout_id is distinct from old.workout_id then
+    centro := public.centro_del_workout(new.workout_id);
+    if centro is not null and not public.staff_centro(centro) then
+      raise exception 'workout di un centro' using errcode = '42501';
+    end if;
   end if;
   return new;
 end $$;
 create trigger athlete_workouts_lezione_valida
-  before insert or update of lezione_id on public.athlete_workouts
+  before insert or update or delete on public.athlete_workouts
   for each row execute function public.athlete_workouts_lezione_valida();
+
+-- Un workout non cambia autore dal client (salvo un admin), e si attacca a un
+-- centro solo da chi ne è staff: altrimenti un coach del centro si prenderebbe
+-- i workout dei colleghi, o uno esterno li farebbe modificare a un centro.
+create or replace function public.workouts_centro_valido() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.creato_da is distinct from old.creato_da and not public.e_admin() then
+    raise exception 'l''autore di un workout non si cambia' using errcode = '42501';
+  end if;
+  if new.centro_id is not null
+     and (tg_op = 'INSERT' or new.centro_id is distinct from old.centro_id)
+     and not public.staff_centro(new.centro_id) then
+    raise exception 'centro non tuo' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+create trigger workouts_centro_valido
+  before insert or update on public.workouts
+  for each row execute function public.workouts_centro_valido();
 
 
 -- ── 5. le policy ──────────────────────────────────────────────────────────
@@ -725,11 +809,18 @@ revoke execute on function
   public.prenota(uuid), public.cancella_prenotazione(uuid),
   public.centro_assegna(uuid[], uuid), public.crea_invito_centro(uuid, text, date),
   public.info_invito_centro(text), public.riscatta_invito_centro(text),
-  public.centro_genera_lezioni(uuid), public.centro_pulizia_giornaliera()
+  public.centro_genera_lezioni(uuid), public.centro_pulizia_giornaliera(),
+  public.centro_del_workout(uuid)
   from public, anon;
+-- Su Supabase le funzioni nuove hanno EXECUTE diretto anche ad `authenticated`
+-- (default privileges): per quelle di servizio non basta toglierlo a PUBLIC.
+-- atleta_attivo(c, u) direbbe a chiunque se un altro utente è iscritto e se è
+-- sospeso: la usano solo le funzioni qui (come proprietario).
+revoke execute on function public.centro_genera_lezioni(uuid), public.centro_pulizia_giornaliera(),
+  public.atleta_attivo(uuid, uuid) from authenticated;
 grant execute on function
   public.membro_centro(uuid), public.staff_centro(uuid), public.titolare_centro(uuid),
-  public.atleta_attivo(uuid, uuid), public.vedo_riga_centro(uuid, uuid),
+  public.vedo_riga_centro(uuid, uuid), public.centro_del_workout(uuid),
   public.centro_crea(text, text), public.centro_aggiungi_coach(uuid, text),
   public.centro_togli_membro(uuid, uuid), public.centro_rinnova(uuid, uuid, date),
   public.centro_atleti(uuid), public.centro_prenotati(uuid), public.centro_occupati(uuid, date, date),
