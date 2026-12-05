@@ -876,6 +876,8 @@ serve(async (req) => {
       .select(`athlete_id, workouts(title)`)
       .eq('completed_date', dateStr)
       .neq('status', 'completed')
+      // Le lezioni del centro non hanno promemoria: si prenotano, con la loro ora.
+      .is('lezione_id', null)
       .in('athlete_id', userIds);
 
     if (awError) throw awError;
