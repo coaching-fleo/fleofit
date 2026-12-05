@@ -63,4 +63,42 @@ describe('Il link del centro con l\'app già dentro', () => {
     expect(await screen.findByText('qui /entra-centro/ABCD2345')).toBeInTheDocument()
     finto.supabase.auth.getSession.mockImplementation(() => Promise.resolve({ data: { session: null } }))
   })
+
+  it('con una sessione il codice NON va al cancello: «Non ora» deve valere', async () => {
+    const { Routes, Route, useLocation } = await import('react-router-dom')
+    function Dove() { const l = useLocation(); return <p>{`qui ${l.pathname}`}</p> }
+    globalThis.__infoCentro = [{ centro: 'CrossFit Demo', valido: true }]
+    finto.supabase.auth.getSession.mockImplementation(() => Promise.resolve({ data: { session: { user: { id: 'u1' } } } }))
+    montaPagina(<Routes><Route path="/login" element={<Login />} /><Route path="*" element={<Dove />} /></Routes>,
+      { percorso: '/login?invite=ABCD2345', rotta: '*' })
+    expect(await screen.findByText('qui /entra-centro/ABCD2345')).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 50))
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+    finto.supabase.auth.getSession.mockImplementation(() => Promise.resolve({ data: { session: null } }))
+  })
+
+  it('sessione annunciata due volte: si entra una volta, e «indietro» non ripropone la domanda', async () => {
+    const { MemoryRouter, Routes, Route, useLocation, useNavigate } = await import('react-router-dom')
+    const { render } = await import('@testing-library/react')
+    function Dove() {
+      const l = useLocation(); const nav = useNavigate()
+      return <><p>{`qui ${l.pathname}`}</p><button onClick={() => nav(-1)}>indietro</button></>
+    }
+    const sessione = { user: { id: 'u1' } }
+    finto.supabase.auth.getSession.mockImplementation(() => Promise.resolve({ data: { session: sessione } }))
+    finto.supabase.auth.onAuthStateChange.mockImplementation((cb) => {
+      Promise.resolve().then(() => cb('INITIAL_SESSION', sessione))
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    render(<MemoryRouter initialEntries={['/prima', '/login?invite=ABCD2345']} initialIndex={1}>
+      <Routes><Route path="/login" element={<Login />} /><Route path="*" element={<Dove />} /></Routes>
+    </MemoryRouter>)
+    expect(await screen.findByText('qui /entra-centro/ABCD2345')).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 50))
+    const userEvent = (await import('@testing-library/user-event')).default
+    await userEvent.click(screen.getByRole('button', { name: 'indietro' }))
+    expect(await screen.findByText('qui /prima')).toBeInTheDocument()
+    finto.supabase.auth.getSession.mockImplementation(() => Promise.resolve({ data: { session: null } }))
+    finto.supabase.auth.onAuthStateChange.mockImplementation(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }))
+  })
 })

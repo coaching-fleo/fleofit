@@ -81,6 +81,7 @@ export default function Login() {
   const [searchParams] = useSearchParams()
   // Il codice del link con cui si è aperta la pagina (piano 4 del Centro).
   const invitoAllApertura = useRef(normalizzaCodice(searchParams.get('invite') || ''))
+  const giaDentro = useRef(false)
 
   // Il bottone Apple si mostra SOLO sul nativo. Il flusso web richiederebbe un
   // Services ID e una chiave .p8 su Apple Developer, che questo progetto non ha
@@ -168,8 +169,15 @@ export default function Login() {
     // Centro). Se non è un invito del centro, quella pagina porta alla Home.
     // ⚠️ Dal ref, non da `searchParams`: il ramo sotto toglie `?invite=` dalla
     // barra e l'effetto riparte senza (il secondo giro andava alla Home).
+    // ⚠️ Una volta sola e con `replace`: `onAuthStateChange` (INITIAL_SESSION)
+    // e `getSession()` annunciano la stessa sessione, e due push lasciavano la
+    // domanda nella cronologia — «indietro» la riproponeva dopo «Non ora».
     const conInvito = invitoAllApertura.current
-    const dentro = () => navigate(conInvito ? `/entra-centro/${conInvito}` : '/')
+    const dentro = () => {
+      if (giaDentro.current) return
+      giaDentro.current = true
+      navigate(conInvito ? `/entra-centro/${conInvito}` : '/', { replace: true })
+    }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') avviaRecupero()
@@ -194,8 +202,12 @@ export default function Login() {
       setCodice(pulito)
       setVista('codice')
       navigate('/login', { replace: true })
-      if (codiceCompleto(pulito)) verificaCodice(pulito)
-      else setAvviso(AVVISO_CODICE_RIFIUTATO)
+      // 🔴 Solo SENZA sessione: verificato, il codice finisce in
+      // `pushfit_invite_code` e il cancello lo riscatterebbe di nascosto —
+      // anche dopo «Non ora» su /entra-centro (revisione del piano 4).
+      if (codiceCompleto(pulito)) {
+        supabase.auth.getSession().then(({ data: { session } }) => { if (!session) verificaCodice(pulito) })
+      } else setAvviso(AVVISO_CODICE_RIFIUTATO)
     }
 
     // Arriva da `ProtectedRoute`: autenticato, ma senza un profilo. Il codice

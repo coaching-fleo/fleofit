@@ -58,6 +58,13 @@ export default function EntraCentro() {
 
   const alCentro = (id) => navigate(`/mio-centro?centro=${id}`, { replace: true })
 
+  // Il codice resta nel link, non sul dispositivo: uno rimasto in sospeso
+  // (una card del login lasciata a metà) il cancello lo riscatterebbe al
+  // prossimo avvio, anche dopo «Non ora».
+  useEffect(() => {
+    if (localStorage.getItem('pushfit_invite_code') === codice) localStorage.removeItem('pushfit_invite_code')
+  }, [codice])
+
   useEffect(() => {
     let vivo = true
     infoInvito(codice)

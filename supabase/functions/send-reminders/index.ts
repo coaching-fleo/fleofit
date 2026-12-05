@@ -842,8 +842,9 @@ serve(async (req) => {
           const nomiMap = new Map((nomiDb ?? []).map((a: any) => [a.id, `${a.name ?? ''} ${a.surname ?? ''}`.trim()]));
           const avvisi = avvisiScadenza(righe as any, centriMap as any, nomiMap as any, oggiIt);
           if (avvisi.length > 0) {
-            const { data: inserite } = await supabase.from('notifications')
+            const { data: inserite, error: errNotifiche } = await supabase.from('notifications')
               .insert(avvisi.map(a => ({ user_id: a.utente, title: a.titolo, message: a.corpo, route: a.route }))).select();
+            if (errNotifiche) console.error('Scadenze del centro: notifiche non salvate (le push partono lo stesso):', errNotifiche);
             const { data: dispositivi } = await supabase.from('push_subscriptions')
               .select('*').in('user_id', avvisi.map(a => a.utente));
             await Promise.all(avvisi.flatMap(a => (dispositivi ?? []).filter((d: any) => d.user_id === a.utente)

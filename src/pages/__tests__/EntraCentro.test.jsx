@@ -51,6 +51,13 @@ describe('Vuoi entrare nel centro?', () => {
     expect(entraConCodice).not.toHaveBeenCalled()
   })
 
+  it('il codice rimasto in sospeso sul dispositivo si toglie: il cancello non lo riscatta di nascosto', async () => {
+    localStorage.setItem('pushfit_invite_code', 'ABCD2345')
+    apri()
+    await userEvent.click(await screen.findByRole('button', { name: 'Non ora' }))
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+  })
+
   it('«Entra» che non riesce: lo dice e resta', async () => {
     apri()
     await userEvent.click(await screen.findByRole('button', { name: 'Entra' }))

@@ -48,7 +48,9 @@ export function avvisiScadenza(
   const ieri = giornoPrima(oggi)
   const perCentro = new Map<string, string[]>()
   for (const r of righe) {
-    if (r.scadenza !== ieri || !centri.has(r.centro_id)) continue
+    // Senza titolare (account cancellato, `on delete set null`) non c'è a chi dirlo:
+    // una riga con user_id null farebbe fallire l'insert di TUTTE le notifiche.
+    if (r.scadenza !== ieri || !centri.get(r.centro_id)?.titolare) continue
     if (!perCentro.has(r.centro_id)) perCentro.set(r.centro_id, [])
     perCentro.get(r.centro_id)!.push(r.utente_id)
   }

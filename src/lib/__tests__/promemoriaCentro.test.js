@@ -47,6 +47,10 @@ describe('avvisiScadenza', () => {
       corpo: "L'abbonamento di Marco Rossi è scaduto.", route: '/centro/c1?scheda=atleti',
     }])
   })
+  it('un centro senza titolare (account cancellato): nessun avviso, o il lotto di notifiche fallisce per tutti', () => {
+    const senza = new Map([['c1', { nome: 'Box', titolare: null }]])
+    expect(avvisiScadenza([riga('a', '2026-12-04')], senza, nomi, oggi)).toEqual([])
+  })
   it('due nello stesso centro: UNA push', () => {
     const r = avvisiScadenza([riga('a', '2026-12-04'), riga('b', '2026-12-04')], centri, nomi, oggi)
     expect(r).toHaveLength(1)
