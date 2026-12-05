@@ -531,8 +531,11 @@ begin
     perform pg_temp.deve_fallire(format('select public.atleta_attivo(%L, %L)', ce, a2), '21. un atleta chiede lo stato dell''abbonamento di un altro');
 
     -- ── 23. i coach del centro con il nome: li legge solo il suo staff ──
-    -- (centro_coach_2026-12-05.sql: se non è applicata, questo caso si ferma
-    -- con «function … does not exist»)
+    -- (centro_coach_2026-12-05.sql: finché non è applicata, il caso si salta
+    -- con un avviso, così la verifica resta usabile in produzione)
+    if to_regprocedure('public.centro_coach(uuid)') is null then
+      raise notice 'SALTATO: 23. centro_coach non è applicata';
+    else
     perform pg_temp.come(t, pg_temp.mail(t));
     if (select count(*) from public.centro_coach(ce)) <> 2 then
       raise exception 'FALLITO: 23. il titolare non vede sé e il suo coach';
@@ -553,6 +556,7 @@ begin
       raise exception 'FALLITO: 23. un atleta vede i coach del centro (con l''email)';
     end if;
     perform pg_temp.torna();
+    end if;
 
     -- ── 22. un titolare che cancella l'account non blocca la pulizia ────
     perform pg_temp.torna();

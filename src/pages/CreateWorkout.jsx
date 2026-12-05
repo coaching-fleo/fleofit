@@ -3769,16 +3769,25 @@ function Costruttore() {
           segnalaMomentoNotifiche('coach')
         }
       }
-      setSaving(false)
+      // Per il centro «Salva» resta bloccato fino alla fine dell'assegnazione:
+      // un secondo tocco farebbe un secondo workout (revisione finale).
+      if (!centroId) setSaving(false)
     }
 
     setSaved(true)
     if (centroId) {
       // Il workout è salvato comunque: se l'assegnazione non riesce si dice,
       // e si torna lo stesso alla settimana (si riprova dalla lezione).
+      // Il workout è nuovo, quindi ogni lezione deve cambiare: se ne cambiano
+      // meno, alcune non ci sono più (classe cambiata nel frattempo) e
+      // `centro_assegna` non lo dice con un errore.
       try {
-        await assegnaLezioni(lezioniCentro, targetId)
-        vibraSuccesso()
+        const cambiate = await assegnaLezioni(lezioniCentro, targetId)
+        if (cambiate < lezioniCentro.length) {
+          mostraErrore('Workout salvato, ma alcune lezioni non ci sono più: controlla la settimana.')
+        } else {
+          vibraSuccesso()
+        }
       } catch (e) {
         console.warn('Lezioni non assegnate:', e)
         mostraErrore('Workout salvato, ma non assegnato: riprova dalla lezione.')

@@ -79,6 +79,29 @@ describe('il builder per le lezioni del centro', () => {
     expect(ctrl.errori).toEqual(['Workout salvato, ma non assegnato: riprova dalla lezione.'])
   })
 
+  // Revisione finale, Important 1: una lezione sparita nel frattempo (classe
+  // cambiata) fa tornare `centro_assegna` con meno righe, senza errore.
+  it('lezioni sparite nel frattempo: lo dice, non vibra il successo', async () => {
+    ctrl.assegna = vi.fn(async () => 0)
+    apri('duplicate=w1&centro=c1&lezioni=l1,l2&date=2026-12-10')
+    await salva()
+    expect(await screen.findByText('qui /centro/c1?giorno=2026-12-10')).toBeInTheDocument()
+    expect(ctrl.errori).toEqual(['Workout salvato, ma alcune lezioni non ci sono più: controlla la settimana.'])
+  })
+
+  // Revisione finale, Important 2: mentre si assegna, «Salva» non torna
+  // cliccabile (un secondo tocco farebbe un secondo workout).
+  it('mentre assegna, il salvataggio resta bloccato', async () => {
+    ctrl.assegna = vi.fn(() => new Promise(() => {}))
+    apri('duplicate=w1&centro=c1&lezioni=l1&date=2026-12-10')
+    await salva()
+    await waitFor(() => expect(ctrl.assegna).toHaveBeenCalled())
+    const cta = screen.getByRole('button', { name: /Salva workout|Salvato|Salvo/ })
+    expect(cta).toBeDisabled()
+    await userEvent.click(cta).catch(() => {})
+    expect(finto.chiamateA('workouts', 'insert')).toHaveLength(1)
+  })
+
   it('con un atleta i parametri del centro si ignorano', async () => {
     apri('duplicate=w1&athlete_id=a1&centro=c1&lezioni=l1&date=2026-12-10')
     const riga = await salva()
