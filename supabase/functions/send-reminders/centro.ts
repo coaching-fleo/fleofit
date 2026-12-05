@@ -21,3 +21,43 @@ export function saltaPromemoria(uid: string, c: ContestoPromemoria): boolean {
   if (c.conLezione.has(uid)) return true
   return c.delCentro.has(uid) && !c.conCoach.has(uid)
 }
+
+// ── La push di scadenza al titolare (piano 4 del Centro) ────────────────────
+// Il primo giorno in cui l'abbonamento risulta «scaduto» è il giorno DOPO la
+// scadenza (il giorno stesso l'atleta è ancora attivo: la push direbbe il
+// falso). Una push per centro, anche con più atleti; nessuna all'atleta.
+
+/** Oggi in Italia, `yyyy-MM-dd`. */
+export function oggiRoma(adesso: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(adesso)
+}
+
+/** `yyyy-MM-dd` meno un giorno. */
+export function giornoPrima(giorno: string): string {
+  return new Date(Date.parse(`${giorno}T12:00:00Z`) - 86400000).toISOString().slice(0, 10)
+}
+
+export interface Avviso { utente: string, titolo: string, corpo: string, route: string }
+
+export function avvisiScadenza(
+  righe: { centro_id: string, utente_id: string, scadenza: string | null }[],
+  centri: Map<string, { nome: string, titolare: string }>,
+  nomi: Map<string, string>,
+  oggi: string,
+): Avviso[] {
+  const ieri = giornoPrima(oggi)
+  const perCentro = new Map<string, string[]>()
+  for (const r of righe) {
+    if (r.scadenza !== ieri || !centri.has(r.centro_id)) continue
+    if (!perCentro.has(r.centro_id)) perCentro.set(r.centro_id, [])
+    perCentro.get(r.centro_id)!.push(r.utente_id)
+  }
+  const fuori: Avviso[] = []
+  for (const [id, atleti] of perCentro) {
+    const primo = nomi.get(atleti[0]) || 'un atleta'
+    const altri = atleti.length - 1
+    const chi = altri === 0 ? primo : altri === 1 ? `${primo} e di un altro atleta` : `${primo} e di altri ${altri} atleti`
+    fuori.push({ utente: centri.get(id)!.titolare, titolo: 'Abbonamento scaduto', corpo: `L'abbonamento di ${chi} è scaduto.`, route: `/centro/${id}?scheda=atleti` })
+  }
+  return fuori
+}

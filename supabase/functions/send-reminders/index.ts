@@ -7,7 +7,7 @@ import { fonteAmmessa, TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistr
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
-import { saltaPromemoria } from './centro.ts';
+import { saltaPromemoria, avvisiScadenza, giornoPrima, oggiRoma } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -821,6 +821,39 @@ serve(async (req) => {
     // Se arriviamo fin qui e la modalità non è morning o evening, fermiamo tutto per sicurezza
     if (mode !== 'morning' && mode !== 'evening') {
       return new Response(JSON.stringify({ success: false, message: 'Modalità ignorata' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // 0. La push di scadenza al titolare del centro (piano 4 del Centro): nel
+    // giro del mattino, PRIMA del filtro che toglie i dispositivi dello staff
+    // (il titolare è staff). Un guasto qui finisce nei log e basta: i
+    // promemoria degli atleti partono comunque.
+    if (mode === 'morning') {
+      try {
+        const oggiIt = oggiRoma();
+        const { data: righe, error: errM } = await supabase.from('centro_membri')
+          .select('centro_id, utente_id, scadenza').eq('ruolo', 'atleta').eq('scadenza', giornoPrima(oggiIt));
+        if (errM) throw errM;
+        if (righe && righe.length > 0) {
+          const [{ data: centriDb }, { data: nomiDb }] = await Promise.all([
+            supabase.from('centri').select('id, nome, titolare_id').in('id', [...new Set(righe.map((r: any) => r.centro_id))]),
+            supabase.from('athletes').select('id, name, surname').in('id', righe.map((r: any) => r.utente_id)),
+          ]);
+          const centriMap = new Map((centriDb ?? []).map((c: any) => [c.id, { nome: c.nome, titolare: c.titolare_id }]));
+          const nomiMap = new Map((nomiDb ?? []).map((a: any) => [a.id, `${a.name ?? ''} ${a.surname ?? ''}`.trim()]));
+          const avvisi = avvisiScadenza(righe as any, centriMap as any, nomiMap as any, oggiIt);
+          if (avvisi.length > 0) {
+            const { data: inserite } = await supabase.from('notifications')
+              .insert(avvisi.map(a => ({ user_id: a.utente, title: a.titolo, message: a.corpo, route: a.route }))).select();
+            const { data: dispositivi } = await supabase.from('push_subscriptions')
+              .select('*').in('user_id', avvisi.map(a => a.utente));
+            await Promise.all(avvisi.flatMap(a => (dispositivi ?? []).filter((d: any) => d.user_id === a.utente)
+              .map((d: any) => sendPush(d, a.titolo, a.corpo, a.route, (inserite ?? []).find((n: any) => n.user_id === a.utente && n.route === a.route)?.id))));
+            console.log(`Scadenze del centro: ${avvisi.length} avvisi ai titolari.`);
+          }
+        }
+      } catch (e) {
+        console.error('Scadenze del centro non inviate (i promemoria proseguono):', e);
+      }
     }
 
     // Calcola le date: "oggi" per la mattina, "domani" per la sera

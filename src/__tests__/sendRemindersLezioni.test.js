@@ -30,3 +30,15 @@ describe('send-reminders, chi non riceve il promemoria', () => {
     expect(ciclo.slice(0, 400)).toMatch(/saltaPromemoria\(/)
   })
 })
+
+describe('send-reminders, la push di scadenza al titolare (piano 4)', () => {
+  it('usa avvisiScadenza dentro un try, PRIMA di togliere i dispositivi dello staff', () => {
+    expect(sorgente).toMatch(/import \{[^}]*avvisiScadenza[^}]*\} from '\.\/centro\.ts'/)
+    const punto = sorgente.indexOf('avvisiScadenza(')
+    expect(punto).toBeGreaterThan(-1)
+    expect(punto).toBeLessThan(sorgente.indexOf('Il coach non è un atleta: fuori dai promemoria'))
+    const blocco = sorgente.slice(sorgente.lastIndexOf("if (mode === 'morning')", punto), punto)
+    expect(blocco.length).toBeLessThan(2500)
+    expect(blocco).toMatch(/try \{/)
+  })
+})
