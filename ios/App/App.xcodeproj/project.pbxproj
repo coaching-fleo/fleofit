@@ -23,6 +23,7 @@
 		7FA1A0012C00000000000005 /* LiveActivityPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1A0012C00000000000004 /* LiveActivityPlugin.swift */; };
 		7FA1A0022C00000000000005 /* LettoreQR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1A0022C00000000000004 /* LettoreQR.swift */; };
 		7FA1A0032C00000000000005 /* SaluteAllenamenti.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1A0032C00000000000004 /* SaluteAllenamenti.swift */; };
+		7FA1A0042C00000000000005 /* CatturaSchermo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1A0042C00000000000004 /* CatturaSchermo.swift */; };
 		7FA1A0012C00000000000007 /* FleoTimerBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1A0012C00000000000006 /* FleoTimerBundle.swift */; };
 		7FA1A0012C00000000000009 /* TimerLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FA1A0012C00000000000008 /* TimerLiveActivity.swift */; };
 		7FA1A0012C0000000000000C /* FleoTimer.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7FA1A0012C0000000000000B /* FleoTimer.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -70,6 +71,7 @@
 		7FA1A0012C00000000000004 /* LiveActivityPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityPlugin.swift; sourceTree = "<group>"; };
 		7FA1A0022C00000000000004 /* LettoreQR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LettoreQR.swift; sourceTree = "<group>"; };
 		7FA1A0032C00000000000004 /* SaluteAllenamenti.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaluteAllenamenti.swift; sourceTree = "<group>"; };
+		7FA1A0042C00000000000004 /* CatturaSchermo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatturaSchermo.swift; sourceTree = "<group>"; };
 		7FA1A0012C00000000000006 /* FleoTimerBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FleoTimerBundle.swift; sourceTree = "<group>"; };
 		7FA1A0012C00000000000008 /* TimerLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerLiveActivity.swift; sourceTree = "<group>"; };
 		7FA1A0012C0000000000000A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -127,6 +129,7 @@
 				7FA1A0012C00000000000004 /* LiveActivityPlugin.swift */,
 				7FA1A0022C00000000000004 /* LettoreQR.swift */,
 				7FA1A0032C00000000000004 /* SaluteAllenamenti.swift */,
+				7FA1A0042C00000000000004 /* CatturaSchermo.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -268,6 +271,7 @@
 				7FA1A0012C00000000000005 /* LiveActivityPlugin.swift in Sources */,
 				7FA1A0022C00000000000005 /* LettoreQR.swift in Sources */,
 				7FA1A0032C00000000000005 /* SaluteAllenamenti.swift in Sources */,
+				7FA1A0042C00000000000005 /* CatturaSchermo.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

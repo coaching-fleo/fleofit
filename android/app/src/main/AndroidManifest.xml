@@ -75,4 +75,7 @@
          ritrovare gli eventi già scritti e spostarli. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Lo screenshot che apre la storia (05/12/2026, CatturaSchermoPlugin):
+         permesso normale, nessun dialogo. Serve solo da Android 14. -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
 </manifest>

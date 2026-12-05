@@ -91,5 +91,7 @@ class FleoBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(LettoreQRPlugin())
         // La lettura degli allenamenti dell'Apple Watch da Salute (SaluteAllenamenti.swift, 03/12/2026).
         bridge?.registerPluginInstance(SaluteAllenamentiPlugin())
+        // Lo screenshot che apre la storia (CatturaSchermo.swift, 05/12/2026).
+        bridge?.registerPluginInstance(CatturaSchermoPlugin())
     }
 }

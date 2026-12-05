@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LettoreTestoPlugin.class);
         registerPlugin(LettoreQRPlugin.class);
         registerPlugin(InstallReferrerPlugin.class);
+        registerPlugin(CatturaSchermoPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

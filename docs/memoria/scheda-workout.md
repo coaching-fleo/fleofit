@@ -1061,3 +1061,22 @@ diventava **rosso**, il colore dell'errore, con un tocco che scollegava subito, 
   Provato nella demo nel browser, nei due stati, a 280, 320, 375, 768 (tablet) e 1280 (desktop, layout a due
   colonne): non va a capo (`whitespace-nowrap`, pensato per il testo ingrandito di Android) e non fa
   scorrere la pagina in orizzontale. **Non provato sul telefono.**
+
+## 9-screenshot-storia. Lo screenshot apre la storia (05/12/2026)
+
+Idea del committente guardando Strava: uno screenshot della scheda apre da solo il foglio
+«Condividi come storia» (`FoglioStoria`, lo sticker che c'è già). **Nessuna grafica nuova** e
+**nessun incolla-diretto su Instagram** (rifiutato dal committente): restano Salva e Condividi.
+Vale per atleta e coach (scelta di Claude: il tasto della storia c'è per entrambi).
+Spec e piano: `docs/superpowers/specs|plans/2026-12-05-screenshot-storia*`.
+
+- Plugin dell'app `CatturaSchermo`, solo l'evento `screenshot`: `ios/App/App/CatturaSchermo.swift`
+  (`userDidTakeScreenshotNotification`, arriva DOPO che lo screenshot è salvato) e
+  `CatturaSchermoPlugin.java` (`ScreenCaptureCallback`, **solo Android 14+**, permesso normale
+  `DETECT_SCREEN_CAPTURE`, registrato in resume/pause). Sul web niente.
+- `src/lib/catturaSchermo.js`: `ascoltaScreenshot(cb)` → funzione per smettere (no-op senza plugin);
+  `apriStoriaDaScreenshot` = scheda caricata, niente timer, nessun altro foglio aperto.
+- In `WorkoutDetail` la lista dei fogli che bloccano è scritta a mano (`altroAperto`): **chi aggiunge
+  un foglio o modale alla scheda lo aggiunge lì**, se no lo screenshot ci apre sopra la storia.
+- ⚠️ Codice nativo: arriva solo con un aggiornamento sugli Store. iOS compilato sul simulatore;
+  Android **non compilato** (sul Mac non c'è Java). **Non provato sul telefono.**

@@ -88,6 +88,7 @@ import { annullaAbbinamento, minutiVeri, fonteVisibile, fonteAttivita, leggiAtti
 import { RigaAvviso, AvvisoEsteso, PrevisioneNonDisponibile } from '../components/PrevisioneUI'
 import { sottotitoloBlocco } from '../lib/rigaBlocco'
 import { recapStoria } from '../lib/recapStoria'
+import { apriStoriaDaScreenshot, ascoltaScreenshot } from '../lib/catturaSchermo'
 import { riepilogoGym, righeTestoGym, gruppiPerElenco } from '../lib/gym'
 import { etichetteStazioni } from '../lib/stazioniEmom'
 import { poiDi, nomeRiga, specificheRiga } from '../lib/tempoCheResta'
@@ -1721,6 +1722,24 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // Un nuovo QR inquadrato più tardi sulla stessa scheda ha un codice diverso,
   // o lo stesso: in quel caso la guardia va liberata quando `tv` sparisce.
   useEffect(() => { if (!codiceTVDaLink) tvDaLinkTentato.current = null }, [codiceTVDaLink])
+
+  // Lo screenshot apre la storia (05/12/2026), come su Strava: chi fotografa
+  // la scheda vuole condividerla, e gli diamo lo sticker fatto apposta. Mai
+  // sopra un altro foglio, col timer o a scheda non ancora caricata
+  // (src/lib/catturaSchermo.js). La decisione si legge da un ref: il listener
+  // nativo si monta una volta sola e deve vedere lo stato di ADESSO.
+  const screenshotApreStoria = useRef(false)
+  const apreStoriaOra = apriStoriaDaScreenshot({
+    pronto: !loading && !!workout,
+    timer: timerOpen,
+    altroAperto: storiaAperta || menuOpen || showRpeModal || assignModalOpen || tvModalOpen
+      || !!alertInfo || !!confirmInfo || showDeleteConfirm || autonomousModalOpen || spostaAperto
+      || !!foglioComeStai || corsaAperta || showSuccessModal || domandaLiveActivity,
+  })
+  useEffect(() => { screenshotApreStoria.current = apreStoriaOra }, [apreStoriaOra])
+  useEffect(() => ascoltaScreenshot(() => {
+    if (screenshotApreStoria.current) setStoriaAperta(true)
+  }), [])
 
   if (loading) return <div className="p-6 text-muted">Caricamento...</div>
   if (!workout) return <div className="p-6 text-red-400">Workout non trovato</div>
