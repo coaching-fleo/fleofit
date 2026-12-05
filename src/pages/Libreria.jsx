@@ -8,15 +8,28 @@
 
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { FolderArchive, LayoutTemplate, Trash2 } from 'lucide-react'
+import { Building2, FolderArchive, LayoutTemplate, Trash2 } from 'lucide-react'
 import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useAvvisiExtra } from '../useAvvisiExtra'
+import { useMieiCentri } from '../useMieiCentri'
 import { CARD } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
 import { elencoCestino } from '../lib/cestinoDb'
 
 const CESTINO = { id: 'cestino', nome: 'Cestino', icona: Trash2, rotta: '/cestino' }
+// Il Centro (05/12/2026): solo a chi è titolare o coach di un centro, con
+// l'interruttore `centro` acceso. Un centro solo = il suo nome; più = «Centri».
+const voceCentro = (centri) => {
+  if (!centri?.length) return []
+  const uno = centri.length === 1
+  return [{
+    id: 'centro', icona: Building2, pallino: false,
+    nome: uno ? centri[0].nome : 'Centri',
+    rotta: uno ? `/centro/${centri[0].id}` : '/centro',
+    dettaglio: uno ? 'Classi e lezioni del centro' : `${centri.length} centri`,
+  }]
+}
 const quantiNelCestino = (n) => (n === 0 ? 'Vuoto' : n === 1 ? '1 workout' : `${n} workout`)
 
 const FISSE = [
@@ -29,6 +42,7 @@ export default function Libreria() {
   const extra = useExtra()
   const { aperti } = useAvvisiExtra()
   const navigate = useNavigate()
+  const centri = useMieiCentri()
   const uid = user?.id
   // Le righe vive degli extra («12 modelli»), chieste dopo il montaggio.
   const [righe, setRighe] = useState({})
@@ -62,6 +76,7 @@ export default function Libreria() {
   const apri = (rotta) => { vibraScelta(); navigate(rotta) }
   const voci = [
     ...FISSE.map(f => ({ ...f, pallino: false })),
+    ...voceCentro(centri),
     ...(nelCestino == null ? [] : [{ ...CESTINO, dettaglio: quantiNelCestino(nelCestino), pallino: false }]),
     ...(extra || []).map(e => ({
       id: e.id, nome: e.nome, icona: e.icona, rotta: e.rotta,

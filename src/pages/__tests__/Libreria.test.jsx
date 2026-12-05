@@ -22,6 +22,9 @@ vi.mock('../../useAvvisiExtra', () => ({
   useAvvisiExtra: () => ({ primo: null, altri: 0, aperti: dati.aperti, chiudi: () => {} }),
 }))
 
+const centri = await vi.hoisted(async () => ({ miei: null }))
+vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => centri.miei }))
+
 const Libreria = (await import('../Libreria')).default
 
 const monta = (role = 'coach') => montaPagina(
@@ -31,6 +34,8 @@ const monta = (role = 'coach') => montaPagina(
     <Route path="/modelli" element={<p>pagina modelli</p>} />
     <Route path="/scarpe" element={<p>pagina scarpe</p>} />
     <Route path="/cestino" element={<p>pagina cestino</p>} />
+    <Route path="/centro" element={<p>pagina centri</p>} />
+    <Route path="/centro/:id" element={<p>pagina centro</p>} />
     <Route path="/" element={<p>home</p>} />
   </Routes>,
   { role, percorso: '/libreria', rotta: '*' },
@@ -41,6 +46,7 @@ describe('Libreria', () => {
   beforeEach(() => {
     dati.extra = [scarpe]; dati.aperti = new Set(); dati.riga = null
     cestino.risposta = { disponibile: false, righe: [] }
+    centri.miei = null
   })
 
   it('il menù: Archivio, Modelli, poi gli extra accesi', () => {
@@ -100,6 +106,28 @@ describe('Libreria', () => {
   it('senza la tabella del cestino la voce non c\'è', async () => {
     monta()
     await new Promise(r => setTimeout(r, 0))
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+  })
+
+  it('il centro di chi ci lavora: dopo Modelli, prima del Cestino, col suo nome', async () => {
+    centri.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'coach' }]
+    cestino.risposta = { disponibile: true, righe: [] }
+    monta()
+    await screen.findByText('Vuoto')
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'CrossFit Torino', 'Cestino', 'Scarpe da corsa'])
+    expect(screen.getByText('Classi e lezioni del centro')).toBeInTheDocument()
+    await userEvent.click(screen.getByText('CrossFit Torino'))
+    expect(screen.getByText('pagina centro')).toBeInTheDocument()
+  })
+  it('due centri: la voce «Centri» porta alla scelta', async () => {
+    centri.miei = [{ id: 'c1', nome: 'A', ruolo: 'coach' }, { id: 'c2', nome: 'B', ruolo: 'titolare' }]
+    monta()
+    await userEvent.click(screen.getByText('Centri'))
+    expect(screen.getByText('pagina centri')).toBeInTheDocument()
+  })
+  it('nessun centro, o non ancora letto: niente voce', () => {
+    centri.miei = []
+    monta()
     expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
   })
 })
