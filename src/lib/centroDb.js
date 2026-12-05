@@ -217,7 +217,26 @@ export async function infoInvito(codice) {
   return r ? { centro: r.centro, valido: r.valido } : null
 }
 
+/** Gli inviti non ancora usati del centro, i più recenti prima (piano 4). */
+export async function leggiInviti(centroId) {
+  const { data, error } = await supabase.from('centro_inviti')
+    .select('codice, nome_atleta, scadenza, creato_il')
+    .eq('centro_id', centroId).is('usato_da', null)
+    .order('creato_il', { ascending: false })
+  if (error) {
+    if (assente(error)) return { disponibile: false, inviti: [] }
+    throw error
+  }
+  return { disponibile: true, inviti: data || [] }
+}
+
 // ── Scritture (lanciano sempre l'errore) ────────────────────────────────────
+
+/** Toglie un invito non ancora usato: il link non funziona più. */
+export async function eliminaInvito(codice) {
+  const { error } = await supabase.from('centro_inviti').delete().eq('codice', codice)
+  if (error) throw error
+}
 
 /** Nuova classe (senza `id`) o modifica. Il database rigenera le lezioni. */
 export async function salvaClasse({ id, centro_id, nome, giorni, ora, durata_min, posti, attiva = true }) {

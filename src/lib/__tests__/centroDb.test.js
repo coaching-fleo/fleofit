@@ -168,3 +168,28 @@ describe('centroDb — i coach del centro', () => {
     await expect(db.leggiCoachCentro('c1')).resolves.toEqual({ disponibile: false, coach: [] })
   })
 })
+
+describe('centroDb — inviti (piano 4)', () => {
+  it('leggiInviti: quelli non usati del centro, i più recenti prima', async () => {
+    const righe = [{ codice: 'ABCD2345', nome_atleta: 'Luca', scadenza: null, creato_il: '2026-12-05' }]
+    ctrl.tabelle = { centro_inviti: righe }
+    await expect(db.leggiInviti('c1')).resolves.toEqual({ disponibile: true, inviti: righe })
+    const c = attivo().chiamateA('centro_inviti')
+    expect(c.find(x => x.metodo === 'eq').args).toEqual(['centro_id', 'c1'])
+    expect(c.find(x => x.metodo === 'is').args).toEqual(['usato_da', null])
+    expect(c.find(x => x.metodo === 'order').args).toEqual(['creato_il', { ascending: false }])
+  })
+  it('leggiInviti: tabella assente = non disponibile', async () => {
+    ctrl.codice = 'assente'; ctrl.guasti = ['centro_inviti']
+    await expect(db.leggiInviti('c1')).resolves.toEqual({ disponibile: false, inviti: [] })
+  })
+  it('eliminaInvito: cancella per codice, l\'errore risale', async () => {
+    ctrl.tabelle = { centro_inviti: [] }
+    await db.eliminaInvito('ABCD2345')
+    const c = attivo().chiamateA('centro_inviti')
+    expect(c.map(x => x.metodo)).toContain('delete')
+    expect(c.find(x => x.metodo === 'eq').args).toEqual(['codice', 'ABCD2345'])
+    ctrl.codice = 'vietato'; ctrl.guasti = ['centro_inviti']
+    await expect(db.eliminaInvito('ABCD2345')).rejects.toMatchObject({ code: '42501' })
+  })
+})

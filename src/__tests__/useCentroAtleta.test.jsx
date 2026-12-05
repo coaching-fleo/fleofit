@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, act } from '@testing-library/react'
 import { montaPagina } from '../test/montaPagina'
 
 // Chi è l'atleta del centro (piano 3, Task 2): una lettura per avvio, la
@@ -16,8 +16,9 @@ const { useCentroAtleta, azzeraCentroAtleta } = await import('../useCentroAtleta
 
 function Mostra() {
   const c = useCentroAtleta()
-  return <p>{c === null ? 'attesa' : `${c.tipo}:${c.centri.map(x => x.nome).join(',')}`}</p>
+  return <p>{c === null ? 'attesa' : `${c.tipo}:${c.centri.map(x => x.nome + (x.stato ? `/${x.stato}` : '')).join(',')}`}</p>
 }
+const giorno = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 
 beforeEach(() => {
   ctrl.accesa = true
@@ -54,5 +55,19 @@ describe('useCentroAtleta', () => {
     montaPagina(<Mostra />, { user: { id: 'u1' } })
     await screen.findByText('solo-centro:CrossFit Demo')
     expect(JSON.parse(localStorage.getItem('pushfit_tipo_atleta_u1')).tipo).toBe('solo-centro')
+  })
+  it('lo stato salvato si ricalcola dalla scadenza (la copia di ieri non dice «attivo» a un sospeso)', () => {
+    localStorage.setItem('pushfit_tipo_atleta_u1', JSON.stringify({ tipo: 'solo-centro', centri: [{ id: 'c1', nome: 'X', scadenza: giorno(-10), stato: 'attivo' }] }))
+    ctrl.risposta = new Promise(() => {})
+    montaPagina(<Mostra />, { user: { id: 'u1' } })
+    expect(screen.getByText('solo-centro:X/sospeso')).toBeInTheDocument()
+  })
+  it('dopo azzeraCentroAtleta un hook già montato rilegge', async () => {
+    montaPagina(<Mostra />)
+    await screen.findByText('solo-centro:CrossFit Demo')
+    ctrl.risposta = { tipo: 'entrambi', centri: [{ id: 'c2', nome: 'Nuovo' }] }
+    act(() => azzeraCentroAtleta())
+    expect(await screen.findByText('entrambi:Nuovo')).toBeInTheDocument()
+    expect(ctrl.letture).toBe(2)
   })
 })
