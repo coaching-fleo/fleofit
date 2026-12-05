@@ -2,7 +2,8 @@
 
 > Spec: `docs/superpowers/specs/2026-12-05-centro-design.md` (approvata il 05/12/2026).
 > Piani: `docs/superpowers/plans/2026-12-05-centro-1-database.md` (database e logica pura);
-> i piani 2 (coach/titolare), 3 (atleta) e 4 (ingresso, scadenze, uscita) si scrivono dopo.
+> `docs/superpowers/plans/2026-12-05-centro-2-coach.md` (titolare e coach, fatto il 05/12/2026);
+> i piani 3 (atleta) e 4 (ingresso, scadenze, uscita) si scrivono dopo.
 
 ## Cos'è
 
@@ -31,8 +32,46 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   `tools/verifica-centro.sql`. Esito `TUTTI I CONTROLLI DEL CENTRO SONO PASSATI`.
   22 casi; ogni regola qui sotto è stata rotta apposta almeno una volta e il caso
   giusto si è fermato.
-- ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso). Nessuna
-  schermata ancora: arrivano con i piani 2–4, dietro l'interruttore `centro` (spento).
+- ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso).
+- ✅ **Piano 2 fatto il 05/12/2026** (titolare e coach), tutto dietro l'interruttore `centro`
+  (spento): vedi «Le schermate del coach» qui sotto.
+- ⏳ **`supabase/schema/centro_coach_2026-12-05.sql` è una PROPOSTA, NON applicata**: serve
+  un nuovo sì esplicito (schema congelato). È una funzione sola, `centro_coach(p_centro)`, che
+  dà al titolare i nomi e le email dei coach del centro. Finché manca, la scheda Coach permette
+  di aggiungere e mostra «L'elenco dei coach arriva con il prossimo aggiornamento del database.».
+  Provata in locale (`prova.sh` la applica; `SENZA_COACH=1` per saltarla), caso 23 della verifica.
+
+## Le schermate del coach (piano 2)
+
+- **Dove si entra**: telefono, Libreria → voce col nome del centro (o «Centri» se sono più
+  di uno); desktop, la stessa voce nella `BarraAlta` (sul desktop la Libreria non c'è).
+  Tutte e due leggono `useMieiCentri` (titolare o coach, `[]` con l'interruttore spento).
+  L'admin crea i centri da Impostazioni → «Centri» (`FoglioCentri`) ed entra in ogni centro
+  come titolare. Rotte `/centro` (la scelta) e `/centro/:id`, dentro `SoloSeAccesa nome="centro"`.
+- **`Centro.jsx`**: tre schede in `?scheda=` — Settimana, Classi, Coach (Coach solo al
+  titolare). La settimana tiene il giorno in `?giorno=`. Su schermo grande la pagina è
+  `lg:max-w-6xl` e la settimana diventa sette colonne.
+- **Settimana** (`SettimanaCentro` contenitore, `SettimanaUI` presentazione): le quattro
+  assegnazioni della spec §6.2 — tocco sulla lezione (`FoglioLezione`: workout, sposta l'ora,
+  annulla con i prenotati avvisati nella conferma), «Workout del giorno», «Seleziona» con le
+  caselle. Solo sulle lezioni `assegnabile` (`centroSettimana.js`): né passate, né cominciate,
+  né annullate. Ogni scrittura passa da `assegnaA` e poi **rilegge**: copie e posti li decide
+  il database. La scelta (`FoglioSceltaWorkout`) mostra i workout miei e quelli del centro,
+  senza il segnaposto; «Crea nuovo» apre il builder con `?centro=&lezioni=&date=`.
+- **Builder** (`CreateWorkout.jsx`): con `?centro=` salva con `centro_id`, assegna alle lezioni
+  e torna alla settimana; la riga «Per {centro} · N lezioni». Ignorato in modifica, con
+  `aw_id`, `athlete_id` o un modello. Se l'assegnazione fallisce il workout resta salvato e
+  lo dice («Workout salvato, ma non assegnato: riprova dalla lezione.»).
+- **Classi** (`ClassiUI`, `FoglioClasse`): nuova, modifica, disattiva/riattiva. Cambiare
+  una classe non tocca le lezioni con prenotati (lo dice il foglio dopo il salvataggio).
+- **Coach** (`CoachUI`, solo titolare): aggiunge per email un account che esiste già, mai un
+  atleta seguito in personal; «Togli» lo fa uscire dal centro, la sua riga `staff` resta.
+- **Fogli**: tutti in `CorniceFoglio` (la cornice di `FoglioListaCoach`: foglio dal basso sul
+  telefono, pannello laterale sul desktop, X «Chiudi»).
+- **Demo**: `npm run demo` ha il «CrossFit Demo» (`src/demoCentro.js`): tre classi, lezioni da
+  una settimana indietro a 28 giorni avanti, il WOD dei primi due giorni feriali già assegnato,
+  quattro iscritti (uno scaduto, uno sospeso). Le funzioni SQL sono simulate in
+  `rpcCentro`, semplificate: nella demo si entra da titolare.
 
 ## Ordine di applicazione
 

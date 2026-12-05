@@ -10,8 +10,7 @@ export function useMieiCentri() {
   const accesa = useFunzione('centro')
   const [centri, setCentri] = useState(null)
   useEffect(() => {
-    if (accesa === null) return undefined
-    if (!accesa) { setCentri([]); return undefined }
+    if (!accesa) return undefined
     let vivo = true
     import('./lib/centroDb')
       .then(m => m.leggiMieiCentri())
@@ -21,5 +20,7 @@ export function useMieiCentri() {
       .catch(e => { console.warn('Centri non letti:', e); if (vivo) setCentri([]) })
     return () => { vivo = false }
   }, [accesa])
-  return centri
+  // Spento: `[]` subito, senza passare dallo stato.
+  if (accesa === false) return []
+  return accesa === null ? null : centri
 }

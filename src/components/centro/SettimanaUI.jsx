@@ -14,7 +14,7 @@ import { CARD } from '../../lib/stiliCard'
 import { corsia } from '../../lib/categorie'
 import { assegnabile, lezioniDelGiorno, oraBreve, testoPosti } from '../../lib/centroSettimana'
 
-export const etichettaGiorno = (g) => format(parseISO(g), 'EEE d MMM', { locale: it })
+const etichettaGiorno = (g) => format(parseISO(g), 'EEE d MMM', { locale: it })
 
 export default function SettimanaUI({
   giorni, perGiorno, nomeClasse, oggi, adesso, selezione,
