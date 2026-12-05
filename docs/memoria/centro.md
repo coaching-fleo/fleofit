@@ -75,6 +75,16 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   quattro iscritti (uno scaduto, uno sospeso). Le funzioni SQL sono simulate in
   `rpcCentro`, semplificate: nella demo si entra da titolare.
 
+- 🔴 **05/12/2026, guasto in produzione dopo la migrazione**: `workout_lezione` era nata con
+  una chiave esterna verso `workouts`, la seconda fra le due tabelle. PostgREST rifiuta ogni
+  select su `athlete_workouts` che scrive `workouts(...)` (PGRST201, «more than one
+  relationship»), cioè quasi tutte le letture dell'app, anche delle versioni sugli Store.
+  Trovato preparando il piano 3, con una lettura di prova sulla produzione. La verifica SQL
+  non poteva vederlo (non passa da PostgREST). Correzione:
+  `supabase/schema/centro_fk_2026-12-05.sql` (toglie la chiave, un trigger fa il
+  `set null`), caso 24 della verifica. ⏳ Da applicare dopo il sì.
+  ⚠️ **Dopo ogni migrazione** si prova anche una lettura vera via REST, non solo l'SQL.
+
 ## Ordine di applicazione
 
 1. **Backup** (`db-backup.yml` lanciato a mano, o export dalle Impostazioni).

@@ -720,6 +720,9 @@ Ognuna è già costata almeno una volta; la storia di ciascuna è nel file indic
   quando il dato manca, e quel 5 diventa una media falsa.
 - 🔴 **Nessuna cella mostra uno zero, e nessun numero si inventa**: al posto di un dato che
   non esiste ancora va «—», `null`, o la cosa che lo farà esistere — `home-atleta.md`.
+- 🔴 **Mai una seconda chiave esterna fra due tabelle già collegate** (es. `athlete_workouts` → `workouts`):
+  PostgREST rifiuta ogni `workouts(...)` nelle select (PGRST201) e si rompono web e app sugli Store.
+  È successo il 05/12/2026 con `workout_lezione` (`supabase/schema/centro_fk_2026-12-05.sql`) — `centro.md`.
 - **localStorage solo con `leggiJson`/`scriviJson`** di `src/lib/offlineQueue.js`.
 - 🔴 **Due utility Tailwind della stessa proprietà non si sovrascrivono** (bordo, raggio,
   peso del carattere): vince l'ordine nel foglio di stile. Chi vuole un bordo suo parte da

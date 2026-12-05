@@ -569,6 +569,29 @@ begin
       raise exception 'FALLITO: 22. cancellare l''account di un titolare fallisce (%): il cron di mezzanotte si fermerebbe', sqlerrm;
     end;
 
+    -- ── 24. fra athlete_workouts e workouts un collegamento solo ────────
+    -- (centro_fk_2026-12-05.sql) Con due chiavi esterne PostgREST rifiuta
+    -- ogni `workouts(...)` dentro le letture di athlete_workouts (PGRST201):
+    -- l'app, anche quella sugli Store, smette di funzionare.
+    if (select count(*) from pg_constraint
+         where conrelid = 'public.athlete_workouts'::regclass and contype = 'f'
+           and confrelid = 'public.workouts'::regclass) <> 1 then
+      raise exception 'FALLITO: 24. athlete_workouts ha più di una chiave esterna verso workouts (PGRST201 nell''app)';
+    end if;
+    perform pg_temp.torna();
+    declare
+      wl uuid := (select workout_lezione from public.athlete_workouts where workout_lezione is not null limit 1);
+    begin
+      if wl is null then
+        raise exception 'FALLITO: 24. nessuna riga con workout_lezione da provare';
+      end if;
+      update public.centro_lezioni set workout_id = null where workout_id = wl;
+      delete from public.workouts where id = wl;
+      if exists (select 1 from public.athlete_workouts where workout_lezione = wl) then
+        raise exception 'FALLITO: 24. cancellato il workout, workout_lezione punta ancora a lui';
+      end if;
+    end;
+
     -- ── 16. la pulizia notturna è in calendario, l'interruttore è spento ─
     if not exists (select 1 from cron.job where jobname = 'centro-lezioni') then
       raise exception 'FALLITO: 16. manca il cron centro-lezioni';
