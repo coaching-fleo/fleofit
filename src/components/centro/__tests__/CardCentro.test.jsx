@@ -43,4 +43,13 @@ describe('CardCentro', () => {
       unmount()
     }
   })
+  it('sospeso: il testo del sospeso, niente prossima lezione né «Prenota»', async () => {
+    ctrl.info.centri[0].stato = 'sospeso'
+    ctrl.lezioni = [{ id: 'l1', classe_id: 'k1', data: giorno(1), ora: '07:00:00', posti: 12, prenotati: 2,
+      prenotato: true, annullata: false, workout: null }]
+    montaPagina(<CardCentro />)
+    expect(await screen.findByText('Il tuo abbonamento risulta scaduto: chiedi a CrossFit Demo di aggiornare la data.')).toBeInTheDocument()
+    expect(screen.queryByText('Prenota una lezione')).toBeNull()
+    expect(screen.queryByText(/^Prossima lezione/)).toBeNull()
+  })
 })

@@ -13,7 +13,7 @@ import { Building2, ChevronRight } from 'lucide-react'
 import { useCentroAtleta } from '../../useCentroAtleta'
 import { CARD } from '../../lib/stiliCard'
 import { oggiRoma } from '../../lib/centro'
-import { prossimaLezione } from '../../lib/centroAtleta'
+import { prossimaLezione, testoSospeso } from '../../lib/centroAtleta'
 
 const sposta = (g, n) => new Date(Date.parse(`${g}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 
@@ -46,7 +46,9 @@ export default function CardCentro() {
       <Building2 size={64} aria-hidden="true" className="absolute top-0 right-0 opacity-10 -rotate-12" />
       <span className="flex-1 min-w-0">
         <span className="block text-[12px] font-bold uppercase tracking-wider text-brand truncate">{centro.nome}</span>
-        {l ? (
+        {centro.stato === 'sospeso' ? (
+          <span className="mt-1 block text-[13.5px] font-semibold text-orange-300">{testoSospeso(centro.nome)}</span>
+        ) : l ? (
           <>
             <span className="mt-1 block text-[15px] font-black text-white">
               Prossima lezione: <span className="inline-block first-letter:uppercase">{format(parseISO(l.data), 'EEE d MMM', { locale: it })}</span>, {String(l.ora).slice(0, 5)}

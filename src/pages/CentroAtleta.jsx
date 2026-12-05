@@ -53,7 +53,8 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
   const leggi = useCallback(() => {
     leggiLezioni(centro.id, oggi, sposta(oggi, 6))
       .then(r => setLezioni(r.lezioni))
-      .catch(e => { console.warn('Lezioni non lette:', e); setLezioni([]); mostraErrore('Non riesco a leggere le lezioni.') })
+      // Una rilettura fallita (dopo una prenotazione) tiene quelle che c'erano.
+      .catch(e => { console.warn('Lezioni non lette:', e); setLezioni(l => l ?? []); mostraErrore('Non riesco a leggere le lezioni.') })
   }, [centro.id, oggi])
   useEffect(() => { leggi() }, [leggi])
   useEffect(() => {

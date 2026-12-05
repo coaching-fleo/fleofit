@@ -12,11 +12,15 @@ import { oggiRoma } from '../../lib/centro'
 const giorno = (n) => new Date(Date.parse(`${oggiRoma()}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 
 const ctrl = await vi.hoisted(async () => ({
-  centro: null, lezioni: [], esito: 'ok', errori: [], letture: 0,
+  centro: null, lezioni: [], esito: 'ok', errori: [], letture: 0, guastoDa: 0,
 }))
 vi.mock('../../useCentroAtleta', () => ({ useCentroAtleta: () => ctrl.centro }))
 vi.mock('../../lib/centroDb', () => ({
-  leggiLezioni: vi.fn(async () => { ctrl.letture++; return { disponibile: true, lezioni: ctrl.lezioni } }),
+  leggiLezioni: vi.fn(async () => {
+    ctrl.letture++
+    if (ctrl.guastoDa && ctrl.letture >= ctrl.guastoDa) throw new Error('rete')
+    return { disponibile: true, lezioni: ctrl.lezioni }
+  }),
   leggiClassi: vi.fn(async () => ({ disponibile: true, classi: [{ id: 'k1', nome: 'WOD' }] })),
   prenota: vi.fn(async () => ctrl.esito),
   cancellaPrenotazione: vi.fn(async () => ctrl.esito),
@@ -44,6 +48,7 @@ beforeEach(() => {
   ctrl.esito = 'ok'
   ctrl.errori = []
   ctrl.letture = 0
+  ctrl.guastoDa = 0
   vi.clearAllMocks()
 })
 
@@ -117,5 +122,13 @@ describe('il centro dell\'atleta', () => {
     expect(await screen.findByRole('heading', { name: 'Hyrox Lab' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'CrossFit Demo' })).toBeInTheDocument()
     expect(db.leggiLezioni.mock.calls[0][0]).toBe('c2')
+  })
+
+  it('una rilettura fallita dopo la prenotazione tiene le lezioni a schermo', async () => {
+    ctrl.guastoDa = 2
+    apri()
+    await userEvent.click(await screen.findByRole('button', { name: /^Prenota/ }))
+    await waitFor(() => expect(ctrl.errori).toEqual(['Non riesco a leggere le lezioni.']))
+    expect(screen.getByText('WOD del centro')).toBeInTheDocument()
   })
 })
