@@ -24,7 +24,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   data. Corretto con `supabase/schema/centro_correzione_2026-12-05.sql` (ridefinisce solo
   `centro_crea` e `centro_assegna`); la copia locale ora ha `date not null` come la produzione.
   Provato in locale: versione applicata + correzione + verifica = PASSATI.
-  ⏳ Da applicare la correzione, poi rilanciare `tools/verifica-centro.sql`.
+  ✅ Correzione applicata e `tools/verifica-centro.sql` **passata in produzione** il 05/12/2026
+  (l'editor di Supabase mostra solo «Success»: un controllo fallito darebbe l'errore `FALLITO: …`).
 - ✅ Provata in locale: `tools/prova-centro/prova.sh` monta una copia ridotta del
   database (`tools/prova-centro/base-locale.sql`), applica la migrazione e lancia
   `tools/verifica-centro.sql`. Esito `TUTTI I CONTROLLI DEL CENTRO SONO PASSATI`.
