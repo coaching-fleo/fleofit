@@ -1,0 +1,184 @@
+// «Centro»: lettura e scrittura di centri, classi, lezioni, prenotazioni e
+// inviti (docs/superpowers/specs/2026-12-05-centro-design.md;
+// migrazione supabase/schema/centro_2026-12-05.sql).
+//
+// Tiene in un posto solo ciò che l'app chiede al database per il centro, così
+// le schermate non conoscono i nomi delle colonne. Regole:
+//   · tabelle o funzioni assenti (migrazione non applicata: 42P01, PGRST205,
+//     PGRST202) = «funzione non disponibile» nelle LETTURE, che tornano
+//     `{ disponibile: false }`; le SCRITTURE invece lanciano sempre l'errore,
+//     perché una prenotazione che non parte deve dirlo;
+//   · i permessi veri li impone il database (RLS + funzioni): qui non si
+//     «protegge» niente;
+//   · i nomi degli atleti arrivano SOLO dalle RPC (`centro_atleti`,
+//     `centro_prenotati`): l'atleta legge solo la propria riga di `athletes`.
+
+import { supabase } from '../supabaseClient'
+import { ordinaScadenze } from './centro'
+
+const MEMBRI = 'centro_membri'
+const CLASSI = 'centro_classi'
+const LEZIONI = 'centro_lezioni'
+const PRENOTAZIONI = 'centro_prenotazioni'
+
+/** Tabella o funzione SQL che non c'è (migrazione non applicata). */
+export const assente = (error) =>
+  !!error && ['42P01', 'PGRST205', 'PGRST202'].includes(error.code)
+
+/** Il codice dell'invito come lo scrive il database: 8 caratteri maiuscoli. */
+export const normalizzaInvito = (codice) => String(codice || '').replace(/\s+/g, '').toUpperCase()
+
+async function rpc(nome, parametri) {
+  const { data, error } = await supabase.rpc(nome, parametri)
+  if (error) throw error
+  return data
+}
+
+async function utenteId() {
+  const { data } = await supabase.auth.getUser()
+  return data?.user?.id ?? null
+}
+
+// ── Letture ─────────────────────────────────────────────────────────────────
+
+/** I centri di chi è entrato, con il suo ruolo e (da atleta) la scadenza. */
+export async function leggiMieiCentri() {
+  const io = await utenteId()
+  const { data, error } = await supabase.from(MEMBRI)
+    .select('ruolo, scadenza, centri(id, nome)')
+    .eq('utente_id', io)
+  if (error) {
+    if (assente(error)) return { disponibile: false, centri: [] }
+    throw error
+  }
+  return {
+    disponibile: true,
+    centri: (data || []).filter(r => r.centri).map(r => ({
+      id: r.centri.id, nome: r.centri.nome, ruolo: r.ruolo, scadenza: r.scadenza,
+    })),
+  }
+}
+
+/** Le classi (l'orario fisso) di un centro. */
+export async function leggiClassi(centroId) {
+  const { data, error } = await supabase.from(CLASSI)
+    .select('id, nome, giorni, ora, durata_min, posti, attiva')
+    .eq('centro_id', centroId)
+    .order('ora')
+  if (error) {
+    if (assente(error)) return { disponibile: false, classi: [] }
+    throw error
+  }
+  return { disponibile: true, classi: data || [] }
+}
+
+/**
+ * Le lezioni fra due giorni ('yyyy-MM-dd', compresi), con i posti occupati
+ * (di tutti), se chi legge è prenotato, e il workout se lo può vedere.
+ */
+export async function leggiLezioni(centroId, dal, al) {
+  const { data, error } = await supabase.from(LEZIONI)
+    .select('id, classe_id, data, ora, durata_min, posti, annullata, spostata, workouts(id, title)')
+    .eq('centro_id', centroId)
+    .gte('data', dal)
+    .lte('data', al)
+    .order('data')
+    .order('ora')
+  if (error) {
+    if (assente(error)) return { disponibile: false, lezioni: [] }
+    throw error
+  }
+  const io = await utenteId()
+  const [mie, occupati] = await Promise.all([
+    supabase.from(PRENOTAZIONI).select('lezione_id').eq('atleta_id', io),
+    supabase.rpc('centro_occupati', { p_centro: centroId, p_dal: dal, p_al: al }),
+  ])
+  if (mie.error) throw mie.error
+  if (occupati.error) throw occupati.error
+  const prenotate = new Set((mie.data || []).map(r => r.lezione_id))
+  const conteggi = new Map((occupati.data || []).map(r => [r.lezione_id, r.prenotati]))
+  return {
+    disponibile: true,
+    lezioni: (data || []).map(({ workouts: workout = null, ...l }) => ({
+      ...l,
+      prenotati: conteggi.get(l.id) ?? 0,
+      prenotato: prenotate.has(l.id),
+      workout,
+    })),
+  }
+}
+
+/** Chi è prenotato a una lezione (solo per lo staff del centro). */
+export async function leggiPrenotati(lezioneId) {
+  return (await rpc('centro_prenotati', { p_lezione: lezioneId })) || []
+}
+
+/** Gli atleti del centro con lo stato dell'abbonamento, nell'ordine di «Scadenze». */
+export async function leggiAtletiCentro(centroId) {
+  const { data, error } = await supabase.rpc('centro_atleti', { p_centro: centroId })
+  if (error) {
+    if (assente(error)) return { disponibile: false, atleti: [] }
+    throw error
+  }
+  return { disponibile: true, atleti: ordinaScadenze(data || []) }
+}
+
+/** Il nome del centro di un invito e se vale ancora; `null` se l'invito non esiste. */
+export async function infoInvito(codice) {
+  const righe = await rpc('info_invito_centro', { p_codice: normalizzaInvito(codice) })
+  const r = Array.isArray(righe) ? righe[0] : righe
+  return r ? { centro: r.centro, valido: r.valido } : null
+}
+
+// ── Scritture (lanciano sempre l'errore) ────────────────────────────────────
+
+/** Nuova classe (senza `id`) o modifica. Il database rigenera le lezioni. */
+export async function salvaClasse({ id, centro_id, nome, giorni, ora, durata_min, posti, attiva = true }) {
+  const riga = { centro_id, nome, giorni, ora, durata_min, posti, attiva }
+  const q = id
+    ? supabase.from(CLASSI).update(riga).eq('id', id)
+    : supabase.from(CLASSI).insert(riga)
+  const { data, error } = await q.select().single()
+  if (error) throw error
+  return data
+}
+
+/** Una classe non si cancella (le lezioni hanno una storia): si spegne. */
+export async function disattivaClasse(id) {
+  const { error } = await supabase.from(CLASSI).update({ attiva: false }).eq('id', id)
+  if (error) throw error
+}
+
+/** Le quattro assegnazioni della spec §6.2. `workoutId` null = togli. Torna quante lezioni sono cambiate. */
+export const assegna = (lezioniIds, workoutId) =>
+  rpc('centro_assegna', { p_lezioni: lezioniIds, p_workout: workoutId })
+
+/** 'ok' | 'piena' | 'chiusa' | 'non_attivo' */
+export const prenota = (lezioneId) => rpc('prenota', { p_lezione: lezioneId })
+
+/** 'ok' | 'chiusa' */
+export const cancellaPrenotazione = (lezioneId) => rpc('cancella_prenotazione', { p_lezione: lezioneId })
+
+/** «Ha rinnovato»: la nuova scadenza ('yyyy-MM-dd'). Solo il titolare. */
+export const rinnova = (centroId, atletaId, scadenza) =>
+  rpc('centro_rinnova', { p_centro: centroId, p_atleta: atletaId, p_scadenza: scadenza })
+
+/** Toglie qualcuno dal centro. Solo il titolare. */
+export const togliMembro = (centroId, utenteId) =>
+  rpc('centro_togli_membro', { p_centro: centroId, p_utente: utenteId })
+
+/** Aggiunge un coach per email: `false` se l'account non esiste. Solo il titolare. */
+export const aggiungiCoach = (centroId, email) =>
+  rpc('centro_aggiungi_coach', { p_centro: centroId, p_email: String(email || '').trim().toLowerCase() })
+
+/** Il codice del link d'invito per un atleta (monouso). */
+export const creaInvito = (centroId, nome, scadenza) =>
+  rpc('crea_invito_centro', { p_centro: centroId, p_nome: nome, p_scadenza: scadenza })
+
+/** Chi ha fatto login entra nel centro: torna l'id del centro, o `null`. */
+export const riscattaInvito = (codice) =>
+  rpc('riscatta_invito_centro', { p_codice: normalizzaInvito(codice) })
+
+/** Un admin crea un centro e ne nomina il titolare (account esistente). */
+export const creaCentro = (nome, emailTitolare) =>
+  rpc('centro_crea', { p_nome: nome, p_email_titolare: String(emailTitolare || '').trim().toLowerCase() })
