@@ -123,6 +123,44 @@ export async function leggiAtletiCentro(centroId) {
   return { disponibile: true, atleti: ordinaScadenze(data || []) }
 }
 
+/** Un centro (per la sua pagina); `null` se non c'è o non è visibile. */
+export async function leggiCentro(id) {
+  const { data, error } = await supabase.from('centri')
+    .select('id, nome, titolare_id').eq('id', id).maybeSingle()
+  if (error) {
+    if (assente(error)) return { disponibile: false, centro: null }
+    throw error
+  }
+  return { disponibile: true, centro: data ?? null }
+}
+
+/** Tutti i centri (admin: la policy li mostra tutti; agli altri solo i loro). */
+export async function leggiCentriAdmin() {
+  const { data, error } = await supabase.from('centri')
+    .select('id, nome, titolare_id').order('nome')
+  if (error) {
+    if (assente(error)) return { disponibile: false, centri: [] }
+    throw error
+  }
+  return { disponibile: true, centri: data || [] }
+}
+
+/**
+ * I workout fra cui scegliere per una lezione: i miei e quelli del centro,
+ * i più recenti prima. Mai il segnaposto «Allenamento al …».
+ */
+export async function workoutDaScegliere(centroId, testo = '') {
+  const io = await utenteId()
+  let q = supabase.from('workouts')
+    .select('id, title, date, sections, centro_id')
+    .or(`creato_da.eq.${io},centro_id.eq.${centroId}`)
+  const t = String(testo || '').trim().replace(/[%,()]/g, ' ')
+  if (t) q = q.ilike('title', `%${t}%`)
+  const { data, error } = await q.order('date', { ascending: false }).limit(60)
+  if (error) throw error
+  return (data || []).filter(w => !w.sections?.segnapostoCentro)
+}
+
 /** Il nome del centro di un invito e se vale ancora; `null` se l'invito non esiste. */
 export async function infoInvito(codice) {
   const righe = await rpc('info_invito_centro', { p_codice: normalizzaInvito(codice) })
@@ -146,6 +184,15 @@ export async function salvaClasse({ id, centro_id, nome, giorni, ora, durata_min
 /** Una classe non si cancella (le lezioni hanno una storia): si spegne. */
 export async function disattivaClasse(id) {
   const { error } = await supabase.from(CLASSI).update({ attiva: false }).eq('id', id)
+  if (error) throw error
+}
+
+/** Annullare/ripristinare una lezione o spostarne l'ora (stesso giorno). */
+export async function aggiornaLezione(id, { annullata, ora } = {}) {
+  const riga = {}
+  if (annullata !== undefined) riga.annullata = annullata
+  if (ora !== undefined) { riga.ora = ora; riga.spostata = true }
+  const { error } = await supabase.from(LEZIONI).update(riga).eq('id', id)
   if (error) throw error
 }
 

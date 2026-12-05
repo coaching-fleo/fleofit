@@ -112,3 +112,46 @@ describe('centroDb', () => {
     await expect(db.prenota('l1')).rejects.toMatchObject({ code: 'PGRST202' })
   })
 })
+
+describe('centroDb — le letture e le scritture del coach (piano 2)', () => {
+  it('leggiCentro: il centro, o non disponibile', async () => {
+    ctrl.tabelle = { centri: [{ id: 'c1', nome: 'CrossFit Torino', titolare_id: 'u1' }] }
+    await expect(db.leggiCentro('c1')).resolves.toEqual({ disponibile: true, centro: { id: 'c1', nome: 'CrossFit Torino', titolare_id: 'u1' } })
+    ctrl.codice = 'assente'; ctrl.guasti = ['centri']
+    await expect(db.leggiCentro('c1')).resolves.toEqual({ disponibile: false, centro: null })
+  })
+
+  it('leggiCentriAdmin: tutti i centri per nome', async () => {
+    ctrl.tabelle = { centri: [{ id: 'c1', nome: 'A', titolare_id: null }] }
+    await expect(db.leggiCentriAdmin()).resolves.toEqual({ disponibile: true, centri: [{ id: 'c1', nome: 'A', titolare_id: null }] })
+    ctrl.codice = 'assente'; ctrl.guasti = ['centri']
+    await expect(db.leggiCentriAdmin()).resolves.toEqual({ disponibile: false, centri: [] })
+  })
+
+  it('aggiornaLezione: spostare l\'ora la segna come spostata', async () => {
+    ctrl.tabelle = { centro_lezioni: [] }
+    await db.aggiornaLezione('l1', { ora: '19:00' })
+    const [u] = attivo().chiamateA('centro_lezioni', 'update')
+    expect(u.args[0]).toEqual({ ora: '19:00', spostata: true })
+    await db.aggiornaLezione('l1', { annullata: true })
+    expect(attivo().chiamateA('centro_lezioni', 'update')[1].args[0]).toEqual({ annullata: true })
+  })
+
+  it('aggiornaLezione: l\'errore risale', async () => {
+    ctrl.codice = 'vietato'; ctrl.guasti = ['centro_lezioni']
+    await expect(db.aggiornaLezione('l1', { annullata: true })).rejects.toMatchObject({ code: '42501' })
+  })
+
+  it('workoutDaScegliere: i miei e quelli del centro, mai il segnaposto', async () => {
+    ctrl.tabelle = { workouts: [
+      { id: 'w1', title: 'Fran', sections: { category: 'Hyrox' }, centro_id: null },
+      { id: 's', title: 'Allenamento al CrossFit Torino', sections: { category: 'Custom', segnapostoCentro: true }, centro_id: 'c1' },
+    ] }
+    const r = await db.workoutDaScegliere('c1', 'fra')
+    expect(r.map(w => w.id)).toEqual(['w1'])
+    const filtri = attivo().chiamateA('workouts').map(c => c.metodo)
+    expect(filtri).toContain('or')
+    expect(filtri).toContain('ilike')
+    expect(filtri).toContain('limit')
+  })
+})
