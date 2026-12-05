@@ -9,6 +9,7 @@
 > (3) ✅ `centro_coach_2026-12-05.sql` (l'elenco dei coach del centro) applicata e verificata il 05/12/2026;
 > (4) ✅ piano 3 (atleta) fatto il 05/12/2026; ✅ `send-reminders` pubblicata il 05/12/2026 (controllare nei log il `morning` del 06/12);
 > (4-bis) ✅ piano 4 (ingresso col link, scadenze, uscita, atleti e inviti del titolare) fatto il 05/12/2026; ⏳ **pubblicare `send-reminders`** (la push «Abbonamento scaduto» al titolare; tocca anche il sito, serve il sì del committente); ⏳ **provare sul telefono** il link del centro con e senza account;
+> (4-ter) minori rimandati dalla revisione del piano 4: un atleta tolto che riapre il suo vecchio link finisce su `/mio-centro` senza essere dentro; un admin in «Anteprima come atleta» può entrare in un centro (anche `demo@`); senza rete il login dice «codice non valido» al link del centro e `/entra-centro` torna alla Home in silenzio; «Elimina invito» che non trova la riga vibra come riuscito; la push «Abbonamento scaduto» parte il giorno DOPO (la spec diceva il giorno stesso: da confermare);
 > (5) prima di accendere `centro` per tutti / prima della release: un centro di prova per `demo@fleofit.it`, così il revisore App Store lo vede. Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla
