@@ -238,3 +238,14 @@ Quando è finito (questa parte):
 - una persona senza account usa lo stesso link e lo crea;
 - dopo 3 giorni dalla scadenza l'atleta non vede i workout futuri né prenota, finché il
   titolare non aggiorna la data.
+
+Il segnaposto (decisione del committente, 05/12/2026, strada «B», dopo la revisione del piano 1):
+- Le app già sugli Store vanno in errore se il coach personal apre un atleta che ha una
+  riga di lezione senza workout leggibile. Il primo centro con atleti in comune arriva
+  subito, quindi niente regola temporanea: ogni centro ha un **segnaposto**, un workout
+  vuoto «Allenamento al <centro>» che tutti leggono. La riga della lezione punta a lui;
+  il workout vero sta in una colonna a parte (`workout_lezione`) che leggono solo
+  l'atleta e lo staff del centro.
+- Il coach personal vede «Allenamento al CrossFit X», fatto e RPE, anche con le app
+  vecchie. L'atleta con l'app vecchia vede il segnaposto invece del WOD (accettato).
+- Nell'app nuova scheda, timer, PDF, TV e Storico della lezione leggono il workout vero.

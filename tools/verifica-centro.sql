@@ -98,6 +98,7 @@ declare
   l1 uuid; l2 uuid; l3 uuid; l4 uuid; l5 uuid; lieri uuid;
   w1 uuid; w2 uuid; w3 uuid; wp uuid; wt uuid; copia uuid;
   codice text; esito text; n int;
+  seg uuid;                               -- il segnaposto del centro
   codici_prima int; coach_atleti_prima int;
 begin
   begin
@@ -129,6 +130,11 @@ begin
     ce  := public.centro_crea('Verifica centro', pg_temp.mail(t));
     ce2 := public.centro_crea('Verifica altro centro', pg_temp.mail(t2));
     if ce is null or ce2 is null then raise exception 'FALLITO: 0. centro_crea non ha creato il centro'; end if;
+    perform pg_temp.torna();
+    select c.segnaposto_id into seg from public.centri c where c.id = ce;
+    if seg is null or (select title from public.workouts where id = seg) <> 'Allenamento al Verifica centro' then
+      raise exception 'FALLITO: 0. il centro non ha il suo segnaposto «Allenamento al …»';
+    end if;
 
     perform pg_temp.come(t, pg_temp.mail(t));
     perform pg_temp.deve_fallire(format('select public.centro_crea(%L, %L)', 'Abusivo', pg_temp.mail(t)),
@@ -236,8 +242,10 @@ begin
 
     -- ── 5. la prenotazione porta il workout all'atleta ───────────────────
     perform pg_temp.come(a1, pg_temp.mail(a1));
-    if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L and workout_id = %L',
-                            a1, l1, w1)) <> 1 then
+    -- La riga punta al SEGNAPOSTO (quello che le app vecchie e il coach personal
+    -- leggono); il workout vero sta in workout_lezione.
+    if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L and lezione_id = %L and workout_id = %L and workout_lezione = %L',
+                            a1, l1, seg, w1)) <> 1 then
       raise exception 'FALLITO: 5. dopo la prenotazione A1 non ha la riga del workout';
     end if;
     -- completed_date è il giorno programmato (come le assegnazioni del coach):
@@ -257,10 +265,10 @@ begin
     perform pg_temp.come(c, pg_temp.mail(c));
     perform public.centro_assegna(array[l1, l2], w2);
     perform pg_temp.torna();
-    if (select workout_id from public.athlete_workouts where athlete_id = a1 and lezione_id = l1) <> w1 then
+    if (select workout_lezione from public.athlete_workouts where athlete_id = a1 and lezione_id = l1) <> w1 then
       raise exception 'FALLITO: 6. la lezione già fatta da A1 ha cambiato workout';
     end if;
-    if (select workout_id from public.athlete_workouts where athlete_id = a2 and lezione_id = l2) <> w2 then
+    if (select workout_lezione from public.athlete_workouts where athlete_id = a2 and lezione_id = l2) <> w2 then
       raise exception 'FALLITO: 6. la prenotazione non fatta di A2 non è passata al workout nuovo';
     end if;
     -- Togliere il workout dalla lezione toglie la riga non fatta, non quella fatta.
@@ -273,7 +281,7 @@ begin
     perform pg_temp.come(c, pg_temp.mail(c));
     perform public.centro_assegna(array[l2], w2);
     perform pg_temp.torna();
-    if not exists (select 1 from public.athlete_workouts where athlete_id = a2 and lezione_id = l2 and workout_id = w2) then
+    if not exists (select 1 from public.athlete_workouts where athlete_id = a2 and lezione_id = l2 and workout_lezione = w2) then
       raise exception 'FALLITO: 6. rimesso il workout, A2 prenotato non ha di nuovo la riga';
     end if;
 
@@ -288,6 +296,10 @@ begin
     -- ── 8. …ma non il contenuto, a meno che non sia coach del centro ─────
     if pg_temp.conta(format('select 1 from public.workouts where id = %L', w1)) <> 0 then
       raise exception 'FALLITO: 8. il coach personal legge il workout del centro';
+    end if;
+    -- …ma la riga ha un workout leggibile: le app vecchie non trovano un buco.
+    if pg_temp.conta(format('select 1 from public.athlete_workouts aw join public.workouts w on w.id = aw.workout_id where aw.athlete_id = %L and aw.lezione_id = %L', p, l3)) <> 1 then
+      raise exception 'FALLITO: 8. il coach personal non legge il segnaposto della lezione (le app vecchie andrebbero in errore)';
     end if;
     perform pg_temp.torna();
     insert into public.centro_membri (centro_id, utente_id, ruolo) values (ce, k, 'coach');
@@ -447,6 +459,10 @@ begin
     end if;
     perform pg_temp.deve_fallire(format('update public.athlete_workouts set lezione_id = null where athlete_id = %L and lezione_id = %L', p, l3),
       '17. l''atleta stacca la sua riga dalla lezione (il coach personal leggerebbe il workout)');
+    perform pg_temp.deve_fallire(format('update public.athlete_workouts set workout_lezione = %L where athlete_id = %L and lezione_id = %L', w2, p, l3),
+      '17. l''atleta cambia il workout della sua lezione');
+    perform pg_temp.deve_fallire(format('insert into public.athlete_workouts (athlete_id, workout_id, workout_lezione, status) values (%L, %L, %L, ''pending'')', p, seg, w3),
+      '17. l''atleta si copia il workout di una lezione dietro un segnaposto');
     perform pg_temp.deve_fallire(format('insert into public.athlete_workouts (athlete_id, workout_id, status) values (%L, %L, ''pending'')', p, w3),
       '17. l''atleta si copia il workout di una lezione come allenamento suo');
     perform pg_temp.come(k, pg_temp.mail(k));
@@ -494,6 +510,14 @@ begin
     perform pg_temp.come(k, pg_temp.mail(k));
     perform pg_temp.deve_fallire(format('insert into public.workouts (title, sections, centro_id) values (''Intruso'', ''{}'', %L)', ce),
       '19. un coach esterno attacca un workout a un centro');
+
+    -- Il segnaposto non lo cambia né lo cancella nessun coach del centro
+    -- (cancellarlo porterebbe via le righe di tutti).
+    perform pg_temp.come(t, pg_temp.mail(t));
+    if pg_temp.righe(format('update public.workouts set title = ''X'' where id = %L', seg)) <> 0
+       or pg_temp.righe(format('delete from public.workouts where id = %L', seg)) <> 0 then
+      raise exception 'FALLITO: 19. il titolare cambia o cancella il segnaposto';
+    end if;
 
     -- ── 20. il titolare non trasforma in coach l'atleta di un personal ───
     perform pg_temp.come(t, pg_temp.mail(t));

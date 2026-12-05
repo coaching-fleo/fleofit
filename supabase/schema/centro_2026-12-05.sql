@@ -23,7 +23,11 @@
 --                           `invitation_codes … used_by = io` con maybeSingle(),
 --                           che si romperebbe con due codici usati dallo stesso
 --                           utente (chi entra in un secondo centro).
---  · athlete_workouts.lezione_id, workouts.centro_id — colonne nuove, nullable:
+--  · centri.segnaposto_id — il workout vuoto «Allenamento al <centro>»: la riga
+--                           di una lezione punta a lui, e il workout vero sta in
+--                           athlete_workouts.workout_lezione (decisione «B»: il
+--                           coach personal e le app vecchie leggono il segnaposto).
+--  · athlete_workouts.lezione_id e .workout_lezione, workouts.centro_id — colonne nuove, nullable:
 --                           `main` e le app vecchie non le conoscono e non le mandano.
 --  · funzioni_app 'centro' — parte SPENTA.
 --  · cron 'centro-lezioni' — 00:20 UTC: genera le lezioni e toglie le
@@ -47,7 +51,8 @@
 --   -- e la vedo_workout di workout_tutti_hotmail_2026-10-26.sql
 --   drop trigger athlete_workouts_lezione_valida on public.athlete_workouts;
 --   drop trigger workouts_centro_valido on public.workouts;
---   alter table public.athlete_workouts drop column lezione_id;
+--   alter table public.athlete_workouts drop column lezione_id, drop column workout_lezione;
+--   alter table public.centri drop column segnaposto_id;  -- poi i workout segnaposto
 --   alter table public.workouts drop column centro_id;
 --   drop table public.centro_inviti, public.centro_prenotazioni,
 --     public.centro_lezioni, public.centro_classi, public.centro_membri, public.centri;
@@ -166,6 +171,23 @@ alter table public.workouts
   add column centro_id uuid references public.centri (id) on delete set null;
 create index workouts_centro on public.workouts (centro_id) where centro_id is not null;
 
+-- Il SEGNAPOSTO del centro (decisione del committente del 05/12/2026, «B»):
+-- un workout vuoto «Allenamento al <centro>», leggibile da tutti. La riga di
+-- una lezione punta a LUI in `workout_id`, e il workout vero sta in
+-- `workout_lezione`. Così il coach personal e le app già sugli Store trovano
+-- sempre un workout da mostrare (le versioni vecchie vanno in errore su una
+-- riga senza workout leggibile), e il contenuto del centro non esce.
+-- `restrict`: cancellarlo porterebbe via le righe di tutti gli atleti.
+alter table public.centri
+  add column segnaposto_id uuid references public.workouts (id) on delete restrict;
+
+-- Il workout vero della lezione, per l'atleta e lo staff del centro. Segue la
+-- lezione finché la riga non è fatta; da fatta resta quello che ha fatto.
+alter table public.athlete_workouts
+  add column workout_lezione uuid references public.workouts (id) on delete set null;
+create index athlete_workouts_workout_lezione on public.athlete_workouts (workout_lezione)
+  where workout_lezione is not null;
+
 insert into public.funzioni_app (nome, stato) values ('centro', 'spenta')
   on conflict (nome) do nothing;
 
@@ -230,8 +252,9 @@ $$;
 
 -- Ridefinita: i rami di oggi (admin; federico_leo legge tutto; l'atleta della
 -- riga; il coach dell'atleta) MA il ramo del coach personal vale solo per le
--- righe che non sono di una lezione al centro. In più: lo staff del centro
--- (lezioni e workout del centro) e l'atleta attivo, sulle lezioni non passate.
+-- righe che non sono di una lezione al centro (per quelle legge il segnaposto).
+-- In più: i segnaposto; il workout vero delle mie lezioni; lo staff del centro
+-- (lezioni e workout del centro); l'atleta attivo, sulle lezioni non passate.
 create or replace function public.vedo_workout(w uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select public.e_admin()
@@ -240,6 +263,11 @@ language sql stable security definer set search_path = '' as $$
                  where aw.workout_id = w
                    and (aw.athlete_id = auth.uid()
                         or (aw.lezione_id is null and public.mio_atleta(aw.athlete_id))))
+      -- il segnaposto di un centro: vuoto, lo legge chiunque
+      or exists (select 1 from public.centri c where c.segnaposto_id = w)
+      -- il workout vero di una lezione che ho (anche dopo l'uscita: è la mia storia)
+      or exists (select 1 from public.athlete_workouts aw
+                 where aw.workout_lezione = w and aw.athlete_id = auth.uid())
       or exists (select 1 from public.workouts x
                  where x.id = w and x.centro_id is not null and public.staff_centro(x.centro_id))
       or exists (select 1 from public.centro_lezioni l
@@ -258,7 +286,7 @@ $$;
 create or replace function public.centro_crea(p_nome text, p_email_titolare text) returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare
-  u uuid; c uuid; e text := lower(btrim(coalesce(p_email_titolare, '')));
+  u uuid; c uuid; s uuid; e text := lower(btrim(coalesce(p_email_titolare, '')));
 begin
   if not public.e_admin() or public.email_corrente() = 'demo@fleofit.it' then
     raise exception 'non autorizzato' using errcode = '42501';
@@ -268,6 +296,14 @@ begin
     raise exception 'account non trovato' using errcode = 'P0002';
   end if;
   insert into public.centri (nome, titolare_id) values (btrim(p_nome), u) returning id into c;
+  -- Il segnaposto: senza autore e senza centro, così lo cambia solo un admin.
+  insert into public.workouts (title, sections, coach_notes, creato_da)
+  values ('Allenamento al ' || btrim(p_nome),
+          '{"category": "Custom", "isAutonomous": true, "segnapostoCentro": true}'::jsonb,
+          'Il workout di questa lezione si vede con l''app aggiornata.',
+          null)
+  returning id into s;
+  update public.centri set segnaposto_id = s where id = c;
   insert into public.centro_membri (centro_id, utente_id, ruolo) values (c, u, 'titolare');
   insert into public.staff (email, ruolo) values (e, 'coach') on conflict (email) do nothing;
   return c;
@@ -602,13 +638,16 @@ language plpgsql security definer set search_path = '' as $$
 declare
   w uuid;
   giorno date;
+  seg uuid;
 begin
   if tg_op = 'INSERT' then
-    select workout_id, data into w, giorno from public.centro_lezioni where id = new.lezione_id;
+    select l.workout_id, l.data, c.segnaposto_id into w, giorno, seg
+      from public.centro_lezioni l join public.centri c on c.id = l.centro_id
+     where l.id = new.lezione_id;
     if w is not null and not exists (select 1 from public.athlete_workouts
                                      where lezione_id = new.lezione_id and athlete_id = new.atleta_id) then
-      insert into public.athlete_workouts (athlete_id, workout_id, lezione_id, status, completed_date)
-      values (new.atleta_id, w, new.lezione_id, 'pending', giorno);
+      insert into public.athlete_workouts (athlete_id, workout_id, workout_lezione, lezione_id, status, completed_date)
+      values (new.atleta_id, seg, w, new.lezione_id, 'pending', giorno);
     end if;
     return new;
   end if;
@@ -635,11 +674,12 @@ begin
      where lezione_id = new.id and status is distinct from 'completed';
     return new;
   end if;
-  update public.athlete_workouts set workout_id = new.workout_id
+  update public.athlete_workouts set workout_lezione = new.workout_id
    where lezione_id = new.id and status is distinct from 'completed';
-  insert into public.athlete_workouts (athlete_id, workout_id, lezione_id, status, completed_date)
-  select p.atleta_id, new.workout_id, new.id, 'pending', new.data
+  insert into public.athlete_workouts (athlete_id, workout_id, workout_lezione, lezione_id, status, completed_date)
+  select p.atleta_id, c.segnaposto_id, new.workout_id, new.id, 'pending', new.data
     from public.centro_prenotazioni p
+    join public.centri c on c.id = new.centro_id
    where p.lezione_id = new.id
      and not exists (select 1 from public.athlete_workouts aw
                      where aw.lezione_id = new.id and aw.athlete_id = p.atleta_id);
@@ -680,6 +720,10 @@ begin
   end if;
   if tg_op = 'UPDATE' and new.lezione_id is distinct from old.lezione_id then
     raise exception 'la lezione di una riga non si cambia' using errcode = '42501';
+  end if;
+  if (tg_op = 'INSERT' and new.workout_lezione is not null)
+     or (tg_op = 'UPDATE' and new.workout_lezione is distinct from old.workout_lezione) then
+    raise exception 'il workout di una lezione lo decide il centro' using errcode = '42501';
   end if;
   if tg_op in ('UPDATE', 'DELETE') and old.lezione_id is not null
      and old.athlete_id is distinct from auth.uid()

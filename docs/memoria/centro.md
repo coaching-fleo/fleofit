@@ -95,12 +95,19 @@ numeri), `prenota` / `cancella_prenotazione`, `centro_assegna` (le quattro asseg
   La copia locale lo riproduce.
 - **Un titolare può cancellare l'account** (`centri.titolare_id` è `on delete set null`):
   con `restrict` il cron di mezzanotte che cancella gli account si sarebbe fermato.
-- 🔴 **Le app già sugli Store e le righe delle lezioni**: il coach personal di un atleta
-  che va anche al centro riceve la riga della lezione **senza** il workout (`workouts`
-  null, per scelta). `AthleteDetail` delle versioni vecchie legge `w.workouts.title` senza
-  controllo e andrebbe in errore. Finché quelle versioni sono in giro, **nessun atleta in
-  comune fra un centro e un coach personal** (decisione da prendere col committente prima
-  del piano 3).
+- 🔴 **Il segnaposto** (decisione del committente del 05/12/2026, «B»: il primo centro
+  con atleti in comune arriva subito). Ogni centro ha un workout vuoto «Allenamento al
+  <centro>» (`centri.segnaposto_id`, Custom, `segnapostoCentro: true`, senza autore:
+  lo cambia solo un admin). La riga di una lezione punta a **lui** in `workout_id`; il
+  workout vero sta in **`athlete_workouts.workout_lezione`** (segue la lezione finché la
+  riga non è fatta). Perché: le versioni sugli Store leggono `w.workouts.title` senza
+  controllo e andavano in errore su una riga senza workout leggibile (il coach personal
+  non legge quello del centro). Così il coach personal vede «Allenamento al CrossFit X»,
+  fatto e RPE, e il contenuto non esce, anche con le app vecchie.
+  ⚠️ **Per i piani 2 e 3**: per una riga con `lezione_id`, scheda, timer, PDF, TV, Storico
+  e recap dell'atleta prendono il workout da `workout_lezione`, **mai** da `workout_id`.
+  Un atleta con l'app vecchia vede il segnaposto (con la nota «si vede con l'app
+  aggiornata»): accettato, il centro è una funzione nuova.
 - **Le lezioni non si cancellano** se hanno una storia (`lezione_id` è `on delete
   restrict`): si annullano. Le classi si spengono (`attiva = false`).
 - 🔴 **`centro_inviti` è separata da `invitation_codes` apposta**: `App.jsx` legge
