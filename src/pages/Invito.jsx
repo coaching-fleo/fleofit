@@ -28,6 +28,9 @@ export default function Invito() {
   const { codice: grezzo } = useParams()
   const codice = normalizzaCodice(grezzo || '')
   const [copiato, setCopiato] = useState(false)
+  // Il link del centro è questo stesso (piano 4 del Centro): se il codice è di
+  // un centro, il titolo dice quale. Errore o niente = il testo di sempre.
+  const [centro, setCentro] = useState(null)
 
   const dove = useMemo(() => (
     typeof navigator === 'undefined' ? 'desktop' : dispositivo(navigator.userAgent, navigator.maxTouchPoints || 0)
@@ -41,6 +44,16 @@ export default function Invito() {
     if (nativa || dove !== 'android' || !codiceCompleto(codice)) return
     window.location.href = intentAndroid(codice, urlPlayStore(codice) || sito)
   }, [nativa, dove, codice, sito])
+
+  useEffect(() => {
+    if (!codiceCompleto(codice)) return undefined
+    let vivo = true
+    import('../lib/centroDb')
+      .then(m => m.infoInvito(codice))
+      .then(info => { if (vivo && info?.centro) setCentro(info.centro) })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [codice])
 
   // Nell'app o dal PC, e con un codice monco: la pagina di sempre.
   if (nativa || dove === 'desktop' || !codiceCompleto(codice)) {
@@ -65,7 +78,7 @@ export default function Invito() {
         <Marchio />
 
         <div className="rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] p-6 flex flex-col items-center gap-3 text-center">
-          <p className="text-[19px] font-black tracking-tight text-white">Il tuo coach ti ha invitato</p>
+          <p className="text-[19px] font-black tracking-tight text-white">{centro ? `${centro} ti ha invitato` : 'Il tuo coach ti ha invitato'}</p>
           <p className="text-[13px] font-bold uppercase tracking-[.16em] text-gray-500">Il tuo codice</p>
           <p className="text-[30px] font-black tracking-[.18em] text-brand select-text">{codice.slice(0, 4)}-{codice.slice(4)}</p>
           {store && (

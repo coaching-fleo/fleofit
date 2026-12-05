@@ -457,11 +457,24 @@ function ProtectedRoute() {
             // Dall'11/11/2026 il riscatto passa da una funzione del database
             // (src/lib/codiceInvitoDb.js), con il ripiego sull'UPDATE di prima.
             isAuthorized = await riscattaCodiceInvito(supabase, inviteCode, session.user)
+            // Il link del centro (piano 4) è lo stesso `/invito/<codice>`: se
+            // non è un codice dei coach, il centro lo fa entrare da atleta,
+            // SENZA coach personal. Import pigro: serve solo qui.
+            if (!isAuthorized) {
+              const { entraConCodice } = await import('./lib/invitoCentro')
+              isAuthorized = !!(await entraConCodice(inviteCode))
+            }
           }
 
           if (!isAuthorized) {
             const { data: usedCode } = await supabase.from('invitation_codes').select('id').eq('used_by', session.user.id).maybeSingle()
             if (usedCode) isAuthorized = true;
+          }
+
+          // Già atleta di un centro: ha chiuso l'app prima di finire il profilo.
+          if (!isAuthorized) {
+            const { sonoAtletaDiUnCentro } = await import('./lib/invitoCentro')
+            isAuthorized = await sonoAtletaDiUnCentro(supabase, session.user.id)
           }
 
           if (superato()) return
@@ -496,6 +509,19 @@ function ProtectedRoute() {
             return;
           }
         } else {
+          // Un codice in attesa con il profilo già fatto: è chi ha un account
+          // ed è entrato dalla card «<centro> ti ha invitato» del login (ha già
+          // detto sì). Prima di buttarlo, il centro lo fa entrare (piano 4).
+          // Un codice dei coach qui torna null e basta.
+          const inAttesa = localStorage.getItem('pushfit_invite_code')
+          if (inAttesa) {
+            const { entraConCodice } = await import('./lib/invitoCentro')
+            if (await entraConCodice(inAttesa)) {
+              const { azzeraCentroAtleta } = await import('./useCentroAtleta')
+              azzeraCentroAtleta()
+            }
+            if (superato()) return
+          }
           localStorage.removeItem('pushfit_invite_code')
         }
       }

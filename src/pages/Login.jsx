@@ -57,6 +57,7 @@ export default function Login() {
 
   const [codice, setCodice] = useState('')
   const [invito, setInvito] = useState(null)      // il codice VERIFICATO, non quello scritto
+  const [centroInvito, setCentroInvito] = useState(null)  // il nome del centro, se l'invito è di un centro
   const [avviso, setAvviso] = useState(null)
   const [verificando, setVerificando] = useState(false)
   const [aiutoAperto, setAiutoAperto] = useState(false)
@@ -114,7 +115,28 @@ export default function Login() {
     // L'esito si SENTE: la verifica parte da sola all'ottavo carattere, quindi
     // non c'è un bottone premuto che dica «ora sta rispondendo».
     if (esito === 'offline') { vibraErrore(); return setAvviso(AVVISO_CODICE_OFFLINE) }
-    if (esito === 'rifiutato') { vibraErrore(); return setAvviso(AVVISO_CODICE_RIFIUTATO) }
+    let centro = null
+    if (esito === 'rifiutato') {
+      // Il link del centro è lo stesso `/invito/<codice>` dei coach (piano 4
+      // del Centro): non trovato fra i codici dei coach, si chiede al centro.
+      // Import pigro: il login è nel primo caricamento dell'app.
+      let info = null
+      try {
+        info = await import('../lib/centroDb').then(m => m.infoInvito(daVerificare))
+      } catch (e) {
+        console.warn('Invito del centro non verificato:', e)
+      }
+      if (info && !info.valido) {
+        vibraErrore()
+        return setAvviso({
+          titolo: 'Questo invito è già stato usato.',
+          corpo: `Ogni link vale per una persona sola. Chiedi a ${info.centro} un link nuovo.`,
+        })
+      }
+      if (!info) { vibraErrore(); return setAvviso(AVVISO_CODICE_RIFIUTATO) }
+      centro = info.centro
+    }
+    setCentroInvito(centro)
 
     // Da qui in poi il codice vive in localStorage: è `ProtectedRoute` a
     // riscattarlo (UPDATE con `used_by`), perché quella scrittura richiede una
@@ -562,7 +584,7 @@ export default function Login() {
 
       {invito ? (
         <>
-          <CardInvitoValido codice={invito} />
+          <CardInvitoValido codice={invito} centro={centroInvito} />
           {emailNota
             ? (
               <>

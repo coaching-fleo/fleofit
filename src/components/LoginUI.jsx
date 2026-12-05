@@ -288,7 +288,7 @@ export function RigaAiuto({ onClick }) {
  * proprio coach, ed è **questo** codice — che resta a schermo finché il
  * profilo non esiste, così se ci si ferma a metà non è perso.
  */
-export function CardInvitoValido({ codice }) {
+export function CardInvitoValido({ codice, centro = null }) {
   return (
     <div className="rounded-[26px] bg-gradient-to-b from-[#182016] via-[#1b1b1d] to-[#161618] border border-green-500/25 shadow-[0_24px_48px_-20px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.07)] px-5 py-6 flex flex-col items-center text-center hero-transition">
       <div className="w-[52px] h-[52px] rounded-full bg-green-500/15 border border-green-500/35 text-green-500 flex items-center justify-center mb-3.5">
@@ -296,7 +296,9 @@ export function CardInvitoValido({ codice }) {
       </div>
       <p className="text-[11px] font-bold uppercase tracking-[.12em] text-green-500 mb-1.5">Invito valido</p>
       <p className="text-[21px] font-black tracking-[-.02em] leading-[1.25] text-white mb-4.5">
-        Il tuo coach ti ha<br />invitato su {NOME_APP}
+        {centro
+          ? <>{centro} ti ha<br />invitato su {NOME_APP}</>
+          : <>Il tuo coach ti ha<br />invitato su {NOME_APP}</>}
       </p>
       <div className="w-full rounded-[18px] bg-black/40 border border-white/[.07] p-3.5 flex items-center gap-3 text-left">
         <div className="w-10 h-10 rounded-full bg-surface2 border border-[#3a3a3a] text-gray-400 flex items-center justify-center shrink-0">
