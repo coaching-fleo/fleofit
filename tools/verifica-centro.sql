@@ -204,6 +204,9 @@ begin
     if pg_temp.conta(format('select 1 from public.workouts where id = %L', w1)) <> 0 then
       raise exception 'FALLITO: 2. un atleta di un altro centro vede il workout di una lezione';
     end if;
+    if pg_temp.conta(format('select 1 from public.centro_occupati(%L, %L, %L)', ce, oggi, oggi + 28)) <> 0 then
+      raise exception 'FALLITO: 2. un atleta di un altro centro legge i posti occupati';
+    end if;
 
     -- ── 3. l'atleta vede il workout PRIMA di prenotarsi ──────────────────
     perform pg_temp.come(a1, pg_temp.mail(a1));
@@ -217,6 +220,13 @@ begin
     perform pg_temp.come(a2, pg_temp.mail(a2));
     esito := public.prenota(l1);
     if esito <> 'piena' then raise exception 'FALLITO: 4. A2 sull''ultimo posto: «%» invece di «piena»', esito; end if;
+    -- A2 non vede la prenotazione di A1, ma sa che il posto è preso.
+    if pg_temp.conta(format('select 1 from public.centro_prenotazioni where lezione_id = %L', l1)) <> 0 then
+      raise exception 'FALLITO: 4. A2 vede la prenotazione di un altro atleta';
+    end if;
+    if (select prenotati from public.centro_occupati(ce, oggi, oggi + 28) where lezione_id = l1) is distinct from 1 then
+      raise exception 'FALLITO: 4. centro_occupati non dice 1 prenotato sull''ultimo posto';
+    end if;
     esito := public.prenota(lieri);
     if esito <> 'chiusa' then raise exception 'FALLITO: 4. prenotata una lezione passata: «%»', esito; end if;
 

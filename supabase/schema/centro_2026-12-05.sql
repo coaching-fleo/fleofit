@@ -55,7 +55,7 @@
 --     public.atleta_attivo(uuid, uuid), public.vedo_riga_centro(uuid, uuid),
 --     public.centro_crea(text, text), public.centro_aggiungi_coach(uuid, text),
 --     public.centro_togli_membro(uuid, uuid), public.centro_rinnova(uuid, uuid, date),
---     public.centro_atleti(uuid), public.centro_prenotati(uuid),
+--     public.centro_atleti(uuid), public.centro_prenotati(uuid), public.centro_occupati(uuid, date, date),
 --     public.prenota(uuid), public.cancella_prenotazione(uuid),
 --     public.centro_assegna(uuid[], uuid), public.crea_invito_centro(uuid, text, date),
 --     public.info_invito_centro(text), public.riscatta_invito_centro(text),
@@ -349,6 +349,20 @@ language sql stable security definer set search_path = '' as $$
     left join public.athletes a on a.id = p.atleta_id
    where p.lezione_id = p_lezione and public.staff_centro(l.centro_id)
    order by p.creato_il
+$$;
+
+-- Quanti sono prenotati a ogni lezione, per i membri del centro: l'atleta
+-- vede solo le SUE prenotazioni (RLS), ma deve sapere quanti posti restano.
+-- Solo i numeri, nessun nome.
+create or replace function public.centro_occupati(p_centro uuid, p_dal date, p_al date)
+returns table(lezione_id uuid, prenotati int)
+language sql stable security definer set search_path = '' as $$
+  select l.id, count(p.atleta_id)::int
+    from public.centro_lezioni l
+    left join public.centro_prenotazioni p on p.lezione_id = l.id
+   where l.centro_id = p_centro and l.data between p_dal and p_al
+     and public.membro_centro(p_centro)
+   group by l.id
 $$;
 
 -- Prenotare: 'ok' | 'piena' | 'chiusa' | 'non_attivo'. Il `for update` sulla
@@ -707,7 +721,7 @@ revoke execute on function
   public.atleta_attivo(uuid, uuid), public.vedo_riga_centro(uuid, uuid),
   public.centro_crea(text, text), public.centro_aggiungi_coach(uuid, text),
   public.centro_togli_membro(uuid, uuid), public.centro_rinnova(uuid, uuid, date),
-  public.centro_atleti(uuid), public.centro_prenotati(uuid),
+  public.centro_atleti(uuid), public.centro_prenotati(uuid), public.centro_occupati(uuid, date, date),
   public.prenota(uuid), public.cancella_prenotazione(uuid),
   public.centro_assegna(uuid[], uuid), public.crea_invito_centro(uuid, text, date),
   public.info_invito_centro(text), public.riscatta_invito_centro(text),
@@ -718,7 +732,7 @@ grant execute on function
   public.atleta_attivo(uuid, uuid), public.vedo_riga_centro(uuid, uuid),
   public.centro_crea(text, text), public.centro_aggiungi_coach(uuid, text),
   public.centro_togli_membro(uuid, uuid), public.centro_rinnova(uuid, uuid, date),
-  public.centro_atleti(uuid), public.centro_prenotati(uuid),
+  public.centro_atleti(uuid), public.centro_prenotati(uuid), public.centro_occupati(uuid, date, date),
   public.prenota(uuid), public.cancella_prenotazione(uuid),
   public.centro_assegna(uuid[], uuid), public.crea_invito_centro(uuid, text, date),
   public.info_invito_centro(text), public.riscatta_invito_centro(text)
