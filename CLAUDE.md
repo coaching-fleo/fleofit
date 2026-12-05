@@ -124,8 +124,8 @@
    dal committente il 05/12/2026**, con `centro_correzione_2026-12-05.sql`; `tools/verifica-centro.sql` passata): il **Centro** — sei tabelle `centri`/`centro_*`, colonne `athlete_workouts.lezione_id` e
    `workouts.centro_id`, cron `centro-lezioni`; ⚠️ **non solo additiva** (ridefinisce `vedo_workout` e le
    policy di modifica di `workouts`) (`supabase/schema/centro_2026-12-05.sql`, `docs/memoria/centro.md`).
-   ⏳ **Diciottesima eccezione** (05/12/2026, sì esplicito in sessione, «Sì, applico centro_coach»; **da applicare a
-   mano dal committente**): la funzione `centro_coach` (i coach del centro col nome, l'email solo al titolare),
+   ✅ **Diciottesima eccezione** (05/12/2026, sì esplicito in sessione, «Sì, applico centro_coach»; ✅ **applicata a
+   mano dal committente il 05/12/2026**, `tools/verifica-centro.sql` passata): la funzione `centro_coach` (i coach del centro col nome, l'email solo al titolare),
    additiva, nessuna tabella (`supabase/schema/centro_coach_2026-12-05.sql`, `docs/memoria/centro.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo

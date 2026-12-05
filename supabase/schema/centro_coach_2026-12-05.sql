@@ -1,5 +1,5 @@
 -- ═══════════════════════════════════════════════════════════════════════════
--- ✅ SÌ ESPLICITO del committente il 05/12/2026 («Sì, applico centro_coach»,
+-- ✅ APPLICATA il 05/12/2026 (verifica passata). SÌ ESPLICITO del committente il 05/12/2026 («Sì, applico centro_coach»,
 -- diciottesima eccezione, CLAUDE.md §0, 0-bis). Si applica a mano dal SQL
 -- editor, controllando prima che l'URL sia quello di produzione
 -- (riyqtcssllupakjtoehj). Va applicata DOPO centro_2026-12-05.sql.
