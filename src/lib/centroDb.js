@@ -78,7 +78,7 @@ export async function leggiClassi(centroId) {
  */
 export async function leggiLezioni(centroId, dal, al) {
   const { data, error } = await supabase.from(LEZIONI)
-    .select('id, classe_id, data, ora, durata_min, posti, annullata, spostata, workouts(id, title)')
+    .select('id, classe_id, data, ora, durata_min, posti, annullata, spostata, workouts(id, title, categoria:sections->>category)')
     .eq('centro_id', centroId)
     .gte('data', dal)
     .lte('data', al)

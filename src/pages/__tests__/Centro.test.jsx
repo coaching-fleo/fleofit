@@ -6,14 +6,14 @@ import { montaPagina } from '../../test/montaPagina'
 
 // La pagina del centro per titolare e coach (piano 2 del Centro).
 
-const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [] }))
+const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [] }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => stato.miei }))
 vi.mock('../../lib/centroDb', async (orig) => ({
   ...(await orig()),
   leggiCentro: vi.fn(async (id) => ({ disponibile: true, centro: stato.centro?.id === id ? stato.centro : null })),
   leggiClassi: vi.fn(async () => ({ disponibile: true, classi: stato.classi })),
   salvaClasse: vi.fn(async (r) => r),
-  leggiLezioni: vi.fn(async () => ({ disponibile: true, lezioni: [] })),
+  leggiLezioni: vi.fn(async (c, dal, al) => { stato.lette.push([dal, al]); return { disponibile: true, lezioni: [] } }),
 }))
 
 const Centro = (await import('../Centro')).default
@@ -108,5 +108,16 @@ describe('Centro — Classi', () => {
     stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'titolare' }]
     monta('/centro/c1')
     expect(await screen.findByRole('button', { name: 'Coach' })).toBeInTheDocument()
+  })
+})
+
+describe('Centro — Settimana', () => {
+  it('di partenza la settimana del giorno chiesto nel link', async () => {
+    stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'coach' }]
+    stato.centro = { id: 'c1', nome: 'CrossFit Torino', titolare_id: 'altro' }
+    stato.lette = []
+    monta('/centro/c1?giorno=2026-12-10')
+    await vi.waitFor(() => expect(stato.lette[0]).toEqual(['2026-12-07', '2026-12-13']))
+    expect(await screen.findByRole('button', { name: 'Seleziona' })).toBeInTheDocument()
   })
 })

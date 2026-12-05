@@ -21,6 +21,7 @@ import { mostraErrore } from '../lib/alert'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import ClassiUI from '../components/centro/ClassiUI'
 import FoglioClasse from '../components/centro/FoglioClasse'
+import SettimanaCentro from '../components/centro/SettimanaCentro'
 
 export default function Centro() {
   const { id } = useParams()
@@ -127,6 +128,12 @@ function ContenutoCentro({ centro, ruolo }) {
           </button>
         ))}
       </div>
+
+      {scheda === 'settimana' && (
+        <SettimanaCentro centro={centro} classi={classi} laterale={laterale}
+          giorno={/^\d{4}-\d{2}-\d{2}$/.test(params.get('giorno') || '') ? params.get('giorno') : null}
+          onGiorno={(g) => setParams(p => { const n = new URLSearchParams(p); n.set('giorno', g); return n }, { replace: true })} />
+      )}
 
       {scheda === 'classi' && (
         <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva} />
