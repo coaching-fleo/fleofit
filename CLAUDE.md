@@ -670,6 +670,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_apple_giornate_<uid>` (l'ultimo giorno di recupero dell'Apple Watch mandato al server, fuso del telefono, `src/lib/appleWatch.js`),
   `pushfit_garmin_recupero_<uid>` (giorno e login dell'ultimo recupero delle attività Garmin, `docs/memoria/garmin.md`),
   `pushfit_coach_<uid>` (il nome del coach dell'ultima risposta di `mio-coach`: «… ti segue da oggi» senza rete, `src/lib/coach.js`),
+  `pushfit_tipo_atleta_<uid>` (l'ultima risposta di `leggiCentroAtleta`: solo centro / centro + personal e i suoi centri, per l'avvio senza rete e per non far lampeggiare la Home del solo centro, `src/useCentroAtleta.js`),
   `pushfit_ruolo_<uid>` (il ruolo dell'ultimo accesso con la rete: serve all'avvio senza rete, `src/lib/avvioSenzaRete.js`),
   `pushfit_funzioni` (l'ultimo stato letto degli interruttori di `funzioni_app`: serve all'avvio senza rete, `src/lib/funzioniApp.js`),
   `pushfit_extra_visti_<uid>` (gli avvisi degli Extra chiusi con la X da quell'utente su questo dispositivo, `id:chiave`, massimo 50: `src/lib/avvisiExtra.js`),

@@ -14,7 +14,7 @@
 //     `centro_prenotati`): l'atleta legge solo la propria riga di `athletes`.
 
 import { supabase } from '../supabaseClient'
-import { ordinaScadenze } from './centro'
+import { ordinaScadenze, oggiRoma, statoAbbonamento, tipoAtleta } from './centro'
 
 const MEMBRI = 'centro_membri'
 const CLASSI = 'centro_classi'
@@ -57,6 +57,41 @@ export async function leggiMieiCentri() {
       id: r.centri.id, nome: r.centri.nome, ruolo: r.ruolo, scadenza: r.scadenza,
     })),
   }
+}
+
+/**
+ * Chi è l'atleta (spec §3): i centri dove è atleta, con lo stato
+ * dell'abbonamento, e se ha un coach personal (`coach_atleti`). `tipo` è
+ * quello di `tipoAtleta`. Senza le tabelle del centro: `centri` vuoto.
+ */
+export async function leggiCentroAtleta() {
+  const io = await utenteId()
+  const [membri, coach] = await Promise.all([
+    supabase.from(MEMBRI).select('scadenza, centri(id, nome)').eq('utente_id', io).eq('ruolo', 'atleta'),
+    supabase.from('coach_atleti').select('coach_id').eq('athlete_id', io).limit(1),
+  ])
+  if (coach.error) throw coach.error
+  if (membri.error && !assente(membri.error)) throw membri.error
+  const oggi = oggiRoma()
+  const centri = (membri.error ? [] : membri.data || []).filter(r => r.centri).map(r => ({
+    id: r.centri.id, nome: r.centri.nome, scadenza: r.scadenza, stato: statoAbbonamento(r.scadenza, oggi),
+  }))
+  return { tipo: tipoAtleta({ haCoach: (coach.data || []).length > 0, centri: centri.length }), centri }
+}
+
+/**
+ * Il workout VERO delle righe di lezione (`athlete_workouts.workout_lezione`).
+ * Lettura a parte: `workout_lezione` non ha chiave esterna (una seconda fra
+ * athlete_workouts e workouts rompe ogni `workouts(...)`, PGRST201), quindi
+ * non si può incorporare nella select della riga.
+ */
+export async function workoutLezioni(ids) {
+  const unici = [...new Set((ids || []).filter(Boolean))]
+  if (unici.length === 0) return new Map()
+  const { data, error } = await supabase.from('workouts')
+    .select('id, title, date, sections, centro_id').in('id', unici)
+  if (error) throw error
+  return new Map((data || []).map(w => [w.id, w]))
 }
 
 /** Le classi (l'orario fisso) di un centro. */
