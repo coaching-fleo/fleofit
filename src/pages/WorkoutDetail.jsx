@@ -303,6 +303,8 @@ export default function WorkoutDetail() {
   const indietro = useIndietro('/')
   const [searchParams, setSearchParams] = useSearchParams()
   const queryAthleteId = searchParams.get('athlete_id')
+  // Il workout di una lezione del centro (piano 3): la riga si cerca per lezione.
+  const queryLezione = searchParams.get('lezione')
   const { role, user } = useAuth()
   // Sul desktop (solo coach, src/useDesktop.js) la scheda va su due colonne:
   // stessi pezzi del telefono, disposti diversamente.
@@ -491,7 +493,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // La domanda sulla Live Activity: una volta sola, all'apertura del timer o del telecomando.
   const [domandaLiveActivity, setDomandaLiveActivity] = useState(false)
 
-  useEffect(() => { fetchWorkout() }, [id, queryAthleteId])
+  useEffect(() => { fetchWorkout() }, [id, queryAthleteId, queryLezione])
 
   useEffect(() => {
     const initNetwork = async () => {
@@ -591,6 +593,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   }, [storicoSquadra, athletes, sezioniWorkout, assignDate])
 
   const fetchWorkout = async () => {
+    const chiaveCacheAw = `pushfit_cache_aw_${id}_${queryAthleteId}${queryLezione ? `_${queryLezione}` : ''}`
     const status = await Network.getStatus()
     let data, awData, allAwData;
 
@@ -600,14 +603,20 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
       if (data) localStorage.setItem(`pushfit_cache_w_${id}`, JSON.stringify(data))
 
       if (queryAthleteId && data) {
-        const awRes = await supabase.from('athlete_workouts')
-          .select('id, notes, voice_note_url, status, completed_date, athletes(name, surname)')
-          .eq('workout_id', data.id)
+        // Una lezione del centro: la riga dell'atleta punta al segnaposto del
+        // centro, il workout vero sta in `workout_lezione` (docs/memoria/centro.md).
+        const awRes = await (queryLezione
+          ? supabase.from('athlete_workouts')
+            .select('id, notes, voice_note_url, status, completed_date, athletes(name, surname)')
+            .eq('lezione_id', queryLezione)
+          : supabase.from('athlete_workouts')
+            .select('id, notes, voice_note_url, status, completed_date, athletes(name, surname)')
+            .eq('workout_id', data.id))
           .eq('athlete_id', queryAthleteId)
           .order('completed_date', { ascending: false })
           .limit(1)
         awData = awRes.data
-        if (awData) localStorage.setItem(`pushfit_cache_aw_${id}_${queryAthleteId}`, JSON.stringify(awData))
+        if (awData) localStorage.setItem(chiaveCacheAw, JSON.stringify(awData))
       }
       
       if (role !== 'athlete' && data) {
@@ -621,7 +630,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     } else {
       data = JSON.parse(localStorage.getItem(`pushfit_cache_w_${id}`) || 'null')
       if (queryAthleteId) {
-        awData = JSON.parse(localStorage.getItem(`pushfit_cache_aw_${id}_${queryAthleteId}`) || 'null')
+        awData = JSON.parse(localStorage.getItem(chiaveCacheAw) || 'null')
       }
       if (role !== 'athlete') {
         allAwData = JSON.parse(localStorage.getItem(`pushfit_cache_all_aw_${id}`) || 'null')
@@ -886,7 +895,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
       // senza campo.
       apriRecap(finalNote)
 
-      if (role === 'athlete' && status.connected) {
+      // Una lezione del centro non avvisa il coach personal: vede che è stata
+      // fatta al centro, non il contenuto (spec del Centro, «Uscita dal centro»).
+      if (role === 'athlete' && status.connected && !queryLezione) {
         supabase.functions.invoke('send-reminders', {
           body: { mode: 'coach_notification', action: 'completed', athleteName: currentAthleteName || user?.user_metadata?.first_name || 'Atleta', workoutTitle: workout.title, route: `/workout/${id}?athlete_id=${queryAthleteId || user.id}` }
         }).catch(console.error)
@@ -1934,7 +1945,8 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     puoAssegnare && !isAuto && { etichetta: 'Modifica', icona: Edit, onClick: apriModifica },
     isAuto && { etichetta: 'Modifica', icona: Edit, onClick: openEditAutonomous },
     eAtleta && completato && { etichetta: 'Segna come da fare', icona: Undo2, onClick: toggleStatus },
-    eAtleta && puoSpostare({ status: workoutStatus, evento: isEvent }) && { etichetta: 'Sposta a un altro giorno', icona: CalendarDays, onClick: () => setSpostaAperto(true) },
+    // Una lezione prenotata ha il suo giorno e la sua ora: non si sposta.
+    eAtleta && !queryLezione && puoSpostare({ status: workoutStatus, evento: isEvent }) && { etichetta: 'Sposta a un altro giorno', icona: CalendarDays, onClick: () => setSpostaAperto(true) },
     coachPuoSpostare && !eAtleta && { etichetta: 'Sposta a un altro giorno', icona: CalendarDays, onClick: () => setSpostaCoach({ aw: assegnazioneAperta }) },
     type !== 'Event' && { etichetta: 'Esporta PDF', icona: Download, onClick: exportPDF },
     { etichetta: 'Condividi come storia', icona: Share2, onClick: apriStoria },
@@ -2019,7 +2031,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
 
     noteAw.current = finalNote
     setAthleteNote({ text: testoCompleto, rpe: rpeScore, dichiarato: parseInt(rpeScore, 10), gradimento: athleteNote?.gradimento ?? null, athleteName: athleteNote?.athleteName || '' })
-    if (role === 'athlete' && status.connected) {
+    if (role === 'athlete' && status.connected && !queryLezione) {
       supabase.functions.invoke('send-reminders', {
         body: {
           mode: 'coach_notification', action: 'note',
