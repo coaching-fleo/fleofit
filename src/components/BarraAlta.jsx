@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { Plus, Search } from 'lucide-react'
 import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
+import { useMieiCentri } from '../useMieiCentri'
 import Logo from './Logo'
 
 // La barra della versione desktop, IN ALTO (02/12/2026, richiesta del
@@ -47,6 +48,9 @@ export default function BarraAlta() {
   const [ricercaAperta, setRicercaAperta] = useState(false)
   // Gli Extra (spec 2026-11-12 §1): una voce sola per tutti gli extra accesi.
   const extra = useExtra()
+  // Il Centro (piano 2): sul desktop la Libreria non c'è, la voce sta qui.
+  // Un centro solo = il suo nome; più = «Centri», alla scelta.
+  const centri = useMieiCentri()
 
   useEffect(() => {
     const suTasto = (e) => {
@@ -75,6 +79,8 @@ export default function BarraAlta() {
             <div className="max-w-full p-1.5 rounded-full bg-[#141414] border border-[#2a2a2a] flex items-center gap-0.5 overflow-x-auto hide-scrollbar">
               {VOCI.map(v => <Voce key={v.a} {...v} />)}
               {extra?.length > 0 && <Voce a="/extra" etichetta="Extra" />}
+              {centri?.length === 1 && <Voce a={`/centro/${centri[0].id}`} etichetta={centri[0].nome} />}
+              {centri?.length > 1 && <Voce a="/centro" etichetta="Centri" />}
             </div>
           </nav>
 

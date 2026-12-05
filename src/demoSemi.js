@@ -32,13 +32,14 @@ import schedeScarpe from '../tools/scarpe/schede.json'
 // controlla che coincida. ⚠️ Niente import da supabase/functions qui per la corsa:
 // porterebbe codice del server nel bundle.
 import demoCorsa from './demoCorsa.json'
+import { centroSemi } from './demoCentro'
 // Le foto stanno in tools/scarpe/foto e la demo gira solo sul server di sviluppo (`npm run demo`),
 // che serve i file della radice così come sono: l'URL è scritto a mano. ⚠️ Niente
 // `import.meta.glob`/`new URL` verso le PNG: Vite le copierebbe in dist/assets anche nella
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 32   // 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 33   // 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -768,10 +769,12 @@ export function semi() {
   // estratti devono puntare a QUESTE.
   const aws = assegnazioni()
   const ws = workouts()
+  // Il Centro (05/12/2026): l'utente della demo è titolare di «CrossFit Demo».
+  const centro = centroSemi({ coach: COACH, coachDemo: COACH_DEMO.id, sezioniWod: emom(20, 7), creatoIl: fa(40) })
   return {
     __versione: VERSIONE_SEME,
     athletes: atleti().map(a => ({ ...a })),
-    workouts: ws.map(w => ({ ...w })),
+    workouts: [...ws, ...centro.workouts].map(w => ({ ...w })),
     athlete_workouts: aws.map(a => ({ ...a })),
     note_estratte: noteEstratte(aws, ws),
     notifications: notifications.map(n => ({ ...n })),
@@ -798,7 +801,13 @@ export function semi() {
     // Nella demo Scarpe, Team e la corsa nel dettaglio di Garmin sono accesi: l'interruttore
     // vero (funzioni_app) parte spento. Con VITE_DEMO_SPENTE=1 (gli screenshot dell'App Store)
     // restano spenti come nell'app inviata.
-    funzioni_app: ['scarpe', 'team', 'corsa_garmin'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+    funzioni_app: ['scarpe', 'team', 'corsa_garmin', 'centro'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+    centri: centro.centri,
+    centro_membri: centro.centro_membri,
+    centro_classi: centro.centro_classi,
+    centro_lezioni: centro.centro_lezioni,
+    centro_prenotazioni: centro.centro_prenotazioni,
+    centro_inviti: centro.centro_inviti,
     team: team(),
     team_membri: team_membri(),
     team_sfide: team_sfide(),

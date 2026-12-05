@@ -155,16 +155,16 @@ export function Pagina({ titolo, onIndietro, testata = null, children }) {
     <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
       <div className="sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur">
-        <div className="max-w-3xl mx-auto flex items-center gap-3">
+        <div className="max-w-3xl lg:max-w-6xl mx-auto flex items-center gap-3">
           <button type="button" aria-label="Torna indietro" onClick={onIndietro}
             className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
             <ChevronLeft size={19} />
           </button>
           <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">{titolo}</h1>
         </div>
-        {testata && <div className="max-w-3xl mx-auto mt-3">{testata}</div>}
+        {testata && <div className="max-w-3xl lg:max-w-6xl mx-auto mt-3">{testata}</div>}
       </div>
-      <div className="cascata max-w-3xl mx-auto flex flex-col gap-2.5 mt-2">{children}</div>
+      <div className="cascata max-w-3xl lg:max-w-6xl mx-auto flex flex-col gap-2.5 mt-2">{children}</div>
     </div>
   )
 }

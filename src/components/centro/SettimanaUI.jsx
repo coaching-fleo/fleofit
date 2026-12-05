@@ -52,7 +52,7 @@ export default function SettimanaUI({
           return (
             <section key={g} aria-label={etichetta} className="flex flex-col gap-2">
               <div className="flex items-center gap-2 min-h-8">
-                <h2 className={`flex-1 text-[14px] font-black capitalize ${g === oggi ? 'text-brand' : 'text-gray-300'}`}>{etichetta}</h2>
+                <h2 className={`flex-1 text-[14px] font-black first-letter:uppercase ${g === oggi ? 'text-brand' : 'text-gray-300'}`}>{etichetta}</h2>
                 {!selezione && assegnabili.length > 0 && (
                   <button type="button" aria-label={`Workout del giorno, ${etichetta}`} onClick={() => onGiorno(g, assegnabili)}
                     className="h-8 px-3 rounded-full bg-brand/10 text-brand border border-brand/30 text-[12px] font-bold">

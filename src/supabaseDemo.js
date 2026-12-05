@@ -27,6 +27,7 @@
 
 import { semi, VERSIONE_SEME, COACH_DEMO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
+import { rpcCentro, generaLezioniDemo } from './demoCentro'
 
 const CHIAVE = 'pushfit_demo_db'
 
@@ -49,12 +50,20 @@ const RELAZIONI = {
     team: { chiave: 'team_id', tabella: 'team' },
     team_risultati: { inversa: 'sfida_id', tabella: 'team_risultati' },
   },
+  // Il Centro (05/12/2026)
+  centro_membri: { centri: { chiave: 'centro_id', tabella: 'centri' } },
+  centro_lezioni: { workouts: { chiave: 'workout_id', tabella: 'workouts' } },
 }
 
 const riduci = (riga, campi) => {
   if (campi.length === 0) return { ...riga }
   const ridotta = {}
-  for (const c of campi) ridotta[c] = riga[c]
+  for (const c of campi) {
+    // Anche dentro una relazione: `workouts(id, categoria:sections->>category)`.
+    const json = colonnaJson(c)
+    if (json) ridotta[json.nome] = json.leggi(riga)
+    else ridotta[c] = riga[c]
+  }
   return ridotta
 }
 
@@ -228,6 +237,7 @@ function query(tabella) {
         }
         tab.push(n); inserite.push(n)
       }
+      if (tabella === 'centro_classi') generaLezioniDemo(db(), inserite.map(r => r.id))
       salvaDb(db())
       return inserite
     }
@@ -235,6 +245,8 @@ function query(tabella) {
     if (azione === 'update') {
       const tocca = filtrate()
       for (const r of tocca) Object.assign(r, dati)
+      // Il trigger del database: una classe cambiata rigenera le sue lezioni.
+      if (tabella === 'centro_classi') generaLezioniDemo(db(), tocca.map(r => r.id))
       salvaDb(db())
       avvisaModifiche(tabella, 'UPDATE', tocca)
       return tocca
@@ -286,6 +298,16 @@ function query(tabella) {
     is(c, v) { filtri.push(r => (v === null ? r[c] == null : r[c] === v)); return q },
     like(c, p) { const re = new RegExp(String(p).replace(/%/g, '.*'), 'i'); filtri.push(r => re.test(String(r[c] ?? ''))); return q },
     ilike(c, p) { return q.like(c, p) },
+    // `.or('creato_da.eq.x,centro_id.eq.y')`: solo `eq` e `is.null`, quelli che l'app usa.
+    or(espr) {
+      const prove = String(espr).split(',').map(p => {
+        const [c, op, ...v] = p.trim().split('.')
+        const val = v.join('.')
+        return op === 'is' && val === 'null' ? (r => r[c] == null) : (r => String(r[c]) === val)
+      })
+      filtri.push(r => prove.some(f => f(r)))
+      return q
+    },
 
     order(c, opts) { ordinamenti.push({ colonna: c, crescente: opts?.ascending !== false }); return q },
     limit(n) { limite = n; return q },
@@ -465,6 +487,14 @@ export function clientDemo() {
           return { email: s.email, ruolo: s.ruolo, user_id, nome: nomeCompleto || null }
         })
         return { data: righe, error: null }
+      }
+      // Il Centro (demoCentro.js): stessi nomi ed errori delle funzioni vere.
+      try {
+        const account = { 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_DEMO.email]: COACH_DEMO.id }
+        const data = rpcCentro(db(), nome, argomenti, { utente: UTENTE, account })
+        if (data !== undefined) { salvaDb(db()); return { data, error: null } }
+      } catch (e) {
+        return { data: null, error: { message: e.message, code: 'P0001' } }
       }
       // `stato_garmin`: nella demo nessuno ha collegato Garmin.
       if (nome === 'stato_garmin') return { data: [], error: null }
