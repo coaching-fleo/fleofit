@@ -1,0 +1,47 @@
+// ClassiUI.jsx — la scheda Classi del centro: l'orario fisso (piano 2, Task 4).
+// Solo presentazione: le letture e le scritture le fa Centro.jsx.
+
+import { Plus, ChevronRight } from 'lucide-react'
+import { CARD } from '../../lib/stiliCard'
+import { testoGiorni, oraBreve } from '../../lib/centroSettimana'
+
+const dettaglio = (c) => `${testoGiorni(c.giorni)} · ${oraBreve(c.ora)} · ${c.durata_min} min · ${c.posti} posti`
+
+export default function ClassiUI({ classi, onNuova, onApri, onRiattiva }) {
+  if (classi === null) {
+    return [0, 1].map(i => <div key={i} className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-20 animate-pulse" />)
+  }
+  const ordinate = [...classi.filter(c => c.attiva), ...classi.filter(c => !c.attiva)]
+  return (
+    <>
+      <button type="button" onClick={onNuova}
+        className="h-12 rounded-2xl bg-brand text-black font-black flex items-center justify-center gap-2 hover:brightness-110 active:scale-[.99] transition">
+        <Plus size={18} aria-hidden="true" /> Nuova classe
+      </button>
+      {ordinate.length === 0 && (
+        <div className="border border-dashed border-[#333] rounded-2xl px-5 py-8 text-center text-sm text-gray-400">
+          Nessuna classe. Crea l'orario fisso una volta: le lezioni dei prossimi 28 giorni nascono da sole.
+        </div>
+      )}
+      {ordinate.map(c => (
+        <div key={c.id} data-testid="riga-classe"
+          className={`${CARD} p-4 flex items-center gap-3 ${c.attiva ? '' : 'opacity-60'}`}>
+          <button type="button" onClick={() => onApri(c)} disabled={!c.attiva}
+            className="flex-1 min-w-0 text-left flex items-center gap-3">
+            <span className="flex-1 min-w-0">
+              <h3 className="text-[16px] font-bold text-white truncate">{c.nome}</h3>
+              <p className="text-[13px] text-gray-400 truncate">{dettaglio(c)}</p>
+            </span>
+            {c.attiva && <ChevronRight size={18} className="text-gray-500 shrink-0" aria-hidden="true" />}
+          </button>
+          {!c.attiva && (
+            <button type="button" onClick={() => onRiattiva(c)}
+              className="shrink-0 h-9 px-3.5 rounded-full bg-white/[.07] text-[13px] font-bold text-white">
+              Riattiva
+            </button>
+          )}
+        </div>
+      ))}
+    </>
+  )
+}

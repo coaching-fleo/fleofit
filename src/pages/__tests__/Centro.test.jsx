@@ -1,16 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Routes, Route } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
 
 // La pagina del centro per titolare e coach (piano 2 del Centro).
 
-const stato = await vi.hoisted(async () => ({ miei: null, centro: null }))
+const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [] }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => stato.miei }))
 vi.mock('../../lib/centroDb', async (orig) => ({
   ...(await orig()),
   leggiCentro: vi.fn(async (id) => ({ disponibile: true, centro: stato.centro?.id === id ? stato.centro : null })),
-  leggiClassi: vi.fn(async () => ({ disponibile: true, classi: [] })),
+  leggiClassi: vi.fn(async () => ({ disponibile: true, classi: stato.classi })),
+  salvaClasse: vi.fn(async (r) => r),
   leggiLezioni: vi.fn(async () => ({ disponibile: true, lezioni: [] })),
 }))
 
@@ -29,6 +31,7 @@ describe('Centro — ingresso', () => {
   beforeEach(() => {
     stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'coach' }]
     stato.centro = { id: 'c1', nome: 'CrossFit Torino', titolare_id: 'altro' }
+    stato.classi = []
   })
 
   it('il mio centro: la testata col suo nome', async () => {
@@ -69,5 +72,41 @@ describe('Centro — ingresso', () => {
     stato.miei = []
     monta('/centro')
     expect(await screen.findByText('libreria')).toBeInTheDocument()
+  })
+})
+
+describe('Centro — Classi', () => {
+  beforeEach(() => {
+    stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'coach' }]
+    stato.centro = { id: 'c1', nome: 'CrossFit Torino', titolare_id: 'altro' }
+    stato.classi = [
+      { id: 'k0', nome: 'Yoga', giorni: [6], ora: '09:00:00', durata_min: 60, posti: 10, attiva: false },
+      { id: 'k1', nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true },
+      { id: 'k2', nome: 'Hyrox', giorni: [2, 4], ora: '19:30:00', durata_min: 75, posti: 8, attiva: true },
+    ]
+  })
+
+  it('le attive prima, le disattivate in fondo con «Riattiva»', async () => {
+    monta('/centro/c1?scheda=classi')
+    const righe = await screen.findAllByTestId('riga-classe')
+    expect(righe.map(r => within(r).getByRole('heading').textContent)).toEqual(['WOD', 'Hyrox', 'Yoga'])
+    expect(within(righe[0]).getByText('Lun–Ven · 07:00 · 60 min · 12 posti')).toBeInTheDocument()
+    expect(within(righe[2]).getByRole('button', { name: 'Riattiva' })).toBeInTheDocument()
+    expect(within(righe[0]).queryByRole('button', { name: 'Riattiva' })).toBeNull()
+  })
+  it('«Nuova classe» apre il foglio', async () => {
+    monta('/centro/c1?scheda=classi')
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuova classe' }))
+    expect(screen.getByRole('dialog', { name: 'Nuova classe' })).toBeInTheDocument()
+  })
+  it('il coach non ha la scheda Coach, il titolare sì', async () => {
+    monta('/centro/c1')
+    expect(await screen.findByRole('button', { name: 'Classi' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Coach' })).toBeNull()
+  })
+  it('il titolare ha anche la scheda Coach', async () => {
+    stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'titolare' }]
+    monta('/centro/c1')
+    expect(await screen.findByRole('button', { name: 'Coach' })).toBeInTheDocument()
   })
 })

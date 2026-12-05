@@ -8,15 +8,19 @@
 // mostrare una pagina vuota a chi arriva da un link di un centro non suo.
 // L'admin entra in ogni centro e lo vede da titolare, come `staff_centro`.
 
-import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Building2 } from 'lucide-react'
 import { useAuth } from '../App'
 import { useMieiCentri } from '../useMieiCentri'
 import { eAdmin } from '../lib/ruoli'
 import { VETRO, CARD } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
-import { leggiCentro } from '../lib/centroDb'
+import { leggiCentro, leggiClassi, salvaClasse } from '../lib/centroDb'
+import { mostraErrore } from '../lib/alert'
+import { useSchermoLargo, eDesktop } from '../useDesktop'
+import ClassiUI from '../components/centro/ClassiUI'
+import FoglioClasse from '../components/centro/FoglioClasse'
 
 export default function Centro() {
   const { id } = useParams()
@@ -75,9 +79,65 @@ function PaginaCentro({ id, ruolo }) {
   )
 }
 
-// Le schede (Settimana, Classi, Coach) arrivano con i task 4, 5 e 7.
-function ContenutoCentro() {
-  return null
+const NOMI_SCHEDE = { settimana: 'Settimana', classi: 'Classi', coach: 'Coach' }
+
+function ContenutoCentro({ centro, ruolo }) {
+  const { role } = useAuth() || {}
+  const laterale = eDesktop(useSchermoLargo(), role)
+  const [params, setParams] = useSearchParams()
+  const schede = ruolo === 'titolare' ? ['settimana', 'classi', 'coach'] : ['settimana', 'classi']
+  const scheda = schede.includes(params.get('scheda')) ? params.get('scheda') : 'settimana'
+  const scegli = (s) => {
+    vibraScelta()
+    setParams(p => { const n = new URLSearchParams(p); n.set('scheda', s); return n }, { replace: true })
+  }
+
+  // null = in lettura. Le classi servono anche alla settimana (il nome).
+  const [classi, setClassi] = useState(null)
+  const caricaClassi = useCallback(() => {
+    leggiClassi(centro.id)
+      .then(r => setClassi(r.classi))
+      .catch(e => { console.warn('Classi non lette:', e); setClassi([]) })
+  }, [centro.id])
+  useEffect(() => { caricaClassi() }, [caricaClassi])
+
+  // undefined = foglio chiuso; null = nuova classe.
+  const [classeAperta, setClasseAperta] = useState(undefined)
+  const riattiva = async (c) => {
+    try {
+      await salvaClasse({ ...c, centro_id: centro.id, attiva: true })
+      caricaClassi()
+    } catch (e) {
+      console.warn('Classe non riattivata:', e)
+      mostraErrore('Non sono riuscito a riattivare la classe.')
+    }
+  }
+
+  return (
+    <>
+      <div className="relative grid bg-[#111] p-1.5 rounded-2xl border border-[#333]"
+        style={{ gridTemplateColumns: `repeat(${schede.length}, minmax(0, 1fr))` }}>
+        <span aria-hidden="true"
+          className="absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-[#2a2a2a] transition-transform duration-300 ease-out"
+          style={{ width: `calc((100% - 0.75rem) / ${schede.length})`, transform: `translateX(${schede.indexOf(scheda) * 100}%)` }} />
+        {schede.map(s => (
+          <button key={s} type="button" aria-pressed={scheda === s} onClick={() => scegli(s)}
+            className={`relative h-10 rounded-xl text-[14px] font-bold transition-colors ${scheda === s ? 'text-white' : 'text-gray-400'}`}>
+            {NOMI_SCHEDE[s]}
+          </button>
+        ))}
+      </div>
+
+      {scheda === 'classi' && (
+        <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva} />
+      )}
+
+      {classeAperta !== undefined && (
+        <FoglioClasse classe={classeAperta} centroId={centro.id} laterale={laterale}
+          onSalvata={caricaClassi} onChiudi={() => setClasseAperta(undefined)} />
+      )}
+    </>
+  )
 }
 
 export function Pagina({ titolo, onIndietro, testata = null, children }) {
