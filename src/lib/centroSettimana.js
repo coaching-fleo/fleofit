@@ -1,0 +1,81 @@
+// Il Centro dal lato del coach: la settimana delle lezioni e le classi.
+// Piano: docs/superpowers/plans/2026-12-05-centro-2-coach.md (Task 1).
+//
+// I giorni sono stringhe 'yyyy-MM-dd' contate con Date.UTC, come in centro.js:
+// un `Date` locale di un telefono all'estero sposterebbe il lunedì.
+// La settimana comincia di LUNEDÌ; nelle classi 1 = lunedì … 7 = domenica.
+
+import { oggiRoma, lezioneIniziata, postiLiberi } from './centro'
+
+const GIORNO_MS = 86400000
+const SIGLE = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom']
+
+const aGiorno = (s) => {
+  const [a, m, g] = s.split('-').map(Number)
+  return Date.UTC(a, m - 1, g)
+}
+const daMs = (ms) => new Date(ms).toISOString().slice(0, 10)
+
+/** I sette giorni, da lunedì a domenica, della settimana che contiene `giorno`. */
+export function giorniSettimana(giorno) {
+  const ms = aGiorno(giorno)
+  const lun = ms - ((new Date(ms).getUTCDay() + 6) % 7) * GIORNO_MS
+  return Array.from({ length: 7 }, (_, i) => daMs(lun + i * GIORNO_MS))
+}
+
+/** Le lezioni raggruppate per giorno, ognuna ordinata per ora. */
+export function perGiorno(lezioni) {
+  const m = new Map()
+  for (const l of lezioni) {
+    if (!m.has(l.data)) m.set(l.data, [])
+    m.get(l.data).push(l)
+  }
+  for (const v of m.values()) v.sort((x, y) => (x.ora < y.ora ? -1 : x.ora > y.ora ? 1 : 0))
+  return m
+}
+
+/** [1,3,5] → 'Lun · Mer · Ven'; lun–ven → 'Lun–Ven'; tutti → 'Tutti i giorni'. */
+export function testoGiorni(giorni) {
+  const g = [...new Set(giorni)].sort((a, b) => a - b)
+  if (g.length === 7) return 'Tutti i giorni'
+  if (g.join() === '1,2,3,4,5') return 'Lun–Ven'
+  return g.map(n => SIGLE[n - 1]).join(' · ')
+}
+
+export const testoPosti = (l) => {
+  const prenotati = l.prenotati ?? 0
+  return postiLiberi({ posti: l.posti, prenotati }) === 0 ? 'Piena' : `${prenotati}/${l.posti}`
+}
+
+export const oraBreve = (ora) => String(ora || '').slice(0, 5)
+
+/** Si può ancora dare (o cambiare) il workout: né annullata, né passata, né cominciata. */
+export function assegnabile(lezione, adesso = new Date()) {
+  if (lezione.annullata) return false
+  if (lezione.data < oggiRoma(adesso)) return false
+  return !lezioneIniziata({ data: lezione.data, ora: oraBreve(lezione.ora) }, adesso)
+}
+
+/** Gli id delle lezioni assegnabili di un giorno: «Workout del giorno». */
+export const lezioniDelGiorno = (lezioni, giorno, adesso = new Date()) =>
+  (perGiorno(lezioni.filter(l => l.data === giorno)).get(giorno) || [])
+    .filter(l => assegnabile(l, adesso))
+    .map(l => l.id)
+
+/** I limiti del database (centro_2026-12-05.sql); vuoto = valida. */
+export function validaClasse({ nome, giorni, ora, durata_min, posti }) {
+  const e = {}
+  const n = String(nome || '').trim()
+  if (n.length < 1) e.nome = 'Scrivi un nome'
+  else if (n.length > 40) e.nome = 'Massimo 40 caratteri'
+  if (!Array.isArray(giorni) || giorni.length < 1 || giorni.length > 7 || giorni.some(g => !(g >= 1 && g <= 7))) {
+    e.giorni = 'Scegli almeno un giorno'
+  }
+  const m = /^(\d{2}):(\d{2})(:\d{2})?$/.exec(String(ora || ''))
+  if (!m || +m[1] > 23 || +m[2] > 59) e.ora = 'Ora non valida'
+  const d = Number(durata_min)
+  if (!Number.isInteger(d) || d < 15 || d > 240) e.durata_min = 'Fra 15 e 240 minuti'
+  const p = Number(posti)
+  if (!Number.isInteger(p) || p < 1 || p > 500) e.posti = 'Fra 1 e 500 posti'
+  return e
+}
