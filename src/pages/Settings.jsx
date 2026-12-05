@@ -943,6 +943,9 @@ export default function Settings() {
       <RigaPericolo icona={Trash2} titolo="Elimina il mio account"
         dettaglio="Rimuove il profilo e tutto il tuo storico"
         onClick={eliminaAccount} occupato={operazione === 'eliminaAccount'} />
+      {/* Distanza voluta da «Esci dall'account»: attaccati, un tocco per
+          uscire poteva finire sulla riga che cancella l'account. */}
+      <div aria-hidden="true" className="h-10" />
     </>
   )
   const pUscita = (
