@@ -15,6 +15,7 @@ vi.mock('../supabaseClient', () => {
   const q = {
     select() { return q },
     eq(c, v) { db.filtri.push(['eq', c, v]); return q },
+    is(c, v) { db.filtri.push(['is', c, v]); return q },
     gte(c, v) { db.filtri.push(['gte', c, v]); return Promise.resolve(db.risposta) },
   }
   return { supabase: { from: () => q } }
@@ -65,7 +66,7 @@ describe('sincronizzaCalendario', () => {
     scriviStato('u1', { acceso: true, calendarioId: null, eventi: {} })
     db.risposta = { data: [riga(1), { ...riga(3), athlete_id: 'altro' }], error: null }
     await sincronizzaCalendario('u1')
-    expect(db.filtri).toEqual([['eq', 'athlete_id', 'u1'], ['gte', 'completed_date', oggi]])
+    expect(db.filtri).toEqual([['eq', 'athlete_id', 'u1'], ['is', 'lezione_id', null], ['gte', 'completed_date', oggi]])
     expect(leggiStato('u1')).toEqual({ acceso: true, calendarioId: 'cal', eventi: { 1: { eventoId: 'e1', firma: `${oggi}|PUSHFIT - W1` } } })
   })
 

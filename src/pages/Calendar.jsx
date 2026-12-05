@@ -95,6 +95,8 @@ export default function Calendar() {
           .from('athlete_workouts')
           .select('id, completed_date, status, notes, workouts (id, title, date, sections)')
           .eq('athlete_id', user.id)
+          // Le lezioni del centro stanno nella sua sezione (piano 3, spec §9).
+          .is('lezione_id', null)
           .gte('completed_date', from)
           .lte('completed_date', to),
         leggiAttivitaPeriodo(supabase, user.id, from, to),

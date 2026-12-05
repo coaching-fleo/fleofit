@@ -17,6 +17,8 @@ async function unGiro(uid) {
   const { data, error } = await supabase.from('athlete_workouts')
     .select('id, athlete_id, completed_date, workouts(title, sections)')
     .eq('athlete_id', uid)
+    // Le lezioni del centro restano fuori dal calendario personal (piano 3, spec §9).
+    .is('lezione_id', null)
     .gte('completed_date', oggi)
   if (error || !data) return
   const calendarioId = await assicuraCalendario(stato.calendarioId)

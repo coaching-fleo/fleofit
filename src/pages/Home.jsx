@@ -580,6 +580,7 @@ export default function Home() {
     supabase.from('athlete_workouts')
       .select('id, athlete_id, completed_date, status, workouts(id, title, sections)')
       .eq('athlete_id', user.id)
+      .is('lezione_id', null)
       .gte('completed_date', oggiStr)
       .order('completed_date', { ascending: true })
       .limit(20)
@@ -700,10 +701,12 @@ export default function Home() {
       if (role === 'athlete') {
         promises.push(
           Promise.all([
-            supabase.from('athlete_workouts').select('*', { count: 'exact', head: true }).eq('athlete_id', user.id),
+            // Le lezioni del centro stanno nella sua sezione, non qui (piano 3, spec §9).
+            supabase.from('athlete_workouts').select('*', { count: 'exact', head: true }).eq('athlete_id', user.id).is('lezione_id', null),
             supabase.from('athlete_workouts')
               .select('id, completed_date, status, notes, workouts (id, title, sections)')
               .eq('athlete_id', user.id)
+              .is('lezione_id', null)
               .gte('completed_date', storicoStr)
               .order('completed_date', { ascending: true })
               .limit(400)
