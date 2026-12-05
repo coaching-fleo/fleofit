@@ -349,3 +349,26 @@ describe('Il profilo dell\'atleta solo centro', () => {
     expect(screen.getByRole('button', { name: 'Come sto andando' })).toBeInTheDocument()
   })
 })
+
+// Le lezioni del centro restano fuori dalle pagine del profilo (Oggi, Prossimi,
+// Come sto andando): da lì si apriva il segnaposto senza `?lezione=`, e si poteva
+// scrivere su un'altra lezione o eliminarne la riga (revisione del piano 3).
+describe('Il profilo e le lezioni del centro', () => {
+  const filtriLezione = () => finto.chiamateA('athlete_workouts', 'is').map(c => c.args)
+
+  it('il proprio profilo non legge le righe delle lezioni', async () => {
+    finto.chiamate.length = 0
+    dati.centro = { tipo: 'entrambi', centri: [{ id: 'c1', nome: 'CrossFit Demo', stato: 'attivo' }] }
+    monta()
+    await attendi()
+    await waitFor(() => expect(filtriLezione()).toContainEqual(['lezione_id', null]))
+  })
+
+  it('lo staff che guarda vede tutto, come prima', async () => {
+    finto.chiamate.length = 0
+    monta('/profile', { role: 'admin' })
+    await attendi()
+    await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'select').length).toBeGreaterThan(0))
+    expect(filtriLezione()).toEqual([])
+  })
+})

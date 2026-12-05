@@ -7,6 +7,7 @@ import { fonteAmmessa, TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistr
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
+import { saltaPromemoria } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -882,6 +883,24 @@ serve(async (req) => {
 
     if (awError) throw awError;
 
+    // 2-bis. Il centro (piano 3): chi quel giorno ha solo una lezione, e chi ha
+    // solo il centro, non riceve il promemoria del personal (`saltaPromemoria`).
+    // Una lettura che fallisce (tabella del centro assente) vale «nessuno»:
+    // il promemoria parte come prima.
+    const [lezioniRes, centroRes, coachRes] = await Promise.all([
+      supabase.from('athlete_workouts').select('athlete_id')
+        .eq('completed_date', dateStr).not('lezione_id', 'is', null).in('athlete_id', userIds),
+      supabase.from('centro_membri').select('utente_id').eq('ruolo', 'atleta').in('utente_id', userIds),
+      supabase.from('coach_atleti').select('athlete_id').in('athlete_id', userIds),
+    ]);
+    const contestoCentro = {
+      conLezione: new Set<string>(lezioniRes.error ? [] : (lezioniRes.data ?? []).map((r: any) => r.athlete_id)),
+      delCentro: new Set<string>(centroRes.error ? [] : (centroRes.data ?? []).map((r: any) => r.utente_id)),
+      conCoach: new Set<string>(coachRes.error ? [] : (coachRes.data ?? []).map((r: any) => r.athlete_id)),
+    };
+    // Senza coach_atleti leggibile non si sa chi ha il personal: nessuno si salta per il centro.
+    if (coachRes.error) contestoCentro.delCentro.clear();
+
     // 2.5 Recupera i nomi degli atleti per personalizzare il messaggio
     const { data: athletes } = await supabase
       .from('athletes')
@@ -897,6 +916,7 @@ serve(async (req) => {
 
     for (const sub of destinatari) {
       const assignment = assignments?.find(a => a.athlete_id === sub.user_id);
+      if (saltaPromemoria(sub.user_id, { assegnato: !!assignment, ...contestoCentro })) continue;
       const athleteName = athletes?.find(a => a.id === sub.user_id)?.name || 'Campione';
       
       let title = '';

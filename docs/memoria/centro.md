@@ -127,7 +127,10 @@ l'interruttore `centro` (spento = l'app di oggi, senza letture).
   cancellato → resta la riga del segnaposto.
 - **Le lezioni stanno fuori dalle schermate del personal**: `.is('lezione_id', null)` nelle
   letture dell'atleta di Home, Calendario, `sincronizzaCalendario` e nel promemoria del
-  mattino di `send-reminders`. ⏳ **`send-reminders` va ripubblicata** (col sì del committente:
+  mattino di `send-reminders`; in più `saltaPromemoria` (`send-reminders/centro.ts`) non manda il
+  promemoria del personal a chi quel giorno ha solo una lezione né a chi ha solo il centro (senza,
+  arrivava un falso «Giorno di Rest»). Anche il **proprio profilo** dell'atleta (Oggi, Prossimi,
+  Come sto andando) legge senza le lezioni. ⏳ **`send-reminders` va ripubblicata** (col sì del committente:
   il deploy tocca anche il sito); finché no, chi ha una lezione oggi riceve il promemoria.
 - **Demo**: `at-elisa` (Elisa Conti) è solo centro, `at-sara` anche; Elisa è prenotata al WOD
   18:30 del primo giorno feriale e ha un WOD fatto la settimana scorsa. `rpcCentro` simula

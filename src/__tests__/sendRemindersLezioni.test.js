@@ -23,3 +23,10 @@ describe('send-reminders, promemoria del mattino', () => {
     expect(lettura).toMatch(/\.is\('lezione_id', null\)/)
   })
 })
+
+describe('send-reminders, chi non riceve il promemoria', () => {
+  it('il ciclo dei promemoria salta chi ha solo il centro o solo una lezione', () => {
+    const ciclo = sorgente.slice(sorgente.indexOf('for (const sub of destinatari)'))
+    expect(ciclo.slice(0, 400)).toMatch(/saltaPromemoria\(/)
+  })
+})

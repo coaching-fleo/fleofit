@@ -349,7 +349,13 @@ export default function AthleteDetail() {
       { data: prsData, error: prsError }
     ] = await Promise.all([
       supabase.from('athletes').select('*').eq('id', id).single(),
-      supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections)`).eq('athlete_id', id).order('completed_date', { ascending: false }),
+      // Il proprio profilo dell'atleta non legge le lezioni del centro (piano 3):
+      // stanno nello Storico e nel centro, aperte sulla loro riga con `?lezione=`.
+      // Lo staff che guarda le vede (come segnaposto), come prima.
+      (profiloAtleta
+        ? supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections)`).eq('athlete_id', id).is('lezione_id', null)
+        : supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections)`).eq('athlete_id', id)
+      ).order('completed_date', { ascending: false }),
       supabase.from('personal_records').select('*').eq('athlete_id', id).order('date', { ascending: false })
     ])
 
