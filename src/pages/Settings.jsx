@@ -39,6 +39,7 @@ import { apriInformativa } from '../lib/informativa'
 import { leggiCoda } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
 import { useDispositivi } from '../useDispositivi'
+import { useMieiCentri } from '../useMieiCentri'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
 
@@ -109,6 +110,24 @@ export default function Settings() {
   // accenderlo dentro `caricaCodici` renderebbe quella funzione un setState
   // sincrono dentro un effetto (react-hooks/set-state-in-effect).
   const [codiciInCaricamento, setCodiciInCaricamento] = useState(eStaff(role))
+
+  // Il coach di un centro SENZA atleti personal invita dal centro, non genera
+  // codici personal (spec del Centro §9, decisa dal committente; piano 4).
+  // Chi ha atleti personal li ha tutti e due: è la scelta «personal o centro».
+  // La lettura di coach_atleti parte solo per chi ha un centro; se fallisce
+  // «Genera» resta (non si toglie una funzione per un errore di rete).
+  const centriMiei = useMieiCentri()
+  const [soloCentro, setSoloCentro] = useState(null)
+  useEffect(() => {
+    if (role !== 'coach' || !centriMiei?.length || !user?.id) { setSoloCentro(null); return undefined }
+    let vivo = true
+    supabase.from('coach_atleti').select('athlete_id').eq('coach_id', user.id).limit(1)
+      .then(({ data, error }) => {
+        if (!vivo) return
+        setSoloCentro(!error && (data || []).length === 0 ? centriMiei[0] : null)
+      })
+    return () => { vivo = false }
+  }, [role, centriMiei, user?.id])
   const [conteggi, setConteggi] = useState({ atleti: null, workout: null })
   const [ultimoExport, setUltimoExport] = useState(() => {
     try { return localStorage.getItem(CHIAVE_ULTIMO_EXPORT) } catch { return null }
@@ -1002,6 +1021,8 @@ export default function Settings() {
           onChiudi={() => setFoglioCodiciAperto(false)}
           codici={codici} caricamento={codiciInCaricamento} generando={operazione === 'codice'}
           onGenera={generaCodice}
+          soloCentro={soloCentro}
+          onVaiAlCentro={() => navigate(`/centro/${soloCentro.id}?scheda=atleti`)}
           onCopia={(c) => copiaTesto(c.code, 'Codice')}
           // Il link della pagina ponte, sempre sul sito: dal PC prosegue sul
           // sito, dal telefono apre l'app o lo Store (src/lib/linkInvito.js).

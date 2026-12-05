@@ -306,6 +306,7 @@ export function PiediPagina({ versione, email }) {
 
 export function FoglioCodici({
   onChiudi, codici, caricamento, onGenera, onCopia, onCopiaLink, onElimina, generando,
+  soloCentro = null, onVaiAlCentro,
 }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
 
@@ -329,12 +330,27 @@ export function FoglioCodici({
 
         <div className="flex items-center justify-between gap-3 shrink-0 pb-3">
           <h2 className="text-xl font-black tracking-[-.02em] text-white">Codici invito</h2>
-          <button type="button" onClick={onGenera} disabled={generando}
-            className="flex items-center gap-1.5 bg-brand text-black text-sm font-bold px-3.5 py-2
-                       rounded-full hover:brightness-110 transition disabled:opacity-50">
-            <Plus size={16} aria-hidden="true" /> {generando ? 'Genero…' : 'Genera'}
-          </button>
+          {!soloCentro && (
+            <button type="button" onClick={onGenera} disabled={generando}
+              className="flex items-center gap-1.5 bg-brand text-black text-sm font-bold px-3.5 py-2
+                         rounded-full hover:brightness-110 transition disabled:opacity-50">
+              <Plus size={16} aria-hidden="true" /> {generando ? 'Genero…' : 'Genera'}
+            </button>
+          )}
         </div>
+
+        {/* Coach di un centro senza atleti personal (piano 4 del Centro). */}
+        {soloCentro && (
+          <div className="shrink-0 mb-3 rounded-2xl bg-white/[.05] border border-white/[.08] p-3.5 flex flex-col gap-2.5">
+            <p className="text-[14px] text-gray-200 leading-snug">
+              I tuoi inviti sono del centro: si creano dalla scheda Atleti di {soloCentro.nome}.
+            </p>
+            <button type="button" onClick={onVaiAlCentro}
+              className="self-start bg-brand text-black text-sm font-bold px-3.5 py-2 rounded-full hover:brightness-110 transition">
+              Vai al centro
+            </button>
+          </div>
+        )}
 
         <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-2 pb-2">
           {caricamento && <p className="text-muted text-xs py-2">Caricamento…</p>}
