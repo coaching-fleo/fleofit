@@ -54,6 +54,8 @@ const Extra = lazy(() => import('./pages/Extra'))
 const Libreria = lazy(() => import('./pages/Libreria'))
 const Cestino = lazy(() => import('./pages/Cestino'))
 const Centro = lazy(() => import('./pages/Centro'))
+// Il centro dell'atleta (piano 3): pigro come quello del coach.
+const CentroAtleta = lazy(() => import('./pages/CentroAtleta'))
 const DettaglioScarpa = lazy(() => import('./pages/DettaglioScarpa'))
 const ModelloScarpa = lazy(() => import('./pages/ModelloScarpa'))
 const MieiTeam = lazy(() => import('./pages/MieiTeam'))
@@ -982,6 +984,7 @@ function App() {
             <Route path="/cestino" element={<Cestino />} />
             {/* Il Centro per titolare e coach (piano 2): dietro l'interruttore `centro`. */}
             <Route path="/centro" element={<SoloSeAccesa nome="centro"><Centro /></SoloSeAccesa>} />
+            <Route path="/mio-centro" element={<SoloSeAccesa nome="centro"><CentroAtleta /></SoloSeAccesa>} />
             <Route path="/centro/:id" element={<SoloSeAccesa nome="centro"><Centro /></SoloSeAccesa>} />
             <Route path="/scarpe" element={<SoloSeAccesa nome="scarpe"><Scarpe /></SoloSeAccesa>} />
             <Route path="/scarpe/modello/:id" element={<SoloSeAccesa nome="scarpe"><ModelloScarpa /></SoloSeAccesa>} />
