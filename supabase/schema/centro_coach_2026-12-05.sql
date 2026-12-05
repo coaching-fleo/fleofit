@@ -1,6 +1,6 @@
 -- ═══════════════════════════════════════════════════════════════════════════
--- ⚠️ PROPOSTA: NON APPLICATA. Lo schema è congelato (CLAUDE.md §0, 0-bis):
--- si applica solo dopo un NUOVO sì esplicito del committente, a mano dal SQL
+-- ✅ SÌ ESPLICITO del committente il 05/12/2026 («Sì, applico centro_coach»,
+-- diciottesima eccezione, CLAUDE.md §0, 0-bis). Si applica a mano dal SQL
 -- editor, controllando prima che l'URL sia quello di produzione
 -- (riyqtcssllupakjtoehj). Va applicata DOPO centro_2026-12-05.sql.
 --

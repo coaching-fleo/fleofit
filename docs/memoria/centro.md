@@ -35,8 +35,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
 - ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso).
 - ✅ **Piano 2 fatto il 05/12/2026** (titolare e coach), tutto dietro l'interruttore `centro`
   (spento): vedi «Le schermate del coach» qui sotto.
-- ⏳ **`supabase/schema/centro_coach_2026-12-05.sql` è una PROPOSTA, NON applicata**: serve
-  un nuovo sì esplicito (schema congelato). È una funzione sola, `centro_coach(p_centro)`, che
+- ⏳ **`supabase/schema/centro_coach_2026-12-05.sql`: sì esplicito il 05/12/2026** («Sì, applico centro_coach»,
+  diciottesima eccezione), **da applicare a mano dal committente**. È una funzione sola, `centro_coach(p_centro)`, che
   dà allo staff del centro i nomi dei coach; **l'email solo al titolare** (e agli admin): agli
   altri coach arriva `null` (decisione del committente, 05/12/2026). Finché manca, la scheda Coach permette
   di aggiungere e mostra «L'elenco dei coach arriva con il prossimo aggiornamento del database.».
