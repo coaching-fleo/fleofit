@@ -19,6 +19,7 @@ import { codiceWorkout, separaCodice, unisciCodice } from '../lib/codiceWorkout'
 import { candidatiNome, nuovoSeme, scegliNome, nomeLibero, eNomeGenerato, nomiGiaUsati } from '../lib/nomeCasuale'
 import { HYROX_EXERCISES, STAZIONI_HYROX, IN_CIMA_HYROX, FAMIGLIE_HYROX, misuraEsercizio, isErgo, isSled, isCarry, isHybrid, isDistance, isTimed, conBox, ALTEZZE_BOX, testoBox } from '../lib/esercizi'
 import { mostraErrore } from '../lib/alert'
+import { assegna as assegnaLezioni, leggiCentro } from '../lib/centroDb'
 import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { TYPE_COLORS } from '../lib/blockColors'
 import { conVelo, coloreDaClasse, BRAND, RUNNING, CUSTOM, GYM, IA } from '../lib/colori'
@@ -2843,6 +2844,21 @@ function Costruttore() {
   const [caricato, setCaricato] = useState(!sourceId)
   const bozzaDiPartenza = useRef(null)
   const defaultDate = searchParams.get('date')
+  // Aperto da una lezione del centro (piano 2 del Centro, Task 6): il workout
+  // nasce del centro, si assegna alle lezioni e si torna alla settimana.
+  // Con una modifica, un atleta o un modello i parametri si ignorano: un
+  // workout non è di un atleta e di una lezione insieme.
+  const lezioniCentro = !editId && !awId && !athleteId && !modello
+    ? (searchParams.get('lezioni') || '').split(',').filter(Boolean)
+    : []
+  const centroId = lezioniCentro.length ? searchParams.get('centro') : null
+  const [nomeCentro, setNomeCentro] = useState('')
+  useEffect(() => {
+    if (!centroId) return undefined
+    let vivo = true
+    leggiCentro(centroId).then(r => { if (vivo) setNomeCentro(r.centro?.nome || '') }).catch(() => {})
+    return () => { vivo = false }
+  }, [centroId])
 
   const [step, setStep] = useState(modello ? 2 : 1) // 1=tipo, 2=build
   // Il foglio «Nome e data» del passo 2 (telefono).
@@ -3721,7 +3737,8 @@ function Costruttore() {
       setSaving(false)
       if (error) { setAlertInfo({ title: 'Errore', message: error.message, type: 'error' }); return }
     } else {
-      const { data: newWorkout, error } = await supabase.from('workouts').insert(payload).select().single()
+      const riga = centroId ? { ...payload, centro_id: centroId } : payload
+      const { data: newWorkout, error } = await supabase.from('workouts').insert(riga).select().single()
       if (error) { 
         setSaving(false)
         setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
@@ -3756,6 +3773,19 @@ function Costruttore() {
     }
 
     setSaved(true)
+    if (centroId) {
+      // Il workout è salvato comunque: se l'assegnazione non riesce si dice,
+      // e si torna lo stesso alla settimana (si riprova dalla lezione).
+      try {
+        await assegnaLezioni(lezioniCentro, targetId)
+        vibraSuccesso()
+      } catch (e) {
+        console.warn('Lezioni non assegnate:', e)
+        mostraErrore('Workout salvato, ma non assegnato: riprova dalla lezione.')
+      }
+      navigate(`/centro/${centroId}?giorno=${defaultDate || date}`, { replace: true })
+      return
+    }
     // Si esce dal builder senza nessun messaggio: la scheda che si apre è
     // l'esito, e la vibrazione è la conferma che il salvataggio è riuscito.
     vibraSuccesso()
@@ -3892,6 +3922,11 @@ function Costruttore() {
         // Sul desktop il passo 1 non c'è: i pallini «1 / 2» non dicevano niente.
         senzaPassi={!!modello || desktop}
       />
+      {centroId && nomeCentro && (
+        <p data-per-centro className="-mt-1 text-[13px] font-bold text-brand">
+          Per {nomeCentro} · {lezioniCentro.length === 1 ? '1 lezione' : `${lezioniCentro.length} lezioni`}
+        </p>
+      )}
 
       {/* Le due pillole del passo 2: la categoria (torna alle card, anche in
           modifica, con la conferma se ci sono blocchi) e la data (apre il
