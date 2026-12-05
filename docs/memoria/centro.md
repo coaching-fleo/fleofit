@@ -37,7 +37,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   (spento): vedi «Le schermate del coach» qui sotto.
 - ✅ **Piano 3 fatto il 05/12/2026** (l'atleta): vedi «Le schermate dell'atleta». ✅ `send-reminders` pubblicata il 05/12/2026.
 - ✅ **Piano 4 fatto il 05/12/2026** (ingresso col link, scadenze, uscita): vedi «Ingresso, scadenze e uscita».
-  ⏳ **`send-reminders` col promemoria delle scadenze NON è pubblicata**: la pubblica il committente.
+  ✅ **`send-reminders` pubblicata il 05/12/2026** (versione 81, su richiesta del committente): il giro
+  `morning` del 06/12 va controllato nei log.
 - ✅ **`supabase/schema/centro_coach_2026-12-05.sql`: applicata a mano dal committente il 05/12/2026**
   («Sì, applico centro_coach», diciottesima eccezione), `tools/verifica-centro.sql` passata col caso 23. È una funzione sola, `centro_coach(p_centro)`, che
   dà allo staff del centro i nomi dei coach; **l'email solo al titolare** (e agli admin): agli
@@ -178,7 +179,7 @@ le funzioni (`crea_invito_centro`, `info_invito_centro`, `riscatta_invito_centro
   scade **oggi** («Abbonamento in scadenza», «L'abbonamento di X scade oggi.», «… di X e di altri N
   atleti…»). Il giorno stesso per decisione del committente (05/12/2026; il piano diceva il giorno
   dopo), rotta `/centro/<id>?scheda=atleti`. In un `try` suo: se si rompe, i promemoria
-  partono lo stesso. ⏳ **Da pubblicare** (la funzione tocca anche il sito).
+  partono lo stesso. ✅ Pubblicata il 05/12/2026 (versione 81).
 - **Demo**: l'invito `LUCA2345` (Luca, +30 giorni). Per provarlo da atleta:
   `demo-giulia-atleta` + «Anteprima come atleta», poi `/entra-centro/LUCA2345`.
 - **Peso**: `index` 641,61 KB dopo il piano 4 (+2 KB: i rami pigri di `Login`, `App`, `Invito`).
