@@ -35,8 +35,7 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
 - ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso).
 - ✅ **Piano 2 fatto il 05/12/2026** (titolare e coach), tutto dietro l'interruttore `centro`
   (spento): vedi «Le schermate del coach» qui sotto.
-- ✅ **Piano 3 fatto il 05/12/2026** (l'atleta): vedi «Le schermate dell'atleta». ⏳ Manca il
-  deploy di `send-reminders`.
+- ✅ **Piano 3 fatto il 05/12/2026** (l'atleta): vedi «Le schermate dell'atleta». ✅ `send-reminders` pubblicata il 05/12/2026.
 - ✅ **`supabase/schema/centro_coach_2026-12-05.sql`: applicata a mano dal committente il 05/12/2026**
   («Sì, applico centro_coach», diciottesima eccezione), `tools/verifica-centro.sql` passata col caso 23. È una funzione sola, `centro_coach(p_centro)`, che
   dà allo staff del centro i nomi dei coach; **l'email solo al titolare** (e agli admin): agli
@@ -130,8 +129,8 @@ l'interruttore `centro` (spento = l'app di oggi, senza letture).
   mattino di `send-reminders`; in più `saltaPromemoria` (`send-reminders/centro.ts`) non manda il
   promemoria del personal a chi quel giorno ha solo una lezione né a chi ha solo il centro (senza,
   arrivava un falso «Giorno di Rest»). Anche il **proprio profilo** dell'atleta (Oggi, Prossimi,
-  Come sto andando) legge senza le lezioni. ⏳ **`send-reminders` va ripubblicata** (col sì del committente:
-  il deploy tocca anche il sito); finché no, chi ha una lezione oggi riceve il promemoria.
+  Come sto andando) legge senza le lezioni. ✅ **`send-reminders` pubblicata dal committente il 05/12/2026**: il mattino dopo va controllato nei log
+  che `morning` sia partito come sempre.
 - **Demo**: `at-elisa` (Elisa Conti) è solo centro, `at-sara` anche; Elisa è prenotata al WOD
   18:30 del primo giorno feriale e ha un WOD fatto la settimana scorsa. `rpcCentro` simula
   `prenota` e `cancella_prenotazione`, `righeLezioniDemo` i trigger delle righe. Per vederle:
