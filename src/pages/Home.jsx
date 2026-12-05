@@ -35,7 +35,10 @@ import { categoriaDi, parolaPezzi } from '../lib/categorie'
 const SettimanaAtleta = lazy(() => import('../components/SettimanaAtleta'))
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { gradimentoDi } from '../lib/gradimento'
-import CardCentro from '../components/centro/CardCentro'
+import { useCentroAtleta } from '../useCentroAtleta'
+// Pigra: la Home sta nel chunk d'ingresso, e la card serve solo a chi ha anche
+// il centro (piano 3). Importata in testa pesava 5 KB su `index` per tutti.
+const CardCentro = lazy(() => import('../components/centro/CardCentro'))
 import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
 import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          BannerObiettivoVuoto,
@@ -107,6 +110,7 @@ export default function Home() {
   const [stats, setStats] = useState({ workouts: 0, athletes: 0 })
   const { role, user, nome } = useAuth()
   const desktop = eDesktop(useSchermoLargo(), role)
+  const tipoCentro = useCentroAtleta()?.tipo
   const [loading, setLoading] = useState(true)
   const [loadingRecent, setLoadingRecent] = useState(true)
   
@@ -1362,7 +1366,7 @@ setNotifications(prev => {
                 azioni={azioni}
               />
               {/* Il centro, per chi ha anche il coach personal (piano 3). */}
-              <CardCentro />
+              {tipoCentro === 'entrambi' && <Suspense fallback={null}><CardCentro /></Suspense>}
             </div>
           )
         }

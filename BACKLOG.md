@@ -4,10 +4,11 @@
 > Android stanno nella sezione 🤖; tutte le altre valgono per il codice condiviso o per iOS.
 
 > 🏟️ **Centro: box, palestre e studi (05/12/2026)**, `docs/memoria/centro.md`. Fatto il piano 1
-> (migrazione, logica pura e accesso ai dati) e il piano 2. Da fare:
+> (migrazione, logica pura e accesso ai dati), il piano 2 e il piano 3. Da fare:
 > (1) ✅ migrazione applicata e verificata in produzione il 05/12/2026 (con la correzione della data); (2) ✅ piano 2 (titolare e coach) fatto il 05/12/2026;
 > (3) ✅ `centro_coach_2026-12-05.sql` (l'elenco dei coach del centro) applicata e verificata il 05/12/2026;
-> (4) il piano 3 (atleta) e il piano 4 (ingresso col link, scadenze, uscita; lì anche gli **atleti del centro** e gli **inviti** nella schermata del titolare);
+> (4) ✅ piano 3 (atleta) fatto il 05/12/2026; ⏳ **pubblicare `send-reminders`** (le lezioni fuori dal promemoria del mattino; col sì del committente, il deploy tocca anche il sito);
+> (4-bis) il piano 4 (ingresso col link, scadenze, uscita; lì anche gli **atleti del centro** e gli **inviti** nella schermata del titolare);
 > (5) prima di accendere `centro` per tutti / prima della release: un centro di prova per `demo@fleofit.it`, così il revisore App Store lo vede. Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla

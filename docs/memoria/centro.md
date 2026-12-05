@@ -35,6 +35,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
 - ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso).
 - ✅ **Piano 2 fatto il 05/12/2026** (titolare e coach), tutto dietro l'interruttore `centro`
   (spento): vedi «Le schermate del coach» qui sotto.
+- ✅ **Piano 3 fatto il 05/12/2026** (l'atleta): vedi «Le schermate dell'atleta». ⏳ Manca il
+  deploy di `send-reminders`.
 - ✅ **`supabase/schema/centro_coach_2026-12-05.sql`: applicata a mano dal committente il 05/12/2026**
   («Sì, applico centro_coach», diciottesima eccezione), `tools/verifica-centro.sql` passata col caso 23. È una funzione sola, `centro_coach(p_centro)`, che
   dà allo staff del centro i nomi dei coach; **l'email solo al titolare** (e agli admin): agli
@@ -85,6 +87,54 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   `set null`), caso 24 della verifica. ✅ Applicata a mano dal committente il 05/12/2026 (diciannovesima eccezione): le letture
   `athlete_workouts → workouts(...)` e `workouts → athlete_workouts(...)` via REST rispondono di nuovo.
   ⚠️ **Dopo ogni migrazione** si prova anche una lettura vera via REST, non solo l'SQL.
+
+## Le schermate dell'atleta (piano 3)
+
+Fatto il 05/12/2026 (`docs/superpowers/plans/2026-12-05-centro-3-atleta.md`), tutto dietro
+l'interruttore `centro` (spento = l'app di oggi, senza letture).
+
+- **Chi è** (`useCentroAtleta`, `src/useCentroAtleta.js`): `{ tipo, centri }`, con `tipo` fra
+  `solo-centro` · `entrambi` · `personal` · `nessuno` (`tipoAtleta` di `centro.js`: una riga in
+  `coach_atleti` = ha il personal). Una lettura per avvio (`leggiCentroAtleta` di `centroDb.js`),
+  condivisa da rotta, barra e card; l'ultima risposta in `pushfit_tipo_atleta_<uid>`, così
+  la Home del solo centro non lampeggia sulla Home di oggi e l'avvio senza rete funziona.
+  `azzeraCentroAtleta()` per i test e per il piano 4 (ingresso in un centro).
+- **Solo centro**: `/` è il centro (`HomeOCentro` → `CentroAtleta home`), la barra è
+  Centro · Storico · Profilo. Il **Profilo** non nomina un coach e non ha le voci del personal
+  (Come sto andando, Prossimi allenamenti, Personal record, Allenamento libero): resta lo
+  Storico. ⚠️ È l'anti-obiettivo della spec §4: trovato solo provando la demo nel browser.
+- **Centro + personal**: l'app di oggi, più `CardCentro` in cima alla Home («Prossima lezione:
+  …» o «Prenota una lezione») che porta a `/mio-centro?centro=<id>`. La card è **pigra**
+  (`lazy` in `Home.jsx`) e si monta solo con `tipo === 'entrambi'`: importata in testa pesava
+  ~2,4 KB su `index` per tutti. Misura: `index` da **636,40 KB** (prima del piano 3) a
+  **639,57 KB** (+1,05 KB compressi): sono barra, hook, `HomeOCentro` e i filtri, che servono
+  all'avvio. Il piano chiedeva ≤ 2 KB: superato di poco, accettato.
+- **`CentroAtleta.jsx`** (`/mio-centro`, `?centro=` sceglie fra più centri) e `CentroAtletaUI`:
+  la prossima lezione prenotata, poi 7 giorni da oggi con posti e workout (anche prima di
+  prenotarsi). Un bottone per lezione, deciso da `statoLezione` di `centroAtleta.js`. Prenota e
+  cancella (con conferma «Cancella»/«Tienila») chiamano `prenota` / `cancella_prenotazione` e
+  poi **rileggono**; gli esiti negativi in italiano con `testoEsito`. Sospeso: il banner
+  `testoSospeso`, nessun «Prenota», nessun «Il workout arriva presto».
+- **La scheda della lezione**: `WorkoutDetail` con `?lezione=<id>` cerca la riga per
+  `lezione_id` (non per `workout_id`, che è il segnaposto); cache
+  `pushfit_cache_aw_<id>_<atleta>_<lezione>`. Su una lezione: **nessuna** `coach_notification`
+  (il coach personal vede che è stata fatta al centro, non il contenuto), niente «Sposta a un
+  altro giorno», niente «Come stai oggi?». Senza `athlete_id` è l'anteprima, senza «Segna come
+  completato».
+- **Storico**: le righe con `lezione_id` mostrano il workout vero, letto a parte con
+  `workoutLezioni` (niente embed: `workout_lezione` non ha chiave esterna), la pillola col nome
+  del centro (o «Centro» se non è più fra i suoi) e si aprono con `?lezione=`. Workout
+  cancellato → resta la riga del segnaposto.
+- **Le lezioni stanno fuori dalle schermate del personal**: `.is('lezione_id', null)` nelle
+  letture dell'atleta di Home, Calendario, `sincronizzaCalendario` e nel promemoria del
+  mattino di `send-reminders`. ⏳ **`send-reminders` va ripubblicata** (col sì del committente:
+  il deploy tocca anche il sito); finché no, chi ha una lezione oggi riceve il promemoria.
+- **Demo**: `at-elisa` (Elisa Conti) è solo centro, `at-sara` anche; Elisa è prenotata al WOD
+  18:30 del primo giorno feriale e ha un WOD fatto la settimana scorsa. `rpcCentro` simula
+  `prenota` e `cancella_prenotazione`, `righeLezioniDemo` i trigger delle righe. Per vederle:
+  `DEMO_ATLETA=at-elisa npm run demo:atleta` (o `demo-elisa-atleta` / `demo-sara-atleta` in
+  `.claude/launch.json`) con «Anteprima come atleta». Lo stub di `mio-coach` risponde dal
+  `coach_atleti`, come la funzione vera.
 
 ## Ordine di applicazione
 
