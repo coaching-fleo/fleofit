@@ -40,5 +40,6 @@ describe('send-reminders, la push di scadenza al titolare (piano 4)', () => {
     const blocco = sorgente.slice(sorgente.lastIndexOf("if (mode === 'morning')", punto), punto)
     expect(blocco.length).toBeLessThan(2500)
     expect(blocco).toMatch(/try \{/)
+    expect(blocco).toMatch(/\.eq\('scadenza', oggiIt\)/)
   })
 })

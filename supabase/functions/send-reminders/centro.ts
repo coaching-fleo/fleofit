@@ -23,9 +23,9 @@ export function saltaPromemoria(uid: string, c: ContestoPromemoria): boolean {
 }
 
 // ── La push di scadenza al titolare (piano 4 del Centro) ────────────────────
-// Il primo giorno in cui l'abbonamento risulta «scaduto» è il giorno DOPO la
-// scadenza (il giorno stesso l'atleta è ancora attivo: la push direbbe il
-// falso). Una push per centro, anche con più atleti; nessuna all'atleta.
+// Il giorno stesso della scadenza (decisione del committente, 05/12/2026):
+// quel giorno l'abbonamento vale ancora, quindi il testo dice «scade oggi» e
+// non «è scaduto». Una push per centro, anche con più atleti; nessuna all'atleta.
 
 /** Oggi in Italia, `yyyy-MM-dd`. */
 export function oggiRoma(adesso: Date = new Date()): string {
@@ -45,12 +45,11 @@ export function avvisiScadenza(
   nomi: Map<string, string>,
   oggi: string,
 ): Avviso[] {
-  const ieri = giornoPrima(oggi)
   const perCentro = new Map<string, string[]>()
   for (const r of righe) {
     // Senza titolare (account cancellato, `on delete set null`) non c'è a chi dirlo:
     // una riga con user_id null farebbe fallire l'insert di TUTTE le notifiche.
-    if (r.scadenza !== ieri || !centri.get(r.centro_id)?.titolare) continue
+    if (r.scadenza !== oggi || !centri.get(r.centro_id)?.titolare) continue
     if (!perCentro.has(r.centro_id)) perCentro.set(r.centro_id, [])
     perCentro.get(r.centro_id)!.push(r.utente_id)
   }
@@ -59,7 +58,7 @@ export function avvisiScadenza(
     const primo = nomi.get(atleti[0]) || 'un atleta'
     const altri = atleti.length - 1
     const chi = altri === 0 ? primo : altri === 1 ? `${primo} e di un altro atleta` : `${primo} e di altri ${altri} atleti`
-    fuori.push({ utente: centri.get(id)!.titolare, titolo: 'Abbonamento scaduto', corpo: `L'abbonamento di ${chi} è scaduto.`, route: `/centro/${id}?scheda=atleti` })
+    fuori.push({ utente: centri.get(id)!.titolare, titolo: 'Abbonamento in scadenza', corpo: `L'abbonamento di ${chi} scade oggi.`, route: `/centro/${id}?scheda=atleti` })
   }
   return fuori
 }

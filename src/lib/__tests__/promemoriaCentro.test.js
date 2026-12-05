@@ -26,8 +26,8 @@ describe('saltaPromemoria', () => {
   })
 })
 
-// La push di scadenza al titolare (piano 4, Task 8): il primo giorno in cui
-// l'abbonamento risulta scaduto (il giorno dopo la scadenza), una per centro.
+// La push di scadenza al titolare (piano 4, Task 8): il giorno stesso della
+// scadenza (decisione del committente, 05/12/2026), una per centro.
 describe('avvisiScadenza', () => {
   const centri = new Map([
     ['c1', { nome: 'CrossFit Demo', titolare: 't1' }],
@@ -41,34 +41,34 @@ describe('avvisiScadenza', () => {
     expect(giornoPrima('2026-03-01')).toBe('2026-02-28')
     expect(giornoPrima('2027-01-01')).toBe('2026-12-31')
   })
-  it('un atleta scaduto ieri: una push al titolare, che apre la scheda Atleti', () => {
-    expect(avvisiScadenza([riga('a', '2026-12-04')], centri, nomi, oggi)).toEqual([{
-      utente: 't1', titolo: 'Abbonamento scaduto',
-      corpo: "L'abbonamento di Marco Rossi è scaduto.", route: '/centro/c1?scheda=atleti',
+  it('un atleta che scade oggi: una push al titolare, che apre la scheda Atleti', () => {
+    expect(avvisiScadenza([riga('a', '2026-12-05')], centri, nomi, oggi)).toEqual([{
+      utente: 't1', titolo: 'Abbonamento in scadenza',
+      corpo: "L'abbonamento di Marco Rossi scade oggi.", route: '/centro/c1?scheda=atleti',
     }])
   })
   it('un centro senza titolare (account cancellato): nessun avviso, o il lotto di notifiche fallisce per tutti', () => {
     const senza = new Map([['c1', { nome: 'Box', titolare: null }]])
-    expect(avvisiScadenza([riga('a', '2026-12-04')], senza, nomi, oggi)).toEqual([])
+    expect(avvisiScadenza([riga('a', '2026-12-05')], senza, nomi, oggi)).toEqual([])
   })
   it('due nello stesso centro: UNA push', () => {
-    const r = avvisiScadenza([riga('a', '2026-12-04'), riga('b', '2026-12-04')], centri, nomi, oggi)
+    const r = avvisiScadenza([riga('a', '2026-12-05'), riga('b', '2026-12-05')], centri, nomi, oggi)
     expect(r).toHaveLength(1)
-    expect(r[0].corpo).toBe("L'abbonamento di Marco Rossi e di un altro atleta è scaduto.")
+    expect(r[0].corpo).toBe("L'abbonamento di Marco Rossi e di un altro atleta scade oggi.")
   })
   it('tre: «e di altri 2 atleti»', () => {
-    const r = avvisiScadenza([riga('a', '2026-12-04'), riga('b', '2026-12-04'), riga('c', '2026-12-04')], centri, nomi, oggi)
-    expect(r[0].corpo).toBe("L'abbonamento di Marco Rossi e di altri 2 atleti è scaduto.")
+    const r = avvisiScadenza([riga('a', '2026-12-05'), riga('b', '2026-12-05'), riga('c', '2026-12-05')], centri, nomi, oggi)
+    expect(r[0].corpo).toBe("L'abbonamento di Marco Rossi e di altri 2 atleti scade oggi.")
   })
-  it('scadenza oggi, tre giorni fa o assente: niente', () => {
-    expect(avvisiScadenza([riga('a', '2026-12-05'), riga('b', '2026-12-02'), riga('c', null)], centri, nomi, oggi)).toEqual([])
+  it('scadenza ieri, domani o assente: niente', () => {
+    expect(avvisiScadenza([riga('a', '2026-12-04'), riga('b', '2026-12-06'), riga('c', null)], centri, nomi, oggi)).toEqual([])
   })
   it('due centri: due push, ai titolari giusti', () => {
-    const r = avvisiScadenza([riga('a', '2026-12-04'), riga('b', '2026-12-04', 'c2')], centri, nomi, oggi)
+    const r = avvisiScadenza([riga('a', '2026-12-05'), riga('b', '2026-12-05', 'c2')], centri, nomi, oggi)
     expect(r.map(x => [x.utente, x.route])).toEqual([['t1', '/centro/c1?scheda=atleti'], ['t2', '/centro/c2?scheda=atleti']])
   })
   it('senza nome: «un atleta»; centro sconosciuto: niente', () => {
-    expect(avvisiScadenza([riga('z', '2026-12-04')], centri, nomi, oggi)[0].corpo).toBe("L'abbonamento di un atleta è scaduto.")
-    expect(avvisiScadenza([riga('a', '2026-12-04', 'c9')], centri, nomi, oggi)).toEqual([])
+    expect(avvisiScadenza([riga('z', '2026-12-05')], centri, nomi, oggi)[0].corpo).toBe("L'abbonamento di un atleta scade oggi.")
+    expect(avvisiScadenza([riga('a', '2026-12-05', 'c9')], centri, nomi, oggi)).toEqual([])
   })
 })

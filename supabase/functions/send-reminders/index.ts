@@ -7,7 +7,7 @@ import { fonteAmmessa, TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistr
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
-import { saltaPromemoria, avvisiScadenza, giornoPrima, oggiRoma } from './centro.ts';
+import { saltaPromemoria, avvisiScadenza, oggiRoma } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -831,7 +831,7 @@ serve(async (req) => {
       try {
         const oggiIt = oggiRoma();
         const { data: righe, error: errM } = await supabase.from('centro_membri')
-          .select('centro_id, utente_id, scadenza').eq('ruolo', 'atleta').eq('scadenza', giornoPrima(oggiIt));
+          .select('centro_id, utente_id, scadenza').eq('ruolo', 'atleta').eq('scadenza', oggiIt);
         if (errM) throw errM;
         if (righe && righe.length > 0) {
           const [{ data: centriDb }, { data: nomiDb }] = await Promise.all([

@@ -174,9 +174,10 @@ le funzioni (`crea_invito_centro`, `info_invito_centro`, `riscatta_invito_centro
   `useCentroAtleta` ricalcola lo stato dalla data a ogni lettura (la cache può essere di ieri).
   La card in Home di chi è sospeso dice «L'abbonamento a X è scaduto…» in arancione invece della
   lezione.
-- **La push al titolare**: `send-reminders`, modalità `morning`, una per centro per chi è
-  scaduto **ieri** («Abbonamento scaduto», «L'abbonamento di X è scaduto.», «… di X e di altri N
-  atleti…»), rotta `/centro/<id>?scheda=atleti`. In un `try` suo: se si rompe, i promemoria
+- **La push al titolare**: `send-reminders`, modalità `morning`, una per centro per chi
+  scade **oggi** («Abbonamento in scadenza», «L'abbonamento di X scade oggi.», «… di X e di altri N
+  atleti…»). Il giorno stesso per decisione del committente (05/12/2026; il piano diceva il giorno
+  dopo), rotta `/centro/<id>?scheda=atleti`. In un `try` suo: se si rompe, i promemoria
   partono lo stesso. ⏳ **Da pubblicare** (la funzione tocca anche il sito).
 - **Demo**: l'invito `LUCA2345` (Luca, +30 giorni). Per provarlo da atleta:
   `demo-giulia-atleta` + «Anteprima come atleta», poi `/entra-centro/LUCA2345`.
