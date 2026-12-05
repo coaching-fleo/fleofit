@@ -121,7 +121,7 @@ import { ChipGruppi, FoglioNomeGruppo } from '../components/GruppiUI'
 import { alternaGruppo, gruppoUguale } from '../lib/gruppiAtleti'
 import { elencoGruppi, creaGruppo } from '../lib/gruppiAtletiDb'
 import {
-  TestataScheda, BottoneTV, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
+  TestataScheda, BottoneIndietro, BottoneMenu, BottoneTV, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
   BloccoScheda, RigaEsercizio, IntestazioneSezione, CardNota, EsitoCompletato,
   RigaAssegnazione, ElencoAssegnazioni, MAX_RIGHE_ASSEGNAZIONI, RIGHE_ASSEGNAZIONI_ANTEPRIMA, BottoneTuttiAssegnati, GradimentoWorkout, CtaVetro, BottoneStoria,
 } from '../components/WorkoutDetailUI'
@@ -2109,6 +2109,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         onData={coachPuoSpostare ? () => setSpostaCoach({ aw: assegnazioneAperta }) : null}
         intensita={s?.intensity}
         classeIntensita={getIntensityColor(s?.intensity)}
+        grande={desktop}
       />
     </>
   )
@@ -2208,6 +2209,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
                     note={ex.notes}
                     intensita={ex.intensity}
                     classeIntensita={getIntensityColor(ex.intensity)}
+                    inLinea={desktop}
                   />
                 ))}
                 {/* L'incremento a ogni giro (src/lib/incremento.js): la lista è il primo giro. */}
@@ -2418,6 +2420,13 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // Il tasto in fondo alla scheda per lo sticker della storia: lo stesso foglio
   // della voce di menu, ma dove lo si trova senza cercarlo.
   const pStoria = <BottoneStoria onClick={apriStoria} />
+  // La TV: nella testata sul telefono, in cima alla colonna delle azioni sul desktop.
+  const pTV = (
+    <BottoneTV collegata={!!connectedTvCode}
+      onClick={connectedTvCode
+        ? chiediScollegaTV
+        : () => { const c = tvRicordata(); if (c) setTvDaPassare(c); else apriFoglioTV() }} />
+  )
 
   return (
     /* ⚠️ Niente `page-transition`. Entrano le SEZIONI della scheda — testata,
@@ -2434,24 +2443,34 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
       {/* La testata porta due sole icone, e sono due STATI: si accendono e si
           spengono durante l'allenamento. Duplica, Modifica, gli export e
           Elimina — che sono comandi, e si usano una volta — stanno nel menu. */}
-      <TestataScheda onIndietro={indietro} onMenu={() => setMenuOpen(true)}>
-        <BottoneTV collegata={!!connectedTvCode}
-          onClick={connectedTvCode
-            ? chiediScollegaTV
-            : () => { const c = tvRicordata(); if (c) setTvDaPassare(c); else apriFoglioTV() }} />
-      </TestataScheda>
+      {!desktop && (
+        <TestataScheda onIndietro={indietro} onMenu={() => setMenuOpen(true)}>{pTV}</TestataScheda>
+      )}
       {desktop ? (
         // Desktop: a sinistra ciò che si legge (titolo, riepilogo, blocchi), a
         // destra ciò che si fa (azioni, vocale, assegnazioni), fermo mentre
         // la colonna sinistra scorre. La barra in fondo diventa un riquadro.
-        <div data-disposizione="desktop" className="grid grid-cols-12 gap-6 items-start">
-          <div data-colonna="sinistra" className="col-span-8 flex flex-col gap-[15px]">
-            {pOffline}{pTitolo}{pEsito}{pRiepilogo}{pAvviso}{pContenuto}{pNoteCoach}{pStoria}
+        // ⚠️ Niente riga di testata (05/12/2026): sul telefono è la cornice
+        // della pagina, qui era una striscia vuota larga 1200px con la freccia
+        // da una parte e TV e menu dall'altra. La freccia va accanto al titolo,
+        // TV e menu in cima alla colonna delle azioni, a cui appartengono.
+        // La colonna delle azioni ha una misura sua (340–380px), non un terzo
+        // della pagina: a 1024px un terzo erano 300px e i nomi in «Assegnato a»
+        // uscivano tagliati («Marco R…»). Il contenuto prende il resto.
+        <div data-disposizione="desktop" className="grid grid-cols-[minmax(0,1fr)_clamp(340px,30vw,380px)] gap-x-8 gap-y-6 items-start">
+          <div data-colonna="sinistra" className="min-w-0 flex flex-col gap-[15px]">
+            {pOffline}
+            <div className="flex items-start gap-2 -mt-0.5">
+              <BottoneIndietro onClick={indietro} />
+              <div className="flex-1 min-w-0 pt-[3px]">{pTitolo}</div>
+            </div>
+            {pEsito}{pRiepilogo}{pAvviso}{pContenuto}{pNoteCoach}{pStoria}
           </div>
-          {/* ⚠️ Ferma, quindi alta al massimo quanto la finestra: con venti
-              assegnazioni la sua coda resterebbe irraggiungibile finché la
-              colonna sinistra non finisce di scorrere. Scorre per conto suo. */}
-          <div data-colonna="destra" className="col-span-4 flex flex-col gap-[15px] sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto hide-scrollbar">
+          <div data-colonna="destra" className="min-w-0 flex flex-col gap-[15px] sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto hide-scrollbar">
+            <div className="flex items-center justify-end gap-2.5" data-comandi-desktop>
+              {pTV}
+              <BottoneMenu onClick={() => setMenuOpen(true)} />
+            </div>
             {(azionePrimaria || azioneSecondaria) && (
               <div className="rounded-[20px] bg-[#1e1e1e] border border-[#2a2a2a] p-3">
                 <BarraAzioni ancorata={false}>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Builder desktop — meno strada col mouse</title>
+<style>
+  :root { --brand:#f1c517; --bg:#0B0B0B; --card:#1e1e1e; --alt:#222; --bordo:#2a2a2a; --pozzo:#111; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#fff; font:14px/1.4 Inter, -apple-system, system-ui, sans-serif; }
+  header { position:sticky; top:0; z-index:50; background:rgba(11,11,11,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--bordo); padding:14px 32px; display:flex; gap:16px; align-items:center; }
+  header h1 { font-size:15px; font-weight:900; margin:0 12px 0 0; }
+  .tab { background:var(--alt); border:1px solid #333; color:#bbb; padding:8px 14px; border-radius:12px; font-weight:700; cursor:pointer; }
+  .tab.on { background:var(--brand); color:#000; border-color:var(--brand); }
+  .spiega { max-width:1180px; margin:20px auto 0; padding:0 32px; color:#9aa0ad; }
+  .spiega b { color:#fff; }
+  main { max-width:1180px; margin:16px auto 80px; padding:0 32px; display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:32px; align-items:start; }
+  .colonna { display:flex; flex-direction:column; gap:0; }
+  aside { position:sticky; top:84px; background:var(--card); border:1px solid var(--bordo); border-radius:24px; padding:20px; color:#9aa0ad; }
+  aside h3 { color:#fff; margin:0 0 10px; font-size:14px; }
+  .palette { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:8px; }
+  .chip { background:var(--alt); border:1px solid #333; color:#ddd; border-radius:10px; height:34px; font-weight:700; font-size:12px; cursor:pointer; }
+  .chip:hover { border-color:var(--brand); color:#fff; }
+  .blocco { background:var(--card); border:1px solid var(--bordo); border-radius:20px; padding:16px 18px; position:relative; }
+  .blocco.attivo { border-color:rgba(241,197,23,.5); }
+  .testa { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .tipo { color:var(--brand); font-weight:900; font-size:15px; }
+  .param { color:#9aa0ad; font-size:12px; background:var(--pozzo); border:1px solid #333; border-radius:8px; padding:3px 8px; }
+  .riga { display:grid; grid-template-columns:1fr auto; align-items:center; padding:10px 12px; border-radius:12px; background:var(--alt); margin-bottom:6px; cursor:pointer; border:1px solid transparent; }
+  .riga:hover { border-color:#444; }
+  .riga.aperta { border-color:var(--brand); }
+  .riga .n { font-weight:700; }
+  .riga .v { color:#9aa0ad; font-size:12px; }
+  .aggiungi { width:100%; background:transparent; border:1px dashed #3a3a3a; color:#9aa0ad; border-radius:12px; height:38px; cursor:pointer; font-weight:700; }
+  .aggiungi:hover { border-color:var(--brand); color:var(--brand); }
+  .fra { height:22px; position:relative; display:flex; align-items:center; justify-content:center; }
+  .fra button { opacity:0; transition:opacity .15s; background:var(--alt); border:1px solid #444; color:#ddd; border-radius:999px; font-size:12px; font-weight:700; padding:2px 12px; cursor:pointer; }
+  .fra:hover button, .fra button:focus { opacity:1; }
+  .fra::before { content:""; position:absolute; left:20px; right:20px; top:50%; border-top:1px dashed transparent; }
+  .fra:hover::before { border-color:#333; }
+  .fine { margin-top:12px; }
+  /* inline */
+  .cerca { background:var(--pozzo); border:1px solid var(--brand); border-radius:14px; padding:10px; margin-bottom:6px; animation:entra .18s ease-out; }
+  .cerca input, .palette-cmd input { width:100%; background:transparent; border:0; outline:0; color:#fff; font:inherit; font-size:15px; padding:6px 4px 10px; border-bottom:1px solid #2a2a2a; }
+  .elenco { max-height:220px; overflow:auto; margin-top:6px; }
+  .voce { padding:8px 10px; border-radius:10px; cursor:pointer; display:flex; justify-content:space-between; }
+  .voce .fam { color:#6b7080; font-size:12px; }
+  .voce.sel, .voce:hover { background:#2a2a2a; }
+  .editor { background:var(--pozzo); border:1px solid var(--brand); border-radius:14px; padding:14px; margin:-2px 0 8px; animation:entra .18s ease-out; }
+  .editor .campi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+  .campo label { display:block; color:#9aa0ad; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+  .num { display:flex; align-items:center; gap:8px; }
+  .num input { width:70px; background:var(--alt); border:1px solid #333; border-radius:10px; color:#fff; font:inherit; font-weight:800; font-size:18px; padding:6px 8px; text-align:center; }
+  .num button { width:30px; height:30px; border-radius:999px; border:1px solid #333; background:var(--alt); color:#ddd; cursor:pointer; }
+  .barra { height:6px; border-radius:6px; background:#2a2a2a; margin-top:10px; position:relative; cursor:pointer; }
+  .barra i { position:absolute; inset:0 auto 0 0; background:var(--brand); border-radius:6px; }
+  .tipiInline { display:flex; flex-wrap:wrap; gap:6px; padding:10px; background:var(--pozzo); border:1px solid var(--brand); border-radius:14px; animation:entra .18s ease-out; }
+  .tipiInline .chip { padding:0 12px; }
+  /* popover vicino */
+  .pop { position:absolute; z-index:40; width:340px; background:linear-gradient(#1b1b1e,#141416); border:1px solid #333; border-radius:18px; box-shadow:0 20px 50px rgba(0,0,0,.6); padding:12px; animation:entra .16s ease-out; }
+  .pop::before { content:""; position:absolute; left:-7px; top:var(--freccia,22px); width:12px; height:12px; background:#1b1b1e; border-left:1px solid #333; border-bottom:1px solid #333; transform:rotate(45deg); }
+  /* palette comandi */
+  .velo { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:80; display:flex; justify-content:center; padding-top:16vh; animation:fade .15s; }
+  .palette-cmd { width:560px; background:#161618; border:1px solid #333; border-radius:20px; padding:14px; box-shadow:0 30px 80px rgba(0,0,0,.7); height:max-content; }
+  .palette-cmd .gruppo { color:#6b7080; font-size:11px; font-weight:800; text-transform:uppercase; margin:10px 10px 4px; }
+  kbd { background:#2a2a2a; border:1px solid #3a3a3a; border-bottom-width:2px; border-radius:6px; padding:1px 6px; font:11px ui-monospace, monospace; color:#ccc; }
+  .tasti { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:12px; }
+  @keyframes entra { from { opacity:0; transform:translateY(-4px) } }
+  @keyframes fade { from { opacity:0 } }
+  .nascosto { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Builder desktop · meno strada col mouse</h1>
+  <button class="tab on" data-v="A">A · Tutto sul posto</button>
+  <button class="tab" data-v="B">B · Il pannello viene da te</button>
+  <button class="tab" data-v="C">C · Sul posto + tastiera</button>
+</header>
+<p class="spiega" id="spiega"></p>
+<main>
+  <div class="colonna" id="colonna"></div>
+  <aside id="lato">
+    <h3>Riepilogo</h3>
+    <div id="riepilogo"></div>
+    <div id="paletteLato" class="nascosto">
+      <h3 style="margin-top:18px">Aggiungi blocco</h3>
+      <div class="palette" id="paletteBtn"></div>
+    </div>
+    <div class="tasti nascosto" id="tasti">
+      <span><kbd>⌘K</kbd> cerca tutto</span><span><kbd>E</kbd> esercizio nel blocco attivo</span>
+      <span><kbd>B</kbd> blocco sotto</span><span><kbd>↑↓</kbd> <kbd>↵</kbd> scegli</span><span><kbd>Esc</kbd> chiudi</span>
+    </div>
+  </aside>
+</main>
+<script>
+const TIPI = ['WarmUp','Cash In','ON/OFF','EMOM','AMRAP','For Time','Interval','Rest','Cash Out']
+const ESERCIZI = [['Wall Balls','Hyrox'],['SkiErg','Ergometri'],['Row','Ergometri'],['Sled Push','Sled'],['Sled Pull','Sled'],['Burpee Broad Jump','Hyrox'],['Farmers Carry','Carry'],['Sandbag Lunges','Hyrox'],['Run','Corsa'],['Bike Erg','Ergometri'],['Kettlebell Swing','Forza'],['Box Jump','Pliometria'],['Thruster','Forza'],['Pull Up','Corpo libero'],['Push Up','Corpo libero']]
+const PARAM = { 'WarmUp':'3:00','Cash In':'1 round','ON/OFF':'10 × 1:00/1:00','EMOM':'10 × 1:00','AMRAP':'20:00','For Time':'cap 20:00','Interval':'5 round','Rest':'2:00','Cash Out':'1 round' }
+const SPIEGA = {
+  A: '<b>Tutto sul posto.</b> Niente più pannello a destra: «Aggiungi esercizio» apre la ricerca <b>dentro il blocco</b>, l\'esercizio scelto si apre <b>nella sua riga</b> con i numeri da scrivere, e il blocco si aggiunge <b>dove serve</b>: in fondo o passando col mouse fra due blocchi. A destra resta solo il riepilogo. Il mouse si muove di pochi centimetri.',
+  B: '<b>Il pannello viene da te.</b> Stessa scelta di oggi, ma la finestrella si apre <b>accanto al punto cliccato</b>, non attaccata al bordo destro. «Aggiungi blocco» sta in fondo alla lista e fra i blocchi. Cambia poco rispetto a oggi: è la più prudente.',
+  C: '<b>Sul posto + tastiera.</b> Come A, più le scorciatoie per chi scrive molti workout: <b>⌘K</b> apre una ricerca unica (blocchi ed esercizi), <b>E</b> aggiunge un esercizio al blocco attivo, <b>B</b> un blocco sotto. Il mouse resta facoltativo.'
+}
+let V = 'A'
+let blocchi = [
+  { tipo:'WarmUp', es:[['Row','500 m'],['Burpee Broad Jump','10']] },
+  { tipo:'AMRAP', es:[['Wall Balls','20 · 9 kg'],['SkiErg','250 m']] },
+]
+let stato = { cerca:null, editor:null, tipi:null, pop:null, attivo:1 }
+
+function $(s, r=document){ return r.querySelector(s) }
+function h(html){ const t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstChild }
+
+function render(){
+  $('#spiega').innerHTML = SPIEGA[V]
+  $('#paletteLato').classList.toggle('nascosto', true)
+  $('#tasti').classList.toggle('nascosto', V!=='C')
+  const col = $('#colonna'); col.innerHTML=''
+  blocchi.forEach((b,i)=>{
+    if (i>0) col.appendChild(fra(i))
+    col.appendChild(blocco(b,i))
+  })
+  const fine = h('<div class="fine"></div>')
+  if (stato.tipi === blocchi.length) fine.appendChild(tipiInline(blocchi.length))
+  else fine.appendChild(btn('aggiungi','+ Aggiungi blocco', e=>apriTipi(blocchi.length, e.currentTarget)))
+  col.appendChild(fine)
+  $('#riepilogo').innerHTML = blocchi.map(b=>`<div style="display:flex;justify-content:space-between;padding:4px 0"><span style="color:#ddd">${b.tipo}</span><span>${b.es.length} es.</span></div>`).join('') + `<div style="margin-top:14px"><button class="chip" style="width:100%;background:var(--brand);color:#000;border:0;height:40px">Salva workout</button></div>`
+  document.querySelectorAll('.pop').forEach(p=>p.remove())
+  if (stato.pop) disegnaPop()
+}
+function btn(cls, txt, on){ const b=h(`<button class="${cls}">${txt}</button>`); b.onclick=on; return b }
+
+function fra(i){
+  const f = h('<div class="fra"></div>')
+  if (stato.tipi === i) { f.style.height='auto'; f.style.margin='8px 0'; f.appendChild(tipiInline(i)); return f }
+  f.appendChild(btn('', '+ blocco qui', e=>apriTipi(i, e.currentTarget)))
+  return f
+}
+
+function blocco(b,i){
+  const el = h(`<div class="blocco ${stato.attivo===i?'attivo':''}"><div class="testa"><span class="tipo">${b.tipo}</span><span class="param">${PARAM[b.tipo]}</span></div></div>`)
+  el.onclick = ()=>{ if (stato.attivo!==i){ stato.attivo=i; el.classList.add('attivo'); document.querySelectorAll('.blocco').forEach((x,k)=>x.classList.toggle('attivo',k===i)) } }
+  b.es.forEach((e,j)=>{
+    const aperta = stato.editor && stato.editor[0]===i && stato.editor[1]===j
+    const r = h(`<div class="riga ${aperta?'aperta':''}"><span class="n">${e[0]}</span><span class="v">${e[1]}</span></div>`)
+    r.onclick = (ev)=>{ ev.stopPropagation(); stato.attivo=i; if (V==='B'){ stato.pop={tipo:'editor',i,j,anc:r}; stato.editor=[i,j]; render() } else { stato.editor = aperta?null:[i,j]; render() } }
+    el.appendChild(r)
+    if (aperta && V!=='B') el.appendChild(editor())
+  })
+  if (stato.cerca===i && V!=='B') el.appendChild(cerca(i))
+  else el.appendChild(btn('aggiungi','+ Aggiungi esercizio', ev=>{ ev.stopPropagation(); stato.attivo=i; stato.editor=null; if (V==='B'){ stato.pop={tipo:'cerca',i,anc:ev.currentTarget}; render() } else { stato.cerca=i; render(); $('.cerca input')?.focus() } }))
+  return el
+}
+
+function cerca(i){
+  const c = h(`<div class="cerca"><input placeholder="Cerca un esercizio… (↑↓ e Invio)"><div class="elenco"></div></div>`)
+  c.onclick = e=>e.stopPropagation()
+  const inp = $('input',c), el = $('.elenco',c); let sel=0
+  const lista = ()=>ESERCIZI.filter(e=>e[0].toLowerCase().includes(inp.value.toLowerCase()))
+  const disegna = ()=>{ const l=lista(); sel=Math.min(sel,Math.max(0,l.length-1)); el.innerHTML=l.map((e,k)=>`<div class="voce ${k===sel?'sel':''}" data-k="${k}"><span>${e[0]}</span><span class="fam">${e[1]}</span></div>`).join(''); el.querySelectorAll('.voce').forEach(v=>v.onclick=()=>scegli(l[+v.dataset.k])) }
+  const scegli = (e)=>{ if(!e) return; blocchi[i].es.push([e[0],'—']); stato.cerca=null; stato.pop=null; stato.editor=[i,blocchi[i].es.length-1]; render(); if (V==='B'){ const righe=document.querySelectorAll('.blocco')[i].querySelectorAll('.riga'); stato.pop={tipo:'editor',i,j:blocchi[i].es.length-1,anc:righe[righe.length-1]}; render() } $('.editor input')?.focus() }
+  inp.oninput = ()=>{ sel=0; disegna() }
+  inp.onkeydown = e=>{ const l=lista(); if(e.key==='ArrowDown'){sel=Math.min(sel+1,l.length-1);disegna();e.preventDefault()} if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);disegna();e.preventDefault()} if(e.key==='Enter') scegli(l[sel]); if(e.key==='Escape'){stato.cerca=null;stato.pop=null;render()} }
+  disegna(); return c
+}
+
+function editor(){
+  const campo = (n,v)=>`<div class="campo"><label>${n}</label><div class="num"><button data-d="-1">−</button><input value="${v}"><button data-d="1">+</button></div><div class="barra"><i style="width:${Math.min(100,v*5)}%"></i></div></div>`
+  const e = h(`<div class="editor"><div class="campi">${campo('Ripetizioni',15)}${campo('Kg',9)}${campo('Intensità',7)}</div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="chip" style="padding:0 14px" data-x>Elimina</button><button class="chip" style="padding:0 14px;background:var(--brand);color:#000;border:0" data-ok>Fatto ↵</button></div></div>`)
+  e.onclick = ev=>ev.stopPropagation()
+  e.querySelectorAll('.campo').forEach(c=>{ const inp=$('input',c), bar=$('.barra i',c)
+    const set=v=>{inp.value=Math.max(0,v); bar.style.width=Math.min(100,inp.value*5)+'%'}
+    c.querySelectorAll('button').forEach(b=>b.onclick=()=>set(+inp.value + +b.dataset.d))
+    inp.onfocus=()=>inp.select()
+    $('.barra',c).onclick=ev=>{const r=ev.currentTarget.getBoundingClientRect(); set(Math.round((ev.clientX-r.left)/r.width*20))}
+    inp.onkeydown=ev=>{ if(ev.key==='Enter') chiudi(); if(ev.key==='Escape') chiudi() } })
+  const chiudi=()=>{ const [i,j]=stato.editor; const v=[...e.querySelectorAll('input')].map(x=>x.value); blocchi[i].es[j][1]=`${v[0]} · ${v[1]} kg`; stato.editor=null; stato.pop=null; render() }
+  $('[data-ok]',e).onclick=chiudi
+  $('[data-x]',e).onclick=()=>{ const [i,j]=stato.editor; blocchi[i].es.splice(j,1); stato.editor=null; stato.pop=null; render() }
+  return e
+}
+
+function tipiInline(pos){
+  const t = h('<div class="tipiInline"></div>')
+  TIPI.forEach(x=>t.appendChild(btn('chip',x,()=>{ blocchi.splice(pos,0,{tipo:x,es:[]}); stato.tipi=null; stato.attivo=pos; stato.cerca = V==='B'?null:pos; render(); $('.cerca input')?.focus() })))
+  t.appendChild(btn('chip','Annulla',()=>{stato.tipi=null;render()}))
+  return t
+}
+function apriTipi(pos, anc){ stato.tipi=pos; stato.cerca=null; stato.editor=null; render() }
+
+function disegnaPop(){
+  const p = stato.pop; const anc = p.anc && document.body.contains(p.anc) ? p.anc : (p.tipo==='editor' ? document.querySelectorAll('.blocco')[p.i].querySelectorAll('.riga')[p.j] : document.querySelectorAll('.blocco')[p.i].querySelector('.aggiungi'))
+  if (!anc) return
+  const r = anc.getBoundingClientRect(), col = $('#colonna').getBoundingClientRect()
+  const box = h('<div class="pop"></div>')
+  box.appendChild(p.tipo==='cerca' ? cerca(p.i) : editor())
+  $('.cerca, .editor', box).style.border='0'; $('.cerca, .editor', box).style.background='transparent'; $('.cerca, .editor', box).style.margin='0'
+  if (p.tipo==='editor') $('.campi',box).style.gridTemplateColumns='1fr'
+  box.style.left = (r.left + Math.min(r.width, 420) + 14 + scrollX)+'px'
+  box.style.top = (r.top + scrollY - 10)+'px'
+  document.body.appendChild(box)
+  $('input',box)?.focus()
+}
+
+document.addEventListener('click', e=>{ if (stato.pop && !e.target.closest('.pop')) { stato.pop=null; stato.editor=null; render() } })
+
+// C: palette comandi
+function palette(){
+  if ($('.velo')) return
+  const v = h(`<div class="velo"><div class="palette-cmd"><input placeholder="Aggiungi un blocco o un esercizio a «${blocchi[stato.attivo]?.tipo||'—'}»…"><div class="elenco" style="max-height:340px"></div></div></div>`)
+  const inp=$('input',v), el=$('.elenco',v); let sel=0
+  const voci=()=>{ const q=inp.value.toLowerCase(); return [...TIPI.filter(t=>t.toLowerCase().includes(q)).map(t=>['b',t]), ...ESERCIZI.filter(e=>e[0].toLowerCase().includes(q)).map(e=>['e',e[0],e[1]])] }
+  const dis=()=>{ const l=voci(); let html='', g=''; l.forEach((x,k)=>{ const gg=x[0]==='b'?'Blocchi (sotto quello attivo)':'Esercizi (nel blocco attivo)'; if(gg!==g){html+=`<div class="gruppo">${gg}</div>`;g=gg} html+=`<div class="voce ${k===sel?'sel':''}" data-k="${k}"><span>${x[1]}</span><span class="fam">${x[2]||''}</span></div>` }); el.innerHTML=html; el.querySelectorAll('.voce').forEach(d=>d.onclick=()=>fai(l[+d.dataset.k])) }
+  const fai=x=>{ v.remove(); if(!x) return; if(x[0]==='b'){ blocchi.splice(stato.attivo+1,0,{tipo:x[1],es:[]}); stato.attivo++ } else { blocchi[stato.attivo].es.push([x[1],'—']); stato.editor=[stato.attivo,blocchi[stato.attivo].es.length-1] } render(); $('.editor input')?.focus() }
+  inp.oninput=()=>{sel=0;dis()}
+  inp.onkeydown=e=>{const l=voci(); if(e.key==='ArrowDown'){sel=Math.min(sel+1,l.length-1);dis();e.preventDefault()} if(e.key==='ArrowUp'){sel=Math.max(sel-1,0);dis();e.preventDefault()} if(e.key==='Enter')fai(l[sel]); if(e.key==='Escape')v.remove()}
+  v.onclick=e=>{ if(e.target===v) v.remove() }
+  document.body.appendChild(v); dis(); inp.focus()
+}
+document.addEventListener('keydown', e=>{
+  if (V!=='C') return
+  const scrivendo = /INPUT|TEXTAREA/.test(document.activeElement.tagName)
+  if ((e.metaKey||e.ctrlKey) && e.key==='k'){ e.preventDefault(); palette(); return }
+  if (scrivendo || $('.velo')) return
+  if (e.key==='e'){ e.preventDefault(); stato.cerca=stato.attivo; stato.editor=null; render(); $('.cerca input')?.focus() }
+  if (e.key==='b'){ e.preventDefault(); apriTipi(stato.attivo+1) }
+})
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{ V=t.dataset.v; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t)); stato={cerca:null,editor:null,tipi:null,pop:null,attivo:1}; render() })
+render()
+</script>
+</body>
+</html>

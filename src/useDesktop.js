@@ -39,3 +39,13 @@ export function useSchermoLargo() {
 
 /** La regola intera, per chi ha il ruolo in mano. */
 export const eDesktop = (schermoLargo, role) => schermoLargo && !!role && role !== 'athlete'
+
+/**
+ * Per i componenti che NON hanno il ruolo in mano (i fogli del builder):
+ * `html.desktop` lo mette App.jsx con la regola intera di `eDesktop`. Si
+ * legge insieme a `useSchermoLargo`, così un cambio di finestra ridisegna.
+ */
+export function useDesktopDaPagina() {
+  const largo = useSchermoLargo()
+  return largo && typeof document !== 'undefined' && document.documentElement.classList.contains('desktop')
+}

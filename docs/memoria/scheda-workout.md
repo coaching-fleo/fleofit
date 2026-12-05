@@ -437,6 +437,18 @@ uno scorrimento suo) le azioni, il vocale, le note dell'atleta e le assegnazioni
 - Il menu delle tre puntine resta un foglio dal fondo: sul desktop la regola di
   `html.desktop` in `index.css` lo fa diventare una finestra centrata.
 - Test: «Scheda workout — versione desktop» in `WorkoutDetailScheda.test.jsx`.
+- **Ritocco del 05/12/2026** (richiesta del committente: «sistemala per desktop, il telefono
+  resta com'è»). Il telefono non cambia; sul desktop:
+  - **niente riga di testata**: era una striscia vuota con la freccia a sinistra e TV e menu
+    a destra. La freccia (`BottoneIndietro`) sta accanto al titolo; TV (`pTV`) e menu
+    (`BottoneMenu`) in cima alla colonna destra, sopra «Avvia». Sul telefono `TestataScheda`
+    usa gli stessi due tasti, identici a prima;
+  - **titolo a 34px** (`TitoloScheda grande`), 27 sul telefono;
+  - **esercizi su una riga** (`RigaEsercizio inLinea`): nome in una colonna di 16rem, le
+    specifiche in una colonna allineata di riga in riga, l'intensità in fondo. Un blocco si
+    legge come una tabella e a 1440×900 tutto il workout sta in uno schermo;
+  - **colonna destra a misura fissa** (`clamp(340px,30vw,380px)`), non più 4/12: a 1024px
+    erano 300px e i nomi di «Assegnato a» uscivano tagliati.
 
 ## 9-come-stai. «Come stai oggi» (13/10/2026)
 

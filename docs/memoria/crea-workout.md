@@ -1934,3 +1934,96 @@ ripiego non lo vede: lo impedisce solo la regola. ✅ `ai-workout`
 **pubblicata il 04/12/2026** (versione 47).
 Test: «ON/OFF: senza un numero si lavora a Max» in `blocchiIA.test.js`
 (mutazione presa: ripiego tolto, 2 rossi).
+
+## Il builder sul desktop, ritocco (05/12/2026)
+
+Richiesta del committente: «sistemalo per desktop, il telefono resta com'è». Il telefono
+non cambia (provato a 375px: pallini dei passi, niente colonna, righe su due livelli).
+Sul desktop (`CreaWorkoutDesktop.jsx` e `ExerciseRow` di `CreateWorkout.jsx`):
+- **«Salva workout» sempre visibile.** La colonna destra scorreva tutta insieme, e su un
+  portatile (900px) il salvataggio stava sotto il bordo. Ora ha due parti: sopra scorre,
+  sotto (`data-salva-fermo`) resta ferma con ⌘S. ⚠️ L'altezza la misura
+  `useAltezzaDisponibile` scorrendo: `100vh` non bastava, perché a pagina aperta la
+  colonna parte ~180px più in basso (sotto barra e testata) e il fondo restava fuori.
+- **Niente pallini «1 / 2»** nella testata (`senzaPassi` anche con `desktop`): sul desktop
+  il passo 1 non esiste.
+- **«Aggiungi blocco» a tre colonne**: nove tipi in tre righe invece di cinque.
+- **Esercizi su una riga** (`inLinea`, passato da `HyroxBlock` a `ExerciseRow`): nome in una
+  colonna di 16rem, misure allineate di riga in riga — come `RigaEsercizio inLinea` della
+  scheda workout. Sul telefono il contenitore è `contents` e la riga è quella di prima.
+- Test: «righe degli esercizi sul desktop» in `HyroxBlock.test.jsx` e
+  `src/components/__tests__/CreaWorkoutDesktop.test.jsx`; mutazioni (salvataggio dentro la
+  parte che scorre, riga in linea spenta) → rossi.
+
+### Secondo giro: il builder sul desktop non funzionava (05/12/2026)
+
+Segnalato dal committente: «è uguale al telefono, ma tante cose non funzionano».
+- 🔴 **Il righello non si muoveva col mouse.** Scorre in modo nativo (punto 1 in testa a
+  `Righello.jsx`), cioè col dito e col trackpad in orizzontale; il mouse non trascina un
+  overflow e la rotella va in verticale. Ora (punto 4): trascinamento col mouse
+  (`pointerType === 'mouse'`, aggancio alle tacche spento durante il gesto, si posa alla
+  fine) e rotella verticale (uno scatto = una tacca; il trackpad accumula, una ogni 40px),
+  ascoltata con `passive: false` perché la pagina sotto non scorra. Il dito non cambia.
+  Vale anche per `FoglioParametri` (i tempi di un blocco) e ogni altro righello.
+- **I fogli a schermo intero** (`ExercisePicker`: scegli e modifica esercizio;
+  `RunningStepPicker`: la fase di corsa) sul desktop erano una pagina nera di 1440px.
+  Ora sono il pannello a destra di 440px della finestra con il riscontro dell'atleta
+  (`FoglioAtletaAssegnato laterale`, regola del committente: i fogli nuovi riusano quello
+  stile): classi `.pannello-desktop` e `.velo-pannello` in `src/index.css`, solo con
+  `html.desktop`. Il velo chiude cliccandoci; **Esc** chiude il pannello in cima
+  (`useChiudiConEsc`, con una pila: il «Nel tempo che resta» aperto dentro un esercizio
+  non chiude anche quello sotto).
+- La fila delle famiglie di esercizi scorreva solo col dito: nel pannello va a capo.
+- Test: «il righello col mouse e la rotella (desktop)» in `Righello.test.jsx` (5);
+  mutazioni (mouse spento, rotella spenta) → 3 rossi.
+
+### Terzo giro: la barra al posto del righello, sul desktop (05/12/2026)
+
+Il committente: il righello da trascinare «sul computer risulta scomodo». Quattro prove in
+`tools/design-righello-desktop/` (launch.json «design-righello-desktop»: A numero da
+scrivere, B più/meno col passo, C griglia, D barra); scelta **«D con possibilità di
+scrivere il numero»**.
+- `src/components/BarraMisura.jsx`: stesse props del Righello. Clic dove si vuole (il
+  valore salta lì), trascinamento, − e + ai lati, frecce (PagSu/PagGiù ±10), rotella (uno
+  scatto = una voce). Il numero grande si scrive col clic, come prima.
+- La sceglie `FoglioMisure` con `useDesktopDaPagina()` (`src/useDesktop.js`: finestra larga
+  E `html.desktop`, che App.jsx mette solo al coach). Sul telefono resta il Righello.
+- ⚠️ `src/lib/barraMisura.js`: sopra 120 voci la posizione è la **radice** della frazione
+  (il tempo ha 1440 voci: in linea 5:00 stava nel primo 4%). E un clic entro 4px da un
+  valore con il numero sulla scala si posa lì (`indiceDaClic`): vicino a 20:00 dava 19:55.
+- Il campo del numero ora **seleziona il valore** quando si apre: scrivere sostituisce
+  («66» più «42» faceva «6642»). Vale anche sul telefono.
+- Il pannello esercizio torna **in cima** scelto un esercizio e tornando alla lista
+  (`inCima` in `ExercisePicker`): lista e scheda stanno nello stesso contenitore che scorre.
+- Test: `barraMisura.test.js`, `BarraMisura.test.jsx`, `FoglioMisureDesktop.test.jsx`;
+  mutazioni (niente radice, niente aggancio) → rossi.
+
+### Quarto giro (05/12/2026): colonne invertite, tutto entra da destra, prima la categoria
+
+Il coach: «devo continuare a spostare il mouse a destra e a sinistra». Strade provate e
+**scartate**, perché la memoria non le riproponga:
+- tre proposte in un prototipo a parte (`tools/design-builder-flusso/`): «si perde la
+  grafica dell'applicazione»;
+- finestre che si aprono ACCANTO AL CLIC: «non mi piace che in base a dove clicchi si sposta»;
+- tre posti fissi (centro dei blocchi, al posto della colonna, in basso): nessuno;
+- dopo aver aggiunto un blocco, il pannello che prosegue da solo con la scelta
+  dell'esercizio: provato e tolto, «non voglio».
+
+⚠️ Le proposte si fanno vedere in localhost PRIMA di toccare l'app. Per le prove nella
+grafica vera si usa una copia del progetto (`../fleofit-app-prove-posti`, voce
+`prove-posti` in `.claude/launch.json`, porta 5197), mai il codice dell'app.
+
+Cosa è entrato (scelta del committente):
+- **colonne invertite** (`DueColonne`): impostazioni, riepilogo e «Salva» a sinistra,
+  blocchi a destra, accanto al pannello che entra da destra;
+- **tutto entra da destra**: scelta dell'esercizio (`.pannello-desktop`, com'era), scelta
+  del tipo di blocco e i suoi numeri (`.pannello-destra` in `index.css`, su
+  `BlockPickerModal` e `FoglioParametri`). Dal tipo ai numeri il pannello non rientra
+  (`pannelloSegue`, classe `pannello-segue` su `<html>` per 900ms);
+- tolta la griglia «Aggiungi blocco» dalla colonna (`CreaWorkoutDesktop`): si aggiunge dal
+  bottone in fondo ai blocchi, come sul telefono;
+- **prima la categoria**: sul desktop un workout NUOVO parte dal passo 1 («Che tipo di
+  allenamento è?», card su due colonne). Si partiva da Hyrox e si poteva chiedere all'IA
+  un workout della categoria sbagliata, sprecando crediti. Modifica e duplica entrano
+  dritte nel builder (`passo = desktop && sourceId ? 2 : step`). Test:
+  `CreaWorkoutDesktopCategoria.test.jsx`.

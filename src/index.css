@@ -77,6 +77,64 @@ html.desktop .filtri-archivio [aria-label="Filtra per tipo di blocco"] {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
 }
 
+/* I fogli a SCHERMO INTERO del builder (scegli e modifica esercizio, la fase
+   della corsa): sul telefono coprono tutto, sul desktop erano una pagina nera
+   di 1440px sopra il builder. Diventano il pannello a destra della finestra
+   con il riscontro dell'atleta (FoglioAtletaAssegnato `laterale`): 440px,
+   stesso fondo, stesso bordo, stesso velo (`.velo-pannello`, che sul telefono
+   non esiste). Entra da destra, con la durata e la curva di `sheet-in`. */
+.velo-pannello { display: none; }
+html.desktop .velo-pannello { display: block; }
+html.desktop .pannello-desktop {
+  left: auto;
+  width: 440px;
+  max-width: 100%;
+  border-top-left-radius: 1.5rem;
+  border-bottom-left-radius: 1.5rem;
+  border-left: 1px solid rgb(255 255 255 / .08);
+  background: linear-gradient(to bottom, #1b1b1e, #141416);
+  box-shadow: -24px 0 60px -12px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .07);
+  animation-name: pannelloEntra;
+  overflow: hidden;
+}
+html.desktop .pannello-desktop > :first-child { padding-top: 1.25rem; }
+/* Le famiglie di esercizi sono una fila che scorre col dito: col mouse le
+   ultime («Ergometri»…) restavano fuori e irraggiungibili. Vanno a capo. */
+html.desktop .pannello-desktop [aria-label="Famiglia di esercizi"] {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+@keyframes pannelloEntra {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+/* La scelta del blocco e i numeri del blocco (BlockPickerModal, FoglioParametri)
+   sul desktop entrano da destra come la scelta dell'esercizio (05/12/2026): i
+   blocchi sono nella colonna di destra, e tutto ciò che li riguarda arriva da
+   quella parte. Sul telefono restano una carta centrata e un foglio dal fondo.
+   ⚠️ `!important`: vince sulla regola qui sotto che fa dei fogli una finestra
+   in fondo, e sul `transform` del trascinamento (useBottomSheet). */
+html.desktop .pannello-destra {
+  position: fixed !important;
+  top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important;
+  width: 440px !important; max-width: 440px !important; max-height: none !important;
+  margin: 0 !important;
+  padding: 1.25rem 1rem !important;
+  border-radius: 1.5rem 0 0 1.5rem !important;
+  border: 0 !important; border-left: 1px solid rgb(255 255 255 / .08) !important;
+  background: linear-gradient(to bottom, #1b1b1e, #141416) !important;
+  box-shadow: -24px 0 60px -12px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+  overflow-y: auto;
+  transform: none !important;
+  animation: pannelloEntra .45s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+}
+/* La maniglia «trascina giù» non serve a un pannello di lato. */
+html.desktop .pannello-destra [aria-label="Trascina giù per chiudere"] > span { visibility: hidden; }
+/* Dal tipo di blocco ai suoi numeri è lo stesso pannello che cambia contenuto:
+   il secondo non rientra da destra (classe messa da CreateWorkout, `pannelloSegue`). */
+html.desktop.pannello-segue .pannello-destra { animation: none !important; }
+
 html.desktop .fixed.justify-end > .rounded-t-3xl,
 html.desktop .fixed.items-end > .rounded-t-3xl {
   width: 100%;

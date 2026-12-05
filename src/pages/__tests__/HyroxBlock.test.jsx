@@ -163,3 +163,26 @@ describe('contratto verso il padre', () => {
     expect(p.onToggle).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('righe degli esercizi sul desktop', () => {
+  // 05/12/2026: sul desktop nome e misure stanno su una riga (`inLinea`), sul
+  // telefono una sotto l'altra. Il default deve restare quello del telefono.
+  const conEsercizi = bloccoBase({
+    type: 'For Time', params: { timecap: '20:00' },
+    exercises: [{ id: 1, name: 'Wall Balls', reps: '25', kg: '9' }],
+  })
+
+  it('sul telefono (default) la riga non è in linea', () => {
+    const { container } = render(<HyroxBlock {...props({ block: conEsercizi, isOpen: true })} />)
+    expect(screen.getByText('Wall Balls')).toBeInTheDocument()
+    expect(container.querySelector('[data-riga-in-linea]')).toBeNull()
+  })
+
+  it('con inLinea nome e misure stanno nella stessa griglia', () => {
+    const { container } = render(<HyroxBlock {...props({ block: conEsercizi, isOpen: true, inLinea: true })} />)
+    const riga = container.querySelector('[data-riga-in-linea]')
+    expect(riga).not.toBeNull()
+    expect(riga).toHaveTextContent('Wall Balls')
+    expect(riga).toHaveTextContent('25')
+  })
+})

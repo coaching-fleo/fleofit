@@ -34,21 +34,34 @@ export function TestataScheda({ onIndietro, onMenu, children }) {
       {/* ⚠️ `onIndietro` può mancare, e non è una svista del chiamante: la
           scheda atleta è anche `/profile`, cioè una destinazione della navbar.
           Lì non c'è un «indietro» — c'è la Home, e ci si arriva dalla navbar. */}
-      {onIndietro && (
-        <button aria-label="Torna indietro" onClick={onIndietro}
-          className="-ml-2 w-11 h-11 rounded-full flex items-center justify-center text-gray-200
-                     hover:text-white hover:bg-white/[.06] transition shrink-0">
-          <ChevronLeft size={23} />
-        </button>
-      )}
+      {onIndietro && <BottoneIndietro onClick={onIndietro} />}
       <div className="flex-1" />
       {children}
-      <button aria-label="Altre azioni" onClick={onMenu}
-        className="-mr-1.5 w-11 h-11 rounded-full flex items-center justify-center text-gray-200
-                   hover:text-white hover:bg-white/[.06] transition shrink-0">
-        <MoreHorizontal size={21} />
-      </button>
+      <BottoneMenu onClick={onMenu} />
     </div>
+  )
+}
+
+// I due tasti della testata, staccati perché sul desktop (05/12/2026) la riga
+// della testata non c'è: la freccia sta accanto al titolo, TV e menu in cima
+// alla colonna delle azioni. Stessi tasti, stesse misure del telefono.
+export function BottoneIndietro({ onClick }) {
+  return (
+    <button aria-label="Torna indietro" onClick={onClick}
+      className="-ml-2 w-11 h-11 rounded-full flex items-center justify-center text-gray-200
+                 hover:text-white hover:bg-white/[.06] transition shrink-0">
+      <ChevronLeft size={23} />
+    </button>
+  )
+}
+
+export function BottoneMenu({ onClick }) {
+  return (
+    <button aria-label="Altre azioni" onClick={onClick}
+      className="-mr-1.5 w-11 h-11 rounded-full flex items-center justify-center text-gray-200
+                 hover:text-white hover:bg-white/[.06] transition shrink-0">
+      <MoreHorizontal size={21} />
+    </button>
   )
 }
 
@@ -132,7 +145,8 @@ export function MenuScheda({ onChiudi, voci, etichetta = "Azioni sull'allenament
 // l'intestazione FLEOFIT, che in una pagina di dettaglio non dice niente.
 
 // `onData` (26/11/2026): per il coach la data è il comando per spostarla.
-export function TitoloScheda({ dot, etichettaCategoria, testoCategoria, data, titolo, intensita, classeIntensita, onData }) {
+// `grande` (desktop): il titolo cresce con la pagina, il resto è identico.
+export function TitoloScheda({ dot, etichettaCategoria, testoCategoria, data, titolo, intensita, classeIntensita, onData, grande = false }) {
   return (
     <div>
       <div className="flex items-center gap-[7px] mb-[7px] flex-wrap">
@@ -155,7 +169,7 @@ export function TitoloScheda({ dot, etichettaCategoria, testoCategoria, data, ti
           </span>
         )}
       </div>
-      <h1 className="text-[27px] font-black tracking-[-.035em] leading-[1.12] text-white text-pretty break-words">
+      <h1 className={`${grande ? 'text-[34px] leading-[1.08]' : 'text-[27px] leading-[1.12]'} font-black tracking-[-.035em] text-white text-pretty break-words`}>
         {titolo}
       </h1>
     </div>
@@ -289,7 +303,26 @@ export function BloccoScheda({ tipo, hint, sottotitolo, durata, lavoro, apribile
  * le specifiche stanno in monospazio sotto (così le cifre si incolonnano fra
  * un esercizio e l'altro) e l'intensità è in coda, dove si legge in verticale.
  */
-export function RigaEsercizio({ numero, nome, specifiche, note, intensita, classeIntensita }) {
+export function RigaEsercizio({ numero, nome, specifiche, note, intensita, classeIntensita, inLinea = false }) {
+  // Desktop (05/12/2026): una riga larga 800px con il nome a sinistra e l'RPE
+  // in fondo a destra lasciava un vuoto in mezzo, e le specifiche andavano a
+  // capo sotto il nome. In linea le specifiche hanno una colonna loro, allineata
+  // di riga in riga: il blocco si legge come una tabella, a metà altezza.
+  if (inLinea) {
+    return (
+      <div className={`${RIGA} flex items-center gap-2.5 px-[13px] py-[9px]`} data-riga-in-linea>
+        {numero != null && <NumeroEsercizio n={numero} />}
+        <div className="flex-1 min-w-0 grid grid-cols-[minmax(0,16rem)_minmax(0,1fr)] gap-x-5 items-baseline">
+          <p className="text-sm font-bold text-white truncate">{nome}</p>
+          <p className="text-[12.5px] font-semibold tracking-[.02em] text-muted tabular-nums truncate">{specifiche || '—'}</p>
+          {note && <p className="col-span-2 mt-0.5 text-[12px] text-gray-400 text-pretty">{note}</p>}
+        </div>
+        <span className={`shrink-0 w-10 text-right text-xs font-extrabold tracking-[.04em] tabular-nums ${classeIntensita}`}>
+          {intensita ? `${intensita}/10` : ''}
+        </span>
+      </div>
+    )
+  }
   return (
     <div className={`${RIGA} flex items-center gap-2.5 px-[11px] py-[9px]`}>
       {numero != null && <NumeroEsercizio n={numero} />}

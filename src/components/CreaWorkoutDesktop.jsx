@@ -1,33 +1,70 @@
-// CreaWorkoutDesktop.jsx — la colonna di destra del builder sulla versione desktop.
+// CreaWorkoutDesktop.jsx — la colonna di sinistra del builder sulla versione desktop
+// (era a destra fino al 05/12/2026).
 //
 // Bozza «3 · Crea workout» approvata il 13/10/2026: i blocchi a sinistra, e qui
 // tutto quello che sul telefono sta nel passo 1 o in cima al passo 2 —
-// categoria, nome, data, riepilogo, intensità — più i tipi di blocco e il
-// salvataggio. Sul desktop il passo 1 non esiste: c'è spazio per vedere tutto.
+// categoria, nome, data, riepilogo, intensità — e il salvataggio. (I tipi di
+// blocco stavano qui fino al 05/12/2026: ora si aggiungono dal bottone in fondo
+// ai blocchi, e il pannello del tipo entra da destra.) La categoria si sceglie
+// anche prima, nel passo 1, che sul desktop c'è solo per un workout nuovo.
 //
 // ⚠️ SOLA PRESENTAZIONE, e importata SOLO da CreateWorkout.jsx. Non va dentro
 // CreaWorkoutUI.jsx: quello è un chunk condiviso con la scheda workout e deve
 // restare leggero (CLAUDE.md §2).
 
-import { Dices, Plus } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { Dices } from 'lucide-react'
 import CustomDatePicker from './CustomDatePicker'
-import { blockHint } from '../lib/blockHints'
-
-const TIPI_BLOCCO = ['WarmUp', 'Cash In', 'ON/OFF', 'EMOM', 'AMRAP', 'For Time', 'Interval', 'Rest', 'Cash Out']
 
 const ETICHETTA = 'text-xs font-bold text-gray-400'
+const MARGINE = 24 // = top-6: lo spazio sopra la colonna ferma e sotto il salvataggio
+
+/**
+ * L'altezza che la colonna ha davvero: dal suo bordo alto al fondo della
+ * finestra. `100vh` non basta: a pagina appena aperta la colonna parte sotto
+ * la barra e la testata (~180px più in basso), e il fondo — il salvataggio —
+ * restava fuori. Si rimisura scorrendo, finché la colonna non si ferma in cima.
+ */
+function useAltezzaDisponibile() {
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let frame = 0
+    const misura = () => {
+      frame = 0
+      const alto = Math.max(el.getBoundingClientRect().top, MARGINE)
+      el.style.maxHeight = `${Math.max(320, window.innerHeight - alto - MARGINE)}px`
+    }
+    const chiedi = () => { if (!frame) frame = requestAnimationFrame(misura) }
+    misura()
+    window.addEventListener('scroll', chiedi, { passive: true })
+    window.addEventListener('resize', chiedi)
+    return () => {
+      window.removeEventListener('scroll', chiedi)
+      window.removeEventListener('resize', chiedi)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [])
+  return ref
+}
 
 export default function CreaWorkoutDesktop({
   categorie, categoria, onCategoria,
   nome, onNome, segnapostoNome, onAltroNome,
   data, onData,
   riepilogo, intensita,
-  onAggiungiBlocco,
   azioni,
 }) {
+  const colonnaRef = useAltezzaDisponibile()
   return (
-    <aside aria-label="Impostazioni del workout"
-      className="w-[340px] shrink-0 sticky top-6 flex flex-col gap-4 max-h-[calc(100vh-48px)] overflow-y-auto pb-6">
+    // ⚠️ La colonna ha due parti (05/12/2026): sopra scorre, sotto il salvataggio
+    // resta fermo. Prima scorreva tutta, e su un portatile (900px) «Salva
+    // workout» finiva sotto il bordo: il comando principale della pagina si
+    // trovava solo scorrendo la colonna.
+    <aside ref={colonnaRef} aria-label="Impostazioni del workout"
+      className="w-[340px] shrink-0 sticky top-6 flex flex-col max-h-[calc(100vh-48px)]">
+      <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar flex flex-col gap-4 pb-4">
 
       <section className="rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] p-5 flex flex-col gap-4">
         <div role="group" aria-label="Categoria" className="flex gap-1 bg-[#111] border border-[#333] p-1 rounded-2xl">
@@ -68,23 +105,14 @@ export default function CreaWorkoutDesktop({
       {riepilogo}
       {intensita}
 
-      {onAggiungiBlocco && (
-        <section className="rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] p-4 flex flex-col gap-2">
-          <h2 className="px-1 text-sm font-extrabold text-white">Aggiungi blocco</h2>
-          <div className="grid grid-cols-2 gap-1.5">
-            {TIPI_BLOCCO.map(t => (
-              <button key={t} type="button" onClick={() => onAggiungiBlocco(t)} title={blockHint(t)}
-                className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[#2a2a2a] border border-[#383838] text-[13px] font-bold text-white
-                           transition hover:border-brand hover:text-brand">
-                <Plus size={14} className="text-brand shrink-0" aria-hidden="true" />{t}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      </div>
 
-      <div className="flex gap-2.5">{azioni}</div>
-      <p className="px-1 text-xs text-gray-500">⌘S per salvare</p>
+      <div className="shrink-0 pt-3 border-t border-white/[.07] flex flex-col gap-2" data-salva-fermo>
+        <div className="flex gap-2.5">{azioni}</div>
+        <p className="px-1 text-xs text-gray-500">
+          <kbd className="font-sans font-bold text-gray-400 px-1.5 py-0.5 rounded-md bg-white/[.06] border border-white/[.1]">⌘S</kbd> per salvare
+        </p>
+      </div>
     </aside>
   )
 }

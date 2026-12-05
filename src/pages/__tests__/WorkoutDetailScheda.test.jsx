@@ -612,6 +612,14 @@ describe('Scheda workout — versione desktop', () => {
     expect(destra.getByText('Assegnato a')).toBeInTheDocument()
     const sinistra = disposizione.querySelector('[data-colonna="sinistra"]')
     expect(sinistra.querySelector('[data-blocchi]')).not.toBeNull()
+    // 05/12/2026: niente riga di testata. La freccia sta accanto al titolo,
+    // TV e menu in cima alla colonna delle azioni; gli esercizi su una riga.
+    expect(within(sinistra).getByRole('button', { name: 'Torna indietro' })).toBeInTheDocument()
+    expect(within(sinistra).getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(destra.getByRole('button', { name: 'Trasmetti in TV' })).toBeInTheDocument()
+    expect(destra.getByRole('button', { name: 'Altre azioni' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Torna indietro' })).toHaveLength(1)
+    expect(sinistra.querySelector('[data-riga-in-linea]')).not.toBeNull()
   })
 
   it('sul telefono resta com\'era', async () => {
@@ -621,5 +629,7 @@ describe('Scheda workout — versione desktop', () => {
     await attendi()
     expect(container.querySelector('[data-disposizione="desktop"]')).toBeNull()
     expect(screen.getByRole('button', { name: /Assegna ad atleta/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Torna indietro' })).toBeInTheDocument()
+    expect(container.querySelector('[data-riga-in-linea]')).toBeNull()
   })
 })

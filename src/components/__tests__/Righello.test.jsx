@@ -98,3 +98,51 @@ describe('il righello: chi lo muove', () => {
     expect(el.scrollTo).not.toHaveBeenCalled()
   })
 })
+
+describe('il righello col mouse e la rotella (desktop)', () => {
+  // 05/12/2026, segnalato dal committente: sul desktop il righello non si
+  // muoveva. Il mouse non trascina uno scorrimento nativo, e la rotella va in
+  // verticale. Ora il mouse trascina e la rotella sposta una tacca per scatto.
+  const mouse = { pointerType: 'mouse', button: 0, pointerId: 1 }
+  // `pistaVera` arriva dopo il montaggio: la pista va posata a mano sulla tacca.
+  const montaSu = (i) => { const m = monta(i); m.el.scrollLeft = i * PASSO_TACCA; return m }
+
+  it('trascinare col mouse cambia il valore', () => {
+    const { el, onScelta } = montaSu(10)
+    fireEvent.pointerDown(el, { ...mouse, clientX: 300 })
+    fireEvent.pointerMove(el, { ...mouse, clientX: 300 - 3 * PASSO_TACCA })
+    fireEvent.scroll(el)
+    fireEvent.pointerUp(el, { ...mouse, clientX: 300 - 3 * PASSO_TACCA })
+    expect(onScelta).toHaveBeenLastCalledWith(13)
+  })
+
+  it('il dito non passa dal trascinamento del mouse', () => {
+    const { el, onScelta } = montaSu(10)
+    fireEvent.pointerDown(el, { pointerType: 'touch', button: 0, pointerId: 2, clientX: 300 })
+    fireEvent.pointerMove(el, { pointerType: 'touch', button: 0, pointerId: 2, clientX: 200 })
+    expect(el.scrollLeft).toBe(10 * PASSO_TACCA)
+    expect(onScelta).not.toHaveBeenCalled()
+  })
+
+  it('uno scatto di rotella è una tacca, in su e in giù', () => {
+    const { el, onScelta } = montaSu(10)
+    fireEvent.wheel(el, { deltaY: 100 })
+    expect(onScelta).toHaveBeenLastCalledWith(11)
+    fireEvent.wheel(el, { deltaY: -100 })
+    expect(onScelta).toHaveBeenLastCalledWith(10)
+  })
+
+  it('il trackpad accumula: una tacca ogni 40px', () => {
+    const { el, onScelta } = montaSu(10)
+    for (let k = 0; k < 9; k++) fireEvent.wheel(el, { deltaY: 4 })
+    expect(onScelta).not.toHaveBeenCalled()
+    fireEvent.wheel(el, { deltaY: 4 })
+    expect(onScelta).toHaveBeenLastCalledWith(11)
+  })
+
+  it('la rotella in orizzontale resta allo scorrimento nativo', () => {
+    const { el, onScelta } = montaSu(10)
+    fireEvent.wheel(el, { deltaX: 100, deltaY: 5 })
+    expect(onScelta).not.toHaveBeenCalled()
+  })
+})

@@ -30,6 +30,8 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Keyboard, Plus, X } from 'lucide-react'
 import Righello from './Righello'
+import BarraMisura from './BarraMisura'
+import { useDesktopDaPagina } from '../useDesktop'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { SCALE, indiceVicino, valoreDaTesto, testoDaValore, etichettaDi, unitaDi, testoMisura } from '../lib/scaleMisura'
 import { vibraScelta } from '../lib/aptica'
@@ -130,6 +132,9 @@ function NumeroGrande({ vista, valore, onChange, attivo = true, onTocca, piccolo
             inputMode={scala?.tastiera === 'decimal' ? 'decimal' : 'numeric'}
             enterKeyHint="done"
             value={testo}
+            // Il valore di prima è selezionato: quello che si scrive lo SOSTITUISCE.
+            // Senza, «66» più «42» diventava «6642» (05/12/2026).
+            onFocus={e => e.target.select()}
             onChange={e => { setTesto(e.target.value); setErrore(null) }}
             onKeyDown={e => {
               if (e.key === 'Enter') { e.preventDefault(); conferma(false) }
@@ -206,6 +211,10 @@ function NumeroGrande({ vista, valore, onChange, attivo = true, onTocca, piccolo
  */
 export function FoglioMisure({ misure, attiva, onAttiva, accento = 'brand', senzaCarta = false }) {
   const colore = ACCENTI[accento] || ACCENTI.brand
+  // Sul desktop la barra da cliccare al posto del righello (05/12/2026,
+  // scelta del committente): stesse props, stesso valore.
+  const desktop = useDesktopDaPagina()
+  const Scala = desktop ? BarraMisura : Righello
   const vista = misure.find(m => m.chiave === attiva) || misure[0]
   // Quale estremo di un intervallo muove il righello. Torna sul primo quando
   // si cambia scheda: il secondo è un'aggiunta, non il punto di partenza.
@@ -269,7 +278,7 @@ export function FoglioMisure({ misure, attiva, onAttiva, accento = 'brand', senz
         </div>
 
         {scala && (
-          <Righello
+          <Scala
             voci={scala.voci}
             indice={indice}
             onScelta={(i) => corrente.onChange(scala.voci[i].valore)}
@@ -342,7 +351,7 @@ export function FoglioParametri({ titolo, sottotitolo, misure, attiva, onAttiva,
     <div className="fixed inset-0 z-[70] flex flex-col justify-end">
       <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/70 ${classeVelo}`} style={stileVelo} />
       <div role="dialog" aria-label={titolo}
-        className={`relative bg-[#141416] border-t border-white/[.08] rounded-t-3xl px-4
+        className={`pannello-destra relative bg-[#141416] border-t border-white/[.08] rounded-t-3xl px-4
                     pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}
         style={stileFoglio}>
         <div className="flex items-center gap-2">

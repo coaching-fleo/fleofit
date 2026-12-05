@@ -26,6 +26,11 @@
 //     righello si riposizionava da solo mentre l'inerzia era ancora in corso,
 //     due animazioni che si scontravano. Segnalato più volte dal committente.
 //     Ora il righello non si riposiziona MAI su un valore che ha scelto lui.
+//  4. **Col mouse si trascina, e la rotella lo sposta** (05/12/2026). Lo
+//     scorrimento nativo funziona col dito e col trackpad in orizzontale, ma
+//     sul desktop il righello era fermo: il mouse non trascina un overflow, e
+//     la rotella scorre in verticale. Solo `pointerType === 'mouse'`: il dito
+//     resta allo scorrimento nativo, che è il punto 1.
 //  3. **Per chi non vede è un cursore** (`role="slider"`): si muove con le
 //     frecce e con i gesti di VoiceOver/TalkBack, e `aria-valuetext` dice il
 //     valore con la sua unità invece di un indice.
@@ -132,6 +137,78 @@ export default function Righello({ voci, indice, onScelta, etichetta, testoValor
     portaA(j, true)
   }
 
+  // ── Il mouse (punto 4) ──────────────────────────────────────────────────
+  // Durante il trascinamento l'aggancio alle tacche si spegne: con
+  // `snap-mandatory` ogni spostamento di pochi pixel verrebbe riportato
+  // indietro alla tacca di prima, e il righello non si muoverebbe. Gli
+  // scorrimenti del trascinamento passano da `scorri` e scrivono come il dito.
+  const trascina = useRef(null)
+  const giaTrascinato = useRef(false)
+  const premi = (e) => {
+    liberaCodice()
+    if (e.pointerType !== 'mouse' || e.button !== 0) return
+    const el = pista.current
+    trascina.current = { x: e.clientX, da: el.scrollLeft, id: e.pointerId }
+    giaTrascinato.current = false
+    el.style.scrollSnapType = 'none'
+  }
+  const muovi = (e) => {
+    const t = trascina.current
+    if (!t || e.pointerId !== t.id) return
+    const dx = e.clientX - t.x
+    if (!giaTrascinato.current && Math.abs(dx) > 3) {
+      giaTrascinato.current = true
+      pista.current.setPointerCapture?.(e.pointerId)
+    }
+    if (giaTrascinato.current) pista.current.scrollLeft = t.da - dx
+  }
+  const lascia = (e) => {
+    const t = trascina.current
+    if (!t || e.pointerId !== t.id) return
+    trascina.current = null
+    const el = pista.current
+    el.style.scrollSnapType = ''
+    if (!giaTrascinato.current) return
+    // Si posa sulla tacca più vicina, quella che `scorri` ha già scelto.
+    const j = Math.max(0, Math.min(voci.length - 1, Math.round(el.scrollLeft / PASSO_TACCA)))
+    scegli(j)
+    portaA(j, true)
+  }
+
+  // La rotella verticale sposta il righello. ⚠️ Ascoltata a mano
+  // e non con `onWheel`: React la registra passiva, e senza `preventDefault`
+  // la pagina sotto scorrerebbe insieme al righello. Lo scorrimento
+  // orizzontale (trackpad) resta nativo.
+  const rotella = useRef(0)
+  const statoRotella = useRef({})
+  useLayoutEffect(() => { statoRotella.current = { scegli, portaA, quante: voci.length } })
+  useEffect(() => {
+    const el = pista.current
+    if (!el) return
+    const suRotella = (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) { liberaCodice(); return }
+      e.preventDefault()
+      // Uno scatto della rotella del mouse (≥50px, o contato in righe) è UNA
+      // tacca: i numeri del builder si scelgono precisi. Il trackpad manda
+      // pochi pixel alla volta, e lì si accumula: una tacca ogni 40px.
+      let n
+      if (e.deltaMode === 1 || Math.abs(e.deltaY) >= 50) {
+        rotella.current = 0
+        n = Math.sign(e.deltaY)
+      } else {
+        rotella.current += e.deltaY
+        n = Math.trunc(rotella.current / 40)
+        if (!n) return
+        rotella.current -= n * 40
+      }
+      const j = Math.max(0, Math.min(statoRotella.current.quante - 1, ultimo.current + n))
+      statoRotella.current.scegli(j)
+      statoRotella.current.portaA(j, false)
+    }
+    el.addEventListener('wheel', suRotella, { passive: false })
+    return () => el.removeEventListener('wheel', suRotella)
+  }, [])
+
   const tasto = (e) => {
     const salti = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }
     let j = null
@@ -163,8 +240,10 @@ export default function Righello({ voci, indice, onScelta, etichetta, testoValor
         // Il dito (o la rotella) che arriva a metà di uno scorrimento del
         // codice se lo prende: da lì ogni movimento è suo.
         onTouchStart={liberaCodice}
-        onPointerDown={liberaCodice}
-        onWheel={liberaCodice}
+        onPointerDown={premi}
+        onPointerMove={muovi}
+        onPointerUp={lascia}
+        onPointerCancel={lascia}
         className="flex items-end h-[64px] overflow-x-auto snap-x snap-mandatory overscroll-x-contain cursor-grab
                    active:cursor-grabbing rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
         style={{
@@ -178,7 +257,9 @@ export default function Righello({ voci, indice, onScelta, etichetta, testoValor
         {margine}
         {voci.map((v, i) => (
           <span key={v.valore} aria-hidden="true"
-            onClick={() => vaiA(i)}
+            // Un trascinamento col mouse finisce con un clic sulla tacca sotto
+            // il puntatore: non è una scelta, il righello si è già posato.
+            onClick={() => { if (giaTrascinato.current) { giaTrascinato.current = false; return } vaiA(i) }}
             className="snap-center shrink-0 h-full flex flex-col items-center justify-start gap-[7px] pt-3 cursor-pointer"
             style={{ width: PASSO_TACCA }}>
             <span className={`w-[2px] rounded-full ${v.tacca ? 'h-[22px] bg-[#5b6070]' : 'h-[11px] bg-white/[.14]'}`} />

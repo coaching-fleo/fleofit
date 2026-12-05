@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Righello sul desktop · quattro alternative</title>
+<!--
+  Prototipo di design (05/12/2026): come scegliere un numero nel builder sul
+  DESKTOP, al posto del righello da trascinare. NON fa parte dell'app: una
+  pagina sola, servita in locale (launch.json → «design-righello-desktop»).
+  Sul telefono il righello resta: qui si sceglie solo cosa mostra il computer.
+  Colori e superfici sono quelli di src/index.css e src/lib/stiliCard.js.
+-->
+<style>
+:root{
+  --brand:#f1c517; --bg:#0B0B0B; --muted:#8b8f99; --testo2:#c9ccd4;
+  --carta:linear-gradient(to bottom,#1c1c1f,#171719);
+  --ombra-carta:0 14px 28px -18px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
+  --vetro-bg:rgba(255,255,255,.07); --vetro-bordo:rgba(255,255,255,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#050505;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;color:inherit}
+::selection{background:rgba(241,197,23,.35)}
+
+.pagina{max-width:1880px;margin:0 auto;padding:28px 24px 60px}
+.intestazione{margin-bottom:24px;max-width:860px}
+.intestazione h1{font-size:24px;font-weight:900;letter-spacing:-.03em}
+.intestazione h1 b{color:var(--brand)}
+.intestazione p{color:#9ca3af;font-size:14px;margin-top:8px;line-height:1.55}
+.griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;align-items:start}
+@media (max-width:1820px){.griglia{grid-template-columns:repeat(2,minmax(0,440px));justify-content:center}}
+@media (max-width:940px){.griglia{grid-template-columns:minmax(0,440px)}}
+
+.didascalia{margin-bottom:12px;min-height:118px}
+.didascalia h2{font-size:17px;font-weight:900;letter-spacing:-.015em}
+.didascalia h2 span{color:var(--brand)}
+.didascalia p{color:#a1a5ae;font-size:13px;line-height:1.5;margin-top:5px}
+.didascalia .come{margin-top:7px;font-size:12px;color:#7d818b}
+kbd{font:inherit;font-weight:700;font-size:11px;color:#c9ccd4;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+
+/* ── Il pannello di 440px, come nel builder ── */
+.pannello{border-radius:24px;background:linear-gradient(to bottom,#1b1b1e,#141416);border:1px solid rgba(255,255,255,.08);
+  box-shadow:-24px 0 60px -12px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.07);padding:18px 16px 18px;display:flex;flex-direction:column;gap:14px}
+.testa{display:flex;align-items:center;gap:10px}
+.testa .t{flex:1;font-size:17px;font-weight:800;letter-spacing:-.015em}
+.tondo{width:36px;height:36px;border-radius:999px;background:var(--vetro-bg);border:1px solid var(--vetro-bordo);display:flex;align-items:center;justify-content:center;color:#e5e7eb}
+
+.schede{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:#111;border:1px solid #2a2a2a}
+.scheda{border-radius:12px;padding:8px 10px;text-align:left;transition:background .15s}
+.scheda .e{display:block;font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.scheda .v{display:block;font-size:15px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.scheda[aria-pressed=true]{background:#26262a}
+.scheda:hover:not([aria-pressed=true]){background:rgba(255,255,255,.04)}
+
+.carta{border-radius:20px;background:var(--carta);border:1px solid rgba(255,255,255,.07);box-shadow:var(--ombra-carta);padding:18px 16px;display:flex;flex-direction:column;gap:16px}
+.grande{font-size:56px;font-weight:900;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums;text-align:center}
+.unita{font-size:15px;font-weight:700;color:var(--muted);margin-left:4px;letter-spacing:0}
+
+.pillole{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.pillola{min-height:36px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.1);
+  font-size:13px;font-weight:800;color:var(--testo2);font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s,color .15s}
+.pillola:hover{border-color:rgba(255,255,255,.25)}
+.pillola[aria-pressed=true]{background:rgba(241,197,23,.15);border-color:rgba(241,197,23,.45);color:var(--brand)}
+
+.intensita{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.intensita i{height:26px;border-radius:7px;background:#2a2a2e}
+.intensita i.on{background:var(--brand)}
+.salva{height:50px;border-radius:16px;background:var(--brand);color:#000;font-size:15.5px;font-weight:900;display:flex;align-items:center;justify-content:center}
+.etichetta{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.riga{display:flex;justify-content:space-between;align-items:center}
+
+/* A · Il numero si scrive */
+.campo{display:flex;align-items:center;justify-content:center;gap:12px}
+.meno,.piu{width:48px;height:48px;border-radius:999px;background:var(--vetro-bg);border:1px solid var(--vetro-bordo);
+  display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#e5e7eb;flex-shrink:0;transition:border-color .15s,background .15s}
+.meno:hover,.piu:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.1)}
+.meno:active,.piu:active{transform:scale(.95)}
+.scrivibile{width:150px;text-align:center;background:#111;border:1px solid #333;border-radius:16px;padding:8px 6px;outline:none;caret-color:var(--brand);
+  font-size:48px;font-weight:900;letter-spacing:-.04em;font-variant-numeric:tabular-nums;transition:border-color .15s,box-shadow .15s}
+.scrivibile:hover{border-color:#4a4a50}
+.scrivibile:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(241,197,23,.18)}
+.tempo{display:flex;align-items:center;gap:4px}
+.tempo .scrivibile{width:88px}
+.tempo .due{font-size:44px;font-weight:900;color:var(--muted)}
+.aiuto{font-size:12px;color:#7d818b;text-align:center}
+
+/* B · Più e meno, col passo */
+.passi{display:flex;gap:4px;justify-content:center}
+.passo{min-height:30px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:800;color:var(--muted);border:1px solid transparent}
+.passo[aria-pressed=true]{color:#fff;background:#26262a;border-color:#333}
+.stepper{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;gap:10px}
+.stepper button{height:72px;border-radius:20px;background:var(--vetro-bg);border:1px solid var(--vetro-bordo);font-size:30px;font-weight:700;color:#fff;
+  transition:border-color .15s,background .15s}
+.stepper button:hover{border-color:rgba(241,197,23,.5);background:rgba(241,197,23,.08);color:var(--brand)}
+.stepper button:active{transform:scale(.96)}
+
+/* C · La griglia */
+.tavola{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cella{height:42px;border-radius:12px;background:#111;border:1px solid #2e2e33;font-size:14px;font-weight:800;color:var(--testo2);font-variant-numeric:tabular-nums;
+  transition:border-color .12s,background .12s,color .12s}
+.cella:hover{border-color:rgba(255,255,255,.3);color:#fff}
+.cella[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#000}
+.altro{display:flex;gap:8px;align-items:center}
+.altro input{flex:1;min-width:0;height:42px;border-radius:12px;background:#111;border:1px solid #333;padding:0 12px;font-size:14px;font-weight:700;outline:none}
+.altro input:focus{border-color:var(--brand)}
+.altro button{height:42px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:13px;font-weight:800}
+
+/* D · La barra */
+.barra{position:relative;height:44px;cursor:pointer;touch-action:none;user-select:none}
+.binario{position:absolute;left:0;right:0;top:19px;height:6px;border-radius:999px;background:#2a2a2e}
+.pieno{position:absolute;left:0;top:19px;height:6px;border-radius:999px;background:var(--brand)}
+.pomello{position:absolute;top:10px;width:24px;height:24px;margin-left:-12px;border-radius:999px;background:#fff;
+  box-shadow:0 0 0 5px rgba(241,197,23,.35),0 4px 12px rgba(0,0,0,.6);transition:box-shadow .15s}
+.barra:hover .pomello{box-shadow:0 0 0 8px rgba(241,197,23,.3),0 4px 12px rgba(0,0,0,.6)}
+.barra:focus{outline:none}
+.barra:focus-visible .pomello{box-shadow:0 0 0 8px rgba(255,255,255,.35)}
+.tacche{position:relative;height:16px;margin-top:-4px}
+.tacche span{position:absolute;transform:translateX(-50%);font-size:11px;font-weight:700;color:#6b7080;font-variant-numeric:tabular-nums}
+.fine{display:flex;justify-content:center;gap:10px;align-items:center}
+.fine button{width:36px;height:36px;border-radius:999px;background:var(--vetro-bg);border:1px solid var(--vetro-bordo);font-size:18px;font-weight:700}
+.fine button:hover{border-color:rgba(255,255,255,.3)}
+
+.consiglio{margin-top:28px;max-width:860px;border-radius:20px;background:var(--carta);border:1px solid rgba(255,255,255,.07);padding:18px 20px}
+.consiglio h3{font-size:15px;font-weight:900}
+.consiglio p{color:#a1a5ae;font-size:13.5px;line-height:1.55;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="intestazione">
+    <h1>Il righello sul <b>computer</b>: quattro alternative</h1>
+    <p>Lo stesso pannello «Wall Balls» del builder, con quattro modi diversi di scegliere il numero. Sono tutti veri: clicca, scrivi, usa le frecce.
+      Le schede in alto (Ripetizioni, Peso, Tempo) cambiano misura, così si vede anche come va col tempo, che è il caso più difficile.
+      Sul telefono il righello resta com'è.</p>
+  </div>
+  <div class="griglia" id="griglia"></div>
+  <div class="consiglio">
+    <h3>Il mio consiglio: A, con le pillole di C</h3>
+    <p>Al computer le mani stanno su tastiera e mouse: il modo più veloce per dire «25» è scrivere 25. A lo fa con un clic, e i tasti − / + e le frecce
+      coprono i ritocchi di un'unità. Le scorciatoie sotto (i valori più usati) restano a un clic, come le pillole di oggi.
+      B è il più vicino al telefono ma diventa lento per salti grandi (da 10 a 60 kg). C è velocissimo per i valori tondi ma serve comunque «Altro» per gli altri.
+      D è il classico cursore web: si capisce al primo sguardo, ma su scale lunghe (0–200 kg) un pixel vale troppo.</p>
+  </div>
+</div>
+
+<script>
+// ── Le misure, semplificate da src/lib/scaleMisura.js ─────────────────────
+const MISURE = {
+  reps:  { etichetta: 'Ripetizioni', unita: 'reps', min: 1, max: 100, passo: 1, valore: 25,
+           rapidi: [10, 15, 20, 25, 30], griglia: [5,8,10,12,15,20,25,30,40,50] },
+  kg:    { etichetta: 'Peso', unita: 'kg', min: 0, max: 200, passo: 0.5, valore: 9,
+           rapidi: [4, 6, 9, 12, 20], griglia: [4,6,8,9,12,16,20,24,30,40] },
+  tempo: { etichetta: 'Tempo', unita: '', min: 5, max: 1800, passo: 5, valore: 90, tempo: true,
+           rapidi: [30, 60, 90, 120, 180], griglia: [20,30,45,60,90,120,180,240,300,600] },
+}
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+const testo = (m, v) => m.tempo ? mmss(v) : String(v).replace('.', ',')
+const conUnita = (m, v) => m.tempo ? mmss(v) : `${testo(m, v)} ${m.unita}`
+const limita = (m, v) => Math.min(m.max, Math.max(m.min, Math.round(v / m.passo) * m.passo))
+const leggiTempo = (t) => {
+  const p = String(t).trim().split(':')
+  if (p.length === 2) return (+p[0] || 0) * 60 + (+p[1] || 0)
+  return +t * 60 || 0  // «2» = due minuti
+}
+
+// Ogni variante ha il suo stato: tre misure indipendenti e la scheda accesa.
+function nuovoStato() {
+  return { attiva: 'reps', v: { reps: MISURE.reps.valore, kg: MISURE.kg.valore, tempo: MISURE.tempo.valore }, passoB: 1 }
+}
+
+const VARIANTI = [
+  { id: 'A', titolo: 'Il numero si <span>scrive</span>',
+    testo: 'Il numero grande è un campo: un clic e si scrive. Ai lati − e +. Il tempo ha due caselle, minuti e secondi.',
+    come: 'Clic sul numero e scrivi · <kbd>↑</kbd> <kbd>↓</kbd> ±1 · <kbd>Shift</kbd> ±5 · <kbd>Invio</kbd> conferma · <kbd>Tab</kbd> passa al successivo',
+    disegna: varianteA },
+  { id: 'B', titolo: 'Più e meno, <span>col passo</span>',
+    testo: 'Due tasti grandi e un passo che si sceglie (1, 5, 10). Tenendo premuto il numero corre. È il righello del telefono tradotto in clic.',
+    come: 'Clic su − / + · tieni premuto per correre · <kbd>←</kbd> <kbd>→</kbd> sul numero',
+    disegna: varianteB },
+  { id: 'C', titolo: 'Una <span>griglia</span> di valori',
+    testo: 'Dieci valori tondi, un clic e via. Per un valore fuori griglia c\'è «Altro», che si scrive.',
+    come: 'Un clic sulla casella · «Altro» per scrivere un valore qualsiasi',
+    disegna: varianteC },
+  { id: 'D', titolo: 'Una <span>barra</span> da cliccare',
+    testo: 'Il cursore classico del web: si clicca dove si vuole e il valore salta lì, poi si trascina o si rifinisce con − e +.',
+    come: 'Clic sulla barra per saltare · trascina il pomello · rotella e frecce ±1',
+    disegna: varianteD },
+]
+
+const pillole = (m, v, imposta) => `<div class="pillole">${m.rapidi.map(r =>
+  `<button class="pillola" type="button" data-r="${r}" aria-pressed="${r === v}">${testo(m, r)}</button>`).join('')}</div>`
+const collegaPillole = (el, imposta) => el.querySelectorAll('.pillola').forEach(b => b.onclick = () => imposta(+b.dataset.r))
+
+// ── A · Il numero si scrive ──────────────────────────────────────────────
+function varianteA(el, stato, imposta) {
+  const m = MISURE[stato.attiva], v = stato.v[stato.attiva]
+  const campo = m.tempo
+    ? `<div class="tempo"><input class="scrivibile" data-p="min" inputmode="numeric" value="${Math.floor(v / 60)}" aria-label="Minuti">
+        <span class="due">:</span><input class="scrivibile" data-p="sec" inputmode="numeric" value="${String(v % 60).padStart(2, '0')}" aria-label="Secondi"></div>`
+    : `<input class="scrivibile" inputmode="decimal" value="${testo(m, v)}" aria-label="${m.etichetta}">`
+  el.innerHTML = `
+    <div class="campo"><button class="meno" type="button" aria-label="Meno">−</button>${campo}<button class="piu" type="button" aria-label="Più">+</button></div>
+    <p class="aiuto">${m.tempo ? 'Minuti e secondi' : m.unita} · frecce per ±1, Shift per ±5</p>
+    ${pillole(m, v)}`
+  const passo = m.tempo ? 5 : m.passo
+  el.querySelector('.meno').onclick = () => imposta(v - passo)
+  el.querySelector('.piu').onclick = () => imposta(v + passo)
+  collegaPillole(el, imposta)
+  el.querySelectorAll('.scrivibile').forEach(inp => {
+    inp.onfocus = () => inp.select()
+    const leggi = () => {
+      if (!m.tempo) return parseFloat(inp.value.replace(',', '.'))
+      const [mi, se] = el.querySelectorAll('.scrivibile')
+      return (+mi.value || 0) * 60 + (+se.value || 0)
+    }
+    inp.onkeydown = (e) => {
+      const salto = e.shiftKey ? 5 : 1
+      const unita = m.tempo ? (inp.dataset.p === 'min' ? 60 : 5) : m.passo
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault()
+        const quale = inp.dataset.p
+        imposta(stato.v[stato.attiva] + (e.key === 'ArrowUp' ? 1 : -1) * salto * unita)
+        const nuovo = quale ? el.querySelector(`[data-p="${quale}"]`) : el.querySelector('.scrivibile')
+        nuovo?.focus()
+      }
+      if (e.key === 'Enter') { const x = leggi(); if (!Number.isNaN(x)) imposta(x); el.querySelector('.scrivibile')?.blur() }
+    }
+    inp.onblur = () => { const x = leggi(); if (!Number.isNaN(x) && x !== stato.v[stato.attiva]) imposta(x) }
+  })
+}
+
+// ── B · Più e meno, col passo ────────────────────────────────────────────
+function varianteB(el, stato, imposta) {
+  const m = MISURE[stato.attiva], v = stato.v[stato.attiva]
+  const passi = m.tempo ? [5, 15, 60] : m.unita === 'kg' ? [0.5, 2, 5] : [1, 5, 10]
+  if (!passi.includes(stato.passoB)) stato.passoB = passi[0]
+  el.innerHTML = `
+    <div class="passi" role="group" aria-label="Passo">${passi.map(p =>
+      `<button class="passo" type="button" data-p="${p}" aria-pressed="${p === stato.passoB}">${m.tempo ? (p < 60 ? `${p}″` : '1′') : `±${String(p).replace('.', ',')}`}</button>`).join('')}</div>
+    <div class="stepper"><button type="button" class="m" aria-label="Meno">−</button>
+      <div class="grande" tabindex="0">${testo(m, v)}<span class="unita">${m.tempo ? '' : m.unita}</span></div>
+      <button type="button" class="p" aria-label="Più">+</button></div>
+    ${pillole(m, v)}`
+  el.querySelectorAll('.passo').forEach(b => b.onclick = () => { stato.passoB = +b.dataset.p; varianteB(el, stato, imposta) })
+  collegaPillole(el, imposta)
+  // Tieni premuto: dopo 400ms il numero corre, sempre più svelto.
+  const tieni = (bottone, verso) => {
+    let timer = null, giri = 0
+    const passo = () => { imposta(stato.v[stato.attiva] + verso * stato.passoB, false); aggiornaNumero() }
+    const aggiornaNumero = () => { el.querySelector('.grande').firstChild.textContent = testo(m, stato.v[stato.attiva]) }
+    const corri = () => { passo(); giri++; timer = setTimeout(corri, Math.max(40, 140 - giri * 8)) }
+    bottone.onpointerdown = () => { passo(); timer = setTimeout(corri, 400) }
+    const ferma = () => { if (timer) { clearTimeout(timer); timer = null; giri = 0; varianteB(el, stato, imposta) } }
+    bottone.onpointerup = ferma; bottone.onpointerleave = ferma
+  }
+  tieni(el.querySelector('.m'), -1); tieni(el.querySelector('.p'), 1)
+  el.querySelector('.grande').onkeydown = (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); imposta(v + stato.passoB); el.querySelector('.grande').focus() }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); imposta(v - stato.passoB); el.querySelector('.grande').focus() }
+  }
+}
+
+// ── C · La griglia ───────────────────────────────────────────────────────
+function varianteC(el, stato, imposta) {
+  const m = MISURE[stato.attiva], v = stato.v[stato.attiva]
+  const fuori = !m.griglia.includes(v)
+  el.innerHTML = `
+    <div class="grande">${testo(m, v)}<span class="unita">${m.tempo ? '' : m.unita}</span></div>
+    <div class="tavola" role="group" aria-label="${m.etichetta}">${m.griglia.map(g =>
+      `<button class="cella" type="button" data-g="${g}" aria-pressed="${g === v}">${testo(m, g)}</button>`).join('')}</div>
+    <div class="altro"><input placeholder="${m.tempo ? 'Altro tempo, es. 1:15' : `Altro valore, es. ${m.unita === 'kg' ? '14' : '35'}`}"
+      value="${fuori ? testo(m, v) : ''}" aria-label="Altro valore"><button type="button">Usa</button></div>`
+  el.querySelectorAll('.cella').forEach(b => b.onclick = () => imposta(+b.dataset.g))
+  const inp = el.querySelector('.altro input')
+  const usa = () => {
+    const x = m.tempo ? leggiTempo(inp.value) : parseFloat(inp.value.replace(',', '.'))
+    if (!Number.isNaN(x) && x > 0) imposta(x)
+  }
+  el.querySelector('.altro button').onclick = usa
+  inp.onkeydown = (e) => { if (e.key === 'Enter') usa() }
+}
+
+// ── D · La barra ─────────────────────────────────────────────────────────
+function varianteD(el, stato, imposta) {
+  const m = MISURE[stato.attiva], v = stato.v[stato.attiva]
+  // Una barra lunga 0–200 kg è troppo fitta: la si limita all'uso vero.
+  const fino = m.tempo ? 600 : m.unita === 'kg' ? 60 : 60
+  const da = m.min
+  const perc = (x) => ((Math.min(x, fino) - da) / (fino - da)) * 100
+  const segni = m.tempo ? [30, 120, 240, 360, 480, 600] : m.unita === 'kg' ? [0, 10, 20, 30, 40, 50, 60] : [1, 10, 20, 30, 40, 50, 60]
+  el.innerHTML = `
+    <div class="grande">${testo(m, v)}<span class="unita">${m.tempo ? '' : m.unita}</span></div>
+    <div>
+      <div class="barra" tabindex="0" role="slider" aria-label="${m.etichetta}" aria-valuenow="${v}">
+        <div class="binario"></div><div class="pieno" style="width:${perc(v)}%"></div><div class="pomello" style="left:${perc(v)}%"></div>
+      </div>
+      <div class="tacche">${segni.map(s => `<span style="left:${perc(s)}%">${testo(m, s)}</span>`).join('')}</div>
+    </div>
+    <div class="fine"><button type="button" class="m" aria-label="Meno">−</button><span class="aiuto">rifinisci</span><button type="button" class="p" aria-label="Più">+</button></div>`
+  const barra = el.querySelector('.barra')
+  const valoreDa = (e) => {
+    const r = barra.getBoundingClientRect()
+    const t = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+    return da + t * (fino - da)
+  }
+  const sposta = (x) => {
+    stato.v[stato.attiva] = limita(m, x)
+    const p = perc(stato.v[stato.attiva])
+    el.querySelector('.pieno').style.width = `${p}%`
+    el.querySelector('.pomello').style.left = `${p}%`
+    el.querySelector('.grande').firstChild.textContent = testo(m, stato.v[stato.attiva])
+  }
+  barra.onpointerdown = (e) => {
+    barra.setPointerCapture(e.pointerId); sposta(valoreDa(e))
+    barra.onpointermove = (ev) => sposta(valoreDa(ev))
+    barra.onpointerup = () => { barra.onpointermove = null; imposta(stato.v[stato.attiva]) }
+  }
+  const passo = m.tempo ? 5 : m.passo
+  barra.onkeydown = (e) => {
+    if (['ArrowRight', 'ArrowUp'].includes(e.key)) { e.preventDefault(); imposta(v + passo); el.querySelector('.barra').focus() }
+    if (['ArrowLeft', 'ArrowDown'].includes(e.key)) { e.preventDefault(); imposta(v - passo); el.querySelector('.barra').focus() }
+  }
+  barra.addEventListener('wheel', (e) => { e.preventDefault(); imposta(stato.v[stato.attiva] + Math.sign(e.deltaY) * passo) }, { passive: false })
+  el.querySelector('.m').onclick = () => imposta(v - passo)
+  el.querySelector('.p').onclick = () => imposta(v + passo)
+}
+
+// In fondo: le funzioni qui sopra devono già esistere (const = niente hoisting).
+const griglia = document.getElementById('griglia')
+for (const variante of VARIANTI) {
+  const stato = nuovoStato()
+  const colonna = document.createElement('section')
+  colonna.innerHTML = `
+    <div class="didascalia">
+      <h2>${variante.id} · ${variante.titolo}</h2>
+      <p>${variante.testo}</p>
+      <p class="come">${variante.come}</p>
+    </div>
+    <div class="pannello">
+      <div class="testa"><span class="tondo">‹</span><span class="t">Wall Balls</span><span class="tondo">✕</span></div>
+      <div class="schede" role="group" aria-label="Misura"></div>
+      <div class="carta corpo-misura"></div>
+      <div class="carta"><div class="riga"><span class="etichetta">Intensità</span><span style="font-weight:800;font-size:13px">7/10</span></div>
+        <div class="intensita">${Array.from({ length: 10 }, (_, i) => `<i class="${i < 7 ? 'on' : ''}"></i>`).join('')}</div></div>
+      <button class="salva" type="button">Salva modifiche</button>
+    </div>`
+  griglia.appendChild(colonna)
+  const schede = colonna.querySelector('.schede')
+  const corpo = colonna.querySelector('.corpo-misura')
+
+  const aggiornaSchede = () => {
+    schede.innerHTML = Object.entries(MISURE).map(([k, m]) =>
+      `<button class="scheda" type="button" data-k="${k}" aria-pressed="${stato.attiva === k}">
+        <span class="e">${m.etichetta}</span><span class="v">${conUnita(m, stato.v[k])}</span></button>`).join('')
+    schede.querySelectorAll('.scheda').forEach(b => b.onclick = () => { stato.attiva = b.dataset.k; tutto() })
+  }
+  const imposta = (v, ridisegna = true) => {
+    const m = MISURE[stato.attiva]
+    stato.v[stato.attiva] = limita(m, v)
+    aggiornaSchede()
+    if (ridisegna) variante.disegna(corpo, stato, imposta)
+  }
+  const tutto = () => { aggiornaSchede(); variante.disegna(corpo, stato, imposta) }
+  tutto()
+}
+
+</script>
+</body>
+</html>

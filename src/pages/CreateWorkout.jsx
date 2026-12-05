@@ -192,15 +192,17 @@ const categoriaCorrente = (id) => CATEGORIE.find(c => c.id === id) || CATEGORIE[
 const COLORE_INTENSITA = { Hyrox: 'bg-brand', Running: 'bg-running', Gym: 'bg-gym', Custom: 'bg-custom' }
 
 /**
- * Sul desktop il builder va su due colonne: i blocchi a sinistra, la colonna
- * di CreaWorkoutDesktop a destra. Sul telefono non aggiunge niente.
+ * Sul desktop il builder va su due colonne: la colonna di CreaWorkoutDesktop a
+ * sinistra, i blocchi a destra (invertite il 05/12/2026: la scelta di esercizi
+ * e blocchi entra da destra, e così sta accanto ai blocchi). Sul telefono non
+ * aggiunge niente.
  */
 function DueColonne({ attive, colonna, children }) {
   if (!attive) return children
   return (
     <div className="flex gap-8 items-start">
-      <div className="flex-1 min-w-0 flex flex-col gap-[18px]">{children}</div>
       {colonna}
+      <div className="flex-1 min-w-0 flex flex-col gap-[18px]">{children}</div>
     </div>
   )
 }
@@ -246,10 +248,11 @@ const moveElement = (list, from, to) => {
 // (src/lib/cambiaTipoBlocco.js).
 function BlockPickerModal({ onAdd, onClose, blocco, onModello }) {
     const blockTypes = ['WarmUp', 'Cash In', 'ON/OFF', 'EMOM', 'AMRAP', 'For Time', 'Interval', 'Rest', 'Cash Out']
+  useChiudiConEsc(onClose)
 
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[60] flex items-center justify-center p-4 velo-in">
-      <div className={`${CARD} w-full max-w-sm p-5 modal-transition max-h-[85vh] overflow-y-auto hide-scrollbar`}>
+      <div className={`pannello-destra ${CARD} w-full max-w-sm p-5 modal-transition max-h-[85vh] overflow-y-auto hide-scrollbar`}>
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-white font-bold text-lg">{blocco ? 'Cambia tipo di blocco' : 'Aggiungi Blocco'}</h3>
           <button aria-label="Chiudi" onClick={onClose} className="text-muted hover:text-white"><X size={20}/></button>
@@ -1209,7 +1212,31 @@ function CartaEsercizio({ nome, onClick }) {
   )
 }
 
+// Esc chiude, sul desktop, il pannello in primo piano e solo quello: un
+// pannello aperto sopra un altro (il «Nel tempo che resta» dentro un esercizio)
+// non deve chiudere anche quello sotto. La pila tiene l'ordine di apertura.
+const pilaEsc = []
+function useChiudiConEsc(onClose) {
+  const chiudi = useRef(onClose)
+  useEffect(() => { chiudi.current = onClose })
+  useEffect(() => {
+    const io = {}
+    pilaEsc.push(io)
+    const tasto = (e) => {
+      if (e.key !== 'Escape' || pilaEsc[pilaEsc.length - 1] !== io) return
+      e.preventDefault()
+      chiudi.current?.()
+    }
+    window.addEventListener('keydown', tasto)
+    return () => {
+      window.removeEventListener('keydown', tasto)
+      pilaEsc.splice(pilaEsc.indexOf(io), 1)
+    }
+  }, [])
+}
+
 function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, intervalloBlocco, conAumento = false, perPoi = false }) {
+  useChiudiConEsc(onClose)
   const [search, setSearch] = useState(initialExercise?.name || '')
   const [selected, setSelected] = useState(initialExercise?.name || null)
   const [hybridMode, setHybridMode] = useState(initialExercise?.meters && initialExercise.meters !== '-' ? 'distance' : 'reps')
@@ -1496,8 +1523,14 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // e un righello vuoto costringeva ad andare avanti e indietro per «posarlo».
   // Solo se la durata non è già un tempo (un Rest riaperto tiene il suo, e i
   // «500m» di un esercizio scelto prima non sono una durata).
+  // ⚠️ Lista e scheda dell'esercizio stanno nello STESSO contenitore che
+  // scorre: scelto un esercizio a metà lista, la scheda si apriva scesa
+  // all'altezza della lista (segnalato il 05/12/2026). Si torna in cima,
+  // in tutti e due i versi.
+  const inCima = () => { if (corpoRef.current) corpoRef.current.scrollTop = 0 }
   const handleSelect = (name) => {
     setSelected(name)
+    inCima()
     setAttiva(null)
     if (name === 'Rest' && !/^\d+:\d{2}$/.test(meters)) setMeters('1:00')
     if (isTimed(name) && !/^\d+:\d{2}$/.test(exTime)) setExTime('0:30')
@@ -1508,7 +1541,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // resto no — prima bisognava eliminarlo, rifarlo e trascinarlo al suo posto.
   // La ricerca si svuota: aperta su un esercizio esistente conteneva il suo
   // nome, e la lista mostrava solo quello.
-  const tornaAllaLista = () => { setSelected(null); if (initialExercise) setSearch('') }
+  const tornaAllaLista = () => { setSelected(null); inCima(); if (initialExercise) setSearch('') }
 
   // Quale numero conta per l'esercizio scelto: le stesse regole della conferma.
   const quantita = () => {
@@ -1558,7 +1591,11 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // sheet. E anche qui l'entrata di prima (`animate-in slide-in-from-bottom-4`)
   // generava zero CSS.
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
+    <>
+      {/* Sul desktop il foglio è un pannello a destra (`.pannello-desktop`, src/index.css):
+          questo velo copre il builder e chiude cliccandoci. Sul telefono non c'è. */}
+      <div aria-hidden="true" onClick={onClose} className="velo-pannello fixed inset-0 z-[60] bg-black/60 velo-in" />
+    <div className="pannello-desktop fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
       <div className="shrink-0 flex items-center gap-2.5 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] border-b border-white/[.06]">
         {selected && (
           <button type="button" aria-label="Torna alla lista degli esercizi" onClick={tornaAllaLista}
@@ -1778,13 +1815,14 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
           onAdd={ex => setPoi(poiValido(ex))}
         />
       )}
-    </div>,
+    </div>
+    </>,
     document.body
   )
 }
 
 // ─── BLOCCO ESERCIZIO ─────────────────────────────────────────
-function ExerciseRow({ ex, tipo, index, total, etichetta, aumento, onAumento, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, onEdit, touchHandlers, onDuplicate }) {
+function ExerciseRow({ ex, tipo, index, total, inLinea = false, etichetta, aumento, onAumento, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, onEdit, touchHandlers, onDuplicate }) {
 
   // Il numero c'è sempre, non solo su EMOM e ON/OFF: lì è il minuto, altrove è
   // l'ordine — e l'ordine di un blocco è un'informazione, non un dettaglio.
@@ -1833,13 +1871,18 @@ function ExerciseRow({ ex, tipo, index, total, etichetta, aumento, onAumento, on
 
       <div className="flex-1 min-w-0 cursor-pointer group self-stretch flex flex-col justify-center" onClick={() => onEdit && onEdit(ex)}>
         {/* «20 Burpees + Max Wall Balls» va a capo invece di finire troncato a metà. */}
+        {/* Desktop (05/12/2026): nome e misure sulla stessa riga, le misure in
+            una colonna allineata di riga in riga — come nella scheda workout
+            (`RigaEsercizio inLinea`). Sul telefono vanno una sotto l'altra. */}
+        <div className={inLinea ? 'grid grid-cols-[minmax(0,16rem)_minmax(0,1fr)] gap-x-5 items-baseline' : 'contents'} data-riga-in-linea={inLinea || undefined}>
         <p className={`text-sm font-bold text-white group-hover:text-brand transition ${conPoi ? 'leading-snug text-pretty' : 'truncate'}`}>{conPoi ? nomeRiga(ex, tipo) : ex.name}</p>
         {/* Con il secondo esercizio le misure stanno nel nome: il «—» non serve. */}
         {(!conPoi || dettaglio || ex.notes) && (
-          <p className="mt-0.5 text-[11.5px] font-semibold tracking-[.02em] text-muted truncate">
+          <p className={`${inLinea ? 'text-[12.5px]' : 'mt-0.5 text-[11.5px]'} font-semibold tracking-[.02em] text-muted truncate`}>
             {[dettaglio, ex.notes].filter(Boolean).join(' · ') || '—'}
           </p>
         )}
+        </div>
         {/* L'incremento a ogni giro (src/lib/incremento.js), su una riga sua: è
             l'informazione nuova, e in coda alle misure finiva troncata. */}
         {onAumento && (
@@ -1958,7 +2001,7 @@ function AnteprimaIncremento({ block }) {
 // lo cattura src/pages/__tests__/HyroxBlockMemo.test.jsx.
 //
 // `onUpdate` fa eccezione e riceve il blocco intero: l'id è già lì dentro.
-export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen, onToggle, onUpdate, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, onDuplicate, touchHandlers, onDuplicateExerciseRequest, onSalvaModello }) {
+export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen, onToggle, onUpdate, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, onDuplicate, touchHandlers, onDuplicateExerciseRequest, onSalvaModello, inLinea = false }) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [cambioTipo, setCambioTipo] = useState(false)
   const [editingExercise, setEditingExercise] = useState(null)
@@ -2214,6 +2257,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
                 {esercizi.map((ex, i) => (
                   <ExerciseRow 
                     key={ex.id} ex={ex} tipo={block.type} index={i} total={esercizi.length}
+                    inLinea={inLinea}
                     etichetta={etichette[i]}
                     aumento={incremento ? testoAumento(ex) : ''}
                     onAumento={incremento ? setEsercizioAumento : null}
@@ -2363,6 +2407,7 @@ function IntensitaCorsa({ valore, onChange }) {
  * stessa conferma fissa in basso — in azzurro, il colore della corsa.
  */
 function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
+  useChiudiConEsc(onClose)
   const parseMin = (p) => p ? (p.includes(' - ') ? p.split(' - ')[0] + (p.includes('/km') ? ' /km' : '') : p) : 'Libero'
   const parseMax = (p) => p ? (p.includes(' - ') ? p.split(' - ')[1] : '-') : '-'
 
@@ -2459,8 +2504,12 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
   })
 
   return createPortal(
+    <>
+      {/* Sul desktop il foglio è un pannello a destra (`.pannello-desktop`, src/index.css):
+          questo velo copre il builder e chiude cliccandoci. Sul telefono non c'è. */}
+      <div aria-hidden="true" onClick={onClose} className="velo-pannello fixed inset-0 z-[60] bg-black/60 velo-in" />
     <div role="dialog" aria-label={initialStep ? 'Modifica fase' : 'Nuova fase'}
-      className="fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
+      className="pannello-desktop fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
       <div className="shrink-0 flex items-center gap-2 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] border-b border-[#2a2a2a]">
         <p className="text-white font-bold text-lg flex-1 truncate">{initialStep ? 'Modifica fase' : 'Nuova fase'}</p>
         <button aria-label="Chiudi" onClick={onClose}
@@ -2578,7 +2627,8 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
           {initialStep ? 'Salva modifiche' : 'Aggiungi fase'}
         </button>
       </div>
-    </div>,
+    </div>
+    </>,
     document.body
   )
 }
@@ -2797,13 +2847,16 @@ function Costruttore() {
   const [step, setStep] = useState(modello ? 2 : 1) // 1=tipo, 2=build
   // Il foglio «Nome e data» del passo 2 (telefono).
   const [foglioNomeData, setFoglioNomeData] = useState(false)
-  // Sul desktop il passo 1 non c'è: categoria, nome e data stanno nella
-  // colonna di destra, accanto ai blocchi (src/components/CreaWorkoutDesktop.jsx).
+  // Sul desktop nome e data stanno nella colonna di sinistra, accanto ai blocchi
+  // (src/components/CreaWorkoutDesktop.jsx). Il passo 1 — la categoria come
+  // domanda — c'è solo per un workout NUOVO (05/12/2026): prima si partiva da
+  // Hyrox, e si poteva chiedere all'IA un workout della categoria sbagliata,
+  // sprecando crediti. Modifica e duplica la categoria ce l'hanno già.
   const { role, user: utente } = useAuth() || {}
   // Un modello è un blocco solo: anche sul desktop basta la colonna del telefono.
   const schermoLargo = useSchermoLargo()
   const desktop = !modello && eDesktop(schermoLargo, role)
-  const passo = desktop ? 2 : step
+  const passo = desktop && sourceId ? 2 : step
   // Serve al fondo pagina: con la tastiera aperta la tab bar non c'è, e lo
   // spazio che le era riservato terrebbe la barra sospesa sopra un vuoto.
   const tastieraAperta = useTastieraAperta()
@@ -2821,6 +2874,13 @@ function Costruttore() {
   const [category, setCategory] = useState(modello === 'nuovo' && CATEGORIE_MODELLI.includes(categoriaModello) ? categoriaModello : 'Hyrox')
   const [blocks, setBlocks] = useState([])
   const [blockPickerOpen, setBlockPickerOpen] = useState(false)
+  // Sul desktop la scelta del tipo e poi i numeri del blocco sono lo stesso
+  // pannello a destra che cambia contenuto: il secondo non deve rientrare
+  // scorrendo (src/index.css, `.pannello-segue`).
+  const pannelloSegue = () => {
+    document.documentElement.classList.add('pannello-segue')
+    setTimeout(() => document.documentElement.classList.remove('pannello-segue'), 900)
+  }
   // Il blocco appena scelto nel picker, NON ancora nella lista (12/10/2026):
   // prima chiede i suoi numeri (tempo, round…) e entra solo con «Aggiungi
   // blocco». Chiudere il foglio senza confermare lo scarta.
@@ -3784,7 +3844,6 @@ function Costruttore() {
       riepilogo={category === 'Hyrox' ? <RiepilogoWorkout {...riepilogo} collocazione={collocazione} />
         : category === 'Gym' ? riepilogoGymCard : null}
       intensita={<CardIntensita valore={workoutIntensity} onChange={setWorkoutIntensity} classeColore={COLORE_INTENSITA[category]} />}
-      onAggiungiBlocco={category === 'Hyrox' ? aggiungiTipo : null}
       azioni={azioniSalva}
     />
   )
@@ -3830,7 +3889,8 @@ function Costruttore() {
         sottotitolo={modello ? categoriaCorrente(category).nome : passo === 2 && desktop ? sottotitoloWorkout : null}
         onTitolo={passo === 2 && !desktop && !modello ? () => setFoglioNomeData(true) : null}
         onModelli={modello ? null : () => navigate('/modelli')}
-        senzaPassi={!!modello}
+        // Sul desktop il passo 1 non c'è: i pallini «1 / 2» non dicevano niente.
+        senzaPassi={!!modello || desktop}
       />
 
       {/* Le due pillole del passo 2: la categoria (torna alle card, anche in
@@ -3873,20 +3933,23 @@ function Costruttore() {
         /* ⚠️ `passo-entra` (src/index.css): il cambio di passo era netto.
             Entra da DESTRA, non dal basso: è un passaggio dentro un flusso,
             non un elemento che arriva in una lista. */
-        <div className="flex flex-col gap-[18px] passo-entra">
-          <div>
+        <div className={desktop ? 'max-w-[760px] w-full mx-auto pt-8 flex flex-col gap-[22px] passo-entra' : 'flex flex-col gap-[18px] passo-entra'}>
+          <div className={desktop ? 'text-center' : undefined}>
             <p className={`${LABEL} text-brand mb-[5px] tracking-[.11em]`}>{editId ? 'Modifica workout' : 'Nuovo workout'}</p>
-            <h1 className="text-[29px] font-black tracking-[-.035em] leading-[1.1] text-white">
-              Che tipo di<br />allenamento è?
+            <h1 className={`${desktop ? 'text-[38px]' : 'text-[29px]'} font-black tracking-[-.035em] leading-[1.1] text-white`}>
+              Che tipo di{desktop ? ' ' : <br />}allenamento è?
             </h1>
             {/* Dal 26/11/2026 nome e data non stanno più qui: spingevano il
                 bottone in fondo allo schermo, ed erano facoltativi. Il tocco
                 sulla card porta dritto al builder; nome e data si cambiano dal
                 foglio che si apre dalla testata (FoglioNomeData). */}
-            <p className="mt-2 text-[13.5px] font-medium text-muted">Tocca per iniziare. Nome e data li cambi dopo, se servono.</p>
+            <p className="mt-2 text-[13.5px] font-medium text-muted">
+              {desktop ? 'Scegli prima la categoria: i blocchi e l\'IA lavorano su questa.' : 'Tocca per iniziare. Nome e data li cambi dopo, se servono.'}
+            </p>
           </div>
 
-          <div className="flex flex-col gap-[11px]">
+          {/* Sul desktop le quattro card vanno su due colonne. */}
+          <div className={desktop ? 'grid grid-cols-2 gap-3' : 'flex flex-col gap-[11px]'}>
             {CATEGORIE.map(c => (
               <CardCategoria
                 key={c.id}
@@ -3904,7 +3967,7 @@ function Costruttore() {
         </div>
       )}
 
-      <DueColonne attive={desktop} colonna={colonnaDesktop}>
+      <DueColonne attive={desktop && passo === 2} colonna={colonnaDesktop}>
       {/* ── STEP 2: IL BUILDER CON IL RIEPILOGO ──────────────────── */}
       {passo === 2 && !inAttesaModello && category === 'Hyrox' && (
         <div className="flex flex-col gap-3.5 passo-entra">
@@ -3946,6 +4009,7 @@ function Costruttore() {
                 onDuplicateExerciseRequest={bloccoDuplicaEsercizio}
                 onSalvaModello={modello ? null : bloccoSalvaModello}
                 touchHandlers={getBlockTouchHandlers}
+                inLinea={desktop}
               />
             ))}
           </div>
@@ -3970,7 +4034,7 @@ function Costruttore() {
       {blockPickerOpen && (
         <BlockPickerModal 
           onClose={() => setBlockPickerOpen(false)}
-          onAdd={(type) => { setBlockPickerOpen(false); aggiungiTipo(type) }}
+          onAdd={(type) => { pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
           // Un blocco da modello ha già i suoi numeri: entra senza FoglioParametri.
           onModello={modello ? undefined : (m) => { setBlockPickerOpen(false); aggiungiBlocco(bloccoDaModello(m)) }}
         />
