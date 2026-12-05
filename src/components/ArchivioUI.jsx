@@ -266,7 +266,7 @@ export function IntestazioneSezione({ etichetta, conteggio, voce }) {
  * domande diverse, ed è il ruolo di chi guarda a decidere quale — come il
  * verso della nota vocale in `WorkoutDetail` (§9-duodecies punto 7).
  */
-export function RigaWorkout({ categoria, titolo, meta, assegnati, completato, onApri, voce }) {
+export function RigaWorkout({ categoria, titolo, meta, assegnati, completato, pillola, onApri, voce }) {
   const c = corsia(categoria)
   return (
     <button onClick={onApri} style={voce}
@@ -284,6 +284,13 @@ export function RigaWorkout({ categoria, titolo, meta, assegnati, completato, on
         )}
       </span>
       <span className="shrink-0 flex items-center gap-2.5">
+        {/* Una lezione del centro: il nome del centro (piano 3). */}
+        {pillola && (
+          <span className="max-w-[9rem] truncate px-2 py-0.5 rounded-full bg-white/[.06] border border-white/[.1]
+                           text-xs font-bold text-gray-300">
+            {pillola}
+          </span>
+        )}
         {assegnati !== undefined && (
           <span className="flex items-center gap-1 text-gray-200"
             title={`Assegnato a ${assegnati} ${assegnati === 1 ? 'atleta' : 'atleti'}`}>

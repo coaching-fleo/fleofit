@@ -18,6 +18,8 @@ import {
   RigaWorkout, ScheletroArchivio, VuotoArchivio, FiltriTipo, FiltriEsercizio, StrisciaTV,
 } from '../components/ArchivioUI'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
+import { useCentroAtleta } from '../useCentroAtleta'
+import { workoutLezioni } from '../lib/centroDb'
 
 // L'archivio a griglia sul desktop (src/useDesktop.js): pigro, il telefono non
 // lo scarica mai.
@@ -50,6 +52,12 @@ export default function WorkoutsArchive({ storico = false }) {
   // niente da cui «tornare» e la freccia non farebbe nulla. Come nel builder.
   const statoArrivo = useLocation().state
   const daBarra = statoArrivo?.daBarra === true
+  // La pillola di una lezione: il nome del centro, o «Centro» se non è più fra i suoi.
+  const centroAtleta = useCentroAtleta()
+  const pillolaCentro = (w) => {
+    if (!w.lezione_id) return undefined
+    return centroAtleta?.centri?.find(c => c.id === w.centro_id)?.nome || 'Centro'
+  }
   const desktop = eDesktop(useSchermoLargo(), role)
 
   // Modalità scelta per la TV (`/archive?tv=<codice>`, da «Cerca nell'archivio»
@@ -66,8 +74,10 @@ export default function WorkoutsArchive({ storico = false }) {
   }, { replace: true })
   // ⚠️ Come nel calendario: all'atleta serve `athlete_id`, o la scheda non
   // carica la sua assegnazione (13/10/2026).
+  // Una lezione del centro (piano 3) si apre sulla SUA riga: `?lezione=`.
   const apri = (w) => {
-    const base = isCoach ? `/workout/${w.id}` : `/workout/${w.id}?athlete_id=${user.id}`
+    const base = isCoach ? `/workout/${w.id}`
+      : `/workout/${w.id}?athlete_id=${user.id}${w.lezione_id ? `&lezione=${w.lezione_id}` : ''}`
     if (codiceTV) navigate(`${base}${isCoach ? '?' : '&'}tv=${codiceTV}`, { replace: true })
     else navigate(base)
   }
@@ -91,13 +101,24 @@ export default function WorkoutsArchive({ storico = false }) {
     if (role === 'athlete') {
       const { data, error } = await supabase
         .from('athlete_workouts')
-        .select('id, completed_date, status, created_at, workouts (id, title, date, sections)')
+        .select('id, completed_date, status, created_at, lezione_id, workout_lezione, workouts (id, title, date, sections)')
         .eq('athlete_id', user.id)
         .order('created_at', { ascending: false })
+      // Le lezioni del centro: la riga punta al segnaposto, il workout vero si
+      // legge a parte (niente embed: `workout_lezione` non ha chiave esterna,
+      // docs/memoria/centro.md). Se è stato cancellato resta il segnaposto.
+      let veri = new Map()
+      if (!error && data) {
+        try { veri = await workoutLezioni(data.filter(aw => aw.lezione_id).map(aw => aw.workout_lezione)) }
+        catch (e) { console.warn('Workout delle lezioni non letti:', e) }
+      }
       if (!error && data) {
          const oggi = format(new Date(), 'yyyy-MM-dd')
-         const mapped = data.filter(aw => {
+         const mapped = data.map(aw => (aw.lezione_id && veri.get(aw.workout_lezione)
+           ? { ...aw, workouts: veri.get(aw.workout_lezione) } : aw
+         )).filter(aw => {
            if (!aw.workouts) return false
+           if (aw.lezione_id) return true
            const s = aw.workouts.sections || {}
            const cat = s.category
            if (cat === 'Event' || s.isEvent || s.isAutonomous) return false
@@ -105,6 +126,7 @@ export default function WorkoutsArchive({ storico = false }) {
          }).map(aw => ({
            ...aw.workouts,
            aw_id: aw.id,
+           lezione_id: aw.lezione_id || null,
            // ⚠️ `created_at` è quello dell'ASSEGNAZIONE, non del workout: è
            // l'unico che l'atleta veda, ed è lo spareggio giusto per lui.
            created_at: aw.created_at,
@@ -267,6 +289,7 @@ export default function WorkoutsArchive({ storico = false }) {
                   meta={metaWorkout(w)}
                   assegnati={isCoach ? (w.athlete_workouts?.length ?? 0) : undefined}
                   completato={!isCoach && w.status === 'completed'}
+                  pillola={pillolaCentro(w)}
                   onApri={() => apri(w)}
                   // Tornando indietro le righe ci sono già: rifarle entrare
                   // sarebbe una pagina nuova, ed è proprio ciò che non è.
