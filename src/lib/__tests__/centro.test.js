@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { TOLLERANZA_GIORNI, statoAbbonamento, oggiRoma, tipoAtleta, postiLiberi, lezioneIniziata, ordinaScadenze } from '../centro'
+import { TOLLERANZA_GIORNI, statoAbbonamento, oggiRoma, tipoAtleta, postiLiberi, lezioneIniziata, ordinaScadenze, validaRinnovo } from '../centro'
 
 // Il Centro (box, palestre): scadenza con 3 giorni di tolleranza, i giorni
 // contati in Italia, che tipo di atleta è chi apre l'app.
@@ -60,5 +60,17 @@ describe('ordinaScadenze', () => {
     const lista = [{ stato: 'attivo', cognome: 'B' }, { stato: 'sospeso', cognome: 'A' }]
     ordinaScadenze(lista)
     expect(lista[0].cognome).toBe('B')
+  })
+})
+
+describe('validaRinnovo (piano 4)', () => {
+  it('da oggi in avanti va bene', () => {
+    expect(validaRinnovo('2026-12-05', '2026-12-05')).toBeNull()
+    expect(validaRinnovo('2027-01-05', '2026-12-05')).toBeNull()
+  })
+  it('una data passata o vuota no', () => {
+    expect(validaRinnovo('2026-12-04', '2026-12-05')).toBe('Scegli una data da oggi in avanti.')
+    expect(validaRinnovo('', '2026-12-05')).toBe('Scegli una data da oggi in avanti.')
+    expect(validaRinnovo('05/12/2026', '2026-12-05')).toBe('Scegli una data da oggi in avanti.')
   })
 })

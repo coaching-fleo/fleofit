@@ -1,7 +1,8 @@
 // Il Centro per titolare e coach (piano docs/superpowers/plans/2026-12-05-centro-2-coach.md).
 //
 // /centro       → con un centro solo ci va dritto; con più si sceglie; con nessuno, Libreria.
-// /centro/:id   → tre schede: Settimana · Classi · Coach (solo titolare).
+// /centro/:id   → Settimana · Classi · Atleti · Coach (solo titolare).
+//                 Atleti (piano 4): scadenze, rinnovo, rimozione, inviti.
 //                 ?giorno=yyyy-MM-dd (la settimana da mostrare) e ?scheda=…
 //
 // Chi può entrare lo decide il database (staff_centro): qui si evita solo di
@@ -23,6 +24,7 @@ import ClassiUI from '../components/centro/ClassiUI'
 import FoglioClasse from '../components/centro/FoglioClasse'
 import SettimanaCentro from '../components/centro/SettimanaCentro'
 import CoachUI from '../components/centro/CoachUI'
+import AtletiCentroUI from '../components/centro/AtletiCentroUI'
 
 export default function Centro() {
   const { id } = useParams()
@@ -81,13 +83,13 @@ function PaginaCentro({ id, ruolo }) {
   )
 }
 
-const NOMI_SCHEDE = { settimana: 'Settimana', classi: 'Classi', coach: 'Coach' }
+const NOMI_SCHEDE = { settimana: 'Settimana', classi: 'Classi', atleti: 'Atleti', coach: 'Coach' }
 
 function ContenutoCentro({ centro, ruolo }) {
   const { role, user } = useAuth() || {}
   const laterale = eDesktop(useSchermoLargo(), role)
   const [params, setParams] = useSearchParams()
-  const schede = ruolo === 'titolare' ? ['settimana', 'classi', 'coach'] : ['settimana', 'classi']
+  const schede = ruolo === 'titolare' ? ['settimana', 'classi', 'atleti', 'coach'] : ['settimana', 'classi', 'atleti']
   const scheda = schede.includes(params.get('scheda')) ? params.get('scheda') : 'settimana'
   const scegli = (s) => {
     vibraScelta()
@@ -139,6 +141,8 @@ function ContenutoCentro({ centro, ruolo }) {
       {scheda === 'classi' && (
         <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva} />
       )}
+
+      {scheda === 'atleti' && <AtletiCentroUI centro={centro} titolare={ruolo === 'titolare'} laterale={laterale} />}
 
       {scheda === 'coach' && <CoachUI centro={centro} io={user?.id} />}
 

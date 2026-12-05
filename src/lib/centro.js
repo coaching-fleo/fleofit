@@ -76,3 +76,8 @@ export function ordinaScadenze(atleti) {
     return (x.cognome || '').localeCompare(y.cognome || '', 'it')
   })
 }
+
+/** «Ha rinnovato»: la nuova scadenza deve essere da oggi in avanti (piano 4). `null` = va bene. */
+export function validaRinnovo(data, oggi) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(data || '') && data >= oggi ? null : 'Scegli una data da oggi in avanti.'
+}
