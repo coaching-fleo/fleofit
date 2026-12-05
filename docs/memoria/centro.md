@@ -180,6 +180,15 @@ le funzioni (`crea_invito_centro`, `info_invito_centro`, `riscatta_invito_centro
   atleti…»). Il giorno stesso per decisione del committente (05/12/2026; il piano diceva il giorno
   dopo), rotta `/centro/<id>?scheda=atleti`. In un `try` suo: se si rompe, i promemoria
   partono lo stesso. ✅ Pubblicata il 05/12/2026 (versione 81).
+- **Dopo la revisione** (05/12/2026): con l'app già aperta `Login` non verifica il codice del link
+  (finiva in `pushfit_invite_code` e il cancello lo riscattava anche dopo «Non ora»), e
+  `EntraCentro` toglie quello rimasto in sospeso; `/entra-centro` si apre una volta, con `replace`.
+  Chi il titolare ha tolto e riapre il suo vecchio link non entra (`sonoAtletaDelCentro`: il database
+  risponde col centro anche a lui). Un admin in «Visualizza come atleta» non entra da atleta
+  (`inAnteprimaAtleta`; nell'ambiente di prova con `VITE_DEMO_ATLETA` sì, è l'unico modo di provarlo).
+  Senza rete: il login dice «Non riusciamo a verificare il codice.», `EntraCentro` dice «Non riesco a
+  leggere l'invito.» con «Riprova» (prima la Home in silenzio). `eliminaInvito` fa `.select()`: un
+  delete che non tocca righe è un errore, non un successo.
 - **Demo**: l'invito `LUCA2345` (Luca, +30 giorni). Per provarlo da atleta:
   `demo-giulia-atleta` + «Anteprima come atleta», poi `/entra-centro/LUCA2345`.
 - **Peso**: `index` 641,61 KB dopo il piano 4 (+2 KB: i rami pigri di `Login`, `App`, `Invito`).

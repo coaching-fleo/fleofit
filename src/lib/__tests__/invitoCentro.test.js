@@ -12,7 +12,7 @@ vi.mock('../centroDb', () => ({
   }),
 }))
 
-const { entraConCodice, sonoAtletaDiUnCentro } = await import('../invitoCentro')
+const { entraConCodice, sonoAtletaDiUnCentro, sonoAtletaDelCentro } = await import('../invitoCentro')
 
 beforeEach(() => { ctrl.esito = null })
 
@@ -44,5 +44,22 @@ describe('sonoAtletaDiUnCentro', () => {
   it('false con la tabella assente', async () => {
     const f = fintoSupabase({}, { erroreSu: ['centro_membri'], codiceErrore: 'PGRST205' })
     await expect(sonoAtletaDiUnCentro(f.supabase, 'u1')).resolves.toBe(false)
+  })
+})
+
+describe('sonoAtletaDelCentro', () => {
+  it('chiede proprio quel centro, da atleta', async () => {
+    const f = fintoSupabase({ centro_membri: [{ centro_id: 'c1' }] })
+    await expect(sonoAtletaDelCentro(f.supabase, 'u1', 'c1')).resolves.toBe(true)
+    const eq = f.chiamateA('centro_membri', 'eq').map(c => c.args)
+    expect(eq).toEqual(expect.arrayContaining([['utente_id', 'u1'], ['centro_id', 'c1'], ['ruolo', 'atleta']]))
+  })
+  it('tolto dal centro: no', async () => {
+    const f = fintoSupabase({ centro_membri: [] })
+    await expect(sonoAtletaDelCentro(f.supabase, 'u1', 'c1')).resolves.toBe(false)
+  })
+  it('con un errore di rete: sì (non si nega l\'ingresso a chi è dentro)', async () => {
+    const f = fintoSupabase({}, { erroreSu: ['centro_membri'] })
+    await expect(sonoAtletaDelCentro(f.supabase, 'u1', 'c1')).resolves.toBe(true)
   })
 })

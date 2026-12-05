@@ -117,17 +117,21 @@ export default function Settings() {
   // La lettura di coach_atleti parte solo per chi ha un centro; se fallisce
   // «Genera» resta (non si toglie una funzione per un errore di rete).
   const centriMiei = useMieiCentri()
-  const [soloCentro, setSoloCentro] = useState(null)
+  // La risposta si tiene a parte e il «solo centro» si ricava: niente
+  // setState dentro l'effetto quando le condizioni non valgono.
+  const cercaSoloCentro = role === 'coach' && centriMiei?.length > 0 && !!user?.id
+  const [senzaPersonal, setSenzaPersonal] = useState(false)
+  const soloCentro = cercaSoloCentro && senzaPersonal ? centriMiei[0] : null
   useEffect(() => {
-    if (role !== 'coach' || !centriMiei?.length || !user?.id) { setSoloCentro(null); return undefined }
+    if (!cercaSoloCentro) return undefined
     let vivo = true
     supabase.from('coach_atleti').select('athlete_id').eq('coach_id', user.id).limit(1)
       .then(({ data, error }) => {
         if (!vivo) return
-        setSoloCentro(!error && (data || []).length === 0 ? centriMiei[0] : null)
+        setSenzaPersonal(!error && (data || []).length === 0)
       })
     return () => { vivo = false }
-  }, [role, centriMiei, user?.id])
+  }, [cercaSoloCentro, user?.id])
   const [conteggi, setConteggi] = useState({ atleti: null, workout: null })
   const [ultimoExport, setUltimoExport] = useState(() => {
     try { return localStorage.getItem(CHIAVE_ULTIMO_EXPORT) } catch { return null }

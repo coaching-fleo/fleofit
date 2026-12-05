@@ -10,7 +10,8 @@
 // · già usato → se l'ha usato lui (`entraConCodice` torna il centro) dritto
 //   nel centro, se no «Chiedi a … un link nuovo»;
 // · coach o admin → non entra da atleta (scelta del piano 4: ruoli e liste
-//   si confonderebbero).
+//   si confonderebbero), nemmeno un admin in «Visualizza come atleta»;
+// · senza rete → lo dice, con «Riprova» (prima tornava alla Home in silenzio).
 
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -18,7 +19,9 @@ import { Building2 } from 'lucide-react'
 import { useAuth } from '../App'
 import { eStaff } from '../lib/ruoli'
 import { infoInvito } from '../lib/centroDb'
-import { entraConCodice } from '../lib/invitoCentro'
+import { entraConCodice, sonoAtletaDelCentro } from '../lib/invitoCentro'
+import { inAnteprimaAtleta } from '../lib/anteprimaAtleta'
+import { supabase } from '../supabaseClient'
 import { azzeraCentroAtleta } from '../useCentroAtleta'
 import { mostraErrore } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
@@ -48,11 +51,15 @@ function BottoneSecondario({ etichetta, onClick }) {
 
 export default function EntraCentro() {
   const { codice = '' } = useParams()
-  const { role } = useAuth() || {}
+  const { role, user } = useAuth() || {}
   const navigate = useNavigate()
-  const staff = eStaff(role)
-  // undefined = in lettura; null = non è un invito del centro.
+  // ⚠️ In anteprima `role` dice 'athlete': conta il ruolo vero. Nell'ambiente
+  // di prova con un atleta finto (VITE_DEMO_ATLETA) l'anteprima è il modo di
+  // essere quell'atleta, quindi lì non conta.
+  const staff = eStaff(role) || (inAnteprimaAtleta() && !import.meta.env.VITE_DEMO_ATLETA)
+  // undefined = in lettura; null = non è un invito del centro; 'rete' = lettura fallita.
   const [info, setInfo] = useState(undefined)
+  const [giro, setGiro] = useState(0)
   const [usato, setUsato] = useState(false)
   const [occupato, setOccupato] = useState(false)
 
@@ -74,18 +81,41 @@ export default function EntraCentro() {
         if (r && !r.valido && !staff) {
           const id = await entraConCodice(codice)
           if (!vivo) return
-          if (id) { azzeraCentroAtleta(); return alCentro(id) }
+          // Il database risponde col centro anche a chi il titolare ha tolto:
+          // si controlla che sia ancora dentro.
+          const dentro = id && await sonoAtletaDelCentro(supabase, user?.id, id)
+          if (!vivo) return
+          if (dentro) { azzeraCentroAtleta(); return alCentro(id) }
           setUsato(true)
         }
         setInfo(r)
       })
-      .catch((e) => { console.warn('Invito del centro non letto:', e); if (vivo) setInfo(null) })
+      .catch((e) => {
+        console.warn('Invito del centro non letto:', e)
+        if (!vivo) return
+        // La funzione assente (database vecchio) vale «non è del centro»; il resto è la rete.
+        setInfo(['PGRST202', '42883'].includes(e?.code) ? null : 'rete')
+      })
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codice, staff])
+  }, [codice, staff, giro])
 
   if (info === undefined) return null
   if (info === null) return <Navigate to="/" replace />
+  if (info === 'rete') {
+    return (
+      <Guscio tinta="ambra">
+        <div className="flex-1 flex flex-col justify-center gap-8 max-w-[420px] w-full mx-auto">
+          <Marchio />
+          <Card tinta="grigio" titolo="Non riesco a leggere l'invito." testo="Controlla la connessione e riprova." />
+          <div className="flex flex-col gap-3">
+            <CtaGialla etichetta="Riprova" onClick={() => { setInfo(undefined); setGiro(g => g + 1) }} />
+            <BottoneSecondario etichetta="Torna alla Home" onClick={() => navigate('/', { replace: true })} />
+          </div>
+        </div>
+      </Guscio>
+    )
+  }
 
   const entra = async () => {
     setOccupato(true)

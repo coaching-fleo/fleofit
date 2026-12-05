@@ -2,7 +2,7 @@
 // scadenza dell'abbonamento di un atleta, da oggi in avanti. Dallo stesso
 // foglio il titolare può anche rimuoverlo dal centro.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import CorniceFoglio from '../CorniceFoglio'
 import { validaRinnovo } from '../../lib/centro'
 import { vibraScelta } from '../../lib/aptica'
@@ -21,11 +21,14 @@ export default function FoglioRinnovo({ atleta, nome, oggi, laterale = false, on
   const [data, setData] = useState(() => piuMesi(base, 1))
   const [occupato, setOccupato] = useState(false)
   const errore = validaRinnovo(data, oggi)
+  // Salvato, chi apre il foglio lo chiude: niente stato su un foglio già smontato.
+  const aperto = useRef(true)
+  useEffect(() => () => { aperto.current = false }, [])
 
   const salva = async () => {
     if (errore) return
     setOccupato(true)
-    try { await onSalva(data) } finally { setOccupato(false) }
+    try { await onSalva(data) } finally { if (aperto.current) setOccupato(false) }
   }
 
   return (

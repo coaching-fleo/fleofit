@@ -25,3 +25,16 @@ export async function sonoAtletaDiUnCentro(supabase, uid) {
   if (error) return false
   return (data || []).length > 0
 }
+
+/**
+ * È atleta di QUEL centro. Serve a chi riapre il suo vecchio link: il database
+ * risponde col centro anche se nel frattempo il titolare l'ha tolto.
+ * Con un errore si dice sì: il centro poi lo mostra vuoto, ma non si nega
+ * l'ingresso a chi è dentro per un guasto di rete.
+ */
+export async function sonoAtletaDelCentro(supabase, uid, centroId) {
+  const { data, error } = await supabase.from('centro_membri')
+    .select('centro_id').eq('utente_id', uid).eq('centro_id', centroId).eq('ruolo', 'atleta').limit(1)
+  if (error) return true
+  return (data || []).length > 0
+}

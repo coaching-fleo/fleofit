@@ -7,9 +7,10 @@ import { montaPagina } from '../../test/montaPagina'
 // «Vuoi entrare in …?» (piano 4, Task 4): chi ha già l'account e tocca il
 // link del centro con l'app aperta. Il codice resta nel link.
 
-const ctrl = await vi.hoisted(async () => ({ info: null, entra: null, errori: [], azzerato: 0 }))
-vi.mock('../../lib/centroDb', () => ({ infoInvito: vi.fn(async () => ctrl.info) }))
-vi.mock('../../lib/invitoCentro', () => ({ entraConCodice: vi.fn(async () => ctrl.entra) }))
+const ctrl = await vi.hoisted(async () => ({ info: null, guasto: null, entra: null, membro: true, errori: [], azzerato: 0 }))
+vi.mock('../../lib/centroDb', () => ({ infoInvito: vi.fn(async () => { if (ctrl.guasto) throw ctrl.guasto; return ctrl.info }) }))
+vi.mock('../../lib/invitoCentro', () => ({ entraConCodice: vi.fn(async () => ctrl.entra), sonoAtletaDelCentro: vi.fn(async () => ctrl.membro) }))
+vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../../useCentroAtleta', () => ({ azzeraCentroAtleta: () => { ctrl.azzerato++ } }))
 vi.mock('../../lib/alert', () => ({ mostraErrore: (m) => ctrl.errori.push(m), mostraSuccesso: () => {}, mostraAlert: () => {} }))
 
@@ -25,6 +26,9 @@ const apri = (role = 'athlete') => montaPagina(
 
 beforeEach(() => {
   ctrl.info = { centro: 'CrossFit Demo', valido: true }
+  ctrl.guasto = null
+  ctrl.membro = true
+  localStorage.clear()
   ctrl.entra = null
   ctrl.errori = []
   ctrl.azzerato = 0
@@ -89,5 +93,36 @@ describe('Vuoi entrare nel centro?', () => {
     apri('coach')
     expect(await screen.findByText('Gli inviti del centro sono per gli atleti.')).toBeInTheDocument()
     expect(entraConCodice).not.toHaveBeenCalled()
+  })
+
+  it('tolto dal centro, riapre il suo vecchio link: non lo manda in un centro dove non è', async () => {
+    ctrl.info = { centro: 'CrossFit Demo', valido: false }
+    ctrl.entra = 'c1'
+    ctrl.membro = false
+    apri()
+    expect(await screen.findByText('Questo invito è già stato usato.')).toBeInTheDocument()
+    expect(ctrl.azzerato).toBe(0)
+  })
+
+  it('un admin in «Visualizza come atleta» non entra da atleta', async () => {
+    localStorage.setItem('adminRoleOverride', 'athlete')
+    apri('athlete')
+    expect(await screen.findByText('Gli inviti del centro sono per gli atleti.')).toBeInTheDocument()
+    expect(entraConCodice).not.toHaveBeenCalled()
+  })
+
+  it('senza rete: lo dice e offre «Riprova», non torna alla Home in silenzio', async () => {
+    ctrl.guasto = { message: 'Failed to fetch' }
+    apri()
+    expect(await screen.findByText('Non riesco a leggere l\'invito.')).toBeInTheDocument()
+    ctrl.guasto = null
+    await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    expect(await screen.findByText('Vuoi entrare in CrossFit Demo?')).toBeInTheDocument()
+  })
+
+  it('funzione del centro assente nel database: alla Home, come prima', async () => {
+    ctrl.guasto = { code: 'PGRST202', message: 'non trovata' }
+    apri()
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
   })
 })

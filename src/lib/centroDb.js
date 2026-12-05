@@ -234,8 +234,11 @@ export async function leggiInviti(centroId) {
 
 /** Toglie un invito non ancora usato: il link non funziona più. */
 export async function eliminaInvito(codice) {
-  const { error } = await supabase.from('centro_inviti').delete().eq('codice', codice)
+  // `.select()`: senza, un delete che non tocca righe (invito già usato, o la
+  // policy che dice no) torna senza errore e sembrava riuscito.
+  const { data, error } = await supabase.from('centro_inviti').delete().eq('codice', codice).select('codice')
   if (error) throw error
+  if (!data?.length) throw new Error('Invito non eliminato: nessuna riga')
 }
 
 /** Nuova classe (senza `id`) o modifica. Il database rigenera le lezioni. */

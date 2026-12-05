@@ -25,6 +25,9 @@ import {
 import { NOME_APP } from '../lib/marchio'
 import { SCHEMA } from '../lib/schema'
 
+// PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
+const FUNZIONE_ASSENTE = ['PGRST202', '42883']
+
 /**
  * L'accesso, rifatto sull'artboard `Login.dc.html` opzione 1b (04/09/2026).
  *
@@ -128,6 +131,9 @@ export default function Login() {
         info = await import('../lib/centroDb').then(m => m.infoInvito(daVerificare))
       } catch (e) {
         console.warn('Invito del centro non verificato:', e)
+        // Senza rete non è «codice sbagliato»: il codice può andare benissimo.
+        // Solo la funzione assente (database vecchio) vale «non è del centro».
+        if (!FUNZIONE_ASSENTE.includes(e?.code)) { vibraErrore(); return setAvviso(AVVISO_CODICE_OFFLINE) }
       }
       if (info && !info.valido) {
         vibraErrore()

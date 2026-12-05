@@ -183,8 +183,12 @@ describe('centroDb — inviti (piano 4)', () => {
     ctrl.codice = 'assente'; ctrl.guasti = ['centro_inviti']
     await expect(db.leggiInviti('c1')).resolves.toEqual({ disponibile: false, inviti: [] })
   })
-  it('eliminaInvito: cancella per codice, l\'errore risale', async () => {
+  it('eliminaInvito che non trova la riga (già usato, o la policy dice no): errore, non un finto successo', async () => {
     ctrl.tabelle = { centro_inviti: [] }
+    await expect(db.eliminaInvito('ABCD2345')).rejects.toThrow()
+  })
+  it('eliminaInvito: cancella per codice, l\'errore risale', async () => {
+    ctrl.tabelle = { centro_inviti: [{ codice: 'ABCD2345' }] }
     await db.eliminaInvito('ABCD2345')
     const c = attivo().chiamateA('centro_inviti')
     expect(c.map(x => x.metodo)).toContain('delete')

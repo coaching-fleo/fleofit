@@ -47,6 +47,13 @@ describe('Il link del centro', () => {
     expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
   })
 
+  it('senza rete il link del centro non sembra un codice sbagliato', async () => {
+    globalThis.__infoCentro = { error: { message: 'Failed to fetch' } }
+    apri()
+    expect(await screen.findByText('Non riusciamo a verificare il codice.')).toBeInTheDocument()
+    expect(screen.queryByText(/non è valido, o è già stato usato/i)).toBeNull()
+  })
+
   it('né del coach né del centro: l\'avviso di sempre', async () => {
     apri()
     expect(await screen.findByText(/non è valido, o è già stato usato/i)).toBeInTheDocument()

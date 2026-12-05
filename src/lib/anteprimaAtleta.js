@@ -24,3 +24,8 @@ export function chiudiAnteprimaSeNonAdmin(ruoloVero) {
 export function chiudiAnteprima() {
   togli()
 }
+
+/** Un admin che guarda l'app come atleta: `role` dice 'athlete', ma non lo è. */
+export function inAnteprimaAtleta() {
+  try { return localStorage.getItem(CHIAVE_ANTEPRIMA) === 'athlete' } catch { return false }
+}
