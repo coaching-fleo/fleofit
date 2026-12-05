@@ -1810,7 +1810,8 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
 
   // Prima di avviare, una volta al giorno, «Come stai oggi?». Si risponde o si
   // salta, e in entrambi i casi il timer parte: la domanda non blocca mai.
-  const chiediComeStai = eAtleta && !completato &&
+  // Non su una lezione del centro: «Come stai» è del coach personal.
+  const chiediComeStai = eAtleta && !completato && !queryLezione &&
     daChiedereOggi({ risposta: comeStai, saltato: leggiSaltato(), oggi: oggiStr })
   const rispondiComeStai = (risposte) => {
     // Prima si chiude e si parte, POI si salva: il timer non aspetta la rete

@@ -32,14 +32,15 @@ import schedeScarpe from '../tools/scarpe/schede.json'
 // controlla che coincida. ⚠️ Niente import da supabase/functions qui per la corsa:
 // porterebbe codice del server nel bundle.
 import demoCorsa from './demoCorsa.json'
-import { centroSemi } from './demoCentro'
+import { centroSemi, righeLezioniDemo } from './demoCentro'
+import { oggiRoma } from './lib/centro'
 // Le foto stanno in tools/scarpe/foto e la demo gira solo sul server di sviluppo (`npm run demo`),
 // che serve i file della radice così come sono: l'URL è scritto a mano. ⚠️ Niente
 // `import.meta.glob`/`new URL` verso le PNG: Vite le copierebbe in dist/assets anche nella
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 33   // 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 34   // 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -152,6 +153,7 @@ const RITRATTI = ['at-marco', 'at-luca', 'at-giulia', 'at-andrea', 'at-sara', 'a
 // Dal 25/11/2026 hanno una foto anche i 50 atleti in più (af-…) e il «Coach Demo»: ognuno la
 // sua, mai la stessa due volte (fonti.txt, controllato da demoRitratti.test.js).
 const ritratto = (id) => (id === COACH ? '/tools/demo-foto/coach-federico.jpg'
+  : id === 'at-elisa' ? '/tools/demo-foto/af-49.jpg'
   : RITRATTI.includes(id) || id === 'coach-demo' || /^af-\d{2}$/.test(id) ? `/tools/demo-foto/${id}.jpg` : null)
 
 // ── 50 atleti in più (25/11/2026) ───────────────────────────────────────────
@@ -168,7 +170,9 @@ const ATLETI_IN_PIU = Array.from({ length: 50 }, (_, i) => [
   `af-${String(i + 1).padStart(2, '0')}`,
   NOMI_IN_PIU[i % NOMI_IN_PIU.length],
   COGNOMI_IN_PIU[(i * 7 + Math.floor(i / NOMI_IN_PIU.length) * 3) % COGNOMI_IN_PIU.length],
-])
+// La foto di af-49 è passata a Elisa Conti (l'atleta solo centro, 05/12/2026): una foto
+// non si ripete (demoRitratti.test.js), e una nuova andava scaricata.
+]).filter(([id]) => id !== 'af-49')
 // Sei settimane tipo; ogni quarto atleta ha un buco nei prossimi giorni (da programmare).
 const SETTIMANE_TIPO = [
   ['w-leggero', 'w-corsa2', 'w-medio', null, 'w-gym', 'w-completo2', null],
@@ -204,6 +208,7 @@ const atleti = () => [
   A('at-elena', 'Elena', 'Moretti'),                         // → nessun avviso (il silenzio)
   A('at-davide', 'Davide', 'Ricci'),                         // → rientro dopo 9 giorni
   A('at-sofia', 'Sofia', 'Greco'),                           // → atleta nuova, nessuna seduta
+  A('at-elisa', 'Elisa', 'Conti'),                           // → solo centro (CrossFit Demo), nessun coach personal
   ...ATLETI_IN_PIU.map(([id, nome, cognome]) => A(id, nome, cognome)),
 ]
 
@@ -559,8 +564,13 @@ const staff = () => [
 ]
 // Al coach finto tre atleti. ⚠️ Il filtro RLS NON esiste nel finto database:
 // serve a vedere l'interfaccia del coach, non la sicurezza.
-const coach_atleti = () => ['at-sara', 'at-luca', 'at-giulia']
-  .map(athlete_id => ({ athlete_id, coach_id: COACH_DEMO.id, creato_at: fa(60) }))
+const coach_atleti = () => [
+  ...['at-sara', 'at-luca', 'at-giulia'].map(athlete_id => ({ athlete_id, coach_id: COACH_DEMO.id, creato_at: fa(60) })),
+  // Gli atleti personal iscritti anche al centro restano col loro coach (in
+  // produzione ogni atleta personal ha la sua riga): senza, la demo atleta li
+  // tratterebbe da «solo centro». Elisa no: è lei la «solo centro».
+  ...['at-marco', 'at-chiara', 'at-andrea', 'at-paolo'].map(athlete_id => ({ athlete_id, coach_id: COACH, creato_at: fa(60) })),
+]
 
 // «Team» (06/11/2026): un team INVENTATO del coach finto. Sara e Luca sono
 // dentro (testa a testa: una vittoria a testa), Giulia ha l'invito in attesa
@@ -771,7 +781,7 @@ export function semi() {
   const ws = workouts()
   // Il Centro (05/12/2026): l'utente della demo è titolare di «CrossFit Demo».
   const centro = centroSemi({ coach: COACH, coachDemo: COACH_DEMO.id, sezioniWod: emom(20, 7), creatoIl: fa(40) })
-  return {
+  const d = {
     __versione: VERSIONE_SEME,
     athletes: atleti().map(a => ({ ...a })),
     workouts: [...ws, ...centro.workouts].map(w => ({ ...w })),
@@ -817,4 +827,10 @@ export function semi() {
     push_subscriptions: [],
     tv_sessions: [],
   }
+  // Le righe delle lezioni prenotate (i trigger del database); quelle passate risultano fatte.
+  righeLezioniDemo(d)
+  for (const r of d.athlete_workouts) {
+    if (r.lezione_id && r.completed_date < oggiRoma()) { r.status = 'completed'; r.notes = '[RPE: 7/10]' }
+  }
+  return d
 }

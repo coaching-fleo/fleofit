@@ -11,6 +11,7 @@ import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useFunzione } from '../useFunzione'
+import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
 import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone } from 'lucide-react'
@@ -186,6 +187,10 @@ export default function AthleteDetail() {
   // Il profilo «basic» dell'atleta (02/12/2026): sotto il nome, chi lo segue.
   // Prima la cache del dispositivo, poi la risposta di `mio-coach`.
   const profiloAtleta = role === 'athlete' && isOwnProfile
+  // L'atleta solo centro (piano 3, spec §3): nel profilo niente coach e niente
+  // voci pensate per il personal.
+  const tipoCentro = useCentroAtleta()?.tipo
+  const soloCentro = profiloAtleta && tipoCentro === 'solo-centro'
   // Il verso del passaggio fra il profilo e una sua sotto-pagina (03/12/2026):
   // entrando si arriva da destra (`passo-entra`), tornando da sinistra
   // (`ritorno-entra`), come il resto dell'app. Alla prima apertura nessuno dei
@@ -1234,7 +1239,7 @@ export default function AthleteDetail() {
       <TestaProfilo
         foto={athlete.photo_url}
         nome={`${athlete.name} ${athlete.surname || ''}`.trim()}
-        coach={nomeCoach}
+        coach={soloCentro ? null : nomeCoach}
         onModifica={() => setShowEditModal(true)}
         onErroreFoto={() => setAthlete({ ...athlete, photo_url: null })} />
       {/* ⚠️ `pausaAtleta.testo`, mai `athlete.notes` grezzo (§9-decies). */}
@@ -1246,11 +1251,11 @@ export default function AthleteDetail() {
         {scarpe && <RigaProfilo icona={Footprints} titolo="Le mie scarpe" onClick={() => navigate('/scarpe')} />}
       </GruppoProfilo>
       <GruppoProfilo titolo="Il mio allenamento">
-        <RigaProfilo icona={TrendingUp} titolo="Come sto andando" onClick={() => navigate('/profile/andamento')} />
-        <RigaProfilo icona={CalendarDays} titolo="Prossimi allenamenti" onClick={() => navigate('/profile/prossimi')} />
+        {!soloCentro && <RigaProfilo icona={TrendingUp} titolo="Come sto andando" onClick={() => navigate('/profile/andamento')} />}
+        {!soloCentro && <RigaProfilo icona={CalendarDays} titolo="Prossimi allenamenti" onClick={() => navigate('/profile/prossimi')} />}
         <RigaProfilo icona={FolderArchive} titolo="Storico" onClick={() => navigate('/storico')} />
-        <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />
-        <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />
+        {!soloCentro && <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />}
+        {!soloCentro && <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />}
       </GruppoProfilo>
       <GruppoProfilo titolo="Account">
         <RigaProfilo icona={Pencil} titolo="Modifica profilo" onClick={() => setShowEditModal(true)} />

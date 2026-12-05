@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { clientDemo, azzeraDemo } from '../supabaseDemo'
 import { oggiRoma } from '../lib/centro'
-import { rpcCentro } from '../demoCentro'
+import { rpcCentro, righeLezioniDemo } from '../demoCentro'
+import { semi } from '../demoSemi'
+import { tipoAtleta } from '../lib/centro'
 
 // Il Centro nell'ambiente di prova (piano 2, Task 9). La demo non ha trigger
 // né funzioni SQL: demoCentro.js fa quello che fa il database
@@ -48,7 +50,7 @@ describe('demo: il centro', () => {
     const { data: nomi } = await db.rpc('centro_prenotati', { p_lezione: pren[0].lezione_id })
     expect(nomi[0]).toEqual(expect.objectContaining({ atleta_id: expect.any(String), nome: expect.any(String) }))
     const { data: atl } = await db.rpc('centro_atleti', { p_centro: 'centro-demo' })
-    expect(atl.map(a => a.stato).sort()).toEqual(['attivo', 'attivo', 'scaduto', 'sospeso'])
+    expect(atl.map(a => a.stato).sort()).toEqual(['attivo', 'attivo', 'attivo', 'attivo', 'scaduto', 'sospeso'])
   })
 
   it('centro_coach: titolare e coach, il titolare prima', async () => {
@@ -108,5 +110,97 @@ describe('demo: il centro', () => {
     const { data } = await db.from('workouts').select('id, centro_id').or('creato_da.eq.nessuno,centro_id.eq.centro-demo')
     expect(data.length).toBeGreaterThan(0)
     expect(data.every(w => w.centro_id === 'centro-demo')).toBe(true)
+  })
+})
+
+// L'atleta nella demo (piano 3, Task 9): Elisa solo centro, Sara centro +
+// personal; `prenota` e `cancella_prenotazione` con gli esiti del SQL; le righe
+// delle lezioni come i trigger (centro_prenotazioni_righe, centro_lezione_workout_cambiato).
+describe('demo: l\'atleta del centro', () => {
+  const tipoDi = (d, id) => tipoAtleta({
+    haCoach: d.coach_atleti.some(r => r.athlete_id === id),
+    centri: d.centro_membri.filter(m => m.utente_id === id && m.ruolo === 'atleta').length,
+  })
+
+  it('Elisa è solo centro, Sara centro + personal, Marco resta col suo coach', () => {
+    const d = semi()
+    expect(d.athletes.find(a => a.id === 'at-elisa')).toEqual(expect.objectContaining({ name: 'Elisa', surname: 'Conti' }))
+    expect(tipoDi(d, 'at-elisa')).toBe('solo-centro')
+    expect(tipoDi(d, 'at-sara')).toBe('entrambi')
+    expect(tipoDi(d, 'at-marco')).toBe('entrambi')
+    expect(d.athlete_workouts.filter(r => r.athlete_id === 'at-elisa' && !r.lezione_id)).toEqual([])
+  })
+
+  it('Elisa è prenotata a un WOD col workout: ha la riga della lezione', () => {
+    const d = semi()
+    const futura = d.athlete_workouts.find(r => r.athlete_id === 'at-elisa' && r.lezione_id && r.completed_date >= oggiRoma())
+    expect(futura).toEqual(expect.objectContaining({ workout_id: 'w-seg-centro', workout_lezione: 'w-centro-wod', status: 'pending' }))
+    const fatta = d.athlete_workouts.find(r => r.athlete_id === 'at-elisa' && r.lezione_id && r.completed_date < oggiRoma())
+    expect(fatta.status).toBe('completed')
+  })
+
+  // Un centro piccolo, per gli esiti.
+  const piccolo = (extra = {}) => ({
+    athletes: [], workouts: [], athlete_workouts: [], staff: [],
+    centri: [{ id: 'c', nome: 'Box', segnaposto_id: 'seg' }],
+    centro_membri: [
+      { centro_id: 'c', utente_id: 'a', ruolo: 'atleta', scadenza: null },
+      { centro_id: 'c', utente_id: 'b', ruolo: 'atleta', scadenza: null },
+      { centro_id: 'c', utente_id: 's', ruolo: 'atleta', scadenza: dopo(-10) },
+    ],
+    centro_lezioni: [{ id: 'l', centro_id: 'c', classe_id: 'k', data: dopo(2), ora: '18:30:00', posti: 1, workout_id: 'w', annullata: false }],
+    centro_prenotazioni: [],
+    ...extra,
+  })
+  const come = (d, id, nome, l = 'l') => rpcCentro(d, nome, { p_lezione: l }, { utente: { id }, account: {} })
+
+  it('prenota l\'ultimo posto: «ok», poi «piena» per un altro', () => {
+    const d = piccolo()
+    expect(come(d, 'a', 'prenota')).toBe('ok')
+    expect(come(d, 'a', 'prenota')).toBe('ok')
+    expect(come(d, 'b', 'prenota')).toBe('piena')
+    expect(d.centro_prenotazioni).toHaveLength(1)
+  })
+
+  it('un sospeso: «non_attivo»; una lezione cominciata: «chiusa»', () => {
+    expect(come(piccolo(), 's', 'prenota')).toBe('non_attivo')
+    const d = piccolo()
+    d.centro_lezioni[0].data = dopo(-1)
+    expect(come(d, 'a', 'prenota')).toBe('chiusa')
+    expect(come(d, 'a', 'cancella_prenotazione')).toBe('chiusa')
+  })
+
+  it('prenotare crea la riga, cancellare la toglie', () => {
+    const d = piccolo()
+    come(d, 'a', 'prenota')
+    expect(d.athlete_workouts).toEqual([expect.objectContaining({
+      athlete_id: 'a', lezione_id: 'l', workout_id: 'seg', workout_lezione: 'w', status: 'pending', completed_date: dopo(2),
+    })])
+    expect(come(d, 'a', 'cancella_prenotazione')).toBe('ok')
+    expect(d.centro_prenotazioni).toEqual([])
+    expect(d.athlete_workouts).toEqual([])
+  })
+
+  it('una lezione senza workout non dà righe; il workout tolto porta via solo le righe non fatte', () => {
+    const d = piccolo()
+    d.centro_lezioni[0].workout_id = null
+    come(d, 'a', 'prenota')
+    expect(d.athlete_workouts).toEqual([])
+    d.centro_lezioni[0].workout_id = 'w'
+    righeLezioniDemo(d)
+    expect(d.athlete_workouts).toHaveLength(1)
+    d.athlete_workouts[0].status = 'completed'
+    d.centro_lezioni[0].workout_id = null
+    righeLezioniDemo(d)
+    expect(d.athlete_workouts).toHaveLength(1)
+  })
+})
+
+describe('demo: mio-coach', () => {
+  // Come la funzione vera: il coach della riga in coach_atleti, o nessuno.
+  // Prima rispondeva sempre «Federico Leo», e l'atleta solo centro aveva un coach.
+  it('chi non ha una riga in coach_atleti non ha un coach', async () => {
+    const { data } = await clientDemo().functions.invoke('mio-coach', { body: {} })
+    expect(data.nome).toBeNull()
   })
 })

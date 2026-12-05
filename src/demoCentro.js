@@ -9,7 +9,7 @@
 // Lo importano solo supabaseDemo.js e demoSemi.js: non entra nell'app pubblicata.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { oggiRoma, statoAbbonamento } from './lib/centro'
+import { oggiRoma, statoAbbonamento, lezioneIniziata } from './lib/centro'
 
 export const CENTRO_DEMO = 'centro-demo'
 const GIORNO_MS = 86400000
@@ -51,6 +51,9 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
     { centro_id: CENTRO_DEMO, utente_id: 'at-chiara', ruolo: 'atleta', scadenza: sposta(oggi, 30), creato_il: creatoIl },
     { centro_id: CENTRO_DEMO, utente_id: 'at-andrea', ruolo: 'atleta', scadenza: sposta(oggi, -2), creato_il: creatoIl },
     { centro_id: CENTRO_DEMO, utente_id: 'at-paolo', ruolo: 'atleta', scadenza: sposta(oggi, -5), creato_il: creatoIl },
+    // Piano 3: Elisa ha solo il centro (nessun coach personal), Sara ha anche il coach.
+    { centro_id: CENTRO_DEMO, utente_id: 'at-elisa', ruolo: 'atleta', scadenza: null, creato_il: creatoIl },
+    { centro_id: CENTRO_DEMO, utente_id: 'at-sara', ruolo: 'atleta', scadenza: sposta(oggi, 60), creato_il: creatoIl },
   ]
   const centro_classi = [
     { id: 'k-wod-07', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true },
@@ -64,18 +67,52 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
   const primaFeriale = (da) => { let g = da; while (isodow(g) > 5) g = sposta(g, 1); return g }
   const feriale1 = primaFeriale(oggi)
   const feriale2 = primaFeriale(sposta(feriale1, 1))
+  // E un WOD della settimana scorsa, che Elisa ha fatto: lo Storico non è vuoto.
+  const fattaIl = (() => { let g = sposta(oggi, -3); while (isodow(g) > 5) g = sposta(g, -1); return g })()
   for (const l of centro_lezioni) {
     if (l.classe_id.startsWith('k-wod') && (l.data === feriale1 || l.data === feriale2)) l.workout_id = 'w-centro-wod'
+    if (l.classe_id === 'k-wod-1830' && l.data === fattaIl) l.workout_id = 'w-centro-wod'
   }
   const prenota = (classe, data, atleti) => {
     const l = centro_lezioni.find(x => x.classe_id === classe && x.data === data)
     return l ? atleti.map(a => ({ lezione_id: l.id, atleta_id: a, creato_il: creatoIl })) : []
   }
   const centro_prenotazioni = [
-    ...prenota('k-wod-1830', feriale1, ['at-marco', 'at-chiara']),
+    ...prenota('k-wod-1830', feriale1, ['at-marco', 'at-chiara', 'at-elisa']),
+    ...prenota('k-wod-1830', fattaIl, ['at-elisa']),
     ...prenota('k-wod-07', feriale2, ['at-marco', 'at-chiara', 'at-andrea']),
   ]
   return { centri, workouts, centro_membri, centro_classi, centro_lezioni, centro_prenotazioni, centro_inviti: [] }
+}
+
+/**
+ * Come i trigger delle righe (centro_prenotazioni_righe e
+ * centro_lezione_workout_cambiato): ogni prenotazione a una lezione col
+ * workout ha la sua riga `athlete_workouts` (segnaposto in `workout_id`, il
+ * workout vero in `workout_lezione`); le righe NON fatte senza prenotazione o
+ * senza workout spariscono, quelle fatte non cambiano mai.
+ * La chiamano i semi, `prenota`, `cancella_prenotazione` e `centro_assegna`.
+ */
+export function righeLezioniDemo(d) {
+  d.athlete_workouts ||= []
+  const lezioni = new Map((d.centro_lezioni || []).map(l => [l.id, l]))
+  const segnaposto = new Map((d.centri || []).map(c => [c.id, c.segnaposto_id]))
+  const valide = new Set()
+  for (const p of d.centro_prenotazioni || []) {
+    const l = lezioni.get(p.lezione_id)
+    if (!l?.workout_id) continue
+    valide.add(`${l.id}|${p.atleta_id}`)
+    const riga = d.athlete_workouts.find(r => r.lezione_id === l.id && r.athlete_id === p.atleta_id)
+    if (!riga) {
+      d.athlete_workouts.push({
+        id: `aw-lez-${l.id}-${p.atleta_id}`, athlete_id: p.atleta_id, workout_id: segnaposto.get(l.centro_id),
+        workout_lezione: l.workout_id, lezione_id: l.id, completed_date: l.data, status: 'pending',
+        notes: '', voice_note_url: null, created_at: p.creato_il || new Date().toISOString(),
+      })
+    } else if (riga.status !== 'completed') riga.workout_lezione = l.workout_id
+  }
+  d.athlete_workouts = d.athlete_workouts.filter(r => !r.lezione_id || r.status === 'completed'
+    || valide.has(`${r.lezione_id}|${r.athlete_id}`))
 }
 
 /** Come `centro_genera_lezioni`: le lezioni future seguono la classe, se nessuno è prenotato. */
@@ -147,7 +184,33 @@ export function rpcCentro(d, nomeRpc, a = {}, { utente, account }) {
       }
       let n = 0
       for (const l of lez) if (l.workout_id !== w) { l.workout_id = w; n++ }
+      righeLezioniDemo(d)
       return n
+    }
+    // Come `prenota` (centro_2026-12-05.sql): 'ok' | 'piena' | 'chiusa' | 'non_attivo'.
+    case 'prenota': {
+      const io = utente?.id
+      const l = (d.centro_lezioni || []).find(x => x.id === a.p_lezione)
+      if (!l || !io) return 'chiusa'
+      const m = (d.centro_membri || []).find(x => x.centro_id === l.centro_id && x.utente_id === io && x.ruolo === 'atleta')
+      if (!m || statoAbbonamento(m.scadenza, oggiRoma()) === 'sospeso') return 'non_attivo'
+      if (l.annullata || lezioneIniziata(l)) return 'chiusa'
+      d.centro_prenotazioni ||= []
+      if (d.centro_prenotazioni.some(p => p.lezione_id === l.id && p.atleta_id === io)) return 'ok'
+      if (d.centro_prenotazioni.filter(p => p.lezione_id === l.id).length >= l.posti) return 'piena'
+      d.centro_prenotazioni.push({ lezione_id: l.id, atleta_id: io, creato_il: new Date().toISOString() })
+      righeLezioniDemo(d)
+      return 'ok'
+    }
+    // Fino all'inizio della lezione: 'ok' | 'chiusa'. Prima dell'inizio va via
+    // anche una riga segnata fatta in anticipo (come il trigger).
+    case 'cancella_prenotazione': {
+      const io = utente?.id
+      const l = (d.centro_lezioni || []).find(x => x.id === a.p_lezione)
+      if (!l || lezioneIniziata(l)) return 'chiusa'
+      d.centro_prenotazioni = (d.centro_prenotazioni || []).filter(p => !(p.lezione_id === l.id && p.atleta_id === io))
+      d.athlete_workouts = (d.athlete_workouts || []).filter(r => !(r.lezione_id === l.id && r.athlete_id === io))
+      return 'ok'
     }
     case 'centro_crea': {
       const t = account[String(a.p_email_titolare || '').trim().toLowerCase()] || errore('account non trovato')

@@ -153,6 +153,23 @@ describe('una lezione non è un allenamento del personal', () => {
     expect(screen.queryByText('Sposta a un altro giorno')).toBeNull()
   })
 
+  // «Come stai oggi» è del coach personal (spec: «il centro vede … nient'altro
+  // (no Come stai)»; l'atleta solo centro non ha nessuno che lo legga).
+  it('niente «Come stai oggi?» su una lezione', async () => {
+    localStorage.removeItem('pushfit_come_stai_saltato')
+    apri('/workout/w-lez?athlete_id=u1&lezione=l1')
+    await attendi()
+    await screen.findByRole('button', { name: 'Segna come completato' })
+    expect(screen.queryByText('Come stai oggi?')).toBeNull()
+  })
+
+  it('su un allenamento del personal «Come stai oggi?» c\'è', async () => {
+    localStorage.removeItem('pushfit_come_stai_saltato')
+    apri('/workout/w-lez?athlete_id=u1')
+    await attendi()
+    expect(await screen.findByText('Come stai oggi?')).toBeInTheDocument()
+  })
+
   it('un allenamento del personal si sposta', async () => {
     apri('/workout/w-lez?athlete_id=u1')
     await attendi()

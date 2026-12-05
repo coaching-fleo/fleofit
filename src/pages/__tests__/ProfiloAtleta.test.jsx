@@ -10,7 +10,9 @@ import { ICONA_APPLE_HEALTH } from '../../lib/appleWatch'
 // titolo, avatar, nome, il coach, la nota del coach e due gruppi di righe.
 // I dati stanno dietro le righe, in pagine loro: niente fogli dal basso.
 
-const dati = await vi.hoisted(async () => ({ atleta: null, coach: null, garmin: [], iphone: false }))
+const dati = await vi.hoisted(async () => ({ atleta: null, coach: null, garmin: [], iphone: false, centro: null }))
+// Chi è rispetto al centro (piano 3): di solito il personal di oggi.
+vi.mock('../../useCentroAtleta', () => ({ useCentroAtleta: () => dati.centro }))
 // Salute c'è solo su iPhone: qui la si accende a comando, insieme all'interruttore `apple_watch`.
 vi.mock('../../lib/saluteAllenamenti', () => ({
   saluteDisponibile: () => Promise.resolve(dati.iphone),
@@ -59,6 +61,7 @@ beforeEach(() => {
   dati.atleta = { id: 'a1', name: 'Marco', surname: 'Ferrero', photo_url: null, notes: null }
   dati.garmin = []
   dati.iphone = false
+  dati.centro = { tipo: 'personal', centri: [] }
   finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'no' } }))
   finto.supabase.rpc.mockClear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -315,5 +318,34 @@ describe('Il profilo si ricorda dov\'eri', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Torna indietro' }))
     await attendi()
     expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile$/)
+  })
+})
+
+// L'atleta solo centro (piano 3, spec §3 e §4): nessuna sezione pensata per il
+// personal, nessun coach che non ha. Resta lo Storico, dove stanno le lezioni.
+describe('Il profilo dell\'atleta solo centro', () => {
+  beforeEach(() => { dati.centro = { tipo: 'solo-centro', centri: [{ id: 'c1', nome: 'CrossFit Demo', stato: 'attivo' }] } })
+
+  it('niente voci del personal: resta lo Storico', async () => {
+    monta()
+    await attendi()
+    expect(screen.getByRole('button', { name: 'Storico' })).toBeInTheDocument()
+    for (const r of ['Come sto andando', 'Prossimi allenamenti', 'Personal record', 'Aggiungi allenamento libero']) {
+      expect(screen.queryByRole('button', { name: r })).toBeNull()
+    }
+  })
+
+  it('niente «Coach …», anche con un nome salvato sul telefono', async () => {
+    localStorage.setItem('pushfit_coach_a1', JSON.stringify('Federico Leo'))
+    monta()
+    await attendi()
+    expect(screen.queryByText(/^Coach /)).toBeNull()
+  })
+
+  it('centro + personal: il profilo di sempre', async () => {
+    dati.centro = { tipo: 'entrambi', centri: [{ id: 'c1', nome: 'CrossFit Demo', stato: 'attivo' }] }
+    monta()
+    await attendi()
+    expect(screen.getByRole('button', { name: 'Come sto andando' })).toBeInTheDocument()
   })
 })
