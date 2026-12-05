@@ -79,6 +79,8 @@ export default function Login() {
   const [alertInfo, setAlertInfo] = useState(null)
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  // Il codice del link con cui si è aperta la pagina (piano 4 del Centro).
+  const invitoAllApertura = useRef(normalizzaCodice(searchParams.get('invite') || ''))
 
   // Il bottone Apple si mostra SOLO sul nativo. Il flusso web richiederebbe un
   // Services ID e una chiave .p8 su Apple Developer, che questo progetto non ha
@@ -160,15 +162,24 @@ export default function Login() {
     // Si rilegge a ogni evento perché può accendersi DOPO il montaggio.
     if (recuperoInCorso()) setVista('recupero')
 
+    // Il link d'invito aperto con l'app già dentro (universal link,
+    // `fleofit://invito/`, pagina ponte dal PC): con una sessione non si va
+    // alla Home perdendo il codice, ma a «Vuoi entrare in …?» (piano 4 del
+    // Centro). Se non è un invito del centro, quella pagina porta alla Home.
+    // ⚠️ Dal ref, non da `searchParams`: il ramo sotto toglie `?invite=` dalla
+    // barra e l'effetto riparte senza (il secondo giro andava alla Home).
+    const conInvito = invitoAllApertura.current
+    const dentro = () => navigate(conInvito ? `/entra-centro/${conInvito}` : '/')
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') avviaRecupero()
       if (recuperoInCorso()) setVista('recupero')
-      else if (session) navigate('/')
+      else if (session) dentro()
     })
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (recuperoInCorso()) setVista('recupero')
-      else if (session) navigate('/')
+      else if (session) dentro()
     })
 
     const isRecovery = recuperoInCorso()

@@ -1,0 +1,86 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Routes, Route, useLocation } from 'react-router-dom'
+import { montaPagina } from '../../test/montaPagina'
+
+// «Vuoi entrare in …?» (piano 4, Task 4): chi ha già l'account e tocca il
+// link del centro con l'app aperta. Il codice resta nel link.
+
+const ctrl = await vi.hoisted(async () => ({ info: null, entra: null, errori: [], azzerato: 0 }))
+vi.mock('../../lib/centroDb', () => ({ infoInvito: vi.fn(async () => ctrl.info) }))
+vi.mock('../../lib/invitoCentro', () => ({ entraConCodice: vi.fn(async () => ctrl.entra) }))
+vi.mock('../../useCentroAtleta', () => ({ azzeraCentroAtleta: () => { ctrl.azzerato++ } }))
+vi.mock('../../lib/alert', () => ({ mostraErrore: (m) => ctrl.errori.push(m), mostraSuccesso: () => {}, mostraAlert: () => {} }))
+
+const { entraConCodice } = await import('../../lib/invitoCentro')
+const EntraCentro = (await import('../EntraCentro')).default
+
+function Dove() { const l = useLocation(); return <p>{`qui ${l.pathname}${l.search}`}</p> }
+const apri = (role = 'athlete') => montaPagina(
+  <Routes>
+    <Route path="/entra-centro/:codice" element={<EntraCentro />} />
+    <Route path="*" element={<Dove />} />
+  </Routes>, { percorso: '/entra-centro/ABCD2345', rotta: '*', role })
+
+beforeEach(() => {
+  ctrl.info = { centro: 'CrossFit Demo', valido: true }
+  ctrl.entra = null
+  ctrl.errori = []
+  ctrl.azzerato = 0
+  vi.clearAllMocks()
+})
+
+describe('Vuoi entrare nel centro?', () => {
+  it('invito valido: chiede, «Entra» fa entrare una volta e porta al centro', async () => {
+    ctrl.entra = 'c1'
+    apri()
+    expect(await screen.findByText('Vuoi entrare in CrossFit Demo?')).toBeInTheDocument()
+    expect(entraConCodice).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Entra' }))
+    expect(await screen.findByText('qui /mio-centro?centro=c1')).toBeInTheDocument()
+    expect(entraConCodice).toHaveBeenCalledTimes(1)
+    expect(entraConCodice).toHaveBeenCalledWith('ABCD2345')
+    expect(ctrl.azzerato).toBe(1)
+  })
+
+  it('«Non ora» torna alla Home senza entrare', async () => {
+    apri()
+    await userEvent.click(await screen.findByRole('button', { name: 'Non ora' }))
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
+    expect(entraConCodice).not.toHaveBeenCalled()
+  })
+
+  it('«Entra» che non riesce: lo dice e resta', async () => {
+    apri()
+    await userEvent.click(await screen.findByRole('button', { name: 'Entra' }))
+    expect(ctrl.errori).toEqual(['Non sono riuscito a farti entrare. Controlla la connessione e riprova.'])
+    expect(screen.getByText('Vuoi entrare in CrossFit Demo?')).toBeInTheDocument()
+  })
+
+  it('non è un invito del centro: alla Home', async () => {
+    ctrl.info = null
+    apri()
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
+  })
+
+  it('già usato da lui: dritto nel centro', async () => {
+    ctrl.info = { centro: 'CrossFit Demo', valido: false }
+    ctrl.entra = 'c1'
+    apri()
+    expect(await screen.findByText('qui /mio-centro?centro=c1')).toBeInTheDocument()
+  })
+
+  it('già usato da un altro: lo dice', async () => {
+    ctrl.info = { centro: 'CrossFit Demo', valido: false }
+    apri()
+    expect(await screen.findByText('Questo invito è già stato usato.')).toBeInTheDocument()
+    expect(screen.getByText('Chiedi a CrossFit Demo un link nuovo.')).toBeInTheDocument()
+  })
+
+  it('un coach non entra da atleta', async () => {
+    apri('coach')
+    expect(await screen.findByText('Gli inviti del centro sono per gli atleti.')).toBeInTheDocument()
+    expect(entraConCodice).not.toHaveBeenCalled()
+  })
+})
