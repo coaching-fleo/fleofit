@@ -82,7 +82,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   Trovato preparando il piano 3, con una lettura di prova sulla produzione. La verifica SQL
   non poteva vederlo (non passa da PostgREST). Correzione:
   `supabase/schema/centro_fk_2026-12-05.sql` (toglie la chiave, un trigger fa il
-  `set null`), caso 24 della verifica. ⏳ Da applicare dopo il sì.
+  `set null`), caso 24 della verifica. ✅ Applicata a mano dal committente il 05/12/2026 (diciannovesima eccezione): le letture
+  `athlete_workouts → workouts(...)` e `workouts → athlete_workouts(...)` via REST rispondono di nuovo.
   ⚠️ **Dopo ogni migrazione** si prova anche una lettura vera via REST, non solo l'SQL.
 
 ## Ordine di applicazione

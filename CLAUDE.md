@@ -127,6 +127,9 @@
    ✅ **Diciottesima eccezione** (05/12/2026, sì esplicito in sessione, «Sì, applico centro_coach»; ✅ **applicata a
    mano dal committente il 05/12/2026**, `tools/verifica-centro.sql` passata): la funzione `centro_coach` (i coach del centro col nome, l'email solo al titolare),
    additiva, nessuna tabella (`supabase/schema/centro_coach_2026-12-05.sql`, `docs/memoria/centro.md`).
+   ✅ **Diciannovesima eccezione** (05/12/2026, sì esplicito in sessione, «Sì, la applico»; ✅ **applicata a mano dal
+   committente il 05/12/2026**, letture REST di nuovo senza errore): la correzione urgente `centro_fk_2026-12-05.sql` — toglie la chiave esterna di `workout_lezione`
+   (PGRST201 in produzione) e la sostituisce con un trigger; nessuna tabella né policy (`docs/memoria/centro.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`
