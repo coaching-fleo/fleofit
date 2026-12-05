@@ -8,7 +8,7 @@
 > (1) ✅ migrazione applicata e verificata in produzione il 05/12/2026 (con la correzione della data); (2) ✅ piano 2 (titolare e coach) fatto il 05/12/2026;
 > (3) ✅ `centro_coach_2026-12-05.sql` (l'elenco dei coach del centro) applicata e verificata il 05/12/2026;
 > (4) ✅ piano 3 (atleta) fatto il 05/12/2026; ✅ `send-reminders` pubblicata il 05/12/2026 (controllare nei log il `morning` del 06/12);
-> (4-bis) il piano 4 (ingresso col link, scadenze, uscita; lì anche gli **atleti del centro** e gli **inviti** nella schermata del titolare);
+> (4-bis) ✅ piano 4 (ingresso col link, scadenze, uscita, atleti e inviti del titolare) fatto il 05/12/2026; ⏳ **pubblicare `send-reminders`** (la push «Abbonamento scaduto» al titolare; tocca anche il sito, serve il sì del committente); ⏳ **provare sul telefono** il link del centro con e senza account;
 > (5) prima di accendere `centro` per tutti / prima della release: un centro di prova per `demo@fleofit.it`, così il revisore App Store lo vede. Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla

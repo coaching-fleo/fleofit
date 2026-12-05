@@ -659,7 +659,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
 - **Chiavi localStorage** (tutte con prefisso `pushfit_`, tranne `adminRoleOverride`):
   `pushfit_name_<uid>`, `pushfit_invite_code`, `pushfit_motivation`, `pushfit_workout_draft`,
   `pushfit_offline_queue`, `pushfit_cache_workouts_<uid>`, `pushfit_cache_w_<id>`,
-  `pushfit_cache_aw_<id>_<athleteId>`, `pushfit_cache_all_aw_<id>`, ~~`pushfit_tv_code`~~ (dal 04/11/2026 la TV collegata sta solo in memoria, `codiceTV.js`; la scheda la cancella se la trova),
+  `pushfit_cache_aw_<id>_<athleteId>` (con `_<lezione>` in coda per una lezione del centro), `pushfit_cache_all_aw_<id>`, ~~`pushfit_tv_code`~~ (dal 04/11/2026 la TV collegata sta solo in memoria, `codiceTV.js`; la scheda la cancella se la trova),
   `pushfit_ultimo_export`, `pushfit_invito_atteso`, `pushfit_segnalazione_bozza`,
   `pushfit_cache_gare_hyrox`, `pushfit_cache_gare_corsa`, `pushfit_corsa_regione`, `pushfit_gare_senza_risultato`, `pushfit_cache_gare_passate`,
   `pushfit_cache_risultato_<stagione>_<idp>`,
@@ -802,7 +802,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `useDesktop.js`, `BarraAlta` (era `BarraLaterale`), `HomeCoachDesktop`, `CalendarioTeam`, `calendarioTeam.js`, `cosaGuardare.js`, `CreaWorkoutDesktop`, `AtletiDesktop`, `ArchivioDesktop`, `tabellaAtleti.js`, ogni cosa della versione desktop (solo coach) | `../piano-web-desktop.md` |
 | `Landing.jsx`, `Landing.css`, `LandingApp.jsx`, `landingDati.js`, `src/assets/landing/`, `tools/landing-schermate/` | `landing.md` |
 | `cestino.js`, `cestinoDb.js`, `Cestino.jsx`, `CestinoUI`, `FoglioRipristino`, il trigger `cestino_copia`, `tools/verifica-cestino.sql`, il testo della conferma di eliminazione nella scheda | `cestino.md` |
-| `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
+| `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |
 | le funzionalità per sommi capi | `funzionalita.md` |

@@ -36,6 +36,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
 - ✅ **Piano 2 fatto il 05/12/2026** (titolare e coach), tutto dietro l'interruttore `centro`
   (spento): vedi «Le schermate del coach» qui sotto.
 - ✅ **Piano 3 fatto il 05/12/2026** (l'atleta): vedi «Le schermate dell'atleta». ✅ `send-reminders` pubblicata il 05/12/2026.
+- ✅ **Piano 4 fatto il 05/12/2026** (ingresso col link, scadenze, uscita): vedi «Ingresso, scadenze e uscita».
+  ⏳ **`send-reminders` col promemoria delle scadenze NON è pubblicata**: la pubblica il committente.
 - ✅ **`supabase/schema/centro_coach_2026-12-05.sql`: applicata a mano dal committente il 05/12/2026**
   («Sì, applico centro_coach», diciottesima eccezione), `tools/verifica-centro.sql` passata col caso 23. È una funzione sola, `centro_coach(p_centro)`, che
   dà allo staff del centro i nomi dei coach; **l'email solo al titolare** (e agli admin): agli
@@ -137,6 +139,51 @@ l'interruttore `centro` (spento = l'app di oggi, senza letture).
   `DEMO_ATLETA=at-elisa npm run demo:atleta` (o `demo-elisa-atleta` / `demo-sara-atleta` in
   `.claude/launch.json`) con «Anteprima come atleta». Lo stub di `mio-coach` risponde dal
   `coach_atleti`, come la funzione vera.
+
+## Ingresso, scadenze e uscita (piano 4)
+
+Piano: `docs/superpowers/plans/2026-12-05-centro-4-ingresso-scadenze.md`. Nessuna migrazione:
+le funzioni (`crea_invito_centro`, `info_invito_centro`, `riscatta_invito_centro`,
+`centro_rinnova`, `centro_togli_membro`, `centro_atleti`) c'erano già dal piano 1.
+
+- **Il link è lo stesso dei coach**: `/invito/<codice>` (`linkInvito`). Così universal link,
+  `fleofit://invito/`, referrer del Play Store e incolla dagli appunti valgono gratis. Il codice
+  viaggia in `pushfit_invite_code` come quello dei coach.
+- **Chi non ha l'account**: `Login` prova il codice dei coach; se è `rifiutato` chiede
+  `infoInvito` (import pigro) → card «{centro} ti ha invitato su PUSHFIT». Link già usato:
+  «Questo invito è già stato usato.» + «Chiedi a X un link nuovo.». La pagina ponte `Invito.jsx`
+  mostra anche lei il nome del centro.
+- **Dopo la registrazione** (`ProtectedRoute` in `App.jsx`): se il riscatto del codice personal
+  fallisce prova `entraConCodice` (`src/lib/invitoCentro.js`, non lancia mai); chi è solo del
+  centro passa il cancello con `sonoAtletaDiUnCentro`. Chi ha già il profilo e un codice in
+  sospeso lo riscatta all'avvio e poi `azzeraCentroAtleta()` fa rileggere la Home.
+- **Chi ha già l'account e tocca il link**: `Login` trova la sessione e manda a
+  `/entra-centro/<codice>` (`EntraCentro.jsx`, dietro l'interruttore `centro`): «Vuoi entrare in
+  X?» → «Entra» / «Non ora». Link già usato da lui → dritto nel centro; da un altro → «Chiedi a X
+  un link nuovo». Coach e admin non entrano da atleti: «Gli inviti del centro sono per gli atleti.».
+  ⚠️ `Login` legge `?invite=` da un **ref** preso all'apertura: dopo `navigate` l'effetto si
+  ripete senza il parametro e mandava alla Home.
+- **Il titolare** (scheda **Atleti** di `Centro.jsx`, `AtletiCentroUI`): «Invita un atleta»
+  (`FoglioInvito`: nome, scadenza a +1 mese o «Senza scadenza», poi Condividi / Copia link),
+  «Scadenze» (scaduti e sospesi, con «Ha rinnovato» → `FoglioRinnovo` e «Rimuovi dal centro»),
+  «Tutti gli atleti», «Inviti in attesa» (copia o elimina). I coach del centro vedono la scheda e
+  invitano, ma non rinnovano né tolgono.
+- **Il coach che ha solo il centro** (nessuna riga in `coach_atleti`): in Impostazioni il foglio
+  dei codici non offre «Genera» ma «I tuoi inviti sono del centro…» + «Vai al centro».
+- **La scadenza**: 3 giorni di tolleranza (attivo → sospeso → scaduto), contati in Italia.
+  `useCentroAtleta` ricalcola lo stato dalla data a ogni lettura (la cache può essere di ieri).
+  La card in Home di chi è sospeso dice «L'abbonamento a X è scaduto…» in arancione invece della
+  lezione.
+- **La push al titolare**: `send-reminders`, modalità `morning`, una per centro per chi è
+  scaduto **ieri** («Abbonamento scaduto», «L'abbonamento di X è scaduto.», «… di X e di altri N
+  atleti…»), rotta `/centro/<id>?scheda=atleti`. In un `try` suo: se si rompe, i promemoria
+  partono lo stesso. ⏳ **Da pubblicare** (la funzione tocca anche il sito).
+- **Demo**: l'invito `LUCA2345` (Luca, +30 giorni). Per provarlo da atleta:
+  `demo-giulia-atleta` + «Anteprima come atleta», poi `/entra-centro/LUCA2345`.
+- **Peso**: `index` 641,61 KB dopo il piano 4 (+2 KB: i rami pigri di `Login`, `App`, `Invito`).
+  Il chunk era già sopra il `chunkSizeWarningLimit` prima di questo lavoro.
+- **Prova sul telefono, da fare**: il link del centro con e senza account (universal link, app
+  chiusa, Google/Apple al primo accesso).
 
 ## Ordine di applicazione
 
