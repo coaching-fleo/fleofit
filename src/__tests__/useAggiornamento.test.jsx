@@ -57,14 +57,49 @@ describe('useAggiornamento', () => {
     expect(result.current.stato).toBe('niente')
   })
 
-  it('risposta HTML (json che lancia) → niente, cache non sovrascritta', async () => {
-    localStorage.setItem('pushfit_aggiornamento', JSON.stringify({ minima: '1.0.0', consigliata: '1.0.0', messaggio: '' }))
-    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError('html')) }))
+  it('risposta HTML con un file salvato che blocca → niente, file salvato tolto', async () => {
+    localStorage.setItem('pushfit_aggiornamento', JSON.stringify({ minima: '9.0.0', consigliata: '9.0.0', messaggio: '' }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError('html')) }))
     const { result } = renderHook(() => useAggiornamento())
-    await waitFor(() => expect(f).toHaveBeenCalled())
+    await waitFor(() => expect(localStorage.getItem('pushfit_aggiornamento')).toBe(null))
+    await waitFor(() => expect(result.current.stato).toBe('niente'))
+  })
+
+  it('file vuoto con un file salvato che blocca → niente (il blocco si spegne)', async () => {
+    localStorage.setItem('pushfit_aggiornamento', JSON.stringify({ minima: '9.0.0', consigliata: '9.0.0', messaggio: '' }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => risposta({}))
+    const { result } = renderHook(() => useAggiornamento())
+    await waitFor(() => expect(localStorage.getItem('pushfit_aggiornamento')).toBe(null))
+    await waitFor(() => expect(result.current.stato).toBe('niente'))
+  })
+
+  it('404 con un file salvato che blocca → niente', async () => {
+    localStorage.setItem('pushfit_aggiornamento', JSON.stringify({ minima: '9.0.0', consigliata: '9.0.0', messaggio: '' }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) }))
+    const { result } = renderHook(() => useAggiornamento())
+    await waitFor(() => expect(localStorage.getItem('pushfit_aggiornamento')).toBe(null))
+    await waitFor(() => expect(result.current.stato).toBe('niente'))
+  })
+
+  it('il file salvato decide subito, senza aspettare la rete', async () => {
+    localStorage.setItem('pushfit_aggiornamento', JSON.stringify({ minima: '1.2.6', consigliata: '1.2.6', messaggio: '' }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    const { result } = renderHook(() => useAggiornamento())
+    await waitFor(() => expect(result.current.stato).toBe('blocco'))
+  })
+
+  it('un controllo vecchio che finisce dopo non copre quello nuovo', async () => {
+    let finisciPrimo
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() => new Promise((r) => { finisciPrimo = r }))
+    const { result } = renderHook(() => useAggiornamento())
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(st.ascoltatore).toBeTruthy())
+    f.mockImplementation(() => risposta({ minima: '1.2.5' }))
+    await act(async () => { st.ascoltatore({ isActive: true }) })
+    await waitFor(() => expect(f).toHaveBeenCalledTimes(2))
+    await act(async () => { finisciPrimo({ ok: true, json: () => Promise.resolve({ minima: '1.2.6' }) }) })
     await new Promise((r) => setTimeout(r, 20))
     expect(result.current.stato).toBe('niente')
-    expect(JSON.parse(localStorage.getItem('pushfit_aggiornamento')).minima).toBe('1.0.0')
   })
 
   it('getInfo che rifiuta → niente', async () => {

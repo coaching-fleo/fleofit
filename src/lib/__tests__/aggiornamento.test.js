@@ -40,6 +40,10 @@ describe('fileValido', () => {
   it('consigliata non valida → null, messaggio non stringa → ""', () => expect(fileValido({ minima: '1.2.6', consigliata: 3, messaggio: 7 })).toEqual({ minima: '1.2.6', consigliata: null, messaggio: '' }))
 })
 
+describe('fileValido, spazi', () => {
+  it('toglie gli spazi alle versioni', () => expect(fileValido({ minima: ' 1.2.6', consigliata: '1.3.0 ' })).toEqual({ minima: '1.2.6', consigliata: '1.3.0', messaggio: '' }))
+})
+
 describe('urlStore', () => {
   it('iOS → App Store', () => expect(urlStore('ios')).toBe('https://apps.apple.com/app/id6769451686'))
   it('Android → null finché il Play Store non è pubblicato', () => expect(urlStore('android')).toBe(null))

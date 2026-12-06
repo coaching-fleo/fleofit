@@ -36,8 +36,8 @@ export function fileValido(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null
   if (!parti(x.minima)) return null
   return {
-    minima: x.minima,
-    consigliata: parti(x.consigliata) ? x.consigliata : null,
+    minima: x.minima.trim(),
+    consigliata: parti(x.consigliata) ? x.consigliata.trim() : null,
     messaggio: typeof x.messaggio === 'string' ? x.messaggio : '',
   }
 }

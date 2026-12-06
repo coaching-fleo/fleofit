@@ -650,7 +650,17 @@ all'avvio e a ogni rientro in primo piano:
   indietro di Android non la chiude).
 - Sotto `consigliata` → **banner** in alto con la X; chiuso, torna solo con una `consigliata` più nuova.
 - `messaggio` non vuoto sostituisce il testo standard.
-- Senza rete: l'ultimo file buono; senza nemmeno quello, niente. File sbagliato = niente.
+- Il file salvato decide subito all'avvio (il blocco non aspetta la rete), poi decide il sito.
+- Il file salvato vale **solo se il sito non risponde** (rete giù, 5 s scaduti). Se il sito risponde
+  con un file vuoto, sbagliato, un 404 o una pagina HTML, il file salvato **si cancella** e non
+  compare niente: è così che un blocco messo per errore si spegne.
+- **Per spegnere un blocco**: `"minima": "0"` (o un file vuoto) e pubblicare il sito.
+- ⚠️ `messaggio` vale per blocco **e** banner: un testo pensato per il banner lo legge anche chi è bloccato.
+- ⚠️ Sotto il blocco l'app vecchia **continua a girare** (coda offline, Garmin, Salute, push): il
+  blocco ferma la persona, non il codice. Se un giorno serve fermare anche le scritture al
+  database, va deciso a parte.
+- Su iOS «Aggiorna» apre la pagina dell'App Store in un foglio Safari dentro l'app (`Browser.open`):
+  da provare sul telefono.
 - Le versioni **1.2.5 e precedenti** non hanno il controllo: non vedranno mai l'avviso.
 
 **Come si usa il giorno di un aggiornamento**

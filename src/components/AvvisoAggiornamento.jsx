@@ -24,7 +24,7 @@ const apriStore = (url) => Promise.resolve(Browser.open({ url })).catch(() => {}
 export function Blocco({ messaggio, url }) {
   return createPortal(
     <div role="alertdialog" aria-modal="true" aria-label={`Aggiorna ${NOME_APP}`}
-      className="fixed inset-0 z-[200] bg-[#0B0B0B] flex flex-col items-center justify-center px-6
+      className="fixed inset-0 z-[1000] bg-[#0B0B0B] flex flex-col items-center justify-center px-6
                  pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] modal-transition">
       <div className="w-full max-w-sm rounded-3xl border border-white/[.08] bg-gradient-to-b from-[#1b1b1e] to-[#141416]
                       shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)] p-6 text-center">
