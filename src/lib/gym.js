@@ -454,6 +454,9 @@ const FASI_PER_NOME = {
 
 const testo = (v) => (v == null ? '' : String(v).trim())
 
+/** La fase da un nome scritto da un'IA («Riscaldamento», «warmup», «cool down»…), o null se non si riconosce. */
+export const faseDaNome = (nome) => FASI_PER_NOME[testo(nome).toLowerCase()] || null
+
 const preparaEsercizio = (ex, fase) => {
   const voce = trovaEsercizioGym(ex?.name)
   const nome = voce?.nome || testo(ex?.name) || 'Esercizio'

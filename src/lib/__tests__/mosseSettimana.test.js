@@ -375,3 +375,85 @@ describe('descriviMossa', () => {
     expect(descriviMossa({ tipo: 'aggiungi', giorno: 4, blocco: 0, elemento: { name: 'Plank' } }, settimana())).toBe('Ven · Gruppo 1: aggiunto Plank')
   })
 })
+
+// ─── Correzioni della revisione (06/12/2026) ───────────────────────────────
+
+describe('aggiungi: il tipo di fase e la fase Gym non cambiano in silenzio', () => {
+  it('una fase «Defaticamento» (nome italiano) è un cooldown, come dice la descrizione', () => {
+    const mossa = { tipo: 'aggiungi', giorno: 0, elemento: { type: 'Defaticamento', duration: '10 min', pace: 'Z1' } }
+    const { bozza, scartate } = applicaMosse(settimana(), [mossa])
+    expect(scartate).toEqual([])
+    expect(bozza[0].sections.steps[3].type).toBe('cooldown')
+    expect(descriviMossa(mossa, settimana())).toBe('Lun: aggiunta una fase Defaticamento')
+  })
+  it('un tipo di fase sconosciuto (o mancante) è scartato col motivo', () => {
+    const { scartate, fatte } = applicaMosse(settimana(), [
+      { tipo: 'aggiungi', giorno: 0, elemento: { type: 'Tempo run', duration: '20 min' } },
+      { tipo: 'aggiungi', giorno: 0, elemento: { duration: '20 min' } },
+      { tipo: 'aggiungi', giorno: 0, blocco: 1, elemento: { tipo: 'sprint', duration: '30 sec' } },
+    ])
+    expect(fatte).toEqual([])
+    expect(scartate.map(s => s.motivo)).toEqual([
+      'tipo di fase non ammesso: Tempo run', 'tipo di fase non ammesso: —', 'tipo di tratto non ammesso: sprint',
+    ])
+  })
+  it('un tratto «Recupero» aggiunto a una ripetuta resta un recupero', () => {
+    const { bozza } = applicaMosse(settimana(), [
+      { tipo: 'aggiungi', giorno: 0, blocco: 1, elemento: { tipo: 'Recupero', duration: '2 min', pace: 'Camminata' } },
+    ])
+    expect(bozza[0].sections.steps[1].parti.map(p => p.tipo)).toEqual(['run', 'recover', 'recover'])
+  })
+  it('Gym: una fase sconosciuta è scartata; warmup vale riscaldamento; senza fase è la principale', () => {
+    const { bozza, scartate } = applicaMosse(settimana(), [
+      { tipo: 'aggiungi', giorno: 4, elemento: { fase: 'mobilità articolare', esercizi: [{ name: 'Plank', durata: '0:30' }] } },
+      { tipo: 'aggiungi', giorno: 4, elemento: { fase: 'warmup', esercizi: [{ name: 'Plank', durata: '0:30' }] } },
+      { tipo: 'aggiungi', giorno: 4, elemento: { esercizi: [{ name: 'Squat con bilanciere', reps: '5' }] } },
+    ])
+    expect(scartate.map(s => s.motivo)).toEqual(['fase non ammessa: mobilità articolare'])
+    expect(bozza[2].sections.gym.slice(2).map(g => g.fase)).toEqual(['riscaldamento', 'principale'])
+  })
+})
+
+describe('il passo di un esercizio Hyrox: l\'unità viene dall\'esercizio', () => {
+  const conRun = () => [{
+    giorno: 1, data: '2026-12-01', nome: 'Corsa e ski', coachNotes: '',
+    sections: { category: 'Hyrox', blocks: [{ id: 1, type: 'For Time', params: { timecap: '20:00' }, exercises: [
+      { id: 11, name: 'Run', meters: '1000m', reps: '', ergoPace: '4:30 /km', kg: '', intensity: '7', notes: '' },
+      { id: 12, name: 'SkiErg', meters: '500m', reps: '', ergoPace: '1:35 /500m', kg: '', intensity: '7', notes: '' },
+    ] }] },
+  }]
+  const passo = (esercizio, m) => applicaMosse(conRun(), [{ tipo: 'valore', giorno: 1, blocco: 0, esercizio, campo: 'ergoPace', ...m }])
+
+  it('il Run va in /km, come il righello del picker', () => {
+    expect(passo(0, { valore: '4:10' }).bozza[0].sections.blocks[0].exercises[0].ergoPace).toBe('4:10 /km')
+    expect(passo(0, { percento: 10 }).bozza[0].sections.blocks[0].exercises[0].ergoPace).toBe('4:05 /km')
+  })
+  it('l\'ergometro va in /500m', () => {
+    expect(passo(1, { valore: '1:50' }).bozza[0].sections.blocks[0].exercises[1].ergoPace).toBe('1:50 /500m')
+  })
+  it('un\'unità sbagliata è scartata', () => {
+    expect(passo(0, { valore: '4:10 /500m' }).scartate).toHaveLength(1)
+    expect(passo(1, { valore: '1:50 /km' }).scartate).toHaveLength(1)
+  })
+  it('i limiti del righello: Run 2:00–10:00 /km, ergometro 1:30–6:30 /500m', () => {
+    expect(passo(0, { valore: '1:30 /km' }).scartate).toHaveLength(1)
+    expect(passo(1, { percento: 10 }).scartate).toHaveLength(1) // 1:35 → 1:26, sotto 1:30
+    expect(passo(1, { valore: '7:00' }).scartate).toHaveLength(1)
+    expect(cambiaNumero('2:00 /500m', 'ergoPace', { valore: '7:00 /500m' }).ok).toBe(false)
+  })
+})
+
+describe('i null del JSON valgono «assente»', () => {
+  it('esercizio, blocco, dopo e seduta a null non scartano la mossa', () => {
+    const mosse = [
+      { tipo: 'valore', giorno: 2, blocco: 2, esercizio: null, campo: 'rounds', valore: '12', percento: null, seduta: null },
+      { tipo: 'aggiungi', giorno: 2, blocco: null, dopo: null, elemento: { type: 'Rest', params: { duration: '2:00' } } },
+      { tipo: 'togli', giorno: 2, blocco: 0, esercizio: null },
+    ]
+    const { bozza, scartate, fatte } = applicaMosse(settimana(), mosse)
+    expect(scartate).toEqual([])
+    expect(fatte).toEqual(mosse)
+    expect(bozza[1].sections.blocks.map(b => b.type)).toEqual(['For Time', 'EMOM', 'Rest'])
+    expect(bozza[1].sections.blocks[1].params.rounds).toBe('12')
+  })
+})

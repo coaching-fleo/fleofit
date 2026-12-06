@@ -39,7 +39,7 @@ import { trovaEsercizio } from './leggiWorkout'
 import { PARAMETRI, SENZA_ESERCIZI, cambiaTipoBlocco } from './cambiaTipoBlocco'
 import { intensitaValida, preparaBlocchiIA, preparaFasiIA } from './blocchiIA'
 import {
-  FASI_GYM, caricoGym, cambiaEsercizioGym, conDettaglio, esercizioATempo, faseDi,
+  FASI_GYM, caricoGym, faseDaNome, cambiaEsercizioGym, conDettaglio, esercizioATempo, faseDi,
   preparaGymIA, repsGym, sempliceDaDettaglio, spostaInFase, tempoGym,
 } from './gym'
 import { trovaEsercizioGym } from './eserciziGym'
@@ -81,47 +81,72 @@ const numeroPercento = (p) => {
 
 const PASSO = /^(\d{1,2}):(\d{2})(?:\s*-\s*(\d{1,2}):(\d{2}))?\s*(\/\s*\S+)?$/
 
-/** L'unità del passo quando il valore non la dice: /500m per l'ergometro, /km per la corsa. */
-const unitaPasso = (campo) => (campo === 'ergoPace' ? '/500m' : '/km')
+/**
+ * L'unità del passo quando il chiamante non la dice: /500m per `ergoPace`,
+ * /km per la corsa. ⚠️ Il Run di un workout Hyrox scrive il passo in
+ * `ergoPace` ma in /km (la scala `passoCorsa` del picker): chi conosce
+ * l'esercizio passa `unitaPasso` a `cambiaNumero` (`unitaPassoHyrox`).
+ */
+const unitaPredefinita = (campo) => (campo === 'ergoPace' ? '/500m' : '/km')
+
+/** I limiti delle due scale del picker (scaleMisura.js): corsa 2:00–10:00 /km (CLAUDE.md §5), ergometro 1:30–6:30 /500m. */
+const LIMITI_PASSO = {
+  '/km': { min: 120, max: 600, testo: 'il ritmo uscirebbe da 2:00–10:00 /km' },
+  '/500m': { min: 90, max: 390, testo: 'il passo uscirebbe da 1:30–6:30 /500m' },
+}
 
 const scriviPasso = (secondi, unita) =>
   `${secondi.map(mmss).join(' - ')} ${unita}`
 
-/** Un ritmo di corsa sta fra 2:00 e 10:00 /km (CLAUDE.md §5). */
-const passoFuori = (secondi, unita) =>
-  secondi.some(s => s <= 0) || (unita === '/km' && secondi.some(s => s < 120 || s > 600))
+/**
+ * I secondi di un passo «m:ss[ - m:ss][ /unità]» nell'unità `attesa`, o il
+ * motivo per cui non va: un'unità diversa da quella dell'esercizio
+ * («4:10 /500m» su un Run) non si converte, si scarta.
+ */
+const leggiPasso = (m, attesa) => {
+  const unita = m[5] ? m[5].replace(/\s+/g, '') : attesa
+  if (unita !== attesa) return { motivo: `unità del passo sbagliata: ${unita} (qui si usa ${attesa})` }
+  const secondi = [[m[1], m[2]], [m[3], m[4]]].filter(([a]) => a != null).map(([a, b]) => +a * 60 + +b)
+  return { secondi }
+}
+
+/** Il motivo per cui un passo esce dalla scala della sua unità, o null. */
+const passoFuori = (secondi, unita) => {
+  const l = LIMITI_PASSO[unita]
+  return secondi.some(s => s < l.min || s > l.max) ? l.testo : null
+}
 
 /**
  * Il passo cambiato in percentuale. Il passo è un tempo per una distanza:
  * più intenso vuol dire più veloce, quindi i secondi si DIVIDONO per
  * (1 + percento/100), sempre, al secondo. +10% su 4:30 → 4:05; −10% → 5:00.
  */
-const passoInPercento = (valore, campo, p) => {
+const passoInPercento = (valore, campo, p, attesa) => {
   const t = String(valore ?? '').trim()
-  if (/^\d+\s*rpm$/i.test(t)) return misuraInPercento(t, campo, p)
+  if (/^\d+\s*rpm$/i.test(t)) return attesa === '/500m' ? misuraInPercento(t, campo, p) : no('la cadenza è solo degli ergometri')
   const m = t.match(PASSO)
   if (!m) return pieno(t) ? no('una zona non si cambia in percentuale') : no('nessun valore da cambiare')
-  const unita = m[5] ? m[5].replace(/\s+/g, '') : unitaPasso(campo)
-  const prima = [[m[1], m[2]], [m[3], m[4]]].filter(([a]) => a != null).map(([a, b]) => +a * 60 + +b)
-  const dopo = prima.map(s => Math.round(s / (1 + p / 100)))
-  if (dopo.every((s, i) => s === prima[i])) return no('variazione troppo piccola per cambiare il valore')
-  if (passoFuori(dopo, unita)) return no(unita === '/km' ? 'il ritmo uscirebbe da 2:00–10:00 /km' : 'passo non valido')
-  return si(scriviPasso(dopo, unita))
+  const letto = leggiPasso(m, attesa)
+  if (letto.motivo) return no(letto.motivo)
+  const dopo = letto.secondi.map(s => Math.round(s / (1 + p / 100)))
+  if (dopo.every((s, i) => s === letto.secondi[i])) return no('variazione troppo piccola per cambiare il valore')
+  const fuori = passoFuori(dopo, attesa)
+  return fuori ? no(fuori) : si(scriviPasso(dopo, attesa))
 }
 
-/** Un passo scritto per intero: una zona, «45 RPM», «4:10», «4:00 - 4:10 /km». */
-const passoAssoluto = (valore, campo) => {
+/** Un passo scritto per intero: una zona, «45 RPM» (ergometri), «4:10», «4:00 - 4:10 /km». */
+const passoAssoluto = (valore, attesa) => {
   const t = String(valore ?? '').trim()
   const zona = ZONE.find(z => z.toLowerCase() === t.toLowerCase())
   if (zona) return si(zona)
   const rpm = t.match(/^(\d+)\s*rpm$/i)
-  if (rpm && campo === 'ergoPace') return si(`${rpm[1]} RPM`)
+  if (rpm) return attesa === '/500m' ? si(`${rpm[1]} RPM`) : no('la cadenza è solo degli ergometri')
   const m = t.match(PASSO)
   if (!m) return no('passo non valido')
-  const unita = m[5] ? m[5].replace(/\s+/g, '') : unitaPasso(campo)
-  const secondi = [[m[1], m[2]], [m[3], m[4]]].filter(([a]) => a != null).map(([a, b]) => +a * 60 + +b)
-  if (passoFuori(secondi, unita)) return no(unita === '/km' ? 'il ritmo uscirebbe da 2:00–10:00 /km' : 'passo non valido')
-  return si(scriviPasso(secondi, unita))
+  const letto = leggiPasso(m, attesa)
+  if (letto.motivo) return no(letto.motivo)
+  const fuori = passoFuori(letto.secondi, attesa)
+  return fuori ? no(fuori) : si(scriviPasso(letto.secondi, attesa))
 }
 
 /** Il numero arrotondato al passo `step`, senza code di virgola mobile né «.0». */
@@ -201,23 +226,26 @@ const misuraAssoluta = (valore) => {
 /**
  * Un valore cambiato: in percentuale (`percento`) o sostituito (`valore`).
  * `campo` dice che cos'è: un passo, un'intensità, un peso, un testo o una
- * misura qualunque (ripetizioni, metri, durate, giri…).
+ * misura qualunque (ripetizioni, metri, durate, giri…). `unitaPasso`
+ * ('/km' | '/500m') dice in che unità va un passo, quando dipende
+ * dall'esercizio (il Run Hyrox in /km, un ergometro in /500m).
  * → `{ ok: true, valore }` oppure `{ ok: false, motivo }`.
  */
-export function cambiaNumero(valore, campo, { percento, valore: nuovo } = {}) {
+export function cambiaNumero(valore, campo, { percento, valore: nuovo } = {}, { unitaPasso } = {}) {
+  const attesa = unitaPasso || unitaPredefinita(campo)
   const p = numeroPercento(percento)
   if (p !== null) {
     if (CAMPI_TESTO.has(campo)) return no('questo campo si cambia solo con un valore')
     if (p <= -100) return no('percentuale non valida')
     if (p === 0) return no('una variazione dello 0% non cambia niente')
-    if (CAMPI_PASSO.has(campo)) return passoInPercento(valore, campo, p)
+    if (CAMPI_PASSO.has(campo)) return passoInPercento(valore, campo, p, attesa)
     if (CAMPI_INTENSITA.has(campo)) return intensitaInPercento(valore, p)
     return misuraInPercento(valore, campo, p)
   }
   if (nuovo === undefined || nuovo === null) return no('manca il cambiamento')
   if (CAMPI_TESTO.has(campo)) return si(String(nuovo).trim())
   if (!pieno(nuovo)) return no('valore vuoto')
-  if (CAMPI_PASSO.has(campo)) return passoAssoluto(nuovo, campo)
+  if (CAMPI_PASSO.has(campo)) return passoAssoluto(nuovo, attesa)
   if (CAMPI_INTENSITA.has(campo)) {
     const v = intensitaValida(nuovo)
     return v ? si(v) : no('l\'intensità va da 1 a 10')
@@ -291,6 +319,12 @@ const TIPI_FASE = [
 ]
 const tipoFase = (t) => TIPI_FASE.find(f => f.id === t || f.nome.toLowerCase() === String(t ?? '').toLowerCase())
 
+/** Il tipo di un tratto di ripetuta ('run' | 'recover'), anche in italiano; null se sconosciuto o assente. */
+const tipoTratto = (t) => {
+  const s = String(t ?? '').trim().toLowerCase()
+  return s === 'run' || s === 'corsa' ? 'run' : s === 'recover' || s === 'recupero' ? 'recover' : null
+}
+
 /** «Cambia tipo di fase» come nel picker: fra singola e ripetute i numeri passano nel primo tratto. */
 const cambiaTipoFase = (step, nuovo) => {
   if (nuovo === 'repeat' && step.type !== 'repeat') {
@@ -314,6 +348,9 @@ const cambiaTipoFase = (step, nuovo) => {
 // ─── HYROX ─────────────────────────────────────────────────────────────────
 
 /** Il nome come nel picker Hyrox, o null se il picker non lo ha. */
+/** L'unità del passo di un esercizio Hyrox: il Run in /km, gli ergometri in /500m. */
+const unitaPassoHyrox = (nome) => (nome === 'Run' ? '/km' : '/500m')
+
 const nomeHyrox = (nome) => {
   if (typeof nome !== 'string' || !nome.trim()) return null
   const esatto = HYROX_EXERCISES.find(n => n.toLowerCase() === nome.trim().toLowerCase())
@@ -424,15 +461,22 @@ const NOMI_CAMPO = {
 }
 const nomeCampo = (campo) => NOMI_CAMPO[campo] || NOMI_CAMPO[alias(campo)?.campo] || String(campo)
 
-const FASI_PER_NOME = {
-  riscaldamento: 'riscaldamento', principale: 'principale', 'parte principale': 'principale', defaticamento: 'defaticamento',
-}
-const faseGym = (t) => FASI_PER_NOME[String(t ?? '').trim().toLowerCase()] || null
+/** La fase Gym da un nome: le stesse parole che capisce `preparaGymIA` (`faseDaNome` di gym.js). */
+const faseGym = (t) => faseDaNome(t)
 const nomeFaseGym = (id) => FASI_GYM.find(f => f.id === id)?.nome || id
 
 // ─── LA FORMA DI UNA MOSSA ─────────────────────────────────────────────────
 
 const indice = (v) => Number.isInteger(v) && v >= 0
+
+/** I campi facoltativi: un `null` del JSON vale «assente», come se non ci fosse. */
+const FACOLTATIVI = ['blocco', 'esercizio', 'dopo', 'seduta', 'percento', 'valore']
+const normalizza = (m) => {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return m
+  const fuori = { ...m }
+  for (const k of FACOLTATIVI) if (fuori[k] === null) delete fuori[k]
+  return fuori
+}
 
 /** Il motivo per cui una mossa è illeggibile, o null. */
 const controllaForma = (m) => {
@@ -586,7 +630,7 @@ function valore(cat, el, m) {
       const ex = exs[m.esercizio]
       if (!ex) return { motivo: `non c'è esercizio ${m.esercizio + 1}` }
       if (!campoHyrox(ex.name, m.campo, el.type)) return { motivo: `${ex.name}: niente ${nomeCampo(m.campo)}` }
-      const r = cambiaNumero(ex[m.campo] ?? '', m.campo, m)
+      const r = cambiaNumero(ex[m.campo] ?? '', m.campo, m, { unitaPasso: unitaPassoHyrox(ex.name) })
       if (!r.ok) return { motivo: r.motivo }
       const nuovo = { ...ex, [m.campo]: m.campo === 'kg' ? r.valore.replace(/\s*kg$/i, '') : r.valore }
       // Un ibrido si misura a ripetizioni O a distanza: scriverne una toglie l'altra, come le pillole del picker.
@@ -735,9 +779,23 @@ function pezzoNuovo(cat, elemento) {
     return blocco ? { el: blocco } : { motivo: 'elemento vuoto' }
   }
   if (cat === 'Running') {
-    const [fase] = preparaFasiIA([elemento])
+    // Il tipo si legge come nella mossa «tipo» (anche in italiano): un tipo
+    // sconosciuto si scarta, invece di diventare in silenzio una «Corsa».
+    const t = tipoFase(elemento.type)
+    if (!t) return { motivo: `tipo di fase non ammesso: ${elemento.type ?? '—'}` }
+    let parti = elemento.parti
+    if (t.id === 'repeat' && Array.isArray(parti)) {
+      const lette = parti.map(p => (p && typeof p === 'object' ? { ...p, tipo: tipoTratto(p.tipo) } : p))
+      const ignoto = lette.findIndex(p => p && typeof p === 'object' && !p.tipo)
+      if (ignoto >= 0) return { motivo: `tipo di tratto non ammesso: ${parti[ignoto].tipo ?? '—'}` }
+      parti = lette
+    }
+    const [fase] = preparaFasiIA([{ ...elemento, type: t.id, ...(parti ? { parti } : {}) }])
     return fase ? { el: fase } : { motivo: 'elemento vuoto' }
   }
+  // Una fase che non si riconosce si scarta (preparaGymIA la farebbe
+  // diventare in silenzio la parte principale); senza fase, è la principale.
+  if (pieno(elemento.fase) && !faseGym(elemento.fase)) return { motivo: `fase non ammessa: ${elemento.fase}` }
   const grezzi = Array.isArray(elemento.esercizi) ? elemento.esercizi : (elemento.name ? [elemento] : [])
   const ignoti = fuoriPicker(grezzi, trovaEsercizioGym)
   if (ignoti.length) return { motivo: `esercizio non nel picker: ${ignoti[0]}` }
@@ -759,7 +817,9 @@ function figlioNuovo(cat, p, m) {
   if (cat === 'Running') {
     if (p.el.type !== 'repeat') return { motivo: 'una fase singola non ha tratti' }
     if (partiRipetuta(p.el).length >= MAX_PARTI) return { motivo: `al massimo ${MAX_PARTI} tratti` }
-    const [f] = preparaFasiIA([{ type: 'repeat', rounds: 1, parti: [e] }])
+    const tipoNuovo = tipoTratto(e.tipo)
+    if (!tipoNuovo) return { motivo: `tipo di tratto non ammesso: ${e.tipo ?? '—'}` }
+    const [f] = preparaFasiIA([{ type: 'repeat', rounds: 1, parti: [{ ...e, tipo: tipoNuovo }] }])
     return f?.parti?.[0] ? { el: f.parti[0] } : { motivo: 'elemento vuoto' }
   }
   const voce = trovaEsercizioGym(e.name)
@@ -786,7 +846,8 @@ export function applicaMosse(bozza, mosse) {
   const esiti = new Array(lista.length)
   const esito = (i, motivo) => { esiti[i] = motivo }
   const perVoce = new Map()
-  lista.forEach((mossa, i) => {
+  lista.forEach((originale, i) => {
+    const mossa = normalizza(originale)
     const motivo = controllaForma(mossa)
     if (motivo) return esito(i, motivo)
     const v = voceDi(nuova, mossa)
@@ -827,7 +888,7 @@ const testoPercento = (p) => `${p > 0 ? '+' : ''}${p}%`
  * `bozza` è la copia PRIMA delle mosse: gli indici si riferiscono a quella.
  */
 export function descriviMossa(mossa, bozza) {
-  const m = mossa || {}
+  const m = normalizza(mossa) || {}
   const giorno = GIORNI[m.giorno] || '?'
   const lista = Array.isArray(bozza) ? bozza : []
   const v = Number.isInteger(m.giorno) ? voceDi(lista, m) : { motivo: 'giorno' }
@@ -855,7 +916,7 @@ export function descriviMossa(mossa, bozza) {
     case 'valore': {
       const { campo, valore: prima } = valoreAttuale(cat, el, figlio, m)
       const soggetto = figlio ? `${C.nomeFiglio(figlio)} · ` : ''
-      const r = cambiaNumero(prima, campo, m)
+      const r = cambiaNumero(prima, campo, m, cat === 'Hyrox' && figlio ? { unitaPasso: unitaPassoHyrox(figlio.name) } : {})
       const p = numeroPercento(m.percento)
       const dopo = r.ok ? r.valore : (p !== null ? testoPercento(p) : String(m.valore ?? ''))
       const da = pieno(prima) ? `${prima} → ` : '→ '
