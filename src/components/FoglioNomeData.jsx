@@ -18,6 +18,7 @@ import { vibraScelta } from '../lib/aptica'
 import { Foglio } from './FoglioMessaggio'
 import { RigaCampo } from './CreaWorkoutUI'
 import CustomDatePicker from './CustomDatePicker'
+import { etichettaData } from '../lib/etichettaData'
 
 export default function FoglioNomeData({ nome, onNome, segnaposto, onAltroNome, data, onData, onChiudi }) {
   const sheet = useBottomSheet(onChiudi)
@@ -50,13 +51,19 @@ export default function FoglioNomeData({ nome, onNome, segnaposto, onAltroNome, 
             )}
           </div>
         </RigaCampo>
+        {/* Senza `onData` la data si legge e basta: «Ritocca» della bozza
+            della settimana tiene il giorno della voce. */}
         <RigaCampo etichetta="Data">
-          <CustomDatePicker
-            date={data}
-            onChange={onData}
-            placeholder="Scegli la data"
-            className="text-[15.5px] font-bold"
-          />
+          {onData ? (
+            <CustomDatePicker
+              date={data}
+              onChange={onData}
+              placeholder="Scegli la data"
+              className="text-[15.5px] font-bold"
+            />
+          ) : (
+            <p data-data-fissa className="text-[15.5px] font-bold text-gray-300">{etichettaData(data)}</p>
+          )}
         </RigaCampo>
         {/* ⚠️ `onMouseDown` annullato, come in BarraAzioni: con la tastiera
             aperta iOS la chiude al mousedown, il foglio si sposta e il click

@@ -15,6 +15,7 @@
 import { useEffect, useRef } from 'react'
 import { Dices } from 'lucide-react'
 import CustomDatePicker from './CustomDatePicker'
+import { etichettaData } from '../lib/etichettaData'
 
 const ETICHETTA = 'text-xs font-bold text-gray-400'
 const MARGINE = 24 // = top-6: lo spazio sopra la colonna ferma e sotto il salvataggio
@@ -97,7 +98,10 @@ export default function CreaWorkoutDesktop({
         <div className="flex flex-col gap-1.5">
           <span className={ETICHETTA}>Data</span>
           <span className="h-11 px-3.5 rounded-xl bg-[#111] border border-[#333] flex items-center">
-            <CustomDatePicker date={data} onChange={onData} placeholder="Scegli la data" className="text-sm font-bold" />
+            {/* Senza `onData` la data è fissa («Ritocca» della bozza della settimana). */}
+            {onData
+              ? <CustomDatePicker date={data} onChange={onData} placeholder="Scegli la data" className="text-sm font-bold" />
+              : <span data-data-fissa className="text-sm font-bold text-gray-300">{etichettaData(data)}</span>}
           </span>
         </div>
       </section>
