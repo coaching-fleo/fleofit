@@ -21,13 +21,14 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
-import { ChevronRight, Watch, X } from 'lucide-react'
+import { ChevronRight, X } from 'lucide-react'
 import { useDispositivi } from '../useDispositivi'
 import { decidi, segnaVista } from '../lib/collegaOrologio'
 import { invitoMostrato, orologioMostrato, segnaOrologioMostrato, usaApertura } from '../lib/promemoriaNotifiche'
 import { CustomConfirm } from './CustomModals'
 import { mostraAlert } from '../lib/alert'
 import { battito } from '../lib/aptica'
+import { TILE_GARMIN_CONNECT } from '../lib/garmin'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
 
 // Il coach che si allena non ha un coach che lo guarda: a lui solo la prima metà.
@@ -93,13 +94,14 @@ export default function CollegaOrologio({ user, role }) {
             </p>
 
             {/* Sobria, come una lista delle Impostazioni (richiesta del committente,
-                06/12/2026: «troppo grande, troppo giocoso»). Garmin senza tile: le
-                regole di marchio la vogliono ad almeno 88px se si usa, il logo non è
-                obbligatorio, e la tile c'è nel foglio del consenso che si apre da qui. */}
+                06/12/2026: «troppo grande, troppo giocoso»). Garmin chiede, per il
+                collegamento, il nome intero e la tile ufficiale, senza misura minima
+                (API Brand Guidelines V 6.30.2025, «Authenticating applications»). */}
             <div className="mt-5 rounded-2xl border border-white/[.08] bg-white/[.03] divide-y divide-white/[.06] overflow-hidden">
               {dispositivi.mostraGarmin && (
                 <Riga onClick={apri(dispositivi.apriGarmin)} nome="Garmin Connect"
-                  icona={<span className="w-full h-full rounded-[7px] bg-white/[.08] flex items-center justify-center text-gray-200"><Watch size={16} aria-hidden="true" /></span>} />
+                  icona={<img src={TILE_GARMIN_CONNECT} alt="" width={30} height={30} className="w-full h-full" draggable={false}
+                    onError={e => { e.currentTarget.style.display = 'none' }} />} />
               )}
               {dispositivi.mostraApple && (
                 // L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS,
