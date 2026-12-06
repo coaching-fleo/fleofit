@@ -103,6 +103,35 @@ describe('copiaVoci', () => {
   })
 })
 
+describe('i workout liberi dell\'atleta non si copiano (revisione finale)', () => {
+  // Un allenamento libero segnato dall'atleta (o dal coach per lui): il
+  // contenuto sta in athlete_workouts.notes, coach_notes è vuoto.
+  const conLibero = () => [
+    ...sara(),
+    riga('lib', '2026-11-24', 'Allenamento libero · mar 24 nov', { category: 'Custom', isAutonomous: true },
+      { status: 'completed', notes: '[RPE: 6/10]\nCorsetta di 40 minuti' }),
+    riga('cust', '2026-11-26', 'Mobilità', { category: 'Custom', isAutonomous: true }),
+  ].map(r => (r.id === 'cust' ? { ...r, workouts: { ...r.workouts, coach_notes: '20 minuti di mobilità' } } : r))
+
+  it('vociSettimana li tiene, per «Com\'è andata», e dice che non si copiano', () => {
+    const v = vociSettimana(conLibero(), lunedi, oggi)
+    expect(v.map(x => x.data)).toEqual(['2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-29'])
+    const libero = v.find(x => x.workoutId === 'w-lib')
+    expect(libero.esecuzione).toMatchObject({ stato: 'fatto', rpe: 6, note: 'Corsetta di 40 minuti' })
+    expect(libero.siCopia).toBe(false)
+    expect(v.filter(x => x.workoutId !== 'w-lib').every(x => x.siCopia)).toBe(true)
+  })
+  it('copiaVoci li lascia fuori; il Custom del coach (con la descrizione) si copia', () => {
+    const b = copiaVoci(vociSettimana(conLibero(), lunedi, oggi))
+    expect(b.map(x => x.nome)).toEqual(['Lungo', 'Ripetute', 'Mobilità', 'Fartlek'])
+    expect(b[2].coachNotes).toBe('20 minuti di mobilità')
+  })
+  it('anche una descrizione fatta di soli spazi vale vuota', () => {
+    const v = [{ giorno: 0, data: '2026-11-23', titolo: 'X', coachNotes: '  \n', sections: { category: 'Custom', isAutonomous: true }, esecuzione: {} }]
+    expect(copiaVoci(v)).toEqual([])
+  })
+})
+
 describe('giaOccupati', () => {
   it('conta i workout già nella settimana d\'arrivo, per giorno, senza eventi', () => {
     const arrivo = new Date(2026, 10, 30)

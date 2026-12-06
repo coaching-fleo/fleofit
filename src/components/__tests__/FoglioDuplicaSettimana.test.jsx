@@ -226,7 +226,8 @@ describe('FoglioDuplicaSettimana · la bozza', () => {
   it('riaperto con una bozza salvata riparte dall\'anteprima', () => {
     const voci = copiaVoci(vociSettimana(sara(), lunedi))
     salvaBozza(ATLETA, { daLunedi: '2026-11-23', voci, fatte: [], scartate: [], troncate: 0 })
-    monta()
+    // `oggi` fisso: con la data vera, dopo il 6/12/2026 la settimana d'arrivo sarebbe passata.
+    monta({ oggi: new Date(2026, 11, 1) })
     expect(within(foglio()).getByRole('button', { name: 'Assegna settimana' })).toBeInTheDocument()
   })
 
@@ -298,5 +299,84 @@ describe('FoglioDuplicaSettimana · assegnare', () => {
     expect(onChiudi).not.toHaveBeenCalled()
     expect(within(foglio()).queryByText('Lungo')).toBeNull()
     expect(within(foglio()).getByText('Fartlek')).toBeInTheDocument()
+  })
+})
+
+// ─── Revisione finale (06/12/2026) ─────────────────────────────────────────
+
+describe('FoglioDuplicaSettimana · revisione finale', () => {
+  // Un allenamento libero segnato dall'atleta: contenuto nella nota, nessuna descrizione del coach.
+  const conLibero = () => [...sara(),
+    riga('lib', '2026-11-24', 'Allenamento libero · mar 24 nov', { category: 'Custom', isAutonomous: true },
+      { status: 'completed', notes: '[RPE: 6/10]\nCorsetta di 40 minuti' })]
+
+  it('l\'allenamento libero dell\'atleta si vede in «Com\'è andata» ma non finisce nella bozza', async () => {
+    monta({ assegnazioni: conLibero() })
+    const f = foglio()
+    const libero = within(f).getByText('Allenamento libero · mar 24 nov').closest('li')
+    expect(within(libero).getByText(/Corsetta di 40 minuti/)).toBeInTheDocument()
+    expect(within(libero).getByText('Non si copia')).toBeInTheDocument()
+    await prepara()
+    await within(f).findByRole('button', { name: 'Assegna settimana' })
+    expect(leggiBozza(ATLETA).voci.map(v => v.data)).toEqual(['2026-11-30', '2026-12-02', '2026-12-06'])
+    expect(within(f).queryByText('Titolo automatico')).toBeNull()
+  })
+
+  it('«Togli» leva una voce dalla bozza (salvata); tolte tutte, «Assegna settimana» è spento', async () => {
+    monta()
+    await prepara()
+    const f = foglio()
+    await within(f).findByRole('button', { name: 'Assegna settimana' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Togli Ripetute' }))
+    expect(within(f).queryByText('Ripetute')).toBeNull()
+    expect(leggiBozza(ATLETA).voci.map(v => v.nome)).toEqual(['Lungo', 'Fartlek'])
+    await userEvent.click(within(f).getByRole('button', { name: 'Togli Lungo' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Togli Fartlek' }))
+    expect(leggiBozza(ATLETA).voci).toEqual([])
+    expect(within(f).getByRole('button', { name: 'Assegna settimana' })).toBeDisabled()
+  })
+
+  it('una frase che non produce mosse lo dice: copia identica', async () => {
+    finto.supabase.functions.invoke.mockResolvedValue({ data: { modo: 'mosse', mosse: [], troncate: 0 }, error: null })
+    monta()
+    await scrivi('fai tu')
+    await prepara()
+    expect(await within(foglio()).findByText("L'IA non ha trovato niente da cambiare: copia identica")).toBeInTheDocument()
+  })
+
+  it('una bozza di un\'altra settimana non si mostra in silenzio: «Continua la bozza» o «Ricomincia»', async () => {
+    // Bozza preparata dalla settimana del 16/11 (arrivo 23–29/11), oggi è il 20/11: si può ancora assegnare.
+    const voci = copiaVoci(vociSettimana(sara(), lunedi)).map(v => ({ ...v, nome: `${v.nome} vecchio` }))
+    salvaBozza(ATLETA, { daLunedi: '2026-11-16', voci, fatte: [], scartate: [], troncate: 0, avvisi: [] })
+    monta({ oggi: new Date(2026, 10, 20) })
+    const f = foglio()
+    expect(within(f).getByText(/C'è una bozza salvata per un'altra settimana/)).toBeInTheDocument()
+    expect(within(f).queryByRole('button', { name: 'Assegna settimana' })).toBeNull()
+    await userEvent.click(within(f).getByRole('button', { name: 'Continua la bozza' }))
+    expect(within(f).getByRole('button', { name: 'Assegna settimana' })).toBeInTheDocument()
+    expect(within(f).getByText('Lungo vecchio')).toBeInTheDocument()
+  })
+
+  it('«Ricomincia» cancella la bozza e riparte dalla settimana toccata', async () => {
+    const voci = copiaVoci(vociSettimana(sara(), lunedi))
+    salvaBozza(ATLETA, { daLunedi: '2026-11-16', voci, fatte: [], scartate: [], troncate: 0, avvisi: [] })
+    monta({ oggi: new Date(2026, 10, 20) })
+    const f = foglio()
+    await userEvent.click(within(f).getByRole('button', { name: 'Ricomincia' }))
+    expect(leggiBozza(ATLETA)).toBeNull()
+    expect(within(f).getByRole('button', { name: 'Prepara la bozza' })).toBeInTheDocument()
+    expect(within(f).getByText(/dal lun 23 nov al dom 29 nov/i)).toBeInTheDocument()
+  })
+
+  it('una bozza per una settimana già passata non si può continuare: solo «Ricomincia»', () => {
+    const voci = copiaVoci(vociSettimana(sara(), lunedi))
+    // Arrivo 30/11–6/12, oggi è il 10/12: anche se è la settimana toccata, è scaduta.
+    salvaBozza(ATLETA, { daLunedi: '2026-11-23', voci, fatte: [], scartate: [], troncate: 0, avvisi: [] })
+    monta({ oggi: new Date(2026, 11, 10) })
+    const f = foglio()
+    expect(within(f).getByText(/già passata/)).toBeInTheDocument()
+    expect(within(f).queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
+    expect(within(f).queryByRole('button', { name: 'Assegna settimana' })).toBeNull()
+    expect(within(f).getByRole('button', { name: 'Ricomincia' })).toBeInTheDocument()
   })
 })

@@ -37,6 +37,18 @@ describe('Duplica settimana dalla scheda atleta', () => {
     expect(within(foglio).getByText('Lungo')).toBeInTheDocument()
   })
 
+  it('sul proprio profilo lo staff non ha «Duplica settimana con IA» (il foglio lì non si apre)', async () => {
+    montaPagina(<AthleteDetail />, {
+      role: 'admin', user: { id: 'a1', email: 'c@f.it' }, percorso: '/athletes/a1', rotta: '/athletes/:id',
+    })
+    await screen.findAllByText(/Sara/)
+    await new Promise(r => setTimeout(r, 50))
+    // Il calendario è chiuso: se c'è, si apre, perché il bottone sta dentro.
+    const calendario = screen.queryByRole('button', { name: /^Calendario/ })
+    if (calendario) await userEvent.click(calendario)
+    expect(screen.queryByRole('button', { name: /Duplica settimana con IA/ })).toBeNull()
+  })
+
   it('tornando da «Ritocca» si riapre UNA volta: il segno nella cronologia si consuma', async () => {
     salvaBozza('a1', { daLunedi: '2026-11-23', voci: [], fatte: [], scartate: [], troncate: 0, avvisi: [] })
     function Vai() { const n = useNavigate(); return <button type="button" onClick={() => n('/altro')}>Vai altrove</button> }

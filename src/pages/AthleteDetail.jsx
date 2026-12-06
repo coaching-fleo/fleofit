@@ -1153,7 +1153,8 @@ export default function AthleteDetail() {
         : undefined}
       puoSpostare={(w) => spostabile(w.sections)}
       giornoDaMostrare={giornoDaMostrare}
-      onDuplica={eStaff(role) ? (lunedi) => setDuplica({ lunedi }) : undefined}
+      // Solo dove il foglio si apre davvero (staff, non sul proprio profilo): stessa condizione del foglio.
+      onDuplica={eStaff(role) && !isOwnProfile ? (lunedi) => setDuplica({ lunedi }) : undefined}
       leggiLibere={leggiLibere}
       leggiDettagli={leggiDettagli}
       onAbbina={abbinaAttivita}

@@ -369,7 +369,8 @@ ${JSON.stringify(settimana)}
 COME CI SI RIFERISCE A UNA COSA (indici che partono da 0, sempre riferiti alla settimana qui sopra, mai a come
 diventa dopo le tue mosse):
 - "giorno": il giorno 0..6.
-- "seduta": SOLO se quel giorno ha più workout; 0 = il primo. Altrimenti non scriverlo.
+- "seduta": se il workout su cui agisci ha "seduta" nel JSON qui sopra, copia quel numero identico in ogni mossa su quel
+  workout (0 = il primo del giorno). Se nel JSON non c'è, non scriverla: quel giorno ha un solo workout.
 - "blocco": la posizione dell'elemento dentro "contenuto" di quel workout (0 = il primo elemento di "contenuto"). Per
   "Hyrox" è un blocco, per "Running" una fase, per "Gym" un gruppo.
 - "esercizio": la posizione dell'esercizio dentro quell'elemento di "contenuto": in "exercises" per "Hyrox", in

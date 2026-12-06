@@ -23,7 +23,7 @@
 // 🔴 Gli indici si riferiscono SEMPRE alla copia di partenza, non a quella già
 // modificata: «togli il blocco 0» e «cambia il blocco 2» nella stessa
 // risposta cambiano il blocco che ERA il 2. Per questo, giorno per giorno, si
-// applicano prima valore/esercizio, poi tipo, poi aggiungi, poi togli, e ogni
+// applicano prima tipo, poi valore/esercizio, poi aggiungi, poi togli, e ogni
 // pezzo si ritrova per il suo indice d'origine (`orig`), non per la posizione.
 //
 // Ogni cambiamento passa dalla stessa funzione che usa il builder: il picker
@@ -535,8 +535,12 @@ function applicaAllaVoce(voce, voci, esito) {
     esito(i, motivo || null)
   }
 
-  // 1. valore ed esercizio, poi tipo: sugli indici d'origine, senza spostare niente.
-  const ordine = { valore: 0, esercizio: 0, tipo: 1, aggiungi: 2, togli: 3 }
+  // 1. tipo, poi valore ed esercizio: sugli indici d'origine. Il tipo PRIMA,
+  // così «l'EMOM diventa AMRAP da 20'» controlla la durata sull'AMRAP (con
+  // l'EMOM sarebbe scartata), e «la fase 3 diventa ripetute 6×400» trova i
+  // round e il tratto. Il gruppo Gym che cambia fase va in fondo, ma si
+  // ritrova lo stesso per il suo `orig`.
+  const ordine = { tipo: 0, valore: 1, esercizio: 1, aggiungi: 2, togli: 3 }
   const fase = (k) => voci.filter(v => ordine[v.mossa.tipo] === k)
 
   for (const { mossa: m, i } of [...fase(0), ...fase(1)]) {

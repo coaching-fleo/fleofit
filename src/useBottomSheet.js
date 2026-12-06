@@ -106,8 +106,7 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
   useScorrimentoBloccato()
   useEffect(() => () => clearTimeout(orologio.current), [])
 
-  /** Avvia l'uscita, e avvisa il chiamante solo quando è finita. */
-  /** Torna `true` se l'uscita è partita. */
+  /** Avvia l'uscita, e avvisa il chiamante solo quando è finita. Torna `true` se l'uscita è partita. */
   const chiudi = useCallback(() => {
     if (inChiusura.current || opzioni.current.bloccato) return false
     inChiusura.current = true

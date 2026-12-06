@@ -18,7 +18,7 @@ sparisce senza dirlo.
 
 ## Stato
 
-✅ Codice su `app` (commit da `6485230` a «Duplica settimana: correzioni finali»).
+✅ Codice su `app` (commit da `6485230` a «Duplica settimana: correzioni della revisione finale»).
 ⏳ **`ai-workout` NON è ancora pubblicata con il modo «mosse»** al 06/12/2026: il deploy
 colpisce web e app, e va fatto solo col sì del committente. Finché manca, la funzione vecchia
 risponde senza `modo: 'mosse'`, e il foglio fa la **copia identica** con l'avviso «L'IA non ha
@@ -33,16 +33,22 @@ delle 20 richieste Gemini del giorno.
 2. **Il foglio** (`FoglioDuplicaSettimana.jsx`, pigro da `AthleteDetail`, cornice
    `CorniceFoglio`, lo stile del foglio dei feedback) ha tre stati:
    - **partenza**: per ogni seduta della settimana, com'è andata (fatto / saltato, RPE con
-     `rpeDichiarato`, gradimento, nota dell'atleta) e il campo della frase, anche dettato
+     `rpeDichiarato`, gradimento, nota dell'atleta; «Non si copia» sotto un allenamento libero
+     dell'atleta) e il campo della frase, anche dettato
      (`useDettatura`, trascrizione da `ricerca-coach`). Frase vuota = copia identica;
    - **attesa**: i `Puntini` e «Annulla» (niente `thinking-orbs`: CLAUDE.md §2, si importano
      solo da `CreateWorkout`);
    - **anteprima**: la bozza giorno per giorno, le mosse fatte, le scartate col motivo, gli
-     avvisi (giorni d'arrivo già occupati, IA assente, mosse troncate). Ogni voce ha
-     «Ritocca»; in fondo «Assegna settimana» e «Annulla».
+     avvisi (giorni d'arrivo già occupati, IA assente, mosse troncate, «L'IA non ha trovato
+     niente da cambiare: copia identica» quando una frase non diventa nessuna mossa). Ogni
+     voce ha «Ritocca» e «Togli» (la leva dalla bozza, salvata; tolte tutte, «Assegna
+     settimana» è spento); in fondo «Assegna settimana» e «Annulla».
+   - **bozza di un'altra settimana**: vedi il punto 6.
 3. **La copia** (`copiaVoci` di `src/lib/duplicaSettimana.js`): stesse sedute +7 giorni, id
    nuovi a ogni livello, titolo senza codice (lo rigenera l'assegnazione), `coach_notes` solo
-   per i Custom. Gli eventi (gare) e il segnaposto del Centro non si copiano.
+   per i Custom. Gli eventi (gare) e il segnaposto del Centro non si copiano, e nemmeno gli
+   **allenamenti liberi dell'atleta** (`siCopia`: `isAutonomous` senza `coach_notes`, vedi
+   Trappole): restano solo in «Com'è andata».
 4. **L'IA** (`ai-workout` con `{ modo: 'mosse', prompt, settimana }`) riceve i workout copiati
    senza `id` (`blocchiPerIA`, `fasiPerIA`, `gymPerIA`) sotto la chiave `contenuto`, e
    risponde `{ modo: 'mosse', mosse, troncate }`. Gemini, con la riserva Groq che c'era già.
@@ -53,6 +59,12 @@ delle 20 richieste Gemini del giorno.
 6. **La bozza** (`src/lib/bozzaSettimana.js`) sta sul dispositivo, chiave
    `pushfit_bozza_settimana_<athleteId>`: `{ daLunedi, voci, fatte, scartate, troncate, avvisi }`.
    Riaprendo il foglio si riparte da lì, e comanda la sua settimana, non quella del calendario.
+   Ma se è di **un'altra settimana** (`daLunedi` diverso da quello toccato) o è **scaduta** (la
+   domenica della settimana d'arrivo è prima di oggi) non si mostra in silenzio: un avviso
+   con «Continua la bozza» e «Ricomincia» (cancella la bozza e riparte dalla settimana
+   toccata). Scaduta, solo «Ricomincia»: assegnarla scriverebbe workout nel passato
+   (`bozzaDaDire` nel foglio; prop `oggi` facoltativa, per i test). Tornando da «Ritocca» la
+   scheda riapre sul `daLunedi` della bozza, quindi l'avviso esce solo se è scaduta.
    La X e il velo chiudono e **tengono** la bozza; solo «Annulla» la cancella.
 7. **«Assegna settimana»** (`assegnaSettimana`): per ogni voce un `workouts` + un
    `athlete_workouts` `pending`, la notifica `send-reminders` `immediate` come dal builder.
@@ -76,9 +88,12 @@ delle 20 richieste Gemini del giorno.
 - `aggiungi` con `blocco` mette un esercizio in quel blocco; senza, un blocco (una fase, un
   gruppo). `dopo` = indice dopo cui inserire (-1 in testa, assente in fondo).
 - 🔴 **Gli indici sono sempre quelli della copia di partenza.** Giorno per giorno si applicano
-  prima valore ed esercizio, poi tipo, poi aggiungi, poi togli, e ogni pezzo si ritrova col suo
-  indice d'origine: «togli il blocco 0» e «cambia il blocco 2» nella stessa risposta cambiano il
-  blocco che ERA il 2.
+  prima **tipo**, poi valore ed esercizio, poi aggiungi, poi togli, e ogni pezzo si ritrova col
+  suo indice d'origine: «togli il blocco 0» e «cambia il blocco 2» nella stessa risposta
+  cambiano il blocco che ERA il 2. Il tipo va per primo (revisione finale): con l'ordine di
+  prima «l'EMOM diventa AMRAP da 20'» controllava la `duration` sull'EMOM e la scartava, e
+  «la fase 3 diventa ripetute 6×400» scartava `rounds` e il tratto. Il gruppo Gym che cambia
+  fase va in fondo (`spostaInFase`) ma si ritrova lo stesso per il suo `orig`.
 - Ogni cambiamento passa dalle stesse funzioni del builder: il picker (`campiPerEsercizio`),
   `cambiaTipoBlocco`, `cambiaEsercizioGym`, `spostaInFase`, `preparaBlocchiIA` /
   `preparaFasiIA` / `preparaGymIA`, `partiRipetuta` / `campiVecchiRipetuta`. Un esercizio nuovo
@@ -156,11 +171,20 @@ delle 20 richieste Gemini del giorno.
   nomi del JSON che riceve (trovato in revisione).
 - «Aggiungi» su Corsa o Gym con un elemento del tipo sbagliato cambiava il tipo in silenzio:
   ora si scarta col motivo. Un `null` nei campi facoltativi di una mossa non la invalida.
+- **Gli allenamenti liberi dell'atleta** (revisione finale): segnati da lui, o dal coach per
+  lui, hanno `sections: { category: 'Custom', isAutonomous: true }` e il contenuto nella nota
+  di `athlete_workouts`, con `coach_notes` vuoto. Copiati arrivavano all'atleta come
+  «Allenamento libero · <data nuova>» senza descrizione. Ora `copiaVoci` li lascia fuori
+  (`siCopia`), e `vociSettimana` li tiene col flag `siCopia: false`. ⚠️ Un Custom del coach
+  con il solo titolo (descrizione vuota) ha la stessa forma e non si copia neanche lui.
+- **Una frase che non diventa nessuna mossa** (0 fatte, 0 scartate) era una copia identica
+  muta: ora l'anteprima lo dice.
+- Il prompt dice esplicitamente di **copiare `seduta`** dal JSON quando c'è (e di ometterla
+  quando no): senza, in un giorno con due workout la mossa senza `seduta` si scarta.
 
 ## Lasciato aperto (minori, rimandati)
 
 - Le lezioni del Centro non contano fra i giorni d'arrivo già occupati.
-- Una bozza di un'altra settimana si mostra senza dirlo (comanda la sua settimana).
 - Mosse in «fatte» senza traccia (aggiungi e togli lo stesso blocco); un blocco di lavoro
   lasciato senza esercizi; due mosse sullo stesso campo si sommano; `descriviMossa` usa il nome
   scritto dall'IA, non quello del picker.

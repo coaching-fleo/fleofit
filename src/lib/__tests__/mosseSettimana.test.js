@@ -457,3 +457,49 @@ describe('i null del JSON valgono «assente»', () => {
     expect(bozza[1].sections.blocks[1].params.rounds).toBe('12')
   })
 })
+
+// ─── Revisione finale (06/12/2026) ─────────────────────────────────────────
+
+describe('«tipo» prima di «valore» ed «esercizio»: il valore si controlla sul tipo nuovo', () => {
+  it('Hyrox: «l\'EMOM diventa AMRAP da 20\'» → la durata va sull\'AMRAP, non si scarta', () => {
+    const mosse = [
+      { tipo: 'valore', giorno: 2, blocco: 2, campo: 'duration', valore: '20:00' },
+      { tipo: 'tipo', giorno: 2, blocco: 2, nuovo: 'AMRAP' },
+    ]
+    const { bozza, scartate, fatte } = applicaMosse(settimana(), mosse)
+    expect(scartate).toEqual([])
+    expect(fatte).toEqual(mosse)
+    const b = bozza[1].sections.blocks[2]
+    expect(b.type).toBe('AMRAP')
+    expect(b.params.duration).toBe('20:00')
+  })
+  it('Corsa: «la fase 3 diventa ripetute 6×400» → i round e il tratto vanno sulla ripetuta', () => {
+    const mosse = [
+      { tipo: 'valore', giorno: 0, blocco: 2, campo: 'rounds', valore: '6' },
+      { tipo: 'valore', giorno: 0, blocco: 2, esercizio: 0, campo: 'duration', valore: '400m' },
+      { tipo: 'tipo', giorno: 0, blocco: 2, nuovo: 'repeat' },
+    ]
+    const { bozza, scartate } = applicaMosse(settimana(), mosse)
+    expect(scartate).toEqual([])
+    const step = bozza[0].sections.steps[2]
+    expect(step.type).toBe('repeat')
+    expect(step.rounds).toBe('6')
+    expect(step.parti[0].duration).toBe('400m')
+    expect(step.runDuration).toBe('400m')
+  })
+  it('Gym: il gruppo cambia fase (va in fondo) e i valori sugli indici d\'origine vanno ai gruppi giusti', () => {
+    const { bozza, scartate } = applicaMosse(settimana(), [
+      { tipo: 'valore', giorno: 4, blocco: 0, campo: 'serie', valore: '5' },
+      { tipo: 'valore', giorno: 4, blocco: 1, esercizio: 0, campo: 'kg', valore: '90' },
+      { tipo: 'tipo', giorno: 4, blocco: 0, nuovo: 'defaticamento' },
+      { tipo: 'esercizio', giorno: 4, blocco: 0, esercizio: 0, nome: 'Plank' },
+    ])
+    expect(scartate).toEqual([])
+    const g = bozza[2].sections.gym
+    // Il gruppo 0 (era la Panca) è andato in fondo, in defaticamento, con le serie e l'esercizio nuovi.
+    expect(g.map(x => x.id)).toEqual([20, 10])
+    expect(g[1]).toMatchObject({ fase: 'defaticamento', serie: '5' })
+    expect(g[1].esercizi[0].name).toBe('Plank')
+    expect(g[0].esercizi[0].kg).toBe('90 kg')
+  })
+})

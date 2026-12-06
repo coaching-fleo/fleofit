@@ -32,6 +32,16 @@ const statoDi = (riga, oggi) => {
 }
 
 /**
+ * Si copia? No per un allenamento libero dell'atleta (segnato da lui, o dal
+ * coach per lui): `isAutonomous` senza descrizione del coach, perché il
+ * contenuto sta nella nota di `athlete_workouts`, che non si copia. Copiato,
+ * arrivava all'atleta un workout vuoto. Il Custom del coach (con la sua
+ * descrizione in `coach_notes`) si copia.
+ */
+export const siCopia = (voce) =>
+  !(voce?.sections?.isAutonomous === true && !String(voce.coachNotes ?? '').trim())
+
+/**
  * Le sedute della settimana che inizia a `lunedi`, ordinate per data, eventi
  * esclusi, con come sono andate. `oggi` serve solo a distinguere «saltato»
  * da «da fare».
@@ -49,6 +59,8 @@ export function vociSettimana(assegnazioni, lunedi, oggi = new Date()) {
       titolo: r.workouts.title,
       sections: r.workouts.sections,
       coachNotes: r.workouts.coach_notes || '',
+      // Gli allenamenti liberi dell'atleta restano in «Com'è andata» ma non si copiano.
+      siCopia: siCopia({ sections: r.workouts.sections, coachNotes: r.workouts.coach_notes }),
       esecuzione: {
         stato: statoDi(r, oggi),
         rpe: rpeDichiarato(r.notes),
@@ -87,11 +99,11 @@ const èTitoloAutomatico = (nome) => nome === ETICHETTA_AUTOMATICA
 
 /**
  * Le bozze della settimana dopo: stesse sedute spostate di 7 giorni, titolo
- * senza codice. Un titolo automatico diventa un nome vuoto: `assegnaSettimana`
+ * senza codice, senza gli allenamenti liberi dell'atleta (`siCopia`). Un titolo automatico diventa un nome vuoto: `assegnaSettimana`
  * lo rigenera con la data nuova (e il suffisso giusto per quel giorno).
  */
 export function copiaVoci(voci) {
-  return (voci || []).map(v => {
+  return (voci || []).filter(siCopia).map(v => {
     const nome = separaCodice(v.titolo).nome
     return {
       giorno: v.giorno,

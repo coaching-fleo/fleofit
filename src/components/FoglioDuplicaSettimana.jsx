@@ -9,7 +9,8 @@
 // Tre stati: PARTENZA (com'è andata la settimana + la frase), ATTESA (l'IA),
 // ANTEPRIMA (la bozza, le mosse fatte, le scartate). La bozza vive sul
 // dispositivo (`bozzaSettimana.js`) finché non si assegna: riaprendo il foglio
-// si riparte da lì.
+// si riparte da lì. Se è di un'altra settimana, o la sua settimana d'arrivo è
+// già finita, prima un avviso («Continua la bozza» / «Ricomincia»).
 //
 // ⚠️ Niente `thinking-orbs` né `border-beam` qui (CLAUDE.md §2: si importano
 // solo da CreateWorkout). L'attesa usa i `Puntini`, già condivisi.
@@ -23,7 +24,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { addDays, format, parseISO } from 'date-fns'
+import { addDays, format, parseISO, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { Mic, Sparkles, Square, TriangleAlert } from 'lucide-react'
 import { supabase } from '../supabaseClient'
@@ -47,8 +48,23 @@ const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sa
 const AVVISO_IA_ASSENTE = "L'IA non ha risposto: copia senza modifiche"
 const AVVISO_SOLO_LIBERI = 'Ci sono solo workout liberi: si copiano identici, l\'IA non serve'
 const avvisoTroncate = (n) => `L'IA ha proposto troppe modifiche: ${n} non sono state applicate`
+const AVVISO_NIENTE = "L'IA non ha trovato niente da cambiare: copia identica"
 
 const breve = (d) => format(d, 'EEE d MMM', { locale: it })
+
+/**
+ * La bozza salvata va detta prima di mostrarla? Sì se è di un'altra settimana
+ * (prima si mostrava in silenzio, e comandava la sua) o se la sua settimana
+ * d'arrivo è già finita (la domenica è prima di oggi): assegnarla scriverebbe
+ * workout nel passato. → `null`, o `{ bozza, scaduta }`.
+ */
+function bozzaDaDire(bozza, lunedi, oggi) {
+  if (!bozza?.daLunedi) return null
+  const domenicaArrivo = addDays(parseISO(bozza.daLunedi), 13)
+  const scaduta = startOfDay(domenicaArrivo) < startOfDay(oggi)
+  if (!scaduta && bozza.daLunedi === format(lunedi, FORMATO)) return null
+  return { bozza, scaduta }
+}
 
 /** «Fatto · RPE 7 · "ultime due a fatica"», «Saltato», «—». */
 function testoEsecuzione({ stato, rpe, gradimento, note } = {}) {
@@ -107,11 +123,17 @@ async function trascrivi(audioBase64, mimeType) {
   return data?.testo || ''
 }
 
-export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni = [], lunedi, onChiudi, onAssegnata, laterale = false }) {
+export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni = [], lunedi, onChiudi, onAssegnata, laterale = false, oggi }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [bozza, setBozza] = useState(() => leggiBozza(athleteId))
-  const [stato, setStato] = useState(() => (leggiBozza(athleteId) ? 'anteprima' : 'partenza'))
+  // Una bozza di un'altra settimana, o scaduta, non si apre da sola: prima l'avviso.
+  const [salvata] = useState(() => {
+    const b = leggiBozza(athleteId)
+    return { bozza: b, avviso: bozzaDaDire(b, lunedi, oggi || new Date()) }
+  })
+  const [avvisoBozza, setAvvisoBozza] = useState(salvata.avviso)
+  const [bozza, setBozza] = useState(salvata.avviso ? null : salvata.bozza)
+  const [stato, setStato] = useState(salvata.avviso ? 'bozzaAltra' : salvata.bozza ? 'anteprima' : 'partenza')
   const [frase, setFrase] = useState('')
   const [avvisoVoce, setAvvisoVoce] = useState(null)
   const [assegnando, setAssegnando] = useState(false)
@@ -166,6 +188,8 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
 
     const esito = applicaMosse(copia, risposta.mosse)
     const troncate = Number(risposta.troncate) > 0 ? Number(risposta.troncate) : 0
+    // Una frase che non diventa nessuna mossa non passa in silenzio.
+    const niente = esito.fatte.length === 0 && esito.scartate.length === 0 && !troncate
     mostra({
       ...base,
       voci: esito.bozza,
@@ -173,7 +197,7 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
       fatte: esito.fatte.map(mossa => ({ mossa, testo: descriviMossa(mossa, copia) })),
       scartate: esito.scartate.map(({ mossa, motivo }) => ({ mossa, motivo, testo: descriviMossa(mossa, copia) })),
       troncate,
-      avvisi: troncate ? [avvisoTroncate(troncate)] : [],
+      avvisi: troncate ? [avvisoTroncate(troncate)] : niente ? [AVVISO_NIENTE] : [],
     })
   }
 
@@ -183,6 +207,27 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
   const annullaBozza = () => {
     cancellaBozza(athleteId)
     chiudi()
+  }
+
+  const continuaBozza = () => {
+    setBozza(avvisoBozza.bozza)
+    setAvvisoBozza(null)
+    setStato('anteprima')
+  }
+
+  // Cancella la bozza vecchia e riparte dalla settimana toccata nel calendario.
+  const ricomincia = () => {
+    cancellaBozza(athleteId)
+    setAvvisoBozza(null)
+    setBozza(null)
+    setStato('partenza')
+  }
+
+  /** «Togli»: la voce esce dalla bozza (salvata). Le altre restano col loro indice nuovo. */
+  const togli = (indice) => {
+    const nuova = { ...bozza, voci: (bozza.voci || []).filter((_, k) => k !== indice) }
+    salvaBozza(athleteId, nuova)
+    setBozza(nuova)
   }
 
   const ritocca = (indice) => {
@@ -259,6 +304,10 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
                       <p className={`mt-0.5 pl-[86px] text-[12.5px] leading-snug ${v.esecuzione.stato === 'saltato' ? 'text-orange-400' : 'text-gray-400'}`}>
                         {testoEsecuzione(v.esecuzione)}
                       </p>
+                      {/* Allenamento libero dell'atleta: il contenuto è nella sua nota, copiato sarebbe vuoto. */}
+                      {v.siCopia === false && (
+                        <p className="mt-0.5 pl-[86px] text-[12px] text-muted">Non si copia</p>
+                      )}
                     </li>
                   )
                 })}
@@ -311,6 +360,10 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
         </div>
       )}
 
+      {stato === 'bozzaAltra' && avvisoBozza && (
+        <AvvisoBozza {...avvisoBozza} onContinua={continuaBozza} onRicomincia={ricomincia} />
+      )}
+
       {stato === 'attesa' && (
         <div className="flex flex-col items-center gap-4 py-10 text-center" role="status">
           <span className="w-12 h-12 rounded-full bg-ia/15 border border-ia/30 flex items-center justify-center text-ia">
@@ -325,14 +378,38 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
 
       {stato === 'anteprima' && bozza && (
         <Anteprima bozza={bozza} occupati={occupati} assegnando={assegnando}
-          onRitocca={ritocca} onAssegna={assegna} onAnnulla={annullaBozza} />
+          onRitocca={ritocca} onTogli={togli} onAssegna={assegna} onAnnulla={annullaBozza} />
       )}
 
     </CorniceFoglio>
   </>)
 }
 
-function Anteprima({ bozza, occupati, assegnando, onRitocca, onAssegna, onAnnulla }) {
+/** La bozza salvata è di un'altra settimana, o scaduta: si sceglie prima di vederla. */
+function AvvisoBozza({ bozza, scaduta, onContinua, onRicomincia }) {
+  const arrivo = addDays(parseISO(bozza.daLunedi), 7)
+  const settimana = `dal ${breve(arrivo)} al ${breve(addDays(arrivo, 6))}`
+  return (
+    <div className="flex flex-col gap-4">
+      <p role="status" className="flex items-start gap-2 rounded-2xl bg-orange-500/10 border border-orange-500/25 px-3.5 py-2.5 text-[13px] text-orange-300 leading-snug">
+        <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
+        <span>
+          {scaduta
+            ? `La bozza salvata era per la settimana ${settimana}, già passata: non si può più assegnare.`
+            : `C'è una bozza salvata per un'altra settimana: ${settimana}.`}
+        </span>
+      </p>
+      <div className="flex flex-col gap-2">
+        {!scaduta && (
+          <button type="button" onClick={onContinua} className={`${BOTTONE_BRAND} w-full`}>Continua la bozza</button>
+        )}
+        <button type="button" onClick={onRicomincia} className={`${scaduta ? BOTTONE_BRAND : BOTTONE_QUIETO} w-full`}>Ricomincia</button>
+      </div>
+    </div>
+  )
+}
+
+function Anteprima({ bozza, occupati, assegnando, onRitocca, onTogli, onAssegna, onAnnulla }) {
   const voci = bozza.voci || []
   const avvisi = bozza.avvisi || []
   const fatte = bozza.fatte || []
@@ -367,9 +444,13 @@ function Anteprima({ bozza, occupati, assegnando, onRitocca, onAssegna, onAnnull
                       <span className="block text-[14px] font-bold text-white truncate">{v.nome || 'Titolo automatico'}</span>
                       <span className={`block text-[11px] font-bold ${c.txt}`}>{c.etichetta}</span>
                     </span>
-                    <button type="button" onClick={() => onRitocca(i)} aria-label={`Ritocca ${v.nome || 'il workout'}`}
-                      className="shrink-0 px-3 py-1.5 rounded-xl bg-white/[.07] border border-white/[.12] text-[12.5px] font-bold text-white hover:border-white/25">
+                    <button type="button" onClick={() => onRitocca(i)} disabled={assegnando} aria-label={`Ritocca ${v.nome || 'il workout'}`}
+                      className="shrink-0 px-3 py-1.5 rounded-xl bg-white/[.07] border border-white/[.12] text-[12.5px] font-bold text-white hover:border-white/25 disabled:opacity-50">
                       Ritocca
+                    </button>
+                    <button type="button" onClick={() => onTogli(i)} disabled={assegnando} aria-label={`Togli ${v.nome || 'il workout'}`}
+                      className="shrink-0 px-3 py-1.5 rounded-xl border border-white/[.12] text-[12.5px] font-bold text-gray-400 hover:text-red-400 hover:border-red-500/40 disabled:opacity-50">
+                      Togli
                     </button>
                   </div>
                   {gia > 0 && (

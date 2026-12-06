@@ -33,6 +33,13 @@ describe('promptMosse', () => {
     expect(p).toMatch(/tratto/i)
     expect(p).toMatch(/scartat/i)
   })
+  it('dice di copiare "seduta" dal JSON quando c\'è, e di ometterla quando non c\'è', () => {
+    // La riga di "seduta" in «COME CI SI RIFERISCE»: copiarla quando c'è, ometterla quando no.
+    const riga = p.match(/- "seduta":[\s\S]*?(?=\n- ")/)?.[0] || ''
+    expect(riga).toMatch(/copia[^.]*identic/i)
+    expect(riga).toMatch(/JSON/)
+    expect(riga).toMatch(/non scriverla|ometti/i)
+  })
   it('elenca i nomi di esercizio ammessi', () => {
     expect(p).toContain('Wall Balls')
     expect(p).toContain('Panca piana con bilanciere')
