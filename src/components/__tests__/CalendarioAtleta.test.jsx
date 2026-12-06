@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { format, startOfMonth, addDays, addMonths } from 'date-fns'
+import { format, startOfMonth, startOfWeek, addDays, addMonths } from 'date-fns'
 import { it as itLocale } from 'date-fns/locale'
 import CalendarioAtleta from '../CalendarioAtleta'
 
@@ -185,5 +185,25 @@ describe('CalendarioAtleta · sposta', () => {
     await apri()
     rerender(<CalendarioAtleta assegnazioni={assegnazioni} onApri={vi.fn()} onAssegna={vi.fn()} giornoDaMostrare={chiave(addMonths(inizio, 1))} />)
     expect(await screen.findByText('Mese dopo')).toBeInTheDocument()
+  })
+})
+
+// «Duplica settimana con IA» (06/12/2026): il bottone c'è solo per chi passa
+// `onDuplica` (lo staff), e porta il LUNEDÌ della settimana del giorno scelto.
+describe('CalendarioAtleta · duplica settimana', () => {
+  it('senza onDuplica il bottone non c\'è', async () => {
+    await monta()
+    expect(screen.queryByRole('button', { name: /Duplica settimana con IA/ })).toBeNull()
+  })
+
+  it('con onDuplica passa il lunedì della settimana del giorno scelto', async () => {
+    const onDuplica = vi.fn()
+    await monta({ onDuplica })
+    const giorno = addDays(inizio, 1)
+    await userEvent.click(cella(giorno))
+    await userEvent.click(screen.getByRole('button', { name: /Duplica settimana con IA/ }))
+    const lunedi = onDuplica.mock.calls[0][0]
+    expect(lunedi.getDay()).toBe(1)
+    expect(chiave(lunedi)).toBe(chiave(startOfWeek(giorno, { weekStartsOn: 1 })))
   })
 })

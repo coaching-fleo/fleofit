@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from 'react'
-import { format, isSameDay, isSameMonth, isToday, startOfMonth, endOfMonth } from 'date-fns'
+import { addDays, format, isSameDay, isSameMonth, isToday, startOfMonth, endOfMonth, startOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { categoriaDi } from '../lib/categorie'
 import { metaWorkout, dataValida } from '../lib/rigaArchivio'
@@ -16,7 +16,7 @@ import {
 import { vociLibere, candidatiAbbina } from '../lib/attivitaGarmin'
 import { FUNZIONE_CORSA, haDettagliCorsa } from '../lib/corsaGarmin'
 import { useFunzione } from '../useFunzione'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Sparkles } from 'lucide-react'
 import { RigaApribile } from './SchedaAtletaUI'
 
 // Pigro: il foglio serve solo a chi tocca una voce Garmin, e porta con sé
@@ -58,7 +58,10 @@ const FoglioCorsaGarmin = lazy(() => import('./FoglioCorsaGarmin'))
 // `puoSpostare(w)` dice riga per riga se il bottone c'è (no sui liberi).
 // `giornoDaMostrare` ('yyyy-MM-dd'): quando cambia, il calendario va a quel giorno
 // — dopo uno spostamento si vede dove è finito, come nella pagina Calendario.
-export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAssegna, leggiLibere, leggiDettagli, onAbbina, onSposta, puoSpostare, giornoDaMostrare }) {
+// `onDuplica(lunedi)` (06/12/2026, «Duplica settimana con IA»): solo per lo
+// staff; il bottone c'è solo se la prop c'è, e porta il lunedì della settimana
+// del giorno scelto.
+export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAssegna, leggiLibere, leggiDettagli, onAbbina, onSposta, puoSpostare, giornoDaMostrare, onDuplica }) {
   const [aperto, setAperto] = useState(false)
   const [mese, setMese] = useState(() => new Date())
   const [giornoScelto, setGiornoScelto] = useState(() => new Date())
@@ -147,6 +150,22 @@ export default function CalendarioAtleta({ nome, assegnazioni = [], onApri, onAs
         </CardMese>
 
         <IntestazioneGiorno data={etichettaGiorno(giornoScelto)} riepilogo={riepilogoGiorno(delGiorno)} />
+        {onDuplica && (() => {
+          const lunedi = startOfWeek(giornoScelto, { weekStartsOn: 1 })
+          const domenica = addDays(lunedi, 6)
+          const settimana = isSameMonth(lunedi, domenica)
+            ? `${format(lunedi, 'd')}–${format(domenica, 'd MMM', { locale: it })}`
+            : `${format(lunedi, 'd MMM', { locale: it })} – ${format(domenica, 'd MMM', { locale: it })}`
+          return (
+            <button type="button" onClick={() => onDuplica(lunedi)}
+              className="-mt-1 mb-2.5 w-full rounded-[18px] px-4 py-3 border border-ia/30 bg-ia/[.07]
+                         flex items-center gap-2.5 text-[13.5px] font-bold text-white hover:border-ia/60 transition">
+              <Sparkles size={16} className="text-ia shrink-0" aria-hidden="true" />
+              Duplica settimana con IA
+              <span className="ml-auto text-[12px] font-semibold text-muted">{settimana}</span>
+            </button>
+          )
+        })()}
         <div className="flex flex-col gap-2.5">
           {delGiorno.length === 0 && vociGarmin.length === 0 && <VuotoGiorno atleta={false} />}
           {delGiorno.map(w => {

@@ -1,0 +1,411 @@
+// FoglioDuplicaSettimana.jsx — «Duplica settimana con IA» (06/12/2026).
+//
+// Il coach copia la settimana di un atleta sulla successiva e dice a parole
+// cosa cambiare. L'IA (`ai-workout`, modo «mosse») NON riscrive i workout:
+// restituisce mosse piccole che `applicaMosse` applica sulla copia, scartando
+// con un motivo quelle impossibili. Design:
+// docs/superpowers/specs/2026-12-06-duplica-settimana-ia-design.md
+//
+// Tre stati: PARTENZA (com'è andata la settimana + la frase), ATTESA (l'IA),
+// ANTEPRIMA (la bozza, le mosse fatte, le scartate). La bozza vive sul
+// dispositivo (`bozzaSettimana.js`) finché non si assegna: riaprendo il foglio
+// si riparte da lì.
+//
+// ⚠️ Niente `thinking-orbs` né `border-beam` qui (CLAUDE.md §2: si importano
+// solo da CreateWorkout). L'attesa usa i `Puntini`, già condivisi.
+// ⚠️ Cornice: `CorniceFoglio`, lo stile del foglio dei feedback (regola del
+// committente). La X «Chiudi» e il velo chiudono e TENGONO la bozza; solo
+// «Annulla» la cancella. Il tasto indietro di Android tocca il velo per primo
+// (src/lib/indietroAndroid.js), quindi non cancella niente.
+// 🔴 Una risposta senza `modo: 'mosse'` è la funzione VECCHIA ancora
+// pubblicata: vale come un errore, copia identica e avviso.
+
+import { useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { addDays, format, parseISO } from 'date-fns'
+import { it } from 'date-fns/locale'
+import { Mic, Sparkles, Square, TriangleAlert } from 'lucide-react'
+import { supabase } from '../supabaseClient'
+import CorniceFoglio from './CorniceFoglio'
+import { CustomAlert } from './CustomModals'
+import { Puntini } from './Puntini'
+import { useDettatura } from '../useDettatura'
+import { vibraSuccesso } from '../lib/aptica'
+import { categoriaDi, corsia } from '../lib/categorie'
+import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../lib/stiliCard'
+import { vociSettimana, copiaVoci, giaOccupati } from '../lib/duplicaSettimana'
+import { applicaMosse, descriviMossa } from '../lib/mosseSettimana'
+import { leggiBozza, salvaBozza, cancellaBozza, assegnaSettimana } from '../lib/bozzaSettimana'
+import { blocchiPerIA, fasiPerIA } from '../lib/blocchiIA'
+import { gymPerIA } from '../lib/gym'
+import { separaCodice } from '../lib/codiceWorkout'
+import { getNormalizedBlocks } from '../lib/timerSequence'
+
+const FORMATO = 'yyyy-MM-dd'
+const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
+const AVVISO_IA_ASSENTE = "L'IA non ha risposto: copia senza modifiche"
+const AVVISO_SOLO_LIBERI = 'Ci sono solo workout liberi: si copiano identici, l\'IA non serve'
+const avvisoTroncate = (n) => `L'IA ha proposto troppe modifiche: ${n} non sono state applicate`
+
+const breve = (d) => format(d, 'EEE d MMM', { locale: it })
+
+/** «Fatto · RPE 7 · "ultime due a fatica"», «Saltato», «—». */
+function testoEsecuzione({ stato, rpe, gradimento, note } = {}) {
+  if (stato === 'saltato') return 'Saltato'
+  if (stato !== 'fatto') return '—'
+  const nota = (note || '').trim().replace(/\s+/g, ' ')
+  return [
+    'Fatto',
+    rpe != null ? `RPE ${rpe}` : null,
+    gradimento === 'si' ? 'Piaciuto' : gradimento === 'no' ? 'Non piaciuto' : null,
+    nota ? `"${nota.length > 80 ? `${nota.slice(0, 79)}…` : nota}"` : null,
+  ].filter(Boolean).join(' · ')
+}
+
+/** Il contenuto di un workout come lo legge l'IA: le parti senza id. Custom → null. */
+function contenutoPerIA(sections) {
+  const s = sections || {}
+  const cat = categoriaDi(s)
+  // Hyrox: lo stesso ripiego sul formato vecchio di `applicaMosse` (gli indici devono coincidere).
+  if (cat === 'Hyrox') return { cat, contenuto: blocchiPerIA(Array.isArray(s.blocks) ? s.blocks : getNormalizedBlocks({ sections: s })) }
+  if (cat === 'Running') return { cat, contenuto: fasiPerIA(s.steps || []) }
+  if (cat === 'Gym') return { cat, contenuto: gymPerIA(s.gym || []) }
+  return null
+}
+
+/**
+ * La settimana per `ai-workout`. `seduta` solo nei giorni con più workout,
+ * numerata come `voceDi` di mosseSettimana.js: l'ordine delle voci di quel
+ * giorno nella bozza, workout liberi compresi (che però non si mandano).
+ */
+function settimanaPerIA(bozza) {
+  const perGiorno = {}
+  for (const v of bozza) perGiorno[v.giorno] = (perGiorno[v.giorno] || 0) + 1
+  const visti = {}
+  const fuori = []
+  for (const v of bozza) {
+    const seduta = visti[v.giorno] || 0
+    visti[v.giorno] = seduta + 1
+    const c = contenutoPerIA(v.sections)
+    if (!c) continue
+    fuori.push({
+      giorno: v.giorno,
+      ...(perGiorno[v.giorno] > 1 ? { seduta } : {}),
+      categoria: c.cat,
+      contenuto: c.contenuto,
+    })
+  }
+  return fuori
+}
+
+/** Trascrizione della dettatura: la stessa della ricerca del coach (RicercaCoach.jsx). */
+async function trascrivi(audioBase64, mimeType) {
+  const { data, error } = await supabase.functions.invoke('ricerca-coach', { body: { audioBase64, mimeType } })
+  if (error) throw new Error('Non sono riuscito a trascrivere: scrivi la modifica.')
+  if (data?.error) throw new Error(data.error)
+  return data?.testo || ''
+}
+
+export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni = [], lunedi, onChiudi, onAssegnata, laterale = false }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [bozza, setBozza] = useState(() => leggiBozza(athleteId))
+  const [stato, setStato] = useState(() => (leggiBozza(athleteId) ? 'anteprima' : 'partenza'))
+  const [frase, setFrase] = useState('')
+  const [avvisoVoce, setAvvisoVoce] = useState(null)
+  const [assegnando, setAssegnando] = useState(false)
+  const [alert, setAlert] = useState(null)
+  const giro = useRef(0)
+
+  // Con una bozza salvata comanda la sua settimana, non quella del calendario.
+  const chiaveInizio = bozza?.daLunedi || format(lunedi, FORMATO)
+  const inizio = useMemo(() => parseISO(chiaveInizio), [chiaveInizio])
+  const righe = useMemo(
+    // Il segnaposto del Centro non è un allenamento del coach: non si copia.
+    () => (assegnazioni || []).filter(r => !r?.workouts?.sections?.segnapostoCentro),
+    [assegnazioni])
+  const voci = useMemo(() => vociSettimana(righe, inizio), [righe, inizio])
+  const occupati = useMemo(() => giaOccupati(righe, addDays(inizio, 7)), [righe, inizio])
+
+  const dettatura = useDettatura({
+    trascrivi,
+    onTesto: (t) => setFrase(f => (f.trim() ? `${f.trim()} ${t}` : t)),
+    onErrore: setAvvisoVoce,
+  })
+
+  const mostra = (nuova) => {
+    salvaBozza(athleteId, nuova)
+    setBozza(nuova)
+    setStato('anteprima')
+  }
+
+  const prepara = async () => {
+    const copia = copiaVoci(voci)
+    const base = { daLunedi: format(inizio, FORMATO), fatte: [], scartate: [], troncate: 0, avvisi: [] }
+    const testo = frase.trim()
+    if (!testo) return mostra({ ...base, voci: copia })
+    const settimana = settimanaPerIA(copia)
+    if (settimana.length === 0) return mostra({ ...base, voci: copia, avvisi: [AVVISO_SOLO_LIBERI] })
+
+    const mio = ++giro.current
+    setStato('attesa')
+    let risposta = null
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-workout', { body: { modo: 'mosse', prompt: testo, settimana } })
+      if (!error && data?.modo === 'mosse' && Array.isArray(data.mosse)) risposta = data
+      else console.warn('Duplica settimana: risposta IA non usabile', error || data)
+    } catch (e) {
+      console.warn('Duplica settimana: IA irraggiungibile', e)
+    }
+    // Annullato, o foglio chiuso mentre l'IA pensava: la risposta non conta.
+    if (mio !== giro.current) return
+    if (!risposta) return mostra({ ...base, voci: copia, avvisi: [AVVISO_IA_ASSENTE] })
+
+    const esito = applicaMosse(copia, risposta.mosse)
+    const troncate = Number(risposta.troncate) > 0 ? Number(risposta.troncate) : 0
+    mostra({
+      ...base,
+      voci: esito.bozza,
+      // Le descrizioni si fanno sulla copia PRIMA delle mosse: gli indici parlano di quella.
+      fatte: esito.fatte.map(mossa => ({ mossa, testo: descriviMossa(mossa, copia) })),
+      scartate: esito.scartate.map(({ mossa, motivo }) => ({ mossa, motivo, testo: descriviMossa(mossa, copia) })),
+      troncate,
+      avvisi: troncate ? [avvisoTroncate(troncate)] : [],
+    })
+  }
+
+  const annullaAttesa = () => { giro.current++; setStato('partenza') }
+  const chiudi = () => { giro.current++; onChiudi?.() }
+
+  const annullaBozza = () => {
+    cancellaBozza(athleteId)
+    chiudi()
+  }
+
+  const ritocca = (indice) => {
+    salvaBozza(athleteId, bozza)
+    // Al ritorno dal builder (navigate(-1)) la scheda riapre il foglio: lo
+    // dice questa voce della cronologia, non una memoria in più.
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...(location.state || {}), duplicaSettimana: athleteId } })
+    navigate(`/create?bozza_settimana=${encodeURIComponent(athleteId)}&voce=${indice}`)
+  }
+
+  const assegna = async () => {
+    if (assegnando || !bozza?.voci?.length) return
+    setAssegnando(true)
+    let esito
+    try {
+      esito = await assegnaSettimana(supabase, athleteId, bozza.voci)
+    } catch (e) {
+      esito = { creati: 0, errori: [e?.message || 'errore'], rimaste: bozza.voci }
+    }
+    setAssegnando(false)
+    const prima = bozza.voci[0]?.data || null
+    if (esito.errori.length === 0) {
+      vibraSuccesso()
+      onAssegnata?.({ creati: esito.creati, data: prima })
+      chiudi()
+      return
+    }
+    if (esito.creati > 0) onAssegnata?.({ creati: esito.creati, data: prima })
+    // Nella bozza restano solo le voci non riuscite: un nuovo tentativo non duplica le altre.
+    const restante = leggiBozza(athleteId) || { ...bozza, voci: esito.rimaste || [] }
+    setBozza(restante)
+    setAlert({
+      title: esito.creati > 0 ? 'Settimana assegnata a metà' : 'Settimana non assegnata',
+      message: `${esito.creati > 0 ? `${esito.creati} assegnati. ` : ''}Non riusciti:\n${esito.errori.join('\n')}\nRestano in bozza: puoi riprovare.`,
+      type: 'error',
+    })
+  }
+
+  const sottotitolo = `dal ${breve(inizio)} al ${breve(addDays(inizio, 6))} → settimana dopo`
+  const microfonoMuto = dettatura.inAscolto && !dettatura.haSentito && dettatura.secondi >= 4
+
+  return (<>
+    {/* L'alert fuori dal foglio: dentro, il `transform` dell'entrata farebbe da riferimento al suo `fixed`. */}
+    {alert && createPortal(<CustomAlert info={alert} onClose={() => setAlert(null)} />, document.body)}
+    <CorniceFoglio titolo="Duplica settimana" sottotitolo={sottotitolo} laterale={laterale} onChiudi={chiudi}>
+      {stato === 'partenza' && (
+        <div className="flex flex-col gap-4">
+          {voci.length === 0 ? (
+            <div className="rounded-[18px] border border-dashed border-white/[.12] px-6 py-7 text-center">
+              <p className="text-gray-300 font-bold text-sm">Niente da copiare in questa settimana</p>
+              <p className="mt-1 text-[13px] text-muted">Le gare non si copiano.</p>
+            </div>
+          ) : (<>
+            <section aria-label={nome ? `Com'è andata la settimana di ${nome}` : "Com'è andata la settimana"}>
+              <p className={`${LABEL} mb-2`}>Com'è andata</p>
+              <ul className="flex flex-col gap-2">
+                {voci.map((v, i) => {
+                  const c = corsia(categoriaDi(v.sections))
+                  return (
+                    <li key={`${v.data}-${i}`} className={`${RIGA} px-3.5 py-2.5`}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[12px] font-bold text-muted w-[78px] shrink-0 capitalize">{breve(parseISO(v.data))}</span>
+                        <span className="text-[14px] font-bold text-white truncate">{separaCodice(v.titolo || '').nome || 'Senza titolo'}</span>
+                        <span className={`ml-auto shrink-0 text-[11px] font-bold ${c.txt}`}>{c.etichetta}</span>
+                      </div>
+                      <p className={`mt-0.5 pl-[86px] text-[12.5px] leading-snug ${v.esecuzione.stato === 'saltato' ? 'text-orange-400' : 'text-gray-400'}`}>
+                        {testoEsecuzione(v.esecuzione)}
+                      </p>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="duplica-frase" className={LABEL}>Cosa cambiare</label>
+              {dettatura.inAscolto ? (
+                <div className="flex flex-col gap-2 rounded-2xl bg-[#111] border border-ia/40 p-3">
+                  <p className="text-[13px] text-gray-300" role="status">
+                    {dettatura.provvisorio || (dettatura.livello > 0.22 ? 'Ti sento…' : 'Parla pure…')}
+                  </p>
+                  {microfonoMuto && (
+                    <p className="text-[12.5px] text-orange-400">Non arriva nessun suono: parla più vicino al microfono.</p>
+                  )}
+                  <button type="button" onClick={dettatura.ferma}
+                    className="min-h-11 rounded-xl bg-ia text-white text-[14px] font-black flex items-center justify-center gap-2">
+                    <Square size={14} fill="currentColor" aria-hidden="true" /> Ho finito
+                  </button>
+                </div>
+              ) : dettatura.trascrivendo ? (
+                <div className="min-h-12 flex items-center gap-3 text-[13.5px] text-muted" role="status">
+                  <Puntini colore="bg-ia" /> Ascolto la registrazione…
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <textarea id="duplica-frase" aria-label="Cosa cambiare" value={frase} onChange={e => setFrase(e.target.value)} rows={3}
+                    placeholder="Es. +10% di intensità, mercoledì la slitta diventa burpees"
+                    className="flex-1 min-w-0 px-3.5 py-3 rounded-2xl bg-[#111] border border-[#333] text-[15px] text-white
+                               placeholder-gray-600 resize-none focus:outline-none focus:border-ia/60" />
+                  <button type="button" onClick={() => { setAvvisoVoce(null); dettatura.avvia() }} aria-label="Detta la modifica"
+                    className="w-11 h-11 rounded-full bg-ia text-white flex items-center justify-center shrink-0
+                               shadow-[0_10px_20px_-8px_rgba(168,85,247,.6)]">
+                    <Mic size={19} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+              {avvisoVoce && <p className="text-[12.5px] text-orange-400 leading-snug" role="alert">{avvisoVoce}</p>}
+              <p className="text-[12.5px] text-muted leading-snug">
+                Vuoto = copia identica. L'IA cambia solo quello che chiedi; quello che non si può fare te lo dico.
+              </p>
+            </div>
+
+            <button type="button" onClick={prepara} disabled={dettatura.inAscolto || dettatura.trascrivendo}
+              className={`${BOTTONE_BRAND} w-full disabled:opacity-50`}>
+              Prepara la bozza
+            </button>
+          </>)}
+        </div>
+      )}
+
+      {stato === 'attesa' && (
+        <div className="flex flex-col items-center gap-4 py-10 text-center" role="status">
+          <span className="w-12 h-12 rounded-full bg-ia/15 border border-ia/30 flex items-center justify-center text-ia">
+            <Sparkles size={22} aria-hidden="true" />
+          </span>
+          <div className="flex items-center gap-3 text-[14px] font-bold text-gray-200">
+            <Puntini colore="bg-ia" /> Sto preparando la settimana…
+          </div>
+          <button type="button" onClick={annullaAttesa} className={`${BOTTONE_QUIETO} w-full max-w-[240px]`}>Annulla</button>
+        </div>
+      )}
+
+      {stato === 'anteprima' && bozza && (
+        <Anteprima bozza={bozza} occupati={occupati} assegnando={assegnando}
+          onRitocca={ritocca} onAssegna={assegna} onAnnulla={annullaBozza} />
+      )}
+
+    </CorniceFoglio>
+  </>)
+}
+
+function Anteprima({ bozza, occupati, assegnando, onRitocca, onAssegna, onAnnulla }) {
+  const voci = bozza.voci || []
+  const avvisi = bozza.avvisi || []
+  const fatte = bozza.fatte || []
+  const scartate = bozza.scartate || []
+  // L'avviso del giorno già occupato va sulla prima voce di quel giorno, una volta.
+  const giorniVisti = new Set()
+
+  return (
+    <div className="flex flex-col gap-4">
+      {avvisi.map(a => (
+        <p key={a} className="flex items-start gap-2 rounded-2xl bg-orange-500/10 border border-orange-500/25 px-3.5 py-2.5 text-[13px] text-orange-300 leading-snug">
+          <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span>{a}</span>
+        </p>
+      ))}
+
+      <section aria-label="La settimana nuova">
+        <p className={`${LABEL} mb-2`}>In bozza</p>
+        {voci.length === 0 ? (
+          <p className="text-[13px] text-muted">Niente da assegnare.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {voci.map((v, i) => {
+              const c = corsia(categoriaDi(v.sections))
+              const primoDelGiorno = !giorniVisti.has(v.giorno)
+              giorniVisti.add(v.giorno)
+              const gia = primoDelGiorno ? occupati[v.giorno] : 0
+              return (
+                <li key={`${v.data}-${i}`} className={`${RIGA} px-3.5 py-2.5`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[12px] font-bold text-muted w-[78px] shrink-0 capitalize">{breve(parseISO(v.data))}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-bold text-white truncate">{v.nome || 'Titolo automatico'}</span>
+                      <span className={`block text-[11px] font-bold ${c.txt}`}>{c.etichetta}</span>
+                    </span>
+                    <button type="button" onClick={() => onRitocca(i)} aria-label={`Ritocca ${v.nome || 'il workout'}`}
+                      className="shrink-0 px-3 py-1.5 rounded-xl bg-white/[.07] border border-white/[.12] text-[12.5px] font-bold text-white hover:border-white/25">
+                      Ritocca
+                    </button>
+                  </div>
+                  {gia > 0 && (
+                    <p className="mt-1 pl-[86px] text-[12px] text-orange-400">{`${GIORNI[v.giorno]} ha già ${gia} workout`}</p>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+
+      {fatte.length > 0 && (
+        <section aria-label="Modifiche fatte">
+          <p className={`${LABEL} mb-2`}>Modifiche fatte</p>
+          <ul className="flex flex-col gap-1.5">
+            {fatte.map((f, i) => (
+              <li key={i} className="text-[13px] text-gray-200 leading-snug flex gap-2">
+                <span className="text-green-400" aria-hidden="true">✓</span><span>{f.testo}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {scartate.length > 0 && (
+        <section aria-label="Modifiche non fatte" className="rounded-2xl bg-red-500/[.06] border border-red-500/25 px-3.5 py-3">
+          {/* Non `LABEL`: il suo `text-muted` e un altro colore sono la stessa proprietà (CLAUDE.md §9). */}
+          <p className="text-[11px] font-bold uppercase tracking-[.1em] text-red-300 mb-2">Modifiche non fatte</p>
+          <ul className="flex flex-col gap-1.5">
+            {scartate.map((s, i) => (
+              <li key={i} className="text-[13px] text-gray-200 leading-snug">
+                {s.testo}<span className="text-gray-400"> — {s.motivo}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="flex flex-col gap-2 pt-1">
+        <button type="button" onClick={onAssegna} disabled={assegnando || voci.length === 0}
+          className={`${BOTTONE_BRAND} w-full disabled:opacity-50`}>
+          {assegnando ? 'Assegno…' : 'Assegna settimana'}
+        </button>
+        <button type="button" onClick={onAnnulla} disabled={assegnando} className={`${BOTTONE_QUIETO} w-full`}>Annulla</button>
+      </div>
+    </div>
+  )
+}

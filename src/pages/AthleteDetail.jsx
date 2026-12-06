@@ -3,7 +3,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, laz
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { leggiTutta } from '../lib/backup'
 import { createPortal } from 'react-dom'
-import { useParams, useNavigate, Navigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
 import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
@@ -18,6 +18,7 @@ import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangl
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
+import { leggiBozza } from '../lib/bozzaSettimana'
 import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
@@ -97,6 +98,8 @@ const calculateAge = (dob) => {
 const DalleNoteUI = lazy(() => import('../components/DalleNoteUI'))
 // «Team e gruppi» (16/11/2026): pigro, porta teamDb e gruppiAtletiDb solo quando si apre.
 const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
+// «Duplica settimana con IA» (06/12/2026): pigro, porta con sé le mosse e il builder dell'IA.
+const FoglioDuplicaSettimana = lazy(() => import('../components/FoglioDuplicaSettimana'))
 const CardRecupero = lazy(() => import('../components/CardRecupero')) // Garmin · Recupero
 // «Scarpe da corsa»: la card del profilo, pigra come le altre card che non tutti vedono.
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
@@ -157,6 +160,15 @@ export default function AthleteDetail() {
   // dell'atleta; le altre della seduta arrivano dopo (e con loro «Tutti»).
   const [spostando, setSpostando] = useState(null)
   const [giornoDaMostrare, setGiornoDaMostrare] = useState(null)
+  // «Duplica settimana con IA»: `{ lunedi }` col foglio aperto. Si riapre da
+  // solo tornando da «Ritocca» (il foglio segna `duplicaSettimana` nella voce
+  // di cronologia di questa pagina), se la bozza c'è ancora.
+  const location = useLocation()
+  const [duplica, setDuplica] = useState(() => {
+    if (location.state?.duplicaSettimana !== id) return null
+    const b = leggiBozza(id)
+    return b?.daLunedi ? { lunedi: parseISO(b.daLunedi) } : null
+  })
   // Il giorno da cui parte la finestra Assegna: quello scelto nel calendario,
   // altrimenti oggi (null).
   const [dataAssegnazione, setDataAssegnazione] = useState(null)
@@ -354,7 +366,8 @@ export default function AthleteDetail() {
       // Lo staff che guarda le vede (come segnaposto), come prima.
       (profiloAtleta
         ? supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections)`).eq('athlete_id', id).is('lezione_id', null)
-        : supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections)`).eq('athlete_id', id)
+        // `coach_notes`: «Duplica settimana» copia anche la descrizione di un workout libero.
+        : supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections, coach_notes)`).eq('athlete_id', id)
       ).order('completed_date', { ascending: false }),
       supabase.from('personal_records').select('*').eq('athlete_id', id).order('date', { ascending: false })
     ])
@@ -1131,6 +1144,7 @@ export default function AthleteDetail() {
         : undefined}
       puoSpostare={(w) => spostabile(w.sections)}
       giornoDaMostrare={giornoDaMostrare}
+      onDuplica={eStaff(role) ? (lunedi) => setDuplica({ lunedi }) : undefined}
       leggiLibere={leggiLibere}
       leggiDettagli={leggiDettagli}
       onAbbina={abbinaAttivita}
@@ -1447,6 +1461,22 @@ export default function AthleteDetail() {
             onGruppiCambiati={caricaGruppi}
             onTeamCambiati={() => setGiroTeam(n => n + 1)}
             onChiudi={() => setFoglioTeamGruppi(false)} />
+        </Suspense>
+      )}
+
+      {duplica && eStaff(role) && !isOwnProfile && (
+        <Suspense fallback={null}>
+          <FoglioDuplicaSettimana
+            athleteId={id}
+            nome={athlete?.name}
+            assegnazioni={workouts}
+            lunedi={duplica.lunedi}
+            laterale={desktop}
+            onChiudi={() => setDuplica(null)}
+            onAssegnata={({ data } = {}) => {
+              fetchAthleteData(true)
+              if (data) setGiornoDaMostrare(data)
+            }} />
         </Suspense>
       )}
 
