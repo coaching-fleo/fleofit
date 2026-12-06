@@ -1,0 +1,95 @@
+import { addDays, format, parseISO, startOfDay } from 'date-fns'
+import { rpeDichiarato, testoNota } from './rpe'
+import { gradimentoDi } from './gradimento'
+import { separaCodice } from './codiceWorkout'
+
+// «Duplica settimana con IA»: leggere la settimana di un atleta e copiarla
+// sulla successiva. Solo logica pura, nessun accesso a Supabase.
+
+const FORMATO = 'yyyy-MM-dd'
+const èEvento = (sections) => sections?.category === 'Event' || sections?.isEvent === true
+
+/** Indice 0..6 (lunedì = 0) del giorno `data` nella settimana che inizia a `lunedi`, o -1 se fuori. */
+const giornoNellaSettimana = (data, lunedi) => {
+  const inizio = startOfDay(lunedi)
+  const d = startOfDay(parseISO(data))
+  const diff = Math.round((d - inizio) / 86400000)
+  return diff >= 0 && diff <= 6 ? diff : -1
+}
+
+/**
+ * Lo stato di una riga: 'fatto' se completata; 'saltato' se non fatta e il
+ * giorno è già passato; altrimenti 'da fare'.
+ * ⚠️ Nel database non esiste uno stato «saltato»: c'è solo `completed` o
+ * `pending`. Una seduta assegnata e lasciata `pending` oltre il suo giorno è
+ * saltata (stessa logica di `statistiche.js`, «assegnato e saltato»).
+ */
+const statoDi = (riga, oggi) => {
+  if (riga.status === 'completed') return 'fatto'
+  const passato = startOfDay(parseISO(riga.completed_date)) < startOfDay(oggi)
+  return passato ? 'saltato' : 'da fare'
+}
+
+/**
+ * Le sedute della settimana che inizia a `lunedi`, ordinate per data, eventi
+ * esclusi, con come sono andate. `oggi` serve solo a distinguere «saltato»
+ * da «da fare».
+ */
+export function vociSettimana(assegnazioni, lunedi, oggi = new Date()) {
+  return (assegnazioni || [])
+    .filter(r => r?.workouts && r.completed_date && !èEvento(r.workouts.sections))
+    .map(r => ({ r, giorno: giornoNellaSettimana(r.completed_date, lunedi) }))
+    .filter(({ giorno }) => giorno >= 0)
+    .sort((a, b) => a.r.completed_date.localeCompare(b.r.completed_date))
+    .map(({ r, giorno }) => ({
+      giorno,
+      data: r.completed_date,
+      workoutId: r.workouts.id,
+      titolo: r.workouts.title,
+      sections: r.workouts.sections,
+      coachNotes: r.workouts.coach_notes || '',
+      esecuzione: {
+        stato: statoDi(r, oggi),
+        rpe: rpeDichiarato(r.notes),
+        gradimento: gradimentoDi(r.notes),
+        note: testoNota(r.notes),
+      },
+    }))
+}
+
+/**
+ * Clone profondo delle sezioni con `id` nuovi a ogni livello (blocchi,
+ * esercizi, step, parti, gruppi): gli id sono solo client-side, e due workout
+ * non devono condividerli.
+ */
+const conIdNuovi = (valore) => {
+  if (Array.isArray(valore)) return valore.map(conIdNuovi)
+  if (valore && typeof valore === 'object') {
+    const copia = {}
+    for (const [k, v] of Object.entries(valore)) copia[k] = k === 'id' ? Math.random() : conIdNuovi(v)
+    return copia
+  }
+  return valore
+}
+
+/** Le bozze della settimana dopo: stesse sedute spostate di 7 giorni, titolo senza codice. */
+export function copiaVoci(voci) {
+  return (voci || []).map(v => ({
+    giorno: v.giorno,
+    data: format(addDays(parseISO(v.data), 7), FORMATO),
+    nome: separaCodice(v.titolo).nome,
+    sections: conIdNuovi(v.sections),
+    coachNotes: v.sections?.category === 'Custom' ? (v.coachNotes || '') : '',
+  }))
+}
+
+/** Quanti workout ci sono già, per giorno (0..6), nella settimana d'arrivo. Eventi esclusi. */
+export function giaOccupati(assegnazioni, lunediArrivo) {
+  const conteggio = {}
+  for (const r of assegnazioni || []) {
+    if (!r?.workouts || !r.completed_date || èEvento(r.workouts.sections)) continue
+    const g = giornoNellaSettimana(r.completed_date, lunediArrivo)
+    if (g >= 0) conteggio[g] = (conteggio[g] || 0) + 1
+  }
+  return conteggio
+}
