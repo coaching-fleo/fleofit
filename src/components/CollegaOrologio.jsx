@@ -28,9 +28,7 @@ import { invitoMostrato, orologioMostrato, segnaOrologioMostrato, usaApertura } 
 import { CustomConfirm } from './CustomModals'
 import { mostraAlert } from '../lib/alert'
 import { battito } from '../lib/aptica'
-import { TILE_GARMIN_CONNECT } from '../lib/garmin'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
-import { BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
 
 // Il coach che si allena non ha un coach che lo guarda: a lui solo la prima metà.
 const TESTO_STAFF = "Gli allenamenti che registri con l'orologio si segnano da soli."
@@ -83,38 +81,42 @@ export default function CollegaOrologio({ user, role }) {
           <div aria-hidden="true" className="absolute inset-0 bg-black/85 velo-in" />
           <div role="dialog" aria-modal="true" aria-label="Collega il tuo orologio"
             className="relative w-full max-w-sm rounded-3xl border border-white/[.08] bg-gradient-to-b from-[#1b1b1e] to-[#141416]
-                       shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)] p-6 modal-transition">
+                       shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)] p-5 modal-transition">
             <button type="button" aria-label="Chiudi" onClick={chiudi}
-              className={`absolute top-4 right-4 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 hover:text-white transition`}>
-              <X size={18} aria-hidden="true" />
+              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/[.06] flex items-center justify-center text-gray-400 hover:text-white transition">
+              <X size={16} aria-hidden="true" />
             </button>
 
-            <div className="w-14 h-14 rounded-2xl bg-brand/10 border border-brand/30 flex items-center justify-center text-brand">
-              <Watch size={28} aria-hidden="true" />
-            </div>
-            <h2 className="mt-5 text-[22px] font-black tracking-[-.02em] text-white">Collega il tuo orologio</h2>
-            <p className="mt-2 text-[15px] font-semibold text-gray-400 leading-snug">
+            <h2 className="pr-10 text-[19px] font-black tracking-[-.02em] text-white">Collega il tuo orologio</h2>
+            <p className="mt-1.5 text-[14px] font-medium text-gray-400 leading-snug">
               {role === 'athlete' ? TESTO_ATLETA : TESTO_STAFF}
             </p>
 
-            {/* Le due opzioni una sotto l'altra, icone alla STESSA misura: la tile di
-                Garmin non scende sotto gli 88px (regole di marchio, docs/memoria/garmin.md),
-                quindi Salute sale a 88. Il committente le vuole in colonna (06/12/2026). */}
-            <div className="mt-6 flex flex-col gap-2.5">
+            {/* Sobria, come una lista delle Impostazioni (richiesta del committente,
+                06/12/2026: «troppo grande, troppo giocoso»). Garmin senza tile: le
+                regole di marchio la vogliono ad almeno 88px se si usa, il logo non è
+                obbligatorio, e la tile c'è nel foglio del consenso che si apre da qui. */}
+            <div className="mt-5 rounded-2xl border border-white/[.08] bg-white/[.03] divide-y divide-white/[.06] overflow-hidden">
               {dispositivi.mostraGarmin && (
-                <Tessera onClick={apri(dispositivi.apriGarmin)} icona={TILE_GARMIN_CONNECT} nome="Garmin Connect" />
+                <Riga onClick={apri(dispositivi.apriGarmin)} nome="Garmin Connect"
+                  icona={<span className="w-full h-full rounded-[7px] bg-white/[.08] flex items-center justify-center text-gray-200"><Watch size={16} aria-hidden="true" /></span>} />
               )}
               {dispositivi.mostraApple && (
                 // L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS,
-                // e questa opzione c'è solo su iPhone), e il nome che Apple chiede.
-                <Tessera onClick={apri(dispositivi.apriApple)} icona={ICONA_APPLE_HEALTH} nome="Apple Health" />
+                // e questa riga c'è solo su iPhone), e il nome che Apple chiede.
+                <Riga onClick={apri(dispositivi.apriApple)} nome="Apple Health"
+                  icona={<img src={ICONA_APPLE_HEALTH} alt="" width={30} height={30} className="w-full h-full" draggable={false}
+                    onError={e => { e.currentTarget.style.display = 'none' }} />} />
               )}
             </div>
 
-            <button type="button" onClick={chiudi} className={`mt-4 w-full ${BOTTONE_QUIETO}`}>Più tardi</button>
-            <p className="mt-3 text-center text-[13px] font-semibold text-gray-500 leading-snug">
+            <p className="mt-3 text-[12px] font-medium text-gray-500 leading-snug">
               Puoi farlo quando vuoi da Profilo → App e dispositivi connessi.
             </p>
+            <button type="button" onClick={chiudi}
+              className="mt-4 w-full h-11 rounded-xl text-[15px] font-semibold text-gray-300 hover:text-white hover:bg-white/[.04] transition">
+              Più tardi
+            </button>
           </div>
         </div>,
         document.body,
@@ -126,16 +128,14 @@ export default function CollegaOrologio({ user, role }) {
   )
 }
 
-/** Una riga: l'icona ufficiale a 88px, senza ritocchi, il nome e la freccia. */
-function Tessera({ onClick, icona, nome }) {
+/** Una riga della lista: icona piccola, nome, freccia. */
+function Riga({ onClick, icona, nome }) {
   return (
     <button type="button" onClick={onClick}
-      className={`w-full rounded-2xl ${VETRO} p-2.5 pr-4 flex items-center gap-4 text-left hover:border-white/25 transition`}>
-      <img src={icona} alt="" width={88} height={88}
-        className="shrink-0 w-[88px] h-[88px]" draggable={false}
-        onError={e => { e.currentTarget.style.display = 'none' }} />
-      <span className="flex-1 min-w-0 text-[16px] font-extrabold text-white">{nome}</span>
-      <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-gray-500" />
+      className="w-full h-14 px-4 flex items-center gap-3 text-left hover:bg-white/[.04] transition">
+      <span className="shrink-0 w-[30px] h-[30px]">{icona}</span>
+      <span className="flex-1 min-w-0 text-[15px] font-semibold text-white">{nome}</span>
+      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />
     </button>
   )
 }
