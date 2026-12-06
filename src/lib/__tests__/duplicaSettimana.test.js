@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { vociSettimana, copiaVoci, giaOccupati } from '../duplicaSettimana'
+import { generaTitolo } from '../workoutTitle'
+import { addDays, format } from 'date-fns'
 
 const lunedi = new Date(2026, 10, 23) // lun 23/11/2026
 const oggi = new Date(2026, 11, 2)
@@ -70,6 +72,25 @@ describe('copiaVoci', () => {
     expect(b.sections.blocks[0].exercises[0].id).not.toBe(2)
     expect(b.sections.gym[0].id).not.toBe(3)
     expect(b.sections.gym[0].esercizi[0].id).not.toBe(4)
+  })
+  it('un titolo automatico non porta la data vecchia: il nome resta vuoto e l\'assegnazione lo rigenera', () => {
+    const v = [
+      { giorno: 0, data: '2026-11-23', titolo: 'Allenamento libero · lun 23 nov', coachNotes: '', sections: { category: 'Custom' }, esecuzione: {} },
+      { giorno: 1, data: '2026-11-24', titolo: 'Allenamento libero · mar 24 nov (2)', coachNotes: '', sections: { category: 'Custom' }, esecuzione: {} },
+      { giorno: 2, data: '2026-11-25', titolo: 'Allenamento libero di gambe', coachNotes: '', sections: { category: 'Custom' }, esecuzione: {} },
+      { giorno: 3, data: '2026-11-26', titolo: 'Allenamento libero', coachNotes: '', sections: { category: 'Custom' }, esecuzione: {} },
+    ]
+    expect(copiaVoci(v).map(x => x.nome)).toEqual(['', '', 'Allenamento libero di gambe', ''])
+  })
+  it('riconosce ogni titolo di generaTitolo, anche col codice in coda, e non un nome scritto col punto', () => {
+    const titoli = []
+    for (let i = 0; i < 31; i++) titoli.push(generaTitolo(format(addDays(new Date(2026, 0, 1), i * 12), 'yyyy-MM-dd')))
+    titoli.push(`${generaTitolo('2026-11-23', [generaTitolo('2026-11-23')])} · @6`)
+    titoli.push('Allenamento libero · gambe e core')
+    const v = titoli.map((titolo, i) => ({ giorno: 0, data: '2026-11-23', titolo, coachNotes: '', sections: { category: 'Custom' }, esecuzione: {}, i }))
+    const nomi = copiaVoci(v).map(x => x.nome)
+    expect(nomi.slice(0, -1).every(n => n === '')).toBe(true)
+    expect(nomi.at(-1)).toBe('Allenamento libero · gambe e core')
   })
   it('coachNotes solo per Custom', () => {
     const v = [

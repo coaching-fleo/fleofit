@@ -2798,6 +2798,8 @@ function NoteCoach({ valore, onChange, etichetta, nota, placeholder, righe = 3 }
 
 /** «Ritocca» su una voce che nella bozza della settimana non c'è più. */
 const VOCE_PERSA = 'Questo allenamento non è più nella bozza della settimana.'
+/** «Ritocca» su una bozza rifatta o spostata (un'altra scheda) mentre il builder era aperto. */
+const BOZZA_CAMBIATA = 'La bozza è cambiata: riapri dalla scheda dell\'atleta.'
 
 /**
  * Lo stato di partenza del builder per una voce della bozza della settimana
@@ -2863,13 +2865,23 @@ function Costruttore() {
   // assegnazione, e la bozza del builder (`pushfit_workout_draft`) non si
   // legge, non si scrive e non si cancella, come nella modalità modello.
   const ritocco = !modello ? searchParams.get('bozza_settimana') : null
-  const indiceVoce = Number(searchParams.get('voce'))
+  // Solo un intero non negativo scritto davvero: `Number('')` e `Number(null)`
+  // fanno 0, e un link senza `voce` avrebbe aperto (e riscritto) la prima voce.
+  const voceScritta = searchParams.get('voce') ?? ''
+  const indiceVoce = /^\d+$/.test(voceScritta) ? Number(voceScritta) : -1
   // La voce come è arrivata, letta UNA volta all'apertura (la chiave del
   // builder lo rimonta per ogni voce): le sue `sections` fanno da base al
   // salvataggio (`isAutonomous` di un libero, chiavi che il builder non
   // conosce), e `ritoccoIniziale` è lo stato di partenza della pagina.
-  const [voceDiPartenza] = useState(() => (ritocco && Number.isInteger(indiceVoce)
-    ? leggiBozza(ritocco)?.voci?.[indiceVoce] ?? null : null))
+  // Il lunedì della bozza serve al salvataggio: si controlla che sia ancora la
+  // stessa settimana, o si riscriverebbe la voce di un'altra bozza.
+  const [{ voce: voceDiPartenza, daLunedi: lunediDiPartenza }] = useState(() => {
+    const bozza = ritocco && indiceVoce >= 0 ? leggiBozza(ritocco) : null
+    return { voce: bozza?.voci?.[indiceVoce] ?? null, daLunedi: bozza?.daLunedi ?? null }
+  })
+  // StrictMode esegue due volte l'effetto d'apertura: senza questa guardia la
+  // voce persa farebbe due avvisi e due passi indietro, uscendo dalla scheda.
+  const voceGiaPersa = useRef(false)
   const [ritoccoIniziale] = useState(() => (voceDiPartenza ? statoDaVoce(voceDiPartenza) : null))
   // Da dove viene la bozza: una modifica salva SOPRA l'originale, una copia no.
   const modoBozza = editId ? 'modifica' : duplicateId ? 'copia' : 'nuovo'
@@ -3211,7 +3223,8 @@ function Costruttore() {
     if (ritocco) {
       // La voce è già nello stato (letta all'apertura). Se non c'è più — bozza
       // assegnata o annullata da un'altra scheda, indice storto — si torna indietro.
-      if (!voceDiPartenza) {
+      if (!voceDiPartenza && !voceGiaPersa.current) {
+        voceGiaPersa.current = true
         mostraErrore(VOCE_PERSA)
         indietro()
       }
@@ -3748,6 +3761,15 @@ function Costruttore() {
     const bozza = leggiBozza(ritocco)
     if (!bozza?.voci?.[indiceVoce]) {
       mostraErrore(VOCE_PERSA)
+      setSaved(true)
+      indietro()
+      return
+    }
+    // La bozza si rilegge qui, ma l'indice viene dall'apertura: se nel frattempo
+    // è stata rifatta (un'altra settimana) o le voci si sono spostate, in quella
+    // posizione c'è un altro allenamento, e riscriverlo lo perderebbe.
+    if (bozza.daLunedi !== lunediDiPartenza || bozza.voci[indiceVoce].data !== voceDiPartenza?.data) {
+      mostraErrore(BOZZA_CAMBIATA)
       setSaved(true)
       indietro()
       return

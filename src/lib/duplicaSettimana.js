@@ -2,6 +2,7 @@ import { addDays, format, parseISO, startOfDay } from 'date-fns'
 import { rpeDichiarato, testoNota } from './rpe'
 import { gradimentoDi } from './gradimento'
 import { separaCodice } from './codiceWorkout'
+import { ETICHETTA_AUTOMATICA } from './workoutTitle'
 
 // «Duplica settimana con IA»: leggere la settimana di un atleta e copiarla
 // sulla successiva. Solo logica pura, nessun accesso a Supabase.
@@ -72,15 +73,34 @@ const conIdNuovi = (valore) => {
   return valore
 }
 
-/** Le bozze della settimana dopo: stesse sedute spostate di 7 giorni, titolo senza codice. */
+/**
+ * Un titolo generato da `generaTitolo` («Allenamento libero · lun 23 nov»,
+ * con «(2)»… se quel giorno ce n'era già uno): porta la data della seduta
+ * vecchia, e copiato così direbbe il giorno sbagliato nella settimana nuova.
+ * Solo la forma esatta (giorno e mese abbreviati): «Allenamento libero di
+ * gambe», scritto dal coach, resta com'è.
+ */
+const DATA_AUTOMATICA = /^\p{L}{3}\.? \d{1,2} \p{L}{3}\.?( \(\d+\))?$/u
+const èTitoloAutomatico = (nome) => nome === ETICHETTA_AUTOMATICA
+  || (nome.startsWith(`${ETICHETTA_AUTOMATICA} · `)
+    && DATA_AUTOMATICA.test(nome.slice(ETICHETTA_AUTOMATICA.length + 3)))
+
+/**
+ * Le bozze della settimana dopo: stesse sedute spostate di 7 giorni, titolo
+ * senza codice. Un titolo automatico diventa un nome vuoto: `assegnaSettimana`
+ * lo rigenera con la data nuova (e il suffisso giusto per quel giorno).
+ */
 export function copiaVoci(voci) {
-  return (voci || []).map(v => ({
-    giorno: v.giorno,
-    data: format(addDays(parseISO(v.data), 7), FORMATO),
-    nome: separaCodice(v.titolo).nome,
-    sections: conIdNuovi(v.sections),
-    coachNotes: v.sections?.category === 'Custom' ? (v.coachNotes || '') : '',
-  }))
+  return (voci || []).map(v => {
+    const nome = separaCodice(v.titolo).nome
+    return {
+      giorno: v.giorno,
+      data: format(addDays(parseISO(v.data), 7), FORMATO),
+      nome: èTitoloAutomatico(nome) ? '' : nome,
+      sections: conIdNuovi(v.sections),
+      coachNotes: v.sections?.category === 'Custom' ? (v.coachNotes || '') : '',
+    }
+  })
 }
 
 /** Quanti workout ci sono già, per giorno (0..6), nella settimana d'arrivo. Eventi esclusi. */

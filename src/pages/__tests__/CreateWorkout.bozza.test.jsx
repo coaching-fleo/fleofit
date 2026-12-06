@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { StrictMode } from 'react'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -57,12 +58,12 @@ function Posizione() {
 }
 
 /** Il builder aperto dalla scheda dell'atleta, come fa «Ritocca»: c'è una pagina dietro. */
-const monta = (voce) => render(
+const monta = (voce, ricerca = `bozza_settimana=${ATLETA}&voce=${voce}`) => render(
   <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
     <MemoryRouter
       initialEntries={[
         { pathname: `/athletes/${ATLETA}`, state: { duplicaSettimana: ATLETA } },
-        `/create?bozza_settimana=${ATLETA}&voce=${voce}`,
+        `/create?${ricerca}`,
       ]}
       initialIndex={1}>
       <Routes>
@@ -282,6 +283,58 @@ describe('«Ritocca» apre la voce della bozza nel builder', () => {
     expect(leggiBozza(ATLETA)).toEqual(BOZZA)
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(BOZZA_BUILDER)
     expect(scritture()).toEqual([])
+  })
+
+  it.each([
+    ['senza il parametro voce', `bozza_settimana=${ATLETA}`],
+    ['con voce vuota', `bozza_settimana=${ATLETA}&voce=`],
+    ['con voce negativa', `bozza_settimana=${ATLETA}&voce=-1`],
+    ['con voce non intera', `bozza_settimana=${ATLETA}&voce=0.5`],
+    ['con voce non numerica', `bozza_settimana=${ATLETA}&voce=abc`],
+  ])('%s: non apre la voce 0, avvisa e torna indietro', async (_, ricerca) => {
+    monta(null, ricerca)
+    expect(await screen.findByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
+    expect(screen.queryByText('Riscaldamento')).toBeNull()
+    expect(alert.mostraErrore).toHaveBeenCalledTimes(1)
+    expect(leggiBozza(ATLETA)).toEqual(BOZZA)
+    expect(scritture()).toEqual([])
+  })
+
+  it.each([
+    ['un\'altra settimana', (b) => ({ ...b, daLunedi: '2026-12-14' })],
+    ['le voci spostate', (b) => ({ ...b, voci: [b.voci[0], b.voci[2], b.voci[3]] })],
+  ])('la bozza cambiata mentre si ritocca (%s): avvisa, non scrive e torna alla scheda', async (_, cambia) => {
+    monta(1)
+    await screen.findByText('Wall Balls')
+    await userEvent.type(screen.getByLabelText('Note coach'), 'Spingi')
+    const altra = cambia(structuredClone(BOZZA))
+    salvaBozza(ATLETA, altra)
+    await salva()
+    expect(alert.mostraErrore).toHaveBeenCalledWith('La bozza è cambiata: riapri dalla scheda dell\'atleta.')
+    expect(leggiBozza(ATLETA)).toEqual(altra)
+    expect(scritture()).toEqual([])
+    expect(screen.getByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
+  })
+
+  it('in StrictMode l\'effetto doppio torna indietro UNA volta sola, con un avviso solo', async () => {
+    render(
+      <StrictMode>
+        <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
+          <MemoryRouter
+            initialEntries={['/athletes', `/athletes/${ATLETA}`, `/create?bozza_settimana=${ATLETA}&voce=9`]}
+            initialIndex={2}>
+            <Routes>
+              <Route path="/create" element={<CreateWorkout />} />
+              <Route path="*" element={<Posizione />} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </StrictMode>
+    )
+    expect(await screen.findByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}|`)
+    await new Promise(r => setTimeout(r, 50))
+    expect(screen.getByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}|`)
+    expect(alert.mostraErrore).toHaveBeenCalledTimes(1)
   })
 
   it('senza nessuna bozza: avvisa e torna indietro', async () => {
