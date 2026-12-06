@@ -11,6 +11,7 @@
 > versione sullo Store esce **solo con tutte e tre**: la privacy policy le copre già tutte.
 
 ## Stato
+- 06/12/2026: Apple Watch è anche nella schermata «Collega il tuo orologio» sopra la Home, insieme a Garmin (`docs/memoria/garmin.md`, sezione omonima).
 - ✅ **Tappa 1 scritta** (commit da `0dc633f` a `b1e2083` più quello di questo file). Test e build verdi.
 - ✅ **Tappe 2 e 3 scritte il 03/12/2026** (piano `docs/superpowers/plans/2026-12-03-apple-watch-2-3-corsa-recupero.md`,
   commit da `a690d6f`). Il committente ha chiesto di procedere **prima** della prova della tappa 1: la prova sul

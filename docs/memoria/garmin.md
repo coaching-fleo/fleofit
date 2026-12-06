@@ -842,3 +842,31 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
 6. `update funzioni_app set stato = 'tutti' where nome = 'corsa_garmin';`
 7. Valutare l'etichetta privacy di App Store Connect (con le coordinate non salvate,
    probabilmente «Posizione» non serve) e la dichiarazione al programma sviluppatori Garmin.
+
+## La schermata «Collega il tuo orologio» (06/12/2026)
+> Spec `docs/superpowers/specs/2026-12-06-collega-orologio-design.md`, piano
+> `docs/superpowers/plans/2026-12-06-collega-orologio.md`. Chiesta dal committente: Garmin e Apple
+> Watch insieme (B), sopra la Home (A).
+
+- Una schermata intera sopra la Home invita a collegare **Garmin Connect** e **Apple Watch**
+  (questo solo dove `useDispositivi` lo mostra già: iPhone, Salute, interruttore `apple_watch`).
+  «Garmin Connect» / «Apple Watch» aprono i fogli del consenso di sempre; «Più tardi» e la X
+  («Chiudi», tasto indietro Android) chiudono.
+- **Una volta per account su quel dispositivo**: `pushfit_collega_orologio_<uid>` (`src/lib/collegaOrologio.js`).
+  Chi aveva già l'app non ha la chiave → la vede alla prima apertura aggiornata; chi si iscrive la vede
+  appena arriva in Home dopo consenso e profilo. Su un telefono nuovo la rivede (accettato).
+- Non compare: fuori da `/`; a chi è già collegato a uno dei due (chiave scritta); in «Simula
+  atleta» e al coach senza profilo atleta; se lo stato Garmin non si legge e Apple Watch non c'è
+  (chiave **non** scritta, si riprova alla prossima apertura).
+- **Turno con le notifiche**: mai nella stessa apertura dell'invito alle notifiche. Il foglio delle
+  notifiche, quando compare, chiama `segnaInvitoMostrato()`; la schermata dell'orologio, quando
+  compare, prende `usaApertura()`. Non basta `usaApertura` da solo: consenso e profilo lo prendono,
+  e dopo la registrazione l'orologio va mostrato lo stesso.
+- `useDispositivi` restituisce ora anche `pronto` (ha letto Garmin, Salute e l'interruttore Apple),
+  `garmin` e `apple`: la schermata decide una volta, senza comparire e sparire.
+- `App.jsx` monta `CollegaOrologio` **pigra** dentro `OrologioSeServe`, che legge la chiave **una
+  volta** per utente: rileggerla a ogni render smonterebbe il foglio di Garmin appena aperto dalla
+  schermata (che scrive la chiave). Peso su `index`: +0,8 KB (646,67 → 647,47 KB, 06/12/2026).
+- Testo: all'atleta «… e il tuo coach vede come sono andati»; allo staff solo la prima metà.
+- ⚠️ Nell'ambiente di prova `demo:atleta` la sessione ha `adminRoleOverride = athlete` («Simula
+  atleta»), quindi la schermata non compare: per vederla si toglie il flag dal localStorage.
