@@ -1,0 +1,74 @@
+import { leggiJson, scriviJson } from './offlineQueue'
+import { codiceWorkout, unisciCodice } from './codiceWorkout'
+import { durataStimataReale } from './statistiche'
+import { generaTitolo, titoliDelGiorno } from './workoutTitle'
+import { segnalaMomentoNotifiche } from './permessoNotifiche'
+
+// «Duplica settimana con IA»: la bozza della settimana nuova, tenuta sul
+// dispositivo finché il coach non la assegna, e l'assegnazione vera e propria.
+
+const chiave = (athleteId) => `pushfit_bozza_settimana_${athleteId}`
+
+/** La bozza salvata per quell'atleta, o `null`. */
+export const leggiBozza = (athleteId) => leggiJson(chiave(athleteId), null)
+
+/** `{ daLunedi, voci, fatte, scartate, troncate }` */
+export const salvaBozza = (athleteId, bozza) => scriviJson(chiave(athleteId), bozza)
+
+export function cancellaBozza(athleteId) {
+  try { globalThis.localStorage?.removeItem(chiave(athleteId)) } catch { /* niente da fare */ }
+}
+
+/**
+ * Crea i workout della bozza e li assegna all'atleta, uno per voce, come fa il
+ * builder. Un errore su una voce non ferma le altre: finisce in `errori`.
+ * La bozza si cancella solo se è andato tutto bene.
+ */
+export async function assegnaSettimana(supabase, athleteId, voci) {
+  let creati = 0
+  const errori = []
+  const titoliUsati = {} // data → titoli già presi in questa tornata
+  let notificato = false
+
+  for (const v of voci) {
+    const etichetta = `${v.nome || v.data}`
+    try {
+      const sections = { ...v.sections }
+      const durata = durataStimataReale(sections)
+      if (durata != null) sections.durataStimata = durata
+
+      let title
+      const nome = (v.nome || '').trim()
+      if (nome) {
+        title = unisciCodice(nome, codiceWorkout({
+          category: sections.category, blocks: sections.blocks, steps: sections.steps,
+          gym: sections.gym, intensity: sections.intensity,
+        }))
+      } else {
+        if (!titoliUsati[v.data]) titoliUsati[v.data] = await titoliDelGiorno(supabase, v.data)
+        title = generaTitolo(v.data, titoliUsati[v.data])
+        titoliUsati[v.data].push(title)
+      }
+
+      const { data: w, error } = await supabase.from('workouts')
+        .insert({ title, date: v.data, sections, coach_notes: v.coachNotes || '' }).select().single()
+      if (error || !w) { errori.push(`${etichetta}: ${error?.message || 'workout non creato'}`); continue }
+
+      const { data: aw, error: awError } = await supabase.from('athlete_workouts')
+        .insert({ athlete_id: athleteId, workout_id: w.id, completed_date: v.data, status: 'pending' })
+        .select('id').single()
+      if (awError || !aw) { errori.push(`${etichetta}: ${awError?.message || 'assegnazione non creata'}`); continue }
+
+      creati++
+      Promise.resolve(supabase.functions.invoke('send-reminders', {
+        body: { mode: 'immediate', record_id: aw.id },
+      })).catch(console.error)
+      if (!notificato) { notificato = true; segnalaMomentoNotifiche('coach') }
+    } catch (e) {
+      errori.push(`${etichetta}: ${e?.message || 'errore'}`)
+    }
+  }
+
+  if (errori.length === 0) cancellaBozza(athleteId)
+  return { creati, errori }
+}
