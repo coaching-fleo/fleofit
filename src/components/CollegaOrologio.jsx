@@ -21,7 +21,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
-import { Watch, X } from 'lucide-react'
+import { ChevronRight, Watch, X } from 'lucide-react'
 import { useDispositivi } from '../useDispositivi'
 import { decidi, segnaVista } from '../lib/collegaOrologio'
 import { invitoMostrato, orologioMostrato, segnaOrologioMostrato, usaApertura } from '../lib/promemoriaNotifiche'
@@ -97,10 +97,10 @@ export default function CollegaOrologio({ user, role }) {
               {role === 'athlete' ? TESTO_ATLETA : TESTO_STAFF}
             </p>
 
-            {/* Le due opzioni affiancate, icone alla STESSA misura: la tile di Garmin
-                non scende sotto gli 88px (regole di marchio, docs/memoria/garmin.md),
-                quindi Salute sale a 88. Con un'opzione sola la tessera prende tutta la riga. */}
-            <div className={`mt-6 grid gap-2.5 ${dispositivi.mostraGarmin && dispositivi.mostraApple ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {/* Le due opzioni una sotto l'altra, icone alla STESSA misura: la tile di
+                Garmin non scende sotto gli 88px (regole di marchio, docs/memoria/garmin.md),
+                quindi Salute sale a 88. Il committente le vuole in colonna (06/12/2026). */}
+            <div className="mt-6 flex flex-col gap-2.5">
               {dispositivi.mostraGarmin && (
                 <Tessera onClick={apri(dispositivi.apriGarmin)} icona={TILE_GARMIN_CONNECT} nome="Garmin Connect" />
               )}
@@ -126,15 +126,16 @@ export default function CollegaOrologio({ user, role }) {
   )
 }
 
-/** Una tessera: l'icona ufficiale a 88px, senza ritocchi, e il nome sotto. */
+/** Una riga: l'icona ufficiale a 88px, senza ritocchi, il nome e la freccia. */
 function Tessera({ onClick, icona, nome }) {
   return (
     <button type="button" onClick={onClick}
-      className={`rounded-2xl ${VETRO} px-3 pt-4 pb-3.5 flex flex-col items-center gap-3 hover:border-white/25 transition`}>
+      className={`w-full rounded-2xl ${VETRO} p-2.5 pr-4 flex items-center gap-4 text-left hover:border-white/25 transition`}>
       <img src={icona} alt="" width={88} height={88}
         className="shrink-0 w-[88px] h-[88px]" draggable={false}
         onError={e => { e.currentTarget.style.display = 'none' }} />
-      <span className="text-[15px] font-extrabold text-white text-center leading-tight">{nome}</span>
+      <span className="flex-1 min-w-0 text-[16px] font-extrabold text-white">{nome}</span>
+      <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-gray-500" />
     </button>
   )
 }
