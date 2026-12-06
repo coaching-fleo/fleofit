@@ -79,8 +79,10 @@ export default function FoglioAppleWatch({ acceso, attivatoAt, occupato = false,
                 Leggi l'informativa
               </button>
               <button type="button" onClick={onAccendi} disabled={occupato}
-                className="w-full mt-1 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition
-                           disabled:opacity-40 flex justify-center items-center">
+                className="bottone-filo-oro w-full mt-1 h-[52px] rounded-2xl text-[15.5px] font-bold
+                           disabled:opacity-40 flex justify-center items-center gap-2">
+                {/* «Scuro con filo d'oro» (index.css): il giallo pieno era troppo, 06/12/2026 */}
+                {!occupato && <span aria-hidden="true" className="punto-oro" />}
                 {occupato ? 'Un attimo…' : 'Collega Apple Watch'}
               </button>
             </>

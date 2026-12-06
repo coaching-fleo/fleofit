@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bottone «Collega Apple Watch» · tre varianti</title>
+<!-- Proposta grafica (06/12/2026), fuori dall'app: si sceglie qui, poi si porta
+     in FoglioAppleWatch.jsx. Il giallo resta quello del marchio, #f1c517. -->
+<style>
+  :root { --brand: #f1c517; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0B0B0B; color: #fff; min-height: 100vh;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased; padding: 32px 20px 48px;
+  }
+  h1 { font-size: 22px; font-weight: 900; letter-spacing: -.02em; text-align: center; }
+  .sotto { margin-top: 6px; text-align: center; color: #9ca3af; font-size: 14px; }
+  .griglia { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; }
+  .colonna { width: 360px; }
+  .etichetta { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .lettera { width: 28px; height: 28px; border-radius: 999px; background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.14); display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+  .nome { font-weight: 800; font-size: 16px; }
+  .nota { margin-top: 4px; color: #9ca3af; font-size: 13px; line-height: 1.45; min-height: 38px; }
+
+  /* Il foglio, com'è nell'app */
+  .foglio { margin-top: 12px; background: #1e1e1e; border: 1px solid #2a2a2a; border-bottom: 0;
+    border-radius: 24px 24px 0 0; padding: 12px 16px 22px; box-shadow: 0 -20px 50px -12px rgba(0,0,0,.85); }
+  .maniglia { width: 40px; height: 4px; border-radius: 99px; background: rgba(255,255,255,.2); margin: 0 auto 14px; }
+  .testa { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .testa img { width: 40px; height: 40px; }
+  .testa h2 { flex: 1; font-size: 17px; font-weight: 800; letter-spacing: -.015em; }
+  .x { width: 40px; height: 40px; border-radius: 99px; background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.12); display: grid; place-items: center; color: #e5e7eb; font-size: 18px; }
+  .intro { font-size: 14px; color: #d1d5db; line-height: 1.6; }
+  ul { list-style: none; margin: 14px 0 4px; display: flex; flex-direction: column; gap: 12px; }
+  li { display: flex; gap: 12px; align-items: flex-start; }
+  .ico { width: 32px; height: 32px; flex: none; border-radius: 10px; background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.11); display: grid; place-items: center; color: #e5e7eb; }
+  .ico svg { width: 16px; height: 16px; }
+  li b { display: block; font-size: 14px; }
+  li span { display: block; font-size: 12px; color: #9ca3af; line-height: 1.55; }
+  .aiuto { margin-top: 12px; font-size: 12px; color: #9ca3af; line-height: 1.55; }
+  .info { display: inline-block; margin-top: 12px; color: var(--brand); font-weight: 600; font-size: 14px;
+    text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Il bottone, base comune */
+  .btn { margin-top: 16px; width: 100%; height: 52px; border-radius: 16px; border: 0; cursor: pointer;
+    font: inherit; font-size: 15.5px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform .12s ease, filter .15s ease, box-shadow .2s ease; }
+  .btn:active { transform: scale(.98); }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* Prima: com'è oggi */
+  .oggi { background: var(--brand); color: #000; font-weight: 700; border-radius: 12px; }
+
+  /* A · Giallo scolpito: sfumatura verticale, luce in alto, ombra ambra morbida */
+  .a { color: #1a1400; font-weight: 800;
+    background: linear-gradient(180deg, #f8d94a 0%, #f1c517 48%, #dcae0c 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.18),
+                0 1px 0 rgba(0,0,0,.4), 0 12px 24px -10px rgba(241,197,23,.55); }
+  .a:hover { filter: brightness(1.05); }
+
+  /* B · Vetro dorato: superficie scura, velo giallo, bordo e testo gialli */
+  .b { color: var(--brand); font-weight: 800;
+    background: linear-gradient(180deg, rgba(241,197,23,.16) 0%, rgba(241,197,23,.07) 100%);
+    border: 1px solid rgba(241,197,23,.38);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 26px -14px rgba(241,197,23,.45); }
+  .b:hover { background: linear-gradient(180deg, rgba(241,197,23,.22) 0%, rgba(241,197,23,.1) 100%); }
+
+  /* C · Scuro con filo d'oro: bottone grafite, bordo sfumato giallo, testo bianco, punto giallo */
+  .c { position: relative; color: #fff; font-weight: 700;
+    background: linear-gradient(180deg, #2c2c30 0%, #1f1f22 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 10px 22px -12px rgba(0,0,0,.9); }
+  .c::before { content: ""; position: absolute; inset: 0; border-radius: 16px; padding: 1px;
+    background: linear-gradient(135deg, rgba(241,197,23,.9), rgba(241,197,23,.15) 45%, rgba(255,255,255,.08));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+  .c .punto { width: 8px; height: 8px; border-radius: 99px; background: var(--brand);
+    box-shadow: 0 0 10px rgba(241,197,23,.8); }
+  .c:hover { filter: brightness(1.12); }
+
+  .confronto { margin: 36px auto 0; max-width: 1140px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: center;
+    padding: 20px; border-radius: 20px; background: #141416; border: 1px solid rgba(255,255,255,.06); }
+  .confronto > div { width: 250px; }
+  .confronto small { display: block; color: #9ca3af; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; margin-bottom: -6px; }
+</style>
+</head>
+<body>
+  <h1>«Collega Apple Watch» · tre varianti</h1>
+  <p class="sotto">Stesso foglio, cambia solo il bottone. Giallo del marchio invariato.</p>
+
+  <div class="confronto">
+    <div><small>Oggi</small><button class="btn oggi">Collega Apple Watch</button></div>
+    <div><small>A · Giallo scolpito</small><button class="btn a">Collega Apple Watch</button></div>
+    <div><small>B · Vetro dorato</small><button class="btn b">Collega Apple Watch</button></div>
+    <div><small>C · Scuro con filo d'oro</small><button class="btn c"><span class="punto"></span>Collega Apple Watch</button></div>
+  </div>
+
+  <div class="griglia" id="griglia"></div>
+
+<template id="foglio">
+  <div class="foglio">
+    <div class="maniglia"></div>
+    <div class="testa"><img src="apple-health.png" alt=""><h2>Apple Watch</h2><div class="x">✕</div></div>
+    <p class="intro">PUSHFIT legge da Salute quello che registra il tuo Apple Watch e segna da solo i tuoi allenamenti come fatti.</p>
+    <ul>
+      <li><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+        <div><b>I tuoi allenamenti</b><span>Tipo, durata, distanza, calorie e battiti. Delle corse anche parziali, passo e forma del percorso, senza la posizione.</span></div></li>
+      <li><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></div>
+        <div><b>Il tuo recupero</b><span>Passi, minuti di esercizio, battito a riposo, sonno e HRV.</span></div></li>
+      <li><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <div><b>I tuoi dati</b><span>Li vedete tu e il tuo coach. Non salviamo la tua posizione. Puoi scollegare quando vuoi, da qui o da Salute.</span></div></li>
+    </ul>
+    <p class="aiuto">Non arriva niente dopo un allenamento? Salute → Condivisione → App → PUSHFIT, e accendi tutto.</p>
+    <span class="info">Leggi l'informativa</span>
+    <div class="posto"></div>
+  </div>
+</template>
+
+<script>
+  const varianti = [
+    { l: 'A', nome: 'Giallo scolpito', nota: 'Resta giallo pieno, ma con una sfumatura dall\'alto, un filo di luce sul bordo e un\'ombra ambra morbida sotto: ha volume invece di essere un blocco piatto.', cls: 'a', html: 'Collega Apple Watch' },
+    { l: 'B', nome: 'Vetro dorato', nota: 'Fondo scuro velato di giallo, bordo e testo gialli: il giallo c\'è ma non grida. Il più discreto dei tre.', cls: 'b', html: 'Collega Apple Watch' },
+    { l: 'C', nome: 'Scuro con filo d\'oro', nota: 'Bottone grafite con un bordo che sfuma dal giallo, testo bianco e un punto giallo luminoso. Il più «premium», il giallo è solo un accento.', cls: 'c', html: '<span class="punto"></span>Collega Apple Watch' },
+  ]
+  const griglia = document.getElementById('griglia')
+  const t = document.getElementById('foglio')
+  for (const v of varianti) {
+    const col = document.createElement('div')
+    col.className = 'colonna'
+    col.innerHTML = `<div class="etichetta"><span class="lettera">${v.l}</span><span class="nome">${v.nome}</span></div><p class="nota">${v.nota}</p>`
+    const f = t.content.cloneNode(true)
+    f.querySelector('.posto').outerHTML = `<button class="btn ${v.cls}">${v.html}</button>`
+    col.appendChild(f)
+    griglia.appendChild(col)
+  }
+</script>
+</body>
+</html>

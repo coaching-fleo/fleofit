@@ -683,3 +683,37 @@ input[type="date"]::-webkit-date-and-time-value {
   -webkit-appearance: none;
   appearance: none;
 }
+
+/* «Scuro con filo d'oro» (06/12/2026, scelto dal committente fra tre varianti,
+   tools/design-bottone-apple/): bottone grafite, bordo che sfuma dal giallo del
+   marchio, testo bianco e un punto giallo luminoso. Per un CTA che non deve
+   gridare quanto il giallo pieno. Il bordo è un ::before mascherato: un border
+   normale non sfuma. */
+.bottone-filo-oro {
+  position: relative;
+  color: #fff;
+  background: linear-gradient(180deg, #2c2c30 0%, #1f1f22 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 10px 22px -12px rgba(0,0,0,.9);
+  transition: transform .12s ease, filter .15s ease;
+}
+.bottone-filo-oro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-brand) 90%, transparent),
+                                      color-mix(in srgb, var(--color-brand) 15%, transparent) 45%,
+                                      rgba(255,255,255,.08));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.bottone-filo-oro:hover:not(:disabled) { filter: brightness(1.12); }
+.bottone-filo-oro:active:not(:disabled) { transform: scale(.98); }
+.bottone-filo-oro .punto-oro {
+  width: 8px; height: 8px; border-radius: 9999px; flex: none;
+  background: var(--color-brand);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-brand) 80%, transparent);
+}
