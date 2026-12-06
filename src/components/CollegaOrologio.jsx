@@ -29,6 +29,7 @@ import { CustomConfirm } from './CustomModals'
 import { mostraAlert } from '../lib/alert'
 import { battito } from '../lib/aptica'
 import { TILE_GARMIN_CONNECT } from '../lib/garmin'
+import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
 import { BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
 
 // Il coach che si allena non ha un coach che lo guarda: a lui solo la prima metà.
@@ -111,10 +112,12 @@ export default function CollegaOrologio({ user, role }) {
               {dispositivi.mostraApple && (
                 <button type="button" onClick={apri(dispositivi.apriApple)}
                   className={`w-full rounded-2xl ${VETRO} p-4 flex items-center gap-3 text-left hover:border-white/25 transition`}>
-                  <span className="shrink-0 w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center text-white">
-                    <Watch size={22} aria-hidden="true" />
-                  </span>
-                  <span className="flex-1 min-w-0 text-[16px] font-extrabold text-white">Apple Watch</span>
+                  {/* L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS,
+                      e questa riga c'è solo su iPhone), e il nome che Apple chiede. */}
+                  <img src={ICONA_APPLE_HEALTH} alt="" width={44} height={44}
+                    className="shrink-0 w-11 h-11" draggable={false}
+                    onError={e => { e.currentTarget.style.display = 'none' }} />
+                  <span className="flex-1 min-w-0 text-[16px] font-extrabold text-white">Apple Health</span>
                   <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-gray-500" />
                 </button>
               )}

@@ -39,11 +39,11 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('CollegaOrologio', () => {
-  it('in Home, nessuno collegato: compare con Garmin Connect e senza Apple Watch', () => {
+  it('in Home, nessuno collegato: compare con Garmin Connect e senza Apple Health', () => {
     monta()
     expect(titolo()).toBeTruthy()
     expect(screen.getByRole('button', { name: /Garmin Connect/ })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /Apple Watch/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Apple Health/ })).toBeNull()
   })
 
   it('all\'atleta dice che il coach vede; al coach no', () => {
@@ -60,7 +60,8 @@ describe('CollegaOrologio', () => {
   it('con Apple Watch disponibile mostra anche quello', () => {
     disp.valore = base({ mostraApple: true, apple: { visibile: true, acceso: false } })
     monta()
-    expect(screen.getByRole('button', { name: /Apple Watch/ })).toBeTruthy()
+    const riga = screen.getByRole('button', { name: /Apple Health/ })
+    expect(riga.querySelector('img').getAttribute('src')).toBe('/apple/apple-health.png')
   })
 
   it('«Più tardi» chiude e non la rimostra', () => {
@@ -88,7 +89,7 @@ describe('CollegaOrologio', () => {
   it('«Apple Watch» apre il suo foglio', () => {
     disp.valore = base({ mostraApple: true, apple: { visibile: true, acceso: false } })
     monta()
-    fireEvent.click(screen.getByRole('button', { name: /Apple Watch/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Apple Health/ }))
     expect(disp.valore.apriApple).toHaveBeenCalledTimes(1)
     expect(giaVista('u1')).toBe(true)
   })
