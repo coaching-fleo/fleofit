@@ -14,6 +14,10 @@ import { Apertura } from './components/Apertura'
 import Consenso from './components/Consenso'
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
+import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
+// «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
+// (src/components/CollegaOrologio.jsx). Porta useDispositivi e i fogli.
+const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
 import { serveConsenso, datiConsenso } from './lib/consenso'
 import { erroreProfilo } from './lib/profiloAtleta'
 import HomeOCentro from './components/HomeOCentro'
@@ -123,6 +127,19 @@ import { useCalendarioTelefono } from './useCalendarioTelefono'
 // (segnalazione del 02/11/2026).
 const CAMPO_PROFILO = 'block w-full min-w-0 h-12 appearance-none bg-[#111] border border-[#333] text-white text-base px-4 rounded-xl text-left focus:outline-none focus:border-brand'
 const ETICHETTA_PROFILO = 'block text-gray-400 text-xs font-semibold pl-1 mb-1.5'
+
+// La chiave si legge UNA volta per utente, non a ogni render: la schermata la
+// scrive appena si chiude, e smontarla toglierebbe anche il foglio di Garmin o
+// di Apple Watch aperto da lei.
+function OrologioSeServe({ user, role }) {
+  const [serve] = useState(() => !orologioGiaVisto(user?.id))
+  if (!serve) return null
+  return (
+    <Suspense fallback={null}>
+      <CollegaOrologio user={user} role={role} />
+    </Suspense>
+  )
+}
 
 function Onboarding({ user, onComplete }) {
   // L'onboarding del ruolo coach è disattivato: qui il ruolo è sempre 'athlete'.
@@ -661,6 +678,9 @@ function ProtectedRoute() {
       {/* Propone le notifiche a chi non le ha, quando la Home o un'assegnazione
           lo segnala (src/components/InvitoNotifiche.jsx). Solo nell'app nativa. */}
       <InvitoNotifiche userId={session.user.id} />
+      {/* Una volta per account su questo telefono, sopra la Home: invita a
+          collegare Garmin e Apple Watch (src/components/CollegaOrologio.jsx). */}
+      <OrologioSeServe key={session.user.id} user={session.user} role={role} />
       {/* Lo spazio per la tab bar viene da --altezza-navbar (src/index.css),
           non da un `pb-16` scritto qui: la barra è alta quanto è alta, e
           questo numero deve seguirla da solo. */}
