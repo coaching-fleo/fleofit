@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, within, waitFor } from '@testing-library/react'
+import { screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
@@ -62,7 +62,7 @@ function Dove() {
 function monta(props = {}) {
   const onChiudi = vi.fn()
   const onAssegnata = vi.fn()
-  montaPagina(
+  const { unmount } = montaPagina(
     <Routes>
       <Route path="/" element={
         <FoglioDuplicaSettimana athleteId={ATLETA} nome="Sara" assegnazioni={sara()} lunedi={lunedi}
@@ -72,7 +72,7 @@ function monta(props = {}) {
     </Routes>,
     { role: 'admin' },
   )
-  return { onChiudi, onAssegnata }
+  return { onChiudi, onAssegnata, smonta: unmount }
 }
 
 const foglio = () => screen.getByRole('dialog', { name: 'Duplica settimana' })
@@ -197,6 +197,32 @@ describe('FoglioDuplicaSettimana · la bozza', () => {
     expect(leggiBozza(ATLETA)).toBeNull()
   })
 
+  it('chiuso con la X mentre l\'IA pensa: la risposta tardiva non salva niente', async () => {
+    let rispondi
+    finto.supabase.functions.invoke.mockReturnValue(new Promise(r => { rispondi = r }))
+    monta()
+    await scrivi('+10%')
+    await prepara()
+    // La risposta arriva DURANTE l'uscita animata, prima di `onChiudi` (che
+    // parte da un timer): tocco sincrono, risposta, solo microtask.
+    fireEvent.click(within(foglio()).getByRole('button', { name: 'Chiudi' }))
+    rispondi({ data: { modo: 'mosse', mosse: [], troncate: 0 }, error: null })
+    for (let i = 0; i < 5; i++) await Promise.resolve()
+    expect(leggiBozza(ATLETA)).toBeNull()
+  })
+
+  it('smontato mentre l\'IA pensa: la risposta tardiva non salva niente', async () => {
+    let rispondi
+    finto.supabase.functions.invoke.mockReturnValue(new Promise(r => { rispondi = r }))
+    const { smonta } = monta()
+    await scrivi('+10%')
+    await prepara()
+    smonta()
+    rispondi({ data: { modo: 'mosse', mosse: [], troncate: 0 }, error: null })
+    await new Promise(r => setTimeout(r, 0))
+    expect(leggiBozza(ATLETA)).toBeNull()
+  })
+
   it('riaperto con una bozza salvata riparte dall\'anteprima', () => {
     const voci = copiaVoci(vociSettimana(sara(), lunedi))
     salvaBozza(ATLETA, { daLunedi: '2026-11-23', voci, fatte: [], scartate: [], troncate: 0 })
@@ -241,6 +267,21 @@ describe('FoglioDuplicaSettimana · assegnare', () => {
     expect(voci.map(v => v.data)).toEqual(['2026-11-30', '2026-12-02', '2026-12-06'])
     await waitFor(() => expect(onAssegnata).toHaveBeenCalled())
     expect(onChiudi).toHaveBeenCalled()
+  })
+
+  it('mentre assegna non si chiude: la X è spenta', async () => {
+    let finisci
+    assegna.mockReturnValue(new Promise(r => { finisci = r }))
+    const { onChiudi } = monta()
+    await prepara()
+    await userEvent.click(await within(foglio()).findByRole('button', { name: 'Assegna settimana' }))
+    const x = within(foglio()).getByRole('button', { name: 'Chiudi' })
+    expect(x).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    await new Promise(r => setTimeout(r, 350))
+    expect(onChiudi).not.toHaveBeenCalled()
+    finisci({ creati: 3, errori: [], rimaste: [] })
+    await waitFor(() => expect(onChiudi).toHaveBeenCalled())
   })
 
   it('un errore a metà: resta aperto con le voci rimaste e lo dice', async () => {

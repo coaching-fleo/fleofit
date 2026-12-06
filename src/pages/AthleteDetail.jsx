@@ -169,6 +169,15 @@ export default function AthleteDetail() {
     const b = leggiBozza(id)
     return b?.daLunedi ? { lunedi: parseISO(b.daLunedi) } : null
   })
+  // Il segno si consuma subito: senza, ogni ritorno a questa voce (aprire un
+  // workout e tornare, ricaricare) riaprirebbe il foglio finché c'è la bozza.
+  useEffect(() => {
+    if (location.state?.duplicaSettimana === undefined) return
+    const resto = { ...location.state }
+    delete resto.duplicaSettimana
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: Object.keys(resto).length ? resto : null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una volta, all'apertura della pagina
+  }, [])
   // Il giorno da cui parte la finestra Assegna: quello scelto nel calendario,
   // altrimenti oggi (null).
   const [dataAssegnazione, setDataAssegnazione] = useState(null)

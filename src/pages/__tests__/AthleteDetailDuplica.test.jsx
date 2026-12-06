@@ -1,7 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
+import { AuthContext } from '../../App'
+import { salvaBozza, cancellaBozza } from '../../lib/bozzaSettimana'
 
 // «Duplica settimana con IA» dalla scheda atleta (06/12/2026): il bottone del
 // calendario apre il foglio sulla settimana del giorno scelto. Il foglio è
@@ -32,5 +35,32 @@ describe('Duplica settimana dalla scheda atleta', () => {
     await user.click(screen.getByRole('button', { name: /Duplica settimana con IA/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Duplica settimana' })
     expect(within(foglio).getByText('Lungo')).toBeInTheDocument()
+  })
+
+  it('tornando da «Ritocca» si riapre UNA volta: il segno nella cronologia si consuma', async () => {
+    salvaBozza('a1', { daLunedi: '2026-11-23', voci: [], fatte: [], scartate: [], troncate: 0, avvisi: [] })
+    function Vai() { const n = useNavigate(); return <button type="button" onClick={() => n('/altro')}>Vai altrove</button> }
+    function Torna() { const n = useNavigate(); return <button type="button" onClick={() => n(-1)}>Torna</button> }
+    render(
+      <MemoryRouter initialEntries={['/', { pathname: '/athletes/a1', state: { duplicaSettimana: 'a1' } }]} initialIndex={1}>
+        <AuthContext.Provider value={{ user: { id: 'coach', email: 'c@f.it' }, role: 'admin' }}>
+          <Vai />
+          <Routes>
+            <Route path="/athletes/:id" element={<AthleteDetail />} />
+            <Route path="/altro" element={<Torna />} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    const user = userEvent.setup()
+    const foglio = await screen.findByRole('dialog', { name: 'Duplica settimana' })
+    await user.click(within(foglio).getByRole('button', { name: 'Chiudi' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Duplica settimana' })).toBeNull())
+    await user.click(screen.getByRole('button', { name: 'Vai altrove' }))
+    await user.click(await screen.findByRole('button', { name: 'Torna' }))
+    await screen.findByRole('button', { name: /^Calendario/ })
+    await new Promise(r => setTimeout(r, 50))
+    expect(screen.queryByRole('dialog', { name: 'Duplica settimana' })).toBeNull()
+    cancellaBozza('a1')
   })
 })

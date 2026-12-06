@@ -7,6 +7,9 @@
 // ⚠️ La X ha aria-label="Chiudi": è ciò che il tasto indietro di Android cerca
 // (src/lib/indietroAndroid.js).
 // I fogli già esistenti NON sono stati riscritti su questa cornice.
+// `bloccata`: niente chiude (X spenta, velo, Esc, trascinamento) — un foglio
+// che sta salvando. `onInizioChiusura`: al primo tocco che chiude, prima
+// dell'uscita animata (`onChiudi` arriva a uscita finita).
 
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -14,8 +17,8 @@ import { X } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { battito } from '../lib/aptica'
 
-export default function CorniceFoglio({ titolo, sottotitolo, laterale = false, z = 'z-[100]', onChiudi, children }) {
-  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
+export default function CorniceFoglio({ titolo, sottotitolo, laterale = false, z = 'z-[100]', onChiudi, bloccata = false, onInizioChiusura, children }) {
+  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi, { bloccato: bloccata, onInizioChiusura })
   useEffect(() => { battito() }, [])
 
   const posizione = laterale
@@ -39,8 +42,8 @@ export default function CorniceFoglio({ titolo, sottotitolo, laterale = false, z
             <h2 className="text-[19px] font-black tracking-[-.02em] text-white">{titolo}</h2>
             {sottotitolo && <p className="mt-0.5 text-[13px] font-semibold text-gray-400">{sottotitolo}</p>}
           </div>
-          <button type="button" onClick={chiudi} aria-label="Chiudi"
-            className="shrink-0 w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
+          <button type="button" onClick={chiudi} aria-label="Chiudi" disabled={bloccata}
+            className="disabled:opacity-40 shrink-0 w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
             <X size={18} aria-hidden="true" />
           </button>
         </div>

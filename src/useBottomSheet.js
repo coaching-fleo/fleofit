@@ -78,7 +78,11 @@ export function useScorrimentoBloccato() {
   }, [])
 }
 
-export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 300 } = {}) {
+// `bloccato` (06/12/2026): mentre è vero nessun gesto chiude (X, velo, Esc,
+// trascinamento): serve a un foglio che sta salvando. `onInizioChiusura` è
+// chiamata al PRIMO tocco che chiude, prima dell'uscita: `onChiudi` arriva solo
+// a uscita finita, e chi ha un lavoro in volo deve saperlo subito.
+export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 300, bloccato = false, onInizioChiusura } = {}) {
   // L'uscita è una transizione inline, quindi la sua durata la decide il JS:
   // una media query non può spegnere una `transition` scritta nello style.
   const ms = menoMovimento() ? 0 : durata
@@ -96,16 +100,21 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
   const offsetRef = useRef(0)
   const inChiusura = useRef(false)
   const orologio = useRef(null)
+  const opzioni = useRef({ bloccato, onInizioChiusura })
+  useEffect(() => { opzioni.current = { bloccato, onInizioChiusura } })
 
   useScorrimentoBloccato()
   useEffect(() => () => clearTimeout(orologio.current), [])
 
   /** Avvia l'uscita, e avvisa il chiamante solo quando è finita. */
+  /** Torna `true` se l'uscita è partita. */
   const chiudi = useCallback(() => {
-    if (inChiusura.current) return
+    if (inChiusura.current || opzioni.current.bloccato) return false
     inChiusura.current = true
+    opzioni.current.onInizioChiusura?.()
     setUscendo(true)
     orologio.current = setTimeout(onChiudi, ms)
+    return true
   }, [onChiudi, ms])
 
   // Il tasto Esc chiude, come su ogni altra superficie modale.
@@ -141,8 +150,8 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
       if (!gesto.current) return
       gesto.current = null
       setTrascinando(false)
-      if (offsetRef.current > soglia) chiudi()
-      else muoviA(0)
+      // Un foglio bloccato torna su invece di restare a metà.
+      if (!(offsetRef.current > soglia && chiudi())) muoviA(0)
     },
     onTouchCancel: () => {
       gesto.current = null

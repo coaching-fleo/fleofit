@@ -20,7 +20,7 @@
 // 🔴 Una risposta senza `modo: 'mosse'` è la funzione VECCHIA ancora
 // pubblicata: vale come un errore, copia identica e avviso.
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { addDays, format, parseISO } from 'date-fns'
@@ -117,6 +117,8 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
   const [assegnando, setAssegnando] = useState(false)
   const [alert, setAlert] = useState(null)
   const giro = useRef(0)
+  // Smontato (pagina cambiata, foglio tolto) = ogni risposta in volo non conta più.
+  useEffect(() => () => { giro.current++ }, [])
 
   // Con una bozza salvata comanda la sua settimana, non quella del calendario.
   const chiaveInizio = bozza?.daLunedi || format(lunedi, FORMATO)
@@ -186,8 +188,13 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
   const ritocca = (indice) => {
     salvaBozza(athleteId, bozza)
     // Al ritorno dal builder (navigate(-1)) la scheda riapre il foglio: lo
-    // dice questa voce della cronologia, non una memoria in più.
-    navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...(location.state || {}), duplicaSettimana: athleteId } })
+    // dice questa voce della cronologia, non una memoria in più. La scheda lo
+    // consuma appena riapre. ⚠️ Non sulla prima voce (`key === 'default'`, pagina
+    // aperta da un link): il replace le darebbe una chiave e `useIndietro`
+    // tornerebbe fuori dall'app invece che a /athletes.
+    if (location.key !== 'default') {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...(location.state || {}), duplicaSettimana: athleteId } })
+    }
     navigate(`/create?bozza_settimana=${encodeURIComponent(athleteId)}&voce=${indice}`)
   }
 
@@ -225,7 +232,10 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
   return (<>
     {/* L'alert fuori dal foglio: dentro, il `transform` dell'entrata farebbe da riferimento al suo `fixed`. */}
     {alert && createPortal(<CustomAlert info={alert} onClose={() => setAlert(null)} />, document.body)}
-    <CorniceFoglio titolo="Duplica settimana" sottotitolo={sottotitolo} laterale={laterale} onChiudi={chiudi}>
+    {/* `onInizioChiusura`: la risposta dell'IA che arriva durante l'uscita animata non conta.
+        `bloccata`: mentre assegna niente chiude, come «Annulla». */}
+    <CorniceFoglio titolo="Duplica settimana" sottotitolo={sottotitolo} laterale={laterale} onChiudi={chiudi}
+      onInizioChiusura={() => { giro.current++ }} bloccata={assegnando}>
       {stato === 'partenza' && (
         <div className="flex flex-col gap-4">
           {voci.length === 0 ? (
