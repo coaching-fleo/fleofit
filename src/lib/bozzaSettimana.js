@@ -22,11 +22,12 @@ export function cancellaBozza(athleteId) {
 /**
  * Crea i workout della bozza e li assegna all'atleta, uno per voce, come fa il
  * builder. Un errore su una voce non ferma le altre: finisce in `errori`.
- * La bozza si cancella solo se è andato tutto bene.
+ * La bozza si cancella se è andato tutto bene, altrimenti tiene solo le voci rimaste.
  */
 export async function assegnaSettimana(supabase, athleteId, voci) {
   let creati = 0
   const errori = []
+  const rimaste = []
   const titoliUsati = {} // data → titoli già presi in questa tornata
   let notificato = false
 
@@ -52,12 +53,18 @@ export async function assegnaSettimana(supabase, athleteId, voci) {
 
       const { data: w, error } = await supabase.from('workouts')
         .insert({ title, date: v.data, sections, coach_notes: v.coachNotes || '' }).select().single()
-      if (error || !w) { errori.push(`${etichetta}: ${error?.message || 'workout non creato'}`); continue }
+      if (error || !w) { errori.push(`${etichetta}: ${error?.message || 'workout non creato'}`); rimaste.push(v); continue }
 
       const { data: aw, error: awError } = await supabase.from('athlete_workouts')
         .insert({ athlete_id: athleteId, workout_id: w.id, completed_date: v.data, status: 'pending' })
         .select('id').single()
-      if (awError || !aw) { errori.push(`${etichetta}: ${awError?.message || 'assegnazione non creata'}`); continue }
+      if (awError || !aw) {
+        // Il workout senza assegnazione resta orfano: si toglie (va nel cestino).
+        await supabase.from('workouts').delete().eq('id', w.id)
+        errori.push(`${etichetta}: ${awError?.message || 'assegnazione non creata'}`)
+        rimaste.push(v)
+        continue
+      }
 
       creati++
       Promise.resolve(supabase.functions.invoke('send-reminders', {
@@ -66,9 +73,16 @@ export async function assegnaSettimana(supabase, athleteId, voci) {
       if (!notificato) { notificato = true; segnalaMomentoNotifiche('coach') }
     } catch (e) {
       errori.push(`${etichetta}: ${e?.message || 'errore'}`)
+      rimaste.push(v)
     }
   }
 
-  if (errori.length === 0) cancellaBozza(athleteId)
-  return { creati, errori }
+  if (errori.length === 0) {
+    cancellaBozza(athleteId)
+  } else {
+    // Si tengono in bozza solo le voci fallite: un nuovo tentativo non duplica le altre.
+    const bozza = leggiBozza(athleteId)
+    if (bozza) salvaBozza(athleteId, { ...bozza, voci: rimaste })
+  }
+  return { creati, errori, rimaste }
 }

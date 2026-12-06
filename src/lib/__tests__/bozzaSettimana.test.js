@@ -5,23 +5,26 @@ const sections = { category: 'Hyrox', intensity: '7', blocks: [{ id: 1, type: 'W
 const voce = (giorno, nome = 'Forza') => ({ giorno, data: `2026-12-${14 + giorno}`, nome, sections, coachNotes: '' })
 
 // Finto client: ogni insert su `workouts` può fallire per indice.
-function finto({ falliscePerWorkout = [] } = {}) {
+function finto({ falliscePerWorkout = [], fallisceAssegnazione = [] } = {}) {
   const inserimenti = { workouts: [], athlete_workouts: [] }
-  let nW = 0
+  const cancellati = []
+  let nW = 0, nA = 0
   const supabase = {
     from: vi.fn((tabella) => ({
       insert: vi.fn((riga) => {
         inserimenti[tabella]?.push(riga)
         const i = tabella === 'workouts' ? nW++ : 0
-        const errore = tabella === 'workouts' && falliscePerWorkout.includes(i)
+        const j = tabella === 'athlete_workouts' ? nA++ : 0
+        const errore = (tabella === 'workouts' && falliscePerWorkout.includes(i)) || (tabella === 'athlete_workouts' && fallisceAssegnazione.includes(j))
         return { select: () => ({ single: () => Promise.resolve(
           errore ? { data: null, error: { message: 'boom' } } : { data: { id: `${tabella}-${inserimenti[tabella].length}` }, error: null }) }) }
       }),
+      delete: () => ({ eq: (c, id) => { cancellati.push({ tabella, id }); return Promise.resolve({ error: null }) } }),
       select: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }),
     })),
     functions: { invoke: vi.fn(() => Promise.resolve({ data: null, error: null })) },
   }
-  return { supabase, inserimenti }
+  return { supabase, inserimenti, cancellati }
 }
 
 describe('bozza', () => {
@@ -42,7 +45,7 @@ describe('assegnaSettimana', () => {
   it('tre voci: tre workouts, tre assegnazioni, tre notifiche', async () => {
     const { supabase, inserimenti } = finto()
     const r = await assegnaSettimana(supabase, 'a1', [voce(0), voce(2), voce(4)])
-    expect(r).toEqual({ creati: 3, errori: [] })
+    expect(r).toEqual({ creati: 3, errori: [], rimaste: [] })
     expect(inserimenti.workouts).toHaveLength(3)
     expect(inserimenti.athlete_workouts).toHaveLength(3)
     expect(inserimenti.athlete_workouts[0]).toMatchObject({ athlete_id: 'a1', status: 'pending', completed_date: '2026-12-14' })
@@ -70,5 +73,26 @@ describe('assegnaSettimana', () => {
     const { supabase, inserimenti } = finto()
     await assegnaSettimana(supabase, 'a1', [voce(0, '')])
     expect(inserimenti.workouts[0].title).toMatch(/^Allenamento libero · /)
+  })
+  it('assegnazione fallita: il workout orfano si cancella', async () => {
+    const { supabase, cancellati } = finto({ fallisceAssegnazione: [0] })
+    const r = await assegnaSettimana(supabase, 'a1', [voce(0)])
+    expect(r.errori).toHaveLength(1)
+    expect(cancellati).toEqual([{ tabella: 'workouts', id: 'workouts-1' }])
+    expect(supabase.functions.invoke).not.toHaveBeenCalled()
+  })
+  it('ritentare dopo un fallimento parziale rimanda solo la voce fallita', async () => {
+    const v = [voce(0), voce(1), voce(2)]
+    salvaBozza('a1', { daLunedi: '2026-12-14', voci: v, fatte: ['x'], scartate: [], troncate: 1 })
+    const a = finto({ falliscePerWorkout: [1] })
+    const r1 = await assegnaSettimana(a.supabase, 'a1', v)
+    expect(r1.rimaste).toEqual([v[1]])
+    expect(leggiBozza('a1')).toEqual({ daLunedi: '2026-12-14', voci: [v[1]], fatte: ['x'], scartate: [], troncate: 1 })
+    const b = finto()
+    const r2 = await assegnaSettimana(b.supabase, 'a1', leggiBozza('a1').voci)
+    expect(r2).toEqual({ creati: 1, errori: [], rimaste: [] })
+    expect(b.inserimenti.workouts).toHaveLength(1)
+    expect(b.supabase.functions.invoke).toHaveBeenCalledTimes(1)
+    expect(leggiBozza('a1')).toBeNull()
   })
 })
