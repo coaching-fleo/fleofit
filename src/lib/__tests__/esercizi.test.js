@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { HYROX_EXERCISES, STAZIONI_HYROX, FAMIGLIE_HYROX, misuraEsercizio, conBox, ALTEZZE_BOX, testoBox } from '../esercizi'
+import { HYROX_EXERCISES, STAZIONI_HYROX, FAMIGLIE_HYROX, misuraEsercizio, conBox, ALTEZZE_BOX, testoBox, campiPerEsercizio } from '../esercizi'
 
 describe('le famiglie della lista esercizi', () => {
   const messi = FAMIGLIE_HYROX.flatMap(f => f.voci)
@@ -45,5 +45,21 @@ describe('l altezza della box (Burpees Box Jump)', () => {
     expect(testoBox({ box: '' })).toBe('')
     expect(testoBox({ box: '-' })).toBe('')
     expect(testoBox({})).toBe('')
+  })
+})
+
+describe('campiPerEsercizio: quale numero conta (le regole della conferma del picker)', () => {
+  const v = { meters: '500m', reps: '15' }
+  it('distanza, ripetizioni, ibrido nei due modi, Rest, a tempo', () => {
+    expect(campiPerEsercizio('Sled Push', v)).toEqual({ meters: '500m', reps: '' })
+    expect(campiPerEsercizio('Burpees', v)).toEqual({ meters: '', reps: '15' })
+    expect(campiPerEsercizio('Sandbag Lunges', { ...v, modoIbrido: 'reps' })).toEqual({ meters: '', reps: '15' })
+    expect(campiPerEsercizio('Sandbag Lunges', { ...v, modoIbrido: 'distance' })).toEqual({ meters: '500m', reps: '' })
+    expect(campiPerEsercizio('Rest', { meters: '1:00', reps: '15' })).toEqual({ meters: '1:00', reps: '' })
+    expect(campiPerEsercizio('Plank', v)).toEqual({ meters: '', reps: '' })
+  })
+  it('un esercizio custom si misura a ripetizioni; l\'ibrido parte dalle ripetizioni', () => {
+    expect(campiPerEsercizio('Salto della quaglia', v)).toEqual({ meters: '', reps: '15' })
+    expect(campiPerEsercizio('Burpees Broad Jumps', v)).toEqual({ meters: '', reps: '15' })
   })
 })

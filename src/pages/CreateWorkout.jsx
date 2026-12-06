@@ -17,7 +17,7 @@ import { it } from 'date-fns/locale'
 import { generaTitolo, titoliDelGiorno } from '../lib/workoutTitle'
 import { codiceWorkout, separaCodice, unisciCodice } from '../lib/codiceWorkout'
 import { candidatiNome, nuovoSeme, scegliNome, nomeLibero, eNomeGenerato, nomiGiaUsati } from '../lib/nomeCasuale'
-import { HYROX_EXERCISES, STAZIONI_HYROX, IN_CIMA_HYROX, FAMIGLIE_HYROX, misuraEsercizio, isErgo, isSled, isCarry, isHybrid, isDistance, isTimed, conBox, ALTEZZE_BOX, testoBox } from '../lib/esercizi'
+import { HYROX_EXERCISES, STAZIONI_HYROX, IN_CIMA_HYROX, FAMIGLIE_HYROX, misuraEsercizio, isErgo, isSled, isCarry, isHybrid, isDistance, isTimed, conBox, ALTEZZE_BOX, testoBox, campiPerEsercizio } from '../lib/esercizi'
 import { mostraErrore } from '../lib/alert'
 import { assegna as assegnaLezioni, leggiCentro } from '../lib/centroDb'
 import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../lib/aptica'
@@ -1544,16 +1544,9 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // nome, e la lista mostrava solo quello.
   const tornaAllaLista = () => { setSelected(null); inCima(); if (initialExercise) setSearch('') }
 
-  // Quale numero conta per l'esercizio scelto: le stesse regole della conferma.
-  const quantita = () => {
-    const isDist = isDistance(selected)
-    const isHyb = isHybrid(selected)
-    if (isTimed(selected)) return { meters: '', reps: '' }
-    return {
-      meters: (isDist || (isHyb && hybridMode === 'distance') || selected === 'Rest') ? meters : '',
-      reps: (!isDist && !isHyb && selected !== 'Rest') || (isHyb && hybridMode === 'reps') ? reps : '',
-    }
-  }
+  // Quale numero conta per l'esercizio scelto: le stesse regole della conferma
+  // (src/lib/esercizi.js, le usa anche «Duplica settimana con IA»).
+  const quantita = () => campiPerEsercizio(selected, { meters, reps, modoIbrido: hybridMode })
   const campoAumento = selected && conAumento && selected !== 'Rest' ? campoIncremento(quantita()) : null
 
   const handleConfirm = () => {

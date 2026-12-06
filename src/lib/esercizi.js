@@ -119,3 +119,22 @@ export const misuraEsercizio = (name) =>
   : isDistance(name) ? 'metri · kg'
   : conBox(name) ? 'reps · box'
   : 'reps · kg'
+
+/**
+ * Quale numero conta per un esercizio Hyrox: i metri, le ripetizioni o
+ * nessuno dei due (gli isometrici si misurano a tempo). Sono le regole della
+ * conferma di `ExercisePicker` (CreateWorkout.jsx), uscite di lì il
+ * 06/12/2026 perché le usa anche «Duplica settimana con IA» quando cambia un
+ * esercizio (src/lib/mosseSettimana.js): due copie divergerebbero.
+ * `modoIbrido` ('reps' | 'distance') è la pillola scelta per un esercizio
+ * ibrido (affondi, Burpees Broad Jumps); il campo che non conta torna ''.
+ */
+export const campiPerEsercizio = (nome, { meters = '', reps = '', modoIbrido = 'reps' } = {}) => {
+  const distanza = isDistance(nome)
+  const ibrido = isHybrid(nome)
+  if (isTimed(nome)) return { meters: '', reps: '' }
+  return {
+    meters: (distanza || (ibrido && modoIbrido === 'distance') || nome === 'Rest') ? meters : '',
+    reps: (!distanza && !ibrido && nome !== 'Rest') || (ibrido && modoIbrido === 'reps') ? reps : '',
+  }
+}

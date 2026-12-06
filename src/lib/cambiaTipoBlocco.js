@@ -28,7 +28,9 @@ import { INTENSITA_PREDEFINITA } from './blocchiIA'
 import { TIPI_CON_INCREMENTO, TIME_CAP_PREDEFINITO, haIncremento } from './incremento'
 import { TIPI_CON_POI, senzaPoi } from './tempoCheResta'
 
-const PARAMETRI = {
+// Esportata: «Duplica settimana con IA» (mosseSettimana.js) la usa per
+// sapere quali tipi esistono e quali parametri ha ciascuno.
+export const PARAMETRI = {
   WarmUp: ['duration'],
   Rest: ['duration'],
   'ON/OFF': ['on', 'off', 'rounds'],
