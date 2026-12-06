@@ -42,8 +42,10 @@ Il committente ha scelto **A** (06/12/2026), con le mosse allargate al §4.
 
 Ogni mossa punta a un workout della copia (per giorno) e a un elemento al suo interno (per posizione).
 
-1. **cambia valore**: passo, distanza o durata, kg, ripetizioni, tempi, round, intensità
-   (anche «+10%» su tutti i valori di un tipo);
+1. **cambia valore**: passo, distanza o durata, kg, ripetizioni, tempi, round, intensità.
+   In **su o in giù**, in percentuale («+10%», «−20%») o come valore preciso («12 ripetizioni»,
+   «4:30 /km»), su un solo elemento o su tutti quelli di un tipo. Il «+10%» dell'esempio è
+   solo un esempio (precisazione del committente, 06/12/2026): la frase del coach è libera;
 2. **cambia esercizio**: solo verso un esercizio del picker (`trovaEsercizio`). I campi si
    adattano come in «Cambia esercizio» (per esempio: la slitta usa i metri, i burpees le ripetizioni);
 3. **cambia tipo** di un blocco (Hyrox, `cambiaTipoBlocco`) o di una fase (Corsa, Gym `spostaInFase`);
@@ -94,7 +96,10 @@ La bozza vive sul dispositivo (localStorage, `leggiJson`/`scriviJson`) finché n
 ## 8. Lasciato a chi costruisce (scelte di Claude, correggibili)
 
 - Il formato JSON delle mosse e come si indirizzano gli elementi (giorno + indice).
-- Come si calcola «+10%» sui ritmi (passo più veloce del 10%: `m:ss` diviso 1,1) e sulle
-  zone (`Z3` resta `Z3`: non si cambia una zona per percentuale, si segnala).
+- Come si applica una percentuale ai ritmi: «più intenso» vuol dire passo più veloce
+  (`m:ss` diviso 1,1 per +10%), «meno intenso» più lento. Le zone (`Z3`) non cambiano con
+  una percentuale: si segnala. Un cambio di zona va chiesto esplicitamente («Z3 → Z4»).
+- I valori si arrotondano a numeri da coach (ripetizioni intere, kg al mezzo chilo, passo al
+  secondo) e restano nei limiti del builder (ritmi fra 2:00 e 10:00 /km).
 - Se la settimana di arrivo ha già dei workout: si aggiungono, con un avviso nell'anteprima.
 - Workout assegnati a più atleti: si copia solo per l'atleta scelto.
