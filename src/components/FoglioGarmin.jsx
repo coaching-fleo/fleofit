@@ -82,8 +82,10 @@ export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true
               </button>
 
               <button type="button" onClick={onCollega} disabled={!acconsento || occupato}
-                className="w-full mt-1 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition
-                           disabled:opacity-40 flex justify-center items-center">
+                className="bottone-filo-oro w-full mt-1 h-[52px] rounded-2xl text-[15.5px] font-bold
+                           disabled:opacity-40 flex justify-center items-center gap-2">
+                {/* «Scuro con filo d'oro» (index.css), come il foglio Apple Watch, 06/12/2026 */}
+                {!occupato && <span aria-hidden="true" className="punto-oro" />}
                 {occupato ? 'Un attimo…' : stato === 'da_ricollegare' ? 'Collega di nuovo' : 'Collega'}
               </button>
             </>

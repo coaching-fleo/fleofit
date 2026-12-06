@@ -41,11 +41,14 @@ export default function CollegaOrologio({ user, role }) {
   // Le conferme dei fogli («Scollegare Apple Watch?», appena collegato) le
   // mostra questo componente: il foglio può passare a «Collegato» restando aperto.
   const [confirmInfo, setConfirmInfo] = useState(null)
+  const [chiusa, setChiusa] = useState(false)
+  const chiudi = () => { segnaVista(user?.id); setChiusa(true) }
   const dispositivi = useDispositivi({
     user, role, percorso: '/profile/dispositivi', riceviEsito: false,
     setAlertInfo: mostraAlert, setConfirmInfo,
+    // Vista solo quando parte davvero il collegamento («Collega» nel foglio).
+    onCollegaAvviato: chiudi,
   })
-  const [chiusa, setChiusa] = useState(false)
 
   // La decisione si calcola, non si salva: finché non ha letto tutto, o fuori
   // dalla Home, è null. Una volta 'mostra' resta tale: prende il turno delle
@@ -71,12 +74,13 @@ export default function CollegaOrologio({ user, role }) {
   const { chiudiFogli } = dispositivi
   useEffect(() => { if (pathname !== '/') chiudiFogli?.() }, [pathname, chiudiFogli])
 
-  const chiudi = () => { segnaVista(user?.id); setChiusa(true) }
-  const apri = (fn) => () => { chiudi(); fn() }
+  // Toccare una riga apre il foglio e basta: chi lo chiude con la X (aveva
+  // sbagliato riga) ritrova la schermata (richiesta del committente, 06/12/2026).
+  // Si segna vista con «Più tardi», con la X qui, o quando parte il collegamento.
 
   return (
     <>
-      {decisione === 'mostra' && createPortal(
+      {decisione === 'mostra' && !dispositivi.foglioAperto && createPortal(
         <div className="fixed inset-0 z-[110] flex items-center justify-center px-5
                         pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
           <div aria-hidden="true" className="absolute inset-0 bg-black/85 velo-in" />
@@ -99,14 +103,14 @@ export default function CollegaOrologio({ user, role }) {
                 (API Brand Guidelines V 6.30.2025, «Authenticating applications»). */}
             <div className="mt-5 rounded-2xl border border-white/[.08] bg-white/[.03] divide-y divide-white/[.06] overflow-hidden">
               {dispositivi.mostraGarmin && (
-                <Riga onClick={apri(dispositivi.apriGarmin)} nome="Garmin Connect"
+                <Riga onClick={dispositivi.apriGarmin} nome="Garmin Connect"
                   icona={<img src={TILE_GARMIN_CONNECT} alt="" width={30} height={30} className="w-full h-full" draggable={false}
                     onError={e => { e.currentTarget.style.display = 'none' }} />} />
               )}
               {dispositivi.mostraApple && (
                 // L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS,
                 // e questa riga c'è solo su iPhone), e il nome che Apple chiede.
-                <Riga onClick={apri(dispositivi.apriApple)} nome="Apple Health"
+                <Riga onClick={dispositivi.apriApple} nome="Apple Health"
                   icona={<img src={ICONA_APPLE_HEALTH} alt="" width={30} height={30} className="w-full h-full" draggable={false}
                     onError={e => { e.currentTarget.style.display = 'none' }} />} />
               )}

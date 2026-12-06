@@ -32,7 +32,7 @@ const SCOLLEGATO = { disponibile: true, stato: null, dal: null, permessi: [], in
  * @param {string}  p.percorso    dove sta la pagina: lì si torna pulendo `?garmin=`
  * @param {boolean} p.riceviEsito se questa pagina legge il ritorno da Garmin
  */
-export function useDispositivi({ user, role, attivo = true, percorso, riceviEsito = true, setAlertInfo, setConfirmInfo }) {
+export function useDispositivi({ user, role, attivo = true, percorso, riceviEsito = true, setAlertInfo, setConfirmInfo, onCollegaAvviato }) {
   const navigate = useNavigate()
   const location = useLocation()
   const simulando = (() => { try { return localStorage.getItem('adminRoleOverride') === 'athlete' } catch { return false } })()
@@ -112,6 +112,9 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
    * è il deep link `fleofit://garmin`), sul web nella stessa scheda.
    */
   const collegaGarmin = async () => {
+    // «Collega il tuo orologio» si segna vista qui, non quando apre il foglio:
+    // chi lo chiude con la X ha solo sbagliato riga (06/12/2026).
+    onCollegaAvviato?.()
     setOccupato('garmin')
     try {
       const { data, error } = await supabase.functions.invoke('garmin-auth', {
@@ -193,6 +196,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
 
   /** «Collega Apple Watch»: permesso di Salute, interruttore locale, prima lettura. */
   const collegaApple = async () => {
+    onCollegaAvviato?.()
     setOccupato('apple')
     // `chiediPermessoSalute` non lancia mai: torna false se la richiesta non si è potuta mostrare.
     const mostrato = await chiediPermessoSalute()
@@ -267,6 +271,8 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     apriGarmin: () => setFoglioGarmin(true),
     apriApple: () => setFoglioApple(true),
     chiudiFogli: () => { setFoglioGarmin(false); setFoglioApple(false) },
+    // Un foglio è aperto: «Collega il tuo orologio» si fa da parte e torna se lo si chiude.
+    foglioAperto: (foglioGarmin && mostraGarmin) || (foglioApple && appleVisibile),
     fogli,
   }
 }

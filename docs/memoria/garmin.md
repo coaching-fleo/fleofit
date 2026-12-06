@@ -876,6 +876,15 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
   Apple Watch?») le mostra la schermata stessa con `CustomConfirm`. Il turno con le notifiche vale nei due
   sensi: `segnaOrologioMostrato`/`orologioMostrato`, guardato dal foglio delle notifiche DOPO l'attesa del
   permesso. Test di `pronto` in `src/__tests__/useDispositiviPronto.test.jsx`.
+- **Toccare una riga non la segna vista** (richiesta del committente, 06/12/2026: «ho cliccato su Apple
+  Watch, volevo Garmin, premo X e mi sparisce l'avviso»). La riga apre il foglio e la schermata si fa da
+  parte (`foglioAperto` di `useDispositivi`); chiuso il foglio con la X, ricompare. La chiave si scrive con
+  «Più tardi», con la X della schermata, o quando parte davvero il collegamento: `useDispositivi` chiama
+  `onCollegaAvviato` all'inizio di `collegaGarmin` e `collegaApple`. ⚠️ Serve anche perché lo stato
+  Garmin di questa copia non si rilegge dopo il ritorno: senza la chiave, tornati in Home, la schermata
+  ricomparirebbe a chi si è appena collegato.
+- I bottoni «Collega» dei due fogli sono **scuri con filo d'oro** (`.bottone-filo-oro` in `src/index.css`,
+  06/12/2026, variante C di `tools/design-bottone-apple/`): il giallo pieno era «un pugno in un occhio».
 - Lasciati come sono (minori): con Garmin collegato ma la rete giù, su iPhone con Apple Watch acceso
   nell'interruttore la schermata può proporre solo Apple Watch; e chi non avrà mai la chiave (coach senza
   profilo, «Simula atleta») carica la schermata pigra a ogni avvio senza vederla.

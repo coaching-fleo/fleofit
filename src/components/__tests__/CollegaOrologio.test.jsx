@@ -78,20 +78,42 @@ describe('CollegaOrologio', () => {
     expect(giaVista('u1')).toBe(true)
   })
 
-  it('«Garmin Connect» apre il foglio del consenso e segna la chiave', () => {
-    monta()
+  it('«Garmin Connect» apre il foglio: la schermata si fa da parte, la chiave resta vuota', () => {
+    const { rerender } = monta()
     fireEvent.click(screen.getByRole('button', { name: /Garmin Connect/ }))
     expect(disp.valore.apriGarmin).toHaveBeenCalledTimes(1)
+    disp.valore = { ...disp.valore, foglioAperto: true }
+    rerender(<MemoryRouter initialEntries={['/']}><CollegaOrologio user={{ id: 'u1' }} role="athlete" /></MemoryRouter>)
     expect(titolo()).toBeNull()
-    expect(giaVista('u1')).toBe(true)
+    expect(giaVista('u1')).toBe(false)
   })
 
-  it('«Apple Watch» apre il suo foglio', () => {
+  it('foglio chiuso con la X senza collegare: la schermata torna', () => {
+    disp.valore = base({ foglioAperto: true })
+    const { rerender } = monta()
+    expect(titolo()).toBeNull()
+    disp.valore = { ...disp.valore, foglioAperto: false }
+    rerender(<MemoryRouter initialEntries={['/']}><CollegaOrologio user={{ id: 'u1' }} role="athlete" /></MemoryRouter>)
+    expect(titolo()).toBeTruthy()
+    expect(giaVista('u1')).toBe(false)
+  })
+
+  it('quando parte il collegamento («Collega» nel foglio) si segna vista e non torna', () => {
+    disp.valore = base({ foglioAperto: true })
+    const { rerender } = monta()
+    act(() => { disp.parametri.onCollegaAvviato() })
+    expect(giaVista('u1')).toBe(true)
+    disp.valore = { ...disp.valore, foglioAperto: false }
+    rerender(<MemoryRouter initialEntries={['/']}><CollegaOrologio user={{ id: 'u1' }} role="athlete" /></MemoryRouter>)
+    expect(titolo()).toBeNull()
+  })
+
+  it('«Apple Watch» apre il suo foglio, senza segnare la chiave', () => {
     disp.valore = base({ mostraApple: true, apple: { visibile: true, acceso: false } })
     monta()
     fireEvent.click(screen.getByRole('button', { name: /Apple Health/ }))
     expect(disp.valore.apriApple).toHaveBeenCalledTimes(1)
-    expect(giaVista('u1')).toBe(true)
+    expect(giaVista('u1')).toBe(false)
   })
 
   it('finché non ha letto non compare, e la chiave resta vuota', () => {
