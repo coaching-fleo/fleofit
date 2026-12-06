@@ -1,14 +1,17 @@
 // FoglioAppleWatch.jsx — il foglio del collegamento Apple Watch (Impostazioni).
-// Spento: il testo del consenso, «Collega Apple Watch», l'informativa.
+// Spento: cosa legge in tre voci brevi (dal 06/12/2026: prima era un blocco
+// unico, TESTO_CONSENSO_APPLE — «un wall of text», disse il committente; le
+// voci dicono le stesse cose, il consenso resta il tocco su «Collega»),
+// «Collega Apple Watch», l'informativa.
 // Acceso: «Collegato dal …» e «Scollega».
 // SOLA PRESENTAZIONE: Salute e l'interruttore locale li gestisce la pagina.
 // ⚠️ La X ha aria-label «Chiudi»: così il tasto indietro di Android trova il foglio.
 
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { Activity, Moon, ShieldCheck, X } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { VETRO } from '../lib/stiliCard'
-import { TESTO_CONSENSO_APPLE } from '../lib/appleWatch'
+import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
 import { dataCollegamento } from '../lib/garmin'
 import { NOME_APP } from '../lib/marchio'
 
@@ -29,7 +32,10 @@ export default function FoglioAppleWatch({ acceso, attivatoAt, occupato = false,
           <span aria-hidden="true" className="w-10 h-1 rounded-full bg-white/20 group-hover:bg-white/35" />
         </button>
 
-        <div className="flex items-center gap-3 pb-3 shrink-0">
+        <div className="flex items-center gap-3 pb-4 shrink-0">
+          {/* L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS, e il foglio c'è solo su iPhone). */}
+          <img src={ICONA_APPLE_HEALTH} alt="" width={40} height={40} className="shrink-0 w-10 h-10" draggable={false}
+            onError={e => { e.currentTarget.style.display = 'none' }} />
           <h2 className="flex-1 min-w-0 text-[17px] font-extrabold tracking-[-.015em] text-white truncate">Apple Watch</h2>
           <button type="button" aria-label="Chiudi" onClick={chiudi}
             className={`shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 hover:text-white transition`}>
@@ -51,9 +57,22 @@ export default function FoglioAppleWatch({ acceso, attivatoAt, occupato = false,
             </>
           ) : (
             <>
-              <p className="text-sm text-gray-200 leading-relaxed">{TESTO_CONSENSO_APPLE}</p>
+              <p className="text-sm text-gray-300 leading-relaxed">
+                {NOME_APP} legge da Salute quello che registra il tuo Apple Watch e segna da solo i tuoi allenamenti come fatti.
+              </p>
+              <ul className="flex flex-col gap-3 py-1">
+                <Voce icona={Activity} titolo="I tuoi allenamenti">
+                  Tipo, durata, distanza, calorie e battiti. Delle corse anche parziali, passo e forma del percorso, senza la posizione.
+                </Voce>
+                <Voce icona={Moon} titolo="Il tuo recupero">
+                  Passi, minuti di esercizio, battito a riposo, sonno e HRV.
+                </Voce>
+                <Voce icona={ShieldCheck} titolo="I tuoi dati">
+                  Li vedete tu e il tuo coach. Non salviamo la tua posizione. Puoi scollegare quando vuoi, da qui o da Salute.
+                </Voce>
+              </ul>
               <p className="text-xs text-muted leading-relaxed">
-                Se dopo un allenamento non arriva niente: Salute → Condivisione → App → {NOME_APP}, e accendi tutto.
+                Non arriva niente dopo un allenamento? Salute → Condivisione → App → {NOME_APP}, e accendi tutto.
               </p>
               <button type="button" onClick={onInformativa}
                 className="self-start text-sm font-semibold text-brand underline underline-offset-4 hover:brightness-110">
@@ -70,5 +89,20 @@ export default function FoglioAppleWatch({ acceso, attivatoAt, occupato = false,
       </div>
     </div>,
     document.body
+  )
+}
+
+/** Una voce: icona, titolo, due righe. Come quelle del foglio di Garmin. */
+function Voce({ icona: Icona, titolo, children }) {
+  return (
+    <li className="flex items-start gap-3">
+      <span aria-hidden="true" className="mt-0.5 w-8 h-8 shrink-0 rounded-[10px] border bg-white/[.07] border-white/[.11] text-gray-200 flex items-center justify-center">
+        <Icona size={16} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-white">{titolo}</p>
+        <p className="text-xs text-muted leading-relaxed">{children}</p>
+      </div>
+    </li>
   )
 }

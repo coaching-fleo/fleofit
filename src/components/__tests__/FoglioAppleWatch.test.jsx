@@ -7,7 +7,14 @@ describe('FoglioAppleWatch', () => {
   it('spento: mostra il consenso e «Collega Apple Watch», il tocco chiama onAccendi', () => {
     const accendi = vi.fn()
     render(<FoglioAppleWatch acceso={false} onAccendi={accendi} onChiudi={() => {}} />)
-    expect(screen.getByText(TESTO_CONSENSO_APPLE)).toBeTruthy()
+    // Niente muro di testo: tre voci brevi, con tutto ciò che il consenso dice.
+    expect(screen.queryByText(TESTO_CONSENSO_APPLE)).toBeNull()
+    expect(screen.getByText('I tuoi allenamenti')).toBeTruthy()
+    expect(screen.getByText('Il tuo recupero')).toBeTruthy()
+    expect(screen.getByText('I tuoi dati')).toBeTruthy()
+    expect(screen.getByText(/senza la posizione/)).toBeTruthy()
+    expect(screen.getByText(/sonno e HRV/)).toBeTruthy()
+    expect(screen.getByText(/Puoi scollegare quando vuoi/)).toBeTruthy()
     expect(screen.queryByText('Scollega')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Collega Apple Watch' }))
     expect(accendi).toHaveBeenCalledTimes(1)
