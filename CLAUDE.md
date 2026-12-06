@@ -676,6 +676,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_extra_visti_<uid>` (gli avvisi degli Extra chiusi con la X da quell'utente su questo dispositivo, `id:chiave`, massimo 50: `src/lib/avvisiExtra.js`),
   `pushfit_referrer_letto` (Android: il codice d'invito del Play Store è già stato letto, una volta per installazione, `src/lib/referrerInvito.js`),
   ~~`pushfit_home_classica`~~ (la «Home classica», tolta il 05/12/2026: una chiave rimasta sul dispositivo non fa più niente),
+  `pushfit_aggiornamento` (l'ultimo `versione.json` buono letto dal sito: serve senza rete) e `pushfit_aggiornamento_visto` (la versione consigliata per cui il banner è stato chiuso), `src/lib/aggiornamento.js`,
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),

@@ -30,6 +30,7 @@ src/
 ├─ useTouchDrag.js             # hook drag&drop touch nativo (usato da CreateWorkout)
 ├─ useTastiera.js              # la tastiera di sistema è aperta? (barre ancorate in basso)
 ├─ useBottomSheet.js           # ⚠️ l'UNICO bottom sheet fatto bene: entrata, maniglia, scroll bloccato (§9-duodecies)
+├─ useAggiornamento.js         # blocco/banner dell'aggiornamento: legge pushfit.it/versione.json (app-store.md, 9-aggiornamento-obbligatorio)
 ├─ useIndietro.js              # ⚠️ il tasto «indietro», uno per tutta l'app: NON è `navigate(-1)`
 │                              #   e NON è una destinazione fissa — sono i due modi sbagliati (§9-tervicies)
 ├─ useNumeroCheSale.js        # ⚠️ il numero che sale (§9-septtricies). La curva è ESPONENZIALE
@@ -152,6 +153,7 @@ src/
 │  │                           #   ⚠️ UNA sola cornice colorata in pagina: la fascia «Da fare adesso»
 │  ├─ Navbar.jsx               # bottom nav in vetro, voce attiva in pillola, voci variabili per ruolo
 │  ├─ CustomModals.jsx         # CustomAlert + CustomConfirm + AlertHost
+│  ├─ AvvisoAggiornamento.jsx  # il blocco a tutto schermo e il banner dell'aggiornamento (logica in lib/aggiornamento.js)
 │  └─ CustomDatePicker.jsx     # date picker custom dark
 └─ pages/
    ├─ Home.jsx                 # dashboard atleta + coach + centro notifiche + Live Coach Cam

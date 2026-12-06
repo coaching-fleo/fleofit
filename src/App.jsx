@@ -110,6 +110,7 @@ import { codiceDalPlayStore } from './lib/referrerInvito'
 import { impostaRuoloFunzioni } from './lib/funzioniApp'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import Logo from './components/Logo'
+import AvvisoAggiornamento from './components/AvvisoAggiornamento'
 import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
 import { chiudiAnteprimaSeNonAdmin } from './lib/anteprimaAtleta'
@@ -966,6 +967,7 @@ function App() {
       <ScrollInCima />
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
+        <AvvisoAggiornamento />
         <Suspense fallback={<div className="min-h-screen bg-[#0B0B0B]" />}>
         <Routes>
           <Route path="/login" element={<Login />} />

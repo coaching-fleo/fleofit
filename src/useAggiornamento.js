@@ -40,11 +40,12 @@ export function useAggiornamento() {
     if (!Capacitor.isNativePlatform()) return undefined
     let viva = true
     let ascolto
-    controlla()
+    // Fuori dal corpo dell'effetto (react-hooks/set-state-in-effect): il controllo è comunque asincrono.
+    const avvio = setTimeout(controlla, 0)
     Promise.resolve(CapacitorApp.addListener('appStateChange', ({ isActive }) => { if (isActive) controlla() }))
       .then((h) => { if (viva) ascolto = h; else h?.remove?.() })
       .catch(() => {})
-    return () => { viva = false; ascolto?.remove?.() }
+    return () => { viva = false; clearTimeout(avvio); ascolto?.remove?.() }
   }, [controlla])
 
   const chiudiBanner = useCallback(() => {

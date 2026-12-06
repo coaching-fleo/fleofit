@@ -636,3 +636,37 @@ i tuoi allenamenti in un calendario PUSHFIT e legge solo quello.». Se il reviso
 perché non basta la sola scrittura: serve a ritrovare gli eventi già scritti e spostarli
 quando il coach cambia un workout. Il permesso si chiede solo al tocco sulla riga
 (profilo → «App e dispositivi connessi» → Calendari), mai all'avvio.
+
+## 9-aggiornamento-obbligatorio. Blocco e banner dell'aggiornamento (06/12/2026)
+
+Dalla **1.2.6** l'app (solo iPhone e Android, mai il web) legge `https://pushfit.it/versione.json`
+all'avvio e a ogni rientro in primo piano:
+
+```json
+{ "minima": "1.2.6", "consigliata": "1.2.6", "messaggio": "" }
+```
+
+- Sotto `minima` → schermata di **blocco** a tutto schermo, solo «Aggiorna» (nessuna X: il tasto
+  indietro di Android non la chiude).
+- Sotto `consigliata` → **banner** in alto con la X; chiuso, torna solo con una `consigliata` più nuova.
+- `messaggio` non vuoto sostituisce il testo standard.
+- Senza rete: l'ultimo file buono; senza nemmeno quello, niente. File sbagliato = niente.
+- Le versioni **1.2.5 e precedenti** non hanno il controllo: non vedranno mai l'avviso.
+
+**Come si usa il giorno di un aggiornamento**
+1. La versione nuova (es. 1.3.0) è uscita ed è **scaricabile** sugli Store.
+2. In `public/versione.json` si alza `consigliata` (banner) o `minima` (blocco).
+3. Commit su `app`, poi `git push origin app:main`: il file vale solo dal sito pubblicato.
+
+🔴 **Mai alzare `minima` prima che la versione sia scaricabile su ENTRAMBI gli Store.** Finché
+`PLAY_STORE_PUBBLICATO` (`src/lib/linkInvito.js`) è `false`, su Android il blocco non ha il
+bottone «Aggiorna»: alzare `minima` chiude fuori gli Android senza via d'uscita.
+
+🔴 **La versione Android (`versionName` in `android/app/build.gradle`) va tenuta uguale a
+`MARKETING_VERSION` di iOS.** Era rimasta a «1.0»: con `minima` 1.2.6 l'app Android si sarebbe
+bloccata da sola. Portata a 1.2.6 il 06/12/2026.
+
+`vercel.json` dà a `/versione.json` `Access-Control-Allow-Origin: *` (le app caricano da
+`capacitor://localhost` / `https://localhost`) e `Cache-Control: no-cache`.
+Codice: `src/lib/aggiornamento.js`, `src/useAggiornamento.js`, `src/components/AvvisoAggiornamento.jsx`
+(montato in `App.jsx` accanto ad `AlertHost`). Spec e piano in `docs/superpowers/`.
