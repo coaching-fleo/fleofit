@@ -680,6 +680,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
+  `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:
@@ -805,6 +806,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `Landing.jsx`, `Landing.css`, `LandingApp.jsx`, `landingDati.js`, `src/assets/landing/`, `tools/landing-schermate/` | `landing.md` |
 | `cestino.js`, `cestinoDb.js`, `Cestino.jsx`, `CestinoUI`, `FoglioRipristino`, il trigger `cestino_copia`, `tools/verifica-cestino.sql`, il testo della conferma di eliminazione nella scheda | `cestino.md` |
 | `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
+| `duplicaSettimana.js`, `mosseSettimana.js`, `bozzaSettimana.js`, `FoglioDuplicaSettimana`, la modalità «Ritocca» di `CreateWorkout` (`?bozza_settimana=`), il modo `mosse` di `ai-workout` (`eserciziAmmessi.ts`) | `duplica-settimana.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |
 | le funzionalità per sommi capi | `funzionalita.md` |
