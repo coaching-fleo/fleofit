@@ -41,6 +41,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
   // e per sempre se `stato_garmin` non esiste ancora: la riga semplicemente non c'è.
   const [garmin, setGarmin] = useState({ disponibile: false, stato: null, dal: null, permessi: [], inviaWorkout: false })
   const [foglioGarmin, setFoglioGarmin] = useState(false)
+  const [garminLetto, setGarminLetto] = useState(false)
   const [occupato, setOccupato] = useState(null)
   const inviaInCorso = useRef(false)
   const [inviaOccupato, setInviaOccupato] = useState(false)
@@ -50,11 +51,12 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
   // L'atleta non fa questa lettura: la riga ce l'ha per costruzione.
   const staffVero = attivo && (role === 'coach' || role === 'admin') && !simulando
   const [haProfilo, setHaProfilo] = useState(false)
+  const [staffLetto, setStaffLetto] = useState(false)
   useEffect(() => {
     if (!staffVero || !user?.id) return undefined
     let vivo = true
     supabase.from('athletes').select('id').eq('id', user.id).is('deleted_at', null).maybeSingle()
-      .then(({ data }) => { if (vivo) setHaProfilo(!!data?.id) }, () => {})
+      .then(({ data }) => { if (vivo) { setHaProfilo(!!data?.id); setStaffLetto(true) } }, () => { if (vivo) setStaffLetto(true) })
     return () => { vivo = false }
   }, [staffVero, user?.id])
   const garminVisibile = attivo && puoCollegareGarmin({ role, simulando, haProfilo })
@@ -62,10 +64,13 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
   // Apple Watch: solo su iPhone (Salute), con l'interruttore acceso, e NON dipende da Garmin.
   const funzioneApple = useFunzione(FUNZIONE_APPLE)
   const [saluteOk, setSaluteOk] = useState(false)
+  const [saluteLetta, setSaluteLetta] = useState(false)
   useEffect(() => {
     if (!attivo) return undefined
     let vivo = true
-    saluteDisponibile().then(ok => { if (vivo) setSaluteOk(ok === true) }, () => {})
+    saluteDisponibile().then(
+      ok => { if (vivo) { setSaluteOk(ok === true); setSaluteLetta(true) } },
+      () => { if (vivo) setSaluteLetta(true) })
     return () => { vivo = false }
   }, [attivo])
   const appleVisibile = saluteOk && funzioneApple === true && garminVisibile
@@ -75,7 +80,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
   useEffect(() => {
     if (!garminVisibile || !user?.id) return undefined
     let vivo = true
-    leggiStatoGarmin(supabase, user.id).then(s => { if (vivo) setGarmin(s) })
+    leggiStatoGarmin(supabase, user.id).then(s => { if (vivo) { setGarmin(s); setGarminLetto(true) } })
     return () => { vivo = false }
   }, [garminVisibile, user?.id])
 
@@ -227,6 +232,12 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
 
   const mostraGarmin = garminVisibile && garmin.disponibile
 
+  // Ha finito di leggere tutto? Serve a «Collega il tuo orologio»
+  // (src/components/CollegaOrologio.jsx), che decide una volta sola e non deve
+  // comparire per poi sparire. Lo staff aspetta di sapere se ha il profilo atleta.
+  const garminPronto = garminVisibile ? garminLetto : (staffVero ? staffLetto : true)
+  const pronto = attivo && garminPronto && saluteLetta && (!saluteOk || funzioneApple !== null)
+
   const fogli = (
     <>
       {foglioGarmin && mostraGarmin && (
@@ -248,6 +259,9 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
 
   return {
     mostraGarmin, mostraApple: appleVisibile,
+    pronto,
+    garmin: { disponibile: mostraGarmin, stato: garmin.stato },
+    apple: { visibile: appleVisibile, acceso: appleVisibile && apple.acceso },
     dettaglioGarmin, dettaglioApple,
     occupato,
     apriGarmin: () => setFoglioGarmin(true),
