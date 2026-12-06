@@ -160,10 +160,10 @@ serve(async (req) => {
         })
       });
       const dMosse = await rMosse.json().catch(() => ({}));
-      let mosse: unknown[] | null = null;
+      let esitoMosse: { mosse: unknown[]; troncate: number } | null = null;
       if (dMosse.candidates) {
-        mosse = mosseDaTesto(dMosse.candidates[0].content.parts[0].text);
-        if (!mosse) throw new Error("L'IA ha risposto in un formato illeggibile: riprova.");
+        esitoMosse = mosseDaTesto(dMosse.candidates[0]?.content?.parts?.[0]?.text);
+        if (!esitoMosse) throw new Error("L'IA ha risposto in un formato illeggibile: riprova.");
       } else {
         console.error('ai-workout: Gemini (mosse)', rMosse.status, JSON.stringify(dMosse).slice(0, 500));
         const chiaveGroq = Deno.env.get('GROQ_API_KEY');
@@ -173,10 +173,10 @@ serve(async (req) => {
           console.error('ai-workout: Groq (mosse)', g.stato, JSON.stringify(g.dati).slice(0, 500));
           throw new Error(messaggioErrore(g.stato));
         }
-        mosse = mosseDaTesto(g.dati?.choices?.[0]?.message?.content);
-        if (!mosse) throw new Error("L'IA di riserva ha risposto in un formato illeggibile: riprova.");
+        esitoMosse = mosseDaTesto(g.dati?.choices?.[0]?.message?.content);
+        if (!esitoMosse) throw new Error("L'IA di riserva ha risposto in un formato illeggibile: riprova.");
       }
-      return new Response(JSON.stringify({ modo: 'mosse', mosse }), {
+      return new Response(JSON.stringify({ modo: 'mosse', mosse: esitoMosse!.mosse, troncate: esitoMosse!.troncate }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }

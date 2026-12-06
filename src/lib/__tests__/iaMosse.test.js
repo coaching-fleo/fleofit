@@ -37,6 +37,12 @@ describe('promptMosse', () => {
     expect(p).toContain('Wall Balls')
     expect(p).toContain('Panca piana con bilanciere')
   })
+  it('dice che blocco ed esercizio sono posizioni in "contenuto", con le categorie come nel JSON', () => {
+    expect(p).toMatch(/"blocco"[^\n]*"contenuto"/)
+    expect(p).toMatch(/"esercizio"[^\n]*(exercises|esercizi)/)
+    expect(p).toContain('"Running"')
+    expect(p).not.toMatch(/in "blocks"|in "steps"|in "gym"/)
+  })
   it('chiede solo JSON', () => {
     expect(p).toMatch(/ESCLUSIVAMENTE/)
   })
@@ -51,11 +57,11 @@ describe('i nomi ammessi seguono il picker', () => {
 
 describe('mosseDaTesto', () => {
   const m = { tipo: 'togli', giorno: 1, blocco: 0 }
-  it('legge un oggetto {mosse}', () => expect(mosseDaTesto(JSON.stringify({ mosse: [m] }))).toEqual([m]))
-  it('legge un array', () => expect(mosseDaTesto(JSON.stringify([m]))).toEqual([m]))
-  it('toglie i fence markdown', () => expect(mosseDaTesto('```json\n{"mosse":[]}\n```')).toEqual([]))
+  it('legge un oggetto {mosse}', () => expect(mosseDaTesto(JSON.stringify({ mosse: [m] }))).toEqual({ mosse: [m], troncate: 0 }))
+  it('legge un array', () => expect(mosseDaTesto(JSON.stringify([m]))).toEqual({ mosse: [m], troncate: 0 }))
+  it('toglie i fence markdown', () => expect(mosseDaTesto('```json\n{"mosse":[]}\n```')).toEqual({ mosse: [], troncate: 0 }))
   it('scarta le voci che non sono oggetti', () => {
-    expect(mosseDaTesto(JSON.stringify([m, 'ciao', null, 3, [1], m]))).toEqual([m, m])
+    expect(mosseDaTesto(JSON.stringify([m, 'ciao', null, 3, [1], m]))).toEqual({ mosse: [m, m], troncate: 0 })
   })
   it('JSON rotto, forma sbagliata o testo vuoto → null', () => {
     expect(mosseDaTesto('{"mosse": [')).toBeNull()
@@ -63,9 +69,16 @@ describe('mosseDaTesto', () => {
     expect(mosseDaTesto('')).toBeNull()
     expect(mosseDaTesto(undefined)).toBeNull()
   })
-  it('tronca a MASSIMO_MOSSE', () => {
-    expect(MASSIMO_MOSSE).toBe(60)
-    expect(mosseDaTesto(JSON.stringify({ mosse: Array.from({ length: 80 }, () => m) }))).toHaveLength(60)
+  it('80 mosse passano intere', () => {
+    expect(MASSIMO_MOSSE).toBe(200)
+    const r = mosseDaTesto(JSON.stringify({ mosse: Array.from({ length: 80 }, () => m) }))
+    expect(r.mosse).toHaveLength(80)
+    expect(r.troncate).toBe(0)
+  })
+  it('250 mosse → 200 e troncate 50', () => {
+    const r = mosseDaTesto(JSON.stringify({ mosse: Array.from({ length: 250 }, () => m) }))
+    expect(r.mosse).toHaveLength(200)
+    expect(r.troncate).toBe(50)
   })
 })
 

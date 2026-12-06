@@ -349,8 +349,8 @@ export function richiestaGroq(prompt: string, modello: string, categoria: string
 // mosse piccole che l'app applica una per una (src/lib/mosseSettimana.js, che
 // è il contratto di questo formato) scartando quelle che non si possono fare.
 
-/** Oltre questo numero le mosse si tagliano: una settimana non ne ha di più. */
-export const MASSIMO_MOSSE = 60
+/** Oltre questo numero le mosse si tagliano (e `mosseDaTesto` dice quante): «+10% su tutta la settimana» ne vuole una per campo. */
+export const MASSIMO_MOSSE = 200
 
 /** Oltre questa lunghezza la settimana non si manda all'IA (come i blocchi attuali). */
 export const LUNGHEZZA_MASSIMA_SETTIMANA = 60000
@@ -361,18 +361,21 @@ Sei l'assistente di un coach. Ha COPIATO una settimana di allenamenti e ti dice 
 NON riscrivere i workout: restituisci un elenco di MOSSE, piccole e precise, che l'app applicherà sulla copia.
 Rispondi ESCLUSIVAMENTE con un oggetto JSON della forma {"mosse": [ ... ]}, senza testo attorno.
 
-LA SETTIMANA (JSON). "giorno" va da 0 (lunedì) a 6 (domenica). Ogni voce è un workout di quel giorno,
-senza id. Se in un giorno c'è più di un workout hanno "seduta" 0, 1, 2… nell'ordine:
+LA SETTIMANA (JSON): un elenco di workout, ognuno { "giorno", "seduta"?, "categoria", "contenuto" }. "giorno" va da 0
+(lunedì) a 6 (domenica); "categoria" è "Hyrox", "Running" o "Gym"; "contenuto" è l'elenco delle parti del workout, senza id.
+Se in un giorno c'è più di un workout hanno "seduta" 0, 1, 2… nell'ordine:
 ${JSON.stringify(settimana)}
 
 COME CI SI RIFERISCE A UNA COSA (indici che partono da 0, sempre riferiti alla settimana qui sopra, mai a come
 diventa dopo le tue mosse):
 - "giorno": il giorno 0..6.
 - "seduta": SOLO se quel giorno ha più workout; 0 = il primo. Altrimenti non scriverlo.
-- "blocco": la posizione nell'elenco del workout: Hyrox → il blocco in "blocks"; Corsa → la fase in "steps"; Gym → il gruppo in "gym".
-- "esercizio": la posizione dell'esercizio nel blocco (Hyrox "exercises", Gym "esercizi"). In una RIPETUTA di corsa
-  è la posizione del TRATTO (tratto) di una ripetizione, nell'ordine di "parti" (0 = il primo, di solito la corsa veloce,
-  1 = il secondo, di solito il recupero): serve per durata, ritmo e intensità del tratto.
+- "blocco": la posizione dell'elemento dentro "contenuto" di quel workout (0 = il primo elemento di "contenuto"). Per
+  "Hyrox" è un blocco, per "Running" una fase, per "Gym" un gruppo.
+- "esercizio": la posizione dell'esercizio dentro quell'elemento di "contenuto": in "exercises" per "Hyrox", in
+  "esercizi" per "Gym". In una RIPETUTA ("type": "repeat") di "Running" è la posizione del TRATTO di una ripetizione,
+  nell'ordine di "parti" (0 = il primo, di solito la corsa veloce, 1 = il secondo, di solito il recupero): serve per
+  durata, ritmo e intensità del tratto.
 
 LE MOSSE (usa solo queste cinque):
 1. { "tipo": "valore", "giorno", "seduta"?, "blocco", "esercizio"?, "campo", "percento"?, "valore"? }
@@ -390,7 +393,7 @@ LE MOSSE (usa solo queste cinque):
    scritto identico. Non vale per la corsa.
 3. { "tipo": "tipo", "giorno", "seduta"?, "blocco", "nuovo" }
    Cambia il tipo del blocco o della fase. Hyrox: "WarmUp", "Cash In", "ON/OFF", "EMOM", "AMRAP", "For Time", "Interval",
-   "Rest", "Cash Out". Corsa: "warmup", "run", "recover", "cooldown", "repeat". Gym: la fase del gruppo,
+   "Rest", "Cash Out". Running: "warmup", "run", "recover", "cooldown", "repeat". Gym: la fase del gruppo,
    "riscaldamento", "principale", "defaticamento".
 4. { "tipo": "aggiungi", "giorno", "seduta"?, "blocco"?, "dopo"?, "elemento" }
    Aggiunge qualcosa. Con "blocco" aggiunge un ESERCIZIO (o, in una ripetuta di corsa, un TRATTO) a quel blocco; senza
@@ -412,7 +415,7 @@ REGOLE
   "valore" per ciascuno, nel giorno e nel blocco giusti. Salta quelli che il campo non ce l'hanno.
 - Fai solo ciò che il coach chiede: niente mosse di tua iniziativa. Se non c'è niente da fare, rispondi {"mosse": []}.
 - I campi facoltativi che non servono si omettono (oppure si scrivono null).
-- Al massimo ${MASSIMO_MOSSE} mosse.
+- Al massimo ${MASSIMO_MOSSE} mosse; se la richiesta ne vorrebbe di più, scegli le più importanti.
 - Ciò che l'app non può fare viene scartato e comunicato al coach: non ti serve aggirarlo.
 
 NOMI DEGLI ESERCIZI AMMESSI (per le mosse "esercizio" e "aggiungi"; scrivi il nome ESATTAMENTE come sta qui, mai uno diverso):
@@ -423,16 +426,19 @@ Richiesta del coach: "${frase}"
 `
 }
 
-/** Le mosse da un testo JSON: `{ "mosse": [...] }` o un array. Voci non oggetto scartate, tagliate a MASSIMO_MOSSE. Altrimenti null. */
-export function mosseDaTesto(testo: unknown): Record<string, unknown>[] | null {
+/**
+ * Le mosse da un testo JSON: `{ "mosse": [...] }` o un array. Voci non oggetto
+ * scartate; oltre MASSIMO_MOSSE si taglia e `troncate` dice quante sono state
+ * tagliate (0 se nessuna), così l'app può avvisare il coach. Illeggibile → null.
+ */
+export function mosseDaTesto(testo: unknown): { mosse: Record<string, unknown>[]; troncate: number } | null {
   try {
     const pulito = String(testo || '').replace(/```json/gi, '').replace(/```/g, '').trim()
     const dati = JSON.parse(pulito)
     const lista = Array.isArray(dati) ? dati : Array.isArray(dati?.mosse) ? dati.mosse : null
     if (!lista) return null
-    return lista
-      .filter((m: unknown) => m && typeof m === 'object' && !Array.isArray(m))
-      .slice(0, MASSIMO_MOSSE)
+    const oggetti = lista.filter((m: unknown) => m && typeof m === 'object' && !Array.isArray(m))
+    return { mosse: oggetti.slice(0, MASSIMO_MOSSE), troncate: Math.max(0, oggetti.length - MASSIMO_MOSSE) }
   } catch {
     return null
   }
