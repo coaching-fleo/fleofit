@@ -21,7 +21,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
-import { ChevronRight, Watch, X } from 'lucide-react'
+import { Watch, X } from 'lucide-react'
 import { useDispositivi } from '../useDispositivi'
 import { decidi, segnaVista } from '../lib/collegaOrologio'
 import { invitoMostrato, orologioMostrato, segnaOrologioMostrato, usaApertura } from '../lib/promemoriaNotifiche'
@@ -97,29 +97,17 @@ export default function CollegaOrologio({ user, role }) {
               {role === 'athlete' ? TESTO_ATLETA : TESTO_STAFF}
             </p>
 
-            <div className="mt-6 flex flex-col gap-2.5">
+            {/* Le due opzioni affiancate, icone alla STESSA misura: la tile di Garmin
+                non scende sotto gli 88px (regole di marchio, docs/memoria/garmin.md),
+                quindi Salute sale a 88. Con un'opzione sola la tessera prende tutta la riga. */}
+            <div className={`mt-6 grid gap-2.5 ${dispositivi.mostraGarmin && dispositivi.mostraApple ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {dispositivi.mostraGarmin && (
-                <button type="button" onClick={apri(dispositivi.apriGarmin)}
-                  className={`w-full rounded-2xl ${VETRO} p-2.5 pr-4 flex items-center gap-3 text-left hover:border-white/25 transition`}>
-                  {/* La tile ufficiale, a 88px e senza ritocchi (regole di marchio, docs/memoria/garmin.md). */}
-                  <img src={TILE_GARMIN_CONNECT} alt="" width={88} height={88}
-                    className="shrink-0 w-[88px] h-[88px]" draggable={false}
-                    onError={e => { e.currentTarget.style.display = 'none' }} />
-                  <span className="flex-1 min-w-0 text-[16px] font-extrabold text-white">Garmin Connect</span>
-                  <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-gray-500" />
-                </button>
+                <Tessera onClick={apri(dispositivi.apriGarmin)} icona={TILE_GARMIN_CONNECT} nome="Garmin Connect" />
               )}
               {dispositivi.mostraApple && (
-                <button type="button" onClick={apri(dispositivi.apriApple)}
-                  className={`w-full rounded-2xl ${VETRO} p-4 flex items-center gap-3 text-left hover:border-white/25 transition`}>
-                  {/* L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS,
-                      e questa riga c'è solo su iPhone), e il nome che Apple chiede. */}
-                  <img src={ICONA_APPLE_HEALTH} alt="" width={44} height={44}
-                    className="shrink-0 w-11 h-11" draggable={false}
-                    onError={e => { e.currentTarget.style.display = 'none' }} />
-                  <span className="flex-1 min-w-0 text-[16px] font-extrabold text-white">Apple Health</span>
-                  <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-gray-500" />
-                </button>
+                // L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS,
+                // e questa opzione c'è solo su iPhone), e il nome che Apple chiede.
+                <Tessera onClick={apri(dispositivi.apriApple)} icona={ICONA_APPLE_HEALTH} nome="Apple Health" />
               )}
             </div>
 
@@ -135,5 +123,18 @@ export default function CollegaOrologio({ user, role }) {
       {dispositivi.fogli}
       <CustomConfirm info={confirmInfo} onClose={() => setConfirmInfo(null)} />
     </>
+  )
+}
+
+/** Una tessera: l'icona ufficiale a 88px, senza ritocchi, e il nome sotto. */
+function Tessera({ onClick, icona, nome }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`rounded-2xl ${VETRO} px-3 pt-4 pb-3.5 flex flex-col items-center gap-3 hover:border-white/25 transition`}>
+      <img src={icona} alt="" width={88} height={88}
+        className="shrink-0 w-[88px] h-[88px]" draggable={false}
+        onError={e => { e.currentTarget.style.display = 'none' }} />
+      <span className="text-[15px] font-extrabold text-white text-center leading-tight">{nome}</span>
+    </button>
   )
 }
