@@ -1,6 +1,8 @@
 // Le regole pure di `ai-workout`: niente import Deno, si provano con vitest
 // (src/lib/__tests__/aiWorkoutServer.test.js).
 
+import { ESERCIZI_GYM_AMMESSI, ESERCIZI_HYROX_AMMESSI } from './eserciziAmmessi.ts'
+
 /** Vero se un fallimento di Gemini merita la riserva: quota, server pieno, modello ritirato. */
 export const daRipiegare = (stato: number) => stato === 429 || stato === 404 || stato >= 500
 
@@ -337,5 +339,111 @@ export function richiestaGroq(prompt: string, modello: string, categoria: string
     // La modalità JSON di Groq vuole un OGGETTO, non un array.
     response_format: { type: 'json_object' },
     messages: [{ role: 'user', content: `${prompt}\n\nRestituisci un oggetto JSON della forma ${forma}.` }],
+  }
+}
+
+// ─── LA MODALITÀ «MOSSE» (06/12/2026) ──────────────────────────────────────
+//
+// «Duplica settimana con IA»: il coach dice a parole cosa cambiare nella
+// settimana copiata, e l'IA NON riscrive i workout: restituisce un elenco di
+// mosse piccole che l'app applica una per una (src/lib/mosseSettimana.js, che
+// è il contratto di questo formato) scartando quelle che non si possono fare.
+
+/** Oltre questo numero le mosse si tagliano: una settimana non ne ha di più. */
+export const MASSIMO_MOSSE = 60
+
+/** Oltre questa lunghezza la settimana non si manda all'IA (come i blocchi attuali). */
+export const LUNGHEZZA_MASSIMA_SETTIMANA = 60000
+
+export function promptMosse(settimana: unknown, frase: string): string {
+  return `
+Sei l'assistente di un coach. Ha COPIATO una settimana di allenamenti e ti dice a parole cosa cambiare.
+NON riscrivere i workout: restituisci un elenco di MOSSE, piccole e precise, che l'app applicherà sulla copia.
+Rispondi ESCLUSIVAMENTE con un oggetto JSON della forma {"mosse": [ ... ]}, senza testo attorno.
+
+LA SETTIMANA (JSON). "giorno" va da 0 (lunedì) a 6 (domenica). Ogni voce è un workout di quel giorno,
+senza id. Se in un giorno c'è più di un workout hanno "seduta" 0, 1, 2… nell'ordine:
+${JSON.stringify(settimana)}
+
+COME CI SI RIFERISCE A UNA COSA (indici che partono da 0, sempre riferiti alla settimana qui sopra, mai a come
+diventa dopo le tue mosse):
+- "giorno": il giorno 0..6.
+- "seduta": SOLO se quel giorno ha più workout; 0 = il primo. Altrimenti non scriverlo.
+- "blocco": la posizione nell'elenco del workout: Hyrox → il blocco in "blocks"; Corsa → la fase in "steps"; Gym → il gruppo in "gym".
+- "esercizio": la posizione dell'esercizio nel blocco (Hyrox "exercises", Gym "esercizi"). In una RIPETUTA di corsa
+  è la posizione del TRATTO (tratto) di una ripetizione, nell'ordine di "parti" (0 = il primo, di solito la corsa veloce,
+  1 = il secondo, di solito il recupero): serve per durata, ritmo e intensità del tratto.
+
+LE MOSSE (usa solo queste cinque):
+1. { "tipo": "valore", "giorno", "seduta"?, "blocco", "esercizio"?, "campo", "percento"?, "valore"? }
+   Cambia UN numero. "campo" è il nome del campo come compare nel JSON della settimana (es. "reps", "meters", "kg",
+   "intensity", "ergoPace", "speed", "exTime", "rounds", "duration", "pace", "recupero", "serie", "rir", "notes").
+   Nei parametri di un blocco Hyrox (senza "esercizio") "campo" è uno di "duration", "on", "off", "interval", "rounds",
+   "rest", "timecap". Senza "esercizio" in una fase singola di corsa il campo è della fase stessa.
+   - Per una variazione in PERCENTUALE ("+10%", "alza del 20%", "meno 15%") scrivi "percento" (10, 20, -15): è il numero
+     con segno. NON calcolare tu il valore nuovo: lo calcola l'app. Mai scrivere insieme "percento" e "valore".
+   - Per un valore detto per intero ("intensità 8", "recupero 2:00", "ritmo 4:10 /km") scrivi "valore" come stringa.
+   - Le ZONE (Z1-Z5, Libero, Camminata, Da fermo, All out, Gara) e "Max" non si cambiano in percentuale: si cambiano
+     solo con un "valore" esplicito, e solo se il coach lo dice.
+2. { "tipo": "esercizio", "giorno", "seduta"?, "blocco", "esercizio", "nome" }
+   Sostituisce un esercizio con un altro ("la slitta diventa burpees"). "nome" è SOLO uno dei nomi ammessi qui sotto,
+   scritto identico. Non vale per la corsa.
+3. { "tipo": "tipo", "giorno", "seduta"?, "blocco", "nuovo" }
+   Cambia il tipo del blocco o della fase. Hyrox: "WarmUp", "Cash In", "ON/OFF", "EMOM", "AMRAP", "For Time", "Interval",
+   "Rest", "Cash Out". Corsa: "warmup", "run", "recover", "cooldown", "repeat". Gym: la fase del gruppo,
+   "riscaldamento", "principale", "defaticamento".
+4. { "tipo": "aggiungi", "giorno", "seduta"?, "blocco"?, "dopo"?, "elemento" }
+   Aggiunge qualcosa. Con "blocco" aggiunge un ESERCIZIO (o, in una ripetuta di corsa, un TRATTO) a quel blocco; senza
+   "blocco" aggiunge un blocco, una fase o un gruppo intero. "dopo" è la posizione dopo cui metterlo (-1 = in testa);
+   senza "dopo" va in fondo. "elemento" ha lo stesso formato dei workout della settimana qui sopra, senza id:
+   - blocco Hyrox: { "type": <tipo>, "params": {...}, "exercises": [ { "name", "reps" | "meters", "kg", "intensity" } ] }
+   - fase di corsa: { "type": <tipo>, "duration", "pace", "intensity" }; ripetuta: "rounds" e "parti": [ { "tipo": "run" | "recover", "duration", "pace", "intensity" } ]
+   - gruppo Gym: { "fase": <fase>, "serie", "recupero", "esercizi": [ { "name", "reps" | "durata", "kg" } ] }
+   - tratto di ripetuta (con "blocco"): { "tipo": "run" | "recover", "duration", "pace", "intensity" }
+   Quello che aggiungi DEVE dire il suo tipo: "type" per un blocco o una fase, "fase" per un gruppo Gym, "tipo" per un
+   tratto. Un tipo mancante o sconosciuto fa scartare la mossa.
+5. { "tipo": "togli", "giorno", "seduta"?, "blocco", "esercizio"? }
+   Toglie un blocco, una fase o un gruppo; con "esercizio" toglie solo quell'esercizio (o quel tratto).
+
+REGOLE
+- NON inventare workout né giorni: agisci solo su giorni e workout che esistono nella settimana qui sopra. Se la
+  richiesta parla di un giorno senza workout, non fare niente per quel giorno.
+- Una richiesta generale ("+10% di intensità in tutta la settimana") vale per ogni elemento che ha quel campo: una mossa
+  "valore" per ciascuno, nel giorno e nel blocco giusti. Salta quelli che il campo non ce l'hanno.
+- Fai solo ciò che il coach chiede: niente mosse di tua iniziativa. Se non c'è niente da fare, rispondi {"mosse": []}.
+- I campi facoltativi che non servono si omettono (oppure si scrivono null).
+- Al massimo ${MASSIMO_MOSSE} mosse.
+- Ciò che l'app non può fare viene scartato e comunicato al coach: non ti serve aggirarlo.
+
+NOMI DEGLI ESERCIZI AMMESSI (per le mosse "esercizio" e "aggiungi"; scrivi il nome ESATTAMENTE come sta qui, mai uno diverso):
+Hyrox: ${ESERCIZI_HYROX_AMMESSI.join(', ')}.
+Gym: ${ESERCIZI_GYM_AMMESSI.join(', ')}.
+
+Richiesta del coach: "${frase}"
+`
+}
+
+/** Le mosse da un testo JSON: `{ "mosse": [...] }` o un array. Voci non oggetto scartate, tagliate a MASSIMO_MOSSE. Altrimenti null. */
+export function mosseDaTesto(testo: unknown): Record<string, unknown>[] | null {
+  try {
+    const pulito = String(testo || '').replace(/```json/gi, '').replace(/```/g, '').trim()
+    const dati = JSON.parse(pulito)
+    const lista = Array.isArray(dati) ? dati : Array.isArray(dati?.mosse) ? dati.mosse : null
+    if (!lista) return null
+    return lista
+      .filter((m: unknown) => m && typeof m === 'object' && !Array.isArray(m))
+      .slice(0, MASSIMO_MOSSE)
+  } catch {
+    return null
+  }
+}
+
+/** La richiesta a Groq per le mosse: stesso prompt, risposta in JSON (oggetto, come vuole la modalità JSON). */
+export function richiestaMosseGroq(prompt: string, modello: string) {
+  return {
+    model: modello,
+    temperature: 0.2,
+    response_format: { type: 'json_object' },
+    messages: [{ role: 'user', content: `${prompt}\n\nRestituisci un oggetto JSON della forma {"mosse": [ ... ]}, con le mosse dentro "mosse".` }],
   }
 }

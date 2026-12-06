@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import { ruoloStaff } from "../_shared/staff.ts"
 import { MODELLO_GROQ_PREDEFINITO, chatGroq, trascriviConWhisper } from "../_shared/groq.ts"
-import { CATEGORIE_IA, categoriaIA, daRipiegare, istruzioniModifica, messaggioErrore, promptCategoria, richiestaGroq, risultatoDaTesto } from "./regole.ts"
+import { CATEGORIE_IA, LUNGHEZZA_MASSIMA_SETTIMANA, categoriaIA, daRipiegare, istruzioniModifica, messaggioErrore, mosseDaTesto, promptCategoria, promptMosse, richiestaGroq, richiestaMosseGroq, risultatoDaTesto } from "./regole.ts"
 
 // Riserva su Groq quando Gemini è senza quota (09/10/2026): il piano gratuito
 // di Gemini 2.5 Flash dà 20 richieste al giorno, e finite quelle il builder
@@ -141,6 +141,44 @@ serve(async (req) => {
     const apiKey = Deno.env.get('GEMINI_API_KEY');
     if (!apiKey) {
       throw new Error("Chiave API GEMINI_API_KEY non trovata per generare l'allenamento.");
+    }
+
+    // «Duplica settimana con IA» (06/12/2026): con `modo: 'mosse'` l'IA non
+    // genera un workout ma un elenco di mosse da applicare alla settimana
+    // copiata (regole.ts, promptMosse). Stessa catena di sempre: Gemini, poi
+    // la riserva Groq. Senza `modo` si passa oltre e nulla cambia.
+    if (body.modo === 'mosse') {
+      if (!Array.isArray(body.settimana) || body.settimana.length === 0) throw new Error("Nessuna settimana da modificare.");
+      if (JSON.stringify(body.settimana).length > LUNGHEZZA_MASSIMA_SETTIMANA) throw new Error("La settimana è troppo lunga per l'IA.");
+      const promptDelleMosse = promptMosse(body.settimana, prompt);
+      const rMosse = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptDelleMosse }] }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      const dMosse = await rMosse.json().catch(() => ({}));
+      let mosse: unknown[] | null = null;
+      if (dMosse.candidates) {
+        mosse = mosseDaTesto(dMosse.candidates[0].content.parts[0].text);
+        if (!mosse) throw new Error("L'IA ha risposto in un formato illeggibile: riprova.");
+      } else {
+        console.error('ai-workout: Gemini (mosse)', rMosse.status, JSON.stringify(dMosse).slice(0, 500));
+        const chiaveGroq = Deno.env.get('GROQ_API_KEY');
+        if (!chiaveGroq || !daRipiegare(rMosse.status)) throw new Error(messaggioErrore(rMosse.status));
+        const g = await chatGroq(richiestaMosseGroq(promptDelleMosse, MODELLO_GROQ), chiaveGroq);
+        if (!g.ok) {
+          console.error('ai-workout: Groq (mosse)', g.stato, JSON.stringify(g.dati).slice(0, 500));
+          throw new Error(messaggioErrore(g.stato));
+        }
+        mosse = mosseDaTesto(g.dati?.choices?.[0]?.message?.content);
+        if (!mosse) throw new Error("L'IA di riserva ha risposto in un formato illeggibile: riprova.");
+      }
+      return new Response(JSON.stringify({ modo: 'mosse', mosse }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
     }
 
     // La categoria del builder (12/10/2026): Hyrox scrive blocchi, Corsa
