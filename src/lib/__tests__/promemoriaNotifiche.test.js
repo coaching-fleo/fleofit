@@ -93,3 +93,16 @@ describe('haAllenamentiDaFare', () => {
     expect(haAllenamentiDaFare(null, '2026-11-19')).toBe(false)
   })
 })
+
+import { segnaInvitoMostrato, invitoMostrato, _azzeraApertura } from '../promemoriaNotifiche'
+
+describe('promemoriaNotifiche · invito mostrato in questa apertura', () => {
+  it('false dopo l\'azzeramento, true dopo segnaInvitoMostrato', () => {
+    _azzeraApertura()
+    expect(invitoMostrato()).toBe(false)
+    segnaInvitoMostrato()
+    expect(invitoMostrato()).toBe(true)
+    _azzeraApertura()
+    expect(invitoMostrato()).toBe(false)
+  })
+})

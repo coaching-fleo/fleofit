@@ -8,7 +8,7 @@ import {
 } from '../lib/permessoNotifiche'
 import { rinfrescaTokenPush } from '../lib/pushToken'
 import {
-  azzera, deveChiedere, dopoMai, dopoNonOra, leggiStato, mostraMai, scriviStato, usaApertura,
+  azzera, deveChiedere, dopoMai, dopoNonOra, leggiStato, mostraMai, scriviStato, segnaInvitoMostrato, usaApertura,
 } from '../lib/promemoriaNotifiche'
 
 // Chi propone le notifiche a chi non le ha (19/11/2026, progetto in
@@ -38,6 +38,7 @@ export default function InvitoNotifiche({ userId }) {
       if (permesso === 'non-disponibile') return
       const stato = leggiStato()
       if (!deveChiedere(stato, new Date()) || fuoriPosto(ruolo)) return
+      segnaInvitoMostrato()
       setFoglio({ ruolo, negate: permesso === 'negate', mai: mostraMai(stato) })
     }
     window.addEventListener(EVENTO_MOMENTO, momento)

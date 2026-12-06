@@ -27,7 +27,7 @@ vi.mock('@capacitor/app', () => ({
 
 import InvitoNotifiche from '../InvitoNotifiche'
 import { segnalaMomentoNotifiche } from '../../lib/permessoNotifiche'
-import { CHIAVE_PROMEMORIA_NOTIFICHE, leggiStato, _azzeraApertura } from '../../lib/promemoriaNotifiche'
+import { CHIAVE_PROMEMORIA_NOTIFICHE, leggiStato, _azzeraApertura, invitoMostrato } from '../../lib/promemoriaNotifiche'
 
 const oggi = () => format(new Date(), 'yyyy-MM-dd')
 const segnala = async (ruolo = 'athlete') => { await act(async () => { segnalaMomentoNotifiche(ruolo) }) }
@@ -170,5 +170,21 @@ describe('InvitoNotifiche', () => {
     await segnala()
     await waitFor(() => expect(permesso.statoPermesso).toHaveBeenCalled())
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('quando il foglio compare lo segna per l\'apertura (Collega orologio aspetta)', async () => {
+    render(<InvitoNotifiche userId="u1" />)
+    expect(invitoMostrato()).toBe(false)
+    await segnala()
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(invitoMostrato()).toBe(true)
+  })
+
+  it('notifiche già attive: l\'invito non risulta mostrato', async () => {
+    permesso.statoPermesso.mockResolvedValue('attive')
+    render(<InvitoNotifiche userId="u1" />)
+    await segnala()
+    await waitFor(() => expect(permesso.statoPermesso).toHaveBeenCalled())
+    expect(invitoMostrato()).toBe(false)
   })
 })

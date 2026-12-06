@@ -72,5 +72,13 @@ export function usaApertura() {
   aperturaUsata = true
   return true
 }
+// Il foglio delle notifiche è comparso davvero in questa apertura? Lo legge
+// «Collega il tuo orologio» (src/components/CollegaOrologio.jsx): le due cose
+// non si mostrano nella stessa apertura. Non basta `usaApertura`, perché anche
+// consenso e profilo lo prendono, e dopo la registrazione l'orologio va mostrato.
+let invitoInApertura = false
+export const segnaInvitoMostrato = () => { invitoInApertura = true }
+export const invitoMostrato = () => invitoInApertura
+
 /** Solo per i test. */
-export const _azzeraApertura = () => { aperturaUsata = false }
+export const _azzeraApertura = () => { aperturaUsata = false; invitoInApertura = false }
