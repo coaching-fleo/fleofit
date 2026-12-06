@@ -8,7 +8,7 @@ import {
 } from '../lib/permessoNotifiche'
 import { rinfrescaTokenPush } from '../lib/pushToken'
 import {
-  azzera, deveChiedere, dopoMai, dopoNonOra, leggiStato, mostraMai, scriviStato, segnaInvitoMostrato, usaApertura,
+  azzera, deveChiedere, dopoMai, dopoNonOra, leggiStato, mostraMai, orologioMostrato, scriviStato, segnaInvitoMostrato, usaApertura,
 } from '../lib/promemoriaNotifiche'
 
 // Chi propone le notifiche a chi non le ha (19/11/2026, progetto in
@@ -38,6 +38,9 @@ export default function InvitoNotifiche({ userId }) {
       if (permesso === 'non-disponibile') return
       const stato = leggiStato()
       if (!deveChiedere(stato, new Date()) || fuoriPosto(ruolo)) return
+      // Mentre si aspettava il permesso è salita «Collega il tuo orologio»:
+      // mai le due insieme (src/components/CollegaOrologio.jsx).
+      if (orologioMostrato()) return
       segnaInvitoMostrato()
       setFoglio({ ruolo, negate: permesso === 'negate', mai: mostraMai(stato) })
     }

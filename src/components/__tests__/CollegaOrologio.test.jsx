@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 
 const { disp } = vi.hoisted(() => ({ disp: { valore: null } }))
-vi.mock('../../useDispositivi', () => ({ useDispositivi: () => disp.valore }))
+vi.mock('../../useDispositivi', () => ({ useDispositivi: (p) => { disp.parametri = p; return disp.valore } }))
 
 import CollegaOrologio from '../CollegaOrologio'
 import { giaVista, CHIAVE_COLLEGA_OROLOGIO } from '../../lib/collegaOrologio'
-import { _azzeraApertura, segnaInvitoMostrato, usaApertura } from '../../lib/promemoriaNotifiche'
+import { _azzeraApertura, segnaInvitoMostrato, usaApertura, orologioMostrato } from '../../lib/promemoriaNotifiche'
 
 const base = (cambia = {}) => ({
   pronto: true,
@@ -18,6 +18,7 @@ const base = (cambia = {}) => ({
   occupato: null,
   apriGarmin: vi.fn(),
   apriApple: vi.fn(),
+  chiudiFogli: vi.fn(),
   fogli: null,
   ...cambia,
 })
@@ -136,5 +137,40 @@ describe('CollegaOrologio', () => {
     monta()
     expect(titolo()).toBeTruthy()
     expect(usaApertura()).toBe(false)
+  })
+
+  it('lasciando la Home chiude i fogli aperti dalla schermata (ritorno da Garmin)', () => {
+    function Vai() {
+      const naviga = useNavigate()
+      return <button type="button" onClick={() => naviga('/profile/dispositivi?garmin=ok')}>vai</button>
+    }
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <CollegaOrologio user={{ id: 'u1' }} role="athlete" />
+        <Vai />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Garmin Connect/ }))
+    expect(disp.valore.chiudiFogli).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'vai' }))
+    expect(disp.valore.chiudiFogli).toHaveBeenCalled()
+  })
+
+  it('le conferme dei fogli (es. «Scollegare Apple Watch?») si vedono e funzionano', () => {
+    monta()
+    const onConfirm = vi.fn()
+    act(() => { disp.parametri.setConfirmInfo({ title: 'Scollegare Apple Watch?', message: 'testo', confirmLabel: 'Sì, scollega', onConfirm }) })
+    expect(screen.getByText('Scollegare Apple Watch?')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Sì, scollega' }))
+    expect(onConfirm).toHaveBeenCalled()
+  })
+
+  it('quando compare lo segna per l\'apertura; un invito arrivato dopo non la nasconde', () => {
+    const { rerender } = monta()
+    expect(titolo()).toBeTruthy()
+    expect(orologioMostrato()).toBe(true)
+    segnaInvitoMostrato()
+    rerender(<MemoryRouter initialEntries={['/']}><CollegaOrologio user={{ id: 'u1' }} role="athlete" /></MemoryRouter>)
+    expect(titolo()).toBeTruthy()
   })
 })

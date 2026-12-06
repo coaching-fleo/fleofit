@@ -24,13 +24,13 @@ import { useLocation } from 'react-router-dom'
 import { ChevronRight, Watch, X } from 'lucide-react'
 import { useDispositivi } from '../useDispositivi'
 import { decidi, segnaVista } from '../lib/collegaOrologio'
-import { invitoMostrato, usaApertura } from '../lib/promemoriaNotifiche'
+import { invitoMostrato, orologioMostrato, segnaOrologioMostrato, usaApertura } from '../lib/promemoriaNotifiche'
+import { CustomConfirm } from './CustomModals'
 import { mostraAlert } from '../lib/alert'
 import { battito } from '../lib/aptica'
 import { TILE_GARMIN_CONNECT } from '../lib/garmin'
 import { BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
 
-const nessunaConferma = () => {}
 // Il coach che si allena non ha un coach che lo guarda: a lui solo la prima metà.
 const TESTO_STAFF = "Gli allenamenti che registri con l'orologio si segnano da soli."
 const TESTO_ATLETA = "Gli allenamenti che registri con l'orologio si segnano da soli, e il tuo coach vede come sono andati."
@@ -38,9 +38,12 @@ const TESTO_ATLETA = "Gli allenamenti che registri con l'orologio si segnano da 
 
 export default function CollegaOrologio({ user, role }) {
   const { pathname } = useLocation()
+  // Le conferme dei fogli («Scollegare Apple Watch?», appena collegato) le
+  // mostra questo componente: il foglio può passare a «Collegato» restando aperto.
+  const [confirmInfo, setConfirmInfo] = useState(null)
   const dispositivi = useDispositivi({
     user, role, percorso: '/profile/dispositivi', riceviEsito: false,
-    setAlertInfo: mostraAlert, setConfirmInfo: nessunaConferma,
+    setAlertInfo: mostraAlert, setConfirmInfo,
   })
   const [chiusa, setChiusa] = useState(false)
 
@@ -50,15 +53,23 @@ export default function CollegaOrologio({ user, role }) {
   // orologi cambia solo dopo un collegamento, cioè a schermata già chiusa.
   const { pronto, garmin, apple } = dispositivi
   const esito = chiusa || !pronto || pathname !== '/' ? null : decidi({ garmin, apple })
-  const decisione = esito === 'mostra' && invitoMostrato() ? 'aspetta' : esito
+  // Una volta salita non la nasconde più un invito arrivato dopo (orologioMostrato).
+  const decisione = esito === 'mostra' && invitoMostrato() && !orologioMostrato() ? 'aspetta' : esito
 
   useEffect(() => {
     if (decisione === 'collegato') segnaVista(user?.id)
     if (decisione === 'mostra') {
       usaApertura() // il turno di questa apertura: l'invito alle notifiche non parte
+      segnaOrologioMostrato() // e se aveva già preso il turno, si ferma prima di mostrarsi
       battito()
     }
   }, [decisione, user?.id])
+
+  // Uscendo dalla Home si chiudono i fogli aperti da qui. Sul telefono il
+  // ritorno da Garmin porta a /profile/dispositivi, che ha la sua riga e il suo
+  // esito: un foglio di questa copia, fermo a «Non collegato», resterebbe sopra.
+  const { chiudiFogli } = dispositivi
+  useEffect(() => { if (pathname !== '/') chiudiFogli?.() }, [pathname, chiudiFogli])
 
   const chiudi = () => { segnaVista(user?.id); setChiusa(true) }
   const apri = (fn) => () => { chiudi(); fn() }
@@ -119,6 +130,7 @@ export default function CollegaOrologio({ user, role }) {
       )}
       {/* I fogli del consenso restano qui anche dopo che la schermata si è chiusa. */}
       {dispositivi.fogli}
+      <CustomConfirm info={confirmInfo} onClose={() => setConfirmInfo(null)} />
     </>
   )
 }

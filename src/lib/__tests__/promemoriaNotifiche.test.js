@@ -106,3 +106,16 @@ describe('promemoriaNotifiche · invito mostrato in questa apertura', () => {
     expect(invitoMostrato()).toBe(false)
   })
 })
+
+import { segnaOrologioMostrato, orologioMostrato } from '../promemoriaNotifiche'
+
+describe('promemoriaNotifiche · orologio mostrato in questa apertura', () => {
+  it('false dopo l\'azzeramento, true dopo segnaOrologioMostrato', () => {
+    _azzeraApertura()
+    expect(orologioMostrato()).toBe(false)
+    segnaOrologioMostrato()
+    expect(orologioMostrato()).toBe(true)
+    _azzeraApertura()
+    expect(orologioMostrato()).toBe(false)
+  })
+})

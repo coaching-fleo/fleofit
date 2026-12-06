@@ -266,6 +266,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     occupato,
     apriGarmin: () => setFoglioGarmin(true),
     apriApple: () => setFoglioApple(true),
+    chiudiFogli: () => { setFoglioGarmin(false); setFoglioApple(false) },
     fogli,
   }
 }

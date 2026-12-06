@@ -868,5 +868,14 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
   volta** per utente: rileggerla a ogni render smonterebbe il foglio di Garmin appena aperto dalla
   schermata (che scrive la chiave). Peso su `index`: +0,8 KB (646,67 → 647,47 KB, 06/12/2026).
 - Testo: all'atleta «… e il tuo coach vede come sono andati»; allo staff solo la prima metà.
+- Correzioni della revisione (06/12/2026): uscendo dalla Home la schermata chiude i fogli aperti da lei
+  (`chiudiFogli` di `useDispositivi`): sul telefono il ritorno da Garmin porta a `/profile/dispositivi`,
+  e il foglio della sua copia, fermo a «Non collegato», restava sopra. Le conferme dei fogli («Scollegare
+  Apple Watch?») le mostra la schermata stessa con `CustomConfirm`. Il turno con le notifiche vale nei due
+  sensi: `segnaOrologioMostrato`/`orologioMostrato`, guardato dal foglio delle notifiche DOPO l'attesa del
+  permesso. Test di `pronto` in `src/__tests__/useDispositiviPronto.test.jsx`.
+- Lasciati come sono (minori): con Garmin collegato ma la rete giù, su iPhone con Apple Watch acceso
+  nell'interruttore la schermata può proporre solo Apple Watch; e chi non avrà mai la chiave (coach senza
+  profilo, «Simula atleta») carica la schermata pigra a ogni avvio senza vederla.
 - ⚠️ Nell'ambiente di prova `demo:atleta` la sessione ha `adminRoleOverride = athlete` («Simula
   atleta»), quindi la schermata non compare: per vederla si toglie il flag dal localStorage.

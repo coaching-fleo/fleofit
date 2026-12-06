@@ -80,5 +80,12 @@ let invitoInApertura = false
 export const segnaInvitoMostrato = () => { invitoInApertura = true }
 export const invitoMostrato = () => invitoInApertura
 
+// E il contrario: la schermata dell'orologio è comparsa? Il foglio delle
+// notifiche lo guarda DOPO aver atteso il permesso (che sul telefono richiede
+// un attimo): in quell'attimo la schermata può essere già salita.
+let orologioInApertura = false
+export const segnaOrologioMostrato = () => { orologioInApertura = true }
+export const orologioMostrato = () => orologioInApertura
+
 /** Solo per i test. */
-export const _azzeraApertura = () => { aperturaUsata = false; invitoInApertura = false }
+export const _azzeraApertura = () => { aperturaUsata = false; invitoInApertura = false; orologioInApertura = false }
