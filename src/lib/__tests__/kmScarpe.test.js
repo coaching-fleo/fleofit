@@ -68,3 +68,19 @@ describe('testoKm', () => {
     expect(testoKm(undefined)).toBe('—')
   })
 })
+
+describe('il riscaldamento in bici o pre-run non consuma la scarpa (07/12/2026)', () => {
+  const bike = { type: 'warmup', modo: 'bike', duration: '20 min', pace: 'Z2', paceMin: 'Z2', paceMax: '-' }
+  const prerun = { type: 'warmup', modo: 'prerun', duration: '10 min', pace: '', paceMin: '', paceMax: '-' }
+
+  it('conta solo la corsa', () => {
+    expect(kmAllenamento({ category: 'Running', steps: [bike, { type: 'run', duration: '5 km' }] }))
+      .toEqual({ km: 5, fonte: 'stima' })
+  })
+  it('una seduta di sola bici non ha km', () => {
+    expect(kmAllenamento({ category: 'Running', steps: [bike] })).toBeNull()
+  })
+  it('il pre-run da solo non è una corsa', () => {
+    expect(haCorsa({ category: 'Running', steps: [prerun] })).toBe(false)
+  })
+})

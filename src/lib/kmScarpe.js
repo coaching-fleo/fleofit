@@ -11,6 +11,7 @@
 // Ripetute solo via `partiRipetuta`, blocchi Hyrox solo via `getNormalizedBlocks`.
 
 import { partiRipetuta } from './ripetute'
+import { contaKm } from './riscaldamentoCorsa'
 import { getNormalizedBlocks } from './timerSequence'
 import { parseTime, MINUTI_PER_KM } from './statistiche'
 
@@ -78,6 +79,8 @@ const kmTratto = (duration, ...ritmi) => {
 }
 
 const kmFasi = (steps) => steps.reduce((tot, step) => {
+  // Il riscaldamento in bici o pre-run non è corsa (src/lib/riscaldamentoCorsa.js).
+  if (!contaKm(step)) return tot
   if (step?.type === 'repeat') {
     const giri = parseInt(step.rounds) || 1
     return tot + giri * partiRipetuta(step)
