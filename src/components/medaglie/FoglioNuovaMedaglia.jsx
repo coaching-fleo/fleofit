@@ -3,7 +3,8 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { X, Sparkles } from 'lucide-react'
-import Scudo, { completa, sigla } from './Scudo'
+import Scudo from './Scudo'
+import { completa, sigla } from './scudoDati'
 import { vibraSuccesso } from '../../lib/aptica'
 import { CARD, BOTTONE_BRAND, TITOLO_MODALE, TESTO_MODALE } from '../../lib/stiliCard'
 

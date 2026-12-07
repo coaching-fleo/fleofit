@@ -1,5 +1,6 @@
 // Scheda atleta, lato coach: gli scudi piccoli delle medaglie prese, solo lettura.
-import Scudo, { completa } from './Scudo'
+import Scudo from './Scudo'
+import { completa } from './scudoDati'
 import { GruppoProfilo } from '../ProfiloAtletaUI'
 
 export default function RigaMedaglieCoach({ medaglie }) {

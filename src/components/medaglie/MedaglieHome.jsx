@@ -2,7 +2,8 @@
 // prova il 07/12/2026). Tutte le altre stanno in Profilo → Medaglie.
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Scudo, { completa } from './Scudo'
+import Scudo from './Scudo'
+import { completa } from './scudoDati'
 import FoglioMedaglia from './FoglioMedaglia'
 
 export default function MedaglieHome({ medaglie }) {

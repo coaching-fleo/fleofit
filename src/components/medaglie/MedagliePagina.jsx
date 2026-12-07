@@ -1,6 +1,7 @@
 // Profilo → Medaglie (/profile/medaglie): la prossima, le conquistate, quelle da sbloccare.
 import { useState } from 'react'
-import Scudo, { completa } from './Scudo'
+import Scudo from './Scudo'
+import { completa } from './scudoDati'
 import FoglioMedaglia from './FoglioMedaglia'
 import { testoAncora } from '../../lib/medaglie'
 import { SUPERFICIE } from '../SchedaAtletaUI'
