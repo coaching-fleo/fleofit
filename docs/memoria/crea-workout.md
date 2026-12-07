@@ -2056,3 +2056,25 @@ detto) con 16 esercizi, Run 1000m prima di ogni stazione, nell'ordine di gara.
   `simulazioneHyrox.test.js` fallisce se divergono. Nella modalità modifica non chiede.
 - La demo (`supabaseDemo.js`) risponde a `ai-workout` solo per la simulazione, per provare il foglio.
 - ✅ `ai-workout` pubblicata il 07/12/2026, versione 49.
+
+## Il riscaldamento della Corsa in bici o pre-run (07/12/2026)
+
+Richiesta di alcuni coach: un riscaldamento iniziale **in bici** e un **warm up pre-run**
+(andature, mobilità). Spec: `docs/superpowers/specs/2026-12-07-riscaldamento-bike-prerun-design.md`.
+
+- 🔴 **Non è un `type` nuovo.** La fase resta `type: 'warmup'` e porta `modo: 'bike' | 'prerun'`
+  (assente = corsa). Le app già sugli Store non conoscono tipi nuovi: li mostrerebbero senza titolo.
+  Così le vecchie vedono «Riscaldamento · 10 min @ Z2».
+- La bici è **solo** un riscaldamento (parole del committente): niente bike nelle altre fasi.
+  Il pre-run è una fase **a tempo con le note**, non una lista di esercizi (scelta A).
+- Tutto passa da `src/lib/riscaldamentoCorsa.js`: `modoRiscaldamento`, `nomeFase` («Riscaldamento · Bike»),
+  `contaKm` (bike e pre-run non contano per scarpe e medaglie), `conModo` (bike e pre-run solo a tempo;
+  la bici a zone `Libero`/`Z1`–`Z5`, il pre-run senza passo). Builder, scheda, PDF, TV, story, modelli,
+  IA (`blocchiIA.js`) e «Da un testo scritto» (`leggiWorkout.js`: bike/cyclette/spinning/bici →
+  bike; pre-run/andature/drills/mobilità → prerun) lo usano.
+- ⚠️ `anteprimaSeduta` tiene il nome «Riscaldamento» e mette il modo in testa al dettaglio:
+  `SedutaUI` riconosce i passaggi leggeri dal nome esatto (`LEGGERI`).
+- Garmin (`_shared/workoutGarmin.ts`, regola riscritta perché Deno non importa da `src/`):
+  WARMUP a tempo, «Bike · Z2» nella descrizione, obiettivo a zona cardio come prima.
+- Da pubblicare a mano: le Edge Function `ai-workout` e `garmin-training`.
+- Non fatto apposta: `mosseSettimana.js` («Duplica settimana con IA») non propone i due modi.

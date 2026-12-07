@@ -495,7 +495,9 @@ ordinati alfabeticamente). Si possono aggiungere esercizi **custom** scrivendoli
   "runDuration": "400m", "runPace": "…", "runPaceMin/Max": "…", "runIntensity": "8",
   "recDuration": "1 min", "recPace": "…", "recPaceMin/Max": "…", "recIntensity": "3",
   // dal 26/10/2026: la sequenza libera di una ripetizione, «3 × (4′ Z3 + 3′ Z2)»
-  "parti": [{ "id": 0.1, "tipo": "run"|"recover", "duration": "4 min", "pace": "Z3", "paceMin": "Z3", "paceMax": "-", "intensity": "7" }]
+  "parti": [{ "id": 0.1, "tipo": "run"|"recover", "duration": "4 min", "pace": "Z3", "paceMin": "Z3", "paceMax": "-", "intensity": "7" }],
+  // dal 07/12/2026, SOLO su "warmup": riscaldamento in bici o pre-run, a tempo (src/lib/riscaldamentoCorsa.js)
+  "modo": "bike"|"prerun"
 }
 ```
 🔴 Le ripetute si leggono **solo** con `partiRipetuta` di `src/lib/ripetute.js` (capisce i due
