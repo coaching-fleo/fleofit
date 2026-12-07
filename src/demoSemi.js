@@ -811,7 +811,7 @@ export function semi() {
     // Nella demo Scarpe, Team e la corsa nel dettaglio di Garmin sono accesi: l'interruttore
     // vero (funzioni_app) parte spento. Con VITE_DEMO_SPENTE=1 (gli screenshot dell'App Store)
     // restano spenti come nell'app inviata.
-    funzioni_app: ['scarpe', 'team', 'corsa_garmin', 'centro'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+    funzioni_app: ['scarpe', 'team', 'corsa_garmin', 'centro', 'medaglie'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
     centri: centro.centri,
     centro_membri: centro.centro_membri,
     centro_classi: centro.centro_classi,

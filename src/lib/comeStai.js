@@ -155,3 +155,24 @@ export async function leggiComeStaiFra(da, a) {
     if (!data || data.length < PAGINA) return tutte
   }
 }
+
+/**
+ * I giorni in cui un atleta ha risposto, per la medaglia «Check-in».
+ * `[]` se la tabella non c'è o la lettura fallisce. A pagine, come sopra.
+ */
+export async function leggiGiorniComeStai(athleteId) {
+  const tutti = []
+  for (let pagina = 0; ; pagina++) {
+    const { data, error } = await supabase.from('come_stai')
+      .select('giorno')
+      .eq('athlete_id', athleteId)
+      .order('giorno', { ascending: true })
+      .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
+    if (error) {
+      if (!tabellaAssente(error)) console.error('Come stai, lettura dei giorni fallita:', error)
+      return []
+    }
+    tutti.push(...(data || []).map(r => r.giorno))
+    if (!data || data.length < PAGINA) return tutti
+  }
+}
