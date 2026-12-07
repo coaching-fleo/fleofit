@@ -9,12 +9,13 @@ import { supabase } from '../supabaseClient'
 import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
 import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
+import { useMedaglie } from '../useMedaglie'
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useFunzione } from '../useFunzione'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
@@ -102,12 +103,15 @@ const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
 const FoglioDuplicaSettimana = lazy(() => import('../components/FoglioDuplicaSettimana'))
 // «Chiedi all'IA» dalla scheda (07/12/2026): lo stesso foglio della ricerca in Home, pigro.
 const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
+// Le medaglie (07/12/2026, docs/memoria/medaglie.md): pigre, il chunk non deve crescere.
+const MedagliePagina = lazy(() => import('../components/medaglie/MedagliePagina'))
+const RigaMedaglieCoach = lazy(() => import('../components/medaglie/RigaMedaglieCoach'))
 const CardRecupero = lazy(() => import('../components/CardRecupero')) // Garmin · Recupero
 // «Scarpe da corsa»: la card del profilo, pigra come le altre card che non tutti vedono.
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
 
 // Le sotto-pagine del profilo dell'atleta e il loro titolo (02/12/2026).
-const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record', dispositivi: 'App e dispositivi connessi' }
+const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record', medaglie: 'Medaglie', dispositivi: 'App e dispositivi connessi' }
 
 export default function AthleteDetail() {
   // `sezione`: le sotto-pagine del profilo dell'atleta, /profile/:sezione (02/12/2026).
@@ -285,6 +289,8 @@ export default function AthleteDetail() {
   // scarpeDb fuori dal chunk d'ingresso. Tabelle assenti o errore → niente riga.
   const [scarpeAtleta, setScarpeAtleta] = useState(null)
   const guardaScarpe = eStaff(role) && !isOwnProfile
+  // Medaglie: l'atleta sulle sue, il coach (solo lettura) su quelle dell'atleta. `null` = spente o non si sa.
+  const medaglie = useMedaglie(profiloAtleta || guardaScarpe ? id : null)
   useEffect(() => {
     if (!guardaScarpe || !id) return undefined
     let vivo = true
@@ -1172,6 +1178,8 @@ export default function AthleteDetail() {
   // Il resto (25/11/2026): scarpe, team, gruppi e coach in un gruppo solo,
   // come le impostazioni di iOS, invece di quattro card una sotto l'altra.
   const pProfilo = (
+    <>
+    {guardaScarpe && medaglie && <Suspense fallback={null}><RigaMedaglieCoach medaglie={medaglie} /></Suspense>}
     <div className={GRUPPO_RIGHE} aria-label="Profilo">
       {guardaScarpe && scarpeAtleta && <RigaScarpeCoach scarpe={scarpeAtleta} />}
       {guardaScarpe && teamAtleta && (
@@ -1190,6 +1198,7 @@ export default function AthleteDetail() {
             onClick={() => setFoglioCoachAperto(true)} />
       )}
     </div>
+    </>
   )
   const pRecord = (
     <div className="flex flex-col gap-3 pb-1">
@@ -1287,6 +1296,11 @@ export default function AthleteDetail() {
         {!soloCentro && <RigaProfilo icona={CalendarDays} titolo="Prossimi allenamenti" onClick={() => navigate('/profile/prossimi')} />}
         <RigaProfilo icona={FolderArchive} titolo="Storico" onClick={() => navigate('/storico')} />
         {!soloCentro && <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />}
+        {medaglie && (
+          <RigaProfilo icona={Award} titolo="Medaglie"
+            dettaglio={`${medaglie.filter(m => m.livello != null).length} di ${medaglie.length} conquistate`}
+            onClick={() => navigate('/profile/medaglie')} />
+        )}
         {!soloCentro && <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />}
       </GruppoProfilo>
       <GruppoProfilo titolo="Account">
@@ -1345,6 +1359,8 @@ export default function AthleteDetail() {
         ? <>{pObiettivo}{pOggi}{pPiano}</>
         : <p className="px-1 text-sm text-muted">Niente in programma per ora.</p>)}
       {sezione === 'record' && pRecord}
+      {/* Niente finché non si sa (caricamento, interruttore spento, rete giù). */}
+      {sezione === 'medaglie' && medaglie && <Suspense fallback={null}><MedagliePagina medaglie={medaglie} /></Suspense>}
       {sezione === 'dispositivi' && pDispositivi}
     </>
   )
