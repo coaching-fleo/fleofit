@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcolaMedaglie, MEDAGLIE } from '../medaglie'
+import { calcolaMedaglie, MEDAGLIE, nuoveMedaglie, fotografia, chiaveViste, testoAncora } from '../medaglie'
 import { PREFISSO_RIGA } from '../risultatoGara'
 
 // Le medaglie si calcolano, non si salvano (spec 2026-12-07-medaglie-design):
@@ -159,5 +159,38 @@ describe('dati vuoti o rotti', () => {
   })
   it('workout eliminato o sezioni vuote: ignorati senza errori', () => {
     expect(() => calcola([{ status: 'completed', completed_date: '2026-11-02', notes: null, workouts: null }, riga({ giorno: '2026-11-03', sez: null })])).not.toThrow()
+  })
+})
+
+describe('nuoveMedaglie', () => {
+  const ms = [
+    { id: 'allenamenti', livello: 50 }, { id: 'settimanaPiena', livello: 4 }, { id: 'gym', livello: null },
+  ]
+  it('prima volta sul dispositivo (viste null): niente da festeggiare', () => {
+    expect(nuoveMedaglie(ms, null)).toEqual([])
+  })
+  it('un livello più alto di quello visto è nuovo', () => {
+    expect(nuoveMedaglie(ms, { allenamenti: 10, settimanaPiena: 4 }).map(m => m.id)).toEqual(['allenamenti'])
+  })
+  it('stesso livello: niente', () => {
+    expect(nuoveMedaglie(ms, { allenamenti: 50, settimanaPiena: 4 })).toEqual([])
+  })
+  it('una medaglia a conteggio che sale è nuova', () => {
+    expect(nuoveMedaglie(ms, { allenamenti: 50, settimanaPiena: 3 }).map(m => m.id)).toEqual(['settimanaPiena'])
+  })
+  it('fotografia tiene solo le prese', () => {
+    expect(fotografia(ms)).toEqual({ allenamenti: 50, settimanaPiena: 4 })
+  })
+  it('chiaveViste', () => {
+    expect(chiaveViste('u1')).toBe('pushfit_medaglie_viste_u1')
+  })
+})
+
+describe('testoAncora', () => {
+  it('singolare e plurale', () => {
+    expect(testoAncora({ id: 'allenamenti', mancano: 1 })).toBe('Ancora 1 allenamento')
+    expect(testoAncora({ id: 'allenamenti', mancano: 3 })).toBe('Ancora 3 allenamenti')
+    expect(testoAncora({ id: 'gare', mancano: 1 })).toBe('Ancora 1 gara')
+    expect(testoAncora({ id: 'serie', mancano: null })).toBe('Da conquistare')
   })
 })

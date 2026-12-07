@@ -159,3 +159,20 @@ export function calcolaMedaglie({ workouts = [], giorniComeStai = [], oggi = new
   }
   return MEDAGLIE.map(m => conLivelli(m, ...valori[m.id]))
 }
+
+/** Dove il dispositivo ricorda le medaglie già festeggiate da quell'utente. */
+export const chiaveViste = (uid) => `pushfit_medaglie_viste_${uid}`
+
+/** `{ id: livello }` delle sole medaglie prese: è ciò che si salva come «già visto». */
+export const fotografia = (medaglie = []) =>
+  Object.fromEntries(medaglie.filter(m => m.livello != null).map(m => [m.id, m.livello]))
+
+/**
+ * Le medaglie da festeggiare: livello più alto di quello già visto.
+ * `viste === null` = prima volta su questo dispositivo → niente (chi ha già
+ * l'app non deve vedersi piovere addosso tutte le medaglie).
+ */
+export function nuoveMedaglie(medaglie = [], viste = null) {
+  if (viste == null) return []
+  return medaglie.filter(m => m.livello != null && m.livello > (viste[m.id] ?? 0))
+}
