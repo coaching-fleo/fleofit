@@ -985,6 +985,45 @@ describe('le fasi di corsa', () => {
     expect(within(foglio).getByText('era Corsa')).toBeInTheDocument()
     expect(within(foglio).getAllByRole('button', { name: /^Distanza:/ })[0]).toHaveAccessibleName('Distanza: 400 m')
   })
+
+  // Richiesta dei coach (07/12/2026): il riscaldamento anche in bici o come
+  // pre-run. È un `modo` del Riscaldamento, non un tipo nuovo.
+  const modo = () => screen.queryByRole('group', { name: 'Modo del riscaldamento' })
+  const aggiungiFase = () => userEvent.click(within(screen.getByRole('dialog', { name: 'Nuova fase' })).getByRole('button', { name: 'Aggiungi fase' }))
+
+  it('la scelta del modo c è solo sul riscaldamento', async () => {
+    await apriFase()
+    expect(modo()).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Riscaldamento' }))
+    expect(within(modo()).getByRole('button', { name: /Corsa/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('il riscaldamento in bici va solo a tempo e a zone, e la riga lo dice', async () => {
+    await apriFase()
+    await userEvent.click(screen.getByRole('button', { name: 'Riscaldamento' }))
+    await userEvent.click(within(modo()).getByRole('button', { name: /Bike/ }))
+    expect(screen.queryByRole('button', { name: 'Distanza' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Passo:/ }))
+    expect(screen.queryByRole('button', { name: 'Ritmo' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Z2' }))
+    await aggiungiFase()
+
+    expect(screen.getByText('Riscaldamento · Bike')).toBeInTheDocument()
+    expect(screen.getByText('@Z2')).toBeInTheDocument()
+  })
+
+  it('il pre-run non ha passo, e riaprendolo il modo resta', async () => {
+    await apriFase()
+    await userEvent.click(screen.getByRole('button', { name: 'Riscaldamento' }))
+    await userEvent.click(within(modo()).getByRole('button', { name: /Pre-run/ }))
+    expect(screen.queryByRole('button', { name: /^Passo:/ })).not.toBeInTheDocument()
+    await aggiungiFase()
+
+    await userEvent.click(screen.getByText('Riscaldamento · Pre-run'))
+    const foglio = screen.getByRole('dialog', { name: 'Modifica fase' })
+    expect(within(within(foglio).getByRole('group', { name: 'Modo del riscaldamento' })).getByRole('button', { name: /Pre-run/ }))
+      .toHaveAttribute('aria-pressed', 'true')
+  })
 })
 
 describe('«Genera con IA» non scende con la lista', () => {

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo, lazy, Suspense
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route } from 'lucide-react'
+import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import { Capacitor } from '@capacitor/core'
@@ -49,6 +49,7 @@ import { parseDuration, getNormalizedBlocks } from '../lib/timerSequence'
 import { riepilogoGym } from '../lib/gym'
 import { durataStimataReale } from '../lib/statistiche'
 import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte, MAX_PARTI } from '../lib/ripetute'
+import { MODI_RISCALDAMENTO, modoRiscaldamento, conModo, nomeFase, ZONE_BIKE } from '../lib/riscaldamentoCorsa'
 import { FoglioMisure, FoglioParametri } from '../components/FoglioMisure'
 import { SCALE, grandezza, testoMisura } from '../lib/scaleMisura'
 import { fotoDisponibile } from '../lib/lettoreTesto'
@@ -2346,9 +2347,22 @@ const eRitmoCorsa = (v) => String(v ?? '').includes('/km')
  * `formatPace` («3:50 - 4:00 /km»), che è quello che la scheda e la web app
  * leggono (src/lib/rigaBlocco.js, RunningStepRow).
  */
-function tratto({ prefisso = '', etichettaQuanto, quanto, setQuanto, passo, setPasso, passoMax, setPassoMax }) {
+function tratto({ prefisso = '', etichettaQuanto, quanto, setQuanto, passo, setPasso, passoMax, setPassoMax, modo = 'corsa' }) {
   const aTempo = eTempoCorsa(quanto)
   const ritmo = eRitmoCorsa(passo)
+  // Riscaldamento in bici o pre-run (07/12/2026): solo a tempo; la bici a
+  // zone (il min/km non ha senso), il pre-run senza passo.
+  if (modo !== 'corsa') {
+    const durata = {
+      chiave: `${prefisso}quanto`, etichetta: 'Durata', scala: 'durataCorsa',
+      valore: quanto, onChange: setQuanto, rapidi: ['5 min', '10 min', '15 min', '20 min'],
+    }
+    if (modo === 'prerun') return [durata]
+    return [durata, {
+      chiave: `${prefisso}passo`, etichetta: 'Passo', valore: passo, onChange: setPasso,
+      scelte: ZONE_BIKE.map(v => ({ valore: v, etichetta: v })),
+    }]
+  }
   return [
     {
       chiave: `${prefisso}quanto`, etichetta: etichettaQuanto || (aTempo ? 'Durata' : 'Distanza'),
@@ -2410,6 +2424,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
   const parseMax = (p) => p ? (p.includes(' - ') ? p.split(' - ')[1] : '-') : '-'
 
   const [type, setType] = useState(initialStep?.type || 'run')
+  const [modo, setModo] = useState(() => modoRiscaldamento(initialStep))
   const [duration, setDuration] = useState(initialStep?.duration || '10 min')
   const [pace, setPace] = useState(initialStep?.paceMin || parseMin(initialStep?.pace))
   const [paceMax, setPaceMax] = useState(initialStep?.paceMax || parseMax(initialStep?.pace))
@@ -2460,6 +2475,18 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
   }
   const tipoDiPrima = initialStep && initialStep.type !== type ? TIPI_FASE.find(t => t.id === initialStep.type)?.nome : null
 
+  // Il modo del riscaldamento porta durata e passo a quello che accetta:
+  // «2 km @ 5:30 /km» in bici diventa «10 min @ Libero» (src/lib/riscaldamentoCorsa.js).
+  const cambiaModo = (nuovo) => {
+    if (nuovo === modo) return
+    vibraScelta()
+    const adattato = conModo({ type: 'warmup', duration, pace, paceMin: pace, paceMax }, nuovo)
+    setDuration(adattato.duration); setPace(adattato.paceMin || 'Libero'); setPaceMax(adattato.paceMax)
+    setAttiva('quanto')
+    setModo(nuovo)
+  }
+  const modoAttivo = type === 'warmup' ? modo : 'corsa'
+
   const formatPace = (p, pMax) => {
     if (!pMax || pMax === '-') return p
     if (p.includes(' /km') && pMax.includes(' /km')) {
@@ -2474,6 +2501,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
       type,
       duration, pace: formatPace(pace, paceMax), paceMin: pace, paceMax, intensity, notes,
     }
+    if (type === 'warmup') { onAdd(conModo(base, modo)); onClose(); return }
     if (type !== 'repeat') { onAdd(base); onClose(); return }
     const salvate = parti.map(p => ({
       id: p.id, tipo: p.tipo, duration: p.duration,
@@ -2489,6 +2517,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
   const misureSingola = tratto({
     quanto: duration, setQuanto: setDuration,
     passo: pace, setPasso: setPace, passoMax: paceMax, setPassoMax: setPaceMax,
+    modo: modoAttivo,
   })
 
   // «Volte» è la prima cosa che si dice di una seduta di ripetute («8 per 400»).
@@ -2547,7 +2576,28 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
           })}
         </div>
 
-        <div className="flex flex-col gap-4 passo-entra" key={type === 'repeat' ? 'ripetute' : 'singola'}>
+        {/* Solo il riscaldamento si fa anche in bici o come pre-run (07/12/2026). */}
+        {type === 'warmup' && (
+          <div className="flex flex-col gap-2">
+            <span className={`${LABEL} px-1`}>Come si scalda</span>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Modo del riscaldamento">
+              {MODI_RISCALDAMENTO.map(m => {
+                const on = modo === m.id
+                return (
+                  <button key={m.id} type="button" aria-pressed={on} onClick={() => cambiaModo(m.id)}
+                    className={`min-h-10 px-4 rounded-full text-[13px] font-extrabold border transition active:scale-95 flex items-center gap-1.5 ${
+                      on ? 'bg-running/15 border-running/45 text-running' : 'bg-white/[.055] border-white/10 text-[#c9ccd4] hover:border-white/20'
+                    }`}>
+                    {m.id === 'bike' && <Bike size={15} aria-hidden="true" />}
+                    {m.nome}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col gap-4 passo-entra" key={type === 'repeat' ? 'ripetute' : `singola-${modoAttivo}`}>
           {type === 'repeat' ? (
             <>
               <FoglioMisure misure={misureVolte} attiva="volte" onAttiva={() => {}} accento="running" />
@@ -2607,7 +2657,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
           <RigaTesto
             icona={FileText}
             etichetta="Note della fase"
-            placeholder={type === 'repeat' ? 'Es: ultima tirata a tutta…' : 'Es: corsa leggera, focus tecnica…'}
+            placeholder={type === 'repeat' ? 'Es: ultima tirata a tutta…' : modoAttivo === 'prerun' ? 'Es: skip A, calciata, mobilità anche…' : modoAttivo === 'bike' ? 'Es: cadenza sciolta, ultimi 2 min più forte…' : 'Es: corsa leggera, focus tecnica…'}
             valore={notes}
             onChange={setNotes}
           />
@@ -2642,16 +2692,6 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
 // uniformarli romperebbe il riordino delle fasi. Vedi CLAUDE.md §9-quinquies.
 export const RunningStepRow = memo(function RunningStepRow({ step, index, total, onRemove, onMoveUp, onMoveDown, onDragStartIndex, onDragEnterIndex, onDragEndIndex, touchHandlers, onEdit, onDuplicate, onSalvaModello }) {
 
-  const getTypeLabel = (t) => {
-    switch(t) {
-      case 'warmup': return 'Riscaldamento'
-      case 'run': return 'Corsa'
-      case 'recover': return 'Recupero'
-      case 'cooldown': return 'Defaticamento'
-      case 'repeat': return 'Ripetute'
-      default: return ''
-    }
-  }
   const getTypeColor = (t) => {
     switch(t) {
       case 'warmup': return 'text-gray-400 bg-[#2a2a2a] border-[#383838]'
@@ -2705,7 +2745,7 @@ export const RunningStepRow = memo(function RunningStepRow({ step, index, total,
       <div className="flex-1 cursor-pointer group self-stretch flex flex-col justify-center py-2 -my-2" onClick={() => onEdit && onEdit(step)}>
         <div className="flex items-center gap-2 mb-1 group-hover:opacity-80 transition">
           <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${getTypeColor(step.type)}`}>
-            {getTypeLabel(step.type)}
+            {nomeFase(step)}
           </span>
           {step.type === 'repeat' && <span className="text-white text-sm font-bold bg-[#0B0B0B] px-2 py-0.5 rounded-full border border-[#333]">x{step.rounds}</span>}
         </div>
