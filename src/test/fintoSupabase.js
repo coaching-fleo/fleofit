@@ -28,6 +28,9 @@ import { vi } from 'vitest'
  *                          che non esiste ancora). Senza voce torna
  *                          `{ data: [], error: null }`.
  */
+// `codiceErrore` può essere anche una funzione, valutata a ogni query.
+const codiceDi = (c) => (typeof c === 'function' ? c() : c)
+
 export function fintoSupabase(risposte = {}, { erroreSu = [], codiceErrore } = {}) {
   const chiamate = []
 
@@ -35,7 +38,7 @@ export function fintoSupabase(risposte = {}, { erroreSu = [], codiceErrore } = {
     const righe = typeof risposte === 'function' ? (risposte()[tabella] ?? []) : (risposte[tabella] ?? [])
     const tabelleInErrore = typeof erroreSu === 'function' ? erroreSu() : erroreSu
     const risultato = tabelleInErrore.includes(tabella)
-      ? { data: null, error: { message: 'rete assente', ...(codiceErrore ? { code: codiceErrore } : {}) }, count: null }
+      ? { data: null, error: { message: 'rete assente', ...(codiceDi(codiceErrore) ? { code: codiceDi(codiceErrore) } : {}) }, count: null }
       : { data: righe, error: null, count: righe.length }
 
     // .single() e .maybeSingle() cambiano la FORMA della risposta: un oggetto

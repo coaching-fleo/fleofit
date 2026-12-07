@@ -158,7 +158,8 @@ export async function leggiComeStaiFra(da, a) {
 
 /**
  * I giorni in cui un atleta ha risposto, per la medaglia «Check-in».
- * `[]` se la tabella non c'è o la lettura fallisce. A pagine, come sopra.
+ * `[]` se la tabella non c'è; `null` se la lettura fallisce (non si sa: un
+ * vuoto falso farebbe poi «festeggiare» un Check-in preso da tempo). A pagine.
  */
 export async function leggiGiorniComeStai(athleteId) {
   const tutti = []
@@ -169,8 +170,9 @@ export async function leggiGiorniComeStai(athleteId) {
       .order('giorno', { ascending: true })
       .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
     if (error) {
-      if (!tabellaAssente(error)) console.error('Come stai, lettura dei giorni fallita:', error)
-      return []
+      if (tabellaAssente(error)) return []
+      console.error('Come stai, lettura dei giorni fallita:', error)
+      return null
     }
     tutti.push(...(data || []).map(r => r.giorno))
     if (!data || data.length < PAGINA) return tutti

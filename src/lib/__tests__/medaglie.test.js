@@ -157,8 +157,11 @@ describe('dati vuoti o rotti', () => {
     expect(ms).toHaveLength(15)
     expect(ms.every(m => m.livello === null)).toBe(true)
   })
-  it('workout eliminato o sezioni vuote: ignorati senza errori', () => {
-    expect(() => calcola([{ status: 'completed', completed_date: '2026-11-02', notes: null, workouts: null }, riga({ giorno: '2026-11-03', sez: null })])).not.toThrow()
+  it('workout eliminato o sezioni vuote: nessun errore, e contano solo come allenamenti', () => {
+    const ms = calcola([{ status: 'completed', completed_date: '2026-11-02', notes: null, workouts: null }, riga({ giorno: '2026-11-03', sez: null })])
+    expect(di(ms, 'allenamenti').valore).toBe(2)
+    expect(di(ms, 'hyrox').valore).toBe(0)
+    expect(di(ms, 'km').valore).toBe(0)
   })
 })
 
@@ -192,5 +195,37 @@ describe('testoAncora', () => {
     expect(testoAncora({ id: 'allenamenti', mancano: 3 })).toBe('Ancora 3 allenamenti')
     expect(testoAncora({ id: 'gare', mancano: 1 })).toBe('Ancora 1 gara')
     expect(testoAncora({ id: 'serie', mancano: null })).toBe('Da conquistare')
+  })
+})
+
+describe('correzioni della revisione finale', () => {
+  const libero = (giorno) => riga({ giorno, sez: { category: 'Custom', isAutonomous: true } })
+  it('una settimana con soli allenamenti liberi dell\'atleta non è piena e non allunga la serie', () => {
+    const ms = calcola([libero('2026-11-24'), libero('2026-12-01')])
+    expect(di(ms, 'settimanaPiena').valore).toBe(0)
+    expect(di(ms, 'serie').valore).toBe(0)
+    // ma contano come allenamenti
+    expect(di(ms, 'allenamenti').valore).toBe(2)
+  })
+  it('un Custom del coach (con coach_notes) conta per la settimana', () => {
+    const r = libero('2026-11-24'); r.workouts.coach_notes = '30 minuti facili'
+    expect(di(calcola([r]), 'settimanaPiena').valore).toBe(1)
+  })
+  it('workout senza category: steps → Runner, blocchi legacy → Hyrox', () => {
+    const ms = calcola(giorni('2026-11-01', 10).flatMap(g => [
+      riga({ giorno: g, sez: { steps: [{ type: 'run', duration: '5 km' }] } }),
+      riga({ giorno: g, sez: { warmup: [], main: [] } }),
+    ]))
+    expect(di(ms, 'runner').valore).toBe(10)
+    expect(di(ms, 'hyrox').valore).toBe(10)
+  })
+  it('niente livelli arrotondati per eccesso: 20,5 km non è Lungo 21', () => {
+    const ms = calcola([riga({ giorno: '2026-11-02', sez: SEZ.Running(5), attivita: { distanza_m: 20500 } })])
+    expect(di(ms, 'lungo')).toMatchObject({ valore: 20, livello: 15 })
+  })
+  it('niente livelli arrotondati per eccesso: 49,6 km in tutto non è Km 50', () => {
+    const ms = calcola([riga({ giorno: '2026-11-02', sez: SEZ.Running(5), attivita: { distanza_m: 24800 } }),
+      riga({ giorno: '2026-11-03', sez: SEZ.Running(5), attivita: { distanza_m: 24800 } })])
+    expect(di(ms, 'km')).toMatchObject({ valore: 49, livello: null })
   })
 })

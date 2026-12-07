@@ -16,9 +16,10 @@ export async function leggiDatiMedaglie(athleteId) {
   const workouts = []
   for (let pagina = 0; ; pagina++) {
     const { data, error } = await supabase.from('athlete_workouts')
-      .select('status, completed_date, notes, lezione_id, workouts (sections)')
+      .select('id, status, completed_date, notes, lezione_id, workouts (sections, coach_notes)')
       .eq('athlete_id', athleteId)
       .order('completed_date', { ascending: true })
+      .order('id', { ascending: true }) // unico: senza, le pagine possono perdere o ripetere righe
       .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
     if (error) {
       console.error('Medaglie, lettura fallita:', error)
@@ -28,5 +29,6 @@ export async function leggiDatiMedaglie(athleteId) {
     if (!data || data.length < PAGINA) break
   }
   const giorniComeStai = await leggiGiorniComeStai(athleteId)
+  if (giorniComeStai === null) return null
   return { workouts, giorniComeStai }
 }

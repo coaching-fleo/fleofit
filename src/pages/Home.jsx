@@ -1642,7 +1642,6 @@ setNotifications(prev => {
           ) : null}
 
           {medaglie && <Suspense fallback={null}><MedaglieHome medaglie={medaglie} /></Suspense>}
-          {medaglieNuove && <Suspense fallback={null}><FoglioNuovaMedaglia nuove={medaglieNuove} onChiudi={chiudiMedaglieNuove} /></Suspense>}
 
           {loading ? (
             <div className="flex flex-col gap-2.5">
@@ -1788,6 +1787,9 @@ setNotifications(prev => {
         </div>,
         document.body
       )}
+
+      {/* Fuori dai rami della Home: preso il turno dell'apertura, deve poter salire sempre. */}
+      {medaglieNuove && <Suspense fallback={null}><FoglioNuovaMedaglia nuove={medaglieNuove} onChiudi={chiudiMedaglieNuove} /></Suspense>}
 
       {eventoModalOpen && createPortal(
         <NuovoEvento

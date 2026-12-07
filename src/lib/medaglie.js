@@ -9,6 +9,8 @@ import { rpeDichiarato, testoNota } from './rpe'
 import { kmAllenamento } from './kmScarpe'
 import { durataStimataReale } from './statistiche'
 import { haRisultato } from './risultatoGara'
+import { categoriaDi } from './categorie'
+import { liberoDellAtleta } from './calendarioTeam'
 
 /** Le 15 medaglie, nell'ordine in cui si mostrano. `livelli: null` = si contano e basta. */
 export const MEDAGLIE = [
@@ -39,7 +41,9 @@ export function testoAncora(medaglia) {
   return `Ancora ${n} ${n === 1 ? (SINGOLARE[unita] ?? unita) : unita}`.trim()
 }
 
-const categoria = (r) => r.workouts?.sections?.category
+// `categoriaDi` capisce anche i workout senza `category` (legacy e vecchie corse a soli `steps`).
+// Un workout eliminato (`workouts: null`) non ha categoria: non conta per Hyrox/Runner/Gym.
+const categoria = (r) => (r.workouts?.sections ? categoriaDi(r.workouts.sections) : null)
 const eEvento = (r) => categoria(r) === 'Event' || !!r.workouts?.sections?.isEvent
 const lunedi = (giorno) => format(startOfWeek(new Date(`${giorno}T12:00:00`), { weekStartsOn: 1 }), 'yyyy-MM-dd')
 
@@ -61,7 +65,9 @@ function settimane(righe, oggi) {
   const questa = format(startOfWeek(oggi, { weekStartsOn: 1 }), 'yyyy-MM-dd')
   const perSettimana = new Map()
   for (const r of righe) {
-    if (eEvento(r) || r.lezione_id != null || !r.completed_date) continue
+    // Contano solo gli allenamenti ASSEGNATI: non le gare, non le lezioni del centro, non i
+    // liberi scritti dall'atleta (una settimana di pausa con un libero non è «piena»).
+    if (eEvento(r) || r.lezione_id != null || liberoDellAtleta(r) || !r.completed_date) continue
     const s = lunedi(r.completed_date)
     if (s >= questa) continue
     const v = perSettimana.get(s) ?? { tutte: true, ultima: r.completed_date }
@@ -136,7 +142,8 @@ export function calcolaMedaglie({ workouts = [], giorniComeStai = [], oggi = new
   const gare = righe.filter(r => eEvento(r) && r.completed_date < oggiStr && haRisultato(r.notes))
     .sort((a, b) => a.completed_date.localeCompare(b.completed_date))
   const minuti = (r) => durataStimataReale(r.workouts?.sections) ?? 0
-  const kmTot = Math.round(fatti.reduce((t, r) => t + km(r), 0))
+  // Per difetto: un livello si prende solo quando è raggiunto davvero (49,6 km non è 50).
+  const kmTot = Math.floor(fatti.reduce((t, r) => t + km(r), 0))
   const ore = Math.floor(fatti.reduce((t, r) => t + minuti(r), 0) / 60)
   const lungo = fatti.reduce((best, r) => (km(r) > (best?.km ?? 0) ? { km: km(r), giorno: r.completed_date } : best), null)
 
@@ -155,7 +162,7 @@ export function calcolaMedaglie({ workouts = [], giorniComeStai = [], oggi = new
     ore: [ore, giornoSoglia(fatti, conLivelli(def.ore, ore).livello != null ? conLivelli(def.ore, ore).livello * 60 : null, minuti)],
     doppietta: [giorniDoppi.length, giorniDoppi.at(-1) ?? null],
     dareTutto: [tutto.length, dopo(tutto, 'dareTutto')(tutto.length)],
-    lungo: [lungo ? Math.round(lungo.km) : 0, lungo?.giorno ?? null],
+    lungo: [lungo ? Math.floor(lungo.km) : 0, lungo?.giorno ?? null],
   }
   return MEDAGLIE.map(m => conLivelli(m, ...valori[m.id]))
 }

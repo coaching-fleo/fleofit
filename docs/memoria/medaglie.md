@@ -24,6 +24,13 @@ completato, un conteggio può scendere.
 - Ore: `durataStimataReale`, **non** `durataWorkout` (che inventa un ripiego per chi non ha tempo).
 - Gare: Evento passato con `haRisultato(notes)` (il tempo sta nelle note, `risultatoGara.js`).
 - Km e Lungo: `kmAllenamento`; nel calcolo non c'è l'attività dell'orologio, quindi è la stima della scheda.
+  ⚠️ Di fatto liberi e lezioni del centro danno **0 km** (il libero non ha step, la lezione punta al
+  segnaposto Custom del centro): «contano per i Km» solo sulla carta. Per contarli servirebbe leggere
+  `garmin_attivita`/`apple_attivita`.
+- Settimana piena e Serie: i liberi **scritti dall'atleta** (`liberoDellAtleta`) non contano, né per
+  riempire né per incompletare (revisione del 07/12: una settimana di pausa con un libero era «piena»).
+- Categorie con `categoriaDi`: i workout senza `category` (legacy, vecchie corse a soli `steps`) contano.
+- Km e Lungo per difetto (`Math.floor`): 20,5 km non è «Lungo 21».
 
 ## «Nuova medaglia»
 `pushfit_medaglie_viste_<uid>` (dispositivo) = `{ id: livello }` già festeggiati. Assente = prima volta:
@@ -37,9 +44,20 @@ Lo scudo (`components/medaglie/Scudo.jsx`) viene dalla reference del committente
 metallica sono state scartate tutte e due. Misure: 50 Home, 54 griglia, 64 «Ci sei quasi», 96–110 fogli,
 40 riga coach. Troppo grandi «sono un pugno in un occhio»: griglia da 4.
 
+## Memoria e letture
+`useMedaglie` tiene le medaglie in memoria **3 minuti per atleta** (la Home si rimonta a ogni cambio di
+scheda e la storia intera pesa): una medaglia nuova può arrivare con quel ritardo. Lo stato porta l'id
+dell'atleta, così in `/athletes/A → /athletes/B` non si vedono mai le medaglie di A su B.
+Una lettura fallita (workout o giorni di «Come stai») → `null`, medaglie nascoste: mai un vuoto falso.
+
 ## Pesi
 `medaglie.js` e `medaglieDati.js` si importano in modo pigro (da `useMedaglie` e dalla Home): con
 l'import diretto `index` cresceva di ~10 KB. Ora +2,4 KB (648,0 → 650,4 KB il 07/12/2026).
+
+## Interruttore: attenzione a `admin`
+Con `stato = 'admin'` il lato **atleta** non lo vede nessuno: `funzioneVisibile` guarda il ruolo
+dell'interfaccia, e un admin in «Simula atleta» ha `role === 'athlete'`. Si vede solo la riga del coach.
+Il lato atleta si prova con `npm run demo:atleta` (lì è acceso), poi si passa a `tutti`.
 
 ## Da fare, non ora
 - Push «Nuova medaglia» dal server: servirebbe ricordare sul server cosa è già stato festeggiato,

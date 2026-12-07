@@ -27,7 +27,7 @@ vi.mock('@capacitor/app', () => ({
 
 import InvitoNotifiche from '../InvitoNotifiche'
 import { segnalaMomentoNotifiche } from '../../lib/permessoNotifiche'
-import { CHIAVE_PROMEMORIA_NOTIFICHE, leggiStato, _azzeraApertura, invitoMostrato, segnaOrologioMostrato } from '../../lib/promemoriaNotifiche'
+import { CHIAVE_PROMEMORIA_NOTIFICHE, leggiStato, _azzeraApertura, invitoMostrato, segnaOrologioMostrato, segnaMedagliaMostrata } from '../../lib/promemoriaNotifiche'
 
 const oggi = () => format(new Date(), 'yyyy-MM-dd')
 const segnala = async (ruolo = 'athlete') => { await act(async () => { segnalaMomentoNotifiche(ruolo) }) }
@@ -194,6 +194,17 @@ describe('InvitoNotifiche', () => {
     render(<InvitoNotifiche userId="u1" />)
     await segnala()
     segnaOrologioMostrato()
+    await act(async () => { rispondi('da-chiedere') })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(invitoMostrato()).toBe(false)
+  })
+
+  it('se nel frattempo è comparsa «Nuova medaglia», il foglio non compare', async () => {
+    let rispondi
+    permesso.statoPermesso.mockReturnValue(new Promise(r => { rispondi = r }))
+    render(<InvitoNotifiche userId="u1" />)
+    await segnala()
+    segnaMedagliaMostrata()
     await act(async () => { rispondi('da-chiedere') })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(invitoMostrato()).toBe(false)

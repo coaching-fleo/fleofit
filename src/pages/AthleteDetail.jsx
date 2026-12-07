@@ -1298,7 +1298,7 @@ export default function AthleteDetail() {
         {!soloCentro && <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />}
         {medaglie && (
           <RigaProfilo icona={Award} titolo="Medaglie"
-            dettaglio={`${medaglie.filter(m => m.livello != null).length} di ${medaglie.length} conquistate`}
+            dettaglio={(n => (n ? `${n} di ${medaglie.length} conquistate` : `${medaglie.length} da conquistare`))(medaglie.filter(m => m.livello != null).length)}
             onClick={() => navigate('/profile/medaglie')} />
         )}
         {!soloCentro && <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />}
