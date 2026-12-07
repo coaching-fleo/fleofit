@@ -1092,3 +1092,20 @@ Spec e piano: `docs/superpowers/specs|plans/2026-12-05-screenshot-storia*`.
   un foglio o modale alla scheda lo aggiunge lì**, se no lo screenshot ci apre sopra la storia.
 - ⚠️ Codice nativo: arriva solo con un aggiornamento sugli Store. iOS compilato sul simulatore;
   Android **non compilato** (sul Mac non c'è Java). **Non provato sul telefono.**
+
+## 9-tv-intensita. L'intensità sulla TV si capisce (07/12/2026)
+
+Segnalato al committente: sulla TV «7/10» da solo non diceva cosa fosse. Provate in localhost
+(copia `../fleofit-app-prove-intensita`, voce `prove-intensita`) prima tre forme con la parola
+«Sforzo» (parola colorata, barra a tacche, «Sforzo 7» con legenda): **scartate tutte, per la
+parola «Sforzo»**. Poi tre termini: «RPE», «Zona Z1–Z5», «Intensità» spiegata. **Scelta:
+«Intensità» spiegata.**
+- In testa alla locandina: «Intensità **7 su 10** · quanto spingere».
+- Accanto a ogni esercizio (locandina e carte del carosello): «Intensità **7**», il numero nel
+  colore di `getIntensityColor`. Un solo componente, `IntensitaRiga` in `TVDashboardUI.jsx`,
+  con `aria-label` «Intensità 7 su 10» (lo usa `RigaCartaTV.test.jsx`).
+- 🔴 **Nella locandina l'intensità sta DENTRO il paragrafo di nome e specifiche**, non più
+  incollata a destra: con un nome lungo («Burpees Broad Jump») in quattro colonne gli rubava
+  spazio (segnalato dal committente). Ora va a capo sotto. Provato con quattro blocchi For Time
+  e nomi lunghi, nella copia di prova. Nelle carte del carosello resta a destra (sono larghe 900px).
+- ⚠️ La TV gira da `main`: arriva con `app:main`. Carosello col timer acceso **non provato**.

@@ -41,9 +41,11 @@ export default function Scudo({ medaglia: m, presa = m.livello != null, size = 5
       <path d="M4.5 4.5H95.5V46Q50 34 4.5 52Z" fill={`url(#g${id})`} />
       <text x="50" y="51" textAnchor="middle" fill="#000" opacity=".5" style={testo}>{t}</text>
       <text x="50" y="49.5" textAnchor="middle" fill={`url(#t${id})`} style={testo}>{t}</text>
-      <foreignObject x="36" y="59" width="28" height="28">
-        <Icona size={28} color={presa ? '#f1c517' : '#5a5a60'} strokeWidth={2.4} style={{ filter: 'drop-shadow(0 1.2px 0 rgba(0,0,0,.5))' }} aria-hidden="true" />
-      </foreignObject>
+      {/* ⚠️ Mai un foreignObject: su iPhone (WebKit) l'HTML dentro non segue il
+          viewBox, e l'icona usciva a 28px pieni sopra il titolo (07/12/2026).
+          Le icone lucide sono già SVG: si annidano con x/y, e l'ombra è una copia. */}
+      <Icona x="36" y="60.2" width="28" height="28" color="#000" opacity=".5" strokeWidth={2.4} aria-hidden="true" />
+      <Icona x="36" y="59" width="28" height="28" color={presa ? '#f1c517' : '#5a5a60'} strokeWidth={2.4} aria-hidden="true" />
     </svg>
   )
 }

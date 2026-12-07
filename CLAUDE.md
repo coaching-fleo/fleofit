@@ -294,7 +294,7 @@ dal 23/09/2026, §9 punto 4).
 ### Comandi
 ```bash
 npm run dev      # vite --host (porta 5173, host 0.0.0.0)
-npm run build    # tsc -b && vite build
+npm run build    # vite build (tsc tolto il 07/12/2026: 801 file JS, nessun controllo, un minuto perso)
 npm run lint     # eslint .
 npm test         # vitest run
 npm run demo     # AMBIENTE DI PROVA: l'app su dati finti in memoria (§9-quinvicies)
@@ -328,6 +328,8 @@ npx cap sync ios # solo la sincronizzazione, se il build è già fatto
 > portato via un po' di logica condivisa (erano 68 fino al 01/09, poi 82 con `StoriaUI` + `recapStoria`
 > §9-unetvicies, e 84 dal 02/09 con `previsione` + `PrevisioneUI` §9-quatervicies). Se risale sopra i 400, qualcuno ha rimesso `jspdf` o `html-to-image`
 > fra gli import in testa (§9-noviesdecies).
+>
+> ✅ **Dal 07/12/2026 `index` è a 612 KB** (era salito a 650): in Home sono pigri `NuovoEvento`, `VoiceRecorder`, `RpeModal`, `CustomDatePicker` e `risultatoGara`. Il limite di 620 lo controlla il plugin `sorvegliaIndex` di `vite.config.ts` **solo su `index`**; quello generico di Vite è a 900 per `Scarpa3D` (three.js, 886 KB, pigro).
 >
 > ⚠️ Dal 03/11/2026, dopo il banner delle scarpe, `index` è ≈**616,77 KB** (misura finale, `docs/memoria/scarpe.md`).
 >

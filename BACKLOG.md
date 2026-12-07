@@ -3,6 +3,14 @@
 > 🧩 **Dal 02/10/2026 un backlog solo per le app native**, branch `app` (iOS + Android). Le voci
 > Android stanno nella sezione 🤖; tutte le altre valgono per il codice condiviso o per iOS.
 
+> 🔒 **Note vocali in un bucket privato (07/12/2026, segnata IMPORTANTE dal committente, in sospeso)**,
+> voce 10 della tabella sotto e `docs/memoria/database.md`. `voice-notes` è pubblico: chi ha il link
+> ascolta l'audio, senza login e per sempre. Soluzione: bucket privato + URL firmati, salvando nel
+> database il percorso e non il link. Serve un sì (congelamento: bucket e policy su `storage.objects`),
+> la conversione dei link già salvati in `athlete_workouts.voice_note_url`, e due tempi: prima una
+> versione che usa gli URL firmati, poi, quando le app vecchie sono sparite, si chiude il bucket.
+> `athlete-photos` può restare pubblico. Non partire finché il committente non la riapre.
+
 > 🏟️ **Centro: box, palestre e studi (05/12/2026)**, `docs/memoria/centro.md`. Fatto il piano 1
 > (migrazione, logica pura e accesso ai dati), il piano 2 e il piano 3. Da fare:
 > (1) ✅ migrazione applicata e verificata in produzione il 05/12/2026 (con la correzione della data); (2) ✅ piano 2 (titolare e coach) fatto il 05/12/2026;
@@ -353,7 +361,7 @@ xcodebuild -exportArchive -archivePath <archivio.xcarchive> -exportOptionsPlist 
 | 7 | `push_subscriptions`: la policy `Enable all operations` annulla in OR le due scritte correttamente. Ogni atleta legge **tutti i token push** | 🟠 | Rimuoverla è restrittivo |
 | 8 | `workouts`: `SELECT` pubblica. Chiunque abbia la anon key scarica **l'intera programmazione** | 🟠 | Serve alla TV, che gira senza login: va limitata al workout di una `tv_sessions` attiva |
 | 9 | `tv_sessions`: `ALL / public / true`. Chiunque può sovrascrivere una sessione e **dirottare un cast** | 🟡 | Restrittivo |
-| 10 | I bucket `athlete-photos` e `voice-notes` sono **pubblici** | 🟠 | Passare a privato + URL firmati richiede di rigenerare gli URL già salvati in `athlete_workouts.voice_note_url` |
+| 10 | I bucket `athlete-photos` e `voice-notes` sono **pubblici** — ⭐ **importante, in sospeso** (07/12/2026, nota in cima) | 🟠 | Passare a privato + URL firmati richiede di rigenerare gli URL già salvati in `athlete_workouts.voice_note_url` |
 | 11 | `delete_expired_voice_notes()` fa `DELETE FROM storage.objects`: rimuove i metadati ma **non i byte**. I file restano orfani per sempre | 🟠 | Va riscritta usando l'API Storage. Conta se un atleta chiede la cancellazione dei propri dati |
 | 12 | Il gestore `EXCEPTION WHEN OTHERS` della stessa funzione è **vuoto**: ogni errore sparisce in silenzio | 🟠 | Stessa funzione del punto 11 |
 | 13 | Le liste admin sono **tre** (`src/App.jsx`, `supabase/functions/_shared/admin.ts`, policy RLS). Aggiungere un admin richiede tre modifiche coordinate | 🔴 | Il fix è `public.is_admin()` richiamata da tutte le policy: cambia le policy, quindi è congelato. **È il meccanismo che ha causato il rifiuto di maggio** |

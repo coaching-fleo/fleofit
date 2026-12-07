@@ -64,3 +64,16 @@ Il lato atleta si prova con `npm run demo:atleta` (lì è acceso). Per questo il
   cioè una tabella → un sì al congelamento.
 - Escluse dalla rosa: Mattiniero (l'app non sa l'ora del completamento), Weekend, Mese pieno,
   Ripetute, Gara migliorata, Fedeltà; massimali/peso esclusi dal committente.
+
+## Trappola: niente `foreignObject` nello scudo (07/12/2026)
+La prima versione metteva l'icona lucide dentro un `<foreignObject>`. In Chrome andava,
+su iPhone no: WebKit non applica il `viewBox` all'HTML dentro, e l'icona usciva a 28px
+pieni, spostata in basso a destra sopra il titolo. Ora l'icona è un `<svg>` annidato
+(`x`/`y`/`width`/`height` passati al componente lucide) e l'ombra è una sua copia nera.
+Una prova in Chrome **non** basta a dire che lo scudo è giusto su iOS.
+
+## L'uscita dei due fogli (07/12/2026)
+«La chiusura è troppo secca»: i fogli smontavano al tocco della X. Ora `useUscita`
+(`components/medaglie/useUscita.js`) mette `.modal-esce` sulla card (200ms, scende di
+8px e rimpicciolisce a .96) e `.velo-esce` sul velo (240ms), e chiama `onChiudi` solo
+a dissolvenza finita. Vale per X, velo e «Grande!». Subito con «riduci movimento».

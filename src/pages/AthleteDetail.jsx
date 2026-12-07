@@ -1383,7 +1383,7 @@ export default function AthleteDetail() {
   )
 
   return (
-    <div className={`${desktop ? 'px-10 max-w-[1320px] pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(env(safe-area-inset-top)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col page-transition
+    <div className={`${desktop ? 'px-10 max-w-[1320px] pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(env(safe-area-inset-top)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col ${profiloAtleta && !desktop ? '' : 'page-transition'}
                     pb-[var(--altezza-navbar)]
                     bg-[radial-gradient(120%_46%_at_50%_0%,#17160f_0%,#0B0B0B_54%)]`}>
 
@@ -1411,9 +1411,13 @@ export default function AthleteDetail() {
       ) : (
         profiloAtleta ? (
         <>
-          {/* `key`: a ogni passaggio il contenuto rientra, e l'animazione riparte. */}
+          {/* `key`: a ogni passaggio il contenuto rientra, e l'animazione riparte.
+              All'arrivo dalla tab (nessun verso) entra a `cascata`, come le altre
+              pagine: con il solo `page-transition` sulla radice il profilo
+              compariva quasi di colpo (07/12/2026). Per questo qui la radice non
+              ha `page-transition`: pagina e figli che salgono insieme = movimento doppio. */}
           <div key={sezione || 'profilo'} className={`flex flex-col gap-7 ${
-            versoProfilo === 'avanti' ? 'passo-entra' : versoProfilo === 'indietro' ? 'ritorno-entra' : ''}`}>
+            versoProfilo === 'avanti' ? 'passo-entra' : versoProfilo === 'indietro' ? 'ritorno-entra' : 'cascata'}`}>
             {sezione ? pSezione : pProfiloBasic}
           </div>
           {dispositivi.fogli}

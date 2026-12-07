@@ -7,7 +7,7 @@ import { sincronizzaPigro } from '../useCalendarioTelefono'
 import { useAuth } from '../App'
 import { startOfWeek, endOfWeek, format, parseISO, differenceInDays, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
-import CustomDatePicker from '../components/CustomDatePicker'
+const CustomDatePicker = lazy(() => import('../components/CustomDatePicker'))
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import { createPortal } from 'react-dom'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -18,16 +18,16 @@ import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/work
 import { leggiJson, scriviJson, leggiCoda, accodaSuStorage, chiaveCacheWorkout, CHIAVE_CODA } from '../lib/offlineQueue'
 import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
-import RpeModal from '../components/RpeModal'
+const RpeModal = lazy(() => import('../components/RpeModal'))
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useSfidaCompletamento } from '../useSfidaCompletamento'
 import RigaNotifica, { SuggerimentoSwipe } from '../components/RigaNotifica'
 import { prendiAccenno } from '../lib/accennoNotifiche'
-import NuovoEvento from '../components/NuovoEvento'
+// Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
+const NuovoEvento = lazy(() => import('../components/NuovoEvento'))
 import { InvitoRisultato } from '../components/InvitoRisultato'
-import { daChiedere, leggiIgnorate } from '../lib/risultatoGara'
 import RecapAllenamento from '../components/RecapAllenamento'
-import VoiceRecorder from '../components/VoiceRecorder'
+const VoiceRecorder = lazy(() => import('../components/VoiceRecorder'))
 import { durataWorkout, numeroBlocchi, rpeAtteso, mediaRpeCategoria, serieGiorni, barreUltimiGiorni,
          senzaStorico, minutiSettimana, scartoMinutiSettimana, MINIMO_PRECEDENTI } from '../lib/statistiche'
 import { categoriaDi, parolaPezzi } from '../lib/categorie'
@@ -532,11 +532,15 @@ export default function Home() {
     const events = data.filter(w => (w.workouts?.sections?.category === 'Event') && w.completed_date >= todayStr).sort((a, b) => a.completed_date.localeCompare(b.completed_date))
     setNextEventHome(events[0] || null)
 
-    const ignorate = leggiIgnorate()
-    const passate = data
-      .filter(w => daChiedere({ sections: w.workouts?.sections, giorno: w.completed_date, note: w.notes, awId: w.id }, todayStr, ignorate))
-      .sort((a, b) => b.completed_date.localeCompare(a.completed_date))
-    setGaraDaChiudere(passate[0] || null)
+    // Pigro (07/12/2026): risultatoGara pesa ~12 KB e serve solo dopo una gara.
+    // Le risposte di import() arrivano nell'ordine delle chiamate: vince l'ultima lettura.
+    import('../lib/risultatoGara').then(({ daChiedere, leggiIgnorate }) => {
+      const ignorate = leggiIgnorate()
+      const passate = data
+        .filter(w => daChiedere({ sections: w.workouts?.sections, giorno: w.completed_date, note: w.notes, awId: w.id }, todayStr, ignorate))
+        .sort((a, b) => b.completed_date.localeCompare(a.completed_date))
+      setGaraDaChiudere(passate[0] || null)
+    }).catch(() => {})
 
     const week = []
     for(let i=0; i<7; i++) {
@@ -1792,12 +1796,12 @@ setNotifications(prev => {
       {medaglieNuove && <Suspense fallback={null}><FoglioNuovaMedaglia nuove={medaglieNuove} onChiudi={chiudiMedaglieNuove} /></Suspense>}
 
       {eventoModalOpen && createPortal(
-        <NuovoEvento
+        <Suspense fallback={null}><NuovoEvento
           athleteId={user.id}
           dataIniziale={format(new Date(), 'yyyy-MM-dd')}
           onClose={() => setEventoModalOpen(false)}
           onSaved={() => { setEventoModalOpen(false); setRefreshTick(t => t + 1) }}
-        />,
+        /></Suspense>,
         document.body
       )}
 
@@ -1821,11 +1825,11 @@ setNotifications(prev => {
               </div>
               <div>
                 <label className="text-gray-400 text-xs pl-1 mb-1 block">Data</label>
-                <CustomDatePicker
+                <Suspense fallback={<div className="h-[50px]" />}><CustomDatePicker
                   date={autonomousForm.date}
                   onChange={(d) => setAutonomousForm({ ...autonomousForm, date: d })}
                   className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
-                />
+                /></Suspense>
               </div>
               <div>
                 <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
@@ -1888,7 +1892,7 @@ setNotifications(prev => {
         document.body
       )}
       {showRpeModal && createPortal(
-        <RpeModal 
+        <Suspense fallback={null}><RpeModal 
           score={rpeScore} 
           onScoreChange={setRpeScore} 
           notes={rpeNotes} 
@@ -1898,7 +1902,7 @@ setNotifications(prev => {
           saving={savingRpe} 
           scarpa={scarpaCompletamento.propRiga(workoutToComplete?.workouts?.sections, workoutToComplete?.id)}
           sfida={sfidaCompletamento.riga}
-        />,
+        /></Suspense>,
         document.body
       )}
 
@@ -1993,7 +1997,7 @@ function LiveSpectatorModal({ athlete, onClose }) {
           <p className="text-muted text-xs font-bold text-center uppercase tracking-wider mb-2">
             {isSendingAudio ? 'Invio in corso...' : 'Walkie Talkie (Audio Live)'}
           </p>
-          <VoiceRecorder onSave={async (blob, ext) => {
+          <Suspense fallback={null}><VoiceRecorder onSave={async (blob, ext) => {
             setIsSendingAudio(true);
             const fileName = `live_audio_${athlete.athleteWorkoutId}_${Date.now()}.${ext}`;
             const { error } = await supabase.storage.from('voice-notes').upload(fileName, blob, { contentType: blob.type });
@@ -2008,7 +2012,7 @@ function LiveSpectatorModal({ athlete, onClose }) {
               }, 60000);
             }
             setIsSendingAudio(false);
-          }} />
+          }} /></Suspense>
         </div>
       </div>
     </div>

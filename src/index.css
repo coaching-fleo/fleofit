@@ -306,6 +306,28 @@ input[type="date"]::-webkit-date-and-time-value {
   animation: veloIn 0.3s ease-out;
 }
 
+/* L'uscita di una modale centrata (medaglie, 07/12/2026: «la chiusura è
+   troppo secca»). È l'entrata al contrario ma più corta e in ease-in: chi
+   chiude ha già deciso, e la modale deve togliersi di mezzo. `forwards`
+   perché l'ultimo fotogramma resti fino allo smontaggio (DURATA_USCITA_MODALE
+   in useUscita.js, 240ms), se no la card ricompare per un istante. */
+@keyframes modalOut {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+.modal-esce {
+  animation: modalOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+@keyframes veloOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+.velo-esce {
+  animation: veloOut 0.24s ease-in forwards;
+  pointer-events: none;
+}
+
 /* ── LA CASCATA ────────────────────────────────────────────────────────────
    I figli di un contenitore non appaiono insieme: ognuno sfuma salendo, e
    parte 65ms dopo il precedente.
@@ -645,7 +667,7 @@ input[type="date"]::-webkit-date-and-time-value {
   .tv-pagina[data-visibile="false"], .tv-pagina[data-visibile="false"] .tv-pezzo { transform: none; }
   .hero-transition { animation: none; }
   .anello-progresso { animation: none !important; }
-  .sheet-in, .velo-in, .schermata-esce { animation: none; }
+  .sheet-in, .velo-in, .schermata-esce, .velo-esce, .modal-esce { animation: none; }
   .modal-transition { animation: none; }
   .cascata > *, .cascata-voce { animation: none; }
   .passo-entra, .ritorno-entra { animation: none; }

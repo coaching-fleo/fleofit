@@ -20,7 +20,6 @@ const TESTI = {
 
 export default function FoglioNotifiche({ ruolo, negate, mostraMai, onAttiva, onNonOra, onMai }) {
   const { titolo, testo } = TESTI[ruolo] || TESTI.athlete
-  const bottoneGrande = 'w-full min-h-[56px] flex items-center justify-center gap-2.5 rounded-2xl font-bold text-[16px] transition active:scale-[.98]'
 
   return createPortal(
     <div className="fixed inset-0 z-[150] flex flex-col justify-end">
@@ -41,11 +40,20 @@ export default function FoglioNotifiche({ ruolo, negate, mostraMai, onAttiva, on
         {negate && (
           <p className="mt-2 text-sm text-gray-500">Le notifiche sono spente nelle impostazioni del telefono.</p>
         )}
-        <div className="mt-5 flex flex-col gap-3">
-          <button onClick={onAttiva} className={`${bottoneGrande} bg-brand text-black hover:brightness-110`}>
+        <div className="mt-5 flex flex-col gap-2">
+          {/* Il «filo d'oro» del «Collega» di Garmin a colori invertiti (07/12/2026):
+              giallo pieno, testo nero, filo scuro dentro, senza punto. Niente alone. */}
+          <button onClick={onAttiva}
+            className="w-full h-[52px] rounded-2xl text-[15.5px] font-black text-black flex justify-center items-center gap-2
+                       bg-brand shadow-[inset_0_0_0_1px_rgba(0,0,0,.18)]
+                       hover:brightness-105 active:scale-[.98] transition">
             {negate ? 'Apri Impostazioni' : 'Attiva'}
           </button>
-          <button onClick={onNonOra} className={`${bottoneGrande} bg-[#2a2a2a] text-white hover:bg-[#333]`}>Non ora</button>
+          {/* Il secondario come il «Più tardi» di Collega orologio */}
+          <button onClick={onNonOra}
+            className="w-full h-11 rounded-xl text-[15px] font-semibold text-gray-300 hover:text-white hover:bg-white/[.04] transition">
+            Non ora
+          </button>
           {mostraMai && (
             <button onClick={onMai} className="w-full min-h-[44px] text-sm font-semibold text-gray-500 hover:text-gray-300">
               Non chiedermelo più

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import FoglioMedaglia from '../medaglie/FoglioMedaglia'
 import { MemoryRouter } from 'react-router-dom'
 import { calcolaMedaglie } from '../../lib/medaglie'
 import MedagliePagina from '../medaglie/MedagliePagina'
@@ -77,6 +78,27 @@ describe('FoglioNuovaMedaglia', () => {
     render(<FoglioNuovaMedaglia nuove={nuove} onChiudi={onChiudi} />)
     expect(screen.getByText('2 nuove medaglie')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
-    expect(onChiudi).toHaveBeenCalled()
+    await waitFor(() => expect(onChiudi).toHaveBeenCalled())
+  })
+})
+
+describe('FoglioMedaglia: la chiusura non è secca', () => {
+  it('la X fa uscire la card e il velo, e smonta solo a dissolvenza finita', () => {
+    vi.useFakeTimers()
+    const prima = window.matchMedia
+    window.matchMedia = () => ({ matches: false })
+    try {
+      const onChiudi = vi.fn()
+      render(<FoglioMedaglia medaglia={completa(dieci.find(m => m.id === 'gym'))} onChiudi={onChiudi} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
+      expect(screen.getByRole('dialog').className).toContain('modal-esce')
+      expect(onChiudi).not.toHaveBeenCalled()
+      act(() => { vi.advanceTimersByTime(240) })
+      expect(onChiudi).toHaveBeenCalledTimes(1)
+    } finally {
+      window.matchMedia = prima
+      vi.useRealTimers()
+    }
   })
 })

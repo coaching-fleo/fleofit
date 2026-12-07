@@ -26,6 +26,20 @@ import { VERDE_TV } from '../lib/schermoTV'
 import { NOME_APP } from '../lib/marchio'
 import Logo from './Logo'
 
+/**
+ * L'intensità di un esercizio: «Intensità 7», col numero nel colore della scala.
+ * Fino al 07/12/2026 era un «7/10» da solo, e chi guardava la TV non capiva
+ * cosa fosse (segnalato al committente). Il «su 10» e il suo significato
+ * stanno una volta sola, in testa alla locandina.
+ */
+function IntensitaRiga({ valore, classe, dimensione }) {
+  return (
+    <span aria-label={`Intensità ${valore} su 10`} className="font-semibold whitespace-nowrap text-gray-400" style={{ fontSize: dimensione }}>
+      Intensità <b className={classe}>{valore}</b>
+    </span>
+  )
+}
+
 const VERDE = VERDE_TV
 
 /**
@@ -250,10 +264,14 @@ function BloccoLocandina({ voce, classeIntensita, adesso = false, i = 0 }) {
                 <p className="flex-1 min-w-0 leading-[1.25]">
                   <span className="text-[.9em] font-semibold text-gray-100">{r.nome}</span>
                   {r.specifiche && <span className="ml-[.45em] text-[.68em] text-gray-400 inline-block">{r.specifiche}</span>}
+                  {/* L'intensità segue nome e specifiche e va a capo con loro: incollata
+                      a destra, con un nome lungo («Burpees Broad Jump») gli rubava spazio. */}
+                  {r.intensita && (
+                    <span className="ml-[.45em] inline-block">
+                      <IntensitaRiga valore={r.intensita} classe={classeIntensita(r.intensita)} dimensione=".68em" />
+                    </span>
+                  )}
                 </p>
-                {r.intensita && (
-                  <span className={`shrink-0 text-[.6em] font-semibold ${classeIntensita(r.intensita)}`}>{r.intensita}/10</span>
-                )}
               </li>
             ))}
           </ol>
@@ -302,7 +320,7 @@ export function LocandinaTV({
               <i aria-hidden="true" className="w-[12px] h-[12px] rounded-full" style={{ background: coloreCategoria }} />
               {etichettaCategoria}
             </span>
-            {intensita && <span>Intensità <b className={`font-semibold ${classeIntensita}`}>{intensita}/10</b></span>}
+            {intensita && <span>Intensità <b className={`font-semibold ${classeIntensita}`}>{intensita} su 10</b> <span className="text-gray-500">· quanto spingere</span></span>}
             {durata && <span>{durata.etichetta} <b className="font-semibold text-gray-200">{durata.valore}</b></span>}
             {quantiBlocchi > 0 && <span><b className="font-semibold text-gray-200">{quantiBlocchi}</b> {quantiBlocchi === 1 ? 'blocco' : 'blocchi'}</span>}
           </div>
@@ -454,7 +472,7 @@ export function RigaCartaTV({ riga, adesso = false, poi = false, chi = null, inA
       <span className="flex-1 min-w-0 truncate text-[.7em] text-gray-400">{riga.specifiche}</span>
       <PilloleChi chi={chi} inArrivo={inArrivo} />
       {riga.intensita && (
-        <span className={`shrink-0 text-[.65em] font-semibold ${classeIntensita(riga.intensita)}`}>{riga.intensita}/10</span>
+        <span className="shrink-0"><IntensitaRiga valore={riga.intensita} classe={classeIntensita(riga.intensita)} dimensione=".65em" /></span>
       )}
     </li>
   )

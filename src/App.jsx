@@ -21,6 +21,8 @@ const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
 import { serveConsenso, datiConsenso } from './lib/consenso'
 import { erroreProfilo } from './lib/profiloAtleta'
 import HomeOCentro from './components/HomeOCentro'
+// Statico: sta già nel chunk d'ingresso (HomeOCentro, Navbar); un import() qui non spostava niente
+import { azzeraCentroAtleta } from './useCentroAtleta'
 
 // Caricate su richiesta: l'avvio non deve pagare PDF, IA, BLE e TV.
 const Calendar = lazy(() => import('./pages/Calendar'))
@@ -536,7 +538,6 @@ function ProtectedRoute() {
           if (inAttesa) {
             const { entraConCodice } = await import('./lib/invitoCentro')
             if (await entraConCodice(inAttesa)) {
-              const { azzeraCentroAtleta } = await import('./useCentroAtleta')
               azzeraCentroAtleta()
             }
             if (superato()) return
