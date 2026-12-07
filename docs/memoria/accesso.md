@@ -446,6 +446,22 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   la (a); la (b) server-side avrebbe chiesto una tabella nuova).
 - Niente App Links Android verificati: servirebbe l'impronta della chiave del Play Store.
 
+### 🔴 Sul sito la pagina restava sul logo rotto (07/12/2026)
+
+- **Sintomo**: `https://pushfit.it/invito/<codice>` aperto nel browser mostrava solo il logo
+  rotto, anche ricaricando. Console: «Expected a JavaScript module script but the server
+  responded with a MIME type of text/html».
+- **Causa**: `vite.config.ts` aveva `base: './'` (dal commit `b5ee095`, mesi prima), quindi
+  `index.html` chiedeva `./assets/…` e `./marchio/…`. Da `/invito/<codice>` diventavano
+  `/invito/assets/…`, che il rewrite `/(.*)` di `vercel.json` trasforma in `index.html`.
+  Lo stesso succedeva a **ogni** indirizzo con due pezzi aperto da un link o ricaricato
+  (`/workout/<id>`, `/athletes/<id>`, `/collega-tv/<codice>`).
+- **Correzione**: `base: '/'`. Nelle app native non cambia niente (Capacitor serve il bundle
+  dalla radice), ma la prima build iOS/Android con questo valore va comunque provata sul telefono.
+  `src/lib/__tests__/baseVite.test.js` fallisce se torna `'./'`.
+- Si prova senza pubblicare con la configurazione `sito-costruito` di `.claude/launch.json`
+  (`vite preview` sul `dist`, porta 5202): `npm run build`, poi `/invito/<codice>`.
+
 ## Le mail di Supabase passano da Resend, mittente `noreply@pushfit.it` (18/11/2026)
 
 - **Perché**: l'SMTP gratuito di Supabase consegnava male (un'iscrizione del 18/11 non ha
@@ -471,3 +487,29 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   giorno (ID client controllato uguale a quello di Supabase) e verifica del branding inviata.
   Finché Google non la approva l'accesso funziona, solo senza logo. Sotto il nome Google continua a scrivere
   `riyqtcssllupakjtoehj.supabase.co`: senza il dominio personalizzato di Supabase (a pagamento) resta così.
+
+## Termini e condizioni e piè di pagina legale (06/12/2026)
+
+- **I termini** sono una pagina statica gemella dell'informativa: `public/termini.html`, servita da
+  Vercel a `/termini` (rewrite in `vercel.json`). Stesso stile, stesso titolare, italiano più un
+  riassunto in inglese (in caso di dubbio prevale l'italiano). Meta `versione-termini` da cambiare a
+  ogni modifica. Contiene anche la sezione 16 con le clausole minime che Apple chiede a chi usa un
+  EULA suo (Apple non è parte, niente manutenzione, terzi beneficiari).
+- ⚠️ Scritti da Claude, **non rivisti da un legale**. Due punti da confermare col committente: la
+  sezione 12 («oggi l'app non prevede acquisti al suo interno», pagamenti fra atleta e coach fuori
+  dall'app) e il foro di Milano per coach e strutture.
+- **Si aprono solo con `apriTermini` / `apriInformativa`** di `src/lib/informativa.js` (browser in-app
+  sul nativo, scheda nuova sul web), sugli URL assoluti `URL_TERMINI` / `URL_INFORMATIVA` di
+  `src/lib/consenso.js`: dentro l'app nativa `/termini` non esiste. Quindi **sul telefono funzionano
+  solo dopo un `app:main`** che porti `termini.html` sul sito.
+- **Il piè di pagina** è `components/PiedeLegale.jsx` («Termini e condizioni · Informativa privacy»):
+  per l'atleta in fondo al profilo (`/profile`, non nelle sotto-pagine), per il coach in fondo alle
+  Impostazioni sotto l'email. Per il coach la riga «Privacy» delle Impostazioni è tolta (sarebbe un
+  doppione); all'atleta resta, perché lì c'è anche «Ritira il consenso».
+- Anche la landing ha «Termini e condizioni» accanto a «Privacy», e l'informativa rimanda ai termini.
+- **L'accordo sul trattamento dei dati** (art. 28, coach = titolare, PUSHFIT = responsabile) è
+  `public/accordo-dati.html`, a `/accordo-dati`, con gli allegati A (sub-responsabili, gli stessi della
+  tabella dell'informativa: se ne cambia uno, si cambiano tutti e due) e B (misure di sicurezza).
+  Fa parte dei termini; lo linkano termini (sez. 6), informativa (sez. 1) e il piè di pagina del coach
+  (`<PiedeLegale coach />`). Impegni presi lì: violazioni entro 48 ore, nuovi sub-responsabili con 15
+  giorni di preavviso, copia dei dati entro 30 giorni dalla fine, verifiche con 30 giorni di preavviso.

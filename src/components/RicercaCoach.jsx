@@ -27,7 +27,7 @@ import { IA } from '../lib/colori'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { caricaDatiRicerca } from '../lib/ricercaCoach'
 import { rispondi } from '../lib/dialogoRicerca'
-import { ESEMPI, dettaglioAtleta, descriviFiltro, mostraDettaglio } from '../lib/rigaRicerca'
+import { ESEMPI, esempiAtleta, dettaglioAtleta, descriviFiltro, mostraDettaglio } from '../lib/rigaRicerca'
 import { datiSospesi, dimenticaRicerca, riaperta, ricercaSospesa, sospendiRicerca } from '../lib/ricercaSospesa'
 
 
@@ -180,16 +180,25 @@ function Risultato({ r, vai }) {
 
 // ── Il foglio ────────────────────────────────────────────────────────────────
 
-export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
+/**
+ * @param atleta  { id, nome } — aperto dalla scheda di un atleta (07/12/2026, il tasto
+ *                viola accanto ad «Assegna»): l'IA sa di chi si parla, gli esempi sono
+ *                su di lui (anche «Duplica settimana»), e la conversazione NON si mette
+ *                da parte per la Home: è una cosa di questa scheda.
+ */
+export default function RicercaCoach({ onChiudi, servizi = serviziVeri, atleta = null }) {
   const navigate = useNavigate()
   // Chiudere il foglio (X, velo, maniglia, Esc) chiude anche la conversazione;
   // andare a un risultato no: lì la si mette da parte (`vai`, più sotto).
-  const alChiudere = useCallback(() => { dimenticaRicerca(); onChiudi() }, [onChiudi])
+  // Dalla scheda di un atleta chiudere NON cancella una ricerca della Home messa da parte.
+  const alChiudere = useCallback(() => { if (!atleta) dimenticaRicerca(); onChiudi() }, [onChiudi, atleta])
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(alChiudere)
 
   // Se si torna da un risultato, si riparte da dov'eravamo.
-  const [ripresa] = useState(ricercaSospesa)
-  useEffect(() => { riaperta() }, [])
+  // Dalla scheda di un atleta si parte sempre da capo, e una ricerca della Home
+  // messa da parte resta lì (si riaprirà tornando in Home, come prima).
+  const [ripresa] = useState(() => (atleta ? null : ricercaSospesa()))
+  useEffect(() => { if (!atleta) riaperta() }, [atleta])
   const [dati, setDati] = useState(() => datiSospesi())
   const [erroreDati, setErroreDati] = useState(null)
   const [turni, setTurni] = useState(() => (ripresa?.turni || []).filter(t => t.stato !== 'attesa'))
@@ -221,10 +230,12 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
   useEffect(() => { turniRef.current = turni })
 
   const vai = useCallback((percorso) => {
-    sospendiRicerca({ turni: turniRef.current, storia: storia.current, dati })
+    // Dalla scheda di un atleta non si sospende: la Home, al ritorno, riaprirebbe
+    // una conversazione cominciata altrove.
+    if (!atleta) sospendiRicerca({ turni: turniRef.current, storia: storia.current, dati })
     onChiudi()
     navigate(percorso)
-  }, [onChiudi, navigate, dati])
+  }, [onChiudi, navigate, dati, atleta])
 
   const chiedi = useCallback(async (domanda) => {
     const d = String(domanda || '').trim()
@@ -235,14 +246,14 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
     const id = Date.now()
     setTurni(t => [...t, { id, domanda: d, stato: 'attesa' }])
     try {
-      const esito = await rispondi({ domanda: d, storia: storia.current, dati, invoca: servizi.invoca })
+      const esito = await rispondi({ domanda: d, storia: storia.current, dati, invoca: servizi.invoca, atleta })
       storia.current = esito.storia
       if (esito.percorso) { vai(esito.percorso); return }
       setTurni(t => t.map(x => x.id === id ? { ...x, stato: 'fatto', testo: esito.testo, risultati: esito.risultati } : x))
     } catch (e) {
       setTurni(t => t.map(x => x.id === id ? { ...x, stato: 'errore', testo: e?.message || 'Qualcosa è andato storto.', dettaglio: e?.dettaglio || null } : x))
     }
-  }, [dati, occupato, servizi, vai])
+  }, [dati, occupato, servizi, vai, atleta])
 
   const dettatura = useDettatura({
     trascrivi: servizi.trascrivi,
@@ -251,7 +262,7 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
   })
 
   const nuova = () => {
-    dimenticaRicerca()
+    if (!atleta) dimenticaRicerca()
     storia.current = []
     setTurni([])
     setAvviso(null)
@@ -267,7 +278,7 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
   return createPortal(
     <div className={`fixed inset-0 z-[100] flex flex-col justify-end bg-black/85 touch-none ${classeVelo}`}
       style={stileVelo} onClick={chiudi}>
-      <div role="dialog" aria-modal="true" aria-label="Cerca con l'IA" onClick={(e) => e.stopPropagation()}
+      <div role="dialog" aria-modal="true" aria-label={atleta ? "Chiedi all'IA" : "Cerca con l'IA"} onClick={(e) => e.stopPropagation()}
         style={stileFoglio}
         className={`bg-[#141416] border-t border-ia/20 rounded-t-3xl flex flex-col h-[88dvh] touch-auto
                     shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}>
@@ -284,8 +295,10 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
             <Sparkles size={19} />
           </span>
           <div className="flex-1 min-w-0">
-            <p className="text-[16px] font-extrabold tracking-[-.015em] text-white">Cerca con l'IA</p>
-            <p className="mt-[1px] text-[12.5px] font-medium text-[#c4a6e8] truncate">Atleti, allenamenti, note: scrivi o parla</p>
+            <p className="text-[16px] font-extrabold tracking-[-.015em] text-white">{atleta ? 'Chiedi all\'IA' : 'Cerca con l\'IA'}</p>
+            <p className="mt-[1px] text-[12.5px] font-medium text-[#c4a6e8] truncate">
+              {atleta ? `Su ${atleta.nome}: chiedi o fai fare` : 'Atleti, allenamenti, note: scrivi o parla'}
+            </p>
           </div>
           {turni.length > 0 && (
             <button type="button" onClick={nuova} disabled={occupato} aria-label="Nuova ricerca"
@@ -315,7 +328,7 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
             <div className="flex flex-col gap-2.5">
               <p className={LABEL}>Prova a chiedere</p>
               <div className="flex flex-wrap gap-2">
-                {ESEMPI.map(e => (
+                {(atleta ? esempiAtleta(atleta.nome) : ESEMPI).map(e => (
                   <button key={e} type="button" onClick={() => chiedi(e)}
                     className={`px-3 py-2 rounded-2xl ${VETRO} text-[13px] font-semibold text-gray-200 text-left
                                 hover:border-ia/45 transition active:scale-[.98]`}>
@@ -406,7 +419,7 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri }) {
             <form onSubmit={inviaTesto} className="flex items-center gap-2">
               <input
                 type="text" value={testo} onChange={e => setTesto(e.target.value)}
-                placeholder={turni.length ? 'Chiedi ancora…' : 'Chiedi qualcosa sui tuoi atleti'}
+                placeholder={turni.length ? 'Chiedi ancora…' : atleta ? `Chiedi qualcosa su ${atleta.nome}` : 'Chiedi qualcosa sui tuoi atleti'}
                 aria-label="Domanda" enterKeyHint="search" disabled={!dati}
                 className="flex-1 min-w-0 h-12 px-4 rounded-2xl bg-[#111] border border-[#333] text-[15px] text-white
                            placeholder-gray-600 focus:outline-none focus:border-ia/60 disabled:opacity-50" />

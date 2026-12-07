@@ -21,6 +21,12 @@ export const VERSIONE_CONSENSO = 1
 /** L'informativa pubblicata: assoluta, perché dentro l'app nativa `/privacy` non esiste. */
 export const URL_INFORMATIVA = 'https://pushfit.it/privacy'
 
+/** I termini e condizioni (`public/termini.html`, a `/termini` su Vercel): assoluti per lo stesso motivo. */
+export const URL_TERMINI = 'https://pushfit.it/termini'
+
+/** L'accordo sul trattamento dei dati con i coach, art. 28 GDPR (`public/accordo-dati.html`). */
+export const URL_ACCORDO = 'https://pushfit.it/accordo-dati'
+
 /**
  * `true` se all'utente va chiesto il consenso prima di entrare.
  * Lo staff (admin e coach) non lo vede: i coach usano l'app per lavoro, non

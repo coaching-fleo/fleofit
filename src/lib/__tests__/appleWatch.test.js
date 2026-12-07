@@ -98,6 +98,14 @@ describe('leggiRiepilogoApple', () => {
     expect(leggiRiepilogoApple(valido({ tipoApple: 'walking' }), ADESSO).dati.velocita_media_ms).toBeUndefined()
     expect(leggiRiepilogoApple(valido({ distanza_m: null }), ADESSO).dati.velocita_media_ms).toBeUndefined()
   })
+  it('durata_s con i decimali si arrotonda: la colonna è integer (07/12/2026)', () => {
+    // Salute manda HKWorkout.duration in Double (312.734): un intero o Postgres
+    // rifiuta tutto il lotto, giornate comprese.
+    const r = leggiRiepilogoApple(valido({ durata_s: 312.734, distanza_m: 1000 }), ADESSO)
+    expect(r.durata_s).toBe(313)
+    expect(Number.isInteger(r.durata_s)).toBe(true)
+    expect(r.dati.velocita_media_ms).toBe(3.198)
+  })
   it('dislivello_m fuori scala si scarta', () => {
     expect(leggiRiepilogoApple(valido({ dislivello_m: 85 }), ADESSO).dati.dislivello_m).toBe(85)
     expect(leggiRiepilogoApple(valido({ dislivello_m: 20000 }), ADESSO).dati.dislivello_m).toBeUndefined()

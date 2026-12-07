@@ -5,6 +5,14 @@
       "destination": "/privacy-policy.html"
     },
     {
+      "source": "/termini",
+      "destination": "/termini.html"
+    },
+    {
+      "source": "/accordo-dati",
+      "destination": "/accordo-dati.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

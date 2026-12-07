@@ -133,8 +133,8 @@ function useTestaPagina() {
     meta('property', 'og:title', TITOLO_SEO)
     meta('property', 'og:description', DESCRIZIONE_SEO)
     meta('property', 'og:url', URL_PAGINA)
-    meta('property', 'og:image', 'https://pushfit.it/web-app-manifest-512x512.png')
-    meta('name', 'twitter:card', 'summary')
+    meta('property', 'og:image', 'https://pushfit.it/anteprima.jpg')
+    meta('name', 'twitter:card', 'summary_large_image')
     const link = document.createElement('link')
     link.rel = 'canonical'; link.href = URL_PAGINA
     document.head.appendChild(link)
@@ -714,7 +714,10 @@ export default function Landing() {
       <footer className="lp-piede">
         <span className="lp-logo lp-logo-piccolo"><img src={logo} alt={NOME_APP} /></span>
         <span>L'app per coach di Hyrox, running e palestra</span>
-        <a href="/privacy">Privacy</a>
+        <span className="lp-piede-legale">
+          <a href="/termini">Termini e condizioni</a>
+          <a href="/privacy">Privacy</a>
+        </span>
       </footer>
     </div>
   )

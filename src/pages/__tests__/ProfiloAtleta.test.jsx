@@ -372,3 +372,28 @@ describe('Il profilo e le lezioni del centro', () => {
     expect(filtriLezione()).toEqual([])
   })
 })
+
+// Il piè di pagina legale (06/12/2026): per l'atleta in fondo al profilo.
+describe('Termini e privacy in fondo al profilo', () => {
+  it('ci sono, dopo «Account», e aprono le due pagine', async () => {
+    const apri = vi.spyOn(window, 'open').mockImplementation(() => null)
+    monta()
+    await attendi()
+    const piede = screen.getByRole('navigation', { name: 'Note legali' })
+    const account = screen.getByRole('region', { name: 'Account' })
+    // Dopo il gruppo «Account»: è l'ultima cosa della pagina.
+    expect(account.compareDocumentPosition(piede) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Termini e condizioni' }))
+    expect(apri).toHaveBeenLastCalledWith('https://pushfit.it/termini', '_blank', 'noopener')
+    await userEvent.click(screen.getByRole('button', { name: 'Informativa privacy' }))
+    expect(apri).toHaveBeenLastCalledWith('https://pushfit.it/privacy', '_blank', 'noopener')
+    // L'accordo art. 28 è dei coach, non dell'atleta.
+    expect(screen.queryByRole('button', { name: 'Accordo sul trattamento dei dati' })).toBeNull()
+  })
+
+  it('non sta nelle sotto-pagine', async () => {
+    monta('/profile/record')
+    await screen.findByRole('heading', { level: 1, name: 'Personal record' })
+    expect(screen.queryByRole('navigation', { name: 'Note legali' })).toBeNull()
+  })
+})

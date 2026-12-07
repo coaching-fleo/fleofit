@@ -18,14 +18,17 @@ import Logo from './Logo'
 // ── Header ────────────────────────────────────────────────────────────────
 // Il logo resta, al contrario della Home atleta: il coach usa anche la web app,
 // e qui il marchio distingue le due superfici. Dal 02/12/2026 la testata è solo
-// marchio: logo grande e «Coach» piccolo accanto. La riga con la data e quanti
+// marchio: logo grande e «Coach» piccolo. La riga con la data e quanti
 // atleti segue è stata tolta su richiesta del committente.
+// Dal 06/12/2026 «Coach» sta SOTTO il logo: accanto, con i tre bottoni, il
+// logo su un telefono da 375 px restava alto 16 px. Ora prende tutta la
+// larghezza libera (fino a 32 px di altezza) e scala in proporzione.
 export function HeaderCoach({ azioni }) {
   return (
     <div className="flex items-center justify-between gap-3 px-0.5 pt-1.5 pb-0.5">
-      <h1 className="min-w-0 flex items-end gap-2 leading-none">
-        <Logo altezza={26} className="max-w-[70%]" />
-        <span className="text-[13px] font-extrabold tracking-[-.01em] text-muted pb-[2px]">Coach</span>
+      <h1 className="min-w-0 flex-1 flex flex-col items-start gap-1 leading-none">
+        <Logo altezza={32} style={{ height: 'auto', width: '100%', maxWidth: 32 * 8.03 }} />
+        <span className="text-[12px] font-extrabold tracking-[-.01em] text-muted pl-[2px]">Coach</span>
       </h1>
       <div className="flex items-center gap-2 shrink-0">{azioni}</div>
     </div>

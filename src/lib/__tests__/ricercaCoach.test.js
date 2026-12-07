@@ -199,6 +199,16 @@ describe('apri', () => {
       .toBe('/create?athlete_id=a3&date=2026-10-10')
     expect(apri(dati, { schermata: 'workout', workout_id: 'w-5' }).percorso).toBe('/workout/w-5?athlete_id=a3')
   })
+  it('«duplica settimana» apre la scheda col foglio sul LUNEDÌ della settimana da copiare', () => {
+    // 07/12/2026: un giorno qualsiasi della settimana → il suo lunedì.
+    expect(apri(dati, { schermata: 'duplica_settimana', atleta: 'Sofia', data: '2026-10-09' }).percorso)
+      .toBe('/athletes/a3?duplica=2026-10-05')
+    // Senza data: questa settimana (oggi = giovedì 15/10/2026 → lunedì 12).
+    expect(apri(dati, { schermata: 'duplica_settimana', atleta: 'Sofia' }, new Date('2026-10-15T12:00:00')).percorso)
+      .toBe('/athletes/a3?duplica=2026-10-12')
+    // Senza atleta non si sa di chi.
+    expect(apri(dati, { schermata: 'duplica_settimana' }).errore).toBeTruthy()
+  })
   it('la scheda atleta senza atleta è un errore', () => {
     expect(apri(dati, { schermata: 'scheda_atleta' }).errore).toBeTruthy()
     expect(apri(dati, { schermata: 'ovunque' }).errore).toBeTruthy()

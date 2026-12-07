@@ -15,7 +15,7 @@
 // ⚠️ Schema congelato (CLAUDE.md regola 0-bis): niente indici, niente viste,
 // niente funzioni SQL. Si carica una finestra di un anno e si filtra qui.
 
-import { format, parseISO, differenceInCalendarDays, startOfDay, addDays } from 'date-fns'
+import { format, parseISO, differenceInCalendarDays, startOfDay, addDays, startOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { rpeDichiarato, testoNota } from './rpe'
 import { categoriaDi } from './categorie'
@@ -508,9 +508,12 @@ export function cercaNelleNote(dati, args = {}, oggi = new Date()) {
 export const SCHERMATE = [
   'scheda_atleta', 'report_atleta', 'report_settimanale', 'workout', 'crea_workout',
   'calendario', 'archivio', 'atleti', 'impostazioni',
+  // 07/12/2026: non solo una schermata — apre la scheda dell'atleta con il foglio
+  // «Duplica settimana con IA» già aperto sulla settimana chiesta (`?duplica=`).
+  'duplica_settimana',
 ]
 
-export function apri(dati, args = {}) {
+export function apri(dati, args = {}, oggi = new Date()) {
   const s = args.schermata
   if (!SCHERMATE.includes(s)) return errore(`Schermata sconosciuta: ${s}`)
 
@@ -521,7 +524,7 @@ export function apri(dati, args = {}) {
     if (trovati.length > 1) return ambiguo(trovati)
     atleta = trovati[0]
   }
-  const serveAtleta = ['scheda_atleta', 'report_atleta'].includes(s)
+  const serveAtleta = ['scheda_atleta', 'report_atleta', 'duplica_settimana'].includes(s)
   if (serveAtleta && !atleta) return errore('Serve il nome dell\'atleta.')
 
   let percorso
@@ -533,6 +536,14 @@ export function apri(dati, args = {}) {
     case 'archivio': percorso = '/archive'; break
     case 'atleti': percorso = '/athletes'; break
     case 'impostazioni': percorso = '/settings'; break
+    case 'duplica_settimana': {
+      // La settimana da copiare: quella del giorno indicato, altrimenti questa.
+      // Si passa sempre il LUNEDÌ, come faceva il bottone del calendario.
+      const d = dataValida(args.data)
+      const base = d ? parseISO(d) : oggi
+      percorso = `/athletes/${atleta.id}?duplica=${format(startOfWeek(base, { weekStartsOn: 1 }), 'yyyy-MM-dd')}`
+      break
+    }
     case 'workout': {
       const wid = args.workout_id
       if (!wid) return errore('Serve il workout_id, preso da un risultato di cercaWorkout.')

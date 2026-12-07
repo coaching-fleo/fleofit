@@ -15,6 +15,10 @@ import { DOMANDE, parolaRisposta } from './comeStai'
 /** Quanti giorni legge la scheda: 28 di riferimento più la fila più lunga (14). */
 export const GIORNI_LETTURA = GIORNI_RIFERIMENTO + FILA_MASSIMA
 const NOTTI_COLONNINE = 7
+// Un HRV più vecchio di così non ha tessera (decisione del committente, 07/12/2026):
+// col Watch tenuto di notte di rado, un «28 ms» di tre settimane fa stava in grande
+// accanto ai dati di oggi e si leggeva come attuale.
+const HRV_GIORNI_MAX = 7
 
 // Le quattro tessere piccole. Solo hrv e fc hanno un segnale: bb e stress non
 // si tingono mai (nessuna soglia inventata).
@@ -106,6 +110,7 @@ export function riepilogoRecupero(righe, { comeStai = null, oggi = new Date(), p
     const valori = valoriPer(righe, t)
     const c = confronto(valori, fine, t.chiave === 'hrv' || t.chiave === 'fc' ? giorniDi(t.chiave) : 0)
     if (!c) continue
+    if (t.chiave === 'hrv' && c.ultimo < aggiungiGiorni(fine, -HRV_GIORNI_MAX)) continue
     const scarto = c.media == null ? null
       : t.chiave === 'hrv' ? Math.round((c.valore / c.media - 1) * 100) : Math.round(c.valore - c.media)
     tessere.push({

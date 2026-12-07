@@ -87,3 +87,15 @@ un `beforeunload` che blocca il secondo `goto` (pagina nuova per ogni cattura e
 `SoftwareApplication` **senza offers né valutazioni**, `FAQPage`) e li toglie all'uscita.
 La FAQ del JSON-LD è la stessa costante `FAQ` mostrata a schermo: devono coincidere.
 ⚠️ È una SPA: i crawler che non eseguono JavaScript vedono solo `index.html`.
+
+## Anteprima dei link (07/12/2026)
+
+Il link `pushfit.it` mandato su WhatsApp arrivava **senza immagine**: i meta `og:` li metteva
+solo `useTestaPagina` di `Landing.jsx`, cioè JavaScript, e chi genera le anteprime (WhatsApp,
+iMessage, Telegram, Facebook) legge l'HTML senza eseguirlo. Ora i tag stanno scritti in
+`index.html` e valgono per **ogni** link del sito (anche `/invito/…`); la landing li ritocca
+come prima. Immagine `public/anteprima.jpg`, 1200×630, ~80 KB (WhatsApp scarta le immagini
+grosse): si rifà aprendo `tools/anteprima-link/anteprima.html` con Chrome headless
+(`--window-size=1200,630 --screenshot`) e convertendo in JPEG con `sips`.
+⚠️ Si vede solo dopo la pubblicazione su `main`. WhatsApp tiene in cache l'anteprima vecchia
+dello stesso indirizzo: per provarla subito si manda `https://pushfit.it/?v=2`.

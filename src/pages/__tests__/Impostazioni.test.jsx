@@ -332,6 +332,29 @@ describe('Elimina il mio account (5.1.1v di App Store)', () => {
 // ⚠️ jsdom non carica `index.css`: il ritardo non è verificabile qui — è stato
 // misurato nel browser. Qui si protegge il CABLAGGIO, che è la parte che si
 // perde per distrazione e che non fa cadere nessun altro test.
+// Il piè di pagina legale (06/12/2026): per il coach qui, per l'atleta nel profilo.
+describe('Termini e privacy in fondo alle Impostazioni', () => {
+  it('🔴 il coach li trova sotto «Esci dall’account», e aprono le due pagine', async () => {
+    const apri = vi.spyOn(window, 'open').mockImplementation(() => null)
+    montaPagina(<Settings />, { role: 'coach', user: { ...UTENTE, id: 'coach-1', email: 'coach@esempio.it' } })
+    const piede = await screen.findByRole('navigation', { name: 'Note legali' })
+    const esci = screen.getByRole('button', { name: /Esci dall/i })
+    expect(esci.compareDocumentPosition(piede) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(within(piede).getByRole('button', { name: 'Termini e condizioni' }))
+    expect(apri).toHaveBeenLastCalledWith('https://pushfit.it/termini', '_blank', 'noopener')
+    await userEvent.click(within(piede).getByRole('button', { name: 'Informativa privacy' }))
+    expect(apri).toHaveBeenLastCalledWith('https://pushfit.it/privacy', '_blank', 'noopener')
+    // Al coach anche l'accordo art. 28: è lui il titolare dei dati dei suoi atleti.
+    await userEvent.click(within(piede).getByRole('button', { name: 'Accordo sul trattamento dei dati' }))
+    expect(apri).toHaveBeenLastCalledWith('https://pushfit.it/accordo-dati', '_blank', 'noopener')
+  })
+
+  it('all’atleta no: i suoi sono in fondo al profilo', () => {
+    montaAtleta()
+    expect(screen.queryByRole('navigation', { name: 'Note legali' })).toBeNull()
+  })
+})
+
 describe('La cascata sulle impostazioni', () => {
   it('la radice la dichiara e non ha più `page-transition`', async () => {
     montaCoach()
@@ -496,9 +519,11 @@ describe('Privacy e consenso', () => {
     expect(screen.getByRole('button', { name: /Ritira il consenso/i })).toBeInTheDocument()
   })
 
-  it('al coach mostra l\'informativa ma non un consenso che non ha dato', async () => {
+  it('al coach mostra l\'informativa (nel piè di pagina) ma non un consenso che non ha dato', async () => {
     montaCoach()
-    expect(await screen.findByRole('button', { name: /Informativa privacy/i })).toBeInTheDocument()
+    // Una volta sola: la riga «Privacy» è dell'atleta, il coach ha il piè di pagina.
+    expect(await screen.findAllByRole('button', { name: /Informativa privacy/i })).toHaveLength(1)
+    expect(within(screen.getByRole('navigation', { name: 'Note legali' })).getByRole('button', { name: /Informativa privacy/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Ritira il consenso/i })).not.toBeInTheDocument()
   })
 

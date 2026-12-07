@@ -36,6 +36,7 @@ import { liveActivityPossibile, preferenzaLiveActivity, salvaPreferenzaLiveActiv
 import { datiTecnici } from '../lib/segnalazione'
 import { dataConsenso } from '../lib/consenso'
 import { apriInformativa } from '../lib/informativa'
+import PiedeLegale from '../components/PiedeLegale'
 import { leggiCoda } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
 import { useDispositivi } from '../useDispositivi'
@@ -946,7 +947,9 @@ export default function Settings() {
           {rigaApple}
         </Sezione>
       )}
-      <Sezione etichetta="Privacy">
+      {/* Il coach (06/12/2026) ha termini e informativa nel piè di pagina, qui
+          sotto: la riga resta all'atleta, che ha anche il consenso da ritirare. */}
+      {role === 'athlete' && <Sezione etichetta="Privacy">
         <RigaAzione icona={ShieldCheck} titolo="Informativa privacy"
           dettaglio={quandoConsenso ? `Consenso dato il ${quandoConsenso}` : 'Come trattiamo i dati'}
           onClick={apriInformativa} />
@@ -956,7 +959,7 @@ export default function Settings() {
             dettaglio={`Senza consenso non puoi usare ${NOME_APP}`}
             onClick={ritiraConsenso} occupato={operazione === 'consenso'} />
         </>)}
-      </Sezione>
+      </Sezione>}
     </>
   )
   const pElimina = (
@@ -975,6 +978,9 @@ export default function Settings() {
     <>
       <BottoneEsci onClick={handleLogout} />
       <PiediPagina versione={versione} email={user?.email} />
+      {/* Termini e privacy come piè di pagina: per il coach qui, per l'atleta
+          in fondo al profilo (che in Impostazioni ha già la riga dell'informativa). */}
+      {role !== 'athlete' && <PiedeLegale coach className="-mt-1" />}
     </>
   )
 

@@ -69,6 +69,9 @@ spostare, sostituire ${parti} o esercizi), oppure un'aggiunta.
 - Tutto ciò che la richiesta non tocca resta IDENTICO: stesso elenco di ${parti} nello stesso ordine,
   stessi esercizi, stessi campi e valori (reps, meters, kg, box, ergoPace, speed, exTime, intensity,
   intervals, poi, incremento, aumento, timecap, notes, params, duration, pace, serie, recupero, durata, rir, cadenza, dettaglio). Non aggiungere, togliere o riscrivere campi di tua iniziativa.
+- Se la richiesta nomina un esercizio che compare più volte ("le corse", "i run", "la slitta"),
+  cambiali TUTTI. Se ne indica uno solo ("la terza corsa", "l'ultimo run", "la prima slitta"),
+  cambia solo quello, contando nell'ordine degli esercizi.
 - Se la richiesta aggiunge qualcosa senza dire dove, mettilo in fondo.
 - Se la richiesta indica una parte per posizione ("il secondo", "l'ultimo") contali nell'ordine dell'array.
 `
@@ -94,6 +97,55 @@ type CategoriaIA = {
   parti: string
   istruzioni: string
 }
+
+// ─── LA SIMULAZIONE HYROX (07/12/2026) ────────────────────────────────────
+//
+// Richiesta del committente: «creami una simulazione di Hyrox» deve dare la
+// gara intera, in ordine, senza doverla dettare stazione per stazione.
+// I dati stanno qui e il testo per l'IA si genera da qui, così il test
+// (iaCategorie.test.js) controlla ordine, distanze e pesi.
+// Pesi in kg, slitta compresa; Farmers Carry = il peso di UN attrezzo.
+// Valori approvati dal committente il 07/12/2026.
+
+export const SIMULAZIONE_HYROX = [
+  { name: 'SkiErg', campo: 'meters', valore: '1000m', quanto: '1000m' },
+  { name: 'Sled Push', campo: 'meters', valore: '50m', quanto: '50m' },
+  { name: 'Sled Pull', campo: 'meters', valore: '50m', quanto: '50m' },
+  { name: 'Burpees Broad Jumps', campo: 'meters', valore: '80m', quanto: '80m' },
+  { name: 'Rowing', campo: 'meters', valore: '1000m', quanto: '1000m' },
+  { name: 'Farmers Carry', campo: 'meters', valore: '200m', quanto: '200m' },
+  { name: 'Sandbag Lunges', campo: 'meters', valore: '100m', quanto: '100m' },
+  { name: 'Wall Balls', campo: 'reps', valore: '100', quanto: '100 reps' },
+] as const
+
+export const PESI_SIMULAZIONE: Record<string, Record<string, string>> = {
+  'Open uomo': { 'Sled Push': '152', 'Sled Pull': '103', 'Farmers Carry': '24', 'Sandbag Lunges': '20', 'Wall Balls': '6' },
+  'Open donna': { 'Sled Push': '102', 'Sled Pull': '78', 'Farmers Carry': '16', 'Sandbag Lunges': '10', 'Wall Balls': '4' },
+  'Pro uomo': { 'Sled Push': '202', 'Sled Pull': '153', 'Farmers Carry': '32', 'Sandbag Lunges': '30', 'Wall Balls': '9' },
+  'Pro donna': { 'Sled Push': '152', 'Sled Pull': '103', 'Farmers Carry': '24', 'Sandbag Lunges': '20', 'Wall Balls': '6' },
+}
+
+const ISTRUZIONI_SIMULAZIONE = `
+SIMULAZIONE HYROX: se la richiesta dice "simulazione", "simulazione gara", "Hyrox completo",
+"gara completa", "race sim" o simili, scrivi la GARA HYROX in UN SOLO blocco "For Time",
+con "params": { "timecap": "120:00" } se il tempo non è detto (niente "rounds").
+Gli esercizi sono 16, in QUEST'ORDINE ESATTO, una corsa prima di ogni stazione:
+${SIMULAZIONE_HYROX.map((s, i) => `${i + 1}. Run 1000m → ${s.name} ${s.quanto}`).join('\n')}
+Ogni corsa è { "name": "Run", "meters": "1000m" }. Le stazioni usano "meters", tranne
+Wall Balls che usa "reps": "100". Scrivi ogni esercizio una volta, nell'ordine.
+
+PESI ("kg", stringa senza unità) secondo la categoria detta dal coach; se non la dice, Open uomo:
+${Object.entries(PESI_SIMULAZIONE).map(([cat, pesi]) => `- ${cat}: ${Object.entries(pesi).map(([n, kg]) => `${n} ${kg}`).join(', ')}`).join('\n')}
+Sled Push e Sled Pull: il peso comprende la slitta. Farmers Carry: "kg" è il peso di UN
+kettlebell, e nelle "notes" scrivi "2 kettlebell". SkiErg, Burpees Broad Jumps, Rowing e Run non hanno "kg".
+
+SIMULAZIONE PARZIALE: "mezza simulazione" = le prime 4 coppie corsa + stazione; "seconda metà"
+o "ultime 4 stazioni" = le coppie dalla 5 alla 8; "dalla stazione X alla Y" = quelle coppie.
+Se cambia la lunghezza delle corse ("corse da 500", "run da 800 metri") cambia TUTTE le corse.
+Se dice altre distanze o ripetizioni di una stazione ("wall ball 75", "slitta 25 metri") usa quelle.
+
+INTENSITÀ nella simulazione: corse "7", stazioni "8", Wall Balls "9".
+`
 
 const ISTRUZIONI_HYROX = `
 Traduci questo workout dettato a voce in un array JSON compatibile con l'app di fitness.
@@ -164,7 +216,7 @@ Esempio: { "type": "For Time", "incremento": true, "params": { "timecap": "20:00
   "exercises": [
     { "name": "SkiErg", "meters": "200m", "intensity": "8", "aumento": "100" },
     { "name": "Wall Balls", "reps": "20", "kg": "6", "intensity": "8", "aumento": "10" } ] }
-
+${ISTRUZIONI_SIMULAZIONE}
 Esempio di struttura richiesta:
 [
   {

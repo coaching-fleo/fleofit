@@ -28,6 +28,7 @@
 import { semi, VERSIONE_SEME, COACH_DEMO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
 import { rpcCentro, generaLezioniDemo } from './demoCentro'
+import { chiedeSimulazione, STAZIONI_GARA, PESI_GARA } from './lib/simulazioneHyrox'
 
 const CHIAVE = 'pushfit_demo_db'
 
@@ -447,6 +448,18 @@ export function clientDemo() {
     functions: {
       invoke: async (nome, opzioni) => {
         if (nome === 'ricerca-coach') return { data: ricercaFinta(opzioni?.body), error: null }
+        // «Genera con IA» nella demo: solo la simulazione Hyrox, scritta come la
+        // scriverebbe l'IA senza categoria (pesi Open uomo), per provare
+        // «Che categoria?» (src/lib/simulazioneHyrox.js). Il resto non risponde.
+        if (nome === 'ai-workout' && opzioni?.body?.categoria === 'Hyrox' && chiedeSimulazione(opzioni?.body?.prompt)) {
+          const distanze = { SkiErg: '1000m', 'Sled Push': '50m', 'Sled Pull': '50m', 'Burpees Broad Jumps': '80m', Rowing: '1000m', 'Farmers Carry': '200m', 'Sandbag Lunges': '100m' }
+          const pesi = PESI_GARA['Open uomo']
+          const exercises = STAZIONI_GARA.flatMap(n => [
+            { name: 'Run', meters: '1000m', intensity: '7' },
+            { name: n, ...(distanze[n] ? { meters: distanze[n] } : { reps: '100' }), ...(pesi[n] ? { kg: pesi[n] } : {}), intensity: n === 'Wall Balls' ? '9' : '8' },
+          ])
+          return { data: { categoria: 'Hyrox', blocks: [{ type: 'For Time', params: { timecap: '120:00' }, exercises }], modifica: false }, error: null }
+        }
         // Gli estratti della demo nascono già nei semi (demoSemi.js): una
         // nota scritta nella demo resta «in analisi», come senza IA.
         // Il calendario HYROX della demo: tre gare finte, date relative a oggi,

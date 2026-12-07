@@ -2029,3 +2029,30 @@ Cosa è entrato (scelta del committente):
   un workout della categoria sbagliata, sprecando crediti. Modifica e duplica entrano
   dritte nel builder (`passo = desktop && sourceId ? 2 : step`). Test:
   `CreaWorkoutDesktopCategoria.test.jsx`.
+
+## 9-ai-simulazione. «Creami una simulazione di Hyrox» (07/12/2026)
+
+Richiesta del committente: con «simulazione» l'IA non capiva niente, perché conosceva i nomi
+delle stazioni ma non com'è fatta una gara. Ora le istruzioni Hyrox di `ai-workout/regole.ts`
+hanno una sezione **SIMULAZIONE HYROX**: un blocco «For Time» unico (time cap 120:00 se non è
+detto) con 16 esercizi, Run 1000m prima di ogni stazione, nell'ordine di gara.
+- I dati stanno in `SIMULAZIONE_HYROX` e `PESI_SIMULAZIONE` (Open/Pro, uomo/donna; senza
+  categoria detta, Open uomo) e il testo per l'IA si **genera** da lì:
+  `iaCategorie.test.js` controlla ordine, distanze e pesi. Pesi approvati dal committente il
+  07/12/2026; Farmers Carry = il peso di UN kettlebell.
+- Capisce le simulazioni parziali («mezza simulazione», «ultime 4 stazioni») e le corse più
+  corte («corse da 500»).
+- Nella **modalità modifica** (9-ai-modifica) una regola nuova: un esercizio che compare più
+  volte («le corse») si cambia in TUTTE le righe; «la terza corsa» solo in quella. Prima l'IA
+  poteva cambiare una sola delle otto corse.
+- **«Che categoria?»** (richiesta del committente, stesso giorno): se il testo non dice livello
+  E sesso («pro uomo», «open donna»), dopo la generazione si apre `FoglioCategoriaGara`
+  (cornice `CorniceFoglio`) con Open/Pro uomo/donna e i pesi di ognuna. La scelta riscrive
+  solo i `kg` delle stazioni nei blocchi della gara (`conPesiCategoria` di
+  `src/lib/simulazioneHyrox.js`), **senza** una seconda chiamata all'IA; chiudere tiene Open uomo.
+  Con la categoria detta nel testo i pesi si rimettono comunque dalla tabella (l'IA può sbagliarli).
+  Funziona anche con la dettatura: il testo trascritto non arriva al client, quindi lì chiede sempre.
+  🔴 `PESI_GARA` è una COPIA di `PESI_SIMULAZIONE` (la Edge Function non importa da `src/`):
+  `simulazioneHyrox.test.js` fallisce se divergono. Nella modalità modifica non chiede.
+- La demo (`supabaseDemo.js`) risponde a `ai-workout` solo per la simulazione, per provare il foglio.
+- ✅ `ai-workout` pubblicata il 07/12/2026, versione 49.

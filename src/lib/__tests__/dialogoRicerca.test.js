@@ -88,6 +88,11 @@ describe('contesto e dichiarazioni', () => {
     expect(c).toContain('Atleti: Sofia Neri')
     expect(c).not.toContain('a1')
   })
+  it('aperto dalla scheda di un atleta, il contesto dice di chi si parla', () => {
+    // 07/12/2026: «duplica questa settimana» senza un nome = l'atleta della scheda.
+    expect(contestoPer(dati, OGGI, { id: 'a3', nome: 'Sofia Neri' })).toContain('dalla scheda di Sofia Neri')
+    expect(contestoPer(dati, OGGI)).not.toContain('dalla scheda')
+  })
   it('lo strumento apri dichiara le stesse schermate che sa aprire', () => {
     const apri = DICHIARAZIONI.find(d => d.name === 'apri')
     expect(apri.parameters.properties.schermata.enum).toEqual(SCHERMATE)

@@ -46,6 +46,13 @@
 | `supabase/functions/apple-attivita/errori.ts` | `LottoNonValido` (riesportato da `gestisci.ts`) |
 | `src/lib/recuperoGarmin.js` | tappa 3: `unisciGiornate` (Garmin + Apple in una riga per giorno, `fonti`), `nomeFonti`; `leggiGiornate`/`leggiGiornateFra` leggono le due tabelle |
 
+## 07/12/2026 · prima prova vera: nessun allenamento arrivato
+- 🔴 `apple_attivita.durata_s` è **integer**, `HKWorkout.duration` è un Double (312.734): Postgres rifiutava
+  l'upsert (22P02) e ogni invio con almeno un allenamento andava in errore, **giornate comprese** (stanno nella
+  stessa chiamata). Le giornate arrivavano solo dalle chiamate senza allenamenti. Corretto in
+  `leggiRiepilogoApple` con `Math.round` (test in `appleWatch.test.js`). Pubblicata lo stesso giorno (`apple-attivita` versione 3).
+  L'ancora non avanzava, quindi gli allenamenti rimasti indietro arrivano da soli alla prossima apertura.
+
 ## Decisioni e scarti dalla spec
 - **Tipo Apple sconosciuto → `SPORT_APPLE`, non `OTHER`.** `OTHER` avrebbe potuto completare un
   Hyrox con una partita di tennis; `SPORT_APPLE` è un tipo che non completa niente di specifico.

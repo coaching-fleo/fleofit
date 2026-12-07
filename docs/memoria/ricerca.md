@@ -231,3 +231,20 @@ usa `Puntini`.
 `npm run demo` risponde a `ricerca-coach` con `ricercaFinta` in `supabaseDemo.js`:
 un finto modello a parole chiave che sceglie uno strumento e scrive «Ho trovato
 N risultati (ambiente di prova)». Serve a provare il foglio, non a imitare Gemini.
+
+## 9-duplica-dall-ia
+
+**07/12/2026.** La ricerca si apre anche dalla **scheda di un atleta** (tasto viola accanto ad
+«Assegna»), con la prop `atleta={{ id, nome }}`:
+- `contestoPer(dati, oggi, atleta)` aggiunge «Il coach ti ha aperto dalla scheda di X: se non
+  nomina un altro atleta, parla di X»;
+- titolo «Chiedi all'IA», esempi `esempiAtleta(nome)` (`rigaRicerca.js`);
+- 🔴 **non si sospende** per la Home: aprire, chiudere o andare a un risultato da lì non tocca una
+  ricerca della Home messa da parte (che si riapre tornando in Home, come prima), e non ne crea una
+  che la Home riaprirebbe a sproposito.
+
+Nuova schermata di `apri`: **`duplica_settimana`** (serve l'atleta; `data` = un giorno qualsiasi
+della settimana DA COPIARE, se manca questa settimana) → `/athletes/<id>?duplica=<lunedì>`, che
+apre il foglio «Duplica settimana con IA». La settimana di arrivo la sceglie il coach nel foglio.
+Vale anche dalla ricerca della Home («duplica la settimana di Marco»). Istruzioni e
+dichiarazioni stanno nel client: **nessun deploy** di `ricerca-coach`.

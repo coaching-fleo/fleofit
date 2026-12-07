@@ -14,12 +14,12 @@ import { useFunzione } from '../useFunzione'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
 import { leggiBozza } from '../lib/bozzaSettimana'
-import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek } from 'date-fns'
+import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek, startOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import CustomDatePicker from '../components/CustomDatePicker'
@@ -34,6 +34,7 @@ import { statoInSettimana } from '../lib/statoSettimana'
 import { coloreCategoria, conVelo } from '../lib/colori'
 import { separaCodice } from '../lib/codiceWorkout'
 import SettimanaInVista from '../components/SettimanaInVista'
+import CalendarioCompletoAtleta from '../components/CalendarioCompletoAtleta'
 import { anteprimaSeduta } from '../lib/anteprimaSeduta'
 import { NumeriSeduta, SequenzaSeduta } from '../components/SedutaUI'
 import { gradimentoDi } from '../lib/gradimento'
@@ -47,7 +48,7 @@ import { RigaAvviso, AvvisoEsteso } from '../components/PrevisioneUI'
 import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARTA_MODALE,
          RIGA, TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA } from '../lib/stiliCard'
 import { MenuScheda } from '../components/WorkoutDetailUI'
-import { BarraAzioni, CtaPrimaria, BottoneQuadrato } from '../components/CreaWorkoutUI'
+import { BarraAzioni, CtaPrimaria } from '../components/CreaWorkoutUI'
 import {
   TestataCompatta, RiquadriAtleta,
   TestataAtleta, IconaSocial, CardAnalisi, CardObiettivo, TitoloSezione, RigaProssimo, SUPERFICIE, GRUPPO_RIGHE,
@@ -55,12 +56,11 @@ import {
 } from '../components/SchedaAtletaUI'
 import FoglioCoach from '../components/FoglioCoach'
 import { TestaProfilo, NotaCoach, GruppoProfilo, RigaProfilo } from '../components/ProfiloAtletaUI'
+import PiedeLegale from '../components/PiedeLegale'
 import { coachSalvato, leggiMioCoach } from '../lib/coach'
-import CalendarioAtleta from '../components/CalendarioAtleta'
 import { assegnaAtleta } from '../lib/coachAtleti'
 import { gruppiDi } from '../lib/gruppiAtleti'
 import { leggiStatoGarmin, TILE_GARMIN_CONNECT } from '../lib/garmin'
-import { leggiAttivitaPeriodo, leggiDettagliCorsa, abbinaA } from '../lib/attivitaGarmin'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
 import RecapAllenamento from '../components/RecapAllenamento'
@@ -100,6 +100,8 @@ const DalleNoteUI = lazy(() => import('../components/DalleNoteUI'))
 const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
 // «Duplica settimana con IA» (06/12/2026): pigro, porta con sé le mosse e il builder dell'IA.
 const FoglioDuplicaSettimana = lazy(() => import('../components/FoglioDuplicaSettimana'))
+// «Chiedi all'IA» dalla scheda (07/12/2026): lo stesso foglio della ricerca in Home, pigro.
+const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
 const CardRecupero = lazy(() => import('../components/CardRecupero')) // Garmin · Recupero
 // «Scarpe da corsa»: la card del profilo, pigra come le altre card che non tutti vedono.
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
@@ -169,6 +171,27 @@ export default function AthleteDetail() {
     const b = leggiBozza(id)
     return b?.daLunedi ? { lunedi: parseISO(b.daLunedi) } : null
   })
+  // L'IA della scheda (07/12/2026): il tasto viola accanto ad «Assegna».
+  const [iaAperta, setIaAperta] = useState(false)
+  // «Duplica settimana» chiesto all'IA: arriva come `?duplica=<lunedì>` (lo
+  // strumento `apri` di ricercaCoach.js). Si apre il foglio e il parametro si
+  // toglie subito, così indietro o un ricaricamento non lo riaprono.
+  // Lo stato segue il parametro durante il render (schema consigliato da React),
+  // l'effetto toglie solo il parametro dall'indirizzo.
+  const duplicaChiesta = new URLSearchParams(location.search).get('duplica')
+  const [duplicaVista, setDuplicaVista] = useState(null)
+  if (duplicaChiesta && duplicaChiesta !== duplicaVista) {
+    setDuplicaVista(duplicaChiesta)
+    const d = parseISO(duplicaChiesta)
+    if (isValid(d)) setDuplica({ lunedi: startOfWeek(d, { weekStartsOn: 1 }) })
+  }
+  // Tolto il parametro si dimentica, così la stessa richiesta fatta di nuovo riapre.
+  if (!duplicaChiesta && duplicaVista) setDuplicaVista(null)
+  useEffect(() => {
+    if (!duplicaChiesta) return
+    navigate(location.pathname, { replace: true, state: location.state })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo quando arriva un `?duplica=` nuovo
+  }, [duplicaChiesta])
   // Il segno si consuma subito: senza, ogni ritorno a questa voce (aprire un
   // workout e tornare, ricaricare) riaprirebbe il foglio finché c'è la bozza.
   useEffect(() => {
@@ -400,26 +423,6 @@ export default function AthleteDetail() {
     else setPrs(prsData || [])
 
     if (!silent) setLoading(false)
-  }
-
-  // Garmin: le attività libere del mese mostrato nel calendario dell'atleta.
-  // ⚠️ `useCallback`: CalendarioAtleta rilegge quando cambia, e una funzione
-  // nuova a ogni render vorrebbe dire una lettura a ogni render.
-  const leggiLibere = useCallback((da, a) => leggiAttivitaPeriodo(supabase, id, da, a), [id])
-  // Il mese non porta i dettagli delle corse: «Vedi la corsa» li scarica all'apertura.
-  const leggiDettagli = useCallback((attivita) => leggiDettagliCorsa(supabase, attivita), [])
-
-  // «Abbina a…» dal foglio dell'attività: l'assegnazione si completa, e lo
-  // storico si ricarica in silenzio come dopo le altre modifiche.
-  const abbinaAttivita = async (attivita, awId) => {
-    const { error } = await abbinaA(supabase, attivita, awId)
-    fetchAthleteData(true)
-    if (error) {
-      setAlertInfo({ title: 'Errore', message: "Non sono riuscito ad abbinare l'attività. Controlla la connessione e riprova.", type: 'error' })
-      return false
-    }
-    vibraSuccesso()
-    return true
   }
 
   // I numeri dell'eroe: aderenza, carico, volume, sforzo — tutti sulla stessa
@@ -846,6 +849,12 @@ export default function AthleteDetail() {
       etichetta: 'Report settimanale', icona: ChartNoAxesColumn,
       onClick: () => navigate(`/report/${id}`),
     },
+    // «Duplica settimana con IA» (07/12/2026): prima stava nel vecchio calendario
+    // apribile, tolto; ora parte dalla settimana in corso. Stessa condizione del foglio.
+    eStaff(role) && !isOwnProfile && {
+      etichetta: 'Duplica settimana con IA', icona: Sparkles,
+      onClick: () => setDuplica({ lunedi: startOfWeek(new Date(), { weekStartsOn: 1 }) }),
+    },
     { etichetta: 'Modifica scheda', icona: Edit, onClick: () => setShowEditModal(true) },
     conTeamGruppi && { etichetta: 'Team e gruppi', icona: Layers, onClick: () => setFoglioTeamGruppi(true) },
     role !== 'athlete' && { etichetta: 'Esporta dati', icona: Download, onClick: handleExportData },
@@ -868,8 +877,8 @@ export default function AthleteDetail() {
           <Layers size={17} aria-hidden="true" />Team e gruppi
         </button>
       )}
-      <button type="button" onClick={() => navigate(`/create?athlete_id=${id}`)} className={VETRO_FOTO}>
-        <Plus size={17} aria-hidden="true" />Crea workout
+      <button type="button" onClick={() => setIaAperta(true)} className={`${VETRO_FOTO} !border-ia/40`}>
+        <Sparkles size={17} className="text-ia" aria-hidden="true" />Chiedi all'IA
       </button>
       <button type="button" onClick={() => setAssignModalOpen(true)}
         className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110 shadow-lg shadow-brand/20">
@@ -1040,6 +1049,14 @@ export default function AthleteDetail() {
             onSposta={spostabile(aw.workouts?.sections) ? () => apriSposta(aw, aw.workouts.id, aw.workouts.title) : null} />
       )} />
   )
+  // Il calendario completo (07/12/2026), sotto «Questa settimana»: il mese
+  // nel linguaggio di «Prossimi giorni» della Home coach, i sette giorni
+  // sempre visibili sul telefono. Solo per chi programma.
+  const pCalendarioCompleto = role !== 'athlete' && !isOwnProfile && (
+    <CalendarioCompletoAtleta assegnazioni={workouts || []} giornoDaMostrare={giornoDaMostrare}
+      onApri={(ch) => navigate(`/workout/${ch.workoutId}?athlete_id=${id}`)}
+      onProgramma={(cella) => { setDataAssegnazione(cella.data); setAssignModalOpen(true) }} />
+  )
   // L'obiettivo: la prima cosa sotto la foto, col numero più grande della pagina.
   const pObiettivo = nextEvent && (
     <CardObiettivo
@@ -1139,27 +1156,12 @@ export default function AthleteDetail() {
       )}
     </>
   )
-  // Il calendario dell'atleta (27/10/2026): una sezione sua, sempre aperta,
-  // solo per chi programma. L'atleta sul proprio profilo ha la pagina
-  // Calendario nella navbar, e due calendari sarebbero uno di troppo.
-  const pCalendario = role !== 'athlete' && !isOwnProfile && (
-    <CalendarioAtleta
-      nome={athlete?.name}
-      assegnazioni={workouts}
-      onApri={(workoutId) => navigate(`/workout/${workoutId}?athlete_id=${id}`)}
-      onAssegna={(data) => { setDataAssegnazione(data); setAssignModalOpen(true) }}
-      onSposta={puoSpostareQui
-        ? (w) => apriSposta({ id: w.aw_id, status: w.status, completed_date: w.date }, w.id, w.title)
-        : undefined}
-      puoSpostare={(w) => spostabile(w.sections)}
-      giornoDaMostrare={giornoDaMostrare}
-      // Solo dove il foglio si apre davvero (staff, non sul proprio profilo): stessa condizione del foglio.
-      onDuplica={eStaff(role) && !isOwnProfile ? (lunedi) => setDuplica({ lunedi }) : undefined}
-      leggiLibere={leggiLibere}
-      leggiDettagli={leggiDettagli}
-      onAbbina={abbinaAttivita}
-    />
-  )
+  // Il calendario dell'atleta: dal 07/12/2026 è `CalendarioCompletoAtleta`.
+  // Sul telefono sta in cima, sotto «Questa settimana»; sul desktop resta qui,
+  // in «Prossimi allenamenti». Il vecchio `CalendarioAtleta` (apribile, con le
+  // attività Garmin da abbinare e «Duplica settimana») è stato tolto su
+  // richiesta del committente.
+  const pCalendario = !compatta && pCalendarioCompleto
   const pPiano = (prossimiInLista.length > 0 || pCalendario) && (
     <section className="flex flex-col gap-3" aria-label="In programma">
       <TitoloSezione titolo="Prossimi allenamenti" dettaglio={prossimiInLista.length || null} />
@@ -1291,6 +1293,8 @@ export default function AthleteDetail() {
         <RigaProfilo icona={Pencil} titolo="Modifica profilo" onClick={() => setShowEditModal(true)} />
         <RigaProfilo icona={Settings} titolo="Impostazioni" onClick={() => navigate('/settings')} />
       </GruppoProfilo>
+      {/* Il piè di pagina legale (06/12/2026): per l'atleta sta qui, per il coach in Impostazioni. */}
+      <PiedeLegale className="-mt-3" />
     </>
   )
   // «App e dispositivi connessi» (03/12/2026): tre gruppi, come le categorie di
@@ -1354,8 +1358,8 @@ export default function AthleteDetail() {
       {role !== 'athlete' && !isOwnProfile && (
         <BarraAzioni>
           <CtaPrimaria icona={Dumbbell} onClick={() => setAssignModalOpen(true)}>Assegna</CtaPrimaria>
-          <BottoneQuadrato icona={Plus} etichetta="Crea un workout per questo atleta"
-            onClick={() => navigate(`/create?athlete_id=${id}`)} />
+          {/* 07/12/2026: il «+» (crea workout) è passato dentro Assegna; qui c'è l'IA. */}
+          <BottoneIA onClick={() => setIaAperta(true)} />
         </BarraAzioni>
       )}
     </>
@@ -1401,6 +1405,7 @@ export default function AthleteDetail() {
         <>
           {pTestataCompatta}
           {pSettimana}
+          {pCalendarioCompleto}
           {pRiquadri}
           {pRecupero}
           {pPiano}
@@ -1500,6 +1505,13 @@ export default function AthleteDetail() {
           nomeAtleta={athlete?.name || 'Atleta'} assegnazioni={spostando.assegnazioni}
           portataIniziale="solo"
           onChiudi={() => setSpostando(null)} onConferma={confermaSposta} />
+      )}
+
+      {iaAperta && eStaff(role) && !isOwnProfile && (
+        <Suspense fallback={null}>
+          <RicercaCoach atleta={{ id, nome: [athlete?.name, athlete?.surname].filter(Boolean).join(' ') || 'l\'atleta' }}
+            onChiudi={() => setIaAperta(false)} />
+        </Suspense>
       )}
 
       {assignModalOpen && createPortal(
@@ -2462,7 +2474,16 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
         </div>
         {assignStep === 1 ? (
           <div className="flex flex-col flex-1 overflow-hidden">
-            <div className="p-4 border-b border-[#2a2a2a]">
+            <div className="p-4 border-b border-[#2a2a2a] flex flex-col gap-3">
+              {/* «Crea nuovo workout» (07/12/2026): da Assegna si sceglie un workout
+                  della lista OPPURE se ne crea uno nuovo, già per questo atleta e per il
+                  giorno scelto. Prima era il «+» accanto ad Assegna, ora tasto dell'IA. */}
+              <button type="button"
+                onClick={() => { onClose(); navigate(`/create?athlete_id=${athleteId}${dataIniziale ? `&date=${dataIniziale}` : ''}`) }}
+                className="w-full flex items-center justify-center gap-2 h-12 rounded-xl border-[1.5px] border-dashed border-brand/50
+                           text-brand text-[14.5px] font-extrabold hover:bg-brand/[.06] transition active:scale-[.99]">
+                <Plus size={18} aria-hidden="true" />Crea nuovo workout
+              </button>
               <div className="relative">
                 <Search size={16} className="absolute left-3 top-3.5 text-muted" />
                 <input type="text" placeholder="Cerca workout..." value={search} onChange={e => setSearch(e.target.value)} className="w-full bg-[#111] border border-[#333] text-white px-4 py-2.5 pl-9 rounded-xl focus:outline-none focus:border-brand text-base" />
@@ -2678,5 +2699,19 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
 
       {alertInfo && <CustomAlert info={alertInfo} onClose={() => setAlertInfo(null)} />}
     </div>
+  )
+}
+
+/**
+ * Il tasto dell'IA accanto ad «Assegna» (07/12/2026): stessa forma del vecchio «+»
+ * (BottoneQuadrato), nel viola dell'IA, perché si riconosca per quello che fa.
+ */
+function BottoneIA({ onClick }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="Chiedi all'IA" title="Chiedi all'IA"
+      className="shrink-0 w-[52px] h-[52px] rounded-2xl bg-ia/[.14] border border-ia/45 text-ia flex items-center justify-center
+                 shadow-[0_10px_22px_-10px_rgba(168,85,247,.7)] hover:bg-ia/[.22] transition active:scale-[.97]">
+      <Sparkles size={21} aria-hidden="true" />
+    </button>
   )
 }

@@ -3,7 +3,7 @@ import sorgente from '../../pages/CreateWorkout.jsx?raw'
 import { IA_PER_CATEGORIA, iaDellaCategoria, haGiaContenuto } from '../iaCategorie'
 import { preparaFasiIA, fasiPerIA } from '../blocchiIA'
 import {
-  CATEGORIE_IA, categoriaIA, promptCategoria, risultatoDaTesto, richiestaGroq, istruzioniModifica,
+  CATEGORIE_IA, categoriaIA, promptCategoria, risultatoDaTesto, richiestaGroq, istruzioniModifica, SIMULAZIONE_HYROX,
 } from '../../../supabase/functions/ai-workout/regole.ts'
 
 // Regola del committente (12/10/2026): «Genera con IA» su TUTTE le categorie
@@ -51,6 +51,33 @@ describe('ai-workout: la categoria della richiesta', () => {
     // L'altezza della box (11/11/2026): il modello deve sapere del campo «box».
     expect(promptCategoria('Hyrox', 'box jump 60')).toMatch(/"Burpees Box Jump"/)
     expect(promptCategoria('Hyrox', 'box jump 60')).toMatch(/"box": "60"/)
+  })
+  // La simulazione Hyrox (07/12/2026): «creami una simulazione» deve dare la gara intera.
+  it('il prompt Hyrox sa com\'è fatta una gara', () => {
+    expect(SIMULAZIONE_HYROX.map(s => s.name)).toEqual([
+      'SkiErg', 'Sled Push', 'Sled Pull', 'Burpees Broad Jumps',
+      'Rowing', 'Farmers Carry', 'Sandbag Lunges', 'Wall Balls',
+    ])
+    const p = promptCategoria('Hyrox', 'creami una simulazione')
+    expect(p).toMatch(/SIMULAZIONE HYROX/)
+    // Le 16 righe in ordine, la corsa prima di ogni stazione.
+    const ordine = SIMULAZIONE_HYROX.flatMap(s => ['Run 1000m', `${s.name} ${s.quanto}`])
+    let da = 0
+    for (const riga of ordine) {
+      const i = p.indexOf(riga, da)
+      expect(i, riga).toBeGreaterThan(-1)
+      da = i + riga.length
+    }
+    // I pesi delle quattro categorie, Open uomo come ripiego.
+    expect(p).toMatch(/Open uomo[^\n]*Sled Push 152[^\n]*Wall Balls 6/)
+    expect(p).toMatch(/Pro uomo[^\n]*Sled Push 202[^\n]*Wall Balls 9/)
+    expect(p).toMatch(/Open donna[^\n]*Wall Balls 4/)
+    expect(p).toMatch(/Pro donna[^\n]*Farmers Carry 24/)
+  })
+  it('la modifica cambia TUTTE le righe uguali, o quella indicata', () => {
+    const m = istruzioniModifica([{ type: 'For Time', exercises: [] }], 'Hyrox')
+    expect(m).toMatch(/cambiali TUTTI/)
+    expect(m).toMatch(/la terza corsa/)
   })
   it('la modifica manda l\'allenamento attuale, per ogni forma', () => {
     expect(istruzioniModifica([{ type: 'run', duration: '5 km' }], 'Running')).toMatch(/elenco di fasi[\s\S]*"5 km"|"5 km"[\s\S]*elenco di fasi/)

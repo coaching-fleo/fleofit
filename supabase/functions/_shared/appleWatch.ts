@@ -149,7 +149,9 @@ export function leggiRiepilogoApple(x: unknown, adesso: string = new Date().toIS
     inizio: inizioIso,
     giorno: giornoRoma(inizioIso),
     tipo,
-    durata_s: durata,
+    // La colonna è integer e Salute manda i decimali (312.734): senza
+    // arrotondare Postgres rifiuta l'intero lotto, giornate comprese (07/12/2026).
+    durata_s: Math.round(durata),
     distanza_m: distanza,
     dati,
   }

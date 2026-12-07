@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom'
 import { render } from '@testing-library/react'
 import { AuthContext } from '../../App'
 import { montaPagina, oggi } from '../../test/montaPagina'
@@ -146,22 +146,22 @@ describe('Le tre tab', () => {
 })
 
 describe('Il calendario dell\'atleta', () => {
-  it('il coach lo trova chiuso, e si apre a tendina', async () => {
-    // Il committente, 27/10/2026: «non lo voglio sempre aperto».
+  it('il coach lo trova aperto sotto «Questa settimana», e il vecchio a tendina non c\'è più', async () => {
+    // Il committente, 07/12/2026: il calendario completo nel formato della Home
+    // coach, e il vecchio «Calendario» apribile tolto.
     comeCoach()
     await attendi()
-    const calendario = screen.getByRole('region', { name: /Calendario di Marco/ })
-    expect(within(calendario).queryByRole('group', { name: 'Riepilogo del mese' })).not.toBeInTheDocument()
-    await userEvent.click(within(calendario).getByRole('button', { name: /^Calendario/ }))
-    expect(within(calendario).getByRole('group', { name: 'Riepilogo del mese' })).toBeInTheDocument()
+    const calendario = screen.getByRole('region', { name: 'Calendario completo' })
+    // L'allenamento di oggi: sempre nel mese mostrato (quello fra 8 giorni a fine mese no).
+    expect(within(calendario).getAllByLabelText(/^Hyrox Strength/).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('region', { name: /Calendario di Marco/ })).not.toBeInTheDocument()
   })
 
-  it('«Assegna il …» apre la finestra di assegnazione', async () => {
+  it('il «+» di un giorno da programmare apre la finestra di assegnazione', async () => {
     comeCoach()
     await attendi()
-    const calendario = screen.getByRole('region', { name: /Calendario di Marco/ })
-    await userEvent.click(within(calendario).getByRole('button', { name: /^Calendario/ }))
-    await userEvent.click(within(calendario).getByRole('button', { name: /^Assegna il / }))
+    const calendario = screen.getByRole('region', { name: 'Calendario completo' })
+    await userEvent.click(within(calendario).getAllByRole('button', { name: /^Programma il / })[0])
     expect(await screen.findByText('Assegna Workout')).toBeInTheDocument()
   })
 
@@ -197,11 +197,32 @@ describe('Il menu delle tre puntine', () => {
 })
 
 describe('La barra fissa', () => {
-  it('porta Assegna e Crea al coach', async () => {
+  it('porta Assegna e l\'IA al coach (07/12/2026: il «+» è diventato l\'IA)', async () => {
     comeCoach()
     await attendi()
     expect(screen.getByRole('button', { name: /^Assegna$/ })).toBeInTheDocument()
-    expect(screen.getByLabelText(/Crea un workout per questo atleta/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "Chiedi all'IA" })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Crea un workout per questo atleta/)).not.toBeInTheDocument()
+  })
+
+  it('Assegna mostra la lista dei workout E «Crea nuovo workout» per questo atleta', async () => {
+    function Crea() { const l = useLocation(); return <p>builder {l.pathname}{l.search}</p> }
+    render(
+      <MemoryRouter initialEntries={['/athletes/a1']}>
+        <AuthContext.Provider value={{ user: { id: 'coach', email: 'c@f.it' }, role: 'admin' }}>
+          <Routes>
+            <Route path="/athletes/:id" element={<AthleteDetail />} />
+            <Route path="/create" element={<Crea />} />
+          </Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    await attendi()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna$/ }))
+    expect(await screen.findByText('Assegna Workout')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Cerca workout...')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Crea nuovo workout/ }))
+    expect(await screen.findByText('builder /create?athlete_id=a1')).toBeInTheDocument()
   })
 
   it('non esiste sul proprio profilo', async () => {
@@ -211,6 +232,7 @@ describe('La barra fissa', () => {
     await attendi()
     expect(screen.queryByRole('button', { name: /Assegna/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Crea un workout/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: "Chiedi all'IA" })).not.toBeInTheDocument()
     // Al suo posto il gesto che gli appartiene.
     expect(screen.getByRole('button', { name: /Aggiungi allenamento libero/ })).toBeInTheDocument()
   })

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Cambia a ogni modifica dei termini, come `versione-policy` in privacy-policy.html. -->
+<meta name="versione-termini" content="2026-12-06">
+<title>Termini e condizioni · PUSHFIT</title>
+<meta name="description" content="Le regole per usare PUSHFIT, l'app di coaching per Hyrox, corsa e palestra: account, salute e sicurezza, coach, intelligenza artificiale, contenuti e responsabilità.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png">
+<style>
+  /* Pagina statica gemella di privacy-policy.html: stesso stile, niente
+     JavaScript, niente librerie, niente font esterni. Si apre anche dove l'app
+     non parte. I colori sono quelli del §6 di CLAUDE.md. */
+  :root {
+    --brand: #f1c517;
+    --sfondo: #0B0B0B;
+    --card: #1e1e1e;
+    --pozzetto: #111111;
+    --bordo: #2a2a2a;
+    --bordo-forte: #383838;
+    --testo: #ffffff;
+    --testo-2: #d1d5db;
+    --testo-3: #9ca3af;
+    --pericolo: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--sfondo);
+    color: var(--testo-2);
+    font: 16px/1.65 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .pagina {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 32px) 16px calc(env(safe-area-inset-bottom) + 64px);
+  }
+  .logo { font-weight: 900; letter-spacing: -0.02em; font-size: 20px; color: var(--testo); }
+  .logo span { color: var(--brand); }
+  h1 {
+    color: var(--testo);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    font-size: clamp(30px, 7vw, 42px);
+    line-height: 1.1;
+    margin: 28px 0 8px;
+  }
+  .meta { color: var(--testo-3); font-size: 14px; margin: 0; }
+  .lingue { margin: 20px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  .lingue a {
+    font-size: 13px; font-weight: 700; text-decoration: none;
+    color: var(--testo-2); background: var(--pozzetto);
+    border: 1px solid var(--bordo-forte); border-radius: 999px; padding: 6px 14px;
+  }
+  .lingue a:hover { border-color: var(--brand); color: var(--testo); }
+  h2 {
+    color: var(--testo);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    font-size: 21px;
+    line-height: 1.3;
+    margin: 48px 0 12px;
+    scroll-margin-top: 16px;
+  }
+  h3 { color: var(--testo); font-size: 16px; font-weight: 700; margin: 24px 0 6px; }
+  p, ul, ol { margin: 0 0 14px; }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  li::marker { color: var(--testo-3); }
+  strong { color: var(--testo); font-weight: 700; }
+  a { color: var(--brand); text-underline-offset: 3px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--bordo);
+    border-radius: 24px;
+    padding: 20px 22px;
+    margin: 28px 0 0;
+  }
+  .card > :last-child { margin-bottom: 0; }
+  .card h2 { margin-top: 0; }
+  .card.salute { border-color: rgba(239, 68, 68, 0.45); }
+  .etichetta {
+    display: inline-block;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    border-radius: 999px; padding: 3px 10px; margin-bottom: 10px;
+    color: var(--brand); background: rgba(241, 197, 23, 0.1); border: 1px solid rgba(241, 197, 23, 0.3);
+  }
+  .card.salute .etichetta { color: var(--pericolo); background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.3); }
+  nav.indice ol { columns: 2; column-gap: 28px; padding-left: 20px; font-size: 15px; }
+  nav.indice a { color: var(--testo-2); text-decoration: none; }
+  nav.indice a:hover { color: var(--brand); }
+  hr { border: 0; border-top: 1px solid var(--bordo); margin: 64px 0 0; }
+  footer { color: var(--testo-3); font-size: 14px; margin-top: 48px; }
+  @media (max-width: 560px) { nav.indice ol { columns: 1; } }
+</style>
+</head>
+<body>
+<main class="pagina">
+
+<div class="logo">PUSH<span>FIT</span></div>
+<h1>Termini e condizioni</h1>
+<p class="meta">Versione del 6 dicembre 2026 · in vigore dal 6 dicembre 2026</p>
+<div class="lingue"><a href="#it">Italiano</a><a href="#en">English</a></div>
+
+<div id="it"></div>
+
+<section class="card">
+  <span class="etichetta">In breve</span>
+  <ul>
+    <li><strong>PUSHFIT è uno strumento di coaching.</strong> Il coach programma gli allenamenti e ti segue; tu li esegui e racconti come sono andati.</li>
+    <li><strong>Non è un parere medico.</strong> Prima di allenarti assicurati di essere idoneo, e fermati se senti dolore o malessere. <a href="#salute">Leggi la sezione sulla salute</a>.</li>
+    <li><strong>I coach sono professionisti indipendenti</strong>: decidono loro come allenarti e ne rispondono. Gli accordi economici fra te e il coach restano fra voi.</li>
+    <li><strong>L'intelligenza artificiale prepara solo bozze</strong>: nessuna seduta ti arriva senza che il coach l'abbia letta e approvata.</li>
+    <li><strong>I tuoi contenuti restano tuoi.</strong> Li usiamo solo per far funzionare l'app.</li>
+    <li>Puoi <strong>eliminare l'account</strong> quando vuoi, dalle Impostazioni. Come trattiamo i tuoi dati lo spiega l'<a href="/privacy">informativa privacy</a>.</li>
+  </ul>
+</section>
+
+<nav class="indice card" aria-label="Indice">
+  <span class="etichetta">Indice</span>
+  <ol>
+    <li><a href="#chi">Chi siamo e cosa sono questi termini</a></li>
+    <li><a href="#servizio">Che cos'è PUSHFIT</a></li>
+    <li><a href="#account">Chi può usare l'app</a></li>
+    <li><a href="#salute">Salute e sicurezza</a></li>
+    <li><a href="#coach-atleta">Tu e il tuo coach</a></li>
+    <li><a href="#coach">Se sei un coach o una struttura</a></li>
+    <li><a href="#ia">Intelligenza artificiale</a></li>
+    <li><a href="#terzi">Dispositivi e servizi di terzi</a></li>
+    <li><a href="#contenuti">I tuoi contenuti</a></li>
+    <li><a href="#regole">Regole d'uso</a></li>
+    <li><a href="#proprieta">Proprietà intellettuale</a></li>
+    <li><a href="#costi">Costi</a></li>
+    <li><a href="#disponibilita">Disponibilità e aggiornamenti</a></li>
+    <li><a href="#responsabilita">Responsabilità</a></li>
+    <li><a href="#chiusura">Sospensione e chiusura</a></li>
+    <li><a href="#store">App Store e Google Play</a></li>
+    <li><a href="#modifiche">Modifiche ai termini</a></li>
+    <li><a href="#legge">Legge applicabile e controversie</a></li>
+    <li><a href="#contatti">Contatti</a></li>
+  </ol>
+</nav>
+
+<h2 id="chi">1. Chi siamo e cosa sono questi termini</h2>
+<p>Questi termini regolano l'uso dell'app PUSHFIT per iPhone e Android e della sua versione web (<a href="https://pushfit.it">pushfit.it</a>), insieme chiamate «l'app». PUSHFIT è gestita da <strong>Federico Leo</strong>, Via Altaguardia 3, 20135 Milano (MI), Italia, P. IVA 12721740962 («PUSHFIT», «noi»).</p>
+<p>Creando un account o usando l'app accetti questi termini. Se non li accetti, non usare l'app. Il modo in cui trattiamo i tuoi dati personali è descritto nell'<a href="/privacy">informativa privacy</a>, che fa parte di questi termini per quanto riguarda i dati.</p>
+
+<h2 id="servizio">2. Che cos'è PUSHFIT</h2>
+<p>PUSHFIT è uno strumento per il coaching sportivo, pensato per Hyrox, corsa e palestra. Permette:</p>
+<ul>
+  <li><strong>ai coach</strong> e alle <strong>strutture sportive</strong> (box, palestre, studi) di creare allenamenti, assegnarli ai propri atleti, organizzare lezioni e seguire i progressi;</li>
+  <li><strong>agli atleti</strong> di vedere gli allenamenti, eseguirli con il timer guidato, segnarli come fatti e lasciare fatica percepita, note scritte o vocali e sensazioni;</li>
+  <li>a entrambi, se lo scelgono, di collegare orologi e servizi esterni (sezione 8) e di usare le funzioni con intelligenza artificiale (sezione 7).</li>
+</ul>
+<p>PUSHFIT fornisce lo strumento: <strong>non è un coach, non programma allenamenti per conto proprio e non presta servizi sanitari</strong>.</p>
+
+<h2 id="account">3. Chi può usare l'app</h2>
+<ul>
+  <li><strong>Su invito.</strong> Ci si iscrive come atleta solo con il codice o il link d'invito di un coach o di una struttura. I coach sono abilitati da noi.</li>
+  <li><strong>Età.</strong> Devi avere almeno <strong>14 anni</strong>. Se hai fra i 14 e i 17 anni, puoi iscriverti solo con l'accordo di chi esercita la responsabilità genitoriale, che accetta questi termini anche per te.</li>
+  <li><strong>Dati veri.</strong> Indica dati corretti, in particolare quelli che servono al coach per allenarti in sicurezza (età, peso, infortuni che scegli di dichiarare), e tienili aggiornati.</li>
+  <li><strong>Un account è personale.</strong> Non condividerlo e custodisci le credenziali, anche quando accedi con Apple o Google. Se pensi che qualcuno lo stia usando al posto tuo, scrivici subito.</li>
+  <li>Per usare l'app come atleta serve il <strong>consenso al trattamento dei dati di allenamento e salute</strong> descritto nell'informativa privacy. Se lo ritiri, non puoi più usare l'app come atleta.</li>
+</ul>
+
+<section class="card salute" id="salute">
+  <span class="etichetta">Importante</span>
+  <h2>4. Salute e sicurezza</h2>
+  <ul>
+    <li><strong>PUSHFIT non è un dispositivo medico</strong> e niente di ciò che mostra (allenamenti, stime, previsioni di tempo, indicazioni di recupero, dati dell'orologio, testi dell'IA) è un parere medico, una diagnosi o una terapia.</li>
+    <li><strong>Prima di iniziare</strong> un programma di allenamento consulta un medico, in particolare se hai patologie, infortuni, sei in gravidanza o non ti alleni da tempo. Per l'attività sportiva in Italia può essere richiesto un <strong>certificato di idoneità</strong>: procurartelo, e verificare che il tuo coach o la tua struttura lo chiedano, spetta a te e a loro.</li>
+    <li><strong>Sei tu a decidere</strong> se e come eseguire un allenamento. Adatta carichi e ritmi a come stai, usa attrezzature e spazi sicuri, e <strong>fermati subito</strong> se senti dolore, vertigini, mancanza di fiato insolita o qualunque malessere. In caso di emergenza chiama il <strong>112</strong>.</li>
+    <li>Le <strong>stime</strong> (durata, carico, tempo di gara, recupero) sono calcoli indicativi e possono essere sbagliate. I dati di orologi e servizi esterni possono essere imprecisi.</li>
+    <li>Non usare l'app mentre guidi o in situazioni in cui guardare lo schermo può metterti in pericolo.</li>
+  </ul>
+</section>
+
+<h2 id="coach-atleta">5. Tu e il tuo coach</h2>
+<ul>
+  <li>I coach e le strutture che usano PUSHFIT sono <strong>professionisti indipendenti</strong>: non lavorano per PUSHFIT e non la rappresentano. Il contratto di coaching (cosa ti offre il coach, a che prezzo, per quanto tempo) è <strong>fra te e il coach</strong> o la struttura, e PUSHFIT non ne è parte.</li>
+  <li>Il coach è responsabile della programmazione che ti assegna e delle indicazioni che ti dà, anche quando parte da una bozza dell'IA. PUSHFIT non verifica le qualifiche dei coach e non garantisce i risultati di un programma.</li>
+  <li>Il coach vede i tuoi allenamenti, le tue note e i dati che condividi, come spiegato nell'informativa privacy. Se cambi coach o smetti di allenarti con lui, scrivi a lui o a noi.</li>
+  <li>Se un coach si comporta in modo scorretto nell'app, segnalacelo: possiamo sospenderne l'accesso (sezione 15).</li>
+</ul>
+
+<h2 id="coach">6. Se sei un coach o una struttura</h2>
+<p>Se usi PUSHFIT come coach, o per conto di una struttura sportiva, oltre al resto di questi termini ti impegni a:</p>
+<ul>
+  <li>avere le <strong>competenze, le qualifiche e le coperture assicurative</strong> che la tua attività richiede, e rispondere delle indicazioni che dai ai tuoi atleti;</li>
+  <li>essere <strong>titolare del trattamento</strong> dei dati che usi per allenare i tuoi atleti, informarli come prevede il GDPR e trattarli solo per seguirli: noi li trattiamo per tuo conto, come previsto dall'<a href="/accordo-dati">accordo sul trattamento dei dati</a>, che fa parte di questi termini;</li>
+  <li><strong>leggere e verificare</strong> ogni proposta dell'intelligenza artificiale prima di approvarla: l'approvazione è una tua decisione professionale;</li>
+  <li>invitare solo persone che segui davvero, non usare i dati degli atleti per scopi diversi dal coaching e non esportarli fuori dall'app senza una base valida;</li>
+  <li>gestire con i tuoi atleti, fuori dall'app, pagamenti, disdette e certificati medici;</li>
+  <li>se gestisci una struttura, far rispettare questi termini a chi aggiungi come coach o membro.</li>
+</ul>
+<p>Possiamo disattivare l'account di un coach che viola questi termini; i suoi atleti restano titolari dei propri account.</p>
+
+<h2 id="ia">7. Intelligenza artificiale</h2>
+<ul>
+  <li>Alcune funzioni usano modelli di intelligenza artificiale di terzi: generare un allenamento, leggere un allenamento da un testo o da una foto, trascrivere la voce, ricavare dati dalle note, preparare proposte di programmazione, rispondere alle domande del coach.</li>
+  <li>Ciò che l'IA produce è una <strong>bozza</strong> e <strong>può contenere errori</strong>, anche su esercizi, carichi o durate. Nessuna proposta arriva all'atleta senza che il coach l'abbia vista e approvata.</li>
+  <li>Non usare le funzioni con IA per ottenere pareri medici e non inserirvi dati di altre persone senza averne il diritto.</li>
+  <li>Cosa riceve l'IA, e da quali fornitori, lo spiega l'informativa privacy. I tuoi dati non sono usati per addestrare i modelli.</li>
+</ul>
+
+<h2 id="terzi">8. Dispositivi e servizi di terzi</h2>
+<p>Puoi collegare servizi esterni come <strong>Garmin Connect</strong>, <strong>Salute di Apple</strong> (Apple Watch), il calendario del telefono, uno schermo TV, oppure accedere con <strong>Apple</strong> o <strong>Google</strong>. Questi servizi hanno i loro termini e le loro informative, che accetti con loro. Non rispondiamo del loro funzionamento, della loro disponibilità o dell'accuratezza dei loro dati, e un loro cambiamento può far smettere di funzionare il collegamento.</p>
+<p>Le informazioni sulle gare (per esempio i calendari e i risultati pubblici di HYROX o della FIDAL) sono lette da fonti pubbliche, possono essere incomplete o in ritardo e vanno sempre verificate sul sito dell'organizzatore. PUSHFIT non è affiliata, sponsorizzata o approvata da HYROX, Garmin, Apple, Google o FIDAL: i loro nomi e marchi appartengono ai rispettivi titolari.</p>
+
+<h2 id="contenuti">9. I tuoi contenuti</h2>
+<ul>
+  <li>Note, messaggi vocali, foto, allenamenti, modelli e tutto ciò che carichi nell'app («contenuti») <strong>restano tuoi</strong>.</li>
+  <li>Ci concedi un permesso gratuito, non esclusivo e limitato a quanto serve per <strong>far funzionare l'app</strong>: conservarli, mostrarli a chi deve vederli (per esempio il tuo coach o i compagni di un team a cui ti sei unito), farne copie di sicurezza ed elaborarli con le funzioni che usi. Non li usiamo per pubblicità e non li vendiamo. Il permesso finisce quando cancelli i contenuti o l'account, salvo le copie di sicurezza, che scadono da sole.</li>
+  <li>Sei responsabile dei tuoi contenuti: devi averne i diritti (in particolare per foto in cui compaiono altre persone) e non devono essere illeciti, offensivi o lesivi dei diritti altrui.</li>
+  <li>Possiamo rimuovere contenuti che violano questi termini o la legge, avvisandoti quando possibile.</li>
+</ul>
+
+<h2 id="regole">10. Regole d'uso</h2>
+<p>Usando l'app non puoi:</p>
+<ul>
+  <li>accedere, o tentare di accedere, a dati o account di altre persone, o aggirare i permessi e le protezioni dell'app;</li>
+  <li>copiare, decompilare o modificare l'app, salvo quanto la legge consente comunque;</li>
+  <li>usare robot, script o altri sistemi automatici per estrarre dati o sovraccaricare il servizio;</li>
+  <li>caricare virus o codice dannoso, o contenuti illeciti, discriminatori, molesti o che ritraggono altri senza il loro consenso;</li>
+  <li>fingerti un'altra persona, o un coach quando non lo sei;</li>
+  <li>rivendere l'accesso all'app o usarla per costruire un servizio concorrente.</li>
+</ul>
+
+<h2 id="proprieta">11. Proprietà intellettuale</h2>
+<p>L'app, il suo codice, la grafica, il nome e il logo PUSHFIT appartengono a noi o a chi ce ne ha dato licenza. Ti concediamo una <strong>licenza personale</strong>, gratuita, non esclusiva, non trasferibile e revocabile per usare l'app secondo questi termini. Nient'altro ti viene ceduto. Le librerie open source incluse nell'app restano soggette alle loro licenze.</p>
+
+<h2 id="costi">12. Costi</h2>
+<p>Oggi l'app non prevede acquisti al suo interno. Gli eventuali compensi per il coaching o per l'accesso a una struttura sono concordati direttamente fra te e il coach o la struttura, che li incassano fuori dall'app: <strong>PUSHFIT non incassa né gestisce questi pagamenti</strong> e non risponde di rimborsi o disdette fra voi. Se in futuro introdurremo funzioni a pagamento, ne indicheremo prezzo e condizioni prima dell'acquisto, e niente ti sarà addebitato senza il tuo consenso. I costi della connessione dati restano a tuo carico.</p>
+
+<h2 id="disponibilita">13. Disponibilità e aggiornamenti</h2>
+<ul>
+  <li>Facciamo il possibile perché l'app funzioni sempre, ma possono esserci interruzioni per manutenzione, guasti o cause che non dipendono da noi. Alcune funzioni restano disponibili senza connessione e si sincronizzano al ritorno della rete.</li>
+  <li>Possiamo migliorare, cambiare o togliere funzioni. Se togliamo una funzione importante per l'uso che ne fai, te lo diciamo con un preavviso ragionevole.</li>
+  <li>Per ragioni di sicurezza o di compatibilità possiamo chiederti di <strong>aggiornare l'app</strong> per continuare a usarla.</li>
+  <li>Conserva una copia di ciò che per te è importante: facciamo copie di sicurezza ogni notte, ma servono a ripristinare il servizio, non come archivio personale.</li>
+</ul>
+
+<h2 id="responsabilita">14. Responsabilità</h2>
+<p>Rispondiamo dei danni causati da un nostro inadempimento secondo la legge. Nei limiti consentiti dalla legge, invece, <strong>non rispondiamo</strong>:</p>
+<ul>
+  <li>delle scelte di allenamento fatte da te o dal tuo coach, né degli infortuni dovuti all'esecuzione degli allenamenti, all'attrezzatura o all'ambiente in cui ti alleni;</li>
+  <li>dei contenuti e delle indicazioni dei coach e delle strutture, che ne rispondono direttamente;</li>
+  <li>dell'accuratezza dei dati ricevuti da orologi, servizi esterni e fonti pubbliche, e degli errori delle bozze dell'IA non corretti dal coach;</li>
+  <li>di interruzioni o perdite di dati dovute a cause che non dipendono da noi, come guasti della rete, del tuo dispositivo o dei fornitori;</li>
+  <li>dei danni indiretti, come mancati guadagni.</li>
+</ul>
+<p><strong>Niente in questi termini limita la nostra responsabilità</strong> per dolo o colpa grave, per i danni alla persona causati da nostra colpa o in tutti i casi in cui la legge non consente di limitarla, e niente toglie i diritti che il Codice del Consumo o le leggi del tuo Paese ti riconoscono come consumatore.</p>
+
+<h2 id="chiusura">15. Sospensione e chiusura</h2>
+<ul>
+  <li><strong>Puoi smettere quando vuoi.</strong> Dalle Impostazioni → <strong>Elimina il mio account</strong>: il profilo viene nascosto subito e cancellato definitivamente dopo 7 giorni, con i dati collegati, come spiega l'informativa privacy.</li>
+  <li>Il tuo coach o la tua struttura possono smettere di seguirti e toglierti dall'app.</li>
+  <li>Possiamo <strong>sospendere o chiudere</strong> un account che viola in modo grave o ripetuto questi termini o la legge, o che mette a rischio altri utenti o il servizio. Quando possibile ti avvisiamo prima e ti spieghiamo il motivo; puoi risponderci a <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a>.</li>
+  <li>Se un giorno chiudessimo il servizio, te lo diremmo con almeno <strong>30 giorni</strong> di preavviso, per darti il tempo di chiedere una copia dei tuoi dati.</li>
+</ul>
+
+<h2 id="store">16. Se hai scaricato l'app da App Store o Google Play</h2>
+<p>Questi termini sono un accordo fra te e PUSHFIT, non con Apple o Google. Se hai scaricato l'app dall'App Store:</p>
+<ul>
+  <li>la licenza della sezione 11 vale per l'uso dell'app sui dispositivi Apple che possiedi o controlli, secondo le regole d'uso dell'App Store;</li>
+  <li><strong>Apple non ha alcun obbligo</strong> di manutenzione o assistenza sull'app, e non risponde di reclami relativi all'app (per esempio sul suo funzionamento, sulla conformità alle leggi o sulla violazione di diritti di terzi): ne rispondiamo noi, nei limiti di questi termini;</li>
+  <li>se l'app non è conforme a una garanzia applicabile, puoi avvisare Apple, che ti rimborserà l'eventuale prezzo pagato; oltre a questo, Apple non ha altri obblighi di garanzia;</li>
+  <li>dichiari di non trovarti in un Paese sottoposto a embargo dagli Stati Uniti e di non comparire in elenchi di soggetti a cui gli Stati Uniti vietano di fornire servizi;</li>
+  <li>Apple e le sue società controllate sono terzi beneficiari di questi termini e possono farli valere nei tuoi confronti.</li>
+</ul>
+<p>Se l'hai scaricata da Google Play, valgono anche i termini di servizio di Google Play.</p>
+
+<h2 id="modifiche">17. Modifiche ai termini</h2>
+<p>Possiamo aggiornare questi termini, per esempio quando cambiano l'app o la legge. Aggiorniamo la versione e la data in cima alla pagina. Se il cambiamento è rilevante te lo diciamo <strong>nell'app o via email almeno 15 giorni prima</strong> che entri in vigore, salvo quando la legge o la sicurezza impongono di farlo prima. Se non sei d'accordo puoi eliminare l'account; se continui a usare l'app dopo l'entrata in vigore, i nuovi termini valgono anche per te.</p>
+
+<h2 id="legge">18. Legge applicabile e controversie</h2>
+<ul>
+  <li>Questi termini sono regolati dalla <strong>legge italiana</strong>. Se sei un consumatore che vive in un altro Paese dell'Unione europea, conservi le tutele inderogabili della legge del tuo Paese.</li>
+  <li>Se sei un <strong>consumatore</strong>, per le controversie è competente il giudice del luogo in cui risiedi o sei domiciliato, come prevede il Codice del Consumo. Puoi anche ricorrere agli organismi di risoluzione alternativa delle controversie previsti dalla legge.</li>
+  <li>Se usi l'app per la tua attività professionale (per esempio come coach o struttura), è competente in via esclusiva il <strong>foro di Milano</strong>.</li>
+  <li>Prima di tutto, però, scrivici: la maggior parte dei problemi si risolve parlandone.</li>
+</ul>
+<p>Se una clausola di questi termini risultasse non valida, le altre restano valide.</p>
+
+<h2 id="contatti">19. Contatti</h2>
+<p>Per domande su questi termini, per segnalare un problema o un abuso: <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a>, oppure dall'app, Impostazioni → Segnala un problema.</p>
+
+<hr>
+
+<div id="en"></div>
+<section class="card" lang="en">
+  <span class="etichetta">English</span>
+  <h2>Terms and conditions — English version</h2>
+  <p class="meta">Version of 6 December 2026. This is a summary; in case of doubt, the Italian version prevails.</p>
+
+  <h3>Who we are</h3>
+  <p>PUSHFIT (iOS, Android and web at <a href="https://pushfit.it">pushfit.it</a>) is operated by Federico Leo, Via Altaguardia 3, 20135 Milan, Italy, VAT no. 12721740962 («PUSHFIT», «we»). By creating an account or using the app you accept these terms. How we process personal data is described in the <a href="/privacy">privacy policy</a>.</p>
+
+  <h3>The service and your account</h3>
+  <p>PUSHFIT is a coaching tool for Hyrox, running and gym training: coaches and sports facilities program workouts and follow their athletes, athletes perform and log them. PUSHFIT is not a coach and provides no medical service. Athletes join by invitation only, must be at least 14 years old (14–17 only with a parent's or guardian's agreement), must provide accurate data and keep their account to themselves.</p>
+
+  <h3>Health and safety</h3>
+  <p><strong>PUSHFIT is not a medical device and nothing in it is medical advice.</strong> Consult a doctor before starting a training program and obtain any medical certificate required by law. You decide whether and how to perform each workout; stop immediately if you feel pain or discomfort, and call 112 in an emergency. Estimates and data from watches and third-party services may be inaccurate.</p>
+
+  <h3>Coaches</h3>
+  <p>Coaches and facilities are independent professionals, responsible for the programs and advice they give, including those based on AI drafts. Any coaching agreement and payment is between athlete and coach, outside the app. Coaches must hold the qualifications and insurance their activity requires, act as controllers of their athletes' data under the <a href="/accordo-dati">data processing agreement</a>, and review every AI proposal before approving it.</p>
+
+  <h3>Artificial intelligence and third parties</h3>
+  <p>AI output is a draft and may be wrong; nothing reaches an athlete without the coach's approval. Garmin, Apple Health, Apple and Google sign-in and other connected services are governed by their own terms. Race information is read from public sources and must be checked with the organizer. PUSHFIT is not affiliated with HYROX, Garmin, Apple, Google or FIDAL.</p>
+
+  <h3>Your content and acceptable use</h3>
+  <p>Your content remains yours; you grant us a free, non-exclusive licence limited to running the app. You must not access other people's data, circumvent security, reverse-engineer or scrape the app, upload unlawful content or impersonate others. We grant you a personal, non-exclusive, non-transferable, revocable licence to use the app.</p>
+
+  <h3>Costs, availability and liability</h3>
+  <p>The app currently has no in-app purchases; payments for coaching are handled between athlete and coach. We may change features and require updates. To the extent permitted by law we are not liable for training decisions, injuries from performing workouts, coaches' content, third-party data or indirect damages. Nothing limits our liability for wilful misconduct, gross negligence, personal injury caused by our fault, or your mandatory consumer rights.</p>
+
+  <h3>App Store</h3>
+  <p>These terms are between you and PUSHFIT, not Apple. Apple has no obligation to provide maintenance or support and is not responsible for claims relating to the app; Apple and its subsidiaries are third-party beneficiaries of these terms. You represent that you are not located in a US-embargoed country or listed as a restricted party.</p>
+
+  <h3>Termination, changes and law</h3>
+  <p>You can delete your account at any time (Settings → Delete my account). We may suspend accounts for serious or repeated violations. Material changes are announced at least 15 days in advance. Italian law applies; consumers may sue in their place of residence and keep the mandatory protections of their country. Contact: <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a>.</p>
+</section>
+
+<footer>
+  <div class="logo">PUSH<span>FIT</span></div>
+  <p><a href="/privacy">Informativa privacy</a> · <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a></p>
+</footer>
+
+</main>
+</body>
+</html>

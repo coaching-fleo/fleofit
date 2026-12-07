@@ -91,14 +91,14 @@ export const DICHIARAZIONI = [
   },
   {
     name: 'apri',
-    description: "Apre una schermata dell'app. Usalo quando il coach chiede di aprire, mostrare, andare a, o creare/programmare un workout.",
+    description: "Apre una schermata dell'app. Usalo quando il coach chiede di aprire, mostrare, andare a, o creare/programmare un workout. Con schermata=duplica_settimana apre «Duplica settimana con IA» per un atleta: copia la sua settimana su un'altra, adattandola.",
     parameters: {
       type: 'object',
       properties: {
         schermata: { type: 'string', enum: SCHERMATE },
         ...ATLETA,
         workout_id: { type: 'string', description: 'Per schermata=workout: il workoutId di un risultato di cercaWorkout.' },
-        data: { ...DATA, description: 'Per crea_workout: il giorno del workout (yyyy-MM-dd).' },
+        data: { ...DATA, description: 'Per crea_workout: il giorno del workout. Per duplica_settimana: un giorno qualsiasi della settimana da copiare (se manca, questa settimana).' },
       },
       required: ['schermata'],
     },
@@ -127,16 +127,24 @@ Regole:
   «questa settimana» = da lunedì a oggi; «la settimana scorsa» = lunedì-domenica precedenti.
 - Se c'è un campo "avviso" nel risultato, riportalo.
 - Per aprire una schermata o creare un workout usa lo strumento apri, senza chiedere conferma.
+- «duplica la settimana di Marco», «copia questa settimana sulla prossima», «rifagli la settimana scorsa»
+  → apri { schermata: "duplica_settimana", atleta, data: un giorno della settimana DA COPIARE }.
+  La settimana di arrivo la sceglie il coach nel foglio che si apre.
 - Se la domanda non riguarda atleti, allenamenti, note o schermate dell'app, rispondi che puoi
   aiutare solo con quelli.
 - Non scrivere mai gli id. Niente markdown, niente elenchi puntati: è testo che si legge su un telefono.`
 
 /** Il contesto della domanda: che giorno è, che dati ci sono, chi sono gli atleti. */
-export function contestoPer(dati, oggi = new Date()) {
+export function contestoPer(dati, oggi = new Date(), atleta = null) {
   const elenco = (dati?.atleti || []).map(nomeAtleta).join(', ')
+  // Aperto dalla scheda di un atleta (07/12/2026): «la sua settimana», «duplica
+  // questa settimana» senza un nome parlano di lui.
+  const scheda = atleta?.nome
+    ? `\nIl coach ti ha aperto dalla scheda di ${atleta.nome}: se non nomina un altro atleta, parla di ${atleta.nome}.`
+    : ''
   return `Oggi è ${format(oggi, 'EEEE d MMMM yyyy', { locale: it })} (${format(oggi, 'yyyy-MM-dd')}).
 I dati disponibili vanno dal ${dati?.dal || '?'} al ${dati?.al || '?'}.
-Atleti: ${elenco || '(nessuno)'}`
+Atleti: ${elenco || '(nessuno)'}${scheda}`
 }
 
 /** Vero se questa voce è una domanda scritta dal coach (e non una risposta di strumento). */
@@ -166,13 +174,14 @@ const testoDi = (contenuto) =>
  *
  * @param invoca  async ({ contents, strumenti, istruzioni, contesto }) → { contenuto }
  *                — chiama la Edge Function. Iniettata, così i test non vanno in rete.
+ * @param atleta  { id, nome } quando il foglio si apre dalla scheda di un atleta (07/12/2026)
  * @returns { testo, risultati: [{ strumento, args, completo }], percorso, storia }
  *          `percorso` c'è quando l'IA ha chiesto di aprire una schermata: in quel
  *          caso si esce SUBITO, senza un altro giro, perché il coach sta andando via.
  */
-export async function rispondi({ domanda, storia = [], dati, invoca, oggi = new Date(), massimoGiri = MASSIMO_GIRI }) {
+export async function rispondi({ domanda, storia = [], dati, invoca, oggi = new Date(), massimoGiri = MASSIMO_GIRI, atleta = null }) {
   const contents = [...tagliaStoria(storia), { role: 'user', parts: [{ text: domanda }] }]
-  const contesto = contestoPer(dati, oggi)
+  const contesto = contestoPer(dati, oggi, atleta)
   const risultati = []
 
   for (let giro = 0; giro < massimoGiri; giro++) {

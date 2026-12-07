@@ -586,7 +586,8 @@ serve(async (req) => {
       
       const { data: assignment, error: awError } = await supabase
         .from('athlete_workouts')
-        .select(`athlete_id, workout_id, workouts(title)`)
+        // `sections` serve a `isEvento` qui sotto: senza, una gara diceva «Nuovo Allenamento» (07/12/2026).
+        .select(`athlete_id, workout_id, workouts(title, sections)`)
         .eq('id', body.record_id)
         .maybeSingle();
 

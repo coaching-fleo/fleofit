@@ -3,6 +3,15 @@
 // solo componenti (react-refresh), e perché sono testabili da sole.
 
 /** Le domande d'esempio: dicono cosa si può chiedere meglio di una spiegazione. */
+/** Gli esempi quando il foglio si apre dalla scheda di un atleta (07/12/2026). */
+export const esempiAtleta = (nome) => [
+  'Duplica questa settimana sulla prossima',
+  'Rifagli la settimana scorsa',
+  `Come sta andando ${nome} negli ultimi 30 giorni?`,
+  'Cosa ha scritto nelle note questo mese?',
+  'Crea un workout per domani',
+]
+
 export const ESEMPI = [
   'Chi non si allena da 5 giorni?',
   'Workout di questa settimana non completati',

@@ -267,7 +267,8 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px;
   border-top: 1px solid #1d1d1d; font-size: .85rem; color: var(--muted);
 }
-.lp-piede a { margin-left: auto; color: #c3c7cf; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #555; }
+.lp-piede-legale { margin-left: auto; display: flex; gap: 18px; }
+.lp-piede a { color: #c3c7cf; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #555; }
 .lp-piede a:hover { color: #fff; }
 
 /* ── La scena: il telefono che si muove con lo scroll ─────── */

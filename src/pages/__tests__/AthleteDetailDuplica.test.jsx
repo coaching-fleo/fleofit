@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
 import { AuthContext } from '../../App'
 import { salvaBozza, cancellaBozza } from '../../lib/bozzaSettimana'
@@ -26,15 +26,41 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 const AthleteDetail = (await import('../AthleteDetail')).default
 
 describe('Duplica settimana dalla scheda atleta', () => {
-  it('il coach apre il foglio dal calendario', async () => {
+  it('il coach apre il foglio dal menu della scheda', async () => {
     montaPagina(<AthleteDetail />, {
       role: 'admin', user: { id: 'coach', email: 'c@f.it' }, percorso: '/athletes/a1', rotta: '/athletes/:id',
     })
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /^Calendario/ }))
-    await user.click(screen.getByRole('button', { name: /Duplica settimana con IA/ }))
+    // Dal 07/12/2026 sta nel menu ⋯ (il vecchio calendario apribile non c'è più).
+    await user.click(await screen.findByLabelText('Altre azioni'))
+    await user.click(await screen.findByRole('menuitem', { name: /Duplica settimana con IA/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Duplica settimana' })
     expect(within(foglio).getByText('Lungo')).toBeInTheDocument()
+  })
+
+  it('l\'IA lo apre con ?duplica=: il foglio parte dal lunedì chiesto, e il parametro sparisce', async () => {
+    // 07/12/2026: lo strumento `apri` dell'IA porta qui con `?duplica=<lunedì>`.
+    function Dove() { const l = useLocation(); return <p>dove {l.pathname}{l.search}</p> }
+    render(
+      <MemoryRouter initialEntries={['/athletes/a1?duplica=2026-11-23']}>
+        <AuthContext.Provider value={{ user: { id: 'coach', email: 'c@f.it' }, role: 'admin' }}>
+          <Routes><Route path="/athletes/:id" element={<><AthleteDetail /><Dove /></>} /></Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    const foglio = await screen.findByRole('dialog', { name: 'Duplica settimana' })
+    expect(within(foglio).getByText(/23 nov/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('dove /athletes/a1')).toBeInTheDocument())
+  })
+
+  it('il tasto viola accanto ad Assegna apre l\'IA su questo atleta', async () => {
+    montaPagina(<AthleteDetail />, {
+      role: 'admin', user: { id: 'coach', email: 'c@f.it' }, percorso: '/athletes/a1', rotta: '/athletes/:id',
+    })
+    await userEvent.click(await screen.findByRole('button', { name: "Chiedi all'IA" }))
+    const foglio = await screen.findByRole('dialog', { name: "Chiedi all'IA" })
+    expect(within(foglio).getByText(/^Su Sara/)).toBeInTheDocument()
+    expect(await within(foglio).findByRole('button', { name: 'Duplica questa settimana sulla prossima' }, { timeout: 3000 })).toBeInTheDocument()
   })
 
   it('sul proprio profilo lo staff non ha «Duplica settimana con IA» (il foglio lì non si apre)', async () => {
@@ -43,10 +69,9 @@ describe('Duplica settimana dalla scheda atleta', () => {
     })
     await screen.findAllByText(/Sara/)
     await new Promise(r => setTimeout(r, 50))
-    // Il calendario è chiuso: se c'è, si apre, perché il bottone sta dentro.
-    const calendario = screen.queryByRole('button', { name: /^Calendario/ })
-    if (calendario) await userEvent.click(calendario)
-    expect(screen.queryByRole('button', { name: /Duplica settimana con IA/ })).toBeNull()
+    const menu = screen.queryByLabelText('Altre azioni')
+    if (menu) await userEvent.click(menu)
+    expect(screen.queryByRole('menuitem', { name: /Duplica settimana con IA/ })).toBeNull()
   })
 
   it('tornando da «Ritocca» si riapre UNA volta: il segno nella cronologia si consuma', async () => {
@@ -70,7 +95,7 @@ describe('Duplica settimana dalla scheda atleta', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Duplica settimana' })).toBeNull())
     await user.click(screen.getByRole('button', { name: 'Vai altrove' }))
     await user.click(await screen.findByRole('button', { name: 'Torna' }))
-    await screen.findByRole('button', { name: /^Calendario/ })
+    await screen.findByRole('region', { name: 'Calendario completo' })
     await new Promise(r => setTimeout(r, 50))
     expect(screen.queryByRole('dialog', { name: 'Duplica settimana' })).toBeNull()
     cancellaBozza('a1')

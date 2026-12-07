@@ -41,6 +41,7 @@ import { BorderBeam } from 'border-beam'
 import { scriviJson } from '../lib/offlineQueue'
 import { preparaBlocchiIA } from '../lib/blocchiIA'
 import { iaDellaCategoria, haGiaContenuto } from '../lib/iaCategorie'
+import { contieneSimulazione, categoriaDalTesto, conPesiCategoria } from '../lib/simulazioneHyrox'
 import { intervalliDi, etichetteStazioni, MASSIMO_INTERVALLI } from '../lib/stazioniEmom'
 import { TIPI_CON_POI, poiDi, poiValido, quantitaBreve, nomeRiga, specificheRiga } from '../lib/tempoCheResta'
 import { TIPI_CON_INCREMENTO, haIncremento, attivaIncremento, disattivaIncremento, campoIncremento, aumentoDi, testoAumento, esercizioAlGiro, giriDiEsempio, testoForTime, giriForTime, TIME_CAP_PREDEFINITO } from '../lib/incremento'
@@ -63,6 +64,7 @@ import { leggiBozza, salvaBozza } from '../lib/bozzaSettimana'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
+const FoglioCategoriaGara = lazy(() => import('../components/FoglioCategoriaGara'))
 // Il builder della scheda da palestra (13/10/2026): pigro come il foglio
 // qui sopra, così chi apre Hyrox non scarica la libreria degli esercizi Gym.
 const CreaGym = lazy(() => import('../components/CreaGym'))
@@ -624,7 +626,8 @@ function AiGenerationModal({ onClose, onGenerate, categoria = 'Hyrox', attuali =
       // una funzione non ancora aggiornata ignora i blocchi attuali e
       // restituisce soltanto i nuovi, e sostituire vorrebbe dire cancellare
       // tutto il resto.
-      onGenerate(data?.[ia.chiave] ?? (ia.chiave === 'testo' ? '' : []), data?.modifica === true)
+      // Il testo scritto va al builder: dice se la simulazione Hyrox ha già la categoria.
+      onGenerate(data?.[ia.chiave] ?? (ia.chiave === 'testo' ? '' : []), data?.modifica === true, body.prompt ?? '')
       chiudi()
     } catch (e) {
       // Annullata dal coach: l'interruzione arriva come errore, ma non lo è.
@@ -2966,6 +2969,9 @@ function Costruttore() {
   // scritta dall'IA (stesso riferimento): al primo ritocco a mano sparisce,
   // così annullare non butta via anche il lavoro fatto dopo.
   const [modificaIA, setModificaIA] = useState(null)
+  // Gli id dei blocchi di una simulazione Hyrox appena scritta senza categoria:
+  // apre «Che categoria?» (src/lib/simulazioneHyrox.js).
+  const [garaSenzaCategoria, setGaraSenzaCategoria] = useState(null)
   // I blocchi aperti. Un INSIEME e non un id solo dal 12/10/2026: i blocchi
   // scritti dall'IA arrivano tutti aperti, perché il coach li deve rileggere
   // uno per uno — e aprirli a mano, uno alla volta, era la prima cosa che
@@ -3637,8 +3643,16 @@ function Costruttore() {
   const impostaContenutoIA = { Hyrox: setBlocks, Running: setRunningSteps, Gym: setGymGroups, Custom: setCoachNotes }[category]
 
   /** Quello che l'IA ha scritto, aggiunto in coda o al posto di quello che c'era. */
-  const usaIA = (risultato, modifica) => {
-    const nuovo = iaCategoria.prepara(risultato)
+  const usaIA = (risultato, modifica, testo = '') => {
+    let nuovo = iaCategoria.prepara(risultato)
+    // Simulazione Hyrox (07/12/2026): con la categoria detta, i pesi si
+    // rimettono dalla tabella (l'IA può sbagliarli); senza, si chiede.
+    let chiediCategoria = false
+    if (category === 'Hyrox' && !modifica && contieneSimulazione(nuovo)) {
+      const detta = categoriaDalTesto(testo)
+      if (detta) nuovo = conPesiCategoria(nuovo, detta)
+      else chiediCategoria = true
+    }
     const vuoto = !haGiaContenuto(nuovo)
     // 🔴 Una risposta vuota non è «togli tutto»: è quasi sempre una risposta
     // storta. Si tiene quello che c'era.
@@ -3653,6 +3667,7 @@ function Costruttore() {
       impostaContenutoIA(prev => [...prev, ...nuovo])
     }
     if (category !== 'Hyrox') return
+    if (chiediCategoria) setGaraSenzaCategoria(nuovo.map(b => b.id))
     // Aperti TUTTI i blocchi appena scritti (in una modifica, tutto
     // l'allenamento riscritto); quelli che c'erano già si chiudono, come
     // quando si aggiunge un blocco a mano. Si mostra il PRIMO: l'IA ne scrive
@@ -4238,6 +4253,19 @@ function Costruttore() {
       {conImmagine && (
         <input ref={inputImmagine} type="file" accept="image/*" className="hidden" onChange={scegliImmagine}
           aria-label="Immagine del workout" />
+      )}
+
+      {garaSenzaCategoria && (
+        <Suspense fallback={null}>
+          <FoglioCategoriaGara
+            onChiudi={() => setGaraSenzaCategoria(null)}
+            onScegli={(cat) => {
+              const ids = garaSenzaCategoria
+              setBlocks(prev => prev.map(b => (ids.includes(b.id) ? conPesiCategoria([b], cat)[0] : b)))
+              setGaraSenzaCategoria(null)
+            }}
+          />
+        </Suspense>
       )}
 
       {immagineScelta && (

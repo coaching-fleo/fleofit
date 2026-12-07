@@ -452,3 +452,45 @@ Richiesta del committente. Due pezzi, in `AthleteDetail`:
   mentre si è sul profilo (all'uscita la pagina è già corta e lo scorrimento già
   schiacciato) e lo si rimette in un layout effect al ritorno (`versoProfilo ===
   'indietro'`). Vale anche per il tasto indietro di sistema.
+
+## 9-calendario-completo
+
+**07/12/2026.** Sotto «Questa settimana» (che resta in cima) la scheda del coach ha
+`CalendarioCompletoAtleta`: il mese intero nel linguaggio di «Prossimi giorni» della Home
+coach — chip a contorno = da fare, piena con ✓ = fatto, rossa con ✕ = saltato, tratteggiata
+con «+» = da programmare (apre «Assegna Workout» su quel giorno) — e la riga arancione
+«N giorni da programmare nei prossimi 7».
+
+- Scelta del committente fra tre proposte in localhost (copia `../fleofit-app-prove-calendario`):
+  **A · Griglia** (sette colonne strette, chip con la sigla HYR/RUN/GYM/LIB/GARA), contro
+  «griglia + giorno toccato» e «agenda a due settimane». Prima ancora aveva scartato la
+  griglia della Home tale e quale (righe = settimane, colonne da 64px): 🔴 **sul telefono i
+  sette giorni devono vedersi tutti senza scorrere di lato.**
+- Al massimo due chip per giorno, la seconda porta «+n».
+- Non importa niente da `RiepilogoCoachUI`/`CruscottoCoachUI` (chunk della Home): lo stile
+  delle chip è copiato da `Cella`, se cambia lì va cambiato anche qui.
+- 🔴 **Il vecchio «Calendario» apribile (`CalendarioAtleta`) è TOLTO dalla scheda** (07/12/2026,
+  «Toglilo», detto dal committente dopo che gli avevo segnalato cosa conteneva). Sul desktop il suo posto in
+  «Prossimi allenamenti» lo prende `CalendarioCompletoAtleta`; sul telefono la card sta già in
+  cima. Cosa ne è stato di ciò che c'era dentro:
+  - **«Duplica settimana con IA»** → voce del menu ⋯ della scheda (solo staff, non sul proprio
+    profilo); parte dalla **settimana in corso** (prima dalla settimana del giorno toccato).
+  - **Dopo uno «Sposta»** il mese salta al giorno di arrivo: `giornoDaMostrare` ora lo legge la card nuova.
+  - **Le attività Garmin libere da abbinare** («Abbina a…») dalla scheda **non ci sono più**:
+    `leggiLibere`/`abbinaAttivita` tolti dalla pagina. Il componente `CalendarioAtleta.jsx` e il
+    suo test restano nel progetto, non montati, se servisse riportarle.
+
+## 9-assegna-e-ia
+
+**07/12/2026**, richiesta del committente. La barra fissa della scheda del coach:
+- **«Assegna»** resta com'era, ma la finestra «Assegna Workout» ha in cima **«Crea nuovo
+  workout»** (tratteggiato giallo): porta al builder con `athlete_id` (e `date`, se Assegna è
+  partito da un giorno del calendario). Così da un tasto solo si sceglie un workout dalla lista
+  oppure se ne crea uno nuovo.
+- Il **«+»** accanto ad Assegna (prima «Crea un workout per questo atleta») è diventato il
+  **tasto dell'IA** (`BottoneIA`, viola, stessa forma): apre `RicercaCoach` con
+  `atleta={{ id, nome }}` — «Chiedi all'IA, su <nome>», esempi su quell'atleta, l'IA sa di chi
+  si parla. Da qui si chiede anche **«Duplica settimana»** (`ricerca.md`, 9-duplica-dall-ia).
+- Sul desktop il bottone «Crea workout» sulla foto è diventato «Chiedi all'IA», per lo stesso motivo.
+- `?duplica=<lunedì>` sull'indirizzo della scheda apre il foglio «Duplica settimana» su quella
+  settimana e si toglie subito dall'indirizzo (stato seguito durante il render, non in un effetto).

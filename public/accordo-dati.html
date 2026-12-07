@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Cambia a ogni modifica dell'accordo, come `versione-policy` in privacy-policy.html. -->
+<meta name="versione-accordo" content="2026-12-06">
+<title>Accordo sul trattamento dei dati · PUSHFIT</title>
+<meta name="description" content="L'accordo sul trattamento dei dati (art. 28 GDPR) fra PUSHFIT e i coach e le strutture che la usano per seguire i propri atleti.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png">
+<style>
+  /* Pagina statica gemella di privacy-policy.html: stesso stile, niente
+     JavaScript, niente librerie, niente font esterni. Si apre anche dove l'app
+     non parte. I colori sono quelli del §6 di CLAUDE.md. */
+  :root {
+    --brand: #f1c517;
+    --sfondo: #0B0B0B;
+    --card: #1e1e1e;
+    --pozzetto: #111111;
+    --bordo: #2a2a2a;
+    --bordo-forte: #383838;
+    --testo: #ffffff;
+    --testo-2: #d1d5db;
+    --testo-3: #9ca3af;
+    --pericolo: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--sfondo);
+    color: var(--testo-2);
+    font: 16px/1.65 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .pagina {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 32px) 16px calc(env(safe-area-inset-bottom) + 64px);
+  }
+  .logo { font-weight: 900; letter-spacing: -0.02em; font-size: 20px; color: var(--testo); }
+  .logo span { color: var(--brand); }
+  h1 {
+    color: var(--testo);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    font-size: clamp(30px, 7vw, 42px);
+    line-height: 1.1;
+    margin: 28px 0 8px;
+  }
+  .meta { color: var(--testo-3); font-size: 14px; margin: 0; }
+  .lingue { margin: 20px 0 0; display: flex; gap: 8px; flex-wrap: wrap; }
+  .lingue a {
+    font-size: 13px; font-weight: 700; text-decoration: none;
+    color: var(--testo-2); background: var(--pozzetto);
+    border: 1px solid var(--bordo-forte); border-radius: 999px; padding: 6px 14px;
+  }
+  .lingue a:hover { border-color: var(--brand); color: var(--testo); }
+  h2 {
+    color: var(--testo);
+    font-weight: 800;
+    letter-spacing: -0.015em;
+    font-size: 21px;
+    line-height: 1.3;
+    margin: 48px 0 12px;
+    scroll-margin-top: 16px;
+  }
+  h3 { color: var(--testo); font-size: 16px; font-weight: 700; margin: 24px 0 6px; }
+  p, ul, ol { margin: 0 0 14px; }
+  ul, ol { padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  li::marker { color: var(--testo-3); }
+  strong { color: var(--testo); font-weight: 700; }
+  a { color: var(--brand); text-underline-offset: 3px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--bordo);
+    border-radius: 24px;
+    padding: 20px 22px;
+    margin: 28px 0 0;
+  }
+  .card > :last-child { margin-bottom: 0; }
+  .card h2 { margin-top: 0; }
+  .card.salute { border-color: rgba(239, 68, 68, 0.45); }
+  .etichetta {
+    display: inline-block;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    border-radius: 999px; padding: 3px 10px; margin-bottom: 10px;
+    color: var(--brand); background: rgba(241, 197, 23, 0.1); border: 1px solid rgba(241, 197, 23, 0.3);
+  }
+  .card.salute .etichetta { color: var(--pericolo); background: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.3); }
+  nav.indice ol { columns: 2; column-gap: 28px; padding-left: 20px; font-size: 15px; }
+  nav.indice a { color: var(--testo-2); text-decoration: none; }
+  nav.indice a:hover { color: var(--brand); }
+  hr { border: 0; border-top: 1px solid var(--bordo); margin: 64px 0 0; }
+  footer { color: var(--testo-3); font-size: 14px; margin-top: 48px; }
+  .tabella { overflow-x: auto; margin: 0 0 14px; border: 1px solid var(--bordo); border-radius: 16px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 520px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px; border-bottom: 1px solid var(--bordo); }
+  tr:last-child td { border-bottom: 0; }
+  th { color: var(--testo); background: var(--pozzetto); font-weight: 700; }
+  td:first-child { color: var(--testo); font-weight: 600; }
+  @media (max-width: 560px) { nav.indice ol { columns: 1; } }
+</style>
+</head>
+<body>
+<main class="pagina">
+
+<div class="logo">PUSH<span>FIT</span></div>
+<h1>Accordo sul trattamento dei dati</h1>
+<p class="meta">Art. 28 del Regolamento (UE) 2016/679 (GDPR) · Versione del 6 dicembre 2026 · in vigore dal 6 dicembre 2026</p>
+<div class="lingue"><a href="#it">Italiano</a><a href="#en">English</a></div>
+
+<div id="it"></div>
+
+<section class="card">
+  <span class="etichetta">In breve</span>
+  <ul>
+    <li><strong>Vale per i coach e le strutture sportive</strong> che usano PUSHFIT per seguire i propri atleti. Gli atleti non devono firmare niente: per loro c'è l'<a href="/privacy">informativa privacy</a>.</li>
+    <li><strong>Tu sei il titolare</strong> dei dati che usi per allenare i tuoi atleti; <strong>PUSHFIT è il responsabile</strong>: li tratta solo per farti usare l'app e solo secondo le tue istruzioni.</li>
+    <li>Non usiamo i dati dei tuoi atleti per altri scopi, non li vendiamo e non li usiamo per addestrare modelli di intelligenza artificiale.</li>
+    <li>Ti aiutiamo a rispondere alle richieste degli atleti e ti avvisiamo entro <strong>48 ore</strong> se un incidente di sicurezza li riguarda.</li>
+    <li>Lo accetti insieme ai <a href="/termini">termini e condizioni</a>, quando inizi a usare l'app come coach.</li>
+  </ul>
+</section>
+
+<nav class="indice card" aria-label="Indice">
+  <span class="etichetta">Indice</span>
+  <ol>
+    <li><a href="#parti">Le parti e quando si applica</a></li>
+    <li><a href="#ruoli">Chi è titolare e chi responsabile</a></li>
+    <li><a href="#oggetto">Oggetto, durata, natura e finalità</a></li>
+    <li><a href="#dati">Dati e persone interessate</a></li>
+    <li><a href="#istruzioni">Le tue istruzioni</a></li>
+    <li><a href="#obblighi-coach">I tuoi obblighi</a></li>
+    <li><a href="#riservatezza">Riservatezza</a></li>
+    <li><a href="#sicurezza">Sicurezza</a></li>
+    <li><a href="#sub">Sub-responsabili</a></li>
+    <li><a href="#estero">Trasferimenti fuori dall'UE</a></li>
+    <li><a href="#diritti">Richieste degli atleti</a></li>
+    <li><a href="#violazioni">Violazioni dei dati</a></li>
+    <li><a href="#assistenza">Altra assistenza</a></li>
+    <li><a href="#fine">Fine del trattamento</a></li>
+    <li><a href="#verifiche">Verifiche</a></li>
+    <li><a href="#responsabilita">Responsabilità</a></li>
+    <li><a href="#modifiche">Durata e modifiche</a></li>
+    <li><a href="#allegato-a">Allegato A — Sub-responsabili</a></li>
+    <li><a href="#allegato-b">Allegato B — Misure di sicurezza</a></li>
+  </ol>
+</nav>
+
+<h2 id="parti">1. Le parti e quando si applica</h2>
+<p>Questo accordo è stipulato fra:</p>
+<ul>
+  <li><strong>il coach</strong>, professionista o struttura sportiva (box, palestra, studio), che usa PUSHFIT per seguire i propri atleti («tu», «il titolare»); e</li>
+  <li><strong>Federico Leo</strong>, Via Altaguardia 3, 20135 Milano (MI), Italia, P. IVA 12721740962, che gestisce l'app PUSHFIT («PUSHFIT», «noi», «il responsabile»).</li>
+</ul>
+<p>Fa parte dei <a href="/termini">termini e condizioni</a> e si applica dal momento in cui usi l'app come coach. Se c'è contrasto fra questo accordo e i termini su un tema di protezione dei dati, prevale questo accordo. I termini non definiti qui hanno il significato che hanno nel GDPR.</p>
+
+<h2 id="ruoli">2. Chi è titolare e chi responsabile</h2>
+<ul>
+  <li><strong>Tu sei titolare del trattamento</strong> dei dati che usi per seguire i tuoi atleti: decidi chi allenare, come programmarne gli allenamenti, cosa chiedere loro e cosa registrare (programmazione, valutazione, sedute, note, feedback e dati che gli atleti condividono con te).</li>
+  <li><strong>PUSHFIT è responsabile del trattamento</strong> (art. 28 GDPR) per quei dati: li tratta per tuo conto, come fornitore dello strumento.</li>
+  <li><strong>PUSHFIT resta titolare autonomo</strong> per ciò che riguarda l'app in sé, come spiega l'informativa privacy: gli account e l'accesso, il funzionamento e la sicurezza del servizio, le copie di sicurezza, la raccolta dei consensi nell'app, il collegamento con Garmin e con Salute di Apple, i registri tecnici e gli obblighi di legge. Per questi trattamenti l'accordo non si applica.</li>
+  <li>Se lavori per una struttura, il titolare può essere la struttura e non tu personalmente: in quel caso accetti questo accordo anche per suo conto e devi esserne autorizzato.</li>
+</ul>
+
+<h2 id="oggetto">3. Oggetto, durata, natura e finalità</h2>
+<div class="tabella"><table>
+  <tbody>
+    <tr><td>Oggetto</td><td>Il trattamento dei dati dei tuoi atleti necessario a fornirti l'app PUSHFIT.</td></tr>
+    <tr><td>Durata</td><td>Finché usi l'app come coach, più il tempo necessario alla cancellazione descritta alla <a href="#fine">sezione 14</a>.</td></tr>
+    <tr><td>Natura</td><td>Raccolta, registrazione, conservazione, organizzazione, consultazione, elaborazione (anche con intelligenza artificiale e con calcoli automatici), comunicazione all'atleta e a te, copia di sicurezza, cancellazione.</td></tr>
+    <tr><td>Finalità</td><td>Permetterti di programmare e assegnare allenamenti, seguire l'esecuzione e i feedback, comunicare con gli atleti, organizzare lezioni e team, ricevere bozze e analisi dall'intelligenza artificiale, vedere i dati che gli atleti condividono da orologi e servizi collegati.</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="dati">4. Dati e persone interessate</h2>
+<p><strong>Persone interessate</strong>: i tuoi atleti, compresi i minori fra i 14 e i 17 anni iscritti con l'accordo di chi ne ha la responsabilità genitoriale; i membri e i coach della tua struttura, se ne gestisci una.</p>
+<p><strong>Categorie di dati</strong>:</p>
+<ul>
+  <li><strong>dati identificativi e di contatto</strong>: nome, cognome, email, foto profilo;</li>
+  <li><strong>dati sulla salute</strong> (art. 9 GDPR): data di nascita, sesso, peso, altezza; allenamenti svolti, fatica percepita, gradimento, note scritte e vocali, record; risposte a «Come stai oggi»; infortuni e condizioni dichiarati con il consenso apposito; dati di Garmin e Apple Watch che l'atleta sceglie di condividere; statistiche e dati ricavati;</li>
+  <li><strong>dati di programmazione</strong>: piano, sedute, motivazioni, la tua valutazione dell'atleta, i tuoi vincoli e le tue indicazioni;</li>
+  <li><strong>dati di organizzazione</strong>: gare, lezioni e prenotazioni, team, messaggi in bacheca, notifiche.</li>
+</ul>
+<p>L'elenco completo e aggiornato è nella sezione 2 dell'<a href="/privacy#dati">informativa privacy</a>.</p>
+
+<h2 id="istruzioni">5. Le tue istruzioni</h2>
+<ul>
+  <li>Trattiamo i dati <strong>solo secondo le tue istruzioni documentate</strong>. Questo accordo, i termini e il modo in cui configuri e usi l'app (gli atleti che inviti, gli allenamenti che assegni, le funzioni che accendi, le proposte che approvi) sono le tue istruzioni complete.</li>
+  <li>Possiamo trattare i dati diversamente solo se lo impone la legge dell'Unione o italiana; in quel caso te lo diciamo prima, salvo che la legge lo vieti.</li>
+  <li>Se pensiamo che una tua istruzione violi il GDPR o altre norme sulla protezione dei dati, ti avvisiamo subito e possiamo sospenderne l'esecuzione.</li>
+  <li><strong>Non usiamo i dati dei tuoi atleti per scopi nostri</strong>: non li vendiamo, non li usiamo per pubblicità, non li usiamo per addestrare modelli di intelligenza artificiale e non li usiamo per gli atleti di altri coach. Possiamo usare dati aggregati e anonimi, da cui non si può risalire a nessuno, per misurare la qualità e il costo del servizio.</li>
+</ul>
+
+<h2 id="obblighi-coach">6. I tuoi obblighi</h2>
+<p>Come titolare ti impegni a:</p>
+<ul>
+  <li>trattare i dati degli atleti in modo lecito e solo per seguirli, e avere una base giuridica valida per farlo; per i dati sulla salute la base è il <strong>consenso esplicito</strong> che l'app raccoglie per tuo conto all'iscrizione, nei termini dell'informativa privacy;</li>
+  <li>informare i tuoi atleti, anche rimandandoli all'informativa di PUSHFIT, e integrarla se tratti i loro dati per scopi ulteriori;</li>
+  <li>inserire nell'app solo dati pertinenti e necessari al coaching, e non inserire dati di persone che non segui;</li>
+  <li>custodire le tue credenziali e non dare accesso al tuo account ad altri;</li>
+  <li>non esportare i dati degli atleti fuori dall'app senza una base valida, e proteggerli se lo fai: per quei dati PUSHFIT non risponde;</li>
+  <li>rispondere alle richieste dei tuoi atleti sui loro diritti, con il nostro aiuto (<a href="#diritti">sezione 11</a>).</li>
+</ul>
+
+<h2 id="riservatezza">7. Riservatezza</h2>
+<p>Accedono ai dati dei tuoi atleti solo le persone autorizzate da PUSHFIT che ne hanno bisogno per gestire il servizio, darti assistenza o rispondere a una richiesta, e solo nella misura necessaria. Sono vincolate alla riservatezza per contratto o per legge, anche dopo la fine del loro incarico.</p>
+
+<h2 id="sicurezza">8. Sicurezza</h2>
+<p>Adottiamo le misure tecniche e organizzative adeguate al rischio previste dall'art. 32 GDPR, descritte nell'<a href="#allegato-b">Allegato B</a>. Possiamo aggiornarle nel tempo, purché il livello di protezione non diminuisca.</p>
+
+<h2 id="sub">9. Sub-responsabili</h2>
+<ul>
+  <li>Ci dai un'<strong>autorizzazione generale</strong> a servirci dei sub-responsabili elencati nell'<a href="#allegato-a">Allegato A</a>.</li>
+  <li>Prima di aggiungerne o sostituirne uno ti avvisiamo, nell'app o via email, con almeno <strong>15 giorni</strong> di anticipo. Puoi opporti per motivi ragionevoli legati alla protezione dei dati: cerchiamo insieme una soluzione e, se non c'è, puoi smettere di usare l'app senza costi.</li>
+  <li>Ogni sub-responsabile è vincolato per contratto a obblighi di protezione dei dati non inferiori a quelli di questo accordo. Rispondiamo verso di te del loro operato.</li>
+  <li>Garmin, Apple e Google non sono nostri sub-responsabili: sono titolari autonomi dei dati dei loro servizi, che l'atleta sceglie di collegare.</li>
+</ul>
+
+<h2 id="estero">10. Trasferimenti fuori dall'Unione europea</h2>
+<p>Il database è nell'Unione europea. Alcuni sub-responsabili hanno sede negli Stati Uniti: i trasferimenti avvengono solo con le garanzie del Capo V del GDPR, cioè l'adesione del fornitore all'EU-US Data Privacy Framework dove c'è, oppure le clausole contrattuali tipo della Commissione europea. Ai fornitori di intelligenza artificiale i dati arrivano pseudonimizzati, senza nome né contatti. Puoi chiederci copia delle garanzie.</p>
+
+<h2 id="diritti">11. Richieste degli atleti</h2>
+<ul>
+  <li>Ti aiutiamo, con misure tecniche e organizzative adeguate, a rispondere alle richieste degli atleti sui diritti degli artt. 15–22 GDPR: accesso, rettifica, cancellazione, limitazione, portabilità, opposizione.</li>
+  <li>Molte cose l'atleta o tu le fate da soli nell'app (correggere i dati, eliminare l'account, ritirare un consenso). Per il resto, scrivici e ti aiutiamo, di regola entro <strong>7 giorni</strong>.</li>
+  <li>Se un tuo atleta scrive direttamente a noi su dati che decidi tu, ti inoltriamo la richiesta senza ingiustificato ritardo e non rispondiamo nel merito senza di te, salvo che la legge lo imponga o che la richiesta riguardi anche dati di cui siamo titolari.</li>
+</ul>
+
+<h2 id="violazioni">12. Violazioni dei dati</h2>
+<ul>
+  <li>Se veniamo a conoscenza di una violazione dei dati personali che riguarda i tuoi atleti, ti avvisiamo <strong>senza ingiustificato ritardo e comunque entro 48 ore</strong>, così che tu possa rispettare i termini degli artt. 33 e 34 GDPR.</li>
+  <li>Ti diciamo, per quanto lo sappiamo: cosa è successo, quali dati e quante persone sono coinvolti, le conseguenze probabili, cosa abbiamo fatto e cosa suggeriamo di fare. Se non sappiamo tutto subito, te lo diciamo a mano a mano.</li>
+  <li>Prendiamo subito le misure per limitare i danni e documentiamo ogni violazione.</li>
+  <li>Siccome PUSHFIT è titolare autonomo degli account e della sicurezza del servizio, per una violazione che riguarda anche quei dati possiamo dover avvisare noi stessi il Garante e gli atleti: in quel caso ci coordiniamo con te.</li>
+</ul>
+
+<h2 id="assistenza">13. Altra assistenza</h2>
+<p>Tenendo conto della natura del trattamento e delle informazioni che abbiamo, ti aiutiamo a rispettare gli obblighi degli artt. 32–36 GDPR, compresa una valutazione d'impatto sulla protezione dei dati e un'eventuale consultazione del Garante, fornendoti la documentazione che serve (per esempio la descrizione delle misure di sicurezza e dell'uso dell'intelligenza artificiale).</p>
+
+<h2 id="fine">14. Fine del trattamento</h2>
+<ul>
+  <li>Quando smetti di usare l'app come coach, puoi chiederci entro <strong>30 giorni</strong> una copia dei dati dei tuoi atleti in un formato leggibile da un computer.</li>
+  <li>Poi i dati trattati per tuo conto vengono cancellati, salvo quelli che restano negli account degli atleti, che continuano a usare l'app con un altro coach o da soli e ne restano gli interessati: la storia dei loro allenamenti appartiene a loro. Le copie di sicurezza si cancellano da sole entro <strong>90 giorni</strong>.</li>
+  <li>Teniamo solo ciò che la legge ci impone di conservare, per il tempo che impone.</li>
+</ul>
+
+<h2 id="verifiche">15. Verifiche</h2>
+<p>Ti mettiamo a disposizione le informazioni necessarie a dimostrare il rispetto dell'art. 28 GDPR e consentiamo verifiche, anche ispezioni, da parte tua o di un revisore da te incaricato, vincolato alla riservatezza. Le verifiche si concordano con almeno <strong>30 giorni</strong> di preavviso, non più di una volta all'anno salvo dopo una violazione dei dati o su richiesta del Garante, e senza accesso ai dati di altri coach. Se una tua istruzione ci sembra violare la legge, te lo diciamo subito.</p>
+
+<h2 id="responsabilita">16. Responsabilità</h2>
+<p>Ciascuna parte risponde dei danni causati dalla propria violazione di questo accordo o del GDPR, come prevede l'art. 82 GDPR. Le limitazioni di responsabilità dei termini si applicano anche qui, ma non limitano ciò che il GDPR non permette di limitare.</p>
+
+<h2 id="modifiche">17. Durata, modifiche e legge applicabile</h2>
+<ul>
+  <li>L'accordo dura finché PUSHFIT tratta dati per tuo conto; gli obblighi di riservatezza e cancellazione durano oltre.</li>
+  <li>Possiamo aggiornarlo per adeguarlo alla legge, a indicazioni delle autorità o a cambiamenti del servizio, con le stesse regole di preavviso dei termini (almeno 15 giorni per i cambiamenti rilevanti). Gli aggiornamenti non riducono la protezione dei dati.</li>
+  <li>Si applica la legge italiana; per le controversie è competente il foro di Milano.</li>
+  <li>Contatti per la protezione dei dati: <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a>.</li>
+</ul>
+
+<h2 id="allegato-a">Allegato A — Sub-responsabili autorizzati</h2>
+<div class="tabella"><table>
+  <thead><tr><th>Sub-responsabile</th><th>Attività</th><th>Dove</th></tr></thead>
+  <tbody>
+    <tr><td>Supabase, Inc.</td><td>Database, accesso, file (foto profilo e note vocali), funzioni sul server</td><td>Server nell'UE (Irlanda); società negli USA</td></tr>
+    <tr><td>Vercel, Inc.</td><td>Pubblicazione della versione web</td><td>USA e UE</td></tr>
+    <tr><td>Anthropic, PBC – Claude</td><td>Intelligenza artificiale: programmazione e sedute</td><td>USA</td></tr>
+    <tr><td>Google LLC – Gemini (piano a pagamento)</td><td>Intelligenza artificiale e trascrizione dell'audio</td><td>USA</td></tr>
+    <tr><td>Groq, Inc.</td><td>Intelligenza artificiale (con conservazione zero dei dati) e trascrizione dell'audio</td><td>USA</td></tr>
+    <tr><td>Google LLC – Firebase Cloud Messaging</td><td>Invio delle notifiche push</td><td>USA</td></tr>
+    <tr><td>Resend, Inc.</td><td>Invio delle email di servizio</td><td>USA</td></tr>
+    <tr><td>GitHub, Inc. (Microsoft)</td><td>Conservazione delle copie di sicurezza notturne</td><td>USA</td></tr>
+  </tbody>
+</table></div>
+<p>Non tutti i fornitori di intelligenza artificiale sono usati sempre: alcuni lavorano di riserva. Usiamo solo piani a pagamento o con conservazione zero dei dati, che per contratto non tengono i dati oltre la risposta e non li usano per addestrare i modelli.</p>
+
+<h2 id="allegato-b">Allegato B — Misure di sicurezza</h2>
+<ul>
+  <li><strong>Cifratura in transito</strong>: tutte le comunicazioni fra l'app e i server viaggiano su HTTPS; il database è cifrato a riposo dal fornitore.</li>
+  <li><strong>Controllo degli accessi lato server</strong>: ogni lettura e scrittura passa da regole nel database (Row Level Security). Un coach legge solo gli atleti che segue, un atleta solo i propri dati; le regole non dipendono dall'app e valgono anche per le versioni vecchie.</li>
+  <li><strong>Separazione</strong>: i dati di altri coach non sono visibili; il metodo e gli allenamenti di un coach non sono usati per gli atleti di altri. Infortuni e condizioni di salute sono separati e cancellabili da soli.</li>
+  <li><strong>Pseudonimizzazione verso l'IA</strong>: ai fornitori di intelligenza artificiale non arrivano nome, email, foto o identificativi, l'età arriva per fasce e i feedback come numeri riassunti e brevi estratti.</li>
+  <li><strong>Revisione umana</strong>: nessuna proposta dell'IA arriva all'atleta senza la tua approvazione.</li>
+  <li><strong>Segreti</strong>: i token di Garmin sono cifrati e non leggibili dall'app; le chiavi dei servizi stanno solo sul server.</li>
+  <li><strong>Accessi amministrativi</strong> limitati a poche persone autorizzate, con account personali.</li>
+  <li><strong>Copie di sicurezza</strong> ogni notte, conservate al massimo 90 giorni; un cestino di 14 giorni per gli allenamenti eliminati per errore.</li>
+  <li><strong>File</strong>: foto e note vocali salvate con indirizzi lunghi e non indovinabili.</li>
+  <li><strong>Minimizzazione</strong>: niente posizione del telefono, contatti o identificativi pubblicitari; delle corse si tiene solo la forma del percorso, senza coordinate e senza il primo e l'ultimo tratto di 200 metri.</li>
+  <li><strong>Prove</strong>: le funzioni nuove e i confronti fra modelli di IA si provano su dati inventati, mai su dati veri.</li>
+</ul>
+
+<hr>
+
+<div id="en"></div>
+<section class="card" lang="en">
+  <span class="etichetta">English</span>
+  <h2>Data processing agreement — English summary</h2>
+  <p class="meta">Version of 6 December 2026. This is a summary; in case of doubt, the Italian version prevails.</p>
+  <p>This agreement under Art. 28 GDPR is part of PUSHFIT's <a href="/termini">terms and conditions</a> and applies to every coach and sports facility using PUSHFIT to coach their athletes. The coach is the <strong>controller</strong> of the data used to coach their athletes; PUSHFIT (Federico Leo, Via Altaguardia 3, 20135 Milan, Italy, VAT no. 12721740962) is the <strong>processor</strong> and processes it only on the coach's documented instructions — this agreement, the terms and the way the coach configures and uses the app. PUSHFIT remains an independent controller for accounts, service operation and security, backups, in-app consent collection and the Garmin and Apple Health connections.</p>
+  <p>Data subjects are the coach's athletes (including minors aged 14–17 with parental agreement) and facility members; data includes identification data, health data (Art. 9), training plans and organisational data. PUSHFIT never sells this data, uses it for advertising, uses it to train AI models or uses it for other coaches' athletes. Staff are bound by confidentiality; security measures are listed in Annex B. The coach gives general authorisation to the sub-processors in Annex A; changes are notified at least 15 days in advance and the coach may object. Transfers to the USA rely on the EU-US Data Privacy Framework or Standard Contractual Clauses; AI providers receive pseudonymised data only.</p>
+  <p>PUSHFIT assists with data subject requests (generally within 7 days), notifies personal data breaches without undue delay and in any case within 48 hours, and assists with Arts. 32–36 GDPR. When the coach stops using the app, a copy of the data can be requested within 30 days; data processed on the coach's behalf is then deleted, except data remaining in athletes' own accounts; backups expire within 90 days. Audits are allowed with 30 days' notice, once a year unless after a breach or at the request of the supervisory authority. Liability follows Art. 82 GDPR. Italian law; courts of Milan. Contact: <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a>.</p>
+</section>
+
+<footer>
+  <div class="logo">PUSH<span>FIT</span></div>
+  <p><a href="/termini">Termini e condizioni</a> · <a href="/privacy">Informativa privacy</a> · <a href="mailto:coaching@federicoleo.it">coaching@federicoleo.it</a></p>
+</footer>
+
+</main>
+</body>
+</html>

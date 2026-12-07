@@ -31,8 +31,13 @@ succedere, ma va ricordato se mai si torna indietro di versione.
 
 ## Come funziona
 
-1. **Scheda atleta → calendario** (`CalendarioAtleta`, prop `onDuplica`, solo staff): sotto i
-   giorni c'è «Duplica settimana con IA», che porta il lunedì della settimana del giorno scelto.
+1. **Scheda atleta → menu ⋯ → «Duplica settimana con IA»** (dal 07/12/2026, solo staff, non sul
+   proprio profilo): parte dal lunedì della settimana in corso. Fino al 07/12 stava dentro il
+   calendario apribile (`CalendarioAtleta`, prop `onDuplica`) e portava la settimana del giorno
+   scelto; quel calendario è stato tolto dalla scheda (`scheda-atleta.md`, 9-calendario-completo).
+   Dal 07/12/2026 si chiede anche **all'IA** (il tasto viola accanto ad «Assegna», o la ricerca
+   della Home): «duplica questa settimana», «rifagli la settimana scorsa» → `?duplica=<lunedì>`
+   (`ricerca.md`, 9-duplica-dall-ia).
 2. **Il foglio** (`FoglioDuplicaSettimana.jsx`, pigro da `AthleteDetail`, cornice
    `CorniceFoglio`, lo stile del foglio dei feedback) ha tre stati:
    - **partenza**: per ogni seduta della settimana, com'è andata (fatto / saltato, RPE con

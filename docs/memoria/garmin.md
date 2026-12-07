@@ -660,6 +660,10 @@ dati («in base a quello che propongono le altre app e a quello che vogliono i c
   N è la metrica più avanti, contata come la conta la media).
 - **Dati fermi**: se l'ultimo dato di tutta la sezione è più vecchio di ieri, la frase dice «Nessun
   dato dall'orologio dopo lun 19» e non «nella norma». Ogni tessera col dato non di stanotte dice il giorno.
+- **HRV più vecchio di 7 giorni: niente tessera** (decisione del committente, 07/12/2026,
+  `HRV_GIORNI_MAX` di `riepilogoRecupero.js`). Vale per Garmin e Apple Watch. Nato con Giovanni
+  (Apple Watch): un solo HRV, del 13/11, stava in grande il 07/12 e si leggeva come attuale. Le altre
+  tessere restano col loro giorno; se l'HRV vecchio era l'unico dato, la sezione sparisce.
 - **Zero = manca**: 0 ore di sonno (orologio tolto) e Body Battery 0 sono dati assenti, anche per i
   segnali della Home (`METRICHE` di `recuperoGarmin.js`); una fase del sonno a 0 non compare.
 - **«Come ha detto di stare»**: solo la risposta di oggi, **a parole** (regola di `comeStai.js`).

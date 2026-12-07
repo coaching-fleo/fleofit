@@ -21,6 +21,28 @@
 <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0" />
     <title>PUSHFIT</title>
 
+    <!-- L'ANTEPRIMA DEI LINK (WhatsApp, iMessage, Telegram, Facebook, LinkedIn).
+         🔴 Sta qui, scritta nell'HTML, e non solo in Landing.jsx: chi genera
+         l'anteprima legge l'HTML e NON esegue JavaScript, quindi i meta messi
+         da React non li vede mai (fino al 07/12/2026 il link arrivava senza
+         immagine). L'immagine è 1200×630, sotto i 300 KB (WhatsApp scarta
+         quelle grandi); si rifà da tools/anteprima-link/anteprima.html.
+         ⚠️ Gli URL devono essere assoluti. -->
+    <meta name="description" content="Crea workout Hyrox, di corsa e da palestra, assegnali ai tuoi atleti e segui ogni seduta. L'app per coach, in italiano." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PUSHFIT" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:url" content="https://pushfit.it/" />
+    <meta property="og:title" content="PUSHFIT · Crea i workout, assegnali agli atleti, segui ogni seduta." />
+    <meta property="og:description" content="Crea workout Hyrox, di corsa e da palestra, assegnali ai tuoi atleti e segui ogni seduta." />
+    <meta property="og:image" content="https://pushfit.it/anteprima.jpg" />
+    <meta property="og:image:secure_url" content="https://pushfit.it/anteprima.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PUSHFIT · Crea i workout, assegnali agli atleti, segui ogni seduta." />
+    <meta name="twitter:card" content="summary_large_image" />
+
     <!-- 🔴 IL FONDO SCURO STA QUI, IN LINEA, E NON SOLO IN index.css.
          Misurato il 22/09/2026 registrando l'avvio sul simulatore: fra lo
          schermo di lancio e l'app c'erano **380ms di BIANCO PIENO**. È la

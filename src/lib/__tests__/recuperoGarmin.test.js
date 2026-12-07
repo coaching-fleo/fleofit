@@ -318,6 +318,19 @@ describe('riepilogoRecupero, dopo la revisione', () => {
         expect(segnaliRecupero([0, 1, 2].map(i => ({ athlete_id: 'a1', giorno: giorno(i), sonno: { ore: 0 } })), OGGI)).toEqual([])
   })
 
+  it('un HRV più vecchio di una settimana non ha tessera (07/12/2026)', () => {
+    const conHrv = (indietro) => [
+      { athlete_id: 'a1', giorno: giorno(indietro), hrv: { media_notte: 28 } },
+      { athlete_id: 'a1', giorno: giorno(4), giornata: { fc_riposo: 59 } },
+    ]
+    expect(tessera(riepilogoRecupero(conHrv(7), { oggi: OGGI }), 'hrv').giorno).toBe(giorno(7))
+    const vecchio = riepilogoRecupero(conHrv(8), { oggi: OGGI })
+    expect(tessera(vecchio, 'hrv')).toBeUndefined()
+    expect(tessera(vecchio, 'fc').giorno).toBe(giorno(4))
+    // Solo un HRV vecchio: niente da mostrare, la sezione sparisce.
+    expect(riepilogoRecupero(conHrv(8).slice(0, 1), { oggi: OGGI })).toBeNull()
+  })
+
   it('una fase a zero non è nelle fasi', () => {
     const r = riepilogoRecupero([{ athlete_id: 'a1', giorno: giorno(0), sonno: { ore: 6, profondo_min: 0, rem_min: 50 } }], { oggi: OGGI })
     expect(r.sonno.fasi).toEqual({ rem: 50 })
