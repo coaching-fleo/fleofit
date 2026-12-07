@@ -2076,7 +2076,7 @@ Richiesta di alcuni coach: un riscaldamento iniziale **in bici** e un **warm up 
   `SedutaUI` riconosce i passaggi leggeri dal nome esatto (`LEGGERI`).
 - Garmin (`_shared/workoutGarmin.ts`, regola riscritta perché Deno non importa da `src/`):
   WARMUP a tempo, «Bike · Z2» nella descrizione, obiettivo a zona cardio come prima.
-- Da pubblicare a mano: le Edge Function `ai-workout`, `garmin-training` e `garmin-webhook`
+- ✅ Pubblicate il 07/12/2026 alle 22:05: `ai-workout` v50, `garmin-training` v9, `garmin-webhook` v21
   (quest'ultima legge `programmaCorsa.ts`: il giro dice «Riscaldamento · Bike», e «Bike» in testa
   alla descrizione non viene scambiato per la parola del passo).
 - «Duplica settimana con IA» (`mosseSettimana.js`) non propone i due modi, ma **scarta** una mossa che
