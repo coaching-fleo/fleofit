@@ -13,6 +13,7 @@ import { getNormalizedBlocks } from './timerSequence'
 import { sottotitoloBlocco } from './rigaBlocco'
 import { gruppiInOrdine, serieDi } from './gym'
 import { partiRipetuta } from './ripetute'
+import { modoRiscaldamento, MODI_RISCALDAMENTO } from './riscaldamentoCorsa'
 import { durataStimataReale } from './statistiche'
 
 /** Quanti nomi di esercizi si scrivono sotto un blocco prima del «+N». */
@@ -46,7 +47,11 @@ function righeCorsa(steps = []) {
       const parti = partiRipetuta(s).map(p => [p.duration, p.pace].filter(pieno).join(' ')).filter(Boolean)
       return { titolo: `${parseInt(s.rounds, 10) || 1} × ripetute`, sotto: parti.join(' + '), esercizi: '' }
     }
-    return { titolo: NOMI_TRATTO[s.type] || 'Corsa', sotto: unisci(s.duration, s.pace), esercizi: '' }
+    // Il nome resta «Riscaldamento»: SedutaUI ci riconosce i passaggi leggeri.
+    // Bike e Pre-run vanno in testa al dettaglio (07/12/2026).
+    const modo = modoRiscaldamento(s)
+    const nomeModo = modo === 'corsa' ? '' : MODI_RISCALDAMENTO.find(m => m.id === modo).nome
+    return { titolo: NOMI_TRATTO[s.type] || 'Corsa', sotto: unisci(nomeModo, s.duration, s.pace), esercizi: '' }
   })
 }
 

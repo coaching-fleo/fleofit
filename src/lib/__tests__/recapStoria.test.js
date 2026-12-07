@@ -90,6 +90,15 @@ describe('righeAllenamento — che cosa si è fatto', () => {
     expect(righe[3]).toMatchObject({ nome: 'Recupero', specifiche: '1 min' })
   })
 
+  it('il riscaldamento in bici o pre-run lo dice nel nome (07/12/2026)', () => {
+    const righe = righeAllenamento(CORSA([
+      { id: 'a', type: 'warmup', modo: 'bike', duration: '10 min', pace: 'Z2' },
+      { id: 'b', type: 'warmup', modo: 'prerun', duration: '8 min', pace: '' },
+    ]))
+    expect(righe[0]).toMatchObject({ nome: 'Riscaldamento · Bike', specifiche: '10 min · Z2' })
+    expect(righe[1]).toMatchObject({ nome: 'Riscaldamento · Pre-run', specifiche: '8 min' })
+  })
+
   it('elenca SEMPRE tutto, senza «+N esercizi»', () => {
     // 🔴 Decisione del committente (26/11/2026): «vorrei vederlo sempre
     // tutto, piuttosto lo facciamo molto lungo». Lo sticker si allunga.

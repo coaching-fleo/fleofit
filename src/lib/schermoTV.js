@@ -15,6 +15,7 @@ import { durataBlocco, mmss, BLOCCHI_DI_LAVORO } from './stimaWorkout'
 import { nomeRiga, specificheRiga } from './tempoCheResta'
 import { blockHint } from './blockHints'
 import { partiRipetuta, etichettaParte } from './ripetute'
+import { nomeFase as nomeFaseCorsa } from './riscaldamentoCorsa'
 import { gruppiInOrdine, tipoGruppo, NOME_TIPO_GRUPPO, serieDi, riassuntoEsercizio, FASI_GYM, faseDi } from './gym'
 import { pausePrima } from './timerSequence'
 import { esercizioInCorso, esercizioInArrivo } from './esercizioInCorso'
@@ -118,17 +119,13 @@ export const voceBlocco = (b, k) => ({
   nota: (b.type === 'WarmUp' || b.type === 'Rest') && pieno(b.notes) ? b.notes : null,
 })
 
-const PASSI_CORSA = {
-  warmup: 'Riscaldamento', run: 'Corsa', recover: 'Recupero', cooldown: 'Defaticamento', repeat: 'Ripetute',
-}
-
 /** Un passo di corsa come voce: le ripetute con la linguetta «6x» e le loro parti come righe. */
 const voceCorsa = (step, k) => {
   const ripetuta = step.type === 'repeat'
   return {
     id: step.id ?? k,
     numero: k + 1,
-    titolo: PASSI_CORSA[step.type] || 'Corsa',
+    titolo: nomeFaseCorsa(step) || 'Corsa',
     hint: '',
     giri: ripetuta && intero(step.rounds, 1) > 1 ? intero(step.rounds, 1) : null,
     durata: null,

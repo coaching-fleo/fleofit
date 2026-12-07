@@ -111,6 +111,7 @@ import {
 // visto in scrittura, e due copie divergerebbero al primo ritocco.
 import { RiepilogoWorkout, BarraAzioni, CtaPrimaria, BottoneQuadrato } from '../components/CreaWorkoutUI'
 import { partiRipetuta, etichettaParte } from '../lib/ripetute'
+import { nomeFase, modoRiscaldamento } from '../lib/riscaldamentoCorsa'
 import { filtraPerNome, primaIo } from '../lib/rigaAtleta'
 import FoglioAssegnati from '../components/FoglioAssegnati'
 import FoglioAtletaAssegnato from '../components/FoglioAtletaAssegnato'
@@ -1283,8 +1284,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(10)
         
-        const typeLabels = { warmup: 'Riscaldamento', run: 'Corsa', recover: 'Recupero', cooldown: 'Defaticamento', repeat: 'Ripetute' }
-        doc.text(`· ${typeLabels[step.type] || ''}${step.type === 'repeat' ? ` x${step.rounds}` : ''}`, 25, y)
+        doc.text(`· ${nomeFase(step)}${step.type === 'repeat' ? ` x${step.rounds}` : ''}`, 25, y)
         y += 5
         
         doc.setFont('helvetica', 'normal')
@@ -2667,7 +2667,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
               }) : (s?.steps || s?.main?.steps || []).map((step, i) => {
                 let title = '';
                 let desc = '';
-                if (step.type === 'warmup') { title = `WARM UP ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
+                if (step.type === 'warmup') { title = `${{ bike: 'WARM UP BIKE', prerun: 'WARM UP PRE-RUN' }[modoRiscaldamento(step)] || 'WARM UP'} ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
                 else if (step.type === 'run') { title = `RUN ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
                 else if (step.type === 'recover') { title = `RECOVERY ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
                 else if (step.type === 'cooldown') { title = `COOL DOWN ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
@@ -3636,17 +3636,6 @@ return createPortal(
 }
 
 function RunningList({ steps }) {
-  const getTypeLabel = (t) => {
-    switch(t) {
-      case 'warmup': return 'Riscaldamento'
-      case 'run': return 'Corsa'
-      case 'recover': return 'Recupero'
-      case 'cooldown': return 'Defaticamento'
-      case 'repeat': return 'Ripetute'
-      default: return ''
-    }
-  }
-
   const getTypeColor = (t) => {
     switch(t) {
       case 'warmup': return 'text-orange-400'
@@ -3664,7 +3653,7 @@ function RunningList({ steps }) {
         <div key={step.id || i} className="flex flex-col border-l-2 border-[#333] pl-3 py-1">
           <div className="flex items-center gap-2 mb-1">
             <span className={`text-xs font-bold ${getTypeColor(step.type)}`}>
-              {getTypeLabel(step.type)}
+              {nomeFase(step)}
             </span>
             {step.type === 'repeat' && <span className="text-white text-sm font-bold bg-[#0B0B0B] px-2 py-0.5 rounded-full border border-[#333]">x{step.rounds}</span>}
           </div>

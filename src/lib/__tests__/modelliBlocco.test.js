@@ -105,6 +105,12 @@ describe('nomeProposto', () => {
     expect(n).toContain('15 min')
     expect(n).toContain('Z2')
   })
+  it('Running: il riscaldamento in bici si chiama così, e il modo resta nel modello', () => {
+    const fase = { id: 1, type: 'warmup', modo: 'bike', duration: '10 min', pace: 'Z2' }
+    expect(nomeProposto('Running', fase)).toContain('Riscaldamento · Bike')
+    expect(anteprimaModello({ categoria: 'Running', contenuto: contenutoDaBlocco('Running', fase) })).toContain('Riscaldamento · Bike')
+    expect(bloccoDaModello({ categoria: 'Running', contenuto: contenutoDaBlocco('Running', fase) })).toMatchObject({ modo: 'bike' })
+  })
   it('Gym: nomi uniti da " + "', () => {
     const n = nomeProposto('Gym', superserie())
     expect(n).toContain('Panca piana con bilanciere + Rematore con bilanciere')

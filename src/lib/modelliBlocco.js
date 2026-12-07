@@ -14,6 +14,7 @@
 
 import { sottotitoloBlocco, parametriBlocco } from './rigaBlocco'
 import { serieDi, quantoEsercizio } from './gym'
+import { nomeFase } from './riscaldamentoCorsa'
 
 /** Gli `id` di CATEGORIE (CreateWorkout.jsx) che hanno blocchi, mai le etichette. */
 export const CATEGORIE_MODELLI = ['Hyrox', 'Running', 'Gym']
@@ -87,14 +88,13 @@ const pieno = (v) => v != null && v !== '' && v !== '-'
 
 const fase = (durata, passo) => [durata, pieno(passo) && passo !== 'Libero' ? passo : ''].filter(pieno).join(' · ')
 
-const NOME_FASE = { warmup: 'Riscaldamento', run: 'Corsa', recover: 'Recupero', cooldown: 'Defaticamento' }
 
 const testoCorsa = (step) => {
   if (step.type === 'repeat') {
     const rec = fase(step.recDuration, null)
     return `Ripetute ${step.rounds || 1} × ${step.runDuration || ''}`.trim() + (rec ? ` · rec ${rec}` : '')
   }
-  return [NOME_FASE[step.type] || 'Fase', fase(step.duration, step.pace)].filter(Boolean).join(' ')
+  return [nomeFase(step) || 'Fase', fase(step.duration, step.pace)].filter(Boolean).join(' ')
 }
 
 const testoGym = (gruppo) => {

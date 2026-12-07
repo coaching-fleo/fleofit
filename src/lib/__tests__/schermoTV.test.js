@@ -91,6 +91,14 @@ describe('vociLocandina', () => {
     expect(voci[1].giri).toBe(6)
     expect(voci[1].righe.map(r => r.nome)).toEqual(['Corsa 800m', 'Recupero 1 min'])
   })
+  it('il riscaldamento in bici o pre-run lo dice nel titolo (07/12/2026)', () => {
+    const voci = vociLocandina({ categoria: 'Running', sections: { steps: [
+      { id: 1, type: 'warmup', modo: 'bike', duration: '10 min', pace: 'Z2' },
+      { id: 2, type: 'warmup', modo: 'prerun', duration: '8 min', pace: '' },
+      { id: 3, type: 'warmup', duration: '10 min', pace: 'Z2' },
+    ] } })
+    expect(voci.map(v => v.titolo)).toEqual(['Riscaldamento · Bike', 'Riscaldamento · Pre-run', 'Riscaldamento'])
+  })
   it('Custom ed Evento non hanno voci: il contenuto sono le note', () => {
     expect(vociLocandina({ categoria: 'Custom' })).toEqual([])
   })

@@ -35,6 +35,7 @@ import { nomeRiga, specificheRiga } from './tempoCheResta'
 import { riepilogoWorkout, minutiStimati, decimale } from './stimaWorkout'
 import { gruppiPerElenco, riepilogoGym } from './gym'
 import { partiRipetuta, etichettaParte } from './ripetute'
+import { nomeFase } from './riscaldamentoCorsa'
 
 // 🔴 NESSUN TETTO di righe (decisione del committente, 26/11/2026). Fino a
 // quel giorno l'elenco si fermava a 12 righe e chiudeva con «+N esercizi»; il
@@ -48,12 +49,6 @@ const isErgo = (nome) => ERGOMETERS.includes(nome)
 /** Un valore assente o azzerato dal picker: «-» è il modo in cui si cancella. */
 const pieno = (v) => v != null && String(v).trim() !== '' && v !== '-'
 
-const ETICHETTA_FASE = {
-  warmup: 'Riscaldamento',
-  run: 'Corsa',
-  recover: 'Recupero',
-  cooldown: 'Defaticamento',
-}
 
 /**
  * Blocchi ed esercizi in gruppi, prima di sapere quanti ce ne stanno.
@@ -106,7 +101,7 @@ const gruppiCorsa = (steps = []) => steps.map(step => {
     intestazione: null,
     esercizi: [{
       genere: 'esercizio',
-      nome: ETICHETTA_FASE[step?.type] || 'Corsa',
+      nome: nomeFase(step) || 'Corsa',
       specifiche: misura(step?.duration, step?.pace),
     }],
   }
