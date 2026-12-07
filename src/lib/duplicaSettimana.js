@@ -98,16 +98,17 @@ const èTitoloAutomatico = (nome) => nome === ETICHETTA_AUTOMATICA
     && DATA_AUTOMATICA.test(nome.slice(ETICHETTA_AUTOMATICA.length + 3)))
 
 /**
- * Le bozze della settimana dopo: stesse sedute spostate di 7 giorni, titolo
+ * Le bozze della settimana d'arrivo: stesse sedute spostate di `settimane`
+ * settimane (1 = la settimana dopo, la scelta di partenza del foglio), titolo
  * senza codice, senza gli allenamenti liberi dell'atleta (`siCopia`). Un titolo automatico diventa un nome vuoto: `assegnaSettimana`
  * lo rigenera con la data nuova (e il suffisso giusto per quel giorno).
  */
-export function copiaVoci(voci) {
+export function copiaVoci(voci, settimane = 1) {
   return (voci || []).filter(siCopia).map(v => {
     const nome = separaCodice(v.titolo).nome
     return {
       giorno: v.giorno,
-      data: format(addDays(parseISO(v.data), 7), FORMATO),
+      data: format(addDays(parseISO(v.data), 7 * settimane), FORMATO),
       nome: èTitoloAutomatico(nome) ? '' : nome,
       sections: conIdNuovi(v.sections),
       coachNotes: v.sections?.category === 'Custom' ? (v.coachNotes || '') : '',

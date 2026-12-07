@@ -66,6 +66,7 @@ function monta(props = {}) {
     <Routes>
       <Route path="/" element={
         <FoglioDuplicaSettimana athleteId={ATLETA} nome="Sara" assegnazioni={sara()} lunedi={lunedi}
+          oggi={new Date(2026, 10, 25)}
           onChiudi={onChiudi} onAssegnata={onAssegnata} {...props} />
       } />
       <Route path="/create" element={<Dove />} />
@@ -378,5 +379,65 @@ describe('FoglioDuplicaSettimana · revisione finale', () => {
     expect(within(f).queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
     expect(within(f).queryByRole('button', { name: 'Assegna settimana' })).toBeNull()
     expect(within(f).getByRole('button', { name: 'Ricomincia' })).toBeInTheDocument()
+  })
+})
+
+describe('FoglioDuplicaSettimana · la settimana di arrivo', () => {
+  const arrivo = () => within(foglio()).getByRole('group', { name: 'Settimana di arrivo' })
+
+  it('parte dalla settimana dopo e il coach può spostarla più avanti', async () => {
+    monta()
+    expect(within(arrivo()).getByText('30 nov – 6 dic')).toBeInTheDocument()
+    expect(within(arrivo()).getByText('la settimana prossima')).toBeInTheDocument()
+    await userEvent.click(within(arrivo()).getByRole('button', { name: 'Settimana successiva' }))
+    expect(within(arrivo()).getByText('7 – 13 dic')).toBeInTheDocument()
+    expect(within(arrivo()).getByText('fra 2 settimane')).toBeInTheDocument()
+    await prepara()
+    await within(foglio()).findByRole('button', { name: 'Assegna settimana' })
+    const salvata = leggiBozza(ATLETA)
+    expect(salvata.daLunedi).toBe('2026-11-23')
+    expect(salvata.aLunedi).toBe('2026-12-07')
+    expect(salvata.voci.map(v => v.data)).toEqual(['2026-12-07', '2026-12-09', '2026-12-13'])
+  })
+
+  it('non va prima della settimana in corso, né sulla settimana di partenza', async () => {
+    // Oggi è il 9/12: copiare la settimana del 23/11 nel passato non avrebbe senso.
+    monta({ oggi: new Date(2026, 11, 9) })
+    expect(within(arrivo()).getByText('7 – 13 dic')).toBeInTheDocument()
+    expect(within(arrivo()).getByText('questa settimana')).toBeInTheDocument()
+    expect(within(arrivo()).getByRole('button', { name: 'Settimana precedente' })).toBeDisabled()
+  })
+
+  it('i giorni già occupati si contano nella settimana scelta', async () => {
+    const conOccupato = [...sara(), riga('x', '2026-12-07', 'Già lì', { category: 'Running', steps: [] })]
+    monta({ assegnazioni: conOccupato })
+    await prepara()
+    await within(foglio()).findByRole('button', { name: 'Assegna settimana' })
+    expect(within(foglio()).queryByText('Lunedì ha già 1 workout')).not.toBeInTheDocument()
+    await userEvent.click(within(foglio()).getByRole('button', { name: 'Annulla' }))
+    cancellaBozza(ATLETA)
+  })
+
+  it('con la settimana più avanti, il giorno già occupato là si vede', async () => {
+    const conOccupato = [...sara(), riga('x', '2026-12-07', 'Già lì', { category: 'Running', steps: [] })]
+    monta({ assegnazioni: conOccupato })
+    await userEvent.click(within(arrivo()).getByRole('button', { name: 'Settimana successiva' }))
+    await prepara()
+    expect(await within(foglio()).findByText('Lunedì ha già 1 workout')).toBeInTheDocument()
+  })
+
+  it('una bozza vecchia senza `aLunedi` vale per la settimana dopo la partenza', () => {
+    const voci = copiaVoci(vociSettimana(sara(), lunedi))
+    salvaBozza(ATLETA, { daLunedi: '2026-11-23', voci, fatte: [], scartate: [], troncate: 0, avvisi: [] })
+    monta({ oggi: new Date(2026, 11, 1) })
+    expect(within(foglio()).getByRole('button', { name: 'Assegna settimana' })).toBeInTheDocument()
+  })
+
+  it('una bozza per una settimana scelta più avanti non è scaduta finché quella settimana non è passata', () => {
+    const voci = copiaVoci(vociSettimana(sara(), lunedi), 3)
+    salvaBozza(ATLETA, { daLunedi: '2026-11-23', aLunedi: '2026-12-14', voci, fatte: [], scartate: [], troncate: 0, avvisi: [] })
+    // Il 10/12 la settimana dopo la partenza (30/11–6/12) è passata, ma quella scelta (14–20/12) no.
+    monta({ oggi: new Date(2026, 11, 10) })
+    expect(within(foglio()).queryByText(/già passata/)).not.toBeInTheDocument()
   })
 })

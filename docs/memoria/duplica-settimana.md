@@ -44,7 +44,14 @@ delle 20 richieste Gemini del giorno.
      voce ha «Ritocca» e «Togli» (la leva dalla bozza, salvata; tolte tutte, «Assegna
      settimana» è spento); in fondo «Assegna settimana» e «Annulla».
    - **bozza di un'altra settimana**: vedi il punto 6.
-3. **La copia** (`copiaVoci` di `src/lib/duplicaSettimana.js`): stesse sedute +7 giorni, id
+2-bis. **La settimana d'arrivo la sceglie il coach** (07/12/2026, richiesta del committente:
+   «non mi fa scegliere in che settimana voglio che sia duplicato»). In partenza, sopra
+   «Cosa cambiare», il gruppo «Dove la copio» con ‹ › e la settimana («7 – 13 dic», e sotto
+   «questa settimana», «la settimana prossima», «fra 3 settimane», contato da **oggi**).
+   Si parte dalla settimana dopo quella copiata; non si va mai **prima della settimana in
+   corso** (copiare nel passato non serve: una settimana vecchia parte dalla settimana in
+   corso) né sulla settimana di partenza, e al massimo `SETTIMANE_MASSIME` (12) dopo.
+3. **La copia** (`copiaVoci(voci, settimane)` di `src/lib/duplicaSettimana.js`): stesse sedute + 7 × `settimane` giorni, id
    nuovi a ogni livello, titolo senza codice (lo rigenera l'assegnazione), `coach_notes` solo
    per i Custom. Gli eventi (gare) e il segnaposto del Centro non si copiano, e nemmeno gli
    **allenamenti liberi dell'atleta** (`siCopia`: `isAutonomous` senza `coach_notes`, vedi
@@ -57,10 +64,12 @@ delle 20 richieste Gemini del giorno.
    motivo quelle impossibili. `descriviMossa` le scrive in italiano per l'anteprima, sulla
    copia **prima** delle mosse (gli indici parlano di quella).
 6. **La bozza** (`src/lib/bozzaSettimana.js`) sta sul dispositivo, chiave
-   `pushfit_bozza_settimana_<athleteId>`: `{ daLunedi, voci, fatte, scartate, troncate, avvisi }`.
+   `pushfit_bozza_settimana_<athleteId>`: `{ daLunedi, aLunedi, voci, fatte, scartate, troncate, avvisi }`.
+   `aLunedi` (dal 07/12/2026) è il lunedì d'arrivo scelto; una bozza salvata prima, senza,
+   vale per la settimana dopo `daLunedi` (`arrivoDi` nel foglio).
    Riaprendo il foglio si riparte da lì, e comanda la sua settimana, non quella del calendario.
    Ma se è di **un'altra settimana** (`daLunedi` diverso da quello toccato) o è **scaduta** (la
-   domenica della settimana d'arrivo è prima di oggi) non si mostra in silenzio: un avviso
+   domenica della settimana d'arrivo, quella di `aLunedi`, è prima di oggi) non si mostra in silenzio: un avviso
    con «Continua la bozza» e «Ricomincia» (cancella la bozza e riparte dalla settimana
    toccata). Scaduta, solo «Ricomincia»: assegnarla scriverebbe workout nel passato
    (`bozzaDaDire` nel foglio; prop `oggi` facoltativa, per i test). Tornando da «Ritocca» la

@@ -51,6 +51,11 @@ describe('copiaVoci', () => {
     expect(b.map(x => x.data)).toEqual(['2026-11-30', '2026-12-02', '2026-12-06'])
     expect(b.map(x => x.giorno)).toEqual([0, 2, 6])
   })
+  it('sposta di più settimane quando il coach ne sceglie una più avanti', () => {
+    const b = copiaVoci(voci(), 3)
+    expect(b.map(x => x.data)).toEqual(['2026-12-14', '2026-12-16', '2026-12-20'])
+    expect(b.map(x => x.giorno)).toEqual([0, 2, 6])
+  })
   it('toglie il codice dal titolo', () => {
     expect(copiaVoci(voci()).map(x => x.nome)).toEqual(['Lungo', 'Ripetute', 'Fartlek'])
   })

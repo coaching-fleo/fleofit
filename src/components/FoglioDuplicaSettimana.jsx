@@ -24,9 +24,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { addDays, format, parseISO, startOfDay } from 'date-fns'
+import { addDays, format, isSameMonth, parseISO, startOfDay, startOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { Mic, Sparkles, Square, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Mic, Sparkles, Square, TriangleAlert } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import CorniceFoglio from './CorniceFoglio'
 import { CustomAlert } from './CustomModals'
@@ -51,6 +51,19 @@ const avvisoTroncate = (n) => `L'IA ha proposto troppe modifiche: ${n} non sono 
 const AVVISO_NIENTE = "L'IA non ha trovato niente da cambiare: copia identica"
 
 const breve = (d) => format(d, 'EEE d MMM', { locale: it })
+/** «30 nov – 6 dic», «7 – 13 dic»: la settimana che comincia a `lunedi`. */
+const intervallo = (lunedi) => {
+  const domenica = addDays(lunedi, 6)
+  return isSameMonth(lunedi, domenica)
+    ? `${format(lunedi, 'd')} – ${format(domenica, 'd MMM', { locale: it })}`
+    : `${format(lunedi, 'd MMM', { locale: it })} – ${format(domenica, 'd MMM', { locale: it })}`
+}
+// Quanto avanti si può copiare una settimana (07/12/2026, richiesta del committente:
+// «non mi fa scegliere in che settimana»). Tre mesi bastano a una programmazione.
+const SETTIMANE_MASSIME = 12
+const SETTIMANA_MS = 7 * 24 * 60 * 60 * 1000
+/** Il lunedì d'arrivo di una bozza: `aLunedi`, o la settimana dopo per le bozze di prima della scelta. */
+const arrivoDi = (bozza) => bozza.aLunedi ? parseISO(bozza.aLunedi) : addDays(parseISO(bozza.daLunedi), 7)
 
 /**
  * La bozza salvata va detta prima di mostrarla? Sì se è di un'altra settimana
@@ -60,7 +73,7 @@ const breve = (d) => format(d, 'EEE d MMM', { locale: it })
  */
 function bozzaDaDire(bozza, lunedi, oggi) {
   if (!bozza?.daLunedi) return null
-  const domenicaArrivo = addDays(parseISO(bozza.daLunedi), 13)
+  const domenicaArrivo = addDays(arrivoDi(bozza), 6)
   const scaduta = startOfDay(domenicaArrivo) < startOfDay(oggi)
   if (!scaduta && bozza.daLunedi === format(lunedi, FORMATO)) return null
   return { bozza, scaduta }
@@ -150,7 +163,20 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
     () => (assegnazioni || []).filter(r => !r?.workouts?.sections?.segnapostoCentro),
     [assegnazioni])
   const voci = useMemo(() => vociSettimana(righe, inizio), [righe, inizio])
-  const occupati = useMemo(() => giaOccupati(righe, addDays(inizio, 7)), [righe, inizio])
+
+  // La settimana d'arrivo la sceglie il coach: si parte dalla settimana dopo,
+  // mai prima della settimana in corso (copiare nel passato non serve) né sulla
+  // settimana di partenza. `scelta` = settimane dopo la partenza.
+  const [oggiFisso] = useState(() => oggi || new Date())
+  const minimo = Math.max(1, Math.round((startOfWeek(oggiFisso, { weekStartsOn: 1 }) - startOfDay(inizio)) / SETTIMANA_MS))
+  const [scelta, setScelta] = useState(null)
+  const settimane = Math.min(Math.max(scelta ?? minimo, minimo), Math.max(minimo, SETTIMANE_MASSIME))
+  const chiaveArrivo = format(bozza ? arrivoDi(bozza) : addDays(inizio, 7 * settimane), FORMATO)
+  const arrivo = useMemo(() => parseISO(chiaveArrivo), [chiaveArrivo])
+  const occupati = useMemo(() => giaOccupati(righe, arrivo), [righe, arrivo])
+  // «questa settimana», «la settimana prossima», «fra 3 settimane»: contato da oggi, non dalla partenza.
+  const daOggi = Math.round((arrivo - startOfWeek(oggiFisso, { weekStartsOn: 1 })) / SETTIMANA_MS)
+  const quando = daOggi <= 0 ? 'questa settimana' : daOggi === 1 ? 'la settimana prossima' : `fra ${daOggi} settimane`
 
   const dettatura = useDettatura({
     trascrivi,
@@ -165,8 +191,8 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
   }
 
   const prepara = async () => {
-    const copia = copiaVoci(voci)
-    const base = { daLunedi: format(inizio, FORMATO), fatte: [], scartate: [], troncate: 0, avvisi: [] }
+    const copia = copiaVoci(voci, settimane)
+    const base = { daLunedi: format(inizio, FORMATO), aLunedi: format(addDays(inizio, 7 * settimane), FORMATO), fatte: [], scartate: [], troncate: 0, avvisi: [] }
     const testo = frase.trim()
     if (!testo) return mostra({ ...base, voci: copia })
     const settimana = settimanaPerIA(copia)
@@ -220,6 +246,7 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
     cancellaBozza(athleteId)
     setAvvisoBozza(null)
     setBozza(null)
+    setScelta(null)
     setStato('partenza')
   }
 
@@ -271,7 +298,7 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
     })
   }
 
-  const sottotitolo = `dal ${breve(inizio)} al ${breve(addDays(inizio, 6))} → settimana dopo`
+  const sottotitolo = `dal ${breve(inizio)} al ${breve(addDays(inizio, 6))} → ${intervallo(arrivo)}`
   const microfonoMuto = dettatura.inAscolto && !dettatura.haSentito && dettatura.secondi >= 4
 
   return (<>
@@ -313,6 +340,26 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
                 })}
               </ul>
             </section>
+
+            <div role="group" aria-label="Settimana di arrivo" className="flex flex-col gap-2">
+              <p className={LABEL}>Dove la copio</p>
+              <div className={`${RIGA} flex items-center gap-2 px-2 py-2`}>
+                <button type="button" aria-label="Settimana precedente" disabled={settimane <= minimo}
+                  onClick={() => setScelta(settimane - 1)}
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/[.06] disabled:opacity-30 disabled:hover:bg-transparent transition">
+                  <ChevronLeft size={20} aria-hidden="true" />
+                </button>
+                <div className="flex-1 min-w-0 text-center">
+                  <p className="text-[15px] font-extrabold text-white">{intervallo(arrivo)}</p>
+                  <p className="text-[12px] font-semibold text-muted">{quando}</p>
+                </div>
+                <button type="button" aria-label="Settimana successiva" disabled={settimane >= Math.max(minimo, SETTIMANE_MASSIME)}
+                  onClick={() => setScelta(settimane + 1)}
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-white hover:bg-white/[.06] disabled:opacity-30 disabled:hover:bg-transparent transition">
+                  <ChevronRight size={20} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
 
             <div className="flex flex-col gap-2">
               <label htmlFor="duplica-frase" className={LABEL}>Cosa cambiare</label>
@@ -387,7 +434,7 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
 
 /** La bozza salvata è di un'altra settimana, o scaduta: si sceglie prima di vederla. */
 function AvvisoBozza({ bozza, scaduta, onContinua, onRicomincia }) {
-  const arrivo = addDays(parseISO(bozza.daLunedi), 7)
+  const arrivo = arrivoDi(bozza)
   const settimana = `dal ${breve(arrivo)} al ${breve(addDays(arrivo, 6))}`
   return (
     <div className="flex flex-col gap-4">
