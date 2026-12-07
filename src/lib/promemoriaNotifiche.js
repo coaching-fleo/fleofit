@@ -87,5 +87,11 @@ let orologioInApertura = false
 export const segnaOrologioMostrato = () => { orologioInApertura = true }
 export const orologioMostrato = () => orologioInApertura
 
+// «Nuova medaglia» (src/components/medaglie/FoglioNuovaMedaglia.jsx) è salita?
+// L'orologio allora aspetta la prossima apertura, come con l'invito.
+let medagliaInApertura = false
+export const segnaMedagliaMostrata = () => { medagliaInApertura = true }
+export const medagliaMostrata = () => medagliaInApertura
+
 /** Solo per i test. */
-export const _azzeraApertura = () => { aperturaUsata = false; invitoInApertura = false; orologioInApertura = false }
+export const _azzeraApertura = () => { aperturaUsata = false; invitoInApertura = false; orologioInApertura = false; medagliaInApertura = false }

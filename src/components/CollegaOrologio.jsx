@@ -24,7 +24,7 @@ import { useLocation } from 'react-router-dom'
 import { ChevronRight, X } from 'lucide-react'
 import { useDispositivi } from '../useDispositivi'
 import { decidi, segnaVista } from '../lib/collegaOrologio'
-import { invitoMostrato, orologioMostrato, segnaOrologioMostrato, usaApertura } from '../lib/promemoriaNotifiche'
+import { invitoMostrato, medagliaMostrata, orologioMostrato, segnaOrologioMostrato, usaApertura } from '../lib/promemoriaNotifiche'
 import { CustomConfirm } from './CustomModals'
 import { mostraAlert } from '../lib/alert'
 import { battito } from '../lib/aptica'
@@ -57,7 +57,7 @@ export default function CollegaOrologio({ user, role }) {
   const { pronto, garmin, apple } = dispositivi
   const esito = chiusa || !pronto || pathname !== '/' ? null : decidi({ garmin, apple })
   // Una volta salita non la nasconde più un invito arrivato dopo (orologioMostrato).
-  const decisione = esito === 'mostra' && invitoMostrato() && !orologioMostrato() ? 'aspetta' : esito
+  const decisione = esito === 'mostra' && (invitoMostrato() || medagliaMostrata()) && !orologioMostrato() ? 'aspetta' : esito
 
   useEffect(() => {
     if (decisione === 'collegato') segnaVista(user?.id)

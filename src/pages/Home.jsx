@@ -48,6 +48,8 @@ import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
 import { leggiComeStaiFra } from '../lib/comeStai'
+import { useMedaglie } from '../useMedaglie'
+import { invitoMostrato, orologioMostrato, segnaMedagliaMostrata, usaApertura } from '../lib/promemoriaNotifiche'
 import { leggiGiornateFra, segnaliTeam, oggiItalia } from '../lib/recuperoGarmin'
 import { leggiEstrattiDal } from '../lib/noteEstratte'
 import { escludiDallaRubrica } from '../lib/constants'
@@ -57,6 +59,9 @@ import { daRiaprire } from '../lib/ricercaSospesa'
 // Pigro: la ricerca è solo del coach, e il chunk d'ingresso non deve portarsela
 // dietro per ogni atleta che apre l'app (CLAUDE.md §2, peso di `index`).
 const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
+// Le medaglie (07/12/2026, docs/memoria/medaglie.md): pigre, il chunk d'ingresso non cresce.
+const MedaglieHome = lazy(() => import('../components/medaglie/MedaglieHome'))
+const FoglioNuovaMedaglia = lazy(() => import('../components/medaglie/FoglioNuovaMedaglia'))
 const DagliExtra = lazy(() => import('../components/DagliExtra'))
 const DatiAtleta = lazy(() => import('../components/DatiAtleta')) // Garmin o settimana, 02/12/2026
 import { useSchermoLargo, eDesktop } from '../useDesktop'
@@ -111,6 +116,37 @@ export default function Home() {
   const { role, user, nome } = useAuth()
   const desktop = eDesktop(useSchermoLargo(), role)
   const tipoCentro = useCentroAtleta()?.tipo
+  // Le medaglie dell'atleta: la fila in Home e «Nuova medaglia» una volta.
+  const medaglie = useMedaglie(role === 'athlete' ? user?.id : null)
+  const [medaglieNuove, setMedaglieNuove] = useState(null)
+  useEffect(() => {
+    if (!medaglie || !user?.id) return undefined
+    let t, vivo = true
+    import('../lib/medaglie').then(({ chiaveViste, fotografia, nuoveMedaglie }) => {
+      if (!vivo) return
+      const viste = leggiJson(chiaveViste(user.id), null)
+      // Prima volta su questo dispositivo: si ricorda lo stato, senza festeggiare.
+      if (viste === null) { scriviJson(chiaveViste(user.id), fotografia(medaglie)); return }
+      const nuove = nuoveMedaglie(medaglie, viste)
+      if (!nuove.length) return
+      // Un attimo di attesa: invito alle notifiche e «Collega il tuo orologio»
+      // decidono all'avvio. Se uno dei due è salito, la medaglia aspetta la
+      // prossima apertura (la fotografia NON si scrive).
+      t = setTimeout(() => {
+        if (invitoMostrato() || orologioMostrato()) return
+        usaApertura()
+        segnaMedagliaMostrata()
+        setMedaglieNuove(nuove)
+      }, 1500)
+    }).catch(() => {})
+    return () => { vivo = false; clearTimeout(t) }
+  }, [medaglie, user?.id])
+  const chiudiMedaglieNuove = () => {
+    setMedaglieNuove(null)
+    if (medaglie && user?.id) {
+      import('../lib/medaglie').then(({ chiaveViste, fotografia }) => scriviJson(chiaveViste(user.id), fotografia(medaglie))).catch(() => {})
+    }
+  }
   const [loading, setLoading] = useState(true)
   const [loadingRecent, setLoadingRecent] = useState(true)
   
@@ -1604,6 +1640,9 @@ setNotifications(prev => {
           ) : primaSettimana ? (
             <BannerObiettivoVuoto onFissa={() => setEventoModalOpen(true)} />
           ) : null}
+
+          {medaglie && <Suspense fallback={null}><MedaglieHome medaglie={medaglie} /></Suspense>}
+          {medaglieNuove && <Suspense fallback={null}><FoglioNuovaMedaglia nuove={medaglieNuove} onChiudi={chiudiMedaglieNuove} /></Suspense>}
 
           {loading ? (
             <div className="flex flex-col gap-2.5">
