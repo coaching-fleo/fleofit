@@ -2471,6 +2471,13 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
       const prima = parti[0]
       setDuration(prima.duration); setPace(prima.paceMin); setPaceMax(prima.paceMax); setIntensity(prima.intensity)
     }
+    // Tornando a un riscaldamento in bici o pre-run, i numeri messi nel
+    // frattempo passano da `conModo`: quello che si vede è quello che si salva.
+    if (nuovo === 'warmup' && modo !== 'corsa') {
+      const da = type === 'repeat' ? parti[0] : { duration, paceMin: pace, paceMax }
+      const adattato = conModo({ type: 'warmup', duration: da.duration, pace: da.paceMin, paceMin: da.paceMin, paceMax: da.paceMax }, modo)
+      setDuration(adattato.duration); setPace(adattato.paceMin || 'Libero'); setPaceMax(adattato.paceMax)
+    }
     setType(nuovo)
   }
   const tipoDiPrima = initialStep && initialStep.type !== type ? TIPI_FASE.find(t => t.id === initialStep.type)?.nome : null

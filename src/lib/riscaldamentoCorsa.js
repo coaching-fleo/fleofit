@@ -40,7 +40,8 @@ export const contaKm = (step) => modoRiscaldamento(step) === 'corsa'
 export const ZONE_BIKE = ['Libero', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5']
 
 const DURATA_PREDEFINITA = '10 min'
-const aTempo = (v) => /\b(min|sec)$/.test(String(v ?? ''))
+// «10 min», «30 sec», e «7:30» (quello che scrive `leggiWorkout` per i minuti non tondi).
+const aTempo = (v) => /\b(min|sec)$|^\d+:\d{2}$/.test(String(v ?? '').trim())
 
 /**
  * La fase con i campi adatti al modo scelto. Bike e pre-run vanno solo a

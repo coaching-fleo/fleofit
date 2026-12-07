@@ -594,11 +594,12 @@ export function leggiCorsa(testo) {
       }
 
       // Il riscaldamento in bici o pre-run (07/12/2026, src/lib/riscaldamentoCorsa.js).
+      // Prima il defaticamento e il recupero: «defaticamento 10' bici» resta un defaticamento.
       const modo = /\b(?:bike|cyclette|spinning|bici)\b/.test(t) ? 'bike'
         : /\b(?:pre\s*-?\s*run|andature|drills?|mobilit)/.test(t) ? 'prerun' : null
-      const tipo = modo || /\b(?:riscald|warm\s*-?\s*up|wu\b|attivazione)/.test(t) ? 'warmup'
-        : /\b(?:defat|cool\s*-?\s*down|cd\b|scarico)/.test(t) ? 'cooldown'
-          : /^\s*(?:rec|recupero|riposo|pausa|cammin|walk)/.test(t) ? 'recover'
+      const tipo = /\b(?:defat|cool\s*-?\s*down|cd\b|scarico)/.test(t) ? 'cooldown'
+        : /^\s*(?:rec|recupero|riposo|pausa|cammin|walk)/.test(t) ? 'recover'
+          : modo || /\b(?:riscald|warm\s*-?\s*up|wu\b|attivazione)/.test(t) ? 'warmup'
             : 'run'
       const quanto = quantoCorsa(t)
       if (!quanto) {
@@ -610,9 +611,11 @@ export function leggiCorsa(testo) {
         continue
       }
       const p = passoCorsa(t)
-      const fase = { type: tipo, duration: quanto, ...p, intensity: intensita ?? '5', notes: '' }
-      fasi.push(modo ? conModo(fase, modo) : fase)
-      righe.push({ testo: pezzo, esito: 'esercizio', nome: quanto })
+      const libera = { type: tipo, duration: quanto, ...p, intensity: intensita ?? '5', notes: '' }
+      const fase = modo && tipo === 'warmup' ? conModo(libera, modo) : libera
+      fasi.push(fase)
+      // La riga dice la durata salvata: in bici «5 km» diventa un tempo.
+      righe.push({ testo: pezzo, esito: 'esercizio', nome: fase.duration })
     }
   }
 

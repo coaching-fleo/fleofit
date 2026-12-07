@@ -1012,6 +1012,23 @@ describe('le fasi di corsa', () => {
     expect(screen.getByText('@Z2')).toBeInTheDocument()
   })
 
+  it('tornando al riscaldamento in bici, una distanza messa nel frattempo torna a tempo', async () => {
+    await apriFase()
+    await userEvent.click(screen.getByRole('button', { name: 'Riscaldamento' }))
+    await userEvent.click(within(modo()).getByRole('button', { name: /Bike/ }))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Tipo di fase' })).getByRole('button', { name: 'Corsa' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Distanza' }))
+    await userEvent.click(screen.getByRole('button', { name: '400 m' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Riscaldamento' }))
+
+    // Quello che si vede è quello che si salva.
+    expect(screen.queryByRole('button', { name: /^Distanza:/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Durata:/ })).toHaveAccessibleName('Durata: 10′')
+    await aggiungiFase()
+    expect(screen.getByText('Riscaldamento · Bike')).toBeInTheDocument()
+    expect(screen.queryByText('400m')).not.toBeInTheDocument()
+  })
+
   it('il pre-run non ha passo, e riaprendolo il modo resta', async () => {
     await apriFase()
     await userEvent.click(screen.getByRole('button', { name: 'Riscaldamento' }))

@@ -262,6 +262,20 @@ riscaldamento 2 km 5:30`)
     expect(fasi[4]).toMatchObject({ duration: '2 km', pace: '5:30 /km' })
   })
 
+  it('un defaticamento in bici o con la mobilità resta un defaticamento', () => {
+    const { fasi } = leggiCorsa(`defaticamento 10' bici
+cool down 10 min mobilità`)
+    expect(fasi.map(f => [f.type, f.modo])).toEqual([['cooldown', undefined], ['cooldown', undefined]])
+  })
+
+  it('in bici una durata con i secondi resta, e la riga dice quello che si salva', () => {
+    const { fasi, righe } = leggiCorsa(`riscaldamento 7'30'' bike
+bike 5 km`)
+    expect(fasi[0]).toMatchObject({ modo: 'bike', duration: '7:30' })
+    expect(fasi[1]).toMatchObject({ modo: 'bike', duration: '10 min' })
+    expect(righe.map(r => r.nome)).toEqual(['7:30', '10 min'])
+  })
+
   it('🔴 delle ripetute senza recupero scritto non se lo inventano', () => {
     expect(leggiCorsa('8x200m all out').fasi[0]).toMatchObject({ rounds: '8', runDuration: '200m', runPace: 'All out', recDuration: '' })
   })

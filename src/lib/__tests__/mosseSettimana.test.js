@@ -503,3 +503,27 @@ describe('«tipo» prima di «valore» ed «esercizio»: il valore si controlla 
     expect(g[0].esercizi[0].kg).toBe('90 kg')
   })
 })
+
+describe('applicaMosse: il riscaldamento in bici o pre-run (07/12/2026)', () => {
+  const conBici = () => {
+    const w = settimana()
+    w[0].sections.steps[0] = { id: 1, type: 'warmup', modo: 'bike', duration: '10 min', pace: 'Z2', paceMin: 'Z2', paceMax: '-', intensity: '3', notes: '' }
+    return w
+  }
+  it('una distanza su un riscaldamento in bici è scartata, non salvata di nascosto', () => {
+    const { bozza, scartate } = applicaMosse(conBici(), [{ tipo: 'valore', giorno: 0, blocco: 0, campo: 'duration', valore: '3 km' }])
+    expect(scartate).toHaveLength(1)
+    expect(bozza[0].sections.steps[0].duration).toBe('10 min')
+  })
+  it('un ritmo al km sulla bici è scartato, una zona passa', () => {
+    expect(applicaMosse(conBici(), [{ tipo: 'valore', giorno: 0, blocco: 0, campo: 'pace', valore: '5:00' }]).scartate).toHaveLength(1)
+    const { bozza, scartate } = applicaMosse(conBici(), [{ tipo: 'valore', giorno: 0, blocco: 0, campo: 'pace', valore: 'Z1' }])
+    expect(scartate).toEqual([])
+    expect(bozza[0].sections.steps[0]).toMatchObject({ modo: 'bike', pace: 'Z1' })
+  })
+  it('cambiando tipo il modo sparisce', () => {
+    const { bozza } = applicaMosse(conBici(), [{ tipo: 'tipo', giorno: 0, blocco: 0, nuovo: 'run' }])
+    expect(bozza[0].sections.steps[0].type).toBe('run')
+    expect('modo' in bozza[0].sections.steps[0]).toBe(false)
+  })
+})

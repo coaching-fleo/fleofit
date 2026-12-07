@@ -64,6 +64,9 @@ describe('conModo', () => {
     expect(conModo({ ...corsa, duration: '15 min', pace: 'Z2', paceMin: 'Z2' }, 'bike'))
       .toMatchObject({ duration: '15 min', pace: 'Z2', paceMin: 'Z2' })
   })
+  it('bike: una durata «7:30» è un tempo e resta', () => {
+    expect(conModo({ ...corsa, duration: '7:30' }, 'bike').duration).toBe('7:30')
+  })
   it('pre-run: niente passo', () => {
     expect(conModo(corsa, 'prerun')).toMatchObject({
       modo: 'prerun', duration: '10 min', pace: '', paceMin: '', paceMax: '-',

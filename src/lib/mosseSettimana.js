@@ -49,6 +49,7 @@ import { TIPI_CON_POI, poiDi } from './tempoCheResta'
 import { aumentoDi, campoIncremento, haIncremento } from './incremento'
 import { getNormalizedBlocks } from './timerSequence'
 import { categoriaDi } from './categorie'
+import { conModo, modoRiscaldamento } from './riscaldamentoCorsa'
 
 const GIORNI = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom']
 const TIPI_MOSSA = ['valore', 'esercizio', 'tipo', 'aggiungi', 'togli']
@@ -279,8 +280,24 @@ const conPassoComposto = (t, composto) => {
 
 const CAMPI_TRATTO = ['duration', 'pace', 'paceMin', 'paceMax', 'intensity']
 
-/** Un campo di un tratto (fase singola o parte di una ripetuta) cambiato. */
+/**
+ * Un riscaldamento in bici o pre-run accetta solo i valori del suo modo
+ * (src/lib/riscaldamentoCorsa.js): una mossa che li cambierebbe si scarta,
+ * invece di essere riscritta di nascosto da `conModo`.
+ */
 const cambiaTratto = (t, campo, mossa) => {
+  const r = cambiaTrattoLibero(t, campo, mossa)
+  const modo = modoRiscaldamento(t)
+  if (!r.tratto || modo === 'corsa') return r
+  const adattato = conModo(r.tratto, modo)
+  if (adattato.duration !== r.tratto.duration || (adattato.paceMin || '') !== (r.tratto.paceMin || '')) {
+    return { motivo: modo === 'bike' ? 'il riscaldamento in bici va solo a tempo e a zone' : 'il pre-run va solo a tempo, senza passo' }
+  }
+  return r
+}
+
+/** Un campo di un tratto (fase singola o parte di una ripetuta) cambiato. */
+const cambiaTrattoLibero = (t, campo, mossa) => {
   if (campo === 'pace') {
     const r = cambiaNumero(passoTratto(t).pace, 'pace', mossa)
     return r.ok ? { tratto: conPassoComposto(t, r.valore) } : { motivo: r.motivo }
@@ -342,7 +359,10 @@ const cambiaTipoFase = (step, nuovo) => {
       intensity: prima.intensity, notes: step.notes || '',
     }
   }
-  return { ...step, type: nuovo }
+  const cambiato = { ...step, type: nuovo }
+  // Il modo vale solo sul riscaldamento (src/lib/riscaldamentoCorsa.js).
+  if (nuovo !== 'warmup') delete cambiato.modo
+  return cambiato
 }
 
 // ─── HYROX ─────────────────────────────────────────────────────────────────
