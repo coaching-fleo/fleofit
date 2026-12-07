@@ -2,7 +2,7 @@
 
 > Dal 07/12/2026. Spec `docs/superpowers/specs/2026-12-07-medaglie-design.md`, piano
 > `docs/superpowers/plans/2026-12-07-medaglie.md`. Interruttore `medaglie` di `funzioni_app`
-> (`supabase/schema/funzione_medaglie_2026-12-07.sql`, da eseguire a mano: parte `admin`).
+> (`supabase/schema/funzione_medaglie_2026-12-07.sql`, da eseguire a mano: parte `tutti`, deciso il 07/12/2026).
 
 ## Cos'è
 Quindici medaglie di progresso dell'atleta. Le **conquistate** stanno in Home (fila da scorrere,
@@ -57,7 +57,7 @@ l'import diretto `index` cresceva di ~10 KB. Ora +2,4 KB (648,0 → 650,4 KB il 
 ## Interruttore: attenzione a `admin`
 Con `stato = 'admin'` il lato **atleta** non lo vede nessuno: `funzioneVisibile` guarda il ruolo
 dell'interfaccia, e un admin in «Simula atleta» ha `role === 'athlete'`. Si vede solo la riga del coach.
-Il lato atleta si prova con `npm run demo:atleta` (lì è acceso), poi si passa a `tutti`.
+Il lato atleta si prova con `npm run demo:atleta` (lì è acceso). Per questo il committente ha scelto di partire subito da `tutti`.
 
 ## Da fare, non ora
 - Push «Nuova medaglia» dal server: servirebbe ricordare sul server cosa è già stato festeggiato,
