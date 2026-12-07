@@ -1931,7 +1931,9 @@ la regola in `ai-workout/regole.ts` (paragrafo ON/OFF) e il ripiego
 exTime, mette `reps: "Max"` (o `meters: "Max"` su distanze, ergometri, Run).
 Tempo e Rest non si toccano. ⚠️ Se l'IA inventa un numero non detto, il
 ripiego non lo vede: lo impedisce solo la regola. ✅ `ai-workout`
-**pubblicata il 04/12/2026** (versione 47).
+**pubblicata il 04/12/2026** (versione 47). Poi **versione 48 il 07/12/2026**:
+aggiunge il modo «mosse» di «Duplica settimana con IA» (`duplica-settimana.md`),
+senza cambiare le richieste di sempre.
 Test: «ON/OFF: senza un numero si lavora a Max» in `blocchiIA.test.js`
 (mutazione presa: ripiego tolto, 2 rossi).
 

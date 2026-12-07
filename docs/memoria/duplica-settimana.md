@@ -19,12 +19,15 @@ sparisce senza dirlo.
 ## Stato
 
 ✅ Codice su `app` (commit da `6485230` a «Duplica settimana: correzioni della revisione finale»).
-⏳ **`ai-workout` NON è ancora pubblicata con il modo «mosse»** al 06/12/2026: il deploy
-colpisce web e app, e va fatto solo col sì del committente. Finché manca, la funzione vecchia
-risponde senza `modo: 'mosse'`, e il foglio fa la **copia identica** con l'avviso «L'IA non ha
-risposto: copia senza modifiche». ⚠️ La funzione vecchia ignora `modo` e prende la frase come un
-prompt normale: genera un workout Hyrox che il foglio butta via, e ogni tentativo costa una
-delle 20 richieste Gemini del giorno.
+✅ **`ai-workout` pubblicata col modo «mosse» il 07/12/2026: versione 48** (sì del committente,
+«Sì, pubblica»). Il deploy è additivo: senza `modo` la funzione risponde come la 47 (unica riga
+tolta in `index.ts`: un import). Le app già sugli Store e il sito di oggi non mandano mai
+`modo: 'mosse'`, quindi per loro non cambia niente. Il foglio arriva al coach solo con il sito
+(`app:main`) o con un'app nuova sugli Store.
+⚠️ Una versione dell'app che ha il foglio ma parla con una funzione **vecchia** (prima della 48)
+riceverebbe un workout Hyrox al posto delle mosse: il foglio lo butta, fa la copia identica con
+l'avviso «L'IA non ha risposto», e consuma una delle 20 richieste Gemini del giorno. Non deve più
+succedere, ma va ricordato se mai si torna indietro di versione.
 
 ## Come funziona
 
