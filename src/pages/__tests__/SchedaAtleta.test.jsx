@@ -23,12 +23,13 @@ import { CARTA_MODALE } from '../../lib/stiliCard'
 //  · i comandi del menu, che devono restare FUORI dalla pagina finché non lo
 //    si apre, altrimenti il menu non ha tolto niente.
 
-const dati = await vi.hoisted(async () => ({ atleta: null, assegnazioni: [], pr: [], garmin: [] }))
+const dati = await vi.hoisted(async () => ({ atleta: null, assegnazioni: [], pr: [], garmin: [], libreria: [] }))
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
   return fintoSupabase(() => ({
     athletes: [dati.atleta],
     athlete_workouts: dati.assegnazioni,
+    workouts: dati.libreria,
     personal_records: dati.pr,
     'rpc:stato_garmin': dati.garmin,
   }))
@@ -74,6 +75,7 @@ beforeEach(() => {
   dati.atleta = { ...ATLETA }
   dati.pr = []
   dati.garmin = []
+  dati.libreria = []
   dati.assegnazioni = [
     riga(giorno(-2), 'completed', { rpe: 8 }),
     riga(giorno(-4), 'pending'),                       // saltato: pesa sull'aderenza
@@ -223,6 +225,20 @@ describe('La barra fissa', () => {
     expect(screen.getByPlaceholderText('Cerca workout...')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Crea nuovo workout/ }))
     expect(await screen.findByText('builder /create?athlete_id=a1')).toBeInTheDocument()
+  })
+
+  it('l anteprima chiama le fasi col loro nome, anche il riscaldamento in bici (07/12/2026)', async () => {
+    dati.libreria = [{ id: 'lib1', title: 'Lento con bici', date: giorno(1), created_at: giorno(0), sections: {
+      category: 'Running', steps: [
+        { type: 'warmup', modo: 'bike', duration: '10 min', pace: 'Z2' },
+        { type: 'run', duration: '5 km', pace: 'Z2' }] } }]
+    comeCoach()
+    await attendi()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna$/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Anteprima del workout' }))
+    const scheda = screen.getByText('Riscaldamento · Bike').closest('.flex-col') || document.body
+    expect(within(scheda).getByText('Corsa')).toBeInTheDocument()
+    expect(screen.queryByText('warmup')).not.toBeInTheDocument()
   })
 
   it('non esiste sul proprio profilo', async () => {

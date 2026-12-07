@@ -21,6 +21,7 @@ import { categoriaDi, corsia } from './categorie'
 import { riepilogoGym } from './gym'
 import { partiRipetuta } from './ripetute'
 import { poiDi } from './tempoCheResta'
+import { nomeFase } from './riscaldamentoCorsa'
 
 /** L'ordine in cui le corsie compaiono nei filtri. Hyrox prima: è la specialità. */
 export const ORDINE_CORSIE = ['Hyrox', 'Running', 'Gym', 'Custom', 'Event']
@@ -186,7 +187,8 @@ export const testoCercabile = (workout) => {
     for (const esercizio of gruppo?.esercizi || []) parti.push(esercizio?.name, esercizio?.notes)
   }
   for (const step of sezioni.steps || []) {
-    parti.push(step?.type, step?.notes, step?.pace)
+    // «Riscaldamento · Bike»: si trova cercando «bike», «pre-run» o «riscaldamento».
+    parti.push(step?.type, nomeFase(step), step?.notes, step?.pace)
     if (step?.type === 'repeat') for (const p of partiRipetuta(step)) parti.push(p.pace)
   }
 

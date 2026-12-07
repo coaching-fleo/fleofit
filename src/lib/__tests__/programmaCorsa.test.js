@@ -5,6 +5,17 @@ import { programmaDaGarmin, programmaPerGiri } from '../../../supabase/functions
 // Il programma che l'orologio eseguirà, un passo per ogni giro: le ripetute espanse.
 
 describe('programmaDaGarmin', () => {
+  it('il riscaldamento in bici o pre-run porta il modo, e «Bike» non è la parola del passo (07/12/2026)', () => {
+    const w = corsaVersoGarmin({ title: 'x', sections: { category: 'Running', steps: [
+      { type: 'warmup', modo: 'bike', duration: '10 min', paceMin: 'Libero' },
+      { type: 'warmup', modo: 'prerun', duration: '8 min', paceMin: '', notes: 'andature' },
+      { type: 'run', duration: '5 min', paceMin: 'Camminata' } ] } })
+    const [bici, prerun, corsa] = programmaDaGarmin(w)
+    expect(bici).toMatchObject({ tipo: 'riscaldamento', modo: 'bike', obiettivo: 'libero', etichetta: 'Libero' })
+    expect(prerun).toMatchObject({ tipo: 'riscaldamento', modo: 'prerun' })
+    expect('modo' in corsa).toBe(false)
+    expect(corsa.etichetta).toBe('Camminata')
+  })
   it('warmup + 3×(400 m + 1′ rec) + cooldown → 8 passi', () => {
     const w = corsaVersoGarmin({ title: 'x', sections: { category: 'Running', steps: [
       { type: 'warmup', duration: '10 min', paceMin: 'Z2' },

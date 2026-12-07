@@ -262,6 +262,11 @@ riscaldamento 2 km 5:30`)
     expect(fasi[4]).toMatchObject({ duration: '2 km', pace: '5:30 /km' })
   })
 
+  it('«bicicletta» è bici anche lei', () => {
+    const { fasi } = leggiCorsa(`riscaldamento 10' in bicicletta`)
+    expect(fasi[0]).toMatchObject({ type: 'warmup', modo: 'bike' })
+  })
+
   it('un defaticamento in bici o con la mobilità resta un defaticamento', () => {
     const { fasi } = leggiCorsa(`defaticamento 10' bici
 cool down 10 min mobilità`)

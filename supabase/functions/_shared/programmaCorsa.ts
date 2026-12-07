@@ -12,14 +12,22 @@ export type PassoProgramma = {
   zona?: number
   // Solo con obiettivo «libero»: la parola del coach («Camminata», «Da fermo»…).
   etichetta?: string
+  // Solo sul riscaldamento in bici o pre-run (07/12/2026, src/lib/riscaldamentoCorsa.js).
+  modo?: 'bike' | 'prerun'
 }
 
 // I ritmi senza numero che il builder ammette: all'orologio vanno come passo
 // senza obiettivo, e la parola resta solo in testa alla descrizione.
 const ETICHETTE = ['Libero', 'Camminata', 'Da fermo', 'All out', 'Gara']
 
-const etichettaDi = (descrizione?: string): string | undefined => {
-  const prima = (descrizione ?? '').split(' · ')[0].trim()
+// `corsaVersoGarmin` mette «Bike» o «Pre-run» in testa alla descrizione del riscaldamento.
+const MODI: Record<string, 'bike' | 'prerun'> = { bike: 'bike', 'pre-run': 'prerun' }
+const modoDi = (s: GarminWorkoutStep): 'bike' | 'prerun' | undefined =>
+  s.intensity === 'WARMUP' ? MODI[(s.description ?? '').split(' · ')[0].trim().toLowerCase()] : undefined
+
+const etichettaDi = (descrizione?: string, modo?: string): string | undefined => {
+  const pezzi = (descrizione ?? '').split(' · ')
+  const prima = (modo ? pezzi[1] ?? '' : pezzi[0]).trim()
   return ETICHETTE.find(e => e.toLowerCase() === prima.toLowerCase())
 }
 
@@ -33,6 +41,8 @@ const TIPO: Record<string, PassoProgramma['tipo']> = {
 
 const passoDa = (s: GarminWorkoutStep): PassoProgramma => {
   const p: PassoProgramma = { tipo: TIPO[s.intensity] ?? 'corsa', obiettivo: 'libero' }
+  const modo = modoDi(s)
+  if (modo) p.modo = modo
   if (s.targetType === 'PACE' && s.targetValueLow && s.targetValueHigh) {
     p.obiettivo = 'passo'
     p.lento_s = Math.round(1000 / s.targetValueLow)
@@ -41,7 +51,7 @@ const passoDa = (s: GarminWorkoutStep): PassoProgramma => {
     p.obiettivo = 'zona'
     p.zona = s.targetValue
   } else {
-    const etichetta = etichettaDi(s.description)
+    const etichetta = etichettaDi(s.description, modo)
     if (etichetta) p.etichetta = etichetta
   }
   return p

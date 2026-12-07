@@ -67,6 +67,7 @@ import RpeModal from '../components/RpeModal'
 import RecapAllenamento from '../components/RecapAllenamento'
 import VoiceRecorder from '../components/VoiceRecorder'
 import { partiRipetuta, etichettaParte } from '../lib/ripetute'
+import { nomeFase } from '../lib/riscaldamentoCorsa'
 import { giriForTime } from '../lib/incremento'
 import { testoBox } from '../lib/esercizi'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
@@ -2632,7 +2633,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
                   if (steps.length === 0) return <p className="text-muted text-sm">Nessun dettaglio disponibile.</p>;
                   return steps.map((step, i) => (
                     <div key={i} className="bg-[#2a2a2a] p-3 rounded-xl border border-[#383838]">
-                      <p className="text-running font-bold text-xs uppercase mb-1">{step.type === 'repeat' ? `Ripetute (${step.rounds}x)` : step.type}</p>
+                      <p className="text-running font-bold text-xs uppercase mb-1">{step.type === 'repeat' ? `Ripetute (${step.rounds}x)` : nomeFase(step) || step.type}</p>
                       {step.type === 'repeat' ? (
                         <div className="text-sm text-white flex flex-col gap-1">
                           {partiRipetuta(step).map(p => (

@@ -105,6 +105,12 @@ describe('metaWorkout', () => {
 })
 
 describe('testoCercabile', () => {
+  it('il riscaldamento in bici o pre-run si trova cercando «bike» o «pre-run» (07/12/2026)', () => {
+    const corsa = (modo) => ({ title: 'Lento', sections: { category: 'Running', steps: [{ type: 'warmup', modo, duration: '10 min', pace: 'Z2' }] } })
+    expect(testoCercabile(corsa('bike'))).toContain('bike')
+    expect(testoCercabile(corsa('prerun'))).toContain('pre-run')
+    expect(testoCercabile(corsa(undefined))).not.toContain('bike')
+  })
   const w = hyrox([{ id: 1, type: 'Cash In', notes: 'a ritmo gara', exercises: [{ name: 'Wall Balls' }, { name: 'Burpees' }] }])
 
   it('trova il nome di un esercizio, non solo il titolo', () => {

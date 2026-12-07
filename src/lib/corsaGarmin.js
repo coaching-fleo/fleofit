@@ -114,6 +114,9 @@ export function parzialiInBreve(dettagli, massimo = 10) {
   return { righe, nascosti: tutte.length - tenute.length }
 }
 
+// Il riscaldamento in bici o pre-run (src/lib/riscaldamentoCorsa.js), dal programma di Garmin.
+const MODI_GIRO = { bike: 'Bike', prerun: 'Pre-run' }
+
 const TIPI_PROGRAMMA = {
   riscaldamento: 'Riscaldamento',
   corsa: 'Corsa',
@@ -151,7 +154,7 @@ export function confrontoGiri(dettagli) {
     const fatto = formattaPasso(g.passo_s)
     righe.push({
       n: g.n,
-      tipo: TIPI_PROGRAMMA[p.tipo] || 'Corsa',
+      tipo: (TIPI_PROGRAMMA[p.tipo] || 'Corsa') + (p.tipo === 'riscaldamento' && MODI_GIRO[p.modo] ? ` · ${MODI_GIRO[p.modo]}` : ''),
       chiesto: chiestoDi(p),
       fatto: fatto ? `${fatto} /km` : '—',
       esito: esitoDi(p, g.passo_s),

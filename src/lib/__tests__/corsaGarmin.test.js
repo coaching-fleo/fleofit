@@ -128,6 +128,13 @@ describe('haDettagliCorsa', () => {
 })
 
 describe('confrontoGiri', () => {
+  it('il riscaldamento in bici o pre-run lo dice nel giro (07/12/2026)', () => {
+    const r = confrontoGiri({ giri: [{ n: 1, passo_s: 400 }, { n: 2, passo_s: 410 }, { n: 3, passo_s: 300 }], programma: [
+      { tipo: 'riscaldamento', modo: 'bike', obiettivo: 'zona', zona: 2 },
+      { tipo: 'riscaldamento', modo: 'prerun', obiettivo: 'libero' },
+      { tipo: 'riscaldamento', obiettivo: 'libero' }] })
+    expect(r.map(x => x.tipo)).toEqual(['Riscaldamento · Bike', 'Riscaldamento · Pre-run', 'Riscaldamento'])
+  })
   const mk = (passo_s, obiettivo, extra = {}) => ({
     dettagli: { giri: [{ n: 1, passo_s }], programma: [{ tipo: 'corsa', obiettivo, ...extra }] },
   })

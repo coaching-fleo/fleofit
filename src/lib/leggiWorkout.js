@@ -595,7 +595,7 @@ export function leggiCorsa(testo) {
 
       // Il riscaldamento in bici o pre-run (07/12/2026, src/lib/riscaldamentoCorsa.js).
       // Prima il defaticamento e il recupero: «defaticamento 10' bici» resta un defaticamento.
-      const modo = /\b(?:bike|cyclette|spinning|bici)\b/.test(t) ? 'bike'
+      const modo = /\b(?:bike|cyclette|spinning|bici(?:cletta)?)\b/.test(t) ? 'bike'
         : /\b(?:pre\s*-?\s*run|andature|drills?|mobilit)/.test(t) ? 'prerun' : null
       const tipo = /\b(?:defat|cool\s*-?\s*down|cd\b|scarico)/.test(t) ? 'cooldown'
         : /^\s*(?:rec|recupero|riposo|pausa|cammin|walk)/.test(t) ? 'recover'
