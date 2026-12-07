@@ -65,6 +65,16 @@ describe('corsaVersoGarmin', () => {
     expect([w.steps[0], w.steps[1], ...w.steps[1].steps, w.steps[2]].map(s => s.stepOrder)).toEqual([1, 2, 3, 4, 5])
     expect(w.steps.filter(s => s.type === 'WorkoutStep').map(s => s.intensity)).toEqual(['WARMUP', 'COOLDOWN'])
   })
+  it('il riscaldamento in bici o pre-run lo dice nella descrizione (07/12/2026)', () => {
+    const r = corsaVersoGarmin({ title: 'x', sections: { category: 'Running', steps: [
+      { type: 'warmup', modo: 'bike', duration: '10 min', paceMin: 'Z2', paceMax: '-' },
+      { type: 'warmup', modo: 'prerun', duration: '8 min', paceMin: '', paceMax: '-', notes: 'andature' },
+      { type: 'run', modo: 'bike', duration: '5 min', paceMin: 'Z3', paceMax: '-' }] } })
+    expect(r.steps[0]).toMatchObject({ intensity: 'WARMUP', durationValue: 600, description: 'Bike · Z2' })
+    expect(r.steps[1]).toMatchObject({ intensity: 'WARMUP', durationValue: 480, targetType: 'OPEN', description: 'Pre-run · andature' })
+    // Un modo fuori dal riscaldamento si ignora.
+    expect(r.steps[2].description).toBe('Z3')
+  })
   it('un passo porta durata, obiettivo e descrizione', () => {
     expect(w.steps[0]).toEqual({
       type: 'WorkoutStep', stepOrder: 1, intensity: 'WARMUP', description: 'Z2',

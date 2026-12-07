@@ -21,6 +21,7 @@
 import { HYROX_EXERCISES, isDistance, isHybrid } from './esercizi'
 import { ERGOMETERS } from './constants'
 import { mmss } from './stimaWorkout'
+import { conModo } from './riscaldamentoCorsa'
 
 // ── Il testo, pulito ──────────────────────────────────────────────────────
 
@@ -592,7 +593,10 @@ export function leggiCorsa(testo) {
         continue
       }
 
-      const tipo = /\b(?:riscald|warm\s*-?\s*up|wu\b|attivazione)/.test(t) ? 'warmup'
+      // Il riscaldamento in bici o pre-run (07/12/2026, src/lib/riscaldamentoCorsa.js).
+      const modo = /\b(?:bike|cyclette|spinning|bici)\b/.test(t) ? 'bike'
+        : /\b(?:pre\s*-?\s*run|andature|drills?|mobilit)/.test(t) ? 'prerun' : null
+      const tipo = modo || /\b(?:riscald|warm\s*-?\s*up|wu\b|attivazione)/.test(t) ? 'warmup'
         : /\b(?:defat|cool\s*-?\s*down|cd\b|scarico)/.test(t) ? 'cooldown'
           : /^\s*(?:rec|recupero|riposo|pausa|cammin|walk)/.test(t) ? 'recover'
             : 'run'
@@ -606,7 +610,8 @@ export function leggiCorsa(testo) {
         continue
       }
       const p = passoCorsa(t)
-      fasi.push({ type: tipo, duration: quanto, ...p, intensity: intensita ?? '5', notes: '' })
+      const fase = { type: tipo, duration: quanto, ...p, intensity: intensita ?? '5', notes: '' }
+      fasi.push(modo ? conModo(fase, modo) : fase)
       righe.push({ testo: pezzo, esito: 'esercizio', nome: quanto })
     }
   }

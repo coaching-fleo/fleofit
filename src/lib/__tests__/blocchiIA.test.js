@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { preparaBlocchiIA, blocchiPerIA, intensitaValida, INTENSITA_PREDEFINITA } from '../blocchiIA'
+import { preparaBlocchiIA, blocchiPerIA, intensitaValida, INTENSITA_PREDEFINITA, preparaFasiIA } from '../blocchiIA'
 
 describe('intensitaValida', () => {
   it('legge i formati che un modello può restituire', () => {
@@ -208,5 +208,24 @@ describe('ON/OFF: senza un numero si lavora a Max', () => {
 
   it('fuori dall ON/OFF non cambia niente', () => {
     expect(onOff({ name: 'Burpees' }, 'AMRAP').reps).toBeUndefined()
+  })
+})
+
+describe('il riscaldamento in bici o pre-run dall IA (07/12/2026)', () => {
+  it('la bici resta bici, a tempo e a zona', () => {
+    const [f] = preparaFasiIA([{ type: 'warmup', modo: 'bike', duration: '10 minuti', pace: 'Z2' }])
+    expect(f).toMatchObject({ type: 'warmup', modo: 'bike', duration: '10 min', pace: 'Z2', paceMax: '-' })
+  })
+  it('una bici scritta con un ritmo al km prende una zona', () => {
+    const [f] = preparaFasiIA([{ type: 'warmup', modo: 'bike', duration: '2 km', pace: '5:30 /km' }])
+    expect(f).toMatchObject({ modo: 'bike', duration: '10 min', pace: 'Libero' })
+  })
+  it('il pre-run non ha passo', () => {
+    const [f] = preparaFasiIA([{ type: 'warmup', modo: 'prerun', duration: '8 min', pace: 'Z1' }])
+    expect(f).toMatchObject({ modo: 'prerun', duration: '8 min', pace: '' })
+  })
+  it('un modo su una fase che non è il riscaldamento sparisce', () => {
+    const [f] = preparaFasiIA([{ type: 'run', modo: 'bike', duration: '5 min', pace: 'Z3' }])
+    expect('modo' in f).toBe(false)
   })
 })

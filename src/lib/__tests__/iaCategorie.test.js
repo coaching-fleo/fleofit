@@ -137,3 +137,12 @@ describe('haGiaContenuto', () => {
     expect(haGiaContenuto(undefined)).toBe(false)
   })
 })
+
+describe('il riscaldamento in bici o pre-run nelle istruzioni della corsa (07/12/2026)', () => {
+  it('l IA sa che i due modi esistono e valgono solo sul riscaldamento', () => {
+    const t = CATEGORIE_IA.Running.istruzioni
+    expect(t).toContain('"modo": "bike"')
+    expect(t).toContain('"modo": "prerun"')
+    expect(t).toMatch(/solo .*"warmup"/)
+  })
+})

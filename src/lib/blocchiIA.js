@@ -16,6 +16,7 @@ import { conBox, isDistance, isTimed } from './esercizi'
 import { TIPI_CON_INCREMENTO, TIME_CAP_PREDEFINITO } from './incremento'
 import { basso, passoCorsa, quantoCorsa, trovaEsercizio } from './leggiWorkout'
 import { campiVecchiRipetuta, intensitaRipetuta, MAX_PARTI } from './ripetute'
+import { conModo, modoRiscaldamento } from './riscaldamentoCorsa'
 
 /** Lo stesso valore da cui parte il cursore nel picker dell'esercizio. */
 export const INTENSITA_PREDEFINITA = '5'
@@ -225,10 +226,14 @@ export function preparaFasiIA(fasi) {
         }
       }
       const p = passo(f.pace ?? f.paceMin, f.paceMax)
-      return {
+      const fase = {
         id: Math.random(), type, duration: quanto(f.duration),
         ...p, intensity: intensitaValida(f.intensity) ?? INTENSITA_PREDEFINITA, notes: note,
       }
+      // Il riscaldamento in bici o pre-run (src/lib/riscaldamentoCorsa.js):
+      // solo su `warmup`, e con i campi che quel modo accetta.
+      const modo = modoRiscaldamento({ type, modo: f.modo })
+      return modo === 'corsa' ? fase : conModo(fase, modo)
     })
 }
 

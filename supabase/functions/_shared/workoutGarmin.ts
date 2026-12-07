@@ -110,10 +110,16 @@ export function obiettivoGarmin(paceMin: string, paceMax: string): Obiettivo {
 
 type Sorgente = { duration?: unknown; pace?: unknown; paceMin?: unknown; paceMax?: unknown; notes?: unknown }
 
-function passoSemplice(s: Sorgente, intensity: Intensita, stepOrder: number): GarminWorkoutStep {
+// Il riscaldamento in bici o pre-run (07/12/2026): stessa regola di
+// src/lib/riscaldamentoCorsa.js (Deno non importa da src/) — `modo` vale solo su `warmup`.
+const NOME_MODO: Record<string, string> = { bike: 'Bike', prerun: 'Pre-run' }
+const nomeModo = (s: Record<string, unknown>): string =>
+  (s.type === 'warmup' && typeof s.modo === 'string' && NOME_MODO[s.modo]) || ''
+
+function passoSemplice(s: Sorgente, intensity: Intensita, stepOrder: number, modo = ''): GarminWorkoutStep {
   const { testo: etichetta, ...obiettivo } = obiettivoGarmin(testo(s.paceMin) || testo(s.pace), testo(s.paceMax))
   const note = testo(s.notes)
-  const description = [etichetta, note].filter(Boolean).join(' · ').slice(0, MAX_TESTO)
+  const description = [modo, etichetta, note].filter(Boolean).join(' · ').slice(0, MAX_TESTO)
   return {
     type: 'WorkoutStep',
     stepOrder,
@@ -155,7 +161,7 @@ export function corsaVersoGarmin(w: { title: string; sections: unknown }): Garmi
         steps: figli,
       })
     } else if (typeof s.type === 'string' && INTENSITA_PASSO[s.type]) {
-      steps.push(passoSemplice(s, INTENSITA_PASSO[s.type], ++ordine))
+      steps.push(passoSemplice(s, INTENSITA_PASSO[s.type], ++ordine, nomeModo(s)))
     }
   }
   if (steps.length === 0) return null

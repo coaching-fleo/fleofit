@@ -247,6 +247,13 @@ FASE SEMPLICE (warmup, run, recover, cooldown):
 - "intensity": stringa con un intero da "1" a "10".
 - "notes": facoltativo.
 
+RISCALDAMENTO IN BICI O PRE-RUN: "modo" vale solo sul "warmup" (mai sulle altre fasi).
+- "modo": "bike" se il riscaldamento si fa in bici o cyclette: "duration" SOLO a tempo
+  ("10 min"), "pace" solo una zona fra "Libero", "Z1", "Z2", "Z3", "Z4", "Z5".
+- "modo": "prerun" per andature, skip, mobilità, attivazione prima di correre: "duration" SOLO a
+  tempo, niente "pace", gli esercizi scritti in "notes".
+- Un riscaldamento di corsa normale non ha "modo".
+
 RIPETUTE ("type": "repeat"), es. "8 x 400 metri a 3:45 recupero 1 minuto":
 - "rounds": quante volte ("8").
 - "runDuration", "runPace", "runPaceMax", "runIntensity": il tratto veloce, stesse regole di sopra.

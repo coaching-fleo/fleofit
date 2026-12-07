@@ -248,6 +248,20 @@ defaticamento 10'`)
     expect(fasi[4]).toMatchObject({ duration: '10 min', pace: 'Libero' })
   })
 
+  it('il riscaldamento in bici o pre-run (07/12/2026)', () => {
+    const { fasi } = leggiCorsa(`10' cyclette Z2
+riscaldamento 10 min bike
+10 min andature e mobilità
+pre-run 8'
+riscaldamento 2 km 5:30`)
+    expect(fasi.map(f => [f.type, f.modo])).toEqual([
+      ['warmup', 'bike'], ['warmup', 'bike'], ['warmup', 'prerun'], ['warmup', 'prerun'], ['warmup', undefined],
+    ])
+    expect(fasi[0]).toMatchObject({ duration: '10 min', pace: 'Z2' })
+    expect(fasi[3]).toMatchObject({ duration: '8 min', pace: '' })
+    expect(fasi[4]).toMatchObject({ duration: '2 km', pace: '5:30 /km' })
+  })
+
   it('🔴 delle ripetute senza recupero scritto non se lo inventano', () => {
     expect(leggiCorsa('8x200m all out').fasi[0]).toMatchObject({ rounds: '8', runDuration: '200m', runPace: 'All out', recDuration: '' })
   })
