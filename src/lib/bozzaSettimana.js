@@ -19,12 +19,17 @@ export function cancellaBozza(athleteId) {
   try { globalThis.localStorage?.removeItem(chiave(athleteId)) } catch { /* niente da fare */ }
 }
 
+/** Dove sta la bozza di «Duplica settimana». */
+export const DEPOSITO_SETTIMANA = { leggi: leggiBozza, salva: salvaBozza, cancella: cancellaBozza }
+
 /**
  * Crea i workout della bozza e li assegna all'atleta, uno per voce, come fa il
  * builder. Un errore su una voce non ferma le altre: finisce in `errori`.
  * La bozza si cancella se è andato tutto bene, altrimenti tiene solo le voci rimaste.
+ * `deposito` dice dove sta la bozza ({ leggi, salva, cancella }): di default quella
+ * della settimana, «Prepara workout» passa la sua (08/12/2026).
  */
-export async function assegnaSettimana(supabase, athleteId, voci) {
+export async function assegnaSettimana(supabase, athleteId, voci, deposito = DEPOSITO_SETTIMANA) {
   let creati = 0
   const errori = []
   const rimaste = []
@@ -78,11 +83,11 @@ export async function assegnaSettimana(supabase, athleteId, voci) {
   }
 
   if (errori.length === 0) {
-    cancellaBozza(athleteId)
+    deposito.cancella(athleteId)
   } else {
     // Si tengono in bozza solo le voci fallite: un nuovo tentativo non duplica le altre.
-    const bozza = leggiBozza(athleteId)
-    if (bozza) salvaBozza(athleteId, { ...bozza, voci: rimaste })
+    const bozza = deposito.leggi(athleteId)
+    if (bozza) deposito.salva(athleteId, { ...bozza, voci: rimaste })
   }
   return { creati, errori, rimaste }
 }
