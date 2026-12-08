@@ -286,6 +286,15 @@ describe('FoglioPreparaWorkout · anteprima', () => {
     expect(within(foglio()).getByText('Non ritrovo nel workout: 6 kg')).toBeInTheDocument()
   })
 
+  it('«✨ tutto dall\'IA» non nasconde le aggiunte: si vedono tutte e due', () => {
+    bozzaSalvata([voce('2026-12-11', 'Gambe', { frase: 'venerdì palestra', aggiunte: ['Squat 4×8', 'Affondi 3×10'] })])
+    monta()
+    const f = foglio()
+    expect(within(f).getByText("✨ tutto dall'IA")).toBeInTheDocument()
+    expect(within(f).getByText("✨ aggiunto dall'IA: Squat 4×8")).toBeInTheDocument()
+    expect(within(f).getByText("✨ aggiunto dall'IA: Affondi 3×10")).toBeInTheDocument()
+  })
+
   it('il giorno già occupato da un altro workout', () => {
     bozzaSalvata([voce('2026-12-11', 'Fartlek')])
     const assegnazioni = [

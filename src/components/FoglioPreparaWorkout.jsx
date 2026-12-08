@@ -420,9 +420,9 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
                   <Riassunto voce={v} />
 
                   <ul className="mt-1.5 flex flex-col gap-0.5 text-[12px] leading-snug text-ia">
-                    {tutto
-                      ? <li>✨ tutto dall'IA</li>
-                      : (v.aggiunte || []).map((a, k) => <li key={k}>{`✨ aggiunto dall'IA: ${a}`}</li>)}
+                    {/* «Tutto dall'IA» si aggiunge, non sostituisce: le aggiunte restano sempre visibili. */}
+                    {tutto && <li>✨ tutto dall'IA</li>}
+                    {(v.aggiunte || []).map((a, k) => <li key={k}>{`✨ aggiunto dall'IA: ${a}`}</li>)}
                     {v.giornoDaIA && <li>✨ giorno scelto dall'IA</li>}
                   </ul>
 

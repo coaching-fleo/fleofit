@@ -125,24 +125,38 @@ export function limitiData(oggi) {
   }
 }
 
-// Le parole che dicono solo il giorno o la categoria: non sono contenuto.
-const SOLO_CATEGORIA = new Set(['hyrox', 'corsa', 'corse', 'corsetta', 'running', 'run', 'gym', 'palestra',
-  'pesi', 'custom', 'libero', 'allenamento', 'workout', 'seduta'].map(senzaAccenti))
+// Le parole che dicono solo la categoria: non sono contenuto.
+const SOLO_CATEGORIA = ['hyrox', 'corsa', 'corse', 'corsetta', 'corri', 'correre', 'running', 'run', 'gym',
+  'palestra', 'pesi', 'custom', 'libero', 'allenamento', 'allenamenti', 'workout', 'seduta']
+// Parole vuote (articoli, preposizioni, congiunzioni, verbi della richiesta) e
+// aggettivi d'intensità: dicono COME, non COSA. «una corsa facile» non ha
+// contenuto del coach; «corsa con allunghi» sì.
+const PAROLE_VUOTE = ['il', 'lo', 'la', 'i', 'gli', 'le', 'l', 'un', 'uno', 'una', 'di', 'del', 'dello', 'della',
+  'dei', 'degli', 'delle', 'a', 'al', 'allo', 'alla', 'ai', 'agli', 'alle', 'da', 'dal', 'dalla', 'in', 'nel',
+  'nella', 'con', 'col', 'su', 'sul', 'sulla', 'per', 'tra', 'fra', 'e', 'ed', 'o', 'poi', 'anche', 'mi', 'ci',
+  'fai', 'fagli', 'fammi', 'metti', 'mettigli', 'prepara', 'preparagli', 'preparami', 'questo', 'questa',
+  'prossimo', 'prossima', 'settimana', 'mattina', 'sera', 'pomeriggio',
+  'facile', 'facili', 'leggero', 'leggera', 'leggeri', 'leggere', 'forte', 'forti', 'lungo', 'lunga', 'lunghi',
+  'lunghe', 'lento', 'lenta', 'veloce', 'veloci', 'intenso', 'intensa', 'tranquillo', 'tranquilla', 'breve',
+  'corto', 'corta', 'duro', 'dura', 'medio', 'media', 'moderato', 'moderata', 'easy', 'soft']
+const NON_CONTENUTO = new Set([...SOLO_CATEGORIA, ...PAROLE_VUOTE].map(senzaAccenti))
 
 /**
  * «✨ tutto dall'IA»: il coach ha detto solo il giorno e la categoria, il
- * contenuto l'ha scelto tutto l'IA. Criterio semplice (08/12/2026): nella
- * `frase` della voce, tolti i giorni (`dataDelGiorno`) e le parole di
- * categoria, restano meno di 4 parole e nessun numero. «giovedì una corsa
- * facile» → sì; «giovedì 1000 m SkiErg» → no (c'è un numero). Frase vuota → no.
+ * contenuto l'ha scelto tutto l'IA. Criterio (08/12/2026, corretto in
+ * revisione): nella `frase` della voce, tolti i giorni (`dataDelGiorno`), le
+ * parole di categoria, quelle vuote e gli aggettivi d'intensità, non resta
+ * NESSUNA parola e nessun numero. «martedì un Hyrox», «venerdì palestra» → sì;
+ * «venerdì gambe in palestra», «domani corsa con allunghi» → no. Frase vuota → no.
+ * ⚠️ Prima bastavano «meno di 4 parole»: «martedì SkiErg e burpees» diventava
+ * «tutto dall'IA» e nascondeva le aggiunte vere.
  */
 export function tuttoDallIA(frase) {
   const testo = String(frase ?? '')
   // Senza frase non si sa da dove viene il contenuto: niente marcatore.
   if (!testo.trim() || /\d/.test(testo)) return false
-  const utili = testo.split(/[^\p{L}]+/u).filter(p =>
-    p && !SOLO_CATEGORIA.has(senzaAccenti(p)) && !dataDelGiorno(p, new Date(2026, 0, 1)))
-  return utili.length < 4
+  return testo.split(/[^\p{L}]+/u).every(p =>
+    !p || NON_CONTENUTO.has(senzaAccenti(p)) || dataDelGiorno(p, new Date(2026, 0, 1)))
 }
 
 /**

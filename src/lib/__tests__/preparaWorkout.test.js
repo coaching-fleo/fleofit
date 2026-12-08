@@ -93,14 +93,22 @@ describe('vociDaRisposta', () => {
 })
 
 describe('tuttoDallIA', () => {
-  it('solo giorno e categoria (più qualche parola): il contenuto è tutto dell\'IA', () => {
+  it('solo giorno, categoria e parole vuote: il contenuto è tutto dell\'IA', () => {
     expect(tuttoDallIA('martedì un Hyrox')).toBe(true)
+    expect(tuttoDallIA('venerdì palestra')).toBe(true)
     expect(tuttoDallIA('giovedì una corsa facile')).toBe(true)
-    expect(tuttoDallIA('domani palestra')).toBe(true)
+    expect(tuttoDallIA('domani un allenamento leggero')).toBe(true)
   })
-  it('un numero o quattro parole utili: qualcosa viene dal coach', () => {
+  it('anche una sola parola di contenuto viene dal coach', () => {
+    expect(tuttoDallIA('martedì SkiErg e burpees')).toBe(false)
+    expect(tuttoDallIA('giovedì Hyrox con wall ball')).toBe(false)
+    expect(tuttoDallIA('sabato ripetute in salita')).toBe(false)
+    expect(tuttoDallIA('domani corsa con allunghi')).toBe(false)
+    expect(tuttoDallIA('lunedì gambe e glutei')).toBe(false)
+    expect(tuttoDallIA('venerdì gambe in palestra')).toBe(false)
+  })
+  it('un numero viene dal coach', () => {
     expect(tuttoDallIA('giovedì 1000 m SkiErg')).toBe(false)
-    expect(tuttoDallIA('martedì SkiErg poi wall ball e burpees')).toBe(false)
   })
   it('senza frase non si sa: niente marcatore', () => {
     expect(tuttoDallIA('')).toBe(false)
