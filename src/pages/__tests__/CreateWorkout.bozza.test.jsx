@@ -281,6 +281,7 @@ describe('«Ritocca» apre la voce della bozza nel builder', () => {
     monta(9)
     expect(await screen.findByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
     expect(alert.mostraErrore).toHaveBeenCalledTimes(1)
+    expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento non è più nella bozza.')
     expect(leggiBozza(ATLETA)).toEqual(BOZZA)
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(BOZZA_BUILDER)
     expect(scritture()).toEqual([])
@@ -389,6 +390,8 @@ describe('«Ritocca» sulla bozza di Prepara workout', () => {
     montaW(9)
     expect(await screen.findByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
     expect(alert.mostraErrore).toHaveBeenCalledTimes(1)
+    // Testo generico: la voce persa può essere di Prepara, non solo di Duplica.
+    expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento non è più nella bozza.')
     expect(leggiBozzaWorkout(ATLETA)).toEqual(BOZZA_W)
   })
 })

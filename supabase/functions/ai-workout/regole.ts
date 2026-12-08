@@ -548,12 +548,13 @@ Oggi è ${giornoDellaSettimana(oggi)} ${oggi} (yyyy-MM-dd).
 
 Per ogni categoria, ecco come si scrive il suo contenuto:
 ${categorie}
+Le indicazioni di formato dentro ogni categoria valgono solo per il campo "contenuto": la risposta resta l'oggetto JSON descritto in fondo.
 
 REGOLE
 - Copia alla lettera numeri, esercizi, pesi e tempi che il coach ha detto; completa solo quello che manca.
 - In "aggiunte" elenca, una riga ciascuna, ogni cosa che hai aggiunto tu e che il coach non ha detto.
 - Un giorno della settimana nominato (es. «martedì») è il PROSSIMO da oggi, oggi escluso.
-- Se il coach non dice il giorno, scegli tu una data e metti "giornoDaIA": true; altrimenti false.
+- Se il coach non dice il giorno, scegli tu le date dal giorno dopo oggi, distribuite su giorni diversi, e metti "giornoDaIA": true; altrimenti false.
 - Mai più di ${MASSIMO_WORKOUT_PIU} workout. Ciò che non riesci a capire o a fare va in "nonCapito", una riga ciascuna.
 - "frase" è il pezzo della richiesta da cui nasce quel workout.
 
@@ -567,6 +568,8 @@ Richiesta del coach: "${frase}"
 /**
  * I workout da un testo JSON `{ "workout": [...], "nonCapito": [...] }`.
  * Oltre MASSIMO_WORKOUT_PIU si taglia e `troncati` dice quanti. Illeggibile → null.
+ * Le voci che non sono oggetti non spariscono in silenzio: si contano in
+ * `nonCapito` («N workout illeggibili», 09/12/2026).
  */
 export function piuDaTesto(testo: unknown): { workout: Record<string, unknown>[]; nonCapito: string[]; troncati: number } | null {
   try {
@@ -575,6 +578,8 @@ export function piuDaTesto(testo: unknown): { workout: Record<string, unknown>[]
     if (!Array.isArray(dati?.workout)) return null
     const oggetti = dati.workout.filter((w: unknown) => w && typeof w === 'object' && !Array.isArray(w))
     const nonCapito = Array.isArray(dati.nonCapito) ? dati.nonCapito.filter((s: unknown) => typeof s === 'string') : []
+    const illeggibili = dati.workout.length - oggetti.length
+    if (illeggibili > 0) nonCapito.push(`${illeggibili} workout ${illeggibili === 1 ? 'illeggibile' : 'illeggibili'}`)
     return { workout: oggetti.slice(0, MASSIMO_WORKOUT_PIU), nonCapito, troncati: Math.max(0, oggetti.length - MASSIMO_WORKOUT_PIU) }
   } catch {
     return null

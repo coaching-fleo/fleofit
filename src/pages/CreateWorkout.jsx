@@ -2847,8 +2847,8 @@ function NoteCoach({ valore, onChange, etichetta, nota, placeholder, righe = 3 }
   )
 }
 
-/** «Ritocca» su una voce che nella bozza della settimana non c'è più. */
-const VOCE_PERSA = 'Questo allenamento non è più nella bozza della settimana.'
+/** «Ritocca» su una voce che nella bozza (di Duplica o di Prepara) non c'è più. */
+const VOCE_PERSA = 'Questo allenamento non è più nella bozza.'
 /** «Ritocca» su una bozza rifatta o spostata (un'altra scheda) mentre il builder era aperto. */
 const BOZZA_CAMBIATA = 'La bozza è cambiata: riapri dalla scheda dell\'atleta.'
 
