@@ -538,6 +538,9 @@ export function promptPiu(frase: string, oggi: string): string {
   const categorie = Object.entries(CATEGORIE_IA)
     .map(([nome, c]) => `=== Categoria "${nome}": il campo "contenuto" ha la forma di "${c.chiave}" ===\n${c.istruzioni}`)
     .join('\n')
+  const formaContenuto = Object.entries(CATEGORIE_IA)
+    .map(([nome, c]) => (c.testo ? `per ${nome}: {"${c.chiave}":"…"}` : `per ${nome}: un array (${c.chiave})`))
+    .join('; ')
   return `
 Sei l'assistente di un coach. Il coach descrive a parole UNO O PIÙ allenamenti, ciascuno per un giorno.
 Prepara un workout per ognuno, scegliendo la categoria giusta fra ${Object.keys(CATEGORIE_IA).join(', ')}.
@@ -555,7 +558,7 @@ REGOLE
 - "frase" è il pezzo della richiesta da cui nasce quel workout.
 
 FORMATO DI RISPOSTA: ESCLUSIVAMENTE un oggetto JSON
-{"workout":[{"data":"yyyy-MM-dd","categoria":"Hyrox|Running|Gym|Custom","titolo":"","frase":"<pezzo della richiesta>","contenuto":<array della chiave della categoria, oppure {"testo":"…"} per Custom>,"aggiunte":["…"],"giornoDaIA":false}],"nonCapito":["…"]}
+{"workout":[{"data":"yyyy-MM-dd","categoria":"${Object.keys(CATEGORIE_IA).join('|')}","titolo":"","frase":"<pezzo della richiesta>","contenuto":<${formaContenuto}>,"aggiunte":["…"],"giornoDaIA":false}],"nonCapito":["…"]}
 
 Richiesta del coach: "${frase}"
 `

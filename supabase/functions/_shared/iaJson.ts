@@ -1,8 +1,10 @@
 // Il punto unico per chiedere all'IA una risposta in JSON (08/12/2026).
 //
 // Gemini 2.5 Flash, e se Gemini è senza quota o sovraccarico la riserva Groq.
-// ⚠️ È l'UNICO posto da cambiare per passare a Claude: chi chiama non sa
-// quale modello risponde.
+// ⚠️ È l'unico punto per i modi NUOVI (oggi `piu`): chi chiama non sa quale
+// modello risponde. Il modo `mosse`, il ramo per categoria e la trascrizione
+// hanno ancora la propria catena in `ai-workout/index.ts`: portarle qui è un
+// lavoro a parte, per passare davvero a Claude vanno cambiate anche quelle.
 // ⚠️ Usa Deno.env: lo importa solo `index.ts`, mai `regole.ts` (vitest).
 // `fetchRetry` arriva da chi chiama (è la `fetchWithRetry` di ai-workout).
 

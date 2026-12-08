@@ -3,10 +3,18 @@ import { CATEGORIE_IA, promptPiu, piuDaTesto, richiestaPiuGroq, MASSIMO_WORKOUT_
 
 describe('promptPiu', () => {
   const p = promptPiu('martedì SkiErg 1000 m', '2026-12-08')
-  it('porta la frase, la data di oggi e il giorno della settimana', () => {
+  it('porta la frase', () => {
     expect(p).toContain('martedì SkiErg 1000 m')
-    expect(p).toContain('2026-12-08')
-    expect(p).toContain('martedì')
+  })
+  it('scrive la data di oggi col giorno della settimana giusto', () => {
+    expect(promptPiu('x', '2026-12-08')).toContain('Oggi è martedì 2026-12-08')
+    expect(promptPiu('x', '2026-12-13')).toContain('Oggi è domenica 2026-12-13')
+  })
+  it('nella riga del formato ci sono tutte le categorie (5-bis)', () => {
+    const riga = p.split('\n').find(l => l.startsWith('{"workout"'))
+    const elenco = riga.match(/"categoria":"([^"]*)"/)[1].split('|')
+    expect(elenco).toEqual(Object.keys(CATEGORIE_IA))
+    for (const c of Object.values(CATEGORIE_IA)) expect(riga).toContain(c.chiave)
   })
   it('include le istruzioni di OGNI categoria (regola 5-bis)', () => {
     for (const [nome, c] of Object.entries(CATEGORIE_IA)) {
