@@ -91,7 +91,7 @@ export const DICHIARAZIONI = [
   },
   {
     name: 'apri',
-    description: "Apre una schermata dell'app. Usalo quando il coach chiede di aprire, mostrare, andare a, o creare/programmare un workout. Con schermata=duplica_settimana apre «Duplica settimana con IA» per un atleta: copia la sua settimana su un'altra, adattandola.",
+    description: "Apre una schermata dell'app. Usalo quando il coach chiede di aprire, mostrare, andare a, o creare/programmare un workout. Con schermata=duplica_settimana apre «Duplica settimana con IA» per un atleta: copia la sua settimana su un'altra, adattandola. Con schermata=prepara_workout apre «Prepara workout con IA» per un atleta: dalla richiesta del coach prepara uno o più workout.",
     parameters: {
       type: 'object',
       properties: {
@@ -99,6 +99,7 @@ export const DICHIARAZIONI = [
         ...ATLETA,
         workout_id: { type: 'string', description: 'Per schermata=workout: il workoutId di un risultato di cercaWorkout.' },
         data: { ...DATA, description: 'Per crea_workout: il giorno del workout. Per duplica_settimana: un giorno qualsiasi della settimana da copiare (se manca, questa settimana).' },
+        testo: { type: 'string', description: 'Per prepara_workout: la richiesta del coach su cosa preparare, con giorni e contenuti, copiata senza riassumere.' },
       },
       required: ['schermata'],
     },
@@ -130,6 +131,9 @@ Regole:
 - «duplica la settimana di Marco», «copia questa settimana sulla prossima», «rifagli la settimana scorsa»
   → apri { schermata: "duplica_settimana", atleta, data: un giorno della settimana DA COPIARE }.
   La settimana di arrivo la sceglie il coach nel foglio che si apre.
+- Se il coach chiede di creare o preparare più workout, o un workout con un contenuto e un giorno
+  («preparagli martedì un Hyrox e giovedì una corsa facile») → apri { schermata: "prepara_workout", atleta,
+  testo: la richiesta del coach copiata senza riassumere }. Usa crea_workout solo per aprire il builder vuoto.
 - Se la domanda non riguarda atleti, allenamenti, note o schermate dell'app, rispondi che puoi
   aiutare solo con quelli.
 - Non scrivere mai gli id. Niente markdown, niente elenchi puntati: è testo che si legge su un telefono.`

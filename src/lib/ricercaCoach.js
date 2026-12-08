@@ -511,7 +511,18 @@ export const SCHERMATE = [
   // 07/12/2026: non solo una schermata — apre la scheda dell'atleta con il foglio
   // «Duplica settimana con IA» già aperto sulla settimana chiesta (`?duplica=`).
   'duplica_settimana',
+  // 08/12/2026: apre la scheda con «Prepara workout con IA» e la frase del coach (`?prepara=1`).
+  'prepara_workout',
 ]
+
+/** L'unica scrittura di `apri`: la frase per il foglio «Prepara workout». Mai un crash se manca sessionStorage. */
+function passaFrasePrepara(atletaId, testo) {
+  const chiave = `pushfit_prepara_frase_${atletaId}`
+  try {
+    if (typeof testo === 'string' && testo.trim()) sessionStorage.setItem(chiave, testo.trim())
+    else sessionStorage.removeItem(chiave)
+  } catch { /* il foglio si apre lo stesso, a frase vuota */ }
+}
 
 export function apri(dati, args = {}, oggi = new Date()) {
   const s = args.schermata
@@ -524,7 +535,7 @@ export function apri(dati, args = {}, oggi = new Date()) {
     if (trovati.length > 1) return ambiguo(trovati)
     atleta = trovati[0]
   }
-  const serveAtleta = ['scheda_atleta', 'report_atleta', 'duplica_settimana'].includes(s)
+  const serveAtleta = ['scheda_atleta', 'report_atleta', 'duplica_settimana', 'prepara_workout'].includes(s)
   if (serveAtleta && !atleta) return errore('Serve il nome dell\'atleta.')
 
   let percorso
@@ -544,6 +555,11 @@ export function apri(dati, args = {}, oggi = new Date()) {
       percorso = `/athletes/${atleta.id}?duplica=${format(startOfWeek(base, { weekStartsOn: 1 }), 'yyyy-MM-dd')}`
       break
     }
+    case 'prepara_workout':
+      // La frase passa da sessionStorage, non dall'indirizzo: è lunga e parla del programma.
+      passaFrasePrepara(atleta.id, args.testo)
+      percorso = `/athletes/${atleta.id}?prepara=1`
+      break
     case 'workout': {
       const wid = args.workout_id
       if (!wid) return errore('Serve il workout_id, preso da un risultato di cercaWorkout.')

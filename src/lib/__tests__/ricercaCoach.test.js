@@ -209,6 +209,19 @@ describe('apri', () => {
     // Senza atleta non si sa di chi.
     expect(apri(dati, { schermata: 'duplica_settimana' }).errore).toBeTruthy()
   })
+  it('«prepara workout» porta alla scheda con ?prepara=1 e passa la frase da sessionStorage', () => {
+    // 08/12/2026: la frase può essere lunga e parla del programma, quindi non va nell'indirizzo.
+    sessionStorage.removeItem('pushfit_prepara_frase_a3')
+    const r = apri(dati, { schermata: 'prepara_workout', atleta: 'Sofia', testo: 'martedì Hyrox, giovedì corsa facile' })
+    expect(r.percorso).toBe('/athletes/a3?prepara=1')
+    expect(sessionStorage.getItem('pushfit_prepara_frase_a3')).toBe('martedì Hyrox, giovedì corsa facile')
+    sessionStorage.removeItem('pushfit_prepara_frase_a3')
+    // Senza atleta non si sa di chi (e non si scrive niente).
+    expect(apri(dati, { schermata: 'prepara_workout', testo: 'x' }).errore).toMatch(/nome dell'atleta/)
+    // Senza testo si apre lo stesso, col foglio vuoto.
+    expect(apri(dati, { schermata: 'prepara_workout', atleta: 'Sofia' }).percorso).toBe('/athletes/a3?prepara=1')
+    expect(sessionStorage.getItem('pushfit_prepara_frase_a3')).toBeNull()
+  })
   it('la scheda atleta senza atleta è un errore', () => {
     expect(apri(dati, { schermata: 'scheda_atleta' }).errore).toBeTruthy()
     expect(apri(dati, { schermata: 'ovunque' }).errore).toBeTruthy()

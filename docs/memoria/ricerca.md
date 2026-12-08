@@ -248,3 +248,12 @@ della settimana DA COPIARE, se manca questa settimana) → `/athletes/<id>?dupli
 apre il foglio «Duplica settimana con IA». La settimana di arrivo la sceglie il coach nel foglio.
 Vale anche dalla ricerca della Home («duplica la settimana di Marco»). Istruzioni e
 dichiarazioni stanno nel client: **nessun deploy** di `ricerca-coach`.
+
+## 9-prepara-dall-ia
+
+**08/12/2026.** Nuova schermata di `apri`: **`prepara_workout`** (serve l'atleta; `testo` = la richiesta
+del coach copiata senza riassumere) → `/athletes/<id>?prepara=1`, che apre il foglio «Prepara workout con
+IA». La frase passa da `sessionStorage['pushfit_prepara_frase_<id>']` (è lunga e parla del programma:
+non va nell'indirizzo); la scheda la legge, la cancella con il parametro, e se `sessionStorage` manca il
+foglio si apre lo stesso a frase vuota. Unica scrittura di `apri`: `passaFrasePrepara` in `ricercaCoach.js`.
+Istruzioni e dichiarazione nel client: **nessun deploy** di `ricerca-coach`.

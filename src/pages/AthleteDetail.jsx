@@ -20,6 +20,7 @@ import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
 import { leggiBozza } from '../lib/bozzaSettimana'
+import { leggiBozzaWorkout } from '../lib/bozzaWorkout'
 import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek, startOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
@@ -102,6 +103,8 @@ const DalleNoteUI = lazy(() => import('../components/DalleNoteUI'))
 const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
 // «Duplica settimana con IA» (06/12/2026): pigro, porta con sé le mosse e il builder dell'IA.
 const FoglioDuplicaSettimana = lazy(() => import('../components/FoglioDuplicaSettimana'))
+// «Prepara workout con IA» (08/12/2026): pigro come il fratello, porta con sé il builder dell'IA.
+const FoglioPreparaWorkout = lazy(() => import('../components/FoglioPreparaWorkout'))
 // «Chiedi all'IA» dalla scheda (07/12/2026): lo stesso foglio della ricerca in Home, pigro.
 const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
 // Le medaglie (07/12/2026, docs/memoria/medaglie.md): pigre, il chunk non deve crescere.
@@ -203,6 +206,40 @@ export default function AthleteDetail() {
     if (location.state?.duplicaSettimana === undefined) return
     const resto = { ...location.state }
     delete resto.duplicaSettimana
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: Object.keys(resto).length ? resto : null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una volta, all'apertura della pagina
+  }, [])
+  // «Prepara workout con IA» (08/12/2026): `{ frase }` col foglio aperto. Si riapre
+  // da solo tornando da «Ritocca» (segno `preparaWorkout` nella cronologia), se la
+  // bozza c'è ancora; o con `?prepara=1` dallo strumento `apri` dell'IA.
+  const [prepara, setPrepara] = useState(() => {
+    if (location.state?.preparaWorkout !== id) return null
+    return leggiBozzaWorkout(id) ? { frase: '' } : null
+  })
+  // La frase del coach passa da sessionStorage e non dall'indirizzo: può essere
+  // lunga e parla del suo programma. Qui si legge soltanto (il render può girare
+  // due volte); la si cancella nell'effetto, insieme al parametro. Senza
+  // sessionStorage il foglio si apre lo stesso, a frase vuota.
+  const preparaChiesta = new URLSearchParams(location.search).get('prepara')
+  const [preparaVista, setPreparaVista] = useState(null)
+  if (preparaChiesta && preparaChiesta !== preparaVista) {
+    setPreparaVista(preparaChiesta)
+    let frase = ''
+    try { frase = sessionStorage.getItem(`pushfit_prepara_frase_${id}`) || '' } catch { /* il foglio parte vuoto */ }
+    setPrepara({ frase })
+  }
+  if (!preparaChiesta && preparaVista) setPreparaVista(null)
+  useEffect(() => {
+    if (!preparaChiesta) return
+    try { sessionStorage.removeItem(`pushfit_prepara_frase_${id}`) } catch { /* niente da cancellare */ }
+    navigate(location.pathname, { replace: true, state: location.state })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo quando arriva un `?prepara=` nuovo
+  }, [preparaChiesta])
+  // Il segno si consuma subito, come quello di «Duplica settimana» qui sopra.
+  useEffect(() => {
+    if (location.state?.preparaWorkout === undefined) return
+    const resto = { ...location.state }
+    delete resto.preparaWorkout
     navigate(`${location.pathname}${location.search}`, { replace: true, state: Object.keys(resto).length ? resto : null })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- una volta, all'apertura della pagina
   }, [])
@@ -862,6 +899,11 @@ export default function AthleteDetail() {
       etichetta: 'Duplica settimana con IA', icona: Sparkles,
       onClick: () => setDuplica({ lunedi: startOfWeek(new Date(), { weekStartsOn: 1 }) }),
     },
+    // «Prepara workout con IA» (08/12/2026): dalla frase del coach ai workout. Stessa condizione.
+    eStaff(role) && !isOwnProfile && {
+      etichetta: 'Prepara workout con IA', icona: Sparkles,
+      onClick: () => setPrepara({ frase: '' }),
+    },
     { etichetta: 'Modifica scheda', icona: Edit, onClick: () => setShowEditModal(true) },
     conTeamGruppi && { etichetta: 'Team e gruppi', icona: Layers, onClick: () => setFoglioTeamGruppi(true) },
     role !== 'athlete' && { etichetta: 'Esporta dati', icona: Download, onClick: handleExportData },
@@ -1509,6 +1551,22 @@ export default function AthleteDetail() {
             lunedi={duplica.lunedi}
             laterale={desktop}
             onChiudi={() => setDuplica(null)}
+            onAssegnata={({ data } = {}) => {
+              fetchAthleteData(true)
+              if (data) setGiornoDaMostrare(data)
+            }} />
+        </Suspense>
+      )}
+
+      {prepara && eStaff(role) && !isOwnProfile && (
+        <Suspense fallback={null}>
+          <FoglioPreparaWorkout
+            athleteId={id}
+            nome={athlete?.name}
+            assegnazioni={workouts}
+            fraseIniziale={prepara.frase}
+            laterale={desktop}
+            onChiudi={() => setPrepara(null)}
             onAssegnata={({ data } = {}) => {
               fetchAthleteData(true)
               if (data) setGiornoDaMostrare(data)

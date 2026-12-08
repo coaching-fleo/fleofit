@@ -6,6 +6,7 @@
 /** Gli esempi quando il foglio si apre dalla scheda di un atleta (07/12/2026). */
 export const esempiAtleta = (nome) => [
   'Duplica questa settimana sulla prossima',
+  'Preparagli martedì un Hyrox e giovedì una corsa facile',
   'Rifagli la settimana scorsa',
   `Come sta andando ${nome} negli ultimi 30 giorni?`,
   'Cosa ha scritto nelle note questo mese?',
