@@ -49,6 +49,7 @@ const alert = await import('../../lib/alert')
 const { AuthContext } = await import('../../App')
 const CreateWorkout = (await import('../CreateWorkout')).default
 const { leggiBozza, salvaBozza } = await import('../../lib/bozzaSettimana')
+const { leggiBozzaWorkout, salvaBozzaWorkout } = await import('../../lib/bozzaWorkout')
 
 const ATLETA = 'at-1'
 
@@ -342,5 +343,52 @@ describe('«Ritocca» apre la voce della bozza nel builder', () => {
     monta(0)
     expect(await screen.findByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
     expect(alert.mostraErrore).toHaveBeenCalledTimes(1)
+  })
+})
+
+// «Prepara workout con IA» (08/12/2026): la Ritocca vale anche sulla bozza
+// nuova, che sta sotto una chiave sua e non ha `daLunedi` ma `creata`.
+describe('«Ritocca» sulla bozza di Prepara workout', () => {
+  const BOZZA_W = {
+    frase: 'martedì motore, giovedì forza', creata: '2026-12-08T10:00:00.000Z',
+    voci: [GYM, HYROX], avvisi: ['Un avviso'], scartate: [{ frase: 'x', motivo: 'y' }],
+  }
+  const montaW = (voce) => monta(voce, `bozza_workout=${ATLETA}&voce=${voce}`)
+
+  beforeEach(() => {
+    salvaBozzaWorkout(ATLETA, structuredClone(BOZZA_W))
+  })
+
+  it('salvare riscrive solo la voce ritoccata e non tocca la bozza della settimana', async () => {
+    montaW(1)
+    expect(await screen.findByText('Wall Balls')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Note coach'), 'Spingi')
+    await salva()
+    expect(scritture()).toEqual([])
+    const b = leggiBozzaWorkout(ATLETA)
+    expect(b.voci[1]).toMatchObject({ nome: 'Motore lungo', data: '2026-12-08', coachNotes: 'Spingi' })
+    expect(b.voci[0]).toEqual(GYM)
+    expect({ ...b, voci: undefined }).toEqual({ ...BOZZA_W, voci: undefined })
+    expect(leggiBozza(ATLETA)).toEqual(BOZZA)
+    expect(screen.getByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
+  })
+
+  it('se `creata` è cambiata: avvisa, non scrive e torna alla scheda', async () => {
+    montaW(1)
+    await screen.findByText('Wall Balls')
+    await userEvent.type(screen.getByLabelText('Note coach'), 'Spingi')
+    const altra = { ...structuredClone(BOZZA_W), creata: '2026-12-08T11:00:00.000Z' }
+    salvaBozzaWorkout(ATLETA, altra)
+    await salva()
+    expect(alert.mostraErrore).toHaveBeenCalledWith('La bozza è cambiata: riapri dalla scheda dell\'atleta.')
+    expect(leggiBozzaWorkout(ATLETA)).toEqual(altra)
+    expect(scritture()).toEqual([])
+  })
+
+  it('una voce che non c\'è più: avvisa e torna indietro', async () => {
+    montaW(9)
+    expect(await screen.findByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
+    expect(alert.mostraErrore).toHaveBeenCalledTimes(1)
+    expect(leggiBozzaWorkout(ATLETA)).toEqual(BOZZA_W)
   })
 })

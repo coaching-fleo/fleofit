@@ -61,7 +61,8 @@ import { SezioneModelli, CampoNomeModello } from '../components/ModelliUI'
 import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
 import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
-import { leggiBozza, salvaBozza } from '../lib/bozzaSettimana'
+import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
+import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
@@ -2887,9 +2888,13 @@ const INDIETRO = Symbol('indietro')
  */
 export default function CreateWorkout() {
   const [searchParams] = useSearchParams()
-  const ritocco = searchParams.get('bozza_settimana')
+  // Se arrivano tutti e due i parametri vince `bozza_settimana` (non succede
+  // nella pratica, ma va deciso: vedi `Costruttore`).
+  const ritoccoSettimana = searchParams.get('bozza_settimana')
+  const ritoccoWorkout = ritoccoSettimana ? null : searchParams.get('bozza_workout')
   return <Costruttore key={searchParams.get('modello') ? `modello-${searchParams.get('modello')}`
-    : ritocco ? `ritocco-${ritocco}-${searchParams.get('voce')}` : 'workout'} />
+    : ritoccoSettimana ? `ritocco-${ritoccoSettimana}-${searchParams.get('voce')}`
+    : ritoccoWorkout ? `ritocco-workout-${ritoccoWorkout}-${searchParams.get('voce')}` : 'workout'} />
 }
 
 function Costruttore() {
@@ -2914,7 +2919,18 @@ function Costruttore() {
   // quella voce e torna alla scheda dell'atleta: niente Supabase, niente
   // assegnazione, e la bozza del builder (`pushfit_workout_draft`) non si
   // legge, non si scrive e non si cancella, come nella modalità modello.
-  const ritocco = !modello ? searchParams.get('bozza_settimana') : null
+  // Dall'08/12/2026 la Ritocca vale anche per la bozza di «Prepara workout»
+  // (`bozza_workout`, `src/lib/bozzaWorkout.js`). Se arrivano tutti e due i
+  // parametri vince `bozza_settimana`. `ritocco` resta l'id dell'atleta (vero =
+  // «siamo in Ritocca»); il deposito dice DOVE sta la bozza.
+  const ritoccoSettimana = !modello ? searchParams.get('bozza_settimana') : null
+  const ritoccoWorkout = !modello && !ritoccoSettimana ? searchParams.get('bozza_workout') : null
+  const ritocco = ritoccoSettimana || ritoccoWorkout
+  const deposito = ritoccoSettimana ? DEPOSITO_SETTIMANA : DEPOSITO_WORKOUT
+  // Da cosa si riconosce che la bozza è ancora quella aperta: il lunedì per la
+  // settimana, il momento di creazione per la bozza workout.
+  const chiaveDi = (b) => (ritoccoSettimana ? b?.daLunedi : b?.creata) ?? null
+  const depositoRitocco = { deposito, athleteId: ritocco, chiaveDi }
   // Solo un intero non negativo scritto davvero: `Number('')` e `Number(null)`
   // fanno 0, e un link senza `voce` avrebbe aperto (e riscritto) la prima voce.
   const voceScritta = searchParams.get('voce') ?? ''
@@ -2923,11 +2939,11 @@ function Costruttore() {
   // builder lo rimonta per ogni voce): le sue `sections` fanno da base al
   // salvataggio (`isAutonomous` di un libero, chiavi che il builder non
   // conosce), e `ritoccoIniziale` è lo stato di partenza della pagina.
-  // Il lunedì della bozza serve al salvataggio: si controlla che sia ancora la
-  // stessa settimana, o si riscriverebbe la voce di un'altra bozza.
-  const [{ voce: voceDiPartenza, daLunedi: lunediDiPartenza }] = useState(() => {
-    const bozza = ritocco && indiceVoce >= 0 ? leggiBozza(ritocco) : null
-    return { voce: bozza?.voci?.[indiceVoce] ?? null, daLunedi: bozza?.daLunedi ?? null }
+  // La chiave di confronto serve al salvataggio: si controlla che sia ancora la
+  // stessa bozza, o si riscriverebbe la voce di un'altra.
+  const [{ voce: voceDiPartenza, chiaveConfronto }] = useState(() => {
+    const bozza = ritocco && indiceVoce >= 0 ? depositoRitocco.deposito.leggi(ritocco) : null
+    return { voce: bozza?.voci?.[indiceVoce] ?? null, chiaveConfronto: bozza ? chiaveDi(bozza) : null }
   })
   // StrictMode esegue due volte l'effetto d'apertura: senza questa guardia la
   // voce persa farebbe due avvisi e due passi indietro, uscendo dalla scheda.
@@ -3820,7 +3836,7 @@ function Costruttore() {
    * le altre voci, le mosse fatte e scartate, gli avvisi — non cambia niente.
    */
   const salvaRitocco = () => {
-    const bozza = leggiBozza(ritocco)
+    const bozza = depositoRitocco.deposito.leggi(ritocco)
     if (!bozza?.voci?.[indiceVoce]) {
       mostraErrore(VOCE_PERSA)
       setSaved(true)
@@ -3830,7 +3846,7 @@ function Costruttore() {
     // La bozza si rilegge qui, ma l'indice viene dall'apertura: se nel frattempo
     // è stata rifatta (un'altra settimana) o le voci si sono spostate, in quella
     // posizione c'è un altro allenamento, e riscriverlo lo perderebbe.
-    if (bozza.daLunedi !== lunediDiPartenza || bozza.voci[indiceVoce].data !== voceDiPartenza?.data) {
+    if (chiaveDi(bozza) !== chiaveConfronto || bozza.voci[indiceVoce].data !== voceDiPartenza?.data) {
       mostraErrore(BOZZA_CAMBIATA)
       setSaved(true)
       indietro()
@@ -3855,7 +3871,7 @@ function Costruttore() {
     // mostrava (Custom: nessuno, l'assegnazione mette la data).
     const nome = title.trim() || (conNomeCasuale ? (nomeCasuale || '') : '')
     const voci = bozza.voci.map((v, i) => (i === indiceVoce ? { ...v, nome, sections, coachNotes } : v))
-    salvaBozza(ritocco, { ...bozza, voci })
+    depositoRitocco.deposito.salva(ritocco, { ...bozza, voci })
     setSaved(true)
     vibraSuccesso()
     indietro()
@@ -4119,7 +4135,7 @@ function Costruttore() {
       )}
       {ritocco && (
         <p data-ritocco className="-mt-1 text-[13px] font-bold text-brand">
-          Stai ritoccando la bozza della settimana
+          {ritoccoSettimana ? 'Stai ritoccando la bozza della settimana' : 'Stai ritoccando la bozza dei workout'}
         </p>
       )}
 
