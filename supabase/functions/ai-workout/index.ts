@@ -2,7 +2,8 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import { ruoloStaff } from "../_shared/staff.ts"
 import { MODELLO_GROQ_PREDEFINITO, chatGroq, trascriviConWhisper } from "../_shared/groq.ts"
-import { CATEGORIE_IA, LUNGHEZZA_MASSIMA_SETTIMANA, categoriaIA, daRipiegare, istruzioniModifica, messaggioErrore, mosseDaTesto, promptCategoria, promptMosse, richiestaGroq, richiestaMosseGroq, risultatoDaTesto } from "./regole.ts"
+import { chiediJson } from "../_shared/iaJson.ts"
+import { CATEGORIE_IA, LUNGHEZZA_MASSIMA_FRASE, LUNGHEZZA_MASSIMA_SETTIMANA, categoriaIA, daRipiegare, istruzioniModifica, messaggioErrore, mosseDaTesto, piuDaTesto, promptCategoria, promptMosse, promptPiu, richiestaGroq, richiestaMosseGroq, richiestaPiuGroq, risultatoDaTesto } from "./regole.ts"
 
 // Riserva su Groq quando Gemini è senza quota (09/10/2026): il piano gratuito
 // di Gemini 2.5 Flash dà 20 richieste al giorno, e finite quelle il builder
@@ -177,6 +178,22 @@ serve(async (req) => {
         if (!esitoMosse) throw new Error("L'IA di riserva ha risposto in un formato illeggibile: riprova.");
       }
       return new Response(JSON.stringify({ modo: 'mosse', mosse: esitoMosse!.mosse, troncate: esitoMosse!.troncate }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // «Prepara più workout con IA» (08/12/2026): con `modo: 'piu'` una sola
+    // richiesta diventa fino a 7 workout coi loro giorni (regole.ts,
+    // promptPiu). Il `prompt` può arrivare anche dalla trascrizione audio qui
+    // sopra. La catena Gemini → Groq sta in _shared/iaJson.ts.
+    if (body.modo === 'piu') {
+      if (prompt.length > LUNGHEZZA_MASSIMA_FRASE) throw new Error("La richiesta è troppo lunga per l'IA.");
+      const oggi = typeof body.oggi === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.oggi) ? body.oggi : new Date().toISOString().slice(0, 10);
+      const promptDiPiu = promptPiu(prompt, oggi);
+      const { testo } = await chiediJson({ prompt: promptDiPiu, richiestaGroq: richiestaPiuGroq(promptDiPiu, MODELLO_GROQ), fetchRetry: fetchWithRetry });
+      const esitoPiu = piuDaTesto(testo);
+      if (!esitoPiu) throw new Error("L'IA ha risposto in un formato illeggibile: riprova.");
+      return new Response(JSON.stringify({ modo: 'piu', workout: esitoPiu.workout, nonCapito: esitoPiu.nonCapito, troncati: esitoPiu.troncati }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }

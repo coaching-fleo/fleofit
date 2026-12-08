@@ -513,3 +513,77 @@ export function richiestaMosseGroq(prompt: string, modello: string) {
     messages: [{ role: 'user', content: `${prompt}\n\nRestituisci un oggetto JSON della forma {"mosse": [ ... ]}, con le mosse dentro "mosse".` }],
   }
 }
+
+// ──────────────────────────────────────────────────────────────────────────
+// «Prepara più workout con IA» (08/12/2026): una frase del coach (scritta o
+// detta) diventa fino a 7 workout, ciascuno col suo giorno e la sua categoria.
+// Il contenuto ha lo stesso formato della chiave della categoria (blocks,
+// steps, gym, testo), quindi ogni categoria nuova entra da sola da CATEGORIE_IA.
+
+/** Oltre questo numero i workout si tagliano (e `piuDaTesto` dice quanti). */
+export const MASSIMO_WORKOUT_PIU = 7
+
+/** Oltre questa lunghezza la richiesta non si manda all'IA. */
+export const LUNGHEZZA_MASSIMA_FRASE = 4000
+
+const GIORNI_SETTIMANA = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
+
+/** Il giorno della settimana, in italiano, di una data yyyy-MM-dd. */
+function giornoDellaSettimana(data: string): string {
+  const [a, m, g] = data.split('-').map(Number)
+  return GIORNI_SETTIMANA[new Date(Date.UTC(a, m - 1, g)).getUTCDay()] ?? ''
+}
+
+export function promptPiu(frase: string, oggi: string): string {
+  const categorie = Object.entries(CATEGORIE_IA)
+    .map(([nome, c]) => `=== Categoria "${nome}": il campo "contenuto" ha la forma di "${c.chiave}" ===\n${c.istruzioni}`)
+    .join('\n')
+  return `
+Sei l'assistente di un coach. Il coach descrive a parole UNO O PIÙ allenamenti, ciascuno per un giorno.
+Prepara un workout per ognuno, scegliendo la categoria giusta fra ${Object.keys(CATEGORIE_IA).join(', ')}.
+Oggi è ${giornoDellaSettimana(oggi)} ${oggi} (yyyy-MM-dd).
+
+Per ogni categoria, ecco come si scrive il suo contenuto:
+${categorie}
+
+REGOLE
+- Copia alla lettera numeri, esercizi, pesi e tempi che il coach ha detto; completa solo quello che manca.
+- In "aggiunte" elenca, una riga ciascuna, ogni cosa che hai aggiunto tu e che il coach non ha detto.
+- Un giorno della settimana nominato (es. «martedì») è il PROSSIMO da oggi, oggi escluso.
+- Se il coach non dice il giorno, scegli tu una data e metti "giornoDaIA": true; altrimenti false.
+- Mai più di ${MASSIMO_WORKOUT_PIU} workout. Ciò che non riesci a capire o a fare va in "nonCapito", una riga ciascuna.
+- "frase" è il pezzo della richiesta da cui nasce quel workout.
+
+FORMATO DI RISPOSTA: ESCLUSIVAMENTE un oggetto JSON
+{"workout":[{"data":"yyyy-MM-dd","categoria":"Hyrox|Running|Gym|Custom","titolo":"","frase":"<pezzo della richiesta>","contenuto":<array della chiave della categoria, oppure {"testo":"…"} per Custom>,"aggiunte":["…"],"giornoDaIA":false}],"nonCapito":["…"]}
+
+Richiesta del coach: "${frase}"
+`
+}
+
+/**
+ * I workout da un testo JSON `{ "workout": [...], "nonCapito": [...] }`.
+ * Oltre MASSIMO_WORKOUT_PIU si taglia e `troncati` dice quanti. Illeggibile → null.
+ */
+export function piuDaTesto(testo: unknown): { workout: Record<string, unknown>[]; nonCapito: string[]; troncati: number } | null {
+  try {
+    const pulito = String(testo || '').replace(/```json/gi, '').replace(/```/g, '').trim()
+    const dati = JSON.parse(pulito)
+    if (!Array.isArray(dati?.workout)) return null
+    const oggetti = dati.workout.filter((w: unknown) => w && typeof w === 'object' && !Array.isArray(w))
+    const nonCapito = Array.isArray(dati.nonCapito) ? dati.nonCapito.filter((s: unknown) => typeof s === 'string') : []
+    return { workout: oggetti.slice(0, MASSIMO_WORKOUT_PIU), nonCapito, troncati: Math.max(0, oggetti.length - MASSIMO_WORKOUT_PIU) }
+  } catch {
+    return null
+  }
+}
+
+/** La richiesta a Groq per «più workout»: stesso prompt, risposta in JSON. */
+export function richiestaPiuGroq(prompt: string, modello: string) {
+  return {
+    model: modello,
+    temperature: 0.2,
+    response_format: { type: 'json_object' },
+    messages: [{ role: 'user', content: `${prompt}\n\nRestituisci un oggetto JSON della forma {"workout": [ ... ], "nonCapito": [ ... ]}.` }],
+  }
+}
