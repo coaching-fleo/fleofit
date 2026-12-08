@@ -20,6 +20,7 @@ import { Sparkles, Mic, Square, ArrowUp, X, ChevronRight, RotateCcw } from 'luci
 import { supabase } from '../supabaseClient'
 import { useBottomSheet } from '../useBottomSheet'
 import { useDettatura } from '../useDettatura'
+import { useFunzione } from '../useFunzione'
 import AudioVisualizer from './AudioVisualizer'
 import { Puntini } from './Puntini'
 import { battito } from '../lib/aptica'
@@ -193,6 +194,9 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri, atleta =
   // Dalla scheda di un atleta chiudere NON cancella una ricerca della Home messa da parte.
   const alChiudere = useCallback(() => { if (!atleta) dimenticaRicerca(); onChiudi() }, [onChiudi, atleta])
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(alChiudere)
+  // «Prepara workout con IA» ha l'interruttore (09/12/2026): spento (o non
+  // ancora letto), l'IA non sa che esiste e nessun esempio lo propone.
+  const prepara = useFunzione('prepara_workout') === true
 
   // Se si torna da un risultato, si riparte da dov'eravamo.
   // Dalla scheda di un atleta si parte sempre da capo, e una ricerca della Home
@@ -246,14 +250,14 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri, atleta =
     const id = Date.now()
     setTurni(t => [...t, { id, domanda: d, stato: 'attesa' }])
     try {
-      const esito = await rispondi({ domanda: d, storia: storia.current, dati, invoca: servizi.invoca, atleta })
+      const esito = await rispondi({ domanda: d, storia: storia.current, dati, invoca: servizi.invoca, atleta, prepara })
       storia.current = esito.storia
       if (esito.percorso) { vai(esito.percorso); return }
       setTurni(t => t.map(x => x.id === id ? { ...x, stato: 'fatto', testo: esito.testo, risultati: esito.risultati } : x))
     } catch (e) {
       setTurni(t => t.map(x => x.id === id ? { ...x, stato: 'errore', testo: e?.message || 'Qualcosa è andato storto.', dettaglio: e?.dettaglio || null } : x))
     }
-  }, [dati, occupato, servizi, vai, atleta])
+  }, [dati, occupato, servizi, vai, atleta, prepara])
 
   const dettatura = useDettatura({
     trascrivi: servizi.trascrivi,
@@ -328,7 +332,7 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri, atleta =
             <div className="flex flex-col gap-2.5">
               <p className={LABEL}>Prova a chiedere</p>
               <div className="flex flex-wrap gap-2">
-                {(atleta ? esempiAtleta(atleta.nome) : ESEMPI).map(e => (
+                {(atleta ? esempiAtleta(atleta.nome, { prepara }) : ESEMPI).map(e => (
                   <button key={e} type="button" onClick={() => chiedi(e)}
                     className={`px-3 py-2 rounded-2xl ${VETRO} text-[13px] font-semibold text-gray-200 text-left
                                 hover:border-ia/45 transition active:scale-[.98]`}>

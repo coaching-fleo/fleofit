@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { clientDemo } from '../supabaseDemo'
+import { semi } from '../demoSemi'
 import { rispostaPiuFinta } from '../demoPrepara'
 import { vociDaRisposta, tuttoDallIA } from '../lib/preparaWorkout'
 import { mancantiNelWorkout } from '../lib/controlloFrase'
@@ -26,6 +27,10 @@ describe('demo: ai-workout modo piu', () => {
     expect(per('Running').aggiunte.length).toBeGreaterThan(0)
     expect(tuttoDallIA(per('Gym').frase)).toBe(true)
     expect(tuttoDallIA(per('Hyrox').frase)).toBe(false)
+  })
+
+  it('nella demo l\'interruttore prepara_workout è acceso', () => {
+    expect(semi().funzioni_app).toContainEqual(expect.objectContaining({ nome: 'prepara_workout', stato: 'tutti' }))
   })
 
   it('il client finto la dà solo al modo piu', async () => {

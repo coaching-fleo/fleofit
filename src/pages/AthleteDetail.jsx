@@ -220,6 +220,8 @@ export default function AthleteDetail() {
   // lunga e parla del suo programma. Qui si legge soltanto (il render può girare
   // due volte); la si cancella nell'effetto, insieme al parametro. Senza
   // sessionStorage il foglio si apre lo stesso, a frase vuota.
+  // ⚠️ L'interruttore `prepara_workout` (09/12/2026): spento, né la voce del
+  // menu né `?prepara=1` aprono il foglio (`preparaAcceso` più sotto).
   const preparaChiesta = new URLSearchParams(location.search).get('prepara')
   const [preparaVista, setPreparaVista] = useState(null)
   if (preparaChiesta && preparaChiesta !== preparaVista) {
@@ -342,6 +344,9 @@ export default function AthleteDetail() {
   // Team (06/11/2026): i team del coach in cui l'atleta è dentro o invitato,
   // con l'interruttore acceso. Lettura pigra, teamDb fuori dal chunk d'ingresso.
   const teamAcceso = useFunzione('team')
+  // «Prepara workout con IA» (09/12/2026): solo con l'interruttore acceso. Si
+  // accende dopo il deploy di `ai-workout` col modo `piu` (prepara-workout.md).
+  const preparaAcceso = useFunzione('prepara_workout') === true
   const [teamAtleta, setTeamAtleta] = useState(null)
   const [giroTeam, setGiroTeam] = useState(0)
   useEffect(() => {
@@ -899,8 +904,9 @@ export default function AthleteDetail() {
       etichetta: 'Duplica settimana con IA', icona: Sparkles,
       onClick: () => setDuplica({ lunedi: startOfWeek(new Date(), { weekStartsOn: 1 }) }),
     },
-    // «Prepara workout con IA» (08/12/2026): dalla frase del coach ai workout. Stessa condizione.
-    eStaff(role) && !isOwnProfile && {
+    // «Prepara workout con IA» (08/12/2026): dalla frase del coach ai workout. Stessa
+    // condizione, più l'interruttore.
+    preparaAcceso && eStaff(role) && !isOwnProfile && {
       etichetta: 'Prepara workout con IA', icona: Sparkles,
       onClick: () => setPrepara({ frase: '' }),
     },
@@ -1558,7 +1564,7 @@ export default function AthleteDetail() {
         </Suspense>
       )}
 
-      {prepara && eStaff(role) && !isOwnProfile && (
+      {prepara && preparaAcceso && eStaff(role) && !isOwnProfile && (
         <Suspense fallback={null}>
           <FoglioPreparaWorkout
             athleteId={id}

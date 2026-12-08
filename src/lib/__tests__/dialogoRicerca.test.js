@@ -97,6 +97,24 @@ describe('contesto e dichiarazioni', () => {
     const apri = DICHIARAZIONI.find(d => d.name === 'apri')
     expect(apri.parameters.properties.schermata.enum).toEqual(SCHERMATE)
   })
+  it('«Prepara workout» spento: l\'IA non sa che esiste (09/12/2026)', async () => {
+    const invoca = vi.fn().mockResolvedValue(testo('ok'))
+    await rispondi({ domanda: 'x', dati, invoca, oggi: OGGI })
+    const spenta = invoca.mock.calls[0][0]
+    const apriSpenta = spenta.strumenti.find(d => d.name === 'apri')
+    expect(apriSpenta.parameters.properties.schermata.enum).toEqual(SCHERMATE.filter(s => s !== 'prepara_workout'))
+    expect(JSON.stringify(spenta.strumenti)).not.toContain('prepara_workout')
+    expect(spenta.istruzioni).not.toContain('prepara_workout')
+
+    await rispondi({ domanda: 'x', dati, invoca, oggi: OGGI, prepara: true })
+    const accesa = invoca.mock.calls[1][0]
+    expect(accesa.strumenti.find(d => d.name === 'apri').parameters.properties.schermata.enum).toEqual(SCHERMATE)
+    expect(accesa.istruzioni).toContain('prepara_workout')
+  })
+  it('il testo di prepara_workout si copia senza il nome dell\'atleta', () => {
+    const apri = DICHIARAZIONI.find(d => d.name === 'apri')
+    expect(apri.parameters.properties.testo.description).toMatch(/senza il nome dell'atleta/)
+  })
   it('le dichiarazioni stanno nei limiti del server', () => {
     expect(DICHIARAZIONI.length).toBeLessThanOrEqual(LIMITI.strumenti)
   })

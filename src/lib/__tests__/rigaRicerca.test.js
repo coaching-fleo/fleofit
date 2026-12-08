@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { descriviFiltro, dettaglioAtleta, mostraDettaglio } from '../rigaRicerca'
+import { descriviFiltro, dettaglioAtleta, mostraDettaglio, esempiAtleta } from '../rigaRicerca'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -44,5 +44,13 @@ describe('mostraDettaglio', () => {
   it('la tiene per gli altri errori, dove serve a capire cosa si è rotto', () => {
     expect(mostraDettaglio("L'IA non ha risposto.", 'gemini-2.5-flash · 400 · Invalid argument')).toBe(true)
     expect(mostraDettaglio("L'IA non ha risposto.", null)).toBe(false)
+  })
+})
+
+describe('esempiAtleta', () => {
+  // «Prepara workout» ha l'interruttore (09/12/2026): spento, nessun esempio lo propone.
+  it('con «Prepara workout» spento non c\'è l\'esempio che lo usa', () => {
+    expect(esempiAtleta('Sara').some(e => e.startsWith('Preparagli'))).toBe(false)
+    expect(esempiAtleta('Sara', { prepara: true })).toContain('Preparagli martedì un Hyrox e giovedì una corsa facile')
   })
 })

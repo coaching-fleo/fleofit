@@ -147,3 +147,23 @@ describe('RicercaCoach', () => {
     expect(dettaglioAtleta({ rpeMassimo: 9, inPausa: true })).toBe('RPE 9 · in pausa')
   })
 })
+
+describe('RicercaCoach · «Prepara workout» con l\'interruttore', () => {
+  const montaAtleta = () => render(
+    <MemoryRouter initialEntries={['/']}>
+      <RicercaCoach atleta={{ id: 'a1', nome: 'Sofia Neri' }} onChiudi={vi.fn()}
+        servizi={{ caricaDati: vi.fn(() => Promise.resolve(DATI)), invoca: vi.fn(), trascrivi: vi.fn() }} />
+    </MemoryRouter>
+  )
+  it('acceso: l\'esempio «Preparagli…» c\'è', async () => {
+    montaAtleta()
+    expect(await screen.findByRole('button', { name: /^Preparagli/ })).toBeInTheDocument()
+  })
+  it('spento: nessun esempio lo propone', async () => {
+    globalThis.funzioniSpente = ['prepara_workout']
+    montaAtleta()
+    expect(await screen.findByRole('button', { name: /^Duplica questa settimana/ })).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByRole('button', { name: /^Preparagli/ })).toBeNull()
+  })
+})

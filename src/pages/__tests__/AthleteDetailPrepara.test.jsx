@@ -50,6 +50,31 @@ describe('Prepara workout dalla scheda atleta', () => {
     expect(sessionStorage.getItem('pushfit_prepara_frase_a1')).toBeNull()
   })
 
+  it('interruttore spento: niente voce nel menu', async () => {
+    // `prepara_workout` in funzioni_app (09/12/2026): riga assente = spenta.
+    globalThis.funzioniSpente = ['prepara_workout']
+    montaPagina(<AthleteDetail />, { role: 'admin', user: COACH.user, percorso: '/athletes/a1', rotta: '/athletes/:id' })
+    const user = userEvent.setup()
+    await user.click(await screen.findByLabelText('Altre azioni'))
+    expect(await screen.findByRole('menuitem', { name: /Duplica settimana con IA/ })).toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: /Prepara workout con IA/ })).toBeNull()
+  })
+
+  it('interruttore spento: ?prepara=1 porta alla scheda senza foglio', async () => {
+    globalThis.funzioniSpente = ['prepara_workout']
+    sessionStorage.setItem('pushfit_prepara_frase_a1', 'martedì Hyrox')
+    render(
+      <MemoryRouter initialEntries={['/athletes/a1?prepara=1']}>
+        <AuthContext.Provider value={COACH}>
+          <Routes><Route path="/athletes/:id" element={<AthleteDetail />} /></Routes>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    await screen.findByRole('region', { name: 'Calendario completo' })
+    await new Promise(r => setTimeout(r, 50))
+    expect(screen.queryByRole('dialog', { name: 'Prepara workout' })).toBeNull()
+  })
+
   it('sul proprio profilo lo staff non ha la voce', async () => {
     montaPagina(<AthleteDetail />, { role: 'admin', user: { id: 'a1', email: 'c@f.it' }, percorso: '/athletes/a1', rotta: '/athletes/:id' })
     await screen.findAllByText(/Sara/)
