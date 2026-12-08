@@ -1,4 +1,4 @@
-import { addDays, addWeeks, format, isValid, parseISO, startOfDay } from 'date-fns'
+import { addDays, addWeeks, format, isValid, parseISO, startOfDay, startOfWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { iaDellaCategoria, haGiaContenuto } from './iaCategorie'
 import { INTENSITA_PREDEFINITA } from './blocchiIA'
@@ -109,4 +109,53 @@ export function vociDaRisposta(risposta, oggi) {
   if (risposta?.troncati > 0) avvisi.push(`${risposta.troncati} workout non preparati: massimo 7 per volta`)
   for (const riga of Array.isArray(risposta?.nonCapito) ? risposta.nonCapito : []) avvisi.push(`Non ho capito: ${riga}`)
   return { voci, scartate, avvisi }
+}
+
+/**
+ * I giorni che il coach può scegliere nell'anteprima: da oggi alla domenica
+ * della dodicesima settimana dopo il lunedì di questa, come le settimane
+ * d'arrivo di Duplica (`SETTIMANE_MASSIME`). Contiene sempre le date che
+ * `vociDaRisposta` accetta (oggi + 12 settimane). → { minimo, massimo } 'yyyy-MM-dd'
+ */
+export function limitiData(oggi) {
+  const lunedi = startOfWeek(oggi, { weekStartsOn: 1 })
+  return {
+    minimo: format(startOfDay(oggi), CHIAVE_DATA),
+    massimo: format(addDays(addWeeks(lunedi, SETTIMANE_MASSIME), 6), CHIAVE_DATA),
+  }
+}
+
+// Le parole che dicono solo il giorno o la categoria: non sono contenuto.
+const SOLO_CATEGORIA = new Set(['hyrox', 'corsa', 'corse', 'corsetta', 'running', 'run', 'gym', 'palestra',
+  'pesi', 'custom', 'libero', 'allenamento', 'workout', 'seduta'].map(senzaAccenti))
+
+/**
+ * «✨ tutto dall'IA»: il coach ha detto solo il giorno e la categoria, il
+ * contenuto l'ha scelto tutto l'IA. Criterio semplice (08/12/2026): nella
+ * `frase` della voce, tolti i giorni (`dataDelGiorno`) e le parole di
+ * categoria, restano meno di 4 parole e nessun numero. «giovedì una corsa
+ * facile» → sì; «giovedì 1000 m SkiErg» → no (c'è un numero). Frase vuota → no.
+ */
+export function tuttoDallIA(frase) {
+  const testo = String(frase ?? '')
+  // Senza frase non si sa da dove viene il contenuto: niente marcatore.
+  if (!testo.trim() || /\d/.test(testo)) return false
+  const utili = testo.split(/[^\p{L}]+/u).filter(p =>
+    p && !SOLO_CATEGORIA.has(senzaAccenti(p)) && !dataDelGiorno(p, new Date(2026, 0, 1)))
+  return utili.length < 4
+}
+
+/**
+ * Quanti workout ha già l'atleta, per giorno: `{ 'yyyy-MM-dd': n }`. Le gare
+ * non contano (come `giaOccupati` di Duplica); le lezioni del Centro sì, sono
+ * un allenamento quel giorno.
+ */
+export function occupatiPerData(assegnazioni = []) {
+  const conteggio = {}
+  for (const r of assegnazioni || []) {
+    const s = r?.workouts?.sections
+    if (!r?.workouts || !r.completed_date || s?.category === 'Event' || s?.isEvent === true) continue
+    conteggio[r.completed_date] = (conteggio[r.completed_date] || 0) + 1
+  }
+  return conteggio
 }

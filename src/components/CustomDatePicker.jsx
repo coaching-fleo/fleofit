@@ -8,7 +8,9 @@ import { CARD } from '../lib/stiliCard'
 // `meseIniziale` (yyyy-MM-dd, facoltativo): dove si apre il calendario quando
 // non c'è ancora una data — per una gara del 2023 ripartire da oggi vorrebbe
 // dire scorrere indietro trenta mesi.
-export default function CustomDatePicker({ date, onChange, placeholder = "Seleziona data", className = "", meseIniziale = null }) {
+// `ariaLabel` (facoltativo): il nome del bottone quando in un foglio ce ne sono
+// più d'uno (le voci di «Prepara workout», 08/12/2026).
+export default function CustomDatePicker({ date, onChange, placeholder = "Seleziona data", className = "", meseIniziale = null, ariaLabel = "Scegli una data" }) {
   const [isOpen, setIsOpen] = useState(false)
   
   const [currentMonth, setCurrentMonth] = useState(() => {
@@ -36,7 +38,7 @@ export default function CustomDatePicker({ date, onChange, placeholder = "Selezi
 
   return (
     <>
-      <button aria-label="Scegli una data"
+      <button aria-label={ariaLabel}
         type="button"
         onClick={() => {
           setCurrentMonth(date && isValid(parseISO(date)) ? parseISO(date) : (meseIniziale && isValid(parseISO(meseIniziale)) ? parseISO(meseIniziale) : new Date()))

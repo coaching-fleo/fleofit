@@ -42,6 +42,7 @@ import { blocchiPerIA, fasiPerIA } from '../lib/blocchiIA'
 import { gymPerIA } from '../lib/gym'
 import { separaCodice } from '../lib/codiceWorkout'
 import { getNormalizedBlocks } from '../lib/timerSequence'
+import { trascriviDettato } from '../lib/trascrizioneCoach'
 
 const FORMATO = 'yyyy-MM-dd'
 const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
@@ -128,14 +129,6 @@ function settimanaPerIA(bozza) {
   return fuori
 }
 
-/** Trascrizione della dettatura: la stessa della ricerca del coach (RicercaCoach.jsx). */
-async function trascrivi(audioBase64, mimeType) {
-  const { data, error } = await supabase.functions.invoke('ricerca-coach', { body: { audioBase64, mimeType } })
-  if (error) throw new Error('Non sono riuscito a trascrivere: scrivi la modifica.')
-  if (data?.error) throw new Error(data.error)
-  return data?.testo || ''
-}
-
 export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni = [], lunedi, onChiudi, onAssegnata, laterale = false, oggi }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -179,7 +172,7 @@ export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni =
   const quando = daOggi <= 0 ? 'questa settimana' : daOggi === 1 ? 'la settimana prossima' : `fra ${daOggi} settimane`
 
   const dettatura = useDettatura({
-    trascrivi,
+    trascrivi: trascriviDettato,
     onTesto: (t) => setFrase(f => (f.trim() ? `${f.trim()} ${t}` : t)),
     onErrore: setAvvisoVoce,
   })

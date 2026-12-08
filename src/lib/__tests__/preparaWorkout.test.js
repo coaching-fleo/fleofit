@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dataDelGiorno, vociDaRisposta } from '../preparaWorkout'
+import { dataDelGiorno, vociDaRisposta, tuttoDallIA, occupatiPerData, limitiData } from '../preparaWorkout'
 
 // Martedì 8 dicembre 2026
 const oggi = new Date(2026, 11, 8, 10, 0)
@@ -89,5 +89,44 @@ describe('vociDaRisposta', () => {
   it('segnala i numeri dettati e non scritti', () => {
     const w = { ...running, frase: 'corsa di 8 km' }
     expect(vociDaRisposta({ workout: [w] }, oggi).voci[0].mancanti).toEqual(['8 km'])
+  })
+})
+
+describe('tuttoDallIA', () => {
+  it('solo giorno e categoria (più qualche parola): il contenuto è tutto dell\'IA', () => {
+    expect(tuttoDallIA('martedì un Hyrox')).toBe(true)
+    expect(tuttoDallIA('giovedì una corsa facile')).toBe(true)
+    expect(tuttoDallIA('domani palestra')).toBe(true)
+  })
+  it('un numero o quattro parole utili: qualcosa viene dal coach', () => {
+    expect(tuttoDallIA('giovedì 1000 m SkiErg')).toBe(false)
+    expect(tuttoDallIA('martedì SkiErg poi wall ball e burpees')).toBe(false)
+  })
+  it('senza frase non si sa: niente marcatore', () => {
+    expect(tuttoDallIA('')).toBe(false)
+    expect(tuttoDallIA(undefined)).toBe(false)
+  })
+})
+
+describe('occupatiPerData', () => {
+  const riga = (data, sections) => ({ completed_date: data, workouts: { sections } })
+  it('conta i workout per giorno, gare escluse', () => {
+    expect(occupatiPerData([
+      riga('2026-12-09', { category: 'Running' }),
+      riga('2026-12-09', { category: 'Hyrox' }),
+      riga('2026-12-10', { category: 'Event', isEvent: true }),
+      riga('2026-12-11', { category: 'Gym' }),
+      { completed_date: '2026-12-12' }, // senza workout
+    ])).toEqual({ '2026-12-09': 2, '2026-12-11': 1 })
+  })
+  it('niente assegnazioni: oggetto vuoto', () => {
+    expect(occupatiPerData()).toEqual({})
+  })
+})
+
+describe('limitiData', () => {
+  it('da oggi alla domenica della dodicesima settimana dopo questo lunedì', () => {
+    // oggi = martedì 8/12/2026 → lunedì 7/12, + 12 settimane = lunedì 1/3/2027, domenica 7/3/2027
+    expect(limitiData(oggi)).toEqual({ minimo: '2026-12-08', massimo: '2027-03-07' })
   })
 })
