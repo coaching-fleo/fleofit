@@ -167,6 +167,13 @@ export const trovaEsercizio = (testo) => {
   return nomi.size === 1 ? [...nomi][0] : null
 }
 
+/** Come `trovaEsercizio`, ma SOLO nome esatto o sinonimo: niente errori di battitura (08/12/2026, serve al controllo di «Prepara workout»: «lungo» non è «Lunges»). */
+export const trovaEsercizioEsatto = (testo) => {
+  const k = chiave(testo)
+  if (k.length < 2) return null
+  return INDICE.get(k) ?? SINONIMI[k] ?? null
+}
+
 /** Un nome sconosciuto scritto come un nome: «mountain climber» → «Mountain Climber». */
 const comeNome = (s) => s.trim().replace(/\s+/g, ' ')
   .replace(/(^|\s)(\p{L})/gu, (_, sp, l) => sp + l.toUpperCase())

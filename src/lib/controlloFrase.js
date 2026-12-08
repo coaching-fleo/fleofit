@@ -1,4 +1,4 @@
-import { trovaEsercizio } from './leggiWorkout'
+import { trovaEsercizioEsatto } from './leggiWorkout'
 import { trovaEsercizioGym } from './eserciziGym'
 
 // «Prepara workout con IA»: dopo che l'IA ha scritto un workout, si controlla che
@@ -8,7 +8,7 @@ import { trovaEsercizioGym } from './eserciziGym'
 // 🔴 Meglio un falso allarme in meno che uno in più: i numeri senza unità si
 // ignorano, e i tempi si confrontano in secondi («2 min» = «2:00»).
 
-const UNITA = /(\d+(?:[.,]\d+)?)\s*(min|km|kg|cal|sec|round|giri|m|s|′|'|×|x)(?![a-zà-ù0-9])/gi
+const UNITA = /(\d+(?:[.,]\d+)?)\s*(minut[oi]|min|chilometr[oi]|km|chilogramm[oi]|chil[oi]|kg|cal|second[oi]|sec|round|giri|metr[oi]|m|s|′|'|×|x)(?![a-zà-ù0-9])/gi
 
 // Unità «morbide»: il numero può stare in un campo senza unità (rounds, serie, reps).
 const MORBIDE = new Set(['round', 'x', 'cal'])
@@ -22,7 +22,12 @@ function numero(testo) {
 
 /** { chiave: 'm'|'s'|'kg'|'round'|'x'|'cal', valore, etichetta } */
 function misura(n, unitaScritta) {
-  const u = unitaScritta.toLowerCase()
+  let u = unitaScritta.toLowerCase()
+  if (/^minut/.test(u)) u = 'min'
+  else if (/^chilometr/.test(u)) u = 'km'
+  else if (/^chilogramm|^chil[oi]$/.test(u)) u = 'kg'
+  else if (/^second/.test(u)) u = 'sec'
+  else if (/^metr/.test(u)) u = 'm'
   const v = numero(n)
   if (u === 'km') return { chiave: 'm', valore: v * 1000, etichetta: `${v} km` }
   if (u === 'm') return { chiave: 'm', valore: v, etichetta: `${v} m` }
@@ -60,7 +65,7 @@ function eserciziNominati(frase) {
       const gruppo = parole.slice(i, i + n)
       if (gruppo.some(p => /\d/.test(p))) continue
       const testo = gruppo.join(' ')
-      const nome = trovaEsercizio(testo) || trovaEsercizioGym(testo)?.nome
+      const nome = trovaEsercizioEsatto(testo) || trovaEsercizioGym(testo)?.nome
       if (!nome) continue
       for (let k = i; k < i + n; k++) usate[k] = true
       trovati.push({ nome, testo: testo.toLowerCase() })

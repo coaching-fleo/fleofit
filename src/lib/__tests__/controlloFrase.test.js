@@ -47,3 +47,48 @@ describe('mancantiNelWorkout', () => {
     expect(mancantiNelWorkout('', blocchi(skiErg), '')).toEqual([])
   })
 })
+
+describe('mancantiNelWorkout: niente falsi allarmi su frasi vere', () => {
+  const corsa = (...steps) => ({ category: 'Running', intensity: '5', steps })
+
+  it('«sabato lungo di 90 minuti»', () => {
+    const s = corsa({ type: 'run', duration: '90 min', pace: 'Z2' })
+    expect(mancantiNelWorkout('sabato lungo di 90 minuti', s, '')).toEqual([])
+  })
+  it('«ripetute 8 x 400 m recupero 1 min»', () => {
+    const s = corsa({ type: 'repeat', rounds: '8', runDuration: '400m', recDuration: '1 min' })
+    expect(mancantiNelWorkout('ripetute 8 x 400 m recupero 1 min', s, '')).toEqual([])
+  })
+  it('«fartlek 40 minuti»', () => {
+    const s = corsa({ type: 'run', duration: '40 min' })
+    expect(mancantiNelWorkout('fartlek 40 minuti', s, '')).toEqual([])
+  })
+  it('«gambe in palestra» (Gym)', () => {
+    const s = { category: 'Gym', intensity: '5', gym: [{ fase: 'principale', serie: '4', esercizi: [{ name: 'Squat', reps: '8' }] }] }
+    expect(mancantiNelWorkout('gambe in palestra', s, '')).toEqual([])
+  })
+  it('«lungo lento» e «lungo 20 km»', () => {
+    const s = corsa({ type: 'run', duration: '20 km' })
+    expect(mancantiNelWorkout('lungo lento', s, '')).toEqual([])
+    expect(mancantiNelWorkout('lungo 20 km', s, '')).toEqual([])
+  })
+})
+
+describe('mancantiNelWorkout: unità per esteso', () => {
+  const corsa = (duration) => ({ category: 'Running', intensity: '5', steps: [{ type: 'run', duration }] })
+  it('«40 minuti» su un workout di 30 min è mancante, su 40 min no', () => {
+    expect(mancantiNelWorkout('corsa facile 40 minuti', corsa('30 min'), '')).toEqual(['40 min'])
+    expect(mancantiNelWorkout('corsa facile 40 minuti', corsa('40 min'), '')).toEqual([])
+  })
+  it('secondi, metri, chilometri, singolare e plurale', () => {
+    const s = { category: 'Running', steps: [{ duration: '30 sec' }, { duration: '400m' }, { duration: '10 km' }] }
+    expect(mancantiNelWorkout('30 secondi, 400 metri, 10 chilometri', s, '')).toEqual([])
+    expect(mancantiNelWorkout('1 minuto', s, '')).toEqual(['1 min'])
+    expect(mancantiNelWorkout('1 chilometro', s, '')).toEqual(['1 km'])
+  })
+  it('«6 chili» e «6 chilogrammi» su kg: 9', () => {
+    expect(mancantiNelWorkout('wall ball da 6 chili', blocchi(wallBalls), '')).toEqual(['6 kg'])
+    expect(mancantiNelWorkout('wall ball da 6 chilogrammi', blocchi(wallBalls), '')).toEqual(['6 kg'])
+    expect(mancantiNelWorkout('wall ball da 9 chili', blocchi(wallBalls), '')).toEqual([])
+  })
+})
