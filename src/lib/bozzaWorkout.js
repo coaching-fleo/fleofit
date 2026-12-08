@@ -6,7 +6,9 @@ import { leggiJson, scriviJson } from './offlineQueue'
 //
 // bozza = { frase, creata (ISO), voci: Voce[], avvisi: string[], scartate: [{ frase, motivo }] }
 // Voce  = { data 'yyyy-MM-dd', nome, sections, coachNotes, frase, aggiunte: string[],
-//           mancanti: string[], giornoDaIA: boolean } — compatibile con le voci di Duplica.
+//           giornoDaIA: boolean } — compatibile con le voci di Duplica.
+// «Non ritrovo nel workout» non si salva: il foglio lo ricalcola a ogni disegno
+// (le bozze di prima possono avere ancora un `mancanti`, che nessuno legge più).
 
 const chiave = (athleteId) => `pushfit_bozza_workout_${athleteId}`
 

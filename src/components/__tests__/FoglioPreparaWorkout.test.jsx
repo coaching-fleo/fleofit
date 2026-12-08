@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-rou
 import { useEffect } from 'react'
 import { montaPagina } from '../../test/montaPagina'
 import { leggiBozzaWorkout, salvaBozzaWorkout, cancellaBozzaWorkout, DEPOSITO_WORKOUT } from '../../lib/bozzaWorkout'
+import { candidatiNome } from '../../lib/nomeCasuale'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -52,7 +53,7 @@ const risposta = (workout = [hyrox, corsa, gara], extra = {}) =>
 
 const voce = (data, nome, extra = {}) => ({
   data, nome, sections: { category: 'Running', intensity: '5', steps: [{ id: 0.1, type: 'run', duration: '30 min', pace: 'Z2' }] },
-  coachNotes: '', frase: `${nome} 30 min`, aggiunte: [], mancanti: [], giornoDaIA: false, ...extra,
+  coachNotes: '', frase: `${nome} 30 min`, aggiunte: [], giornoDaIA: false, ...extra,
 })
 const bozzaSalvata = (voci, extra = {}) =>
   salvaBozzaWorkout(ATLETA, { frase: 'la frase di prima', creata: '2026-12-07T09:00:00.000Z', voci, avvisi: [], scartate: [], ...extra })
@@ -115,7 +116,11 @@ describe('FoglioPreparaWorkout · la bozza', () => {
     // Ordinate per data: la corsa (mercoledì 9) prima dell'Hyrox (giovedì 10).
     const voci = within(f).getAllByRole('listitem', { name: /^Workout/ })
     expect(voci).toHaveLength(2)
-    expect(within(voci[0]).getByText('Titolo automatico')).toBeInTheDocument()
+    // La corsa senza titolo dell'IA: il nome che le darebbe il builder, mai «Titolo automatico».
+    const salvataPrima = leggiBozzaWorkout(ATLETA)
+    expect(candidatiNome(salvataPrima.voci[0].sections)).toContain(salvataPrima.voci[0].nome)
+    expect(within(voci[0]).getByText(salvataPrima.voci[0].nome)).toBeInTheDocument()
+    expect(within(f).queryByText('Titolo automatico')).toBeNull()
     expect(within(voci[1]).getByText('Giovedì forte')).toBeInTheDocument()
 
     // La corsa: il coach ha detto solo la categoria, e il giorno l'ha scelto l'IA.
@@ -144,11 +149,34 @@ describe('FoglioPreparaWorkout · la bozza', () => {
     await prepara()
     const f = foglio()
     await within(f).findByRole('button', { name: 'Assegna 2 workout' })
-    await userEvent.click(within(f).getByRole('button', { name: 'Togli Giovedì forte' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Togli Giovedì forte (2 di 2)' }))
     expect(within(f).getByRole('button', { name: 'Assegna 1 workout' })).toBeInTheDocument()
     expect(leggiBozzaWorkout(ATLETA).voci.map(v => v.data)).toEqual(['2026-12-09'])
-    await userEvent.click(within(f).getByRole('button', { name: 'Togli il workout' }))
+    await userEvent.click(within(f).getByRole('button', { name: /^Togli .* \(1 di 1\)$/ }))
     expect(within(f).getByRole('button', { name: 'Assegna 0 workout' })).toBeDisabled()
+  })
+
+  it('due voci con lo stesso nome: «Ritocca» e «Togli» hanno etichette diverse', () => {
+    bozzaSalvata([voce('2026-12-10', 'Easy Run'), voce('2026-12-11', 'Easy Run')])
+    monta()
+    const f = foglio()
+    expect(within(f).getByRole('button', { name: 'Ritocca Easy Run (1 di 2)' })).toBeInTheDocument()
+    expect(within(f).getByRole('button', { name: 'Ritocca Easy Run (2 di 2)' })).toBeInTheDocument()
+    expect(within(f).getByRole('button', { name: 'Togli Easy Run (2 di 2)' })).toBeInTheDocument()
+  })
+
+  it('un Custom senza nome mostra il titolo che verrà salvato, quello della data', () => {
+    bozzaSalvata([voce('2026-12-11', '', { sections: { category: 'Custom', isAutonomous: true, intensity: '5' }, coachNotes: 'mobilità' })])
+    monta()
+    expect(within(foglio()).getByText('Allenamento libero · ven 11 dic')).toBeInTheDocument()
+    expect(within(foglio()).queryByText('Titolo automatico')).toBeNull()
+  })
+
+  it('una bozza con tutte le voci tolte riparte dalla frase, non da un\'anteprima vuota', () => {
+    bozzaSalvata([])
+    monta()
+    expect(campo()).toBeInTheDocument()
+    expect(within(foglio()).queryByRole('button', { name: /^Assegna/ })).toBeNull()
   })
 
   it('«Annulla» nell\'anteprima cancella la bozza e chiude', async () => {
@@ -274,16 +302,34 @@ describe('FoglioPreparaWorkout · bozza vecchia', () => {
     const f = foglio()
     expect(within(f).getByText('Giorno già passato: cambialo o toglilo')).toBeInTheDocument()
     expect(within(f).getByRole('button', { name: 'Assegna 2 workout' })).toBeDisabled()
-    await userEvent.click(within(f).getByRole('button', { name: 'Togli Ieri' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Togli Ieri (1 di 2)' }))
     expect(within(f).getByRole('button', { name: 'Assegna 1 workout' })).toBeEnabled()
   })
 })
 
 describe('FoglioPreparaWorkout · anteprima', () => {
   it('quello che il coach ha detto e non si ritrova: «Non ritrovo nel workout: 6 kg»', () => {
-    bozzaSalvata([voce('2026-12-11', 'Wall ball', { mancanti: ['6 kg'] })])
+    bozzaSalvata([voce('2026-12-11', 'Zavorra', { frase: 'corsa 30 min con 6 kg' })])
     monta()
     expect(within(foglio()).getByText('Non ritrovo nel workout: 6 kg')).toBeInTheDocument()
+  })
+
+  it('dopo «Ritocca» l\'avviso guarda il workout corretto, non quello vecchio salvato', () => {
+    // La voce porta ancora il `mancanti` di prima del ritocco, ma ora i 6 kg ci sono.
+    const sections = { category: 'Hyrox', intensity: '5', blocks: [{ id: 1, type: 'For Time', params: { timecap: '20:00' },
+      exercises: [{ id: 2, name: 'Wall Balls', reps: '20', kg: '6' }] }] }
+    bozzaSalvata([voce('2026-12-11', 'Wall ball', { frase: '20 wall ball da 6 kg', sections, mancanti: ['6 kg'] })])
+    monta()
+    expect(within(foglio()).queryByText(/Non ritrovo nel workout/)).toBeNull()
+  })
+
+  it('due avvisi uguali si vedono tutti e due, senza chiavi doppie', () => {
+    const errore = vi.spyOn(console, 'error').mockImplementation(() => {})
+    bozzaSalvata([voce('2026-12-11', 'Fartlek')], { avvisi: ['Data corretta: venerdì 11 dic', 'Data corretta: venerdì 11 dic'] })
+    monta()
+    expect(within(foglio()).getAllByText('Data corretta: venerdì 11 dic')).toHaveLength(2)
+    expect(errore.mock.calls.some(c => String(c[0]).includes('same key'))).toBe(false)
+    errore.mockRestore()
   })
 
   it('«✨ tutto dall\'IA» non nasconde le aggiunte: si vedono tutte e due', () => {
@@ -316,7 +362,7 @@ describe('FoglioPreparaWorkout · anteprima', () => {
     monta()
     const f = foglio()
     expect(within(f).getByText("✨ giorno scelto dall'IA")).toBeInTheDocument()
-    await userEvent.click(within(f).getByRole('button', { name: 'Cambia il giorno di Primo' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Cambia il giorno di Primo (1 di 2)' }))
     await userEvent.click(screen.getByRole('button', { name: '17' }))
     expect(within(f).queryByText("✨ giorno scelto dall'IA")).toBeNull()
     const salvata = leggiBozzaWorkout(ATLETA)
@@ -329,7 +375,7 @@ describe('FoglioPreparaWorkout · anteprima', () => {
   it('un giorno fuori dai limiti non si prende: lo dice e la bozza resta com\'era', async () => {
     bozzaSalvata([voce('2026-12-10', 'Primo')])
     monta()
-    await userEvent.click(within(foglio()).getByRole('button', { name: 'Cambia il giorno di Primo' }))
+    await userEvent.click(within(foglio()).getByRole('button', { name: 'Cambia il giorno di Primo (1 di 1)' }))
     await userEvent.click(screen.getByRole('button', { name: '7' }))
     expect(await screen.findByText(/Scegli un giorno fra oggi e/)).toBeInTheDocument()
     expect(leggiBozzaWorkout(ATLETA).voci[0].data).toBe('2026-12-10')
@@ -338,7 +384,7 @@ describe('FoglioPreparaWorkout · anteprima', () => {
   it('«Ritocca» porta al builder su quella voce', async () => {
     bozzaSalvata([voce('2026-12-10', 'Primo'), voce('2026-12-11', 'Secondo')])
     monta()
-    await userEvent.click(within(foglio()).getByRole('button', { name: 'Ritocca Secondo' }))
+    await userEvent.click(within(foglio()).getByRole('button', { name: 'Ritocca Secondo (2 di 2)' }))
     expect(screen.getByTestId('dove')).toHaveTextContent(`/create?bozza_workout=${ATLETA}&voce=1`)
   })
 
@@ -370,7 +416,7 @@ describe('FoglioPreparaWorkout · anteprima', () => {
         </Routes>
       </MemoryRouter>,
     )
-    await userEvent.click(await within(foglio()).findByRole('button', { name: 'Ritocca Primo' }))
+    await userEvent.click(await within(foglio()).findByRole('button', { name: 'Ritocca Primo (1 di 1)' }))
     await userEvent.click(screen.getByRole('button', { name: 'Torna' }))
     expect(await screen.findByTestId('stato')).toHaveTextContent(`"preparaWorkout":"${ATLETA}"`)
   })

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { clientDemo } from '../supabaseDemo'
 import { rispostaPiuFinta } from '../demoPrepara'
 import { vociDaRisposta, tuttoDallIA } from '../lib/preparaWorkout'
+import { mancantiNelWorkout } from '../lib/controlloFrase'
 
 // L'ambiente di prova risponde al modo `piu` di `ai-workout`: la risposta
 // deve passare per `vociDaRisposta` come quella vera, a qualunque data.
@@ -20,7 +21,8 @@ describe('demo: ai-workout modo piu', () => {
     const oggi = new Date()
     const { voci } = vociDaRisposta(rispostaPiuFinta(oggi), oggi)
     const per = c => voci.find(v => v.sections.category === c)
-    expect(per('Hyrox').mancanti).toEqual(['6 kg'])
+    const h = per('Hyrox')
+    expect(mancantiNelWorkout(h.frase, h.sections, h.coachNotes)).toEqual(['6 kg'])
     expect(per('Running').aggiunte.length).toBeGreaterThan(0)
     expect(tuttoDallIA(per('Gym').frase)).toBe(true)
     expect(tuttoDallIA(per('Hyrox').frase)).toBe(false)

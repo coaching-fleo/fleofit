@@ -2,7 +2,7 @@ import { addDays, addWeeks, format, isValid, parseISO, startOfDay, startOfWeek }
 import { it } from 'date-fns/locale'
 import { iaDellaCategoria, haGiaContenuto } from './iaCategorie'
 import { INTENSITA_PREDEFINITA } from './blocchiIA'
-import { mancantiNelWorkout } from './controlloFrase'
+import { candidatiNome, nuovoSeme, scegliNome } from './nomeCasuale'
 
 // «Prepara workout con IA» (08/12/2026): dalla risposta del modo `piu` di
 // `ai-workout` alle voci della bozza (forma `Voce` in `bozzaWorkout.js`).
@@ -31,23 +31,45 @@ export function dataDelGiorno(nome, oggi) {
   return format(addDays(base, avanti), CHIAVE_DATA)
 }
 
-/** Il PRIMO giorno nominato in una frase, come l'ha scritto il coach, o `null`. */
-function primoGiornoNominato(frase) {
-  for (const parola of String(frase ?? '').split(/[^\p{L}]+/u)) {
-    if (parola && dataDelGiorno(parola, new Date(2026, 0, 1))) return parola
-  }
-  return null
+/** Tutti i giorni nominati in una frase, nell'ordine e come li ha scritti il coach. */
+function giorniNominati(frase) {
+  return String(frase ?? '').split(/[^\p{L}]+/u)
+    .filter(parola => parola && dataDelGiorno(parola, new Date(2026, 0, 1)))
 }
 
-/** Il contenuto preparato dall'IA, o `null` se non c'è. */
+const RELATIVI = ['oggi', 'domani', 'dopodomani']
+
+/**
+ * La data dell'IA va bene per uno dei giorni nominati? (09/12/2026, revisione
+ * finale.) «oggi», «domani», «dopodomani»: solo quel giorno. Un nome di giorno:
+ * quel giorno della settimana, dalla sua PROSSIMA volta in poi (oggi escluso) —
+ * così «martedì e giovedì» tiene due voci in due giorni, e «martedì 22
+ * dicembre» tiene il 22 anche se non è il martedì più vicino.
+ */
+function dataAmmessa(data, nominati, oggi) {
+  if (typeof data !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(data) || !isValid(parseISO(data))) return false
+  return nominati.some(parola => {
+    const prossima = dataDelGiorno(parola, oggi)
+    if (RELATIVI.includes(senzaAccenti(parola))) return data === prossima
+    return parseISO(data).getDay() === parseISO(prossima).getDay() && data >= prossima
+  })
+}
+
+/**
+ * Il contenuto preparato dall'IA, o `null` se non c'è. Il prompt chiede la
+ * forma nuda (un array; per Custom `{ testo }` o una stringa), ma l'IA a volte
+ * lo avvolge nella chiave della categoria (`{ "steps": [...] }`): vale lo stesso.
+ */
 function contenutoPreparato(ia, categoria, contenuto) {
+  const nudo = contenuto && typeof contenuto === 'object' && !Array.isArray(contenuto) && ia.chiave in contenuto
+    ? contenuto[ia.chiave]
+    : contenuto
   if (categoria === 'Custom') {
-    const testo = typeof contenuto === 'string' ? contenuto : contenuto?.testo
-    const t = ia.prepara(testo)
+    const t = ia.prepara(typeof nudo === 'string' ? nudo : '')
     return haGiaContenuto(t) ? t : null
   }
-  if (!Array.isArray(contenuto)) return null
-  const p = ia.prepara(contenuto)
+  if (!Array.isArray(nudo)) return null
+  const p = ia.prepara(nudo)
   return haGiaContenuto(p) ? p : null
 }
 
@@ -73,15 +95,13 @@ export function vociDaRisposta(risposta, oggi) {
     const preparato = contenutoPreparato(ia, categoria, w.contenuto)
     if (preparato === null) { scarta("L'IA non ha scritto il contenuto"); continue }
 
-    // Il giorno che il coach ha NOMINATO vince su quello scelto dall'IA.
-    const nominato = primoGiornoNominato(frase)
+    // Il giorno che il coach ha NOMINATO vince su quello scelto dall'IA: se la
+    // data dell'IA non cade in nessuno dei giorni nominati, va sul primo.
+    const nominati = giorniNominati(frase)
     let data = w.data
-    if (nominato) {
-      const corretta = dataDelGiorno(nominato, oggi)
-      if (corretta !== w.data) {
-        data = corretta
-        avvisi.push(`Data corretta: ${nominato} ${format(parseISO(corretta), 'd MMM', { locale: it })}`)
-      }
+    if (nominati.length > 0 && !dataAmmessa(w.data, nominati, oggi)) {
+      data = dataDelGiorno(nominati[0], oggi)
+      avvisi.push(`Data corretta: ${nominati[0]} ${format(parseISO(data), 'd MMM', { locale: it })}`)
     }
     const giorno = typeof data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data) ? parseISO(data) : null
     if (!giorno || !isValid(giorno)) { scarta('Data non valida'); continue }
@@ -93,15 +113,22 @@ export function vociDaRisposta(risposta, oggi) {
       : { category: categoria, intensity: INTENSITA_PREDEFINITA, [ia.chiave]: preparato }
     const coachNotes = categoria === 'Custom' ? preparato : ''
 
+    // Senza titolo dell'IA, il nome che darebbe il builder: dal contenuto
+    // (`nomeCasuale.js`); `assegnaSettimana` ci attacca il codice. Custom resta
+    // senza nome e prende «Allenamento libero · giorno», come nel builder.
+    const titolo = typeof w.titolo === 'string' ? w.titolo.trim() : ''
+    const nome = titolo || (categoria === 'Custom' ? '' : scegliNome(candidatiNome(sections), nuovoSeme()) || '')
+
+    // «Non ritrovo nel workout» NON si salva qui: lo calcola il foglio a ogni
+    // disegno, così dopo «Ritocca» guarda il workout corretto (09/12/2026).
     voci.push({
       data,
-      nome: typeof w.titolo === 'string' ? w.titolo.trim() : '',
+      nome,
       sections,
       coachNotes,
       frase,
       aggiunte: Array.isArray(w.aggiunte) ? w.aggiunte.filter(a => typeof a === 'string') : [],
-      mancanti: mancantiNelWorkout(frase, sections, coachNotes),
-      giornoDaIA: w.giornoDaIA === true && !nominato,
+      giornoDaIA: w.giornoDaIA === true && nominati.length === 0,
     })
   }
 

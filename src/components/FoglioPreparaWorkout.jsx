@@ -38,6 +38,9 @@ import { coloreCategoria, conVelo } from '../lib/colori'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../lib/stiliCard'
 import { anteprimaSeduta } from '../lib/anteprimaSeduta'
 import { vociDaRisposta, tuttoDallIA, occupatiPerData, limitiData } from '../lib/preparaWorkout'
+import { mancantiNelWorkout } from '../lib/controlloFrase'
+import { generaTitolo } from '../lib/workoutTitle'
+import { codiceWorkout } from '../lib/codiceWorkout'
 import { leggiBozzaWorkout, salvaBozzaWorkout, cancellaBozzaWorkout, DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
 import { assegnaSettimana } from '../lib/bozzaSettimana'
 import { trascriviDettato } from '../lib/trascrizioneCoach'
@@ -83,7 +86,8 @@ function messaggioSenzaVoci({ scartate, avvisi }) {
  * silenzio, o ignorare la richiesta, sarebbe peggio).
  */
 function partenzaDi(bozza, fraseIniziale, minimo) {
-  if (!bozza || !Array.isArray(bozza.voci)) return 'partenza'
+  // Tutte le voci tolte con «Togli»: non c'è niente da mostrare, si riparte dalla frase.
+  if (!bozza || !Array.isArray(bozza.voci) || bozza.voci.length === 0) return 'partenza'
   if (bozza.voci.length > 0 && bozza.voci.every(v => v.data < minimo)) return 'scaduta'
   const nuova = (fraseIniziale || '').trim()
   if (nuova && nuova !== (bozza.frase || '').trim()) return 'bozzaAltra'
@@ -373,8 +377,9 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
 
   return (
     <div className="flex flex-col gap-4">
-      {avvisi.map(a => (
-        <p key={a} className="flex items-start gap-2 rounded-2xl bg-orange-500/10 border border-orange-500/25 px-3.5 py-2.5 text-[13px] text-orange-300 leading-snug">
+      {/* Chiave per posizione: due avvisi possono dire la stessa cosa. */}
+      {avvisi.map((a, k) => (
+        <p key={k} className="flex items-start gap-2 rounded-2xl bg-orange-500/10 border border-orange-500/25 px-3.5 py-2.5 text-[13px] text-orange-300 leading-snug">
           <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span>{a}</span>
         </p>
       ))}
@@ -401,21 +406,33 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
           <ul className="flex flex-col gap-2">
             {voci.map((v, i) => {
               const categoria = categoriaDi(v.sections)
-              const titolo = v.nome || 'Titolo automatico'
+              // Il titolo che verrà salvato (`assegnaSettimana`): il nome col suo
+              // codice, o senza nome «Allenamento libero · giorno». Calcolato qui,
+              // così segue il giorno cambiato e il workout ritoccato.
+              const nomeVoce = (v.nome || '').trim()
+              const titolo = nomeVoce || generaTitolo(v.data)
+              const codice = nomeVoce ? codiceWorkout({
+                category: v.sections?.category, blocks: v.sections?.blocks, steps: v.sections?.steps,
+                gym: v.sections?.gym, intensity: v.sections?.intensity,
+              }) : ''
+              // Etichette distinte anche per due voci con lo stesso nome.
+              const quale = `${titolo} (${i + 1} di ${voci.length})`
               const primoDelGiorno = !giorniVisti.has(v.data)
               giorniVisti.add(v.data)
               const gia = primoDelGiorno ? occupati[v.data] || 0 : 0
               const passato = v.data < limiti.minimo
-              const mancanti = Array.isArray(v.mancanti) ? v.mancanti : []
+              // Dato derivato, mai quello salvato: dopo «Ritocca» guarda il workout nuovo.
+              const mancanti = mancantiNelWorkout(v.frase, v.sections, v.coachNotes)
               const avviso = passato || mancanti.length > 0
               const tutto = tuttoDallIA(v.frase)
               return (
                 <li key={`${v.data}-${i}`} aria-label={`Workout ${titolo}`} className={`${avviso ? CARTA_AVVISO : RIGA} px-3.5 py-3`}>
-                  <CustomDatePicker date={v.data} onChange={(d) => onData(i, d)} ariaLabel={`Cambia il giorno di ${v.nome || 'questo workout'}`}
+                  <CustomDatePicker date={v.data} onChange={(d) => onData(i, d)} ariaLabel={`Cambia il giorno di ${quale}`}
                     className="text-[13px] gap-2 -mx-0.5 px-0.5 py-0.5 rounded-lg hover:bg-white/[.04] disabled:opacity-50" />
                   <div className="mt-1.5 flex items-center gap-2 min-w-0">
                     <Pillola categoria={categoria} />
                     <span className="min-w-0 truncate text-[14.5px] font-bold text-white">{titolo}</span>
+                    {codice && <span className="shrink-0 text-[12px] font-bold text-muted">{codice}</span>}
                   </div>
                   <Riassunto voce={v} />
 
@@ -436,11 +453,11 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
                   {gia > 0 && <p className="mt-1.5 text-[12px] text-orange-400">{`Già ${gia} workout quel giorno`}</p>}
 
                   <div className="mt-2.5 flex items-center gap-2 justify-end">
-                    <button type="button" onClick={() => onRitocca(i)} disabled={assegnando} aria-label={`Ritocca ${v.nome || 'il workout'}`}
+                    <button type="button" onClick={() => onRitocca(i)} disabled={assegnando} aria-label={`Ritocca ${quale}`}
                       className="px-3 py-1.5 rounded-xl bg-white/[.07] border border-white/[.12] text-[12.5px] font-bold text-white hover:border-white/25 disabled:opacity-50">
                       Ritocca
                     </button>
-                    <button type="button" onClick={() => onTogli(i)} disabled={assegnando} aria-label={`Togli ${v.nome || 'il workout'}`}
+                    <button type="button" onClick={() => onTogli(i)} disabled={assegnando} aria-label={`Togli ${quale}`}
                       className="px-3 py-1.5 rounded-xl border border-white/[.12] text-[12.5px] font-bold text-gray-400 hover:text-red-400 hover:border-red-500/40 disabled:opacity-50">
                       Togli
                     </button>

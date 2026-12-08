@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { dataDelGiorno, vociDaRisposta, tuttoDallIA, occupatiPerData, limitiData } from '../preparaWorkout'
+import { candidatiNome } from '../nomeCasuale'
 
 // Martedì 8 dicembre 2026
 const oggi = new Date(2026, 11, 8, 10, 0)
@@ -40,9 +41,32 @@ describe('vociDaRisposta', () => {
     expect(h.nome).toBe('Giovedì forte')
     expect(h.sections).toEqual({ category: 'Hyrox', intensity: '5', blocks: expect.any(Array) })
     expect(h.aggiunte).toEqual(['Time cap 20:00'])
-    expect(h.mancanti).toEqual([])
     expect(r.voci[0].giornoDaIA).toBe(true)
-    expect(r.voci[0].nome).toBe('')
+  })
+
+  it('senza titolo dell\'IA il nome nasce dal contenuto, come nel builder', () => {
+    // 09/12/2026: prima restava vuoto, e `assegnaSettimana` salvava
+    // «Allenamento libero · …» anche per un Hyrox, senza codice.
+    const { voci } = vociDaRisposta({ workout: [running, { ...hyrox, titolo: '' }] }, oggi)
+    for (const v of voci) {
+      expect(v.nome).not.toBe('')
+      expect(candidatiNome(v.sections)).toContain(v.nome)
+    }
+  })
+
+  it('Custom senza titolo resta senza nome: il titolo lo dà la data', () => {
+    const c = { data: '2026-12-11', categoria: 'Custom', titolo: '', frase: 'mobilità', contenuto: { testo: 'mobilità 20 min' }, aggiunte: [], giornoDaIA: false }
+    expect(vociDaRisposta({ workout: [c] }, oggi).voci[0].nome).toBe('')
+  })
+
+  it('il contenuto dentro un oggetto con la chiave della categoria si accetta', () => {
+    // Il prompt chiede un array, ma l'IA a volte lo avvolge: {"steps":[…]}.
+    const w = { ...running, contenuto: { steps: running.contenuto } }
+    const { voci, scartate } = vociDaRisposta({ workout: [w] }, oggi)
+    expect(scartate).toEqual([])
+    expect(voci[0].sections.steps).toHaveLength(1)
+    const h = { ...hyrox, contenuto: { blocks: hyrox.contenuto } }
+    expect(vociDaRisposta({ workout: [h] }, oggi).voci[0].sections.blocks).toHaveLength(1)
   })
 
   it('scarta data nel passato, oltre 12 settimane, non valida', () => {
@@ -86,9 +110,35 @@ describe('vociDaRisposta', () => {
     expect(r.avvisi).toEqual([])
   })
 
-  it('segnala i numeri dettati e non scritti', () => {
-    const w = { ...running, frase: 'corsa di 8 km' }
-    expect(vociDaRisposta({ workout: [w] }, oggi).voci[0].mancanti).toEqual(['8 km'])
+  it('«martedì e giovedì»: due voci, ognuna nel suo giorno, nessuna corretta', () => {
+    const frase = 'martedì e giovedì corsa facile 40 minuti'
+    const r = vociDaRisposta({ workout: [
+      { ...running, frase, data: '2026-12-15', giornoDaIA: false },
+      { ...running, frase, data: '2026-12-10', giornoDaIA: false },
+    ] }, oggi)
+    expect(r.voci.map(v => v.data)).toEqual(['2026-12-10', '2026-12-15'])
+    expect(r.avvisi).toEqual([])
+  })
+
+  it('«martedì 22 dicembre»: la data dell\'IA è un martedì dopo il prossimo, si tiene', () => {
+    const w = { ...running, frase: 'martedì 22 dicembre corsa di 5 km', data: '2026-12-22', giornoDaIA: false }
+    const r = vociDaRisposta({ workout: [w] }, oggi)
+    expect(r.voci[0].data).toBe('2026-12-22')
+    expect(r.avvisi).toEqual([])
+  })
+
+  it('oggi è martedì e il coach dice «martedì»: oggi no, martedì prossimo (Review Focus 1)', () => {
+    const w = { ...running, frase: 'martedì corsa di 5 km', data: '2026-12-08', giornoDaIA: false }
+    const r = vociDaRisposta({ workout: [w] }, oggi)
+    expect(r.voci[0].data).toBe('2026-12-15')
+    expect(r.avvisi).toEqual(['Data corretta: martedì 15 dic'])
+  })
+
+  it('un giorno della settimana diverso da tutti quelli nominati: si corregge sul primo', () => {
+    const w = { ...running, frase: 'martedì o giovedì corsa di 5 km', data: '2026-12-11', giornoDaIA: false }
+    const r = vociDaRisposta({ workout: [w] }, oggi)
+    expect(r.voci[0].data).toBe('2026-12-15')
+    expect(r.avvisi).toEqual(['Data corretta: martedì 15 dic'])
   })
 })
 
