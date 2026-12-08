@@ -95,6 +95,26 @@ Da fare DOPO che il committente ha applicato `multi_coach_2026-10-15.sql`; prima
 - Nessun coach compare fra i propri atleti (Atleti, Home, Analisi, report, messaggi).
 - Tasto indietro Android: chiude il foglio.
 
+## Testo per App Store Connect — «Novità di questa versione» (1.2.7)
+
+> Preparato l'08/12/2026 dai commit dopo la 1.2.6 (da `5359458` a `37b4c29`).
+> **Fuori**: il Centro (interruttore `centro` spento) e Team.
+
+```
+NOVITÀ PER GLI ATLETI
+• Medaglie: quindici traguardi da conquistare allenandoti, nel profilo e in Home.
+• Collega il tuo orologio: una schermata sola per Garmin e Apple Watch.
+• Corsa: il riscaldamento può essere in bici o pre-run, e non conta nei km.
+
+NOVITÀ PER I COACH
+• Duplica settimana con IA: riproponi la settimana di un atleta con le modifiche che scrivi a parole, e la controlli prima di assegnarla.
+• «Creami una simulazione Hyrox»: l'IA prepara la gara completa con i pesi giusti.
+• «Chiedi all'IA» anche dalla scheda dell'atleta.
+• Calendario completo dell'atleta, mese per mese.
+
+• Termini d'uso aggiornati, correzioni e miglioramenti.
+```
+
 ## Testo per App Store Connect — «Novità di questa versione» (1.2.6)
 
 > Preparato il 05/12/2026 dai commit dopo la 1.2.5 (da `3991a97` a `ba43505`).
