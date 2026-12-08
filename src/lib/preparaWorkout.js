@@ -161,8 +161,8 @@ export function tuttoDallIA(frase) {
 
 /**
  * Quanti workout ha già l'atleta, per giorno: `{ 'yyyy-MM-dd': n }`. Le gare
- * non contano (come `giaOccupati` di Duplica); le lezioni del Centro sì, sono
- * un allenamento quel giorno.
+ * non contano; le lezioni del Centro sì, come in `giaOccupati` di Duplica
+ * (scarta solo gli eventi): sono un allenamento quel giorno.
  */
 export function occupatiPerData(assegnazioni = []) {
   const conteggio = {}

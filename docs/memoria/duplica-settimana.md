@@ -201,7 +201,8 @@ succedere, ma va ricordato se mai si torna indietro di versione.
 
 ## Lasciato aperto (minori, rimandati)
 
-- Le lezioni del Centro non contano fra i giorni d'arrivo già occupati.
+- Le lezioni del Centro **contano** fra i giorni d'arrivo già occupati: `giaOccupati` scarta solo
+  gli eventi (gare). Così fa anche «Prepara workout» (`occupatiPerData`, `prepara-workout.md`).
 - Mosse in «fatte» senza traccia (aggiungi e togli lo stesso blocco); un blocco di lavoro
   lasciato senza esercizi; due mosse sullo stesso campo si sommano; `descriviMossa` usa il nome
   scritto dall'IA, non quello del picker.

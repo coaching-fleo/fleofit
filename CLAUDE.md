@@ -686,6 +686,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),
   `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
+  `pushfit_bozza_workout_<athleteId>` (la bozza di «Prepara workout con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaWorkout.js`; la frase che «Chiedi all'IA» le passa sta in **sessionStorage**, `pushfit_prepara_frase_<athleteId>`, `ricercaCoach.js`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:
@@ -812,6 +813,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `cestino.js`, `cestinoDb.js`, `Cestino.jsx`, `CestinoUI`, `FoglioRipristino`, il trigger `cestino_copia`, `tools/verifica-cestino.sql`, il testo della conferma di eliminazione nella scheda | `cestino.md` |
 | `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
 | `duplicaSettimana.js`, `mosseSettimana.js`, `bozzaSettimana.js`, `FoglioDuplicaSettimana`, la modalità «Ritocca» di `CreateWorkout` (`?bozza_settimana=`), il modo `mosse` di `ai-workout` (`eserciziAmmessi.ts`) | `duplica-settimana.md` |
+| `preparaWorkout.js`, `controlloFrase.js`, `bozzaWorkout.js`, `trascrizioneCoach.js`, `FoglioPreparaWorkout`, `_shared/iaJson.ts`, il modo `piu` di `ai-workout` | `prepara-workout.md` |
 | `medaglie.js`, `medaglieDati.js`, `useMedaglie.js`, `components/medaglie/`, la voce Medaglie del profilo, la fila in Home | `medaglie.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |

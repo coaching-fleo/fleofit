@@ -28,6 +28,7 @@
 import { semi, VERSIONE_SEME, COACH_DEMO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
 import { rpcCentro, generaLezioniDemo } from './demoCentro'
+import { rispostaPiuFinta } from './demoPrepara'
 import { chiedeSimulazione, STAZIONI_GARA, PESI_GARA } from './lib/simulazioneHyrox'
 
 const CHIAVE = 'pushfit_demo_db'
@@ -448,6 +449,8 @@ export function clientDemo() {
     functions: {
       invoke: async (nome, opzioni) => {
         if (nome === 'ricerca-coach') return { data: ricercaFinta(opzioni?.body), error: null }
+        // «Prepara workout con IA»: la risposta fissa del modo `piu` (demoPrepara.js).
+        if (nome === 'ai-workout' && opzioni?.body?.modo === 'piu') return { data: rispostaPiuFinta(), error: null }
         // «Genera con IA» nella demo: solo la simulazione Hyrox, scritta come la
         // scriverebbe l'IA senza categoria (pesi Open uomo), per provare
         // «Che categoria?» (src/lib/simulazioneHyrox.js). Il resto non risponde.
