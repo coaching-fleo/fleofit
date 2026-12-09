@@ -766,7 +766,8 @@ export default function Login() {
       )}
 
       <Verifica />
-      {PROVA_CAPTCHA && <RigaProvaCaptcha />}
+      {/* Solo nell'app: il sito è pubblicato prima della prova sul telefono. */}
+      {PROVA_CAPTCHA && isNativo && <RigaProvaCaptcha />}
 
       {createPortal(
         <CustomAlert info={alertInfo} onClose={() => setAlertInfo(null)} />,
