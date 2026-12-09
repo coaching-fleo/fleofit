@@ -573,6 +573,10 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   scrivono `invitation_codes` da sé.
   «Libero» = ha un account, nessun coach, nessun codice usato, nessun centro, **e non è dello staff**
   (le schede di admin e coach restano visibili come oggi).
+  🔒 **L'interruttore è un cancello del server** (10/12/2026, revisione finale I1): `iscrivimi_staff` e
+  `collega_coach` rifiutano con **42501 «registrazione chiusa»** se `funzioni_app.registrazione_aperta` non
+  è `tutti` (spenta, `admin` o riga assente). Prima chiunque diventava coach chiamando la RPC a mano dal
+  giorno dell'applicazione. Caso **21** della verifica (che poi mette `tutti` nella sua transazione annullata).
   Un codice **già usato** dall'atleta vale solo finché quel coach lo segue: se un admin l'ha spostato
   (o l'atleta è passato a un altro), il codice vecchio è `non_valido` — non riporta indietro il coach
   e non ne toglie uno. Per tornare serve un codice nuovo.
@@ -591,7 +595,8 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   verifica la spegne nella sua transazione, e un errore che non sia «permesso negato» la ferma
   invece di contare come «permesso».
 - ↩️ **Tornare indietro**: `supabase/schema/registrazione_aperta_2026-12-09_indietro.sql`, eseguibile
-  così com'è (i corpi di prima copiati dai loro file; le funzioni nuove si tolgono **per ultime**,
+  così com'è (i corpi di prima copiati dai loro file; `pdf_coach lettura` con `e_admin()`, com'è oggi il
+  suo file; le funzioni nuove si tolgono **per ultime**,
   altrimenti `mio_atleta` chiamerebbe una funzione che non c'è e si fermerebbero web e app).
   Provato: `CON_INDIETRO=1 tools/prova-registrazione/prova.sh` → funzioni, policy e permessi uguali
   a prima (stessa impronta), `verifica-centro.sql` passata.
@@ -600,6 +605,9 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   2. **prima la lettura**: `tools/conta-atleti-liberi.sql` — quanti atleti di oggi diventerebbero
      invisibili agli admin (e al demo). Atteso **0** (lo staff è escluso dal criterio). Se non è
      zero, **ci si ferma e si decide** col committente;
+     2-bis. `tools/indici-registrazione.sql` (sola lettura), parte 1: c'è un indice su
+     `athlete_workouts(workout_id)` e su `invitation_codes(used_by)`? Se no, **si chiede un sì** per i due
+     indici additivi (il testo `create index` è in testa al file) prima di accendere l'interruttore;
   3. le letture della **sezione 0** della migrazione, e il risultato della lettura `pg_policies`
      va **SALVATO** (copia o export): serve all'indietro per rimettere come erano le due policy
      globali di `storage.objects`. Poi a occhio (le policy di `storage.objects` non
@@ -611,9 +619,12 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
      `registrazione_aperta` di `funzioni_app`, che serve alla schermata di accesso prima del login);
   5. `select count(*) from public.staff where abilitato_il is null;` → 0;
   6. **poi la verifica**: `tools/verifica-registrazione.sql` (senza le funzioni del codice invito il
-     caso 10 stampa due «AVVISO» ed è giusto così), poi `tools/verifica-centro.sql`.
-- ⚠️ Se `pdf_coach_2026-11-11.sql` si applica **dopo** questa migrazione, rimette la lettura a tutto
-  lo staff: va rieseguito il blocco `pdf_coach` della sezione 6.
+     caso 10 stampa due «AVVISO» ed è giusto così), poi `tools/verifica-centro.sql`;
+  7. **poi i tempi**: di nuovo `tools/indici-registrazione.sql` — la parte 2 fa `EXPLAIN ANALYZE` della
+     Home dell'admin e del demo, come loro, in una transazione annullata. Una riga `TEMPO` sopra ~1 s
+     (o «LENTA») = si chiede il sì per i due indici prima di accendere l'interruttore.
+- ✅ `pdf_coach_2026-11-11.sql` (non applicato) ha dal 10/12/2026 la stessa lettura della migrazione
+  (`e_admin()`, non `e_staff()`): applicarlo **dopo** non riapre più niente (revisione finale M4).
 - ⚠️ `demo@fleofit.it` può ancora aggiungere coach (`staff scrittura admin`) e creare centri
   (`centro_crea`): nascono **abilitati** (`default now()`). È il rischio già accettato del demo admin;
   quello che non può più fare è cambiare `abilitato_il` (né con `abilita_coach` né scrivendo la colonna).
@@ -630,10 +641,16 @@ Dettagli in `messaggi.md`.
 
 - **IA solo ai coach abilitati**: `staffAbilitato` (`_shared/staff.ts`) in `ai-workout`, `ricerca-coach`,
   `estrai-note`: un coach con `staff.abilitato_il` vuota riceve **403** `{ error: 'ia_non_abilitata' }`.
-  Admin e chiamate di servizio passano. Colonna assente o errore = abilitato (riserva: prima della
-  migrazione, e per un guasto, nessun coach vero perde l'IA).
+  Admin e chiamate di servizio passano. Colonna assente = abilitato (prima della migrazione nessun coach
+  vero perde l'IA); **ogni altro errore = no**, tranne gli admin di `ADMIN_EMAILS` (dal 10/12/2026, M7).
+- **`estrai-note`**: un admin non manda all'IA le note di un atleta libero (403, `atletaLibero`, M8).
+- 🔴 **`send-reminders`, `morning`/`evening`** (i promemoria a tutti): solo admin vero, token di servizio
+  (pg_cron) o segreto del cron, **mai un coach** (`puoModoCron`, C1): con l'iscrizione libera chiunque è coach.
+  Gli altri modi riservati ricontrollati: `notifica_test`/`broadcast_prova` solo per sé, `team_invito` e
+  `athlete_moved` solo sui propri, `immediate`/`voice_note` solo sui propri atleti, `garmin_registrato` solo servizio.
 - **`send-reminders`**: `coach_notification` chiede `rpc('atleta_libero')` (errore = non libero) e un
-  atleta libero senza coach **non** avvisa gli admin (`destinatariNotificaCoach(..., libero)`); `immediate` e
+  atleta libero senza coach **non** avvisa gli admin (`destinatariNotificaCoach(..., libero)`); un coach che
+  notifica **di sé stesso** va solo ai suoi coach, mai agli admin (`senzaRipiegoAdmin`, I2); `immediate` e
   `voice_note` da un coach valgono solo per i suoi atleti (403 altrimenti); nuova azione **`collegato`**
   (l'atleta per sé, `coach_id` verificato in `coach_atleti`, una volta per coppia, solo a quel coach).
 - **`mio-coach`** risponde `{ haCoach, nome }`; su guasto 500 `{ error }`, mai `haCoach:false`. ⚠️ Il client
@@ -656,6 +673,9 @@ Dettagli in `messaggi.md`.
   Test: `src/__tests__/demoRegistrazione.test.js`.
 - ✅ **Lista d'uscita per il committente** (nell'ordine):
   1. `tools/conta-atleti-liberi.sql` (sola lettura): atteso 0; se no, ci si ferma e si decide;
+     1-bis. `tools/indici-registrazione.sql` (sola lettura): se mancano gli indici di
+     `athlete_workouts(workout_id)` e `invitation_codes(used_by)`, si chiede un sì per i due `create index`
+     additivi (testo pronto in testa al file); dopo la migrazione si rilancia per i tempi (parte 2);
   2. **salvare** l'output della sezione 0 della migrazione (`pg_policies`, `storage.buckets`, ecc.),
      **poi** applicare `supabase/schema/registrazione_aperta_2026-12-09.sql` a mano (URL di produzione
      `riyqtcssllupakjtoehj` controllato, dopo il backup), **poi** `tools/verifica-registrazione.sql` e
@@ -673,5 +693,20 @@ Dettagli in `messaggi.md`.
   5. `registrazione_aperta` e `centro` a `tutti` in `funzioni_app` **solo** quando la migrazione e tutte le
      funzioni sono online **e** l'app è approvata;
   6. `git push origin app:main` **solo su richiesta esplicita** del committente.
+- ✅ **Revisione finale, correzioni del 10/12/2026** (una riga ciascuna):
+  - App: `iscrivimi_staff`/`collega_coach` che rispondono «registrazione chiusa» → esito `chiusa`
+    (`src/lib/iscrizione.js`): l'onboarding Coach/Centro resta sulla schermata col messaggio e «Atleta» entra
+    come sempre; «Diventa coach» lo dice e toglie la riga; il foglio Collega coach lo dice e tiene il codice.
+  - App: chi ha già il profilo aspetta l'interruttore **solo** con un codice in attesa, uno tenuto o senza
+    ruolo (`src/lib/cancelloRegistrazione.js`, pigro): l'atleta di tutti i giorni non ha una lettura in più (M1).
+  - Onboarding: `iscrizione:'libera'` anche se la richiesta da coach non parte (M5); la scelta
+    Atleta/Coach/Centro non va all'atleta di un centro con il profilo senza ruolo (M6).
+  - «Non ho un codice» (`FoglioAiuto`) con l'interruttore acceso: «Il codice è facoltativo» ed «Entra senza
+    codice» (M2). La card della gara non dice «La data serve al coach» a chi non ce l'ha (M3); il testo del
+    consenso resta: è una decisione del committente.
+  - Home dell'iscritto libero: lo scheletro aspetta `mio-coach` al massimo 6 s (`ATTESA_MIO_COACH_MS`), poi «non so» (M9).
+  - Impostazioni → Coach: il tocco dell'interruttore IA si libera anche se la chiamata lancia (T10-b);
+    Collega coach: dopo «non valido» il fuoco torna sul campo (T11-b).
+  - `tools/prova-registrazione/prova.sh` esce con 1 su `FALLITO` o su un errore (M12).
 - Non verificato a mano in questa seduta (nessun browser): i flussi di iscrizione Coach, Centro, Atleta, il
   foglio di collegamento nei tre casi, la Home senza coach, l'IA bloccata e l'interruttore admin.
