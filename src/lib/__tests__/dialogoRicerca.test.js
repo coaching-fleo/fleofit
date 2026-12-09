@@ -39,6 +39,21 @@ describe('rispondi', () => {
     expect(esito.storia.map(c => c.role)).toEqual(['user', 'model', 'user', 'model'])
   })
 
+  it('«apri prepara_workout» con l\'interruttore spento torna all\'IA come errore, acceso porta alla scheda', async () => {
+    const chiede = () => vi.fn()
+      .mockResolvedValueOnce(chiamata('apri', { schermata: 'prepara_workout', atleta: 'Sofia' }))
+      .mockResolvedValueOnce(testo('Non posso aprirla.'))
+    const spenta = chiede()
+    const esito = await rispondi({ domanda: 'preparagli un Hyrox', dati, invoca: spenta, oggi: OGGI })
+    expect(esito.percorso).toBeNull()
+    expect(spenta.mock.calls[1][0].contents.at(-1).parts[0].functionResponse.response.errore)
+      .toBe('Schermata sconosciuta: prepara_workout')
+    const accesa = chiede()
+    const esitoAcceso = await rispondi({ domanda: 'preparagli un Hyrox', dati, invoca: accesa, oggi: OGGI, prepara: true })
+    expect(esitoAcceso.percorso).toBe('/athletes/a1?prepara=1')
+    sessionStorage.clear()
+  })
+
   it('«apri» porta subito alla schermata, senza un altro giro', async () => {
     const invoca = vi.fn().mockResolvedValueOnce(chiamata('apri', { schermata: 'scheda_atleta', atleta: 'Sofia' }))
     const esito = await rispondi({ domanda: 'apri Sofia', dati, invoca, oggi: OGGI })

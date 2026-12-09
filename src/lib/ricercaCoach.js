@@ -524,9 +524,14 @@ function passaFrasePrepara(atletaId, testo) {
   } catch { /* il foglio si apre lo stesso, a frase vuota */ }
 }
 
-export function apri(dati, args = {}, oggi = new Date()) {
+/**
+ * `opzioni.prepara`: l'interruttore `prepara_workout` (09/12/2026). Spento,
+ * `prepara_workout` è una schermata sconosciuta: l'IA lo dice al coach invece
+ * di portarlo su una scheda dove il foglio non si apre.
+ */
+export function apri(dati, args = {}, oggi = new Date(), { prepara = false } = {}) {
   const s = args.schermata
-  if (!SCHERMATE.includes(s)) return errore(`Schermata sconosciuta: ${s}`)
+  if (!SCHERMATE.includes(s) || (s === 'prepara_workout' && !prepara)) return errore(`Schermata sconosciuta: ${s}`)
 
   let atleta = null
   if (args.atleta_id || args.atleta) {
@@ -606,8 +611,9 @@ const STRUMENTI = { cercaWorkout, cercaAtleti, statisticheAtleta, cercaNelleNote
  * per la lista toccabile), il secondo all'IA (le prime `MASSIMO_PER_IA`,
  * senza foto, con il totale). Uno strumento che esplode non fa esplodere la
  * ricerca: diventa un errore che l'IA può raccontare.
+ * `opzioni` (`{ prepara }`, gli interruttori) arriva a ogni strumento; oggi la legge solo `apri`.
  */
-export function eseguiStrumento(nome, args, dati, oggi = new Date()) {
+export function eseguiStrumento(nome, args, dati, oggi = new Date(), opzioni = {}) {
   const fn = STRUMENTI[nome]
   if (!fn) {
     const r = errore(`Strumento sconosciuto: ${nome}`)
@@ -615,7 +621,7 @@ export function eseguiStrumento(nome, args, dati, oggi = new Date()) {
   }
   let completo
   try {
-    completo = fn(dati, args && typeof args === 'object' ? args : {}, oggi)
+    completo = fn(dati, args && typeof args === 'object' ? args : {}, oggi, opzioni)
   } catch (e) {
     completo = errore(`Lo strumento ${nome} non è riuscito: ${e?.message || e}`)
   }

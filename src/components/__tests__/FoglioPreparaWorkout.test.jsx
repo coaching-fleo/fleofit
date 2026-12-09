@@ -351,6 +351,25 @@ describe('FoglioPreparaWorkout · anteprima', () => {
     expect(within(foglio()).getByText('Già 1 workout quel giorno')).toBeInTheDocument()
   })
 
+  it('due voci della bozza nello stesso giorno: lo dice su tutte e due', () => {
+    // 09/12/2026: «Già N workout» contava solo il database.
+    bozzaSalvata([voce('2026-12-11', 'Primo'), voce('2026-12-11', 'Secondo'), voce('2026-12-12', 'Terzo')])
+    monta()
+    const voci = within(foglio()).getAllByRole('listitem', { name: /^Workout/ })
+    expect(within(voci[0]).getByText('Stesso giorno di un altro workout della bozza')).toBeInTheDocument()
+    expect(within(voci[1]).getByText('Stesso giorno di un altro workout della bozza')).toBeInTheDocument()
+    expect(within(voci[2]).queryByText(/Stesso giorno/)).toBeNull()
+  })
+
+  it('tre voci nello stesso giorno, e uno già nel database: si dicono tutte e due le cose', () => {
+    bozzaSalvata([voce('2026-12-11', 'Primo'), voce('2026-12-11', 'Secondo'), voce('2026-12-11', 'Terzo')])
+    monta({ assegnazioni: [{ completed_date: '2026-12-11', workouts: { sections: { category: 'Gym' } } }] })
+    const voci = within(foglio()).getAllByRole('listitem', { name: /^Workout/ })
+    expect(within(voci[0]).getByText('Già 1 workout quel giorno')).toBeInTheDocument()
+    expect(within(voci[1]).queryByText('Già 1 workout quel giorno')).toBeNull()
+    for (const v of voci) expect(within(v).getByText('Stesso giorno di altri 2 workout della bozza')).toBeInTheDocument()
+  })
+
   it('il riassunto del contenuto: la riga di ogni tratto', () => {
     bozzaSalvata([voce('2026-12-11', 'Fartlek')])
     monta()

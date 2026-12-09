@@ -40,7 +40,9 @@ annotata qui.
 La funzione si vede **solo con l'interruttore acceso** (`funzioni_app`, `src/lib/funzioniApp.js`):
 la voce «Prepara workout con IA» del menu della scheda (`AthleteDetail.jsx`, `preparaAcceso`),
 `?prepara=1`, e in «Chiedi all'IA» la schermata `prepara_workout` (dichiarazioni e istruzioni di
-`dialogoRicerca.js` con `prepara`, l'esempio «Preparagli…» di `esempiAtleta`). Riga assente = spenta:
+`dialogoRicerca.js` con `prepara`, l'esempio «Preparagli…» di `esempiAtleta`; e `apri`, che con
+l'interruttore spento risponde «Schermata sconosciuta: prepara_workout» invece di portare a una scheda
+senza foglio). Riga assente = spenta:
 **oggi è spenta per tutti**, senza migrazione.
 🔴 **Si accende solo DOPO il deploy di `ai-workout`** col modo `piu`: prima il foglio riceve la
 funzione vecchia e risponde «non è ancora attiva sul server».
@@ -81,7 +83,8 @@ insert into public.funzioni_app (nome, stato) values ('prepara_workout', 'admin'
    **ricalcola a ogni disegno** dalla `frase` e dal workout della voce, non si salva nella bozza:
    dopo «Ritocca» guarda il workout corretto (fino al 09/12/2026 restava quello di prima).
    «Ritocca» apre il builder
-   sulla voce e riporta al foglio (come Duplica, `bozzaWorkout.js` è parallelo a `bozzaSettimana.js`).
+   sulla voce (un nome GENERATO dal contenuto non va nel campo: resta finché i blocchi lo
+   giustificano e si rifà se cambiano, come in modifica — `statoDaVoce` in `CreateWorkout.jsx`) e riporta al foglio (come Duplica, `bozzaWorkout.js` è parallelo a `bozzaSettimana.js`).
    Una bozza con tutte le voci tolte, riaprendo, riparte dalla frase.
 6. «Assegna N workout» scrive con `assegnaSettimana` (condiviso con Duplica, deposito
    `DEPOSITO_WORKOUT`). Dopo l'assegnazione la bozza si cancella.
@@ -145,8 +148,9 @@ Test: `src/__tests__/demoPrepara.test.js`.
   vicino (oggi escluso). Il controllo guarda solo il giorno della settimana: «mercoledì 22 dicembre»
   (il 22 è un martedì) finisce sul mercoledì più vicino, con l'avviso.
 - Con più giorni nella stessa `frase` («martedì e giovedì») il controllo non sa quale voce va con
-  quale giorno: due voci messe dall'IA tutte e due di giovedì restano così, senza avviso (si vede
-  dalle date nell'anteprima).
+  quale giorno: due voci messe dall'IA tutte e due di giovedì restano così. Non è più in silenzio:
+  ogni voce dice «Stesso giorno di un altro workout della bozza» (o «di altri N»), accanto a «Già N
+  workout quel giorno» che conta quelli già assegnati (09/12/2026).
 - **Due soglie di 12 settimane**, non una: `vociDaRisposta` scarta oltre oggi + 12 settimane, mentre
   il calendario dell'anteprima (`limitiData`) arriva alla domenica della dodicesima settimana dopo il
   lunedì di questa, qualche giorno in più. Voluto: il coach a mano può spostare un po' più in là.

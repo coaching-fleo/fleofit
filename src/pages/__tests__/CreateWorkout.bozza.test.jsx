@@ -46,6 +46,7 @@ vi.mock('../../supabaseClient', () => {
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
 
 const alert = await import('../../lib/alert')
+const { candidatiNome } = await import('../../lib/nomeCasuale')
 const { AuthContext } = await import('../../App')
 const CreateWorkout = (await import('../CreateWorkout')).default
 const { leggiBozza, salvaBozza } = await import('../../lib/bozzaSettimana')
@@ -372,6 +373,45 @@ describe('«Ritocca» sulla bozza di Prepara workout', () => {
     expect({ ...b, voci: undefined }).toEqual({ ...BOZZA_W, voci: undefined })
     expect(leggiBozza(ATLETA)).toEqual(BOZZA)
     expect(screen.getByTestId('posizione')).toHaveTextContent(`/athletes/${ATLETA}`)
+  })
+
+  // 09/12/2026: il nome che `vociDaRisposta` sceglie dal contenuto NON è un nome
+  // scritto. Toccato il contenuto, Ritocca ne sceglie uno nuovo, come il builder.
+  describe('il nome generato dal contenuto', () => {
+    const AMRAP = { id: 0.13, type: 'AMRAP', params: { duration: '10:00' }, exercises: [
+      { id: 0.14, name: 'Burpees', reps: '10', intensity: '8' },
+    ] }
+    const due = { ...structuredClone(HYROX), sections: { ...structuredClone(HYROX.sections), blocks: [...structuredClone(HYROX.sections.blocks), AMRAP] } }
+    const soloPrimo = { category: 'Hyrox', blocks: HYROX.sections.blocks }
+    // Un nome dei due blocchi che col solo primo blocco non sarebbe più pertinente.
+    const vecchio = candidatiNome(due.sections).find(n => !candidatiNome(soloPrimo).includes(n))
+
+    it('c\'è un nome che vale solo per i due blocchi (premessa del test)', () => {
+      expect(vecchio).toBeTruthy()
+    })
+
+    it('toccato il contenuto, il nome generato si rifà dal contenuto nuovo', async () => {
+      salvaBozzaWorkout(ATLETA, { ...structuredClone(BOZZA_W), voci: [GYM, { ...due, nome: vecchio }] })
+      montaW(1)
+      await screen.findByText('Burpees')
+      const elimina = screen.getAllByRole('button', { name: 'Elimina il blocco' })
+      await userEvent.click(elimina[elimina.length - 1])
+      await waitFor(() => expect(screen.queryByText('Burpees')).toBeNull())
+      await salva()
+      const nome = leggiBozzaWorkout(ATLETA).voci[1].nome
+      expect(nome).not.toBe(vecchio)
+      expect(candidatiNome(soloPrimo)).toContain(nome)
+    })
+
+    it('a contenuto fermo il nome generato resta quello', async () => {
+      salvaBozzaWorkout(ATLETA, { ...structuredClone(BOZZA_W), voci: [GYM, { ...due, nome: vecchio }] })
+      montaW(1)
+      await screen.findByText('Burpees')
+      expect(screen.getByRole('button', { name: 'Modifica nome e data' })).toHaveTextContent(vecchio)
+      await userEvent.type(screen.getByLabelText('Note coach'), 'Spingi')
+      await salva()
+      expect(leggiBozzaWorkout(ATLETA).voci[1]).toMatchObject({ nome: vecchio, coachNotes: 'Spingi' })
+    })
   })
 
   it('se `creata` è cambiata: avvisa, non scrive e torna alla scheda', async () => {

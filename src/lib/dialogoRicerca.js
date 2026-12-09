@@ -222,7 +222,7 @@ export async function rispondi({ domanda, storia = [], dati, invoca, oggi = new 
 
     const risposte = []
     for (const { functionCall } of chiamate) {
-      const { completo, perIA } = eseguiStrumento(functionCall.name, functionCall.args, dati, oggi)
+      const { completo, perIA } = eseguiStrumento(functionCall.name, functionCall.args, dati, oggi, { prepara })
       risultati.push({ strumento: functionCall.name, args: functionCall.args || {}, completo })
       if (functionCall.name === 'apri' && completo?.percorso) {
         // ⚠️ La storia torna quella di PRIMA: questa finisce con una chiamata

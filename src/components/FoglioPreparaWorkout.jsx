@@ -372,8 +372,11 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
   const avvisi = bozza.avvisi || []
   const scartate = bozza.scartate || []
   const passate = voci.some(v => v.data < limiti.minimo)
-  // L'avviso del giorno già occupato va sulla prima voce di quel giorno, una volta.
+  // L'avviso del giorno già occupato (database) va sulla prima voce di quel giorno, una volta.
   const giorniVisti = new Set()
+  // Le voci della bozza per giorno: due nello stesso giorno si dicono su ognuna (09/12/2026).
+  const perGiorno = {}
+  for (const v of voci) perGiorno[v.data] = (perGiorno[v.data] || 0) + 1
 
   return (
     <div className="flex flex-col gap-4">
@@ -420,6 +423,7 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
               const primoDelGiorno = !giorniVisti.has(v.data)
               giorniVisti.add(v.data)
               const gia = primoDelGiorno ? occupati[v.data] || 0 : 0
+              const altre = perGiorno[v.data] - 1
               const passato = v.data < limiti.minimo
               // Dato derivato, mai quello salvato: dopo «Ritocca» guarda il workout nuovo.
               const mancanti = mancantiNelWorkout(v.frase, v.sections, v.coachNotes)
@@ -451,6 +455,11 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
                   )}
                   {passato && <p className="mt-1.5 text-[12px] text-orange-400">Giorno già passato: cambialo o toglilo</p>}
                   {gia > 0 && <p className="mt-1.5 text-[12px] text-orange-400">{`Già ${gia} workout quel giorno`}</p>}
+                  {altre > 0 && (
+                    <p className="mt-1.5 text-[12px] text-orange-400">
+                      {`Stesso giorno di ${altre === 1 ? 'un altro workout' : `altri ${altre} workout`} della bozza`}
+                    </p>
+                  )}
 
                   <div className="mt-2.5 flex items-center gap-2 justify-end">
                     <button type="button" onClick={() => onRitocca(i)} disabled={assegnando} aria-label={`Ritocca ${quale}`}

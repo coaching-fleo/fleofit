@@ -2854,14 +2854,22 @@ const BOZZA_CAMBIATA = 'La bozza è cambiata: riapri dalla scheda dell\'atleta.'
 
 /**
  * Lo stato di partenza del builder per una voce della bozza della settimana
- * («Ritocca»). Il nome resta quello della voce, scritto nel campo: cambia solo
- * se lo cambia il coach. Il codice non c'è (lo aggiunge l'assegnazione).
+ * («Ritocca»). Un nome scritto resta nel campo: cambia solo se lo cambia il
+ * coach. Un nome GENERATO dal contenuto (quello che `vociDaRisposta` sceglie
+ * quando l'IA non dà un titolo) si tratta come in modifica: campo vuoto e
+ * `nomeFissato`, così resta finché il contenuto lo giustifica e si rifà se il
+ * coach cambia i blocchi (09/12/2026). Il codice non c'è (lo aggiunge l'assegnazione).
  */
 function statoDaVoce(voce) {
   const s = voce.sections || {}
   const category = s.category || (s.steps ? 'Running' : 'Hyrox')
+  const nome = (voce.nome || '').trim()
+  const generato = eNomeGenerato(nome, candidatiNome({
+    category, blocks: s.blocks || [], steps: s.steps || [], gym: s.gym || [],
+  }))
   return {
-    title: voce.nome || '',
+    title: generato ? '' : nome,
+    nomeFissato: generato ? nome : null,
     workoutIntensity: s.intensity || '5',
     category,
     // Un workout in formato vecchio (warmup/cashIn/main/cashOut) diventa blocchi, come in modifica.
@@ -2995,7 +3003,7 @@ function Costruttore() {
   // (`nomeFissato`) finché i blocchi lo giustificano, e al salvataggio non
   // conta come «già usato» da un altro workout (`nomeDiPartenza`).
   const [semeNome, setSemeNome] = useState(() => nuovoSeme())
-  const [nomeFissato, setNomeFissato] = useState(null)
+  const [nomeFissato, setNomeFissato] = useState(ritoccoIniziale?.nomeFissato ?? null)
   const nomeDiPartenza = useRef(null)
   const [date, setDate] = useState(voceDiPartenza?.data || defaultDate || format(new Date(), 'yyyy-MM-dd'))
   const [workoutIntensity, setWorkoutIntensity] = useState(ritoccoIniziale?.workoutIntensity ?? '5')
@@ -3486,8 +3494,10 @@ function Costruttore() {
 
   // «Ritocca»: la voce ha sempre un contenuto, quindi conta solo se è cambiata
   // da come è arrivata (altrimenti uscire chiederebbe sempre «Sei sicuro?»).
+  // Stesse chiavi, nello stesso ordine, di `statoDaVoce`: anche il dado sul nome
+  // generato (`nomeFissato` → null) è un cambiamento.
   const ritoccoCambiato = !!ritoccoIniziale && JSON.stringify({
-    title, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes,
+    title, nomeFissato, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes,
   }) !== JSON.stringify(ritoccoIniziale)
   const hasUnsavedChanges = modello ? !!modelloCambiato
     : ritocco ? ritoccoCambiato
