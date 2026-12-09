@@ -36,8 +36,8 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn(), close: vi.fn(() => Promise.resolve()) } }))
 vi.mock('@capacitor-community/apple-sign-in', () => ({ SignInWithApple: { authorize: vi.fn() } }))
 // Qui il widget del captcha non c'è: senza questo ogni accesso aspetterebbe i
-// 4 secondi di `attendiToken`. Il token nelle chiamate lo prova LoginCaptcha.test.jsx.
-vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), attendiToken: () => Promise.resolve(null) }))
+// 4 secondi di `attendiToken` dentro `conCaptcha`. Il token nelle chiamate lo prova LoginCaptcha.test.jsx.
+vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), conCaptcha: (chiamata) => chiamata({}) }))
 
 /** Scrive il codice nelle caselle come farebbe la tastiera. */
 const scrivi = (utente, testo) => utente.type(screen.getByLabelText('Codice invito'), testo)

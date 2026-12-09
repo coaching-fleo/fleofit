@@ -5,6 +5,8 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send, Building2 } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import Verifica from '../components/Verifica'
+import { conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
@@ -1124,14 +1126,18 @@ function PasswordModal({ onClose, user, primaPassword = false, setAlertInfo }) {
     setSaving(true)
 
     if (!primaPassword) {
-      const { error: signInError } = await supabase.auth.signInWithPassword({
+      // Il controllo della password attuale è un accesso: il CAPTCHA lo protegge.
+      const { error: signInError } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({
         email: user.email,
-        password: currentPassword
-      })
+        password: currentPassword,
+        options: captcha,
+      }))
 
       if (signInError) {
         setSaving(false)
-        return setAlertInfo({ title: 'Errore', message: 'La password attuale non è corretta.', type: 'error' })
+        return setAlertInfo(eErroreCaptcha(signInError)
+          ? { title: 'Verifica non riuscita', message: MESSAGGIO_CAPTCHA, type: 'error' }
+          : { title: 'Errore', message: 'La password attuale non è corretta.', type: 'error' })
       }
     }
     
@@ -1168,6 +1174,8 @@ function PasswordModal({ onClose, user, primaPassword = false, setAlertInfo }) {
           <button aria-label="Chiudi" type="button" onClick={onClose} className="text-muted hover:text-white"><X size={20} /></button>
         </div>
         <div className="p-5 flex flex-col gap-4" onKeyDown={e => { if (e.key === 'Enter') handleUpdate(e) }}>
+          {/* Il widget anti-bot serve solo a chi conferma la password attuale. */}
+          {!primaPassword && <Verifica />}
           {primaPassword ? (
             <>
               <p className="text-gray-400 text-sm leading-snug">

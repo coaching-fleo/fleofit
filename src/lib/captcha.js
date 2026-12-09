@@ -91,6 +91,21 @@ export function opzioniCaptcha(token) {
   return token ? { captchaToken: token } : {}
 }
 
+/**
+ * Una chiamata di Supabase Auth protetta dal CAPTCHA: aspetta il token (al
+ * massimo 4 secondi, poi parte senza), lo passa alla chiamata come
+ * `{ captchaToken }` (o `{}`), e dopo — riuscita o no — lo brucia e ne chiede
+ * uno nuovo.
+ */
+export async function conCaptcha(chiamata) {
+  const token = await attendiToken()
+  try {
+    return await chiamata(opzioniCaptcha(token))
+  } finally {
+    consumaToken()
+  }
+}
+
 /** Vero per l'errore di Supabase quando il captcha manca o non è valido. */
 export function eErroreCaptcha(error) {
   return /captcha/i.test(error?.message || '')

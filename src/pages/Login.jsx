@@ -25,7 +25,7 @@ import {
 import { NOME_APP } from '../lib/marchio'
 import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
-import { iscriviti as iscrivitiCaptcha, attendiToken, consumaToken, opzioniCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
+import { iscriviti as iscrivitiCaptcha, conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
@@ -63,20 +63,6 @@ function RigaProvaCaptcha() {
       captcha: {stato}
     </p>
   )
-}
-
-/**
- * Una chiamata di Supabase Auth protetta dal CAPTCHA: aspetta il token
- * (al massimo 4 secondi, poi parte senza), lo passa, e dopo — riuscita o no —
- * lo brucia e ne chiede uno nuovo. Vedi `lib/captcha.js`.
- */
-async function conCaptcha(chiamata) {
-  const token = await attendiToken()
-  try {
-    return await chiamata(opzioniCaptcha(token))
-  } finally {
-    consumaToken()
-  }
 }
 
 /** L'alert di un errore di autenticazione: quello del captcha in italiano. */
