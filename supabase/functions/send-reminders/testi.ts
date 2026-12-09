@@ -14,7 +14,8 @@ export function fonteAmmessa(v: unknown): Fonte | null {
 export type TestoNotifica = { title: string; bodyMsg: string }
 
 export const TITOLO_REGISTRATO = '👋 Nuovo atleta'
-export const TITOLO_COLLEGATO = '🔗 Atleta collegato'
+// Come `registered` (spec §6): per il coach è un atleta nuovo, cambia solo il testo.
+export const TITOLO_COLLEGATO = TITOLO_REGISTRATO
 
 /** Titolo e corpo della notifica al coach per una `action`. `daGarmin` vale solo per `completed`. */
 export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {

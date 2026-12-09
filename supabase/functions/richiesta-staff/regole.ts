@@ -21,16 +21,24 @@ export function daNotificare(email: string, riga: { ruolo?: string | null; abili
 export const titoloRichiesta = (tipo: 'coach' | 'centro') =>
   tipo === 'centro' ? TITOLO_RICHIESTA_CENTRO : TITOLO_RICHIESTA_COACH
 
-/** Il testo della notifica: l'email dentro, così si ritrova per non rimandare. */
+export const LIMITE_TESTO = 60
+
+/** Nome e centro li sceglie l'utente: tagliati, senza a capo, e MAI con parentesi (il segno sta nell'email). */
+export const pulisci = (t: string) => t.replace(/[\r\n()]+/g, ' ').trim().slice(0, LIMITE_TESTO)
+
+/**
+ * Il testo della notifica. Comincia SEMPRE con `<email>|` costruita dal server:
+ * il segno «già mandata» si legge solo lì, mai nel nome scelto dall'utente.
+ */
 export const messaggioRichiesta = (r: Richiesta) =>
-  `${r.nome} (${r.email})${r.centro ? ` · ${r.centro}` : ''} chiede di essere abilitato. Impostazioni → Coach.`
+  `${r.email.trim().toLowerCase()}| ${pulisci(r.nome)}${r.centro ? ` · ${pulisci(r.centro)}` : ''} chiede di essere abilitato. Impostazioni → Coach.`
 
 /** Una notifica già scritta per quell'email? */
 export function giaRichiesta(righe: Array<{ title?: string | null; message?: string | null }> | null | undefined, email: string): boolean {
   const e = email.trim().toLowerCase()
   return (righe || []).some(r =>
     (r.title === TITOLO_RICHIESTA_COACH || r.title === TITOLO_RICHIESTA_CENTRO)
-    && String(r.message || '').toLowerCase().includes(`(${e})`))
+    && String(r.message || '').startsWith(`${e}| `))
 }
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -38,10 +46,10 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export function messaggioResend(r: Richiesta, { mittente, destinatario }: { mittente: string; destinatario: string }) {
   const tipo = r.tipo === 'centro' ? 'Centro' : 'Coach'
   const righe = [
-    `Nome: ${r.nome}`,
+    `Nome: ${pulisci(r.nome)}`,
     `Email: ${r.email}`,
     `Tipo: ${tipo}`,
-    ...(r.centro ? [`Centro: ${r.centro}`] : []),
+    ...(r.centro ? [`Centro: ${pulisci(r.centro)}`] : []),
     `Data: ${r.data}`,
     '',
     'Per abilitarlo: Impostazioni → Coach.',
@@ -49,7 +57,7 @@ export function messaggioResend(r: Richiesta, { mittente, destinatario }: { mitt
   return {
     from: mittente,
     to: [destinatario],
-    subject: `[PUSHFIT] Nuova richiesta ${tipo.toLowerCase()} · ${r.nome}`,
+    subject: `[PUSHFIT] Nuova richiesta ${tipo.toLowerCase()} · ${pulisci(r.nome)}`,
     text: righe.join('\n'),
     html: `<p>${righe.map(esc).join('<br>')}</p>`,
   }

@@ -35,6 +35,21 @@ describe('richiesta-staff: una volta sola per email', () => {
   })
 })
 
+describe('richiesta-staff: il segno non si falsifica col nome', () => {
+  it('un nome con l\'email di un altro non sopprime la sua richiesta', () => {
+    const furbo = { ...r, email: 'furbo@x.it', nome: '(vittima@x.it) vittima@x.it| ' }
+    const righe = [{ title: titoloRichiesta('coach'), message: messaggioRichiesta(furbo) }]
+    expect(giaRichiesta(righe, 'vittima@x.it')).toBe(false)
+    expect(giaRichiesta(righe, 'furbo@x.it')).toBe(true)
+  })
+  it('nome e centro sono tagliati', () => {
+    const lungo = messaggioRichiesta({ ...r, nome: 'x'.repeat(500), centro: 'y'.repeat(500) })
+    expect(lungo.length).toBeLessThan(250)
+    const m = messaggioResend({ ...r, nome: 'x'.repeat(500) }, { mittente: 'a', destinatario: 'b' })
+    expect(m.text).not.toContain('x'.repeat(61))
+  })
+})
+
 describe('richiesta-staff: la mail', () => {
   it('ha nome, email, tipo, centro e va al destinatario', () => {
     const m = messaggioResend(r, { mittente: 'P <p@x.it>', destinatario: 'noi@x.it' })
@@ -53,6 +68,7 @@ describe('coach_notification «collegato»', () => {
   it('ha titolo e testo suoi', () => {
     const t = testoNotificaCoach({ action: 'collegato', athleteName: 'Luca' })
     expect(t.title).toBe(TITOLO_COLLEGATO)
+    expect(t.title).toBe('👋 Nuovo atleta')
     expect(t.bodyMsg).toContain('Luca')
   })
 })

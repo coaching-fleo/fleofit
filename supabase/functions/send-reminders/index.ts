@@ -2,7 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts"
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
-import { atletaNotificaCoach, atletiDi, coachDi, destinatariNotificaCoach, idStaff, nomeDi, ruoloStaff } from "../_shared/staff.ts"
+import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nomeDi, ruoloStaff } from "../_shared/staff.ts"
 import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
@@ -331,7 +331,7 @@ serve(async (req) => {
         let suoi: string[] = [];
         try { suoi = chiamante.id ? await atletiDi(supabase, chiamante.id) : []; }
         catch (e) { console.error('voice_note: atleti del coach non leggibili, rifiutato', e); }
-        if (!suoi.includes(assignment.athlete_id)) {
+        if (!coachPuoSuAtleta(chiamante.id, assignment.athlete_id, suoi)) {
           console.warn(`voice_note: coach ${chiamante.email} su un atleta non suo, rifiutato`);
           return new Response(JSON.stringify({ error: 'Atleta non tuo' }), {
             status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -619,7 +619,7 @@ serve(async (req) => {
         let suoi: string[] = [];
         try { suoi = chiamante.id ? await atletiDi(supabase, chiamante.id) : []; }
         catch (e) { console.error('immediate: atleti del coach non leggibili, rifiutato', e); }
-        if (!suoi.includes(assignment.athlete_id)) {
+        if (!coachPuoSuAtleta(chiamante.id, assignment.athlete_id, suoi)) {
           console.warn(`immediate: coach ${chiamante.email} su un atleta non suo, rifiutato`);
           return new Response(JSON.stringify({ error: 'Atleta non tuo' }), {
             status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -751,6 +751,19 @@ serve(async (req) => {
       // L'atleta: se chiama un atleta è SEMPRE lui (athleteId e rotta del corpo
       // si ignorano); per staff e servizio dal corpo o dalla rotta (`?athlete_id=`).
       const athleteId = atletaNotificaCoach(body, chiamante);
+      // Un coach notifica solo per i SUOI atleti (o per sé): con un id a caso
+      // o senza id la push andrebbe a tutti gli admin con un testo suo.
+      if (chiamante.ruoloStaff === 'coach' && !chiamante.servizio) {
+        let suoi: string[] = [];
+        try { suoi = chiamante.id ? await atletiDi(supabase, chiamante.id) : []; }
+        catch (e) { console.error('coach_notification: atleti del coach non leggibili, rifiutato', e); }
+        if (!coachPuoSuAtleta(chiamante.id, athleteId, suoi)) {
+          console.warn(`coach_notification: coach ${chiamante.email} su un atleta non suo, rifiutato`);
+          return new Response(JSON.stringify({ error: 'Atleta non tuo' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
       const staffIds = await idStaff(supabase);
       // coach_atleti non leggibile: la notifica va agli admin (come per un atleta
       // senza coach), invece di perdersi.

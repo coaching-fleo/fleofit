@@ -92,6 +92,15 @@ export function atletaNotificaCoach(
   return null
 }
 
+/**
+ * Un coach agisce solo su un atleta suo (in `suoi`) o su sé stesso (si assegna
+ * un workout da solo). `athleteId` vuoto = no. Admin e servizio non passano da qui.
+ */
+export function coachPuoSuAtleta(coachId: string | null | undefined, athleteId: string | null | undefined, suoi: string[]): boolean {
+  if (!athleteId) return false
+  return athleteId === coachId || suoi.includes(athleteId)
+}
+
 /** Chi riceve la notifica «un atleta ha fatto qualcosa»: i suoi coach, e se non ne ha gli admin. */
 export function destinatariNotificaCoach(coachIds: string[], adminIds: string[], atletaId: string | null = null, libero = false): string[] {
   // Un atleta libero (registrazione aperta) senza coach non è di nessuno:

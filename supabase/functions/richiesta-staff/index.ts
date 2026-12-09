@@ -66,19 +66,19 @@ serve(async (req) => {
     // Una volta sola: la notifica agli admin è il segno. Si scrive PRIMA di
     // mandare (due chiamate insieme non mandano due mail) e si toglie se la
     // mail non parte, così si può riprovare.
+    // Se non si può segnare, non si manda: meglio nessuna mail che una a ogni chiamata.
     const admin = (await idStaff(db)).admin;
-    let inseriti: string[] = [];
-    if (admin.length > 0) {
-      const { data: esistenti } = await db.from('notifications')
-        .select('title, message').in('user_id', admin)
-        .in('title', [titoloRichiesta('coach'), titoloRichiesta('centro')]);
-      if (giaRichiesta(esistenti, email)) return risposta({ inviata: false });
-      const { data: nuove, error: insErr } = await db.from('notifications').insert(admin.map(id => ({
-        user_id: id, title: titoloRichiesta(richiesta.tipo), message: messaggioRichiesta(richiesta), route: ROUTE_RICHIESTA,
-      }))).select('id');
-      if (insErr) console.error('richiesta-staff: notifica non scritta:', insErr);
-      inseriti = (nuove || []).map((n: any) => n.id);
-    }
+    if (admin.length === 0) return risposta({ inviata: false });
+    const { data: esistenti, error: selErr } = await db.from('notifications')
+      .select('title, message').in('user_id', admin)
+      .in('title', [titoloRichiesta('coach'), titoloRichiesta('centro')]);
+    if (selErr) { console.error('richiesta-staff: lettura segni non riuscita:', selErr); return risposta({ inviata: false }); }
+    if (giaRichiesta(esistenti, email)) return risposta({ inviata: false });
+    const { data: nuove, error: insErr } = await db.from('notifications').insert(admin.map(id => ({
+      user_id: id, title: titoloRichiesta(richiesta.tipo), message: messaggioRichiesta(richiesta), route: ROUTE_RICHIESTA,
+    }))).select('id');
+    if (insErr || !nuove?.length) { console.error('richiesta-staff: segno non scritto:', insErr); return risposta({ inviata: false }); }
+    const inseriti: string[] = nuove.map((n: any) => n.id);
 
     const invio = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -87,7 +87,7 @@ serve(async (req) => {
     });
     if (!invio.ok) {
       console.error(`richiesta-staff: Resend ha risposto ${invio.status}:`, await invio.text().catch(() => ''));
-      if (inseriti.length > 0) await db.from('notifications').delete().in('id', inseriti);
+      await db.from('notifications').delete().in('id', inseriti);
       return risposta({ inviata: false });
     }
     return risposta({ inviata: true });

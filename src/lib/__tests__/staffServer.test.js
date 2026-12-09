@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ruoloStaff, atletiDi, coachDi, destinatariNotificaCoach, idStaff, atletaNotificaCoach,
-  nomeCompleto, nomeDi, primoCoachDi, staffAbilitato,
+  nomeCompleto, nomeDi, primoCoachDi, staffAbilitato, coachPuoSuAtleta,
 } from '../../../supabase/functions/_shared/staff.ts'
 
 // Parte pura di «chi è staff» per le Edge Function: il client del database
@@ -210,5 +210,17 @@ describe('destinatariNotificaCoach con atleta libero', () => {
     expect(destinatariNotificaCoach(['c1'], ['ad1'], 'at1', true)).toEqual(['c1'])
     expect(destinatariNotificaCoach([], ['ad1'], 'at1')).toEqual(['ad1'])
     expect(destinatariNotificaCoach([], ['ad1'], 'at1', false)).toEqual(['ad1'])
+  })
+})
+
+describe('coachPuoSuAtleta', () => {
+  it('un atleta suo, o sé stesso', () => {
+    expect(coachPuoSuAtleta('c1', 'at1', ['at1'])).toBe(true)
+    expect(coachPuoSuAtleta('c1', 'c1', [])).toBe(true)
+  })
+  it('un id a caso o assente no', () => {
+    expect(coachPuoSuAtleta('c1', 'altro', ['at1'])).toBe(false)
+    expect(coachPuoSuAtleta('c1', null, ['at1'])).toBe(false)
+    expect(coachPuoSuAtleta('c1', undefined, [])).toBe(false)
   })
 })
