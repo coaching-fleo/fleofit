@@ -36,6 +36,15 @@ export default function RpeModal({ score, onScoreChange, notes, onNotesChange, o
   const foglioFatto = useFoglioSubito('rpe', true);
   useEffect(() => { imbuto.passo('aperto') }, [imbuto]);
   const salva = () => { salvaPremuto.current = true; foglioFatto(); onSave(); };
+  // 🔴 Salvataggio NON riuscito: `saving` torna falso col foglio ancora montato.
+  // «Fatto!» non vale più, o uscire dopo (pagina, background) sarebbe `salvato`.
+  // Quando riesce, i genitori mettono `saving` a falso e chiudono il foglio nello
+  // stesso giro di React (dopo l'await), quindi qui non si arriva.
+  const salvavaPrima = useRef(saving);
+  useEffect(() => {
+    if (salvavaPrima.current && !saving) salvaPremuto.current = false;
+    salvavaPrima.current = saving;
+  }, [saving]);
   const annulla = () => { imbuto.chiudi('chiuso'); onCancel(); };
 
   const calculateValue = (clientX) => {

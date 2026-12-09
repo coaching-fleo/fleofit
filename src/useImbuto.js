@@ -9,14 +9,16 @@
 // - si apre con il suo PRIMO passo (`aperto`, `avviato`, `foglio_aperto`), e solo
 //   da aperto partono gli altri, ognuno una volta;
 // - `chiudi(esito)` parte una volta sola;
-// - senza `chiudi`, smontaggio, app in background e `pagehide` mandano l'esito
-//   d'abbandono (`abbandonato`, `chiuso_a_meta`, `chiuso`), una volta sola. Chi torna
-//   nell'app e finisce dopo un background conta ancora: il suo `chiudi` parte.
+// - senza `chiudi`, smontaggio, app in background (solo nativo) e `pagehide`
+//   mandano l'esito d'abbandono (`abbandonato`, `chiuso_a_meta`, `chiuso`), una
+//   volta sola. Chi torna nell'app e finisce dopo un background conta ancora: il
+//   suo `chiudi` parte, e così l'esito d'uscita che non è un abbandono (`salvato`).
 // - 🔴 il TIMER non si chiude andando in background: continua a contare (Live
 //   Activity, audio, TV) e l'atleta blocca il telefono a metà allenamento. Lì
 //   l'uscita dall'app sarebbe un falso `chiuso_a_meta`.
 
 import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
 import { traccia } from './lib/avvioStatistiche'
 import { chiusoSubito } from './lib/attrito'
@@ -86,13 +88,16 @@ export function useImbuto(nome, opzioni = {}) {
     }
     const esci = () => {
       const s = stato.current
-      if (!s.aperto || s.uscito) return
+      if (!s.aperto) return
       const o = opz.current || {}
       const esito = o.esitoUscita?.() || ABBANDONO[nome]
-      const extra = o.extraUscita?.()
-      if (esito !== ABBANDONO[nome]) { chiudi(esito, extra); return }
+      // 🔴 Un esito che NON è l'abbandono (RPE: «Fatto!» premuto) parte anche dopo
+      // un background: chi è tornato nell'app e ha salvato ha salvato. Solo
+      // l'abbandono si ferma a `uscito`, per non ripeterlo.
+      if (esito !== ABBANDONO[nome]) { chiudi(esito, o.extraUscita?.()); return }
+      if (s.uscito) return
       s.uscito = true
-      manda(esito, extra)
+      manda(esito, o.extraUscita?.())
     }
     return { passo, chiudi, esci }
   }, [nome])
@@ -102,7 +107,10 @@ export function useImbuto(nome, opzioni = {}) {
     window.addEventListener('pagehide', suPagehide)
     let ascolto = null
     let finito = false
-    if (!RESTA_IN_BACKGROUND.includes(nome)) {
+    // 🔴 Solo sul NATIVO: sul web `appStateChange` è `visibilitychange`, e ogni
+    // cambio di scheda o finestra ridotta diventerebbe un abbandono. Lì bastano
+    // `pagehide` e lo smontaggio.
+    if (Capacitor.isNativePlatform() && !RESTA_IN_BACKGROUND.includes(nome)) {
       // Sul web il plugin può mancare: un `.catch`, mai un errore (CLAUDE.md §A).
       Promise.resolve()
         .then(() => CapacitorApp.addListener('appStateChange', ({ isActive }) => { if (!isActive) api.esci() }))

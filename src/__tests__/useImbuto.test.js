@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 
 // Statistiche d'uso, gli imbuti (spec §5.2): stesso nome base, proprietà `passo`.
@@ -16,12 +16,24 @@ vi.mock('@capacitor/app', () => ({
   },
 }))
 const { traccia } = await import('../lib/avvioStatistiche')
+const { Capacitor } = await import('@capacitor/core')
+const { App: CapacitorApp } = await import('@capacitor/app')
 const { useImbuto, useFoglioSubito, decina, percentualeTimer } = await import('../useImbuto')
 
 const chiamate = () => traccia.mock.calls.map(([nome, p]) => [nome, p])
 const dopoAscolto = () => act(async () => { await Promise.resolve(); await Promise.resolve() })
 
-beforeEach(() => { traccia.mockClear(); suStatoApp = null })
+// L'uscita dall'app (appStateChange) si ascolta solo sul NATIVO: qui di base si
+// finge di esserci; il test del web lo rimette a falso.
+let nativo = true
+beforeEach(() => {
+  traccia.mockClear()
+  CapacitorApp.addListener.mockClear()
+  suStatoApp = null
+  nativo = true
+  vi.spyOn(Capacitor, 'isNativePlatform').mockImplementation(() => nativo)
+})
+afterEach(() => vi.restoreAllMocks())
 
 describe('useImbuto', () => {
   it('dopo chiudi(\'salvato\') lo smontaggio non manda niente: un solo evento finale', () => {
@@ -95,6 +107,34 @@ describe('useImbuto', () => {
     act(() => result.current.chiudi('chiuso'))
     unmount()
     expect(chiamate().map(([, p]) => p.passo)).toEqual(['foglio_aperto', 'chiuso'])
+  })
+
+  it('🔴 «Fatto!» premuto DOPO un background: lo smontaggio manda salvato', async () => {
+    let premuto = false
+    const { result, unmount } = renderHook(() => useImbuto('completamento', { esitoUscita: () => (premuto ? 'salvato' : undefined) }))
+    await dopoAscolto()
+    act(() => result.current.passo('aperto'))
+    act(() => suStatoApp({ isActive: false })) // background: parte l'abbandono
+    act(() => suStatoApp({ isActive: true }))
+    premuto = true // tornato nell'app, preme «Fatto!» e il salvataggio riesce
+    unmount()
+    expect(chiamate().map(([, p]) => p.passo)).toEqual(['aperto', 'chiuso', 'salvato'])
+  })
+
+  it('sul web l\'uscita dall\'app non si ascolta: un cambio di scheda non è un abbandono', async () => {
+    nativo = false
+    const { result } = renderHook(() => useImbuto('crea_workout'))
+    await dopoAscolto()
+    act(() => result.current.passo('aperto'))
+    expect(CapacitorApp.addListener).not.toHaveBeenCalledWith('appStateChange', expect.anything())
+    expect(suStatoApp).toBeNull()
+    expect(chiamate()).toEqual([['crea_workout', { passo: 'aperto' }]])
+  })
+
+  it('sul nativo l\'uscita dall\'app si ascolta', async () => {
+    renderHook(() => useImbuto('crea_workout'))
+    await dopoAscolto()
+    expect(CapacitorApp.addListener).toHaveBeenCalledWith('appStateChange', expect.any(Function))
   })
 
   it('pagehide senza chiudi: esito d\'abbandono', () => {

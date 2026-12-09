@@ -54,6 +54,26 @@ describe('RpeModal e l\'imbuto completamento', () => {
     expect(passi().some(p => p.passo === 'salvato')).toBe(false)
   })
 
+  it('🔴 «Fatto!» con salvataggio FALLITO, poi foglio smontato: chiuso, non salvato', () => {
+    const { rerender, unmount } = render(<RpeModal {...base} />)
+    adesso += 5000
+    fireEvent.click(screen.getByRole('button', { name: /Fatto/ }))
+    rerender(<RpeModal {...base} saving />)        // il genitore salva…
+    rerender(<RpeModal {...base} saving={false} />) // …non riesce: il foglio resta aperto
+    unmount()                                       // e l'atleta se ne va (cambio pagina, background)
+    expect(passi().at(-1)).toEqual({ passo: 'chiuso' })
+    expect(passi().some(p => p.passo === 'salvato')).toBe(false)
+  })
+
+  it('«Fatto!» riuscito: il genitore smonta il foglio mentre salva, ed è salvato', () => {
+    const { rerender, unmount } = render(<RpeModal {...base} />)
+    adesso += 5000
+    fireEvent.click(screen.getByRole('button', { name: /Fatto/ }))
+    rerender(<RpeModal {...base} saving />)
+    unmount() // `saving` a falso e foglio chiuso nello stesso giro di React
+    expect(passi().at(-1)).toEqual({ passo: 'salvato' })
+  })
+
   it('«Fatto!» entro 2 s e foglio smontato: salvato, e non è un foglio chiuso subito', () => {
     const { unmount } = render(<RpeModal {...base} />)
     adesso += 600
