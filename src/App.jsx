@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, createContext, useContext, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, matchPath, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { traccia } from './lib/avvioStatistiche'
-import { creaRilevatoreTocchi, indietroSubito } from './lib/attrito'
+import { creaRilevatoreTocchi, eUnTocco, indietroSubito } from './lib/attrito'
 import { supabase } from './supabaseClient'
 import { riscattaCodiceInvito } from './lib/codiceInvitoDb'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -799,35 +799,49 @@ export function SchermataVista() {
 }
 
 // Statistiche d'uso, segnali di attrito (spec §5.3), logica in `src/lib/attrito.js`:
-// - `indietro_subito`: una schermata lasciata meno di 3 s dopo esserci entrati, con
-//   la `schermata` di quella LASCIATA. Un `replace` non conta: è un rimando del
-//   codice (login, rotte vecchie), non una scelta di chi usa l'app.
-// - `tocchi_ripetuti`: UN ascoltatore per tutta l'app, passivo. Il rilevatore è nostro
-//   (spec §8, niente rage click di PostHog): solo coordinate e tempi, che non escono.
-//   Un controllo toccato apposta più volte di fila (avanti/indietro del timer) si
-//   esclude con `data-tocchi-ok`.
+// - `indietro_subito`: si TORNA indietro (POP: freccia indietro, tasto indietro di
+//   Android, swipe) da una schermata meno di 3 s dopo esserci entrati, con la
+//   `schermata` di quella lasciata. Andare avanti (Home → workout, tab bar, menù) è
+//   navigazione normale e non conta; nemmeno un `replace` (rimando del codice).
+//   L'ora d'ingresso è quella del cambio di rotta: la prima schermata non ne ha una
+//   (all'avvio dell'app ci sono apertura e accesso di mezzo), quindi non conta.
+// - `tocchi_ripetuti`: UN insieme di ascoltatori passivi per tutta l'app. Si conta
+//   il tocco FINITO (`pointerup`) senza `pointercancel` e mosso al massimo 10 px:
+//   `pointerdown` parte anche all'inizio di ogni scorrimento, e tre colpi di pollice
+//   sulla lista non sono attrito. Il rilevatore è nostro (spec §8, niente rage click
+//   di PostHog): solo coordinate e tempi, che non escono. Un controllo toccato
+//   apposta più volte di fila (avanti/indietro del timer) si esclude con `data-tocchi-ok`.
 export function SegnaliAttrito() {
   const { pathname } = useLocation()
   const tipo = useNavigationType()
   const ingresso = useRef(null)
   useEffect(() => {
-    const ora = Date.now()
     const prima = ingresso.current
     if (prima?.percorso === pathname) return
-    if (prima && tipo !== 'REPLACE' && !fuoriMisura(prima.percorso) && indietroSubito(prima.alle, ora)) {
+    const ora = Date.now()
+    if (prima && tipo === 'POP' && !fuoriMisura(prima.percorso) && indietroSubito(prima.alle, ora)) {
       traccia('indietro_subito', {}, prima.percorso)
     }
-    ingresso.current = { percorso: pathname, alle: ora }
+    ingresso.current = { percorso: pathname, alle: prima ? ora : null }
   }, [pathname, tipo])
 
   useEffect(() => {
     const rileva = creaRilevatoreTocchi()
-    const suTocco = (e) => {
+    const giu = new Map()
+    const id = (e) => e.pointerId ?? 0
+    const suGiu = (e) => { giu.set(id(e), { x: e.clientX, y: e.clientY }) }
+    const suAnnulla = (e) => { giu.delete(id(e)) }
+    const suSu = (e) => {
+      const inizio = giu.get(id(e))
+      giu.delete(id(e))
+      const fine = { x: e.clientX, y: e.clientY }
+      if (!inizio || !eUnTocco(inizio, fine)) return
       if (e.target?.closest?.('[data-tocchi-ok]') || fuoriMisura(window.location.pathname)) return
-      if (rileva({ x: e.clientX, y: e.clientY, t: Date.now() })) traccia('tocchi_ripetuti')
+      if (rileva({ ...fine, t: Date.now() })) traccia('tocchi_ripetuti')
     }
-    document.addEventListener('pointerdown', suTocco, { passive: true })
-    return () => document.removeEventListener('pointerdown', suTocco)
+    const ascolti = [['pointerdown', suGiu], ['pointercancel', suAnnulla], ['pointerup', suSu]]
+    for (const [nome, fn] of ascolti) document.addEventListener(nome, fn, { passive: true })
+    return () => { for (const [nome, fn] of ascolti) document.removeEventListener(nome, fn) }
   }, [])
   return null
 }

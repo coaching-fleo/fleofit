@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { rilevaTocchiRipetuti, creaRilevatoreTocchi, chiusoSubito, indietroSubito } from '../attrito'
+import { rilevaTocchiRipetuti, creaRilevatoreTocchi, chiusoSubito, indietroSubito, eUnTocco } from '../attrito'
 
 // Statistiche d'uso, segnali di attrito (spec §5.3). Le soglie sono esatte:
 // 3+ tocchi entro 1 s nello stesso punto (30 px), foglio chiuso entro 2 s,
@@ -81,5 +81,13 @@ describe('chiusoSubito e indietroSubito', () => {
   it('tempi che mancano: no', () => {
     expect(chiusoSubito(null, 10)).toBe(false)
     expect(indietroSubito(undefined, 10)).toBe(false)
+  })
+})
+
+describe('eUnTocco', () => {
+  it('fino a 10 px fra giù e su è un tocco, oltre è un trascinamento', () => {
+    expect(eUnTocco({ x: 0, y: 0 }, { x: 0, y: 10 })).toBe(true)
+    expect(eUnTocco({ x: 0, y: 0 }, { x: 0, y: 20 })).toBe(false)
+    expect(eUnTocco({ x: 0, y: 0 }, { x: 8, y: 8 })).toBe(false)
   })
 })

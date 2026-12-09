@@ -37,6 +37,9 @@ export function creaRilevatoreTocchi() {
   }
 }
 
+/** Un tocco, non un trascinamento: fra giù e su al massimo 10 px. */
+export const eUnTocco = (giu, su) => Math.hypot(su.x - giu.x, su.y - giu.y) <= 10
+
 const entro = (da, a, ms) => Number.isFinite(da) && Number.isFinite(a) && a - da < ms
 
 /** Un foglio chiuso meno di 2 s dopo l'apertura. */
