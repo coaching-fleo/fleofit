@@ -24,6 +24,7 @@ import { useSfidaCompletamento } from '../useSfidaCompletamento'
 import RigaNotifica, { SuggerimentoSwipe } from '../components/RigaNotifica'
 import { prendiAccenno } from '../lib/accennoNotifiche'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
+const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
 const NuovoEvento = lazy(() => import('../components/NuovoEvento'))
 import { InvitoRisultato } from '../components/InvitoRisultato'
 import RecapAllenamento from '../components/RecapAllenamento'
@@ -43,7 +44,9 @@ import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } fr
 import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
-import { coachSalvato, leggiMioCoach, EVENTO_COACH_COLLEGATO } from '../lib/coach'
+import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO } from '../lib/coach'
+import { iscrizioneLibera } from '../lib/ruoli'
+import { useFunzione } from '../useFunzione'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
@@ -956,15 +959,23 @@ setNotifications(prev => {
   // solo quando la card c'è, e solo all'atleta. Prima l'ultimo salvato su
   // questo dispositivo, poi la risposta di `mio-coach` (src/lib/coach.js).
   const [nomeCoach, setNomeCoach] = useState(() => coachSalvato(user?.id))
+  const [haCoach, setHaCoach] = useState(() => haCoachSalvato(user?.id))
+  // Home «senza coach» (registrazione aperta): vedi `eSenzaCoach`.
+  const aperta = useFunzione('registrazione_aperta')
+  const libera = iscrizioneLibera(user)
+  const senzaCoach = role === 'athlete'
+    && eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro })
   useEffect(() => {
-    if (role !== 'athlete' || !vuoto || !user?.id) return
+    if (role !== 'athlete' || !(vuoto || (libera && aperta)) || !user?.id) return
     let vivo = true
-    const leggi = () => leggiMioCoach(supabase, user.id).then(r => { if (vivo) setNomeCoach(r.nome) })
+    const leggi = () => leggiMioCoach(supabase, user.id).then(r => {
+      if (vivo) { setNomeCoach(r.nome); setHaCoach(r.haCoach) }
+    })
     leggi()
     // Collegato a un coach adesso (foglio «Collega coach»): si rilegge.
     window.addEventListener(EVENTO_COACH_COLLEGATO, leggi)
     return () => { vivo = false; window.removeEventListener(EVENTO_COACH_COLLEGATO, leggi) }
-  }, [role, vuoto, user?.id])
+  }, [role, vuoto, libera, aperta, user?.id])
 
   // ⚠️ Si contano i COMPLETATI, non le righe di `storicoAtleta`: quelle
   // comprendono gli assegnati ancora da fare. Un atleta con cinque allenamenti
@@ -1512,18 +1523,26 @@ setNotifications(prev => {
             <div className="rounded-[26px] border border-white/[.07] bg-[#1a1a1c] h-60 animate-pulse" />
           ) : vuoto ? (
             <>
-              <BenvenutoCoach coach={nomeCoach} onProfilo={() => navigate('/profile')} />
+              {senzaCoach ? (
+                <>
+                  <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />
+                  <Suspense fallback={null}><CardHaiUnCoach /></Suspense>
+                </>
+              ) : (
+                <BenvenutoCoach coach={nomeCoach} onProfilo={() => navigate('/profile')} />
+              )}
               {cardDalCoach}
               {/* `onFissa` apre «Nuovo evento», la stessa modale del
                   calendario: l'obiettivo nasce come workout `Event` e compare
                   nel calendario e nel `BannerObiettivo` (fino al 12/10/2026
                   apriva l'allenamento libero, BACKLOG 30-bis). */}
               <CampoObiettivo onFissa={() => setEventoModalOpen(true)} />
-              <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />
-              <ComeFunziona />
+              {!senzaCoach && <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />}
+              {!senzaCoach && <ComeFunziona />}
             </>
           ) : (
           <>
+          {senzaCoach && <Suspense fallback={null}><CardHaiUnCoach /></Suspense>}
           {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
               coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
               ma non per oggi: oggi ha la card grande subito sotto. */}

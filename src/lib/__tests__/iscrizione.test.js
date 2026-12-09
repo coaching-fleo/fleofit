@@ -104,3 +104,23 @@ describe('mandaRichiestaStaff', () => {
     expect(await mandaRichiestaStaff(a.supabase)).toBe(false)
   })
 })
+
+describe('eSenzaCoach', () => {
+  const ok = { acceso: true, libera: true, haCoach: false, tipoCentro: 'personal' }
+  it('vero solo con interruttore, iscrizione libera, «nessun coach» certo e nessun centro', async () => {
+    const { eSenzaCoach } = await import('../iscrizione')
+    expect(eSenzaCoach(ok)).toBe(true)
+    expect(eSenzaCoach({ ...ok, tipoCentro: 'nessuno' })).toBe(true)
+  })
+  it('falso se manca una sola condizione; haCoach null (rete giù) non lo accende mai', async () => {
+    const { eSenzaCoach } = await import('../iscrizione')
+    expect(eSenzaCoach({ ...ok, acceso: false })).toBe(false)
+    expect(eSenzaCoach({ ...ok, acceso: null })).toBe(false)
+    expect(eSenzaCoach({ ...ok, libera: false })).toBe(false)
+    expect(eSenzaCoach({ ...ok, haCoach: null })).toBe(false)
+    expect(eSenzaCoach({ ...ok, haCoach: true })).toBe(false)
+    expect(eSenzaCoach({ ...ok, tipoCentro: 'solo-centro' })).toBe(false)
+    expect(eSenzaCoach({ ...ok, tipoCentro: 'entrambi' })).toBe(false)
+    expect(eSenzaCoach({ ...ok, tipoCentro: null })).toBe(false)
+  })
+})

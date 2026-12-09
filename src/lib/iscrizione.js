@@ -8,9 +8,9 @@
  */
 
 import { scriviJson } from './offlineQueue'
-import { EVENTO_COACH_COLLEGATO } from './coach'
+import { EVENTO_COACH_COLLEGATO, eSenzaCoach } from './coach'
 
-export { EVENTO_COACH_COLLEGATO }
+export { EVENTO_COACH_COLLEGATO, eSenzaCoach }
 
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
 

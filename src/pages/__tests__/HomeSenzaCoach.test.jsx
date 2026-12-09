@@ -1,0 +1,85 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { montaPagina, UTENTE } from '../../test/montaPagina'
+
+// Home dell'atleta senza coach (spec registrazione aperta, §7): niente promesse
+// false, l'allenamento libero come azione principale, la card «Hai un coach?».
+
+const finto = await vi.hoisted(async () => {
+  const { fintoSupabase } = await import('../../test/fintoSupabase')
+  return fintoSupabase(() => ({ athlete_workouts: [], notifications: [] }))
+})
+vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+vi.mock('@capacitor/network', () => ({
+  Network: {
+    getStatus: vi.fn(() => Promise.resolve({ connected: true })),
+    addListener: vi.fn(() => Promise.resolve({ remove: vi.fn() })),
+  },
+}))
+vi.mock('../../lib/iscrizione', async (orig) => ({
+  ...(await orig()),
+  leggiCodiceCoach: vi.fn(async () => ({ stato: 'non_valido' })),
+}))
+
+const Home = (await import('../Home')).default
+
+const libero = { ...UTENTE, user_metadata: { first_name: 'Marco', iscrizione: 'libera' } }
+const risposta = (r) => finto.supabase.functions.invoke.mockImplementation((nome) =>
+  Promise.resolve(nome === 'mio-coach' ? { data: r, error: null } : { data: null, error: null }))
+const monta = (user = libero) => montaPagina(<Home />, { role: 'athlete', user })
+
+beforeEach(() => {
+  window.localStorage.clear()
+  globalThis.funzioniSpente = undefined
+})
+afterEach(() => { finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: null })) })
+
+describe('Home senza coach', () => {
+  it('iscritto libero senza coach: niente promesse false, card «Hai un coach?» e allenamento libero', async () => {
+    risposta({ haCoach: false, nome: null })
+    monta()
+    expect(await screen.findByText('Hai un coach?')).toBeInTheDocument()
+    expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Il coach ti assegna gli allenamenti sul calendario.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Registra il primo allenamento')).toBeInTheDocument()
+  })
+
+  it('la card apre il foglio con le caselle del codice', async () => {
+    risposta({ haCoach: false, nome: null })
+    monta()
+    fireEvent.click(await screen.findByLabelText('Hai un coach?'))
+    expect(await screen.findByLabelText(/codice/i, { exact: false })).toBeTruthy()
+  })
+
+  it('collegato adesso (evento): la card sparisce', async () => {
+    risposta({ haCoach: false, nome: null })
+    monta()
+    await screen.findByText('Hai un coach?')
+    risposta({ haCoach: true, nome: 'Giulia Bianchi' })
+    window.dispatchEvent(new Event('pushfit:coach-collegato'))
+    await waitFor(() => expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument())
+    expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+  })
+
+  it('risposta incerta (rete giù): resta la Home di oggi', async () => {
+    finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'x' } }))
+    monta()
+    expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+    expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
+  })
+
+  it('atleta di oggi (senza iscrizione libera): Home invariata', async () => {
+    risposta({ haCoach: false, nome: null })
+    monta(UTENTE)
+    expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+    expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
+  })
+
+  it('interruttore spento: Home di oggi', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    risposta({ haCoach: false, nome: null })
+    monta()
+    expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+    expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
+  })
+})

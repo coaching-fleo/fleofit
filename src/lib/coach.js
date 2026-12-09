@@ -37,6 +37,23 @@ function salvato(uid) {
   return null
 }
 
+/** L'ultimo `haCoach` salvato su questo dispositivo, o `null` (non si sa). */
+export function haCoachSalvato(uid) {
+  return salvato(uid)?.haCoach ?? null
+}
+
+/**
+ * La Home «senza coach» (spec registrazione aperta §7): solo con l'interruttore
+ * acceso, per chi si è iscritto libero, con la certezza che non ha coach
+ * (`haCoach === false`: `null` = non si sa, MAI il caso «senza coach») e senza
+ * un centro (`tipoCentro` 'personal' o 'nessuno', da `useCentroAtleta`: senza coach
+ * né centro dice 'nessuno'; `null` = non ancora letto).
+ */
+export function eSenzaCoach({ acceso, libera, haCoach, tipoCentro }) {
+  return acceso === true && libera === true && haCoach === false
+    && (tipoCentro === 'personal' || tipoCentro === 'nessuno')
+}
+
 /** L'ultimo nome salvato su questo dispositivo, o `null`. */
 export function coachSalvato(uid) {
   return salvato(uid)?.nome ?? null
