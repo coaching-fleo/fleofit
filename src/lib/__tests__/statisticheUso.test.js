@@ -46,9 +46,24 @@ describe('filtraInvio', () => {
       $browser_language: 'it', $device_model: 'iPhone15,2', $os: 'iOS', $os_version: '18.2.1', $set: { a: 1 } } })
     expect(e.properties).toEqual({ passo: 'avviato', ruolo: 'atleta', $os: 'iOS', $os_version: '18' })
   })
-  it('toglie una proprietà ammessa che contiene un uuid', () => {
+  it('toglie una schermata con un indirizzo vero (uuid dentro)', () => {
     const e = filtraInvio({ event: 'schermata_vista', properties: { schermata: '/workout/3f2a6c1e-1b2c-4d5e-8f90-1234567890ab' } })
     expect(e.properties.schermata).toBeUndefined()
+  })
+  it('foglio_chiuso_subito accetta solo fogli dell\'elenco', () => {
+    expect(filtraInvio({ event: 'foglio_chiuso_subito', properties: { foglio: 'rpe' } }).properties.foglio).toBe('rpe')
+    expect(filtraInvio({ event: 'foglio_chiuso_subito', properties: { foglio: 'marco_rossi' } }).properties).toEqual({})
+    expect(evento('foglio_chiuso_subito', { foglio: 'marco_rossi' }).proprieta).toEqual({})
+  })
+  it('errore_mostrato non porta più un codice', () =>
+    expect(evento('errore_mostrato', { codice: 'rete' }).proprieta).toEqual({}))
+  it('le proprietà tecniche: email, testi lunghi e oggetti non passano', () => {
+    const p = (properties) => filtraInvio({ event: 'timer', properties }).properties
+    expect(p({ distinct_id: 'mario@x.it' })).toEqual({})
+    expect(p({ $session_id: 'a@b' })).toEqual({})
+    expect(p({ $lib: 'x'.repeat(500) })).toEqual({})
+    expect(p({ $lib: { a: 1 } })).toEqual({})
+    expect(p({ $lib: 'web', $time: 1.7 })).toEqual({ $lib: 'web', $time: 1.7 })
   })
   it('toglie una proprietà nuova sconosciuta', () =>
     expect(filtraInvio({ event: 'timer', properties: { $nuova_di_posthog: 'x' } }).properties).toEqual({}))

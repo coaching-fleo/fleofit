@@ -11,9 +11,10 @@ import { matchPath } from 'react-router-dom'
 const SI_NO = 'booleano'
 const CATEGORIE = ['Hyrox', 'Running', 'Gym', 'Custom', 'Event']
 const ESITO = ['ok', 'errore']
-// Identificatori scritti dal codice (nome di un foglio, codice d'errore): minuscole
-// e trattini bassi, mai cifre o trattini, quindi mai un uuid né un testo libero.
-const NOME_CHIUSO = /^[a-z_]{1,40}$/
+// I fogli che `foglio_chiuso_subito` sa nominare: quelli dei quattro imbuti e i più
+// comuni. Elenco CHIUSO: chi aggiunge un foglio da misurare lo aggiunge qui.
+const FOGLI = ['crea_workout_ia', 'aggiungi_blocco', 'assegna', 'rpe', 'come_stai',
+  'menu_workout', 'collega_tv', 'pdf', 'modello', 'notifiche']
 
 // Ogni evento dichiara le sue proprietà: un elenco di valori ammessi, 'numero',
 // 'booleano', oppure una RegExp per un nome scritto dal codice.
@@ -52,8 +53,9 @@ export const EVENTI = {
 
   // 5.3 segnali di attrito
   tocchi_ripetuti: { proprieta: {} },
-  errore_mostrato: { proprieta: { codice: NOME_CHIUSO } },
-  foglio_chiuso_subito: { proprieta: { foglio: NOME_CHIUSO } },
+  // niente `codice`: del contesto resta solo la `schermata` (proprietà comune)
+  errore_mostrato: { proprieta: {} },
+  foglio_chiuso_subito: { proprieta: { foglio: FOGLI } },
   indietro_subito: { proprieta: {} },
 }
 
@@ -136,7 +138,9 @@ export function filtraInvio(eventoPostHog) {
   const properties = {}
   for (const [k, v] of Object.entries(origine)) {
     if (PROPRIETA_TECNICHE_AMMESSE.includes(k)) {
-      // Gli id tecnici di PostHog SONO uuid: qui non si controllano.
+      // Gli id tecnici di PostHog SONO uuid: qui non si cercano uuid, ma il tipo e la
+      // lunghezza sì, e negli id niente «@» (un'email non deve passare di qui).
+      if (!tecnicaValida(k, v)) continue
       properties[k] = k === '$os_version' ? versionePrincipale(v) : v
       continue
     }
@@ -148,6 +152,15 @@ export function filtraInvio(eventoPostHog) {
   delete uscita.$set
   delete uscita.$set_once
   return uscita
+}
+
+const ID_SENZA_CHIOCCIOLA = ['distinct_id', '$session_id', '$window_id', 'uuid']
+
+function tecnicaValida(nome, v) {
+  if (typeof v === 'number') return Number.isFinite(v)
+  if (typeof v !== 'string' || v.length > 100) return false
+  if (ID_SENZA_CHIOCCIOLA.includes(nome) && v.includes('@')) return false
+  return true
 }
 
 // '18.2.1' → '18': la versione intera, con il modello, farebbe impronta.
