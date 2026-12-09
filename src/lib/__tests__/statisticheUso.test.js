@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { EVENTI, PROPRIETA_COMUNI, evento, filtraInvio, modelloRotta } from '../statisticheUso'
+import { readFileSync } from 'node:fs'
+import { EVENTI, PROPRIETA_COMUNI, MODELLI_ROTTE, evento, filtraInvio, modelloRotta } from '../statisticheUso'
 
 describe('evento', () => {
   it('scarta un evento fuori elenco', () => expect(evento('cosa_a_caso', {})).toBeNull())
@@ -104,4 +105,16 @@ describe('modelloRotta', () => {
     expect(modelloRotta('/profile')).toBe('/profile/:sezione?')
   })
   it('una rotta sconosciuta è «altro»', () => expect(modelloRotta('/boh')).toBe('altro'))
+})
+
+describe('le rotte di App.jsx', () => {
+  // Una <Route> nuova dimenticata in MODELLI_ROTTE finisce nelle statistiche come
+  // «altro», senza errori: questo test lo dice subito.
+  it('ogni path di App.jsx (tranne `*`) è in MODELLI_ROTTE', () => {
+    const app = readFileSync('src/App.jsx', 'utf8')
+    const percorsi = [...app.matchAll(/path="([^"]+)"/g)].map((m) => m[1]).filter((p) => p !== '*')
+    expect(percorsi.length).toBeGreaterThan(30)
+    const mancanti = percorsi.filter((p) => !MODELLI_ROTTE.includes(p))
+    expect(mancanti).toEqual([])
+  })
 })
