@@ -18,7 +18,8 @@ vi.mock('../../supabaseClient', () => ({
   },
 }))
 
-const { leggiEstratti, estraiMancanti } = await import('../noteEstratte')
+const { leggiEstratti } = await import('../noteEstratte')
+const { estraiMancanti } = await import('../../useIaAbilitata')
 
 beforeEach(() => { finto.chiamate = [] })
 
@@ -51,6 +52,10 @@ describe('estraiMancanti', () => {
   it('un errore della funzione è un\'analisi sospesa', async () => {
     finto.invoke = () => Promise.resolve({ data: null, error: {} })
     expect(await estraiMancanti('at-1')).toEqual({ estratte: 0, restano: null, sospesa: true })
+  })
+  it('il 403 ia_non_abilitata non è «sospesa»: ha il suo segno', async () => {
+    finto.invoke = () => Promise.resolve({ data: null, error: { context: { json: async () => ({ error: 'ia_non_abilitata' }) } } })
+    expect(await estraiMancanti('at-1')).toEqual({ estratte: 0, restano: null, sospesa: false, nonAbilitata: true })
   })
   it('anche un errore di rete', async () => {
     finto.invoke = () => Promise.reject(new Error('rete'))

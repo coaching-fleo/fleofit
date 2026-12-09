@@ -15,7 +15,7 @@ import { useFunzione } from '../useFunzione'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
@@ -43,8 +43,8 @@ import { gradimentoDi } from '../lib/gradimento'
 import { isVoiceNoteValid } from '../lib/notaVocale'
 import { parseNotePausa, formatNotePausa } from '../lib/pausa'
 import { andamentoAtleta, GIORNI_ADERENZA } from '../lib/andamento'
-import { leggiEstratti, estraiMancanti } from '../lib/noteEstratte'
-import { iaAbilitataOra } from '../useIaAbilitata'
+import { leggiEstratti } from '../lib/noteEstratte'
+import { iaAbilitataOra, useIaAbilitata, TESTO_IA_BLOCCATA, estraiMancanti } from '../useIaAbilitata'
 import { copertura } from '../lib/dalleNote'
 import { previsioneWorkout } from '../lib/previsione'
 import { RigaAvviso, AvvisoEsteso } from '../components/PrevisioneUI'
@@ -123,6 +123,9 @@ export default function AthleteDetail() {
   // ⚠️ Non si chiama `id`: «andamento» verrebbe letto come l'id di un atleta.
   const { id: paramId, sezione } = useParams()
   const { role, user } = useAuth()
+  // IA non abilitata: le voci dell'IA restano, col lucchetto; il tocco apre il foglio che spiega.
+  const { abilitata: iaAbilitata } = useIaAbilitata()
+  const iaIcona = iaAbilitata === false ? Lock : Sparkles
   // Sul desktop (solo coach, src/useDesktop.js) la scheda va su due colonne e
   // storico e record partono aperti: lo spazio c'è.
   const desktop = eDesktop(useSchermoLargo(), role)
@@ -421,7 +424,7 @@ export default function AthleteDetail() {
       setEstrattiNote(letti.dati)
       if (!copertura(workouts, letti.dati).inAttesa) { setStatoNote('pronto'); return }
       // Registrazione aperta (spec §8): con l'IA non abilitata non si chiama.
-      if (await iaAbilitataOra(user, role) === false) { setStatoNote('pronto'); return }
+      if (await iaAbilitataOra(user, role) === false) { setStatoNote('non_abilitata'); return }
       if (annullato) return
       setStatoNote('in_analisi')
       const esito = await estraiMancanti(id)
@@ -429,7 +432,7 @@ export default function AthleteDetail() {
       const riletti = await leggiEstratti(id)
       if (annullato) return
       if (!riletti.errore) setEstrattiNote(riletti.dati)
-      setStatoNote(esito.sospesa ? 'sospesa' : 'pronto')
+      setStatoNote(esito.nonAbilitata ? 'non_abilitata' : esito.sospesa ? 'sospesa' : 'pronto')
     })()
     return () => { annullato = true }
     // `workouts` resta fuori di proposito: completare o togliere un workout
@@ -905,13 +908,13 @@ export default function AthleteDetail() {
     // «Duplica settimana con IA» (07/12/2026): prima stava nel vecchio calendario
     // apribile, tolto; ora parte dalla settimana in corso. Stessa condizione del foglio.
     eStaff(role) && !isOwnProfile && {
-      etichetta: 'Duplica settimana con IA', icona: Sparkles,
+      etichetta: 'Duplica settimana con IA', icona: iaIcona,
       onClick: () => setDuplica({ lunedi: startOfWeek(new Date(), { weekStartsOn: 1 }) }),
     },
     // «Prepara workout con IA» (08/12/2026): dalla frase del coach ai workout. Stessa
     // condizione, più l'interruttore.
     preparaAcceso && eStaff(role) && !isOwnProfile && {
-      etichetta: 'Prepara workout con IA', icona: Sparkles,
+      etichetta: 'Prepara workout con IA', icona: iaIcona,
       onClick: () => setPrepara({ frase: '' }),
     },
     { etichetta: 'Modifica scheda', icona: Edit, onClick: () => setShowEditModal(true) },
@@ -937,7 +940,7 @@ export default function AthleteDetail() {
         </button>
       )}
       <button type="button" onClick={() => setIaAperta(true)} className={`${VETRO_FOTO} !border-ia/40`}>
-        <Sparkles size={17} className="text-ia" aria-hidden="true" />Chiedi all'IA
+        {iaAbilitata === false ? <Lock size={17} className="text-ia" aria-hidden="true" /> : <Sparkles size={17} className="text-ia" aria-hidden="true" />}Chiedi all'IA
       </button>
       <button type="button" onClick={() => setAssignModalOpen(true)}
         className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110 shadow-lg shadow-brand/20">
@@ -1074,6 +1077,7 @@ export default function AthleteDetail() {
             workouts={workouts}
             estratti={estrattiNote}
             stato={statoNote}
+            testoBloccata={TESTO_IA_BLOCCATA}
             onApriWorkout={(awId) => {
               const w = workouts.find(x => x.id === awId)
               if (w?.workouts?.id) navigate(`/workout/${w.workouts.id}?athlete_id=${id}`)
@@ -1428,7 +1432,7 @@ export default function AthleteDetail() {
         <BarraAzioni>
           <CtaPrimaria icona={Dumbbell} onClick={() => setAssignModalOpen(true)}>Assegna</CtaPrimaria>
           {/* 07/12/2026: il «+» (crea workout) è passato dentro Assegna; qui c'è l'IA. */}
-          <BottoneIA onClick={() => setIaAperta(true)} />
+          <BottoneIA bloccata={iaAbilitata === false} onClick={() => setIaAperta(true)} />
         </BarraAzioni>
       )}
     </>
@@ -2795,12 +2799,12 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
  * Il tasto dell'IA accanto ad «Assegna» (07/12/2026): stessa forma del vecchio «+»
  * (BottoneQuadrato), nel viola dell'IA, perché si riconosca per quello che fa.
  */
-function BottoneIA({ onClick }) {
+function BottoneIA({ onClick, bloccata = false }) {
   return (
     <button type="button" onClick={onClick} aria-label="Chiedi all'IA" title="Chiedi all'IA"
       className="shrink-0 w-[52px] h-[52px] rounded-2xl bg-ia/[.14] border border-ia/45 text-ia flex items-center justify-center
                  shadow-[0_10px_22px_-10px_rgba(168,85,247,.7)] hover:bg-ia/[.22] transition active:scale-[.97]">
-      <Sparkles size={21} aria-hidden="true" />
+      {bloccata ? <Lock size={21} aria-hidden="true" /> : <Sparkles size={21} aria-hidden="true" />}
     </button>
   )
 }

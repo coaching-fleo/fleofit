@@ -37,7 +37,7 @@ const NOME_FATTORE = { stanchezza: 'Stanchezza', motivazione: 'Motivazione', via
 const giorno = (d) => format(parseISO(d), 'd MMM', { locale: it })
 const volte = (n) => `${n} ${n === 1 ? 'volta' : 'volte'}`
 
-export default function DalleNoteUI({ nome, workouts = [], estratti = [], stato = 'pronto', onApriWorkout, oggi = new Date() }) {
+export default function DalleNoteUI({ nome, workouts = [], estratti = [], stato = 'pronto', testoBloccata = '', onApriWorkout, oggi = new Date() }) {
   const [giorni, setGiorni] = useState(FINESTRA_INIZIALE)
 
   const validi = useMemo(() => estrattiValidi(estratti, workouts), [estratti, workouts])
@@ -53,7 +53,7 @@ export default function DalleNoteUI({ nome, workouts = [], estratti = [], stato 
         <h2 id="dalle-note-titolo" className={LABEL}>Dalle note</h2>
         <SceltaFinestra giorni={giorni} onCambia={setGiorni} />
       </div>
-      <RigaCopertura cop={cop} stato={stato} />
+      <RigaCopertura cop={cop} stato={stato} testoBloccata={testoBloccata} />
 
       {stato !== 'errore' && (noteNelPeriodo === 0 ? (
         <p className="px-1 text-[12.5px] text-muted">{nome} non ha scritto note in questo periodo</p>
@@ -83,10 +83,11 @@ function SceltaFinestra({ giorni, onCambia }) {
   )
 }
 
-function RigaCopertura({ cop, stato }) {
+function RigaCopertura({ cop, stato, testoBloccata }) {
   if (stato === 'errore') {
     return <p className="px-1 text-[12px] text-orange-400">Non è stato possibile leggere i dati delle note. Riprova più tardi.</p>
   }
+  if (stato === 'non_abilitata') return <p className="px-1 text-[12px] text-muted">{testoBloccata}</p>
   if (!cop.totali) return null
   let testo = `${cop.analizzate} note analizzate su ${cop.totali}`
   if (cop.inAttesa) testo += ` · ${cop.inAttesa} in analisi`

@@ -208,6 +208,17 @@ describe('FoglioPreparaWorkout · la bozza', () => {
   })
 })
 
+describe('FoglioPreparaWorkout · il 403 del server (registrazione aperta)', () => {
+  it('ia_non_abilitata diventa la frase fissa, non il codice', async () => {
+    finto.supabase.functions.invoke.mockResolvedValue({ data: null, error: { context: { json: async () => ({ error: 'ia_non_abilitata' }) } } })
+    monta({ servizi: undefined })
+    await scrivi('martedì un Hyrox')
+    await prepara()
+    expect(await screen.findByText("L'IA si attiva quando il tuo profilo è abilitato. Ti scriviamo noi.")).toBeInTheDocument()
+    expect(screen.queryByText('ia_non_abilitata')).toBeNull()
+  })
+})
+
 describe('FoglioPreparaWorkout · errori (Review Focus 3)', () => {
   const tornaAllaFrase = async (invoca, messaggio) => {
     monta({ invoca })

@@ -43,7 +43,7 @@ import { gymPerIA } from '../lib/gym'
 import { separaCodice } from '../lib/codiceWorkout'
 import { getNormalizedBlocks } from '../lib/timerSequence'
 import { trascriviDettato } from '../lib/trascrizioneCoach'
-import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
+import { useIaAbilitata, FoglioIaBloccata, TESTO_IA_BLOCCATA } from '../useIaAbilitata'
 
 const FORMATO = 'yyyy-MM-dd'
 const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
@@ -195,16 +195,23 @@ function FoglioDuplicaSettimanaInterno({ athleteId, nome, assegnazioni = [], lun
     const mio = ++giro.current
     setStato('attesa')
     let risposta = null
+    let nonAbilitata = false
     try {
       const { data, error } = await supabase.functions.invoke('ai-workout', { body: { modo: 'mosse', prompt: testo, settimana } })
       if (!error && data?.modo === 'mosse' && Array.isArray(data.mosse)) risposta = data
-      else console.warn('Duplica settimana: risposta IA non usabile', error || data)
+      else {
+        console.warn('Duplica settimana: risposta IA non usabile', error || data)
+        // Il 403 del server (profilo non abilitato) ha la sua frase.
+        let corpo = data?.error
+        try { corpo = corpo || (await error?.context?.json?.())?.error } catch { /* resta il generico */ }
+        nonAbilitata = /ia_non_abilitata/.test(String(corpo || ''))
+      }
     } catch (e) {
       console.warn('Duplica settimana: IA irraggiungibile', e)
     }
     // Annullato, o foglio chiuso mentre l'IA pensava: la risposta non conta.
     if (mio !== giro.current) return
-    if (!risposta) return mostra({ ...base, voci: copia, avvisi: [AVVISO_IA_ASSENTE] })
+    if (!risposta) return mostra({ ...base, voci: copia, avvisi: [nonAbilitata ? TESTO_IA_BLOCCATA : AVVISO_IA_ASSENTE] })
 
     const esito = applicaMosse(copia, risposta.mosse)
     const troncate = Number(risposta.troncate) > 0 ? Number(risposta.troncate) : 0

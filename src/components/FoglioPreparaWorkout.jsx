@@ -44,7 +44,7 @@ import { codiceWorkout } from '../lib/codiceWorkout'
 import { leggiBozzaWorkout, salvaBozzaWorkout, cancellaBozzaWorkout, DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
 import { assegnaSettimana } from '../lib/bozzaSettimana'
 import { trascriviDettato } from '../lib/trascrizioneCoach'
-import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
+import { useIaAbilitata, FoglioIaBloccata, testoErroreIA } from '../useIaAbilitata'
 
 const FORMATO = 'yyyy-MM-dd'
 const NON_ATTIVA = 'La preparazione di più workout non è ancora attiva sul server.'
@@ -63,7 +63,7 @@ async function invocaVera(body) {
     // (lo stesso schema di Settings.jsx e useDispositivi.jsx).
     let messaggio = null
     try { messaggio = (await error.context?.json?.())?.error ?? null } catch { /* resta il generico */ }
-    throw new Error(messaggio || "L'IA non ha risposto: controlla la rete e riprova.")
+    throw new Error(testoErroreIA(messaggio) || "L'IA non ha risposto: controlla la rete e riprova.")
   }
   return data
 }

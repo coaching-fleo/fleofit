@@ -35,7 +35,30 @@ export async function leggiAbilitato(supabase, email) {
   }
 }
 
+// 🔴 `estraiMancanti` sta qui e non in `lib/noteEstratte.js`: quel file è dentro `index`
+// (la Home legge gli estratti) e la funzione, usata solo dalla scheda atleta, ci pesava.
+const SOSPESA = { estratte: 0, restano: null, sospesa: true }
+
+export async function estraiMancanti(athleteId) {
+  try {
+    const { data, error } = await supabase.functions.invoke('estrai-note', { body: { athlete_id: athleteId } })
+    if (error || !data) {
+      // Il 403 `ia_non_abilitata` (registrazione aperta) non è un'analisi «sospesa».
+      let corpo = null
+      try { corpo = (await error?.context?.json?.())?.error } catch { /* resta il generico */ }
+      return /ia_non_abilitata/.test(String(corpo || '')) ? { ...SOSPESA, sospesa: false, nonAbilitata: true } : SOSPESA
+    }
+    return { estratte: data.estratte ?? 0, restano: data.restano ?? null, sospesa: Boolean(data.sospesa) }
+  } catch {
+    return SOSPESA
+  }
+}
+
+
 const letture = new Map()
+
+/** Il messaggio del server (`ia_non_abilitata`) diventa la frase fissa; ogni altro resta com'è. */
+export const testoErroreIA = (messaggio) => (/ia_non_abilitata/.test(String(messaggio || '')) ? TESTO_IA_BLOCCATA : messaggio)
 
 /** Nei test, e al cambio di utente: si dimentica quanto letto. */
 export function azzeraIaAbilitata() { letture.clear() }

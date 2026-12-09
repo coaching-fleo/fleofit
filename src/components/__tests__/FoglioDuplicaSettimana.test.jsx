@@ -166,6 +166,17 @@ describe('FoglioDuplicaSettimana · la bozza', () => {
     expect(within(f).getByRole('button', { name: 'Assegna settimana' })).toBeInTheDocument()
   })
 
+  it('il 403 ia_non_abilitata ha la sua frase, e la copia resta identica', async () => {
+    finto.supabase.functions.invoke.mockResolvedValue({ data: null, error: { context: { json: async () => ({ error: 'ia_non_abilitata' }) } } })
+    monta()
+    await scrivi('+10% di intensità')
+    await prepara()
+    const f = foglio()
+    expect(await within(f).findByText("L'IA si attiva quando il tuo profilo è abilitato. Ti scriviamo noi.")).toBeInTheDocument()
+    expect(within(f).queryByText("L'IA non ha risposto: copia senza modifiche")).toBeNull()
+    expect(leggiBozza(ATLETA).voci[0].sections.steps[0].duration).toBe('90 min')
+  })
+
   it('la funzione vecchia (risposta senza `modo: mosse`) vale come un errore', async () => {
     finto.supabase.functions.invoke.mockResolvedValue({ data: { blocks: [{ type: 'EMOM' }] }, error: null })
     monta()

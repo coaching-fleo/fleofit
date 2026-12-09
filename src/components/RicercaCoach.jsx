@@ -30,7 +30,7 @@ import { caricaDatiRicerca } from '../lib/ricercaCoach'
 import { rispondi } from '../lib/dialogoRicerca'
 import { ESEMPI, esempiAtleta, dettaglioAtleta, descriviFiltro, mostraDettaglio } from '../lib/rigaRicerca'
 import { datiSospesi, dimenticaRicerca, riaperta, ricercaSospesa, sospendiRicerca } from '../lib/ricercaSospesa'
-import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
+import { useIaAbilitata, FoglioIaBloccata, testoErroreIA } from '../useIaAbilitata'
 
 
 /** Dopo quante righe una lista si chiude dietro «Mostra tutti». */
@@ -58,7 +58,7 @@ async function erroreDi(error) {
   if (error?.context && typeof error.context.json === 'function') {
     try {
       const corpo = await error.context.json()
-      if (corpo?.error) msg = corpo.error
+      if (corpo?.error) msg = testoErroreIA(corpo.error)
       if (corpo?.dettaglio) dettaglio = corpo.dettaglio
     } catch { /* resta il messaggio */ }
   }
@@ -71,13 +71,13 @@ const serviziVeri = {
   invoca: async (body) => {
     const { data, error } = await supabase.functions.invoke('ricerca-coach', { body })
     if (error) throw await erroreDi(error)
-    if (data?.error) throw erroreCon(data.error, data.dettaglio)
+    if (data?.error) throw erroreCon(testoErroreIA(data.error), data.dettaglio)
     return data
   },
   trascrivi: async (audioBase64, mimeType) => {
     const { data, error } = await supabase.functions.invoke('ricerca-coach', { body: { audioBase64, mimeType } })
     if (error) throw await erroreDi(error)
-    if (data?.error) throw erroreCon(data.error, data.dettaglio)
+    if (data?.error) throw erroreCon(testoErroreIA(data.error), data.dettaglio)
     return data?.testo || ''
   },
 }

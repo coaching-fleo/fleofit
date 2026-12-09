@@ -22,18 +22,6 @@ export async function leggiEstratti(athleteId) {
   return error ? { dati: [], errore: true, assente: false } : { dati: data ?? [], errore: false, assente: false }
 }
 
-const SOSPESA = { estratte: 0, restano: null, sospesa: true }
-
-export async function estraiMancanti(athleteId) {
-  try {
-    const { data, error } = await supabase.functions.invoke('estrai-note', { body: { athlete_id: athleteId } })
-    if (error || !data) return SOSPESA
-    return { estratte: data.estratte ?? 0, restano: data.restano ?? null, sospesa: Boolean(data.sospesa) }
-  } catch {
-    return SOSPESA
-  }
-}
-
 /**
  * Gli estratti di TUTTI gli atleti da `da` in poi: i segnali della Home coach
  * (`segnaliProgramma` in cruscottoCoach.js). La policy li consegna solo agli

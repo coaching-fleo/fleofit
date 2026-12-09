@@ -617,6 +617,9 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   (`centro_crea`): nascono **abilitati** (`default now()`). È il rischio già accettato del demo admin;
   quello che non può più fare è cambiare `abilitato_il` (né con `abilita_coach` né scrivendo la colonna).
 
+### Registrazione aperta — il blocco dell'IA nell'interfaccia
+- Lucchetto (`Lock`) sulle voci dell'IA di CreateWorkout e della scheda atleta; **deviazione voluta**: nessun lucchetto sulla barra di ricerca di Home/BarraAlta (cerca anche senza IA e sta nel chunk `index`, a zero margine).
+
 ### Registrazione aperta — le Edge Function (09/12/2026)
 
 - **IA solo ai coach abilitati**: `staffAbilitato` (`_shared/staff.ts`) in `ai-workout`, `ricerca-coach`,
