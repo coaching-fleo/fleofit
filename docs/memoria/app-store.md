@@ -639,7 +639,13 @@ quando il coach cambia un workout. Il permesso si chiede solo al tocco sulla rig
 
 ## 9-aggiornamento-obbligatorio. Blocco e banner dell'aggiornamento (06/12/2026)
 
-Dalla **1.2.6** l'app (solo iPhone e Android, mai il web) legge `https://pushfit.it/versione.json`
+> 🔴 **Corretto il 09/12/2026: il controllo NON è nella 1.2.6.** È stato scritto il 06/12 (`c89a653`),
+> il giorno dopo la build della 1.2.6 (`5359458`, 05/12). La prima versione che lo ha è la **1.2.7**.
+> Provato quel giorno: con `minima` 1.2.7 una 1.2.6 dello Store non si è bloccata. Quindi oggi si
+> possono obbligare ad aggiornare solo le app dalla 1.2.7 in poi; chi ha la 1.2.6 o meno non vede né
+> banner né blocco.
+
+Dalla **1.2.7** l'app (solo iPhone e Android, mai il web) legge `https://pushfit.it/versione.json`
 all'avvio e a ogni rientro in primo piano:
 
 ```json
@@ -661,7 +667,7 @@ all'avvio e a ogni rientro in primo piano:
   database, va deciso a parte.
 - Su iOS «Aggiorna» apre la pagina dell'App Store in un foglio Safari dentro l'app (`Browser.open`):
   da provare sul telefono.
-- Le versioni **1.2.5 e precedenti** non hanno il controllo: non vedranno mai l'avviso.
+- Le versioni **1.2.6 e precedenti** non hanno il controllo: non vedranno mai l'avviso.
 
 **Come si usa il giorno di un aggiornamento**
 1. La versione nuova (es. 1.3.0) è uscita ed è **scaricabile** sugli Store.
