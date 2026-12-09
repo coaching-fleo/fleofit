@@ -542,6 +542,8 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   1. ✅ site key vera in `verifica.html` (09/12/2026, widget «PUSHFIT login» sull'account Cloudflare coaching@federicoleo.it);
   2. `verifica.html` su `pushfit.it` (`app:main`) e prova su iPhone e Android: la riga provvisoria
      «captcha: …» in fondo al login deve dire «token ✓» — poi si toglie `PROVA_CAPTCHA` da `Login.jsx`;
+     ✅ `verifica.html` online il 09/12/2026; ✅ **iPhone provato il 09/12/2026** (build `npm run ios`, il
+     captcha del login funziona); ⏳ manca Android.
   3. release 1.2.8 su entrambi gli Store;
   4. quando quasi tutti hanno aggiornato, `minima` a 1.2.8 in `public/versione.json`;
   5. solo allora la chiave segreta nel pannello e la protezione accesa; poi prova di login,
