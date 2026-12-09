@@ -18,6 +18,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { statoFunzione, funzioneVisibile } from './funzioniApp'
 import { sentryAcceso } from './sentry'
 import { MEDIA_DESKTOP } from '../useDesktop'
+import { fuoriMisura } from './fuoriMisura'
 
 // La chiave di progetto (`phc_…`) non è un segreto: dice solo DOVE mandare.
 // Finché è vuota, niente parte e niente si scarica.
@@ -51,6 +52,10 @@ let pronto = null
 let posthog = null
 let motore = null
 let versione = null
+// L'ultima `schermata_vista` chiesta: su quale indirizzo e, se è stata tenuta, per
+// chi (email; null = scartata perché l'utente non era noto). Serve a
+// `impostaUtenteStatistiche` per non mandarne una doppia.
+let ultimaVista = null
 
 const acceso = () => Boolean(chiave) && sentryAcceso(ambiente)
 
@@ -150,6 +155,16 @@ export function impostaUtenteStatistiche({ ruolo, ruoloReale = null, email = nul
       try { posthog.reset() } catch { /* niente */ }
     }
     if (utente && utente.email !== EMAIL_DEMO && acceso()) leggiInterruttore()
+    // 🔴 La prima `schermata_vista` di ogni apertura (e quella dopo il login) parte
+    // quando l'utente non è ancora noto, e `traccia` la scarta. Quando si passa da
+    // nessuno, o da un'altra persona, a qualcuno, la si manda qui per la schermata
+    // di adesso; non se SchermataVista l'ha già mandata, per questa schermata e
+    // questa persona (un passaggio per «ospite» senza cambiare pagina).
+    if (utente && (!prima || prima.email !== utente.email)) {
+      const qui = window.location.pathname
+      const giaMandata = ultimaVista && ultimaVista.percorso === qui && ultimaVista.email === utente.email
+      if (!fuoriMisura(qui) && !giaMandata) traccia('schermata_vista')
+    }
   } catch { /* le statistiche non rompono mai l'app */ }
 }
 
@@ -167,13 +182,17 @@ export function traccia(nome, proprieta, percorso) {
     if (utente?.email === EMAIL_DEMO) return
     if (typeof nome !== 'string') return
     const accesso = nome === 'accesso'
+    const vista = nome === 'schermata_vista'
+    const pathname = typeof percorso === 'string' ? percorso : window.location.pathname
+    if (vista) ultimaVista = { percorso: pathname, email: null }
     if (aSecco) {
       if (accesso || utente) {
+        if (vista && utente) ultimaVista.email = utente.email
         stampaASecco({
           nome,
           proprieta: { ...proprieta },
           comuni: comuni(accesso),
-          pathname: typeof percorso === 'string' ? percorso : window.location.pathname,
+          pathname,
         })
       }
       return
@@ -188,10 +207,11 @@ export function traccia(nome, proprieta, percorso) {
       nome,
       proprieta: { ...proprieta },
       comuni: comuni(accesso),
-      pathname: typeof percorso === 'string' ? percorso : window.location.pathname,
+      pathname,
       accesso,
       utente,
     }
+    if (vista) ultimaVista.email = utente.email
     if (posthog && (accesso || stato)) { cattura(voce); return }
     coda.push(voce)
     if (coda.length > MASSIMO_CODA) coda.shift()
@@ -235,4 +255,5 @@ export function azzeraStatistiche() {
   posthog = null
   motore = null
   versione = null
+  ultimaVista = null
 }

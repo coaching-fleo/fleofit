@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, createContext, useContext, lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, Outlet, matchPath, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { traccia } from './lib/avvioStatistiche'
+import { fuoriMisura } from './lib/fuoriMisura'
 import { creaRilevatoreTocchi, eUnTocco, indietroSubito } from './lib/attrito'
 import { supabase } from './supabaseClient'
 import { riscattaCodiceInvito } from './lib/codiceInvitoDb'
@@ -786,9 +787,11 @@ function ScrollInCima() {
 // Statistiche d'uso: una `schermata_vista` a ogni cambio di rotta, al posto del
 // `$pageview` automatico. Il modello della rotta (mai l'indirizzo vero) lo mette il
 // motore al momento dell'invio. Restano fuori dalla misura la landing, la TV e la
-// pagina ponte dell'invito (spec §5): pagine pubbliche, nessun uso dell'app.
-const ROTTE_FUORI_DALLA_MISURA = ['/benvenuto', '/tv', '/invito/:codice']
-const fuoriMisura = (p) => ROTTE_FUORI_DALLA_MISURA.some(r => matchPath({ path: r, end: true }, p))
+// pagina ponte dell'invito (spec §5): pagine pubbliche, nessun uso dell'app
+// (`src/lib/fuoriMisura.js`).
+// ⚠️ All'apertura dell'app questa prima `schermata_vista` parte quando l'utente
+// non è ancora noto, e `traccia` la scarta: la rimanda `impostaUtenteStatistiche`
+// appena sa chi è (src/lib/avvioStatistiche.js), senza doppioni.
 export function SchermataVista() {
   const { pathname } = useLocation()
   useEffect(() => {

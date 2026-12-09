@@ -28,6 +28,10 @@ const attendi = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
   azzeraStatistiche()
+  // Su una rotta fuori misura: qui si contano gli eventi chiamati dal test, non la
+  // `schermata_vista` che `impostaUtenteStatistiche` manda per la schermata di
+  // adesso (quella ha i suoi test in src/__tests__/SchermataVistaPrima.test.jsx).
+  window.history.pushState({}, '', '/tv')
   globalThis.statoAnalisi = undefined
   ph = fintoPostHog()
   caricatore = vi.fn(async () => ({ default: ph }))
