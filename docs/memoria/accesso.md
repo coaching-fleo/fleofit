@@ -554,3 +554,43 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
 - Nei test: in jsdom il widget non risponde, quindi i test del login che non riguardano il captcha
   mockano `attendiToken` (sennò ogni chiamata aspetta 4 secondi). Il token lo provano
   `LoginCaptcha.test.jsx` e `ImpostazioniCaptcha.test.jsx`.
+
+## Registrazione aperta — la migrazione (09/12/2026)
+
+- **Cosa**: chi scarica l'app si iscrive da solo come atleta (senza codice, senza coach), coach o
+  centro; l'IA dei coach nuovi resta spenta finché un admin non li abilita. Spec
+  `docs/superpowers/specs/2026-12-09-registrazione-aperta-design.md`, piano
+  `docs/superpowers/plans/2026-12-09-registrazione-aperta.md`.
+- ⛔ **Migrazione scritta, NON applicata**: `supabase/schema/registrazione_aperta_2026-12-09.sql`.
+  Serve il sì esplicito (CLAUDE.md §0, 0-bis) ed è **non solo additiva**: ridefinisce `mio_atleta`,
+  `vedo_workout`, `centro_crea`, `elenco_staff` e le policy di `athletes`, `pdf_coach`,
+  `scarpe_catalogo`, vocali e foto del catalogo su `storage.objects`; toglie al client l'UPDATE di `staff`.
+  Cosa porta, in breve: `staff.abilitato_il` (`default now()`: chi c'è oggi resta abilitato),
+  `e_abilitato()`, `atleta_libero()`, `iscrivimi_staff()`, `codice_invito_coach()`, `collega_coach()`,
+  `abilita_coach()` (non dal demo). `riscatta_codice_invito` e `codice_invito_valido` **non cambiano**.
+- ✅ **Provata in locale**: `tools/prova-registrazione/prova.sh` (base del centro + `base-extra.sql` +
+  pdf_coach + codici invito tempo 1 + le migrazioni del centro + questa) → `TUTTI I CONTROLLI DELLA
+  REGISTRAZIONE SONO PASSATI`, e subito dopo `verifica-centro.sql` ancora passata. Con
+  `SENZA_MIGRAZIONE=1` si ferma su `FALLITO: 1.`; con `MIGRAZIONE=<copia>` si prova una copia con una
+  regola rotta apposta (provate: atleta libero, demo, vocali, «passa a», scheda di un registrato,
+  abilitazione dal demo, pdf_coach, catalogo e foto delle scarpe, email nel codice: ognuna ferma il suo caso).
+- 🔴 **L'ordine di applicazione**, tutto nella stessa seduta e con l'URL di produzione controllato:
+  1. backup (`db-backup.yml` a mano, o export);
+  2. **prima la lettura**: `tools/conta-atleti-liberi.sql` — quanti atleti di oggi diventerebbero
+     invisibili agli admin (e al demo). ⚠️ Non sarà zero: le **schede dello staff** (admin e coach
+     hanno una riga `athletes` e nessun coach) rispondono al criterio, e gli admin non le vedrebbero
+     più nella rubrica. Se compaiono, o compaiono atleti veri, **ci si ferma e si decide** (la via
+     più corta: escludere lo staff in `atleta_libero`);
+  3. se mancano `riscatta_codice_invito`/`codice_invito_valido`, prima il **tempo 1** di
+     `codici_invito_2026-11-11.sql` (additivo, col suo sì): senza, la migrazione si ferma da sola;
+  4. le letture della **sezione 0** della migrazione, a occhio (le policy di `storage.objects` non
+     sono mai state lette: «consenti update/delete a tutti» è un nome presunto). La sezione 8 annulla
+     tutto se resta una policy di modifica/cancellazione valida per ogni bucket o su vocali e scarpe;
+  5. **poi la migrazione**;
+  6. `select count(*) from public.staff where abilitato_il is null;` → 0;
+  7. **poi la verifica**: `tools/verifica-registrazione.sql`, poi `tools/verifica-centro.sql`.
+- ⚠️ Se `pdf_coach_2026-11-11.sql` si applica **dopo** questa migrazione, rimette la lettura a tutto
+  lo staff: va rieseguito il blocco `pdf_coach` della sezione 6.
+- ⚠️ `demo@fleofit.it` può ancora aggiungere coach (`staff scrittura admin`) e creare centri
+  (`centro_crea`): nascono **abilitati** (`default now()`). È il rischio già accettato del demo admin;
+  quello che non può più fare è cambiare `abilitato_il` (né con `abilita_coach` né scrivendo la colonna).
