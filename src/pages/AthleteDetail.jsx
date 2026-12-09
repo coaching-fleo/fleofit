@@ -320,7 +320,7 @@ export default function AthleteDetail() {
   useEffect(() => {
     if (!profiloAtleta || !user?.id) return undefined
     let vivo = true
-    leggiMioCoach(supabase, user.id).then(n => { if (vivo) setNomeCoach(n || null) })
+    leggiMioCoach(supabase, user.id).then(r => { if (vivo) setNomeCoach(r.nome || null) })
     return () => { vivo = false }
   }, [profiloAtleta, user?.id])
 

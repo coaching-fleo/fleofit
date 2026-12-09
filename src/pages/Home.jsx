@@ -959,7 +959,7 @@ setNotifications(prev => {
   useEffect(() => {
     if (role !== 'athlete' || !vuoto || !user?.id) return
     let vivo = true
-    leggiMioCoach(supabase, user.id).then(n => { if (vivo) setNomeCoach(n) })
+    leggiMioCoach(supabase, user.id).then(r => { if (vivo) setNomeCoach(r.nome) })
     return () => { vivo = false }
   }, [role, vuoto, user?.id])
 

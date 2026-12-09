@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { leggiRuolo, eStaff, eAdmin } from '../ruoli'
+import { leggiRuolo, eStaff, eAdmin, leggiAbilitato, iscrizioneLibera } from '../ruoli'
 
 // Finto supabase: `from('staff').select().eq().maybeSingle()` torna `risposta`.
 const finto = (risposta) => {
@@ -44,5 +44,30 @@ describe('leggiRuolo', () => {
   it('senza riga e senza errore: null', async () => {
     const { client } = finto({ data: null })
     expect(await leggiRuolo(client, 'chiunque@x.it')).toBe(null)
+  })
+})
+
+describe('leggiAbilitato', () => {
+  it('abilitato_il valorizzato = true, vuoto o riga assente = false', async () => {
+    expect(await leggiAbilitato(finto({ data: { abilitato_il: '2026-12-09' }, error: null }).client, 'a@b.it')).toBe(true)
+    expect(await leggiAbilitato(finto({ data: { abilitato_il: null }, error: null }).client, 'a@b.it')).toBe(false)
+    expect(await leggiAbilitato(finto({ data: null, error: null }).client, 'a@b.it')).toBe(false)
+  })
+  it('errore (colonna assente 42703) = true, come prima', async () => {
+    expect(await leggiAbilitato(finto({ data: null, error: { code: '42703' } }).client, 'a@b.it')).toBe(true)
+  })
+  it('interroga staff con una select separata', async () => {
+    const f = finto({ data: { abilitato_il: 'x' }, error: null })
+    await leggiAbilitato(f.client, ' A@B.it ')
+    expect(f.chiamate).toContainEqual(['from', 'staff'])
+    expect(f.chiamate).toContainEqual(['email', 'a@b.it'])
+  })
+})
+
+describe('iscrizioneLibera', () => {
+  it('solo con user_metadata.iscrizione = libera', () => {
+    expect(iscrizioneLibera({ user_metadata: { iscrizione: 'libera' } })).toBe(true)
+    expect(iscrizioneLibera({ user_metadata: {} })).toBe(false)
+    expect(iscrizioneLibera(null)).toBe(false)
   })
 })

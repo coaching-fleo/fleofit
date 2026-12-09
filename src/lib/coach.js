@@ -16,26 +16,44 @@ import { leggiJson, scriviJson } from './offlineQueue'
 
 const chiave = (uid) => `pushfit_coach_${uid}`
 
+// Dal 09/12/2026 `mio-coach` risponde `{haCoach, nome}`; la versione vecchia
+// solo `{nome}`. `haCoach: null` = non si sa (rete, errore, risposta vecchia
+// senza nome). Sul dispositivo si salva `{haCoach, nome}` (la stringa di prima
+// si legge ancora, come «ha un coach di nome …»).
+function salvato(uid) {
+  if (!uid) return null
+  const v = leggiJson(chiave(uid), null)
+  if (typeof v === 'string') return v.trim() ? { haCoach: true, nome: v.trim() } : null
+  if (v && typeof v === 'object' && typeof v.haCoach === 'boolean') {
+    return { haCoach: v.haCoach, nome: typeof v.nome === 'string' && v.nome.trim() ? v.nome.trim() : null }
+  }
+  return null
+}
+
 /** L'ultimo nome salvato su questo dispositivo, o `null`. */
 export function coachSalvato(uid) {
-  if (!uid) return null
-  const nome = leggiJson(chiave(uid), null)
-  return typeof nome === 'string' && nome.trim() ? nome : null
+  return salvato(uid)?.nome ?? null
 }
 
 /**
- * Chiede il nome alla funzione e lo salva. Torna il nome, o quello salvato se
- * la risposta non serve (errore, rete, funzione non ancora pubblicata).
+ * Chiede alla funzione chi segue l'atleta e salva la risposta certa.
+ * @returns {Promise<{haCoach: boolean|null, nome: string|null}>} se la risposta
+ * non serve torna l'ultima salvata, o `{haCoach: null, nome: null}`.
  */
 export async function leggiMioCoach(supabase, uid) {
+  const incerto = () => salvato(uid) ?? { haCoach: null, nome: null }
   try {
     const { data, error } = await supabase.functions.invoke('mio-coach', { body: {} })
-    if (error) return coachSalvato(uid)
-    const nome = typeof data?.nome === 'string' ? data.nome.trim() : ''
-    if (!nome) return coachSalvato(uid)
-    scriviJson(chiave(uid), nome)
-    return nome
+    if (error || !data || typeof data !== 'object') return incerto()
+    const nome = typeof data.nome === 'string' && data.nome.trim() ? data.nome.trim() : null
+    let haCoach
+    if (typeof data.haCoach === 'boolean') haCoach = data.haCoach
+    else haCoach = nome ? true : null // funzione vecchia: senza nome non si sa
+    if (haCoach === null) return incerto()
+    const risposta = { haCoach, nome: haCoach ? nome : null }
+    scriviJson(chiave(uid), risposta)
+    return risposta
   } catch {
-    return coachSalvato(uid)
+    return incerto()
   }
 }
