@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { normalizzaEmail, aggiungiCoach, togliCoach, assegnaAtleta } from '../coachAtleti'
+import { normalizzaEmail, aggiungiCoach, togliCoach, assegnaAtleta, abilitaCoach } from '../coachAtleti'
 import { COACHING_ID, escludiDallaRubrica } from '../constants'
 
 // Un finto client che registra le chiamate e risponde con quello che gli si dice.
@@ -105,5 +105,28 @@ describe('escludiDallaRubrica', () => {
   })
   it('lista vuota o assente: lista vuota', () => {
     expect(escludiDallaRubrica(null)).toEqual([])
+  })
+})
+
+describe('abilitaCoach', () => {
+  it('chiama abilita_coach con email normalizzata e il booleano', async () => {
+    const rpc = vi.fn(() => Promise.resolve({ error: null }))
+    const r = await abilitaCoach({ rpc }, ' Coach@Esempio.it ', true)
+    expect(rpc).toHaveBeenCalledWith('abilita_coach', { p_email: 'coach@esempio.it', p_abilitato: true })
+    expect(r).toEqual({ error: null })
+  })
+  it('rifiuta un indirizzo non valido senza chiamare il database', async () => {
+    const rpc = vi.fn()
+    expect((await abilitaCoach({ rpc }, 'xx', true)).error).toBeTruthy()
+    expect(rpc).not.toHaveBeenCalled()
+  })
+  it('funzione mancante (migrazione non applicata): non disponibile, nessun crash', async () => {
+    const rpc = vi.fn(() => Promise.resolve({ error: { code: 'PGRST202', message: 'x' } }))
+    expect(await abilitaCoach({ rpc }, 'a@b.it', false)).toEqual({ error: null, nonDisponibile: true })
+  })
+  it('gli altri errori tornano', async () => {
+    const err = { code: '42501', message: 'non autorizzato' }
+    const r = await abilitaCoach({ rpc: () => Promise.resolve({ error: err }) }, 'a@b.it', false)
+    expect(r.error).toBe(err)
   })
 })

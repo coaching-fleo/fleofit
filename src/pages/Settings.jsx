@@ -35,7 +35,7 @@ import { FoglioGestioneCoach } from '../components/FoglioCoach'
 import FoglioCentri from '../components/centro/FoglioCentri'
 // Pigro: l'indice non lo porta (registrazione aperta, «Hai un codice del coach?»).
 const FoglioCollegaCoach = lazy(() => import('../components/FoglioCollegaCoach'))
-import { aggiungiCoach, togliCoach, normalizzaEmail } from '../lib/coachAtleti'
+import { aggiungiCoach, togliCoach, normalizzaEmail, abilitaCoach } from '../lib/coachAtleti'
 import { liveActivityPossibile, preferenzaLiveActivity, salvaPreferenzaLiveActivity, liveActivityConsentite } from '../lib/liveActivity'
 import { datiTecnici } from '../lib/segnalazione'
 import { dataConsenso } from '../lib/consenso'
@@ -776,6 +776,24 @@ export default function Settings() {
     caricaStaff()
   }
 
+  // Ottimistico, con rollback all'errore. Il demo non scrive (lo rifiuta anche il database).
+  const abilitaUnCoach = async (membro, abilitato) => {
+    const prima = membro.abilitato_il
+    const cambia = (v) => setStaff(l => l && l.map(r => r.email === membro.email ? { ...r, abilitato_il: v } : r))
+    cambia(abilitato ? new Date().toISOString() : null)
+    const { error, nonDisponibile } = await abilitaCoach(supabase, membro.email, abilitato)
+    if (error || nonDisponibile) {
+      cambia(prima)
+      vibraErrore()
+      return setAlertInfo({
+        title: 'Interruttore non cambiato',
+        message: nonDisponibile ? 'Sarà disponibile dopo l\'aggiornamento del database.' : (typeof error === 'string' ? error : (error.message || String(error))),
+        type: 'error',
+      })
+    }
+    vibraSuccesso()
+  }
+
   const toglieUnCoach = (membro, atleti) => {
     if (atleti > 0) {
       return setAlertInfo({ title: 'Ha ancora atleti', message: 'Prima sposta i suoi atleti a un altro coach dalla loro scheda.', type: 'error' })
@@ -1108,7 +1126,8 @@ export default function Settings() {
       {foglioCoachAperto && eAdmin(role) && (
         <FoglioGestioneCoach
           staff={staff} conteggi={conteggiCoach} errore={erroreStaff} occupato={occupatoCoach}
-          onAggiungi={aggiungiUnCoach} onTogli={toglieUnCoach}
+          soloLettura={user?.email === 'demo@fleofit.it'}
+          onAggiungi={aggiungiUnCoach} onTogli={toglieUnCoach} onAbilita={abilitaUnCoach}
           onChiudi={() => setFoglioCoachAperto(false)} />
       )}
 

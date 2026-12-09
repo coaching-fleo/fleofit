@@ -507,6 +507,62 @@ describe('La voce «Coach» (multi-coach, solo admin)', () => {
   })
 })
 
+describe('Coach: interruttore «IA abilitata»', () => {
+  const RIGHE = [
+    { email: 'admin@x.it', ruolo: 'admin', user_id: 'u-a', nome: 'Ada Admin', abilitato_il: '2026-01-01T00:00:00Z', iscritto_il: '2026-01-01T00:00:00Z' },
+    { email: 'on@x.it', ruolo: 'coach', user_id: 'u-1', nome: 'Anna Abilitata', abilitato_il: '2026-02-01T00:00:00Z', iscritto_il: '2026-02-01T00:00:00Z' },
+    { email: 'off@x.it', ruolo: 'coach', user_id: 'u-2', nome: 'Zeno Nuovo', abilitato_il: null, iscritto_il: '2026-12-05T10:00:00Z' },
+  ]
+  const monta = (email = 'coaching@federicoleo.it') => montaPagina(<Settings />, { role: 'admin', user: { ...UTENTE, email } })
+  const apri = async () => { await userEvent.click(await screen.findByRole('button', { name: /^Coach/ })); await screen.findByText('Zeno Nuovo') }
+
+  it('i non abilitati stanno in cima, con la data d\'iscrizione e l\'interruttore spento', async () => {
+    finto.supabase.rpc = vi.fn(() => Promise.resolve({ data: RIGHE, error: null }))
+    monta(); await apri()
+    const nomi = screen.getAllByText(/Zeno Nuovo|Anna Abilitata|Ada Admin/).map(n => n.textContent)
+    expect(nomi[0]).toBe('Zeno Nuovo')
+    expect(screen.getByText(/Iscritto il 5 dic 2026/)).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('switch', { name: /IA abilitata.*Anna Abilitata/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(screen.getByRole('dialog', { name: 'Coach' })).getAllByRole('switch')).toHaveLength(2)
+  })
+
+  it('il tocco chiama abilita_coach, subito ottimistico', async () => {
+    const rpc = vi.fn((nome) => nome === 'elenco_staff' ? Promise.resolve({ data: RIGHE, error: null }) : Promise.resolve({ error: null }))
+    finto.supabase.rpc = rpc
+    monta(); await apri()
+    await userEvent.click(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ }))
+    expect(rpc).toHaveBeenCalledWith('abilita_coach', { p_email: 'off@x.it', p_abilitato: true })
+    expect(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('all\'errore torna indietro e lo dice', async () => {
+    finto.supabase.rpc = vi.fn((nome) => nome === 'elenco_staff'
+      ? Promise.resolve({ data: RIGHE, error: null })
+      : Promise.resolve({ error: { code: '42501', message: 'non autorizzato' } }))
+    monta(); await apri()
+    await userEvent.click(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ }))
+    expect(await screen.findByText('Interruttore non cambiato')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  it('righe senza la colonna (migrazione non applicata): nessun interruttore', async () => {
+    finto.supabase.rpc = vi.fn(() => Promise.resolve({ data: RIGHE.map(({ abilitato_il, iscritto_il, ...r }) => r), error: null }))
+    monta(); await apri()
+    expect(within(screen.getByRole('dialog', { name: 'Coach' })).queryByRole('switch')).toBeNull()
+  })
+
+  it('per demo@fleofit.it l\'interruttore è disabilitato e non scrive', async () => {
+    const rpc = vi.fn(() => Promise.resolve({ data: RIGHE, error: null }))
+    finto.supabase.rpc = rpc
+    monta('demo@fleofit.it'); await apri()
+    const sw = screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })
+    expect(sw).toBeDisabled()
+    await userEvent.click(sw)
+    expect(rpc).not.toHaveBeenCalledWith('abilita_coach', expect.anything())
+  })
+})
+
 describe('Privacy e consenso', () => {
   // L'informativa la deve poter aprire chiunque; il consenso lo può ritirare
   // solo chi l'ha dato, cioè l'atleta (src/lib/consenso.js). Ritirarlo deve

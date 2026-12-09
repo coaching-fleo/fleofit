@@ -49,3 +49,16 @@ export async function assegnaAtleta(supabase, athleteId, coachId, vecchioCoachId
   }
   return { error: error ?? null }
 }
+
+/**
+ * L'interruttore «IA abilitata» (RPC `abilita_coach`, solo admin, non il demo).
+ * Prima della migrazione la funzione non c'è (PGRST202 / 42883): `nonDisponibile`,
+ * senza errore e senza crash.
+ */
+export async function abilitaCoach(supabase, email, abilitato) {
+  const e = normalizzaEmail(email)
+  if (!e) return { error: 'Indirizzo non valido' }
+  const { error } = await supabase.rpc('abilita_coach', { p_email: e, p_abilitato: !!abilitato })
+  if (error && ['PGRST202', '42883'].includes(error.code)) return { error: null, nonDisponibile: true }
+  return { error: error ?? null }
+}

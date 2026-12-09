@@ -15,6 +15,8 @@ import { X, Check, UserPlus } from 'lucide-react'
 import { useBottomSheet } from '../useBottomSheet'
 import { useTastieraAperta, useTastieraCheCopre } from '../useTastiera'
 import { VETRO, LABEL } from '../lib/stiliCard'
+import { format } from 'date-fns'
+import { it } from 'date-fns/locale'
 
 function Foglio({ titolo, chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo, children }) {
   // 🔴 «Nuovo coach» finiva sotto la tastiera (segnalato dal committente l'11/11/2026).
@@ -76,6 +78,10 @@ function Foglio({ titolo, chiudi, maniglia, stileFoglio, stileVelo, classeFoglio
 }
 
 const nomeDi = (m) => m.nome || m.email
+// Prima della migrazione `elenco_staff` non porta la colonna: niente interruttore.
+// Gli admin non si bloccano mai: nessun interruttore per loro.
+const haInterruttore = (m) => m.ruolo === 'coach' && 'abilitato_il' in m
+const daAbilitare = (m) => haInterruttore(m) && !m.abilitato_il
 
 /**
  * La scelta del coach di un atleta.
@@ -121,9 +127,11 @@ export default function FoglioCoach({ membri, correnti = [], onScegli, onChiudi 
  * @param conteggi  { [user_id]: numero di atleti }, o null se non si sanno (si scrive «—»)
  * @param errore    testo se l'elenco non si legge (database non ancora aggiornato)
  */
-export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, onAggiungi, onTogli, onChiudi }) {
+export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, soloLettura = false, onAggiungi, onTogli, onAbilita, onChiudi }) {
   const sheet = useBottomSheet(onChiudi)
   const [email, setEmail] = useState('')
+  // I coach non abilitati all'IA in cima (stabile: l'ordine di prima fra pari).
+  const righe = staff ? [...staff].sort((a, b) => Number(daAbilitare(b)) - Number(daAbilitare(a))) : staff
   const invia = (e) => {
     e.preventDefault()
     if (!email.trim() || occupato) return
@@ -137,7 +145,7 @@ export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, on
       {!errore && staff && (
         <>
           <p className={`${LABEL} pt-1`}>Staff · {staff.length}</p>
-          {staff.map(m => {
+          {righe.map(m => {
             // `null` = non si sa (coach_atleti non letta): «—», mai uno 0 inventato.
             const n = m.user_id && conteggi ? (conteggi[m.user_id] || 0) : null
             return (
@@ -149,7 +157,21 @@ export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, on
                     {m.user_id ? (n == null ? ' · — atleti' : ` · ${n} ${n === 1 ? 'atleta' : 'atleti'}`) : ' · non ha ancora un account'}
                     {m.nome ? ` · ${m.email}` : ''}
                   </p>
+                  {daAbilitare(m) && m.iscritto_il && (
+                    <p className="text-xs text-gray-400 truncate">Iscritto il {format(new Date(m.iscritto_il), 'd MMM yyyy', { locale: it })}</p>
+                  )}
                 </div>
+                {haInterruttore(m) && (
+                  <button type="button" role="switch" aria-checked={!!m.abilitato_il}
+                    aria-label={`IA abilitata: ${nomeDi(m)}`} disabled={soloLettura || occupato}
+                    onClick={() => onAbilita(m, !m.abilitato_il)}
+                    className="shrink-0 flex items-center gap-2 text-xs font-bold text-gray-300 disabled:opacity-50">
+                    IA abilitata
+                    <span aria-hidden="true" className={`w-10 h-6 rounded-full p-0.5 transition ${m.abilitato_il ? 'bg-brand' : 'bg-[#444]'}`}>
+                      <span className={`block w-5 h-5 rounded-full bg-white transition-transform ${m.abilitato_il ? 'translate-x-4' : ''}`} />
+                    </span>
+                  </button>
+                )}
                 {m.ruolo === 'coach' && (
                   <button type="button" onClick={() => onTogli(m, n)} disabled={occupato}
                     aria-label={`Togli ${nomeDi(m)}`}
