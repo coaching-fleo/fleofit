@@ -44,6 +44,7 @@ import { codiceWorkout } from '../lib/codiceWorkout'
 import { leggiBozzaWorkout, salvaBozzaWorkout, cancellaBozzaWorkout, DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
 import { assegnaSettimana } from '../lib/bozzaSettimana'
 import { trascriviDettato } from '../lib/trascrizioneCoach'
+import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
 
 const FORMATO = 'yyyy-MM-dd'
 const NON_ATTIVA = 'La preparazione di più workout non è ancora attiva sul server.'
@@ -94,7 +95,7 @@ function partenzaDi(bozza, fraseIniziale, minimo) {
   return 'anteprima'
 }
 
-export default function FoglioPreparaWorkout({ athleteId, nome, assegnazioni = [], fraseIniziale = '', onChiudi, onAssegnata, laterale = false, oggi, servizi }) {
+function FoglioPreparaWorkoutInterno({ athleteId, nome, assegnazioni = [], fraseIniziale = '', onChiudi, onAssegnata, laterale = false, oggi, servizi }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { invoca, trascrivi } = { ...SERVIZI, ...servizi }
@@ -487,4 +488,12 @@ function Anteprima({ bozza, occupati, limiti, assegnando, onData, onRitocca, onT
       </div>
     </div>
   )
+}
+
+// Registrazione aperta (spec §8): con l'IA non ancora abilitata il foglio non
+// si apre, si apre quello che lo spiega. Nessuna chiamata di rete.
+export default function FoglioPreparaWorkout(props) {
+  const { abilitata } = useIaAbilitata()
+  if (abilitata === false) return <FoglioIaBloccata onChiudi={props.onChiudi} laterale={props.laterale} />
+  return <FoglioPreparaWorkoutInterno {...props} />
 }

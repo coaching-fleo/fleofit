@@ -21,22 +21,5 @@ export async function leggiRuolo(supabase, email) {
 export const eStaff = (role) => role === 'admin' || role === 'coach'
 export const eAdmin = (role) => role === 'admin'
 
-/**
- * Vero se l'account è abilitato (colonna `abilitato_il` di `staff`: vuota = coach non
- * abilitato; dalla migrazione della registrazione aperta). Query a parte: se la colonna non
- * c'è ancora, o la lettura fallisce, si è abilitati (come prima). Solo una
- * riga assente vale «no».
- */
-export async function leggiAbilitato(supabase, email) {
-  try {
-    const { data, error } = await supabase.from('staff').select('abilitato_il')
-      .eq('email', normalizza(email)).maybeSingle()
-    if (error) return true
-    return !!data && !!data.abilitato_il
-  } catch {
-    return true
-  }
-}
-
 /** Il profilo creato con l'iscrizione libera (serve solo all'interfaccia). */
 export const iscrizioneLibera = (user) => user?.user_metadata?.iscrizione === 'libera'

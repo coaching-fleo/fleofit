@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { leggiRuolo, eStaff, eAdmin, leggiAbilitato, iscrizioneLibera } from '../ruoli'
+import { leggiRuolo, eStaff, eAdmin, iscrizioneLibera } from '../ruoli'
+import { leggiAbilitato } from '../../useIaAbilitata'
 
 // Finto supabase: `from('staff').select().eq().maybeSingle()` torna `risposta`.
 const finto = (risposta) => {

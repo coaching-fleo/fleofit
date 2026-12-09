@@ -44,6 +44,7 @@ import { isVoiceNoteValid } from '../lib/notaVocale'
 import { parseNotePausa, formatNotePausa } from '../lib/pausa'
 import { andamentoAtleta, GIORNI_ADERENZA } from '../lib/andamento'
 import { leggiEstratti, estraiMancanti } from '../lib/noteEstratte'
+import { iaAbilitataOra } from '../useIaAbilitata'
 import { copertura } from '../lib/dalleNote'
 import { previsioneWorkout } from '../lib/previsione'
 import { RigaAvviso, AvvisoEsteso } from '../components/PrevisioneUI'
@@ -419,6 +420,9 @@ export default function AthleteDetail() {
       if (letti.errore) { setStatoNote('errore'); return }
       setEstrattiNote(letti.dati)
       if (!copertura(workouts, letti.dati).inAttesa) { setStatoNote('pronto'); return }
+      // Registrazione aperta (spec §8): con l'IA non abilitata non si chiama.
+      if (await iaAbilitataOra(user, role) === false) { setStatoNote('pronto'); return }
+      if (annullato) return
       setStatoNote('in_analisi')
       const esito = await estraiMancanti(id)
       if (annullato) return

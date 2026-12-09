@@ -30,6 +30,7 @@ import { caricaDatiRicerca } from '../lib/ricercaCoach'
 import { rispondi } from '../lib/dialogoRicerca'
 import { ESEMPI, esempiAtleta, dettaglioAtleta, descriviFiltro, mostraDettaglio } from '../lib/rigaRicerca'
 import { datiSospesi, dimenticaRicerca, riaperta, ricercaSospesa, sospendiRicerca } from '../lib/ricercaSospesa'
+import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
 
 
 /** Dopo quante righe una lista si chiude dietro «Mostra tutti». */
@@ -187,7 +188,7 @@ function Risultato({ r, vai }) {
  *                su di lui (anche «Duplica settimana»), e la conversazione NON si mette
  *                da parte per la Home: è una cosa di questa scheda.
  */
-export default function RicercaCoach({ onChiudi, servizi = serviziVeri, atleta = null }) {
+function RicercaCoachInterno({ onChiudi, servizi = serviziVeri, atleta = null }) {
   const navigate = useNavigate()
   // Chiudere il foglio (X, velo, maniglia, Esc) chiude anche la conversazione;
   // andare a un risultato no: lì la si mette da parte (`vai`, più sotto).
@@ -447,4 +448,12 @@ export default function RicercaCoach({ onChiudi, servizi = serviziVeri, atleta =
     </div>,
     document.body
   )
+}
+
+// Registrazione aperta (spec §8): con l'IA non ancora abilitata il foglio non
+// si apre, si apre quello che lo spiega. Nessuna chiamata di rete.
+export default function RicercaCoach(props) {
+  const { abilitata } = useIaAbilitata()
+  if (abilitata === false) return <FoglioIaBloccata onChiudi={props.onChiudi} laterale={props.laterale} />
+  return <RicercaCoachInterno {...props} />
 }

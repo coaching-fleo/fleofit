@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { TESTO_IA_BLOCCATA } from '../../useIaAbilitata'
 import { messaggioErroreIA, attesaDa, LUNGHEZZA_MASSIMA } from '../erroreIA'
 import { blocchiDaTesto, daRipiegare, istruzioniModifica, LUNGHEZZA_MASSIMA_BLOCCHI, messaggioErrore, richiestaBlocchiGroq } from '../../../supabase/functions/ai-workout/regole.ts'
 
@@ -67,5 +68,14 @@ describe('ai-workout: la modifica dei blocchi esistenti', () => {
   })
   it('un corpo enorme non si manda', () => {
     expect(istruzioniModifica([{ notes: 'x'.repeat(LUNGHEZZA_MASSIMA_BLOCCHI) }])).toBeNull()
+  })
+})
+
+describe('messaggioErroreIA: IA non abilitata (registrazione aperta)', () => {
+  it('il 403 del server diventa la frase fissa', () => {
+    const frase = "L'IA si attiva quando il tuo profilo è abilitato. Ti scriviamo noi."
+    expect(TESTO_IA_BLOCCATA).toBe(frase)
+    expect(messaggioErroreIA('ia_non_abilitata')).toBe(frase)
+    expect(messaggioErroreIA('{"error":"ia_non_abilitata"}')).toBe(frase)
   })
 })

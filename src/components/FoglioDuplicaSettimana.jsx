@@ -43,6 +43,7 @@ import { gymPerIA } from '../lib/gym'
 import { separaCodice } from '../lib/codiceWorkout'
 import { getNormalizedBlocks } from '../lib/timerSequence'
 import { trascriviDettato } from '../lib/trascrizioneCoach'
+import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
 
 const FORMATO = 'yyyy-MM-dd'
 const GIORNI = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
@@ -129,7 +130,7 @@ function settimanaPerIA(bozza) {
   return fuori
 }
 
-export default function FoglioDuplicaSettimana({ athleteId, nome, assegnazioni = [], lunedi, onChiudi, onAssegnata, laterale = false, oggi }) {
+function FoglioDuplicaSettimanaInterno({ athleteId, nome, assegnazioni = [], lunedi, onChiudi, onAssegnata, laterale = false, oggi }) {
   const navigate = useNavigate()
   const location = useLocation()
   // Una bozza di un'altra settimana, o scaduta, non si apre da sola: prima l'avviso.
@@ -539,4 +540,12 @@ function Anteprima({ bozza, occupati, assegnando, onRitocca, onTogli, onAssegna,
       </div>
     </div>
   )
+}
+
+// Registrazione aperta (spec §8): con l'IA non ancora abilitata il foglio non
+// si apre, si apre quello che lo spiega. Nessuna chiamata di rete.
+export default function FoglioDuplicaSettimana(props) {
+  const { abilitata } = useIaAbilitata()
+  if (abilitata === false) return <FoglioIaBloccata onChiudi={props.onChiudi} laterale={props.laterale} />
+  return <FoglioDuplicaSettimanaInterno {...props} />
 }

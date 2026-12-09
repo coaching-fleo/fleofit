@@ -14,7 +14,7 @@
 // esporta anche una costante perde il Fast Refresh per intero
 // (react-refresh/only-export-components, CLAUDE.md §9-octies punto 3).
 
-import { ChevronLeft, Copy, Wand2, Plus, Clock, ChevronRight, LayoutTemplate, Pencil } from 'lucide-react'
+import { ChevronLeft, Copy, Wand2, Plus, Clock, ChevronRight, LayoutTemplate, Pencil, Lock } from 'lucide-react'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { useTastieraAperta, chiudiTastieraSuInvio } from '../useTastiera'
 import { vibraScelta } from '../lib/aptica'
@@ -304,7 +304,7 @@ export function NumeroEsercizio({ n }) {
 // blocco», cioè due gesti dello stesso peso. Non lo sono: uno è il modo veloce
 // di partire da zero, l'altro è il gesto tranquillo che si ripete.
 // `sottotitolo` dice cosa verrà scritto, e cambia con la categoria (src/lib/iaCategorie.js).
-export function CardIA({ onClick, sottotitolo }) {
+export function CardIA({ onClick, sottotitolo, bloccata = false }) {
   return (
     // 🔴 Il fascio luminoso NON si avvolge qui dentro, e non è una questione di
     // stile: questo file è un chunk CONDIVISO con `WorkoutDetail`, che ne
@@ -330,7 +330,9 @@ export function CardIA({ onClick, sottotitolo }) {
           {sottotitolo}
         </span>
       </span>
-      <ChevronRight size={17} className="relative text-ia shrink-0" aria-hidden="true" />
+      {bloccata
+        ? <Lock size={16} className="relative text-ia shrink-0" aria-label="IA non ancora attiva" />
+        : <ChevronRight size={17} className="relative text-ia shrink-0" aria-hidden="true" />}
     </button>
   )
 }

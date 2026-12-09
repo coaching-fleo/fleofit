@@ -54,6 +54,7 @@ import { FoglioMisure, FoglioParametri } from '../components/FoglioMisure'
 import { SCALE, grandezza, testoMisura } from '../lib/scaleMisura'
 import { fotoDisponibile } from '../lib/lettoreTesto'
 import { useAuth } from '../App'
+import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import CreaWorkoutDesktop from '../components/CreaWorkoutDesktop'
 import { FoglioSalvaModello } from '../components/FoglioModello'
@@ -3024,6 +3025,10 @@ function Costruttore() {
   const [bloccoInArrivo, setBloccoInArrivo] = useState(null)
   const [parametroInArrivo, setParametroInArrivo] = useState(null)
   const [aiModalOpen, setAiModalOpen] = useState(false)
+  // Registrazione aperta (spec §8): con l'IA non abilitata la card resta, col
+  // lucchetto, e il tocco apre il foglio che lo spiega: nessuna chiamata.
+  const { abilitata: iaAbilitata } = useIaAbilitata()
+  const [iaBloccataAperta, setIaBloccataAperta] = useState(false)
   // «Da un'immagine»: l'immagine scelta, e con lei si apre il foglio che la legge.
   // ⚠️ Il campo file sta QUI e non nel foglio: il foglio è pigro, e il
   // selettore si apre solo da un campo che esiste già al momento del tocco.
@@ -3766,7 +3771,8 @@ function Costruttore() {
   // non la trovava più nessuno.
   const cardIA = iaCategoria && (
     <BorderBeam size="md" colorVariant="ocean" theme="dark" strength={0.6} staticColors>
-      <CardIA onClick={() => setAiModalOpen(true)}
+      <CardIA bloccata={iaAbilitata === false}
+        onClick={() => (iaAbilitata === false ? setIaBloccataAperta(true) : setAiModalOpen(true))}
         sottotitolo={haGiaContenuto(contenutoIA) ? iaCategoria.card.modifica : iaCategoria.card.genera} />
     </BorderBeam>
   )
@@ -4312,6 +4318,10 @@ function Costruttore() {
           onConferma={() => { aggiungiBlocco(bloccoInArrivo); setBloccoInArrivo(null) }}
           onChiudi={() => setBloccoInArrivo(null)}
         />
+      )}
+
+      {iaBloccataAperta && (
+        <FoglioIaBloccata onChiudi={() => setIaBloccataAperta(false)} />
       )}
 
       {aiModalOpen && iaCategoria && (

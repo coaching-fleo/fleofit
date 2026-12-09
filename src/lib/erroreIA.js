@@ -11,6 +11,9 @@
 export const LUNGHEZZA_MASSIMA = 160
 
 const QUOTA = /429|RESOURCE_EXHAUSTED|quota|rate.?limit|limite di richieste/i
+/** Il 403 del server a un coach non ancora abilitato (registrazione aperta, spec §8). */
+export const MESSAGGIO_IA_NON_ABILITATA = "L'IA si attiva quando il tuo profilo è abilitato. Ti scriviamo noi."
+
 const PIENO = /503|overloaded|high demand|UNAVAILABLE|sovraccaric/i
 
 /** «retry in 11h20m35.1s» → «fra circa 11 ore», se il messaggio lo dice. */
@@ -26,6 +29,7 @@ export function attesaDa(grezzo) {
 
 export function messaggioErroreIA(grezzo) {
   const testo = String(grezzo || '')
+  if (/ia_non_abilitata/.test(testo)) return MESSAGGIO_IA_NON_ABILITATA
   if (QUOTA.test(testo)) {
     const quando = attesaDa(testo)
     return `Le richieste gratuite all'IA per oggi sono finite${quando ? `: si riprova ${quando}` : ''}. Intanto puoi comporre i blocchi a mano.`
