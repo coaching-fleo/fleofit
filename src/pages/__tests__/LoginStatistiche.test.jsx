@@ -151,6 +151,19 @@ describe("l'imbuto dell'accesso", () => {
     expect(sessionStorage.getItem('pushfit_accesso_google')).toBeNull()
   })
 
+  it('🔴 un segno di Google abbandonato non si somma a un accesso con email', async () => {
+    sessionStorage.setItem('pushfit_accesso_google', '1')
+    let sessioneAscoltata
+    finto.supabase.auth.onAuthStateChange = vi.fn((cb) => { sessioneAscoltata = cb; return { data: { subscription: { unsubscribe: vi.fn() } } } })
+    const utente = userEvent.setup()
+    await apriEmail(utente)
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'entrato', metodo: 'email' }))
+    sessioneAscoltata('SIGNED_IN', {})
+    expect(passi().filter((p) => p.passo === 'entrato')).toEqual([{ passo: 'entrato', metodo: 'email' }])
+    finto.supabase.auth.onAuthStateChange = vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } }))
+  })
+
   it('Google: senza il segno (già dentro) non manda `entrato`', async () => {
     finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: {} } }))
     montaPagina(<Login />)

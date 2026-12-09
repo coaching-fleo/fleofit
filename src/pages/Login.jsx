@@ -74,6 +74,8 @@ const motivoErrore = (error) => eErroreCaptcha(error)
 const erroreAccesso = (motivo) => traccia('accesso', { passo: 'errore', motivo })
 // sessionStorage: sopravvive al giro di Google nella stessa scheda, e muore con essa.
 const SEGNO_GOOGLE = 'pushfit_accesso_google'
+// Un segno di Google rimasto da un tentativo abbandonato non deve finire su un altro accesso.
+const togliSegnoGoogle = () => { try { sessionStorage.removeItem(SEGNO_GOOGLE) } catch { /* niente statistica */ } }
 const entrato = (metodo) => traccia('accesso', { passo: 'entrato', metodo })
 
 /** L'alert di un errore di autenticazione: quello del captcha in italiano. */
@@ -336,6 +338,7 @@ export default function Login() {
    * `ProtectedRoute`, che è dove è sempre stato deciso davvero.
    */
   const entraConApple = async () => {
+    togliSegnoGoogle()
     setLoading(true)
     try {
       const nonce = await generaNonce()
@@ -424,6 +427,7 @@ export default function Login() {
    * dirci chi sei prima che si arrivi a chiederlo.
    */
   const entraConEmail = async () => {
+    togliSegnoGoogle()
     if (!email || (!recuperoPassword && !password)) {
       setAlertInfo({ title: 'Errore', message: 'Compila tutti i campi richiesti.', type: 'error' })
       return
@@ -461,6 +465,7 @@ export default function Login() {
 
   /** Passo 2, percorso email: il codice è valido, manca solo la password. */
   const creaProfilo = async () => {
+    togliSegnoGoogle()
     const codiceInvito = localStorage.getItem('pushfit_invite_code')
     if (!codiceInvito) {
       setAlertInfo({ title: 'Accesso Negato', message: 'Per registrarti è necessario un codice di invito valido.', type: 'error' })
@@ -504,6 +509,7 @@ export default function Login() {
 
   /** Dopo la mail: chi ha confermato (anche da un altro dispositivo) entra da qui. */
   const entraDopoConferma = async () => {
+    togliSegnoGoogle()
     setLoading(true)
     try {
       const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email: emailNota || email, password, options: captcha }))
