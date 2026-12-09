@@ -739,3 +739,12 @@ input[type="date"]::-webkit-date-and-time-value {
   background: var(--color-brand);
   box-shadow: 0 0 10px color-mix(in srgb, var(--color-brand) 80%, transparent);
 }
+
+/* Monitor grandi (4K, ultrawide): le pagine desktop del coach hanno una larghezza
+   massima pensata per 1440px e su uno schermo largo restavano una colonna al centro.
+   Oltre i 1800px si allargano fino al 90% della finestra.
+   ⚠️ Niente `zoom` sulla pagina: moltiplica anche i vh, e le modali da 85dvh
+   uscirebbero dallo schermo (provato il 09/12/2026). */
+@media (min-width: 1800px) {
+  .desktop-largo { max-width: min(90vw, 2800px); }
+}

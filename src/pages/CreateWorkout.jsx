@@ -4140,7 +4140,7 @@ function Costruttore() {
        e il titolo del workout, e i passi le scorrono dentro. Farla entrare
        insieme al passo vorrebbe dire due gesti in direzioni diverse nello
        stesso istante, su una schermata che ne ha già uno. */
-    <div className={`${desktop ? 'px-10 max-w-[1240px]' : 'px-4 max-w-2xl'} mx-auto min-h-[100dvh] flex flex-col gap-[18px]
+    <div className={`${desktop ? 'px-10 max-w-[1240px] desktop-largo' : 'px-4 max-w-2xl'} mx-auto min-h-[100dvh] flex flex-col gap-[18px]
                     pt-[calc(env(safe-area-inset-top)+1rem)]
                     ${tastieraAperta ? 'pb-3' : 'pb-[var(--fondo-pagina)]'}`}>
       <style>{`

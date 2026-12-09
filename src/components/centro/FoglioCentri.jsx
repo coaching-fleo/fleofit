@@ -1,8 +1,8 @@
 // FoglioCentri.jsx — l'admin crea i centri e li apre (piano 2 del Centro,
 // Task 8; spec §9: «il centro lo crea un admin da una schermata piccola in
 // Impostazioni»). Si mostra anche con l'interruttore `centro` spento, così si
-// prepara un centro prima di accenderlo. `demo@fleofit.it` la vede, ma è il
-// database a rifiutare (`non autorizzato`): rischio accettato.
+// prepara un centro prima di accenderlo. Dal 09/12/2026 anche `demo@fleofit.it`
+// crea i centri (`centro_demo_2026-12-09.sql`): rischio accettato.
 
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'

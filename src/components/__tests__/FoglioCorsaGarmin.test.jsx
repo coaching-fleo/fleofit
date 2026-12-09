@@ -72,6 +72,20 @@ describe('FoglioCorsaGarmin', () => {
     expect(within(tabella).getByText('Giro 2')).toBeTruthy()
   })
 
+  it('giri dal file FIT: i passi dell\'allenamento, coi decimi come Garmin Connect', () => {
+    const f = (n, d, t, tipo, step) => ({ n, distanza_m: d, tempo_s: t, passo_s: Math.round(t / (d / 1000)), fc: 150, tipo, step })
+    const giriFit = [
+      f(1, 1004, 311.2, 'riscaldamento', 0), f(2, 996, 278.2, 'riscaldamento', 0), f(3, 143, 90, 'recupero', 1),
+      f(4, 1000, 223.7, 'corsa', 2), f(5, 1590, 476.5, 'defaticamento', 3),
+    ]
+    render(<FoglioCorsaGarmin attivita={corsa({ giri: giriFit, giri_fonte: 'fit' })} onChiudi={() => {}} />)
+    const tabella = screen.getByRole('table', { name: 'Passi della corsa' })
+    expect(within(tabella).getByText('9:49.4')).toBeTruthy()
+    expect(within(tabella).getByText('1:30.0')).toBeTruthy()
+    expect(within(tabella).getByText('3:43.7')).toBeTruthy()
+    expect(screen.getByText(/Passi dell'allenamento eseguito sull'orologio/)).toBeTruthy()
+  })
+
   it('tapis roulant: niente forma, nessun riquadro vuoto', () => {
     const a = corsa({ forma: null })
     a.tipo = 'TREADMILL_RUNNING'

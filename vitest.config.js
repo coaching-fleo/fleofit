@@ -7,6 +7,9 @@ import react from '@vitejs/plugin-react'
 // maschererebbe in silenzio vite.config.ts, che è la configurazione vera.
 export default defineConfig({
   plugins: [react()],
+  // Le Edge Function importano l'SDK FIT come `npm:` (Deno); nei test è la devDependency,
+  // stessa versione (supabase/functions/_shared/fitGarmin.ts).
+  resolve: { alias: { 'npm:@garmin/fitsdk@21.223.0': '@garmin/fitsdk' } },
   test: {
     // Serve ai test dei componenti. Quelli di src/lib girerebbero anche senza,
     // ma un solo ambiente evita di marcare i file uno per uno.

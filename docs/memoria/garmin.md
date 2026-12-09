@@ -782,6 +782,65 @@ realtà» quando la corsa era stata mandata all'orologio.
   forma. Dal calendario la versione non basta a saperlo: il foglio lo scopre all'apertura e dice
   che non riesce a caricare i dettagli.
 
+### I passi riconosciuti dal ritmo (09/12/2026)
+Primo Push vero letto il 09/12: **nessuna** delle 8 corse con i dettagli ha il `programma` (nessuna
+partita da «Invia all'orologio», o arrivata prima del codice). E l'orologio chiude un giro **a ogni
+km anche dentro un passo** (riscaldamento di 2 km = 2 giri; una ripetuta di 3,5 km = 4 giri), più un
+giro di pochi secondi in coda allo stop: giri ≠ passi quasi sempre. Garmin Connect sa a quale passo
+appartiene ogni giro (scheda «Ripetute»); a noi arrivano solo tempo, distanza, passo e FC del giro.
+
+Quindi `passiDaGiri` (`src/lib/passiCorsa.js`) **indovina i passi dal ritmo**: giri entro il 12% del
+più veloce = ripetute (di fila = una sola), lenti in mezzo = recuperi, in testa e in coda
+riscaldamento e defaticamento; un giro < 30 s si attacca al precedente; il recupero attaccato al
+riscaldamento o al defaticamento si stacca se ha la stessa durata (±3 s) dei recuperi in mezzo o un
+salto di passo del 30%. `null` (resta la lista dei giri) se: meno di due ripetute, recupero meno del
+15% più lento della ripetuta più lenta, recupero più lungo di 1,5 × la ripetuta più lunga.
+Provato sulle 8 corse vere: le 2 a ripetute raggruppate come Garmin, le 6 facili restano lista
+(il primo tentativo ne scambiava 2 per ripetute: sono nei test).
+`TabellaPassi` (`src/components/corsa/`) le mostra in «Vedi la corsa», sezione «Ripetute», dopo i
+numeri, al posto di «Giri»; un passo di più giri si apre (freccia) e mostra i giri. Con il
+`programma` resta «Programma e realtà» come prima. Tutto dietro l'interruttore `corsa_garmin`.
+
+### I giri esatti dal file FIT (09/12/2026)
+> Piano: `docs/superpowers/plans/2026-12-09-giri-fit-garmin.md`. ✅ **Attivo dal 09/12/2026**:
+> `garmin-webhook` pubblicato; nel portale (Endpoint Configuration) **ACTIVITY - Activity Files**
+> acceso con lo stesso indirizzo di Activity Details (nessuna scelta del formato: arriva FIT).
+> Provato dal vivo col **Summary Resender** del portale (ActivityFile + User ID Garmin dell'atleta):
+> la corsa del 09/12 (`25341515278`) ha dato, passo per passo, gli stessi numeri di Garmin Connect.
+> Schema non toccato.
+
+Perché: i giri ricostruiti dai campioni sbagliano di ~1,5 s i confini (3:45 contro 3:43.7 di Garmin
+Connect, recuperi 1:29 contro 1:30.0), e i passi si devono indovinare dal ritmo. Il FIT ha, per giro,
+`totalTimerTime` e `totalDistance` esatti, `intensity` e `wktStepIndex`.
+
+| Cosa | Dove |
+|---|---|
+| Giri dal `lap` del FIT (`giriDaLap`: `tempo_s` col decimale, `tipo` da `intensity`, `step` = `wktStepIndex`), la notifica (`leggiFileAttivita`, `urlFileValido`), le fusioni (`tieniGiriFit`, `conGiriFit`) | `supabase/functions/_shared/giriFit.ts` |
+| La decodifica con `npm:@garmin/fitsdk@21.223.0` (`decodificaGiri`) — unico file che importa l'SDK | `supabase/functions/_shared/fitGarmin.ts` |
+| Download col token (`scaricaFile`) | `supabase/functions/_shared/garmin.ts` |
+| La voce: collegamento attivo, riga di una corsa già esistente, token, download, giri in `dati.dettagli.giri` con `giri_fonte: 'fit'` | `supabase/functions/garmin-webhook/fileFit.ts`, chiamata da `index.ts` DOPO riepiloghi e dettagli |
+| `activityDetails` che arriva dopo non rimette i giri ricostruiti | `tieniGiriFit` in `garmin-webhook/dettagli.ts` |
+| L'app: giri con `step` → passi esatti (`passiDalFit` in `passiDaGiri`, `esatto: true`), tempi coi decimi (`tempoGiro(s, decimi)`), nota «Passi dell'allenamento eseguito sull'orologio» | `src/lib/passiCorsa.js`, `src/lib/corsaGarmin.js`, `TabellaPassi`, `TabellaGiri` |
+| Test (con un FIT vero scritto e riletto dall'SDK, devDependency; alias `npm:` in `vitest.config.js`) | `giriFit.test.js`, `passiCorsa.test.js`, `FoglioCorsaGarmin.test.jsx` |
+
+- 🔒 Il token dell'atleta va solo a `https://*.garmin.com` (`urlFileValido`): un Push falso con un
+  indirizzo nostro non se lo porta via. Il `callbackURL` non va mai nei log.
+- Dal FIT si tengono SOLO i giri: niente coordinate, niente campioni, il file non si salva.
+- La versione dell'SDK sta in DUE posti (`fitGarmin.ts` e l'alias di `vitest.config.js`, più `package.json`).
+- ⚠️ Limiti: il FIT che arriva PRIMA della riga del riepilogo si salta (restano i giri ricostruiti);
+  stessa corsa lettura-scrittura di `dati` dei dettagli. Le corse già arrivate non hanno il FIT:
+  nessun backfill chiesto (da vedere se Garmin lo offre per `activityFiles`).
+- ✅ Verificato il 09/12/2026: nomi dei campi della notifica, `garmin_id` = la riga giusta, download
+  col Bearer, `lapMesgs` con `intensity` e `wktStepIndex` dal Forerunner 965.
+- **Precisione** (scoperta confrontando con Garmin Connect): si salvano millisecondi e centimetri,
+  e il passo del giro viene da `enhancedAvgSpeed` (come Garmin Connect), non da tempo/distanza.
+  Arrotondare ogni giro ai decimi o al metro dava 9:49.5 invece di 9:49.4 e passi dei recuperi
+  sbagliati di 1–3 s. Resta un decimo sul defaticamento (7:56.6 contro 7:56.5: 299,424 + 177,128 =
+  476,552): Garmin calcola il passo intero per conto suo. Accettato.
+- **Per rimandare un FIT** (dopo una correzione): portale → Summary Resender → ActivityFile + User ID
+  Garmin (`garmin_collegamenti.garmin_user_id`), ultime 24 ore.
+- Corsa libera (nessun allenamento sull'orologio): giri esatti, passi ancora dal ritmo.
+
 ### ⚠️ Limiti noti (dalle revisioni)
 - 🔴 **Corsa fra riepilogo e dettagli**: `salva` (attivita.ts) e `dettagli.ts` fanno
   lettura → unione → scrittura di `dati`, non un `dati || nuovi` atomico: servirebbe una RPC,

@@ -34,6 +34,7 @@ import { ERGOMETERS } from './constants'
 import { nomeRiga, specificheRiga } from './tempoCheResta'
 import { riepilogoWorkout, minutiStimati, decimale } from './stimaWorkout'
 import { gruppiPerElenco, riepilogoGym } from './gym'
+import { fonteVisibile, eCorsa, positivo } from './attivitaGarmin'
 import { partiRipetuta, etichettaParte } from './ripetute'
 import { nomeFase } from './riscaldamentoCorsa'
 
@@ -223,7 +224,7 @@ export const celleStoria = (workout, { rpe = null, minutiVeri = null, fonte = nu
  * giorno in cui l'allenamento è stato FATTO, non quello in cui era in
  * programma.
  */
-export const recapStoria = (workout, { rpe = null, fatto = false, data = null } = {}) => {
+export const recapStoria = (workout, { rpe = null, fatto = false, data = null, attivita = null, forma = null } = {}) => {
   const categoria = categoriaDi(workout?.sections)
   const giorno = dataValida(data) || dataValida(workout?.date)
 
@@ -242,5 +243,51 @@ export const recapStoria = (workout, { rpe = null, fatto = false, data = null } 
     fatto: !!fatto,
     celle: celleStoria(workout, { rpe }),
     righe: righeAllenamento(workout),
+    orologio: datiOrologio(attivita, forma),
   }
+}
+
+// ── I dati dell'orologio (09/12/2026, variante B scelta dal committente) ──
+
+/** `45` min, oppure `1:12` h oltre l'ora: la cella mostra l'unità a parte. */
+const tempoOrologio = (secondi) => {
+  const minuti = Math.round(secondi / 60)
+  return minuti < 60
+    ? { valore: String(minuti), unita: 'min' }
+    : { valore: `${Math.floor(minuti / 60)}:${String(minuti % 60).padStart(2, '0')}`, unita: 'h' }
+}
+
+const passoOrologio = (velocitaMs) => {
+  const sec = Math.round(1000 / velocitaMs)
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+}
+
+/**
+ * Quello che l'orologio (Garmin o Apple Watch) ha misurato, per lo sticker:
+ * `principali` accanto al percorso, `secondarie` in piccolo sotto.
+ *
+ * 🔴 Mai un dato inventato: ciò che l'orologio non ha mandato (o che vale zero)
+ * non compare. Senza distanza (palestra, funzionale) i numeri secondari salgono
+ * fra i principali, così la fila non resta con un buco. Nessun numero = `null`,
+ * e lo sticker resta quello di sempre.
+ * `fonte` sta sopra i numeri: le linee guida di marchio Garmin vogliono
+ * «Garmin [modello]» accanto al dato.
+ * `forma` (i punti del percorso, `dettagliCorsa(...).forma`) arriva solo da chi
+ * può mostrarla: la scheda la passa con l'interruttore della corsa acceso.
+ */
+export const datiOrologio = (attivita, forma = null) => {
+  if (!attivita) return null
+  const d = attivita.dati || {}
+  const principali = []
+  if (positivo(attivita.distanza_m)) principali.push({ chiave: 'distanza', valore: chilometri(attivita.distanza_m), unita: 'km', etichetta: 'Distanza' })
+  if (positivo(attivita.durata_s)) principali.push({ chiave: 'tempo', ...tempoOrologio(attivita.durata_s), etichetta: 'Tempo' })
+  if (eCorsa(attivita.tipo) && positivo(d.velocita_media_ms)) principali.push({ chiave: 'passo', valore: passoOrologio(d.velocita_media_ms), unita: '/km', etichetta: 'Passo' })
+  const secondarie = []
+  if (positivo(d.fc_media)) secondarie.push({ chiave: 'fc', valore: String(Math.round(d.fc_media)), unita: 'bpm', etichetta: 'FC media' })
+  if (positivo(d.dislivello_m)) secondarie.push({ chiave: 'dislivello', valore: `+${Math.round(d.dislivello_m)}`, unita: 'm', etichetta: 'Dislivello' })
+  if (positivo(d.calorie)) secondarie.push({ chiave: 'calorie', valore: String(Math.round(d.calorie)), unita: 'kcal', etichetta: 'Calorie' })
+  while (principali.length < 3 && secondarie.length > 0) principali.push(secondarie.shift())
+  if (principali.length === 0) return null
+  const conForma = Array.isArray(forma?.punti) && forma.punti.length >= 2
+  return { fonte: fonteVisibile(attivita), principali, secondarie, forma: conForma ? forma : null }
 }

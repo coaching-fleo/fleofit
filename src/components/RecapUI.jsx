@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, X, ArrowRight, Flame, Plus, Trophy, Clock, Lock, ThumbsUp, ThumbsDown } from 'lucide-react'
 import { CARD, LABEL, VETRO, BOTTONE_BRAND, BOTTONE_QUIETO, TONO_VERDETTO } from '../lib/stiliCard'
 import { corsia, parolaPezzi } from '../lib/categorie'
-import { coloreCategoria, RUNNING } from '../lib/colori'
+import { coloreCategoria, BRAND } from '../lib/colori'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import { useBottomSheet } from '../useBottomSheet'
 import { menoMovimento } from '../useNumeroCheSale'
@@ -526,7 +526,7 @@ function SchedaCorsa({ dati, colore }) {
 
 /**
  * I parziali al km. La testata prende il colore della categoria, ma il km più
- * veloce è sempre `RUNNING`: è il colore della corsa, lo stesso di forma e
+ * veloce è sempre `BRAND`: è il colore della corsa (giallo dal 09/12/2026), lo stesso di forma e
  * grafico, anche quando la corsa sta su un workout Custom o Hyrox.
  *
  * ⚠️ La scheda NON scorre (il contenuto è `pointer-events-none`, vedi
@@ -543,7 +543,7 @@ function SchedaKm({ dati, colore }) {
     <div className="cascata flex flex-col gap-5">
       <Testata occhiello="Km per km" titolo="Il tuo ritmo, chilometro dopo chilometro" colore={colore} />
       <div className={`${CARD} px-4 py-3`}>
-        <TabellaParziali righe={righe} colore={RUNNING} />
+        <TabellaParziali righe={righe} colore={BRAND} />
         {nascosti > 0 && (
           <p className="pt-2 text-[12px] text-gray-500">
             {nascosti === 1 ? 'Un altro km' : `Altri ${nascosti} km`} in “Vedi la corsa”

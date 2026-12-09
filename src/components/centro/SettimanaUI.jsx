@@ -50,12 +50,14 @@ export default function SettimanaUI({
           const assegnabili = lezioniDelGiorno(lezioni, g, adesso)
           const etichetta = etichettaGiorno(g)
           return (
-            <section key={g} aria-label={etichetta} className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 min-h-8">
-                <h2 className={`flex-1 text-[14px] font-black first-letter:uppercase ${g === oggi ? 'text-brand' : 'text-gray-300'}`}>{etichetta}</h2>
+            <section key={g} aria-label={etichetta} className="flex flex-col gap-2 min-w-0">
+              {/* Su desktop la colonna è stretta: giorno sopra, bottone sotto, e un'altezza
+                  fissa così le lezioni partono alla stessa riga in tutti i giorni. */}
+              <div className="flex items-center gap-2 min-h-8 lg:flex-col lg:items-stretch lg:gap-1.5 lg:min-h-[3.75rem]">
+                <h2 className={`flex-1 lg:flex-none whitespace-nowrap text-[14px] font-black first-letter:uppercase ${g === oggi ? 'text-brand' : 'text-gray-300'}`}>{etichetta}</h2>
                 {!selezione && assegnabili.length > 0 && (
                   <button type="button" aria-label={`Workout del giorno, ${etichetta}`} onClick={() => onGiorno(g, assegnabili)}
-                    className="h-8 px-3 rounded-full bg-brand/10 text-brand border border-brand/30 text-[12px] font-bold">
+                    className="h-8 px-3 lg:h-7 rounded-full bg-brand/10 text-brand border border-brand/30 text-[12px] font-bold whitespace-nowrap">
                     Workout del giorno
                   </button>
                 )}
@@ -73,10 +75,11 @@ export default function SettimanaUI({
                         className="w-5 h-5 accent-[#f1c517] shrink-0" />
                     )}
                     <button type="button" onClick={() => onApri(l)} className="flex-1 min-w-0 text-left">
-                      <span className="flex items-baseline gap-2">
+                      {/* Su desktop il nome va a capo sotto ora e posti: affiancati diventava «Hy…». */}
+                      <span className="flex items-baseline gap-2 lg:flex-wrap lg:gap-x-2 lg:gap-y-0.5">
                         <span className="text-[15px] font-black text-white tabular-nums">{oraBreve(l.ora)}</span>
-                        <span className={`flex-1 min-w-0 text-[15px] font-bold text-white truncate ${l.annullata ? 'line-through' : ''}`}>{nomeClasse(l.classe_id)}</span>
-                        <span className="text-[13px] font-bold text-gray-400 tabular-nums">{l.annullata ? 'Annullata' : testoPosti(l)}</span>
+                        <span className={`flex-1 min-w-0 text-[15px] font-bold text-white truncate lg:order-last lg:basis-full ${l.annullata ? 'line-through' : ''}`}>{nomeClasse(l.classe_id)}</span>
+                        <span className="text-[13px] font-bold text-gray-400 tabular-nums lg:ml-auto">{l.annullata ? 'Annullata' : testoPosti(l)}</span>
                       </span>
                       <span className="mt-1 flex items-center gap-2 min-w-0">
                         {c && <i className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.dot}`} aria-hidden="true" />}

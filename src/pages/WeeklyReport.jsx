@@ -231,7 +231,7 @@ export default function WeeklyReport() {
 
   if (desktop) {
     return (
-      <div className="px-8 max-w-[1280px] mx-auto pb-[var(--fondo-pagina)]">
+      <div className="px-8 max-w-[1280px] desktop-largo mx-auto pb-[var(--fondo-pagina)]">
         <TestataReportDesktop
           titolo="Report"
           settimana={`Settimana ${settimana.numero} · ${settimana.etichetta}${settimana.corrente ? ' · in corso' : ''}`}

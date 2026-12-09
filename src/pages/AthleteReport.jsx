@@ -167,7 +167,7 @@ export default function AthleteReport() {
 
   if (desktop) {
     return (
-      <div className="px-8 max-w-[1280px] mx-auto pb-[var(--fondo-pagina)]">
+      <div className="px-8 max-w-[1280px] desktop-largo mx-auto pb-[var(--fondo-pagina)]">
         {/* Scheda e Crea stanno in testata: sul telefono sono la barra in fondo. */}
         <TestataReportDesktop
           sopratitolo="Report atleta"

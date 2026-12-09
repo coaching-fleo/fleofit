@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { righeAllenamento, celleStoria, recapStoria } from '../recapStoria'
+import { righeAllenamento, celleStoria, recapStoria, datiOrologio } from '../recapStoria'
 import { parametriBlocco } from '../rigaBlocco'
 
 // Perché questo test esiste
@@ -219,5 +219,48 @@ describe('nel tempo che resta nella storia', () => {
       { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, exercises: [{ name: 'Burpees', reps: '20', poi: { name: 'Wall Balls', reps: 'Max' } }] },
     ] } })
     expect(JSON.stringify(righe)).toContain('20 Burpees + Max Wall Balls')
+  })
+})
+
+describe('datiOrologio: i numeri dell’orologio sullo sticker', () => {
+  const FORMA = { punti: [[0, 0, 1], [1, 1, 3]] }
+  const corsa = {
+    garmin_id: 'g1', tipo: 'RUNNING', durata_s: 2718, distanza_m: 9382.76,
+    dati: { dispositivo: 'Forerunner 965', velocita_media_ms: 3.452, fc_media: 152, dislivello_m: 41 },
+  }
+
+  it('una corsa: distanza, tempo e passo grandi, FC e dislivello piccoli, la fonte e il percorso', () => {
+    const o = datiOrologio(corsa, FORMA)
+    expect(o.fonte).toBe('Garmin Forerunner 965')
+    expect(o.principali.map(c => [c.valore, c.unita])).toEqual([['9,4', 'km'], ['45', 'min'], ['4:50', '/km']])
+    expect(o.secondarie.map(c => c.etichetta)).toEqual(['FC media', 'Dislivello'])
+    expect(o.secondarie[1].valore).toBe('+41')
+    expect(o.forma).toBe(FORMA)
+  })
+
+  it('senza distanza (Apple Watch, funzionale) FC e calorie salgono fra i principali', () => {
+    const o = datiOrologio({ apple_id: 'a1', tipo: 'STRENGTH_TRAINING', durata_s: 4320, dati: { fc_media: 138.4, calorie: 486 } })
+    expect(o.fonte).toBe('Apple Watch')
+    expect(o.principali.map(c => `${c.valore} ${c.unita}`)).toEqual(['1:12 h', '138 bpm', '486 kcal'])
+    expect(o.secondarie).toEqual([])
+    expect(o.forma).toBeNull()
+  })
+
+  it('🔴 un dato mancante o a zero non compare, e senza numeri non c’è niente', () => {
+    const o = datiOrologio({ garmin_id: 'g', tipo: 'RUNNING', durata_s: 600, distanza_m: 0, dati: { velocita_media_ms: 0 } })
+    expect(o.principali.map(c => c.chiave)).toEqual(['tempo'])
+    expect(datiOrologio({ garmin_id: 'g', tipo: 'RUNNING', dati: {} })).toBeNull()
+    expect(datiOrologio(null)).toBeNull()
+  })
+
+  it('il passo solo sulle corse; un percorso con meno di due punti non si disegna', () => {
+    const bici = datiOrologio({ ...corsa, tipo: 'CYCLING' }, { punti: [[0, 0, 1]] })
+    expect(bici.principali.map(c => c.chiave)).toEqual(['distanza', 'tempo', 'fc'])
+    expect(bici.forma).toBeNull()
+  })
+
+  it('recapStoria lo porta come `orologio`, e senza attività resta null', () => {
+    expect(recapStoria({ sections: { category: 'Custom' } }, { attivita: corsa, forma: FORMA }).orologio.forma).toBe(FORMA)
+    expect(recapStoria({ sections: { category: 'Custom' } }, {}).orologio).toBeNull()
   })
 })

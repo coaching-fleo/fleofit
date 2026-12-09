@@ -1,27 +1,20 @@
 import { tracciaForma } from '../../lib/corsaGarmin'
-import { RUNNING, conVelo } from '../../lib/colori'
+import { BRAND, conVelo } from '../../lib/colori'
 
 // La forma del percorso, senza mappa e senza coordinate: punti già ridotti a un
 // quadrato 0–1 dal server (`_shared/compattaCorsa.ts`), senza i primi e gli
 // ultimi 200 m. Ogni tratto prende il colore della sua fascia di passo: dal
-// RUNNING velato (lento) al bianco (veloce).
+// giallo PUSHFIT velato (lento) al giallo chiaro (veloce). Dal 09/12/2026: prima azzurro.
 
 const MARGINE = 8
 
-// Il RUNNING mescolato al bianco: `t` 0 = RUNNING pieno, 1 = bianco.
-function versoBianco(t) {
-  const n = parseInt(RUNNING.replace('#', ''), 16)
-  const c = (v) => Math.round(v + (255 - v) * t)
-  return `rgb(${c((n >> 16) & 255)}, ${c((n >> 8) & 255)}, ${c(n & 255)})`
-}
-
-/** Il colore di una fascia di passo, 0 (lenta) … 4 (veloce). */
+/** Il colore di una fascia di passo, 0 (lenta) … 4 (veloce): dal giallo spento al giallo pieno. */
 const coloreFascia = (fascia) => [
-  conVelo(RUNNING, 0.35),
-  conVelo(RUNNING, 0.7),
-  RUNNING,
-  versoBianco(0.55),
-  versoBianco(1),
+  conVelo(BRAND, 0.22),
+  conVelo(BRAND, 0.45),
+  conVelo(BRAND, 0.7),
+  BRAND,
+  '#fff6c8',
 ][Math.max(0, Math.min(4, Number(fascia) || 0))]
 
 export default function FormaPercorso({ forma, lato = 160 }) {

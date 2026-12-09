@@ -47,7 +47,7 @@ function Scheda({ categoria, titolo, meta, assegnati, completato, onApri }) {
 
 export default function ArchivioDesktop({ dettaglio, onIndietro, filtri, loading, gruppi, vuoto, schede }) {
   return (
-    <div className="px-10 pt-8 pb-[var(--fondo-pagina)] max-w-[1400px] mx-auto flex gap-8 items-start cascata">
+    <div className="px-10 pt-8 pb-[var(--fondo-pagina)] max-w-[1400px] desktop-largo mx-auto flex gap-8 items-start cascata">
       <aside aria-label="Filtri dell'archivio"
         className="filtri-archivio w-[300px] shrink-0 sticky top-6 max-h-[calc(100vh-48px)] overflow-y-auto pb-4">
         <div className="flex items-center gap-2">

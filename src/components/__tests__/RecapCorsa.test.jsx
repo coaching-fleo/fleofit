@@ -3,7 +3,7 @@ import { render, screen, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { FoglioRecap } from '../RecapUI'
 import { costruisciRecap } from '../../lib/recapAllenamento'
-import { RUNNING } from '../../lib/colori'
+import { BRAND } from '../../lib/colori'
 
 // Perché questo test esiste
 // ─────────────────────────
@@ -123,10 +123,10 @@ describe('le schede della corsa di Garmin nel recap', () => {
     expect(screen.getByText('Misurata da Garmin Forerunner 265')).toBeTruthy()
   })
 
-  it('🔴 il km più veloce è sempre nel colore della corsa (RUNNING), anche su un workout Custom', async () => {
+  it('🔴 il km più veloce è sempre nel colore della corsa (BRAND), anche su un workout Custom', async () => {
     // Una corsa libera arrivata dall'orologio è un workout Custom: la testata
     // prende il magenta della categoria, ma forma, grafico e km più veloce
-    // restano azzurri (vincolo «Colore della corsa: RUNNING di colori.js»).
+    // restano gialli (vincolo «Colore della corsa: BRAND di colori.js», dal 09/12/2026).
     const utente = userEvent.setup()
     apri(true, { sections: { category: 'Custom', isAutonomous: true } })
     await avanti(utente)
@@ -134,7 +134,7 @@ describe('le schede della corsa di Garmin nel recap', () => {
     expect(occhiello()).toBe('Km per km')
     const cella = screen.getByRole('table', { name: 'Parziali' }).querySelector('[data-piu-veloce] td:nth-child(2)')
     const atteso = document.createElement('span')
-    atteso.style.color = RUNNING
+    atteso.style.color = BRAND
     expect(cella.style.color || getComputedStyle(cella).color).toBe(atteso.style.color)
   })
 

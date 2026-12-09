@@ -12,8 +12,9 @@ import { vibraScelta } from '../lib/aptica'
 // e −/+ (numeri al posto degli esercizi) e «tocca l'esercizio per metterci una
 // persona» (partiva dagli esercizi invece che dalle persone). Non tornarci.
 // Ogni modifica vale subito, sulla TV: niente «Salva».
-export default function FoglioPersoneTV({ persone, esercizi, piuBlocchi, onCambia, onChiudi }) {
-  const [apertaId, setApertaId] = useState(null)
+// `apriId`: la persona da aprire subito (appena aggiunta dal tasto del telecomando).
+export default function FoglioPersoneTV({ persone, esercizi, piuBlocchi, onCambia, onChiudi, apriId = null }) {
+  const [apertaId, setApertaId] = useState(apriId)
   const aperta = persone.find(p => p.id === apertaId) || null
   const piene = persone.length >= MAX_PERSONE
 
