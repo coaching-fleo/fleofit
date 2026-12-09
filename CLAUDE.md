@@ -133,6 +133,13 @@
    ✅ **Ventesima eccezione** (09/12/2026, richiesta in sessione, «voglio farlo anche con demo@fleofit.it»; ✅ **applicata
    a mano dal committente il 09/12/2026**): `centro_crea` non esclude più `demo@fleofit.it` — anche il demo crea i centri, rischio accettato.
    Solo la funzione, nessuna tabella (`supabase/schema/centro_demo_2026-12-09.sql`, `docs/memoria/centro.md`).
+   ⏳ **Ventunesima eccezione** (09/12/2026, sì esplicito in sessione; ⏳ **scritta, da applicare a mano**): la **registrazione
+   aperta** (atleta, coach o centro si iscrivono da soli). ⚠️ **Non solo additiva**: colonna `staff.abilitato_il`,
+   funzioni nuove (`iscrivimi_staff`, `collega_coach`, `codice_invito_coach`, `abilita_coach`, `atleta_libero`…), e riscrive
+   le policy di `athletes`, `pdf_coach`, `scarpe_catalogo`, `storage.objects`, `messaggi_coach` e `funzioni_app` (lettura
+   anonima della riga `registrazione_aperta`), e ridefinisce `mio_atleta`, `vedo_workout`, `elenco_staff` e `centro_crea`
+   (`supabase/schema/registrazione_aperta_2026-12-09.sql`, `…_indietro.sql`, `tools/verifica-registrazione.sql`,
+   `docs/memoria/accesso.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

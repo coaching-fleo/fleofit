@@ -273,6 +273,11 @@ function query(tabella) {
     // (serve a non finire nell'onboarding), ma dalle rubriche resta fuori, come
     // l'account COACHING_ID in produzione.
     if (tabella === 'athletes' && !perId) righe = righe.filter(r => r.id !== COACH_DEMO.id)
+    // Registrazione aperta: il coach appena iscritto e l'atleta «libera» ci sono per provare
+    // i loro flussi, ma NON compaiono nelle liste dell'admin della demo (le schermate
+    // dell'App Store e del revisore restano quelle di prima). L'atleta libera è invisibile
+    // agli admin anche in produzione (RLS: atleta_libero). Li vede solo la loro sessione.
+    if (tabella === 'athletes' && !perId) righe = righe.filter(r => !NASCOSTI_ALLA_DEMO.includes(r.id) || r.id === UTENTE.id)
     for (const o of [...ordinamenti].reverse()) {
       righe = righe.sort((a, b) => (o.crescente ? 1 : -1) * confronta(a[o.colonna], b[o.colonna]))
     }
@@ -372,6 +377,8 @@ const UTENTE = {
   // bacheca «Dal coach» (i semi hanno un avviso di 30 giorni fa).
   created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
 }
+// Le due persone della registrazione aperta: fuori dalle liste, salvo che la sessione sia la loro.
+const NASCOSTI_ALLA_DEMO = [COACH_NUOVO.id, 'at-libero']
 const SESSIONE = { user: UTENTE, access_token: 'demo', refresh_token: 'demo' }
 
 // Il realtime fra due SCHEDE dello stesso browser (30/10/2026): telefono in una,

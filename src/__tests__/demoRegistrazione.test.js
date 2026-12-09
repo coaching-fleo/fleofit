@@ -64,12 +64,25 @@ describe('demo: la registrazione aperta', () => {
     expect(come(d, LIBERA, 'collega_coach', { p_codice: 'PUSH-2026-AAA' }).esito).toBe('collegato')
     expect(d.coach_atleti.filter(r => r.athlete_id === 'at-libero')).toHaveLength(1)
     // un altro coach: ora ne ha già uno
-    const v2 = come(d, LIBERA, 'codice_invito_coach', { p_codice: 'PUSH-2026-NNN' })
+    const v2 = come(d, LIBERA, 'codice_invito_coach', { p_codice: 'NUOVO001' })
     expect(v2).toEqual(expect.objectContaining({ valido: true, coach: 'Nuovo Coach', attuali: ['Federico Leo'] }))
-    expect(come(d, LIBERA, 'collega_coach', { p_codice: 'PUSH-2026-NNN', p_sostituisci: true }).esito).toBe('collegato')
+    expect(come(d, LIBERA, 'collega_coach', { p_codice: 'NUOVO001', p_sostituisci: true }).esito).toBe('collegato')
     expect(d.coach_atleti.filter(r => r.athlete_id === 'at-libero').map(r => r.coach_id)).toEqual(['coach-nuovo'])
     // un membro dello staff non si collega
     expect(come(d, ADMIN, 'collega_coach', { p_codice: 'PUSH-2026-BBB' }).esito).toBe('staff')
+  })
+
+  it('i codici da 8 caratteri della demo: libera → collegato, già seguita → la domanda, sbagliato → non valido', () => {
+    const d = semi()
+    const SARA = { id: 'at-sara', email: 'sara@esempio.invalid' }
+    expect(come(d, LIBERA, 'collega_coach', { p_codice: 'NUOVO001' })).toEqual({ esito: 'collegato', coach_id: 'coach-nuovo' })
+    const d2 = semi()
+    const v = come(d2, SARA, 'codice_invito_coach', { p_codice: 'NUOVO001' })
+    expect(v).toEqual(expect.objectContaining({ valido: true, coach: 'Nuovo Coach', attuali: ['Coach Demo'], gia_mio: false }))
+    expect(come(d2, SARA, 'collega_coach', { p_codice: 'NUOVO001', p_sostituisci: true }).esito).toBe('collegato')
+    expect(d2.coach_atleti.filter(r => r.athlete_id === 'at-sara').map(r => r.coach_id)).toEqual(['coach-nuovo'])
+    expect(come(semi(), LIBERA, 'codice_invito_coach', { p_codice: 'COACH001' })).toEqual(expect.objectContaining({ valido: true, coach: 'Federico Leo' }))
+    expect(come(semi(), LIBERA, 'collega_coach', { p_codice: 'XXXXXXXX' }).esito).toBe('non_valido')
   })
 
   it('mio-coach: { haCoach, nome }', async () => {
@@ -78,5 +91,17 @@ describe('demo: la registrazione aperta', () => {
     expect(data).toEqual({ haCoach: false, nome: null })
     const r = await db.functions.invoke('richiesta-staff', { body: {} })
     expect(r.data).toEqual({ inviata: false })
+  })
+
+  it('le liste della sessione admin non mostrano il coach nuovo né l\'atleta libera', async () => {
+    const db = clientDemo()
+    const { data } = await db.from('athletes').select('id, name')
+    const ids = data.map(a => a.id)
+    expect(ids).not.toContain('coach-nuovo')
+    expect(ids).not.toContain('at-libero')
+    expect(ids).toContain('at-marco')
+    // ma per id (ProtectedRoute, profilo) ci sono
+    const { data: lia } = await db.from('athletes').select('id').eq('id', 'at-libero')
+    expect(lia).toHaveLength(1)
   })
 })

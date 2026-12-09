@@ -645,7 +645,7 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   contratti (`iscrivimi_staff`, `codice_invito_coach`, `collega_coach`, `abilita_coach`, `elenco_staff`
   con `abilitato_il`/`iscritto_il`); `mio-coach` risponde `{ haCoach, nome }`, `richiesta-staff`
   `{ inviata: false }`. Semi (versione 37): interruttore `registrazione_aperta` acceso, un coach NON
-  abilitato (`coach.nuovo@fleofit.it`, codice `PUSH-2026-NNN`), un'atleta libera (`at-libero`, da vedere con
+  abilitato (`coach.nuovo@fleofit.it`, codice `NUOVO001`; il coach dei semi ha `COACH001`: i codici della demo sono da 8 caratteri, quanti ne prendono le caselle del foglio; a Sara, già seguita, `NUOVO001` chiede «Tieni / Passa»; qualsiasi altro codice di 8 caratteri è non valido), un'atleta libera (`at-libero`, da vedere con
   `DEMO_ATLETA=at-libero npm run demo:atleta`, metadato `iscrizione:'libera'`). Gli altri coach e admin
   dei semi hanno `abilitato_il` pieno. ⚠️ Niente RLS nella demo: serve a vedere i flussi.
   Test: `src/__tests__/demoRegistrazione.test.js`.
@@ -655,11 +655,18 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
      **poi** applicare `supabase/schema/registrazione_aperta_2026-12-09.sql` a mano (URL di produzione
      `riyqtcssllupakjtoehj` controllato, dopo il backup), **poi** `tools/verifica-registrazione.sql` e
      `tools/verifica-centro.sql`;
+     ⚠️ **Prima di ogni SQL a mano** si controlla che l'URL del progetto Supabase sia quello di produzione
+     `riyqtcssllupakjtoehj` (ce n'è un secondo). **Per tornare indietro**:
+     `supabase/schema/registrazione_aperta_2026-12-09_indietro.sql`, che richiede l'output salvato della
+     sezione 0;
   3. pubblicare le Edge Function nell'ordine: `mio-coach` → `send-reminders` → `ai-workout`,
      `ricerca-coach`, `estrai-note` → `richiesta-staff` (con il secret `RESEND_API_KEY`);
   4. 1.2.8 su App Store e Play Store; nelle note per la revisione: «registrazione aperta, IA dei coach
      nuovi soggetta ad abilitazione»; i controlli di §9 prima dell'archive;
-  5. all'approvazione, `registrazione_aperta` e `centro` a `tutti` in `funzioni_app`;
+     la 1.2.8 porta anche il CAPTCHA: la sua lista d'uscita è «Il CAPTCHA all'accesso — Cloudflare
+     Turnstile» qui sopra (partono insieme);
+  5. `registrazione_aperta` e `centro` a `tutti` in `funzioni_app` **solo** quando la migrazione e tutte le
+     funzioni sono online **e** l'app è approvata;
   6. `git push origin app:main` **solo su richiesta esplicita** del committente.
 - Non verificato a mano in questa seduta (nessun browser): i flussi di iscrizione Coach, Centro, Atleta, il
   foglio di collegamento nei tre casi, la Home senza coach, l'IA bloccata e l'interruttore admin.
