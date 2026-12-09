@@ -78,13 +78,12 @@
 > [PRODUCT.md](PRODUCT.md) · Design system: [DESIGN.md](DESIGN.md)
 
 
-## ⏳ Prepara workout con IA — pubblicare `ai-workout` e accendere (serve il sì) (09/12/2026)
+## ⏳ Prepara workout con IA — accendere e provare (09/12/2026)
 
-Il codice è su `app` (`docs/memoria/prepara-workout.md`), dietro l'interruttore
-`prepara_workout`, **spento** finché la riga in `funzioni_app` non c'è. Prima di accenderlo:
-`deno check` di `ai-workout/index.ts` dove `npm:` si risolve, deploy di `ai-workout` (col sì),
-prova della riserva Groq col prompt di ~16.000 caratteri e del tempo di risposta con 7 workout.
-Poi la riga `prepara_workout` in `funzioni_app` a `admin`, prova, poi `tutti`.
+`ai-workout` col modo `piu` è **pubblicata** (09/12/2026, versione 51). Resta l'interruttore
+`prepara_workout`, **spento** finché la riga in `funzioni_app` non c'è: metterla a `admin` (SQL in
+`docs/memoria/prepara-workout.md`), provare dall'app con 7 workout misurando il tempo, poi `tutti`.
+La riserva Groq col prompt lungo non è stata provata (limite di token al minuto del piano gratuito).
 
 ## 💡 Passaggio a Claude — unire le catene dell'IA (09/12/2026)
 

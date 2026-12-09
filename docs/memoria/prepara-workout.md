@@ -17,23 +17,20 @@ capito sparisce in silenzio.
 ## Stato
 
 ✅ Codice su `app` (commit da `2b80789` a «Prepara workout: ambiente di prova e memoria»).
-⏳ **`ai-workout` col modo `piu`: NON pubblicata, aspetta il sì del committente.** Il deploy è
-additivo (senza `modo: 'piu'` la funzione risponde come prima), ma finché non c'è, il foglio
-riceve la funzione vecchia: una risposta **senza `modo: 'piu'`** vale come errore («L'IA non ha
-risposto»), non come un workout (`FoglioPreparaWorkout.jsx`, in testa). Il foglio non va messo in
-mano al coach (sito o Store) prima del deploy.
+✅ **`ai-workout` col modo `piu`: pubblicata il 09/12/2026** (versione 51, sì del committente,
+dal commit `ff218c5`). Il deploy è additivo: senza `modo: 'piu'` la funzione risponde come prima.
+Dopo il deploy: parte e rifiuta la sola anon key («Non autorizzato», 401).
 
-**Prima del deploy**, i controlli che qui non si sono potuti fare:
-1. `deno check supabase/functions/ai-workout/index.ts` in un ambiente dove `npm:` si risolve
-   (non sul Mac di sviluppo, dove non si risolve);
-2. una prova vera della **riserva Groq** col prompt di `promptPiu` (circa 16.000 caratteri: ci sono
-   le istruzioni di tutte le categorie): va verificato che stia nei limiti del modello e che la
-   risposta passi da `piuDaTesto`;
-3. **misurare il tempo di risposta con 7 workout** (il massimo, `MASSIMO_WORKOUT_PIU`), con Gemini e
-   con la riserva Groq: le Edge Function hanno un limite di tempo, e una risposta lunga che lo
-   supera arriva al foglio come «L'IA non ha risposto».
-Poi `supabase functions deploy ai-workout`, una richiesta vera dal sito di preview e la versione
-annotata qui.
+Controlli prima del deploy:
+1. ✅ `deno check supabase/functions/ai-workout/index.ts` passato il 09/12/2026 sul Mac (con deno
+   2.6.8 `npm:` ora si risolve). ⚠️ Il check riscrive `deno.lock`: va rimesso com'era
+   (`git checkout`), non è una modifica da salvare.
+2. ⏳ **riserva Groq** col prompt di `promptPiu` (16.233 caratteri, circa 5.000 token): non provata,
+   perché da qui non si può far fallire Gemini né chiamare Groq senza la chiave. Il modello regge il
+   contesto; il rischio è il limite di token **al minuto** del piano gratuito di Groq (prompt +
+   risposta con 7 workout possono superarlo): in quel caso il foglio dice «L'IA non ha risposto».
+3. ⏳ **tempo di risposta con 7 workout**: si misura alla prima prova vera, con l'interruttore a
+   `admin` (serve un accesso da staff, che da qui non c'è).
 
 ### L'interruttore `prepara_workout` (09/12/2026)
 
@@ -44,8 +41,7 @@ la voce «Prepara workout con IA» del menu della scheda (`AthleteDetail.jsx`, `
 l'interruttore spento risponde «Schermata sconosciuta: prepara_workout» invece di portare a una scheda
 senza foglio). Riga assente = spenta:
 **oggi è spenta per tutti**, senza migrazione.
-🔴 **Si accende solo DOPO il deploy di `ai-workout`** col modo `piu`: prima il foglio riceve la
-funzione vecchia e risponde «non è ancora attiva sul server».
+✅ Il deploy di `ai-workout` col modo `piu` c'è (09/12/2026): si può accendere.
 Come accenderla (SQL editor, progetto `riyqtcssllupakjtoehj`; la tabella la scrivono gli admin):
 ```sql
 insert into public.funzioni_app (nome, stato) values ('prepara_workout', 'admin')
