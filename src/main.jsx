@@ -6,6 +6,8 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 import DemoBadge from './DemoBadge'
+import ErroreApp from './components/ErroreApp'
+import { avviaSentry } from './lib/sentry'
 
 // ⚠️ `import.meta.env.VITE_DEMO` è sostituito da Vite in fase di build: in una
 // build normale questo vale `false`, il nastro non si monta e né lui né il
@@ -15,6 +17,11 @@ const inProva = import.meta.env.VITE_DEMO === '1'
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     {inProva && <DemoBadge />}
-    <App />
+    <ErroreApp>
+      <App />
+    </ErroreApp>
   </StrictMode>,
 )
+
+// Sentry parte dopo il primo fotogramma, in un chunk suo (src/lib/sentry.js).
+setTimeout(() => { avviaSentry() }, 0)

@@ -1,5 +1,5 @@
 {
-  "originHash" : "5966f2941402b508826892359a6d96e2651438f7eab8ca200a8f151477071c78",
+  "originHash" : "f9ea424ad68bdb2b8c9a7185dca902530accdf6ec65f143ca291692afd66c440",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -143,6 +143,15 @@
       "state" : {
         "revision" : "2de3a496eaf6df9a1312862adcfd54acd73c39c0",
         "version" : "5.21.7"
+      }
+    },
+    {
+      "identity" : "sentry-apple-binaries",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/getsentry/sentry-apple-binaries",
+      "state" : {
+        "revision" : "71ed5066fa7b5b1f54ac72c6bc8666cbf80d54dd",
+        "version" : "9.28.0"
       }
     },
     {

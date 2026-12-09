@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -22,17 +23,34 @@ const sorvegliaIndex = {
   },
 }
 
-export default defineConfig({
+// Source map su Sentry (src/lib/sentry.js): solo se c'è il token, che sta in
+// `.env.local` (mai su GitHub) o nelle variabili d'ambiente di Vercel. Dopo il
+// caricamento i .map si cancellano: non finiscono né sul sito né nell'app.
+// Senza token la build resta com'era, senza mappe.
+export default defineConfig(({ mode }) => {
+  const env = { ...loadEnv(mode, process.cwd(), 'SENTRY_'), ...process.env }
+  const tokenSentry = mode !== 'demo' && env.VITE_DEMO !== '1' ? env.SENTRY_AUTH_TOKEN : undefined
+  return {
   plugins: [
     react(),
     tailwindcss(),
     sorvegliaIndex,
+    tokenSentry && sentryVitePlugin({
+      org: 'pushfit',
+      project: 'fleofit-ip',
+      url: 'https://de.sentry.io/',
+      authToken: tokenSentry,
+      sourcemaps: { delete: true },
+      telemetry: false,
+    }),
   ],
   // 🔴 Assoluto, mai './': con i percorsi relativi https://pushfit.it/invito/<codice>
   // chiedeva /invito/assets/….js, Vercel rispondeva con index.html e la pagina
   // restava sul logo rotto (07/12/2026). Lo controlla baseVite.test.js.
   base: '/',
   build: {
+    // 'hidden': le mappe si generano per Sentry ma il codice non le cita.
+    sourcemap: tokenSentry ? 'hidden' : false,
     // Il controllo su `index` (620 KB) lo fa `sorvegliaIndex` qui sopra. Questo
     // limite generico copre i chunk pigri: Scarpa3D (three.js) sta sotto i 900.
     // Un avviso che suona sempre smette di essere letto (§9-quadragies punto 6).
@@ -43,4 +61,5 @@ export default defineConfig({
     port: 5173,       
     allowedHosts: true
   }
+}
 })

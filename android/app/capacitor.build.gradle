@@ -26,6 +26,7 @@ dependencies {
     implementation project(':capawesome-capacitor-badge')
     implementation project(':ebarooni-capacitor-calendar')
     implementation project(':independo-capacitor-voice-recorder')
+    implementation project(':sentry-capacitor')
 
 }
 

@@ -52,3 +52,6 @@ project(':ebarooni-capacitor-calendar').projectDir = new File('../node_modules/@
 
 include ':independo-capacitor-voice-recorder'
 project(':independo-capacitor-voice-recorder').projectDir = new File('../node_modules/@independo/capacitor-voice-recorder/android')
+
+include ':sentry-capacitor'
+project(':sentry-capacitor').projectDir = new File('../node_modules/@sentry/capacitor/android')
