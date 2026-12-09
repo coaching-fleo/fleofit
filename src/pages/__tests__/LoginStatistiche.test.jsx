@@ -1,0 +1,143 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { montaPagina } from '../../test/montaPagina'
+import Login from '../Login'
+import { traccia } from '../../lib/avvioStatistiche'
+
+// Perché questi test esistono
+// ────────────────────────────
+// L'imbuto d'accesso (spec 2026-12-09-posthog §5.2 e §5.4) parte PRIMA del
+// login e si vede solo da qui. Due cose non devono mai succedere: che un passo
+// manchi o si ripeta (l'imbuto mente), e che dentro un evento finisca un'email,
+// un codice invito, una password o il testo di un errore.
+
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+
+const ctrl = { accesso: null, registrazione: null }
+
+const finto = await vi.hoisted(async () => {
+  const { fintoSupabase } = await import('../../test/fintoSupabase')
+  const { vi: v } = await import('vitest')
+  const f = fintoSupabase(() => ({ invitation_codes: globalThis.__codiciFinti ?? [{ code: '7KQ2M4XB' }] }))
+  f.supabase.auth.getSession = v.fn(() => Promise.resolve({ data: { session: null } }))
+  f.supabase.auth.onAuthStateChange = v.fn(() => ({ data: { subscription: { unsubscribe: v.fn() } } }))
+  f.supabase.auth.signInWithIdToken = v.fn(() => Promise.resolve({ data: {}, error: null }))
+  return f
+})
+
+vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn(), close: vi.fn(() => Promise.resolve()) } }))
+vi.mock('@capacitor-community/apple-sign-in', () => ({
+  SignInWithApple: { authorize: vi.fn(() => Promise.resolve({ response: { identityToken: 'token.di.apple', givenName: null, familyName: null } })) },
+}))
+// Non è nemmeno un invito del centro: il codice è semplicemente sbagliato.
+vi.mock('../../lib/centroDb', () => ({ infoInvito: vi.fn(() => Promise.resolve(null)) }))
+// Il widget del captcha qui non c'è: niente attesa dei 4 secondi.
+vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), conCaptcha: (chiamata) => chiamata({}) }))
+
+const EMAIL = 'marco.riva@gmail.com'
+const PASSWORD = 'segretissima'
+const CODICE = '7KQ2M4XB'
+
+const passi = () => traccia.mock.calls.filter(([nome]) => nome === 'accesso').map(([, p]) => p)
+
+async function apriEmail(utente) {
+  montaPagina(<Login />)
+  await utente.click(screen.getByRole('button', { name: /Continua con email/i }))
+  await utente.type(screen.getByLabelText('Email'), EMAIL)
+  await utente.type(screen.getByLabelText('Password'), PASSWORD)
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  globalThis.__codiciFinti = [{ code: CODICE }]
+  localStorage.clear()
+  finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: { session: {} }, error: null }))
+  finto.supabase.auth.signUp = vi.fn(() => Promise.resolve({ data: { user: { id: 'n1', identities: [{ id: 'i' }] }, session: {} }, error: null }))
+})
+afterEach(() => { delete window.Capacitor })
+
+describe("l'imbuto dell'accesso", () => {
+  it("all'apertura manda `aperto`, una volta sola", async () => {
+    montaPagina(<Login />)
+    await screen.findByRole('button', { name: /Continua con email/i })
+    expect(passi().filter((p) => p.passo === 'aperto')).toHaveLength(1)
+  })
+
+  it('un codice valido manda `codice_inserito`', async () => {
+    const utente = userEvent.setup()
+    montaPagina(<Login />, { percorso: '/login?serve=invito', rotta: '/login' })
+    await utente.type(await screen.findByLabelText('Codice invito'), CODICE)
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'codice_inserito' }))
+    expect(passi().some((p) => p.passo === 'errore')).toBe(false)
+  })
+
+  it('un codice rifiutato manda `errore` con `codice_non_valido`, non `codice_inserito`', async () => {
+    globalThis.__codiciFinti = []
+    const utente = userEvent.setup()
+    montaPagina(<Login />, { percorso: '/login?serve=invito', rotta: '/login' })
+    await utente.type(await screen.findByLabelText('Codice invito'), 'ZZZZZZZZ')
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'errore', motivo: 'codice_non_valido' }))
+    expect(passi().some((p) => p.passo === 'codice_inserito')).toBe(false)
+  })
+
+  it("l'accesso con email manda `entrato` con `metodo: email`, una volta", async () => {
+    const utente = userEvent.setup()
+    await apriEmail(utente)
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'entrato', metodo: 'email' }))
+    expect(passi().filter((p) => p.passo === 'entrato')).toHaveLength(1)
+  })
+
+  it("Apple manda `entrato` con `metodo: apple`", async () => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    const utente = userEvent.setup()
+    montaPagina(<Login />)
+    await utente.click(await screen.findByRole('button', { name: /Continua con Apple/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'entrato', metodo: 'apple' }))
+  })
+
+  it('la registrazione con sessione manda `entrato` con `metodo: registrazione`', async () => {
+    const utente = userEvent.setup()
+    montaPagina(<Login />)
+    await utente.click(screen.getByRole('button', { name: /Continua con email/i }))
+    await utente.type(screen.getByLabelText('Email'), EMAIL)
+    await utente.type(screen.getByLabelText('Password'), 'sbagliata')
+    finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } }))
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await utente.click(await screen.findByRole('button', { name: /Ho un codice invito/i }))
+    await utente.type(screen.getByLabelText('Codice invito'), CODICE)
+    await utente.clear(await screen.findByLabelText('Scegli una password'))
+    await utente.type(screen.getByLabelText('Scegli una password'), PASSWORD)
+    await utente.click(screen.getByRole('button', { name: /Crea il profilo/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'entrato', metodo: 'registrazione' }))
+  })
+
+  it("un errore del captcha manda `errore` con `motivo: captcha`, e non `entrato`", async () => {
+    finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: {}, error: { message: 'captcha verification process failed' } }))
+    const utente = userEvent.setup()
+    await apriEmail(utente)
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'errore', motivo: 'captcha' }))
+    expect(passi().some((p) => p.passo === 'entrato')).toBe(false)
+  })
+
+  it("un altro errore di Supabase manda `motivo: altro`", async () => {
+    finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: {}, error: { message: 'User banned' } }))
+    const utente = userEvent.setup()
+    await apriEmail(utente)
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'errore', motivo: 'altro' }))
+  })
+
+  it('🔴 nessun evento contiene email, codice, password o testo dell\'errore', async () => {
+    finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: {}, error: { message: `User banned ${EMAIL}` } }))
+    const utente = userEvent.setup()
+    await apriEmail(utente)
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await waitFor(() => expect(passi().some((p) => p.passo === 'errore')).toBe(true))
+    const tutto = JSON.stringify(traccia.mock.calls)
+    for (const segreto of [EMAIL, 'marco', PASSWORD, CODICE, 'banned']) expect(tutto).not.toContain(segreto)
+  })
+})
