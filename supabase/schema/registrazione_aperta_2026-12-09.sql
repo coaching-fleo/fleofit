@@ -10,8 +10,8 @@
 --
 -- L'ordine, tutto nella stessa seduta (docs/memoria/accesso.md, «Registrazione aperta»):
 --   1. tools/conta-atleti-liberi.sql (sola lettura): quanti atleti di oggi
---      diventerebbero invisibili agli admin. Se non sono zero, ci si ferma e
---      si decide col committente PRIMA di applicare;
+--      diventerebbero invisibili agli admin (lo staff è escluso). Se non sono
+--      zero, ci si ferma e si decide col committente PRIMA di applicare;
 --   2. le letture della sezione 0, a occhio;
 --   3. questa migrazione (una transazione: o passa tutto, o niente);
 --   4. tools/verifica-registrazione.sql → «TUTTI I CONTROLLI DELLA
@@ -28,7 +28,10 @@
 --    a un coach col codice. ⚠️ Nomi nuovi, non un parametro in più su
 --    riscatta_codice_invito: un secondo overload farebbe rifiutare a PostgREST
 --    (PGRST203) la chiamata delle app vecchie. riscatta_codice_invito e
---    codice_invito_valido NON si toccano.
+--    codice_invito_valido NON si toccano, e questa migrazione non ne ha
+--    bisogno: in produzione (09/12/2026) non ci sono, perché il tempo 1 di
+--    codici_invito_2026-11-11.sql non è applicato. collega_coach e
+--    codice_invito_coach leggono e scrivono invitation_codes da sé.
 --  · abilita_coach() — l'interruttore «IA abilitata» di Impostazioni → Coach.
 --  · centro_crea_interno() — il corpo di centro_crea (segnaposto compreso),
 --    in comune con iscrivimi_staff. Non si chiama dal client.
@@ -43,7 +46,7 @@
 --  · mio_atleta, vedo_workout — il ramo dell'admin (e quello di
 --    federico_leo@hotmail.it, che legge tutti i workout) NON vale per un
 --    atleta «libero»: ha un account e nessun coach, nessun codice usato, nessun
---    centro. Gli atleti senza coach di oggi creati a mano (senza account) restano
+--    centro, e non è dello staff. Gli atleti senza coach di oggi creati a mano (senza account) restano
 --    visibili come ora.
 --  · athletes — «athletes proprio, del coach, admin»: un coach crea una riga
 --    athletes solo con un id che NON è di un account (prima poteva prendersi la
@@ -95,10 +98,10 @@
 --        max(created_at) filter (where owner is null) as ultimo_senza_owner
 --   from storage.objects where bucket_id = 'voice-notes';
 --
--- Le funzioni del codice invito di oggi: una riga ciascuna, `p_codice text`.
--- Se mancano, va applicato PRIMA il TEMPO 1 di codici_invito_2026-11-11.sql
--- (additivo, ha bisogno del suo sì): la sezione qui sotto si ferma.
--- select proname, pg_get_function_identity_arguments(oid) from pg_proc
+-- Le funzioni del codice invito (tempo 1 di codici_invito_2026-11-11.sql):
+-- oggi NON ci sono, e possono mancare. Questa migrazione non le crea né le
+-- cambia: il numero di righe qui deve essere lo stesso prima e dopo.
+-- select proname, pg_get_function_identity_arguments(oid), md5(prosrc) from pg_proc
 --  where proname in ('riscatta_codice_invito', 'codice_invito_valido');
 --
 -- Le funzioni ridefinite qui, come sono oggi (devono essere quelle di
@@ -115,12 +118,6 @@ begin
   if exists (select 1 from information_schema.columns
              where table_schema = 'public' and table_name = 'staff' and column_name = 'abilitato_il') then
     raise exception 'staff.abilitato_il c''è già: la migrazione è già stata applicata';
-  end if;
-  if (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'public' and p.proname = 'riscatta_codice_invito') <> 1
-     or (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'public' and p.proname = 'codice_invito_valido') <> 1 then
-    raise exception 'manca (o è doppio) riscatta_codice_invito/codice_invito_valido: applicare prima il TEMPO 1 di codici_invito_2026-11-11.sql';
   end if;
   if to_regclass('public.centri') is null or to_regclass('public.scarpe_catalogo') is null then
     raise exception 'mancano le tabelle del centro o delle scarpe: questa migrazione va dopo centro_2026-12-05.sql e scarpe_2026-11-02.sql';
@@ -152,17 +149,22 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Un atleta «libero»: ha un account e NESSUN legame — nessun coach, nessun
--- codice d'invito usato, nessun centro. È chi si è iscritto da solo con la
--- 1.2.8. Agli admin resta invisibile finché un coach non lo collega.
+-- codice d'invito usato, nessun centro — e NON è dello staff. È chi si è
+-- iscritto da solo come atleta con la 1.2.8. Agli admin resta invisibile
+-- finché un coach non lo collega.
 -- ⚠️ Il criterio NON sta nei metadati dell'utente: quelli l'utente li riscrive.
--- ⚠️ Anche un membro dello staff senza coach risponde vero (la sua scheda):
--- tools/conta-atleti-liberi.sql li mostra.
+-- ⚠️ Lo staff è escluso apposta: admin e coach hanno una scheda athletes e
+-- nessun coach; senza questa riga gli admin non vedrebbero più le schede dello
+-- staff, e chi ha già un account noterebbe la differenza (anti-obiettivo della spec).
 create or replace function public.atleta_libero(p_atleta uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from auth.users where id = p_atleta)
      and not exists (select 1 from public.coach_atleti where athlete_id = p_atleta)
      and not exists (select 1 from public.invitation_codes where used_by = p_atleta)
      and not exists (select 1 from public.centro_membri where utente_id = p_atleta)
+     and not exists (select 1 from auth.users x
+                     join public.staff s on s.email = lower(x.email)
+                     where x.id = p_atleta)
 $$;
 
 -- Il workout è SOLO di atleti liberi? (assegnato almeno a uno, e a nessun

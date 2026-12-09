@@ -13,7 +13,9 @@
 --
 -- Serve, fra i dati veri: un admin in `staff` che non sia il demo, l'account
 -- demo@fleofit.it (admin) e federico_leo@hotmail.it. Il caso 15 si salta, con
--- un avviso, se la tabella pdf_coach non c'è (è ancora «da applicare»).
+-- un avviso, se la tabella pdf_coach non c'è (è ancora «da applicare»); il
+-- caso 10 prova le funzioni del codice invito solo se ci sono (in produzione,
+-- al 09/12/2026, non ci sono).
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- Diventa l'utente `uid` fino alla fine della transazione.
@@ -430,29 +432,51 @@ begin
       raise exception 'FALLITO: 9. al profilo creato il trigger non ha collegato il coach del codice';
     end if;
 
-    -- ── 10. le funzioni del codice invito di oggi non cambiano ──────────
+    -- ── 10. le funzioni del codice invito restano com'erano ────────────
+    -- (tempo 1 di codici_invito_2026-11-11.sql). In produzione, al 09/12/2026,
+    -- NON ci sono: possono mancare. La migrazione non le crea e non le cambia
+    -- (tools/prova-registrazione/prova.sh lo controlla confrontando prima e
+    -- dopo, con e senza). Qui: al più UNA per nome (un secondo overload fa
+    -- rifiutare a PostgREST la chiamata delle app vecchie, PGRST203) e, se c'è,
+    -- con la firma e il comportamento di prima.
     if (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-         where s.nspname = 'public' and p.proname = 'riscatta_codice_invito') <> 1
+         where s.nspname = 'public' and p.proname = 'riscatta_codice_invito') > 1
        or (select count(*) from pg_proc p join pg_namespace s on s.oid = p.pronamespace
-         where s.nspname = 'public' and p.proname = 'codice_invito_valido') <> 1 then
-      raise exception 'FALLITO: 10. riscatta_codice_invito o codice_invito_valido non hanno UN overload (manca il tempo 1 di codici_invito, o ne è nato un secondo: PGRST203 per le app vecchie)';
+         where s.nspname = 'public' and p.proname = 'codice_invito_valido') > 1 then
+      raise exception 'FALLITO: 10. riscatta_codice_invito o codice_invito_valido hanno più di un overload (PGRST203 per le app vecchie)';
     end if;
-    if pg_get_function_identity_arguments('public.riscatta_codice_invito(text)'::regprocedure) <> 'p_codice text'
-       or pg_get_function_result('public.riscatta_codice_invito(text)'::regprocedure) <> 'boolean'
-       or pg_get_function_identity_arguments('public.codice_invito_valido(text)'::regprocedure) <> 'p_codice text'
-       or pg_get_function_result('public.codice_invito_valido(text)'::regprocedure) <> 'boolean' then
-      raise exception 'FALLITO: 10. firma cambiata';
+    if to_regprocedure('public.codice_invito_valido(text)') is not null then
+      if pg_get_function_result('public.codice_invito_valido(text)'::regprocedure) <> 'boolean' then
+        raise exception 'FALLITO: 10. codice_invito_valido: firma cambiata';
+      end if;
+      c10 := pg_temp.codice(k1);
+      perform set_config('role', 'anon', true);
+      execute 'select public.codice_invito_valido($1)::int' into x using c10;
+      if x is distinct from 1 then raise exception 'FALLITO: 10. codice_invito_valido rifiuta un codice libero (anonimo)'; end if;
+      perform pg_temp.torna();
+    else
+      raise notice 'AVVISO: 10. codice_invito_valido non c''è (come in produzione al 09/12/2026)';
     end if;
-    c10 := pg_temp.codice(k1);
-    perform set_config('role', 'anon', true);
-    if not public.codice_invito_valido(c10) then raise exception 'FALLITO: 10. codice_invito_valido rifiuta un codice libero (anonimo)'; end if;
-    perform pg_temp.come(a8, pg_temp.mail(a8));
-    if not public.riscatta_codice_invito(c10) then raise exception 'FALLITO: 10. riscatta_codice_invito non riscatta'; end if;
-    if not public.riscatta_codice_invito(c10) then raise exception 'FALLITO: 10. riscatta_codice_invito non riconosce il codice già suo'; end if;
-    if public.codice_invito_valido(c10) then raise exception 'FALLITO: 10. codice_invito_valido accetta un codice usato'; end if;
-    perform pg_temp.torna();
-    if exists (select 1 from public.coach_atleti where athlete_id = a8) then
-      raise exception 'FALLITO: 10. riscatta_codice_invito ora crea coach_atleti (deve restare identica)';
+    if to_regprocedure('public.riscatta_codice_invito(text)') is not null then
+      if pg_get_function_result('public.riscatta_codice_invito(text)'::regprocedure) <> 'boolean' then
+        raise exception 'FALLITO: 10. riscatta_codice_invito: firma cambiata';
+      end if;
+      c10 := pg_temp.codice(k1);
+      perform pg_temp.come(a8, pg_temp.mail(a8));
+      execute 'select public.riscatta_codice_invito($1)::int' into x using c10;
+      if x is distinct from 1 then raise exception 'FALLITO: 10. riscatta_codice_invito non riscatta'; end if;
+      execute 'select public.riscatta_codice_invito($1)::int' into x using c10;
+      if x is distinct from 1 then raise exception 'FALLITO: 10. riscatta_codice_invito non riconosce il codice già suo'; end if;
+      perform pg_temp.torna();
+      if exists (select 1 from public.coach_atleti where athlete_id = a8) then
+        raise exception 'FALLITO: 10. riscatta_codice_invito ora crea coach_atleti (deve restare identica)';
+      end if;
+      if (select used_by from public.invitation_codes where code = c10) is distinct from a8 then
+        raise exception 'FALLITO: 10. riscatta_codice_invito non ha segnato il codice';
+      end if;
+      update public.invitation_codes set used_by = null, used_at = null, is_active = true where code = c10;  -- a8 torna senza codice
+    else
+      raise notice 'AVVISO: 10. riscatta_codice_invito non c''è (come in produzione al 09/12/2026)';
     end if;
 
     -- ── 11. codice_invito_coach non mostra email ────────────────────────
@@ -665,6 +689,21 @@ begin
     perform pg_temp.come(adm, adm_email);
     if pg_temp.conta(format('select 1 from public.athletes where id = %L', l16)) <> 1 then
       raise exception 'FALLITO: 16. collegato a un coach, l''admin non lo vede';
+    end if;
+    perform pg_temp.torna();
+
+    -- ── 18. le schede dello staff restano visibili agli admin ───────────
+    -- Admin e coach hanno una riga athletes e nessun coach: non sono «liberi».
+    if public.atleta_libero(k1) or public.atleta_libero(n) or public.atleta_libero(adm) or public.atleta_libero(dem) then
+      raise exception 'FALLITO: 18. atleta_libero vero per uno dello staff';
+    end if;
+    perform pg_temp.come(adm, adm_email);
+    if pg_temp.conta(format('select 1 from public.athletes where id in (%L, %L, %L)', k1, n, dem)) <> 3 then
+      raise exception 'FALLITO: 18. un admin non vede le schede dello staff (un coach, un coach iscritto da solo, il demo)';
+    end if;
+    perform pg_temp.come(dem, dem_email);
+    if pg_temp.conta(format('select 1 from public.athletes where id in (%L, %L)', k1, n)) <> 2 then
+      raise exception 'FALLITO: 18. il demo non vede le schede dello staff';
     end if;
     perform pg_temp.torna();
 

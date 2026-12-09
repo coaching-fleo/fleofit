@@ -567,28 +567,35 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   `scarpe_catalogo`, vocali e foto del catalogo su `storage.objects`; toglie al client l'UPDATE di `staff`.
   Cosa porta, in breve: `staff.abilitato_il` (`default now()`: chi c'è oggi resta abilitato),
   `e_abilitato()`, `atleta_libero()`, `iscrivimi_staff()`, `codice_invito_coach()`, `collega_coach()`,
-  `abilita_coach()` (non dal demo). `riscatta_codice_invito` e `codice_invito_valido` **non cambiano**.
+  `abilita_coach()` (non dal demo). `riscatta_codice_invito` e `codice_invito_valido` **non cambiano**
+  e la migrazione **non ne ha bisogno**: in produzione non ci sono (il tempo 1 di
+  `codici_invito_2026-11-11.sql` non è applicato), e `collega_coach`/`codice_invito_coach` leggono e
+  scrivono `invitation_codes` da sé.
+  «Libero» = ha un account, nessun coach, nessun codice usato, nessun centro, **e non è dello staff**
+  (le schede di admin e coach restano visibili come oggi).
 - ✅ **Provata in locale**: `tools/prova-registrazione/prova.sh` (base del centro + `base-extra.sql` +
-  pdf_coach + codici invito tempo 1 + le migrazioni del centro + questa) → `TUTTI I CONTROLLI DELLA
-  REGISTRAZIONE SONO PASSATI`, e subito dopo `verifica-centro.sql` ancora passata. Con
+  pdf_coach + le migrazioni del centro + questa) → `TUTTI I CONTROLLI DELLA REGISTRAZIONE SONO
+  PASSATI`, e subito dopo `verifica-centro.sql` ancora passata. Di base **senza** le funzioni del
+  codice invito, come la produzione; con `CON_CODICI=1` anche col loro tempo 1. In tutti e due i casi
+  lo script confronta l'impronta di quelle due funzioni prima e dopo la migrazione (caso 10). Con
   `SENZA_MIGRAZIONE=1` si ferma su `FALLITO: 1.`; con `MIGRAZIONE=<copia>` si prova una copia con una
-  regola rotta apposta (provate: atleta libero, demo, vocali, «passa a», scheda di un registrato,
-  abilitazione dal demo, pdf_coach, catalogo e foto delle scarpe, email nel codice: ognuna ferma il suo caso).
+  regola rotta apposta (provate: atleta libero, staff «libero», demo, vocali, «passa a», scheda di un
+  registrato, abilitazione dal demo, pdf_coach, catalogo e foto delle scarpe, email nel codice, un
+  overload o una sostituzione di `riscatta_codice_invito`: ognuna ferma il suo caso).
 - 🔴 **L'ordine di applicazione**, tutto nella stessa seduta e con l'URL di produzione controllato:
   1. backup (`db-backup.yml` a mano, o export);
   2. **prima la lettura**: `tools/conta-atleti-liberi.sql` — quanti atleti di oggi diventerebbero
-     invisibili agli admin (e al demo). ⚠️ Non sarà zero: le **schede dello staff** (admin e coach
-     hanno una riga `athletes` e nessun coach) rispondono al criterio, e gli admin non le vedrebbero
-     più nella rubrica. Se compaiono, o compaiono atleti veri, **ci si ferma e si decide** (la via
-     più corta: escludere lo staff in `atleta_libero`);
-  3. se mancano `riscatta_codice_invito`/`codice_invito_valido`, prima il **tempo 1** di
-     `codici_invito_2026-11-11.sql` (additivo, col suo sì): senza, la migrazione si ferma da sola;
-  4. le letture della **sezione 0** della migrazione, a occhio (le policy di `storage.objects` non
-     sono mai state lette: «consenti update/delete a tutti» è un nome presunto). La sezione 8 annulla
-     tutto se resta una policy di modifica/cancellazione valida per ogni bucket o su vocali e scarpe;
-  5. **poi la migrazione**;
-  6. `select count(*) from public.staff where abilitato_il is null;` → 0;
-  7. **poi la verifica**: `tools/verifica-registrazione.sql`, poi `tools/verifica-centro.sql`.
+     invisibili agli admin (e al demo). Atteso **0** (lo staff è escluso dal criterio). Se non è
+     zero, **ci si ferma e si decide** col committente;
+  3. le letture della **sezione 0** della migrazione, a occhio (le policy di `storage.objects` non
+     sono mai state lette: «consenti update/delete a tutti» è un nome presunto; e quante righe danno
+     `riscatta_codice_invito`/`codice_invito_valido`: oggi nessuna, e dopo deve essere lo stesso).
+     La sezione 8 annulla tutto se resta una policy di modifica/cancellazione valida per ogni bucket
+     o su vocali e scarpe;
+  4. **poi la migrazione**;
+  5. `select count(*) from public.staff where abilitato_il is null;` → 0;
+  6. **poi la verifica**: `tools/verifica-registrazione.sql` (senza le funzioni del codice invito il
+     caso 10 stampa due «AVVISO» ed è giusto così), poi `tools/verifica-centro.sql`.
 - ⚠️ Se `pdf_coach_2026-11-11.sql` si applica **dopo** questa migrazione, rimette la lettura a tutto
   lo staff: va rieseguito il blocco `pdf_coach` della sezione 6.
 - ⚠️ `demo@fleofit.it` può ancora aggiungere coach (`staff scrittura admin`) e creare centri
