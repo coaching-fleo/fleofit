@@ -51,14 +51,26 @@ export function routeMessaggio(id: string): string {
 // (gli account admin che hanno anche una riga athletes: il messaggio è per gli atleti).
 export function destinatariBroadcast(
   atleti: { id: string; deleted_at: number | null }[],
-  opz: { mittenteId: string; coachingId: string; giaNotificati: string[]; escludi?: string[]; ammessi?: string[] | 'tutti' },
+  opz: { mittenteId: string; coachingId: string; giaNotificati: string[]; escludi?: string[]; ammessi?: string[] | 'tutti'; liberi?: string[] },
 ): string[] {
-  const fuori = new Set([...opz.giaNotificati, ...(opz.escludi ?? [])])
+  // `liberi`: gli atleti iscritti da soli, senza coach (registrazione aperta): un messaggio
+  // «tutti» di un admin non li raggiunge, come impone la policy di messaggi_coach.
+  const fuori = new Set([...opz.giaNotificati, ...(opz.escludi ?? []), ...(opz.liberi ?? [])])
   // `ammessi`: gli atleti del coach che scrive; 'tutti' (o assente) = nessun limite.
   const ammessi = Array.isArray(opz.ammessi) ? new Set(opz.ammessi) : null
   return atleti
     .filter((a) => (!ammessi || ammessi.has(a.id)) && !a.deleted_at && a.id !== opz.coachingId && a.id !== opz.mittenteId && !fuori.has(a.id))
     .map((a) => a.id)
+}
+
+// Gli atleti liberi fra `atleti`: quelli che non compaiono in nessuno dei legami
+// (coach_atleti.athlete_id, invitation_codes.used_by, centro_membri.utente_id) e non
+// sono staff. Stessa regola di `atleta_libero()` del database, ma in UNA lettura per
+// legame invece di una chiamata per atleta. ⚠️ Non controlla che l'account esista:
+// un atleta creato a mano dal coach senza coach non riceverebbe niente comunque.
+export function atletiLiberi(atleti: { id: string }[], legami: string[][], staff: string[] = []): string[] {
+  const legati = new Set([...legami.flat(), ...staff])
+  return atleti.filter((a) => !legati.has(a.id)).map((a) => a.id)
 }
 
 // Il testo pulito se si può mandare (da 1 a MAX_CARATTERI dopo il trim), altrimenti null.

@@ -122,6 +122,26 @@ describe('demo: la registrazione aperta', () => {
     vi.unstubAllEnvs()
   })
 
+  it('i messaggi «tutti» di un admin non arrivano all\'atleta libera, finché non ha un coach', async () => {
+    vi.stubEnv('VITE_DEMO_ATLETA', 'at-libero')
+    vi.resetModules()
+    const { clientDemo: cd, azzeraDemo: az } = await import('../supabaseDemo')
+    az()
+    const db = cd()
+    await db.from('messaggi_coach').insert({ testo: 'Per tutti dall\'admin', autore: ADMIN.id, destinatari: 'tutti' })
+    const testi = async () => (await db.from('messaggi_coach').select('*')).data.map(m => m.testo)
+    expect(await testi()).not.toContain('Per tutti dall\'admin')
+    await db.rpc('collega_coach', { p_codice: 'NUOVO001' })
+    expect(await testi()).toContain('Per tutti dall\'admin')
+    vi.unstubAllEnvs()
+  })
+
+  it('l\'admin (sessione di default) il messaggio «tutti» lo vede', async () => {
+    const db = clientDemo()
+    await db.from('messaggi_coach').insert({ testo: 'Per tutti dall\'admin', autore: ADMIN.id, destinatari: 'tutti' })
+    expect((await db.from('messaggi_coach').select('*')).data.map(m => m.testo)).toContain('Per tutti dall\'admin')
+  })
+
   it('auth.updateUser fonde i metadati, getUser li restituisce e chi ascolta riceve USER_UPDATED', async () => {
     const db = clientDemo()
     const eventi = []

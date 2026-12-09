@@ -105,6 +105,15 @@ create policy "athletes proprio, del coach, admin" on public.athletes
   using      (auth.uid() = id or public.mio_atleta(id))
   with check (auth.uid() = id or public.mio_atleta(id) or public.e_staff());
 
+-- messaggi_coach: la policy di lettura di multi_coach_2026-10-15.sql, com'era.
+drop policy "messaggi_coach lettura" on public.messaggi_coach;
+create policy "messaggi_coach lettura" on public.messaggi_coach
+  for select to authenticated
+  using (autore = auth.uid()
+         or public.e_admin()
+         or public.e_mio_coach(autore)
+         or (destinatari = 'tutti' and public.utente_admin(autore)));
+
 do $$
 begin
   if to_regclass('public.pdf_coach') is not null then

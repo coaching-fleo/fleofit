@@ -210,3 +210,23 @@ language sql stable security definer set search_path = '' as $$
       or exists (select 1 from public.coach_atleti
                  where athlete_id = atleta and coach_id = auth.uid())
 $$;
+
+-- ── messaggi_coach: tabella e policy di lettura come in produzione ─────────
+-- (messaggi_coach_2026-10-15.sql + multi_coach_2026-10-15.sql §messaggi_coach).
+create table public.messaggi_coach (
+  id uuid primary key default gen_random_uuid(),
+  testo text not null check (char_length(btrim(testo)) between 1 and 2000),
+  fissato boolean not null default false,
+  autore uuid references auth.users (id) on delete set null default auth.uid(),
+  creato_at timestamptz not null default now(),
+  modificato_at timestamptz,
+  destinatari text not null default 'miei' check (destinatari in ('miei', 'tutti'))
+);
+alter table public.messaggi_coach enable row level security;
+create policy "messaggi_coach lettura" on public.messaggi_coach
+  for select to authenticated
+  using (autore = auth.uid()
+         or public.e_admin()
+         or public.e_mio_coach(autore)
+         or (destinatari = 'tutti' and public.utente_admin(autore)));
+grant all on public.messaggi_coach to anon, authenticated;

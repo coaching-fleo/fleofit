@@ -152,7 +152,7 @@ declare
   dem uuid; dem_email text := 'demo@fleofit.it';
   k1 uuid; k2 uuid; k3 uuid; k4 uuid;    -- coach aggiunti da un admin (k4 senza scheda)
   n uuid; cc uuid; v uuid;               -- iscritti da soli: coach, centro, uno che sbaglia
-  a6 uuid; a7 uuid; a8 uuid; s9 uuid; r14 uuid; m14 uuid; l16 uuid; m16 uuid;
+  a6 uuid; a7 uuid; a8 uuid; s9 uuid; r14 uuid; m14 uuid; l16 uuid; m16 uuid; m20 uuid;
   c6 text; c6b text; c7 text; c7b text; c8d text; c8u text; c8x text; c9 text; c10 text; c11 text; c16 text;
   r jsonb; ce uuid; seg uuid; wl uuid; t text;
   o1 uuid; o2 uuid; o3 uuid; o4 uuid; s1 uuid; s2 uuid;
@@ -773,6 +773,30 @@ begin
     exception when insufficient_privilege or others then
       if sqlerrm like 'FALLITO%' then raise; end if;
     end;
+    perform pg_temp.torna();
+
+    -- ── 20. i messaggi «tutti» degli admin non raggiungono gli atleti liberi ─
+    m20 := pg_temp.utente('l20', 'Libero2');
+    insert into public.messaggi_coach (testo, autore, destinatari) values ('Verifica tutti', adm, 'tutti');
+    perform pg_temp.come(m20, pg_temp.mail(m20));
+    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 0 then
+      raise exception 'FALLITO: 20. un atleta libero legge un messaggio «tutti» di un admin';
+    end if;
+    perform pg_temp.come(a6, pg_temp.mail(a6));
+    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 1 then
+      raise exception 'FALLITO: 20. un atleta seguito non legge un messaggio «tutti» di un admin';
+    end if;
+    perform pg_temp.come(adm, adm_email);
+    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 1 then
+      raise exception 'FALLITO: 20. un admin non legge un messaggio «tutti»';
+    end if;
+    perform pg_temp.torna();
+    -- Si collega a un coach: non è più libero e torna a riceverlo.
+    insert into public.coach_atleti (coach_id, athlete_id) values (k1, m20);
+    perform pg_temp.come(m20, pg_temp.mail(m20));
+    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 1 then
+      raise exception 'FALLITO: 20. un atleta collegato a un coach non riceve più i messaggi «tutti»';
+    end if;
     perform pg_temp.torna();
 
     raise exception 'SENTINELLA';

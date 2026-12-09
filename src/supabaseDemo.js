@@ -28,7 +28,7 @@
 import { semi, VERSIONE_SEME, COACH_DEMO, COACH_NUOVO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
 import { rpcCentro, generaLezioniDemo } from './demoCentro'
-import { rpcRegistrazione, mioCoachDemo } from './demoRegistrazione'
+import { rpcRegistrazione, mioCoachDemo, eAtletaLiberoDemo, eTuttiDiAdminDemo } from './demoRegistrazione'
 import { rispostaPiuFinta } from './demoPrepara'
 import { chiedeSimulazione, STAZIONI_GARA, PESI_GARA } from './lib/simulazioneHyrox'
 
@@ -278,6 +278,11 @@ function query(tabella) {
     // dell'App Store e del revisore restano quelle di prima). L'atleta libera è invisibile
     // agli admin anche in produzione (RLS: atleta_libero). Li vede solo la loro sessione.
     if (tabella === 'athletes' && !perId) righe = righe.filter(r => !NASCOSTI_ALLA_DEMO.includes(r.id) || r.id === UTENTE.id)
+    // Registrazione aperta: i messaggi «tutti» di un admin non raggiungono l'atleta libero
+    // (la policy di messaggi_coach). Appena ha un coach, torna a vederli.
+    if (tabella === 'messaggi_coach' && eAtletaLiberoDemo(db(), UTENTE)) {
+      righe = righe.filter(r => !eTuttiDiAdminDemo(db(), r, ACCOUNT_DEMO()))
+    }
     for (const o of [...ordinamenti].reverse()) {
       righe = righe.sort((a, b) => (o.crescente ? 1 : -1) * confronta(a[o.colonna], b[o.colonna]))
     }
@@ -381,6 +386,7 @@ const UTENTE = {
   created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
 }
 // Le due persone della registrazione aperta: fuori dalle liste, salvo che la sessione sia la loro.
+const ACCOUNT_DEMO = () => ({ 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_DEMO.email]: COACH_DEMO.id, [COACH_NUOVO.email]: COACH_NUOVO.id })
 const NASCOSTI_ALLA_DEMO = [COACH_NUOVO.id, 'at-libero']
 const SESSIONE = { user: UTENTE, access_token: 'demo', refresh_token: 'demo' }
 
@@ -521,7 +527,7 @@ export function clientDemo() {
     rpc: async (nome, argomenti) => {
       // Il Centro (demoCentro.js): stessi nomi ed errori delle funzioni vere.
       try {
-        const account = { 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_DEMO.email]: COACH_DEMO.id, [COACH_NUOVO.email]: COACH_NUOVO.id }
+        const account = ACCOUNT_DEMO()
         // Le funzioni della registrazione aperta (demoRegistrazione.js), poi quelle del centro.
         const dati = rpcRegistrazione(db(), nome, argomenti, { utente: UTENTE, account })
         if (dati !== undefined) { salvaDb(db()); return { data: dati, error: null } }

@@ -483,6 +483,20 @@ create policy "athletes proprio, del coach, admin" on public.athletes
   with check (auth.uid() = id or public.mio_atleta(id)
               or (public.e_staff() and not public.utente_registrato(id)));
 
+-- messaggi_coach: i messaggi «tutti» degli admin NON arrivano agli atleti liberi
+-- (iscritti da soli, senza coach: decisione del committente, sono fuori dalla
+-- vista degli admin e viceversa). Prima il ramo `tutti` valeva per chiunque
+-- fosse autenticato. Appena l'atleta si collega a un coach non è più libero
+-- e torna a leggerli. Autore, admin e e_mio_coach(autore) restano com'erano.
+drop policy "messaggi_coach lettura" on public.messaggi_coach;
+create policy "messaggi_coach lettura" on public.messaggi_coach
+  for select to authenticated
+  using (autore = auth.uid()
+         or public.e_admin()
+         or public.e_mio_coach(autore)
+         or (destinatari = 'tutti' and public.utente_admin(autore)
+             and not public.atleta_libero(auth.uid())));
+
 -- pdf_coach (se c'è: al 03/12/2026 era ancora «da applicare»). Senza
 -- `e_staff()`: un coach qualunque non legge più il template di un altro.
 -- ⚠️ Se pdf_coach_2026-11-11.sql si applica DOPO questa migrazione, rimette
