@@ -25,7 +25,7 @@ import {
 import { NOME_APP } from '../lib/marchio'
 import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
-import { traccia } from '../lib/avvioStatistiche'
+import { traccia, misuraAccesso } from '../lib/avvioStatistiche'
 import { iscriviti as iscrivitiCaptcha, conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
@@ -390,7 +390,8 @@ export default function Login() {
     const redirectUrl = codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl
 
     try {
-      try { sessionStorage.setItem(SEGNO_GOOGLE, '1') } catch { /* niente statistica */ }
+      // Il segno solo se l'imbuto è misurato: spento, in sessionStorage non si scrive niente.
+      try { if (misuraAccesso()) sessionStorage.setItem(SEGNO_GOOGLE, '1') } catch { /* niente statistica */ }
       if (isNativo) {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',

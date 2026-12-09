@@ -12,7 +12,8 @@ import { traccia } from '../../lib/avvioStatistiche'
 // manchi o si ripeta (l'imbuto mente), e che dentro un evento finisca un'email,
 // un codice invito, una password o il testo di un errore.
 
-vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+// `misuraAccesso` (ACCESSO_MISURATO): qui vero, salvo i test che lo spengono.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn(), misuraAccesso: () => globalThis.__misuraAccesso ?? true }))
 
 const ctrl = { accesso: null, registrazione: null }
 
@@ -58,7 +59,7 @@ beforeEach(() => {
   finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: null } }))
   finto.supabase.auth.signUp = vi.fn(() => Promise.resolve({ data: { user: { id: 'n1', identities: [{ id: 'i' }] }, session: {} }, error: null }))
 })
-afterEach(() => { delete window.Capacitor })
+afterEach(() => { delete window.Capacitor; delete globalThis.__misuraAccesso })
 
 describe("l'imbuto dell'accesso", () => {
   it("all'apertura manda `aperto`, una volta sola", async () => {
@@ -178,6 +179,16 @@ describe("l'imbuto dell'accesso", () => {
     montaPagina(<Login />)
     await utente.click(await screen.findByRole('button', { name: /Continua con Google/i }))
     expect(sessionStorage.getItem('pushfit_accesso_google')).toBe('1')
+  })
+
+  it('con l\'accesso non misurato (ACCESSO_MISURATO falso) il segno non si mette', async () => {
+    globalThis.__misuraAccesso = false
+    finto.supabase.auth.signInWithOAuth = vi.fn(() => Promise.resolve({ data: {}, error: null }))
+    const utente = userEvent.setup()
+    montaPagina(<Login />)
+    await utente.click(await screen.findByRole('button', { name: /Continua con Google/i }))
+    expect(finto.supabase.auth.signInWithOAuth).toHaveBeenCalled()
+    expect(sessionStorage.getItem('pushfit_accesso_google')).toBeNull()
   })
 
   it('🔴 nessun evento contiene email, codice, password o testo dell\'errore', async () => {

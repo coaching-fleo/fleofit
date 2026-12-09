@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   avviaStatistiche, traccia, impostaUtenteStatistiche, ruoloPerStatistiche, azzeraStatistiche,
-  _impostaCaricatore, _impostaPerTest, _codaStatistiche, ACCESSO_MISURATO, CHIAVE_PROGETTO,
+  _impostaCaricatore, _impostaPerTest, _codaStatistiche, ACCESSO_MISURATO, CHIAVE_PROGETTO, misuraAccesso,
 } from '../avvioStatistiche'
 import { filtraInvio } from '../statisticheUso'
 
@@ -221,6 +221,23 @@ describe('traccia', () => {
     }
   })
 
+  it('desktop mai sul nativo, anche con lo schermo largo (iPad, come useDesktop)', async () => {
+    const vero = window.matchMedia
+    window.matchMedia = vi.fn(() => ({ matches: true }))
+    const { Capacitor } = await import('@capacitor/core')
+    try {
+      impostaUtenteStatistiche({ ruolo: 'coach', ruoloReale: 'coach', email: 'c@x.it' })
+      await attendi()
+      await avviaStatistiche()
+      const nativo = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+      traccia('timer', { passo: 'avviato' })
+      nativo.mockRestore()
+      expect(ph.capture.mock.calls[0][1].desktop).toBe(false)
+    } finally {
+      window.matchMedia = vero
+    }
+  })
+
   it('demo@fleofit.it non manda mai niente, anche con «tutti»', async () => {
     // Prima un altro account, così PostHog è pronto e l'interruttore letto:
     // a fermare demo deve essere traccia, non la mancanza di PostHog.
@@ -233,6 +250,12 @@ describe('traccia', () => {
     traccia('accesso', { passo: 'aperto' })
     await attendi()
     expect(ph.capture).not.toHaveBeenCalled()
+  })
+
+  it('misuraAccesso dice se l\'imbuto d\'accesso è misurato (per il segno di Google)', () => {
+    expect(misuraAccesso()).toBe(false)
+    _impostaPerTest({ accessoMisurato: true })
+    expect(misuraAccesso()).toBe(true)
   })
 
   it('accesso con ACCESSO_MISURATO falso: niente', async () => {

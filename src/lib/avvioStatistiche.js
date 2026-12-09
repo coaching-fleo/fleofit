@@ -90,8 +90,13 @@ function interruttoreAcceso(u) {
 
 const serve = () => accessoMisurato || interruttoreAcceso(utente)
 
+/** L'imbuto `accesso` è misurato? (ACCESSO_MISURATO; Login lo chiede prima di mettere il segno di Google.) */
+export const misuraAccesso = () => accessoMisurato
+
+// Come `useDesktop`: la versione desktop esiste solo sul web. Un iPad largo
+// dentro l'app nativa non è un desktop.
 function schermoLargo() {
-  try { return !!window.matchMedia?.(MEDIA_DESKTOP)?.matches } catch { return false }
+  try { return !Capacitor.isNativePlatform() && !!window.matchMedia?.(MEDIA_DESKTOP)?.matches } catch { return false }
 }
 
 async function leggiVersione() {
