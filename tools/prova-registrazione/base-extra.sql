@@ -122,6 +122,21 @@ create table storage.objects (
 );
 grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
 alter table storage.objects enable row level security;
+-- Come su Supabase (storage.protect_delete, trigger protect_objects_delete): un
+-- DELETE diretto su storage.objects si rifiuta, per ISTRUZIONE (anche se non
+-- tocca nessuna riga), a meno di `storage.allow_delete_query = 'true'`. Il
+-- codice d'errore vero non è noto: qui 42501, il caso peggiore (si confonde con
+-- «permesso negato»), così la verifica deve reggere anche a quello.
+create function storage.protect_delete() returns trigger language plpgsql as $$
+begin
+  if coalesce(current_setting('storage.allow_delete_query', true), 'false') <> 'true' then
+    raise exception 'Direct deletion from storage tables is not allowed. Use the Storage API instead.'
+      using errcode = '42501';
+  end if;
+  return null;
+end $$;
+create trigger protect_objects_delete before delete on storage.objects
+  for each statement execute function storage.protect_delete();
 insert into storage.buckets (id, name, public) values
   ('athlete-photos', 'athlete-photos', true),
   ('voice-notes', 'voice-notes', true),
@@ -185,3 +200,13 @@ create policy "scarpe foto update" on storage.objects
 create policy "scarpe foto delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'scarpe' and public.e_staff() and public.email_corrente() <> 'demo@fleofit.it');
+
+-- mio_atleta con il TESTO di multi_coach_2026-10-15.sql §3 (quello di
+-- produzione): base-locale ha la stessa regola su una riga sola, e la prova
+-- dell'indietro confronta il testo delle funzioni.
+create or replace function public.mio_atleta(atleta uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.e_admin()
+      or exists (select 1 from public.coach_atleti
+                 where athlete_id = atleta and coach_id = auth.uid())
+$$;

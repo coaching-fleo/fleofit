@@ -63,7 +63,9 @@
 --    non cambia. ⚠️ I bucket restano PUBBLICI (chi ha l'URL esatto ascolta il
 --    vocale): renderli privati è un lavoro a parte.
 --
--- Per tornare indietro: in fondo al file.
+-- Per tornare indietro: registrazione_aperta_2026-12-09_indietro.sql (in fondo
+-- al file il perché). ⚠️ Prima di applicare, SALVARE la lettura pg_policies
+-- della sezione 0: all'indietro serve per le policy globali di storage.objects.
 -- ═══════════════════════════════════════════════════════════════════════════
 
 
@@ -82,6 +84,8 @@
 -- su storage.objects che vale per ogni bucket, o che nomina voice-notes o
 -- scarpe, RIAPRE quello che questa migrazione chiude. La sezione 8 lo
 -- controlla e, se la trova, annulla tutto con un errore che la nomina.
+-- ⚠️ SALVARE questo risultato (copia o export) PRIMA di applicare: lo usa
+-- registrazione_aperta_2026-12-09_indietro.sql per le policy di storage.objects.
 -- select schemaname, tablename, policyname, permissive, cmd, roles, qual, with_check
 --   from pg_policies
 --  where (schemaname = 'public' and tablename in ('athletes', 'pdf_coach', 'scarpe_catalogo', 'staff'))
@@ -305,8 +309,10 @@ begin
   return jsonb_build_object('stato', 'fatto', 'centro_id', c);
 end $$;
 
--- Per la domanda «Vuoi farti seguire da …?». Valido = libero, o già usato da
--- chi chiama, ed è di uno dello staff. Solo NOMI (dalla scheda athletes),
+-- Per la domanda «Vuoi farti seguire da …?». Valido = di uno dello staff, e
+-- libero; oppure già usato da chi chiama, ma solo se quel coach lo segue
+-- ancora (o se il profilo non c'è ancora). Un codice vecchio di un coach da cui
+-- un admin l'ha spostato NON vale più: la stessa regola di collega_coach. Solo NOMI (dalla scheda athletes),
 -- mai email: `coach` è null se il coach non ha un nome; fra gli `attuali` un
 -- coach senza nome è «un coach». `gia_mio` = il coach del codice segue già chi chiama.
 create or replace function public.codice_invito_coach(p_codice text) returns jsonb
@@ -325,7 +331,11 @@ begin
     join auth.users u on u.id = c.created_by
     join public.staff s on s.email = lower(u.email)
    where c.code = p_codice
-     and ((c.is_active = true and c.used_by is null) or c.used_by = io)
+     and ((c.is_active = true and c.used_by is null)
+          or (c.used_by = io
+              and (exists (select 1 from public.coach_atleti ca
+                           where ca.athlete_id = io and ca.coach_id = c.created_by)
+                   or not exists (select 1 from public.athletes a where a.id = io))))
    limit 1;
   if coach is not null then
     select nullif(btrim(coalesce(a.name, '') || ' ' || coalesce(a.surname, '')), '') into nome
@@ -357,7 +367,13 @@ end $$;
 --                    codice resta libero per qualcun altro;
 --   senza_profilo  — manca la riga athletes: il codice resta segnato, e al
 --                    profilo creato ci pensa il trigger athletes_assegna_coach;
---   collegato      — fatto (anche la seconda volta con lo stesso codice).
+--   collegato      — fatto. Anche la seconda volta con lo stesso codice, se
+--                    quel coach lo segue ancora: allora non cambia niente
+--                    (nemmeno con p_sostituisci).
+-- Un codice GIÀ USATO da chi chiama, di un coach che non lo segue più (un
+-- admin l'ha spostato da un altro, o l'atleta è passato a un altro), è
+-- `non_valido`: un codice vecchio non riporta indietro un coach, né ne toglie
+-- uno. Per tornare serve un codice nuovo.
 create or replace function public.collega_coach(p_codice text, p_sostituisci boolean default false)
 returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -384,19 +400,27 @@ begin
     return jsonb_build_object('esito', 'non_valido', 'coach_id', null);
   end if;
 
-  if not mio then
+  if mio then
+    if not exists (select 1 from public.athletes where id = io) then
+      return jsonb_build_object('esito', 'senza_profilo', 'coach_id', coach);
+    end if;
     if exists (select 1 from public.coach_atleti where athlete_id = io and coach_id = coach) then
-      return jsonb_build_object('esito', 'gia_seguito', 'coach_id', coach);
+      return jsonb_build_object('esito', 'collegato', 'coach_id', coach);
     end if;
-    update public.invitation_codes
-       set used_by = io,
-           used_at = now(),
-           is_active = false,
-           used_by_email = auth.jwt() ->> 'email'
-     where code = p_codice and used_by is null and is_active = true;
-    if not found then   -- preso da un altro un attimo prima
-      return jsonb_build_object('esito', 'non_valido', 'coach_id', null);
-    end if;
+    return jsonb_build_object('esito', 'non_valido', 'coach_id', null);
+  end if;
+
+  if exists (select 1 from public.coach_atleti where athlete_id = io and coach_id = coach) then
+    return jsonb_build_object('esito', 'gia_seguito', 'coach_id', coach);
+  end if;
+  update public.invitation_codes
+     set used_by = io,
+         used_at = now(),
+         is_active = false,
+         used_by_email = auth.jwt() ->> 'email'
+   where code = p_codice and used_by is null and is_active = true;
+  if not found then   -- preso da un altro un attimo prima
+    return jsonb_build_object('esito', 'non_valido', 'coach_id', null);
   end if;
 
   if not exists (select 1 from public.athletes where id = io) then
@@ -625,36 +649,9 @@ commit;
 -- Poi tools/verifica-registrazione.sql e tools/verifica-centro.sql.
 
 
--- ── Rollback (in una transazione; i coach iscritti da soli restano in staff:
---    togliendo la colonna diventano coach ABILITATI — decidere prima se
---    cancellarli: delete from public.staff where abilitato_il is null;) ──────
--- begin;
---   -- le policy di prima
---   drop policy "athletes proprio, del coach, admin" on public.athletes;
---   create policy "athletes proprio, del coach, admin" on public.athletes for all to authenticated
---     using (auth.uid() = id or public.mio_atleta(id))
---     with check (auth.uid() = id or public.mio_atleta(id) or public.e_staff());
---   -- pdf_coach lettura: rieseguire la sua create policy da pdf_coach_2026-11-11.sql (con e_staff())
---   drop policy "scarpe_catalogo creazione" on public.scarpe_catalogo;
---   drop policy "scarpe_catalogo modifica" on public.scarpe_catalogo;
---   drop policy "scarpe_catalogo cancellazione" on public.scarpe_catalogo;
---   -- e «scarpe_catalogo staff» da scarpe_2026-11-02.sql §1
---   drop policy "scarpe foto update" on storage.objects;
---   drop policy "scarpe foto delete" on storage.objects;
---   -- e le due da scarpe_2026-11-02.sql §1-bis
---   drop policy "vocali modifica: proprietario o admin" on storage.objects;
---   drop policy "vocali cancellazione: proprietario o admin" on storage.objects;
---   -- e «Solo i coach possono aggiornare/eliminare i vocali» da multi_coach_2026-10-15.sql §5
---   -- «consenti update/delete a tutti»: ricrearle con la condizione di prima (letta nella sezione 0)
---   -- le funzioni di prima
---   --   mio_atleta da multi_coach_2026-10-15.sql §3; vedo_workout da centro_2026-12-05.sql §2;
---   --   centro_crea da centro_demo_2026-12-09.sql; elenco_staff: drop + create da multi_coach §3
---   --   (poi revoke ... from public, anon; grant ... to authenticated)
---   drop function public.iscrivimi_staff(text, text), public.codice_invito_coach(text),
---     public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
---     public.centro_crea_interno(text, uuid), public.e_abilitato(), public.workout_di_liberi(uuid),
---     public.atleta_libero(uuid), public.utente_registrato(uuid);
---   grant update on public.staff to authenticated;
---   alter table public.staff drop column abilitato_il;
---   notify pgrst, 'reload schema';
--- commit;
+-- ── Per tornare indietro ──────────────────────────────────────────────────
+-- supabase/schema/registrazione_aperta_2026-12-09_indietro.sql: eseguibile così
+-- com'è, rimette funzioni, policy e permessi di prima (provato in locale:
+-- stessa impronta di prima, e tools/verifica-centro.sql passa).
+-- ⚠️ Serve la lettura pg_policies della sezione 0 SALVATA prima di applicare:
+-- con quella si rimettono le due policy globali di storage.objects come erano.

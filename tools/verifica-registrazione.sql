@@ -72,11 +72,10 @@ begin
   return n;
 end $$;
 
--- Come `righe`, per storage.objects: in produzione un trigger di Supabase può
--- rifiutare la cancellazione diretta («usa l'API di Storage»). Un trigger di
--- riga scatta solo sulle righe che la RLS ha lasciato passare: quell'errore
--- vuol dire «la policy lo permetteva» e conta come -1. Un permesso negato
--- (42501) conta come 0.
+-- Come `righe`, per storage.objects: un permesso negato (42501) conta come 0
+-- righe toccate. Ogni altro errore NON vuol dire niente e ferma la verifica.
+-- (La protezione di Supabase sulle cancellazioni dirette è spenta per tutta la
+-- prova da `storage.allow_delete_query`, all'inizio del blocco qui sotto.)
 create or replace function pg_temp.righe_storage(istruzione text) returns int
 language plpgsql as $$
 declare n int;
@@ -84,9 +83,11 @@ begin
   execute istruzione;
   get diagnostics n = row_count;
   return n;
-exception when others then
-  if sqlstate = '42501' then return 0; end if;
-  return -1;
+exception when insufficient_privilege then
+  if sqlerrm like '%Storage API%' then
+    raise exception 'FALLITO: la protezione di Supabase sulle cancellazioni dirette è accesa (storage.allow_delete_query): «%»', sqlerrm;
+  end if;
+  return 0;
 end $$;
 
 -- Conta le righe che la select vede.
@@ -160,6 +161,10 @@ declare
 begin
   begin
     -- ── preparazione ─────────────────────────────────────────────────────
+    -- Supabase rifiuta ogni DELETE diretto su storage.objects (trigger per
+    -- istruzione, storage.protect_delete) se questa impostazione non è 'true'.
+    -- Vale solo per questa transazione, che alla fine si annulla.
+    perform set_config('storage.allow_delete_query', 'true', true);
     select u.id, s.email into adm, adm_email
       from public.staff s join auth.users u on lower(u.email) = s.email
      where s.ruolo = 'admin' and s.email <> 'demo@fleofit.it'
@@ -371,6 +376,33 @@ begin
     perform pg_temp.torna();
     if (select array_agg(coach_id) from public.coach_atleti where athlete_id = a7) <> array[k3] then
       raise exception 'FALLITO: 7. dopo «passa a» a7 non ha SOLO il coach nuovo';
+    end if;
+
+    -- Un admin sposta a7 da k3 a k2. Il codice vecchio di k3 (già usato da a7)
+    -- non deve riportare k3, né togliere k2, nemmeno con «passa a».
+    delete from public.coach_atleti where athlete_id = a7 and coach_id = k3;
+    insert into public.coach_atleti (athlete_id, coach_id) values (a7, k2);
+    perform pg_temp.come(a7, pg_temp.mail(a7));
+    r := public.collega_coach(c7b, false);
+    if r ->> 'esito' is distinct from 'non_valido' then
+      raise exception 'FALLITO: 7. il codice vecchio di un coach da cui un admin l''ha spostato risponde % (atteso non_valido)', r;
+    end if;
+    r := public.collega_coach(c7b, true);
+    if r ->> 'esito' is distinct from 'non_valido' then
+      raise exception 'FALLITO: 7. lo stesso codice vecchio con «passa a» risponde % (atteso non_valido)', r;
+    end if;
+    r := public.codice_invito_coach(c7b);
+    if (r ->> 'valido')::boolean or jsonb_typeof(r -> 'coach_id') <> 'null' then
+      raise exception 'FALLITO: 7. codice_invito_coach dà per valido il codice vecchio: %', r;
+    end if;
+    -- il codice di k2, che lo segue ancora: collegato, e non cambia niente
+    r := public.collega_coach(c7, true);
+    if r ->> 'esito' is distinct from 'collegato' then
+      raise exception 'FALLITO: 7. il codice del coach che lo segue ancora risponde % (atteso collegato)', r;
+    end if;
+    perform pg_temp.torna();
+    if (select array_agg(coach_id) from public.coach_atleti where athlete_id = a7) <> array[k2] then
+      raise exception 'FALLITO: 7. dopo lo spostamento dell''admin a7 non ha SOLO k2';
     end if;
 
     -- ── 8. codici non validi: niente collegamento, niente segnato ───────

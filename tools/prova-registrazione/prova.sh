@@ -15,6 +15,10 @@
 # NON è applicato, quindi di base non si carica. In tutti e due i casi la
 # migrazione non deve creare né cambiare quelle due funzioni (caso 10): qui si
 # confronta la loro impronta (firma, corpo, permessi) prima e dopo.
+# Con CON_INDIETRO=1, dopo la verifica applica anche
+# registrazione_aperta_2026-12-09_indietro.sql e controlla che funzioni, policy
+# e permessi toccati siano TORNATI come prima (stessa impronta), poi
+# verifica-centro.
 set -e
 cd "$(dirname "$0")/../.."
 DB=prova_registrazione
@@ -37,6 +41,25 @@ IMPRONTA="select coalesce(string_agg(p.proname || '(' || pg_get_function_identit
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and p.proname in ('riscatta_codice_invito', 'codice_invito_valido')"
 PRIMA=$($P -Atc "$IMPRONTA")
+# Ciò che la migrazione tocca: funzioni (corpo, permessi), policy di athletes,
+# scarpe_catalogo, pdf_coach e storage.objects, colonne e permessi di staff.
+STATO="select string_agg(x, E'\\n' order by x) from (
+  select 'f ' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') '
+    || pg_get_function_result(p.oid) || ' ' || md5(p.prosrc) || ' ' || coalesce(p.proacl::text, '-') x
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
+  union all
+  select 'p ' || schemaname || '.' || tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd
+    || ' ' || roles::text || ' ' || coalesce(qual, '-') || ' ' || coalesce(with_check, '-')
+    from pg_policies where (schemaname, tablename) in
+      (('public','athletes'), ('public','scarpe_catalogo'), ('public','pdf_coach'), ('storage','objects'))
+  union all
+  select 'c staff.' || attname from pg_attribute where attrelid = 'public.staff'::regclass and attnum > 0 and not attisdropped
+  union all
+  select 'g ' || grantee || ' ' || privilege_type || coalesce(' ' || column_name, '')
+    from information_schema.column_privileges where table_schema = 'public' and table_name = 'staff'
+      and grantee in ('anon', 'authenticated') and privilege_type = 'UPDATE'
+) t"
+STATO_PRIMA=$($P -Atc "$STATO")
 if [ -z "$SENZA_MIGRAZIONE" ]; then
   $P -f "$MIGRAZIONE"
   DOPO=$($P -Atc "$IMPRONTA")
@@ -51,4 +74,17 @@ fi
 $P -f tools/verifica-registrazione.sql 2>&1 | grep -E "FALLITO|PASSATI|AVVISO|ERRORE|ERROR:" || true
 if [ -z "$SENZA_MIGRAZIONE" ]; then
   $P -f tools/verifica-centro.sql 2>&1 | grep -E "FALLITO|PASSATI|ERRORE|ERROR:" || true
+fi
+if [ -n "$CON_INDIETRO" ] && [ -z "$SENZA_MIGRAZIONE" ]; then
+  echo "── indietro ──"
+  $P -f supabase/schema/registrazione_aperta_2026-12-09_indietro.sql 2>&1 | grep -vE '^(BEGIN|COMMIT|DO|NOTIFY)$' || true
+  STATO_DOPO=$($P -Atc "$STATO")
+  if [ "$STATO_PRIMA" != "$STATO_DOPO" ]; then
+    echo "FALLITO: indietro — il database non è tornato com'era:"
+    diff <(echo "$STATO_PRIMA") <(echo "$STATO_DOPO") || true
+    exit 1
+  fi
+  echo "indietro: funzioni, policy e permessi uguali a prima della migrazione ($(echo "$STATO_PRIMA" | wc -l | tr -d ' ') voci)"
+  $P -f tools/verifica-centro.sql 2>&1 | grep -E "FALLITO|PASSATI|ERRORE|ERROR:" || true
+  $P -f tools/verifica-registrazione.sql 2>&1 | grep -E "FALLITO|PASSATI|ERRORE|ERROR:" | sed 's/^/  (atteso) /' || true
 fi

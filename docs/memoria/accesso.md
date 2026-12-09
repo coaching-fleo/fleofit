@@ -573,6 +573,9 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   scrivono `invitation_codes` da sé.
   «Libero» = ha un account, nessun coach, nessun codice usato, nessun centro, **e non è dello staff**
   (le schede di admin e coach restano visibili come oggi).
+  Un codice **già usato** dall'atleta vale solo finché quel coach lo segue: se un admin l'ha spostato
+  (o l'atleta è passato a un altro), il codice vecchio è `non_valido` — non riporta indietro il coach
+  e non ne toglie uno. Per tornare serve un codice nuovo.
 - ✅ **Provata in locale**: `tools/prova-registrazione/prova.sh` (base del centro + `base-extra.sql` +
   pdf_coach + le migrazioni del centro + questa) → `TUTTI I CONTROLLI DELLA REGISTRAZIONE SONO
   PASSATI`, e subito dopo `verifica-centro.sql` ancora passata. Di base **senza** le funzioni del
@@ -581,13 +584,25 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   `SENZA_MIGRAZIONE=1` si ferma su `FALLITO: 1.`; con `MIGRAZIONE=<copia>` si prova una copia con una
   regola rotta apposta (provate: atleta libero, staff «libero», demo, vocali, «passa a», scheda di un
   registrato, abilitazione dal demo, pdf_coach, catalogo e foto delle scarpe, email nel codice, un
-  overload o una sostituzione di `riscatta_codice_invito`: ognuna ferma il suo caso).
+  overload o una sostituzione di `riscatta_codice_invito`, il codice vecchio dopo lo spostamento
+  dell'admin: ognuna ferma il suo caso).
+  La base locale riproduce anche la protezione di Supabase sulle cancellazioni dirette in
+  `storage.objects` (trigger per istruzione, spento solo da `storage.allow_delete_query`): la
+  verifica la spegne nella sua transazione, e un errore che non sia «permesso negato» la ferma
+  invece di contare come «permesso».
+- ↩️ **Tornare indietro**: `supabase/schema/registrazione_aperta_2026-12-09_indietro.sql`, eseguibile
+  così com'è (i corpi di prima copiati dai loro file; le funzioni nuove si tolgono **per ultime**,
+  altrimenti `mio_atleta` chiamerebbe una funzione che non c'è e si fermerebbero web e app).
+  Provato: `CON_INDIETRO=1 tools/prova-registrazione/prova.sh` → funzioni, policy e permessi uguali
+  a prima (stessa impronta), `verifica-centro.sql` passata.
 - 🔴 **L'ordine di applicazione**, tutto nella stessa seduta e con l'URL di produzione controllato:
   1. backup (`db-backup.yml` a mano, o export);
   2. **prima la lettura**: `tools/conta-atleti-liberi.sql` — quanti atleti di oggi diventerebbero
      invisibili agli admin (e al demo). Atteso **0** (lo staff è escluso dal criterio). Se non è
      zero, **ci si ferma e si decide** col committente;
-  3. le letture della **sezione 0** della migrazione, a occhio (le policy di `storage.objects` non
+  3. le letture della **sezione 0** della migrazione, e il risultato della lettura `pg_policies`
+     va **SALVATO** (copia o export): serve all'indietro per rimettere come erano le due policy
+     globali di `storage.objects`. Poi a occhio (le policy di `storage.objects` non
      sono mai state lette: «consenti update/delete a tutti» è un nome presunto; e quante righe danno
      `riscatta_codice_invito`/`codice_invito_valido`: oggi nessuna, e dopo deve essere lo stesso).
      La sezione 8 annulla tutto se resta una policy di modifica/cancellazione valida per ogni bucket
