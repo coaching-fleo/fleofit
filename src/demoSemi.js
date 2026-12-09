@@ -196,8 +196,8 @@ const A = (id, name, surname, extra = {}) => ({
 
 const atleti = () => [
   A(COACH, 'Federico', 'Leo'),                               // il coach, nascosto dalla rubrica
-  A('coach-nuovo', 'Nuovo', 'Coach'),                        // il coach iscritto da solo, non ancora abilitato all'IA (registrazione aperta)
-  A('at-libero', 'Lia', 'Libera'),                           // l'atleta iscritta da sola: nessun coach, nessun codice, nessun centro
+  A('coach-nuovo', 'Nuovo', 'Coach', { photo_url: null }),                        // il coach iscritto da solo, non ancora abilitato all'IA (registrazione aperta)
+  A('at-libero', 'Lia', 'Libera', { photo_url: null }),                           // l'atleta iscritta da sola: nessun coach, nessun codice, nessun centro
   A('coach-demo', 'Coach', 'Demo'),                          // il coach finto (VITE_DEMO_RUOLO=coach): fuori dalle rubriche, ma ProtectedRoute vuole la riga
   A('at-marco', 'Marco', 'Rossi'),                           // → salto di carico su un workout pesante
   A('at-luca', 'Luca', 'Bianchi'),                           // → seduta dura il giorno prima/dopo
