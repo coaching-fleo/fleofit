@@ -394,6 +394,9 @@ const avvisaModifiche = (tabella, eventType, righe) => {
   for (const r of righe) modifiche?.postMessage({ tabella, eventType, new: eventType === 'DELETE' ? {} : { ...r }, old: { ...r } })
 }
 
+// Chi ha chiamato onAuthStateChange: riceve USER_UPDATED da updateUser.
+const ascoltatoriAuth = new Set()
+
 const canale = (nome) => {
   const bc = BC ? new BroadcastChannel(`pushfit_demo_${nome}`) : null
   const ascolti = []
@@ -440,13 +443,21 @@ export function clientDemo() {
         // Sincrono come il client vero al primo giro: l'app si aspetta di
         // ricevere la sessione senza attendere un evento.
         setTimeout(() => cb?.('SIGNED_IN', SESSIONE), 0)
-        return { data: { subscription: { unsubscribe: () => {} } } }
+        if (cb) ascoltatoriAuth.add(cb)
+        return { data: { subscription: { unsubscribe: () => { ascoltatoriAuth.delete(cb) } } } }
       },
       signInWithPassword: async () => ({ data: { session: SESSIONE, user: UTENTE }, error: null }),
       signInWithOAuth: async () => ({ data: {}, error: null }),
       signUp: async () => ({ data: { session: SESSIONE, user: UTENTE }, error: null }),
       signOut: async () => ({ error: null }),
-      updateUser: async () => ({ data: { user: UTENTE }, error: null }),
+      // Come il client vero: i metadati nuovi si fondono con quelli di prima (consenso, scelta del
+      // profilo…) e chi ascolta riceve USER_UPDATED. UTENTE è l'oggetto condiviso: getUser e
+      // getSession lo restituiscono già aggiornato. Non si salva fra un ricaricamento e l'altro.
+      updateUser: async ({ data } = {}) => {
+        if (data && typeof data === 'object') UTENTE.user_metadata = { ...UTENTE.user_metadata, ...data }
+        setTimeout(() => ascoltatoriAuth.forEach(cb => cb('USER_UPDATED', SESSIONE)), 0)
+        return { data: { user: UTENTE }, error: null }
+      },
       setSession: async () => ({ data: { session: SESSIONE }, error: null }),
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
       verifyOtp: async () => ({ data: { session: SESSIONE, user: UTENTE }, error: null }),

@@ -121,4 +121,20 @@ describe('demo: la registrazione aperta', () => {
     expect(m).toEqual({ haCoach: true, nome: 'Nuovo Coach' })
     vi.unstubAllEnvs()
   })
+
+  it('auth.updateUser fonde i metadati, getUser li restituisce e chi ascolta riceve USER_UPDATED', async () => {
+    const db = clientDemo()
+    const eventi = []
+    const { data: { subscription } } = db.auth.onAuthStateChange((e) => eventi.push(e))
+    const r = await db.auth.updateUser({ data: { consenso: { versione: 1 } } })
+    expect(r.error).toBeNull()
+    expect(r.data.user.user_metadata.consenso).toEqual({ versione: 1 })
+    const { data } = await db.auth.getUser()
+    expect(data.user.user_metadata).toEqual(expect.objectContaining({ consenso: { versione: 1 }, first_name: 'Federico' }))
+    const { data: { session } } = await db.auth.getSession()
+    expect(session.user.user_metadata.consenso).toEqual({ versione: 1 })
+    await new Promise(r => setTimeout(r, 10))
+    expect(eventi).toContain('USER_UPDATED')
+    subscription.unsubscribe()
+  })
 })
