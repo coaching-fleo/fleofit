@@ -1,0 +1,201 @@
+// Statistiche d'uso anonime: l'avvio PIGRO di PostHog, la coda e il verbo `traccia`.
+// Spec: docs/superpowers/specs/2026-12-09-posthog-design.md (§5, §5.4, §6).
+//
+// ⚠️ Gemello di `src/lib/sentry.js`: `posthog-js` si importa SOLO qui, con
+// `import()`, in un chunk suo. `index` ha un limite di 620 KB (CLAUDE.md §2), e
+// questo file ci sta dentro: per questo qui c'è solo il cancello (chi, se,
+// quando). Opzioni di PostHog, elenco degli eventi e filtro stanno nel «motore»
+// (`motoreStatistiche.js` → `statisticheUso.js`), caricato pigro con posthog-js.
+// Si importa la build «slim, senza esterni»: niente autocapture, registrazione,
+// sondaggi né heatmap dentro il pacchetto, e nessuno script scaricato a runtime.
+//
+// 🔴 PostHog si scarica solo quando c'è qualcosa da mandare: interruttore
+// `analisi_uso` acceso per chi sta usando l'app, oppure l'imbuto d'accesso
+// (`ACCESSO_MISURATO`). Interruttore spento = nessun contatto con PostHog.
+
+import { Capacitor } from '@capacitor/core'
+import { App as CapacitorApp } from '@capacitor/app'
+import { statoFunzione, funzioneVisibile } from './funzioniApp'
+import { sentryAcceso } from './sentry'
+import { MEDIA_DESKTOP } from '../useDesktop'
+
+// La chiave di progetto (`phc_…`) non è un segreto: dice solo DOVE mandare.
+// Finché è vuota, niente parte e niente si scarica.
+export const CHIAVE_PROGETTO = ''
+
+// Spec §5.4: l'imbuto `accesso` parte prima del login, senza interruttore. Si mette
+// a `true` SOLO nella versione che esce dopo la pubblicazione della policy (§7).
+export const ACCESSO_MISURATO = false
+
+const INTERRUTTORE = 'analisi_uso'
+const EMAIL_DEMO = 'demo@fleofit.it'
+const MASSIMO_CODA = 50
+
+// Ruoli dell'app → ruoli delle statistiche.
+const RUOLI = { athlete: 'atleta', atleta: 'atleta', coach: 'coach', admin: 'admin' }
+export const ruoloPerStatistiche = (ruolo) => RUOLI[ruolo] ?? 'ospite'
+const eStaff = (ruolo) => ruolo === 'coach' || ruolo === 'admin'
+
+// ─── stato del modulo ────────────────────────────────────────────────────────
+let caricatore = () => import('posthog-js/dist/module.slim.no-external.js')
+const caricaMotore = () => import('./motoreStatistiche')
+let ambiente = import.meta.env
+let chiave = CHIAVE_PROGETTO
+let accessoMisurato = ACCESSO_MISURATO
+
+let utente = null // { ruolo, ruoloReale, email } o null (ospite)
+let stato = null // l'interruttore: null finché non è letto
+let coda = []
+let avviata = false // main.jsx ha chiesto l'avvio (primo fotogramma passato)
+let pronto = null
+let posthog = null
+let motore = null
+let versione = null
+
+const acceso = () => Boolean(chiave) && sentryAcceso(ambiente)
+
+// Con l'interruttore a `admin` decide il ruolo VERO, e conta tutto lo staff
+// (spec §5): la prova deve coprire anche timer, completamento e «Come stai».
+function interruttoreAcceso(u) {
+  if (!u || !stato) return false
+  return funzioneVisibile(stato, eStaff(u.ruoloReale) ? 'admin' : u.ruoloReale)
+}
+
+const serve = () => accessoMisurato || interruttoreAcceso(utente)
+
+function schermoLargo() {
+  try { return !!window.matchMedia?.(MEDIA_DESKTOP)?.matches } catch { return false }
+}
+
+async function leggiVersione() {
+  if (!Capacitor.isNativePlatform()) return 'web'
+  try { return (await CapacitorApp.getInfo()).version } catch { return null }
+}
+
+// Le proprietà comuni (spec §5), fotografate quando l'evento succede. La
+// `schermata` la ricava il motore dall'indirizzo (`modelloRotta`).
+function comuni(accesso) {
+  const ruolo = accesso ? 'ospite' : utente.ruolo
+  return {
+    ruolo,
+    staff: accesso ? false : eStaff(utente.ruoloReale),
+    piattaforma: Capacitor.getPlatform(),
+    desktop: eStaff(ruolo) && schermoLargo(),
+  }
+}
+
+// Nome e proprietà passano dall'elenco chiuso nel motore: fuori elenco, non parte.
+function cattura(voce) {
+  try {
+    const ev = motore.prepara(voce)
+    if (ev) posthog.capture(ev.nome, { ...ev.proprieta, versione })
+  } catch { /* PostHog rotto non rompe l'app */ }
+}
+
+// Manda ciò che si può; tiene solo ciò che aspetta ancora l'interruttore.
+function invia() {
+  const restano = []
+  for (const voce of coda) {
+    if (voce.accesso || interruttoreAcceso(voce.utente)) {
+      if (posthog) cattura(voce)
+      else restano.push(voce)
+    } else if (!stato) {
+      restano.push(voce)
+    }
+  }
+  coda = restano
+}
+
+function dopoInterruttore() {
+  invia()
+  if (avviata && serve()) avviaStatistiche()
+}
+
+function leggiInterruttore() {
+  statoFunzione(INTERRUTTORE)
+    .then((s) => { stato = s; dopoInterruttore() })
+    .catch(() => {})
+}
+
+/** Chi sta usando l'app. `ruolo` è quello dell'interfaccia, `ruoloReale` quello della tabella staff. */
+export function impostaUtenteStatistiche({ ruolo, ruoloReale = null, email = null } = {}) {
+  try {
+    const prima = utente
+    const r = ruoloPerStatistiche(ruolo)
+    utente = r === 'ospite' ? null : { ruolo: r, ruoloReale: ruoloReale ?? ruolo, email }
+    // Un id anonimo nuovo a ogni cambio di persona: chi entra dopo non si lega a chi è uscito.
+    if (prima && (!utente || prima.email !== utente.email) && posthog) {
+      try { posthog.reset() } catch { /* niente */ }
+    }
+    if (utente && utente.email !== EMAIL_DEMO && acceso()) leggiInterruttore()
+  } catch { /* le statistiche non rompono mai l'app */ }
+}
+
+/**
+ * Il verbo unico: sincrono, non lancia mai. Nomi e proprietà passano dall'elenco
+ * chiuso (statisticheUso.js) nel motore, prima di uscire: qui si decide solo se.
+ */
+export function traccia(nome, proprieta) {
+  try {
+    if (!acceso()) return
+    if (utente?.email === EMAIL_DEMO) return
+    if (typeof nome !== 'string') return
+    const accesso = nome === 'accesso'
+    if (accesso) {
+      if (!accessoMisurato) return
+    } else {
+      if (!utente) return
+      if (stato && !interruttoreAcceso(utente)) return
+    }
+    const voce = {
+      nome,
+      proprieta: { ...proprieta },
+      comuni: comuni(accesso),
+      pathname: window.location.pathname,
+      accesso,
+      utente,
+    }
+    if (posthog && (accesso || stato)) { cattura(voce); return }
+    coda.push(voce)
+    if (coda.length > MASSIMO_CODA) coda.shift()
+    if (accesso && avviata) avviaStatistiche()
+  } catch { /* le statistiche non rompono mai l'app */ }
+}
+
+/** Da main.jsx, dopo il primo fotogramma. Scarica PostHog solo se c'è qualcosa da mandare. */
+export function avviaStatistiche() {
+  if (!acceso()) return Promise.resolve(null)
+  avviata = true
+  if (pronto) return pronto
+  if (!serve()) return Promise.resolve(null)
+  pronto = Promise.all([caricatore(), caricaMotore(), leggiVersione()])
+    .then(([modulo, m, v]) => {
+      const ph = m.accendi(modulo, chiave)
+      motore = m
+      versione = v
+      posthog = ph
+      invia()
+      return ph
+    })
+    .catch(() => null)
+  return pronto
+}
+
+// ─── solo per i test ─────────────────────────────────────────────────────────
+export function _impostaCaricatore(fn) { caricatore = fn }
+export function _impostaPerTest({ env, chiave: k, accessoMisurato: a } = {}) {
+  if (env !== undefined) ambiente = env
+  if (k !== undefined) chiave = k
+  if (a !== undefined) accessoMisurato = a
+}
+export const _codaStatistiche = () => coda.length
+export function azzeraStatistiche() {
+  utente = null
+  stato = null
+  coda = []
+  avviata = false
+  pronto = null
+  posthog = null
+  motore = null
+  versione = null
+}

@@ -62,7 +62,11 @@ export const EVENTI = {
 export const PROPRIETA_COMUNI = ['ruolo', 'piattaforma', 'desktop', 'versione', 'schermata', 'staff']
 
 // Proprietà tecniche di PostHog che servono a far funzionare gli imbuti.
-// ⚠️ Da riverificare sulla versione di posthog-js installata (Task 2).
+// Verificate su posthog-js 1.458.0 (build slim): `token` serve al server per
+// riconoscere il progetto, `distinct_id` e `$session_id`/`$window_id` legano i passi
+// di un imbuto dentro un'apertura. `$time` e `uuid` (proprietà) questa versione non
+// li manda più, restano innocui. Il resto (`$is_identified`, `$config_defaults`,
+// `$sdk_debug_*`, `$device_id`…) non serve e non esce.
 export const PROPRIETA_TECNICHE_AMMESSE = [
   'distinct_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id',
   '$os', '$os_version', 'token', '$time', 'uuid',
@@ -148,6 +152,10 @@ export function filtraInvio(eventoPostHog) {
     if (typeof v === 'string' && RE_UUID.test(v)) continue
     properties[k] = v
   }
+  // 🔒 Mai profili persona: posthog-js mette `$process_person_profile` su ogni evento
+  // (falso finché non c'è un identify, che qui non c'è mai). Tolto, il server
+  // creerebbe un profilo per ogni id anonimo: quindi esce sempre, e sempre falso.
+  properties.$process_person_profile = false
   const uscita = { ...eventoPostHog, properties }
   delete uscita.$set
   delete uscita.$set_once

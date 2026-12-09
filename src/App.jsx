@@ -114,6 +114,7 @@ import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
 import { impostaRuoloFunzioni } from './lib/funzioniApp'
+import { impostaUtenteStatistiche, ruoloPerStatistiche } from './lib/avvioStatistiche'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
@@ -320,6 +321,14 @@ function Onboarding({ user, onComplete }) {
   )
 }
 
+// Statistiche d'uso anonime (src/lib/avvioStatistiche.js): il ruolo dell'interfaccia
+// (un admin che simula l'atleta conta come atleta) e quello VERO, che decide
+// `staff` e l'interruttore `analisi_uso`. L'email serve solo a escludere
+// demo@fleofit.it: non esce dal telefono.
+function utenteStatistiche(ruolo, ruoloReale, user) {
+  impostaUtenteStatistiche({ ruolo: ruoloPerStatistiche(ruolo), ruoloReale: ruoloReale ?? null, email: user?.email ?? null })
+}
+
 /**
  * Cancello unico di tutte le pagine private, ed è una route di LAYOUT.
  *
@@ -426,6 +435,8 @@ function ProtectedRoute() {
     const mio = ++giro.current
     const superato = () => mio !== giro.current
     setSession(session)
+    // Uscito (o mai entrato): da qui in poi le statistiche non sanno chi sei.
+    if (!session?.user) impostaUtenteStatistiche({ ruolo: 'ospite', ruoloReale: null, email: null })
     if (session?.user) {
       // 🔴 UNA lettura sola della riga atleta, e sta in testa apposta.
       // Erano due `select` sulla STESSA riga, per due domande diverse —
@@ -458,7 +469,9 @@ function ProtectedRoute() {
         chiudiAnteprimaSeNonAdmin(ricordato)
         const meta = session.user.user_metadata || {}
         const override = localStorage.getItem('adminRoleOverride')
-        setRole(ricordato === 'admin' && override === 'athlete' ? 'athlete' : ricordato)
+        const ruoloUi = ricordato === 'admin' && override === 'athlete' ? 'athlete' : ricordato
+        setRole(ruoloUi)
+        utenteStatistiche(ruoloUi, ricordato, session.user)
         setUserName(nomeSalvato || meta.first_name || session.user.email?.split('@')[0] || '')
         setNeedsConsenso(false)
         setNeedsOnboarding(false)
@@ -574,12 +587,14 @@ function ProtectedRoute() {
           r = ruoloDb
           setRole(ruoloDb)
         }
+        utenteStatistiche(r, ruoloDb, session.user)
       } else if (!r) {
         setNeedsOnboarding(true)
         setLoading(false)
         return
       } else {
         setRole(r)
+        utenteStatistiche(r, r, session.user)
       }
 
       if (r === 'athlete' || eStaff(r)) {

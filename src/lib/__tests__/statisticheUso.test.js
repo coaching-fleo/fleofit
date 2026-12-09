@@ -40,47 +40,60 @@ describe('evento', () => {
 })
 
 describe('filtraInvio', () => {
+  // `$process_person_profile: false` esce sempre (test apposito): qui si guarda il resto.
+  const filtra = (e) => {
+    const u = filtraInvio(e)
+    if (u) delete u.properties.$process_person_profile
+    return u
+  }
   it('toglie impronta e indirizzi', () => {
-    const e = filtraInvio({ event: 'timer', properties: { passo: 'avviato', ruolo: 'atleta',
+    const e = filtra({ event: 'timer', properties: { passo: 'avviato', ruolo: 'atleta',
       $current_url: 'https://pushfit.it/workout/1', $screen_height: 800, $timezone: 'Europe/Rome',
       $browser_language: 'it', $device_model: 'iPhone15,2', $os: 'iOS', $os_version: '18.2.1', $set: { a: 1 } } })
     expect(e.properties).toEqual({ passo: 'avviato', ruolo: 'atleta', $os: 'iOS', $os_version: '18' })
   })
   it('toglie una schermata con un indirizzo vero (uuid dentro)', () => {
-    const e = filtraInvio({ event: 'schermata_vista', properties: { schermata: '/workout/3f2a6c1e-1b2c-4d5e-8f90-1234567890ab' } })
+    const e = filtra({ event: 'schermata_vista', properties: { schermata: '/workout/3f2a6c1e-1b2c-4d5e-8f90-1234567890ab' } })
     expect(e.properties.schermata).toBeUndefined()
   })
   it('foglio_chiuso_subito accetta solo fogli dell\'elenco', () => {
-    expect(filtraInvio({ event: 'foglio_chiuso_subito', properties: { foglio: 'rpe' } }).properties.foglio).toBe('rpe')
-    expect(filtraInvio({ event: 'foglio_chiuso_subito', properties: { foglio: 'marco_rossi' } }).properties).toEqual({})
+    expect(filtra({ event: 'foglio_chiuso_subito', properties: { foglio: 'rpe' } }).properties.foglio).toBe('rpe')
+    expect(filtra({ event: 'foglio_chiuso_subito', properties: { foglio: 'marco_rossi' } }).properties).toEqual({})
     expect(evento('foglio_chiuso_subito', { foglio: 'marco_rossi' }).proprieta).toEqual({})
   })
   it('errore_mostrato non porta più un codice', () =>
     expect(evento('errore_mostrato', { codice: 'rete' }).proprieta).toEqual({}))
   it('le proprietà tecniche: email, testi lunghi e oggetti non passano', () => {
-    const p = (properties) => filtraInvio({ event: 'timer', properties }).properties
+    const p = (properties) => filtra({ event: 'timer', properties }).properties
     expect(p({ distinct_id: 'mario@x.it' })).toEqual({})
     expect(p({ $session_id: 'a@b' })).toEqual({})
     expect(p({ $lib: 'x'.repeat(500) })).toEqual({})
     expect(p({ $lib: { a: 1 } })).toEqual({})
     expect(p({ $lib: 'web', $time: 1.7 })).toEqual({ $lib: 'web', $time: 1.7 })
   })
+  it('mai profili persona: $process_person_profile esce sempre falso', () => {
+    // posthog-js 1.458 lo mette su ogni evento; tolto, il server crea un profilo per ogni id anonimo.
+    const p = (properties) => filtraInvio({ event: 'timer', properties }).properties
+    expect(p({ $process_person_profile: false })).toEqual({ $process_person_profile: false })
+    expect(p({ $process_person_profile: true })).toEqual({ $process_person_profile: false })
+    expect(p({})).toEqual({ $process_person_profile: false })
+  })
   it('toglie una proprietà nuova sconosciuta', () =>
-    expect(filtraInvio({ event: 'timer', properties: { $nuova_di_posthog: 'x' } }).properties).toEqual({}))
+    expect(filtra({ event: 'timer', properties: { $nuova_di_posthog: 'x' } }).properties).toEqual({}))
   it('tiene gli id tecnici anche se sono uuid', () => {
     const id = '3f2a6c1e-1b2c-4d5e-8f90-1234567890ab'
-    const e = filtraInvio({ event: 'timer', properties: { distinct_id: id, $session_id: id } })
+    const e = filtra({ event: 'timer', properties: { distinct_id: id, $session_id: id } })
     expect(e.properties).toEqual({ distinct_id: id, $session_id: id })
   })
   it('toglie $set e $set_once e valida i valori comuni', () => {
-    const e = filtraInvio({ event: 'timer', $set: { a: 1 }, $set_once: { b: 1 },
+    const e = filtra({ event: 'timer', $set: { a: 1 }, $set_once: { b: 1 },
       properties: { ruolo: 'pincopallo', piattaforma: 'ios', versione: '1.2.7', desktop: false, staff: 'x' } })
     expect(e.$set).toBeUndefined()
     expect(e.$set_once).toBeUndefined()
     expect(e.properties).toEqual({ piattaforma: 'ios', versione: '1.2.7', desktop: false })
   })
   it('scarta un evento fuori elenco', () =>
-    expect(filtraInvio({ event: '$autocapture', properties: {} })).toBeNull())
+    expect(filtra({ event: '$autocapture', properties: {} })).toBeNull())
 })
 
 describe('modelloRotta', () => {
