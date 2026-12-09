@@ -36,6 +36,9 @@ export const OPZIONI = {
   before_send: filtraInvio,
 }
 
+// Il filtro, riesposto per il modo «a secco» di avvioStatistiche.js.
+export { filtraInvio }
+
 /** Inizializza il PostHog del modulo caricato. */
 export function accendi(modulo, chiave) {
   const ph = modulo?.default ?? modulo?.posthog

@@ -54,6 +54,28 @@ let versione = null
 
 const acceso = () => Boolean(chiave) && sentryAcceso(ambiente)
 
+// 🧪 Modo «a secco» (solo sviluppo): `localStorage.pushfit_statistiche_secco = '1'`
+// stampa in console ogni evento GIÀ filtrato, e non scarica né contatta PostHog.
+// Funziona anche con la chiave vuota e a prescindere dall'interruttore, per
+// vedere gli eventi in `npm run dev`. `import.meta.env.DEV` letto diretto fa sì
+// che Vite tolga tutto dal bundle di produzione (si verifica con grep).
+function secco() {
+  if (!import.meta.env.DEV || ambiente.DEV === false) return false
+  try { return localStorage.getItem('pushfit_statistiche_secco') === '1' } catch { return false }
+}
+
+function stampaASecco(voce) {
+  if (!import.meta.env.DEV) return
+  Promise.all([caricaMotore(), leggiVersione()])
+    .then(([m, v]) => {
+      const ev = m.prepara(voce)
+      if (!ev) return
+      const uscita = m.filtraInvio({ event: ev.nome, properties: { ...ev.proprieta, versione: v } })
+      if (uscita) console.info('[statistiche a secco]', uscita.event, uscita.properties)
+    })
+    .catch(() => {})
+}
+
 // Con l'interruttore a `admin` decide il ruolo VERO, e conta tutto lo staff
 // (spec §5): la prova deve coprire anche timer, completamento e «Come stai».
 function interruttoreAcceso(u) {
@@ -140,10 +162,22 @@ export function impostaUtenteStatistiche({ ruolo, ruoloReale = null, email = nul
  */
 export function traccia(nome, proprieta, percorso) {
   try {
-    if (!acceso()) return
+    const aSecco = secco()
+    if (!aSecco && !acceso()) return
     if (utente?.email === EMAIL_DEMO) return
     if (typeof nome !== 'string') return
     const accesso = nome === 'accesso'
+    if (aSecco) {
+      if (accesso || utente) {
+        stampaASecco({
+          nome,
+          proprieta: { ...proprieta },
+          comuni: comuni(accesso),
+          pathname: typeof percorso === 'string' ? percorso : window.location.pathname,
+        })
+      }
+      return
+    }
     if (accesso) {
       if (!accessoMisurato) return
     } else {

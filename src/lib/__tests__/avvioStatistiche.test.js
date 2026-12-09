@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -321,5 +321,55 @@ describe('peso di index', () => {
     giro('src')
     const chi = file.filter((p) => readFileSync(p, 'utf8').includes("'posthog-js"))
     expect(chi).toEqual([join('src', 'lib', 'avvioStatistiche.js')])
+  })
+})
+
+describe('modo a secco', () => {
+  let info
+  beforeEach(() => {
+    info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    localStorage.setItem('pushfit_statistiche_secco', '1')
+  })
+  afterEach(() => { info.mockRestore(); localStorage.removeItem('pushfit_statistiche_secco') })
+
+  const DEV = { PROD: false, DEV: true, MODE: 'development' }
+
+  it('in sviluppo, senza chiave: console.info dell\'evento filtrato, PostHog mai caricato', async () => {
+    _impostaPerTest({ env: DEV, chiave: '' })
+    impostaUtenteStatistiche(atleta)
+    traccia('timer', { passo: 'avviato', segreto: 'x' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(caricatore).not.toHaveBeenCalled()
+    expect(ph.capture).not.toHaveBeenCalled()
+    expect(info).toHaveBeenCalledTimes(1)
+    const [, nome, props] = info.mock.calls[0]
+    expect(nome).toBe('timer')
+    expect(props.ruolo).toBe('atleta')
+    expect(props.$process_person_profile).toBe(false)
+    expect(JSON.stringify(props)).not.toContain('segreto')
+  })
+
+  it('un evento fuori elenco non stampa niente', async () => {
+    _impostaPerTest({ env: DEV, chiave: '' })
+    impostaUtenteStatistiche(atleta)
+    traccia('evento_inventato', {})
+    await new Promise((r) => setTimeout(r, 20))
+    expect(info).not.toHaveBeenCalled()
+  })
+
+  it('demo@fleofit.it non stampa', async () => {
+    _impostaPerTest({ env: DEV, chiave: '' })
+    impostaUtenteStatistiche({ ruolo: 'atleta', ruoloReale: 'athlete', email: 'demo@fleofit.it' })
+    traccia('timer', { passo: 'avviato' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(info).not.toHaveBeenCalled()
+  })
+
+  it('in produzione la chiave locale non fa niente', async () => {
+    _impostaPerTest({ env: { ...PROD, DEV: false }, chiave: '' })
+    impostaUtenteStatistiche(atleta)
+    traccia('timer', { passo: 'avviato' })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(info).not.toHaveBeenCalled()
   })
 })

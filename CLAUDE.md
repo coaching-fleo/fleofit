@@ -681,6 +681,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_referrer_letto` (Android: il codice d'invito del Play Store è già stato letto, una volta per installazione, `src/lib/referrerInvito.js`),
   ~~`pushfit_home_classica`~~ (la «Home classica», tolta il 05/12/2026: una chiave rimasta sul dispositivo non fa più niente),
   `pushfit_aggiornamento` (l'ultimo `versione.json` buono letto dal sito: serve senza rete) e `pushfit_aggiornamento_visto` (la versione consigliata per cui il banner è stato chiuso), `src/lib/aggiornamento.js`,
+  `pushfit_statistiche_secco` (solo sviluppo: `'1'` stampa in console gli eventi delle statistiche d'uso già filtrati, senza caricare PostHog; in produzione non fa niente, `docs/memoria/statistiche-uso.md`),
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
@@ -816,6 +817,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
 | `duplicaSettimana.js`, `mosseSettimana.js`, `bozzaSettimana.js`, `FoglioDuplicaSettimana`, la modalità «Ritocca» di `CreateWorkout` (`?bozza_settimana=`), il modo `mosse` di `ai-workout` (`eserciziAmmessi.ts`) | `duplica-settimana.md` |
 | `preparaWorkout.js`, `controlloFrase.js`, `bozzaWorkout.js`, `trascrizioneCoach.js`, `FoglioPreparaWorkout`, `_shared/iaJson.ts`, il modo `piu` di `ai-workout` | `prepara-workout.md` |
+| `statisticheUso.js`, `avvioStatistiche.js`, `motoreStatistiche.js`, `attrito.js`, `useImbuto.js`, `categoriaStatistiche.js`, il modo a secco, la bozza della policy sulle statistiche | `statistiche-uso.md` |
 | `medaglie.js`, `medaglieDati.js`, `useMedaglie.js`, `components/medaglie/`, la voce Medaglie del profilo, la fila in Home | `medaglie.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |
