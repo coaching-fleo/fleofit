@@ -680,3 +680,14 @@ bloccata da sola. Portata a 1.2.6 il 06/12/2026.
 `capacitor://localhost` / `https://localhost`) e `Cache-Control: no-cache`.
 Codice: `src/lib/aggiornamento.js`, `src/useAggiornamento.js`, `src/components/AvvisoAggiornamento.jsx`
 (montato in `App.jsx` accanto ad `AlertHost`). Spec e piano in `docs/superpowers/`.
+
+## 1.2.7 approvata (09/12/2026)
+
+- ✅ **La 1.2.7 (build 1) è approvata** il 09/12/2026, lo stesso giorno dell'invio. Codice da
+  `37b4c29` (versione) + `a84daf6` (Novità nel DEVLOG): Medaglie, Collega orologio, Duplica
+  settimana con IA, simulazione Hyrox, riscaldamento bike/pre-run; Centro e Team fuori,
+  interruttori spenti.
+- `public/versione.json` è ancora a 1.2.6: alzare `consigliata` (banner) e/o `minima` (blocco)
+  è una decisione del committente, da prendere quando la 1.2.7 è davvero disponibile sullo Store.
+- La prossima è la **1.2.8**: porta il CAPTCHA all'accesso (`accesso.md`, «Il CAPTCHA
+  all'accesso»), da togliere prima la riga di prova `PROVA_CAPTCHA` dopo la prova sul telefono.
