@@ -13,7 +13,7 @@
 //   si confonderebbero), nemmeno un admin in «Visualizza come atleta»;
 // · senza rete → lo dice, con «Riprova» (prima tornava alla Home in silenzio).
 
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Building2 } from 'lucide-react'
 import { useAuth } from '../App'
@@ -26,6 +26,11 @@ import { azzeraCentroAtleta } from '../useCentroAtleta'
 import { mostraErrore } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import { Guscio, Marchio, CtaGialla } from '../components/LoginUI'
+import { useFunzione } from '../useFunzione'
+
+// Un codice che non è di un centro può essere di un coach (registrazione aperta):
+// il foglio lo dice. Pigro: l'indice non lo porta.
+const FoglioCollegaCoach = lazy(() => import('../components/FoglioCollegaCoach'))
 
 function Card({ titolo, testo, tinta = 'verde' }) {
   const bordo = tinta === 'verde' ? 'border-green-500/25' : 'border-[#2a2a2a]'
@@ -51,7 +56,8 @@ function BottoneSecondario({ etichetta, onClick }) {
 
 export default function EntraCentro() {
   const { codice = '' } = useParams()
-  const { role, user } = useAuth() || {}
+  const { role, user, svuotaCodiceCoach } = useAuth() || {}
+  const aperta = useFunzione('registrazione_aperta')
   const navigate = useNavigate()
   // ⚠️ In anteprima `role` dice 'athlete': conta il ruolo vero. Nell'ambiente
   // di prova con un atleta finto (VITE_DEMO_ATLETA) l'anteprima è il modo di
@@ -101,7 +107,18 @@ export default function EntraCentro() {
   }, [codice, staff, giro])
 
   if (info === undefined) return null
-  if (info === null) return <Navigate to="/" replace />
+  if (info === null) {
+    // Interruttore spento: come prima, in silenzio alla Home. Acceso: potrebbe
+    // essere il codice di un coach, e lo decide il foglio. In attesa: niente.
+    if (aperta === null) return null
+    if (!aperta) return <Navigate to="/" replace />
+    return (
+      <Suspense fallback={null}>
+        <FoglioCollegaCoach codice={codice}
+          onChiudi={(esito) => { if (!esito?.tieniCodice) svuotaCodiceCoach?.(); navigate('/', { replace: true }) }} />
+      </Suspense>
+    )
+  }
   if (info === 'rete') {
     return (
       <Guscio tinta="ambra">

@@ -13,6 +13,7 @@ import { useSchermoLargo, eDesktop } from './useDesktop'
 import { Apertura } from './components/Apertura'
 import Consenso from './components/Consenso'
 const SceltaProfilo = lazy(() => import('./components/SceltaProfilo'))
+const FoglioCollegaCoach = lazy(() => import('./components/FoglioCollegaCoach'))
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
 import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
@@ -115,6 +116,7 @@ import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
 import { impostaRuoloFunzioni, statoFunzione } from './lib/funzioniApp'
+import { useFunzione } from './useFunzione'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
@@ -142,6 +144,23 @@ function OrologioSeServe({ user, role }) {
   return (
     <Suspense fallback={null}>
       <CollegaOrologio user={user} role={role} />
+    </Suspense>
+  )
+}
+
+// Il foglio «Vuoi farti seguire da …?» per il codice di un coach tenuto dal
+// cancello (`codiceCoachInAttesa`). Solo l'atleta, solo con l'interruttore
+// `registrazione_aperta` acceso; si chiude, e il codice si cancella, per ogni
+// esito tranne rete giù o funzione non ancora nel database (`tieniCodice`).
+export function CollegaCoachSeServe({ role }) {
+  const { codiceCoachInAttesa, svuotaCodiceCoach } = useAuth() || {}
+  const aperta = useFunzione('registrazione_aperta')
+  const [rimandato, setRimandato] = useState(false)
+  if (role !== 'athlete' || !aperta || !codiceCoachInAttesa || rimandato) return null
+  return (
+    <Suspense fallback={null}>
+      <FoglioCollegaCoach codice={codiceCoachInAttesa}
+        onChiudi={(esito) => { if (esito?.tieniCodice) setRimandato(true); else svuotaCodiceCoach?.() }} />
     </Suspense>
   )
 }
@@ -801,6 +820,7 @@ function ProtectedRoute() {
       {/* Una volta per account su questo telefono, sopra la Home: invita a
           collegare Garmin e Apple Watch (src/components/CollegaOrologio.jsx). */}
       <OrologioSeServe key={session.user.id} user={session.user} role={role} />
+      <CollegaCoachSeServe role={role} />
       {/* Lo spazio per la tab bar viene da --altezza-navbar (src/index.css),
           non da un `pb-16` scritto qui: la barra è alta quanto è alta, e
           questo numero deve seguirla da solo. */}

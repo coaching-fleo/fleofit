@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react'
 import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
@@ -33,6 +33,8 @@ import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
 import { FoglioGestioneCoach } from '../components/FoglioCoach'
 import FoglioCentri from '../components/centro/FoglioCentri'
+// Pigro: l'indice non lo porta (registrazione aperta, «Hai un codice del coach?»).
+const FoglioCollegaCoach = lazy(() => import('../components/FoglioCollegaCoach'))
 import { aggiungiCoach, togliCoach, normalizzaEmail } from '../lib/coachAtleti'
 import { liveActivityPossibile, preferenzaLiveActivity, salvaPreferenzaLiveActivity, liveActivityConsentite } from '../lib/liveActivity'
 import { datiTecnici } from '../lib/segnalazione'
@@ -63,6 +65,9 @@ export default function Settings() {
   const { role, user, nome } = useAuth()
   // «Team» e «I miei team», con l'interruttore acceso (funzioni_app).
   const teamAcceso = useFunzione('team')
+  // «Hai un codice del coach?»: per l'atleta vero, con la registrazione aperta.
+  const registrazioneAperta = useFunzione('registrazione_aperta')
+  const [foglioCollegaAperto, setFoglioCollegaAperto] = useState(false)
   // «Diventa coach»: c'è solo se la richiesta fatta all'iscrizione non è partita
   // (memoria del dispositivo `pushfit_richiesta_staff_<uid>`: tipo e nome del centro).
   const chiaveRichiesta = `pushfit_richiesta_staff_${user?.id}`
@@ -967,6 +972,13 @@ export default function Settings() {
             onClick={() => navigate('/team')} />
         </Sezione>
       )}
+      {atletaVero && registrazioneAperta && (
+        <Sezione etichetta="Il tuo coach">
+          <RigaAzione icona={Ticket} titolo="Hai un codice del coach?"
+            dettaglio="Collegati a un coach con il suo codice"
+            onClick={() => setFoglioCollegaAperto(true)} />
+        </Sezione>
+      )}
       {atletaVero && richiestaStaff && (
         <Sezione etichetta="Account">
           <RigaAzione icona={UserCheck} titolo="Diventa coach"
@@ -1067,6 +1079,12 @@ export default function Settings() {
           nomeAccount={nome}
           onSalva={salvaFoglioPdf}
           onChiudi={() => setFoglioPdfAperto(false)} />
+      )}
+
+      {foglioCollegaAperto && (
+        <Suspense fallback={null}>
+          <FoglioCollegaCoach onChiudi={() => setFoglioCollegaAperto(false)} />
+        </Suspense>
       )}
 
       {foglioCodiciAperto && (

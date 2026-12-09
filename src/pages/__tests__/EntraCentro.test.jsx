@@ -11,6 +11,10 @@ const ctrl = await vi.hoisted(async () => ({ info: null, guasto: null, entra: nu
 vi.mock('../../lib/centroDb', () => ({ infoInvito: vi.fn(async () => { if (ctrl.guasto) throw ctrl.guasto; return ctrl.info }) }))
 vi.mock('../../lib/invitoCentro', () => ({ entraConCodice: vi.fn(async () => ctrl.entra), sonoAtletaDelCentro: vi.fn(async () => ctrl.membro) }))
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
+vi.mock('../../lib/iscrizione', () => ({
+  leggiCodiceCoach: vi.fn(async () => ({ stato: 'libero', coach: 'Mario Rossi', coachId: 'c1', attuali: [] })),
+  collegaCoach: vi.fn(),
+}))
 vi.mock('../../useCentroAtleta', () => ({ azzeraCentroAtleta: () => { ctrl.azzerato++ } }))
 vi.mock('../../lib/alert', () => ({ mostraErrore: (m) => ctrl.errori.push(m), mostraSuccesso: () => {}, mostraAlert: () => {} }))
 
@@ -29,6 +33,7 @@ beforeEach(() => {
   ctrl.guasto = null
   ctrl.membro = true
   localStorage.clear()
+  globalThis.funzioniSpente = undefined
   ctrl.entra = null
   ctrl.errori = []
   ctrl.azzerato = 0
@@ -69,7 +74,25 @@ describe('Vuoi entrare nel centro?', () => {
     expect(screen.getByText('Vuoi entrare in CrossFit Demo?')).toBeInTheDocument()
   })
 
+  it('non è un invito del centro, con la registrazione aperta: apre il foglio del coach', async () => {
+    ctrl.info = null
+    apri()
+    expect(await screen.findByText(/Vuoi farti seguire da/)).toHaveTextContent('Mario Rossi')
+    expect(screen.queryByText(/^qui /)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
+  })
+
+  it('non è un invito del centro, interruttore spento: alla Home come oggi, senza foglio', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    ctrl.info = null
+    apri()
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
+    expect(screen.queryByText(/Vuoi farti seguire da/)).toBeNull()
+  })
+
   it('non è un invito del centro: alla Home', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
     ctrl.info = null
     apri()
     expect(await screen.findByText('qui /')).toBeInTheDocument()
@@ -121,6 +144,7 @@ describe('Vuoi entrare nel centro?', () => {
   })
 
   it('funzione del centro assente nel database: alla Home, come prima', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
     ctrl.guasto = { code: 'PGRST202', message: 'non trovata' }
     apri()
     expect(await screen.findByText('qui /')).toBeInTheDocument()
