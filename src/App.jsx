@@ -134,7 +134,9 @@ const ETICHETTA_PROFILO = 'block text-gray-400 text-xs font-semibold pl-1 mb-1.5
 // scrive appena si chiude, e smontarla toglierebbe anche il foglio di Garmin o
 // di Apple Watch aperto da lei.
 function OrologioSeServe({ user, role }) {
-  const [serve] = useState(() => !orologioGiaVisto(user?.id))
+  // Solo sui telefoni (app nativa): nel browser non compare (richiesta del
+  // committente, 09/12/2026). Da lì si collega comunque dal profilo.
+  const [serve] = useState(() => Capacitor.isNativePlatform() && !orologioGiaVisto(user?.id))
   if (!serve) return null
   return (
     <Suspense fallback={null}>

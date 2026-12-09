@@ -892,6 +892,8 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
   chi toccava una riga e poi chiudeva l'app (o la lasciava in un altro modo) la ritrovava a ogni apertura.
   Il ritorno dopo la X di un foglio resta, ma solo in quella apertura: lo decide lo stato `chiusa` del
   componente, e `OrologioSeServe` legge la chiave una volta sola.
+- **Dal 09/12/2026 solo nell'app nativa**: nel browser (sito, anche da telefono) non compare. Lo decide
+  `OrologioSeServe` in `App.jsx` con `Capacitor.isNativePlatform()`, così il chunk non si scarica nemmeno.
 - I bottoni «Collega» dei due fogli sono **scuri con filo d'oro** (`.bottone-filo-oro` in `src/index.css`,
   06/12/2026, variante C di `tools/design-bottone-apple/`): il giallo pieno era «un pugno in un occhio».
 - Lasciati come sono (minori): con Garmin collegato ma la rete giù, su iPhone con Apple Watch acceso
