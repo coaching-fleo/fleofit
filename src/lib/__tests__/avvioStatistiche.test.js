@@ -187,6 +187,18 @@ describe('traccia', () => {
     })
   })
 
+  it('il percorso passato a traccia decide la schermata (quella appena lasciata), sempre come modello', async () => {
+    impostaUtenteStatistiche(atleta)
+    await attendi()
+    await avviaStatistiche()
+    window.history.pushState({}, '', '/calendar')
+    traccia('indietro_subito', {}, '/athletes/3f2a6c1e-1b2c-4d5e-8f90-1234567890ab')
+    traccia('indietro_subito', {}, null)
+    window.history.pushState({}, '', '/')
+    expect(ph.capture.mock.calls[0][1].schermata).toBe('/athletes/:id')
+    expect(ph.capture.mock.calls[1][1].schermata).toBe('/calendar')
+  })
+
   it('desktop solo con lo schermo largo E un ruolo staff', async () => {
     const vero = window.matchMedia
     window.matchMedia = vi.fn(() => ({ matches: true }))

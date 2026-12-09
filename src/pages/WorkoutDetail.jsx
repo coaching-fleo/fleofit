@@ -6,6 +6,7 @@ import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
 import { traccia } from '../lib/avvioStatistiche'
 import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
+import { useImbuto, useFoglioSubito, percentualeTimer } from '../useImbuto'
 import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse } from 'lucide-react'
 import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -325,6 +326,10 @@ export default function WorkoutDetail() {
   const igRef = useRef(null)
 
   const [assignModalOpen, setAssignModalOpen] = useState(false)
+  // Statistiche d'uso, imbuto `assegna` (spec §5.2): foglio_aperto → atleti_scelti
+  // («Procedi») → assegnato · oppure chiuso. E il foglio chiuso entro 2 s (§5.3).
+  const imbutoAssegna = useImbuto('assegna')
+  const assegnaFatto = useFoglioSubito('assegna', assignModalOpen)
   const [athletes, setAthletes] = useState([])
   const [assigning, setAssigning] = useState(false)
   const [athleteNote, setAthleteNote] = useState(null)
@@ -957,6 +962,8 @@ const gruppoUsato = useRef(false)
         con_gruppo: gruppoUsato.current,
       })
       gruppoUsato.current = false
+      imbutoAssegna.chiudi('assegnato')
+      assegnaFatto()
       segnalaMomentoNotifiche('coach')
       setAssignModalOpen(false)
             setSelectedAthletes([])
@@ -1863,7 +1870,7 @@ const gruppoUsato = useRef(false)
     poi?.()
   }
 
-  const apriAssegna = () => { gruppoUsato.current = false; setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setCercaAtleta(''); caricaGruppi() }
+  const apriAssegna = () => { gruppoUsato.current = false; imbutoAssegna.passo('foglio_aperto'); setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setCercaAtleta(''); caricaGruppi() }
 
   const comandoTv = connectedTvCode ? 'telecomando' : 'timer'
   const IconaTimer = timerOpen && !timerMinimized ? ChevronDown
@@ -2741,7 +2748,7 @@ const gruppoUsato = useRef(false)
           <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 100px)' }}>
             <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
               <p className="text-white font-bold text-lg">Assegna Workout</p>
-              <button aria-label="Chiudi" onClick={() => { setAssignModalOpen(false); setSelectedAthletes([]); setAssignStep(1); }} className="text-muted hover:text-white"><X size={20} /></button>
+              <button aria-label="Chiudi" onClick={() => { imbutoAssegna.chiudi('chiuso'); setAssignModalOpen(false); setSelectedAthletes([]); setAssignStep(1); }} className="text-muted hover:text-white"><X size={20} /></button>
              </div>
             
             {assignStep === 1 ? (
@@ -2820,7 +2827,7 @@ const gruppoUsato = useRef(false)
                   })()
                 )}
                 {selectedAthletes.length > 0 && (
-                  <button onClick={() => setAssignStep(2)} className="w-full mt-3 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition sticky bottom-0 shadow-lg">
+                  <button onClick={() => { imbutoAssegna.passo('atleti_scelti'); setAssignStep(2) }} className="w-full mt-3 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition sticky bottom-0 shadow-lg">
                     Procedi ({selectedAthletes.length})
                   </button>
                 )}
@@ -3120,6 +3127,17 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
   // Rispecchia timeLeft senza entrare nelle dipendenze dell'effetto del timer.
   const timeLeftRef = useRef(0);
   useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
+  // Statistiche d'uso, imbuto `timer` (spec §5.2): avviato (il timer si apre) →
+  // finito (arrivato a `done`) · oppure chiuso_a_meta con la percentuale fatta, a
+  // decine. Non si chiude andando in background: il timer continua (useImbuto.js).
+  const idxRef = useRef(0);
+  useEffect(() => { idxRef.current = currentIdx; }, [currentIdx]);
+  const imbutoTimer = useImbuto('timer', {
+    extraUscita: () => ({ percentuale: percentualeTimer(sequence, idxRef.current, timeLeftRef.current) }),
+  });
+  useEffect(() => { imbutoTimer.passo('avviato'); }, [imbutoTimer]);
+  const arrivato = sequence[currentIdx]?.type === 'done';
+  useEffect(() => { if (arrivato) imbutoTimer.chiudi('finito'); }, [arrivato, imbutoTimer]);
   const shortBeepAudio = useRef(null);
   const longBeepAudio = useRef(null);
   const longerBeepAudio = useRef(null);
@@ -3513,11 +3531,11 @@ return createPortal(
         <p className="text-sm font-medium text-gray-400 truncate">{currentStep?.task || 'Workout'}</p>
       </div>
       <div className="flex items-center gap-1 shrink-0">
-        <button aria-label="Passaggio precedente" onClick={handlePrev} className="p-3 text-gray-400 hover:text-white transition"><StepBack size={20}/></button>
+        <button data-tocchi-ok aria-label="Passaggio precedente" onClick={handlePrev} className="p-3 text-gray-400 hover:text-white transition"><StepBack size={20}/></button>
         <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={(e) => { e.stopPropagation(); initAudioAndPlay(); }} className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 ${currentTheme.btnBg}`}>
           {isRunning ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-1" />}
         </button>
-        <button aria-label="Passaggio successivo" onClick={handleNext} className="p-3 text-gray-400 hover:text-white transition"><StepForward size={20}/></button>
+        <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} className="p-3 text-gray-400 hover:text-white transition"><StepForward size={20}/></button>
         <div className="w-px h-8 bg-[#333] mx-1"></div>
         <button aria-label="Chiudi il timer" onClick={handleClose} className="p-3 text-red-500 hover:text-red-400 transition"><X size={20}/></button>
       </div>
@@ -3621,13 +3639,13 @@ return createPortal(
         )}
 
         <div className="p-8 pb-16 flex items-center justify-center gap-6 shrink-0">
-          <button aria-label="Passaggio precedente" onClick={handlePrev} disabled={!puoIndietro} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepBack size={28} /></button>
+          <button data-tocchi-ok aria-label="Passaggio precedente" onClick={handlePrev} disabled={!puoIndietro} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepBack size={28} /></button>
           {!isDone && (
             <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={initAudioAndPlay} className={`w-24 h-24 rounded-full flex items-center justify-center shadow-2xl hover:scale-105 transition-transform ${currentTheme.btnBg}`}>
               {isRunning ? <Pause size={40} fill="currentColor" /> : <Play size={40} fill="currentColor" className="ml-2" />}
             </button>
           )}
-          <button aria-label="Passaggio successivo" onClick={handleNext} disabled={isDone} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepForward size={28} /></button>
+          <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} disabled={isDone} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepForward size={28} /></button>
         </div>
 
       </div> {/* ← chiude: relative ${currentTheme.bg} flex flex-col rounded-t-3xl */}

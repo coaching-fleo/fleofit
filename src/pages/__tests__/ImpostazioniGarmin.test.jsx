@@ -249,7 +249,8 @@ describe('La riga Garmin in Impostazioni', () => {
   it('statistiche: il ritorno da Garmin con un errore NON conta come collegato', async () => {
     montaAtleta({ percorso: '/settings?garmin=errore&motivo=altro_account', rotta: '/settings' })
     await screen.findByText(MESSAGGI_ESITO.motivi.altro_account)
-    expect(traccia).not.toHaveBeenCalled()
+    // L'avviso d'errore manda `errore_mostrato` (spec §5.3): qui conta solo che non sia «collegato».
+    expect(traccia.mock.calls.filter(([nome]) => nome === 'orologio_collegato')).toEqual([])
   })
 
   it('🔴 il ritorno da Garmin con un errore: il messaggio, e il parametro sparisce', async () => {

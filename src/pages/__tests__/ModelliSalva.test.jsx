@@ -132,7 +132,9 @@ describe('«Salva come modello» dai blocchi del workout', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
     const f = await foglio()
     await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
-    await waitFor(() => expect(traccia.mock.calls).toEqual([['modello_salvato', { categoria: 'Hyrox' }]]))
+    // Gli altri eventi del builder (l'imbuto `crea_workout`) qui non c'entrano.
+    const senzaImbuto = () => traccia.mock.calls.filter(([nome]) => nome !== 'crea_workout')
+    await waitFor(() => expect(senzaImbuto()).toEqual([['modello_salvato', { categoria: 'Hyrox' }]]))
   })
 
   it('statistiche: se il salvataggio non riesce NON conta', async () => {
@@ -142,7 +144,7 @@ describe('«Salva come modello» dai blocchi del workout', () => {
     const f = await foglio()
     await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
-    expect(traccia).not.toHaveBeenCalled()
+    expect(traccia.mock.calls.filter(([nome]) => nome !== 'crea_workout')).toEqual([])
   })
 
   it('senza nome il bottone è spento', async () => {

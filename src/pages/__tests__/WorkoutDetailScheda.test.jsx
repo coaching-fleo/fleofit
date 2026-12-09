@@ -476,6 +476,26 @@ describe('il foglio «Assegna Workout»', () => {
       await userEvent.click(foglio().getByRole('button', { name: /Procedi/ }))
       expect(assegnato()).toHaveLength(0)
     })
+
+    // Imbuto `assegna` (spec §5.2): foglio_aperto → atleti_scelti → assegnato · oppure chiuso.
+    const passi = () => traccia.mock.calls.filter(c => c[0] === 'assegna').map(c => c[1].passo)
+
+    it('imbuto: foglio_aperto → atleti_scelti («Procedi») → assegnato, e mai «chiuso subito»', async () => {
+      await apriFoglio()
+      expect(passi()).toEqual(['foglio_aperto'])
+      await userEvent.click(foglio().getByRole('button', { name: /^Marco Rinaldi/ }))
+      await conferma()
+      await waitFor(() => expect(passi()).toEqual(['foglio_aperto', 'atleti_scelti', 'assegnato']))
+      expect(traccia.mock.calls.some(c => c[0] === 'foglio_chiuso_subito')).toBe(false)
+    })
+
+    it('imbuto: chiuso con la X → chiuso; entro 2 s anche foglio_chiuso_subito', async () => {
+      await apriFoglio()
+      const x = screen.getAllByRole('button', { name: 'Chiudi' }).find(b => b.closest('.modal-transition'))
+      await userEvent.click(x)
+      expect(passi()).toEqual(['foglio_aperto', 'chiuso'])
+      expect(traccia).toHaveBeenCalledWith('foglio_chiuso_subito', { foglio: 'assegna' })
+    })
   })
 
   describe('i gruppi (16/11/2026)', () => {

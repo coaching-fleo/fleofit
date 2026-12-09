@@ -71,7 +71,8 @@ describe('«Collega Apple Watch» in Impostazioni', () => {
     await utente.click(within(foglio).getByRole('button', { name: /Collega Apple Watch/ }))
     expect(await screen.findByText('Apple Watch non collegato')).toBeInTheDocument()
     expect(window.localStorage.getItem(`pushfit_apple_watch_${UTENTE.id}`)).toBeNull()
-    expect(traccia).not.toHaveBeenCalled()
+    // L'avviso d'errore manda `errore_mostrato` (spec §5.3): qui conta solo che non sia «collegato».
+    expect(traccia.mock.calls.filter(([nome]) => nome === 'orologio_collegato')).toEqual([])
   })
 
   it('richiesta mostrata: l\'interruttore si accende', async () => {

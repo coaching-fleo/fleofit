@@ -93,6 +93,33 @@ describe('timer_avviato', () => {
   })
 })
 
+// Imbuto `timer` (spec §5.2): avviato → finito · oppure chiuso_a_meta con la percentuale.
+describe('imbuto timer', () => {
+  const passi = () => chiamate('timer').map(c => c[1])
+
+  it('aperto e chiuso senza arrivare in fondo: avviato, poi chiuso_a_meta con la percentuale a decine', async () => {
+    apri()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Avvia allenamento/i }))
+    await waitFor(() => expect(passi()).toEqual([{ passo: 'avviato' }]))
+    await user.click(await screen.findByRole('button', { name: 'Chiudi il timer' }))
+    await waitFor(() => expect(passi()).toHaveLength(2), { timeout: 3000 })
+    expect(passi()[1]).toEqual({ passo: 'chiuso_a_meta', percentuale: 10 })
+  })
+
+  it('arrivato in fondo: finito, e chiudendo dopo niente altro', async () => {
+    apri()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Avvia allenamento/i }))
+    const avanti = (await screen.findAllByRole('button', { name: 'Passaggio successivo' })).at(-1)
+    for (let i = 0; i < 10 && !passi().some(p => p.passo === 'finito'); i++) await user.click(avanti)
+    expect(passi()).toEqual([{ passo: 'avviato' }, { passo: 'finito' }])
+    await user.click(await screen.findByRole('button', { name: 'Chiudi il timer' }))
+    await new Promise(r => setTimeout(r, 700))
+    expect(passi()).toEqual([{ passo: 'avviato' }, { passo: 'finito' }])
+  })
+})
+
 describe('come_stai_risposto', () => {
   it('rispondendo: saltato falso, e NESSUN valore delle risposte', async () => {
     apri()

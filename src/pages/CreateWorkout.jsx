@@ -5,6 +5,7 @@ import { useIndietro } from '../useIndietro'
 import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { traccia } from '../lib/avvioStatistiche'
+import { useImbuto, useFoglioSubito } from '../useImbuto'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import { Capacitor } from '@capacitor/core'
 import { VoiceRecorder } from '@independo/capacitor-voice-recorder'
@@ -3723,8 +3724,27 @@ function Costruttore() {
   const contenutoIA = { Hyrox: blocks, Running: runningSteps, Gym: gymGroups, Custom: coachNotes }[category]
   const impostaContenutoIA = { Hyrox: setBlocks, Running: setRunningSteps, Gym: setGymGroups, Custom: setCoachNotes }[category]
 
+  // ── Statistiche d'uso (spec §5.2, §5.3) ────────────────────────────────
+  // Imbuto `crea_workout`: aperto → primo_blocco → salvato · oppure abbandonato
+  // (uscito senza salvare). Solo per un workout NUOVO, anche duplicato: una
+  // modifica, un modello o una Ritocca non creano un workout.
+  // `primo_blocco` = il primo contenuto, da qualunque parte arrivi (a mano, IA,
+  // modello, duplica): un blocco, una fase, un gruppo o, in Custom, le note.
+  // 🔒 Mai il contenuto: solo che c'è.
+  const misuraCrea = !editId && !modello && !ritocco
+  const imbutoCrea = useImbuto('crea_workout')
+  useEffect(() => { if (misuraCrea) imbutoCrea.passo('aperto') }, [misuraCrea, imbutoCrea])
+  const haContenuto = blocks.length + runningSteps.length + gymGroups.length > 0
+    || (category === 'Custom' && coachNotes.trim() !== '')
+  useEffect(() => { if (haContenuto) imbutoCrea.passo('primo_blocco') }, [haContenuto, imbutoCrea])
+  // Fogli chiusi entro 2 s senza sceglierci niente. Il foglio delle fasi di corsa
+  // conta solo in aggiunta: aperto su una fase esistente è una modifica.
+  const bloccoScelto = useFoglioSubito('aggiungi_blocco', blockPickerOpen || (runningPickerOpen && !editingStep))
+  const iaUsata = useFoglioSubito('crea_workout_ia', aiModalOpen && Boolean(iaCategoria))
+
   /** Quello che l'IA ha scritto, aggiunto in coda o al posto di quello che c'era. */
   const usaIA = (risultato, modifica, testo = '') => {
+    iaUsata()
     let nuovo = iaCategoria.prepara(risultato)
     // Simulazione Hyrox (07/12/2026): con la categoria detta, i pesi si
     // rimettono dalla tabella (l'IA può sbagliarli); senza, si chiede.
@@ -3961,6 +3981,7 @@ function Costruttore() {
       }
       targetId = newWorkout.id
       traccia('workout_creato', { categoria: category, da: origineWorkout.current })
+      imbutoCrea.chiudi('salvato')
 
       // 🔴 Una copia nata da «Modifica» NON eredita gli atleti dell'originale
       // (richiesta del committente, 12/10/2026). Fino ad allora, entrando da un
@@ -4302,9 +4323,9 @@ function Costruttore() {
       {blockPickerOpen && (
         <BlockPickerModal 
           onClose={() => setBlockPickerOpen(false)}
-          onAdd={(type) => { pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
+          onAdd={(type) => { bloccoScelto(); pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
           // Un blocco da modello ha già i suoi numeri: entra senza FoglioParametri.
-          onModello={modello ? undefined : (m) => { setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)) }}
+          onModello={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)) }}
         />
       )}
 
@@ -4517,8 +4538,9 @@ function Costruttore() {
       {runningPickerOpen && (
         <RunningStepPicker
           initialStep={editingStep}
-          onModello={editingStep || modello ? undefined : (m) => { segnaOrigine('modello'); setRunningSteps(prev => [...prev, bloccoDaModello(m)]) }}
+          onModello={editingStep || modello ? undefined : (m) => { bloccoScelto(); segnaOrigine('modello'); setRunningSteps(prev => [...prev, bloccoDaModello(m)]) }}
           onAdd={step => {
+            bloccoScelto()
             if (editingStep) {
               setRunningSteps(runningSteps.map(s => s.id === step.id ? step : s))
             } else {

@@ -143,3 +143,62 @@ describe('modello_salvato', () => {
     expect(chiamate('modello_salvato')[0][1]).toEqual({ categoria: 'Hyrox' })
   })
 })
+
+// Statistiche d'uso, imbuto `crea_workout` (spec §5.2) e fogli chiusi subito (§5.3).
+describe('imbuto crea_workout', () => {
+  const passi = () => chiamate('crea_workout').map(c => c[1].passo)
+
+  it('nuovo: aperto → primo_blocco → salvato, e uscendo poi niente altro', async () => {
+    const { unmount } = monta()
+    await userEvent.click(screen.getByRole('button', { name: /Hyrox/ }))
+    expect(passi()).toEqual(['aperto'])
+    await scegliBlocco('EMOM')
+    expect(passi()).toEqual(['aperto', 'primo_blocco'])
+    await salva()
+    await waitFor(() => expect(passi()).toEqual(['aperto', 'primo_blocco', 'salvato']))
+    unmount()
+    expect(passi()).toEqual(['aperto', 'primo_blocco', 'salvato'])
+  })
+
+  it('uscito senza salvare: abbandonato', async () => {
+    const { unmount } = monta()
+    await userEvent.click(screen.getByRole('button', { name: /Hyrox/ }))
+    unmount()
+    expect(passi()).toEqual(['aperto', 'abbandonato'])
+  })
+
+  it('un salvataggio fallito, poi l\'uscita: abbandonato, mai salvato', async () => {
+    const { fintoSupabase } = await import('../../test/fintoSupabase')
+    const guasto = fintoSupabase({ workouts: [SALVATO] }, { erroreSu: ['workouts'] })
+    finto.supabase.from.mockImplementation(guasto.supabase.from)
+    const { unmount } = monta()
+    await userEvent.click(screen.getByRole('button', { name: /Hyrox/ }))
+    await scegliBlocco('EMOM')
+    await salva()
+    await waitFor(() => expect(guasto.chiamateA('workouts', 'insert')).toHaveLength(1))
+    unmount()
+    expect(passi()).toEqual(['aperto', 'primo_blocco', 'abbandonato'])
+  })
+
+  it('in modifica e in modalità modello l\'imbuto non c\'è', async () => {
+    ctrl.stato.workouts = [{ ...SALVATO, title: 'Wall Ball Burner · EM 30′ @8' }]
+    const modifica = monta('/create?edit=w9')
+    await waitFor(() => expect(document.querySelector('[data-codice]')).toHaveTextContent('EM 30′ @8'))
+    modifica.unmount()
+    const modello = monta('/create?modello=nuovo&categoria=Hyrox')
+    await scegliBlocco('EMOM')
+    modello.unmount()
+    expect(chiamate('crea_workout')).toEqual([])
+  })
+
+  it('«Aggiungi blocco» chiuso subito con la X: foglio_chiuso_subito; scelto un blocco no', async () => {
+    monta()
+    await userEvent.click(screen.getByRole('button', { name: /Hyrox/ }))
+    await scegliBlocco('EMOM')
+    expect(chiamate('foglio_chiuso_subito')).toEqual([])
+    const fuoriDalFoglio = screen.queryAllByRole('button', { name: /Aggiungi blocco/ }).find(b => !b.closest('[role="dialog"]'))
+    await userEvent.click(fuoriDalFoglio)
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
+    expect(chiamate('foglio_chiuso_subito')).toEqual([['foglio_chiuso_subito', { foglio: 'aggiungi_blocco' }]])
+  })
+})

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, createContext, useContext, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, matchPath, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import { traccia } from './lib/avvioStatistiche'
+import { creaRilevatoreTocchi, indietroSubito } from './lib/attrito'
 import { supabase } from './supabaseClient'
 import { riscattaCodiceInvito } from './lib/codiceInvitoDb'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -787,12 +788,47 @@ function ScrollInCima() {
 // motore al momento dell'invio. Restano fuori dalla misura la landing, la TV e la
 // pagina ponte dell'invito (spec §5): pagine pubbliche, nessun uso dell'app.
 const ROTTE_FUORI_DALLA_MISURA = ['/benvenuto', '/tv', '/invito/:codice']
+const fuoriMisura = (p) => ROTTE_FUORI_DALLA_MISURA.some(r => matchPath({ path: r, end: true }, p))
 export function SchermataVista() {
   const { pathname } = useLocation()
   useEffect(() => {
-    if (ROTTE_FUORI_DALLA_MISURA.some(r => matchPath({ path: r, end: true }, pathname))) return
+    if (fuoriMisura(pathname)) return
     traccia('schermata_vista')
   }, [pathname])
+  return null
+}
+
+// Statistiche d'uso, segnali di attrito (spec §5.3), logica in `src/lib/attrito.js`:
+// - `indietro_subito`: una schermata lasciata meno di 3 s dopo esserci entrati, con
+//   la `schermata` di quella LASCIATA. Un `replace` non conta: è un rimando del
+//   codice (login, rotte vecchie), non una scelta di chi usa l'app.
+// - `tocchi_ripetuti`: UN ascoltatore per tutta l'app, passivo. Il rilevatore è nostro
+//   (spec §8, niente rage click di PostHog): solo coordinate e tempi, che non escono.
+//   Un controllo toccato apposta più volte di fila (avanti/indietro del timer) si
+//   esclude con `data-tocchi-ok`.
+export function SegnaliAttrito() {
+  const { pathname } = useLocation()
+  const tipo = useNavigationType()
+  const ingresso = useRef(null)
+  useEffect(() => {
+    const ora = Date.now()
+    const prima = ingresso.current
+    if (prima?.percorso === pathname) return
+    if (prima && tipo !== 'REPLACE' && !fuoriMisura(prima.percorso) && indietroSubito(prima.alle, ora)) {
+      traccia('indietro_subito', {}, prima.percorso)
+    }
+    ingresso.current = { percorso: pathname, alle: ora }
+  }, [pathname, tipo])
+
+  useEffect(() => {
+    const rileva = creaRilevatoreTocchi()
+    const suTocco = (e) => {
+      if (e.target?.closest?.('[data-tocchi-ok]') || fuoriMisura(window.location.pathname)) return
+      if (rileva({ x: e.clientX, y: e.clientY, t: Date.now() })) traccia('tocchi_ripetuti')
+    }
+    document.addEventListener('pointerdown', suTocco, { passive: true })
+    return () => document.removeEventListener('pointerdown', suTocco)
+  }, [])
   return null
 }
 
@@ -1019,6 +1055,7 @@ function App() {
       <DeeplinkHandler />
       <ScrollInCima />
       <SchermataVista />
+      <SegnaliAttrito />
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
         <AvvisoAggiornamento />

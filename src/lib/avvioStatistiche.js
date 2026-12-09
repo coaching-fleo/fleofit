@@ -134,8 +134,11 @@ export function impostaUtenteStatistiche({ ruolo, ruoloReale = null, email = nul
 /**
  * Il verbo unico: sincrono, non lancia mai. Nomi e proprietà passano dall'elenco
  * chiuso (statisticheUso.js) nel motore, prima di uscire: qui si decide solo se.
+ * `percorso` (facoltativo): l'indirizzo da cui ricavare la `schermata` quando non è
+ * quello di adesso — la schermata appena lasciata (`indietro_subito`) o quella in cui
+ * l'imbuto si è aperto. Diventa comunque il modello della rotta, mai l'indirizzo.
  */
-export function traccia(nome, proprieta) {
+export function traccia(nome, proprieta, percorso) {
   try {
     if (!acceso()) return
     if (utente?.email === EMAIL_DEMO) return
@@ -151,7 +154,7 @@ export function traccia(nome, proprieta) {
       nome,
       proprieta: { ...proprieta },
       comuni: comuni(accesso),
-      pathname: window.location.pathname,
+      pathname: typeof percorso === 'string' ? percorso : window.location.pathname,
       accesso,
       utente,
     }
