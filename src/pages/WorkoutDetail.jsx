@@ -1118,7 +1118,7 @@ const gruppoUsato = useRef(false)
 
       setTvQui({ workoutId: id, codice })
       ricordaTV(id, codice)
-      traccia('tv_collegata', { come })
+      if (come) traccia('tv_collegata', { come })
       return { ok: true }
     } catch {
       return { errore: 'Collegamento non riuscito. Controlla la connessione e riprova.' }
@@ -1719,9 +1719,11 @@ const gruppoUsato = useRef(false)
   // FoglioChiediTV): riuscito → telecomando; no → il foglio «Collega TV» con il
   // messaggio. Se nel frattempo il foglio è stato aperto (o chiuso) a mano, non
   // si salta. `sopraIlTimer`: a timer aperto il foglio va sopra il timer.
-  const collegaDaLink = async (codice) => {
+  // `come`: 'qr' dai link `?tv=` e `chiedi=1`; `null` per il rilancio della TV già
+  // ricordata, che non è un collegamento nuovo (niente tv_collegata).
+  const collegaDaLink = async (codice, come = 'qr') => {
     const giro = giroFoglioTV.current
-    const esito = await collegaTV(codice, 'qr')
+    const esito = await collegaTV(codice, come)
     if (giro !== giroFoglioTV.current) return
     if (esito.ok) dopoCollegamentoTV()
     else {
@@ -3002,7 +3004,7 @@ const gruppoUsato = useRef(false)
           sottotitolo={`Il telefono è collegato alla TV ${tvDaPassare}.`}
           etichettaAltro="Un'altra TV"
           onChiudi={() => setTvDaPassare(null)}
-          onSi={() => { const c = tvDaPassare; setTvDaPassare(null); collegaDaLink(c) }}
+          onSi={() => { const c = tvDaPassare; setTvDaPassare(null); collegaDaLink(c, null) }}
           onAltro={() => { setTvDaPassare(null); apriFoglioTV() }}
         />
       )}

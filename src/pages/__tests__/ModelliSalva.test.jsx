@@ -37,6 +37,9 @@ vi.mock('../../supabaseClient', () => {
 })
 
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 
 const alert = await import('../../lib/alert')
 const { AuthContext } = await import('../../App')
@@ -76,6 +79,7 @@ const haId = (v) => Array.isArray(v) ? v.some(haId)
 
 beforeEach(() => {
   inseriti.length = 0
+  traccia.mockClear()
   erroreInsert = null
   alert.mostraErrore.mockClear()
   alert.mostraSuccesso.mockClear()
@@ -121,6 +125,24 @@ describe('«Salva come modello» dai blocchi del workout', () => {
     expect(inseriti[0]).toMatchObject({ categoria: 'Gym', contenuto: { serie: '4', esercizi: [{ name: 'Panca piana con bilanciere' }] } })
     expect(haId(inseriti[0].contenuto)).toBe(false)
     expect(inseriti[0].contenuto.fase).toBeUndefined()
+  })
+
+  it('statistiche: salvato il modello dice modello_salvato con la categoria, senza il nome', async () => {
+    await conBozza({ category: 'Hyrox', blocks: [EMOM] })
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    const f = await foglio()
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await waitFor(() => expect(traccia.mock.calls).toEqual([['modello_salvato', { categoria: 'Hyrox' }]]))
+  })
+
+  it('statistiche: se il salvataggio non riesce NON conta', async () => {
+    erroreInsert = { message: 'Failed to fetch' }
+    await conBozza({ category: 'Hyrox', blocks: [EMOM] })
+    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    const f = await foglio()
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
+    expect(traccia).not.toHaveBeenCalled()
   })
 
   it('senza nome il bottone è spento', async () => {

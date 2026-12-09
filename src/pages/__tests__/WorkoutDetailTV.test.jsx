@@ -219,6 +219,14 @@ describe('passare un altro workout alla TV già collegata', () => {
     expect(await screen.findByRole('button', { name: /TV collegata: scollega/i })).toBeInTheDocument()
   })
 
+  it('statistiche: rilanciare la TV già ricordata NON è un collegamento nuovo (niente tv_collegata)', async () => {
+    ricordaTV('w2', '4321')
+    await toccaTV()
+    await userEvent.click(within(screen.getByRole('dialog', { name: /Vuoi mandare in TV questo/i })).getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(tv.stato.aggiornamenti).toHaveLength(1))
+    expect(traccia.mock.calls.filter(c => c[0] === 'tv_collegata')).toHaveLength(0)
+  })
+
   it('«Un\'altra TV» apre il foglio del codice e non tocca la TV ricordata', async () => {
     ricordaTV('w2', '4321')
     await toccaTV()
@@ -544,6 +552,12 @@ describe('dal link con ?tv=…&chiedi=1 (il QR inquadrato a scheda aperta)', () 
     expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: 'u1' })
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
     expect(screen.queryByRole('dialog', { name: 'Vuoi mandare in TV questo?' })).not.toBeInTheDocument()
+  })
+
+  it('statistiche: «Sì» sul QR inquadrato (chiedi=1) dice tv_collegata «qr»', async () => {
+    apriConTV('athlete_id=u1&tv=4321&chiedi=1')
+    await userEvent.click(within(await domanda()).getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(traccia).toHaveBeenCalledWith('tv_collegata', { come: 'qr' }))
   })
 
   it('«Sì» con un codice che non esiste apre «Collega TV» con il messaggio', async () => {
