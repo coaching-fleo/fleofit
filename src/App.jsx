@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, createContext, useContext, lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Outlet, matchPath, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
+import { traccia } from './lib/avvioStatistiche'
 import { supabase } from './supabaseClient'
 import { riscattaCodiceInvito } from './lib/codiceInvitoDb'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -781,6 +782,20 @@ function ScrollInCima() {
   return null
 }
 
+// Statistiche d'uso: una `schermata_vista` a ogni cambio di rotta, al posto del
+// `$pageview` automatico. Il modello della rotta (mai l'indirizzo vero) lo mette il
+// motore al momento dell'invio. Restano fuori dalla misura la landing, la TV e la
+// pagina ponte dell'invito (spec §5): pagine pubbliche, nessun uso dell'app.
+const ROTTE_FUORI_DALLA_MISURA = ['/benvenuto', '/tv', '/invito/:codice']
+export function SchermataVista() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (ROTTE_FUORI_DALLA_MISURA.some(r => matchPath({ path: r, end: true }, pathname))) return
+    traccia('schermata_vista')
+  }, [pathname])
+  return null
+}
+
 function DeeplinkHandler() {
   const navigate = useNavigate();
   // 🔴 GLI ASCOLTATORI SI REGISTRANO UNA VOLTA SOLA (02/10/2026).
@@ -1003,6 +1018,7 @@ function App() {
       `}</style>
       <DeeplinkHandler />
       <ScrollInCima />
+      <SchermataVista />
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
         <AvvisoAggiornamento />

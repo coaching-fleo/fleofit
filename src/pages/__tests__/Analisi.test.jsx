@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
 import { UTENTE } from '../../test/montaPagina'
+import { traccia } from '../../lib/avvioStatistiche'
 import { COACHING_ID } from '../../lib/constants'
 
 // Perché questi test esistono
@@ -31,6 +32,8 @@ const finto = await vi.hoisted(async () => {
   )
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 
 const Analisi = (await import('../Analisi')).default
 
@@ -78,8 +81,17 @@ beforeEach(() => {
   dati.comeStai = []
   dati.paginaCS = 0
   finto.chiamate.length = 0
+  traccia.mockClear()
 })
 afterEach(() => vi.useRealTimers())
+
+describe('Analisi — statistiche d\'uso', () => {
+  it('aprirla dice report_aperto «analisi», una volta sola anche cambiando periodo', async () => {
+    monta()
+    await screen.findByRole('row', { name: /Anna/ })
+    expect(traccia.mock.calls).toEqual([['report_aperto', { tipo: 'analisi' }]])
+  })
+})
 
 describe('Analisi', () => {
   it('legge a pagine finché ce ne sono, e conta tutte le sedute', async () => {

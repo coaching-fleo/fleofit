@@ -17,6 +17,7 @@
 // e qui restano la rete e le destinazioni.
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { traccia } from '../lib/avvioStatistiche'
 import { useNavigate } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { format, startOfDay } from 'date-fns'
@@ -57,6 +58,11 @@ export default function WeeklyReport() {
   useEffect(() => {
     if (role === 'athlete') navigate('/', { replace: true })
   }, [role, navigate])
+
+  // Statistiche d'uso: il coach ha aperto il report (una volta per apertura della pagina).
+  useEffect(() => {
+    if (role && role !== 'athlete') traccia('report_aperto', { tipo: 'settimanale' })
+  }, [role])
 
   useEffect(() => {
     if (role === 'athlete') return

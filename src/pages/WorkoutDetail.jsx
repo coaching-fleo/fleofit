@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
+import { traccia } from '../lib/avvioStatistiche'
+import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse } from 'lucide-react'
 import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -372,6 +374,8 @@ export default function WorkoutDetail() {
   const noteAw = useRef('')
   const [workoutStatus, setWorkoutStatus] = useState('pending')
 const [selectedAthletes, setSelectedAthletes] = useState([])
+// Statistiche d'uso: il coach ha scelto almeno un gruppo in questo foglio (`workout_assegnato.con_gruppo`).
+const gruppoUsato = useRef(false)
   const [assignStep, setAssignStep] = useState(1)
   // Gruppi di atleti (16/11/2026): una scorciatoia del coach nel foglio di
   // assegnazione. Tabella assente o lettura fallita = nessun chip, nessun alert.
@@ -881,6 +885,11 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     if (hasError) {
       setAlertInfo({ title: 'Errore', message: "Impossibile salvare: " + errorMessage, type: 'error' })
     } else {
+      traccia('workout_completato', {
+        categoria: categoriaPerStatistiche(workout?.sections),
+        con_rpe: Number.isFinite(parseInt(rpeScore, 10)),
+        con_nota_vocale: Boolean(voiceNoteUrl),
+      })
       setWorkoutStatus(newStatus)
       setEditingNote(rpeNotes)
       setAthleteNote({ text: testoCompleto, rpe: rpeScore, dichiarato: parseInt(rpeScore, 10), gradimento: athleteNote?.gradimento ?? null, athleteName: athleteNote?.athleteName || '' })
@@ -943,6 +952,11 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           }).catch(console.error)
         })
       }
+      traccia('workout_assegnato', {
+        quanti_atleti: selectedAthletes.length === 1 ? '1' : selectedAthletes.length <= 5 ? '2-5' : '6+',
+        con_gruppo: gruppoUsato.current,
+      })
+      gruppoUsato.current = false
       segnalaMomentoNotifiche('coach')
       setAssignModalOpen(false)
             setSelectedAthletes([])
@@ -1086,7 +1100,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // Collega la TV con il suo codice (dal campo o dal QR di FoglioCollegaTV).
   // Niente alert: l'errore lo mostra il foglio sotto il campo, e il successo è
   // il telecomando che si apre (lo fa chi monta il foglio).
-  const collegaTV = async (codice) => {
+  const collegaTV = async (codice, come = 'codice') => {
     try {
       const { data, error: fetchErr } = await supabase.from('tv_sessions').select('*').eq('code', codice).single()
       if (fetchErr || !data) {
@@ -1104,6 +1118,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
 
       setTvQui({ workoutId: id, codice })
       ricordaTV(id, codice)
+      traccia('tv_collegata', { come })
       return { ok: true }
     } catch {
       return { errore: 'Collegamento non riuscito. Controlla la connessione e riprova.' }
@@ -1452,11 +1467,13 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           directory: Directory.Cache
         })
         await Share.share({ title: workout.title, url: result.uri })
+        traccia('pdf_esportato')
       } catch (e) {
         console.error("Errore esportazione PDF", e)
       }
     } else {
       doc.save(fileName)
+      traccia('pdf_esportato')
     }
   }
 
@@ -1476,6 +1493,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         
         try {
           await salvaInGalleria(result.uri, fileName)
+          traccia('story_condivisa')
           setAlertInfo({ title: 'Salvato!', message: 'La grafica IG è stata salvata direttamente nella tua galleria fotografica.', type: 'success' })
         } catch {
           setAlertInfo({ title: 'Errore', message: 'Permesso negato o errore durante il salvataggio in galleria.', type: 'error' })
@@ -1489,6 +1507,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         link.href = url;
         link.click();
         URL.revokeObjectURL(url);
+        traccia('story_condivisa')
       }
     } catch (err) {
       console.error(err)
@@ -1552,6 +1571,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         } else {
           await Share.share({ title: workout.title, files: [file.uri] })
         }
+        traccia('story_condivisa')
       } else {
         const blob = await toBlob(storiaRef.current, opzioni)
         if (!blob) throw new Error('grafica vuota')
@@ -1566,6 +1586,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           link.click()
           URL.revokeObjectURL(url)
         }
+        traccia('story_condivisa')
       }
     } catch (e) {
       // Chi chiude il foglio di condivisione non ha sbagliato niente: un alert
@@ -1675,6 +1696,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     apriTimerDavvero()
   }
   const apriTimerDavvero = () => {
+    traccia('timer_avviato', { categoria: categoriaPerStatistiche(workout?.sections) })
     setTimerSequence(buildTimerSequence(workout))
     setTimerOpen(true)
     setTimerMinimized(false)
@@ -1699,7 +1721,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // si salta. `sopraIlTimer`: a timer aperto il foglio va sopra il timer.
   const collegaDaLink = async (codice) => {
     const giro = giroFoglioTV.current
-    const esito = await collegaTV(codice)
+    const esito = await collegaTV(codice, 'qr')
     if (giro !== giroFoglioTV.current) return
     if (esito.ok) dopoCollegamentoTV()
     else {
@@ -1818,6 +1840,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     // (con il segnale scarso un upsert senza risposta lo terrebbe fermo).
     // Ottimistico: la risposta vale subito, così l'invito sparisce.
     const poi = foglioComeStai?.poi
+    traccia('come_stai_risposto', { saltato: false })
     setFoglioComeStai(null)
     setComeStai({ athlete_id: user.id, giorno: oggiStr, ...risposte })
     poi?.()
@@ -1832,12 +1855,13 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   const chiudiComeStai = () => setFoglioComeStai(null)
   const saltaComeStai = () => {
     segnaSaltato(oggiStr)
+    traccia('come_stai_risposto', { saltato: true })
     const poi = foglioComeStai?.poi
     setFoglioComeStai(null)
     poi?.()
   }
 
-  const apriAssegna = () => { setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setCercaAtleta(''); caricaGruppi() }
+  const apriAssegna = () => { gruppoUsato.current = false; setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setCercaAtleta(''); caricaGruppi() }
 
   const comandoTv = connectedTvCode ? 'telecomando' : 'timer'
   const IconaTimer = timerOpen && !timerMinimized ? ChevronDown
@@ -2734,7 +2758,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
                         etichetta="Cerca un atleta" placeholder="Cerca nome o cognome" />
                     </div>
                     <ChipGruppi gruppi={gruppi} scelti={selectedAthletes} atleti={athletes}
-                      onAlterna={(g) => setSelectedAthletes(alternaGruppo(g, selectedAthletes, athletes))} />
+                      onAlterna={(g) => { gruppoUsato.current = true; setSelectedAthletes(alternaGruppo(g, selectedAthletes, athletes)) }} />
                     <div className="flex justify-between items-center mb-2 px-1 gap-3">
                       <span className="text-gray-400 text-sm">Seleziona atleti:</span>
                       <span className="flex items-center gap-4">
@@ -2987,9 +3011,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           sopraIlTimer={timerOpen && !timerMinimized}
           erroreIniziale={erroreTVIniziale}
           onChiudi={chiudiFoglioTV}
-          onCollega={async (codice) => {
+          onCollega={async (codice, come) => {
             const giro = giroFoglioTV.current
-            const esito = await collegaTV(codice)
+            const esito = await collegaTV(codice, come)
             if (esito.ok && giro === giroFoglioTV.current) {
               chiudiFoglioTV()
               dopoCollegamentoTV()

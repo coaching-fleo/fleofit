@@ -3,6 +3,8 @@ import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } fro
 import { useNavigate, useNavigationType } from 'react-router-dom'
 import { Settings, CheckCircle2, X, Edit, Trash2, AlertTriangle, Bell, BellRing, WifiOff, RefreshCw, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import { traccia } from '../lib/avvioStatistiche'
+import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { sincronizzaPigro } from '../useCalendarioTelefono'
 import { useAuth } from '../App'
 import { startOfWeek, endOfWeek, format, parseISO, differenceInDays, startOfDay } from 'date-fns'
@@ -1215,6 +1217,12 @@ setNotifications(prev => {
     }
 
     setSavingRpe(false)
+    // Dalla Home non si registra la nota vocale (sta nella scheda): `con_nota_vocale` è no.
+    traccia('workout_completato', {
+      categoria: categoriaPerStatistiche(workoutToComplete.workouts?.sections),
+      con_rpe: Number.isFinite(parseInt(rpeScore, 10)),
+      con_nota_vocale: false,
+    })
 
     setTodayWorkouts(prev => prev.map(w => w.id === workoutToComplete.id ? { ...w, status: newStatus, notes: finalNote } : w))
     setWeeklyStatus(prev => prev.map(d => {

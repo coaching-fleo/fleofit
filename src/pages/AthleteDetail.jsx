@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
+import { traccia } from '../lib/avvioStatistiche'
 import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
 import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
@@ -2532,6 +2533,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
           }).catch(console.error)
         })
       }
+      traccia('workout_assegnato', { quanti_atleti: '1', con_gruppo: false })
       segnalaMomentoNotifiche('coach')
       onAssigned()
     }

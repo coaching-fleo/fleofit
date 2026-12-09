@@ -15,6 +15,9 @@ const finto = await vi.hoisted(async () => {
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 const alert = await import('../../lib/alert')
 
 const NuovoMessaggio = (await import('../NuovoMessaggio')).default
@@ -61,6 +64,7 @@ beforeEach(() => {
   finto.supabase.functions.invoke.mockReset()
   alert.mostraErrore.mockClear()
   alert.mostraSuccesso.mockClear()
+  traccia.mockClear()
   finto.supabase.functions.invoke.mockResolvedValue({ data: { success: true, sent: 2, saltati: 0 }, error: null })
   localStorage.clear()
 })
@@ -129,6 +133,28 @@ describe('Nuovo messaggio — scrivere', () => {
     expect(ins[0].args[0]).toEqual({ testo: 'Domani si corre alle 7', fissato: true })
     expect(finto.supabase.functions.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'broadcast', record_id: 'm-nuovo' } })
     expect(JSON.parse(localStorage.getItem(CHIAVE_BOZZA))).toBeNull()
+  })
+
+  it('statistiche: il messaggio salvato dice messaggio_inviato, senza il testo', async () => {
+    monta()
+    await screen.findByRole('button', { name: 'Invia a 2' })
+    fireEvent.change(campo(), { target: { value: 'Domani si corre alle 7' } })
+    finto.dati.messaggi_coach = [{ ...NUOVA_RIGA }]
+    fireEvent.click(invia())
+    expect(traccia).not.toHaveBeenCalled()
+    await conferma()
+    await waitFor(() => expect(traccia.mock.calls).toEqual([['messaggio_inviato']]))
+  })
+
+  it('statistiche: se il messaggio non si salva NON è inviato', async () => {
+    monta()
+    await screen.findByRole('button', { name: 'Invia a 2' })
+    fireEvent.change(campo(), { target: { value: 'Ciao' } })
+    finto.errori.tabelle = ['messaggi_coach']
+    fireEvent.click(invia())
+    await conferma()
+    await screen.findByText(/Messaggio non salvato/)
+    expect(traccia).not.toHaveBeenCalled()
   })
 
   it('il coach non vede il toggle dei destinatari e manda senza `destinatari` (default «miei» dal database)', async () => {

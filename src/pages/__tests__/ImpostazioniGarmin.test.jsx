@@ -34,6 +34,9 @@ vi.mock('@capacitor-community/fcm', () => ({ FCM: { getToken: vi.fn(() => Promis
 vi.mock('@capacitor/app', () => ({ App: { getInfo: vi.fn(() => Promise.resolve({ version: '1.1.0', build: '4' })) } }))
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: vi.fn() }, Directory: {}, Encoding: {} }))
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 
 const Settings = (await import('../Settings')).default
 
@@ -56,6 +59,7 @@ const COLLEGATO = [{ stato: 'attivo', collegato_at: '2026-11-03T10:00:00Z', perm
 
 beforeEach(() => {
   finto.chiamate.length = 0
+  traccia.mockClear()
   window.localStorage.clear()
   ctrl.stato.valore = []
   ctrl.atleti.valore = []
@@ -234,6 +238,18 @@ describe('La riga Garmin in Impostazioni', () => {
     await screen.findByRole('button', { name: /Informativa privacy/ })
     expect(screen.queryByText(/Garmin/)).not.toBeInTheDocument()
     expect(finto.supabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it('statistiche: il ritorno da Garmin riuscito dice orologio_collegato «garmin»', async () => {
+    ctrl.stato.valore = COLLEGATO
+    montaAtleta({ percorso: '/settings?garmin=ok', rotta: '/settings' })
+    await waitFor(() => expect(traccia.mock.calls).toEqual([['orologio_collegato', { tipo: 'garmin' }]]))
+  })
+
+  it('statistiche: il ritorno da Garmin con un errore NON conta come collegato', async () => {
+    montaAtleta({ percorso: '/settings?garmin=errore&motivo=altro_account', rotta: '/settings' })
+    await screen.findByText(MESSAGGI_ESITO.motivi.altro_account)
+    expect(traccia).not.toHaveBeenCalled()
   })
 
   it('🔴 il ritorno da Garmin con un errore: il messaggio, e il parametro sparisce', async () => {
