@@ -297,6 +297,11 @@ Fatto e verde nei test (`docs/memoria/scheda-workout.md`, 9-tv-qr), ma **mai pro
 
 ## 🔒 Captcha sul login (Cloudflare Turnstile) — da valutare, NON accendere dal pannello (26/11/2026)
 
+> ✅ **09/12/2026: il codice c'è** (registrazione aperta al lancio, per atleti e coach). L'app manda il
+> token in tutte le chiamate protette; la checklist di accensione è in `docs/memoria/accesso.md`,
+> «Il CAPTCHA all'accesso». Mancano: site key vera, `verifica.html` su `pushfit.it`, prova su
+> iPhone e Android, 1.2.8, adozione, e solo dopo l'accensione nel pannello.
+
 > **Cosa**: la protezione captcha di Supabase Auth (Dashboard → Authentication → Attack Protection,
 > `https://supabase.com/dashboard/project/riyqtcssllupakjtoehj/auth/protection`) con Cloudflare
 > Turnstile. Ferma i bot su registrazione, login con password e reset password.

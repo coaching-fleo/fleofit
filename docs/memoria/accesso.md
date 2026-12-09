@@ -513,3 +513,37 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   Fa parte dei termini; lo linkano termini (sez. 6), informativa (sez. 1) e il piè di pagina del coach
   (`<PiedeLegale coach />`). Impegni presi lì: violazioni entro 48 ore, nuovi sub-responsabili con 15
   giorni di preavviso, copia dei dati entro 30 giorni dalla fine, verifiche con 30 giorni di preavviso.
+
+## Il CAPTCHA all'accesso — Cloudflare Turnstile (09/12/2026)
+
+- **Perché**: al lancio la registrazione sarà aperta, senza codice invito, per atleti e coach.
+  Spec `docs/superpowers/specs/2026-12-09-captcha-turnstile-design.md`, piano
+  `docs/superpowers/plans/2026-12-09-captcha-turnstile.md`.
+- **Com'è fatto**: Turnstile accetta solo domini veri, e l'app sta su `capacitor://localhost` /
+  `https://localhost`. Quindi il widget vive in `public/verifica.html`, servita da
+  `https://pushfit.it/verifica` (rewrite in `vercel.json`, header `frame-ancestors` che la lascia
+  incorporare solo dall'app e dal sito). `components/Verifica.jsx` la carica in un iframe nascosto,
+  nel login e nel modulo «Modifica password» (non quando è la prima password). Il token torna con
+  `postMessage` e lo tiene `src/lib/captcha.js`: accetta messaggi **solo** da `https://pushfit.it`.
+- **Protocollo**: dall'iframe `{ fonte: 'pushfit-captcha', tipo }` con `tipo` fra `token` (con
+  `token`), `scaduto`, `errore`, `interattivo` (Cloudflare chiede la casella: l'iframe si mostra in
+  una modale), `fatto`. Verso l'iframe `{ fonte: 'pushfit-captcha', tipo: 'rinnova' }`.
+- **Le chiamate**: tutte passano da `conCaptcha` di `captcha.js` — `signInWithPassword` (login,
+  «Ho confermato, entra», cambio password), `signUp`, `resetPasswordForEmail`, e
+  `signInWithIdToken` (Apple: Supabase controlla il captcha su `/token` anche con `id_token`).
+  Google no: passa da un redirect. Ogni token si usa una volta; senza token entro 4 secondi la
+  chiamata parte senza. L'errore del captcha si mostra in italiano (`MESSAGGIO_CAPTCHA`).
+- 🔴 **Accendere la protezione, in quest'ordine** (Supabase → Authentication → Attack Protection):
+  1. site key vera in `verifica.html` (oggi c'è la **chiave di prova** di Cloudflare, che passa sempre);
+  2. `verifica.html` su `pushfit.it` (`app:main`) e prova su iPhone e Android: la riga provvisoria
+     «captcha: …» in fondo al login deve dire «token ✓» — poi si toglie `PROVA_CAPTCHA` da `Login.jsx`;
+  3. release 1.2.8 su entrambi gli Store;
+  4. quando quasi tutti hanno aggiornato, `minima` a 1.2.8 in `public/versione.json`;
+  5. solo allora la chiave segreta nel pannello e la protezione accesa; poi prova di login,
+     registrazione, password dimenticata e Apple sulle tre piattaforme.
+  Accenderla prima blocca il login con email di tutte le app vecchie, che non si possono correggere.
+- ⚠️ Cloudflare è un sub-responsabile nuovo (informativa e allegato A dell'accordo dati): l'accordo
+  promette ai coach **15 giorni di preavviso** prima di aggiungerne uno.
+- Nei test: in jsdom il widget non risponde, quindi i test del login che non riguardano il captcha
+  mockano `attendiToken` (sennò ogni chiamata aspetta 4 secondi). Il token lo provano
+  `LoginCaptcha.test.jsx` e `ImpostazioniCaptcha.test.jsx`.
