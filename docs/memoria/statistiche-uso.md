@@ -68,6 +68,8 @@ note), un URL, un uuid.
 chiave vuota e a prescindere dall'interruttore. Il controllo è dietro `import.meta.env.DEV`
 letto diretto, così Vite lo toglie dal bundle di produzione (verificato con grep sul build:
 la chiave non compare in `dist/`). In produzione la chiave locale non fa niente.
+Comando e risultato (09/12/2026, dopo `npm run build`):
+`grep -l "statistiche a secco\|pushfit_statistiche_secco" dist/assets/*.js` → nessun file (exit 1).
 
 ## Checklist per il committente (in ordine)
 
@@ -75,12 +77,12 @@ la chiave non compare in `dist/`). In produzione la chiave locale non fa niente.
    `src/lib/avvioStatistiche.js`.
 2. Nel progetto: accendere **«Discard client IP data»**, spegnere GeoIP, conservazione dei
    dati al minimo.
-3. Approvare e pubblicare la **policy** (`public/privacy-policy.html`, IT + EN: oggi è una
+3. 🔴 **Non pubblicare la policy prima che il passo 2 sia fatto e verificato** (dice che l'IP non viene conservato). Approvare e pubblicare la **policy** (`public/privacy-policy.html`, IT + EN: all'approvazione aggiornare anche la data «Versione del … · in vigore dal …» in cima; oggi è una
    **bozza**, non approvata). Si pubblica con `git push origin app:main`, **solo su richiesta
    esplicita**. Non si tocca `src/lib/consenso.js` (la versione del consenso non cambia: le
    statistiche sono anonime, base giuridica legittimo interesse).
-4. App Store Connect, **insieme alle etichette di Sentry**: Dati di utilizzo → Interazione con
-   il prodotto, **non collegati all'identità**, nessun tracciamento.
+4. App Store Connect **e Google Play (Data safety)**, **insieme alle dichiarazioni di Sentry**: Dati di utilizzo → Interazione con
+   il prodotto (app interactions), **non collegati all'identità**, nessun tracciamento.
 5. Inserire la riga `analisi_uso` in `funzioni_app` a `admin` (SQL nel progetto
    `riyqtcssllupakjtoehj` — controllare l'URL prima), provare con `npm run dev` a secco e poi
    sul telefono, quindi portarla a `tutti`:
