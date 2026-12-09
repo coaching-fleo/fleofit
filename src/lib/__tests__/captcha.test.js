@@ -3,6 +3,7 @@ import {
   ORIGINE_VERIFICA, URL_VERIFICA, MESSAGGIO_CAPTCHA,
   leggiMessaggio, riceviMessaggio, attendiToken, consumaToken,
   registraRinnovo, iscriviti, opzioniCaptcha, eErroreCaptcha, azzeraCaptcha,
+  annullaVerifica, dimenticaToken,
 } from '../captcha'
 
 // Perché questi test esistono
@@ -109,5 +110,54 @@ describe('opzioniCaptcha ed eErroreCaptcha', () => {
     expect(eErroreCaptcha({ message: 'captcha verification process failed' })).toBe(true)
     expect(eErroreCaptcha({ message: 'Invalid login credentials' })).toBe(false)
     expect(eErroreCaptcha(null)).toBe(false)
+  })
+})
+
+describe('la casella di Cloudflare (revisione finale)', () => {
+  const tipo = (t) => msg({ fonte: 'pushfit-captcha', tipo: t })
+
+  it("mentre si spunta la casella l'attesa non scade a 4 secondi", async () => {
+    vi.useFakeTimers()
+    riceviMessaggio(tipo('interattivo'))
+    let esito = 'in corso'
+    attendiToken(4000).then((t) => { esito = t })
+    vi.advanceTimersByTime(10000)
+    await Promise.resolve()
+    expect(esito).toBe('in corso')
+    riceviMessaggio(token('risolto'))
+    await vi.waitFor(() => expect(esito).toBe('risolto'))
+  })
+
+  it('«Annulla» chiude l\'attesa senza token', async () => {
+    riceviMessaggio(tipo('interattivo'))
+    const attesa = attendiToken(4000)
+    annullaVerifica()
+    await expect(attesa).resolves.toBeNull()
+  })
+
+  it('un errore durante la casella chiude l\'attesa e toglie la casella', async () => {
+    const visti = []
+    iscriviti((s) => visti.push(s))
+    riceviMessaggio(tipo('interattivo'))
+    const attesa = attendiToken(4000)
+    riceviMessaggio(tipo('errore'))
+    await expect(attesa).resolves.toBeNull()
+    expect(visti.at(-1)).toMatchObject({ interattivo: false, errore: true })
+  })
+
+  it('gli iscritti sanno se una chiamata sta aspettando', async () => {
+    const visti = []
+    iscriviti((s) => visti.push(s))
+    const attesa = attendiToken(4000)
+    expect(visti.at(-1)).toMatchObject({ inAttesa: true })
+    riceviMessaggio(token('t'))
+    await attesa
+    expect(visti.at(-1)).toMatchObject({ inAttesa: false })
+  })
+
+  it('dimenticaToken toglie il token di un widget che non c\'è più', async () => {
+    riceviMessaggio(token('vecchio'))
+    dimenticaToken()
+    await expect(attendiToken(10)).resolves.toBeNull()
   })
 })

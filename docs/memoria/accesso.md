@@ -526,8 +526,13 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   nel login e nel modulo «Modifica password» (non quando è la prima password). Il token torna con
   `postMessage` e lo tiene `src/lib/captcha.js`: accetta messaggi **solo** da `https://pushfit.it`.
 - **Protocollo**: dall'iframe `{ fonte: 'pushfit-captcha', tipo }` con `tipo` fra `token` (con
-  `token`), `scaduto`, `errore`, `interattivo` (Cloudflare chiede la casella: l'iframe si mostra in
-  una modale), `fatto`. Verso l'iframe `{ fonte: 'pushfit-captcha', tipo: 'rinnova' }`.
+  `token`), `scaduto`, `errore`, `interattivo` (Cloudflare chiede la casella), `fatto`.
+- 🔴 **La casella si mostra solo mentre una chiamata aspetta il token, e sempre con «Annulla»**
+  (revisione del 09/12/2026): prima il velo compariva all'apertura del login e, se la casella non
+  riusciva, copriva tutto senza uscita, anche a protezione spenta. Mentre la casella è aperta
+  l'attesa non scade a 4 secondi (sennò la chiamata partiva senza token e il reset del widget
+  cancellava la casella sotto il dito); si esce con il token, con `errore` o con «Annulla».
+  Smontato `Verifica`, il suo token si dimentica (`dimenticaToken`). Verso l'iframe `{ fonte: 'pushfit-captcha', tipo: 'rinnova' }`.
 - **Le chiamate**: tutte passano da `conCaptcha` di `captcha.js` — `signInWithPassword` (login,
   «Ho confermato, entra», cambio password), `signUp`, `resetPasswordForEmail`, e
   `signInWithIdToken` (Apple: Supabase controlla il captcha su `/token` anche con `id_token`).

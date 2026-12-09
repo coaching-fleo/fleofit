@@ -351,7 +351,9 @@ export default function Login() {
       navigate('/')
     } catch (error) {
       if (annullatoDallUtente(error?.message)) return
-      setAlertInfo({ title: 'Errore Sign in with Apple', message: error?.message || 'Accesso non riuscito.', type: 'error' })
+      setAlertInfo(eErroreCaptcha(error)
+        ? alertAutenticazione(error)
+        : { title: 'Errore Sign in with Apple', message: error?.message || 'Accesso non riuscito.', type: 'error' })
     } finally {
       setLoading(false)
     }

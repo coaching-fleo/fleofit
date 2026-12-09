@@ -129,6 +129,20 @@ describe('il token nelle chiamate del login', () => {
     }
   })
 
+  it("anche con Apple l'errore del captcha si spiega in italiano", async () => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    try {
+      finto.supabase.auth.signInWithIdToken.mockResolvedValueOnce({ data: {}, error: { message: 'captcha protection: request disallowed (no captcha response)' } })
+      const utente = userEvent.setup()
+      montaPagina(<Login />)
+      arrivaToken('tokA')
+      await utente.click(await screen.findByRole('button', { name: /Continua con Apple/i }))
+      expect(await screen.findByText(MESSAGGIO_CAPTCHA)).toBeInTheDocument()
+    } finally {
+      delete window.Capacitor
+    }
+  })
+
   it("l'errore del captcha si spiega in italiano", async () => {
     const utente = userEvent.setup()
     finto.supabase.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { message: 'captcha verification process failed' } })
