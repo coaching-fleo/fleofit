@@ -645,7 +645,7 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   contratti (`iscrivimi_staff`, `codice_invito_coach`, `collega_coach`, `abilita_coach`, `elenco_staff`
   con `abilitato_il`/`iscritto_il`); `mio-coach` risponde `{ haCoach, nome }`, `richiesta-staff`
   `{ inviata: false }`. Semi (versione 37): interruttore `registrazione_aperta` acceso, un coach NON
-  abilitato (`coach.nuovo@fleofit.it`, codice `NUOVO001`; il coach dei semi ha `COACH001`: i codici della demo sono da 8 caratteri, quanti ne prendono le caselle del foglio; a Sara, già seguita, `NUOVO001` chiede «Tieni / Passa»; qualsiasi altro codice di 8 caratteri è non valido), un'atleta libera (`at-libero`, da vedere con
+  abilitato (`coach.nuovo@fleofit.it`, codice `NUOVO001`; il coach dei semi ha `COACH001`: i codici della demo sono da 8 caratteri, quanti ne prendono le caselle del foglio; con `DEMO_ATLETA=at-libero` la sessione è Lia, un'atleta vera (email `lia@esempio.invalid`, fuori da `staff`: niente «sei staff»); a Sara, già seguita, `NUOVO001` chiede «Tieni / Passa»; qualsiasi altro codice di 8 caratteri è non valido), un'atleta libera (`at-libero`, da vedere con
   `DEMO_ATLETA=at-libero npm run demo:atleta`, metadato `iscrizione:'libera'`). Gli altri coach e admin
   dei semi hanno `abilitato_il` pieno. ⚠️ Niente RLS nella demo: serve a vedere i flussi.
   Test: `src/__tests__/demoRegistrazione.test.js`.

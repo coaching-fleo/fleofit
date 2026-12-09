@@ -367,12 +367,15 @@ function query(tabella) {
 // demoSemi.js (ruolo `coach` in `staff`): l'interfaccia senza le voci da admin.
 const COME_COACH = import.meta.env.VITE_DEMO_RUOLO === 'coach'
 const STAFF_ADMIN_ID = '0118e43f-8791-4fd6-8032-bee028334c99'
+// ⚠️ Solo `at-libero` fa eccezione: è un atleta VERO, iscritto da solo (registrazione aperta), con la
+// sua email e fuori da `staff` — con quella admin le funzioni risponderebbero «sei staff».
+const LIBERO = import.meta.env.VITE_DEMO_ATLETA === 'at-libero'
 const UTENTE = {
   id: import.meta.env.VITE_DEMO_ATLETA || (COME_COACH ? COACH_DEMO.id : STAFF_ADMIN_ID),
-  email: COME_COACH ? COACH_DEMO.email : 'coaching@federicoleo.it',
-  user_metadata: { first_name: COME_COACH ? 'Coach' : 'Federico',
+  email: LIBERO ? 'lia@esempio.invalid' : COME_COACH ? COACH_DEMO.email : 'coaching@federicoleo.it',
+  user_metadata: { first_name: LIBERO ? 'Lia' : COME_COACH ? 'Coach' : 'Federico',
     // L'atleta libero dei semi (VITE_DEMO_ATLETA=at-libero): iscritto da solo, nessun coach.
-    ...(import.meta.env.VITE_DEMO_ATLETA === 'at-libero' ? { iscrizione: 'libera' } : {}) },
+    ...(LIBERO ? { iscrizione: 'libera' } : {}) },
   // Iscritto da 20 giorni: serve alla regola «dalla tua iscrizione» della
   // bacheca «Dal coach» (i semi hanno un avviso di 30 giorni fa).
   created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
