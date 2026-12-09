@@ -24,6 +24,8 @@ import {
 } from '../components/LoginUI'
 import { NOME_APP } from '../lib/marchio'
 import { SCHEMA } from '../lib/schema'
+import Verifica from '../components/Verifica'
+import { iscriviti as iscrivitiCaptcha } from '../lib/captcha'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
@@ -48,6 +50,21 @@ const FUNZIONE_ASSENTE = ['PGRST202', '42883']
  * fino al 04/09/2026 era un `signOut()` e un alert «Accesso Negato» senza
  * nessuna via d'uscita se non chiudere l'app.
  */
+// ⚠️ PROVVISORIO (09/12/2026): la riga che dice se il captcha ha dato un
+// token, per la prova sul telefono del piano 2026-12-09-captcha-turnstile.
+// Si toglie (costante e componente) quando la prova è passata.
+const PROVA_CAPTCHA = true
+
+function RigaProvaCaptcha() {
+  const [stato, setStato] = useState('in attesa')
+  useEffect(() => iscrivitiCaptcha((s) => setStato(s.haToken ? 'token ✓' : s.errore ? 'errore' : 'in attesa')), [])
+  return (
+    <p className="fixed bottom-[calc(env(safe-area-inset-bottom)+6px)] inset-x-0 text-center text-[11px] text-gray-500 pointer-events-none z-[5]">
+      captcha: {stato}
+    </p>
+  )
+}
+
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -736,6 +753,9 @@ export default function Login() {
           }}
         />
       )}
+
+      <Verifica />
+      {PROVA_CAPTCHA && <RigaProvaCaptcha />}
 
       {createPortal(
         <CustomAlert info={alertInfo} onClose={() => setAlertInfo(null)} />,
