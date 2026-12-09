@@ -30,16 +30,30 @@ note), un URL, un uuid.
   `module.slim.no-external`.
 - `categoriaStatistiche.js` traduce la categoria del workout nei valori dell'elenco.
 
-## Come resta anonimo (fatti verificati nelle revisioni)
+## Come resta anonimo
 
-- `persistence: 'memory'`: niente cookie né localStorage scritti; un id nuovo a ogni apertura
-  dell'app, e `posthog.reset()` a ogni cambio di persona. Mai `identify`/`alias`/`group`.
+**Per costruzione** (le opzioni in `motoreStatistiche.js`, i filtri in `statisticheUso.js`):
+
+- `persistence: 'memory'`: un id nuovo a ogni apertura dell'app, e `posthog.reset()` a ogni
+  cambio di persona. Mai `identify`/`alias`/`group`.
 - `$process_person_profile: false` è **forzato** da `filtraInvio` su ogni evento (posthog-js
   lo mette falso solo finché non c'è un identify), e `$set`/`$set_once` sono tolti: il server
   non crea profili persona.
-- PostHog **legge** (non scrive mai) la chiave `__ph_opt_in_out_<token>` di localStorage.
-- 🔴 La `init` scarica la configurazione remota da `eu.i.posthog.com`: quella richiesta porta
-  IP e user agent. Per questo nel progetto PostHog serve «Discard client IP data» (checklist).
+
+**Osservato in jsdom** (sonda del 09/12/2026 con `posthog-js` **1.458.0**, build
+`module.slim.no-external`, le nostre opzioni, rete e storage spiati):
+
+- partono **solo** richieste a `/e/` (gli eventi): **nessuna** richiesta di configurazione
+  remota (`/flags`, `/decide`, `/array/…/config`);
+- **una** lettura di `document.cookie`, nessuna scrittura; **nessun** accesso a
+  `localStorage` né a `sessionStorage`.
+- 🔴 È jsdom, non un telefono: **prima di accendere** (checklist, passo 5) va ricontrollato
+  sul dispositivo e sul web, col pannello di rete (Safari → Sviluppo per iOS, `chrome://inspect`
+  per Android, DevTools per il web): solo `eu.i.posthog.com/e/`, niente cookie né storage
+  scritti. Se compare altro, si ferma tutto e si torna qui.
+- 🔴 La richiesta `/e/` porta comunque **IP e user agent** (è una richiesta HTTP): per questo
+  nel progetto PostHog serve «Discard client IP data» (checklist, passo 2), ed è la ragione per
+  cui la policy, che dice «l'IP non viene conservato», si pubblica solo dopo.
 - **Quando si scarica PostHog**: solo se l'interruttore `analisi_uso` di `funzioni_app` è
   acceso per l'utente che sta usando l'app, oppure per l'imbuto `accesso` se
   `ACCESSO_MISURATO`. Interruttore spento = nessun contatto con PostHog. Con l'interruttore a
@@ -54,10 +68,23 @@ note), un URL, un uuid.
 - `tocchi_ripetuti`: tocchi `pointerup` entro 10 px, almeno 3 in 1 secondo. Si esclude un
   elemento con `data-tocchi-ok` (es. un contatore che si tocca di proposito).
 - Imbuto del timer: **ignora lo sfondo** (app in background non è abbandono).
+- Gli altri imbuti contano l'uscita dall'app (`appStateChange`) **solo sul nativo**: sul web
+  quell'evento è `visibilitychange`, e ogni cambio di scheda sarebbe un abbandono. Lì
+  bastano `pagehide` e lo smontaggio. Un esito che non è l'abbandono (RPE con «Fatto!»
+  premuto) parte anche dopo un background; un salvataggio fallito toglie il «Fatto!»
+  (`RpeModal`), così un'uscita dopo non conta come `salvato`.
+- La **prima** `schermata_vista` di ogni apertura (e quella dopo il login) parte quando
+  l'utente non è ancora noto: la rimanda `impostaUtenteStatistiche` appena lo sa, per la
+  schermata di adesso, senza doppioni. Le rotte fuori misura (`/benvenuto`, `/tv`,
+  `/invito/:codice`) stanno in `src/lib/fuoriMisura.js`.
+- `desktop` è vero solo sul **web** (come `useDesktop`): un iPad largo nell'app non conta.
+- Una `<Route>` nuova va anche in `MODELLI_ROTTE` di `statisticheUso.js`, o la sua schermata
+  è «altro»: lo controlla un test che legge `App.jsx`.
 - `workout_completato.con_rpe` è **sempre `true`**: non porta informazione, non leggerlo.
 - `timer_avviato` parte anche alla riapertura e dal telecomando della TV.
 - L'accesso con Google rientra nell'app: l'evento `entrato` si riconosce dal segno
-  `pushfit_accesso_google` in **sessionStorage** (§8 di CLAUDE.md).
+  `pushfit_accesso_google` in **sessionStorage** (§8 di CLAUDE.md). Il segno si scrive
+  **solo** con `ACCESSO_MISURATO` vero (`misuraAccesso()`): spento, niente in sessionStorage.
 - `captcha_mostrato` **non** si manda.
 
 ## Modo «a secco» (solo sviluppo)
@@ -71,21 +98,42 @@ la chiave non compare in `dist/`). In produzione la chiave locale non fa niente.
 Comando e risultato (09/12/2026, dopo `npm run build`):
 `grep -l "statistiche a secco\|pushfit_statistiche_secco" dist/assets/*.js` → nessun file (exit 1).
 
+## Peso sul bundle
+
+Misurato il 09/12/2026 con `npm run build`, a lavoro finito:
+
+- `index`: **617,76 KB** a fine lavoro (era **614,62** prima): +3,1 KB per cancello, coda e
+  segnali d'attrito. Margine dal limite di 620 (`sorvegliaIndex` di `vite.config.ts`):
+  **~2,2 KB**. Dopo le correzioni della revisione finale (prima `schermata_vista`,
+  `fuoriMisura.js`, `misuraAccesso`) è **618,04 KB**: margine **~1,96 KB**. Il prossimo che
+  aggiunge qualcosa all'avvio lo deve sapere.
+- `posthog-js` sta in un chunk suo, pigro: `module.slim.no-external` **175 KB** (56,6 KB gzip),
+  scaricato solo quando c'è qualcosa da mandare. In `index-*.js` la parola «posthog» non
+  compare (grep).
+- Il numero di §2 di CLAUDE.md **non** è aggiornato qui (lo tocca un'altra sessione): va
+  riportato quando si fa il merge.
+
 ## Checklist per il committente (in ordine)
 
 1. Creare il progetto PostHog **EU** e dare la chiave `phc_…`: va in `CHIAVE_PROGETTO` di
    `src/lib/avvioStatistiche.js`.
 2. Nel progetto: accendere **«Discard client IP data»**, spegnere GeoIP, conservazione dei
    dati al minimo.
-3. 🔴 **Non pubblicare la policy prima che il passo 2 sia fatto e verificato** (dice che l'IP non viene conservato). Approvare e pubblicare la **policy** (`public/privacy-policy.html`, IT + EN: all'approvazione aggiornare anche la data «Versione del … · in vigore dal …» in cima; oggi è una
-   **bozza**, non approvata). Si pubblica con `git push origin app:main`, **solo su richiesta
-   esplicita**. Non si tocca `src/lib/consenso.js` (la versione del consenso non cambia: le
-   statistiche sono anonime, base giuridica legittimo interesse).
+3. 🔴 **Solo dopo il passo 2, fatto e verificato** (la policy dice che l'IP non viene
+   conservato): approvare la **bozza** della policy,
+   `docs/memoria/statistiche-uso-policy-bozza.html` (IT + EN, **non pubblicata**: la
+   `public/privacy-policy.html` di oggi non parla di PostHog), poi copiarla in
+   `public/privacy-policy.html` togliendo il commento «BOZZA» in cima, e aggiornare la data
+   «Versione del … · in vigore dal …» (l'«ultimo aggiornamento» della policy). Si pubblica con
+   `git push origin app:main`, **solo su richiesta esplicita**. Non si tocca
+   `src/lib/consenso.js` (la versione del consenso non cambia: le statistiche sono anonime,
+   base giuridica legittimo interesse).
 4. App Store Connect **e Google Play (Data safety)**, **insieme alle dichiarazioni di Sentry**: Dati di utilizzo → Interazione con
    il prodotto (app interactions), **non collegati all'identità**, nessun tracciamento.
 5. Inserire la riga `analisi_uso` in `funzioni_app` a `admin` (SQL nel progetto
    `riyqtcssllupakjtoehj` — controllare l'URL prima), provare con `npm run dev` a secco e poi
-   sul telefono, quindi portarla a `tutti`:
+   sul telefono **col pannello di rete** (vedi «Come resta anonimo»: solo `/e/`, niente
+   cookie né storage scritti), quindi portarla a `tutti`:
    ```sql
    insert into public.funzioni_app (nome, stato) values ('analisi_uso', 'admin')
    on conflict (nome) do nothing;
