@@ -27,23 +27,28 @@ export async function ruoloStaff(db: any, email: string | null): Promise<RuoloSt
   }
 }
 
+/** La colonna non esiste (migrazione non applicata): Postgres 42703, o PostgREST PGRST204. */
+const colonnaAssente = (error: any) => error?.code === '42703' || error?.code === 'PGRST204'
+
 /**
  * Può usare l'IA? Admin sì; un coach solo se `staff.abilitato_il` non è vuota
- * (registrazione aperta, 09/12/2026). Non staff = no. RISERVA: colonna assente
- * (migrazione non applicata: 42703 / PGRST204) o qualunque errore = sì, perché
- * un guasto non deve togliere l'IA ai coach veri. Mai un'eccezione.
+ * (registrazione aperta, 09/12/2026). Non staff = no. RISERVA: SOLO la colonna
+ * assente (migrazione non applicata: 42703 / PGRST204) vale sì, com'era prima.
+ * Ogni altro errore vale sì solo per gli admin di ADMIN_EMAILS: un guasto non
+ * deve dare l'IA a un coach non abilitato (revisione finale, M7). Mai un'eccezione.
  */
 export async function staffAbilitato(db: any, email: string | null): Promise<boolean> {
   const e = normalizza(email)
   if (!e) return false
+  const riserva = ADMIN_EMAILS.includes(e)
   try {
     const { data, error } = await db.from('staff').select('ruolo, abilitato_il').eq('email', e).maybeSingle()
-    if (error) return true
+    if (error) return colonnaAssente(error) ? true : riserva
     if (data?.ruolo !== 'admin' && data?.ruolo !== 'coach') return false
     if (data.ruolo === 'admin') return true
     return data.abilitato_il !== null
   } catch {
-    return true
+    return riserva
   }
 }
 
@@ -99,6 +104,46 @@ export function atletaNotificaCoach(
 export function coachPuoSuAtleta(coachId: string | null | undefined, athleteId: string | null | undefined, suoi: string[]): boolean {
   if (!athleteId) return false
   return athleteId === coachId || suoi.includes(athleteId)
+}
+
+/**
+ * L'atleta è «libero» (registrazione aperta: senza coach, senza codice, senza
+ * centro, non staff)? Lo dice la RPC `atleta_libero` del database. Errore o
+ * RPC assente (migrazione non applicata) = no, come prima. Mai un'eccezione.
+ */
+export async function atletaLibero(db: any, athleteId: string | null): Promise<boolean> {
+  if (!athleteId) return false
+  try {
+    const { data, error } = await db.rpc('atleta_libero', { p_atleta: athleteId })
+    return !error && data === true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * `morning`/`evening` (i promemoria del cron) scrivono a TUTTI gli atleti: li fa
+ * partire solo un admin vero, il token di servizio (pg_cron) o il segreto del
+ * cron. Un coach no: con la registrazione aperta chiunque diventa coach con una
+ * RPC, e potrebbe mandare push a tutta la piattaforma (revisione finale, C1).
+ */
+export function puoModoCron(chiamante: { ruoloStaff?: RuoloStaff; servizio?: boolean }, daCron: boolean): boolean {
+  return !!chiamante.servizio || daCron || chiamante.ruoloStaff === 'admin'
+}
+
+/**
+ * La notifica al coach NON ripiega sugli admin: per un atleta libero, e per un
+ * coach (non admin) che notifica di sé stesso. Un coach iscritto da solo non ha
+ * coach, e il ripiego mandava agli admin una push col testo scelto da lui
+ * (revisione finale, I2): ora la ricevono solo i suoi coach, se ne ha.
+ */
+export function senzaRipiegoAdmin(
+  libero: boolean,
+  chiamante: { id?: string | null; ruoloStaff?: RuoloStaff; servizio?: boolean },
+  athleteId: string | null,
+): boolean {
+  if (libero) return true
+  return chiamante.ruoloStaff === 'coach' && !chiamante.servizio && !!athleteId && athleteId === chiamante.id
 }
 
 /** Chi riceve la notifica «un atleta ha fatto qualcosa»: i suoi coach, e se non ne ha gli admin. */

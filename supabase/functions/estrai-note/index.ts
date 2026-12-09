@@ -24,7 +24,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
-import { atletiDi, ruoloStaff, staffAbilitato } from "../_shared/staff.ts"
+import { atletaLibero, atletiDi, ruoloStaff, staffAbilitato } from "../_shared/staff.ts"
 import { MODELLO_GROQ_PREDEFINITO, chatGroq } from "../_shared/groq.ts"
 import {
   GRUPPO, MAX_GRUPPI, VERSIONE, daCancellare, daEstrarre, eserciziDelWorkout, impronta,
@@ -99,6 +99,13 @@ serve(async (req) => {
       console.warn('estrai-note: coach su un atleta non suo, rifiutato');
       return risposta({ error: 'Atleta non tuo' }, 403);
     }
+  }
+
+  // Un admin non vede gli atleti liberi (registrazione aperta): le loro note
+  // non vanno all'IA nemmeno se ne conosce l'id (revisione finale, M8).
+  if (chiamante.ruolo === 'admin' && await atletaLibero(db, athleteId)) {
+    console.warn('estrai-note: admin su un atleta libero, rifiutato');
+    return risposta({ error: 'Atleta non tuo' }, 403);
   }
 
   const [{ data: righe, error: e1 }, { data: esistenti, error: e2 }] = await Promise.all([

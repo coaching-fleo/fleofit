@@ -2,7 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts"
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
-import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nomeDi, ruoloStaff } from "../_shared/staff.ts"
+import { atletaLibero, atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nomeDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
 import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
@@ -215,7 +215,9 @@ serve(async (req) => {
         : (chiamante.email ?? 'anonimo');
       console.log(`send-reminders: '${mode}' invocata da ${origine} (admin=${chiamante.admin}, segreto=${daCron})`);
 
-      if (APPLICA_CONTROLLO_CRON && !chiamante.admin && !daCron) {
+      // Solo admin vero, servizio o segreto: un coach (oggi chiunque, con la
+      // registrazione aperta) non manda i promemoria a tutti (C1, 09/12/2026).
+      if (APPLICA_CONTROLLO_CRON && !puoModoCron(chiamante, daCron)) {
         return new Response(JSON.stringify({ error: 'Non autorizzato' }), {
           status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -803,14 +805,9 @@ serve(async (req) => {
       }
       // Registrazione aperta: un atleta libero (senza coach, non staff) non va agli admin.
       // Errore della RPC = non libero (come prima della migrazione).
-      let libero = false;
-      if (athleteId) {
-        try {
-          const { data: l, error: lErr } = await supabase.rpc('atleta_libero', { p_atleta: athleteId });
-          libero = !lErr && l === true;
-        } catch { libero = false; }
-      }
-      let adminUserIds = destinatariNotificaCoach(suoiCoach, staffIds.admin, athleteId, libero);
+      const libero = await atletaLibero(supabase, athleteId);
+      // Un coach che notifica di sé stesso: solo i suoi coach, mai gli admin (I2).
+      let adminUserIds = destinatariNotificaCoach(suoiCoach, staffIds.admin, athleteId, senzaRipiegoAdmin(libero, chiamante, athleteId));
       if (body.action === 'collegato') adminUserIds = [];  // lo decide il blocco sotto, dalla coppia verificata
 
       // 'collegato': la manda l'atleta per sé; il coach è `body.coach_id`, ma solo se

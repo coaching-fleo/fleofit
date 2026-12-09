@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   ruoloStaff, atletiDi, coachDi, destinatariNotificaCoach, idStaff, atletaNotificaCoach,
   nomeCompleto, nomeDi, primoCoachDi, staffAbilitato, coachPuoSuAtleta,
+  puoModoCron, senzaRipiegoAdmin, atletaLibero,
 } from '../../../supabase/functions/_shared/staff.ts'
 
 // Parte pura di «chi è staff» per le Edge Function: il client del database
@@ -194,11 +195,16 @@ describe('staffAbilitato (IA solo ai coach abilitati)', () => {
     expect(await staffAbilitato(db, 'atleta@x.it')).toBe(false)
     expect(await staffAbilitato(db, null)).toBe(false)
   })
-  it('colonna assente (migrazione non applicata) o errore: true', async () => {
-    for (const code of ['42703', 'PGRST204', 'XX000']) {
+  it('colonna assente (migrazione non applicata): true', async () => {
+    for (const code of ['42703', 'PGRST204']) {
       const rotto = fintoDb({ staff: [{ email: 'c@x.it', ruolo: 'coach' }] }, { errore: { staff: { code, message: 'boom' } } })
       expect(await staffAbilitato(rotto, 'c@x.it')).toBe(true)
     }
+  })
+  it('ogni altro errore: false per un coach, true solo per gli admin di riserva', async () => {
+    const rotto = fintoDb({ staff: [] }, { errore: { staff: { code: 'XX000', message: 'boom' } } })
+    expect(await staffAbilitato(rotto, 'c@x.it')).toBe(false)
+    expect(await staffAbilitato(rotto, 'coaching@federicoleo.it')).toBe(true)
   })
 })
 
@@ -222,5 +228,57 @@ describe('coachPuoSuAtleta', () => {
     expect(coachPuoSuAtleta('c1', 'altro', ['at1'])).toBe(false)
     expect(coachPuoSuAtleta('c1', null, ['at1'])).toBe(false)
     expect(coachPuoSuAtleta('c1', undefined, [])).toBe(false)
+  })
+})
+
+describe('puoModoCron (promemoria a tutti: solo admin, servizio, segreto)', () => {
+  it('un coach, anche con un token valido, NON fa partire morning/evening', () => {
+    expect(puoModoCron({ ruoloStaff: 'coach', servizio: false }, false)).toBe(false)
+  })
+  it('un atleta o un anonimo no', () => {
+    expect(puoModoCron({ ruoloStaff: null, servizio: false }, false)).toBe(false)
+    expect(puoModoCron({}, false)).toBe(false)
+  })
+  it('admin vero, token di servizio (pg_cron) o segreto del cron sì', () => {
+    expect(puoModoCron({ ruoloStaff: 'admin', servizio: false }, false)).toBe(true)
+    expect(puoModoCron({ servizio: true }, false)).toBe(true)
+    expect(puoModoCron({ ruoloStaff: null }, true)).toBe(true)
+  })
+})
+
+describe('senzaRipiegoAdmin (coach che notifica di sé stesso)', () => {
+  const coach = { id: 'c9', ruoloStaff: 'coach', servizio: false }
+  it('un coach su sé stesso senza coach: nessuno, mai gli admin', () => {
+    const r = senzaRipiegoAdmin(false, coach, 'c9')
+    expect(r).toBe(true)
+    expect(destinatariNotificaCoach([], ['ad1', 'ad2'], 'c9', r)).toEqual([])
+  })
+  it('un coach su sé stesso con un suo coach: solo quello', () => {
+    expect(destinatariNotificaCoach(['c1'], ['ad1'], 'c9', senzaRipiegoAdmin(false, coach, 'c9'))).toEqual(['c1'])
+  })
+  it('un coach su un suo atleta, un admin su sé, il servizio: come prima', () => {
+    expect(senzaRipiegoAdmin(false, coach, 'at1')).toBe(false)
+    expect(senzaRipiegoAdmin(false, { id: 'ad1', ruoloStaff: 'admin' }, 'ad1')).toBe(false)
+    expect(senzaRipiegoAdmin(false, { id: 'c9', ruoloStaff: 'coach', servizio: true }, 'c9')).toBe(false)
+    expect(senzaRipiegoAdmin(false, { id: 'at1', ruoloStaff: null }, 'at1')).toBe(false)
+  })
+  it('un atleta libero resta senza ripiego', () => {
+    expect(senzaRipiegoAdmin(true, { id: 'x', ruoloStaff: null }, 'at1')).toBe(true)
+  })
+})
+
+describe('atletaLibero (RPC atleta_libero)', () => {
+  const db = (risposta) => ({ rpc: (nome, args) => {
+    if (risposta instanceof Error) throw risposta
+    return Promise.resolve(typeof risposta === 'function' ? risposta(nome, args) : risposta)
+  } })
+  it('true solo quando la RPC dice true', async () => {
+    expect(await atletaLibero(db((n, a) => ({ data: n === 'atleta_libero' && a.p_atleta === 'at1', error: null })), 'at1')).toBe(true)
+    expect(await atletaLibero(db({ data: false, error: null }), 'at1')).toBe(false)
+  })
+  it('errore, eccezione, RPC assente o id vuoto: false', async () => {
+    expect(await atletaLibero(db({ data: true, error: { code: 'PGRST202' } }), 'at1')).toBe(false)
+    expect(await atletaLibero(db(new Error('rete')), 'at1')).toBe(false)
+    expect(await atletaLibero(db({ data: true, error: null }), null)).toBe(false)
   })
 })
