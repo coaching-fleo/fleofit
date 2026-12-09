@@ -98,7 +98,7 @@ export const useAuth = () => useContext(AuthContext)
 export { ADMIN_EMAILS }
 import { User, Upload } from 'lucide-react'
 import { AlertHost } from './components/CustomModals'
-import { mostraErrore } from './lib/alert'
+import { mostraErrore, mostraAlert } from './lib/alert'
 import { ADMIN_EMAILS, leggiRuolo, eStaff } from './lib/ruoli'
 import { rinfrescaTokenPush } from './lib/pushToken'
 import { scriviJson } from './lib/offlineQueue'
@@ -113,7 +113,7 @@ import { sincronizzaAppleWatch } from './lib/appleWatch'
 import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
-import { impostaRuoloFunzioni } from './lib/funzioniApp'
+import { impostaRuoloFunzioni, funzioneAttiva } from './lib/funzioniApp'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
@@ -340,6 +340,14 @@ function ProtectedRoute() {
   const [role, setRole] = useState(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [needsConsenso, setNeedsConsenso] = useState(false)
+  // Registrazione aperta: il codice di un coach arrivato da un link mentre si è
+  // già registrati. Lo apre il foglio «Collega coach» (Task 7); `svuotaCodiceCoach`
+  // lo toglie da qui e dal dispositivo.
+  const [codiceCoachInAttesa, setCodiceCoachInAttesa] = useState(null)
+  const svuotaCodiceCoach = () => {
+    localStorage.removeItem('pushfit_invite_code')
+    setCodiceCoachInAttesa(null)
+  }
   const [userName, setUserName] = useState('')
   // L'apertura si smonta da sé quando ha finito l'uscita: da lì in poi non
   // deve più tornare, nemmeno se questo componente si ri-renderizza.
@@ -502,6 +510,30 @@ function ProtectedRoute() {
 
           if (superato()) return
 
+          // Registrazione aperta (09/12/2026): senza un codice buono non si esce,
+          // si va all'onboarding. Con l'interruttore spento resta il ramo di sotto.
+          if (!isAuthorized && await funzioneAttiva('registrazione_aperta')) {
+            if (superato()) return
+            localStorage.removeItem('pushfit_invite_code')
+            if (inviteCode) {
+              const { leggiCodiceCoach } = await import('./lib/iscrizione')
+              const { stato } = await leggiCodiceCoach(supabase, inviteCode)
+              if (superato()) return
+              if (stato === 'non_valido' || stato === 'assente') {
+                mostraAlert({
+                  title: 'Codice non valido',
+                  message: `Il codice ${inviteCode} non è valido: puoi inserirlo più tardi dal profilo.`,
+                  type: 'error',
+                })
+              } else {
+                // Buono (o non verificabile): non si perde, lo apre il foglio dopo il profilo.
+                localStorage.setItem('pushfit_invite_code', inviteCode)
+                setCodiceCoachInAttesa(inviteCode)
+              }
+            }
+            isAuthorized = true
+          }
+
           if (!isAuthorized) {
             // 🔴 Non è più un vicolo cieco (04/09/2026, rework del login).
             //
@@ -537,14 +569,30 @@ function ProtectedRoute() {
           // detto sì). Prima di buttarlo, il centro lo fa entrare (piano 4).
           // Un codice dei coach qui torna null e basta.
           const inAttesa = localStorage.getItem('pushfit_invite_code')
+          let tenuto = false
           if (inAttesa) {
             const { entraConCodice } = await import('./lib/invitoCentro')
             if (await entraConCodice(inAttesa)) {
               azzeraCentroAtleta()
             }
             if (superato()) return
+            // Un codice di un coach, con la registrazione aperta, non si butta:
+            // resta in attesa del foglio (Task 7), sul dispositivo e nel contesto
+            // finché `svuotaCodiceCoach` non lo toglie. Spenta, come oggi.
+            if (await funzioneAttiva('registrazione_aperta')) {
+              const { leggiCodiceCoach } = await import('./lib/iscrizione')
+              const { stato } = await leggiCodiceCoach(supabase, inAttesa)
+              if (superato()) return
+              if (stato === 'libero' || stato === 'gia_seguito') {
+                setCodiceCoachInAttesa(inAttesa)
+                tenuto = true
+              }
+            }
           }
-          localStorage.removeItem('pushfit_invite_code')
+          if (!tenuto) {
+            localStorage.removeItem('pushfit_invite_code')
+            setCodiceCoachInAttesa(null)
+          }
         }
       }
 
@@ -676,7 +724,7 @@ function ProtectedRoute() {
     // volta (`athletes.select('name')`), per un dato che questo componente ha
     // già in mano. Chi consuma il contesto deve reggere `nome` mancante: i
     // test montano le pagine da sole e non lo passano (montaPagina.jsx).
-    <AuthContext.Provider value={{ user: session.user, role, nome: userName }}>
+    <AuthContext.Provider value={{ user: session.user, role, nome: userName, codiceCoachInAttesa, svuotaCodiceCoach }}>
       {apertura}
       {/* Propone le notifiche a chi non le ha, quando la Home o un'assegnazione
           lo segnala (src/components/InvitoNotifiche.jsx). Solo nell'app nativa. */}

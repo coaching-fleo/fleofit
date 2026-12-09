@@ -65,7 +65,8 @@ describe('Il cancello e il link del centro', () => {
     expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
   })
 
-  it('senza codice e senza centro: fuori come oggi', async () => {
+  it('senza codice e senza centro: fuori come oggi (registrazione chiusa)', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
     render(<App />)
     await waitFor(() => expect(finto.supabase.auth.signOut).toHaveBeenCalled())
   })
