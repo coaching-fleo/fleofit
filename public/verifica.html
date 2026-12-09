@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Verifica</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #0B0B0B; }
+    body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  </style>
+  <!--
+    La verifica anti-bot del login (Cloudflare Turnstile), 09/12/2026.
+    L'app la carica in un iframe da https://pushfit.it/verifica, perché
+    Turnstile accetta solo domini veri e l'app gira su capacitor://localhost
+    (iOS) e https://localhost (Android). Il token torna alla pagina madre con
+    postMessage. Chi può incorporarla lo dice il frame-ancestors di vercel.json.
+    Spec: docs/superpowers/specs/2026-12-09-captcha-turnstile-design.md
+  -->
+</head>
+<body>
+  <div id="widget"></div>
+  <script>
+    // ⚠️ CHIAVE DI PROVA di Cloudflare: passa sempre, su qualunque dominio.
+    // Va sostituita con la site key vera del widget PUSHFIT (è pubblica).
+    var SITEKEY = '1x00000000000000000000AA';
+    var idWidget = null;
+
+    function manda(tipo, token) {
+      var messaggio = { fonte: 'pushfit-captcha', tipo: tipo };
+      if (token) messaggio.token = token;
+      // '*' perché l'origine della madre nell'app è capacitor://localhost o
+      // https://localhost; chi può essere madre lo limita frame-ancestors.
+      window.parent.postMessage(messaggio, '*');
+    }
+
+    window.addEventListener('message', function (evento) {
+      var d = evento.data;
+      if (evento.source !== window.parent || !d || d.fonte !== 'pushfit-captcha') return;
+      if (d.tipo === 'rinnova' && window.turnstile && idWidget !== null) {
+        window.turnstile.reset(idWidget);
+      }
+    });
+
+    window.avviaTurnstile = function () {
+      idWidget = window.turnstile.render('#widget', {
+        sitekey: SITEKEY,
+        appearance: 'interaction-only',
+        theme: 'dark',
+        language: 'it',
+        callback: function (token) { manda('token', token); },
+        'expired-callback': function () { manda('scaduto'); },
+        'error-callback': function () { manda('errore'); },
+        'before-interactive-callback': function () { manda('interattivo'); },
+        'after-interactive-callback': function () { manda('fatto'); },
+      });
+    };
+  </script>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=avviaTurnstile" async defer></script>
+</body>
+</html>
