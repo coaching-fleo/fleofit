@@ -539,7 +539,7 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   Google no: passa da un redirect. Ogni token si usa una volta; senza token entro 4 secondi la
   chiamata parte senza. L'errore del captcha si mostra in italiano (`MESSAGGIO_CAPTCHA`).
 - 🔴 **Accendere la protezione, in quest'ordine** (Supabase → Authentication → Attack Protection):
-  1. site key vera in `verifica.html` (oggi c'è la **chiave di prova** di Cloudflare, che passa sempre);
+  1. ✅ site key vera in `verifica.html` (09/12/2026, widget «PUSHFIT login» sull'account Cloudflare coaching@federicoleo.it);
   2. `verifica.html` su `pushfit.it` (`app:main`) e prova su iPhone e Android: la riga provvisoria
      «captcha: …» in fondo al login deve dire «token ✓» — poi si toglie `PROVA_CAPTCHA` da `Login.jsx`;
   3. release 1.2.8 su entrambi gli Store;
