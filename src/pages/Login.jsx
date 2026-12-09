@@ -805,6 +805,8 @@ export default function Login() {
 
       {aiutoAperto && (
         <FoglioAiuto
+          aperta={aperta}
+          onSenzaCodice={() => { setAiutoAperto(false); scegliSenzaCodice() }}
           onChiudi={() => setAiutoAperto(false)}
           onScrivi={() => {
             // Non c'è nessun canale di assistenza nel prodotto: l'unico

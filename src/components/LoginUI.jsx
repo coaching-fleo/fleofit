@@ -384,13 +384,17 @@ export function CtaGialla({ etichetta, onClick, disabled }) {
  * non `animate-in`, che nel progetto genera zero CSS), maniglia trascinabile,
  * e pagina sotto ferma.
  */
-export function FoglioAiuto({ onChiudi, onScrivi }) {
+export function FoglioAiuto({ onChiudi, onScrivi, aperta = false, onSenzaCodice }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
 
+  // `aperta` = interruttore `registrazione_aperta` acceso: il codice è un'opzione,
+  // e il foglio non deve dire il contrario (revisione finale, M2).
   const passi = [
     ['Sei già seguito da un coach?', 'Scrivigli e chiedigli il codice invito: lo genera dalla sua app in due tocchi.'],
     ['Ti ha mandato un link?', 'Aprilo dal telefono: il codice si inserisce da solo e questa schermata non compare.'],
-    ['Nessun coach, per ora?', 'Scrivici e ti mettiamo in contatto con uno.'],
+    aperta
+      ? ['Nessun coach, per ora?', 'Entra senza codice: ti alleni da solo, e il codice di un coach lo inserisci quando vuoi dal profilo.']
+      : ['Nessun coach, per ora?', 'Scrivici e ti mettiamo in contatto con uno.'],
   ]
 
   return createPortal(
@@ -405,9 +409,11 @@ export function FoglioAiuto({ onChiudi, onScrivi }) {
           <span aria-hidden="true" className="w-10 h-[5px] rounded-full bg-white/20 group-hover:bg-white/35 transition-colors" />
         </button>
 
-        <h2 className="text-[23px] font-black tracking-[-.025em] text-white mb-2">Il codice te lo dà il coach</h2>
+        <h2 className="text-[23px] font-black tracking-[-.025em] text-white mb-2">{aperta ? 'Il codice è facoltativo' : 'Il codice te lo dà il coach'}</h2>
         <p className="text-sm leading-[1.55] font-medium text-muted mb-5">
-          {NOME_APP} non è un'app a cui ci si iscrive da soli: si entra su invito di un coach, così il tuo programma arriva già collegato al suo.
+          {aperta
+            ? 'Con il codice di un coach il tuo programma arriva già collegato al suo. Senza, entri lo stesso.'
+            : `${NOME_APP} non è un'app a cui ci si iscrive da soli: si entra su invito di un coach, così il tuo programma arriva già collegato al suo.`}
         </p>
         <div className="flex flex-col gap-2.5 mb-5">
           {passi.map(([titolo, testo], i) => (
@@ -419,6 +425,11 @@ export function FoglioAiuto({ onChiudi, onScrivi }) {
             </div>
           ))}
         </div>
+        {aperta && onSenzaCodice && (
+          <button type="button" onClick={onSenzaCodice} className="w-full bg-brand text-black rounded-2xl p-[15px] text-base font-extrabold mb-2.5 hover:brightness-110 transition">
+            Entra senza codice
+          </button>
+        )}
         <button type="button" onClick={onScrivi} className="w-full bg-surface2 border border-[#383838] rounded-2xl p-[15px] flex items-center justify-center gap-2.5 text-white text-base font-bold mb-2.5 hover:bg-[#333] transition">
           <MessageCircle size={18} className="text-gray-400" />
           Scrivi a {NOME_APP}

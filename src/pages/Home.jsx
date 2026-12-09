@@ -44,7 +44,7 @@ import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } fr
 import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
-import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO } from '../lib/coach'
+import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO, ATTESA_MIO_COACH_MS } from '../lib/coach'
 import { iscrizioneLibera } from '../lib/ruoli'
 import { useFunzione } from '../useFunzione'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
@@ -981,9 +981,12 @@ setNotifications(prev => {
       if (vivo) { setNomeCoach(r.nome); setHaCoach(r.haCoach); setCoachRisposto(true) }
     })
     leggi()
+    // Mai uno scheletro fino al timeout del sistema: passato il limite si smette
+    // di aspettare, come per un «non so» (M9).
+    const basta = setTimeout(() => { if (vivo) setCoachRisposto(true) }, ATTESA_MIO_COACH_MS)
     // Collegato a un coach adesso (foglio «Collega coach»): si rilegge.
     window.addEventListener(EVENTO_COACH_COLLEGATO, leggi)
-    return () => { vivo = false; window.removeEventListener(EVENTO_COACH_COLLEGATO, leggi) }
+    return () => { vivo = false; clearTimeout(basta); window.removeEventListener(EVENTO_COACH_COLLEGATO, leggi) }
   }, [role, vuoto, libera, aperta, user?.id])
 
   // ⚠️ Si contano i COMPLETATI, non le righe di `storicoAtleta`: quelle
@@ -1545,7 +1548,7 @@ setNotifications(prev => {
                   calendario: l'obiettivo nasce come workout `Event` e compare
                   nel calendario e nel `BannerObiettivo` (fino al 12/10/2026
                   apriva l'allenamento libero, BACKLOG 30-bis). */}
-              <CampoObiettivo onFissa={() => setEventoModalOpen(true)} />
+              <CampoObiettivo senzaCoach={senzaCoach} onFissa={() => setEventoModalOpen(true)} />
               {!senzaCoach && <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />}
               {!senzaCoach && <ComeFunziona />}
             </>

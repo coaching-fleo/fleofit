@@ -42,6 +42,9 @@ describe('Home senza coach', () => {
     expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Il coach ti assegna gli allenamenti sul calendario.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Registra il primo allenamento')).toBeInTheDocument()
+    // La card della gara non nomina un coach che non c'è (M3).
+    expect(screen.queryByText(/La data serve al coach/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Con la data in calendario/)).toBeInTheDocument()
   })
 
   it('la card apre il foglio con le caselle del codice', async () => {
@@ -72,6 +75,7 @@ describe('Home senza coach', () => {
     risposta({ haCoach: false, nome: null })
     monta(UTENTE)
     expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+    expect(screen.getByText(/La data serve al coach/)).toBeInTheDocument()
     expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
   })
 

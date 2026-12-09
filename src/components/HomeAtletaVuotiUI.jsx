@@ -71,14 +71,17 @@ export function BenvenutoCoach({ coach, onProfilo }) {
 // ── 2a · Una sola domanda, non un onboarding ──────────────────────────────
 // Il giorno 1 non è il posto per un questionario: è il posto per la sola cosa
 // che cambia la programmazione della settimana dopo.
-export function CampoObiettivo({ onFissa }) {
+// `senzaCoach` (registrazione aperta): niente coach da nominare (M3).
+export function CampoObiettivo({ onFissa, senzaCoach = false }) {
   return (
     <div className={`${CARD} flex flex-col gap-3.5 p-[18px]`}>
       <div>
         <p className={LABEL}>Una cosa sola, adesso</p>
         <p className="mt-2 text-[19px] font-black tracking-[-.02em] text-white">Hai una gara in programma?</p>
         <p className="mt-1 text-[13px] font-medium leading-[1.45] text-muted">
-          La data serve al coach per costruire il programma. Puoi cambiarla quando vuoi.
+          {senzaCoach
+            ? 'Con la data in calendario vedi quanto manca, e organizzi gli allenamenti. Puoi cambiarla quando vuoi.'
+            : 'La data serve al coach per costruire il programma. Puoi cambiarla quando vuoi.'}
         </p>
       </div>
       <button onClick={onFissa} aria-label="Aggiungi il tuo obiettivo"

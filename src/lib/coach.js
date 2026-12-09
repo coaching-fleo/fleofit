@@ -60,6 +60,13 @@ export function coachSalvato(uid) {
 }
 
 /**
+ * Quanto la Home dell'iscritto libero aspetta `mio-coach` prima di smettere di
+ * mostrare lo scheletro: poi vale «non so» (la Home di oggi), e la risposta, se
+ * arriva dopo, conta lo stesso (revisione finale, M9).
+ */
+export const ATTESA_MIO_COACH_MS = 6000
+
+/**
  * Chiede alla funzione chi segue l'atleta e salva la risposta certa.
  * @returns {Promise<{haCoach: boolean|null, nome: string|null}>} se la risposta
  * non serve torna l'ultima salvata, o `{haCoach: null, nome: null}`.
