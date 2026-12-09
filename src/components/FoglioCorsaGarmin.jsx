@@ -113,7 +113,7 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
 
           {passi && (
             <Sezione titolo="Ripetute">
-              <TabellaPassi passi={passi} />
+              <TabellaPassi passi={passi} decimi={d?.giri_fonte === 'fit'} />
             </Sezione>
           )}
 

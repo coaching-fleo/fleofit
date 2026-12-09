@@ -284,3 +284,6 @@ da approvare. Le altre schermate seguono quelle regole.
 3. ✅ **Solo per i coach** (13/10/2026).
 4. ✅ Non serve: vedi R1.
 5. ✅ Bozze approvate, con la Home semplificata (13/10/2026).
+
+### Monitor grandi (09/12/2026)
+Su un 4K la versione desktop restava una colonna al centro: ogni pagina ha una `max-w-[…px]` pensata per 1440px. Oltre i 1800px la classe `desktop-largo` (`src/index.css`) porta la larghezza a `min(90vw, 2800px)`. Una pagina desktop nuova mette `desktop-largo` accanto alla sua `max-w`. ⚠️ Scartato lo `zoom` sulla pagina: moltiplica anche i vh (provato: 100dvh diventa 2× la finestra) e le modali da 85dvh uscirebbero dallo schermo. Impostazioni resta stretta apposta (è un modulo).

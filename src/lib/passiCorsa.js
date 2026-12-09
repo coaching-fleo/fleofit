@@ -36,9 +36,11 @@ function unisci(tipo, giri) {
   const tempoFc = conFc.reduce((s, g) => s + g.tempo_s, 0)
   return {
     tipo,
-    tempo_s: tempo,
+    tempo_s: Math.round(tempo * 1000) / 1000,
     distanza_m: distanza > 0 ? distanza : null,
-    passo_s: distanza > 0 ? Math.round(tempo / (distanza / 1000)) : null,
+    // Un giro solo tiene il suo passo (dal FIT è quello di Garmin Connect, dalla velocità media).
+    passo_s: giri.length === 1 && positivo(giri[0].passo_s) ? giri[0].passo_s
+      : distanza > 0 ? Math.round(tempo / (distanza / 1000)) : null,
     fc: tempoFc > 0 ? Math.round(conFc.reduce((s, g) => s + g.fc * g.tempo_s, 0) / tempoFc) : null,
     giri,
   }
@@ -54,6 +56,8 @@ const taglia = (tratto, i) => [tratto.slice(0, i), tratto.slice(i)]
  * (1, 2, 3…) solo sulle ripetute.
  */
 export function passiDaGiri(giriSalvati) {
+  const esatti = passiDalFit(giriSalvati)
+  if (esatti) return esatti
   if (!Array.isArray(giriSalvati) || giriSalvati.length < 4) return null
   if (!giriSalvati.every(valido)) return null
 
@@ -140,6 +144,35 @@ export function passiDaGiri(giriSalvati) {
   }
 
   return passi
+}
+
+/**
+ * I passi VERI, quando i giri vengono dal file FIT di un allenamento eseguito
+ * sull'orologio (`giri_fonte: 'fit'`, supabase/functions/_shared/giriFit.ts):
+ * ogni giro sa a quale passo apparteneva (`step`) e che cosa era (`tipo`).
+ * Giri di fila con lo stesso `step` = un passo (il riscaldamento di 2 km).
+ * Un giro senza `step` (lo stop dopo la fine dell'allenamento) va col passo
+ * prima. Ogni passo porta `esatto: true`. `null` se i giri non hanno i passi
+ * (corsa libera, giri ricostruiti dai campioni): allora si indovina dal ritmo.
+ */
+function passiDalFit(giri) {
+  if (!Array.isArray(giri) || giri.length === 0 || !giri.every(valido)) return null
+  if (!giri.some(g => Number.isInteger(g.step) && NOMI_PASSO[g.tipo])) return null
+  const gruppi = []
+  for (const g of giri) {
+    const ultimo = gruppi[gruppi.length - 1]
+    const conPasso = Number.isInteger(g.step) && NOMI_PASSO[g.tipo]
+    if (ultimo && (!conPasso || ultimo.step === g.step)) ultimo.giri.push(g)
+    else gruppi.push({ step: conPasso ? g.step : null, tipo: conPasso ? g.tipo : 'corsa', giri: [g] })
+  }
+  if (gruppi.length < 2) return null
+  let numero = 0
+  return gruppi.map(({ tipo, giri: dentro }) => {
+    const passo = unisci(tipo, dentro)
+    if (tipo === 'corsa') passo.numero = ++numero
+    passo.esatto = true
+    return passo
+  })
 }
 
 export const NOMI_PASSO = {

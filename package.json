@@ -61,6 +61,7 @@
     "@capacitor/core": "^8.5.2",
     "@capacitor/ios": "^8.5.2",
     "@eslint/js": "^10.0.1",
+    "@garmin/fitsdk": "21.223.0",
     "@sentry/vite-plugin": "^11.24.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",

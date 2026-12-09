@@ -1,8 +1,9 @@
 import { formattaPasso, serieDisegnabile } from '../../lib/corsaGarmin'
-import { RUNNING, EVENTO, conVelo } from '../../lib/colori'
+import { BRAND, CUSTOM, EVENTO, conVelo } from '../../lib/colori'
 
-// Il grafico della corsa lungo i km: passo (RUNNING), FC (grigio, sovrapposta)
-// e altitudine (area sotto). SVG a mano come `grafici/Linea.jsx`.
+// Il grafico della corsa lungo i km: passo (BRAND, il giallo PUSHFIT), FC (CUSTOM, sovrapposta)
+// e altitudine (area sotto). Dal 09/12/2026 giallo e magenta, non più l'azzurro
+// della corsa (variante A scelta dal committente: «così è uguale a Garmin Connect»). SVG a mano come `grafici/Linea.jsx`.
 //
 // ⚠️ Il passo ha l'asse ROVESCIATO: più veloce = più in alto, come lo legge un
 // runner. ⚠️ Un `null` nella serie INTERROMPE la linea: una sosta disegnata a
@@ -10,7 +11,6 @@ import { RUNNING, EVENTO, conVelo } from '../../lib/colori'
 
 const L = 600, A = 200, M = { su: 12, giu: 26, sx: 40, dx: 12 }
 const H = A - M.su - M.giu
-const GRIGIO = '#9ca3af'
 
 const valido = (v) => Number.isFinite(v)
 
@@ -77,11 +77,11 @@ export default function GraficoCorsa({ serie, mostra = ['passo', 'fc', 'alt'] })
           </>
         )}
         {sFc && tratti(km, fc, yFc).map((t, i) => (
-          <path key={`f${i}`} data-linea="fc" d={linea(t)} fill="none" stroke={GRIGIO} strokeOpacity=".75"
+          <path key={`f${i}`} data-linea="fc" d={linea(t)} fill="none" stroke={CUSTOM} strokeOpacity=".85"
             strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {sPasso && tratti(km, passi, yPasso).map((t, i) => (
-          <path key={`p${i}`} data-linea="passo" d={linea(t)} fill="none" stroke={RUNNING}
+          <path key={`p${i}`} data-linea="passo" d={linea(t)} fill="none" stroke={BRAND}
             strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {[kmMin, (kmMin + kmMax) / 2, kmMax].map((k, i) => (
@@ -90,8 +90,8 @@ export default function GraficoCorsa({ serie, mostra = ['passo', 'fc', 'alt'] })
         ))}
       </svg>
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-400">
-        {sPasso && <span className="flex items-center gap-1.5"><i aria-hidden="true" className="w-3 h-[3px] rounded-full" style={{ background: RUNNING }} />Passo (più in alto = più veloce)</span>}
-        {sFc && <span className="flex items-center gap-1.5"><i aria-hidden="true" className="w-3 h-[2px] rounded-full bg-gray-400" />FC</span>}
+        {sPasso && <span className="flex items-center gap-1.5"><i aria-hidden="true" className="w-3 h-[3px] rounded-full" style={{ background: BRAND }} />Passo (più in alto = più veloce)</span>}
+        {sFc && <span className="flex items-center gap-1.5"><i aria-hidden="true" className="w-3 h-[2px] rounded-full" style={{ background: CUSTOM }} />FC</span>}
         {sAlt && <span className="flex items-center gap-1.5"><i aria-hidden="true" className="w-3 h-2 rounded-sm bg-white/[.12]" />Altitudine</span>}
       </figcaption>
     </figure>

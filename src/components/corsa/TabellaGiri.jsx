@@ -1,5 +1,5 @@
-import { confrontoGiri, formattaPasso } from '../../lib/corsaGarmin'
-import { chilometri, positivo } from '../../lib/attivitaGarmin'
+import { confrontoGiri, formattaPasso, kmGiro, tempoGiro } from '../../lib/corsaGarmin'
+import { positivo } from '../../lib/attivitaGarmin'
 
 // I giri dell'orologio. Con un programma (l'allenamento mandato all'orologio)
 // diventa il confronto «chiesto ↔ fatto»: il passo fatto è verde se dentro
@@ -10,11 +10,6 @@ import { chilometri, positivo } from '../../lib/attivitaGarmin'
 const ESITI = { dentro: 'text-green-400', fuori: 'text-orange-400' }
 const TESTO_ESITO = { dentro: 'dentro il passo chiesto', fuori: 'fuori dal passo chiesto' }
 
-function tempo(s) {
-  if (!positivo(s)) return '—'
-  const t = Math.round(s)
-  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
-}
 
 export default function TabellaGiri({ dettagli }) {
   const confronto = confrontoGiri(dettagli)
@@ -75,8 +70,8 @@ export default function TabellaGiri({ dettagli }) {
         {giri.map(g => (
           <tr key={g.n} className="border-t border-white/[.06]">
             <td className="py-1.5 text-gray-400">{g.n}</td>
-            <td className="py-1.5 text-gray-300">{positivo(g.distanza_m) ? chilometri(g.distanza_m) : '—'}</td>
-            <td className="py-1.5 text-gray-300">{tempo(g.tempo_s)}</td>
+            <td className="py-1.5 text-gray-300">{kmGiro(g.distanza_m) || '—'}</td>
+            <td className="py-1.5 text-gray-300">{tempoGiro(g.tempo_s, dettagli?.giri_fonte === 'fit') || '—'}</td>
             <td className="py-1.5 font-bold text-white">{formattaPasso(g.passo_s) || '—'}</td>
             <td className="py-1.5 text-gray-300 text-right">{positivo(g.fc) ? Math.round(g.fc) : '—'}</td>
           </tr>

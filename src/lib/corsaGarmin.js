@@ -43,6 +43,29 @@ export function formattaPasso(s) {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 }
 
+/**
+ * La distanza di un giro o di un passo con due decimali, come Garmin Connect:
+ * «0,14 km», «2,00 km». Con un decimale solo i recuperi da 130–140 m
+ * diventavano tutti «0,1 km» (09/12/2026). `null` se il dato manca.
+ */
+export function kmGiro(m) {
+  if (!positivo(m)) return null
+  return `${(m / 1000).toFixed(2).replace('.', ',')} km`
+}
+
+/**
+ * Il tempo di un giro o di un passo: «3:44» per i giri ricostruiti dai
+ * campioni (secondi interi), «3:43.7» e «1:30.0» per quelli del file FIT
+ * (`decimi`), come Garmin Connect. `null` se il dato manca.
+ */
+export function tempoGiro(s, decimi = false) {
+  if (!positivo(s)) return null
+  const dieci = decimi ? Math.round(s * 10) : Math.round(s) * 10
+  const sec = Math.floor(dieci / 10)
+  const testo = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+  return decimi ? `${testo}.${dieci % 10}` : testo
+}
+
 /** I (massimo) quattro numeri grandi della scheda: distanza, passo, FC, cadenza. */
 export function numeriCorsa(attivita) {
   if (!attivita || !eCorsa(attivita.tipo)) return []

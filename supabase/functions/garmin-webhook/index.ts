@@ -2,7 +2,8 @@
 // ha tolto PUSHFIT da Garmin Connect), cambi di permessi e, dalla Fase 1, le
 // attività dell'orologio (salvate e, se si può, abbinate al workout: attivita.ts)
 // e, dalla Fase 2, sonno, HRV e giornata (giornate.ts), e i dettagli delle
-// corse (Push `activityDetails`: dettagli.ts).
+// corse (Push `activityDetails`: dettagli.ts) e, dal 09/12/2026, i giri esatti
+// dal file FIT (notifica `activityFiles`: fileFit.ts).
 // Spec: docs/superpowers/specs/2026-10-27-garmin-design.md.
 //
 // Indirizzo da registrare nel portale Garmin, col token NEL PERCORSO (Garmin
@@ -29,6 +30,8 @@ import { leggiDettagli } from "../_shared/dettagliGarmin.ts"
 import { gestisciAttivita } from "./attivita.ts"
 import { gestisciGiornate } from "./giornate.ts"
 import { gestisciDettagli } from "./dettagli.ts"
+import { leggiFileAttivita } from "../_shared/giriFit.ts"
+import { gestisciFileFit } from "./fileFit.ts"
 
 const ok = () => new Response(null, { status: 200 });
 
@@ -99,13 +102,14 @@ serve(async (req) => {
     const attivita = leggiAttivita(corpo);
     const dettagli = leggiDettagli(corpo);
     const giornate = leggiGiornate(corpo);
-    if (!attivita.length && !dettagli.length && !giornate.length && !revoche.length && !permessi.length) {
+    const fileFit = leggiFileAttivita(corpo);
+    if (!attivita.length && !dettagli.length && !fileFit.length && !giornate.length && !revoche.length && !permessi.length) {
       // Solo i NOMI dei campi, mai i valori: dicono che cosa manda Garmin senza esporre dati.
       const chiavi = corpo && typeof corpo === 'object' ? Object.keys(corpo).join(',') : typeof corpo;
       console.warn(`garmin-webhook: nessuna voce riconosciuta (campi: ${chiavi || 'nessuno'})`);
       return ok();
     }
-    console.log(`garmin-webhook: ${attivita.length} attività, ${dettagli.length} dettagli di corsa, ${giornate.length} di recupero, ${revoche.length} revoche, ${permessi.length} cambi di permessi`);
+    console.log(`garmin-webhook: ${attivita.length} attività, ${dettagli.length} dettagli di corsa, ${fileFit.length} file FIT, ${giornate.length} di recupero, ${revoche.length} revoche, ${permessi.length} cambi di permessi`);
 
     // Una promessa sola, che non rifiuta MAI: ogni voce ha il suo try/catch.
     await inSottofondo((async () => {
@@ -115,6 +119,8 @@ serve(async (req) => {
         if (attivita.length) await gestisciAttivita(admin, attivita);
         // Dopo i riepiloghi: se lo stesso Push porta entrambi, la riga c'è già.
         if (dettagli.length) await gestisciDettagli(admin, dettagli);
+        // Dopo riepiloghi e dettagli: il FIT scrive sopra i giri ricostruiti, mai il contrario.
+        if (fileFit.length) await gestisciFileFit(admin, fileFit);
         if (giornate.length) await gestisciGiornate(admin, giornate);
       } catch (e) {
         console.error('garmin-webhook: errore inatteso in sottofondo:', (e as Error).message);

@@ -77,3 +77,72 @@ describe('passiDaGiri', () => {
     expect(passiDaGiri(rotto)).toBeNull()
   })
 })
+
+describe('kmGiro', () => {
+  it('due decimali come Garmin: un recupero da 141 m non è «0,1 km»', async () => {
+    const { kmGiro } = await import('../corsaGarmin')
+    expect(kmGiro(141)).toBe('0,14 km')
+    expect(kmGiro(2004)).toBe('2,00 km')
+    expect(kmGiro(1588)).toBe('1,59 km')
+    expect(kmGiro(null)).toBeNull()
+  })
+})
+
+// I giri del FIT della corsa del 09/12/2026, coi numeri di Garmin Connect.
+const fit = (n, distanza_m, tempo_s, tipo, step) => ({ n, distanza_m, tempo_s, passo_s: Math.round(tempo_s / (distanza_m / 1000)), fc: 150, tipo, step })
+const DAL_FIT = [
+  fit(1, 1004, 311.2, 'riscaldamento', 0), fit(2, 996, 278.2, 'riscaldamento', 0),
+  fit(3, 143, 90.0, 'recupero', 1),
+  fit(4, 1000, 224.6, 'corsa', 2), fit(5, 135, 90.0, 'recupero', 3),
+  fit(6, 1000, 223.7, 'corsa', 2), fit(7, 134, 90.0, 'recupero', 3),
+  fit(8, 1003, 300.0, 'defaticamento', 4), fit(9, 587, 176.5, 'defaticamento', 4),
+  { n: 10, distanza_m: 8, tempo_s: 3.1, passo_s: 388, fc: 150 },
+]
+
+describe('passiDaGiri con i giri del file FIT', () => {
+  it('raggruppa per passo dell\'allenamento, con i numeri esatti di Garmin', () => {
+    const passi = passiDaGiri(DAL_FIT)
+    expect(forma(passi)).toEqual([
+      'riscaldamento:1+2', 'recupero:3', 'corsa1:4', 'recupero:5', 'corsa2:6', 'recupero:7', 'defaticamento:8+9+10',
+    ])
+    expect(passi.every(p => p.esatto)).toBe(true)
+    expect(passi[0].tempo_s).toBe(589.4)
+    expect(passi[0].distanza_m).toBe(2000)
+    expect(passi[0].passo_s).toBe(295)
+    expect(passi[4].tempo_s).toBe(223.7)
+  })
+
+  it('la somma dei centesimi dà il tempo di Garmin Connect', async () => {
+    const { tempoGiro } = await import('../corsaGarmin')
+    // I giri veri del 09/12/2026 (FIT): Garmin Connect dice 9:49.4 e 7:56.5.
+    const passi = passiDaGiri([
+      fit(1, 1000, 309.26, 'riscaldamento', 0), fit(2, 1000, 280.16, 'riscaldamento', 0), fit(3, 1000, 224.58, 'corsa', 1),
+      fit(4, 1000, 299.418, 'defaticamento', 2), fit(5, 589, 177.128, 'defaticamento', 2),
+    ])
+    expect(tempoGiro(passi[0].tempo_s, true)).toBe('9:49.4')
+    expect(tempoGiro(passi[2].tempo_s, true)).toBe('7:56.5')
+  })
+
+  it('anche una corsa che le regole del ritmo scarterebbero: i passi del FIT non si indovinano', () => {
+    const tempo = [fit(1, 2000, 600, 'riscaldamento', 0), fit(2, 5000, 1450, 'corsa', 1), fit(3, 1000, 330, 'defaticamento', 2)]
+    expect(forma(passiDaGiri(tempo))).toEqual(['riscaldamento:1', 'corsa1:2', 'defaticamento:3'])
+  })
+
+  it('giri senza passo (corsa libera dal FIT): si torna al ritmo', () => {
+    const liberi = RIPETUTE_1KM.map(g => ({ ...g }))
+    expect(passiDaGiri(liberi).some(p => p.esatto)).toBe(false)
+  })
+})
+
+describe('tempoGiro', () => {
+  it('il decimale sempre per i giri del FIT, mai per quelli ricostruiti', async () => {
+    const { tempoGiro } = await import('../corsaGarmin')
+    expect(tempoGiro(223.7, true)).toBe('3:43.7')
+    expect(tempoGiro(589.4, true)).toBe('9:49.4')
+    expect(tempoGiro(90, true)).toBe('1:30.0')
+    expect(tempoGiro(59.96, true)).toBe('1:00.0')
+    expect(tempoGiro(224)).toBe('3:44')
+    expect(tempoGiro(89.6)).toBe('1:30')
+    expect(tempoGiro(null)).toBeNull()
+  })
+})

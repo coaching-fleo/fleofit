@@ -1,7 +1,7 @@
 import { righeParziali } from '../../lib/corsaGarmin'
 
 // I parziali al km. Un dato che manca è «—», mai uno zero; il km più veloce
-// (solo fra quelli interi: lo spezzone finale non fa classifica) in azzurro,
+// (solo fra quelli interi: lo spezzone finale non fa classifica) in giallo PUSHFIT,
 // o nel `colore` della corsia quando chi la monta lo passa (il recap).
 // `righe` già ridotte (`parzialiInBreve`, il recap che non scorre): una riga
 // `{ salto: true }` è un «⋯» fra km lontani.
@@ -28,7 +28,7 @@ export default function TabellaParziali({ dettagli, colore, righe: ridotte }) {
         ) : (
           <tr key={i} className="border-t border-white/[.06]" data-piu-veloce={r.piuVeloce || undefined}>
             <td className="py-1.5 text-gray-400">{r.km}</td>
-            <td className={`py-1.5 font-bold ${r.piuVeloce ? (colore ? '' : 'text-running') : 'text-white'}`}
+            <td className={`py-1.5 font-bold ${r.piuVeloce ? (colore ? '' : 'text-brand') : 'text-white'}`}
               style={r.piuVeloce && colore ? { color: colore } : undefined}>
               {r.passo}{r.piuVeloce && <span className="sr-only"> (il più veloce)</span>}
             </td>

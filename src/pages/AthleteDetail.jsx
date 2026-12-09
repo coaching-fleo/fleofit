@@ -1431,7 +1431,7 @@ export default function AthleteDetail() {
   )
 
   return (
-    <div className={`${desktop ? 'px-10 max-w-[1320px] pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(env(safe-area-inset-top)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col ${profiloAtleta && !desktop ? '' : 'page-transition'}
+    <div className={`${desktop ? 'px-10 max-w-[1320px] desktop-largo pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(env(safe-area-inset-top)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col ${profiloAtleta && !desktop ? '' : 'page-transition'}
                     pb-[var(--altezza-navbar)]
                     bg-[radial-gradient(120%_46%_at_50%_0%,#17160f_0%,#0B0B0B_54%)]`}>
 

@@ -200,7 +200,7 @@ export default function Analisi() {
   const ordinati = [...analisi.tabella].sort((a, b) => a.nome.localeCompare(b.nome))
 
   return (
-    <div className="px-8 max-w-[1400px] mx-auto pb-[var(--fondo-pagina)]">
+    <div className="px-8 max-w-[1400px] desktop-largo mx-auto pb-[var(--fondo-pagina)]">
       <TestataAnalisi
         titolo={scelto ? `${scelto.name} ${scelto.surname || ''}`.trim() : 'La squadra'}
         sottotitolo={`Ultime ${periodo} settimane · ${intervallo}`}

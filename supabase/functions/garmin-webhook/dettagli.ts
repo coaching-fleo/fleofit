@@ -18,6 +18,7 @@ import { programmaDaGarmin, programmaPerGiri, type PassoProgramma } from "../_sh
 import { corsaVersoGarmin } from "../_shared/workoutGarmin.ts"
 import { firmaWorkout } from "../_shared/garminTraining.ts"
 import { unisciDati } from "../_shared/unisciDati.ts"
+import { tieniGiriFit } from "../_shared/giriFit.ts"
 import { collegamentoDi, gestisci } from "./attivita.ts"
 
 // deno-lint-ignore no-explicit-any
@@ -92,8 +93,10 @@ async function gestisciVoce(admin: Admin, v: DettagliGrezzi): Promise<'salvati' 
   const fresca = await leggiRiga(admin, riepilogo.garmin_id, coll.athleteId);
   if (!fresca) return 'saltati'; // riga sparita nel frattempo (atleta eliminato)
 
+  // I giri esatti del file FIT (fileFit.ts), se sono già arrivati, restano.
+  const vecchi = (fresca.dati as Record<string, unknown> | null)?.dettagli as Record<string, unknown> | undefined;
   const { error } = await admin.from('garmin_attivita')
-    .update({ dati: unisciDati(fresca.dati, { dettagli }) })
+    .update({ dati: unisciDati(fresca.dati, { dettagli: tieniGiriFit(vecchi, dettagli) }) })
     .eq('garmin_id', riepilogo.garmin_id).eq('athlete_id', coll.athleteId);
   if (error) throw new Error(`dettagli non salvati: ${error.message}`);
   return 'salvati';

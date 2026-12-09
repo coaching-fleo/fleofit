@@ -47,7 +47,7 @@ export default function AtletiDesktop({
   loading, righe, fermi, onRichiamo, vuoto, notaCestino,
 }) {
   return (
-    <div className="px-10 pt-8 pb-[var(--fondo-pagina)] max-w-[1280px] mx-auto flex flex-col gap-6 cascata">
+    <div className="px-10 pt-8 pb-[var(--fondo-pagina)] max-w-[1280px] desktop-largo mx-auto flex flex-col gap-6 cascata">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[34px] font-black tracking-[-.03em] text-white">Atleti</h1>

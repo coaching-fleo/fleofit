@@ -128,6 +128,16 @@ export async function chiediBackfillGarmin(access: string, tipo: TipoBackfill, d
   await r.body?.cancel().catch(() => {})
 }
 
+/**
+ * Il file di un'attività (FIT) dal `callbackURL` della notifica `activityFiles`,
+ * col token dell'atleta. Chi chiama controlla PRIMA che l'indirizzo sia di
+ * Garmin (`urlFileValido`). L'indirizzo non va mai in un log: porta un token.
+ */
+export async function scaricaFile(access: string, url: string): Promise<Uint8Array> {
+  const r = await chiama('file attività', url, { headers: { Authorization: `Bearer ${access}` } })
+  return new Uint8Array(await r.arrayBuffer())
+}
+
 // ── Training API: i workout sull'orologio ─────────────────────────────────
 // Gli indirizzi stanno in GARMIN_TRAINING (garminTraining.ts), da verificare
 // alla prima prova. Come sopra: nei messaggi d'errore solo lo status.

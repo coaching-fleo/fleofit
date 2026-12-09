@@ -217,7 +217,7 @@ le funzioni (`crea_invito_centro`, `info_invito_centro`, `riscatta_invito_centro
 `centro_prenotazioni` · `centro_inviti` · `athlete_workouts.lezione_id` ·
 `workouts.centro_id` · `funzioni_app` `centro` (spenta) · cron `centro-lezioni` 00:20 UTC.
 
-Funzioni per l'app (tutte in `centroDb.js`): `centro_crea` (admin, non il demo),
+Funzioni per l'app (tutte in `centroDb.js`): `centro_crea` (admin; dal 09/12/2026 anche il demo, `centro_demo_2026-12-09.sql`, applicata a mano il 09/12/2026),
 `centro_aggiungi_coach` / `centro_togli_membro` / `centro_rinnova` (titolare),
 `centro_atleti`, `centro_prenotati` (staff del centro), `centro_occupati` (membri: solo
 numeri), `prenota` / `cancella_prenotazione`, `centro_assegna` (le quattro assegnazioni),

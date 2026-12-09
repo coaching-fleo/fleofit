@@ -68,7 +68,7 @@ export default function HomeRiepilogoDesktop(props) {
 
   return (
     <div className="px-6 xl:px-8 pt-6 pb-[var(--fondo-pagina)] min-h-screen flex justify-center cascata">
-      <div className="w-full max-w-[1320px] flex flex-col gap-5">
+      <div className="w-full max-w-[1320px] desktop-largo flex flex-col gap-5">
 
         {/* Testata come la tavola di riferimento del 02/12/2026, ma su UNA riga:
             il saluto con la data sotto a sinistra (il tondo col giorno tolto: ripeteva la data), calendario e notifiche a

@@ -342,6 +342,23 @@ troppo lungo viene tagliato in fondo».
   vanno a capo invece di finire in «…». Questo supera quanto scritto sopra su
   `MASSIMO_RIGHE`.
 
+### I numeri dell'orologio sullo sticker (09/12/2026)
+Richiesta del committente: su un allenamento con i dati dell'orologio (Garmin o
+Apple Watch) lo sticker deve mostrarli. Tre proposte in localhost; scelta la
+**B, «Percorso»**, come Strava.
+- `datiOrologio(attivita, forma)` in `src/lib/recapStoria.js` → `recap.orologio`:
+  distanza, tempo e passo (solo corsa) grandi; FC media, dislivello, calorie in
+  piccolo. Senza distanza i piccoli salgono fra i grandi. Un dato che manca non
+  compare; senza numeri `null` e lo sticker resta quello di prima.
+- Con `recap.orologio` le celle stimate **non** si mostrano (resta il valore
+  dell'RPE dichiarato, in piccolo). Vale per ogni categoria, non solo il libero.
+- La fonte («Garmin Forerunner 965», «Apple Watch») sta sopra i numeri: le linee
+  guida di marchio Garmin la vogliono accanto al dato.
+- La forma del percorso (`FormaPercorso`, giallo) arriva solo con «Vedi la corsa»
+  acceso (`conDettagliCorsa` in `WorkoutDetail`); senza, i numeri stanno in fila.
+- ⚠️ Il PNG non è stato provato qui (vedi sotto): l'SVG del percorso e l'icona
+  dell'orologio vanno controllati sul telefono.
+
 ### 🔴 html-to-image non si può provare da un browser incorporato
 Verificato il 01/09: nella preview integrata `toPng` **resta appeso** anche su un
 `div` da 40px — il suo `<img src="data:image/svg+xml…">` interno non emette mai

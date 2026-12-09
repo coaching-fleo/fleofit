@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
-import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse } from 'lucide-react'
+import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse, UserPlus, Plus, ChevronRight } from 'lucide-react'
 import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
@@ -22,7 +22,7 @@ import { salvaInGalleria } from '../lib/galleria'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { Network } from '@capacitor/network'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
-import { vibraRichiamo, vibraSuccesso } from '../lib/aptica'
+import { vibraRichiamo, vibraSuccesso, vibraScelta } from '../lib/aptica'
 import { GIORNI_CESTINO, finisceNelCestino } from '../lib/cestino'
 import { cestinoDisponibile } from '../lib/cestinoDb'
 
@@ -56,7 +56,7 @@ import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../lib/sessioneAudi
 import { liveActivityDaChiedere, liveActivityAttiva, salvaPreferenzaLiveActivity, statoLiveActivity, programmaLiveActivity, avviaLiveActivity, aggiornaLiveActivity, chiudiLiveActivity } from '../lib/liveActivity'
 import FoglioLiveActivity from '../components/FoglioLiveActivity'
 import FoglioPersoneTV from '../components/FoglioPersoneTV'
-import { bloccoPerPersone, bloccoAScaglioni, personeRicordate, ricordaPersone } from '../lib/personeTV'
+import { bloccoPerPersone, bloccoAScaglioni, personeRicordate, ricordaPersone, aggiungiPersona, MAX_PERSONE } from '../lib/personeTV'
 import { tvCollegata, tvRicordata, ricordaTV, dimenticaTV } from '../lib/codiceTV'
 import { BRAND, RUNNING, GYM, coloreCategoria, conVelo } from '../lib/colori'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
@@ -1803,7 +1803,12 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // i blocchi giro per giro, e la scheda è la pagina più aperta dell'app —
   // farlo a ogni render per una grafica che quasi nessuna apertura guarda è la
   // stessa spesa muta dei 480 KB di jspdf in testa al file (§9-noviesdecies).
-  const recap = storiaAperta ? recapStoria(workout, { rpe: rpeAtletaDichiarato, fatto: completato }) : null
+  // Con un'attività dell'orologio lo sticker porta i suoi numeri e, se la corsa
+  // si può mostrare («Vedi la corsa» acceso), la forma del percorso.
+  const recap = storiaAperta ? recapStoria(workout, {
+    rpe: rpeAtletaDichiarato, fatto: completato,
+    attivita: attivitaGarmin, forma: conDettagliCorsa ? dettagliCorsa(attivitaGarmin).forma : null,
+  }) : null
   const apriStoria = () => setStoriaAperta(true)
 
   const puoAssegnare = role !== 'athlete'
@@ -2450,7 +2455,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
        `page-transition` produceva sull'intera pagina). Se un giorno li si vuole
        uno per uno, serve un indice che continui quello delle sezioni, non una
        cascata annidata. */
-    <div className={`${desktop ? 'px-8 max-w-[1280px] pb-[var(--fondo-pagina)]' : 'px-4 max-w-2xl pb-[var(--altezza-navbar)]'} mx-auto min-h-[100dvh] flex flex-col gap-[15px]
+    <div className={`${desktop ? 'px-8 max-w-[1280px] desktop-largo pb-[var(--fondo-pagina)]' : 'px-4 max-w-2xl pb-[var(--altezza-navbar)]'} mx-auto min-h-[100dvh] flex flex-col gap-[15px]
                     pt-[calc(env(safe-area-inset-top)+1rem)] cascata`}>
 
       {/* La testata porta due sole icone, e sono due STATI: si accendono e si
@@ -3102,6 +3107,8 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
   const tvJoinedRef = useRef(false);
   const [tvJoined, setTvJoined] = useState(false);
   const [personeAperto, setPersoneAperto] = useState(false);
+  // La persona da aprire subito nel foglio (appena aggiunta col tasto «Aggiungi»).
+  const [personaDaAprire, setPersonaDaAprire] = useState(null);
   const [reaction, setReaction] = useState(null);
   const [reactionType, setReactionType] = useState(null);
   const [reactionVisible, setReactionVisible] = useState(false);
@@ -3544,18 +3551,18 @@ return createPortal(
           </div>
         )}
 
-        <div className="flex-1 flex flex-col items-center justify-between p-6 text-center w-full max-w-md mx-auto overflow-y-auto">
+        <div className={`flex-1 min-h-0 flex flex-col items-center justify-between text-center w-full max-w-md mx-auto overflow-y-auto ${tvCode ? 'px-6 py-3' : 'p-6'}`}>
           <div className="w-full">
             <h2 className={`text-4xl font-black tracking-widest uppercase mb-1 drop-shadow-md ${currentTheme.text}`}>{currentStep?.title}</h2>
             <p className={`text-xl font-bold h-7 ${currentTheme.sub}`}>{currentStep?.subtitle || ''}</p>
           </div>
 
-          <div className="flex flex-col items-center my-4">
-            <div className={`backdrop-blur-md rounded-2xl p-4 mb-6 w-full shadow-lg ${currentTheme.card}`}>
+          <div className={`flex flex-col items-center ${tvCode ? 'my-2' : 'my-4'}`}>
+            <div className={`backdrop-blur-md rounded-2xl p-4 ${tvCode ? 'mb-3' : 'mb-6'} w-full shadow-lg ${currentTheme.card}`}>
               <p className={`text-xs font-bold uppercase tracking-widest mb-1 ${currentTheme.cardLabel}`}>Esercizio</p>
               <p className="font-bold text-2xl leading-tight min-h-[60px] flex items-center justify-center">{currentStep?.task || 'Workout'}</p>
             </div>
-            <div className={`text-[120px] font-black tracking-tighter leading-none drop-shadow-2xl tabular-nums ${currentTheme.text}`}>{formatT(timeLeft)}</div>
+            <div className={`${tvCode ? 'text-[100px]' : 'text-[120px]'} font-black tracking-tighter leading-none drop-shadow-2xl tabular-nums ${currentTheme.text}`}>{formatT(timeLeft)}</div>
           </div>
 
           <div className="w-full min-h-[70px] flex flex-col items-center justify-center">
@@ -3568,33 +3575,23 @@ return createPortal(
           </div>
         </div>
 
-        {/* Telecomando TV: chi fa l'allenamento insieme e da dove parte (src/lib/personeTV.js). */}
+        {/* Telecomando TV: chi fa l'allenamento insieme e da dove parte (src/lib/personeTV.js).
+            Dal 09/12/2026 le persone hanno un tasto pieno, largo quanto lo schermo (variante A
+            scelta dal committente fra tre): prima era una pillola uguale a «Workout sulla TV»
+            e non si notava. Con il telecomando attivo il timer stringe un po' gli spazi, se
+            no la riga «Next» finiva sotto il tasto. */}
         {tvCode && (
-          <div className="flex justify-center gap-2.5 shrink-0 flex-wrap">
-            {/* Il workout intero sulla TV: il timer qui non si ferma. */}
-            <button aria-pressed={workoutSullaTV} onClick={() => setWorkoutSullaTV(v => !v)}
-              className={`h-11 px-5 rounded-full flex items-center gap-2.5 backdrop-blur-md font-bold text-sm ${workoutSullaTV ? 'bg-white text-black shadow-lg' : currentTheme.card}`}>
-              {workoutSullaTV ? <><Timer size={18} /> Torna al timer sulla TV</> : <><ClipboardList size={18} /> Workout sulla TV</>}
-            </button>
-            {eserciziPerPersone && onPersone && (
-            <button aria-label="Persone sulla TV" onClick={() => setPersoneAperto(true)}
-              className={`h-11 px-5 rounded-full flex items-center gap-2.5 backdrop-blur-md font-bold text-sm ${currentTheme.card}`}>
-              <Users size={18} />
-              {persone.length > 0 ? (
-                <span className="flex items-center gap-1.5">
-                  {persone.map(p => <span key={p.id} aria-hidden="true" className="w-3 h-3 rounded-full" style={{ background: p.colore }} />)}
-                </span>
-              ) : 'Persone sulla TV'}
-            </button>
-            )}
-          </div>
+          <TastiTelecomando tema={currentStep?.theme || 'base'} currentTheme={currentTheme}
+            workoutSullaTV={workoutSullaTV} setWorkoutSullaTV={setWorkoutSullaTV}
+            persone={persone} eserciziPerPersone={eserciziPerPersone} onPersone={onPersone}
+            onApri={(id) => { setPersonaDaAprire(id ?? null); setPersoneAperto(true) }} />
         )}
         {personeAperto && (
           <FoglioPersoneTV persone={persone} esercizi={eserciziPerPersone.nomi} piuBlocchi={eserciziPerPersone.piuBlocchi}
-            onCambia={onPersone} onChiudi={() => setPersoneAperto(false)} />
+            apriId={personaDaAprire} onCambia={onPersone} onChiudi={() => setPersoneAperto(false)} />
         )}
 
-        <div className="p-8 pb-16 flex items-center justify-center gap-6 shrink-0">
+        <div className={`flex items-center justify-center gap-6 shrink-0 ${tvCode ? 'px-8 pt-4 pb-14' : 'p-8 pb-16'}`}>
           <button aria-label="Passaggio precedente" onClick={handlePrev} disabled={!puoIndietro} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepBack size={28} /></button>
           {!isDone && (
             <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={initAudioAndPlay} className={`w-24 h-24 rounded-full flex items-center justify-center shadow-2xl hover:scale-105 transition-transform ${currentTheme.btnBg}`}>
@@ -3679,6 +3676,76 @@ function RunningList({ steps }) {
           )}
         </div>
       ))}
+    </div>
+  )
+}
+
+/** Il cerchio di una persona sulla TV: il suo colore e l'iniziale. */
+function CerchioPersona({ p, bordo }) {
+  return (
+    <span aria-hidden="true" className={`shrink-0 w-9 h-9 rounded-full flex items-center justify-center text-black font-black text-sm ring-2 ${bordo}`}
+      style={{ background: p.colore }}>{(p.nome || '·').slice(0, 1).toUpperCase()}</span>
+  )
+}
+
+/** I tasti del telecomando TV sopra i comandi del timer: persone e workout intero. */
+function TastiTelecomando({ tema, currentTheme, workoutSullaTV, setWorkoutSullaTV, persone, eserciziPerPersone, onPersone, onApri }) {
+  // Pieno al contrario del fondo: nero sulle fasi chiare, bianco su tutte le altre.
+  const chiaro = tema === 'prep' || tema === 'done'
+  const pieno = chiaro ? 'bg-black text-white' : 'bg-white text-black'
+  const puoPersone = !!(eserciziPerPersone && onPersone)
+  const piene = persone.length >= MAX_PERSONE
+
+  // Come «Aggiungi persona» del foglio: parte dal primo esercizio libero e si apre
+  // subito, perché è lì che le si dà il nome e la partenza.
+  const aggiungi = () => {
+    if (piene) return
+    vibraScelta()
+    const libero = eserciziPerPersone.nomi.findIndex((_, i) => !persone.some(p => p.partenza === i + 1))
+    const nuove = aggiungiPersona(persone)
+    const nuova = { ...nuove[nuove.length - 1], partenza: libero >= 0 ? libero + 1 : 1 }
+    onPersone([...persone, nuova])
+    onApri(nuova.id)
+  }
+
+  return (
+    <div className="w-full max-w-md mx-auto px-6 flex flex-col items-center gap-2 shrink-0">
+      {puoPersone && (persone.length === 0 ? (
+        <button onClick={aggiungi}
+          className={`w-full min-h-[58px] rounded-2xl flex items-center gap-3.5 px-4 shadow-xl active:scale-[.98] transition-transform ${pieno}`}>
+          <span aria-hidden="true" className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${chiaro ? 'bg-white/15' : 'bg-black/10'}`}><UserPlus size={22} /></span>
+          <span className="flex-1 min-w-0 text-left">
+            <span className="block font-black text-[16px] leading-tight">Aggiungi persone</span>
+            <span className="block text-[12px] font-semibold opacity-60 leading-tight mt-0.5">Ognuno col suo colore sulla TV</span>
+          </span>
+          <Plus size={22} className="shrink-0" aria-hidden="true" />
+        </button>
+      ) : (
+        <div className="w-full flex gap-2">
+          <button aria-label={`Persone sulla TV: ${persone.map(p => p.nome).join(', ')}`} onClick={() => onApri(null)}
+            className={`flex-1 min-w-0 min-h-[58px] rounded-2xl flex items-center gap-3 px-4 shadow-xl active:scale-[.98] transition-transform ${pieno}`}>
+            <span className="flex -space-x-2.5">
+              {persone.slice(0, 4).map(p => <CerchioPersona key={p.id} p={p} bordo={chiaro ? 'ring-black' : 'ring-white'} />)}
+            </span>
+            <span className="flex-1 min-w-0 text-left">
+              <span className="block font-black text-[16px] leading-tight truncate">{persone.length === 1 ? '1 persona' : `${persone.length} persone`}</span>
+              <span className="block text-[12px] font-semibold opacity-60 leading-tight mt-0.5 truncate">Sulla TV: {persone.map(p => p.nome).join(' · ')}</span>
+            </span>
+            <ChevronRight size={18} className="shrink-0 opacity-60" aria-hidden="true" />
+          </button>
+          {!piene && (
+            <button aria-label="Aggiungi persona" onClick={aggiungi}
+              className={`shrink-0 w-16 min-h-[58px] rounded-2xl flex flex-col items-center justify-center gap-0.5 shadow-xl active:scale-[.96] transition-transform ${pieno}`}>
+              <UserPlus size={22} aria-hidden="true" /><span className="text-[10px] font-bold">Aggiungi</span>
+            </button>
+          )}
+        </div>
+      ))}
+      {/* Il workout intero sulla TV: il timer qui non si ferma. */}
+      <button aria-pressed={workoutSullaTV} onClick={() => setWorkoutSullaTV(v => !v)}
+        className={`h-9 px-5 rounded-full flex items-center gap-2.5 backdrop-blur-md font-bold text-[13px] ${workoutSullaTV ? 'bg-white text-black shadow-lg' : currentTheme.card}`}>
+        {workoutSullaTV ? <><Timer size={18} /> Torna al timer sulla TV</> : <><ClipboardList size={18} /> Workout sulla TV</>}
+      </button>
     </div>
   )
 }

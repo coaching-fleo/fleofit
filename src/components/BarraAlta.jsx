@@ -68,7 +68,7 @@ export default function BarraAlta() {
   return (
     <>
       <header className="print:hidden px-6 xl:px-8 pt-6 flex justify-center">
-        <div className="w-full max-w-[1320px] flex items-center gap-3 xl:gap-4">
+        <div className="w-full max-w-[1320px] desktop-largo flex items-center gap-3 xl:gap-4">
           <NavLink to="/" replace state={{ daBarra: true }} aria-label="Home"
             className="shrink-0 h-14 pr-2 flex items-center">
             <Logo altezza={17} />

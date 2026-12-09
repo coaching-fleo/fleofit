@@ -22,11 +22,12 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X, Download, Send, Loader2 } from 'lucide-react'
+import { X, Download, Send, Loader2, Watch } from 'lucide-react'
 import { coloreCategoria, conVelo } from '../lib/colori'
 import { useBottomSheet } from '../useBottomSheet'
 import { vibraScelta } from '../lib/aptica'
 import Logo from './Logo'
+import FormaPercorso from './corsa/FormaPercorso'
 
 /**
  * La misura della grafica in punti CSS. Esportata a `FATTORE_STORIA` dà
@@ -170,6 +171,64 @@ function Elenco({ righe, colore }) {
   )
 }
 
+
+// ── I dati dell'orologio (09/12/2026, variante B) ─────────────────────────
+
+function Numero({ cella, grande = 30, unita = 13 }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: `${grande}px`, fontWeight: 800, letterSpacing: '-1.2px', lineHeight: 1, color: '#fff' }}>{cella.valore}</span>
+        {cella.unita && <span style={{ fontSize: `${unita}px`, fontWeight: 700, color: 'rgba(255,255,255,0.66)', marginLeft: '3px' }}>{cella.unita}</span>}
+      </div>
+      <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.14em', color: 'rgba(255,255,255,0.6)', marginTop: '5px' }}>{cella.etichetta}</span>
+    </div>
+  )
+}
+
+/**
+ * Quello che l'orologio ha misurato (`recap.orologio`, src/lib/recapStoria.js),
+ * al posto delle celle stimate. Come Strava: la forma del percorso in giallo e
+ * accanto i tre numeri; senza percorso (tapis roulant, palestra, Apple Watch)
+ * i numeri stanno in fila. FC, dislivello e RPE in piccolo sotto.
+ * ⚠️ La fonte («Garmin Forerunner 965») sta sopra i numeri: le linee guida di
+ * marchio Garmin la vogliono accanto al dato.
+ */
+function DatiOrologio({ orologio, rpe }) {
+  const piccoli = rpe ? [...orologio.secondarie, rpe] : orologio.secondarie
+  return (
+    <div style={{ marginTop: '20px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'rgba(255,255,255,0.72)' }}>
+        <Watch size={13} strokeWidth={2.4} />
+        <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.13em' }}>{orologio.fonte}</span>
+      </div>
+      {orologio.forma ? (
+        <div style={{ display: 'flex', gap: '18px', alignItems: 'center', marginTop: '12px' }}>
+          <div data-forma-sticker style={{ flexShrink: 0, filter: 'drop-shadow(0 1px 3px rgba(0,0,0,.6))' }}>
+            <FormaPercorso forma={orologio.forma} lato={128} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {orologio.principali.map(c => <Numero key={c.chiave} cella={c} />)}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: '22px', marginTop: '10px' }}>
+          {orologio.principali.map(c => <Numero key={c.chiave} cella={c} grande={36} unita={15} />)}
+        </div>
+      )}
+      {piccoli.length > 0 && (
+        <div style={{ display: 'flex', gap: '18px', marginTop: '14px', flexWrap: 'wrap' }}>
+          {piccoli.map(c => (
+            <span key={c.chiave} style={{ fontSize: '13px', color: 'rgba(255,255,255,0.62)', fontWeight: 600 }}>
+              <b style={{ color: '#fff', fontWeight: 800, fontSize: '15px' }}>{c.valore}</b> {c.unita} · {c.etichetta}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Le celle grandi ───────────────────────────────────────────────────────
 
 function Cella({ cella }) {
@@ -259,7 +318,11 @@ function Contenuto({ recap, colore }) {
         </>
       )}
 
-      {recap.celle.length > 0 && (
+      {/* Con l'orologio, i suoi numeri prendono il posto delle celle stimate;
+          dell'RPE dichiarato resta il valore, in piccolo. */}
+      {recap.orologio && <DatiOrologio orologio={recap.orologio} rpe={recap.celle.find(c => c.chiave === 'rpe')} />}
+
+      {!recap.orologio && recap.celle.length > 0 && (
         <div style={{ display: 'flex', gap: '28px', marginTop: '20px', flexWrap: 'nowrap' }}>
           {recap.celle.map(c => <Cella key={c.chiave} cella={c} />)}
         </div>
