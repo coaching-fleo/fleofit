@@ -95,6 +95,31 @@ describe('FoglioCollegaCoach', () => {
     expect(screen.getByLabelText('Codice invito')).toBeInTheDocument()
   })
 
+  it('non_valido dopo un codice riscritto: il fuoco torna sul campo (la tastiera resta)', async () => {
+    ctrl.lettura = { stato: 'non_valido' }
+    monta()
+    const campo = await screen.findByLabelText('Codice invito')
+    await waitFor(() => expect(document.activeElement).toBe(campo))
+    // Riscritto tutto: la lettura smonta il campo («Un attimo…») e lo rimonta.
+    campo.blur()
+    await userEvent.clear(campo)
+    await userEvent.type(campo, 'ZZZZ9999')
+    await waitFor(() => expect(leggiCodiceCoach).toHaveBeenCalledTimes(2))
+    const nuovo = await screen.findByLabelText('Codice invito')
+    await waitFor(() => expect(document.activeElement).toBe(nuovo))
+  })
+
+  it('«Sì» con le iscrizioni chiuse dal server: lo dice, nessun collegato, e il codice si tiene', async () => {
+    collegaCoach.mockResolvedValueOnce({ esito: 'chiusa' })
+    const { onChiudi, onCollegato } = monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sì' }))
+    expect(await screen.findByText(/collegamenti ai coach sono chiusi/)).toBeInTheDocument()
+    expect(screen.queryByText(/Controlla la connessione/)).toBeNull()
+    expect(onCollegato).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByText('Chiudi', { selector: 'button' }))
+    await waitFor(() => expect(onChiudi).toHaveBeenCalledWith({ tieniCodice: true }))
+  })
+
   it('staff: i link sono per gli atleti', async () => {
     ctrl.lettura = { stato: 'staff' }
     monta()

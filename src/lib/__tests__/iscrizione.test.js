@@ -60,6 +60,12 @@ describe('iscrivimiStaff', () => {
     const b = fintoSupabase({ 'rpc:iscrivimi_staff': { error: { code: '42501' } } })
     expect((await iscrivimiStaff(b.supabase, 'coach')).esito).toBe('errore')
   })
+  it('chiusa: 42501 «registrazione chiusa» (interruttore spento sul server); il demo (42501 altro) resta errore', async () => {
+    const a = fintoSupabase({ 'rpc:iscrivimi_staff': { error: { code: '42501', message: 'registrazione chiusa' } } })
+    expect(await iscrivimiStaff(a.supabase, 'coach')).toEqual({ esito: 'chiusa' })
+    const b = fintoSupabase({ 'rpc:iscrivimi_staff': { error: { code: '42501', message: 'non autorizzato' } } })
+    expect((await iscrivimiStaff(b.supabase, 'coach')).esito).toBe('errore')
+  })
 })
 
 describe('collegaCoach', () => {
@@ -90,6 +96,11 @@ describe('collegaCoach', () => {
   it('assente senza funzione', async () => {
     const a = fintoSupabase({ 'rpc:collega_coach': { error: { code: '42883' } } })
     expect((await collegaCoach(a.supabase, 'X')).esito).toBe('assente')
+  })
+  it('chiusa: 42501 «registrazione chiusa», nessun avviso', async () => {
+    const a = fintoSupabase({ 'rpc:collega_coach': { error: { code: '42501', message: 'registrazione chiusa' } } })
+    expect(await collegaCoach(a.supabase, 'X')).toEqual({ esito: 'chiusa' })
+    expect(a.supabase.functions.invoke).not.toHaveBeenCalled()
   })
 })
 

@@ -128,6 +128,15 @@ describe('Il cancello con la registrazione aperta', () => {
     expect(screen.queryByText(/non è valido/)).not.toBeInTheDocument()
   })
 
+  it('🔴 atleta di tutti i giorni (profilo, ruolo, nessun codice): non aspetta l\'interruttore prima della Home (M1)', async () => {
+    // L'interruttore risponde dopo 5 s: se il cancello lo aspettasse, la Navbar
+    // (la sonda) non arriverebbe entro il secondo di waitFor.
+    globalThis.funzioniLente = 5000
+    stato.riga = { id: 'u9', name: 'Luca', surname: 'Bianchi' }
+    render(<App />)
+    await waitFor(() => expect(screen.getByTestId('sonda')).toHaveTextContent('null'), { timeout: 1500 })
+  })
+
   it('con il profilo e nessun codice: il contesto non ha niente in attesa', async () => {
     stato.riga = { id: 'u9', name: 'Luca', surname: 'Bianchi' }
     render(<App />)

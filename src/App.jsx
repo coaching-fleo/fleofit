@@ -262,6 +262,13 @@ function Onboarding({ user, onComplete, scegli = false }) {
       if (scegli && tipo !== 'athlete') {
         const { iscrivimiStaff, inviaRichiestaStaff } = await import('./lib/iscrizione')
         const { esito } = await iscrivimiStaff(supabase, tipo, tipo === 'centro' ? nomeCentro.trim() : null)
+        if (esito === 'chiusa') {
+          // Il server ha chiuso le iscrizioni da coach e centro (interruttore spento
+          // dopo che questa schermata l'ha letto): si resta qui, il profilo salvato
+          // non si perde, e «Atleta» entra come sempre. Niente richiesta da riprovare.
+          setErrore('Le iscrizioni da coach e da centro sono chiuse in questo momento. Puoi entrare come atleta, o riprovare più tardi.')
+          return
+        }
         if (esito === 'fatto' || esito === 'gia_staff') {
           // Anche su `gia_staff`: una risposta persa può aver lasciato la riga fatta
           // e la mail no (il server la manda una volta sola). Se non risponde, si
@@ -269,6 +276,9 @@ function Onboarding({ user, onComplete, scegli = false }) {
           localStorage.removeItem(`pushfit_richiesta_staff_${user.id}`)
           await inviaRichiestaStaff(supabase, user.id)
         } else {
+          // Entra da atleta: per il database è un atleta libero, e la Home deve
+          // dirglielo anche qui (revisione finale, M5).
+          metaExtra = { iscrizione: 'libera' }
           scriviJson(`pushfit_richiesta_staff_${user.id}`, tipo === 'centro' ? { tipo, nomeCentro: nomeCentro.trim() } : { tipo })
           mostraAlert({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
         }
@@ -639,42 +649,27 @@ function ProtectedRoute() {
           // detto sì). Prima di buttarlo, il centro lo fa entrare (piano 4).
           // Un codice dei coach qui torna null e basta.
           const inAttesa = localStorage.getItem('pushfit_invite_code')
-          const aperta = await registrazioneAperta()
           const chiave = chiaveCodiceCoach(session.user.id)
-          const salvato = aperta ? leggiJson(chiave, null) : null
-          let tenuto = typeof salvato === 'string' && salvato ? salvato : null
-          if (inAttesa) {
-            const { entraConCodice } = await import('./lib/invitoCentro')
-            const dentro = await entraConCodice(inAttesa)
-            if (dentro) {
-              azzeraCentroAtleta()
-            }
-            if (superato()) return
-            // Un codice di un coach, con la registrazione aperta, non si butta:
-            // resta in attesa del foglio (Task 7). Solo se non era di un centro
-            // appena usato. Spenta, come oggi.
-            if (aperta && !dentro) {
-              const { leggiCodiceCoach } = await import('./lib/iscrizione')
-              const { stato } = await leggiCodiceCoach(supabase, inAttesa)
-              if (superato()) return
-              if (stato === 'libero' || stato === 'gia_seguito' || stato === 'errore') tenuto = inAttesa
-            }
+          const salvatoQui = leggiJson(chiave, null)
+          // L'interruttore (e il modulo pigro) SOLO quando serve: un codice in
+          // attesa, uno tenuto per questo utente, o un profilo senza ruolo.
+          // L'atleta di tutti i giorni non paga una lettura in più in fila prima
+          // della Home (revisione finale M1, §9-noviesdecies): niente da tenere
+          // né da scegliere. Il resto sta in src/lib/cancelloRegistrazione.js.
+          let esito = { dentro: false, tenuto: null, scegli: false }
+          if (inAttesa || (typeof salvatoQui === 'string' && salvatoQui) || !session.user.user_metadata?.role) {
+            const { codiciConProfilo } = await import('./lib/cancelloRegistrazione')
+            esito = await codiciConProfilo(supabase, session.user, { inAttesa, salvatoQui })
           }
+          if (esito.dentro) azzeraCentroAtleta()
+          if (superato()) return
+          const { tenuto } = esito
           if (tenuto) scriviJson(chiave, tenuto)
           else localStorage.removeItem(chiave)
           // La chiave generica si toglie sempre: non deve passare a chi entra dopo.
           localStorage.removeItem('pushfit_invite_code')
           setCodiceCoachInAttesa(tenuto)
-          // Riavvio dopo un `updateUser` fallito: la riga c'è ma il ruolo no, e
-          // l'onboarding torna. La scelta serve ancora a chi non ha un codice
-          // (altrimenti perderebbe `iscrizione: 'libera'`).
-          if (aperta && !session.user.user_metadata?.role && !tenuto) {
-            const { data: usato } = await supabase.from('invitation_codes').select('id').eq('used_by', session.user.id).maybeSingle()
-            if (superato()) return
-            setScegliProfilo(!usato)
-          } else {
-            setScegliProfilo(false)
-          }
+          setScegliProfilo(esito.scegli)
         }
       }
 

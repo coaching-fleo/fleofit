@@ -52,6 +52,22 @@ describe('demo: la registrazione aperta', () => {
     expect(() => come(d, { id: 'd', email: 'demo@fleofit.it' }, 'iscrivimi_staff', { p_tipo: 'coach' })).toThrow('non autorizzato')
   })
 
+  it('interruttore non a «tutti»: iscrivimi_staff e collega_coach rifiutano con 42501 «registrazione chiusa»', () => {
+    for (const stato of ['spenta', 'admin', null]) {
+      const d = semi()
+      d.funzioni_app = d.funzioni_app.filter(f => f.nome !== 'registrazione_aperta')
+      if (stato) d.funzioni_app.push({ nome: 'registrazione_aperta', stato })
+      const nuova = { id: 'u-nuovo', email: 'nuova@esempio.invalid' }
+      for (const [rpc, args] of [['iscrivimi_staff', { p_tipo: 'coach' }], ['collega_coach', { p_codice: 'PUSH-2026-AAA' }]]) {
+        let preso
+        try { come(d, rpc === 'collega_coach' ? LIBERA : nuova, rpc, args) } catch (e) { preso = e }
+        expect(preso?.message).toBe('registrazione chiusa')
+        expect(preso?.code).toBe('42501')
+      }
+      expect(d.staff.some(s => s.email === 'nuova@esempio.invalid')).toBe(false)
+    }
+  })
+
   it('codice_invito_coach e collega_coach: libera, già seguita, sostituzione, staff, codice sbagliato', () => {
     const d = semi()
     const v = come(d, LIBERA, 'codice_invito_coach', { p_codice: 'PUSH-2026-AAA' })

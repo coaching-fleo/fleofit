@@ -6,6 +6,10 @@
 import { oggiRoma } from './lib/centro'
 
 const errore = (m) => { throw new Error(m) }
+// Come la funzione vera (revisione finale, I1): con l'interruttore non a `tutti`
+// iscrivimi_staff e collega_coach rifiutano con 42501 «registrazione chiusa».
+const chiusa = () => { const e = new Error('registrazione chiusa'); e.code = '42501'; throw e }
+const aperta = (d) => (d.funzioni_app || []).find(f => f.nome === 'registrazione_aperta')?.stato === 'tutti'
 const nomeDi = (d, id) => {
   const a = (d.athletes || []).find(x => x.id === id)
   return `${a?.name || ''} ${a?.surname || ''}`.trim() || null
@@ -22,6 +26,7 @@ export function rpcRegistrazione(d, nomeRpc, a = {}, { utente, account }) {
   switch (nomeRpc) {
     case 'iscrivimi_staff': {
       if (!io || !mia || mia === 'demo@fleofit.it') errore('non autorizzato')
+      if (!aperta(d)) chiusa()
       if (!['coach', 'centro'].includes(a.p_tipo)) errore('tipo non valido')
       const nome = String(a.p_nome_centro ?? '').trim()
       if (a.p_tipo === 'centro' && (nome.length < 1 || nome.length > 60)) errore('nome del centro non valido')
@@ -61,6 +66,7 @@ export function rpcRegistrazione(d, nomeRpc, a = {}, { utente, account }) {
 
     case 'collega_coach': {
       if (!io) errore('non autorizzato')
+      if (!aperta(d)) chiusa()
       if (eStaff()) return { esito: 'staff', coach_id: null }
       const nonValido = { esito: 'non_valido', coach_id: null }
       const c = (d.invitation_codes || []).find(x => x.code === a.p_codice

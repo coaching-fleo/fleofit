@@ -43,6 +43,9 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState(null)
   const inCorso = useRef(false)
+  // Il campo del codice: dopo «non valido» ci torna il fuoco (e la tastiera),
+  // perché la lettura lo smonta («Un attimo…») e lo rimonta senza (T11-b).
+  const campoRef = useRef(null)
 
   const leggi = useCallback(async (c) => {
     setLettura(undefined)
@@ -58,7 +61,13 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
   }, [codiceIniziale, leggi])
 
   const stato = lettura?.stato
-  const tieni = stato === 'errore' || stato === 'assente' || errore === 'rete'
+  // `chiusa`: il server ha chiuso i collegamenti (interruttore spento): il codice
+  // non è stato giudicato, si tiene per quando riapre.
+  const tieni = stato === 'errore' || stato === 'assente' || stato === 'chiusa' || errore === 'rete'
+
+  useEffect(() => {
+    if (stato === 'non_valido') campoRef.current?.focus()
+  }, [stato, lettura])
 
   // Chiusura senza collegamento: se il codice non è stato giudicato (rete,
   // funzione assente) si chiede di tenerlo.
@@ -95,6 +104,7 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
       vibraErrore()
       if (r.esito === 'non_valido') setLettura({ stato: 'non_valido' })
       else if (r.esito === 'staff') setLettura({ stato: 'staff' })
+      else if (r.esito === 'chiusa') setLettura({ stato: 'chiusa' })
       else setErrore('rete')
     } finally {
       inCorso.current = false
@@ -153,6 +163,14 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
         </>
       )
     }
+    if (stato === 'chiusa') {
+      return (
+        <>
+          <p role="alert" className="text-[15px] text-gray-300">I collegamenti ai coach sono chiusi in questo momento. Riprova più tardi.</p>
+          <Primario onClick={chiudi}>Chiudi</Primario>
+        </>
+      )
+    }
     if (stato === 'errore') {
       return (
         <>
@@ -168,7 +186,7 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
         {stato === 'non_valido' && (
           <p role="alert" className="text-[13px] text-red-400">Questo codice non è valido. Controllalo e riscrivilo.</p>
         )}
-        <CaselleCodice valore={codice} onChange={riscritto} errore={stato === 'non_valido'} />
+        <CaselleCodice valore={codice} onChange={riscritto} errore={stato === 'non_valido'} campoRef={campoRef} />
         {Annulla}
       </>
     )

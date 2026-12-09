@@ -82,6 +82,14 @@ export default function Settings() {
     try {
       const { iscrivimiStaff, inviaRichiestaStaff } = await import('../lib/iscrizione')
       const { esito } = await iscrivimiStaff(supabase, richiestaStaff.tipo || 'coach', richiestaStaff.nomeCentro ?? null)
+      if (esito === 'chiusa') {
+        // Iscrizioni chiuse dal server: la riga «Diventa coach» si toglie, riprovare non serve.
+        localStorage.removeItem(chiaveRichiesta)
+        setRichiestaStaff(null)
+        vibraErrore()
+        setAlertInfo({ title: 'Iscrizioni chiuse', message: 'Le iscrizioni da coach e da centro sono chiuse in questo momento.', type: 'error' })
+        return
+      }
       if (esito === 'fatto' || esito === 'gia_staff') {
         // Anche su `gia_staff`: la risposta di un tentativo precedente può essersi persa.
         const { risposto } = await inviaRichiestaStaff(supabase, user.id)
@@ -787,9 +795,17 @@ export default function Settings() {
     const prima = membro.abilitato_il
     const cambia = (v) => setStaff(l => l && l.map(r => r.email === membro.email ? { ...r, abilitato_il: v } : r))
     cambia(abilitato ? new Date().toISOString() : null)
-    const { error, nonDisponibile } = await abilitaCoach(supabase, membro.email, abilitato)
-    abilitaInVolo.current.delete(membro.email)
-    setAbilitaInVoloLista([...abilitaInVolo.current])
+    let risposta
+    try {
+      risposta = await abilitaCoach(supabase, membro.email, abilitato)
+    } catch (e) {
+      risposta = { error: e }
+    } finally {
+      // Il tocco si libera SEMPRE, anche se abilitaCoach lanciasse (T10-b).
+      abilitaInVolo.current.delete(membro.email)
+      setAbilitaInVoloLista([...abilitaInVolo.current])
+    }
+    const { error, nonDisponibile } = risposta
     if (error || nonDisponibile) {
       cambia(prima)
       vibraErrore()

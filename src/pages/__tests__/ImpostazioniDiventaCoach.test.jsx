@@ -77,6 +77,18 @@ describe('«Diventa coach» nel profilo', () => {
     expect(window.localStorage.getItem('pushfit_richiesta_staff_u1')).not.toBeNull()
   })
 
+  it('chiusa (interruttore spento sul server): lo dice, la riga sparisce e non si riprova', async () => {
+    ctrl.esito.valore = 'chiusa'
+    window.localStorage.setItem('pushfit_richiesta_staff_u1', JSON.stringify({ tipo: 'coach' }))
+    const utente = userEvent.setup()
+    montaPagina(<Settings />, { role: 'athlete', user: UTENTE })
+    await utente.click(await screen.findByRole('button', { name: /Diventa coach/ }))
+    expect(await screen.findByText(/iscrizioni da coach e da centro sono chiuse/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Diventa coach/ })).not.toBeInTheDocument())
+    expect(window.localStorage.getItem('pushfit_richiesta_staff_u1')).toBeNull()
+    expect(inviaRichiestaStaff).not.toHaveBeenCalled()
+  })
+
   it('gia_staff: la mail parte lo stesso e la riga sparisce', async () => {
     ctrl.esito.valore = 'gia_staff'
     window.localStorage.setItem('pushfit_richiesta_staff_u1', JSON.stringify({ tipo: 'coach' }))

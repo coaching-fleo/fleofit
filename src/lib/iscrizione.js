@@ -14,15 +14,20 @@ export { EVENTO_COACH_COLLEGATO, eSenzaCoach }
 
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
 
+// L'interruttore spento lato server (revisione finale, I1): iscrivimi_staff e
+// collega_coach rispondono 42501 «registrazione chiusa». Non è un guasto: si
+// dice all'utente che le iscrizioni sono chiuse, e non si riprova da soli.
+const registrazioneChiusa = (error) => error?.code === '42501' && /registrazione chiusa/i.test(error?.message || '')
+
 const senzaFunzione = ({ data, error }) =>
   error ? FUNZIONE_ASSENTE.includes(error.code) : (data === null || typeof data !== 'object' || Array.isArray(data))
 
-/** @returns {Promise<{esito:'fatto'|'gia_staff'|'assente'|'errore', centroId?:string}>} */
+/** @returns {Promise<{esito:'fatto'|'gia_staff'|'chiusa'|'assente'|'errore', centroId?:string}>} */
 export async function iscrivimiStaff(supabase, tipo, nomeCentro) {
   try {
     const r = await supabase.rpc('iscrivimi_staff', { p_tipo: tipo, p_nome_centro: nomeCentro ?? null })
     if (senzaFunzione(r)) return { esito: 'assente' }
-    if (r.error) return { esito: 'errore' }
+    if (r.error) return { esito: registrazioneChiusa(r.error) ? 'chiusa' : 'errore' }
     const { stato, centro_id: centroId } = r.data
     if (stato !== 'fatto' && stato !== 'gia_staff') return { esito: 'errore' }
     return { esito: stato, ...(centroId ? { centroId } : {}) }
@@ -60,12 +65,12 @@ export async function leggiCodiceCoach(supabase, codice) {
   }
 }
 
-/** @returns {Promise<{esito:'collegato'|'gia_seguito'|'non_valido'|'staff'|'senza_profilo'|'assente'|'errore', coachId?:string}>} */
+/** @returns {Promise<{esito:'collegato'|'gia_seguito'|'non_valido'|'staff'|'senza_profilo'|'chiusa'|'assente'|'errore', coachId?:string}>} */
 export async function collegaCoach(supabase, codice, sostituisci = false) {
   try {
     const r = await supabase.rpc('collega_coach', { p_codice: codice, p_sostituisci: sostituisci })
     if (senzaFunzione(r)) return { esito: 'assente' }
-    if (r.error) return { esito: 'errore' }
+    if (r.error) return { esito: registrazioneChiusa(r.error) ? 'chiusa' : 'errore' }
     const { esito, coach_id: coachId } = r.data
     if (!['collegato', 'gia_seguito', 'non_valido', 'staff', 'senza_profilo'].includes(esito)) return { esito: 'errore' }
     if (esito === 'collegato' && typeof window !== 'undefined') {

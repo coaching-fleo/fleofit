@@ -565,6 +565,25 @@ describe('Coach: interruttore «IA abilitata»', () => {
     await waitFor(() => expect(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })).not.toBeDisabled())
   })
 
+  it('se la chiamata LANCIA: torna indietro, lo dice e il tocco si libera (T10-b)', async () => {
+    let volte = 0
+    const rpc = vi.fn((nome) => {
+      if (nome === 'elenco_staff') return Promise.resolve({ data: RIGHE, error: null })
+      if (nome !== 'abilita_coach') return Promise.resolve({ data: null, error: null })
+      volte++
+      return volte === 1 ? Promise.reject(new Error('rete caduta')) : Promise.resolve({ error: null })
+    })
+    finto.supabase.rpc = rpc
+    monta(); await apri()
+    await userEvent.click(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ }))
+    expect(await screen.findByText('Interruttore non cambiato')).toBeInTheDocument()
+    const sw = screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    expect(sw).not.toBeDisabled()
+    fireEvent.click(sw)
+    expect(rpc.mock.calls.filter(c => c[0] === 'abilita_coach')).toHaveLength(2)
+  })
+
   it('per demo@fleofit.it l\'interruttore è disabilitato e non scrive', async () => {
     const rpc = vi.fn(() => Promise.resolve({ data: RIGHE, error: null }))
     finto.supabase.rpc = rpc

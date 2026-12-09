@@ -534,7 +534,7 @@ export function clientDemo() {
         const data = rpcCentro(db(), nome, argomenti, { utente: UTENTE, account })
         if (data !== undefined) { salvaDb(db()); return { data, error: null } }
       } catch (e) {
-        return { data: null, error: { message: e.message, code: 'P0001' } }
+        return { data: null, error: { message: e.message, code: e.code || 'P0001' } }
       }
       // `stato_garmin`: nella demo nessuno ha collegato Garmin.
       if (nome === 'stato_garmin') return { data: [], error: null }

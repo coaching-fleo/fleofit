@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 // registra l'ordine delle scritture e fa comparire la riga `staff` solo dopo
 // `iscrivimi_staff`, come il database vero.
 
-const stato = vi.hoisted(() => ({ ordine: [], staff: [], esito: 'fatto', codici: [], rpc: {}, mail: true }))
+const stato = vi.hoisted(() => ({ ordine: [], staff: [], esito: 'fatto', codici: [], rpc: {}, mail: true, centro: [] }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../test/fintoSupabase')
@@ -16,6 +16,7 @@ const finto = await vi.hoisted(async () => {
     athletes: f.chiamateA('athletes', 'upsert').map((c) => c.args[0]).slice(-1),
     staff: stato.staff,
     invitation_codes: stato.codici,
+    centro_membri: stato.centro,
     athlete_workouts: [],
     notifications: [],
     ...stato.rpc,
@@ -37,6 +38,7 @@ const finto = await vi.hoisted(async () => {
       if (stato.esito === 'gia_staff') stato.staff = [{ ruolo: 'coach' }]
       if (stato.esito === 'gia_staff') return Promise.resolve({ data: { stato: 'gia_staff' }, error: null })
       if (stato.esito === 'errore') return Promise.resolve({ data: null, error: { code: '500', message: 'rete' } })
+      if (stato.esito === 'chiusa') return Promise.resolve({ data: null, error: { code: '42501', message: 'registrazione chiusa' } })
       return Promise.resolve({ data: null, error: { code: 'PGRST202' } })
     }
     return rpcVero(nome, args)
@@ -86,6 +88,7 @@ beforeEach(() => {
   stato.codici = []
   stato.rpc = {}
   stato.mail = true
+  stato.centro = []
   finto.supabase.auth.updateUser.mockClear()
   finto.supabase.functions.invoke.mockClear()
   finto.chiamate.length = 0
@@ -197,6 +200,26 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
     expect(JSON.parse(localStorage.getItem('pushfit_richiesta_staff_u9'))).toEqual({ tipo: 'coach' })
     expect(stato.ordine).not.toContain('richiesta-staff')
+    // Per il database è un atleta libero: la Home deve saperlo (M5).
+    expect(finto.supabase.auth.updateUser.mock.calls[0][0].data.iscrizione).toBe('libera')
+  })
+
+  it('iscrivimi_staff «chiusa» (interruttore spento sul server): resta qui col messaggio, poi «Atleta» entra', async () => {
+    stato.esito = 'chiusa'
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('radio')
+    await utente.click(scelta('Coach'))
+    await compila(utente)
+    await utente.click(conferma())
+    expect(await screen.findByRole('alert')).toHaveTextContent(/iscrizioni da coach e da centro sono chiuse/)
+    expect(finto.supabase.auth.updateUser).not.toHaveBeenCalled()
+    expect(localStorage.getItem('pushfit_richiesta_staff_u9')).toBeNull()
+    expect(screen.getAllByRole('radio')).toHaveLength(3)
+    await utente.click(scelta('Atleta'))
+    await utente.click(conferma())
+    await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
+    expect(finto.supabase.auth.updateUser.mock.calls[0][0].data.iscrizione).toBe('libera')
   })
 
   it('🔴 gia_staff (risposta persa): la mail parte lo stesso e la richiesta da riprovare si toglie', async () => {
@@ -227,6 +250,23 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     render(<App />)
     await waitFor(() => expect(stato.ordine).toContain('richiesta-staff'))
     await waitFor(() => expect(localStorage.getItem('pushfit_mail_staff_u9')).toBeNull())
+  })
+
+  it.each([[false, 3], [true, 0]])('profilo salvato senza ruolo (updateUser fallito), atleta di un centro %s: %i scelte (M6)', async (delCentro, scelte) => {
+    if (delCentro) stato.centro = [{ centro_id: 'k1' }]
+    // L'utente finto è uno solo: i test di prima gli hanno dato un ruolo con updateUser.
+    const { data } = await finto.supabase.auth.getSession()
+    data.session.user.user_metadata = { consenso: { versione: 1, il: '2026-11-02T10:00:00.000Z' } }
+    await finto.supabase.from('athletes').upsert({ id: 'u9', name: 'Luca', surname: 'Bianchi' })
+    render(<App />)
+    await screen.findByRole('button', { name: /inizia ad usare/i })
+    if (scelte) {
+      expect(await screen.findAllByRole('radio')).toHaveLength(scelte)
+    } else {
+      // La scelta è pigra (Suspense): si lascia il tempo di arrivare, se dovesse.
+      await new Promise((r) => setTimeout(r, 300))
+      expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    }
   })
 
   it('codice rifiutato: le tre scelte restano', async () => {

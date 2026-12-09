@@ -82,6 +82,10 @@ describe('Il cancello e il link del centro', () => {
 
   it('con il profilo e nessun codice: nessuna chiamata in più', async () => {
     ctrl.atleta = [{ id: 'u9', name: 'Ugo', surname: 'Neri' }]
+    // Interruttore spento: qui il profilo non ha un ruolo, e con la registrazione
+    // aperta il cancello chiede apposta se è atleta di un centro prima di offrire
+    // le tre scelte (M6, provato in OnboardingScelta.test.jsx).
+    globalThis.funzioniSpente = ['registrazione_aperta']
     render(<App />)
     await waitFor(() => expect(finto.chiamateA('athletes', 'select').length).toBeGreaterThan(0))
     await new Promise(r => setTimeout(r, 50))
