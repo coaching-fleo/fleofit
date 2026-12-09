@@ -1,9 +1,9 @@
 # Statistiche d'uso anonime (PostHog)
 
 > Spec: `docs/superpowers/specs/2026-12-09-posthog-design.md` (§5 eventi, §7 privacy e Store).
-> Scritto il 09/12/2026. **Stato: costruito, spento.** `CHIAVE_PROGETTO` è vuota e
-> `ACCESSO_MISURATO` è `false`: finché il committente non completa la checklist qui sotto
-> non parte niente e `posthog-js` non si scarica.
+> Scritto il 09/12/2026. **Stato: costruito, spento.** Dal 09/12/2026 `CHIAVE_PROGETTO` porta la chiave del
+> progetto EU 391650, ma senza la riga `analisi_uso` in `funzioni_app` e con
+> `ACCESSO_MISURATO` a `false` non parte niente e `posthog-js` non si scarica.
 
 ## Cosa si misura e perché è anonimo
 
@@ -115,10 +115,13 @@ Misurato il 09/12/2026 con `npm run build`, a lavoro finito:
 
 ## Checklist per il committente (in ordine)
 
-1. Creare il progetto PostHog **EU** e dare la chiave `phc_…`: va in `CHIAVE_PROGETTO` di
-   `src/lib/avvioStatistiche.js`.
-2. Nel progetto: accendere **«Discard client IP data»**, spegnere GeoIP, conservazione dei
-   dati al minimo.
+1. ✅ (09/12/2026) Progetto PostHog **EU** creato (id 391650), chiave in `CHIAVE_PROGETTO` di
+   `src/lib/avvioStatistiche.js`. All'avvio: solo Product Analytics, Session Replay e AI
+   observability scelti ma **spenti** (niente wizard, niente sorgenti dati collegate),
+   autocapture, heatmap e web vitals spenti.
+2. ✅ (09/12/2026) «Discard client IP data» acceso, trasformazione **GeoIP in pausa**,
+   conservazione degli eventi **3 mesi** (scelta del committente: 1 mese non permette di
+   confrontare un mese col precedente).
 3. 🔴 **Solo dopo il passo 2, fatto e verificato** (la policy dice che l'IP non viene
    conservato): approvare la **bozza** della policy,
    `docs/memoria/statistiche-uso-policy-bozza.html` (IT + EN, **non pubblicata**: la

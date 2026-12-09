@@ -21,8 +21,9 @@ import { MEDIA_DESKTOP } from '../useDesktop'
 import { fuoriMisura } from './fuoriMisura'
 
 // La chiave di progetto (`phc_…`) non è un segreto: dice solo DOVE mandare.
-// Finché è vuota, niente parte e niente si scarica.
-export const CHIAVE_PROGETTO = ''
+// Progetto EU 391650 (09/12/2026). Da sola non accende niente: serve anche
+// l'interruttore `analisi_uso` di `funzioni_app` (docs/memoria/statistiche-uso.md).
+export const CHIAVE_PROGETTO = 'phc_mdfs76Sorj8sk6KeoUED4sZLwZdHh2G9QMbSsxcXnkLw'
 
 // Spec §5.4: l'imbuto `accesso` parte prima del login, senza interruttore. Si mette
 // a `true` SOLO nella versione che esce dopo la pubblicazione della policy (§7).

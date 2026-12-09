@@ -42,8 +42,8 @@ beforeEach(() => {
 const atleta = { ruolo: 'atleta', ruoloReale: 'athlete', email: 'a@x.it' }
 
 describe('avviaStatistiche', () => {
-  it('le costanti di partenza: chiave vuota e accesso non misurato', () => {
-    expect(CHIAVE_PROGETTO).toBe('')
+  it('le costanti di partenza: chiave del progetto e accesso non misurato', () => {
+    expect(CHIAVE_PROGETTO).toMatch(/^phc_\w+$/)
     expect(ACCESSO_MISURATO).toBe(false)
   })
 
