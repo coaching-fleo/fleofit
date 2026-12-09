@@ -28,12 +28,18 @@ const iscritti = new Set()
 const inAttesa = new Set()
 
 function avvisa() {
-  const pubblico = { interattivo: stato.interattivo, haToken: !!stato.token, errore: stato.errore }
-  iscritti.forEach((fn) => fn(pubblico))
-  if (stato.token) {
-    inAttesa.forEach((risolvi) => risolvi(stato.token))
-    inAttesa.clear()
+  const pubblico = {
+    interattivo: stato.interattivo,
+    haToken: !!stato.token,
+    errore: stato.errore,
+    inAttesa: inAttesa.size > 0,
   }
+  iscritti.forEach((fn) => fn(pubblico))
+}
+
+/** Risolve tutte le chiamate in attesa con `valore` (un token o null). */
+function chiudiAttese(valore) {
+  ;[...inAttesa].forEach((fine) => fine(valore))
 }
 
 /** Il contenuto di un messaggio dell'iframe, o null se non viene da lì. */
@@ -47,27 +53,56 @@ export function leggiMessaggio(evento) {
 export function riceviMessaggio(evento) {
   const m = leggiMessaggio(evento)
   if (!m) return
-  if (m.tipo === 'token' && m.token) stato = { ...stato, token: m.token, errore: false }
-  else if (m.tipo === 'scaduto') stato = { ...stato, token: null }
-  else if (m.tipo === 'errore') stato = { ...stato, token: null, errore: true }
-  else if (m.tipo === 'interattivo') stato = { ...stato, interattivo: true }
+  if (m.tipo === 'token' && m.token) {
+    stato = { ...stato, token: m.token, errore: false }
+    chiudiAttese(m.token)
+  } else if (m.tipo === 'scaduto') stato = { ...stato, token: null }
+  else if (m.tipo === 'errore') {
+    // Una casella che non riesce non deve restare davanti al login.
+    stato = { ...stato, token: null, errore: true, interattivo: false }
+    chiudiAttese(null)
+  } else if (m.tipo === 'interattivo') stato = { ...stato, interattivo: true }
   else if (m.tipo === 'fatto') stato = { ...stato, interattivo: false }
   else return
   avvisa()
 }
 
-/** Il token attuale, o il prossimo che arriva entro `ms`; altrimenti null. */
+/**
+ * Il token attuale, o il prossimo che arriva entro `ms`; altrimenti null.
+ * ⚠️ Mentre Cloudflare chiede la casella l'attesa NON scade: chi sta spuntando
+ * non deve vedersi partire la chiamata senza token, e poi il reset del widget
+ * sotto il dito. Si esce con il token, con un errore o con `annullaVerifica`.
+ */
 export function attendiToken(ms = 4000) {
   if (stato.token) return Promise.resolve(stato.token)
   return new Promise((risolvi) => {
+    let timer
     const fine = (valore) => {
       clearTimeout(timer)
       inAttesa.delete(fine)
       risolvi(valore)
     }
-    const timer = setTimeout(() => fine(null), ms)
+    const scadi = () => {
+      if (stato.interattivo) { timer = setTimeout(scadi, ms); return }
+      fine(null)
+      avvisa()
+    }
+    timer = setTimeout(scadi, ms)
     inAttesa.add(fine)
+    avvisa()
   })
+}
+
+/** «Annulla» sulla casella: la chiamata parte senza token. */
+export function annullaVerifica() {
+  chiudiAttese(null)
+  avvisa()
+}
+
+/** Il widget se ne va (smontato): il suo token non vale più per il prossimo. */
+export function dimenticaToken() {
+  stato = { ...stato, token: null }
+  avvisa()
 }
 
 /** Dopo ogni chiamata (riuscita o no): il token è bruciato, se ne chiede un altro. */

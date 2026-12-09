@@ -129,6 +129,20 @@ describe('il token nelle chiamate del login', () => {
     }
   })
 
+  it("anche con Apple l'errore del captcha si spiega in italiano", async () => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    try {
+      finto.supabase.auth.signInWithIdToken.mockResolvedValueOnce({ data: {}, error: { message: 'captcha protection: request disallowed (no captcha response)' } })
+      const utente = userEvent.setup()
+      montaPagina(<Login />)
+      arrivaToken('tokA')
+      await utente.click(await screen.findByRole('button', { name: /Continua con Apple/i }))
+      expect(await screen.findByText(MESSAGGIO_CAPTCHA)).toBeInTheDocument()
+    } finally {
+      delete window.Capacitor
+    }
+  })
+
   it("l'errore del captcha si spiega in italiano", async () => {
     const utente = userEvent.setup()
     finto.supabase.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { message: 'captcha verification process failed' } })
@@ -138,5 +152,23 @@ describe('il token nelle chiamate del login', () => {
     await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
     expect(await screen.findByText('Verifica non riuscita')).toBeInTheDocument()
     expect(screen.getByText(MESSAGGIO_CAPTCHA)).toBeInTheDocument()
+  })
+})
+
+// La riga di prova «captcha: …» serve solo alla prova sul telefono: sul sito,
+// pubblicato prima della prova, non deve vederla nessuno.
+describe('la riga di prova del captcha', () => {
+  it('sul sito non si vede', () => {
+    montaPagina(<Login />)
+    expect(screen.queryByText(/captcha:/)).toBeNull()
+  })
+  it("nell'app si vede", () => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
+    try {
+      montaPagina(<Login />)
+      expect(screen.getByText(/captcha:/)).toBeInTheDocument()
+    } finally {
+      delete window.Capacitor
+    }
   })
 })

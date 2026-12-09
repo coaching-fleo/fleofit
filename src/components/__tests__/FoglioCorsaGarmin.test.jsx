@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import FoglioCorsaGarmin from '../FoglioCorsaGarmin'
 
 // Una corsa INVENTATA, nella forma di `garmin_attivita.dati.dettagli` v1
@@ -52,6 +52,24 @@ describe('FoglioCorsaGarmin', () => {
     expect(screen.getByLabelText('Grafico della corsa')).toBeTruthy()
     expect(screen.getByRole('table', { name: 'Giri' })).toBeTruthy()
     expect(screen.queryByText('Chiesto')).toBeNull()
+  })
+
+  it('corsa a ripetute senza programma: i passi al posto dei giri, e il riscaldamento si apre', () => {
+    const g = (n, d, t, p) => ({ n, distanza_m: d, tempo_s: t, passo_s: p, fc: 150 })
+    const ripetute = [
+      g(1, 1000, 310, 310), g(2, 1000, 280, 280), g(3, 140, 90, 640),
+      g(4, 1000, 225, 225), g(5, 130, 90, 690), g(6, 1000, 222, 222), g(7, 130, 90, 690),
+      g(8, 1000, 300, 300), g(9, 600, 180, 300),
+    ]
+    render(<FoglioCorsaGarmin attivita={corsa({ giri: ripetute })} onChiudi={() => {}} />)
+    expect(screen.queryByRole('table', { name: 'Giri' })).toBeNull()
+    const tabella = screen.getByRole('table', { name: 'Passi della corsa' })
+    const tipi = within(tabella).getAllByRole('row').map(r => r.getAttribute('data-passo')).filter(Boolean)
+    expect(tipi).toEqual(['riscaldamento', 'recupero', 'corsa', 'recupero', 'corsa', 'recupero', 'defaticamento'])
+    expect(within(tabella).queryByText('Giro 1')).toBeNull()
+    fireEvent.click(within(tabella).getByRole('button', { name: /Riscaldamento/ }))
+    expect(within(tabella).getByText('Giro 1')).toBeTruthy()
+    expect(within(tabella).getByText('Giro 2')).toBeTruthy()
   })
 
   it('tapis roulant: niente forma, nessun riquadro vuoto', () => {

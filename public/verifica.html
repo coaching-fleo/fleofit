@@ -21,9 +21,10 @@
 <body>
   <div id="widget"></div>
   <script>
-    // ⚠️ CHIAVE DI PROVA di Cloudflare: passa sempre, su qualunque dominio.
-    // Va sostituita con la site key vera del widget PUSHFIT (è pubblica).
-    var SITEKEY = '1x00000000000000000000AA';
+    // Site key del widget «PUSHFIT login» (Cloudflare, 09/12/2026): è pubblica.
+    // Domini ammessi: pushfit.it, fleofit.vercel.app. Modalità Managed.
+    // La chiave SEGRETA non va mai qui: sta solo nel pannello di Supabase.
+    var SITEKEY = '0x4AAAAAAGnsWLd7Smb0P8Oq';
     var idWidget = null;
 
     function manda(tipo, token) {

@@ -351,7 +351,9 @@ export default function Login() {
       navigate('/')
     } catch (error) {
       if (annullatoDallUtente(error?.message)) return
-      setAlertInfo({ title: 'Errore Sign in with Apple', message: error?.message || 'Accesso non riuscito.', type: 'error' })
+      setAlertInfo(eErroreCaptcha(error)
+        ? alertAutenticazione(error)
+        : { title: 'Errore Sign in with Apple', message: error?.message || 'Accesso non riuscito.', type: 'error' })
     } finally {
       setLoading(false)
     }
@@ -764,7 +766,8 @@ export default function Login() {
       )}
 
       <Verifica />
-      {PROVA_CAPTCHA && <RigaProvaCaptcha />}
+      {/* Solo nell'app: il sito è pubblicato prima della prova sul telefono. */}
+      {PROVA_CAPTCHA && isNativo && <RigaProvaCaptcha />}
 
       {createPortal(
         <CustomAlert info={alertInfo} onClose={() => setAlertInfo(null)} />,
