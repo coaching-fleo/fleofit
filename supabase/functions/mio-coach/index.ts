@@ -13,7 +13,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
-import { nomeDi, primoCoachDi } from "../_shared/staff.ts"
+import { coachDi, nomeDi, primoCoachDi } from "../_shared/staff.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,11 +38,15 @@ serve(async (req) => {
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   try {
-    const coach = await primoCoachDi(db, utente.id);
+    // `haCoach` e `nome` sono due cose: un coach senza nome nella scheda è
+    // comunque un coach. Un guasto è un 500, MAI `haCoach:false` (l'app
+    // direbbe a un atleta con coach che non ne ha). coachDi lancia se non legge.
+    const haCoach = (await coachDi(db, utente.id)).length > 0;
+    const coach = haCoach ? await primoCoachDi(db, utente.id) : null;
     const nome = coach ? await nomeDi(db, coach) : null;
-    return risposta({ nome });
+    return risposta({ haCoach, nome });
   } catch (e) {
     console.error('mio-coach:', e);
-    return risposta({ nome: null });
+    return risposta({ error: 'Lettura non riuscita' }, 500);
   }
 });

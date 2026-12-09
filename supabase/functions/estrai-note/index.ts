@@ -24,7 +24,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
-import { atletiDi, ruoloStaff } from "../_shared/staff.ts"
+import { atletiDi, ruoloStaff, staffAbilitato } from "../_shared/staff.ts"
 import { MODELLO_GROQ_PREDEFINITO, chatGroq } from "../_shared/groq.ts"
 import {
   GRUPPO, MAX_GRUPPI, VERSIONE, daCancellare, daEstrarre, eserciziDelWorkout, impronta,
@@ -44,7 +44,7 @@ const risposta = (corpo: unknown, status = 200) => new Response(JSON.stringify(c
 });
 
 // Chi chiama: il ruolo (admin / coach) e il suo id, o null se non è staff.
-async function chiamanteStaff(req: Request): Promise<{ ruolo: "admin" | "coach"; id: string } | null> {
+async function chiamanteStaff(req: Request): Promise<{ ruolo: "admin" | "coach"; id: string; email: string } | null> {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
   try {
@@ -54,7 +54,7 @@ async function chiamanteStaff(req: Request): Promise<{ ruolo: "admin" | "coach";
     if (error || !email || !data.user) return null;
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const ruolo = await ruoloStaff(db, email);
-    return ruolo ? { ruolo, id: data.user.id } : null;
+    return ruolo ? { ruolo, id: data.user.id, email } : null;
   } catch {
     return null;
   }
@@ -67,6 +67,13 @@ serve(async (req) => {
   if (!chiamante) {
     console.warn('estrai-note: chiamata non autorizzata rifiutata');
     return risposta({ error: 'Non autorizzato' }, 403);
+  }
+  // Registrazione aperta: un coach non ancora abilitato dall'admin non usa l'IA.
+  if (!(await staffAbilitato(
+    createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), chiamante.email,
+  ))) {
+    console.warn('estrai-note: coach non abilitato rifiutato');
+    return risposta({ error: 'ia_non_abilitata' }, 403);
   }
 
   let athleteId = '';

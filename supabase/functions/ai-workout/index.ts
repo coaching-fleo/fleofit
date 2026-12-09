@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
-import { ruoloStaff } from "../_shared/staff.ts"
+import { ruoloStaff, staffAbilitato } from "../_shared/staff.ts"
 import { MODELLO_GROQ_PREDEFINITO, chatGroq, trascriviConWhisper } from "../_shared/groq.ts"
 import { chiediJson } from "../_shared/iaJson.ts"
 import { CATEGORIE_IA, LUNGHEZZA_MASSIMA_FRASE, LUNGHEZZA_MASSIMA_SETTIMANA, categoriaIA, daRipiegare, istruzioniModifica, messaggioErrore, mosseDaTesto, piuDaTesto, promptCategoria, promptMosse, promptPiu, richiestaGroq, richiestaMosseGroq, richiestaPiuGroq, risultatoDaTesto } from "./regole.ts"
@@ -20,7 +20,7 @@ const corsHeaders = {
 // Senza questo controllo l'endpoint è un proxy Gemini aperto a Internet: l'URL
 // del progetto è in chiaro nel bundle JS pubblico, quindi chiunque potrebbe
 // bruciare GEMINI_API_KEY e usare la trascrizione audio gratis.
-async function chiamanteAdmin(req: Request): Promise<boolean> {
+async function chiamanteAdmin(req: Request): Promise<boolean | "non_abilitato"> {
   const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!token) return false;
   if (token === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return true;
@@ -34,7 +34,9 @@ async function chiamanteAdmin(req: Request): Promise<boolean> {
     if (error || !email) return false;
     // Staff = admin o coach (tabella `staff`, riserva ADMIN_EMAILS).
     const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-    return (await ruoloStaff(db, email)) !== null;
+    if ((await ruoloStaff(db, email)) === null) return false;
+    // Registrazione aperta: un coach non ancora abilitato dall'admin non usa l'IA.
+    return (await staffAbilitato(db, email)) ? true : "non_abilitato";
   } catch {
     return false;
   }
@@ -68,7 +70,15 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
 
-  if (!(await chiamanteAdmin(req))) {
+  const esito = await chiamanteAdmin(req);
+  if (esito === "non_abilitato") {
+    console.warn('ai-workout: coach non abilitato rifiutato');
+    return new Response(JSON.stringify({ error: 'ia_non_abilitata' }), {
+      status: 403,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+  if (!esito) {
     console.warn('ai-workout: chiamata non autorizzata rifiutata');
     return new Response(JSON.stringify({ error: 'Non autorizzato' }), {
       status: 401,

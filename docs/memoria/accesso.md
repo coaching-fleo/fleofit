@@ -616,3 +616,21 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
 - ⚠️ `demo@fleofit.it` può ancora aggiungere coach (`staff scrittura admin`) e creare centri
   (`centro_crea`): nascono **abilitati** (`default now()`). È il rischio già accettato del demo admin;
   quello che non può più fare è cambiare `abilitato_il` (né con `abilita_coach` né scrivendo la colonna).
+
+### Registrazione aperta — le Edge Function (09/12/2026)
+
+- **IA solo ai coach abilitati**: `staffAbilitato` (`_shared/staff.ts`) in `ai-workout`, `ricerca-coach`,
+  `estrai-note`: un coach con `staff.abilitato_il` vuota riceve **403** `{ error: 'ia_non_abilitata' }`.
+  Admin e chiamate di servizio passano. Colonna assente o errore = abilitato (riserva: prima della
+  migrazione, e per un guasto, nessun coach vero perde l'IA).
+- **`send-reminders`**: `coach_notification` chiede `rpc('atleta_libero')` (errore = non libero) e un
+  atleta libero senza coach **non** avvisa gli admin (`destinatariNotificaCoach(..., libero)`); `immediate` e
+  `voice_note` da un coach valgono solo per i suoi atleti (403 altrimenti); nuova azione **`collegato`**
+  (l'atleta per sé, `coach_id` verificato in `coach_atleti`, una volta per coppia, solo a quel coach).
+- **`mio-coach`** risponde `{ haCoach, nome }`; su guasto 500 `{ error }`, mai `haCoach:false`. ⚠️ Il client
+  (Task 3) legge il contratto nuovo ma **tollera il vecchio `{ nome }`** (app/web già in giro).
+- **`richiesta-staff`** (nuova): la mail a `SEGNALAZIONI_DESTINATARIO` quando un coach/centro nuovo si
+  iscrive. Legge staff/athletes/centri dal server; una volta sola per email, col segno in `notifications`
+  agli admin («Nuova richiesta coach/centro», rotta `/settings`: serve anche da avviso nell'app). Mai per il demo.
+- 🔴 **Ordine di pubblicazione** (lo fa il committente): migrazione → `mio-coach` → `send-reminders` →
+  `ai-workout`, `ricerca-coach`, `estrai-note` → `richiesta-staff`.

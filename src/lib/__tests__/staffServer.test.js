@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   ruoloStaff, atletiDi, coachDi, destinatariNotificaCoach, idStaff, atletaNotificaCoach,
-  nomeCompleto, nomeDi, primoCoachDi,
+  nomeCompleto, nomeDi, primoCoachDi, staffAbilitato,
 } from '../../../supabase/functions/_shared/staff.ts'
 
 // Parte pura di «chi è staff» per le Edge Function: il client del database
@@ -174,5 +174,41 @@ describe('primoCoachDi', () => {
     expect(await primoCoachDi(db, 'a3')).toBe(null)
     const rotto = fintoDb({}, { errore: { coach_atleti: { message: 'giù' } } })
     expect(await primoCoachDi(rotto, 'a1')).toBe(null)
+  })
+})
+
+describe('staffAbilitato (IA solo ai coach abilitati)', () => {
+  const db = fintoDb({ staff: [
+    { email: 'a@x.it', ruolo: 'admin', abilitato_il: null },
+    { email: 'ok@x.it', ruolo: 'coach', abilitato_il: '2026-12-01T00:00:00Z' },
+    { email: 'nuovo@x.it', ruolo: 'coach', abilitato_il: null },
+  ] })
+  it('admin sempre true, anche con abilitato_il vuoto', async () => {
+    expect(await staffAbilitato(db, 'a@x.it')).toBe(true)
+  })
+  it('coach abilitato true, coach in attesa false', async () => {
+    expect(await staffAbilitato(db, 'ok@x.it')).toBe(true)
+    expect(await staffAbilitato(db, 'nuovo@x.it')).toBe(false)
+  })
+  it('chi non e\' staff false', async () => {
+    expect(await staffAbilitato(db, 'atleta@x.it')).toBe(false)
+    expect(await staffAbilitato(db, null)).toBe(false)
+  })
+  it('colonna assente (migrazione non applicata) o errore: true', async () => {
+    for (const code of ['42703', 'PGRST204', 'XX000']) {
+      const rotto = fintoDb({ staff: [{ email: 'c@x.it', ruolo: 'coach' }] }, { errore: { staff: { code, message: 'boom' } } })
+      expect(await staffAbilitato(rotto, 'c@x.it')).toBe(true)
+    }
+  })
+})
+
+describe('destinatariNotificaCoach con atleta libero', () => {
+  it('libero senza coach: nessuno (non va agli admin)', () => {
+    expect(destinatariNotificaCoach([], ['ad1'], 'at1', true)).toEqual([])
+  })
+  it('libero con coach: ai coach; non libero invariato', () => {
+    expect(destinatariNotificaCoach(['c1'], ['ad1'], 'at1', true)).toEqual(['c1'])
+    expect(destinatariNotificaCoach([], ['ad1'], 'at1')).toEqual(['ad1'])
+    expect(destinatariNotificaCoach([], ['ad1'], 'at1', false)).toEqual(['ad1'])
   })
 })

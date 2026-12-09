@@ -14,6 +14,7 @@ export function fonteAmmessa(v: unknown): Fonte | null {
 export type TestoNotifica = { title: string; bodyMsg: string }
 
 export const TITOLO_REGISTRATO = '👋 Nuovo atleta'
+export const TITOLO_COLLEGATO = '🔗 Atleta collegato'
 
 /** Titolo e corpo della notifica al coach per una `action`. `daGarmin` vale solo per `completed`. */
 export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
@@ -36,6 +37,10 @@ export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
     // «tra i tuoi atleti» e non «iscritto/iscritta»: il genere non lo sappiamo.
     title = TITOLO_REGISTRATO
     bodyMsg = `${body.athleteName} ha usato il tuo codice invito: da oggi è tra i tuoi atleti.`
+  } else if (body.action === 'collegato') {
+    // Un atleta già registrato si è collegato a un coach col suo codice (registrazione aperta, 09/12/2026).
+    title = TITOLO_COLLEGATO
+    bodyMsg = `${body.athleteName} si è collegato a te con il tuo codice: da oggi è tra i tuoi atleti.`
   } else if (body.action === 'moved') {
     // `newDate` arriva già scritta per esteso («mer 28 ott»): qui non si formatta.
     title = `📅 Allenamento spostato`

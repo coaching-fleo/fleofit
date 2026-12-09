@@ -27,6 +27,26 @@ export async function ruoloStaff(db: any, email: string | null): Promise<RuoloSt
   }
 }
 
+/**
+ * Può usare l'IA? Admin sì; un coach solo se `staff.abilitato_il` non è vuota
+ * (registrazione aperta, 09/12/2026). Non staff = no. RISERVA: colonna assente
+ * (migrazione non applicata: 42703 / PGRST204) o qualunque errore = sì, perché
+ * un guasto non deve togliere l'IA ai coach veri. Mai un'eccezione.
+ */
+export async function staffAbilitato(db: any, email: string | null): Promise<boolean> {
+  const e = normalizza(email)
+  if (!e) return false
+  try {
+    const { data, error } = await db.from('staff').select('ruolo, abilitato_il').eq('email', e).maybeSingle()
+    if (error) return true
+    if (data?.ruolo !== 'admin' && data?.ruolo !== 'coach') return false
+    if (data.ruolo === 'admin') return true
+    return data.abilitato_il !== null
+  } catch {
+    return true
+  }
+}
+
 /** La tabella non esiste (migrazione non applicata): Postgres 42P01, o PostgREST PGRST205. */
 const tabellaAssente = (error: any) => error?.code === '42P01' || error?.code === 'PGRST205'
 
@@ -73,7 +93,10 @@ export function atletaNotificaCoach(
 }
 
 /** Chi riceve la notifica «un atleta ha fatto qualcosa»: i suoi coach, e se non ne ha gli admin. */
-export function destinatariNotificaCoach(coachIds: string[], adminIds: string[], atletaId: string | null = null): string[] {
+export function destinatariNotificaCoach(coachIds: string[], adminIds: string[], atletaId: string | null = null, libero = false): string[] {
+  // Un atleta libero (registrazione aperta) senza coach non è di nessuno:
+  // non si avvisano gli admin al posto del coach che non c'è.
+  if (libero && coachIds.length === 0) return []
   // Mai a chi si è allenato (18/11/2026): il coach che si allena anche lui, con
   // Garmin che completa da solo, si sarebbe avvisato di sé stesso.
   return (coachIds.length > 0 ? coachIds : adminIds).filter(id => id !== atletaId)

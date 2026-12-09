@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
 import { atletaNotificaCoach, atletiDi, coachDi, destinatariNotificaCoach, idStaff, nomeDi, ruoloStaff } from "../_shared/staff.ts"
-import { fonteAmmessa, TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
+import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
@@ -325,6 +325,20 @@ serve(async (req) => {
         });
       }
 
+      // Un coach notifica solo i SUOI atleti (registrazione aperta): non un
+      // record_id qualsiasi. Admin e servizio restano liberi.
+      if (chiamante.ruoloStaff === 'coach' && !chiamante.servizio) {
+        let suoi: string[] = [];
+        try { suoi = chiamante.id ? await atletiDi(supabase, chiamante.id) : []; }
+        catch (e) { console.error('voice_note: atleti del coach non leggibili, rifiutato', e); }
+        if (!suoi.includes(assignment.athlete_id)) {
+          console.warn(`voice_note: coach ${chiamante.email} su un atleta non suo, rifiutato`);
+          return new Response(JSON.stringify({ error: 'Atleta non tuo' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
       const { data: subscriptions, error: subError } = await supabase
         .from('push_subscriptions')
         .select('*')
@@ -599,6 +613,20 @@ serve(async (req) => {
         });
       }
 
+      // Un coach notifica solo i SUOI atleti (registrazione aperta): non un
+      // record_id qualsiasi. Admin e servizio restano liberi.
+      if (chiamante.ruoloStaff === 'coach' && !chiamante.servizio) {
+        let suoi: string[] = [];
+        try { suoi = chiamante.id ? await atletiDi(supabase, chiamante.id) : []; }
+        catch (e) { console.error('immediate: atleti del coach non leggibili, rifiutato', e); }
+        if (!suoi.includes(assignment.athlete_id)) {
+          console.warn(`immediate: coach ${chiamante.email} su un atleta non suo, rifiutato`);
+          return new Response(JSON.stringify({ error: 'Atleta non tuo' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
       const { data: subscriptions, error: subError } = await supabase
         .from('push_subscriptions')
         .select('*')
@@ -734,7 +762,31 @@ serve(async (req) => {
           console.error('coach_notification: coach dell\'atleta non leggibili, vado agli admin', e);
         }
       }
-      const adminUserIds = destinatariNotificaCoach(suoiCoach, staffIds.admin, athleteId);
+      // Registrazione aperta: un atleta libero (senza coach, non staff) non va agli admin.
+      // Errore della RPC = non libero (come prima della migrazione).
+      let libero = false;
+      if (athleteId) {
+        try {
+          const { data: l, error: lErr } = await supabase.rpc('atleta_libero', { p_atleta: athleteId });
+          libero = !lErr && l === true;
+        } catch { libero = false; }
+      }
+      let adminUserIds = destinatariNotificaCoach(suoiCoach, staffIds.admin, athleteId, libero);
+      if (body.action === 'collegato') adminUserIds = [];  // lo decide il blocco sotto, dalla coppia verificata
+
+      // 'collegato': la manda l'atleta per sé; il coach è `body.coach_id`, ma solo se
+      // la coppia esiste davvero in coach_atleti. Una volta sola per coppia, solo a lui.
+      if (body.action === 'collegato') {
+        if (chiamante.ruoloStaff || chiamante.servizio || !athleteId
+            || typeof body.coach_id !== 'string' || !body.coach_id) {
+          return new Response(JSON.stringify({ skipped: 'solo l\'atleta, per sé' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+        if (!suoiCoach.includes(body.coach_id)) {
+          console.warn('coach_notification collegato: coppia non trovata, ignorata');
+          return new Response(JSON.stringify({ skipped: 'coppia non trovata' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+        adminUserIds = [body.coach_id];
+      }
 
       console.log('Trovati ID Admin:', adminUserIds);
       
@@ -745,7 +797,7 @@ serve(async (req) => {
       // Un'action non riconosciuta produceva una notifica con titolo generico e
       // corpo VUOTO, spedita a tutti gli admin. Meglio rifiutare: una push senza
       // testo non serve a nessuno e non deve poter nascere da un typo.
-      const azioniValide = ['note', 'completed', 'custom_workout', 'moved', 'registered'];
+      const azioniValide = ['note', 'completed', 'custom_workout', 'moved', 'registered', 'collegato'];
       if (!azioniValide.includes(body.action)) {
         console.warn(`coach_notification: action '${body.action}' non riconosciuta, ignorata.`);
         return new Response(JSON.stringify({ error: `action non valida: ${body.action}` }), {
@@ -760,13 +812,13 @@ serve(async (req) => {
       // o un client che la richiama) non se ne crea un'altra.
       let corpo = body;
       let route = body.route || "/";
-      if (body.action === 'registered') {
+      if (body.action === 'registered' || body.action === 'collegato') {
         if (chiamante.ruoloStaff || chiamante.servizio || !athleteId) {
           return new Response(JSON.stringify({ skipped: 'solo l\'atleta, per sé' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         }
         route = `/athletes/${athleteId}`;
         const { data: giaMandate } = await supabase.from('notifications')
-          .select('id').in('user_id', adminUserIds).eq('route', route).eq('title', TITOLO_REGISTRATO).limit(1);
+          .select('id').in('user_id', adminUserIds).eq('route', route).eq('title', body.action === 'collegato' ? TITOLO_COLLEGATO : TITOLO_REGISTRATO).limit(1);
         if (giaMandate && giaMandate.length > 0) {
           return new Response(JSON.stringify({ skipped: 'già notificato' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         }
