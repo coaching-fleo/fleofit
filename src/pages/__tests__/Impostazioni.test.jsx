@@ -547,7 +547,7 @@ describe('Coach: interruttore «IA abilitata»', () => {
   })
 
   it('righe senza la colonna (migrazione non applicata): nessun interruttore', async () => {
-    finto.supabase.rpc = vi.fn(() => Promise.resolve({ data: RIGHE.map(({ abilitato_il, iscritto_il, ...r }) => r), error: null }))
+    finto.supabase.rpc = vi.fn(() => Promise.resolve({ data: RIGHE.map(r => { const x = { ...r }; delete x.abilitato_il; delete x.iscritto_il; return x }), error: null }))
     monta(); await apri()
     expect(within(screen.getByRole('dialog', { name: 'Coach' })).queryByRole('switch')).toBeNull()
   })

@@ -259,14 +259,16 @@ differenze da iOS una per una: `docs/memoria/android.md`.
 | Ruolo | Come si ottiene | Cosa vede |
 |---|---|---|
 | `admin` | riga `ruolo='admin'` nella tabella **`staff`** (dal 16/10/2026; `ADMIN_EMAILS` in `src/lib/ruoli.js` resta solo come riserva se la tabella non risponde) | Tutto, di tutti i coach: in più gestione coach, Backup/Ripristino, «Simula atleta», codici invito di tutti |
-| `coach` | riga `ruolo='coach'` in `staff`. Gli atleti suoi stanno in **`coach_atleti`** (dal codice invito che hanno usato, o assegnati da un admin) | Solo i suoi atleti, i suoi workout, i suoi codici; «Messaggio a tutti» solo ai suoi. Lo impone la RLS, non l'interfaccia |
-| `athlete` | registrazione con codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach (e i messaggi `tutti` degli admin) |
+| `coach` | riga `ruolo='coach'` in `staff`: la aggiunge un admin, oppure — con l'interruttore `registrazione_aperta` — ci si iscrive da soli (`iscrivimi_staff`), **senza IA** finché un admin non accende «IA abilitata» (`staff.abilitato_il`). Gli atleti suoi stanno in **`coach_atleti`** (dal codice invito che hanno usato, o assegnati da un admin) | Solo i suoi atleti, i suoi workout, i suoi codici; «Messaggio a tutti» solo ai suoi. Lo impone la RLS, non l'interfaccia |
+| `athlete` | con `registrazione_aperta` acceso ci si iscrive da soli, senza codice, e si resta «liberi» (nessun coach: Home dedicata) finché non ci si collega a un coach con il suo codice (`collega_coach`); con l'interruttore spento serve un codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach (e i messaggi `tutti` degli admin) |
 
 - Gli admin possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle in Settings).
 - L'account `coaching@federicoleo.it` ha ID `0118e43f-8791-4fd6-8032-bee028334c99` ed è **nascosto**
   dalla lista atleti (filtro hardcodato in `Athletes.jsx` e `WorkoutDetail.jsx`).
-- **Registrazione chiusa**: senza `invitation_code` valido il `ProtectedRoute` fa signOut e
-  rimanda a `/login?error=unauthorized`.
+- **Registrazione**: con l'interruttore `registrazione_aperta` (`funzioni_app`) a `tutti` chi non ha
+  profilo sceglie Atleta, Coach o Centro e si iscrive da solo (`docs/memoria/accesso.md`, «Registrazione
+  aperta»). Con l'interruttore spento (o riga assente, o rete giù) la registrazione è **chiusa** come prima:
+  senza `invitation_code` valido il `ProtectedRoute` fa signOut e rimanda a `/login?error=unauthorized`.
 
 ---
 

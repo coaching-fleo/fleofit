@@ -11,6 +11,10 @@
 > versione che usa gli URL firmati, poi, quando le app vecchie sono sparite, si chiude il bucket.
 > `athlete-photos` può restare pubblico. Non partire finché il committente non la riapre.
 
+> 💳 **Dopo la registrazione aperta (09/12/2026)**, `docs/memoria/accesso.md`: (1) un **paywall** per coach e centro
+> (oggi l'IA dei coach nuovi la accende a mano un admin con «IA abilitata»); (2) il **«cambio piano»** dal profilo
+> dell'atleta (da atleta libero a coach, o a un altro coach) senza passare dal codice. Non partire senza il committente.
+
 > 🏟️ **Centro: box, palestre e studi (05/12/2026)**, `docs/memoria/centro.md`. Fatto il piano 1
 > (migrazione, logica pura e accesso ai dati), il piano 2 e il piano 3. Da fare:
 > (1) ✅ migrazione applicata e verificata in produzione il 05/12/2026 (con la correzione della data); (2) ✅ piano 2 (titolare e coach) fatto il 05/12/2026;

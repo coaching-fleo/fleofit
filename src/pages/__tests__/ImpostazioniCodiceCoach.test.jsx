@@ -1,12 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { montaPagina, UTENTE } from '../../test/montaPagina'
 
 // «Hai un codice del coach?» (spec 2026-12-09, §6): la riga c'è solo per l'atleta
 // vero e con l'interruttore `registrazione_aperta` acceso.
-
-const ctrl = await vi.hoisted(async () => ({ esito: { valore: 'fatto' }, risposto: { valore: true } }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')

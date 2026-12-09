@@ -607,7 +607,8 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
      `riscatta_codice_invito`/`codice_invito_valido`: oggi nessuna, e dopo deve essere lo stesso).
      La sezione 8 annulla tutto se resta una policy di modifica/cancellazione valida per ogni bucket
      o su vocali e scarpe;
-  4. **poi la migrazione**;
+  4. **poi la migrazione** (include anche la policy di lettura anonima della sola riga
+     `registrazione_aperta` di `funzioni_app`, che serve alla schermata di accesso prima del login);
   5. `select count(*) from public.staff where abilitato_il is null;` → 0;
   6. **poi la verifica**: `tools/verifica-registrazione.sql` (senza le funzioni del codice invito il
      caso 10 stampa due «AVVISO» ed è giusto così), poi `tools/verifica-centro.sql`.
@@ -637,3 +638,28 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   agli admin («Nuova richiesta coach/centro», rotta `/settings`: serve anche da avviso nell'app). Mai per il demo.
 - 🔴 **Ordine di pubblicazione** (lo fa il committente): migrazione → `mio-coach` → `send-reminders` →
   `ai-workout`, `ricerca-coach`, `estrai-note` → `richiesta-staff`.
+
+### Registrazione aperta — l'ambiente di prova e la lista d'uscita (09/12/2026)
+
+- **Demo** (`npm run demo`): `src/demoRegistrazione.js` ha le funzioni della migrazione con gli stessi
+  contratti (`iscrivimi_staff`, `codice_invito_coach`, `collega_coach`, `abilita_coach`, `elenco_staff`
+  con `abilitato_il`/`iscritto_il`); `mio-coach` risponde `{ haCoach, nome }`, `richiesta-staff`
+  `{ inviata: false }`. Semi (versione 37): interruttore `registrazione_aperta` acceso, un coach NON
+  abilitato (`coach.nuovo@fleofit.it`, codice `PUSH-2026-NNN`), un'atleta libera (`at-libero`, da vedere con
+  `DEMO_ATLETA=at-libero npm run demo:atleta`, metadato `iscrizione:'libera'`). Gli altri coach e admin
+  dei semi hanno `abilitato_il` pieno. ⚠️ Niente RLS nella demo: serve a vedere i flussi.
+  Test: `src/__tests__/demoRegistrazione.test.js`.
+- ✅ **Lista d'uscita per il committente** (nell'ordine):
+  1. `tools/conta-atleti-liberi.sql` (sola lettura): atteso 0; se no, ci si ferma e si decide;
+  2. **salvare** l'output della sezione 0 della migrazione (`pg_policies`, `storage.buckets`, ecc.),
+     **poi** applicare `supabase/schema/registrazione_aperta_2026-12-09.sql` a mano (URL di produzione
+     `riyqtcssllupakjtoehj` controllato, dopo il backup), **poi** `tools/verifica-registrazione.sql` e
+     `tools/verifica-centro.sql`;
+  3. pubblicare le Edge Function nell'ordine: `mio-coach` → `send-reminders` → `ai-workout`,
+     `ricerca-coach`, `estrai-note` → `richiesta-staff` (con il secret `RESEND_API_KEY`);
+  4. 1.2.8 su App Store e Play Store; nelle note per la revisione: «registrazione aperta, IA dei coach
+     nuovi soggetta ad abilitazione»; i controlli di §9 prima dell'archive;
+  5. all'approvazione, `registrazione_aperta` e `centro` a `tutti` in `funzioni_app`;
+  6. `git push origin app:main` **solo su richiesta esplicita** del committente.
+- Non verificato a mano in questa seduta (nessun browser): i flussi di iscrizione Coach, Centro, Atleta, il
+  foglio di collegamento nei tre casi, la Home senza coach, l'IA bloccata e l'interruttore admin.

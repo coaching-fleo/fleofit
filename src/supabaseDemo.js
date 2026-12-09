@@ -25,9 +25,10 @@
 //     localStorage.removeItem('pushfit_demo_db')
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { semi, VERSIONE_SEME, COACH_DEMO } from './demoSemi'
+import { semi, VERSIONE_SEME, COACH_DEMO, COACH_NUOVO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
 import { rpcCentro, generaLezioniDemo } from './demoCentro'
+import { rpcRegistrazione, mioCoachDemo } from './demoRegistrazione'
 import { rispostaPiuFinta } from './demoPrepara'
 import { chiedeSimulazione, STAZIONI_GARA, PESI_GARA } from './lib/simulazioneHyrox'
 
@@ -364,7 +365,9 @@ const STAFF_ADMIN_ID = '0118e43f-8791-4fd6-8032-bee028334c99'
 const UTENTE = {
   id: import.meta.env.VITE_DEMO_ATLETA || (COME_COACH ? COACH_DEMO.id : STAFF_ADMIN_ID),
   email: COME_COACH ? COACH_DEMO.email : 'coaching@federicoleo.it',
-  user_metadata: { first_name: COME_COACH ? 'Coach' : 'Federico' },
+  user_metadata: { first_name: COME_COACH ? 'Coach' : 'Federico',
+    // L'atleta libero dei semi (VITE_DEMO_ATLETA=at-libero): iscritto da solo, nessun coach.
+    ...(import.meta.env.VITE_DEMO_ATLETA === 'at-libero' ? { iscrizione: 'libera' } : {}) },
   // Iscritto da 20 giorni: serve alla regola «dalla tua iscrizione» della
   // bacheca «Dal coach» (i semi hanno un avviso di 30 giorni fa).
   created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
@@ -484,11 +487,9 @@ export function clientDemo() {
         if (nome === 'send-reminders' && opzioni?.body?.mode === 'notifica_test') return { data: { success: true }, error: null }
         // Il coach dell'atleta (Home, giorno 1), come la funzione vera: quello
         // della sua riga in `coach_atleti`, o nessuno (l'atleta solo centro).
-        if (nome === 'mio-coach') {
-          const riga = (db().coach_atleti ?? []).find(r => r.athlete_id === UTENTE.id)
-          const c = riga && (db().athletes ?? []).find(a => a.id === riga.coach_id)
-          return { data: { nome: c ? `${c.name || ''} ${c.surname || ''}`.trim() || null : null }, error: null }
-        }
+        if (nome === 'mio-coach') return { data: mioCoachDemo(db(), UTENTE.id), error: null }
+        // La mail «nuovo coach» agli admin: nella demo non parte niente.
+        if (nome === 'richiesta-staff') return { data: { inviata: false }, error: null }
         if (nome === 'estrai-note') return { data: { estratte: 0, restano: 0, sospesa: false }, error: null }
         console.info('[demo] Edge Function non chiamata:', nome, opzioni?.body)
         return { data: { ok: true }, error: null }
@@ -497,21 +498,12 @@ export function clientDemo() {
     channel: canale,
     removeChannel: (c) => { c?.chiudi?.() },
     rpc: async (nome, argomenti) => {
-      // `elenco_staff` (multi-coach): lo staff con l'account e il nome, come
-      // lo darebbe il join su auth.users. Qui gli account noti sono due.
-      if (nome === 'elenco_staff') {
-        const ids = { 'coaching@federicoleo.it': '0118e43f-8791-4fd6-8032-bee028334c99', [COACH_DEMO.email]: COACH_DEMO.id }
-        const righe = (db().staff ?? []).map(s => {
-          const user_id = ids[s.email] ?? null
-          const a = user_id ? (db().athletes ?? []).find(x => x.id === user_id) : null
-          const nomeCompleto = a ? `${a.name || ''} ${a.surname || ''}`.trim() : ''
-          return { email: s.email, ruolo: s.ruolo, user_id, nome: nomeCompleto || null }
-        })
-        return { data: righe, error: null }
-      }
       // Il Centro (demoCentro.js): stessi nomi ed errori delle funzioni vere.
       try {
-        const account = { 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_DEMO.email]: COACH_DEMO.id }
+        const account = { 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_DEMO.email]: COACH_DEMO.id, [COACH_NUOVO.email]: COACH_NUOVO.id }
+        // Le funzioni della registrazione aperta (demoRegistrazione.js), poi quelle del centro.
+        const dati = rpcRegistrazione(db(), nome, argomenti, { utente: UTENTE, account })
+        if (dati !== undefined) { salvaDb(db()); return { data: dati, error: null } }
         const data = rpcCentro(db(), nome, argomenti, { utente: UTENTE, account })
         if (data !== undefined) { salvaDb(db()); return { data, error: null } }
       } catch (e) {

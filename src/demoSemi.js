@@ -40,7 +40,7 @@ import { oggiRoma } from './lib/centro'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 36   // 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 37   // 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -196,6 +196,8 @@ const A = (id, name, surname, extra = {}) => ({
 
 const atleti = () => [
   A(COACH, 'Federico', 'Leo'),                               // il coach, nascosto dalla rubrica
+  A('coach-nuovo', 'Nuovo', 'Coach'),                        // il coach iscritto da solo, non ancora abilitato all'IA (registrazione aperta)
+  A('at-libero', 'Lia', 'Libera'),                           // l'atleta iscritta da sola: nessun coach, nessun codice, nessun centro
   A('coach-demo', 'Coach', 'Demo'),                          // il coach finto (VITE_DEMO_RUOLO=coach): fuori dalle rubriche, ma ProtectedRoute vuole la riga
   A('at-marco', 'Marco', 'Rossi'),                           // → salto di carico su un workout pesante
   A('at-luca', 'Luca', 'Bianchi'),                           // → seduta dura il giorno prima/dopo
@@ -457,6 +459,8 @@ const invitation_codes = [
     used_by: null, used_by_email: null, used_at: null, created_at: new Date().toISOString() },
   { id: 'i2', code: 'PUSH-2026-BBB', is_active: true, created_by: COACH,
     used_by: null, used_by_email: null, used_at: null, created_at: new Date().toISOString() },
+  { id: 'i4', code: 'PUSH-2026-NNN', is_active: true, created_by: 'coach-nuovo',
+    used_by: null, used_by_email: null, used_at: null, created_at: new Date().toISOString() },
   { id: 'i3', code: 'PUSH-2026-CCC', is_active: false, created_by: COACH,
     used_by: 'at-sofia', used_by_email: 'sofia@esempio.invalid',
     used_at: giorno(-20), created_at: new Date(Date.now() - 30 * 86400000).toISOString() },
@@ -554,6 +558,8 @@ const modelli_blocco = () => [
 
 /** Chi è staff (D1 dello spec multi-coach) e il coach finto dell'ambiente di prova. */
 export const COACH_DEMO = { id: 'coach-demo', email: 'coach.demo@fleofit.it' }
+/** Un coach iscritto da solo, ancora NON abilitato all'IA (staff.abilitato_il vuoto). */
+export const COACH_NUOVO = { id: 'coach-nuovo', email: 'coach.nuovo@fleofit.it' }
 const staff = () => [
   { email: 'coaching@federicoleo.it', ruolo: 'admin' },
   { email: 'alessandro.patrone@hotmail.it', ruolo: 'admin' },
@@ -561,7 +567,9 @@ const staff = () => [
   { email: 'demo@fleofit.it', ruolo: 'admin' },
   { email: 'federico_leo@hotmail.it', ruolo: 'coach' },
   { email: COACH_DEMO.email, ruolo: 'coach' },
-]
+].map(r => ({ ...r, abilitato_il: fa(60), creato_at: fa(60) })).concat([
+  { email: COACH_NUOVO.email, ruolo: 'coach', abilitato_il: null, creato_at: fa(2) },
+])
 // Al coach finto tre atleti. ⚠️ Il filtro RLS NON esiste nel finto database:
 // serve a vedere l'interfaccia del coach, non la sicurezza.
 const coach_atleti = () => [
@@ -811,7 +819,7 @@ export function semi() {
     // Nella demo Scarpe, Team e la corsa nel dettaglio di Garmin sono accesi: l'interruttore
     // vero (funzioni_app) parte spento. Con VITE_DEMO_SPENTE=1 (gli screenshot dell'App Store)
     // restano spenti come nell'app inviata. `prepara_workout` dal 09/12/2026 (prepara-workout.md).
-    funzioni_app: ['scarpe', 'team', 'corsa_garmin', 'centro', 'medaglie', 'prepara_workout'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+    funzioni_app: ['scarpe', 'team', 'corsa_garmin', 'centro', 'medaglie', 'prepara_workout', 'registrazione_aperta'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
     centri: centro.centri,
     centro_membri: centro.centro_membri,
     centro_classi: centro.centro_classi,

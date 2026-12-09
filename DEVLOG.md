@@ -95,6 +95,22 @@ Da fare DOPO che il committente ha applicato `multi_coach_2026-10-15.sql`; prima
 - Nessun coach compare fra i propri atleti (Atleti, Home, Analisi, report, messaggi).
 - Tasto indietro Android: chiude il foglio.
 
+## Testo per App Store Connect — «Novità di questa versione» (1.2.8)
+
+> Preparato il 09/12/2026 dai commit della registrazione aperta (branch `registrazione-aperta`).
+> **Prima di inviarla**: migrazione e Edge Function pubblicate (`docs/memoria/accesso.md`, «Registrazione
+> aperta»), controlli di §9 di CLAUDE.md. Il Centro resta fuori finché `centro` è spento.
+> **Note per la revisione**: «registrazione aperta, IA dei coach nuovi soggetta ad abilitazione».
+
+```
+NOVITÀ
+• Registrazione aperta: scegli se iscriverti come atleta, coach o centro, senza bisogno di un codice.
+• Atleti: puoi allenarti anche senza un coach, e collegarti a un coach in qualsiasi momento con il suo codice.
+• Coach: iscrizione da soli; l'IA si attiva dopo l'abilitazione del team PUSHFIT.
+
+• Correzioni e miglioramenti.
+```
+
 ## Testo per App Store Connect — «Novità di questa versione» (1.2.7)
 
 > Preparato l'08/12/2026 dai commit dopo la 1.2.6 (da `5359458` a `37b4c29`).
