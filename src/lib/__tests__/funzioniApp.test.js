@@ -47,6 +47,26 @@ describe('funzioneVisibile', () => {
   })
 })
 
+describe('statoFunzione senza sessione (il Login)', () => {
+  it('registrazione_aperta si legge subito, senza aspettare l\'accesso', async () => {
+    ctrl.sessione = null
+    ctrl.risposta = { data: { stato: 'tutti' }, error: null }
+    expect(await statoFunzione('registrazione_aperta')).toBe('tutti')
+    expect(ctrl.letture).toBe(1)
+    expect(ctrl.ascolti).toHaveLength(0)
+  })
+  it('le altre funzioni restano chiuse senza accesso: niente lettura, ultima risposta salvata', async () => {
+    vi.useFakeTimers()
+    ctrl.sessione = null
+    ctrl.risposta = { data: { stato: 'tutti' }, error: null }
+    const p = statoFunzione('scarpe')
+    await vi.advanceTimersByTimeAsync(10001)
+    expect(await p).toBe('spenta')
+    expect(ctrl.letture).toBe(0)
+    vi.useRealTimers()
+  })
+})
+
 describe('statoFunzione', () => {
   it('legge la riga e la ricorda per il resto dell\'avvio', async () => {
     ctrl.risposta = { data: { stato: 'tutti' }, error: null }

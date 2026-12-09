@@ -149,7 +149,7 @@ alter table public.coach_atleti enable row level security;
 create policy "coach_atleti lettura" on public.coach_atleti for select to authenticated
   using (athlete_id = auth.uid() or coach_id = auth.uid() or public.e_admin());
 alter table public.funzioni_app enable row level security;
-create policy "funzioni lettura" on public.funzioni_app for select using (true);
+create policy "funzioni_app lettura" on public.funzioni_app for select to authenticated using (true);
 
 -- ── dati di partenza: quelli che verifica-centro.sql cerca fra i «veri» ───
 -- (in produzione ci sono già: il coach federico_leo con i suoi atleti)

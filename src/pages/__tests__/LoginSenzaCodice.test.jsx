@@ -11,7 +11,7 @@ import Login from '../Login'
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
   const { vi: v } = await import('vitest')
-  const f = fintoSupabase(() => ({ invitation_codes: [] }), { erroreSu: () => [] })
+  const f = fintoSupabase(() => ({ invitation_codes: globalThis.__codiciFinti ?? [] }), { erroreSu: () => [] })
   f.supabase.auth.getSession = v.fn(() => Promise.resolve({ data: { session: null } }))
   f.supabase.auth.onAuthStateChange = v.fn(() => ({ data: { subscription: { unsubscribe: v.fn() } } }))
   f.supabase.auth.signInWithPassword = v.fn(() => Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } }))
@@ -25,7 +25,7 @@ vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn(), close: vi.fn(()
 vi.mock('@capacitor-community/apple-sign-in', () => ({ SignInWithApple: { authorize: vi.fn() } }))
 vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), conCaptcha: (chiamata) => chiamata({}) }))
 
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks() })
+beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); globalThis.__codiciFinti = [] })
 afterEach(() => { globalThis.funzioniSpente = [] })
 
 /** Email sconosciuta -> «Ho un codice invito» -> passo 2 con l'email in mano. */
@@ -72,6 +72,50 @@ describe('Registrazione aperta: il passo 2 senza codice', () => {
     await utente.click(screen.getByRole('button', { name: 'Crea il profilo' }))
     await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalled())
     expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).not.toContain('inviteCode')
+  })
+
+  it('🔴 scegliere «Non ho un codice» toglie il codice rimasto sul dispositivo', async () => {
+    localStorage.setItem('pushfit_invite_code', '7KQ2M4XB')
+    const utente = await arrivaAlPasso2()
+    await utente.click(await screen.findByRole('button', { name: /Non ho un codice/i }))
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+  })
+
+  it('con ?invite= il flusso col codice resta, e il codice arriva a emailRedirectTo', async () => {
+    globalThis.__codiciFinti = [{ code: '7KQ2M4XB' }]
+    const utente = userEvent.setup()
+    montaPagina(<Login />, { percorso: '/login?invite=7KQ2M4XB', rotta: '/login' })
+    expect(await screen.findByText(/Invito valido/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Non ho un codice/i })).not.toBeInTheDocument()
+    await utente.click(screen.getByRole('button', { name: /Continua con email/i }))
+    await utente.type(screen.getByLabelText('Email'), 'nuovo@esempio.it')
+    await utente.type(screen.getByLabelText('Password'), 'sbagliata')
+    await utente.click(screen.getByRole('button', { name: 'Continua' }))
+    await utente.click(await screen.findByRole('button', { name: /Ho un codice invito/i }))
+    await utente.type(await screen.findByLabelText(/password/i), 'password-lunga')
+    await utente.click(screen.getByRole('button', { name: 'Crea il profilo' }))
+    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalled())
+    expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).toContain('inviteCode=7KQ2M4XB')
+  })
+
+  it('?serve=invito: «Non ho un codice» riporta ai modi di rientrare con lo stesso accesso', async () => {
+    localStorage.setItem('pushfit_invito_atteso', JSON.stringify({ email: 'marco@gmail.com', provider: 'google' }))
+    const utente = userEvent.setup()
+    montaPagina(<Login />, { percorso: '/login?serve=invito', rotta: '/login' })
+    await utente.click(await screen.findByRole('button', { name: /Non ho un codice/i }))
+    expect(screen.getByText(/Rientra con lo stesso accesso/i)).toBeInTheDocument()
+    expect(screen.getByText(/marco@gmail\.com/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Continua con Google/i })).toBeInTheDocument()
+  })
+
+  it('la nota del benvenuto: con l\'interruttore acceso il codice è un\'opzione, spento è quella di oggi', async () => {
+    const { unmount } = montaPagina(<Login />)
+    expect(await screen.findByText(/oppure entrare senza/i)).toBeInTheDocument()
+    expect(screen.queryByText(/Ti servirà il/i)).not.toBeInTheDocument()
+    unmount()
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    montaPagina(<Login />)
+    expect(await screen.findByText(/Ti servirà il/i)).toBeInTheDocument()
   })
 
   it('interruttore spento: «Non ho un codice» apre il foglio, e senza codice si viene respinti', async () => {

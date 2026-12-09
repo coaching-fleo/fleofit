@@ -58,11 +58,17 @@ async function accessoPronto() {
   })
 }
 
+// Le righe che la policy lascia leggere anche ad `anon` (registrazione_aperta_2026-12-09.sql,
+// §8): servono al Login, dove non c'è ancora una sessione. Per queste una lettura senza
+// accesso è una risposta VERA («riga assente» = spenta), non il vuoto della policy:
+// si legge subito, senza aspettare l'accesso.
+const LEGGIBILI_SENZA_ACCESSO = ['registrazione_aperta']
+
 async function leggiStato(nome) {
   const salvati = leggiJson(CHIAVE, {})
   const ultimo = STATI_FUNZIONE.includes(salvati[nome]) ? salvati[nome] : 'spenta'
   try {
-    if (!(await accessoPronto())) {
+    if (!LEGGIBILI_SENZA_ACCESSO.includes(nome) && !(await accessoPronto())) {
       // Niente accesso: l'ultima risposta salvata, senza scrivere niente, e la
       // prossima richiesta riprova invece di tenersi questa per tutto l'avvio.
       letture.delete(nome)

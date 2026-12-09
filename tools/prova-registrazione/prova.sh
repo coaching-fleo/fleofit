@@ -51,7 +51,7 @@ STATO="select string_agg(x, E'\\n' order by x) from (
   select 'p ' || schemaname || '.' || tablename || ' ' || policyname || ' ' || permissive || ' ' || cmd
     || ' ' || roles::text || ' ' || coalesce(qual, '-') || ' ' || coalesce(with_check, '-')
     from pg_policies where (schemaname, tablename) in
-      (('public','athletes'), ('public','scarpe_catalogo'), ('public','pdf_coach'), ('storage','objects'))
+      (('public','athletes'), ('public','funzioni_app'), ('public','scarpe_catalogo'), ('public','pdf_coach'), ('storage','objects'))
   union all
   select 'c staff.' || attname from pg_attribute where attrelid = 'public.staff'::regclass and attnum > 0 and not attisdropped
   union all

@@ -143,14 +143,16 @@ export function IconaGoogle() {
  * un avviso di due righe che dice **cos'è** e **quando** verrà chiesto — e la
  * frase «Lo chiediamo dopo» è la parte che toglie l'ansia, non l'ornamento.
  */
-export function NotaInvito() {
+export function NotaInvito({ aperta = false }) {
   return (
     <div className="rounded-2xl bg-brand/[.07] border border-brand/20 p-[13px_15px] flex items-center gap-3">
       <div className="w-8 h-8 rounded-full bg-brand/[.14] border border-brand/30 text-brand flex items-center justify-center shrink-0">
         <KeyRound size={17} />
       </div>
       <p className="text-[12.5px] leading-[1.45] font-medium text-gray-300">
-        Primo accesso? Ti servirà il <b className="text-brand font-bold">codice invito</b> del tuo coach. Lo chiediamo dopo.
+        {aperta
+          ? <>Hai il <b className="text-brand font-bold">codice</b> di un coach? Lo puoi usare al passo 2, oppure entrare senza.</>
+          : <>Primo accesso? Ti servirà il <b className="text-brand font-bold">codice invito</b> del tuo coach. Lo chiediamo dopo.</>}
       </p>
     </div>
   )

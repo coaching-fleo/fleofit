@@ -637,6 +637,14 @@ begin
   end if;
 end $$;
 
+-- ── 8. l'interruttore `registrazione_aperta` si legge anche senza accesso ──
+-- Il Login non ha una sessione: `funzioni_app` è per `authenticated`, quindi
+-- l'interruttore sarebbe sempre spento proprio dove serve. Solo questa riga, solo
+-- lettura, solo per `anon`: le altre funzioni (scarpe, centro…) restano riservate.
+create policy "funzioni_app lettura anonima registrazione" on public.funzioni_app
+  as permissive for select to anon
+  using (nome = 'registrazione_aperta');
+
 -- PostgREST rilegge lo schema: funzioni nuove, elenco_staff col tipo nuovo.
 notify pgrst, 'reload schema';
 

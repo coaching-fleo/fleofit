@@ -23,6 +23,9 @@
 
 begin;
 
+-- ── 0. l'interruttore non si legge più senza accesso ──
+drop policy if exists "funzioni_app lettura anonima registrazione" on public.funzioni_app;
+
 -- ── 1. le funzioni di prima (non chiamano atleta_libero né workout_di_liberi) ──
 create or replace function public.mio_atleta(atleta uuid) returns boolean
 language sql stable security definer set search_path = '' as $$

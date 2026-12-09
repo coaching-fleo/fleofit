@@ -756,6 +756,25 @@ begin
     end if;
     perform pg_temp.torna();
 
+    -- ── 19. l'interruttore si legge senza accesso, ma solo quello ────────
+    insert into public.funzioni_app (nome, stato) values ('registrazione_aperta', 'tutti'), ('scarpe', 'tutti'), ('centro', 'tutti')
+      on conflict (nome) do update set stato = excluded.stato;
+    perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+    perform set_config('role', 'anon', true);
+    if pg_temp.conta('select 1 from public.funzioni_app where nome = ''registrazione_aperta''') <> 1 then
+      raise exception 'FALLITO: 19. anon non legge l''interruttore registrazione_aperta';
+    end if;
+    if pg_temp.conta('select 1 from public.funzioni_app where nome <> ''registrazione_aperta''') <> 0 then
+      raise exception 'FALLITO: 19. anon legge altre righe di funzioni_app (scarpe, centro…)';
+    end if;
+    begin
+      insert into public.funzioni_app (nome, stato) values ('x_anon', 'tutti');
+      raise exception 'FALLITO: 19. anon scrive in funzioni_app';
+    exception when insufficient_privilege or others then
+      if sqlerrm like 'FALLITO%' then raise; end if;
+    end;
+    perform pg_temp.torna();
+
     raise exception 'SENTINELLA';
   exception when others then
     if sqlerrm <> 'SENTINELLA' then raise; end if;

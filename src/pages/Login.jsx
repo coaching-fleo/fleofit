@@ -547,6 +547,13 @@ export default function Login() {
 
   // ── Le tre schermate ──────────────────────────────────────────────────────
 
+  // «Non ho un codice»: un codice rimasto sul dispositivo non deve più valere,
+  // o il cancello potrebbe riscattarlo di nascosto (email, Google e Apple).
+  const scegliSenzaCodice = () => {
+    localStorage.removeItem('pushfit_invite_code')
+    setSenzaCodice(true)
+  }
+
   const modiPerEntrare = (dentroIlPasso2 = false) => (
     <div className="flex flex-col gap-2.5">
       {isIOS && (
@@ -573,7 +580,7 @@ export default function Login() {
       <div className="flex-1 flex items-center justify-center"><Marchio /></div>
       <div className="flex flex-col gap-2.5">
         {modiPerEntrare()}
-        <div className="mt-4"><NotaInvito /></div>
+        <div className="mt-4"><NotaInvito aperta={aperta} /></div>
         {/* Dal 27/10/2026 un link vero: l'informativa sta in
             `public/privacy-policy.html`, servita da Vercel anche a `/privacy`.
             «Termini» è uscito: non esistono, e promettere un documento che
@@ -763,7 +770,7 @@ export default function Login() {
               finisce sotto, mentre a tastiera chiusa lascia mezzo schermo di
               vuoto in mezzo. Vista a 393px, non leggendo il codice. */}
           <div className="mt-6">
-            {(aperta || !avviso) && <RigaAiuto onClick={() => (aperta ? setSenzaCodice(true) : setAiutoAperto(true))} />}
+            {(aperta || !avviso) && <RigaAiuto onClick={() => (aperta ? scegliSenzaCodice() : setAiutoAperto(true))} />}
           </div>
         </>
       )}
