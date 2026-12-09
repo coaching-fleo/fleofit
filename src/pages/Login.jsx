@@ -23,6 +23,7 @@ import {
   CardInvitoValido, CardProfilo, CtaGialla, FoglioAiuto, CampoTesto,
 } from '../components/LoginUI'
 import { NOME_APP } from '../lib/marchio'
+import { useFunzione } from '../useFunzione'
 import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
 import { iscriviti as iscrivitiCaptcha, conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
@@ -91,6 +92,11 @@ export default function Login() {
   // La mail di conferma è partita: da qui il passo 2 non crea più il profilo
   // (rifarlo rimanda la mail e basta), ma fa entrare chi ha già confermato.
   const [mailInviata, setMailInviata] = useState(false)
+  // Registrazione aperta (09/12/2026): con l'interruttore `registrazione_aperta`
+  // acceso il codice è facoltativo, e «Non ho un codice» porta avanti senza.
+  // Spento (o non ancora letto) la pagina è quella di sempre.
+  const aperta = useFunzione('registrazione_aperta') === true
+  const [senzaCodice, setSenzaCodice] = useState(false)
   const campoCodice = useRef(null)
 
   // Chi è, e come rientra: lo sa `ProtectedRoute` quando ci manda qui, e lo
@@ -170,6 +176,7 @@ export default function Login() {
       centro = info.centro
     }
     setCentroInvito(centro)
+    setSenzaCodice(false)
 
     // Da qui in poi il codice vive in localStorage: è `ProtectedRoute` a
     // riscattarlo (UPDATE con `used_by`), perché quella scrittura richiede una
@@ -360,7 +367,7 @@ export default function Login() {
   }
 
   const entraConGoogle = async () => {
-    const codiceInvito = localStorage.getItem('pushfit_invite_code')
+    const codiceInvito = aperta && senzaCodice ? null : localStorage.getItem('pushfit_invite_code')
     const redirectUrl = codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl
 
     try {
@@ -432,8 +439,11 @@ export default function Login() {
 
   /** Passo 2, percorso email: il codice è valido, manca solo la password. */
   const creaProfilo = async () => {
-    const codiceInvito = localStorage.getItem('pushfit_invite_code')
-    if (!codiceInvito) {
+    // Senza codice solo se l'interruttore è acceso e l'utente l'ha scelto: il
+    // codice eventualmente rimasto sul dispositivo non c'entra più.
+    const senza = aperta && senzaCodice && !invito
+    const codiceInvito = senza ? null : localStorage.getItem('pushfit_invite_code')
+    if (!codiceInvito && !senza) {
       setAlertInfo({ title: 'Accesso Negato', message: 'Per registrarti è necessario un codice di invito valido.', type: 'error' })
       return
     }
@@ -446,7 +456,7 @@ export default function Login() {
       const { data, error } = await conCaptcha((captcha) => supabase.auth.signUp({
         email: emailNota || email,
         password,
-        options: { data: { role }, emailRedirectTo: `${baseUrl}?inviteCode=${codiceInvito}`, ...captcha },
+        options: { data: { role }, emailRedirectTo: codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl, ...captcha },
       }))
       if (error) throw error
       // ⚠️ Per un indirizzo GIÀ registrato Supabase non dà errore (difesa
@@ -519,6 +529,11 @@ export default function Login() {
       return setVista('benvenuto')
     }
     if (recuperoPassword) return setRecuperoPassword(false)
+    if (vista === 'codice' && senzaCodice) {
+      setSenzaCodice(false)
+      setMailInviata(false)
+      return
+    }
     if (vista === 'codice' && invito) {
       // Tornare dalla card verde vuol dire rimettere in discussione il codice,
       // non uscire dal passo: le caselle tornano, il codice resta scritto.
@@ -585,7 +600,9 @@ export default function Login() {
       <p className="text-sm leading-[1.5] font-medium text-muted mb-6">
         {recuperoPassword
           ? 'Ti mandiamo un link per sceglierne una nuova.'
-          : 'Se non hai ancora un profilo te ne accorgi qui: al passo 2 ti chiediamo il codice del tuo coach.'}
+          : aperta
+            ? 'Se non hai ancora un profilo te ne accorgi qui: al passo 2 puoi usare il codice del tuo coach, oppure entrare senza.'
+            : 'Se non hai ancora un profilo te ne accorgi qui: al passo 2 ti chiediamo il codice del tuo coach.'}
       </p>
 
       <div className="flex flex-col gap-2.5" onKeyDown={(e) => { if (e.key === 'Enter') entraConEmail() }}>
@@ -605,7 +622,9 @@ export default function Login() {
         <div className="mt-3">
           <AvvisoCodice
             titolo="Non riusciamo a farti entrare."
-            corpo="O la password non è quella giusta, oppure non hai ancora un profilo: in quel caso serve il codice invito del tuo coach."
+            corpo={aperta
+              ? "O la password non è quella giusta, oppure non hai ancora un profilo: in quel caso puoi crearlo adesso, con o senza il codice del tuo coach."
+              : "O la password non è quella giusta, oppure non hai ancora un profilo: in quel caso serve il codice invito del tuo coach."}
           />
           <div className="flex gap-2.5 mt-2.5">
             <button type="button" onClick={() => { setNonRiconosciuto(false); setRecuperoPassword(true) }}
@@ -635,6 +654,48 @@ export default function Login() {
     </>
   )
 
+  /**
+   * Il corpo del passo 2 quando l'email è nota (o no): la password per chi
+   * entra con l'email, «rientra con lo stesso accesso» per chi viene da
+   * Apple/Google, i modi per entrare se non si sa chi è. Lo stesso per chi ha
+   * un codice e per chi entra senza.
+   */
+  const corpoProfilo = (testoRientro, testoScelta) => (emailNota
+    ? (
+      <>
+        <CardProfilo
+          email={emailNota} password={password} onPassword={setPassword}
+          chiediPassword={ripresa === 'email'} onInvio={creaProfilo}
+        />
+        <div className="flex-1 min-h-5" />
+        {ripresa === 'email'
+          ? (mailInviata
+            ? (
+              <>
+                <p className="text-sm font-medium text-muted mb-3 text-center">Ti abbiamo mandato un link a <b className="text-gray-300 font-bold">{emailNota}</b>. Aprilo, poi entra da qui.</p>
+                <CtaGialla etichetta={loading ? 'Attendere...' : 'Ho confermato, entra'} onClick={entraDopoConferma} disabled={loading} />
+              </>
+            )
+            : <CtaGialla etichetta={loading ? 'Attendere...' : 'Crea il profilo'} onClick={creaProfilo} disabled={loading} />)
+          : (
+            <>
+              <p className="text-sm font-medium text-muted mb-3 text-center">{testoRientro}</p>
+              {modiPerEntrare(true)}
+            </>
+          )}
+      </>
+    )
+    : (
+      // Nessuna email nota: è chi arriva dal link del coach senza aver
+      // ancora detto chi è. Non si inventa un indirizzo — si torna a
+      // chiedere come vuole entrare, con il codice ormai al sicuro.
+      <>
+        <div className="flex-1 min-h-6" />
+        <p className="text-sm font-medium text-muted mb-3 text-center">{testoScelta}</p>
+        {modiPerEntrare()}
+      </>
+    ))
+
   const passoCodice = (
     <>
       <TestataPasso passo={2} onIndietro={tornaIndietro} />
@@ -642,41 +703,23 @@ export default function Login() {
       {invito ? (
         <>
           <CardInvitoValido codice={invito} centro={centroInvito} />
-          {emailNota
-            ? (
-              <>
-                <CardProfilo
-                  email={emailNota} password={password} onPassword={setPassword}
-                  chiediPassword={ripresa === 'email'} onInvio={creaProfilo}
-                />
-                <div className="flex-1 min-h-5" />
-                {ripresa === 'email'
-                  ? (mailInviata
-                    ? (
-                      <>
-                        <p className="text-sm font-medium text-muted mb-3 text-center">Ti abbiamo mandato un link a <b className="text-gray-300 font-bold">{emailNota}</b>. Aprilo, poi entra da qui.</p>
-                        <CtaGialla etichetta={loading ? 'Attendere...' : 'Ho confermato, entra'} onClick={entraDopoConferma} disabled={loading} />
-                      </>
-                    )
-                    : <CtaGialla etichetta={loading ? 'Attendere...' : 'Crea il profilo'} onClick={creaProfilo} disabled={loading} />)
-                  : (
-                    <>
-                      <p className="text-sm font-medium text-muted mb-3 text-center">Rientra con lo stesso accesso di prima: il codice è già collegato.</p>
-                      {modiPerEntrare(true)}
-                    </>
-                  )}
-              </>
-            )
-            : (
-              // Nessuna email nota: è chi arriva dal link del coach senza aver
-              // ancora detto chi è. Non si inventa un indirizzo — si torna a
-              // chiedere come vuole entrare, con il codice ormai al sicuro.
-              <>
-                <div className="flex-1 min-h-6" />
-                <p className="text-sm font-medium text-muted mb-3 text-center">Scegli come entrare: il codice resta collegato al profilo che stai creando.</p>
-                {modiPerEntrare()}
-              </>
-            )}
+          {corpoProfilo(
+            'Rientra con lo stesso accesso di prima: il codice è già collegato.',
+            'Scegli come entrare: il codice resta collegato al profilo che stai creando.',
+          )}
+        </>
+      ) : aperta && senzaCodice ? (
+        <>
+          <h1 className="text-[28px] font-black tracking-[-.03em] leading-[1.1] text-white mb-2">
+            Crea il<br />tuo profilo
+          </h1>
+          <p className="text-sm leading-[1.5] font-medium text-muted mb-2">
+            Entri senza codice. Potrai collegarti a un coach più avanti, quando vuoi.
+          </p>
+          {corpoProfilo(
+            'Rientra con lo stesso accesso di prima.',
+            'Scegli come entrare.',
+          )}
         </>
       ) : (
         <>
@@ -720,7 +763,7 @@ export default function Login() {
               finisce sotto, mentre a tastiera chiusa lascia mezzo schermo di
               vuoto in mezzo. Vista a 393px, non leggendo il codice. */}
           <div className="mt-6">
-            {!avviso && <RigaAiuto onClick={() => setAiutoAperto(true)} />}
+            {(aperta || !avviso) && <RigaAiuto onClick={() => (aperta ? setSenzaCodice(true) : setAiutoAperto(true))} />}
           </div>
         </>
       )}

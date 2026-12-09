@@ -163,6 +163,9 @@ describe('Il passo 2 — il codice', () => {
 
   // 🔴 «Non ho un codice» aveva una sola risposta possibile: chiudere l'app.
   it('🔴 «Non ho un codice» ha una risposta, e riporta indietro', async () => {
+    // Con l'interruttore `registrazione_aperta` acceso il bottone porta avanti
+    // senza codice (LoginSenzaCodice.test.jsx): il foglio è la pagina di oggi.
+    globalThis.funzioniSpente = ['registrazione_aperta']
     const utente = await apriPasso2()
     await utente.click(screen.getByRole('button', { name: /Non ho un codice/i }))
 
