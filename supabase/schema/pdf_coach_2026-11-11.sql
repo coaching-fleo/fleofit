@@ -40,11 +40,17 @@ alter table public.pdf_coach enable row level security;
 -- «FLEOFIT» dove fino a ieri c'era un nome (revisione finale, 11/11/2026).
 -- Le sottoquery passano dalla RLS di athlete_workouts e workouts, che l'atleta
 -- legge per le sue righe: nessuna ricorsione, pdf_coach non è letta da loro.
+-- ⚠️ `e_admin()` e non `e_staff()` (10/12/2026, registrazione aperta): con
+-- l'iscrizione libera chiunque può diventare coach, e con `e_staff()` leggerebbe
+-- il template (nome e note) di ogni altro coach. È la stessa policy che mette
+-- registrazione_aperta_2026-12-09.sql (sezione 6): così applicare questo file
+-- DOPO quella migrazione non riapre niente (revisione finale, M4). Questo file
+-- non era ancora applicato quando è stato cambiato.
 create policy "pdf_coach lettura" on public.pdf_coach
   as permissive for select to authenticated
   using (
     coach_id = auth.uid()
-    or public.e_staff()
+    or public.e_admin()
     or public.e_mio_coach(coach_id)
     or exists (select 1 from public.athlete_workouts aw
                join public.workouts w on w.id = aw.workout_id

@@ -62,6 +62,20 @@ begin
   raise exception 'FALLITO: % (è riuscita, doveva fallire con %)', caso, codice;
 end $$;
 
+-- L'interruttore spento: l'errore dev'essere 42501 «registrazione chiusa»,
+-- il messaggio che il client riconosce (src/lib/iscrizione.js).
+create or replace function pg_temp.chiusa(istruzione text, caso text) returns void
+language plpgsql as $$
+begin
+  begin
+    execute istruzione;
+  exception when others then
+    if sqlstate = '42501' and sqlerrm = 'registrazione chiusa' then return; end if;
+    raise exception 'FALLITO: % (errore %, «%», atteso 42501 «registrazione chiusa»)', caso, sqlstate, sqlerrm;
+  end;
+  raise exception 'FALLITO: % (è riuscita con l''interruttore non a tutti)', caso;
+end $$;
+
 -- Esegue `istruzione` (update/delete) e restituisce le righe toccate.
 create or replace function pg_temp.righe(istruzione text) returns int
 language plpgsql as $$
@@ -154,6 +168,7 @@ declare
   n uuid; cc uuid; v uuid;               -- iscritti da soli: coach, centro, uno che sbaglia
   a6 uuid; a7 uuid; a8 uuid; s9 uuid; r14 uuid; m14 uuid; l16 uuid; m16 uuid; m20 uuid;
   c6 text; c6b text; c7 text; c7b text; c8d text; c8u text; c8x text; c9 text; c10 text; c11 text; c16 text;
+  z21 uuid; c21 text; st21 text;
   r jsonb; ce uuid; seg uuid; wl uuid; t text;
   o1 uuid; o2 uuid; o3 uuid; o4 uuid; s1 uuid; s2 uuid;
   m_adm uuid; m_k1 uuid; m_nuovo uuid;
@@ -199,6 +214,42 @@ begin
     k3 := pg_temp.coach('k3', 'Tre');
     k4 := pg_temp.account('k4');
     insert into public.staff (email, ruolo) values (pg_temp.mail(k4), 'coach');
+
+    -- ── 21. l'interruttore è un cancello anche nel database ──────────────
+    -- Spento, solo admin o riga assente: iscrivimi_staff e collega_coach
+    -- rifiutano con 42501 «registrazione chiusa», anche chiamate a mano. Poi
+    -- `tutti` (dentro questa transazione, che si annulla): da qui in giù tutti
+    -- i casi lo trovano acceso, anche in produzione dove oggi è spento.
+    z21 := pg_temp.utente('z21', 'Chiuso');
+    c21 := pg_temp.codice(k1);
+    foreach st21 in array array['spenta', 'admin', null] loop
+      delete from public.funzioni_app where nome = 'registrazione_aperta';
+      if st21 is not null then
+        insert into public.funzioni_app (nome, stato) values ('registrazione_aperta', st21);
+      end if;
+      perform pg_temp.come(z21, pg_temp.mail(z21));
+      perform pg_temp.chiusa('select public.iscrivimi_staff(''coach'')',
+        format('21. iscrivimi_staff(coach) con l''interruttore %s', coalesce(st21, 'assente')));
+      perform pg_temp.chiusa('select public.iscrivimi_staff(''centro'', ''Box Chiuso'')',
+        format('21. iscrivimi_staff(centro) con l''interruttore %s', coalesce(st21, 'assente')));
+      perform pg_temp.chiusa(format('select public.collega_coach(%L)', c21),
+        format('21. collega_coach con l''interruttore %s', coalesce(st21, 'assente')));
+      perform pg_temp.torna();
+    end loop;
+    if exists (select 1 from public.staff where email = pg_temp.mail(z21))
+       or exists (select 1 from public.centri where titolare_id = z21)
+       or exists (select 1 from public.coach_atleti where athlete_id = z21)
+       or (select used_by from public.invitation_codes where code = c21) is not null then
+      raise exception 'FALLITO: 21. con l''interruttore spento è rimasta una traccia (staff, centro, coppia o codice usato)';
+    end if;
+    insert into public.funzioni_app (nome, stato) values ('registrazione_aperta', 'tutti')
+      on conflict (nome) do update set stato = excluded.stato;
+    perform pg_temp.come(z21, pg_temp.mail(z21));
+    r := public.collega_coach(c21);
+    if r ->> 'esito' is distinct from 'collegato' then
+      raise exception 'FALLITO: 21. con l''interruttore a tutti collega_coach risponde % (atteso collegato)', r;
+    end if;
+    perform pg_temp.torna();
 
     -- ── 2. iscrizione da soli come coach: non abilitato, idempotente ─────
     n := pg_temp.utente('n', 'Nuovo');

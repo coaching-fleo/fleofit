@@ -23,7 +23,9 @@
 --    vecchie, coachAtleti.js) nascono abilitate. Solo iscrivimi_staff scrive null.
 --  · e_abilitato(), atleta_libero(), utente_registrato() — per le policy e le
 --    Edge Function.
---  · iscrivimi_staff() — chi si iscrive da solo come coach o centro.
+--  · iscrivimi_staff() — chi si iscrive da solo come coach o centro. Lei e
+--    collega_coach() rifiutano (42501, «registrazione chiusa») finché
+--    funzioni_app.registrazione_aperta non è `tutti`: l'interruttore è un cancello del server.
 --  · codice_invito_coach(), collega_coach() — un atleta GIÀ iscritto si collega
 --    a un coach col codice. ⚠️ Nomi nuovi, non un parametro in più su
 --    riscatta_codice_invito: un secondo overload farebbe rifiutare a PostgREST
@@ -287,6 +289,13 @@ begin
   if io is null or e = '' or e = 'demo@fleofit.it' then
     raise exception 'non autorizzato' using errcode = '42501';
   end if;
+  -- L'interruttore vale ANCHE qui, non solo nell'app: spento, solo admin o riga
+  -- assente, nessuno diventa staff da solo, nemmeno chiamando la funzione a mano
+  -- (revisione finale, I1). È anche il freno d'emergenza. Il client riconosce il
+  -- messaggio «registrazione chiusa» (src/lib/iscrizione.js).
+  if coalesce((select f.stato from public.funzioni_app f where f.nome = 'registrazione_aperta'), 'spenta') <> 'tutti' then
+    raise exception 'registrazione chiusa' using errcode = '42501';
+  end if;
   if p_tipo is null or p_tipo not in ('coach', 'centro') then
     raise exception 'tipo non valido' using errcode = '22023';
   end if;
@@ -384,6 +393,11 @@ declare
 begin
   if io is null then
     raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  -- Come in iscrivimi_staff: con l'interruttore non a `tutti` nessuno si collega
+  -- a un coach da qui (revisione finale, I1). «registrazione chiusa», 42501.
+  if coalesce((select f.stato from public.funzioni_app f where f.nome = 'registrazione_aperta'), 'spenta') <> 'tutti' then
+    raise exception 'registrazione chiusa' using errcode = '42501';
   end if;
   if public.e_staff() then
     return jsonb_build_object('esito', 'staff', 'coach_id', null);
@@ -499,8 +513,8 @@ create policy "messaggi_coach lettura" on public.messaggi_coach
 
 -- pdf_coach (se c'è: al 03/12/2026 era ancora «da applicare»). Senza
 -- `e_staff()`: un coach qualunque non legge più il template di un altro.
--- ⚠️ Se pdf_coach_2026-11-11.sql si applica DOPO questa migrazione, rimette
--- e_staff(): va rieseguito questo blocco.
+-- pdf_coach_2026-11-11.sql ha la stessa policy dal 10/12/2026: applicarlo
+-- DOPO questa migrazione non rimette più e_staff().
 do $$
 begin
   if to_regclass('public.pdf_coach') is not null then
@@ -651,7 +665,7 @@ begin
   end if;
 end $$;
 
--- ── 8. l'interruttore `registrazione_aperta` si legge anche senza accesso ──
+-- ── 9. l'interruttore `registrazione_aperta` si legge anche senza accesso ──
 -- Il Login non ha una sessione: `funzioni_app` è per `authenticated`, quindi
 -- l'interruttore sarebbe sempre spento proprio dove serve. Solo questa riga, solo
 -- lettura, solo per `anon`: le altre funzioni (scarpe, centro…) restano riservate.

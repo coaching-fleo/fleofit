@@ -118,11 +118,13 @@ do $$
 begin
   if to_regclass('public.pdf_coach') is not null then
     drop policy if exists "pdf_coach lettura" on public.pdf_coach;
+    -- `e_admin()`: com'è OGGI pdf_coach_2026-11-11.sql (cambiato il 10/12/2026,
+    -- prima di essere applicato), quindi «com'era prima» della migrazione.
     create policy "pdf_coach lettura" on public.pdf_coach
       as permissive for select to authenticated
       using (
         coach_id = auth.uid()
-        or public.e_staff()
+        or public.e_admin()
         or public.e_mio_coach(coach_id)
         or exists (select 1 from public.athlete_workouts aw
                    join public.workouts w on w.id = aw.workout_id

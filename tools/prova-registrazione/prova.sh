@@ -8,6 +8,7 @@
 # tools/verifica-centro.sql: la migrazione non deve rompere il centro.
 #
 # Con SENZA_MIGRAZIONE=1 salta la migrazione (per vedere fallire la verifica).
+# Esce con 1 se una verifica si ferma su FALLITO o su un errore (prima usciva 0).
 # Con MIGRAZIONE=<file> prova un'altra copia della migrazione (le regole rotte
 # apposta, una alla volta).
 # Con CON_CODICI=1 carica anche il tempo 1 di codici_invito_2026-11-11.sql
@@ -71,9 +72,20 @@ if [ -z "$SENZA_MIGRAZIONE" ]; then
   fi
   echo "10. funzioni del codice invito uguali prima e dopo la migrazione: $(echo "$PRIMA" | grep -oE 'nessuna|[a-z_]+\([^)]*\)' | tr '\n' ' ')"
 fi
-$P -f tools/verifica-registrazione.sql 2>&1 | grep -E "FALLITO|PASSATI|AVVISO|ERRORE|ERROR:" || true
+# Una verifica che si ferma su FALLITO (o su un errore qualsiasi) fa uscire lo
+# script con 1: l'uscita è la prova che la migrazione è stata provata.
+verifica() {
+  local rc=0 out
+  out=$($P -f "$1" 2>&1) || rc=$?
+  echo "$out" | grep -E "FALLITO|PASSATI|AVVISO|ERRORE|ERROR:" || true
+  if [ $rc -ne 0 ] || echo "$out" | grep -qE "FALLITO|ERRORE|ERROR:"; then
+    echo "FALLITO: $1 (uscita di psql $rc)"
+    exit 1
+  fi
+}
+verifica tools/verifica-registrazione.sql
 if [ -z "$SENZA_MIGRAZIONE" ]; then
-  $P -f tools/verifica-centro.sql 2>&1 | grep -E "FALLITO|PASSATI|ERRORE|ERROR:" || true
+  verifica tools/verifica-centro.sql
 fi
 if [ -n "$CON_INDIETRO" ] && [ -z "$SENZA_MIGRAZIONE" ]; then
   echo "── indietro ──"
@@ -85,6 +97,6 @@ if [ -n "$CON_INDIETRO" ] && [ -z "$SENZA_MIGRAZIONE" ]; then
     exit 1
   fi
   echo "indietro: funzioni, policy e permessi uguali a prima della migrazione ($(echo "$STATO_PRIMA" | wc -l | tr -d ' ') voci)"
-  $P -f tools/verifica-centro.sql 2>&1 | grep -E "FALLITO|PASSATI|ERRORE|ERROR:" || true
+  verifica tools/verifica-centro.sql
   $P -f tools/verifica-registrazione.sql 2>&1 | grep -E "FALLITO|PASSATI|ERRORE|ERROR:" | sed 's/^/  (atteso) /' || true
 fi
