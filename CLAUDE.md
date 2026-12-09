@@ -690,6 +690,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),
   `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
   `pushfit_bozza_workout_<athleteId>` (la bozza di «Prepara workout con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaWorkout.js`; la frase che «Chiedi all'IA» le passa sta in **sessionStorage**, `pushfit_prepara_frase_<athleteId>`, `ricercaCoach.js`),
+  `pushfit_codice_coach_<uid>` (il codice di un coach arrivato da un link, in attesa del foglio «Collega coach»: per utente, mai nella chiave generica `pushfit_invite_code`, `src/App.jsx`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:

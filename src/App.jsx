@@ -101,7 +101,7 @@ import { AlertHost } from './components/CustomModals'
 import { mostraErrore, mostraAlert } from './lib/alert'
 import { ADMIN_EMAILS, leggiRuolo, eStaff } from './lib/ruoli'
 import { rinfrescaTokenPush } from './lib/pushToken'
-import { scriviJson } from './lib/offlineQueue'
+import { scriviJson, leggiJson } from './lib/offlineQueue'
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { ATTESA_SESSIONE_MS, senzaRete, sessioneSalvata, entro, ruoloSalvato, salvaRuolo } from './lib/avvioSenzaRete'
 import { sincronizzaBadge } from './lib/badge'
@@ -113,7 +113,7 @@ import { sincronizzaAppleWatch } from './lib/appleWatch'
 import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
-import { impostaRuoloFunzioni, funzioneAttiva } from './lib/funzioniApp'
+import { impostaRuoloFunzioni, statoFunzione } from './lib/funzioniApp'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
@@ -334,17 +334,25 @@ function Onboarding({ user, onComplete }) {
  * ⚠️ Chi aggiunge una pagina privata la mette DENTRO questa route, senza
  * riavvolgerla: un secondo <ProtectedRoute> rimette lo splash sulla sua rotta.
  */
+const chiaveCodiceCoach = (uid) => `pushfit_codice_coach_${uid}`
+// La registrazione aperta vale solo a stato `tutti`: `funzioneAttiva` guarda
+// anche il ruolo di una sessione precedente, che qui non c'entra.
+const registrazioneAperta = async () => (await statoFunzione('registrazione_aperta')) === 'tutti'
+
 function ProtectedRoute() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [role, setRole] = useState(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [needsConsenso, setNeedsConsenso] = useState(false)
-  // Registrazione aperta: il codice di un coach arrivato da un link mentre si è
-  // già registrati. Lo apre il foglio «Collega coach» (Task 7); `svuotaCodiceCoach`
-  // lo toglie da qui e dal dispositivo.
+  // Registrazione aperta: il codice di un coach arrivato da un link, in attesa
+  // del foglio «Collega coach» (Task 7). Sta in una chiave PER UTENTE
+  // (`pushfit_codice_coach_<uid>`), mai nella chiave generica: quella la
+  // inoltra il login a chiunque entri dopo su questo telefono.
   const [codiceCoachInAttesa, setCodiceCoachInAttesa] = useState(null)
   const svuotaCodiceCoach = () => {
+    const uid = session?.user?.id
+    if (uid) localStorage.removeItem(chiaveCodiceCoach(uid))
     localStorage.removeItem('pushfit_invite_code')
     setCodiceCoachInAttesa(null)
   }
@@ -512,14 +520,14 @@ function ProtectedRoute() {
 
           // Registrazione aperta (09/12/2026): senza un codice buono non si esce,
           // si va all'onboarding. Con l'interruttore spento resta il ramo di sotto.
-          if (!isAuthorized && await funzioneAttiva('registrazione_aperta')) {
+          if (!isAuthorized && await registrazioneAperta()) {
             if (superato()) return
-            localStorage.removeItem('pushfit_invite_code')
             if (inviteCode) {
               const { leggiCodiceCoach } = await import('./lib/iscrizione')
               const { stato } = await leggiCodiceCoach(supabase, inviteCode)
               if (superato()) return
               if (stato === 'non_valido' || stato === 'assente') {
+                localStorage.removeItem('pushfit_invite_code')
                 mostraAlert({
                   title: 'Codice non valido',
                   message: `Il codice ${inviteCode} non è valido: puoi inserirlo più tardi dal profilo.`,
@@ -527,7 +535,8 @@ function ProtectedRoute() {
                 })
               } else {
                 // Buono (o non verificabile): non si perde, lo apre il foglio dopo il profilo.
-                localStorage.setItem('pushfit_invite_code', inviteCode)
+                scriviJson(chiaveCodiceCoach(session.user.id), inviteCode)
+                localStorage.removeItem('pushfit_invite_code')
                 setCodiceCoachInAttesa(inviteCode)
               }
             }
@@ -569,30 +578,32 @@ function ProtectedRoute() {
           // detto sì). Prima di buttarlo, il centro lo fa entrare (piano 4).
           // Un codice dei coach qui torna null e basta.
           const inAttesa = localStorage.getItem('pushfit_invite_code')
-          let tenuto = false
+          const aperta = await registrazioneAperta()
+          const chiave = chiaveCodiceCoach(session.user.id)
+          const salvato = aperta ? leggiJson(chiave, null) : null
+          let tenuto = typeof salvato === 'string' && salvato ? salvato : null
           if (inAttesa) {
             const { entraConCodice } = await import('./lib/invitoCentro')
-            if (await entraConCodice(inAttesa)) {
+            const dentro = await entraConCodice(inAttesa)
+            if (dentro) {
               azzeraCentroAtleta()
             }
             if (superato()) return
             // Un codice di un coach, con la registrazione aperta, non si butta:
-            // resta in attesa del foglio (Task 7), sul dispositivo e nel contesto
-            // finché `svuotaCodiceCoach` non lo toglie. Spenta, come oggi.
-            if (await funzioneAttiva('registrazione_aperta')) {
+            // resta in attesa del foglio (Task 7). Solo se non era di un centro
+            // appena usato. Spenta, come oggi.
+            if (aperta && !dentro) {
               const { leggiCodiceCoach } = await import('./lib/iscrizione')
               const { stato } = await leggiCodiceCoach(supabase, inAttesa)
               if (superato()) return
-              if (stato === 'libero' || stato === 'gia_seguito') {
-                setCodiceCoachInAttesa(inAttesa)
-                tenuto = true
-              }
+              if (stato === 'libero' || stato === 'gia_seguito' || stato === 'errore') tenuto = inAttesa
             }
           }
-          if (!tenuto) {
-            localStorage.removeItem('pushfit_invite_code')
-            setCodiceCoachInAttesa(null)
-          }
+          if (tenuto) scriviJson(chiave, tenuto)
+          else localStorage.removeItem(chiave)
+          // La chiave generica si toglie sempre: non deve passare a chi entra dopo.
+          localStorage.removeItem('pushfit_invite_code')
+          setCodiceCoachInAttesa(tenuto)
         }
       }
 

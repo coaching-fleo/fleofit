@@ -85,6 +85,49 @@ describe('Il cancello con la registrazione aperta', () => {
     await waitFor(() => expect(screen.getByTestId('sonda')).toHaveTextContent('COACH123'))
   })
 
+  it('🔴 il codice tenuto per A non passa a B: sta in una chiave per utente, e B non lo riscatta', async () => {
+    stato.riga = { id: 'u9', name: 'Luca', surname: 'Bianchi' }
+    localStorage.setItem('pushfit_invite_code', 'COACH123')
+    stato.rpc = { 'rpc:riscatta_invito_centro': null, 'rpc:codice_invito_coach': { valido: true, coach: 'Federico', coach_id: 'c1', attuali: [] } }
+    const { unmount } = render(<App />)
+    await waitFor(() => expect(screen.getByTestId('sonda')).toHaveTextContent('COACH123'))
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('pushfit_codice_coach_u9'))).toBe('COACH123')
+    unmount()
+    // Arriva B, senza profilo, sullo stesso telefono (il localStorage resta).
+    stato.riga = null
+    finto.supabase.rpc.mockClear()
+    render(<App />)
+    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(finto.supabase.rpc.mock.calls.filter(([n]) => n === 'riscatta_codice_invito')).toHaveLength(0)
+  })
+
+  it('con il profilo, un codice che dà errore di rete non si perde', async () => {
+    stato.riga = { id: 'u9', name: 'Luca', surname: 'Bianchi' }
+    localStorage.setItem('pushfit_invite_code', 'COACH123')
+    stato.rpc = { 'rpc:riscatta_invito_centro': null, 'rpc:codice_invito_coach': { error: { code: '500' } } }
+    render(<App />)
+    await waitFor(() => expect(screen.getByTestId('sonda')).toHaveTextContent('COACH123'))
+  })
+
+  it('con il profilo, un codice di un centro appena usato non diventa un codice coach', async () => {
+    stato.riga = { id: 'u9', name: 'Luca', surname: 'Bianchi' }
+    localStorage.setItem('pushfit_invite_code', 'CENTRO12')
+    stato.rpc = { 'rpc:riscatta_invito_centro': 'c1', 'rpc:codice_invito_coach': { error: { code: '500' } } }
+    render(<App />)
+    await waitFor(() => expect(screen.getByTestId('sonda')).toHaveTextContent('null'))
+    expect(localStorage.getItem('pushfit_codice_coach_u9')).toBeNull()
+  })
+
+  it('senza profilo, un codice non verificabile (errore) si tiene', async () => {
+    localStorage.setItem('pushfit_invite_code', 'COACH123')
+    stato.rpc = { 'rpc:riscatta_invito_centro': null, 'rpc:codice_invito_coach': { error: { code: '500' } } }
+    render(<App />)
+    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('pushfit_codice_coach_u9'))).toBe('COACH123')
+    expect(screen.queryByText(/non è valido/)).not.toBeInTheDocument()
+  })
+
   it('con il profilo e nessun codice: il contesto non ha niente in attesa', async () => {
     stato.riga = { id: 'u9', name: 'Luca', surname: 'Bianchi' }
     render(<App />)
