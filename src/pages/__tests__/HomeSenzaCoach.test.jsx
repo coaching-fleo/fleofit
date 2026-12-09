@@ -83,3 +83,30 @@ describe('Home senza coach', () => {
     expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
   })
 })
+
+describe('Home senza coach · prima risposta', () => {
+  it('finché le letture sono in corso, «ti segue da oggi» NON compare per chi è iscritto libero', async () => {
+    let rispondi
+    finto.supabase.functions.invoke.mockImplementation((nome) => nome === 'mio-coach'
+      ? new Promise(r => { rispondi = () => r({ data: { haCoach: false, nome: null }, error: null }) })
+      : Promise.resolve({ data: null, error: null }))
+    monta()
+    await new Promise(r => setTimeout(r, 300))
+    expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Come funziona')).not.toBeInTheDocument()
+    rispondi()
+    expect(await screen.findByText('Hai un coach?')).toBeInTheDocument()
+  })
+
+  it('mio-coach risponde «non so» (haCoach null): la Home di oggi, niente scheletro infinito', async () => {
+    risposta({ haCoach: null, nome: null })
+    monta()
+    expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+  })
+
+  it('atleta non libero: nessuna attesa in più, «ti segue da oggi» subito', async () => {
+    finto.supabase.functions.invoke.mockImplementation(() => new Promise(() => {}))
+    monta(UTENTE)
+    expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+  })
+})

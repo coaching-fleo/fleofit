@@ -960,16 +960,25 @@ setNotifications(prev => {
   // questo dispositivo, poi la risposta di `mio-coach` (src/lib/coach.js).
   const [nomeCoach, setNomeCoach] = useState(() => coachSalvato(user?.id))
   const [haCoach, setHaCoach] = useState(() => haCoachSalvato(user?.id))
+  // `mio-coach` ha già risposto (anche «non so»)? Con un valore salvato sì.
+  const [coachRisposto, setCoachRisposto] = useState(() => haCoachSalvato(user?.id) !== null)
   // Home «senza coach» (registrazione aperta): vedi `eSenzaCoach`.
   const aperta = useFunzione('registrazione_aperta')
   const libera = iscrizioneLibera(user)
   const senzaCoach = role === 'athlete'
     && eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro })
+  // Chi si è iscritto libero NON vede mai, nemmeno per un istante, «il tuo coach
+  // ti segue da oggi»: finché una delle due letture (interruttore,
+  // mio-coach) è in corso si mostra lo scheletro. Appena ha risposto — anche con
+  // «non so» — si smette di aspettare. Il centro NON si aspetta: è più veloce di
+  // `mio-coach`, e se arrivasse dopo basta un lampo, mai uno scheletro infinito.
+  const inAttesaCoach = role === 'athlete' && libera && aperta !== false
+    && (aperta === null || !coachRisposto)
   useEffect(() => {
     if (role !== 'athlete' || !(vuoto || (libera && aperta)) || !user?.id) return
     let vivo = true
     const leggi = () => leggiMioCoach(supabase, user.id).then(r => {
-      if (vivo) { setNomeCoach(r.nome); setHaCoach(r.haCoach) }
+      if (vivo) { setNomeCoach(r.nome); setHaCoach(r.haCoach); setCoachRisposto(true) }
     })
     leggi()
     // Collegato a un coach adesso (foglio «Collega coach»): si rilegge.
@@ -1519,14 +1528,14 @@ setNotifications(prev => {
               c'è nient'altro da mostrare, e ogni cella che restasse sotto
               direbbe zero. Il ramo si chiude qui — niente anello 0/0, niente
               serie a 0 giorni, niente «In arrivo» vuoto. */}
-          {loading ? (
+          {(loading || (vuoto && inAttesaCoach)) ? (
             <div className="rounded-[26px] border border-white/[.07] bg-[#1a1a1c] h-60 animate-pulse" />
           ) : vuoto ? (
             <>
               {senzaCoach ? (
                 <>
                   <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />
-                  <Suspense fallback={null}><CardHaiUnCoach /></Suspense>
+                  <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach /></Suspense>
                 </>
               ) : (
                 <BenvenutoCoach coach={nomeCoach} onProfilo={() => navigate('/profile')} />
@@ -1542,7 +1551,7 @@ setNotifications(prev => {
             </>
           ) : (
           <>
-          {senzaCoach && <Suspense fallback={null}><CardHaiUnCoach /></Suspense>}
+          {senzaCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach /></Suspense>}
           {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
               coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
               ma non per oggi: oggi ha la card grande subito sotto. */}
