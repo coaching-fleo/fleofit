@@ -10,13 +10,17 @@ import FormaPercorso from './corsa/FormaPercorso'
 import GraficoCorsa from './corsa/GraficoCorsa'
 import TabellaParziali from './corsa/TabellaParziali'
 import TabellaGiri from './corsa/TabellaGiri'
+import TabellaPassi from './corsa/TabellaPassi'
+import { passiDaGiri } from '../lib/passiCorsa'
 
 /**
  * «Vedi la corsa»: i dettagli di una corsa dell'orologio (Garmin), letti da
  * `garmin_attivita.dati.dettagli` (src/lib/corsaGarmin.js). In quest'ordine:
  * programma e realtà (se la corsa era un allenamento mandato all'orologio),
  * forma del percorso, numeri, grafico, parziali, giri (se più di uno e non già
- * nel confronto). Ogni parte che non ha dati non compare: nessun riquadro vuoto.
+ * nel confronto). Una corsa a ripetute senza programma mostra i passi
+ * riconosciuti dal ritmo (src/lib/passiCorsa.js) subito dopo i numeri, al posto
+ * della lista dei giri. Ogni parte che non ha dati non compare: nessun riquadro vuoto.
  *
  * ⚠️ Pigro dappertutto (`lazy()`): la scheda e il calendario non devono
  * portarsi dietro grafici e tabelle (CLAUDE.md §2).
@@ -51,6 +55,7 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
   const confronto = confrontoGiri(d)
   const conForma = tracciaForma(d?.forma, 160).length > 0
   const giri = Array.isArray(d?.giri) ? d.giri : []
+  const passi = confronto ? null : passiDaGiri(giri)
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex flex-col justify-end">
@@ -106,6 +111,12 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
             </dl>
           )}
 
+          {passi && (
+            <Sezione titolo="Ripetute">
+              <TabellaPassi passi={passi} />
+            </Sezione>
+          )}
+
           {scaricati.stato === 'carico' && (
             <div role="status" className="rounded-2xl bg-white/[.03] border border-white/[.08] p-4 flex flex-col gap-2">
               <div aria-hidden="true" className="h-24 rounded-xl bg-white/[.05] animate-pulse" />
@@ -126,7 +137,7 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
             </Sezione>
           )}
 
-          {!confronto && giri.length > 1 && (
+          {!confronto && !passi && giri.length > 1 && (
             <Sezione titolo="Giri">
               <TabellaGiri dettagli={d} />
             </Sezione>
