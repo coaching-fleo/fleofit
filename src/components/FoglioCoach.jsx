@@ -127,7 +127,7 @@ export default function FoglioCoach({ membri, correnti = [], onScegli, onChiudi 
  * @param conteggi  { [user_id]: numero di atleti }, o null se non si sanno (si scrive «—»)
  * @param errore    testo se l'elenco non si legge (database non ancora aggiornato)
  */
-export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, soloLettura = false, onAggiungi, onTogli, onAbilita, onChiudi }) {
+export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, soloLettura = false, abilitaInVolo = [], onAggiungi, onTogli, onAbilita, onChiudi }) {
   const sheet = useBottomSheet(onChiudi)
   const [email, setEmail] = useState('')
   // I coach non abilitati all'IA in cima (stabile: l'ordine di prima fra pari).
@@ -163,7 +163,7 @@ export function FoglioGestioneCoach({ staff, conteggi = {}, errore, occupato, so
                 </div>
                 {haInterruttore(m) && (
                   <button type="button" role="switch" aria-checked={!!m.abilitato_il}
-                    aria-label={`IA abilitata: ${nomeDi(m)}`} disabled={soloLettura || occupato}
+                    aria-label={`IA abilitata: ${nomeDi(m)}`} disabled={soloLettura || occupato || abilitaInVolo.includes(m.email)}
                     onClick={() => onAbilita(m, !m.abilitato_il)}
                     className="shrink-0 flex items-center gap-2 text-xs font-bold text-gray-300 disabled:opacity-50">
                     IA abilitata

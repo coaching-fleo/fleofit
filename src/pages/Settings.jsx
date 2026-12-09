@@ -142,6 +142,9 @@ export default function Settings() {
   const [codici, setCodici] = useState(null)
   // Gestione dei coach (solo admin): `staff` è null finché non è letto.
   const [foglioCoachAperto, setFoglioCoachAperto] = useState(false)
+  // Un tocco alla volta per coach: la ref blocca il secondo tocco sincrono, lo stato disabilita l'interruttore.
+  const abilitaInVolo = useRef(new Set())
+  const [abilitaInVoloLista, setAbilitaInVoloLista] = useState([])
   // I centri (box, palestre, studi): li crea l'admin (piano 2 del Centro).
   const [foglioCentriAperto, setFoglioCentriAperto] = useState(false)
   const [staff, setStaff] = useState(null)
@@ -778,10 +781,15 @@ export default function Settings() {
 
   // Ottimistico, con rollback all'errore. Il demo non scrive (lo rifiuta anche il database).
   const abilitaUnCoach = async (membro, abilitato) => {
+    if (abilitaInVolo.current.has(membro.email)) return
+    abilitaInVolo.current.add(membro.email)
+    setAbilitaInVoloLista([...abilitaInVolo.current])
     const prima = membro.abilitato_il
     const cambia = (v) => setStaff(l => l && l.map(r => r.email === membro.email ? { ...r, abilitato_il: v } : r))
     cambia(abilitato ? new Date().toISOString() : null)
     const { error, nonDisponibile } = await abilitaCoach(supabase, membro.email, abilitato)
+    abilitaInVolo.current.delete(membro.email)
+    setAbilitaInVoloLista([...abilitaInVolo.current])
     if (error || nonDisponibile) {
       cambia(prima)
       vibraErrore()
@@ -1126,7 +1134,7 @@ export default function Settings() {
       {foglioCoachAperto && eAdmin(role) && (
         <FoglioGestioneCoach
           staff={staff} conteggi={conteggiCoach} errore={erroreStaff} occupato={occupatoCoach}
-          soloLettura={user?.email === 'demo@fleofit.it'}
+          abilitaInVolo={abilitaInVoloLista} soloLettura={user?.email === 'demo@fleofit.it'}
           onAggiungi={aggiungiUnCoach} onTogli={toglieUnCoach} onAbilita={abilitaUnCoach}
           onChiudi={() => setFoglioCoachAperto(false)} />
       )}

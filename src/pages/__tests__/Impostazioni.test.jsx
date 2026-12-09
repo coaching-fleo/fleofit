@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { montaPagina, UTENTE } from '../../test/montaPagina'
 import { CHIAVE_ULTIMO_EXPORT } from '../../lib/rigaImpostazioni'
@@ -550,6 +550,19 @@ describe('Coach: interruttore «IA abilitata»', () => {
     finto.supabase.rpc = vi.fn(() => Promise.resolve({ data: RIGHE.map(({ abilitato_il, iscritto_il, ...r }) => r), error: null }))
     monta(); await apri()
     expect(within(screen.getByRole('dialog', { name: 'Coach' })).queryByRole('switch')).toBeNull()
+  })
+
+  it('due tocchi di fila sullo stesso coach: una sola chiamata, interruttore bloccato finché risponde', async () => {
+    let rispondi
+    const rpc = vi.fn((nome) => nome === 'elenco_staff' ? Promise.resolve({ data: RIGHE, error: null }) : new Promise(r => { rispondi = r }))
+    finto.supabase.rpc = rpc
+    monta(); await apri()
+    const sw = screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })
+    fireEvent.click(sw); fireEvent.click(sw)
+    expect(rpc.mock.calls.filter(c => c[0] === 'abilita_coach')).toHaveLength(1)
+    expect(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })).toBeDisabled()
+    rispondi({ error: null })
+    await waitFor(() => expect(screen.getByRole('switch', { name: /IA abilitata.*Zeno Nuovo/ })).not.toBeDisabled())
   })
 
   it('per demo@fleofit.it l\'interruttore è disabilitato e non scrive', async () => {
