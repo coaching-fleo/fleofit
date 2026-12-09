@@ -62,6 +62,11 @@ export default function CollegaOrologio({ user, role }) {
   useEffect(() => {
     if (decisione === 'collegato') segnaVista(user?.id)
     if (decisione === 'mostra') {
+      // Vista appena compare (09/12/2026): prima si segnava solo con «Più tardi»,
+      // la X o «Collega», e chi toccava una riga e poi chiudeva l'app la
+      // ritrovava a ogni apertura. Il ritorno dopo la X di un foglio resta:
+      // nella stessa apertura lo decide `chiusa`, non la chiave.
+      segnaVista(user?.id)
       usaApertura() // il turno di questa apertura: l'invito alle notifiche non parte
       segnaOrologioMostrato() // e se aveva già preso il turno, si ferma prima di mostrarsi
       battito()
@@ -76,7 +81,7 @@ export default function CollegaOrologio({ user, role }) {
 
   // Toccare una riga apre il foglio e basta: chi lo chiude con la X (aveva
   // sbagliato riga) ritrova la schermata (richiesta del committente, 06/12/2026).
-  // Si segna vista con «Più tardi», con la X qui, o quando parte il collegamento.
+  // La chiave si scrive appena la schermata compare: torna solo in questa apertura.
 
   return (
     <>

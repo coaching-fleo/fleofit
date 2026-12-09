@@ -887,6 +887,11 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
   `onCollegaAvviato` all'inizio di `collegaGarmin` e `collegaApple`. ⚠️ Serve anche perché lo stato
   Garmin di questa copia non si rilegge dopo il ritorno: senza la chiave, tornati in Home, la schermata
   ricomparirebbe a chi si è appena collegato.
+- 🔴 **Dal 09/12/2026 la chiave si scrive APPENA la schermata compare** (segnalazione: «continua ad
+  arrivare l'avviso per abilitare l'orologio»). Prima si scriveva solo con «Più tardi», la X o «Collega»:
+  chi toccava una riga e poi chiudeva l'app (o la lasciava in un altro modo) la ritrovava a ogni apertura.
+  Il ritorno dopo la X di un foglio resta, ma solo in quella apertura: lo decide lo stato `chiusa` del
+  componente, e `OrologioSeServe` legge la chiave una volta sola.
 - I bottoni «Collega» dei due fogli sono **scuri con filo d'oro** (`.bottone-filo-oro` in `src/index.css`,
   06/12/2026, variante C di `tools/design-bottone-apple/`): il giallo pieno era «un pugno in un occhio».
 - Lasciati come sono (minori): con Garmin collegato ma la rete giù, su iPhone con Apple Watch acceso

@@ -78,14 +78,14 @@ describe('CollegaOrologio', () => {
     expect(giaVista('u1')).toBe(true)
   })
 
-  it('«Garmin Connect» apre il foglio: la schermata si fa da parte, la chiave resta vuota', () => {
+  it('«Garmin Connect» apre il foglio: la schermata si fa da parte', () => {
     const { rerender } = monta()
     fireEvent.click(screen.getByRole('button', { name: /Garmin Connect/ }))
     expect(disp.valore.apriGarmin).toHaveBeenCalledTimes(1)
     disp.valore = { ...disp.valore, foglioAperto: true }
     rerender(<MemoryRouter initialEntries={['/']}><CollegaOrologio user={{ id: 'u1' }} role="athlete" /></MemoryRouter>)
     expect(titolo()).toBeNull()
-    expect(giaVista('u1')).toBe(false)
+    expect(giaVista('u1')).toBe(true)
   })
 
   it('foglio chiuso con la X senza collegare: la schermata torna', () => {
@@ -95,7 +95,7 @@ describe('CollegaOrologio', () => {
     disp.valore = { ...disp.valore, foglioAperto: false }
     rerender(<MemoryRouter initialEntries={['/']}><CollegaOrologio user={{ id: 'u1' }} role="athlete" /></MemoryRouter>)
     expect(titolo()).toBeTruthy()
-    expect(giaVista('u1')).toBe(false)
+    expect(giaVista('u1')).toBe(true)
   })
 
   it('quando parte il collegamento («Collega» nel foglio) si segna vista e non torna', () => {
@@ -108,12 +108,18 @@ describe('CollegaOrologio', () => {
     expect(titolo()).toBeNull()
   })
 
-  it('«Apple Watch» apre il suo foglio, senza segnare la chiave', () => {
+  it('«Apple Watch» apre il suo foglio', () => {
     disp.valore = base({ mostraApple: true, apple: { visibile: true, acceso: false } })
     monta()
     fireEvent.click(screen.getByRole('button', { name: /Apple Health/ }))
     expect(disp.valore.apriApple).toHaveBeenCalledTimes(1)
-    expect(giaVista('u1')).toBe(false)
+    expect(giaVista('u1')).toBe(true)
+  })
+
+  it('appena compare la chiave è scritta: chi tocca una riga e chiude l\'app non la rivede', () => {
+    monta()
+    expect(titolo()).toBeTruthy()
+    expect(giaVista('u1')).toBe(true)
   })
 
   it('finché non ha letto non compare, e la chiave resta vuota', () => {
