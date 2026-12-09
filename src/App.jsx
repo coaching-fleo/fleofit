@@ -12,7 +12,7 @@ import Navbar from './components/Navbar'
 import { useSchermoLargo, eDesktop } from './useDesktop'
 import { Apertura } from './components/Apertura'
 import Consenso from './components/Consenso'
-import SceltaProfilo from './components/SceltaProfilo'
+const SceltaProfilo = lazy(() => import('./components/SceltaProfilo'))
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
 import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
@@ -241,12 +241,15 @@ function Onboarding({ user, onComplete, scegli = false }) {
       let metaExtra = {}
       if (scegli && tipo === 'athlete') metaExtra = { iscrizione: 'libera' }
       if (scegli && tipo !== 'athlete') {
-        const { iscrivimiStaff, mandaRichiestaStaff } = await import('./lib/iscrizione')
+        const { iscrivimiStaff, inviaRichiestaStaff } = await import('./lib/iscrizione')
         const { esito } = await iscrivimiStaff(supabase, tipo, tipo === 'centro' ? nomeCentro.trim() : null)
-        if (esito === 'fatto') {
-          // Una mail che non parte non blocca niente.
-          await mandaRichiestaStaff(supabase)
-        } else if (esito !== 'gia_staff') {
+        if (esito === 'fatto' || esito === 'gia_staff') {
+          // Anche su `gia_staff`: una risposta persa può aver lasciato la riga fatta
+          // e la mail no (il server la manda una volta sola). Se non risponde, si
+          // riprova all'avvio. Una mail che non parte non blocca niente.
+          localStorage.removeItem(`pushfit_richiesta_staff_${user.id}`)
+          await inviaRichiestaStaff(supabase, user.id)
+        } else {
           scriviJson(`pushfit_richiesta_staff_${user.id}`, tipo === 'centro' ? { tipo, nomeCentro: nomeCentro.trim() } : { tipo })
           mostraAlert({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
         }
@@ -278,7 +281,11 @@ function Onboarding({ user, onComplete, scegli = false }) {
         </div>
 
         <form onSubmit={handleComplete} noValidate className="flex flex-col gap-4">
-          {scegli && <SceltaProfilo tipo={tipo} onTipo={setTipo} nomeCentro={nomeCentro} onNomeCentro={setNomeCentro} />}
+          {scegli && (
+            <Suspense fallback={null}>
+              <SceltaProfilo tipo={tipo} onTipo={setTipo} nomeCentro={nomeCentro} onNomeCentro={setNomeCentro} />
+            </Suspense>
+          )}
           <div className="flex flex-col items-center gap-2 mb-2">
             <div className="relative shrink-0">
               <div className="w-20 h-20 rounded-full bg-[#2a2a2a] border-2 border-[#333] flex items-center justify-center overflow-hidden">
@@ -561,6 +568,8 @@ function ProtectedRoute() {
               if (superato()) return
               if (stato === 'non_valido' || stato === 'assente') {
                 localStorage.removeItem('pushfit_invite_code')
+                // Senza un codice buono è come se non ne avesse: sceglie lui.
+                setScegliProfilo(!leggiJson(chiaveCodiceCoach(session.user.id), null))
                 mostraAlert({
                   title: 'Codice non valido',
                   message: `Il codice ${inviteCode} non è valido: puoi inserirlo più tardi dal profilo.`,
@@ -637,6 +646,16 @@ function ProtectedRoute() {
           // La chiave generica si toglie sempre: non deve passare a chi entra dopo.
           localStorage.removeItem('pushfit_invite_code')
           setCodiceCoachInAttesa(tenuto)
+          // Riavvio dopo un `updateUser` fallito: la riga c'è ma il ruolo no, e
+          // l'onboarding torna. La scelta serve ancora a chi non ha un codice
+          // (altrimenti perderebbe `iscrizione: 'libera'`).
+          if (aperta && !session.user.user_metadata?.role && !tenuto) {
+            const { data: usato } = await supabase.from('invitation_codes').select('id').eq('used_by', session.user.id).maybeSingle()
+            if (superato()) return
+            setScegliProfilo(!usato)
+          } else {
+            setScegliProfilo(false)
+          }
         }
       }
 
@@ -689,6 +708,12 @@ function ProtectedRoute() {
         // Solo dopo un accesso completo con la rete: è ciò che l'avvio senza
         // rete userà la prossima volta.
         salvaRuolo(session.user.id, isAdmin ? ruoloDb : r)
+        // La mail «nuovo coach» che non era partita (rete, deploy): si riprova in
+        // silenzio, una volta per avvio, finché il server risponde.
+        if (eStaff(isAdmin ? ruoloDb : r)) localStorage.removeItem(`pushfit_richiesta_staff_${session.user.id}`)
+        if (eStaff(isAdmin ? ruoloDb : r) && leggiJson(`pushfit_mail_staff_${session.user.id}`, null)) {
+          import('./lib/iscrizione').then(({ inviaRichiestaStaff }) => inviaRichiestaStaff(supabase, session.user.id)).catch(() => {})
+        }
         if (rigaAtleta.name !== meta.first_name) {
           supabase.auth.updateUser({ data: { first_name: rigaAtleta.name, last_name: rigaAtleta.surname } }).catch(()=>{})
         }

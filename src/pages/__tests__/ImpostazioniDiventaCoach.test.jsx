@@ -6,7 +6,7 @@ import { montaPagina, UTENTE } from '../../test/montaPagina'
 // «Diventa coach» (spec 2026-12-09, §4): la riga compare solo se la richiesta
 // fatta all'iscrizione non è partita, e sparisce dopo `fatto`.
 
-const ctrl = await vi.hoisted(async () => ({ esito: { valore: 'fatto' } }))
+const ctrl = await vi.hoisted(async () => ({ esito: { valore: 'fatto' }, risposto: { valore: true } }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
@@ -20,7 +20,7 @@ const finto = await vi.hoisted(async () => {
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/iscrizione', () => ({
   iscrivimiStaff: vi.fn(async () => ({ esito: ctrl.esito.valore })),
-  mandaRichiestaStaff: vi.fn(async () => true),
+  inviaRichiestaStaff: vi.fn(async () => ({ risposto: ctrl.risposto.valore, inviata: true })),
 }))
 vi.mock('@capacitor/push-notifications', () => ({
   PushNotifications: {
@@ -37,12 +37,14 @@ vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: vi.fn() }, Di
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }))
 
 const Settings = (await import('../Settings')).default
-const { iscrivimiStaff } = await import('../../lib/iscrizione')
+const { iscrivimiStaff, inviaRichiestaStaff } = await import('../../lib/iscrizione')
 
 beforeEach(() => {
   window.localStorage.clear()
   ctrl.esito.valore = 'fatto'
   iscrivimiStaff.mockClear()
+  inviaRichiestaStaff.mockClear()
+  ctrl.risposto.valore = true
   finto.supabase.auth.refreshSession.mockClear()
 })
 
@@ -73,5 +75,34 @@ describe('«Diventa coach» nel profilo', () => {
     expect(await screen.findByText(/La richiesta da coach non è partita/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Diventa coach/ })).toBeInTheDocument()
     expect(window.localStorage.getItem('pushfit_richiesta_staff_u1')).not.toBeNull()
+  })
+
+  it('gia_staff: la mail parte lo stesso e la riga sparisce', async () => {
+    ctrl.esito.valore = 'gia_staff'
+    window.localStorage.setItem('pushfit_richiesta_staff_u1', JSON.stringify({ tipo: 'coach' }))
+    const utente = userEvent.setup()
+    montaPagina(<Settings />, { role: 'athlete', user: UTENTE })
+    await utente.click(await screen.findByRole('button', { name: /Diventa coach/ }))
+    await waitFor(() => expect(inviaRichiestaStaff).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Diventa coach/ })).not.toBeInTheDocument())
+  })
+
+  it('mail senza risposta: il testo non dice «è partita»', async () => {
+    ctrl.risposto.valore = false
+    window.localStorage.setItem('pushfit_richiesta_staff_u1', JSON.stringify({ tipo: 'coach' }))
+    const utente = userEvent.setup()
+    montaPagina(<Settings />, { role: 'athlete', user: UTENTE })
+    await utente.click(await screen.findByRole('button', { name: /Diventa coach/ }))
+    expect(await screen.findByText(/la mail a noi non è ancora partita/)).toBeInTheDocument()
+    expect(screen.queryByText(/La richiesta è partita/)).not.toBeInTheDocument()
+  })
+
+  it('un errore imprevisto (chunk non caricato) dà l\'avviso', async () => {
+    iscrivimiStaff.mockRejectedValueOnce(new Error('chunk'))
+    window.localStorage.setItem('pushfit_richiesta_staff_u1', JSON.stringify({ tipo: 'coach' }))
+    const utente = userEvent.setup()
+    montaPagina(<Settings />, { role: 'athlete', user: UTENTE })
+    await utente.click(await screen.findByRole('button', { name: /Diventa coach/ }))
+    expect(await screen.findByText(/La richiesta da coach non è partita/)).toBeInTheDocument()
   })
 })

@@ -39,11 +39,10 @@ import { datiTecnici } from '../lib/segnalazione'
 import { dataConsenso } from '../lib/consenso'
 import { apriInformativa } from '../lib/informativa'
 import PiedeLegale from '../components/PiedeLegale'
-import { leggiCoda } from '../lib/offlineQueue'
+import { leggiCoda, leggiJson } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
 import { useDispositivi } from '../useDispositivi'
 import { useMieiCentri } from '../useMieiCentri'
-import { leggiJson } from '../lib/offlineQueue'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
 
@@ -71,21 +70,29 @@ export default function Settings() {
   const riprovaRichiestaStaff = async () => {
     if (!richiestaStaff) return
     setOperazione('richiestaStaff')
+    const nonPartita = () => {
+      vibraErrore()
+      setAlertInfo({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
+    }
     try {
-      const { iscrivimiStaff, mandaRichiestaStaff } = await import('../lib/iscrizione')
+      const { iscrivimiStaff, inviaRichiestaStaff } = await import('../lib/iscrizione')
       const { esito } = await iscrivimiStaff(supabase, richiestaStaff.tipo || 'coach', richiestaStaff.nomeCentro ?? null)
       if (esito === 'fatto' || esito === 'gia_staff') {
-        if (esito === 'fatto') await mandaRichiestaStaff(supabase)
+        // Anche su `gia_staff`: la risposta di un tentativo precedente può essersi persa.
+        const { risposto } = await inviaRichiestaStaff(supabase, user.id)
         localStorage.removeItem(chiaveRichiesta)
         setRichiestaStaff(null)
         vibraSuccesso()
         // Il ruolo si rilegge dal cancello a ogni cambio di sessione: nessun riavvio.
         await supabase.auth.refreshSession?.()
-        setAlertInfo({ title: 'Fatto', message: 'La richiesta è partita: ti scriviamo noi appena è tutto pronto.', type: 'success' })
+        setAlertInfo(risposto
+          ? { title: 'Fatto', message: 'La richiesta è partita: ti scriviamo noi appena è tutto pronto.', type: 'success' }
+          : { title: 'Fatto', message: 'Sei dentro, ma la mail a noi non è ancora partita: riproviamo da soli al prossimo avvio.', type: 'success' })
       } else {
-        vibraErrore()
-        setAlertInfo({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
+        nonPartita()
       }
+    } catch {
+      nonPartita()
     } finally {
       setOperazione(null)
     }

@@ -7,6 +7,8 @@
  * risposta che non è un oggetto (ambiente di prova, test) conta come assente.
  */
 
+import { scriviJson } from './offlineQueue'
+
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
 
 const senzaFunzione = ({ data, error }) =>
@@ -85,4 +87,24 @@ export async function mandaRichiestaStaff(supabase) {
   } catch {
     return false
   }
+}
+
+export const chiaveMailStaff = (uid) => `pushfit_mail_staff_${uid}`
+
+/**
+ * La mail «nuovo coach/centro» a noi, con memoria: se la funzione non risponde
+ * (rete, deploy) si ricorda in `pushfit_mail_staff_<uid>` e si riprova al prossimo
+ * avvio. `{inviata:false}` con una risposta del server (già mandata, non serve)
+ * NON è un errore: il flag si toglie. Mai un'eccezione.
+ * @returns {Promise<{risposto:boolean, inviata:boolean}>}
+ */
+export async function inviaRichiestaStaff(supabase, uid) {
+  let r = { risposto: false, inviata: false }
+  try {
+    const { data, error } = await supabase.functions.invoke('richiesta-staff', { body: {} })
+    if (!error && data && typeof data === 'object') r = { risposto: true, inviata: data.inviata === true }
+  } catch { /* resta non risposto */ }
+  if (r.risposto) localStorage.removeItem(chiaveMailStaff(uid))
+  else scriviJson(chiaveMailStaff(uid), true)
+  return r
 }

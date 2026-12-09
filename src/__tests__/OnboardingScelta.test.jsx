@@ -34,6 +34,8 @@ const finto = await vi.hoisted(async () => {
         stato.staff = [{ ruolo: 'coach' }]
         return Promise.resolve({ data: { stato: 'fatto', centro_id: args.p_tipo === 'centro' ? 'c1' : null }, error: null })
       }
+      if (stato.esito === 'gia_staff') stato.staff = [{ ruolo: 'coach' }]
+      if (stato.esito === 'gia_staff') return Promise.resolve({ data: { stato: 'gia_staff' }, error: null })
       if (stato.esito === 'errore') return Promise.resolve({ data: null, error: { code: '500', message: 'rete' } })
       return Promise.resolve({ data: null, error: { code: 'PGRST202' } })
     }
@@ -41,6 +43,7 @@ const finto = await vi.hoisted(async () => {
   })
   f.supabase.functions.invoke = v.fn((nome) => {
     stato.ordine.push(nome)
+    if (nome === 'richiesta-staff' && stato.mail === 'rete') return Promise.resolve({ data: null, error: { message: 'rete' } })
     return Promise.resolve({ data: nome === 'richiesta-staff' ? { inviata: stato.mail } : null, error: null })
   })
   const utente = {
@@ -194,5 +197,42 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
     expect(JSON.parse(localStorage.getItem('pushfit_richiesta_staff_u9'))).toEqual({ tipo: 'coach' })
     expect(stato.ordine).not.toContain('richiesta-staff')
+  })
+
+  it('🔴 gia_staff (risposta persa): la mail parte lo stesso e la richiesta da riprovare si toglie', async () => {
+    stato.esito = 'gia_staff'
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('radio')
+    await utente.click(scelta('Coach'))
+    await compila(utente)
+    await utente.click(conferma())
+    await waitFor(() => expect(stato.ordine).toContain('richiesta-staff'))
+    expect(localStorage.getItem('pushfit_richiesta_staff_u9')).toBeNull()
+  })
+
+  it('mail senza risposta: flag per utente, riprovata in silenzio al prossimo avvio finché il server risponde', async () => {
+    stato.mail = 'rete'
+    const utente = userEvent.setup()
+    const { unmount } = render(<App />)
+    await screen.findAllByRole('radio')
+    await utente.click(scelta('Coach'))
+    await compila(utente)
+    await utente.click(conferma())
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_mail_staff_u9'))).toBe(true))
+    unmount()
+    // Avvio successivo: ora è coach con il profilo, il server risponde.
+    stato.mail = true
+    stato.ordine = []
+    render(<App />)
+    await waitFor(() => expect(stato.ordine).toContain('richiesta-staff'))
+    await waitFor(() => expect(localStorage.getItem('pushfit_mail_staff_u9')).toBeNull())
+  })
+
+  it('codice rifiutato: le tre scelte restano', async () => {
+    localStorage.setItem('pushfit_invite_code', 'SBAGLIATO1')
+    stato.rpc = { 'rpc:codice_invito_coach': { valido: false }, 'rpc:riscatta_invito_centro': null }
+    render(<App />)
+    expect(await screen.findAllByRole('radio')).toHaveLength(3)
   })
 })
