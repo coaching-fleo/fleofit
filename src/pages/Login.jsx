@@ -25,7 +25,7 @@ import {
 import { NOME_APP } from '../lib/marchio'
 import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
-import { iscriviti as iscrivitiCaptcha } from '../lib/captcha'
+import { iscriviti as iscrivitiCaptcha, attendiToken, consumaToken, opzioniCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
@@ -63,6 +63,27 @@ function RigaProvaCaptcha() {
       captcha: {stato}
     </p>
   )
+}
+
+/**
+ * Una chiamata di Supabase Auth protetta dal CAPTCHA: aspetta il token
+ * (al massimo 4 secondi, poi parte senza), lo passa, e dopo — riuscita o no —
+ * lo brucia e ne chiede uno nuovo. Vedi `lib/captcha.js`.
+ */
+async function conCaptcha(chiamata) {
+  const token = await attendiToken()
+  try {
+    return await chiamata(opzioniCaptcha(token))
+  } finally {
+    consumaToken()
+  }
+}
+
+/** L'alert di un errore di autenticazione: quello del captcha in italiano. */
+function alertAutenticazione(error) {
+  return eErroreCaptcha(error)
+    ? { title: 'Verifica non riuscita', message: MESSAGGIO_CAPTCHA, type: 'error' }
+    : { title: 'Errore di autenticazione', message: error.message, type: 'error' }
 }
 
 export default function Login() {
@@ -322,11 +343,13 @@ export default function Login() {
         ...(nonce ? { nonce: nonce.hash } : {}),
       })
 
-      const { error } = await supabase.auth.signInWithIdToken({
+      // Supabase controlla il captcha anche qui (grant_type=id_token).
+      const { error } = await conCaptcha((captcha) => supabase.auth.signInWithIdToken({
         provider: 'apple',
         token: response.identityToken,
         ...(nonce ? { nonce: nonce.chiaro } : {}),
-      })
+        options: captcha,
+      }))
       if (error) throw error
 
       // Il nome arriva SOLO adesso, e mai più: va scritto prima di lasciare la
@@ -396,14 +419,14 @@ export default function Login() {
 
     try {
       if (recuperoPassword) {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: baseUrl })
+        const { error } = await conCaptcha((captcha) => supabase.auth.resetPasswordForEmail(email, { redirectTo: baseUrl, ...captcha }))
         if (error) throw error
         setAlertInfo({ title: 'Email inviata', message: 'Se l\'indirizzo è corretto, riceverai un link per reimpostare la password.', type: 'success' })
         setRecuperoPassword(false)
         return
       }
 
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email, password, options: captcha }))
       if (error) {
         if (/invalid login credentials/i.test(error.message || '')) {
           setNonRiconosciuto(true)
@@ -413,7 +436,7 @@ export default function Login() {
       }
       navigate('/')
     } catch (error) {
-      setAlertInfo({ title: 'Errore di autenticazione', message: error.message, type: 'error' })
+      setAlertInfo(alertAutenticazione(error))
     } finally {
       setLoading(false)
     }
@@ -432,11 +455,11 @@ export default function Login() {
     }
     setLoading(true)
     try {
-      const { data, error } = await supabase.auth.signUp({
+      const { data, error } = await conCaptcha((captcha) => supabase.auth.signUp({
         email: emailNota || email,
         password,
-        options: { data: { role }, emailRedirectTo: `${baseUrl}?inviteCode=${codiceInvito}` },
-      })
+        options: { data: { role }, emailRedirectTo: `${baseUrl}?inviteCode=${codiceInvito}`, ...captcha },
+      }))
       if (error) throw error
       // ⚠️ Per un indirizzo GIÀ registrato Supabase non dà errore (difesa
       // contro l'enumerazione): torna un utente senza identità e non manda
@@ -455,7 +478,7 @@ export default function Login() {
       setMailInviata(true)
       setAlertInfo({ title: 'Controlla la mail', message: 'Ti abbiamo inviato un link per confermare la registrazione. Aprilo da questo telefono, oppure torna qui e tocca «Ho confermato, entra».', type: 'success' })
     } catch (error) {
-      setAlertInfo({ title: 'Errore di autenticazione', message: error.message, type: 'error' })
+      setAlertInfo(alertAutenticazione(error))
     } finally {
       setLoading(false)
     }
@@ -465,7 +488,7 @@ export default function Login() {
   const entraDopoConferma = async () => {
     setLoading(true)
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: emailNota || email, password })
+      const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email: emailNota || email, password, options: captcha }))
       if (error) {
         if (/not confirmed/i.test(error.message || '')) {
           setAlertInfo({ title: 'Non ancora confermata', message: 'Apri il link della mail che ti abbiamo mandato, poi riprova. Controlla anche nello spam.', type: 'error' })
@@ -475,7 +498,7 @@ export default function Login() {
       }
       navigate('/')
     } catch (error) {
-      setAlertInfo({ title: 'Errore di autenticazione', message: error.message, type: 'error' })
+      setAlertInfo(alertAutenticazione(error))
     } finally {
       setLoading(false)
     }

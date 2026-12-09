@@ -35,6 +35,9 @@ const finto = await vi.hoisted(async () => {
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn(), close: vi.fn(() => Promise.resolve()) } }))
 vi.mock('@capacitor-community/apple-sign-in', () => ({ SignInWithApple: { authorize: vi.fn() } }))
+// Qui il widget del captcha non c'è: senza questo ogni accesso aspetterebbe i
+// 4 secondi di `attendiToken`. Il token nelle chiamate lo prova LoginCaptcha.test.jsx.
+vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), attendiToken: () => Promise.resolve(null) }))
 
 /** Scrive il codice nelle caselle come farebbe la tastiera. */
 const scrivi = (utente, testo) => utente.type(screen.getByLabelText('Codice invito'), testo)
@@ -271,7 +274,7 @@ describe('Il passo 1 — l’email', () => {
     finto.supabase.auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: null })
     await utente.click(await screen.findByRole('button', { name: /Ho confermato, entra/i }))
     expect(finto.supabase.auth.signUp).toHaveBeenCalledTimes(1)
-    expect(finto.supabase.auth.signInWithPassword).toHaveBeenLastCalledWith({ email: 'marco.riva@gmail.com', password: 'nuova-password' })
+    expect(finto.supabase.auth.signInWithPassword).toHaveBeenLastCalledWith(expect.objectContaining({ email: 'marco.riva@gmail.com', password: 'nuova-password' }))
   })
 
   it('un indirizzo già registrato non aspetta una mail che non arriverà', async () => {

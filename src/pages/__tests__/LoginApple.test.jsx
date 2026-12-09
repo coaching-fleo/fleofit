@@ -31,6 +31,9 @@ const finto = await vi.hoisted(async () => {
 })
 
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Qui il widget del captcha non c'è: senza questo ogni accesso aspetterebbe i
+// 4 secondi di `attendiToken`. Il token nelle chiamate lo prova LoginCaptcha.test.jsx.
+vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), attendiToken: () => Promise.resolve(null) }))
 vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn(), close: vi.fn(() => Promise.resolve()) } }))
 vi.mock('@capacitor-community/apple-sign-in', () => ({
   SignInWithApple: {
