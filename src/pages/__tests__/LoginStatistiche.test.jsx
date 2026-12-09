@@ -53,7 +53,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   globalThis.__codiciFinti = [{ code: CODICE }]
   localStorage.clear()
+  sessionStorage.clear()
   finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: { session: {} }, error: null }))
+  finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: null } }))
   finto.supabase.auth.signUp = vi.fn(() => Promise.resolve({ data: { user: { id: 'n1', identities: [{ id: 'i' }] }, session: {} }, error: null }))
 })
 afterEach(() => { delete window.Capacitor })
@@ -129,6 +131,40 @@ describe("l'imbuto dell'accesso", () => {
     await apriEmail(utente)
     await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
     await waitFor(() => expect(passi()).toContainEqual({ passo: 'errore', motivo: 'altro' }))
+  })
+
+  it('la password sbagliata manda `errore` con `motivo: altro`', async () => {
+    finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } }))
+    const utente = userEvent.setup()
+    await apriEmail(utente)
+    await utente.click(screen.getByRole('button', { name: /^Continua$/i }))
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'errore', motivo: 'altro' }))
+    expect(JSON.stringify(traccia.mock.calls)).not.toContain('Invalid')
+  })
+
+  it('Google: il ritorno con la sessione e il segno manda `entrato` google, una volta, e toglie il segno', async () => {
+    sessionStorage.setItem('pushfit_accesso_google', '1')
+    finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: {} } }))
+    montaPagina(<Login />)
+    await waitFor(() => expect(passi()).toContainEqual({ passo: 'entrato', metodo: 'google' }))
+    expect(passi().filter((p) => p.passo === 'entrato')).toHaveLength(1)
+    expect(sessionStorage.getItem('pushfit_accesso_google')).toBeNull()
+  })
+
+  it('Google: senza il segno (già dentro) non manda `entrato`', async () => {
+    finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: {} } }))
+    montaPagina(<Login />)
+    await waitFor(() => expect(finto.supabase.auth.getSession).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 50))
+    expect(passi().some((p) => p.passo === 'entrato')).toBe(false)
+  })
+
+  it('Google: toccando il bottone mette il segno', async () => {
+    finto.supabase.auth.signInWithOAuth = vi.fn(() => Promise.resolve({ data: {}, error: null }))
+    const utente = userEvent.setup()
+    montaPagina(<Login />)
+    await utente.click(await screen.findByRole('button', { name: /Continua con Google/i }))
+    expect(sessionStorage.getItem('pushfit_accesso_google')).toBe('1')
   })
 
   it('🔴 nessun evento contiene email, codice, password o testo dell\'errore', async () => {

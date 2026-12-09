@@ -72,6 +72,8 @@ const motivoErrore = (error) => eErroreCaptcha(error)
   ? 'captcha'
   : /fetch|network|offline/i.test(error?.message || '') ? 'rete' : 'altro'
 const erroreAccesso = (motivo) => traccia('accesso', { passo: 'errore', motivo })
+// sessionStorage: sopravvive al giro di Google nella stessa scheda, e muore con essa.
+const SEGNO_GOOGLE = 'pushfit_accesso_google'
 const entrato = (metodo) => traccia('accesso', { passo: 'entrato', metodo })
 
 /** L'alert di un errore di autenticazione: quello del captcha in italiano. */
@@ -220,6 +222,11 @@ export default function Login() {
     const dentro = () => {
       if (giaDentro.current) return
       giaDentro.current = true
+      // Tornato da Google con la sessione: l'unico punto in cui si vede l'ingresso.
+      // Senza il segno messo da `entraConGoogle` (chi era già dentro) non si manda niente.
+      try {
+        if (sessionStorage.getItem(SEGNO_GOOGLE)) { sessionStorage.removeItem(SEGNO_GOOGLE); entrato('google') }
+      } catch { /* sessionStorage non c'è: niente statistica */ }
       navigate(conInvito ? `/entra-centro/${conInvito}` : '/', { replace: true })
     }
 
@@ -380,6 +387,7 @@ export default function Login() {
     const redirectUrl = codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl
 
     try {
+      try { sessionStorage.setItem(SEGNO_GOOGLE, '1') } catch { /* niente statistica */ }
       if (isNativo) {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
@@ -399,6 +407,7 @@ export default function Login() {
         if (error) throw error
       }
     } catch (error) {
+      try { sessionStorage.removeItem(SEGNO_GOOGLE) } catch { /* niente statistica */ }
       erroreAccesso(motivoErrore(error))
       setAlertInfo({ title: 'Errore Google OAuth', message: error.message, type: 'error' })
     }
@@ -434,6 +443,7 @@ export default function Login() {
       const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email, password, options: captcha }))
       if (error) {
         if (/invalid login credentials/i.test(error.message || '')) {
+          erroreAccesso('altro')
           setNonRiconosciuto(true)
           return
         }
