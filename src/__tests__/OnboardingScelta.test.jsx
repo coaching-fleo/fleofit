@@ -1,0 +1,198 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+
+// Onboarding con la registrazione aperta (spec 2026-12-09, §4): tre scelte
+// (Atleta · Coach · Centro) per chi arriva senza un codice. Il finto client
+// registra l'ordine delle scritture e fa comparire la riga `staff` solo dopo
+// `iscrivimi_staff`, come il database vero.
+
+const stato = vi.hoisted(() => ({ ordine: [], staff: [], esito: 'fatto', codici: [], rpc: {}, mail: true }))
+
+const finto = await vi.hoisted(async () => {
+  const { fintoSupabase } = await import('../test/fintoSupabase')
+  const { vi: v } = await import('vitest')
+  const f = fintoSupabase(() => ({
+    athletes: f.chiamateA('athletes', 'upsert').map((c) => c.args[0]).slice(-1),
+    staff: stato.staff,
+    invitation_codes: stato.codici,
+    athlete_workouts: [],
+    notifications: [],
+    ...stato.rpc,
+  }))
+  const fromVero = f.supabase.from
+  f.supabase.from = (tabella) => {
+    const c = fromVero(tabella)
+    if (tabella !== 'athletes') return c
+    return new Proxy(c, { get: (t, p) => (p === 'upsert' ? (...a) => { stato.ordine.push('upsert'); return t.upsert(...a) } : t[p]) })
+  }
+  const rpcVero = f.supabase.rpc
+  f.supabase.rpc = v.fn((nome, args) => {
+    if (nome === 'iscrivimi_staff') {
+      stato.ordine.push('iscrivimi_staff')
+      if (stato.esito === 'fatto') {
+        stato.staff = [{ ruolo: 'coach' }]
+        return Promise.resolve({ data: { stato: 'fatto', centro_id: args.p_tipo === 'centro' ? 'c1' : null }, error: null })
+      }
+      if (stato.esito === 'errore') return Promise.resolve({ data: null, error: { code: '500', message: 'rete' } })
+      return Promise.resolve({ data: null, error: { code: 'PGRST202' } })
+    }
+    return rpcVero(nome, args)
+  })
+  f.supabase.functions.invoke = v.fn((nome) => {
+    stato.ordine.push(nome)
+    return Promise.resolve({ data: nome === 'richiesta-staff' ? { inviata: stato.mail } : null, error: null })
+  })
+  const utente = {
+    id: 'u9', email: 'nuovo@fleofit.it',
+    user_metadata: { consenso: { versione: 1, il: '2026-11-02T10:00:00.000Z' } },
+  }
+  const ascoltatori = []
+  f.supabase.auth.getSession = v.fn(() => Promise.resolve({ data: { session: { user: utente } } }))
+  f.supabase.auth.onAuthStateChange = v.fn((cb) => {
+    ascoltatori.push(cb)
+    return { data: { subscription: { unsubscribe: v.fn() } } }
+  })
+  f.supabase.auth.updateUser = v.fn(async ({ data }) => {
+    stato.ordine.push('updateUser')
+    utente.user_metadata = { ...utente.user_metadata, ...data }
+    ascoltatori.forEach((cb) => cb('USER_UPDATED', { user: { ...utente } }))
+    return { data: { user: { ...utente } }, error: null }
+  })
+  return f
+})
+
+vi.mock('../supabaseClient', () => ({ supabase: finto.supabase }))
+vi.mock('@capacitor/network', () => ({
+  Network: {
+    getStatus: vi.fn(() => Promise.resolve({ connected: true })),
+    addListener: vi.fn(() => Promise.resolve({ remove: vi.fn() })),
+  },
+}))
+
+const App = (await import('../App')).default
+
+beforeEach(() => {
+  window.history.pushState({}, '', '/')
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  localStorage.clear()
+  stato.ordine = []
+  stato.staff = []
+  stato.esito = 'fatto'
+  stato.codici = []
+  stato.rpc = {}
+  stato.mail = true
+  finto.supabase.auth.updateUser.mockClear()
+  finto.supabase.functions.invoke.mockClear()
+  finto.chiamate.length = 0
+  finto.supabase.rpc.mockClear()
+})
+
+const compila = async (utente) => {
+  await utente.type(screen.getByLabelText('Nome'), 'Luca')
+  await utente.type(screen.getByLabelText('Cognome'), 'Bianchi')
+  fireEvent.change(screen.getByLabelText('Data di nascita'), { target: { value: '1995-04-12' } })
+}
+const conferma = () => screen.getByRole('button', { name: /inizia ad usare/i })
+const scelta = (nome) => screen.getByRole('radio', { name: new RegExp(nome) })
+
+describe('Onboarding: Atleta, Coach o Centro', () => {
+  it('senza codice: tre scelte, Atleta predefinita; Centro chiede «Nome del centro»', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findByRole('button', { name: /inizia ad usare/i })
+    expect(await screen.findAllByRole('radio')).toHaveLength(3)
+    expect(scelta('Atleta')).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByLabelText('Nome del centro')).not.toBeInTheDocument()
+    await utente.click(scelta('Centro'))
+    const campo = screen.getByLabelText('Nome del centro')
+    expect(campo).toHaveAttribute('maxlength', '60')
+    await compila(utente)
+    await utente.click(conferma())
+    expect(await screen.findByRole('alert')).toHaveTextContent(/nome del centro/i)
+    expect(finto.chiamateA('athletes', 'upsert')).toHaveLength(0)
+  })
+
+  it('con un codice già riscattato: nessuna scelta', async () => {
+    localStorage.setItem('pushfit_invite_code', 'ABCD1234')
+    stato.codici = [{ id: 'c1', code: 'ABCD1234' }]
+    render(<App />)
+    await screen.findByRole('button', { name: /inizia ad usare/i })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+  })
+
+  it('con un codice di coach tenuto in attesa: nessuna scelta', async () => {
+    localStorage.setItem('pushfit_invite_code', 'COACH123')
+    stato.rpc = { 'rpc:codice_invito_coach': { valido: true, coach: 'Federico', coach_id: 'c1', attuali: [] } }
+    render(<App />)
+    await screen.findByRole('button', { name: /inizia ad usare/i })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+  })
+
+  it('con interruttore spento: nessuna scelta', async () => {
+    // Spento il cancello è quello di sempre: si arriva qui solo con un codice.
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    localStorage.setItem('pushfit_invite_code', 'ABCD1234')
+    stato.codici = [{ id: 'c1', code: 'ABCD1234' }]
+    render(<App />)
+    await screen.findByRole('button', { name: /inizia ad usare/i })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+  })
+
+  it('Coach: upsert, poi iscrivimi_staff, poi richiesta-staff; il ruolo si aggiorna da solo; niente «registered»', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('radio')
+    await utente.click(scelta('Coach'))
+    await compila(utente)
+    await utente.click(conferma())
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_ruolo_u9'))).toBe('coach'))
+    expect(stato.ordine.slice(0, 3)).toEqual(['upsert', 'iscrivimi_staff', 'richiesta-staff'])
+    expect(stato.ordine.indexOf('updateUser')).toBeGreaterThan(stato.ordine.indexOf('richiesta-staff'))
+    const registered = finto.supabase.functions.invoke.mock.calls.filter(([, o]) => o?.body?.action === 'registered')
+    expect(registered).toHaveLength(0)
+    expect(screen.queryByText('Completiamo il profilo!')).not.toBeInTheDocument()
+  })
+
+  it('Centro: manda il nome del centro a iscrivimi_staff', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('radio')
+    await utente.click(scelta('Centro'))
+    await utente.type(screen.getByLabelText('Nome del centro'), '  Box Nord  ')
+    await compila(utente)
+    await utente.click(conferma())
+    await waitFor(() => expect(finto.supabase.rpc).toHaveBeenCalledWith('iscrivimi_staff', { p_tipo: 'centro', p_nome_centro: 'Box Nord' }))
+  })
+
+  it('Atleta senza codice: updateUser con iscrizione libera, niente staff e niente «registered»', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('radio')
+    await compila(utente)
+    await utente.click(conferma())
+    await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
+    expect(finto.supabase.auth.updateUser.mock.calls[0][0].data.iscrizione).toBe('libera')
+    expect(stato.ordine).not.toContain('iscrivimi_staff')
+    const registered = finto.supabase.functions.invoke.mock.calls.filter(([, o]) => o?.body?.action === 'registered')
+    expect(registered).toHaveLength(0)
+  })
+
+  it.each(['assente', 'errore'])('iscrivimi_staff «%s»: si entra da atleta, con l\'avviso e la richiesta da riprovare', async (esito) => {
+    stato.esito = esito
+    const utente = userEvent.setup()
+    render(<App />)
+    await screen.findAllByRole('radio')
+    await utente.click(scelta('Coach'))
+    await compila(utente)
+    await utente.click(conferma())
+    expect(await screen.findByText(/La richiesta da coach non è partita: puoi riprovare dal profilo/)).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
+    expect(JSON.parse(localStorage.getItem('pushfit_richiesta_staff_u9'))).toEqual({ tipo: 'coach' })
+    expect(stato.ordine).not.toContain('richiesta-staff')
+  })
+})

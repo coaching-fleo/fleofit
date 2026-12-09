@@ -12,6 +12,7 @@ import Navbar from './components/Navbar'
 import { useSchermoLargo, eDesktop } from './useDesktop'
 import { Apertura } from './components/Apertura'
 import Consenso from './components/Consenso'
+import SceltaProfilo from './components/SceltaProfilo'
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
 import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
@@ -145,7 +146,7 @@ function OrologioSeServe({ user, role }) {
   )
 }
 
-function Onboarding({ user, onComplete }) {
+function Onboarding({ user, onComplete, scegli = false }) {
   // L'onboarding del ruolo coach è disattivato: qui il ruolo è sempre 'athlete'.
   // Se un giorno torna, ridiventa uno useState.
   const role = 'athlete'
@@ -157,6 +158,9 @@ function Onboarding({ user, onComplete }) {
   const [height, setHeight] = useState('')
   const [saving, setSaving] = useState(false)
   const [errore, setErrore] = useState(null)
+  // Registrazione aperta: Atleta · Coach · Centro, solo a chi non ha un codice.
+  const [tipo, setTipo] = useState('athlete')
+  const [nomeCentro, setNomeCentro] = useState('')
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(meta.avatar_url || '')
   const oggi = new Date().toISOString().slice(0, 10)
@@ -173,6 +177,7 @@ function Onboarding({ user, onComplete }) {
     e?.preventDefault()
     const manca = erroreProfilo({ name, surname, dob, weight, height })
     if (manca) return setErrore(manca)
+    if (scegli && tipo === 'centro' && !nomeCentro.trim()) return setErrore('Scrivi il nome del centro.')
     setErrore(null)
     setSaving(true)
 
@@ -222,12 +227,33 @@ function Onboarding({ user, onComplete }) {
       // quella il server non saprebbe a chi mandarla. Nome e destinatari li
       // decide il server; una volta sola (se c'è già, non ne crea un'altra).
       // Non si aspetta: una push che non parte non deve fermare l'ingresso.
-      supabase.functions.invoke('send-reminders', {
-        body: { mode: 'coach_notification', action: 'registered' },
-      }).catch(() => {})
+      // Con la scelta aperta nessuno ha un codice: non c'è un coach da avvisare.
+      if (!scegli) {
+        supabase.functions.invoke('send-reminders', {
+          body: { mode: 'coach_notification', action: 'registered' },
+        }).catch(() => {})
+      }
+
+      // Coach o Centro (registrazione aperta): la riga `staff` si crea PRIMA di
+      // `updateUser`, perché `updateUser` fa rileggere il ruolo al cancello
+      // (`handleSession` lo legge da `staff` a ogni giro: nessun riavvio).
+      // Se non parte, il profilo è salvato: si entra da atleta e si può riprovare.
+      let metaExtra = {}
+      if (scegli && tipo === 'athlete') metaExtra = { iscrizione: 'libera' }
+      if (scegli && tipo !== 'athlete') {
+        const { iscrivimiStaff, mandaRichiestaStaff } = await import('./lib/iscrizione')
+        const { esito } = await iscrivimiStaff(supabase, tipo, tipo === 'centro' ? nomeCentro.trim() : null)
+        if (esito === 'fatto') {
+          // Una mail che non parte non blocca niente.
+          await mandaRichiestaStaff(supabase)
+        } else if (esito !== 'gia_staff') {
+          scriviJson(`pushfit_richiesta_staff_${user.id}`, tipo === 'centro' ? { tipo, nomeCentro: nomeCentro.trim() } : { tipo })
+          mostraAlert({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
+        }
+      }
 
       const { data, error: metaError } = await supabase.auth.updateUser({
-        data: { role, first_name: nome, last_name: cognome, avatar_url: photoUrl }
+        data: { role, first_name: nome, last_name: cognome, avatar_url: photoUrl, ...metaExtra }
       })
       if (metaError) {
         setErrore('Profilo salvato, ma non siamo riusciti a completare l\'accesso. Controlla la connessione e riprova.')
@@ -252,6 +278,7 @@ function Onboarding({ user, onComplete }) {
         </div>
 
         <form onSubmit={handleComplete} noValidate className="flex flex-col gap-4">
+          {scegli && <SceltaProfilo tipo={tipo} onTipo={setTipo} nomeCentro={nomeCentro} onNomeCentro={setNomeCentro} />}
           <div className="flex flex-col items-center gap-2 mb-2">
             <div className="relative shrink-0">
               <div className="w-20 h-20 rounded-full bg-[#2a2a2a] border-2 border-[#333] flex items-center justify-center overflow-hidden">
@@ -344,6 +371,8 @@ function ProtectedRoute() {
   const [loading, setLoading] = useState(true)
   const [role, setRole] = useState(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
+  // Le tre scelte dell'onboarding (registrazione aperta): solo a chi non ha un codice.
+  const [scegliProfilo, setScegliProfilo] = useState(false)
   const [needsConsenso, setNeedsConsenso] = useState(false)
   // Registrazione aperta: il codice di un coach arrivato da un link, in attesa
   // del foglio «Collega coach» (Task 7). Sta in una chiave PER UTENTE
@@ -520,8 +549,12 @@ function ProtectedRoute() {
 
           // Registrazione aperta (09/12/2026): senza un codice buono non si esce,
           // si va all'onboarding. Con l'interruttore spento resta il ramo di sotto.
+          if (isAuthorized) setScegliProfilo(false)
           if (!isAuthorized && await registrazioneAperta()) {
             if (superato()) return
+            // Un codice tenuto da una sessione precedente (chiave per utente) conta
+            // quanto uno appena arrivato: chi ce l'ha è un atleta di quel coach.
+            setScegliProfilo(!inviteCode && !leggiJson(chiaveCodiceCoach(session.user.id), null))
             if (inviteCode) {
               const { leggiCodiceCoach } = await import('./lib/iscrizione')
               const { stato } = await leggiCodiceCoach(supabase, inviteCode)
@@ -722,7 +755,7 @@ function ProtectedRoute() {
     // Finito il profilo si rifà il cancello da capo con l'utente aggiornato,
     // come dopo il consenso: è il giro più recente, quindi vince su quelli
     // partiti prima che la riga atleta esistesse.
-    return <>{apertura}<Onboarding user={session.user} onComplete={(user) => { usaApertura(); handleSession({ ...session, user }) }} /></>
+    return <>{apertura}<Onboarding user={session.user} scegli={scegliProfilo} onComplete={(user) => { usaApertura(); handleSession({ ...session, user }) }} /></>
   }
 
   // Gli interruttori delle funzioni (funzioni_app) chiedono il ruolo anche da

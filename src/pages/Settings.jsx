@@ -43,6 +43,7 @@ import { leggiCoda } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
 import { useDispositivi } from '../useDispositivi'
 import { useMieiCentri } from '../useMieiCentri'
+import { leggiJson } from '../lib/offlineQueue'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
 
@@ -63,6 +64,32 @@ export default function Settings() {
   const { role, user, nome } = useAuth()
   // «Team» e «I miei team», con l'interruttore acceso (funzioni_app).
   const teamAcceso = useFunzione('team')
+  // «Diventa coach»: c'è solo se la richiesta fatta all'iscrizione non è partita
+  // (memoria del dispositivo `pushfit_richiesta_staff_<uid>`: tipo e nome del centro).
+  const chiaveRichiesta = `pushfit_richiesta_staff_${user?.id}`
+  const [richiestaStaff, setRichiestaStaff] = useState(() => leggiJson(chiaveRichiesta, null))
+  const riprovaRichiestaStaff = async () => {
+    if (!richiestaStaff) return
+    setOperazione('richiestaStaff')
+    try {
+      const { iscrivimiStaff, mandaRichiestaStaff } = await import('../lib/iscrizione')
+      const { esito } = await iscrivimiStaff(supabase, richiestaStaff.tipo || 'coach', richiestaStaff.nomeCentro ?? null)
+      if (esito === 'fatto' || esito === 'gia_staff') {
+        if (esito === 'fatto') await mandaRichiestaStaff(supabase)
+        localStorage.removeItem(chiaveRichiesta)
+        setRichiestaStaff(null)
+        vibraSuccesso()
+        // Il ruolo si rilegge dal cancello a ogni cambio di sessione: nessun riavvio.
+        await supabase.auth.refreshSession?.()
+        setAlertInfo({ title: 'Fatto', message: 'La richiesta è partita: ti scriviamo noi appena è tutto pronto.', type: 'success' })
+      } else {
+        vibraErrore()
+        setAlertInfo({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
+      }
+    } finally {
+      setOperazione(null)
+    }
+  }
   // Sul desktop (solo coach, src/useDesktop.js) la pagina va su due colonne.
   const desktop = eDesktop(useSchermoLargo(), role)
   const isSimulatingAthlete = localStorage.getItem('adminRoleOverride') === 'athlete'
@@ -931,6 +958,13 @@ export default function Settings() {
           <RigaAzione icona={UsersRound} titolo="I miei team"
             dettaglio="Inviti, compagni e sfide"
             onClick={() => navigate('/team')} />
+        </Sezione>
+      )}
+      {atletaVero && richiestaStaff && (
+        <Sezione etichetta="Account">
+          <RigaAzione icona={UserCheck} titolo="Diventa coach"
+            dettaglio="La tua richiesta non è partita: riprova"
+            onClick={riprovaRichiestaStaff} occupato={operazione === 'richiestaStaff'} />
         </Sezione>
       )}
       {/* ── Dispositivi: il coach con il profilo atleta (l'atleta li ha nel profilo), e solo se `stato_garmin` esiste ── */}
