@@ -78,6 +78,21 @@
 > [PRODUCT.md](PRODUCT.md) · Design system: [DESIGN.md](DESIGN.md)
 
 
+## ⏳ Prepara workout con IA — pubblicare `ai-workout` e accendere (serve il sì) (09/12/2026)
+
+Il codice è su `app` (`docs/memoria/prepara-workout.md`), dietro l'interruttore
+`prepara_workout`, **spento** finché la riga in `funzioni_app` non c'è. Prima di accenderlo:
+`deno check` di `ai-workout/index.ts` dove `npm:` si risolve, deploy di `ai-workout` (col sì),
+prova della riserva Groq col prompt di ~16.000 caratteri e del tempo di risposta con 7 workout.
+Poi la riga `prepara_workout` in `funzioni_app` a `admin`, prova, poi `tutti`.
+
+## 💡 Passaggio a Claude — unire le catene dell'IA (09/12/2026)
+
+Il committente passerà a Claude a consumo. `_shared/iaJson.ts` è già il punto unico per i modi
+nuovi (`piu`), ma `mosse`, il ramo per categoria di `ai-workout` e la trascrizione hanno ancora
+la loro catena Gemini → Groq. Al passaggio vanno portate lì (e `daRipiegare`/`messaggioErrore`
+spostate in `_shared`). La trascrizione resta a Gemini/Whisper: Claude non ascolta l'audio.
+
 ## 💡 Team nel profilo dell'atleta (03/12/2026)
 
 Il committente vuole Team **dentro il profilo** («Le mie cose»), come le Scarpe. Oggi
