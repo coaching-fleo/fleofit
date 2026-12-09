@@ -5,7 +5,10 @@
 // dei coach, e Login, trovando una sessione, manda qui invece che alla Home.
 // Il link collega l'account al centro; non fa entrare nell'account.
 //
-// · non è un invito del centro (o è un codice dei coach) → Home, in silenzio;
+// · non è un invito del centro: interruttore `registrazione_aperta` spento → Home,
+//   in silenzio; acceso → potrebbe essere il codice di un coach, e apre il foglio
+//   «Vuoi farti seguire da …?» (a meno che il cancello l'abbia già tenuto in
+//   `codiceCoachInAttesa`: allora lo apre App.jsx e qui si va alla Home);
 // · valido → la domanda, «Entra» / «Non ora»;
 // · già usato → se l'ha usato lui (`entraConCodice` torna il centro) dritto
 //   nel centro, se no «Chiedi a … un link nuovo»;
@@ -56,7 +59,7 @@ function BottoneSecondario({ etichetta, onClick }) {
 
 export default function EntraCentro() {
   const { codice = '' } = useParams()
-  const { role, user, svuotaCodiceCoach } = useAuth() || {}
+  const { role, user, svuotaCodiceCoach, codiceCoachInAttesa } = useAuth() || {}
   const aperta = useFunzione('registrazione_aperta')
   const navigate = useNavigate()
   // ⚠️ In anteprima `role` dice 'athlete': conta il ruolo vero. Nell'ambiente
@@ -111,7 +114,7 @@ export default function EntraCentro() {
     // Interruttore spento: come prima, in silenzio alla Home. Acceso: potrebbe
     // essere il codice di un coach, e lo decide il foglio. In attesa: niente.
     if (aperta === null) return null
-    if (!aperta) return <Navigate to="/" replace />
+    if (!aperta || codiceCoachInAttesa === codice) return <Navigate to="/" replace />
     return (
       <Suspense fallback={null}>
         <FoglioCollegaCoach codice={codice}

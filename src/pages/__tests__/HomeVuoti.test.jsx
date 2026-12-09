@@ -86,6 +86,17 @@ describe('2a · Il giorno 1', () => {
     finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: null }))
   })
 
+  it('collegato a un coach adesso (evento del foglio): la Home rilegge e scrive il nome nuovo', async () => {
+    monta([])
+    await screen.findByText(/ti segue da oggi/i)
+    expect(screen.queryByText('Giulia Bianchi', { exact: false })).not.toBeInTheDocument()
+    finto.supabase.functions.invoke.mockImplementation((nome) => Promise.resolve(
+      nome === 'mio-coach' ? { data: { haCoach: true, nome: 'Giulia Bianchi' }, error: null } : { data: null, error: null }))
+    window.dispatchEvent(new Event('pushfit:coach-collegato'))
+    expect(await screen.findByText('Giulia Bianchi', { exact: false })).toBeInTheDocument()
+    finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: null }))
+  })
+
   it('senza risposta scrive «Il tuo coach», mai un nome inventato', async () => {
     monta([])
     await screen.findByText(/ti segue da oggi/i)

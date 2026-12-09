@@ -17,13 +17,13 @@ export const UTENTE = {
  * coach, e nascondere metà dell'interfaccia. Un test così passa lo stesso, e
  * verifica un'altra pagina (§9-sexies).
  */
-export function montaPagina(elemento, { user = UTENTE, role = 'athlete', percorso = null, rotta = null } = {}) {
+export function montaPagina(elemento, { user = UTENTE, role = 'athlete', percorso = null, rotta = null, contesto = {} } = {}) {
   const contenuto = percorso
     ? <Routes><Route path={rotta || percorso} element={elemento} /></Routes>
     : elemento
   return render(
     <MemoryRouter initialEntries={[percorso || '/']}>
-      <AuthContext.Provider value={{ user, role }}>{contenuto}</AuthContext.Provider>
+      <AuthContext.Provider value={{ user, role, ...contesto }}>{contenuto}</AuthContext.Provider>
     </MemoryRouter>
   )
 }

@@ -39,6 +39,7 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
   // undefined = in lettura; altrimenti l'oggetto di `leggiCodiceCoach`, o un
   // `{ stato: 'senza_codice' }` quando il foglio parte dal profilo.
   const [lettura, setLettura] = useState(codiceIniziale ? undefined : { stato: 'senza_codice' })
+  // `lettura === undefined` = in lettura: la cornice c'è, dentro c'è «Un attimo…».
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState(null)
   const inCorso = useRef(false)
@@ -59,15 +60,17 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
   const stato = lettura?.stato
   const tieni = stato === 'errore' || stato === 'assente' || errore === 'rete'
 
-  const chiudi = useCallback(
+  // Chiusura senza collegamento: se il codice non è stato giudicato (rete,
+  // funzione assente) si chiede di tenerlo.
+  const fine = useCallback(
     () => onChiudi?.(tieni ? { tieniCodice: true } : undefined),
     [onChiudi, tieni],
   )
 
   // La funzione non c'è ancora nel database: come se il foglio non esistesse.
-  useEffect(() => { if (stato === 'assente') chiudi() }, [stato, chiudi])
+  useEffect(() => { if (stato === 'assente') fine() }, [stato, fine])
 
-  if (lettura === undefined || stato === 'assente') return null
+  if (stato === 'assente') return null
 
   const collega = async (sostituisci) => {
     if (inCorso.current) return
@@ -81,12 +84,16 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
         // La risposta vecchia di «mio-coach» (senza coach) va rimpiazzata.
         if (user?.id) await leggiMioCoach(supabase, user.id).catch(() => {})
         onCollegato?.(r.coachId)
-        chiudi()
+        // ⚠️ Senza argomenti, non `fine`: `fine` ha in mano lo stato del
+        // render in cui è nato, e dopo un «Sì» fallito dirà «tieni il codice».
+        onChiudi?.()
         return
       }
+      if (r.esito === 'senza_profilo') { onChiudi?.(); return }
+      // Il server dice `gia_seguito` quando il coach DI QUESTO codice ti segue già.
+      if (r.esito === 'gia_seguito') { setLettura({ ...lettura, stato: 'gia_mio' }); return }
       vibraErrore()
-      if (r.esito === 'gia_seguito') setLettura({ ...lettura, stato: 'gia_seguito', attuali: lettura.attuali?.length ? lettura.attuali : [] })
-      else if (r.esito === 'non_valido') setLettura({ stato: 'non_valido' })
+      if (r.esito === 'non_valido') setLettura({ stato: 'non_valido' })
       else if (r.esito === 'staff') setLettura({ stato: 'staff' })
       else setErrore('rete')
     } finally {
@@ -101,56 +108,62 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
     if (codiceCompleto(c)) leggi(c)
   }
 
-  const Annulla = <Secondario onClick={chiudi}>Annulla</Secondario>
-  const coach = lettura.coach ? <Nome>{lettura.coach}</Nome> : <Nome>questo coach</Nome>
+  const coach = lettura?.coach ? <Nome>{lettura.coach}</Nome> : <Nome>questo coach</Nome>
+  const nonRiuscito = errore && (
+    <p role="alert" className="text-[13px] text-red-400">Non sono riuscito a collegarti. Controlla la connessione e riprova.</p>
+  )
 
-  let titolo = 'Collegati a un coach'
-  let corpo
-  if (stato === 'libero') {
-    titolo = 'Collegati a un coach'
-    corpo = (
-      <>
-        <p className="text-[15px] text-gray-300">Vuoi farti seguire da {coach}?</p>
-        {errore && <p role="alert" className="text-[13px] text-red-400">Non sono riuscito a collegarti. Controlla la connessione e riprova.</p>}
-        <Primario onClick={() => collega(false)} disabled={occupato}>Sì</Primario>
-        {Annulla}
-      </>
-    )
-  } else if (stato === 'gia_seguito') {
-    corpo = (
-      <>
-        <p className="text-[15px] text-gray-300">Sei già seguito da <Nome>{unisci(lettura.attuali || [])}</Nome>. Vuoi tenere anche {coach} o passare a lui?</p>
-        {errore && <p role="alert" className="text-[13px] text-red-400">Non sono riuscito a collegarti. Controlla la connessione e riprova.</p>}
-        <Primario onClick={() => collega(false)} disabled={occupato}>Tieni tutti e due</Primario>
-        <Secondario onClick={() => collega(true)} disabled={occupato}>Passa a {lettura.coach || 'questo coach'}</Secondario>
-        {Annulla}
-      </>
-    )
-  } else if (stato === 'gia_mio') {
-    corpo = (
-      <>
-        <p className="text-[15px] text-gray-300">{coach} ti segue già.</p>
-        <Primario onClick={chiudi}>Chiudi</Primario>
-      </>
-    )
-  } else if (stato === 'staff') {
-    corpo = (
-      <>
-        <p className="text-[15px] text-gray-300">I link d'invito sono per gli atleti: da coach non ti servono.</p>
-        <Primario onClick={chiudi}>Chiudi</Primario>
-      </>
-    )
-  } else if (stato === 'errore') {
-    corpo = (
-      <>
-        <p role="alert" className="text-[15px] text-gray-300">Non riesco a leggere l'invito. Controlla la connessione e riprova.</p>
-        <Primario onClick={() => leggi(codice)}>Riprova</Primario>
-        {Annulla}
-      </>
-    )
-  } else {
+  const corpo = (chiudi) => {
+    const Annulla = <Secondario onClick={chiudi} disabled={occupato}>Annulla</Secondario>
+    if (stato === undefined) return <p className="text-[15px] text-gray-400">Un attimo…</p>
+    if (stato === 'libero') {
+      return (
+        <>
+          <p className="text-[15px] text-gray-300">Vuoi farti seguire da {coach}?</p>
+          {nonRiuscito}
+          <Primario onClick={() => collega(false)} disabled={occupato}>Sì</Primario>
+          {Annulla}
+        </>
+      )
+    }
+    if (stato === 'gia_seguito') {
+      return (
+        <>
+          <p className="text-[15px] text-gray-300">Sei già seguito da <Nome>{unisci(lettura.attuali || [])}</Nome>. Vuoi tenere anche {coach} o passare a lui?</p>
+          {nonRiuscito}
+          <Primario onClick={() => collega(false)} disabled={occupato}>Tieni tutti e due</Primario>
+          <Secondario onClick={() => collega(true)} disabled={occupato}>Passa a {lettura.coach || 'questo coach'}</Secondario>
+          {Annulla}
+        </>
+      )
+    }
+    if (stato === 'gia_mio') {
+      return (
+        <>
+          <p className="text-[15px] text-gray-300">{coach} ti segue già.</p>
+          <Primario onClick={chiudi}>Chiudi</Primario>
+        </>
+      )
+    }
+    if (stato === 'staff') {
+      return (
+        <>
+          <p className="text-[15px] text-gray-300">I link d'invito sono per gli atleti: da coach non ti servono.</p>
+          <Primario onClick={chiudi}>Chiudi</Primario>
+        </>
+      )
+    }
+    if (stato === 'errore') {
+      return (
+        <>
+          <p role="alert" className="text-[15px] text-gray-300">Non riesco a leggere l'invito. Controlla la connessione e riprova.</p>
+          <Primario onClick={() => leggi(codice)}>Riprova</Primario>
+          {Annulla}
+        </>
+      )
+    }
     // `non_valido` o `senza_codice` (dal profilo): si scrive il codice.
-    corpo = (
+    return (
       <>
         {stato === 'non_valido' && (
           <p role="alert" className="text-[13px] text-red-400">Questo codice non è valido. Controllalo e riscrivilo.</p>
@@ -161,9 +174,11 @@ export default function FoglioCollegaCoach({ codice: codiceIniziale = '', onChiu
     )
   }
 
+  // La cornice resta montata durante le letture (niente animazione e battito
+  // a ogni «Riprova» o a ogni codice completato).
   return (
-    <CorniceFoglio titolo={titolo} onChiudi={chiudi}>
-      <div className="flex flex-col gap-3">{corpo}</div>
+    <CorniceFoglio titolo="Collegati a un coach" onChiudi={fine} bloccata={occupato}>
+      {(chiudi) => <div className="flex flex-col gap-3">{corpo(chiudi)}</div>}
     </CorniceFoglio>
   )
 }

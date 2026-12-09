@@ -14,6 +14,13 @@
 // nemmeno quella scrive «Il tuo coach ti segue da oggi». Mai un nome inventato.
 import { leggiJson, scriviJson } from './offlineQueue'
 
+/**
+ * Evento di window: l'atleta si è collegato a un coach adesso. Chi mostra il
+ * coach (la Home) rilegge `leggiMioCoach`. Sta qui e non in iscrizione.js
+ * perché la Home già importa questo file, e iscrizione.js no (pigro).
+ */
+export const EVENTO_COACH_COLLEGATO = 'pushfit:coach-collegato'
+
 const chiave = (uid) => `pushfit_coach_${uid}`
 
 // Dal 09/12/2026 `mio-coach` risponde `{haCoach, nome}`; la versione vecchia

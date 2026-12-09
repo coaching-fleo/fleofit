@@ -8,14 +8,14 @@ import { AuthContext } from '../../App'
 // «sostituisci» al posto sbagliato (toglierebbe i coach che si voleva tenere)
 // e il «non valido» mostrato per una rete caduta.
 
-const ctrl = vi.hoisted(() => ({ lettura: null, collega: null, aptica: 0 }))
+const ctrl = vi.hoisted(() => ({ lettura: null, collega: null, aptica: 0, errori: 0 }))
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../../lib/iscrizione', () => ({
   leggiCodiceCoach: vi.fn(async () => ctrl.lettura),
   collegaCoach: vi.fn(async () => ctrl.collega),
 }))
 vi.mock('../../lib/coach', () => ({ leggiMioCoach: vi.fn(async () => ({ haCoach: true, nome: 'Mario Rossi' })) }))
-vi.mock('../../lib/aptica', () => ({ battito: () => {}, vibraSuccesso: () => { ctrl.aptica++ }, vibraErrore: () => {}, vibraScelta: () => {}, vibraPresa: () => {}, vibraRichiamo: () => {} }))
+vi.mock('../../lib/aptica', () => ({ battito: () => {}, vibraSuccesso: () => { ctrl.aptica++ }, vibraErrore: () => { ctrl.errori++ }, vibraScelta: () => {}, vibraPresa: () => {}, vibraRichiamo: () => {} }))
 
 const { leggiCodiceCoach, collegaCoach } = await import('../../lib/iscrizione')
 const { leggiMioCoach } = await import('../../lib/coach')
@@ -35,6 +35,7 @@ const monta = () => {
 beforeEach(() => {
   vi.clearAllMocks()
   ctrl.aptica = 0
+  ctrl.errori = 0
   ctrl.collega = { esito: 'collegato', coachId: 'c1' }
   ctrl.lettura = { stato: 'libero', coach: 'Mario Rossi', coachId: 'c1', attuali: [] }
 })
@@ -134,10 +135,49 @@ describe('FoglioCollegaCoach', () => {
     expect(onCollegato).not.toHaveBeenCalled()
   })
 
-  it('«Sì» che torna gia_seguito (si è collegato altrove nel frattempo): passa alla scelta', async () => {
+  it('«Sì» che torna gia_seguito dal server (il coach del codice ti segue già): «ti segue già» + Chiudi, non la scelta', async () => {
     collegaCoach.mockResolvedValueOnce({ esito: 'gia_seguito' })
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Sì' }))
-    expect(await screen.findByRole('button', { name: 'Tieni tutti e due' })).toBeInTheDocument()
+    expect(await screen.findByText(/ti segue già/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tieni tutti e due' })).toBeNull()
+    expect(ctrl.errori).toBe(0)
+  })
+
+  it('«Sì» fallito, poi riuscito: onChiudi SENZA tieniCodice (il codice va cancellato)', async () => {
+    collegaCoach.mockResolvedValueOnce({ esito: 'errore' })
+    const { onChiudi, onCollegato } = monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sì' }))
+    await screen.findByText(/Controlla la connessione/)
+    await userEvent.click(screen.getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(onCollegato).toHaveBeenCalled())
+    expect(onChiudi).toHaveBeenCalledTimes(1)
+    expect(onChiudi.mock.calls[0][0]).toBeUndefined()
+  })
+
+  it('senza_profilo: chiude in silenzio e il codice si butta', async () => {
+    collegaCoach.mockResolvedValueOnce({ esito: 'senza_profilo' })
+    const { onChiudi } = monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1))
+    expect(onChiudi.mock.calls[0][0]).toBeUndefined()
+    expect(screen.queryByText(/Controlla la connessione/)).toBeNull()
+  })
+
+  it('mentre collega, la cornice è bloccata (X spenta)', async () => {
+    collegaCoach.mockImplementationOnce(() => new Promise(() => {}))
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Chiudi' })).toBeDisabled())
+  })
+
+  it('«Riprova» non smonta la cornice (stesso nodo, niente nuova animazione)', async () => {
+    ctrl.lettura = { stato: 'errore' }
+    monta()
+    const dialogo = await screen.findByRole('dialog')
+    ctrl.lettura = { stato: 'libero', coach: 'Mario Rossi', coachId: 'c1', attuali: [] }
+    await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    await screen.findByText(/Vuoi farti seguire da/)
+    expect(screen.getByRole('dialog')).toBe(dialogo)
   })
 })

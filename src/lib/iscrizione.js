@@ -8,6 +8,9 @@
  */
 
 import { scriviJson } from './offlineQueue'
+import { EVENTO_COACH_COLLEGATO } from './coach'
+
+export { EVENTO_COACH_COLLEGATO }
 
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
 
@@ -65,6 +68,10 @@ export async function collegaCoach(supabase, codice, sostituisci = false) {
     if (r.error) return { esito: 'errore' }
     const { esito, coach_id: coachId } = r.data
     if (!['collegato', 'gia_seguito', 'non_valido', 'staff', 'senza_profilo'].includes(esito)) return { esito: 'errore' }
+    if (esito === 'collegato' && typeof window !== 'undefined') {
+      // La Home (e chi mostra il coach) rilegge chi lo segue.
+      try { window.dispatchEvent(new Event(EVENTO_COACH_COLLEGATO)) } catch { /* un di più */ }
+    }
     if (esito === 'collegato' && coachId) {
       // Avvisa il coach, senza aspettare e senza che un errore si senta.
       try {

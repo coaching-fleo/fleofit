@@ -10,6 +10,8 @@
 // `bloccata`: niente chiude (X spenta, velo, Esc, trascinamento) — un foglio
 // che sta salvando. `onInizioChiusura`: al primo tocco che chiude, prima
 // dell'uscita animata (`onChiudi` arriva a uscita finita).
+// `children` può essere una funzione `(chiudi) => …`: un bottone «Annulla» nel
+// corpo chiude con la stessa uscita animata della X.
 
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,7 +49,7 @@ export default function CorniceFoglio({ titolo, sottotitolo, laterale = false, z
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <div className="mt-3 px-4 pb-5 flex-1 overflow-y-auto">{children}</div>
+        <div className="mt-3 px-4 pb-5 flex-1 overflow-y-auto">{typeof children === 'function' ? children(chiudi) : children}</div>
       </div>
     </div>,
     document.body,

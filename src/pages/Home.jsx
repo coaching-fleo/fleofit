@@ -43,7 +43,7 @@ import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } fr
 import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
-import { coachSalvato, leggiMioCoach } from '../lib/coach'
+import { coachSalvato, leggiMioCoach, EVENTO_COACH_COLLEGATO } from '../lib/coach'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
@@ -959,8 +959,11 @@ setNotifications(prev => {
   useEffect(() => {
     if (role !== 'athlete' || !vuoto || !user?.id) return
     let vivo = true
-    leggiMioCoach(supabase, user.id).then(r => { if (vivo) setNomeCoach(r.nome) })
-    return () => { vivo = false }
+    const leggi = () => leggiMioCoach(supabase, user.id).then(r => { if (vivo) setNomeCoach(r.nome) })
+    leggi()
+    // Collegato a un coach adesso (foglio «Collega coach»): si rilegge.
+    window.addEventListener(EVENTO_COACH_COLLEGATO, leggi)
+    return () => { vivo = false; window.removeEventListener(EVENTO_COACH_COLLEGATO, leggi) }
   }, [role, vuoto, user?.id])
 
   // ⚠️ Si contano i COMPLETATI, non le righe di `storicoAtleta`: quelle

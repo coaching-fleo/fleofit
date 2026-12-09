@@ -22,11 +22,11 @@ const { entraConCodice } = await import('../../lib/invitoCentro')
 const EntraCentro = (await import('../EntraCentro')).default
 
 function Dove() { const l = useLocation(); return <p>{`qui ${l.pathname}${l.search}`}</p> }
-const apri = (role = 'athlete') => montaPagina(
+const apri = (role = 'athlete', extra = {}) => montaPagina(
   <Routes>
     <Route path="/entra-centro/:codice" element={<EntraCentro />} />
     <Route path="*" element={<Dove />} />
-  </Routes>, { percorso: '/entra-centro/ABCD2345', rotta: '*', role })
+  </Routes>, { percorso: '/entra-centro/ABCD2345', rotta: '*', role, contesto: extra })
 
 beforeEach(() => {
   ctrl.info = { centro: 'CrossFit Demo', valido: true }
@@ -81,6 +81,13 @@ describe('Vuoi entrare nel centro?', () => {
     expect(screen.queryByText(/^qui /)).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
     expect(await screen.findByText('qui /')).toBeInTheDocument()
+  })
+
+  it('il cancello ha già tenuto questo codice (apre App.jsx): qui alla Home, niente doppio foglio', async () => {
+    ctrl.info = null
+    apri('athlete', { codiceCoachInAttesa: 'ABCD2345' })
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
+    expect(screen.queryByText(/Vuoi farti seguire da/)).toBeNull()
   })
 
   it('non è un invito del centro, interruttore spento: alla Home come oggi, senza foglio', async () => {

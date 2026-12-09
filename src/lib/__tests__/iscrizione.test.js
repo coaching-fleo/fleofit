@@ -71,6 +71,17 @@ describe('collegaCoach', () => {
     expect(a.supabase.functions.invoke).toHaveBeenCalledWith('send-reminders',
       { body: { mode: 'coach_notification', action: 'collegato', coach_id: 'c1' } })
   })
+  it('collegato: manda l\'evento che fa rileggere il coach alla Home; gia_seguito no', async () => {
+    const { EVENTO_COACH_COLLEGATO } = await import('../iscrizione')
+    const sentito = vi.fn()
+    window.addEventListener(EVENTO_COACH_COLLEGATO, sentito)
+    await collegaCoach(fintoSupabase({ 'rpc:collega_coach': { esito: 'gia_seguito', coach_id: 'c1' } }).supabase, 'X')
+    expect(sentito).not.toHaveBeenCalled()
+    await collegaCoach(fintoSupabase({ 'rpc:collega_coach': { esito: 'collegato', coach_id: 'c1' } }).supabase, 'X')
+    expect(sentito).toHaveBeenCalledTimes(1)
+    window.removeEventListener(EVENTO_COACH_COLLEGATO, sentito)
+  })
+
   it('gia_seguito: nessun avviso', async () => {
     const a = fintoSupabase({ 'rpc:collega_coach': { esito: 'gia_seguito', coach_id: 'c1' } })
     expect((await collegaCoach(a.supabase, 'X')).esito).toBe('gia_seguito')
