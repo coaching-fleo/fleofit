@@ -160,3 +160,16 @@ Versione dei semi 11.
   aprendo la bacheca, pagina di scrittura chiusa col tasto indietro su Android.
 - **Conferme di lettura**: rimandate di proposito.
 - **Chat con il singolo atleta**: ancora aperta.
+
+## Avviso dell'app (10/12/2026)
+Una notifica firmata **PUSHFIT**, non dal coach, a **tutti**: atleti non eliminati più tutto lo staff
+(meno l'account nascosto `coaching@`). Solo admin, mai il demo. Niente bacheca e niente tabella
+(regola 0-bis): resta la riga in `notifications` (centro notifiche) più la push.
+- Entrata: Impostazioni → «Avviso dell'app» (sezione admin), `src/components/FoglioAvviso.jsx`.
+- Server: modo `avviso` di `send-reminders` (`avviso.ts` la parte pura, test `avvisoServer.test.js`).
+  `{ testo, avviso_id, prova }`; con `prova: true` solo ai dispositivi di chi manda.
+- Il tocco apre la Home (`/?avviso=<id>`). L'id nasce all'apertura del foglio ed è il dedup:
+  «Riprova» non rimanda la push a chi l'ha già.
+- ⚠️ Serve il **deploy di `send-reminders`** (`supabase functions deploy send-reminders`): finché
+  non è pubblicata, la riga in Impostazioni risponde «Non autorizzato»/errore. La riga si vede
+  solo dalla versione dell'app che la contiene (web dopo `app:main`, Store col prossimo aggiornamento).

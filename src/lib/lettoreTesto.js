@@ -25,8 +25,15 @@ export const PAROLE_GERGO = [
   ]),
 ]
 
-/** Il telefono sa leggere le foto? */
+/**
+ * ⏸️ «Da un'immagine» SPENTA (10/12/2026, decisione del committente): il codice
+ * resta tutto, il bottone non compare. Per riaccenderla basta `true`.
+ */
+export const IMMAGINE_ACCESA = false
+
+/** Il telefono sa leggere le foto? (e la funzione è accesa?) */
 export const fotoDisponibile = () => {
+  if (!IMMAGINE_ACCESA) return false
   try {
     return Capacitor.isPluginAvailable('LettoreTesto')
   } catch {

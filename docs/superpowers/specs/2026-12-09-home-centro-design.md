@@ -13,13 +13,17 @@ visuali, a un tocco l'una dall'altra.
 - **Due visuali**, «Centro» e «Coach». La rotta `/` (`HomeOCentro`) mostra la Home del
   centro o la Home di oggi secondo l'**ultima scelta**, ricordata sul dispositivo
   (chiave `pushfit_visuale_<uid>`, da aggiungere al §8 di CLAUDE.md). La prima volta: Centro.
-- **Passaggio**: nella Home del centro, in testata, «Visuale coach». Nella Home coach,
-  una voce «Vai al centro» **nella testata** accanto alle icone (non un bottone che
-  galleggia sopra il contenuto, come nella prova). Su desktop la voce del centro nella
-  `BarraAlta` resta com'è.
+- **Passaggio: un selettore [Centro | Coach] nello STESSO punto delle due Home**
+  (richiesta del committente: «non si può spostare da una parte all'altra»). Sta sotto il
+  logo, al posto della scritta «Coach» di `HeaderCoach`; la voce accesa dice in quale
+  visuale si è. Le due Home usano **la stessa testata** (`HeaderCoach`, con le stesse
+  icone a destra: messaggio, notifiche, impostazioni), così logo e selettore non si
+  spostano di un pixel. Chi non è in un centro vede la testata di oggi, con «Coach».
+  Su desktop la voce del centro nella `BarraAlta` resta com'è. Prova:
+  `SwitchVisuale.jsx` nella copia (stessa posizione misurata nelle due Home: 18,52).
 - **La Home del centro: variante B2 «Carosello»** (scelta del committente; prova in
   `../fleofit-app-home-centro`, `HomeCentroProve.jsx` → `VarianteB2`), dall'alto:
-  1. testata: logo, «Titolare · {centro}» (o «Coach · …»), «Visuale coach»;
+  1. testata: quella della Home coach, col selettore [Centro | Coach] sotto il logo;
   2. scorciatoie a pillole: Settimana, Classi, Atleti, Coach (Coach solo al titolare) →
      `/centro/:id?scheda=…`;
   3. «Oggi · N lezioni · N prenotati»: le lezioni di oggi come card grandi da scorrere

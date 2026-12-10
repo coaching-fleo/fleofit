@@ -23,13 +23,19 @@ import Logo from './Logo'
 // Dal 06/12/2026 «Coach» sta SOTTO il logo: accanto, con i tre bottoni, il
 // logo su un telefono da 375 px restava alto 16 px. Ora prende tutta la
 // larghezza libera (fino a 32 px di altezza) e scala in proporzione.
-export function HeaderCoach({ azioni }) {
+// Dal 09/12/2026 chi lavora in un centro ha `selettore` (SwitchVisuale) al
+// posto di «Coach»: la Home del centro usa questa stessa testata, così il
+// selettore sta nello stesso punto nelle due Home.
+export function HeaderCoach({ azioni, selettore = null }) {
   return (
     <div className="flex items-center justify-between gap-3 px-0.5 pt-1.5 pb-0.5">
-      <h1 className="min-w-0 flex-1 flex flex-col items-start gap-1 leading-none">
-        <Logo altezza={32} style={{ height: 'auto', width: '100%', maxWidth: 32 * 8.03 }} />
-        <span className="text-[12px] font-extrabold tracking-[-.01em] text-muted pl-[2px]">Coach</span>
-      </h1>
+      <div className={`min-w-0 flex-1 flex flex-col items-start leading-none ${selettore ? 'gap-2' : 'gap-1'}`}>
+        <h1 className="w-full flex flex-col items-start gap-1 leading-none">
+          <Logo altezza={32} style={{ height: 'auto', width: '100%', maxWidth: 32 * 8.03 }} />
+          {!selettore && <span className="text-[12px] font-extrabold tracking-[-.01em] text-muted pl-[2px]">Coach</span>}
+        </h1>
+        {selettore}
+      </div>
       <div className="flex items-center gap-2 shrink-0">{azioni}</div>
     </div>
   )

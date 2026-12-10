@@ -258,11 +258,11 @@ differenze da iOS una per una: `docs/memoria/android.md`.
 ## 1.2 Ruoli
 | Ruolo | Come si ottiene | Cosa vede |
 |---|---|---|
-| `admin` | riga `ruolo='admin'` nella tabella **`staff`** (dal 16/10/2026; `ADMIN_EMAILS` in `src/lib/ruoli.js` resta solo come riserva se la tabella non risponde) | Tutto, di tutti i coach: in più gestione coach, Backup/Ripristino, «Simula atleta», codici invito di tutti |
+| `admin` | riga `ruolo='admin'` nella tabella **`staff`** (dal 16/10/2026; `ADMIN_EMAILS` in `src/lib/ruoli.js` resta solo come riserva se la tabella non risponde) | Tutto, di tutti i coach: in più gestione coach, Backup/Ripristino, codici invito di tutti |
 | `coach` | riga `ruolo='coach'` in `staff`. Gli atleti suoi stanno in **`coach_atleti`** (dal codice invito che hanno usato, o assegnati da un admin) | Solo i suoi atleti, i suoi workout, i suoi codici; «Messaggio a tutti» solo ai suoi. Lo impone la RLS, non l'interfaccia |
 | `athlete` | registrazione con codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach (e i messaggi `tutti` degli admin) |
 
-- Gli admin possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle in Settings).
+- Admin **e coach** (dal 09/12/2026) possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle «Anteprima come atleta» in Settings, `src/lib/anteprimaAtleta.js`). Il coach vede i soli dati suoi: li limita la RLS, non l'interruttore.
 - L'account `coaching@federicoleo.it` ha ID `0118e43f-8791-4fd6-8032-bee028334c99` ed è **nascosto**
   dalla lista atleti (filtro hardcodato in `Athletes.jsx` e `WorkoutDetail.jsx`).
 - **Registrazione chiusa**: senza `invitation_code` valido il `ProtectedRoute` fa signOut e
@@ -678,6 +678,8 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_garmin_recupero_<uid>` (giorno e login dell'ultimo recupero delle attività Garmin, `docs/memoria/garmin.md`),
   `pushfit_coach_<uid>` (il nome del coach dell'ultima risposta di `mio-coach`: «… ti segue da oggi» senza rete, `src/lib/coach.js`),
   `pushfit_tipo_atleta_<uid>` (l'ultima risposta di `leggiCentroAtleta`: solo centro / centro + personal e i suoi centri, per l'avvio senza rete e per non far lampeggiare la Home del solo centro, `src/useCentroAtleta.js`),
+  `pushfit_visuale_<uid>` (la Home di chi è titolare o coach di un centro: `{ visuale: 'centro'|'coach', centroId }`, l'ultima scelta col selettore [Centro | Coach]; assente = si apre il centro, `src/lib/visualeHome.js`),
+  `pushfit_miei_centri_<uid>` (l'ultima lista di `useMieiCentri`: la Home del centro compare subito all'avvio, senza passare dalla Home coach, `src/useMieiCentri.js`),
   `pushfit_ruolo_<uid>` (il ruolo dell'ultimo accesso con la rete: serve all'avvio senza rete, `src/lib/avvioSenzaRete.js`),
   `pushfit_funzioni` (l'ultimo stato letto degli interruttori di `funzioni_app`: serve all'avvio senza rete, `src/lib/funzioniApp.js`),
   `pushfit_extra_visti_<uid>` (gli avvisi degli Extra chiusi con la X da quell'utente su questo dispositivo, `id:chiave`, massimo 50: `src/lib/avvisiExtra.js`),
@@ -815,7 +817,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `useDesktop.js`, `BarraAlta` (era `BarraLaterale`), `HomeCoachDesktop`, `CalendarioTeam`, `calendarioTeam.js`, `cosaGuardare.js`, `CreaWorkoutDesktop`, `AtletiDesktop`, `ArchivioDesktop`, `tabellaAtleti.js`, ogni cosa della versione desktop (solo coach) | `../piano-web-desktop.md` |
 | `Landing.jsx`, `Landing.css`, `LandingApp.jsx`, `landingDati.js`, `src/assets/landing/`, `tools/landing-schermate/` | `landing.md` |
 | `cestino.js`, `cestinoDb.js`, `Cestino.jsx`, `CestinoUI`, `FoglioRipristino`, il trigger `cestino_copia`, `tools/verifica-cestino.sql`, il testo della conferma di eliminazione nella scheda | `cestino.md` |
-| `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
+| `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail`, la Home del centro (`homeCentro.js`, `visualeHome.js`, `useVisualeHome.js`, `HomeCentro`, `HomeCentroUI`, `FogliLezione`, `SwitchVisuale`, il selettore in `HeaderCoach`) | `centro.md` |
 | `duplicaSettimana.js`, `mosseSettimana.js`, `bozzaSettimana.js`, `FoglioDuplicaSettimana`, la modalità «Ritocca» di `CreateWorkout` (`?bozza_settimana=`), il modo `mosse` di `ai-workout` (`eserciziAmmessi.ts`) | `duplica-settimana.md` |
 | `preparaWorkout.js`, `controlloFrase.js`, `bozzaWorkout.js`, `trascrizioneCoach.js`, `FoglioPreparaWorkout`, `_shared/iaJson.ts`, il modo `piu` di `ai-workout` | `prepara-workout.md` |
 | `medaglie.js`, `medaglieDati.js`, `useMedaglie.js`, `components/medaglie/`, la voce Medaglie del profilo, la fila in Home | `medaglie.md` |

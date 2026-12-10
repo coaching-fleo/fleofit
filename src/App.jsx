@@ -119,7 +119,7 @@ import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
 import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
-import { chiudiAnteprimaSeNonAdmin } from './lib/anteprimaAtleta'
+import { chiudiAnteprimaSeNonStaff } from './lib/anteprimaAtleta'
 import { useCalendarioTelefono } from './useCalendarioTelefono'
 
 // I campi del profilo. ⚠️ `min-w-0` e `appearance-none` non sono cosmetica: su
@@ -455,10 +455,10 @@ function ProtectedRoute() {
       const ricordato = ruoloSalvato(session.user.id)
         ?? (nomeSalvato ? (ruoloDb ?? metaRuolo ?? 'athlete') : null)
       if ((senzaConnessione || erroreAtleta) && ricordato) {
-        chiudiAnteprimaSeNonAdmin(ricordato)
+        chiudiAnteprimaSeNonStaff(ricordato)
         const meta = session.user.user_metadata || {}
         const override = localStorage.getItem('adminRoleOverride')
-        setRole(ricordato === 'admin' && override === 'athlete' ? 'athlete' : ricordato)
+        setRole(eStaff(ricordato) && override === 'athlete' ? 'athlete' : ricordato)
         setUserName(nomeSalvato || meta.first_name || session.user.email?.split('@')[0] || '')
         setNeedsConsenso(false)
         setNeedsOnboarding(false)
@@ -466,9 +466,9 @@ function ProtectedRoute() {
         return
       }
       const isAdmin = ruoloDb !== null
-      // La spunta «Visualizza come atleta» vale solo per un admin vero
+      // La spunta «Anteprima come atleta» vale solo per lo staff vero
       // (src/lib/anteprimaAtleta.js): un atleta entrato dopo non la eredita.
-      chiudiAnteprimaSeNonAdmin(ruoloDb)
+      chiudiAnteprimaSeNonStaff(ruoloDb)
 
       if (!isAdmin) {
         if (!rigaAtleta) {
@@ -567,7 +567,7 @@ function ProtectedRoute() {
 
       if (isAdmin) {
         const override = localStorage.getItem('adminRoleOverride')
-        if (override === 'athlete' && ruoloDb === 'admin') {
+        if (override === 'athlete' && eStaff(ruoloDb)) {
           r = 'athlete'
           setRole('athlete')
         } else {

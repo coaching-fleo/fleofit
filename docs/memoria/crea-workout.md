@@ -1162,6 +1162,10 @@ Test: `SalvataggioModifica.test.jsx` (13), i quattro nuovi visti fallire sul cod
 
 ## 9-da-testo. «Da un testo scritto» (12/10/2026)
 
+> ⏸️ **Spenta il 10/12/2026** (decisione del committente): il codice resta, il bottone
+> «Da un'immagine» non compare. L'interruttore è `IMMAGINE_ACCESA` in `src/lib/lettoreTesto.js`
+> (lo legge `fotoDisponibile`); per riaccenderla `true` e si toglie `lettoreTesto.test.js`.
+
 Richiesta del committente: «se qualcuno ha il workout scritto da qualche parte —
 nelle note, su una lavagna, in uno screen — l'app lo legge e lo converte nei
 blocchi», possibilmente **senza IA**. Il piano ha tre fasi; questa è la **1**:

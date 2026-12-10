@@ -6,6 +6,7 @@ import { atletaNotificaCoach, atletiDi, coachDi, destinatariNotificaCoach, idSta
 import { fonteAmmessa, TITOLO_REGISTRATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
+import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
 import { saltaPromemoria, avvisiScadenza, oggiRoma } from './centro.ts';
 
@@ -172,7 +173,7 @@ serve(async (req) => {
     const APPLICA_CONTROLLO_CRON = true;
     const APPLICA_CONTROLLO_ADMIN = true;
     const chiamante = await identificaChiamante(req);
-    const soloAdmin = ['immediate', 'athlete_moved', 'voice_note', 'broadcast', 'broadcast_prova', 'notifica_test'];
+    const soloAdmin = ['immediate', 'athlete_moved', 'voice_note', 'broadcast', 'broadcast_prova', 'notifica_test', 'avviso'];
     const modiCron = ['morning', 'evening'];
 
     console.log(`send-reminders: mode='${mode}' ruolo=${chiamante.ruolo ?? 'nessuno'} email=${chiamante.email ?? 'nessuna'} admin=${chiamante.admin}`);
@@ -424,6 +425,67 @@ serve(async (req) => {
       if (typeof runtime?.waitUntil === 'function') runtime.waitUntil(lavoro);
       else await lavoro;
       return new Response(JSON.stringify({ success: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // ==========================================
+    // AVVISO DELL'APP (10/12/2026): firmato PUSHFIT, a tutti (atleti e staff).
+    // Solo admin. Con `prova: true` va solo ai dispositivi di chi lo manda.
+    // Il dedup è sulla route (`/?avviso=<id>`): un «Riprova» con lo stesso id
+    // non rimanda la push a chi l'ha già.
+    // ==========================================
+    if (mode === 'avviso') {
+      if (!puoInviareAvviso(chiamante.email, chiamante.ruoloStaff ?? null) || !chiamante.id) {
+        return new Response(JSON.stringify({ error: 'Non autorizzato' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const testo = testoAccettabile(body.testo);
+      const route = routeAvviso(body.avviso_id);
+      if (!testo || !route) {
+        return new Response(JSON.stringify({ error: 'Testo o id mancante' }), {
+          status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const prova = body.prova === true;
+      const titolo = prova ? TITOLO_AVVISO_PROVA : TITOLO_AVVISO;
+      let destinatari: string[];
+      if (prova) {
+        destinatari = [chiamante.id];
+      } else {
+        const { data: atleti, error: atlErr } = await supabase.from('athletes').select('id, deleted_at');
+        if (atlErr) throw atlErr;
+        const { data: gia, error: giaErr } = await supabase.from('notifications').select('user_id').eq('route', route);
+        if (giaErr) throw giaErr;
+        // Senza la lista dello staff i coach resterebbero fuori: meglio fermarsi e far riprovare.
+        const staff = (await idStaff(supabase)).tutti;
+        destinatari = destinatariAvviso(atleti || [], {
+          staff,
+          coachingId: '0118e43f-8791-4fd6-8032-bee028334c99',
+          giaNotificati: (gia || []).map((r: any) => r.user_id),
+        });
+      }
+      if (destinatari.length === 0) {
+        return new Response(JSON.stringify({ success: true, sent: 0, dispositivi: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const { data: dbNotifs, error: dbErr } = await supabase.from('notifications').insert(
+        destinatari.map((user_id) => ({ user_id, title: titolo, message: testo, route })),
+      ).select();
+      if (dbErr) throw dbErr;
+      const idPerUtente = new Map<string, string>((dbNotifs || []).map((n: any) => [n.user_id, n.id]));
+      // `.in` con migliaia di id allungherebbe troppo l'URL: a pezzi da 200.
+      const subscriptions: any[] = [];
+      for (let i = 0; i < destinatari.length; i += 200) {
+        const { data, error } = await supabase.from('push_subscriptions').select('*').in('user_id', destinatari.slice(i, i + 200));
+        if (error) throw error;
+        subscriptions.push(...(data || []));
+      }
+      const testoPush = anteprima(testo);
+      const esiti = await Promise.all(subscriptions.map((sub: any) =>
+        sendPush(sub, titolo, testoPush, route, idPerUtente.get(sub.user_id))));
+      const consegnate = esiti.filter((e) => e.ok).length;
+      const motivi = [...new Set(esiti.filter((e) => !e.ok).map((e) => e.motivo || 'ERRORE'))];
+      console.log(`send-reminders: avviso${prova ? ' (prova)' : ''} di ${chiamante.email}: ${destinatari.length} persone, ${subscriptions.length} dispositivi, ${consegnate} consegnate`);
+      return new Response(JSON.stringify({ success: true, sent: destinatari.length, dispositivi: subscriptions.length, consegnate, motivi }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // ==========================================

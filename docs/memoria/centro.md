@@ -196,6 +196,46 @@ le funzioni (`crea_invito_centro`, `info_invito_centro`, `riscatta_invito_centro
 - **Prova sul telefono, da fare**: il link del centro con e senza account (universal link, app
   chiusa, Google/Apple al primo accesso).
 
+## La Home del centro (titolare e coach, 09/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-09-home-centro-design.md`, piano
+`docs/superpowers/plans/2026-12-09-home-centro.md`.
+
+- **Chi**: chi è titolare o coach di almeno un centro (`useMieiCentri`, interruttore `centro`
+  acceso). Gli admin che non sono membri non la vedono; gli atleti hanno la loro (`CentroAtleta`).
+- **Due visuali, «Centro» e «Coach»**, scelte col selettore [Centro | Coach] (`SwitchVisuale`).
+  Il committente l'ha voluto **sempre nello stesso punto**: sul telefono sta sotto il logo di
+  `HeaderCoach` al posto della scritta «Coach» (prop `selettore`), su desktop in una riga in
+  alto a sinistra sopra le due Home. Per questo la Home del centro **non è una pagina**: vive in
+  `Home.jsx` al posto del corpo coach (o di `HomeRiepilogoDesktop`), sotto la stessa testata e
+  con le stesse icone. Misurato nel browser il 09/12: 18,52 sul telefono, 40,104 su desktop, in
+  tutte e due le visuali. ⚠️ Chi aggiunge qualcosa sopra il selettore in una sola delle due
+  Home lo fa ballare.
+- **Memoria**: `pushfit_visuale_<uid>` (ultima visuale e centro, `visualeHome.js`; la prima volta
+  si apre il centro) e `pushfit_miei_centri_<uid>` (l'ultima lista dei centri: niente lampeggio
+  della Home coach all'avvio). Un centro salvato che non c'è più lascia il posto al primo.
+- **La Home, variante B2 «Carosello»**, scelta dal committente fra sei proposte (A Agenda, B
+  Prossima lezione, B2 Carosello, B3 Conto, B4 Card unica, C Linea del giorno; prova nella copia
+  `../fleofit-app-home-centro`, `HomeCentroProve.jsx`, voce `prove-home-centro` in
+  `.claude/launch.json`): pillole dei centri (solo con più di uno), scorciatoie alle schede
+  (Coach solo al titolare), «Oggi · N lezioni · N prenotati» come card da scorrere — le
+  prossime prima, fatte e annullate in fondo e grigie (`ordinaCarosello`) —, «Da fare» (lezioni
+  dei prossimi 7 giorni senza workout; abbonamenti scaduti, sospesi o in scadenza entro 7 giorni
+  **solo al titolare**, `daFare`), «Domani» a righe.
+- **Tocco su una lezione**: `FoglioLezione`, lo stesso della settimana. I due fogli e le
+  scritture stanno in `FogliLezione.jsx`, estratto da `SettimanaCentro` per servire tutte e due.
+- `HomeCentro` è pigra (`lazy` in `Home.jsx`): la scarica solo chi lavora in un centro.
+- ⚠️ **`useMieiCentri({ daMemoria: true })` SOLO in Home.** Gli altri (Centro.jsx, BarraAlta,
+  Libreria, Settings) aspettano la risposta del database: Centro.jsx decide i rimandi su quella
+  lista, e una lista salvata vecchia rimanderebbe in Libreria un coach appena aggiunto. Gli
+  atleti in Home passano `attivo: false` (nessuna lettura). Con l'interruttore spento la lista
+  salvata diventa `[]`.
+- Su desktop, nella visuale Centro, la campanella sta nella riga del selettore (quella di
+  `HomeRiepilogoDesktop` non c'è). Le righe usano `desktop-largo` come `BarraAlta`.
+- Rimasti da fare (revisione del 09/12): la Home coach su desktop scorre di una riga in più
+  (`min-h-screen` sotto il selettore); `adesso` è fermo al momento del disegno; «Crea nuovo»
+  partito dalla Home torna alla pagina del centro.
+
 ## Ordine di applicazione
 
 1. **Backup** (`db-backup.yml` lanciato a mano, o export dalle Impostazioni).

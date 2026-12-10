@@ -920,9 +920,9 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
 - **Una volta per account su quel dispositivo**: `pushfit_collega_orologio_<uid>` (`src/lib/collegaOrologio.js`).
   Chi aveva già l'app non ha la chiave → la vede alla prima apertura aggiornata; chi si iscrive la vede
   appena arriva in Home dopo consenso e profilo. Su un telefono nuovo la rivede (accettato).
-- Non compare: fuori da `/`; a chi è già collegato a uno dei due (chiave scritta); in «Simula
-  atleta» e al coach senza profilo atleta; se lo stato Garmin non si legge e Apple Watch non c'è
-  (chiave **non** scritta, si riprova alla prossima apertura).
+- Non compare: fuori da `/`; a chi è già collegato a uno dei due, Garmin «da ricollegare» compreso
+  (chiave scritta); in «Simula atleta» e al coach senza profilo atleta; se lo stato Garmin non si legge,
+  anche con Apple Watch disponibile (chiave **non** scritta, si riprova alla prossima apertura; dal 10/12/2026).
 - **Turno con le notifiche**: mai nella stessa apertura dell'invito alle notifiche. Il foglio delle
   notifiche, quando compare, chiama `segnaInvitoMostrato()`; la schermata dell'orologio, quando
   compare, prende `usaApertura()`. Non basta `usaApertura` da solo: consenso e profilo lo prendono,
@@ -955,8 +955,15 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
   `OrologioSeServe` in `App.jsx` con `Capacitor.isNativePlatform()`, così il chunk non si scarica nemmeno.
 - I bottoni «Collega» dei due fogli sono **scuri con filo d'oro** (`.bottone-filo-oro` in `src/index.css`,
   06/12/2026, variante C di `tools/design-bottone-apple/`): il giallo pieno era «un pugno in un occhio».
-- Lasciati come sono (minori): con Garmin collegato ma la rete giù, su iPhone con Apple Watch acceso
-  nell'interruttore la schermata può proporre solo Apple Watch; e chi non avrà mai la chiave (coach senza
-  profilo, «Simula atleta») carica la schermata pigra a ogni avvio senza vederla.
+- ⚠️ **La correzione del 09/12 NON è nella 1.2.7**: la build è `37b4c29` (08/12 sera), `f313abd` è del
+  09/12 alle 12:25. Chi ha la 1.2.7 e lascia la schermata senza «Più tardi», la X o «Collega» la ritrova a
+  ogni apertura finché non arriva la **1.2.8** (verificato con `git merge-base`, 10/12/2026).
+- 🔴 **Dal 10/12/2026 non compare a chi ha Garmin collegato** (segnalazione: «continua ad apparire anche
+  se l'orologio è stato collegato»). Due buchi in `decidi`: Garmin **«da ricollegare»** (token scaduti:
+  l'atleta l'ha collegato) dava «mostra», ora «collegato»; e con lo stato Garmin **non leggibile** (rete
+  giù) su iPhone con Apple Watch proponeva solo Apple Watch e, dal 09/12, si segnava vista: ora «niente»,
+  si riprova alla prossima apertura. Il «Da ricollegare» resta nel profilo.
+- Lasciato com'è (minore): chi non avrà mai la chiave (coach senza profilo, «Simula atleta») carica la
+  schermata pigra a ogni avvio senza vederla.
 - ⚠️ Nell'ambiente di prova `demo:atleta` la sessione ha `adminRoleOverride = athlete` («Simula
   atleta»), quindi la schermata non compare: per vederla si toglie il flag dal localStorage.

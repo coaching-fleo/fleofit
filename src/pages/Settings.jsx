@@ -3,7 +3,7 @@ import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send, Building2 } from 'lucide-react'
+import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import Verifica from '../components/Verifica'
 import { conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
@@ -28,6 +28,7 @@ import {
   RigaPericolo, RigaPieghevole, Separatore, Sezione, TestataImpostazioni,
 } from '../components/ImpostazioniUI'
 import FoglioSegnalazione from '../components/FoglioSegnalazione'
+import FoglioAvviso from '../components/FoglioAvviso'
 import { FoglioPdf } from '../components/FoglioPdf'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
@@ -66,11 +67,11 @@ export default function Settings() {
   // Sul desktop (solo coach, src/useDesktop.js) la pagina va su due colonne.
   const desktop = eDesktop(useSchermoLargo(), role)
   const isSimulatingAthlete = localStorage.getItem('adminRoleOverride') === 'athlete'
-  // La Home coach di prima (cruscotto), dietro un interruttore del dispositivo (10/11/2026).
-  // Solo admin (D9). Mentre si simula l'atleta il ruolo è `athlete`, ma
-  // l'interruttore deve restare per tornare indietro: l'override lo applica
-  // `App.jsx` ai soli admin, quindi se c'è, chi guarda è un admin.
-  const adminReale = eAdmin(role) || (role === 'athlete' && isSimulatingAthlete)
+  // Mentre si simula l'atleta il ruolo è `athlete`, ma l'interruttore deve
+  // restare per tornare indietro.
+  // Dal 09/12/2026 l'anteprima è di tutto lo staff (coach compresi): App.jsx
+  // applica l'override solo a admin e coach, quindi se c'è chi guarda è staff.
+  const staffReale = eStaff(role) || (role === 'athlete' && isSimulatingAthlete)
   // L'informativa per tutti; il consenso solo per l'atleta vero (non
   // l'admin in anteprima, che il consenso non lo dà: src/lib/consenso.js, e
   // che non deve collegare il proprio Garmin a un atleta per sbaglio).
@@ -96,6 +97,7 @@ export default function Settings() {
   const [sviluppoAperto, setSviluppoAperto] = useState(false)
   const [foglioCodiciAperto, setFoglioCodiciAperto] = useState(false)
   const [foglioSegnalazioneAperto, setFoglioSegnalazioneAperto] = useState(false)
+  const [foglioAvvisoAperto, setFoglioAvvisoAperto] = useState(false)
   // «PDF delle schede»: il template si legge solo quando si apre il foglio
   // (src/lib/templatePdf.js). `null` = non ancora letto.
   const [templatePdf, setTemplatePdf] = useState(null)
@@ -573,6 +575,15 @@ export default function Settings() {
 
   // «Notifica di prova» (20/11/2026): una push vera solo a QUESTO telefono,
   // dopo 5 secondi, per vederla come la vede un atleta (src/lib/notificaTest.js).
+  /** «Avviso dell'app»: solo admin, a tutti o (prova) a sé. Torna la risposta della funzione. */
+  const inviaAvviso = async (testo, { prova, id }) => {
+    const { data, error } = await supabase.functions.invoke('send-reminders', {
+      body: { mode: 'avviso', testo, avviso_id: id, prova },
+    })
+    if (error || data?.error) throw new Error(data?.error || 'Invio non riuscito. Riprova: chi l\'ha già ricevuto non lo riceve due volte.')
+    return data
+  }
+
   const provaNotifica = async () => {
     if (operazione) return
     setOperazione('notificaTest')
@@ -814,7 +825,7 @@ export default function Settings() {
           dettaglio={primaPassword ? 'Per entrare anche dal computer, con email e password' : 'Aggiorna la password di accesso'}
           onClick={() => setPasswordModalOpen(true)} />
 
-        {adminReale && (
+        {staffReale && (
           <>
             <Separatore />
             {/* Un interruttore e non un bottone: è uno stato del dispositivo,
@@ -860,6 +871,10 @@ export default function Settings() {
             <RigaAzione icona={Building2} titolo="Centri"
               dettaglio="Box, palestre e studi: crea un centro e il suo titolare"
               onClick={() => setFoglioCentriAperto(true)} />
+            <Separatore />
+            <RigaAzione icona={Megaphone} titolo="Avviso dell'app"
+              dettaglio={`Una notifica firmata ${NOME_APP} a tutti, atleti e coach`}
+              onClick={() => setFoglioAvvisoAperto(true)} />
             </>)}
           </Sezione>
 
@@ -1051,6 +1066,10 @@ export default function Settings() {
           staff={staff} conteggi={conteggiCoach} errore={erroreStaff} occupato={occupatoCoach}
           onAggiungi={aggiungiUnCoach} onTogli={toglieUnCoach}
           onChiudi={() => setFoglioCoachAperto(false)} />
+      )}
+
+      {foglioAvvisoAperto && eAdmin(role) && (
+        <FoglioAvviso onChiudi={() => setFoglioAvvisoAperto(false)} onInvia={inviaAvviso} />
       )}
 
       {foglioSegnalazioneAperto && (

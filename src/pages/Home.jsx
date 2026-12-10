@@ -45,6 +45,8 @@ import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
 import { coachSalvato, leggiMioCoach } from '../lib/coach'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
+import SwitchVisuale from '../components/SwitchVisuale'
+import { useVisualeHome } from '../useVisualeHome'
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
 import { leggiComeStaiFra } from '../lib/comeStai'
@@ -71,6 +73,8 @@ import { useSchermoLargo, eDesktop } from '../useDesktop'
 // stata tolta il 05/12/2026: non serviva più.
 const HomeRiepilogoDesktop = lazy(() => import('../components/HomeRiepilogoDesktop'))
 const HomeRiepilogoTelefono = lazy(() => import('../components/HomeRiepilogoTelefono'))
+// La Home del centro (09/12/2026): pigra, la scarica solo chi lavora in un centro.
+const HomeCentro = lazy(() => import('../components/centro/HomeCentro'))
 // «Il tuo allenamento» (18/11/2026): pigra perché la vede solo il coach e porta
 // `codiceWorkout` (stima, archivio…), che in testa finiva in `index` (+8 kB
 // all'avvio anche per l'atleta). Test: HomeChunk.test.jsx.
@@ -115,6 +119,14 @@ export default function Home() {
   const [stats, setStats] = useState({ workouts: 0, athletes: 0 })
   const { role, user, nome } = useAuth()
   const desktop = eDesktop(useSchermoLargo(), role)
+  // Chi è titolare o coach di un centro ha due Home, «Centro» e «Coach»
+  // (spec docs/superpowers/specs/2026-12-09-home-centro-design.md).
+  const visuale = useVisualeHome()
+  const inCentro = visuale.staffCentro && visuale.visuale === 'centro'
+  const cambiaVisuale = (v) => { visuale.cambiaVisuale(v); window.scrollTo(0, 0) }
+  const selettore = visuale.staffCentro
+    ? <SwitchVisuale attiva={visuale.visuale} onCambia={cambiaVisuale} />
+    : null
   const tipoCentro = useCentroAtleta()?.tipo
   // Le medaglie dell'atleta: la fila in Home e «Nuova medaglia» una volta.
   const medaglie = useMedaglie(role === 'athlete' ? user?.id : null)
@@ -1331,7 +1343,38 @@ setNotifications(prev => {
           Al posto della testata e del ramo coach qui sotto: stessi dati, stesse
           callback, un'altra disposizione (src/components/HomeRiepilogoDesktop.jsx).
           Le modali in fondo a questa pagina restano condivise. */}
-      {desktop && (
+      {/* Desktop, chi lavora in un centro: il selettore in alto a sinistra, nella
+          stessa riga e nello stesso punto sopra le due Home. */}
+      {desktop && selettore && (
+        <div className="px-6 xl:px-8 pt-6 flex justify-center">
+          {/* `desktop-largo` come BarraAlta e HomeRiepilogoDesktop: oltre i 1800 px
+              la colonna si allarga, e il selettore deve restare sul loro bordo. */}
+          <div className="w-full max-w-[1320px] desktop-largo flex items-center justify-between gap-3">
+            {selettore}
+            {/* Nella visuale Centro su desktop la campanella di HomeRiepilogoDesktop
+                non c'è: la si mette qui, se no le notifiche (anche gli
+                abbonamenti in scadenza del centro) non si aprono. */}
+            {inCentro && (
+              <BottoneVetro
+                label={unreadCount > 0 ? `Apri il centro notifiche, ${unreadCount} da leggere` : 'Apri il centro notifiche'}
+                title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0}>
+                <Bell size={18} />
+              </BottoneVetro>
+            )}
+          </div>
+        </div>
+      )}
+      {desktop && inCentro && (
+        <div className="px-6 xl:px-8 pt-5 pb-[var(--fondo-pagina)] flex justify-center">
+          {/* Stesso contenitore della riga del selettore: il bordo sinistro coincide. */}
+          <div className="w-full max-w-[1320px] desktop-largo"><div className="max-w-3xl">
+            <Suspense fallback={<div className="rounded-[22px] bg-[#1e1e1e] h-40 animate-pulse" />}>
+              <HomeCentro key={visuale.centro?.id} centro={visuale.centro} centri={visuale.centri} onCentro={visuale.cambiaCentro} laterale />
+            </Suspense>
+          </div></div>
+        </div>
+      )}
+      {desktop && !inCentro && (
         <Suspense fallback={<div className="min-h-screen" />}>
           <HomeRiepilogoDesktop
             saluto={getGreeting()} nome={nome || userName}
@@ -1413,7 +1456,7 @@ setNotifications(prev => {
 
         return (
           <div className="mb-3.5 cascata-voce">
-            <HeaderCoach azioni={azioni} />
+            <HeaderCoach azioni={azioni} selettore={selettore} />
             <BarraRicerca onApri={() => setRicercaAperta(true)} />
           </div>
         )
@@ -1444,7 +1487,17 @@ setNotifications(prev => {
           CTA, lista di ieri, due card verso destinazioni già in navbar), e
           l'unica informazione presente, chi ha fatto cosa ieri, è la meno utile
           la mattina perché guarda indietro. */}
-      {role !== 'athlete' && !desktop && (
+      {/* ── HOME DEL CENTRO (09/12/2026) ── al posto del corpo coach, sotto la
+          stessa testata: src/components/centro/HomeCentro.jsx. */}
+      {role !== 'athlete' && !desktop && inCentro && (
+        <div style={{ '--cascata-da': 1 }} className="mb-6 cascata">
+          <Suspense fallback={<div className="rounded-[22px] bg-[#1e1e1e] h-40 animate-pulse" />}>
+            <HomeCentro key={visuale.centro?.id} centro={visuale.centro} centri={visuale.centri} onCentro={visuale.cambiaCentro} />
+          </Suspense>
+        </div>
+      )}
+
+      {role !== 'athlete' && !desktop && !inCentro && (
         /* ⚠️ `--cascata-da: 1` lascia la voce 0 alla testata, che sta fuori da
             questo contenitore ed è il primo elemento che si vede. Senza, la
             testata e la prima card partirebbero insieme. */
