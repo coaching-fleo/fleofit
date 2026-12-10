@@ -41,6 +41,7 @@ beforeEach(() => {
   nativo = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
 })
 afterEach(() => {
+  globalThis.funzioniSpente = undefined
   nativo.mockRestore()
   vi.unstubAllEnvs()
 })
@@ -48,12 +49,24 @@ afterEach(() => {
 const benvenuto = () => screen.queryByRole('heading', { name: /allenati con un piano/i })
 
 describe('Il benvenuto della prima apertura', () => {
-  it('app nativa, prima volta: il benvenuto; «Iniziamo» porta al login e lascia il segno', async () => {
+  it('app nativa, prima volta, registrazione aperta: il benvenuto; «Iniziamo» porta a «Crea il tuo account» e lascia il segno', async () => {
     const utente = userEvent.setup()
     render(<App />)
     expect(await screen.findByRole('heading', { name: /allenati con un piano/i })).toBeInTheDocument()
     expect(screen.getByText('Hai un coach? Lo colleghi quando vuoi.')).toBeInTheDocument()
     await utente.click(screen.getByRole('button', { name: /iniziamo/i }))
+    expect(await screen.findByRole('heading', { name: 'Crea il tuo account' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/registrati')
+    // Niente secondo benvenuto: il passo è già quello dell'account.
+    expect(screen.queryByRole('button', { name: /iniziamo/i })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHIAVE_BENVENUTO))).toBe(true)
+  })
+
+  it('app nativa, prima volta, registrazione chiusa: «Iniziamo» porta al login di sempre', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    const utente = userEvent.setup()
+    render(<App />)
+    await utente.click(await screen.findByRole('button', { name: /iniziamo/i }))
     expect(await screen.findByText('LOGIN')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/login')
     expect(JSON.parse(localStorage.getItem(CHIAVE_BENVENUTO))).toBe(true)

@@ -20,6 +20,8 @@ const Consenso = lazy(() => import('./components/Consenso'))
 // li vede una persona una volta sola (docs/memoria/accesso.md, «Iscrizione guidata»).
 const Iscrizione = lazy(() => import('./components/onboarding/Iscrizione'))
 const Benvenuto = lazy(() => import('./components/onboarding/Benvenuto'))
+// La registrazione guidata (pubblica): «Crea il tuo account», con la registrazione aperta.
+const Registrati = lazy(() => import('./pages/Registrati'))
 const FoglioCollegaCoach = lazy(() => import('./components/FoglioCollegaCoach'))
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
@@ -216,9 +218,9 @@ function ProtectedRoute() {
   // L'apertura si smonta da sé quando ha finito l'uscita: da lì in poi non
   // deve più tornare, nemmeno se questo componente si ri-renderizza.
   const [aperturaFinita, setAperturaFinita] = useState(false)
-  // Il benvenuto della prima apertura: il segno sta in localStorage, questo
-  // stato serve solo a rifare il giro quando si tocca «Iniziamo».
-  const [, setBenvenutoChiuso] = useState(false)
+  // Il benvenuto della prima apertura: il segno sta in localStorage; questo
+  // stato rifà il giro quando si tocca «Iniziamo» e dice dove andare dopo.
+  const [dopoBenvenuto, setDopoBenvenuto] = useState(null)
   const location = useLocation()
   const desktop = eDesktop(useSchermoLargo(), role)
   // 🔴 Conta i giri di `handleSession`: vale solo l'ULTIMO. Gli eventi di
@@ -574,12 +576,15 @@ function ProtectedRoute() {
     // (10/12/2026, src/lib/benvenuto.js). Solo sulla radice nuda: i deep link
     // (invito, ritorno da un login, Play Store) portano altrove e lo saltano.
     if (mostraBenvenuto(location, Capacitor.isNativePlatform())) {
-      return <>{apertura}<Suspense fallback={null}><Benvenuto onInizia={() => {
+      return <>{apertura}<Suspense fallback={null}><Benvenuto onInizia={async () => {
         segnaBenvenutoVisto()
-        // Il segno è scritto: al prossimo giro `mostraBenvenuto` è falso e si va al login.
-        setBenvenutoChiuso(true)
+        // Con la registrazione aperta si crea l'account (/registrati, il passo
+        // «Crea il tuo account»); chiusa, il login di sempre, col codice.
+        // Il segno è scritto: al prossimo giro `mostraBenvenuto` è falso.
+        setDopoBenvenuto(await registrazioneAperta() ? '/registrati?passo=account' : '/login')
       }} /></Suspense></>
     }
+    if (dopoBenvenuto) return <Navigate to={dopoBenvenuto} replace />
     // ⚠️ Niente apertura qui: si sta uscendo verso il login, e un velo che si
     // dissolve sopra un redirect è un velo che nessuno vede.
     return <Navigate to={`/login${location.search}${location.hash}`} replace />
@@ -592,7 +597,7 @@ function ProtectedRoute() {
   if (import.meta.env.VITE_DEMO && (needsConsenso || needsOnboarding) && !benvenutoVisto()) {
     return <>{apertura}<Suspense fallback={null}><Benvenuto onInizia={() => {
       segnaBenvenutoVisto()
-      setBenvenutoChiuso(true)
+      setDopoBenvenuto('/')
     }} /></Suspense></>
   }
 
@@ -1031,6 +1036,8 @@ function App() {
               18/11/2026 la stessa pagina si vede anche su «/» a chi non è
               entrato (ProtectedRoute, src/lib/landingRadice.js). */}
           <Route path="/benvenuto" element={<Landing />} />
+          {/* La registrazione guidata: con `registrazione_aperta` spenta rimanda a /login. */}
+          <Route path="/registrati" element={<Registrati />} />
           {/* Un solo <ProtectedRoute> per tutte le pagine private: è la route
               di layout, e le pagine sono sue figlie. Non riavvolgerne nessuna. */}
           <Route element={<ProtectedRoute />}>
