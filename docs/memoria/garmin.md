@@ -581,6 +581,57 @@ roulant. L'attività arriva come `TREADMILL_RUNNING`, che completa già la Corsa
 Garmin» mostra «Su tapis roulant» (`suTapisRoulant` di `src/lib/attivitaGarmin.js`). Nessuna
 Edge Function toccata. La versione in km/h della scheda: `scheda-workout.md`, «Outdoor | Tapis roulant».
 
+## Fase 3-bis · Hyrox all'orologio (10/12/2026)
+> Spec: `docs/superpowers/specs/2026-12-10-garmin-hyrox-design.md`; piano:
+> `docs/superpowers/plans/2026-12-10-garmin-hyrox.md`. ✍️ **Codice scritto, da pubblicare e provare.**
+> Riapre la pausa del 29/10 **solo per l'Hyrox**: il Gym resta in pausa. Strada scelta dal committente:
+> Training API con la schermata di Garmin (non un'app Connect IQ), traduzione «cronometro guidato».
+
+L'orologio scandisce i tempi e mostra il testo di ogni passo («15 Wall Balls 9 kg»); le ripetizioni le
+conta l'atleta. Sport `CARDIO_TRAINING`, obiettivo sempre aperto, **mai passi a distanza** (al chiuso un
+ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più).
+
+| Blocco | Sull'orologio |
+|---|---|
+| WarmUp, Rest | un passo a tempo |
+| EMOM | una stazione a tempo per esercizio (`interval × intervals`); i giri interi in un gruppo, i minuti che avanzano dopo, l'ultima stazione accorciata |
+| ON/OFF | gruppo: lavoro + pausa per esercizio |
+| AMRAP, For Time a time cap | un passo lungo il tempo, esercizi (e «+N ogni giro») nel testo |
+| For Time vecchio a round | un passo aperto (tasto giro) |
+| Interval | gruppo: un passo a tempo `exTime` per esercizio, aperto se manca; un «Rest» dai suoi `meters` |
+| Cash In/Out | un passo aperto per esercizio; recupero `rest` fra i giri, non dopo l'ultimo |
+
+### Cosa c'è, dove
+| Cosa | Dove |
+|---|---|
+| Copie server di `getNormalizedBlocks`, `parseDuration`, `intervalliDi`, `testoAumento`, con test di parità | `supabase/functions/_shared/blocchiHyrox.ts`, `src/lib/__tests__/blocchiHyroxServer.test.js` |
+| `hyroxVersoGarmin`, `testoEsercizio`, `categoriaGarmin` (la stessa deduzione dell'app: senza categoria e senza `steps` è Hyrox), `workoutVersoGarmin(w, { hyrox })` | `supabase/functions/_shared/workoutGarmin.ts`, `src/lib/__tests__/hyroxGarmin.test.js` (anche: durata sull'orologio = `durataBlocco`) |
+| `hyroxAcceso(athleteId, prova, statoRiga)` e la lettura di `funzioni_app.garmin_hyrox` in `sincronizza` | `_shared/garminTraining.ts`, `garmin-training/index.ts` |
+| Riga «Sull'orologio» anche sugli Hyrox | `WorkoutDetail.jsx` |
+| «Gli allenamenti…» invece di «Le corse…» nel foglio, solo con `garmin_hyrox` a `tutti` | `FoglioGarmin.jsx` (prop `hyroxAcceso`), `useDispositivi.jsx` |
+
+### Decisioni e costi
+- **La Corsa non cambia**: `workoutVersoGarmin` la manda a `corsaVersoGarmin` com'era, quindi nessuna
+  Corsa già sull'orologio viene rifatta. Il nome del workout resta il titolo intero (codice compreso)
+  anche per l'Hyrox, per coerenza.
+- **Accensione per gradi**: l'Hyrox parte solo per gli id nel secret **`GARMIN_HYROX_PROVA`** (separati da
+  virgola) o per tutti con la riga `garmin_hyrox` di `funzioni_app` a `tutti` (riga assente = spenta: un
+  dato, non una migrazione). Se la lettura della riga non va, l'Hyrox resta spento e la Corsa parte lo stesso.
+- Accendendo l'Hyrox, gli Hyrox **già assegnati** partono al primo cambiamento, con «Riprova», o
+  spegnendo e riaccendendo l'interruttore dell'atleta (che rimanda tutto il futuro).
+- Fuori: lezioni del Centro (puntano al segnaposto Custom), Gym, esercizi coi nomi Garmin (strada 3,
+  possibile miglioramento).
+- ⚠️ **DA VERIFICARE alla prima prova**: lo sport `CARDIO_TRAINING` (se rifiutato, il ripiego che indica
+  il portale, forse `HIIT`), i passi aperti in un cardio, il limite di 100 caratteri, il numero massimo
+  di passi (troppi → invio `errore`, «Non inviato» nella scheda), `skipLastRestStep` dei Cash.
+
+### Passi del committente
+1. Pubblicare `garmin-training` (`supabase functions deploy garmin-training`).
+2. Secret `GARMIN_HYROX_PROVA` = l'id dell'atleta di prova.
+3. Assegnargli un Hyrox con un blocco per tipo, guardarlo sull'orologio (sport, testi, tempi, gruppi) e
+   annotare qui i ⚠️ risolti.
+4. Quando va: riga `garmin_hyrox` a `tutti` in `funzioni_app` (anche il testo del foglio cambia).
+
 ## Fase 2 · Recupero
 > Scritta il 29/10/2026. Piano: `docs/superpowers/plans/2026-10-29-garmin-fase-2-recupero.md`,
 > spec: `docs/superpowers/specs/2026-10-27-garmin-design.md` §4. ✍️ **Codice scritto, in attesa del

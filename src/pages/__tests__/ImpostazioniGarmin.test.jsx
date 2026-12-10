@@ -158,7 +158,7 @@ describe('La riga Garmin in Impostazioni', () => {
     montaAtleta()
     await utente.click(await screen.findByRole('button', { name: /Garmin Connect/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Garmin Connect' })
-    expect(within(foglio).getByText('Le corse che ti assegna il coach compaiono nel calendario di Garmin')).toBeInTheDocument()
+    expect(within(foglio).getByText('Gli allenamenti che ti assegna il coach compaiono nel calendario di Garmin')).toBeInTheDocument()
     const sw = within(foglio).getByRole('switch', { name: 'Manda i workout all\'orologio' })
     expect(sw).toHaveAttribute('aria-checked', 'true')
 

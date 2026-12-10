@@ -61,6 +61,8 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     return () => { vivo = false }
   }, [staffVero, user?.id])
   const garminVisibile = attivo && puoCollegareGarmin({ role, simulando, haProfilo })
+  // L'Hyrox all'orologio acceso per tutti (riga `garmin_hyrox`): cambia solo il testo del foglio.
+  const hyroxGarmin = useFunzione('garmin_hyrox') === true
 
   // Apple Watch: solo su iPhone (Salute), con l'interruttore acceso, e NON dipende da Garmin.
   const funzioneApple = useFunzione(FUNZIONE_APPLE)
@@ -252,7 +254,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
       {foglioGarmin && mostraGarmin && (
         <FoglioGarmin
           stato={garmin.stato} dal={garmin.dal} permessi={garmin.permessi}
-          inviaWorkout={garmin.inviaWorkout} inviaOccupato={inviaOccupato} onInviaWorkout={cambiaInviaWorkout}
+          inviaWorkout={garmin.inviaWorkout} hyroxAcceso={hyroxGarmin} inviaOccupato={inviaOccupato} onInviaWorkout={cambiaInviaWorkout}
           occupato={occupato === 'garmin'}
           onCollega={collegaGarmin} onScollega={scollegaGarmin} onInformativa={apriInformativa}
           onChiudi={() => setFoglioGarmin(false)} />

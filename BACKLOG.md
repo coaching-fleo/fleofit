@@ -203,9 +203,11 @@ provate dal committente con l'atleta di prova: `docs/memoria/garmin.md`.
    «Refresh Tests» → richiesta di produzione a Garmin → svuotare `GARMIN_ATLETI_PROVA` →
    etichette privacy e note per il revisore nella versione App Store che porta Garmin (la 1.2.3?).
    La policy va su `main` (`app:main`, solo su richiesta) prima di aprire a tutti.
-3. ⏸️ **Hyrox e Gym all'orologio: IN PAUSA** (decisione del committente, 29/10/2026). Hyrox non
-   esiste come categoria su Garmin: va pensato bene come tradurre EMOM, AMRAP, For Time a time
-   cap, ON/OFF e le serie Gym nei passi di Garmin. Si riprende con brainstorming → spec → piano.
+3. ⌚ **Hyrox all'orologio: ripreso il 10/12/2026**, codice scritto (Training API, «cronometro guidato»):
+   da pubblicare `garmin-training`, secret `GARMIN_HYROX_PROVA`, prova sull'orologio, poi `garmin_hyrox` a
+   `tutti` (`docs/memoria/garmin.md`, «Fase 3-bis»). ⏸️ **Il Gym all'orologio resta IN PAUSA** (decisione
+   del 29/10/2026): va pensato come tradurre le serie nei passi di Garmin; si riprende con
+   brainstorming → spec → piano.
 4. 🏃 **La corsa nel dettaglio (01/12/2026)** — codice scritto, spento (`funzioni_app.corsa_garmin`
    assente). Perché conta: l'atleta rivede la corsa km per km nel recap e il coach vede se le
    ripetute sono state fatte al passo chiesto. Passi del committente, in ordine

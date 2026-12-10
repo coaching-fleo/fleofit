@@ -10,6 +10,8 @@
 // ⚠️ La X ha aria-label «Chiudi»: è così che il tasto indietro di Android
 // trova il foglio (src/lib/indietroAndroid.js).
 // L'interruttore «Manda i workout all'orologio» (Fase 3) c'è solo da collegato;
+// dice «allenamenti» invece di «corse» con `hyroxAcceso` (riga `garmin_hyrox` a
+// `tutti`, spec 2026-12-10-garmin-hyrox §7);
 // la pagina lo salva chiamando `garmin-training`.
 // La tile in testa è quella ufficiale di Garmin (TILE_GARMIN_CONNECT), a 88px:
 // niente bordi arrotondati né filtri nostri. È una copia nel progetto
@@ -23,7 +25,7 @@ import { VETRO } from '../lib/stiliCard'
 import { Interruttore } from './ImpostazioniUI'
 import { TESTO_CONSENSO_GARMIN, TILE_GARMIN_CONNECT, dataCollegamento, etichettePermessi, permessiMancanti } from '../lib/garmin'
 
-export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true, inviaOccupato = false, occupato = false, onInviaWorkout, onCollega, onScollega, onInformativa, onChiudi }) {
+export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true, hyroxAcceso = false, inviaOccupato = false, occupato = false, onInviaWorkout, onCollega, onScollega, onInformativa, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   const [acconsento, setAcconsento] = useState(false)
   const collegato = stato === 'attivo'
@@ -54,7 +56,7 @@ export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true
 
         <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-3 pb-2">
           {collegato ? (
-            <Collegato dal={dal} permessi={permessi} inviaWorkout={inviaWorkout} inviaOccupato={inviaOccupato} occupato={occupato}
+            <Collegato dal={dal} permessi={permessi} inviaWorkout={inviaWorkout} hyroxAcceso={hyroxAcceso} inviaOccupato={inviaOccupato} occupato={occupato}
               onInviaWorkout={onInviaWorkout} onScollega={onScollega} />
           ) : (
             <>
@@ -97,7 +99,7 @@ export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true
   )
 }
 
-function Collegato({ dal, permessi, inviaWorkout, inviaOccupato, occupato, onInviaWorkout, onScollega }) {
+function Collegato({ dal, permessi, inviaWorkout, hyroxAcceso, inviaOccupato, occupato, onInviaWorkout, onScollega }) {
   const data = dataCollegamento(dal)
   const concessi = etichettePermessi(permessi)
   const mancanti = permessiMancanti(permessi)
@@ -119,7 +121,7 @@ function Collegato({ dal, permessi, inviaWorkout, inviaOccupato, occupato, onInv
           <p className="text-[15px] font-bold text-white">Manda i workout all'orologio</p>
           <p className="mt-0.5 text-xs text-muted leading-relaxed">
             {inviaWorkout
-              ? 'Le corse che ti assegna il coach compaiono nel calendario di Garmin'
+              ? `${hyroxAcceso ? 'Gli allenamenti' : 'Le corse'} che ti assegna il coach compaiono nel calendario di Garmin`
               : 'Quelle già mandate per i prossimi giorni vengono tolte'}
           </p>
         </div>
