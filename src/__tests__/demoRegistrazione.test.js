@@ -71,6 +71,11 @@ describe('demo: la registrazione aperta', () => {
         expect(preso?.code).toBe('42501')
       }
       expect(d.staff.some(s => s.email === 'nuova@esempio.invalid')).toBe(false)
+      // Chi è già staff (riprova dopo una risposta persa): gia_staff, non «chiusa» (M-c).
+      const prima = d.staff.length
+      expect(come(d, { id: 'u-coach-nuovo', email: 'coach.nuovo@fleofit.it' }, 'iscrivimi_staff', { p_tipo: 'coach' }))
+        .toEqual(expect.objectContaining({ stato: 'gia_staff' }))
+      expect(d.staff.length).toBe(prima)
     }
   })
 

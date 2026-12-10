@@ -283,6 +283,12 @@ begin
   if io is null or e = '' or e = 'demo@fleofit.it' then
     raise exception 'non autorizzato' using errcode = '42501';
   end if;
+  if p_tipo is null or p_tipo not in ('coach', 'centro') then
+    raise exception 'tipo non valido' using errcode = '22023';
+  end if;
+  if p_tipo = 'centro' and char_length(nome) not between 1 and 60 then
+    raise exception 'nome del centro non valido' using errcode = '22023';
+  end if;
   -- Già dello staff: `gia_staff` PRIMA del cancello. Chi si è iscritto con
   -- l'interruttore acceso e ha perso la risposta riprova anche a interruttore
   -- spento, e deve sentirsi dire che è già coach, non «registrazione chiusa»
@@ -299,12 +305,6 @@ begin
   -- messaggio «registrazione chiusa» (src/lib/iscrizione.js).
   if coalesce((select f.stato from public.funzioni_app f where f.nome = 'registrazione_aperta'), 'spenta') <> 'tutti' then
     raise exception 'registrazione chiusa' using errcode = '42501';
-  end if;
-  if p_tipo is null or p_tipo not in ('coach', 'centro') then
-    raise exception 'tipo non valido' using errcode = '22023';
-  end if;
-  if p_tipo = 'centro' and char_length(nome) not between 1 and 60 then
-    raise exception 'nome del centro non valido' using errcode = '22023';
   end if;
 
   insert into public.staff (email, ruolo, abilitato_il) values (e, 'coach', null)

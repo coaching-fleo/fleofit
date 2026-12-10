@@ -26,16 +26,17 @@ export function rpcRegistrazione(d, nomeRpc, a = {}, { utente, account }) {
   switch (nomeRpc) {
     case 'iscrivimi_staff': {
       if (!io || !mia || mia === 'demo@fleofit.it') errore('non autorizzato')
-      if (!aperta(d)) chiusa()
       if (!['coach', 'centro'].includes(a.p_tipo)) errore('tipo non valido')
       const nome = String(a.p_nome_centro ?? '').trim()
       if (a.p_tipo === 'centro' && (nome.length < 1 || nome.length > 60)) errore('nome del centro non valido')
       d.staff ||= []
+      // Già staff: `gia_staff` anche a interruttore spento, come nel database (M-c).
       if (eStaff()) {
         const m = (d.centro_membri || []).filter(x => x.utente_id === io && x.ruolo === 'titolare')
           .sort((x, y) => String(y.creato_il).localeCompare(String(x.creato_il)))[0]
         return { stato: 'gia_staff', centro_id: m?.centro_id ?? null }
       }
+      if (!aperta(d)) chiusa()
       d.staff.push({ email: mia, ruolo: 'coach', abilitato_il: null, creato_at: new Date().toISOString() })
       let centro = null
       if (a.p_tipo === 'centro') {
