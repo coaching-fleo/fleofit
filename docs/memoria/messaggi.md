@@ -182,6 +182,5 @@ Una notifica firmata **PUSHFIT**, non dal coach, a **tutti**: atleti non elimina
   `{ testo, avviso_id, prova }`; con `prova: true` solo ai dispositivi di chi manda.
 - Il tocco apre la Home (`/?avviso=<id>`). L'id nasce all'apertura del foglio ed è il dedup:
   «Riprova» non rimanda la push a chi l'ha già.
-- ⚠️ Serve il **deploy di `send-reminders`** (`supabase functions deploy send-reminders`): finché
-  non è pubblicata, la riga in Impostazioni risponde «Non autorizzato»/errore. La riga si vede
+- ✅ `send-reminders` col modo `avviso` **pubblicata il 10/12/2026** dal committente. La riga si vede
   solo dalla versione dell'app che la contiene (web dopo `app:main`, Store col prossimo aggiornamento).

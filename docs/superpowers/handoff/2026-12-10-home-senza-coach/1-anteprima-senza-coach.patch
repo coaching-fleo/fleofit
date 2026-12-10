@@ -1,0 +1,223 @@
+diff --git a/docs/memoria/accesso.md b/docs/memoria/accesso.md
+index 57d3aec..1d58886 100644
+--- a/docs/memoria/accesso.md
++++ b/docs/memoria/accesso.md
+@@ -775,3 +775,19 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
+   dice «il tuo coach usa…», non «PUSHFIT usa…».
+ - Non verificato a mano in questa seduta (nessun browser): i flussi di iscrizione Coach, Centro, Atleta, il
+   foglio di collegamento nei tre casi, la Home senza coach, l'IA bloccata e l'interruttore admin.
++- ✅ **Anteprima come atleta = Home senza coach** (10/12/2026, richiesta del committente): lo staff in
++  «Anteprima come atleta» non è seguito da nessuno, e vedeva «Il tuo coach ti segue da oggi». Ora in
++  `Home.jsx` `inAnteprima` (da `inAnteprimaAtleta()`) vale come `senzaCoach`, senza chiedere `mio-coach`
++  e senza scheletro. La card «Hai un coach?» c'è solo con `registrazione_aperta` accesa, come per l'atleta
++  vero, e con `anteprima` il tocco mostra «Sei in anteprima» invece del foglio (`collega_coach` rifiuta lo
++  staff). Test in `HomeSenzaCoach.test.jsx`, «anteprima come atleta».
++  Nella stessa Home senza coach (anteprima e iscritto libero) **non c'è la card «Dal coach»**: nessuno lo
++  segue. La bacheca `/messaggi` e le push dei messaggi «tutti» degli admin restano come prima.
++- ✅ **Consenso per l'atleta di un centro e accordo dati di coach e centri** (10/12/2026, Task 14): il primo
++  paragrafo del consenso ha quattro testi (`consensoDestinatari`, `testoConsenso.js`): coach, «PUSHFIT usa»,
++  «il tuo centro e i suoi coach usano», «il tuo coach e il tuo centro usano». Il centro si sa senza rete:
++  `viaCentro` (invito appena riscattato, stato di `ProtectedRoute`) o la cache `pushfit_tipo_atleta_<uid>`.
++  Chi sceglie Coach o Centro nell'onboarding deve spuntare «accordo sul trattamento dei dati» (`SceltaProfilo`,
++  link `URL_ACCORDO`): si salva in `user_metadata.accordo = { versione: VERSIONE_ACCORDO, il }`. Lo staff
++  aggiunto dagli admin non lo vede. «Diventa coach» in Impostazioni non ha una casella sua: la riga esiste solo
++  dopo una scelta Coach/Centro già passata dalla casella (l'`accordo` è nei metadati anche se la richiesta non è partita).
+diff --git a/src/components/CardHaiUnCoach.jsx b/src/components/CardHaiUnCoach.jsx
+index 0a02f46..c8f491d 100644
+--- a/src/components/CardHaiUnCoach.jsx
++++ b/src/components/CardHaiUnCoach.jsx
+@@ -4,10 +4,15 @@
+ import { useState, lazy, Suspense } from 'react'
+ import { ChevronRight } from 'lucide-react'
+ import { CARD } from '../lib/stiliCard'
++import { createPortal } from 'react-dom'
++import { CustomAlert } from './CustomModals'
+ 
+ const FoglioCollegaCoach = lazy(() => import('./FoglioCollegaCoach'))
+ 
+-export default function CardHaiUnCoach() {
++// `anteprima`: lo staff in «Anteprima come atleta» (10/12/2026) vede la card
++// com'è, ma il tocco non apre le caselle: `collega_coach` rifiuta lo staff, e
++// il foglio finirebbe in un errore. Al suo posto un avviso che lo spiega.
++export default function CardHaiUnCoach({ anteprima = false }) {
+   const [aperto, setAperto] = useState(false)
+   return (
+     <>
+@@ -21,7 +26,12 @@ export default function CardHaiUnCoach() {
+         </span>
+         <ChevronRight size={17} className="shrink-0 text-[#5b6070]" aria-hidden="true" />
+       </button>
+-      {aperto && (
++      {aperto && anteprima && (
++        createPortal(<CustomAlert onClose={() => setAperto(false)} info={{ type: 'success', title: 'Sei in anteprima',
++          message: "Qui l'atleta senza coach scrive il codice del suo coach e vi collegate. In anteprima non ci si collega: per tornare alla vista coach vai in Impostazioni." }} />,
++        document.body)
++      )}
++      {aperto && !anteprima && (
+         <Suspense fallback={null}>
+           <FoglioCollegaCoach onChiudi={() => setAperto(false)} />
+         </Suspense>
+diff --git a/src/pages/Home.jsx b/src/pages/Home.jsx
+index e74dac7..1e40bd3 100644
+--- a/src/pages/Home.jsx
++++ b/src/pages/Home.jsx
+@@ -46,6 +46,7 @@ import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
+          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
+ import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO, ATTESA_MIO_COACH_MS } from '../lib/coach'
+ import { iscrizioneLibera } from '../lib/ruoli'
++import { inAnteprimaAtleta } from '../lib/anteprimaAtleta'
+ import { useFunzione } from '../useFunzione'
+ import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
+ import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
+@@ -965,17 +966,24 @@ setNotifications(prev => {
+   // Home «senza coach» (registrazione aperta): vedi `eSenzaCoach`.
+   const aperta = useFunzione('registrazione_aperta')
+   const libera = iscrizioneLibera(user)
++  // Lo staff in «Anteprima come atleta» (10/12/2026, richiesta del committente)
++  // non è seguito da nessuno: «il tuo coach ti segue da oggi» sarebbe falso
++  // anche per lui. Vede la Home senza coach, senza chiedere niente a mio-coach;
++  // la card «Hai un coach?» solo con la registrazione aperta accesa, come
++  // l'atleta vero, e in anteprima non collega (CardHaiUnCoach `anteprima`).
++  const inAnteprima = role === 'athlete' && inAnteprimaAtleta()
+   const senzaCoach = role === 'athlete'
+-    && eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro })
++    && (inAnteprima || eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro }))
++  const cardHaiUnCoach = senzaCoach && (!inAnteprima || aperta === true)
+   // Chi si è iscritto libero NON vede mai, nemmeno per un istante, «il tuo coach
+   // ti segue da oggi»: finché una delle due letture (interruttore,
+   // mio-coach) è in corso si mostra lo scheletro. Appena ha risposto — anche con
+   // «non so» — si smette di aspettare. Il centro NON si aspetta: è più veloce di
+   // `mio-coach`, e se arrivasse dopo basta un lampo, mai uno scheletro infinito.
+-  const inAttesaCoach = role === 'athlete' && libera && aperta !== false
++  const inAttesaCoach = role === 'athlete' && !inAnteprima && libera && aperta !== false
+     && (aperta === null || !coachRisposto)
+   useEffect(() => {
+-    if (role !== 'athlete' || !(vuoto || (libera && aperta)) || !user?.id) return
++    if (role !== 'athlete' || inAnteprima || !(vuoto || (libera && aperta)) || !user?.id) return
+     let vivo = true
+     const leggi = () => leggiMioCoach(supabase, user.id).then(r => {
+       if (vivo) { setNomeCoach(r.nome); setHaCoach(r.haCoach); setCoachRisposto(true) }
+@@ -987,7 +995,7 @@ setNotifications(prev => {
+     // Collegato a un coach adesso (foglio «Collega coach»): si rilegge.
+     window.addEventListener(EVENTO_COACH_COLLEGATO, leggi)
+     return () => { vivo = false; clearTimeout(basta); window.removeEventListener(EVENTO_COACH_COLLEGATO, leggi) }
+-  }, [role, vuoto, libera, aperta, user?.id])
++  }, [role, inAnteprima, vuoto, libera, aperta, user?.id])
+ 
+   // ⚠️ Si contano i COMPLETATI, non le righe di `storicoAtleta`: quelle
+   // comprendono gli assegnati ancora da fare. Un atleta con cinque allenamenti
+@@ -1538,12 +1546,12 @@ setNotifications(prev => {
+               {senzaCoach ? (
+                 <>
+                   <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />
+-                  <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach /></Suspense>
++                  {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
+                 </>
+               ) : (
+                 <BenvenutoCoach coach={nomeCoach} onProfilo={() => navigate('/profile')} />
+               )}
+-              {cardDalCoach}
++              {!senzaCoach && cardDalCoach}
+               {/* `onFissa` apre «Nuovo evento», la stessa modale del
+                   calendario: l'obiettivo nasce come workout `Event` e compare
+                   nel calendario e nel `BannerObiettivo` (fino al 12/10/2026
+@@ -1554,7 +1562,7 @@ setNotifications(prev => {
+             </>
+           ) : (
+           <>
+-          {senzaCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach /></Suspense>}
++          {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
+           {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
+               coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
+               ma non per oggi: oggi ha la card grande subito sotto. */}
+@@ -1645,7 +1653,9 @@ setNotifications(prev => {
+             </>
+           )}
+ 
+-          {cardDalCoach}
++          {/* Chi non ha un coach (anteprima, iscritto libero) non vede «Dal
++              coach»: nessuno lo segue (10/12/2026, richiesta del committente). */}
++          {!senzaCoach && cardDalCoach}
+ 
+           {/* Il bento. La settimana non è più nascosta dietro uno swipe non
+               segnalato: l'anello dice quanto manca, i sette punti sotto sono
+diff --git a/src/pages/__tests__/HomeSenzaCoach.test.jsx b/src/pages/__tests__/HomeSenzaCoach.test.jsx
+index bd74bac..86e4138 100644
+--- a/src/pages/__tests__/HomeSenzaCoach.test.jsx
++++ b/src/pages/__tests__/HomeSenzaCoach.test.jsx
+@@ -7,7 +7,9 @@ import { montaPagina, UTENTE } from '../../test/montaPagina'
+ 
+ const finto = await vi.hoisted(async () => {
+   const { fintoSupabase } = await import('../../test/fintoSupabase')
+-  return fintoSupabase(() => ({ athlete_workouts: [], notifications: [] }))
++  return fintoSupabase(() => ({ athlete_workouts: [], notifications: [], messaggi_coach: [
++    { id: 'm1', testo: 'Ottimo lavoro a tutti oggi', fissato: false, autore: 'x', creato_at: new Date().toISOString(), modificato_at: null },
++  ] }))
+ })
+ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+ vi.mock('@capacitor/network', () => ({
+@@ -114,3 +116,64 @@ describe('Home senza coach · prima risposta', () => {
+     expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+   })
+ })
++
++// 10/12/2026: lo staff in «Anteprima come atleta» non è seguito da nessuno.
++// Vedeva «Il tuo coach ti segue da oggi»: ora vede la Home senza coach.
++describe('Home senza coach · anteprima come atleta', () => {
++  beforeEach(() => window.localStorage.setItem('adminRoleOverride', 'athlete'))
++
++  it('niente «ti segue da oggi», card «Hai un coach?» e allenamento libero', async () => {
++    monta(UTENTE)
++    expect(await screen.findByText('Hai un coach?')).toBeInTheDocument()
++    expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
++    expect(screen.queryByText('Il coach ti assegna gli allenamenti sul calendario.')).not.toBeInTheDocument()
++    expect(screen.getByLabelText('Registra il primo allenamento')).toBeInTheDocument()
++  })
++
++  it('senza aspettare mio-coach (non viene nemmeno chiesto)', async () => {
++    finto.supabase.functions.invoke.mockImplementation(() => new Promise(() => {}))
++    monta(UTENTE)
++    expect(await screen.findByText('Hai un coach?')).toBeInTheDocument()
++    expect(finto.supabase.functions.invoke).not.toHaveBeenCalledWith('mio-coach', expect.anything())
++  })
++
++  it('la card non apre le caselle del codice: spiega che è un\'anteprima', async () => {
++    monta(UTENTE)
++    fireEvent.click(await screen.findByLabelText('Hai un coach?'))
++    expect(await screen.findByText(/Sei in anteprima/)).toBeInTheDocument()
++  })
++
++  it('interruttore della registrazione spento: niente card, ma nemmeno «ti segue da oggi»', async () => {
++    globalThis.funzioniSpente = ['registrazione_aperta']
++    monta(UTENTE)
++    expect(await screen.findByLabelText('Registra il primo allenamento')).toBeInTheDocument()
++    expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
++    expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
++  })
++})
++
++// 10/12/2026: chi non ha un coach (anteprima o iscritto libero) non vede la card
++// «Dal coach» in Home: nessuno lo segue, e il messaggio non è per lui.
++describe('Home senza coach · niente «Dal coach»', () => {
++  it('anteprima come atleta: la card «Dal coach» non c\'è', async () => {
++    window.localStorage.setItem('adminRoleOverride', 'athlete')
++    monta(UTENTE)
++    await screen.findByText('Hai un coach?')
++    await new Promise(r => setTimeout(r, 200))
++    expect(screen.queryByText('Ottimo lavoro a tutti oggi')).not.toBeInTheDocument()
++  })
++
++  it('iscritto libero senza coach: la card «Dal coach» non c\'è', async () => {
++    risposta({ haCoach: false, nome: null })
++    monta()
++    await screen.findByText('Hai un coach?')
++    await new Promise(r => setTimeout(r, 200))
++    expect(screen.queryByText('Ottimo lavoro a tutti oggi')).not.toBeInTheDocument()
++  })
++
++  it('atleta con coach: la card «Dal coach» resta', async () => {
++    risposta({ haCoach: true, nome: 'Giulia Bianchi' })
++    monta(UTENTE)
++    expect(await screen.findByText('Ottimo lavoro a tutti oggi')).toBeInTheDocument()
++  })
++})

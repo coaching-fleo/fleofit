@@ -1,5 +1,9 @@
 # Cookie e sito web — piano
 
+> ✅ **Assorbito il 10/12/2026** dall'unione del ramo `posthog` (commit `34b5f99`): la sezione 14
+> nuova copre sito, web app e statistiche d'uso; la regola sul banner sta in
+> `docs/memoria/statistiche-uso.md` («Niente banner»). Questo piano non va più eseguito.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** l'informativa dice con precisione cosa fa il sito/web app con cookie e memoria del browser, e la regola «banner insieme al primo strumento di terzi» resta scritta.
