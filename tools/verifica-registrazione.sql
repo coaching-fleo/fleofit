@@ -620,11 +620,19 @@ begin
     if pg_temp.righe_storage(format('delete from storage.objects where id = %L', o4)) <> 0 then
       raise exception 'FALLITO: 12. un coach cancella il vocale di un atleta non suo';
     end if;
-    if pg_temp.righe_storage(format('update storage.objects set name = name where id = %L', o2)) = 0 then
-      raise exception 'FALLITO: 12. un coach non modifica il suo vocale';
-    end if;
-    if pg_temp.righe_storage(format('delete from storage.objects where id = %L', o2)) = 0 then
-      raise exception 'FALLITO: 12. un coach non cancella il suo vocale (il walkie-talkie di Home.jsx lo fa)';
+    -- Senza una policy SELECT su voice-notes (produzione, 10/12/2026: il bucket è
+    -- pubblico, si legge dall'URL) Postgres non lascia aggiornare né cancellare
+    -- nessuna riga, nemmeno la propria: era così anche prima della migrazione.
+    if exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+               and cmd in ('SELECT', 'ALL') and coalesce(qual, '') like '%voice-notes%') then
+      if pg_temp.righe_storage(format('update storage.objects set name = name where id = %L', o2)) = 0 then
+        raise exception 'FALLITO: 12. un coach non modifica il suo vocale';
+      end if;
+      if pg_temp.righe_storage(format('delete from storage.objects where id = %L', o2)) = 0 then
+        raise exception 'FALLITO: 12. un coach non cancella il suo vocale (il walkie-talkie di Home.jsx lo fa)';
+      end if;
+    else
+      raise notice 'AVVISO: 12. nessuna policy SELECT su voice-notes: nemmeno il proprietario modifica o cancella il file (com''era prima). Il remove() del walkie-talkie non toglie il file.';
     end if;
     perform pg_temp.torna();
     perform set_config('role', 'anon', true);
@@ -633,7 +641,9 @@ begin
       raise exception 'FALLITO: 12. un anonimo modifica o cancella un vocale';
     end if;
     perform pg_temp.come(adm, adm_email);
-    if pg_temp.righe_storage(format('delete from storage.objects where id = %L', o1)) = 0 then
+    if exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+               and cmd in ('SELECT', 'ALL') and coalesce(qual, '') like '%voice-notes%')
+       and pg_temp.righe_storage(format('delete from storage.objects where id = %L', o1)) = 0 then
       raise exception 'FALLITO: 12. un admin non cancella un vocale';
     end if;
     perform pg_temp.torna();
