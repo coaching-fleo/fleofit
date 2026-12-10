@@ -12,6 +12,9 @@ Pagina pubblica, **solo web**: nessuno ci arriva dall'app nativa.
 codice in `src/pages/Landing.jsx` + `Landing.css` (classi tutte `lp-`) + `landingDati.js`.
 
 ## A chi parla
+> ⚠️ Dal 10/12/2026 **dipende da `registrazione_aperta`**: questa sezione vale a interruttore
+> spento (oggi in produzione); accesa, vedi «Registrazione aperta» in fondo.
+
 Ai **coach** (Hyrox, running, palestra), non agli atleti — decisione del committente.
 - Unica azione: **Accedi** (più «Schermata TV»). Nessuna richiesta d'accesso via mail:
   l'accesso è su invito.
@@ -85,7 +88,8 @@ un `beforeunload` che blocca il secondo `goto` (pagina nuova per ogni cattura e
 ## SEO
 `useTestaPagina` mette titolo, description, canonical, Open Graph e JSON-LD (`WebPage`,
 `SoftwareApplication` **senza offers né valutazioni**, `FAQPage`) e li toglie all'uscita.
-La FAQ del JSON-LD è la stessa costante `FAQ` mostrata a schermo: devono coincidere.
+La FAQ del JSON-LD è la stessa lista `faq(aperta)` mostrata a schermo: devono coincidere.
+Titolo e description sono due coppie (`seo(aperta)`): quella su invito e quella aperta.
 ⚠️ È una SPA: i crawler che non eseguono JavaScript vedono solo `index.html`.
 
 ## Anteprima dei link (07/12/2026)
@@ -99,3 +103,25 @@ grosse): si rifà aprendo `tools/anteprima-link/anteprima.html` con Chrome headl
 (`--window-size=1200,630 --screenshot`) e convertendo in JPEG con `sips`.
 ⚠️ Si vede solo dopo la pubblicazione su `main`. WhatsApp tiene in cache l'anteprima vecchia
 dello stesso indirizzo: per provarla subito si manda `https://pushfit.it/?v=2`.
+
+## Registrazione aperta (10/12/2026)
+La proposta approvata dal committente (copia `fleofit-app-prove-onboarding`), portata in `Landing.jsx`
+**dietro l'interruttore**: `useFunzione('registrazione_aperta') === true`, lo stesso controllo del login.
+- **Spento, o finché non si sa** (`null`): la pagina di sempre, **identica** — per i coach, «su invito»,
+  «Accedi» → `/login`, titolo «App per coach Hyrox e running», la FAQ «L'accesso è su invito…».
+  Perché: in produzione la registrazione resta chiusa fino all'approvazione della 1.2.8, e una pagina che
+  dice «registrati» a chi poi trova il codice obbligatorio sarebbe una promessa falsa.
+- **Accesa**: la pagina parla a tutti. Apertura «Hyrox, corsa e palestra. / Allenati con un piano, non a
+  caso.», un solo invito: il bottone grande **«Entra in PUSHFIT»** (`ETICHETTA_ENTRA` di
+  `src/components/onboarding/testiBenvenuto.js`, **una costante**) con sotto la riga «Registrati o accedi»
+  (`<Entra />`, classi `.lp-entra`, `.lp-btn-grande`, `.lp-entra-sotto`). Porta a **`/registrati`**, che
+  fa sia creare l'account sia accedere: per questo «Accedi» a parte non c'è più, nemmeno in alto (lì
+  `ETICHETTA_ENTRA`) né in chiusura. «Schermata TV» resta in alto. Cambiano anche SEO (titolo «Allenamenti
+  Hyrox, corsa e palestra»), la FAQ «Come si accede?» e la riga del piede.
+- Il telefono finto della scena resta com'è (dati di esempio): la nota sotto perde solo «su invito».
+- La parte **solo demo** della proposta (`?fuori=1`, `entraDemo` in `supabaseDemo.js`) **non** è stata
+  portata: era facoltativa, e serviva solo a provare la proposta senza sessione.
+- Test: `src/pages/__tests__/LandingRegistrazione.test.jsx` (spenta = testi di sempre e `/login`; accesa =
+  tre bottoni verso `/registrati`, titolo SEO, FAQ, piede). Ferma `requestAnimationFrame`: in jsdom il giro
+  dello scroll della scena calcola un capitolo che non esiste.
+

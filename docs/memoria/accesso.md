@@ -847,3 +847,46 @@ La proposta «B+A» (copia `fleofit-app-prove-onboarding`), approvata dal commit
   `src/test/percorsoIscrizione.js`. Ognuno visto fallire rompendo il codice una volta.
 - Non provato sul telefono (niente simulatore in questa seduta): tastiera e salto del cursore nelle caselle
   della data, il tasto indietro di Android, il benvenuto alla prima apertura vera.
+
+## Registrati: «Crea il tuo account» (10/12/2026)
+
+La seconda metà della proposta approvata: la porta d'ingresso quando `registrazione_aperta` è accesa.
+- **Dove**: `src/pages/Registrati.jsx`, rotta pubblica **`/registrati`**, pigra (10 KB, fuori da `index`).
+  Interruttore spento → `<Navigate to="/login" />`: senza la registrazione aperta serve il codice, e lo
+  chiede il login di sempre. Chi ha già una sessione va a `/` (consenso e iscrizione guidata li chiede
+  `ProtectedRoute`, come per chi passa dal login).
+- **Passi**: benvenuto (sul telefono la schermata dell'app, con sotto «Hai già un account? Accedi») →
+  «Crea il tuo account» / «Bentornato», selettore **«Nuovo account» · «Ho già un account»** → dentro.
+  `?passo=account` salta il benvenuto, `?modo=accedi` apre su «Ho già un account».
+- **Zero salti di layout** fra i due modi: `Scambia` mette le due versioni nella STESSA cella di una
+  griglia, l'altra resta `invisible` (e `aria-hidden`). Titolo, riga sotto e la riga sotto la password
+  («Almeno 6 caratteri.» ↔ «Password dimenticata?») cambiano senza spostare niente.
+- **Computer (≥1024px, `useSchermoLargo`)**: pagina divisa, a sinistra `PannelloBenvenuto` (lo stesso
+  componente del benvenuto dell'app), a destra i passi in una colonna larga come il telefono. Sul
+  telefono la pagina è quella dell'app, in un **portale** su `body` (tasto indietro di Android: la freccia
+  «Indietro» riporta al benvenuto, come nell'iscrizione).
+- 🔴 **Autenticazione: una sola, non una copia.** Le chiamate del login sono uscite in
+  **`src/lib/accessoAzioni.js`** (`accediConApple`, `accediConGoogle`, `accediConEmail`, `creaAccount`,
+  `mandaRecuperoPassword`, `nonConfermata`, `indirizzoRitorno`), e le usano **sia `Login.jsx` sia
+  `Registrati.jsx`**: captcha (`conCaptcha`, con `<Verifica />` montato nel passo), email già registrata
+  (utente senza identità → si passa ad «Accedi» e lo si dice), codice d'invito di `pushfit_invite_code`
+  nel ritorno di Google e della mail, ritorno OAuth (`login-callback` nell'app, origine sul sito).
+  «Password dimenticata?» manda la stessa mail di reset del login: il link riapre il login sulla password
+  nuova (`recuperoPassword.js`), lì non è cambiato niente. Dopo la mail di conferma il bottone diventa
+  «Ho confermato, entra» (accede con la stessa password).
+- **Apple solo su iPhone** (app nativa iOS), come nel login: sul sito servirebbero un Services ID e una
+  chiave che il progetto non ha, su Android il plugin non c'è.
+- **Nell'app**: «Iniziamo» del benvenuto della prima apertura porta a `/registrati?passo=account` se
+  `statoFunzione('registrazione_aperta') === 'tutti'`, se no al `/login` di sempre (`ProtectedRoute`,
+  stato `dopoBenvenuto`). `/registrati` stesso rimanda al login se l'interruttore è spento: doppia guardia.
+- **Cosa resta solo nel login**: il percorso col codice d'invito (passo 2, «Ho un codice invito»), il
+  link `?invite=`, la password nuova del reset, «Non ho un codice». `/registrati` non li duplica: chi ha
+  un codice da un link arriva comunque al login (o alla pagina ponte), e il codice salvato viaggia anche
+  da `/registrati`.
+- Test: `src/pages/__tests__/Registrati.test.jsx` (12: interruttore spento, benvenuto → account e segno,
+  «Accedi», `?passo=account`, selettore nella stessa cella, signUp col codice + «Ho confermato, entra»,
+  sessione subito, email già registrata, credenziali sbagliate/giuste, reset, Google col codice e niente
+  Apple, sessione già aperta); `Benvenuto.test.jsx` (aperta → «Crea il tuo account», chiusa → `/login`);
+  i 71 test del login invariati e verdi dopo il passaggio ad `accessoAzioni.js`. Ognuno visto fallire.
+- Non provato su un telefono né su un browser vero: Google e Apple veri, captcha vero, la pagina divisa.
+
