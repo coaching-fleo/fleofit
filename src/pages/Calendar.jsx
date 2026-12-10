@@ -207,7 +207,7 @@ export default function Calendar() {
     /* ⚠️ Niente `page-transition`: la pagina non sale più tutta insieme.
        `cascata` fa entrare i suoi figli uno dopo l'altro (src/index.css).
        Al ritorno da una scheda la pagina c'è già: niente cascata, come l'archivio. */
-    <div className={`px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)] ${ripresa ? 'ritorno-entra' : 'cascata'}`}>
+    <div className={`px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(var(--margine-alto)+1rem)] ${ripresa ? 'ritorno-entra' : 'cascata'}`}>
       {desktop && (
         <button type="button" onClick={() => setVistaMese(false)}
           className="mb-3 h-9 px-3.5 rounded-xl border border-[#383838] text-gray-300 text-[13px] font-bold hover:text-white">

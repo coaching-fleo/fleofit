@@ -54,7 +54,7 @@ export function PannelloBenvenuto({ centraLogo = true, className = '' }) {
 // mentre l'app chiede se la registrazione è aperta (App.jsx).
 export default function Benvenuto({ onInizia, sotto = null, attesa = false }) {
   return (
-    <div className="min-h-[100dvh] bg-[#0B0B0B] flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] relative overflow-hidden">
+    <div className="min-h-[100dvh] bg-[#0B0B0B] flex flex-col px-5 pt-[calc(var(--margine-alto)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] relative overflow-hidden">
       {/* La filigrana dell'app, in grande: l'unico decoro della schermata. */}
       <Timer size={220} aria-hidden="true" className="absolute -right-14 top-24 -rotate-12 text-white opacity-[.04] pointer-events-none" />
       <div className="relative w-full max-w-md mx-auto flex flex-col flex-1">

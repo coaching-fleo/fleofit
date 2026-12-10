@@ -106,6 +106,12 @@ describe('escludiDallaRubrica', () => {
   it('lista vuota o assente: lista vuota', () => {
     expect(escludiDallaRubrica(null)).toEqual([])
   })
+  // Gli atleti test del centro demo stanno solo nel chip «Test» della lista
+  // Atleti: in Home coach, Analisi, report e rubriche sporcherebbero i numeri.
+  it('toglie gli atleti test, anche in pausa', () => {
+    const righe = [{ id: 't1', notes: '[TEST]\n' }, { id: 'a1', notes: 'ciao [TEST]' }, { id: 't2', notes: '[TEST]\n[PAUSA]\n' }]
+    expect(escludiDallaRubrica(righe).map(r => r.id)).toEqual(['a1'])
+  })
 })
 
 describe('abilitaCoach', () => {

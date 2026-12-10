@@ -202,7 +202,7 @@ export default function FoglioSegnalazione({
     <>
     <div role="dialog" aria-modal="true" aria-label="Segnala un problema"
       className={`fixed inset-0 z-[100] bg-[#0B0B0B] flex flex-col ${uscendo ? 'schermata-esce' : 'sheet-in'}
-                 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]`}>
+                 pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]`}>
       <div className="w-full max-w-2xl mx-auto px-4 flex flex-col flex-1 min-h-0">
 
         {/* La barra: «Indietro» a sinistra (passi 2-3), l'uscita a destra.

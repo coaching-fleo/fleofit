@@ -1,11 +1,18 @@
 // FoglioAppleWatch.jsx — il foglio del collegamento Apple Watch (Impostazioni).
 // Spento: cosa legge in tre voci brevi (dal 06/12/2026: prima era un blocco
 // unico, TESTO_CONSENSO_APPLE — «un wall of text», disse il committente; le
-// voci dicono le stesse cose, il consenso resta il tocco su «Collega»),
-// «Collega Apple Watch», l'informativa.
+// voci dicono le stesse cose, il consenso resta il tocco sul bottone),
+// «Continua» (fino al 10/12/2026 «Collega Apple Watch»), l'informativa.
 // Acceso: «Collegato dal …» e «Scollega».
 // SOLA PRESENTAZIONE: Salute e l'interruttore locale li gestisce la pagina.
 // ⚠️ La X ha aria-label «Chiudi»: così il tasto indietro di Android trova il foglio.
+//
+// 🔴 Spento, il foglio NON si chiude (rifiuto App Store 5.1.1(iv), 10/12/2026):
+// è il messaggio prima del permesso di Salute, e Apple vuole che porti SEMPRE
+// alla richiesta, con un bottone «Continua» e non «Collega». Niente X, niente
+// velo che chiude, niente maniglia: si esce solo dalla richiesta di sistema
+// (dove si può dire di no). Se la richiesta non parte, il foglio lo chiude
+// `collegaApple` (useDispositivi). Acceso, invece, si chiude come sempre.
 
 import { createPortal } from 'react-dom'
 import { Activity, Moon, ShieldCheck, X } from 'lucide-react'
@@ -16,31 +23,35 @@ import { dataCollegamento } from '../lib/garmin'
 import { NOME_APP } from '../lib/marchio'
 
 export default function FoglioAppleWatch({ acceso, attivatoAt, occupato = false, onAccendi, onSpegni, onInformativa, onChiudi }) {
-  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
+  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi, { bloccato: !acceso }) // spento: nemmeno Esc chiude
   const data = dataCollegamento(attivatoAt)
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex flex-col justify-end">
-      <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/85 ${classeVelo}`} style={stileVelo} />
+      <div aria-hidden="true" onClick={acceso ? chiudi : undefined} className={`absolute inset-0 bg-black/85 ${classeVelo}`} style={stileVelo} />
       <div role="dialog" aria-modal="true" aria-label="Apple Watch"
         className={`relative w-full max-w-2xl mx-auto bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-4
                     pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[85dvh] flex flex-col
                     shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}
         style={stileFoglio}>
-        <button type="button" aria-label="Trascina giù per chiudere" {...maniglia}
-          className="w-full pt-3 pb-2.5 flex justify-center touch-none cursor-grab group shrink-0">
-          <span aria-hidden="true" className="w-10 h-1 rounded-full bg-white/20 group-hover:bg-white/35" />
-        </button>
+        {acceso ? (
+          <button type="button" aria-label="Trascina giù per chiudere" {...maniglia}
+            className="w-full pt-3 pb-2.5 flex justify-center touch-none cursor-grab group shrink-0">
+            <span aria-hidden="true" className="w-10 h-1 rounded-full bg-white/20 group-hover:bg-white/35" />
+          </button>
+        ) : <div aria-hidden="true" className="h-5 shrink-0" />}
 
         <div className="flex items-center gap-3 pb-4 shrink-0">
           {/* L'icona ufficiale di Salute, com'è (licenza Apple: solo nell'app iOS, e il foglio c'è solo su iPhone). */}
           <img src={ICONA_APPLE_HEALTH} alt="" width={40} height={40} className="shrink-0 w-10 h-10" draggable={false}
             onError={e => { e.currentTarget.style.display = 'none' }} />
           <h2 className="flex-1 min-w-0 text-[17px] font-extrabold tracking-[-.015em] text-white truncate">Apple Watch</h2>
-          <button type="button" aria-label="Chiudi" onClick={chiudi}
-            className={`shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 hover:text-white transition`}>
-            <X size={18} aria-hidden="true" />
-          </button>
+          {acceso && (
+            <button type="button" aria-label="Chiudi" onClick={chiudi}
+              className={`shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 hover:text-white transition`}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-3 pb-2">
@@ -83,7 +94,8 @@ export default function FoglioAppleWatch({ acceso, attivatoAt, occupato = false,
                            disabled:opacity-40 flex justify-center items-center gap-2">
                 {/* «Scuro con filo d'oro» (index.css): il giallo pieno era troppo, 06/12/2026 */}
                 {!occupato && <span aria-hidden="true" className="punto-oro" />}
-                {occupato ? 'Un attimo…' : 'Collega Apple Watch'}
+                {/* «Continua», non «Collega»: lo chiede Apple (5.1.1(iv)). */}
+                {occupato ? 'Un attimo…' : 'Continua'}
               </button>
             </>
           )}

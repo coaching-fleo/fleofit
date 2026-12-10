@@ -752,7 +752,7 @@ export function FoglioRecap({ recap, onChiudi, onApri, onLibero, onGradimento, c
       <div aria-hidden="true" className="alone"
         style={{ '--alone-rgb': rgbDi(colore), '--alone-alfa': .2, top: -260, left: '50%', marginLeft: -220, width: 440, height: 440 }} />
 
-      <div className="relative shrink-0 pt-[calc(env(safe-area-inset-top)+0.5rem)] px-4">
+      <div className="relative shrink-0 pt-[calc(var(--margine-alto)+0.5rem)] px-4">
         {/* ⚠️ La maniglia è una striscia SUA, non tutta la testata. Con
             `{...maniglia}` sul contenitore, il suo `onClick` — che chiude —
             riceverebbe anche i clic dei segmenti e della X saliti per

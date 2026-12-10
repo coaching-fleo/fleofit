@@ -87,7 +87,7 @@ export default function Libreria() {
   const [prima, ...altre] = voci
 
   return (
-    <div className="px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
+    <div className="px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(var(--margine-alto)+1rem)]
                     flex flex-col gap-3 cascata">
       {/* Destinazione della barra: niente «indietro», come le altre voci. */}
       <h1 className="pt-4 pb-3 text-3xl font-black tracking-[-.03em] text-white leading-none">Libreria</h1>

@@ -172,7 +172,7 @@ export default function SchedaTeam() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <TestataTeam titolo={team?.nome || 'Team'} onIndietro={indietro}
         dettaglio={team ? [
           team.chiuso_il ? 'Chiuso' : `${dentro.length} dentro`,

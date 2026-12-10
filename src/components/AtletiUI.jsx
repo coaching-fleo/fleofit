@@ -33,7 +33,7 @@ import { vibraScelta } from '../lib/aptica'
  */
 export function TestataAtleti({ dettaglio, onNuovo, azioneSecondaria = null, children }) {
   return (
-    <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(env(safe-area-inset-top)+0.875rem)] pb-3
+    <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0">
@@ -74,6 +74,11 @@ export function FiltriStato({ conteggi, vista, onCambia }) {
       {conteggi.pausa > 0 && (
         <ChipStato etichetta="In pausa" conteggio={conteggi.pausa} punto="bg-orange-500"
           attivo={vista === 'pausa'} onClick={() => onCambia(vista === 'pausa' ? 'attivi' : 'pausa')} />
+      )}
+      {/* Gli atleti test del centro demo (account @test.pushfit.it): solo qui. */}
+      {conteggi.test > 0 && (
+        <ChipStato etichetta="Test" conteggio={conteggi.test} punto="bg-gray-400"
+          attivo={vista === 'test'} onClick={() => onCambia(vista === 'test' ? 'attivi' : 'test')} />
       )}
       {conteggi.eliminati > 0 && (
         <ChipStato etichetta="Eliminati" soloIcona conteggio={conteggi.eliminati}

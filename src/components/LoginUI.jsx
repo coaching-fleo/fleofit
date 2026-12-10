@@ -63,7 +63,7 @@ export function Guscio({ tinta = 'ambra', children }) {
   }
   return (
     <div
-      className="min-h-screen flex flex-col px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))] page-transition"
+      className="min-h-screen flex flex-col px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))] page-transition"
       style={{ background: alone }}
     >
       {children}

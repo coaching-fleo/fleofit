@@ -220,7 +220,7 @@ function TimerRecupero({ secondi, onFine }) {
 
   return createPortal(
     <div role="timer" aria-live="polite" aria-label={restanti > 0 ? `Recupero: ${mmss(restanti)}` : 'Recupero finito'}
-      className="fixed left-4 right-4 top-[calc(env(safe-area-inset-top)+.5rem)] z-[55] mx-auto max-w-md
+      className="fixed left-4 right-4 top-[calc(var(--margine-alto)+.5rem)] z-[55] mx-auto max-w-md
                  rounded-[22px] bg-[#16231f]/95 backdrop-blur-xl border border-gym/40
                  shadow-[0_18px_40px_-12px_rgba(0,0,0,.9)] overflow-hidden velo-in" data-timer-recupero>
       <div className="px-4 py-3 flex items-center gap-3">

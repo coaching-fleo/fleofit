@@ -14,7 +14,7 @@ export function TestataReportDesktop({
   sopratitolo = 'Report', titolo, foto, settimana, avanti, onPrecedente, onSuccessiva, onScheda, onCrea,
 }) {
   return (
-    <header className="pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-2 flex flex-wrap items-end justify-between gap-4">
+    <header className="pt-[calc(var(--margine-alto)+1.5rem)] pb-2 flex flex-wrap items-end justify-between gap-4">
       <div className="flex items-center gap-4 min-w-0">
         {foto !== undefined && (
           <span className="w-14 h-14 rounded-full bg-[#2a2a2a] overflow-hidden shrink-0 flex items-center justify-center text-gray-400">

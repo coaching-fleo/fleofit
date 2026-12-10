@@ -155,3 +155,22 @@ desktop) e nel foglio «Assegna Workout» di `WorkoutDetail` chi guarda va **in 
 «Tu» (`PillolaTu.jsx`, badge giallo del §6). L'ordine lo fa `primaIo(atleti, ioId)` di
 `src/lib/rigaAtleta.js` (gli altri restano nel loro ordine). Vale anche con la ricerca. Chi non ha una
 riga `athletes` (2 account dello staff al 18/11/2026) semplicemente non compare.
+
+## Gli atleti test (10/12/2026)
+Gli account `@test.pushfit.it` del centro demo (`tools/centro-demo.sql`). L'app le email degli altri
+non le legge, quindi lo script scrive **`[TEST]` in testa a `athletes.notes`**, prima di un eventuale
+`[PAUSA…]`. Lo legge e lo conserva solo `src/lib/pausa.js` (`parseNotePausa(...).test`,
+`componiNota`, `eAtletaTest`); in `AthleteDetail` «Metti/togli pausa» e «Modifica profilo» passano da
+`componiNota`, così il marcatore non si perde. `[TEST]` in mezzo alla nota è testo.
+- **Lista Atleti**: chip «Test» (dopo «In pausa», solo se ce ne sono), vista `'test'`; gli attivi, i
+  conteggi della testata e «Da richiamare» non li contano.
+- **Fuori da tutte le rubriche**: `escludiDallaRubrica` (`constants.js`) li toglie, quindi Home coach,
+  Analisi, report settimanale, calendario team, team, ricerca del coach, assegnazione dalla scheda
+  workout, «Messaggio a tutti». Dentro il centro (RPC del centro) restano atleti normali.
+- **Home coach**: anche le loro righe di `athlete_workouts` escono (`setAssegnazioniCoach` in `Home.jsx`),
+  o i loro feedback finirebbero nella Home di tutti gli admin.
+- Il sito su `main` e le app vecchie mettono la pausa DAVANTI: `[PAUSA: d]\n[TEST]\n…`. `parseNotePausa`
+  lo riconosce lo stesso, e chi risalva rimette l'ordine giusto.
+- **Scheda**: pillola «Test» grigia (`PillolaTest`, `SchedaAtletaUI`), solo allo staff.
+- Le app già sugli Store non conoscono il marcatore: lì sono atleti qualsiasi col `[TEST]` visibile in nota.
+- Nell'ambiente di prova c'è `at-test` (Tommaso Prova) in `demoSemi.js`.

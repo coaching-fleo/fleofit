@@ -147,7 +147,7 @@ export default function IscrizioneGuidata({ p }) {
   const fin = segmentoDi(f.passo, p)
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0B0B] flex flex-col px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+    <div className="min-h-[100dvh] bg-[#0B0B0B] flex flex-col px-4 pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
       <div className="w-full max-w-md mx-auto flex flex-col flex-1 min-h-0">
         <header className="flex items-center h-11">
           <TastoIndietro onClick={f.indietro} nascosto={f.primo} />

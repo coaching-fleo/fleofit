@@ -25,7 +25,7 @@ import { CARD } from '../lib/stiliCard'
 import { tokenDiQuestoDispositivo, esitoNotificaTest } from '../lib/notificaTest'
 import {
   BottoneEsci, CartaAccount, EtichettaSezione, FoglioCodici, PiediPagina, RigaAzione, RigaInterruttore,
-  RigaPericolo, RigaPieghevole, Separatore, Sezione, TestataImpostazioni,
+  RigaPericolo, RigaPieghevole, RigaVista, Separatore, Sezione, TestataImpostazioni,
 } from '../components/ImpostazioniUI'
 import FoglioSegnalazione from '../components/FoglioSegnalazione'
 import FoglioAvviso from '../components/FoglioAvviso'
@@ -34,6 +34,11 @@ import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
 import { FoglioGestioneCoach } from '../components/FoglioCoach'
 import FoglioCentri from '../components/centro/FoglioCentri'
+import { testoErroreCentro as erroreCentro } from '../lib/centro'
+import { creaCentro, leggiMieiCentri } from '../lib/centroDb'
+import { haVisteAdmin, vistaAttiva, centroDaAprire, NOME_CENTRO_DEMO } from '../lib/vistaAdmin'
+import { chiaveVisuale, chiaveCentri } from '../lib/visualeHome'
+import { statoFunzione, funzioneVisibile } from '../lib/funzioniApp'
 // Pigro: l'indice non lo porta (registrazione aperta, «Hai un codice del coach?»).
 const FoglioCollegaCoach = lazy(() => import('../components/FoglioCollegaCoach'))
 import { aggiungiCoach, togliCoach, normalizzaEmail, abilitaCoach } from '../lib/coachAtleti'
@@ -42,7 +47,7 @@ import { datiTecnici } from '../lib/segnalazione'
 import { dataConsenso } from '../lib/consenso'
 import { apriInformativa } from '../lib/informativa'
 import PiedeLegale from '../components/PiedeLegale'
-import { leggiCoda, leggiJson } from '../lib/offlineQueue'
+import { leggiCoda, leggiJson, scriviJson } from '../lib/offlineQueue'
 import { useFunzione } from '../useFunzione'
 import { useDispositivi } from '../useDispositivi'
 import { useMieiCentri } from '../useMieiCentri'
@@ -394,6 +399,75 @@ export default function Settings() {
     }
     setOperazione(null)
     e.target.value = ''
+  }
+
+  // ── La riga «Vista» di admin@pushfit.it (src/lib/vistaAdmin.js) ──────────
+  // Si decide dall'EMAIL, non da `role`: in anteprima atleta `role` è 'athlete'.
+  // E il Centro si guarda col ruolo vero (admin): con l'interruttore `centro` a
+  // «admin» useFunzione direbbe spento proprio mentre si è in anteprima.
+  const visteAdmin = haVisteAdmin(user?.email)
+  const [centroAcceso, setCentroAcceso] = useState(null)
+  const [cambioVista, setCambioVista] = useState(false)
+  useEffect(() => {
+    if (!visteAdmin) return undefined
+    let vivo = true
+    statoFunzione('centro').then(st => { if (vivo) setCentroAcceso(funzioneVisibile(st, 'admin')) })
+    return () => { vivo = false }
+  }, [visteAdmin])
+  const vistaOra = visteAdmin ? vistaAttiva({
+    anteprima: isSimulatingAthlete,
+    salvata: user?.id ? leggiJson(chiaveVisuale(user.id), null) : null,
+    centri: centriMiei,
+  }) : null
+
+  /** Apre la Home del centro (memoria di useVisualeHome) e ricarica. */
+  const apriCentro = (centro, centri) => {
+    localStorage.removeItem('adminRoleOverride')
+    scriviJson(chiaveCentri(user.id), centri.map(({ id, nome, ruolo }) => ({ id, nome, ruolo })))
+    scriviJson(chiaveVisuale(user.id), { visuale: 'centro', centroId: centro.id })
+    window.location.href = '/'
+  }
+
+  const cambiaVista = async (vista) => {
+    if (vista === 'atleta') {
+      localStorage.setItem('adminRoleOverride', 'athlete')
+      window.location.href = '/'
+      return
+    }
+    if (vista === 'coach') {
+      localStorage.removeItem('adminRoleOverride')
+      // Sempre, anche senza centri in lista: in anteprima atleta `centriMiei` è
+      // vuoto (ruolo 'athlete'), e una visuale `centro` rimasta riaprirebbe il centro.
+      const salvata = leggiJson(chiaveVisuale(user.id), null)
+      scriviJson(chiaveVisuale(user.id), { visuale: 'coach', centroId: salvata?.centroId ?? null })
+      window.location.href = '/'
+      return
+    }
+    // Centro: quello demo se c'è, se no il primo di cui è titolare; se nessuno, si crea.
+    setCambioVista(true)
+    try {
+      const { centri } = await leggiMieiCentri()
+      const centro = centroDaAprire(centri)
+      if (centro) return apriCentro(centro, centri)
+      setConfirmInfo({
+        title: 'Centro di prova',
+        message: `Creo il centro di prova «${NOME_CENTRO_DEMO}», con te come titolare?`,
+        confirmLabel: 'Crea',
+        onConfirm: async () => {
+          setCambioVista(true)
+          try {
+            const id = await creaCentro(NOME_CENTRO_DEMO, user.email)
+            const nuovo = { id, nome: NOME_CENTRO_DEMO, ruolo: 'titolare' }
+            apriCentro(nuovo, [...centri, nuovo])
+          } catch (e) {
+            setAlertInfo({ title: 'Centro non creato', message: erroreCentro(e), type: 'error' })
+          } finally { setCambioVista(false) }
+        },
+      })
+    } catch (e) {
+      console.warn('Centri non letti:', e)
+      setAlertInfo({ title: 'Errore', message: 'Non riesco a leggere i tuoi centri. Controlla la connessione e riprova.', type: 'error' })
+    } finally { setCambioVista(false) }
   }
 
   const toggleSimulateAthlete = () => {
@@ -917,7 +991,22 @@ export default function Settings() {
           dettaglio={primaPassword ? 'Per entrare anche dal computer, con email e password' : 'Aggiorna la password di accesso'}
           onClick={() => setPasswordModalOpen(true)} />
 
-        {staffReale && (
+        {visteAdmin && (
+          <>
+            <Separatore />
+            <RigaVista icona={Eye} titolo="Vista"
+              dettaglio={centroAcceso === false
+                ? 'Il Centro è spento: accendilo almeno per gli admin'
+                : 'Cambia solo la navigazione. Non sblocca nulla.'}
+              voci={[
+                { valore: 'coach', etichetta: 'Coach' },
+                { valore: 'atleta', etichetta: 'Atleta' },
+                { valore: 'centro', etichetta: 'Centro', spenta: !centroAcceso },
+              ]}
+              attiva={vistaOra} onScegli={cambiaVista} occupato={cambioVista} />
+          </>
+        )}
+        {staffReale && !visteAdmin && (
           <>
             <Separatore />
             {/* Un interruttore e non un bottone: è uno stato del dispositivo,
@@ -1121,7 +1210,7 @@ export default function Settings() {
   return (
     /* ⚠️ Niente `page-transition`: la pagina non sale più tutta insieme.
        `cascata` fa entrare i suoi figli uno dopo l'altro (src/index.css). */
-    <div className={`${desktop ? 'px-8 max-w-[1100px]' : 'px-4 max-w-2xl'} mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
+    <div className={`${desktop ? 'px-8 max-w-[1100px]' : 'px-4 max-w-2xl'} mx-auto pb-[var(--fondo-pagina)] pt-[calc(var(--margine-alto)+1rem)]
                     flex flex-col gap-3.5 cascata`}>
 
       <TestataImpostazioni onIndietro={desktop ? null : indietro} />

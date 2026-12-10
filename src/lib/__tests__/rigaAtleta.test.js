@@ -230,7 +230,11 @@ describe('conteggiStato', () => {
       { id: '2', notes: '[PAUSA: 2026-08-01]\n' },
       { id: '3', notes: null },
     ], [{ id: '9' }])
-    expect(c).toEqual({ attivi: 2, pausa: 1, eliminati: 1 })
+    expect(c).toEqual({ attivi: 2, pausa: 1, eliminati: 1, test: 0 })
+  })
+  it('gli atleti test si contano a parte', () => {
+    expect(conteggiStato([{ id: '1' }], [], [{ id: 't1' }, { id: 't2' }]))
+      .toEqual({ attivi: 1, pausa: 0, eliminati: 0, test: 2 })
   })
 })
 

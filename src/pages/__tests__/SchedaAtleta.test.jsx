@@ -473,3 +473,24 @@ describe('La scheda compatta del coach', () => {
     expect(within(s).getByText('Hyrox Strength #4')).toBeInTheDocument()
   })
 })
+
+// Gli atleti test del centro demo (`[TEST]` in testa alla nota, tools/centro-demo.sql).
+describe('L\'atleta test', () => {
+  it('ha la pillola «Test» e il marcatore non si vede', async () => {
+    dati.atleta = { ...ATLETA, notes: '[TEST]\nVa forte al mattino' }
+    comeCoach()
+    await attendi()
+    expect(screen.getByText('Test')).toBeInTheDocument()
+    expect(screen.queryByText(/\[TEST\]/)).not.toBeInTheDocument()
+  })
+
+  it('togliere la pausa lo lascia atleta test', async () => {
+    dati.atleta = { ...ATLETA, notes: '[TEST]\n[PAUSA: 2026-12-01]\nnota' }
+    comeCoach()
+    await attendi()
+    const menu = await apriMenu()
+    await userEvent.click(within(menu).getByRole('menuitem', { name: /Riattiva Marco/ }))
+    await waitFor(() => expect(finto.chiamateA('athletes', 'update').length).toBeGreaterThan(0))
+    expect(finto.chiamateA('athletes', 'update').at(-1).args[0]).toEqual({ notes: '[TEST]\nnota' })
+  })
+})

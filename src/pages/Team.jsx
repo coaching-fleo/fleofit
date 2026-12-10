@@ -53,7 +53,7 @@ export default function Team() {
   const chiusi = (team || []).filter(t => t.chiuso_il)
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <TestataTeam titolo="Team" dettaglio="Gruppi di atleti che si allenano insieme" onIndietro={indietro}
         azione={disponibile && team && (
           <button type="button" onClick={() => setNuovo(true)}

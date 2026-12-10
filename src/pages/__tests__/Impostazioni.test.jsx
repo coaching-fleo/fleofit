@@ -22,6 +22,7 @@ const finto = await vi.hoisted(async () => {
     invitation_codes: ctrl.codici.valore,
     athletes: [{ id: 'a1' }, { id: 'a2' }, { id: 'a3' }],
     workouts: [{ id: 'w1' }, { id: 'w2' }],
+    'rpc:centro_crea': 'c-demo',
   }), { erroreSu: () => ctrl.erroreSu })
 })
 
@@ -255,6 +256,57 @@ describe('L\'anteprima come atleta', () => {
   it('a un atleta vero non compare', () => {
     montaAtleta()
     expect(screen.queryByRole('switch', { name: 'Anteprima come atleta' })).not.toBeInTheDocument()
+  })
+})
+
+// La riga «Vista» di admin@pushfit.it (src/lib/vistaAdmin.js, 10/12/2026).
+describe('La vista di admin@pushfit.it', () => {
+  const ADMIN = { ...UTENTE, email: 'admin@pushfit.it' }
+  afterEach(() => { globalThis.funzioniSpente = undefined })
+
+  it('ha tre voci al posto dell\'interruttore, e parte da Coach', async () => {
+    montaPagina(<Settings />, { role: 'admin', user: ADMIN })
+    const gruppo = screen.getByRole('group', { name: 'Vista' })
+    for (const v of ['Coach', 'Atleta', 'Centro']) expect(within(gruppo).getByRole('button', { name: v })).toBeInTheDocument()
+    expect(within(gruppo).getByRole('button', { name: 'Coach' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('switch', { name: 'Anteprima come atleta' })).not.toBeInTheDocument()
+  })
+
+  it('un altro admin tiene l\'interruttore', () => {
+    montaCoach()
+    expect(screen.getByRole('switch', { name: 'Anteprima come atleta' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Vista' })).not.toBeInTheDocument()
+  })
+
+  it('in anteprima atleta la riga resta, con Atleta premuta', () => {
+    window.localStorage.setItem('adminRoleOverride', 'athlete')
+    montaPagina(<Settings />, { role: 'athlete', user: ADMIN })
+    const gruppo = screen.getByRole('group', { name: 'Vista' })
+    expect(within(gruppo).getByRole('button', { name: 'Atleta' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('con il Centro spento la voce Centro non si tocca', async () => {
+    globalThis.funzioniSpente = ['centro']
+    montaPagina(<Settings />, { role: 'admin', user: ADMIN })
+    const gruppo = screen.getByRole('group', { name: 'Vista' })
+    await waitFor(() => expect(within(gruppo).getByRole('button', { name: 'Centro' })).toBeDisabled())
+    expect(screen.getByText(/Il Centro è spento/)).toBeInTheDocument()
+  })
+
+  it('Centro senza centri chiede conferma, crea il Demo Box e lo apre', async () => {
+    montaPagina(<Settings />, { role: 'admin', user: ADMIN })
+    const gruppo = screen.getByRole('group', { name: 'Vista' })
+    await waitFor(() => expect(within(gruppo).getByRole('button', { name: 'Centro' })).toBeEnabled())
+    fireEvent.click(within(gruppo).getByRole('button', { name: 'Centro' }))
+    expect(await screen.findByText(/Creo il centro di prova «PUSHFIT Demo Box»/)).toBeInTheDocument()
+    expect(finto.supabase.rpc).not.toHaveBeenCalledWith('centro_crea', expect.anything())
+    fireEvent.click(screen.getByRole('button', { name: 'Crea' }))
+    await waitFor(() => expect(finto.supabase.rpc).toHaveBeenCalledWith('centro_crea',
+      { p_nome: 'PUSHFIT Demo Box', p_email_titolare: 'admin@pushfit.it' }))
+    await waitFor(() => expect(JSON.parse(window.localStorage.getItem(`pushfit_visuale_${ADMIN.id}`)))
+      .toEqual({ visuale: 'centro', centroId: 'c-demo' }))
+    expect(JSON.parse(window.localStorage.getItem(`pushfit_miei_centri_${ADMIN.id}`)))
+      .toEqual([{ id: 'c-demo', nome: 'PUSHFIT Demo Box', ruolo: 'titolare' }])
   })
 })
 

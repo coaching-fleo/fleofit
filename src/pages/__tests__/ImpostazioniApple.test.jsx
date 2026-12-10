@@ -68,8 +68,10 @@ describe('«Collega Apple Watch» in Impostazioni', () => {
   it('Salute non ha mostrato la richiesta: avviso, e l\'interruttore resta spento', async () => {
     ctrl.permesso.valore = false
     const { utente, foglio } = await apriFoglio()
-    await utente.click(within(foglio).getByRole('button', { name: /Collega Apple Watch/ }))
+    await utente.click(within(foglio).getByRole('button', { name: 'Continua' }))
     expect(await screen.findByText('Apple Watch non collegato')).toBeInTheDocument()
+    // Il foglio spento non ha una X (5.1.1(iv)): se la richiesta non parte, si chiude da solo.
+    expect(screen.queryByRole('dialog', { name: 'Apple Watch' })).not.toBeInTheDocument()
     expect(window.localStorage.getItem(`pushfit_apple_watch_${UTENTE.id}`)).toBeNull()
     // L'avviso d'errore manda `errore_mostrato` (spec §5.3): qui conta solo che non sia «collegato».
     expect(traccia.mock.calls.filter(([nome]) => nome === 'orologio_collegato')).toEqual([])
@@ -77,7 +79,7 @@ describe('«Collega Apple Watch» in Impostazioni', () => {
 
   it('richiesta mostrata: l\'interruttore si accende', async () => {
     const { utente, foglio } = await apriFoglio()
-    await utente.click(within(foglio).getByRole('button', { name: /Collega Apple Watch/ }))
+    await utente.click(within(foglio).getByRole('button', { name: 'Continua' }))
     await waitFor(() => expect(window.localStorage.getItem(`pushfit_apple_watch_${UTENTE.id}`)).toContain('attivatoAt'))
     expect(screen.queryByText('Apple Watch non collegato')).not.toBeInTheDocument()
     expect(traccia.mock.calls).toEqual([['orologio_collegato', { tipo: 'apple_watch' }]])

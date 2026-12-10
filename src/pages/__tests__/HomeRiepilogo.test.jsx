@@ -94,6 +94,18 @@ describe('Home coach: la Riepilogo', () => {
     expect(screen.getByRole('dialog', { name: 'Feedback da leggere' })).toBeInTheDocument()
   })
 
+  // Gli atleti test del centro demo (`[TEST]`, tools/centro-demo.sql): un loro
+  // feedback non deve finire nella Home di tutti gli admin (revisione 10/12/2026).
+  it('i feedback degli atleti test non arrivano in Home', async () => {
+    ctrl.atleti.valore = [atleta('a1', 'Luca'), { ...atleta('t1', 'Prova'), notes: '[TEST]\n' }]
+    ctrl.assegnazioni.valore = [fatta('f1', 't1', -1, { notes: '[RPE: 9/10]\nGambe pesanti' })]
+    montaCoach()
+    expect(await screen.findByText('In allenamento oggi')).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 50))
+    expect(screen.getByText('tutti letti')).toBeInTheDocument()
+    expect(screen.queryByText("dall'ultima volta")).not.toBeInTheDocument()
+  })
+
   it('l\'atleta non vede nessuna delle due', async () => {
     montaPagina(<Home />, { role: 'athlete' })
     await new Promise(r => setTimeout(r, 50))

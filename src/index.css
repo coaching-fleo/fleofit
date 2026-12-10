@@ -58,6 +58,26 @@
   --altezza-navbar: calc(99px + env(safe-area-inset-bottom));
   /* Il respiro fra l'ultimo contenuto di una pagina e la barra. */
   --fondo-pagina: calc(var(--altezza-navbar) + 0.5rem);
+  /* Il margine in alto delle pagine si legge SOLO da qui (10/12/2026). Sull'iPhone
+     Duo la barra di stato sta di lato e iOS dà 0 in alto: le testate finivano a
+     16pt dal bordo. 20px = la barra di stato degli iPhone col tasto Home, quindi
+     lì non cambia nulla; con tacca o Dynamic Island iOS dà già 47+. */
+  --margine-alto: max(env(safe-area-inset-top), 20px);
+}
+
+/* iPhone Duo (10/12/2026): la fotocamera sta in una fascia sul lato destro, che
+   iOS dà come safe area laterale (84pt). Le pagine la rispettavano solo in alto:
+   qui la rispettano anche ai lati — le pagine (#root), la tab bar, i veli e i
+   fogli a schermo intero. Su un iPhone in verticale e sul web i lati valgono 0. */
+#root {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+.fixed.inset-0,
+.fixed.inset-x-0,
+.fixed.left-0.right-0 {
+  left: env(safe-area-inset-left);
+  right: env(safe-area-inset-right);
 }
 
 /* La versione desktop (src/useDesktop.js): niente tab bar, quindi niente spazio
@@ -134,6 +154,9 @@ html.desktop .pannello-destra [aria-label="Trascina giù per chiudere"] > span {
 /* Dal tipo di blocco ai suoi numeri è lo stesso pannello che cambia contenuto:
    il secondo non rientra da destra (classe messa da CreateWorkout, `pannelloSegue`). */
 html.desktop.pannello-segue .pannello-destra { animation: none !important; }
+/* iPhone Duo aperto: il pannello si ferma prima della fascia della fotocamera,
+   se no la X finisce sotto l'orologio. Sul web vale 0. */
+html.desktop .pannello-destra { right: env(safe-area-inset-right) !important; }
 
 html.desktop .fixed.justify-end > .rounded-t-3xl,
 html.desktop .fixed.items-end > .rounded-t-3xl {

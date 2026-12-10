@@ -1601,7 +1601,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
           questo velo copre il builder e chiude cliccandoci. Sul telefono non c'è. */}
       <div aria-hidden="true" onClick={onClose} className="velo-pannello fixed inset-0 z-[60] bg-black/60 velo-in" />
     <div className="pannello-desktop fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
-      <div className="shrink-0 flex items-center gap-2.5 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] border-b border-white/[.06]">
+      <div className="shrink-0 flex items-center gap-2.5 px-4 pb-3 pt-[calc(var(--margine-alto)+0.75rem)] border-b border-white/[.06]">
         {selected && (
           <button type="button" aria-label="Torna alla lista degli esercizi" onClick={tornaAllaLista}
             className={`shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 hover:text-white transition`}>
@@ -2117,7 +2117,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
       }}
       data-drag-item
       data-blocco-id={block.id}
-      className={`drag-item scroll-mt-[calc(env(safe-area-inset-top)+0.75rem)] relative overflow-hidden rounded-[20px] border cursor-move transition-all duration-200
+      className={`drag-item scroll-mt-[calc(var(--margine-alto)+0.75rem)] relative overflow-hidden rounded-[20px] border cursor-move transition-all duration-200
         shadow-[0_16px_30px_-18px_rgba(0,0,0,.85),inset_0_1px_0_rgba(255,255,255,.05)] ${
         isOpen
           ? 'border-brand/[.26] bg-gradient-to-b from-[#211f18] to-[#191919]'
@@ -2550,7 +2550,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
       <div aria-hidden="true" onClick={onClose} className="velo-pannello fixed inset-0 z-[60] bg-black/60 velo-in" />
     <div role="dialog" aria-label={initialStep ? 'Modifica fase' : 'Nuova fase'}
       className="pannello-desktop fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
-      <div className="shrink-0 flex items-center gap-2 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] border-b border-[#2a2a2a]">
+      <div className="shrink-0 flex items-center gap-2 px-4 pb-3 pt-[calc(var(--margine-alto)+0.75rem)] border-b border-[#2a2a2a]">
         <p className="text-white font-bold text-lg flex-1 truncate">{initialStep ? 'Modifica fase' : 'Nuova fase'}</p>
         <button aria-label="Chiudi" onClick={onClose}
           className="w-11 h-11 -mr-2 flex items-center justify-center text-muted hover:text-white shrink-0">
@@ -4149,7 +4149,7 @@ function Costruttore() {
        insieme al passo vorrebbe dire due gesti in direzioni diverse nello
        stesso istante, su una schermata che ne ha già uno. */
     <div className={`${desktop ? 'px-10 max-w-[1240px] desktop-largo' : 'px-4 max-w-2xl'} mx-auto min-h-[100dvh] flex flex-col gap-[18px]
-                    pt-[calc(env(safe-area-inset-top)+1rem)]
+                    pt-[calc(var(--margine-alto)+1rem)]
                     ${tastieraAperta ? 'pb-3' : 'pb-[var(--fondo-pagina)]'}`}>
       <style>{`
         .hide-scrollbar::-webkit-scrollbar { display: none; }

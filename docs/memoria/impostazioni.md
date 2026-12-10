@@ -353,6 +353,25 @@ coach vede l'app come la vede un atleta. In `App.jsx` l'override vale per `eStaf
 limita la RLS (la sua riga `athletes` e ciò che gli è assegnato), l'interruttore non sblocca
 niente. ⚠️ Non provato sul telefono.
 
+## La riga «Vista» di admin@pushfit.it (10/12/2026)
+Richiesta del committente: dall'account `admin@pushfit.it` passare non solo all'atleta ma anche
+al **titolare di un centro**, sul centro demo. Spec `docs/superpowers/specs/2026-12-10-vista-centro-admin-design.md`,
+piano `docs/superpowers/plans/2026-12-10-vista-centro-admin.md`.
+- Per **quell'email sola** (`haVisteAdmin`, `src/lib/vistaAdmin.js`) l'interruttore diventa `RigaVista`
+  (`ImpostazioniUI`): **Coach · Atleta · Centro**, toggle segmentato. Tutti gli altri (admin e coach)
+  tengono l'interruttore. Si decide dall'**email**, non da `role` (in anteprima è `'athlete'`).
+- **Centro**: legge i centri (`leggiMieiCentri`), apre il demo se ne è titolare (`centroDaAprire`,
+  nome `NOME_CENTRO_DEMO` = «PUSHFIT Demo Box»), se no il primo di cui è titolare; se non ne ha,
+  chiede conferma e lo crea con `creaCentro` (RPC `centro_crea`). Poi scrive `pushfit_visuale_<uid>`
+  e `pushfit_miei_centri_<uid>` e ricarica su `/`: la Home del centro compare subito.
+- **Coach** scrive SEMPRE la visuale `coach`: in anteprima `centriMiei` è vuoto (ruolo athlete) e una
+  visuale `centro` rimasta riaprirebbe il centro.
+- Il Centro si guarda col ruolo vero (`funzioneVisibile(stato, 'admin')`), non con `useFunzione`:
+  con l'interruttore a «admin» `useFunzione` direbbe spento proprio in anteprima. Spento → la voce
+  Centro è disattivata e la riga lo dice.
+- Test: `vistaAdmin.test.js`, «La vista di admin@pushfit.it» in `Impostazioni.test.jsx`.
+  ⚠️ Nell'ambiente di prova la sessione è `coaching@federicoleo.it`: la riga lì non si vede.
+
 ## Promemoria notifiche — il foglio per chi non le ha (19/11/2026)
 
 Fino ad allora le notifiche si accendevano **solo** dall'interruttore delle

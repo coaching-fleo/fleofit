@@ -80,7 +80,7 @@
 .lp-nav {
   position: sticky; top: 0; z-index: 50;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 14px) var(--gutter) 14px;
+  padding: calc(var(--margine-alto) + 14px) var(--gutter) 14px;
   border-bottom: 1px solid transparent;
   transition: background .3s ease, border-color .3s ease;
 }

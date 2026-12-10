@@ -244,6 +244,31 @@ Spec `docs/superpowers/specs/2026-12-09-home-centro-design.md`, piano
     settimana. Dalla settimana non cambia niente.
   Tre test nuovi (`HomeCentro.test.jsx`, `CreaWorkoutCentro.test.jsx`), visti fallire sul codice di prima.
 
+## Il centro demo «PUSHFIT Demo Box» (10/12/2026)
+
+Un centro **vero in produzione**, titolare `admin@pushfit.it`, pieno di atleti test, per mostrare il
+Centro dal vivo con l'app vera (telefono e computer). Spec
+`docs/superpowers/specs/2026-12-10-vista-centro-admin-design.md`.
+- **`tools/centro-demo.sql`**, da eseguire a mano, **prima di ogni demo**: crea il centro se manca
+  (come `centro_crea`), i profili di `box1…box8@test.pushfit.it` con `[TEST]` in nota (gli account li
+  crea a mano il committente in Authentication), le iscrizioni (box3 scade fra 3 giorni, box4 scaduto
+  da 5: riportati lì a ogni giro), le classi (WOD 7:00 e 18:30 lun–ven, Hyrox mar e gio 19:30), due
+  workout del centro; poi **rinfresca** oggi + 6 giorni: workout sulle lezioni, 3–6 prenotati per
+  lezione mai oltre i posti (le righe `athlete_workouts` le fanno i trigger), e due WOD «fatti» nei
+  giorni feriali passati. Insert dirette: le funzioni vogliono `auth.uid()`, che nell'editor non c'è.
+- **Notifiche** (scelta **a** del committente): box1–box7 hanno `admin@pushfit.it` come coach, così le
+  loro notifiche «per il coach» vanno solo a lui; **box8** è «solo centro» e le sue ripiegano su TUTTI
+  gli admin: in demo con lui non si completano workout.
+- **`tools/centro-demo-togli.sql`** toglie centro, lezioni, righe, workout e profili test (gli account
+  restano in Authentication). **Si ferma senza toccare niente** se nel centro c'è un atleta non
+  `@test.pushfit.it`. I workout tolti passano dal cestino (il segnaposto resta 14 giorni nel cestino
+  degli admin: non va ripristinato). Le prenotazioni si contano con quelle già presenti: rilanciando
+  non crescono.
+- Provati sul Postgres locale: `CON_DEMO=1 tools/prova-centro/prova.sh` lancia lo script due volte
+  (numeri uguali, 0 lezioni oltre i posti) e poi il togli (0 rimasti). Postgres di Homebrew vuole
+  `LC_ALL=C` per partire.
+- Si entra dal telefono o dal computer con la riga «Vista» di Impostazioni (`impostazioni.md`).
+
 ## Ordine di applicazione
 
 1. **Backup** (`db-backup.yml` lanciato a mano, o export dalle Impostazioni).

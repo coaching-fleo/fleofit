@@ -148,6 +148,7 @@ colonna stretta, ma centrata e corretta (fase 2).
 
 ### Fase 2 — L'impalcatura desktop
 Regola d'oro: **sotto i 1024 px non cambia un pixel, e nelle app native non cambia niente.**
+> ⚠️ Superata il 10/12/2026: la soglia è **900px**, uguale per il web e per l'app iOS (iPhone Duo aperto), Android escluso. Vedi «iPhone Duo aperto = desktop» più sotto.
 
 - Il layout desktop si accende solo con **web, larghezza ≥ 1024 px e ruolo coach**
   (un hook `useDesktop()` + una classe sul `<html>`, così il CSS usa `lg:` senza toccare
@@ -168,7 +169,7 @@ Regola d'oro: **sotto i 1024 px non cambia un pixel, e nelle app native non camb
 - Controllo a ogni passo: screenshot a 390 px prima/dopo, che devono coincidere.
 
 #### ✅ Stato al 13/10/2026: guscio e tre schermate fatti
-- **Regola**: `src/useDesktop.js` — `eDesktop(schermoLargo, role)`: web + ≥ 1024px + ruolo
+- **Regola**: `src/useDesktop.js` — `eDesktop(schermoLargo, role)`: web (o iOS, dal 10/12/2026) + ≥ 900px (era 1024) + ruolo
   diverso da `athlete`. Coperta da test (`src/__tests__/useDesktop.test.js`).
 - **Guscio**: `App.jsx` monta `BarraLaterale` (pigra) al posto della `Navbar` e mette
   `html.desktop`, che in `src/index.css` azzera `--altezza-navbar` e trasforma i fogli dal
@@ -287,3 +288,15 @@ da approvare. Le altre schermate seguono quelle regole.
 
 ### Monitor grandi (09/12/2026)
 Su un 4K la versione desktop restava una colonna al centro: ogni pagina ha una `max-w-[…px]` pensata per 1440px. Oltre i 1800px la classe `desktop-largo` (`src/index.css`) porta la larghezza a `min(90vw, 2800px)`. Una pagina desktop nuova mette `desktop-largo` accanto alla sua `max-w`. ⚠️ Scartato lo `zoom` sulla pagina: moltiplica anche i vh (provato: 100dvh diventa 2× la finestra) e le modali da 85dvh uscirebbero dallo schermo. Impostazioni resta stretta apposta (è un modulo).
+
+### iPhone Duo aperto = desktop (10/12/2026)
+Richiesta del committente: «come se fosse sul browser» quando il pieghevole è aperto (951×669pt). Provate tre varianti su una copia (colonna 672px, colonna 896px, desktop): scelta la **C**, la grafica desktop.
+- **Quando**: `useSchermoLargo` (`src/useDesktop.js`) accende il desktop da **una soglia sola, `MEDIA_DESKTOP` = `min-width: 900px`, per il web e per l'app iOS** (`mediaPer`); **Android escluso** (`mediaPer` torna `null`). Vale solo per i coach, come sempre. Fino al 10/12/2026 il web partiva da 1024px: ora una finestra fra 900 e 1023px ha anche lei la grafica desktop (e le statistiche d'uso la contano «desktop», `avvioStatistiche.js`).
+- **Perché una soglia sola** (richiesta del committente, 10/12/2026: «se cambio qualcosa su browser cambi anche qui, senza ricontrollare il Duo»): una finestra del browser di **951×669** è il Duo aperto, pixel per pixel. Si prova lì, non sul simulatore. Quello che il browser non mostra è la fascia della fotocamera (84pt a destra): la coprono le regole generali dei margini qui sotto, non le pagine una per una. ⚠️ Non separare di nuovo le due soglie.
+- **Guardie automatiche**: `src/__tests__/useDesktop.test.js` («la soglia del desktop è una per web e iPhone») e `src/__tests__/margini.test.js` (nessun `env(safe-area-inset-top)` fuori da `--margine-alto`; `#root` con i margini laterali). Falliscono se qualcuno rompe una delle due cose.
+- **Margini**: il margine in alto si scrive in un posto, `--margine-alto` di `src/index.css` = `max(env(safe-area-inset-top), 20px)` (il Duo ha inset 0 in alto: il logo finiva sul bordo). Nessun `env(safe-area-inset-top)` resta in `src`: chi ne aggiunge uno usa la variabile. A destra la fascia della fotocamera (84pt): `#root` e i `fixed inset-0`/`inset-x-0` prendono `env(safe-area-inset-left/right)`, e `.pannello-destra` si ferma prima della fascia. Sul web valgono 0.
+- **Barra alta stretta** (sotto 1024px, `max-lg:`): voci e tondi più piccoli (il logo no: resta alto 17, come sopra i 1024); Analisi, Messaggi, Extra e i centri vanno nel menù **«Altro»** (`useStretto` e `Altro` in `BarraAlta.jsx`; `altro: true` in `VOCI`). Sopra 1024px non cambia niente.
+- **Calendario Team al tocco** (`CalendarioTeam.jsx`): il drag&drop HTML5 sul touch dell'iPhone non parte. Con `pointer: coarse`: tocca un workout della Libreria, poi tocca una cella; **pressione lunga** (450ms, `PRESA_MS`) su una sessione e poi tocca il giorno dove spostarla. Striscia gialla con «Annulla». La logica di assegna/sposta è una, `metti`, usata anche dal drop. Stretto, la Libreria è un pannello a destra aperto dal bottone giallo, e va su `document.body` con un portal: dentro `.cascata` il `fixed` si misurava sul figlio animato (finiva a metà schermo).
+- **Builder**: il suggerimento «⌘S per salvare» ha `pointer-coarse:hidden`.
+- ⚠️ Serve anche `UIRequiresFullScreenIgnoredStartingWithVersion` nell'Info.plist, se no iOS 27 mette l'app in una cornice con le bande nere (`docs/memoria/app-store.md`, «iPhone Duo»).
+- Provato sul simulatore iPhone Duo il 10/12/2026 (build di prova): aperto e chiuso, Altro, Libreria, assegna e sposta al tocco. Sul telefono vero e sull'iPad non provato (l'app è solo iPhone).

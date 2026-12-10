@@ -150,7 +150,7 @@ export default function NuovoEvento({ athleteId, dataIniziale, onClose, onSaved 
 
   return (
     <div className="fixed inset-0 z-[100] bg-[#0B0B0B] flex flex-col velo-in">
-      <div className="shrink-0 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 flex items-center gap-3">
+      <div className="shrink-0 px-4 pt-[calc(var(--margine-alto)+0.75rem)] pb-3 flex items-center gap-3">
         <button aria-label="Chiudi" onClick={chiudi}
           className="w-11 h-11 rounded-full bg-[#1e1e1e] border border-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white shrink-0">
           <X size={20} />

@@ -65,7 +65,7 @@ export default function CentroAtletaUI({
 }) {
   const sospeso = centro.stato === 'sospeso'
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
       <div className="sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur">
         <div className="max-w-2xl mx-auto flex items-center gap-3">

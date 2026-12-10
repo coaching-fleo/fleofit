@@ -87,7 +87,7 @@ export default function CollegaOrologio({ user, role }) {
     <>
       {decisione === 'mostra' && !dispositivi.foglioAperto && createPortal(
         <div className="fixed inset-0 z-[110] flex items-center justify-center px-5
-                        pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+                        pt-[var(--margine-alto)] pb-[env(safe-area-inset-bottom)]">
           <div aria-hidden="true" className="absolute inset-0 bg-black/85 velo-in" />
           <div role="dialog" aria-modal="true" aria-label="Collega il tuo orologio"
             className="relative w-full max-w-sm rounded-3xl border border-white/[.08] bg-gradient-to-b from-[#1b1b1e] to-[#141416]

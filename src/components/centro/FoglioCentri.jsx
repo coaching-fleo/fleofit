@@ -12,15 +12,9 @@ import CorniceFoglio from '../CorniceFoglio'
 import { leggiCentriAdmin, creaCentro } from '../../lib/centroDb'
 import { vibraScelta, vibraSuccesso } from '../../lib/aptica'
 import { NOME_APP } from '../../lib/marchio'
+import { testoErroreCentro as testoErrore } from '../../lib/centro'
 
 const CAMPO = 'w-full h-12 px-3.5 rounded-[14px] bg-[#0f0f10] border border-white/[.07] text-[15px] text-white outline-none focus:border-brand transition-colors'
-
-function testoErrore(e) {
-  const m = String(e?.message || '')
-  if (m.includes('account non trovato')) return `Nessun account con questa email: il titolare deve prima registrarsi a ${NOME_APP}.`
-  if (m.includes('non autorizzato')) return 'Solo un admin può creare un centro.'
-  return 'Non sono riuscito a creare il centro. Controlla la connessione e riprova.'
-}
 
 export default function FoglioCentri({ laterale = false, onChiudi }) {
   const navigate = useNavigate()

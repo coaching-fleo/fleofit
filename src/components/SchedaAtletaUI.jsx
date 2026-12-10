@@ -36,8 +36,8 @@ export function TestataAtleta({
 }) {
   return (
     <TestataFoto foto={foto} nome={nome} fondo="#0B0B0B" onErroreFoto={onErroreFoto}
-      classe={desktop ? 'h-[300px] rounded-[28px]' : 'h-[calc(env(safe-area-inset-top)+312px)]'}
-      margineAlto={desktop ? '0px' : 'env(safe-area-inset-top)'}
+      classe={desktop ? 'h-[300px] rounded-[28px]' : 'h-[calc(var(--margine-alto)+312px)]'}
+      margineAlto={desktop ? '0px' : 'var(--margine-alto)'}
       sopraSinistra={onIndietro && (
         <button type="button" aria-label="Torna indietro" onClick={onIndietro} className={`-ml-1 ${BOTTONE_SU_FOTO}`}>
           <ChevronLeft size={23} aria-hidden="true" />
@@ -511,6 +511,18 @@ export function PillolaPausa({ dal }) {
                   text-[11px] font-bold uppercase tracking-[.06em]">
       <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-orange-400" />
       In pausa{dal ? ` dal ${dal}` : ''}
+    </p>
+  )
+}
+
+/** «Test»: l'atleta finto del centro demo (`[TEST]` nella nota, src/lib/pausa.js). */
+export function PillolaTest() {
+  return (
+    <p className="inline-flex w-fit items-center gap-1.5 px-2.5 py-1 rounded-full whitespace-nowrap
+                  bg-white/[.06] border border-white/[.12] text-gray-300
+                  text-[11px] font-bold uppercase tracking-[.06em]">
+      <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+      Test
     </p>
   )
 }

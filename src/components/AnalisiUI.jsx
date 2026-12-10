@@ -33,7 +33,7 @@ function Scelta({ etichetta, voci, valore, onCambia }) {
 
 export function TestataAnalisi({ titolo, sottotitolo, periodi, periodo, onPeriodo, categorie, categoria, onCategoria, atleta, onTogliAtleta, onApriScheda, onEsporta, onStampa }) {
   return (
-    <header className="pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-5 flex flex-wrap items-end justify-between gap-4">
+    <header className="pt-[calc(var(--margine-alto)+1.5rem)] pb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Analisi</p>
         <h1 className="text-3xl font-black tracking-tight text-white">{titolo}</h1>

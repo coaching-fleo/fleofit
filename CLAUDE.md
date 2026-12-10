@@ -277,7 +277,7 @@ differenze da iOS una per una: `docs/memoria/android.md`.
 | `coach` | riga `ruolo='coach'` in `staff`: la aggiunge un admin, oppure — con l'interruttore `registrazione_aperta` — ci si iscrive da soli (`iscrivimi_staff`), **senza IA** finché un admin non accende «IA abilitata» (`staff.abilitato_il`). Gli atleti suoi stanno in **`coach_atleti`** (dal codice invito che hanno usato, o assegnati da un admin) | Solo i suoi atleti, i suoi workout, i suoi codici; «Messaggio a tutti» solo ai suoi. Lo impone la RLS, non l'interfaccia |
 | `athlete` | con `registrazione_aperta` acceso ci si iscrive da soli, senza codice, e si resta «liberi» (nessun coach: Home dedicata) finché non ci si collega a un coach con il suo codice (`collega_coach`); con l'interruttore spento serve un codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach e i messaggi `tutti` degli admin (anche l'atleta «libero», dal 10/12/2026). Gli admin vedono anche l'atleta libero, ma le sue notifiche non arrivano a loro |
 
-- Admin **e coach** (dal 09/12/2026) possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle «Anteprima come atleta» in Settings, `src/lib/anteprimaAtleta.js`). Il coach vede i soli dati suoi: li limita la RLS, non l'interruttore.
+- Admin **e coach** (dal 09/12/2026) possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle «Anteprima come atleta» in Settings, `src/lib/anteprimaAtleta.js`). Il coach vede i soli dati suoi: li limita la RLS, non l'interruttore. Solo `admin@pushfit.it` ha al suo posto la riga «Vista» (Coach · Atleta · Centro, `src/lib/vistaAdmin.js`): «Centro» apre il centro demo «PUSHFIT Demo Box», che `tools/centro-demo.sql` riempie di atleti test (`[TEST]` in nota, fuori dalle rubriche: `atleti.md`, `centro.md`).
 - L'account `coaching@federicoleo.it` ha ID `0118e43f-8791-4fd6-8032-bee028334c99` ed è **nascosto**
   dalla lista atleti (filtro hardcodato in `Athletes.jsx` e `WorkoutDetail.jsx`).
 - **Registrazione**: con l'interruttore `registrazione_aperta` (`funzioni_app`) a `tutti` chi non ha
@@ -654,7 +654,9 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   slide-up 15px + fade, 0.3s `cubic-bezier(0.16,1,0.3,1)`. ⚠️ Non va rimesso *insieme* a
   una cascata: la pagina che sale mentre i figli salgono è movimento doppio.
 - **Scrollbar sempre nascoste** (regola globale in `index.css` + classe `.hide-scrollbar`).
-- **Safe area iOS**: ogni pagina apre con `pt-[calc(env(safe-area-inset-top)+1rem)]` e
+- **Safe area iOS**: ogni pagina apre con `pt-[calc(var(--margine-alto)+1rem)]` (dal 10/12/2026
+  `--margine-alto` di `src/index.css`, almeno 20px: mai più `env(safe-area-inset-top)` diretto, l'iPhone
+  Duo ha inset 0 in alto — `docs/piano-web-desktop.md`) e
   chiude con `pb-[var(--fondo-pagina)]` (o `pb-[var(--altezza-navbar)]` dove finisce
   con una barra fissa) per non finire sotto la tab bar.
   🔴 **L'altezza della navbar si scrive in UN posto solo**: `--altezza-navbar` in
@@ -821,7 +823,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `Calendar.jsx`, `CalendarioUI`, `useSwipeOrizzontale.js`, `rigaCalendario.js`, `NuovoEvento`, `GareCorsa`, `gareCorsa.js`, `gare.js`, `gareHyrox.js`, `RisultatoGara`, `InvitoRisultato`, `GarePassate`, `risultatoGara.js`, Edge Function `gare-hyrox`, `gare-corsa` e `risultato-hyrox` | `calendario.md` |
 | `Messaggi.jsx`, `NuovoMessaggio.jsx`, `MessaggiUI`, `FoglioMessaggio`, `messaggiCoach.js`, Edge Function `send-reminders/broadcast.ts` | `messaggi.md` |
 | `WeeklyReport.jsx`, `AthleteReport.jsx`, `report*.js`, `Analisi.jsx`, `AnalisiUI.jsx`, `analisi.js`, `components/grafici/`, `storicoEsercizio.js`, `StoricoEsercizio.jsx`, `esportaCsv.js`, `ReportDesktop.jsx` | `report.md` |
-| `Settings.jsx`, `ImpostazioniUI`, `rigaImpostazioni.js`, `FoglioSegnalazione`, `segnalazione.js`, Edge Function `segnalazione`, `promemoriaNotifiche.js`, `permessoNotifiche.js`, `InvitoNotifiche`, `FoglioNotifiche`, `calendarioTelefono.js`, `calendarioNativo.js`, `calendarioStato.js`, `sincronizzaCalendario.js`, `useCalendarioTelefono.js`, `RigaCalendarioTelefono` | `impostazioni.md` |
+| `Settings.jsx`, `ImpostazioniUI`, `rigaImpostazioni.js`, `vistaAdmin.js`, `FoglioSegnalazione`, `segnalazione.js`, Edge Function `segnalazione`, `promemoriaNotifiche.js`, `permessoNotifiche.js`, `InvitoNotifiche`, `FoglioNotifiche`, `calendarioTelefono.js`, `calendarioNativo.js`, `calendarioStato.js`, `sincronizzaCalendario.js`, `useCalendarioTelefono.js`, `RigaCalendarioTelefono` | `impostazioni.md` |
 | `Login.jsx`, `LoginUI`, `Registrati.jsx`, `accessoAzioni.js` (le chiamate di accesso, comuni a login e registrazione), `codiceInvito.js`, `components/onboarding/` (benvenuto e iscrizione guidata), `benvenuto.js`, `iscrizioneGuidata.js`, `appleLogin.js`, `captcha.js`, `Verifica.jsx`, `public/verifica.html`, `ProtectedRoute`, `consenso.js`, `Consenso.jsx`, `informativa.js`, `public/privacy-policy.html` | `accesso.md` |
 | `RicercaCoach.jsx`, `ricercaCoach.js`, `dialogoRicerca.js`, `useDettatura.js`, Edge Function `ricerca-coach` | `ricerca.md` |
 | `extra.js`, `extra/*.js`, `useExtra.js`, `avvisiExtra.js`, `useAvvisiExtra.js`, `Extra.jsx`, `ExtraUI`, `DagliExtra`, `Libreria.jsx` (il menù del coach), le voci Extra e Libreria della `Navbar` | `extra.md` |

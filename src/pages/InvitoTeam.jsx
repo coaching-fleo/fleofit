@@ -77,7 +77,7 @@ export default function InvitoTeam() {
   const compagni = (scheda?.membri || []).filter(m => m.atleta_id !== user?.id)
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <TestataTeam titolo="Invito" onIndietro={indietro} />
       {team && (
         <div className="cascata max-w-2xl mx-auto flex flex-col gap-5 mt-2">

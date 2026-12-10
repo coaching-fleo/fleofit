@@ -4,6 +4,27 @@
 > «§9-…» puntano a sezioni che ora stanno in altri file di questa cartella:
 > si trovano con `grep -rn '^## 9-<nome>' docs/memoria`. L'indice è in `CLAUDE.md`.
 
+## Rifiuto della 1.2.8 (10/12/2026): 5.1.1(iv), 2.1 widget, 2.1(b) modello di business
+
+- **5.1.1(iv) — il messaggio prima del permesso di Salute.** Il foglio `FoglioAppleWatch` (spento)
+  aveva il bottone «Collega Apple Watch» e si poteva chiudere (X, velo, maniglia, Esc). Apple vuole
+  «Continua»/«Avanti» e che il messaggio porti **sempre** alla richiesta di sistema. ✅ Corretto lo
+  stesso giorno: spento il foglio ha solo «Continua», nessuna uscita (`bloccato` di `useBottomSheet`);
+  se la richiesta non parte lo chiude `collegaApple`. Acceso («Collegato dal…», «Scollega») si chiude
+  come prima. 🔴 **Regola per sempre**: nessun messaggio nostro prima di un permesso di sistema
+  (Salute, e per prudenza anche gli altri) può avere un'uscita o un bottone diverso da «Continua».
+  ⚠️ Resta un messaggio che si chiude: la schermata «Collega il tuo orologio» (`CollegaOrologio`, X e
+  «Più tardi»). È una scelta fra Garmin e Apple Health, non il messaggio del permesso; se Apple la
+  contesta, la riga Apple Health va tolta da lì o la schermata va resa senza uscita.
+- **2.1 — widget.** L'estensione `FleoTimer` è **solo** la Live Activity del timer (blocco schermo e
+  Dynamic Island), nessun widget della Home: si risponde con i passi per vederla (sezione
+  9-live-activity-target).
+- **2.1(b) — modello di business.** Risposta: app gratuita, niente contenuti digitali a pagamento;
+  il coaching si paga al coach fuori dall'app (servizio persona a persona, 3.1.3(d)), l'abbonamento
+  del centro è quello della palestra fisica, pagato lì (3.1.3(e)). «Abbonamento in scadenza» del
+  Centro è probabilmente ciò che ha fatto nascere la domanda. ✅ Confermato dal committente il
+  10/12/2026: **i coach non pagano niente** per usare l'app (risposta 5: «No»).
+
 ## Il revisore dal 10/12/2026: `demo@fleofit.it` è un COACH
 
 > ⚠️ Decisione del committente del 10/12/2026: `demo@fleofit.it` **non è più admin**. È un
@@ -720,3 +741,8 @@ Codice: `src/lib/aggiornamento.js`, `src/useAggiornamento.js`, `src/components/A
   è una decisione del committente, da prendere quando la 1.2.7 è davvero disponibile sullo Store.
 - La prossima è la **1.2.8**: porta il CAPTCHA all'accesso (`accesso.md`, «Il CAPTCHA
   all'accesso»), da togliere prima la riga di prova `PROVA_CAPTCHA` dopo la prova sul telefono.
+
+## iPhone Duo: la chiave `UIRequiresFullScreenIgnoredStartingWithVersion` (10/12/2026)
+L'Info.plist ha `UIRequiresFullScreen = true`. Su iOS 27 nel Duo aperto questo metteva l'app in una cornice con le bande nere. Il 10/12/2026 il committente ha chiesto la grafica desktop sul Duo aperto (`docs/piano-web-desktop.md`, «iPhone Duo aperto = desktop»), e accanto è stata aggiunta `UIRequiresFullScreenIgnoredStartingWithVersion` = `27.0`: da iOS 27 l'app riempie lo schermo e si ridimensiona. `UIRequiresFullScreen` **resta** (le versioni prima della 27 non cambiano). Riferimento Apple: TN3192.
+- Provato sul simulatore (iOS 27.2): niente più bande.
+- ⚠️ Da iOS 27 l'app è ridimensionabile: ogni schermata deve reggere un cambio di larghezza mentre è aperta (Duo che si apre e si chiude). Da riprovare prima dell'archive che la porta.

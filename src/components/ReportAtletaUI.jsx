@@ -47,7 +47,7 @@ export function TestataReportAtleta({
   nome, foto, etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva,
 }) {
   return (
-    <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(env(safe-area-inset-top)+0.875rem)] pb-3
+    <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
       <div className="flex items-center gap-2.5">
         <button onClick={onIndietro} aria-label="Torna al report della squadra"

@@ -28,7 +28,7 @@ export default function DemoBadge() {
 
   return (
     <div className="fixed top-0 left-0 z-[200] pointer-events-none"
-         style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+         style={{ paddingTop: 'var(--margine-alto)' }}>
       <div
         onClick={() => setAperto(a => !a)}
         className={`pointer-events-auto flex items-center gap-2 cursor-pointer select-none

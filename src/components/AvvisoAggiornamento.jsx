@@ -25,7 +25,7 @@ export function Blocco({ messaggio, url }) {
   return createPortal(
     <div role="alertdialog" aria-modal="true" aria-label={`Aggiorna ${NOME_APP}`}
       className="fixed inset-0 z-[1000] bg-[#0B0B0B] flex flex-col items-center justify-center px-6
-                 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] modal-transition">
+                 pt-[var(--margine-alto)] pb-[env(safe-area-inset-bottom)] modal-transition">
       <div className="w-full max-w-sm rounded-3xl border border-white/[.08] bg-gradient-to-b from-[#1b1b1e] to-[#141416]
                       shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)] p-6 text-center">
         <Logo altezza={22} className="mx-auto" style={{ objectPosition: 'center' }} />
@@ -48,7 +48,7 @@ export function Banner({ messaggio, url, onChiudi }) {
   useEffect(() => { battito() }, [])
   return createPortal(
     <div role="status"
-      className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+.5rem)] z-[190] rounded-3xl border border-white/[.08]
+      className="fixed inset-x-3 top-[calc(var(--margine-alto)+.5rem)] z-[190] rounded-3xl border border-white/[.08]
                  bg-gradient-to-b from-[#1b1b1e] to-[#141416] shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)]
                  p-3 pl-4 flex items-center gap-3 modal-transition">
       <p className="flex-1 min-w-0 text-[14px] font-semibold text-white leading-snug">{messaggio || TESTO_BANNER}</p>

@@ -199,7 +199,7 @@ export default function Messaggi() {
   if (coach && params.get('scrivi') === '1') return <Navigate to="/messaggi/nuovo" replace />
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <div className="cascata max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <button type="button" aria-label="Torna indietro" onClick={indietro}

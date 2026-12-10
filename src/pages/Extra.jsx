@@ -41,7 +41,7 @@ export default function Extra() {
   const griglia = <GrigliaExtra voci={voci} onApri={(e) => navigate(e.rotta)} />
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <div className="max-w-2xl mx-auto">
         {/* Destinazione della barra: niente «indietro», come le altre voci. */}
         <h1 className="text-3xl font-black tracking-tight mb-4">Extra</h1>

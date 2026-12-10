@@ -246,7 +246,7 @@ export default function NuovoMessaggio() {
 
   return (
     <div className="fixed inset-0 z-[60] bg-[#0B0B0B] text-white flex flex-col">
-      <header className="shrink-0 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <header className="shrink-0 px-4 pt-[calc(var(--margine-alto)+0.75rem)] pb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
         <button type="button" onClick={annulla} className="justify-self-start min-h-[44px] text-[16px] text-gray-300 hover:text-white">
           Annulla
         </button>

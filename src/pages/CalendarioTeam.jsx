@@ -13,6 +13,13 @@
 // - assegnare = una riga in `athlete_workouts` (status 'pending') e la push
 //   `send-reminders` in modalità `immediate`, come AthleteDetail e WorkoutDetail;
 // - spostare = cambiare `completed_date` di una sessione non ancora fatta.
+//
+// 👆 Col DITO (iPhone Duo aperto, dal 10/12/2026) il trascinamento HTML5 non
+// esiste: WebKit su iPhone non lo avvia al tocco. Lì si «prende e mette»:
+// tocca un workout della Libreria (o tieni premuta una sessione), poi tocca il
+// giorno. Le scritture sono le stesse del trascinamento (`metti`).
+// Sotto i 1024px (il Duo: 867pt utili) la Libreria è un pannello a scomparsa,
+// se no la griglia mostrava solo tre giorni.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -21,6 +28,7 @@ import { addWeeks, format, isToday } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight, Flag, GripVertical, Search, Check, CalendarDays, User, Copy, X } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import { vibraPresa } from '../lib/aptica'
 import { useAuth } from '../App'
 import NuovoEvento from '../components/NuovoEvento'
 import { categoriaDi, corsia } from '../lib/categorie'
@@ -46,6 +54,26 @@ const FONDO = {
 }
 
 const TIPO_DATI = 'application/x-fleofit'
+
+/** Un dito, non un mouse: niente trascinamento, si prende e si mette. */
+const aTocco = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+
+/** Vero sotto i 1024px: la Libreria non sta più accanto alla griglia. */
+function useStretto() {
+  const media = '(max-width: 1023px)'
+  const [stretto, setStretto] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(media).matches)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia(media)
+    const cambia = () => setStretto(mq.matches)
+    cambia()
+    mq.addEventListener?.('change', cambia)
+    return () => mq.removeEventListener?.('change', cambia)
+  }, [])
+  return stretto
+}
+
+const PRESA_MS = 450
 
 function Volto({ foto, nome }) {
   const iniziali = (nome || '').split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
@@ -103,15 +131,29 @@ function FoglioCopia({ atleta, quante, altri, etichettaSettimana, etichettaDopo,
   )
 }
 
-function Chip({ chip, onApri, onTrascina }) {
+function Chip({ chip, onApri, onTrascina, onPrendi, preso }) {
   const gara = chip.categoria === 'Event'
+  // Col dito: tenere premuto prende la sessione, il clic che segue non la apre.
+  const timer = useRef(null)
+  const presa = useRef(false)
+  const lascia = () => { clearTimeout(timer.current); timer.current = null }
+  const inizia = () => {
+    if (chip.completato) return
+    presa.current = false
+    lascia()
+    timer.current = setTimeout(() => { presa.current = true; vibraPresa(); onPrendi(chip) }, PRESA_MS)
+  }
+  useEffect(() => lascia, [])
   return (
-    <button type="button" onClick={onApri}
+    <button type="button"
+      onClick={(e) => { e.stopPropagation(); if (presa.current) { presa.current = false; return } onApri() }}
+      onTouchStart={inizia} onTouchMove={lascia} onTouchEnd={lascia} onTouchCancel={lascia}
       draggable={!chip.completato}
       onDragStart={(e) => onTrascina(e, chip)}
       title={chip.completato ? 'Completato' : 'Trascina per cambiare giorno'}
-      className={`w-full text-left px-2.5 py-2 rounded-xl border flex flex-col gap-0.5 transition hover:brightness-125
-                  ${FONDO[chip.categoria] || FONDO.Hyrox} ${chip.completato ? '' : 'cursor-grab active:cursor-grabbing'}`}>
+      className={`w-full text-left px-2.5 py-2 rounded-xl border flex flex-col gap-0.5 transition hover:brightness-125 [-webkit-touch-callout:none]
+                  ${FONDO[chip.categoria] || FONDO.Hyrox} ${chip.completato ? '' : 'cursor-grab active:cursor-grabbing'}
+                  ${preso ? 'outline outline-2 outline-brand outline-offset-1' : ''}`}>
       <span className="flex items-center gap-1.5 min-w-0">
         <span aria-hidden="true" className={`w-[7px] h-[7px] rounded-full shrink-0 ${gara ? 'bg-black' : corsia(chip.categoria).dot}`} />
         <span className={`text-xs font-bold truncate ${gara ? 'text-black' : 'text-white'}`}>{chip.titolo}</span>
@@ -137,6 +179,11 @@ export default function CalendarioTeam({ onVistaMese }) {
   const [sopra, setSopra] = useState(null)        // `${atletaId}|${data}` della cella sotto il puntatore
   const [avviso, setAvviso] = useState(null)      // { testo, errore }
   const [eventoAperto, setEventoAperto] = useState(false)
+  const [tocco] = useState(aTocco)
+  const stretto = useStretto()
+  const [libreriaAperta, setLibreriaAperta] = useState(false)
+  // Col dito: ciò che è stato preso e aspetta un giorno. { tipo, id, nome }
+  const [preso, setPreso] = useState(null)
 
   const giorni = useMemo(() => giorniSettimana(riferimento), [riferimento])
   const da = chiave(giorni[0])
@@ -296,6 +343,11 @@ export default function CalendarioTeam({ onVistaMese }) {
     setSopra(null)
     let dati
     try { dati = JSON.parse(e.dataTransfer.getData(TIPO_DATI)) } catch { return }
+    metti(dati, atletaId, data)
+  }
+
+  /** Mette ciò che è stato trascinato (o preso col dito) su un atleta e un giorno. */
+  const metti = (dati, atletaId, data) => {
     if (dati?.tipo === 'libreria') {
       const w = libreria.find(x => x.id === dati.id)
       if (w) assegna(w, atletaId, data)
@@ -306,10 +358,24 @@ export default function CalendarioTeam({ onVistaMese }) {
     }
   }
 
+  const prendiDaLibreria = (w) => {
+    if (preso?.tipo === 'libreria' && preso.id === w.id) { setPreso(null); return }
+    setPreso({ tipo: 'libreria', id: w.id, nome: separaCodice(w.title || '').nome || 'Allenamento' })
+    if (stretto) setLibreriaAperta(false)
+  }
+  const prendiSessione = (chip) => setPreso({ tipo: 'sessione', id: chip.id, nome: chip.titolo })
+  const mettiPreso = (atletaId, data) => {
+    if (!preso) return
+    metti(preso, atletaId, data)
+    setPreso(null)
+  }
+
+  const libreriaVisibile = !stretto || libreriaAperta
+
   const titolo = `${format(giorni[0], 'd', { locale: it })} – ${format(giorni[6], 'd MMMM yyyy', { locale: it })}`
 
   return (
-    <div className="px-10 pt-8 pb-[var(--fondo-pagina)] flex flex-col gap-5 min-h-screen cascata">
+    <div className="px-10 pt-8 max-lg:px-4 max-lg:pt-5 pb-[var(--fondo-pagina)] flex flex-col gap-5 min-h-screen cascata">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3.5">
           <h1 className="text-3xl font-black tracking-[-.03em] text-white">{titolo}</h1>
@@ -345,8 +411,24 @@ export default function CalendarioTeam({ onVistaMese }) {
             className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white text-black text-[13px] font-extrabold hover:brightness-95">
             <Flag size={16} aria-hidden="true" />Nuova gara
           </button>
+          {stretto && (
+            <button type="button" onClick={() => setLibreriaAperta(v => !v)} aria-expanded={libreriaAperta}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand text-black text-[13px] font-extrabold hover:brightness-110">
+              <GripVertical size={16} aria-hidden="true" />Libreria
+            </button>
+          )}
         </div>
       </header>
+
+      {preso && (
+        <div role="status" className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-brand/10 border border-brand/40">
+          <span className="text-sm font-bold text-white min-w-0 truncate">
+            {preso.tipo === 'libreria' ? 'Tocca un giorno per assegnare' : 'Tocca il giorno dove spostare'} «{preso.nome}»
+          </span>
+          <button type="button" onClick={() => setPreso(null)}
+            className="h-9 px-3.5 rounded-xl bg-[#2a2a2a] text-sm font-bold text-gray-200 shrink-0">Annulla</button>
+        </div>
+      )}
 
       <div className="flex gap-5 items-start">
         {/* 🔴 La griglia scorre DENTRO il suo riquadro, non con la pagina: è
@@ -355,7 +437,7 @@ export default function CalendarioTeam({ onVistaMese }) {
             riferimento dello sticky, e con la pagina che scorre i giorni se ne
             andavano (segnalato dal committente il 13/10/2026). */}
         <div className="flex-1 min-w-0 overflow-auto max-h-[calc(100vh-150px)] rounded-3xl bg-[#141414] border border-[#2a2a2a]">
-          <div className="min-w-[900px] grid grid-cols-[190px_repeat(7,minmax(0,1fr))]">
+          <div className="min-w-[900px] grid grid-cols-[190px_repeat(7,minmax(0,1fr))] max-lg:min-w-[760px] max-lg:grid-cols-[140px_repeat(7,minmax(0,1fr))]">
             <div className="sticky top-0 left-0 z-30 bg-[#141414] px-4 py-3.5 border-b border-[#262626] text-xs font-bold text-gray-400 flex items-end">
               {righe.length} {righe.length === 1 ? 'atleta' : 'atleti'}
             </div>
@@ -397,14 +479,17 @@ export default function CalendarioTeam({ onVistaMese }) {
                       onDragOver={(e) => { e.preventDefault(); if (sopra !== k) setSopra(k) }}
                       onDragLeave={() => setSopra(s => (s === k ? null : s))}
                       onDrop={(e) => rilascia(e, r.id, c.data)}
+                      onClick={() => { if (preso) mettiPreso(r.id, c.data) }}
                       onDoubleClick={() => navigate(`/create?date=${c.data}&athlete_id=${r.id}`)}
                       title="Doppio clic per creare un workout per questo atleta e questo giorno"
                       className={`min-h-[76px] p-1.5 border-b border-[#222] border-l border-[#1f1f1f] flex flex-col gap-1.5 transition-colors
                         ${isToday(giorni[i]) ? 'bg-brand/[.03]' : ''}
+                        ${preso ? 'cursor-pointer hover:bg-brand/[.06]' : ''}
                         ${sopra === k ? '!bg-brand/[.10] outline outline-[1.5px] outline-dashed outline-brand -outline-offset-4 rounded-xl' : ''}`}>
                       {c.chips.map(chip => (
                         <Chip key={chip.id} chip={chip} onTrascina={iniziaDaChip}
-                          onApri={() => navigate(`/workout/${chip.workoutId}?athlete_id=${chip.atletaId}`)} />
+                          onPrendi={prendiSessione} preso={preso?.tipo === 'sessione' && preso.id === chip.id}
+                          onApri={() => (preso ? mettiPreso(r.id, c.data) : navigate(`/workout/${chip.workoutId}?athlete_id=${chip.atletaId}`))} />
                       ))}
                     </div>
                   )
@@ -426,10 +511,23 @@ export default function CalendarioTeam({ onVistaMese }) {
           </div>
         </div>
 
-        <aside aria-label="Libreria dei workout" className="w-[260px] shrink-0 sticky top-6 flex flex-col gap-3">
-          <div className="flex items-baseline justify-between px-1">
+        {/* Stretta, la libreria è un pannello fisso: va su document.body, perché
+            il figlio di `.cascata` che la contiene ha un transform (l'entrata)
+            e un `fixed` lì dentro si misurerebbe su di lui, non sullo schermo. */}
+        {libreriaVisibile && (x => stretto ? createPortal(x, document.body) : x)(
+        <aside aria-label="Libreria dei workout"
+          className={stretto
+            ? 'pannello-destra fixed z-[120] flex flex-col gap-3'
+            : 'w-[260px] shrink-0 sticky top-6 flex flex-col gap-3'}>
+          <div className="flex items-center justify-between gap-2 px-1">
             <h2 className="text-sm font-extrabold text-white">Libreria</h2>
-            <span className="text-xs text-gray-400">trascina su un giorno</span>
+            <span className="flex-1 text-xs text-gray-400">{tocco ? 'tocca, poi tocca un giorno' : 'trascina su un giorno'}</span>
+            {stretto && (
+              <button type="button" aria-label="Chiudi" onClick={() => setLibreriaAperta(false)}
+                className="w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white shrink-0">
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
           <label className="h-10 px-3 rounded-xl bg-[#111] border border-[#2a2a2a] flex items-center gap-2">
             <Search size={15} className="text-gray-400" aria-hidden="true" />
@@ -443,7 +541,9 @@ export default function CalendarioTeam({ onVistaMese }) {
               const cat = categoriaDi(w.sections)
               return (
                 <div key={w.id} draggable onDragStart={(e) => iniziaDaLibreria(e, w)}
-                  className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#181818] border border-[#262626] cursor-grab active:cursor-grabbing hover:border-[#383838]">
+                  onClick={tocco ? () => prendiDaLibreria(w) : undefined}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#181818] border cursor-grab active:cursor-grabbing hover:border-[#383838]
+                    ${preso?.tipo === 'libreria' && preso.id === w.id ? 'border-brand' : 'border-[#262626]'}`}>
                   <GripVertical size={14} className="text-gray-500 shrink-0" aria-hidden="true" />
                   <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${corsia(cat).dot}`} />
                   <span className="flex-1 min-w-0 flex flex-col">
@@ -458,9 +558,12 @@ export default function CalendarioTeam({ onVistaMese }) {
             )}
           </div>
           <p className="px-1 text-xs text-gray-500 leading-relaxed">
-            Trascina un workout su una cella per assegnarlo. Trascina una sessione per cambiarle giorno. Doppio clic su una cella per crearne uno nuovo.
+            {tocco
+              ? 'Tocca un workout, poi tocca una cella per assegnarlo. Tieni premuta una sessione per cambiarle giorno.'
+              : 'Trascina un workout su una cella per assegnarlo. Trascina una sessione per cambiarle giorno. Doppio clic su una cella per crearne uno nuovo.'}
           </p>
         </aside>
+        )}
       </div>
 
       {avviso && (

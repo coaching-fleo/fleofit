@@ -8,6 +8,8 @@
 // I giorni sono stringhe 'yyyy-MM-dd' contate in Italia: un `Date` locale
 // del telefono di un atleta all'estero sposterebbe la scadenza di un giorno.
 
+import { NOME_APP } from './marchio'
+
 /** Giorni dopo la scadenza in cui l'atleta può ancora tutto; dal 4° è sospeso. */
 export const TOLLERANZA_GIORNI = 3
 
@@ -80,4 +82,12 @@ export function ordinaScadenze(atleti) {
 /** «Ha rinnovato»: la nuova scadenza deve essere da oggi in avanti (piano 4). `null` = va bene. */
 export function validaRinnovo(data, oggi) {
   return /^\d{4}-\d{2}-\d{2}$/.test(data || '') && data >= oggi ? null : 'Scegli una data da oggi in avanti.'
+}
+
+/** Il testo per un errore di `creaCentro` (FoglioCentri e la riga «Vista» di Impostazioni). */
+export function testoErroreCentro(e) {
+  const m = String(e?.message || '')
+  if (m.includes('account non trovato')) return `Nessun account con questa email: il titolare deve prima registrarsi a ${NOME_APP}.`
+  if (m.includes('non autorizzato')) return 'Solo un admin può creare un centro.'
+  return 'Non sono riuscito a creare il centro. Controlla la connessione e riprova.'
 }

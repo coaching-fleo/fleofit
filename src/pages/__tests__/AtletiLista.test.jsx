@@ -290,6 +290,37 @@ describe('Rubrica — gli atleti in pausa', () => {
   })
 })
 
+// ── Gli atleti test ───────────────────────────────────────────────────────
+
+describe('Rubrica — gli atleti test', () => {
+  // Gli account @test.pushfit.it del centro demo (tools/centro-demo.sql).
+  it('stanno solo nel chip «Test», non fra gli attivi né nei conteggi', async () => {
+    const utente = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    dati.atleti = [
+      atleta('a', 'Andrea', 'Bianchi'),
+      atleta('t', 'Marco', 'Rinaldi', { notes: '[TEST]\n' }),
+      atleta('t2', 'Giulia', 'Ferri', { notes: '[TEST]\n[PAUSA]\n' }),
+    ]
+    dati.assegnazioni = [attivoDiRecente('a')]
+    montaCoach()
+    expect(await screen.findByText('Andrea Bianchi')).toBeInTheDocument()
+    expect(screen.getByText('1 atleta')).toBeInTheDocument()
+    expect(screen.queryByText('Marco Rinaldi')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^In pausa/ })).not.toBeInTheDocument()
+    await utente.click(screen.getByRole('button', { name: /^Test/ }))
+    expect(screen.getByText('Marco Rinaldi')).toBeInTheDocument()
+    expect(screen.getByText('Giulia Ferri')).toBeInTheDocument()
+    expect(screen.queryByText('Andrea Bianchi')).not.toBeInTheDocument()
+  })
+  it('senza atleti test il chip non c\'è', async () => {
+    dati.atleti = [atleta('a', 'Andrea', 'Bianchi')]
+    dati.assegnazioni = [attivoDiRecente('a')]
+    montaCoach()
+    expect(await screen.findByText('Andrea Bianchi')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Test/ })).not.toBeInTheDocument()
+  })
+})
+
 // ── Il cestino ────────────────────────────────────────────────────────────
 
 describe('Rubrica — gli eliminati', () => {

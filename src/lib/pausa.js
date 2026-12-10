@@ -25,7 +25,15 @@
 // La forma definitiva — una colonna booleana — è in BACKLOG, da fare dopo
 // l'approvazione.
 
-/** `[PAUSA]` oppure `[PAUSA: 2026-08-27]`, sempre in testa alla nota. */
+// 🧪 Dal 10/12/2026 la stessa nota porta anche `[TEST]`, l'atleta finto del
+// centro demo (docs/superpowers/specs/2026-12-10-vista-centro-admin-design.md).
+// Lo scrive SOLO `tools/centro-demo.sql`, che lo decide dall'email
+// `@test.pushfit.it`: l'app le email degli altri non le legge. Sta in testa,
+// PRIMA della pausa, e chi salva la nota lo conserva (`componiNota`). Non una
+// colonna per la stessa ragione della pausa: lo schema è congelato.
+const MARCATORE_TEST = /^\[TEST\]\s*\n?/
+
+/** `[PAUSA]` oppure `[PAUSA: 2026-08-27]`, sempre in testa alla nota (dopo un eventuale `[TEST]`). */
 const MARCATORE = /^\[PAUSA(?::\s*(\d{4}-\d{2}-\d{2}))?\]\s*\n?/
 
 /**
@@ -35,10 +43,18 @@ const MARCATORE = /^\[PAUSA(?::\s*(\d{4}-\d{2}-\d{2}))?\]\s*\n?/
  * chiedersi se il dato c'è.
  */
 export const parseNotePausa = (notes) => {
-  const grezzo = notes == null ? '' : String(notes)
+  let grezzo = notes == null ? '' : String(notes)
+  const test = MARCATORE_TEST.test(grezzo)
+  if (test) grezzo = grezzo.replace(MARCATORE_TEST, '')
   const trovato = grezzo.match(MARCATORE)
-  if (!trovato) return { inPausa: false, dal: null, testo: grezzo }
-  return { inPausa: true, dal: trovato[1] || null, testo: grezzo.slice(trovato[0].length) }
+  if (!trovato) return { inPausa: false, dal: null, testo: grezzo, test }
+  let testo = grezzo.slice(trovato[0].length)
+  // Il sito su `main` e le app già sugli Store mettono la pausa DAVANTI alla
+  // nota intera: `[PAUSA: d]\n[TEST]\n…`. Anche così è un atleta test, e chi
+  // risalva rimette l'ordine giusto (`componiNota`).
+  const testDopo = !test && MARCATORE_TEST.test(testo)
+  if (testDopo) testo = testo.replace(MARCATORE_TEST, '')
+  return { inPausa: true, dal: trovato[1] || null, testo, test: test || testDopo }
 }
 
 /**
@@ -48,10 +64,29 @@ export const parseNotePausa = (notes) => {
  * due volte di seguito produrrebbe `[PAUSA: …]\n[PAUSA: …]\n…` e la seconda
  * copia diventerebbe testo visibile.
  */
-export const formatNotePausa = (dal, testo) => {
-  const pulito = parseNotePausa(testo).testo
-  return `[PAUSA${dal ? `: ${dal}` : ''}]\n${pulito}`
+export const formatNotePausa = (dal, testo, test) => {
+  const letto = parseNotePausa(testo)
+  return componiNota({ test: test ?? letto.test, inPausa: true, dal, testo: letto.testo })
 }
+
+/**
+ * La nota intera, con i marcatori in testa nell'ordine `[TEST]`, `[PAUSA…]`.
+ * `null` se non resta niente (come il «togli pausa» di sempre). Il testo viene
+ * ripulito di marcatori residui: salvare due volte non li duplica.
+ */
+export const componiNota = ({ test = false, inPausa = false, dal = null, testo = '' } = {}) => {
+  const pulito = parseNotePausa(testo).testo
+  const testa = `${test ? '[TEST]\n' : ''}${inPausa ? `[PAUSA${dal ? `: ${dal}` : ''}]\n` : ''}`
+  const nota = testa + pulito
+  return nota === '' ? null : nota
+}
+
+/**
+ * Un atleta test (account `@test.pushfit.it`, marcatore scritto da
+ * `tools/centro-demo.sql`): sta solo nel chip «Test» della lista Atleti e
+ * fuori da tutte le rubriche (`escludiDallaRubrica`). Accetta la riga intera.
+ */
+export const eAtletaTest = (atleta) => parseNotePausa(atleta?.notes).test
 
 /** Vero se questo atleta è in pausa. Accetta la riga `athletes` intera. */
 export const inPausa = (atleta) => parseNotePausa(atleta?.notes).inPausa

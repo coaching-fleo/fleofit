@@ -5,6 +5,10 @@
 > `supabase/schema/apple_watch_2026-12-03.sql` (sedicesima eccezione, §0-bis di `CLAUDE.md`) ·
 > verifica: `tools/verifica-apple.sql`.
 >
+> 🔴 **Dal 10/12/2026 (rifiuto 5.1.1(iv) della 1.2.8)** il foglio spento ha **solo «Continua»** e
+> **non si chiude** (niente X, velo, maniglia, Esc): porta sempre alla richiesta di Salute.
+> Storia in `app-store.md`, in testa.
+>
 > L'app legge da **Salute** (HealthKit, solo lettura) gli allenamenti registrati dall'Apple Watch e,
 > come per Garmin, li usa per segnare come fatto un workout assegnato. Tre tappe: **1** allenamenti
 > (fatta nel codice, da provare sul telefono), **2** dettagli della corsa, **3** recupero. 🔴 La

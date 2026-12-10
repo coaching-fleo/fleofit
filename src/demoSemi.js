@@ -211,6 +211,7 @@ const atleti = () => [
   A('at-davide', 'Davide', 'Ricci'),                         // → rientro dopo 9 giorni
   A('at-sofia', 'Sofia', 'Greco'),                           // → atleta nuova, nessuna seduta
   A('at-elisa', 'Elisa', 'Conti'),                           // → solo centro (CrossFit Demo), nessun coach personal
+  A('at-test', 'Tommaso', 'Prova', { photo_url: null, notes: '[TEST]\n' }), // → atleta test (chip «Test», fuori dai numeri)
   ...ATLETI_IN_PIU.map(([id, nome, cognome]) => A(id, nome, cognome)),
 ]
 

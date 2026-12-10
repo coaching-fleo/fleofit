@@ -89,7 +89,7 @@ function TeamIndice() {
 }
 const Login = lazy(() => import('./pages/Login'))
 const Landing = lazy(() => import('./pages/Landing'))
-// La barra in alto del desktop (BarraAlta, dal 02/12/2026; prima laterale) (solo coach, solo web, finestra ≥ 1024px): pigra,
+// La barra in alto del desktop (BarraAlta, dal 02/12/2026; prima laterale) (solo coach, web o app iOS, finestra ≥ 900px): pigra,
 // così il chunk d'ingresso del telefono non cresce (CLAUDE.md §2).
 const BarraAlta = lazy(() => import('./components/BarraAlta'))
 

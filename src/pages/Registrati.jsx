@@ -245,7 +245,7 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
   const occupato = !!invio
 
   return (
-    <div className={`min-h-[100dvh] w-full max-w-md mx-auto flex flex-col px-4 ${largo ? 'justify-center py-12' : 'pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]'}`}>
+    <div className={`min-h-[100dvh] w-full max-w-md mx-auto flex flex-col px-4 ${largo ? 'justify-center py-12' : 'pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]'}`}>
       {/* Il captcha (Turnstile): invisibile, lo chiedono le chiamate di accessoAzioni. */}
       <Verifica />
       <header className={`flex items-center h-11 ${largo ? 'mb-4' : ''}`}>

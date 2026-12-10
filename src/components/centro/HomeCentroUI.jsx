@@ -147,9 +147,12 @@ export default function HomeCentroUI({ centri, centroId, onCentro, titolare, ogg
         <h2 className={`${LABEL} px-1`}>Oggi · {n} {n === 1 ? 'lezione' : 'lezioni'} · {prenotatiOggi} {prenotatiOggi === 1 ? 'prenotato' : 'prenotati'}</h2>
         {carosello.length ? (
           <ul aria-label="Lezioni di oggi"
-            className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scroll-pl-4 lg:scroll-pl-0 hide-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0">
+            className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory scroll-pl-4 lg:scroll-pl-0 hide-scrollbar -mx-4 px-4 lg:mx-0 lg:px-0
+              lg:grid lg:grid-cols-3 xl:grid-cols-4 lg:overflow-visible">
+            {/* Su computer non è un carosello: le lezioni di oggi stanno tutte a vista,
+                in griglia (10/12/2026: il carosello tagliava di netto la terza). */}
             {carosello.map(l => (
-              <li key={l.id} className="w-[82%] max-w-[320px] shrink-0 snap-start">
+              <li key={l.id} className="w-[82%] max-w-[320px] shrink-0 snap-start lg:w-auto lg:max-w-none">
                 <CardLezione l={l} oggi={oggi} adesso={adesso} onApri={onApri} />
               </li>
             ))}
@@ -157,14 +160,17 @@ export default function HomeCentroUI({ centri, centroId, onCentro, titolare, ogg
         ) : <Vuoto testo="Oggi niente lezioni." />}
       </section>
 
-      <DaFare conti={conti} onScheda={onScheda} />
+      {/* Su computer «Da fare» e «Domani» affiancati, invece di una colonna lunga. */}
+      <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
+        <DaFare conti={conti} onScheda={onScheda} />
 
-      <section className="flex flex-col gap-2">
-        <h2 className={`${LABEL} px-1`}>Domani</h2>
-        {domani.length
-          ? domani.map(l => <RigaLezione key={l.id} l={l} onApri={onApri} />)
-          : <Vuoto testo="Domani niente lezioni." />}
-      </section>
+        <section className="flex flex-col gap-2">
+          <h2 className={`${LABEL} px-1`}>Domani</h2>
+          {domani.length
+            ? domani.map(l => <RigaLezione key={l.id} l={l} onApri={onApri} />)
+            : <Vuoto testo="Domani niente lezioni." />}
+        </section>
+      </div>
     </div>
   )
 }

@@ -45,7 +45,7 @@ export default function Consenso({ onAccetta, onRifiuta, user, codiceCoach = nul
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] flex flex-col items-center justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1rem)] page-transition">
+    <div className="min-h-screen bg-[#0B0B0B] flex flex-col items-center justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(var(--margine-alto)+1rem)] page-transition">
       <div className="w-full max-w-md bg-[#1e1e1e] border border-[#2a2a2a] rounded-3xl p-6 shadow-2xl">
         <div className="flex flex-col items-center mb-6">
           <h1 className="mb-4 leading-none"><Logo altezza={28} /></h1>

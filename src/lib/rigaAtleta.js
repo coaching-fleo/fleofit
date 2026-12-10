@@ -180,9 +180,9 @@ export function giorniRimastiCestino(deletedAt, adesso, giorni = GIORNI_CESTINO)
 }
 
 /** Quanti sono, per stato. È il numero dentro i chip e sotto il titolo. */
-export function conteggiStato(atleti = [], eliminati = []) {
+export function conteggiStato(atleti = [], eliminati = [], test = []) {
   const pausa = atleti.filter(a => a && inPausa(a)).length
-  return { attivi: atleti.length - pausa, pausa, eliminati: eliminati.length }
+  return { attivi: atleti.length - pausa, pausa, eliminati: eliminati.length, test: test.length }
 }
 
 /**

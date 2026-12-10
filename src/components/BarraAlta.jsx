@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { NavLink } from 'react-router-dom'
-import { Plus, Search } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { NavLink, useLocation } from 'react-router-dom'
+import { ChevronDown, Plus, Search } from 'lucide-react'
 import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useMieiCentri } from '../useMieiCentri'
@@ -15,6 +16,12 @@ import Logo from './Logo'
 // Non è `sticky`: le pagine desktop hanno già i loro pannelli fermi in alto
 // (filtri dell'Archivio, colonna del builder), che le finirebbero sotto.
 //
+// Sotto i 1024px (l'iPhone Duo aperto: 951pt meno gli 84 della fotocamera, dal
+// 10/12/2026) tutto si stringe con `max-lg:` — pillole e bottoni (il logo no) — e le
+// voci meno usate (Analisi, Messaggi, Extra, il Centro) vanno nel menu «Altro»:
+// tutte in fila non ci stavano, e le ultime finivano fuori senza che si vedesse.
+// Sul web sotto i 1024 la barra non c'è, quindi questo vale solo per l'app.
+//
 // ⚠️ La ricerca vive QUI, non solo nella Home: sul desktop ⌘K deve aprirla da
 // qualunque pagina. Il foglio è lo stesso `RicercaCoach` del telefono.
 
@@ -26,16 +33,65 @@ const VOCI = [
   { a: '/athletes', etichetta: 'Atleti' },
   { a: '/modelli', etichetta: 'Modelli' },
   { a: '/report', etichetta: 'Report' },
-  { a: '/analisi', etichetta: 'Analisi' },
+  { a: '/analisi', etichetta: 'Analisi', altro: true },
   { a: '/archive', etichetta: 'Archivio' },
-  { a: '/messaggi', etichetta: 'Messaggi' },
+  { a: '/messaggi', etichetta: 'Messaggi', altro: true },
 ]
 
+const STRETTO = '(max-width: 1023px)'
+function useStretto() {
+  const [stretto, setStretto] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(STRETTO).matches)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia(STRETTO)
+    const cambia = () => setStretto(mq.matches)
+    cambia()
+    mq.addEventListener?.('change', cambia)
+    return () => mq.removeEventListener?.('change', cambia)
+  }, [])
+  return stretto
+}
+
 const pillola = ({ isActive }) =>
-  `shrink-0 h-10 px-3 xl:px-4 rounded-full inline-flex items-center text-[13px] xl:text-[13.5px] whitespace-nowrap transition-colors ${
+  `shrink-0 h-10 px-3 xl:px-4 max-lg:h-9 max-lg:px-2.5 max-lg:text-[12.5px] rounded-full inline-flex items-center text-[13px] xl:text-[13.5px] whitespace-nowrap transition-colors ${
     isActive ? 'bg-white text-black font-extrabold' : 'text-gray-300 font-semibold hover:text-white hover:bg-white/[.06]'}`
 
-const TONDO = 'w-11 h-11 shrink-0 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] flex items-center justify-center transition'
+const TONDO = 'w-11 h-11 max-lg:w-10 max-lg:h-10 shrink-0 rounded-full bg-[#1a1a1a] border border-[#2a2a2a] flex items-center justify-center transition'
+
+/** «Altro»: le voci che sotto i 1024px non stanno in fila. Il menu esce in un
+ *  portale, perché la capsula delle voci scorre (`overflow-x-auto`) e lo taglierebbe. */
+function Altro({ voci }) {
+  // Il rettangolo del bottone, preso al tocco: dice dove aprire il menu (null = chiuso).
+  const [r, setR] = useState(null)
+  const aperto = !!r
+  const chiudi = () => setR(null)
+  const { pathname } = useLocation()
+  const attivo = voci.some(v => pathname === v.a || pathname.startsWith(`${v.a}/`))
+  return (
+    <>
+      <button type="button" onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setR(x => (x ? null : box)) }} aria-expanded={aperto} aria-haspopup="menu"
+        className={pillola({ isActive: attivo }) + ' gap-1'}>
+        Altro<ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {aperto && createPortal(
+        <div className="fixed inset-0 z-[90]" onClick={chiudi}>
+          <div role="menu" onClick={(e) => e.stopPropagation()}
+            style={{ top: r.bottom + 8, left: Math.max(8, r.right - 200) }}
+            className="modal-transition absolute w-[200px] p-1.5 rounded-2xl bg-[#1e1e1e] border border-[#2a2a2a] shadow-2xl flex flex-col gap-0.5">
+            {voci.map(v => (
+              <NavLink key={v.a} to={v.a} replace state={{ daBarra: true }} role="menuitem" onClick={chiudi}
+                className={({ isActive }) => `h-10 px-3 rounded-xl flex items-center text-[13px] truncate ${
+                  isActive ? 'bg-white text-black font-extrabold' : 'text-gray-200 font-semibold hover:bg-white/[.06]'}`}>
+                {v.etichetta}
+              </NavLink>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
 
 function Voce({ a, etichetta, esatta }) {
   // `replace` come nella tab bar: le voci sono destinazioni di pari grado,
@@ -63,12 +119,22 @@ export default function BarraAlta() {
     return () => window.removeEventListener('keydown', suTasto)
   }, [])
 
+  const stretto = useStretto()
+  const tutte = [
+    ...VOCI,
+    ...(extra?.length > 0 ? [{ a: '/extra', etichetta: 'Extra', altro: true }] : []),
+    ...(centri?.length === 1 ? [{ a: `/centro/${centri[0].id}`, etichetta: centri[0].nome, altro: true }] : []),
+    ...(centri?.length > 1 ? [{ a: '/centro', etichetta: 'Centri', altro: true }] : []),
+  ]
+  const inFila = stretto ? tutte.filter(v => !v.altro) : tutte
+  const inAltro = stretto ? tutte.filter(v => v.altro) : []
+
   const iniziali = (nome || 'Coach').trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
   return (
     <>
-      <header className="print:hidden px-6 xl:px-8 pt-6 flex justify-center">
-        <div className="w-full max-w-[1320px] desktop-largo flex items-center gap-3 xl:gap-4">
+      <header className="print:hidden px-6 xl:px-8 pt-6 max-lg:px-4 flex justify-center">
+        <div className="w-full max-w-[1320px] desktop-largo flex items-center gap-3 xl:gap-4 max-lg:gap-2">
           <NavLink to="/" replace state={{ daBarra: true }} aria-label="Home"
             className="shrink-0 h-14 pr-2 flex items-center">
             <Logo altezza={17} />
@@ -77,10 +143,8 @@ export default function BarraAlta() {
           <nav aria-label="Navigazione principale"
             className="flex-1 min-w-0 flex justify-center">
             <div className="max-w-full p-1.5 rounded-full bg-[#141414] border border-[#2a2a2a] flex items-center gap-0.5 overflow-x-auto hide-scrollbar">
-              {VOCI.map(v => <Voce key={v.a} {...v} />)}
-              {extra?.length > 0 && <Voce a="/extra" etichetta="Extra" />}
-              {centri?.length === 1 && <Voce a={`/centro/${centri[0].id}`} etichetta={centri[0].nome} />}
-              {centri?.length > 1 && <Voce a="/centro" etichetta="Centri" />}
+              {inFila.map(v => <Voce key={v.a} {...v} />)}
+              {inAltro.length > 0 && <Altro voci={inAltro} />}
             </div>
           </nav>
 
@@ -90,7 +154,7 @@ export default function BarraAlta() {
               <Search size={18} aria-hidden="true" />
             </button>
             <NavLink to="/create" replace state={{ daBarra: true }} aria-label="Crea workout" title="Crea workout"
-              className="h-11 shrink-0 rounded-full bg-brand text-black font-extrabold text-sm inline-flex items-center justify-center gap-1.5 w-11 xl:w-auto xl:px-4 transition hover:brightness-110">
+              className="h-11 max-lg:h-10 max-lg:w-10 shrink-0 rounded-full bg-brand text-black font-extrabold text-sm inline-flex items-center justify-center gap-1.5 w-11 xl:w-auto xl:px-4 transition hover:brightness-110">
               <Plus size={18} strokeWidth={2.6} aria-hidden="true" /><span className="hidden xl:inline">Crea workout</span>
             </NavLink>
             <NavLink to="/settings" replace state={{ daBarra: true }} aria-label="Impostazioni" title={`${nome || 'Coach'} · Impostazioni`}

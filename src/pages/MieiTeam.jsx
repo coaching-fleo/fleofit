@@ -27,7 +27,7 @@ export default function MieiTeam() {
   const dentro = (team || []).filter(t => t.stato === 'dentro')
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <TestataTeam titolo="I miei team" onIndietro={indietro} />
       {team && (
         <div className="cascata max-w-2xl mx-auto flex flex-col gap-6 mt-2">

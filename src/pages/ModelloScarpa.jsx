@@ -110,7 +110,7 @@ export default function ModelloScarpa() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <TestataModello onIndietro={indietro} />
       {stato === 'assente' && (
         <p className="cascata max-w-2xl mx-auto mt-2 px-1 text-[14px] text-gray-400">Modello non trovato</p>

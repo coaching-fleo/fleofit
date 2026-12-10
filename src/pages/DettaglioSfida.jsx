@@ -90,7 +90,7 @@ export default function DettaglioSfida() {
   const titolo = sfida ? (separaCodice(sfida.titolo || '').nome || sfida.titolo || 'Sfida') : 'Sfida'
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[var(--fondo-pagina)]">
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       <TestataTeam titolo={titolo} onIndietro={indietro}
         dettaglio={sfida ? [
           team?.nome, giornoBreve(sfida.data), ETICHETTE_METRICA[sfida.metrica], sfida.chiusa_il ? 'Chiusa' : 'In corso',

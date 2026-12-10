@@ -196,7 +196,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     setInviaOccupato(false)
   }
 
-  /** «Collega Apple Watch»: permesso di Salute, interruttore locale, prima lettura. */
+  /** «Continua» nel foglio Apple Watch: permesso di Salute, interruttore locale, prima lettura. */
   const collegaApple = async () => {
     onCollegaAvviato?.()
     setOccupato('apple')
@@ -204,6 +204,8 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     const mostrato = await chiediPermessoSalute()
     if (!mostrato) {
       setOccupato(null)
+      // Spento, il foglio non ha una X (5.1.1(iv)): se la richiesta non parte lo chiudiamo noi.
+      setFoglioApple(false)
       setAlertInfo({ title: 'Apple Watch non collegato', message: 'Non siamo riusciti a chiedere l\'accesso a Salute: riprova fra qualche minuto e controlla in Salute che l\'accesso non sia bloccato.', type: 'error' })
       return
     }

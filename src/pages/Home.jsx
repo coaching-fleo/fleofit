@@ -70,6 +70,7 @@ import { invitoMostrato, orologioMostrato, segnaMedagliaMostrata, usaApertura } 
 import { leggiGiornateFra, segnaliTeam, oggiItalia } from '../lib/recuperoGarmin'
 import { leggiEstrattiDal } from '../lib/noteEstratte'
 import { escludiDallaRubrica } from '../lib/constants'
+import { eAtletaTest } from '../lib/pausa'
 import { visibiliPer, daMostrareInHome, CHIAVE_VISTO } from '../lib/messaggiCoach'
 import { CardDalCoach } from '../components/MessaggiUI'
 import { daRiaprire } from '../lib/ricercaSospesa'
@@ -759,7 +760,10 @@ export default function Home() {
             const atleti = escludiDallaRubrica(aRes.data)
             aCountCoach = atleti.length
             setAtletiCoach(atleti)
-            setAssegnazioniCoach(awRes.data || [])
+            // Le righe degli atleti test (centro demo, `[TEST]`) fuori anche da qui:
+            // i loro feedback arriverebbero nella Home di tutti gli admin.
+            const idTest = new Set((aRes.data || []).filter(eAtletaTest).map(a => a.id))
+            setAssegnazioniCoach((awRes.data || []).filter(r => !idTest.has(r.athlete_id)))
             setLoadingRecent(false)
           })
         )
@@ -1400,7 +1404,7 @@ setNotifications(prev => {
     // Su desktop niente `min-h-screen`: questo contenitore sta sotto BarraAlta
     // (80 px), e uno schermo intero più la barra faceva scorrere la Home di una
     // riga anche quando il contenuto ci stava. Lo sfondo pieno lo dà già App.jsx.
-    <div className={desktop ? '' : `px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
+    <div className={desktop ? '' : `px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(var(--margine-alto)+1rem)]
                     min-h-screen bg-[radial-gradient(120%_60%_at_50%_0%,#17160f_0%,#0B0B0B_58%)]`}>
       {/* ── HOME COACH, DESKTOP ─────────────────────────────────────────────
           Al posto della testata e del ramo coach qui sotto: stessi dati, stesse
@@ -1430,7 +1434,7 @@ setNotifications(prev => {
       {desktop && inCentro && (
         <div className="px-6 xl:px-8 pt-5 pb-[var(--fondo-pagina)] flex justify-center">
           {/* Stesso contenitore della riga del selettore: il bordo sinistro coincide. */}
-          <div className="w-full max-w-[1320px] desktop-largo"><div className="max-w-3xl">
+          <div className="w-full max-w-[1320px] desktop-largo"><div>
             <Suspense fallback={<div className="rounded-[22px] bg-[#1e1e1e] h-40 animate-pulse" />}>
               <HomeCentro key={visuale.centro?.id} centro={visuale.centro} centri={visuale.centri} onCentro={visuale.cambiaCentro} laterale />
             </Suspense>
@@ -1869,7 +1873,7 @@ setNotifications(prev => {
                 <div className="w-12 h-1.5 bg-[#333] rounded-full"></div>
               </div>
             )}
-            <div className={`flex items-center justify-between px-5 pb-4 border-b border-[#2a2a2a] ${desktop ? 'pt-[calc(env(safe-area-inset-top)+1.5rem)]' : 'sm:pt-5'}`}>
+            <div className={`flex items-center justify-between px-5 pb-4 border-b border-[#2a2a2a] ${desktop ? 'pt-[calc(var(--margine-alto)+1.5rem)]' : 'sm:pt-5'}`}>
               <div className="flex items-center gap-2">
                 <p className="text-white font-bold text-lg">Notifiche</p>
                 {unreadCount > 0 && <span className="bg-brand text-black text-xs font-bold px-2 py-0.5 rounded-full">{unreadCount} nuove</span>}

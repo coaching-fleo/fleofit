@@ -20,8 +20,8 @@ import { User, UsersRound, Layers } from 'lucide-react'
 import { useAuth } from '../App'
 import { useFunzione } from '../useFunzione'
 import { VETRO } from '../lib/stiliCard'
-import { escludiDallaRubrica } from '../lib/constants'
-import { inPausa } from '../lib/pausa'
+import { COACHING_ID, escludiDallaRubrica } from '../lib/constants'
+import { eAtletaTest, inPausa } from '../lib/pausa'
 import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { atletiFermi, GIORNI_FERMO, FINESTRA_STORICO } from '../lib/statisticheCoach'
 import {
@@ -53,6 +53,7 @@ export default function Athletes() {
   const ripresa = useRipresa('atleti', user?.id)
   const [athletes, setAthletes] = useState(() => ripresa?.athletes ?? [])
   const [eliminati, setEliminati] = useState(() => ripresa?.eliminati ?? [])
+  const [test, setTest] = useState(() => ripresa?.test ?? [])
   const [assegnazioni, setAssegnazioni] = useState(() => ripresa?.assegnazioni ?? [])
   const [loading, setLoading] = useState(!ripresa)
   const [caricatoIl, setCaricatoIl] = useState(() => ripresa?.caricatoIl ?? Date.now())
@@ -77,7 +78,7 @@ export default function Athletes() {
   )
 
   useRicorda('atleti', user?.id, ripresa,
-    { athletes, eliminati, assegnazioni, caricatoIl, vista, search, caricato: !loading })
+    { athletes, eliminati, test, assegnazioni, caricatoIl, vista, search, caricato: !loading })
 
   useEffect(() => {
     if (role === 'athlete') {
@@ -117,6 +118,8 @@ export default function Athletes() {
     const tutti = escludiDallaRubrica(atletiRes.data).filter(x => x?.id)
 
     setAthletes(tutti.filter(x => x.deleted_at == null))
+    // Gli atleti test (tools/centro-demo.sql) fuori da tutto il resto: solo nel chip «Test».
+    setTest((atletiRes.data || []).filter(x => x?.id && x.id !== COACHING_ID && x.deleted_at == null && eAtletaTest(x)))
     // Gli atleti eliminati restano recuperabili per 7 giorni, poi il cron
     // delete_expired_athletes() li cancella DEFINITIVAMENTE — e con loro, in
     // cascata, workout assegnati, record personali e log. Il backup di quella
@@ -145,7 +148,7 @@ export default function Athletes() {
 
   const attivi = useMemo(() => athletes.filter(x => !inPausa(x)), [athletes])
   const inSosta = useMemo(() => athletes.filter(x => inPausa(x)), [athletes])
-  const conteggi = useMemo(() => conteggiStato(athletes, eliminati), [athletes, eliminati])
+  const conteggi = useMemo(() => conteggiStato(athletes, eliminati, test), [athletes, eliminati, test])
 
   const aderenze = useMemo(() => aderenzaSettimana(assegnazioni, { oggi }), [assegnazioni, oggi])
 
@@ -168,12 +171,13 @@ export default function Athletes() {
 
   const lista = useMemo(() => {
     const base = vista === 'pausa' ? inSosta
+      : vista === 'test' ? test
       : vista === 'eliminati' ? eliminati
       : vista === 'fermi' ? attivi.filter(x => idFermi.has(x.id))
       : attivi
     // Chi guarda in testa, come «Tu»: il coach si allena anche lui (18/11/2026).
     return primaIo(filtraPerNome(base, search), user?.id)
-  }, [vista, attivi, inSosta, eliminati, idFermi, search, user?.id])
+  }, [vista, attivi, inSosta, test, eliminati, idFermi, search, user?.id])
 
   // La lista degli in pausa che accompagna la vista principale. Restano
   // visibili di proposito (CLAUDE.md §9-decies): la rubrica è l'unico posto in
@@ -191,11 +195,12 @@ export default function Athletes() {
 
   const titoloSezione = vista === 'eliminati' ? 'Eliminati di recente'
     : vista === 'pausa' ? 'In pausa'
+    : vista === 'test' ? 'Atleti test'
     : vista === 'fermi' ? 'Da richiamare'
     : 'Settimana in corso'
 
   const dettaglioSezione = vista === 'eliminati' ? 'Giorni rimasti'
-    : vista === 'pausa' ? `${lista.length}`
+    : vista === 'pausa' || vista === 'test' ? `${lista.length}`
     : 'Completati / assegnati'
 
   // ⚠️ L'indice scorre attraverso le DUE sezioni (attivi e «In pausa»): con

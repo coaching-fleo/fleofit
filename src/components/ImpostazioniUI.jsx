@@ -164,6 +164,41 @@ export function RigaInterruttore({ icona, tono = 'neutro', pieno = false, titolo
 }
 
 /**
+ * La riga «Vista» di `admin@pushfit.it` (src/lib/vistaAdmin.js): tre voci
+ * Coach · Atleta · Centro nel toggle segmentato del design system (§6). Una
+ * voce `spenta` resta visibile ma non si tocca (il Centro con l'interruttore spento).
+ */
+export function RigaVista({ icona, titolo, dettaglio, voci, attiva, onScegli, occupato = false }) {
+  const indice = Math.max(0, voci.findIndex(v => v.valore === attiva))
+  return (
+    <div className="px-3.5 py-[13px]">
+      <div className="flex items-center gap-3">
+        <Pastiglia icona={icona} tono="azzurro" />
+        <div className="flex-1 min-w-0">
+          <p className="text-[15px] font-bold text-white">{titolo}</p>
+          {dettaglio && <p className="mt-0.5 text-xs font-medium text-muted">{dettaglio}</p>}
+        </div>
+      </div>
+      <div className={`relative flex mt-3 bg-[#111] p-1.5 rounded-2xl border border-[#333] ${occupato ? 'animate-pulse' : ''}`}
+        role="group" aria-label={titolo}>
+        <div aria-hidden="true"
+          className="absolute top-1.5 bottom-1.5 left-1.5 bg-[#2a2a2a] rounded-xl shadow-md transition-transform duration-300 ease-out"
+          style={{ width: `calc((100% - 0.75rem) / ${voci.length})`, transform: `translateX(${indice * 100}%)` }} />
+        {voci.map(v => (
+          <button key={v.valore} type="button" aria-pressed={v.valore === attiva}
+            disabled={v.spenta || occupato}
+            onClick={() => { if (v.valore === attiva) return; vibraScelta(); onScegli(v.valore) }}
+            className={`relative z-10 flex-1 py-2 rounded-xl text-[13px] font-bold transition-colors duration-300 disabled:opacity-40 ${
+              v.valore === attiva ? 'text-brand' : 'text-muted hover:text-gray-300'}`}>
+            {v.etichetta}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * Una riga che porta altrove (o apre un foglio).
  *
  * ⚠️ `occupato` sostituisce il banner giallo «Operazione in corso, attendere

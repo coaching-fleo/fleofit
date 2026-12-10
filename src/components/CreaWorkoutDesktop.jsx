@@ -113,7 +113,7 @@ export default function CreaWorkoutDesktop({
 
       <div className="shrink-0 pt-3 border-t border-white/[.07] flex flex-col gap-2" data-salva-fermo>
         <div className="flex gap-2.5">{azioni}</div>
-        <p className="px-1 text-xs text-gray-500">
+        <p className="px-1 text-xs text-gray-500 pointer-coarse:hidden">
           <kbd className="font-sans font-bold text-gray-400 px-1.5 py-0.5 rounded-md bg-white/[.06] border border-white/[.1]">⌘S</kbd> per salvare
         </p>
       </div>

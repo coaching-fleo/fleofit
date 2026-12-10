@@ -41,7 +41,7 @@ export default function Conferma() {
       : testi.testo
 
   return (
-    <main className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center px-6 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+    <main className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center px-6 pt-[var(--margine-alto)] pb-[env(safe-area-inset-bottom)]"
       style={{ background: 'radial-gradient(120% 45% at 50% 0%,#17160f 0%,#0B0B0B 58%)' }}>
       <div className="w-full max-w-sm text-center modal-transition">
         <Logo altezza={30} className="mx-auto mb-10" />

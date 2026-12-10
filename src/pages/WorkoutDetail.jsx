@@ -2489,7 +2489,7 @@ const gruppoUsato = useRef(false)
        uno per uno, serve un indice che continui quello delle sezioni, non una
        cascata annidata. */
     <div className={`${desktop ? 'px-8 max-w-[1280px] desktop-largo pb-[var(--fondo-pagina)]' : 'px-4 max-w-2xl pb-[var(--altezza-navbar)]'} mx-auto min-h-[100dvh] flex flex-col gap-[15px]
-                    pt-[calc(env(safe-area-inset-top)+1rem)] cascata`}>
+                    pt-[calc(var(--margine-alto)+1rem)] cascata`}>
 
       {/* La testata porta due sole icone, e sono due STATI: si accendono e si
           spengono durante l'allenamento. Duplica, Modifica, gli export e
@@ -3556,7 +3556,7 @@ return createPortal(
       <div
         className={`relative ${currentTheme.bg} flex flex-col rounded-t-3xl shadow-2xl ease-out ${swipeOffset > 0 ? 'transition-none' : 'transition-transform duration-500'}`}
         style={{  
-          height: 'calc(100% - env(safe-area-inset-top) - 10px)', 
+          height: 'calc(100% - var(--margine-alto) - 10px)', 
           transform: !isMinimized && !isClosing && !isOpening ? (swipeOffset > 0 ? `translateY(${swipeOffset}px)` : 'translateY(0)') : 'translateY(100%)'
         }}
       >

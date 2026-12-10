@@ -28,7 +28,7 @@ export default function CentroAtleta({ home = false }) {
   const info = useCentroAtleta()
   const [params, setParams] = useSearchParams()
   if (info === null) {
-    return <div className="min-h-screen bg-[#0B0B0B] px-4 pt-[calc(env(safe-area-inset-top)+4rem)]">
+    return <div className="min-h-screen bg-[#0B0B0B] px-4 pt-[calc(var(--margine-alto)+4rem)]">
       <div className="max-w-2xl mx-auto bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-28 animate-pulse" />
     </div>
   }
@@ -100,7 +100,7 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
   }
 
   if (lezioni === null) {
-    return <div className="min-h-screen bg-[#0B0B0B] px-4 pt-[calc(env(safe-area-inset-top)+4rem)]">
+    return <div className="min-h-screen bg-[#0B0B0B] px-4 pt-[calc(var(--margine-alto)+4rem)]">
       <div className="max-w-2xl mx-auto bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-28 animate-pulse" />
     </div>
   }

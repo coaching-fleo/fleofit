@@ -43,7 +43,7 @@ import { anteprimaSeduta } from '../lib/anteprimaSeduta'
 import { NumeriSeduta, SequenzaSeduta } from '../components/SedutaUI'
 import { gradimentoDi } from '../lib/gradimento'
 import { isVoiceNoteValid } from '../lib/notaVocale'
-import { parseNotePausa, formatNotePausa } from '../lib/pausa'
+import { parseNotePausa, componiNota } from '../lib/pausa'
 import { andamentoAtleta, GIORNI_ADERENZA } from '../lib/andamento'
 import { leggiEstratti } from '../lib/noteEstratte'
 import { iaAbilitataOra, useIaAbilitata, TESTO_IA_BLOCCATA, estraiMancanti } from '../useIaAbilitata'
@@ -57,7 +57,7 @@ import { BarraAzioni, CtaPrimaria } from '../components/CreaWorkoutUI'
 import {
   TestataCompatta, RiquadriAtleta,
   TestataAtleta, IconaSocial, CardAnalisi, CardObiettivo, TitoloSezione, RigaProssimo, SUPERFICIE, GRUPPO_RIGHE,
-  RigaApribile, RigaAzione, PillolaPausa, RigaCoach, RigaScarpeCoach, RigaTeamCoach, RigaGruppiCoach,
+  RigaApribile, RigaAzione, PillolaPausa, PillolaTest, RigaCoach, RigaScarpeCoach, RigaTeamCoach, RigaGruppiCoach,
 } from '../components/SchedaAtletaUI'
 import FoglioCoach from '../components/FoglioCoach'
 import { TestaProfilo, NotaCoach, GruppoProfilo, RigaProfilo } from '../components/ProfiloAtletaUI'
@@ -670,8 +670,9 @@ export default function AthleteDetail() {
    * Toglierla riaccende, e un allarme di troppo si vede da solo.
    */
   const impostaPausa = async (attiva) => {
-    const { testo } = parseNotePausa(athlete.notes)
-    const nuoveNote = attiva ? formatNotePausa(format(new Date(), 'yyyy-MM-dd'), testo) : (testo || null)
+    // `componiNota` conserva il [TEST] dell'atleta del centro demo (src/lib/pausa.js).
+    const { testo, test } = parseNotePausa(athlete.notes)
+    const nuoveNote = componiNota({ test, inPausa: attiva, dal: attiva ? format(new Date(), 'yyyy-MM-dd') : null, testo })
     const precedenti = athlete.notes
     setAthlete(prev => ({ ...prev, notes: nuoveNote }))   // ottimistico, come toggleStatus
     const { error } = await supabase.from('athletes').update({ notes: nuoveNote }).eq('id', id)
@@ -970,11 +971,14 @@ export default function AthleteDetail() {
             href={athlete.strava_url || null}
             onClick={() => setSocialModalType('strava')} />
         </>
-  const pillolaPausa = pausaAtleta.inPausa && role !== 'athlete' ? (
+  const pausa_ = pausaAtleta.inPausa && role !== 'athlete' ? (
           <PillolaPausa dal={pausaAtleta.dal
             ? format(parseISO(pausaAtleta.dal), parseISO(pausaAtleta.dal).getFullYear() === new Date().getFullYear() ? 'd MMM' : 'd MMM yyyy', { locale: it })
             : null} />
         ) : null
+  // L'atleta test del centro demo: lo vede solo lo staff (l'atleta finto non lo sa).
+  const test_ = pausaAtleta.test && role !== 'athlete' ? <PillolaTest /> : null
+  const pillolaPausa = pausa_ && test_ ? <div className="flex flex-wrap gap-1.5">{test_}{pausa_}</div> : (test_ || pausa_)
   const pIdentita = (
     <>
       {/* 🔴 La pillola «In pausa» è nascosta all'atleta, e non è pudore: questa
@@ -984,7 +988,7 @@ export default function AthleteDetail() {
       {/* La testata con la foto (25/11/2026, TestataAtleta): sul telefono da bordo a
           bordo, sotto la barra di stato — il margine negativo annulla il padding
           della pagina. Indietro e menu sono sulla foto; sul desktop anche i bottoni. */}
-      <div className={desktop ? '' : '-mx-4 -mt-[calc(env(safe-area-inset-top)+1rem)]'}>
+      <div className={desktop ? '' : '-mx-4 -mt-[calc(var(--margine-alto)+1rem)]'}>
       <TestataAtleta
         desktop={desktop}
         onIndietro={role !== 'athlete' && !isOwnProfile ? indietro : null}
@@ -1447,7 +1451,7 @@ export default function AthleteDetail() {
   )
 
   return (
-    <div className={`${desktop ? 'px-10 max-w-[1320px] desktop-largo pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(env(safe-area-inset-top)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col ${profiloAtleta && !desktop ? '' : 'page-transition'}
+    <div className={`${desktop ? 'px-10 max-w-[1320px] desktop-largo pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(var(--margine-alto)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col ${profiloAtleta && !desktop ? '' : 'page-transition'}
                     pb-[var(--altezza-navbar)]
                     bg-[radial-gradient(120%_46%_at_50%_0%,#17160f_0%,#0B0B0B_54%)]`}>
 
@@ -2143,7 +2147,7 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
       birth_date: form.birth_date || null,
       weight: form.weight ? parseFloat(form.weight) : null,
       height: form.height ? parseFloat(form.height) : null,
-      notes: pausa.inPausa ? formatNotePausa(pausa.dal, form.notes) : form.notes,
+      notes: componiNota({ test: pausa.test, inPausa: pausa.inPausa, dal: pausa.dal, testo: form.notes }),
       instagram_url: finalInstagram,
       strava_url: finalStrava,
       photo_url
