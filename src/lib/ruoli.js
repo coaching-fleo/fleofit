@@ -2,7 +2,9 @@
 // ADMIN_EMAILS è solo la riserva per quando la tabella non risponde (non è
 // ancora creata, o la rete cade): vive qui e App.jsx la ri-esporta.
 
-export const ADMIN_EMAILS = ['coaching@federicoleo.it', 'alessandro.patrone@hotmail.it', 'federico_leo@hotmail.it', 'federico.leo88@gmail.com', 'demo@fleofit.it']
+// Dal 10/12/2026 `demo@fleofit.it` (il revisore Apple) NON è admin: è un coach.
+// L'admin nuovo è `admin@pushfit.it` (tools/admin-pushfit.sql).
+export const ADMIN_EMAILS = ['coaching@federicoleo.it', 'alessandro.patrone@hotmail.it', 'federico_leo@hotmail.it', 'federico.leo88@gmail.com', 'admin@pushfit.it']
 
 const normalizza = (email) => (email || '').trim().toLowerCase()
 

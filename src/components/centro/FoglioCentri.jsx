@@ -2,7 +2,8 @@
 // Task 8; spec §9: «il centro lo crea un admin da una schermata piccola in
 // Impostazioni»). Si mostra anche con l'interruttore `centro` spento, così si
 // prepara un centro prima di accenderlo. Dal 09/12/2026 anche `demo@fleofit.it`
-// crea i centri (`centro_demo_2026-12-09.sql`): rischio accettato.
+// creava i centri (`centro_demo_2026-12-09.sql`), da admin; dal 10/12/2026 è un
+// coach e questo foglio non lo vede più (`centro_crea` vuole `e_admin()`).
 
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'

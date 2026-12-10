@@ -93,8 +93,9 @@ export const useAuth = () => useContext(AuthContext)
 
 // Il ruolo coach dipende da questo elenco: un indirizzo che non è qui NON ottiene
 // l'accesso coach, per quanti permessi abbia sul database.
-// 'demo@fleofit.it' è l'account fornito ad App Review: va tenuto in elenco finché
-// l'app è in revisione, altrimenti il revisore vede solo la parte atleta.
+// 'demo@fleofit.it', l'account fornito ad App Review, dal 10/12/2026 NON è qui:
+// è un COACH (riga in `staff`, tools/admin-pushfit.sql), con tre atleti di prova
+// (tools/atleti-demo.sql). L'admin nuovo è admin@pushfit.it.
 // ⚠️ La stessa lista è ri-hardcodata in supabase/functions/send-reminders/index.ts:
 // se aggiungi un indirizzo qui, aggiungilo anche lì e rideploya la function.
 export { ADMIN_EMAILS }

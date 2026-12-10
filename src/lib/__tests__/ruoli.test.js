@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { leggiRuolo, eStaff, eAdmin, iscrizioneLibera } from '../ruoli'
+import { leggiRuolo, eStaff, eAdmin, iscrizioneLibera, ADMIN_EMAILS } from '../ruoli'
 import { leggiAbilitato } from '../../useIaAbilitata'
+import { ADMIN_EMAILS as ADMIN_SERVER, isAdminEmail } from '../../../supabase/functions/_shared/admin.ts'
 
 // Finto supabase: `from('staff').select().eq().maybeSingle()` torna `risposta`.
 const finto = (risposta) => {
@@ -42,6 +43,11 @@ describe('leggiRuolo', () => {
     expect(await leggiRuolo(client, 'Coaching@FedericoLeo.it ')).toBe('admin')
     expect(await leggiRuolo(client, 'altro@x.it')).toBe(null)
   })
+  it('riserva: admin@pushfit.it è admin, demo@fleofit.it no (è un coach dal 10/12/2026)', async () => {
+    const { client } = finto({ data: null, error: { message: 'no table' } })
+    expect(await leggiRuolo(client, 'Admin@PushFit.it')).toBe('admin')
+    expect(await leggiRuolo(client, 'demo@fleofit.it')).toBe(null)
+  })
   it('senza riga e senza errore: null', async () => {
     const { client } = finto({ data: null })
     expect(await leggiRuolo(client, 'chiunque@x.it')).toBe(null)
@@ -70,5 +76,15 @@ describe('iscrizioneLibera', () => {
     expect(iscrizioneLibera({ user_metadata: { iscrizione: 'libera' } })).toBe(true)
     expect(iscrizioneLibera({ user_metadata: {} })).toBe(false)
     expect(iscrizioneLibera(null)).toBe(false)
+  })
+})
+
+describe('ADMIN_EMAILS, app ed Edge Function (10/12/2026)', () => {
+  it('le due liste coincidono: admin@pushfit.it dentro, demo@fleofit.it fuori', () => {
+    expect([...ADMIN_SERVER].sort()).toEqual([...ADMIN_EMAILS].sort())
+    expect(ADMIN_EMAILS).toContain('admin@pushfit.it')
+    expect(ADMIN_EMAILS).not.toContain('demo@fleofit.it')
+    expect(isAdminEmail(' ADMIN@pushfit.it ')).toBe(true)
+    expect(isAdminEmail('demo@fleofit.it')).toBe(false)
   })
 })

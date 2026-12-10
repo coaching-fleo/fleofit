@@ -16,7 +16,8 @@ export const ADMIN_EMAILS = [
   'alessandro.patrone@hotmail.it',
   'federico_leo@hotmail.it',
   'federico.leo88@gmail.com',
-  'demo@fleofit.it',
+  // Dal 10/12/2026 demo@fleofit.it (il revisore Apple) è un coach, non più admin.
+  'admin@pushfit.it',
 ];
 
 export function isAdminEmail(email: string | null | undefined): boolean {
