@@ -12,6 +12,7 @@
 
 import { Timer, ArrowRight } from 'lucide-react'
 import Logo from '../Logo'
+import { Puntini } from '../Puntini'
 import { TESTI_BENVENUTO as TESTI } from './testiBenvenuto'
 
 const CTA = 'w-full py-3.5 bg-brand text-black font-bold text-[15px] rounded-xl hover:brightness-110 active:scale-[.98] transition disabled:opacity-40 shadow-lg shadow-[#f1c517]/20 flex justify-center items-center gap-2'
@@ -49,15 +50,18 @@ export function PannelloBenvenuto({ centraLogo = true, className = '' }) {
 
 // Il blocco sta CENTRATO nello spazio sopra il bottone: niente vuoto nero fra
 // le righe e «Iniziamo», su nessun telefono. `sotto`: una riga sotto il bottone
-// (sul sito, «Hai già un account? Accedi»).
-export default function Benvenuto({ onInizia, sotto = null }) {
+// (sul sito, «Hai già un account? Accedi»). `attesa`: i puntini sul bottone,
+// mentre l'app chiede se la registrazione è aperta (App.jsx).
+export default function Benvenuto({ onInizia, sotto = null, attesa = false }) {
   return (
     <div className="min-h-[100dvh] bg-[#0B0B0B] flex flex-col px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] relative overflow-hidden">
       {/* La filigrana dell'app, in grande: l'unico decoro della schermata. */}
       <Timer size={220} aria-hidden="true" className="absolute -right-14 top-24 -rotate-12 text-white opacity-[.04] pointer-events-none" />
       <div className="relative w-full max-w-md mx-auto flex flex-col flex-1">
         <PannelloBenvenuto className="flex-1 flex flex-col justify-center py-6" />
-        <button type="button" onClick={onInizia} className={CTA}>{TESTI.cta} <ArrowRight size={16} /></button>
+        <button type="button" onClick={onInizia} disabled={attesa} aria-busy={attesa} aria-label={TESTI.cta} className={CTA}>
+          {attesa ? <Puntini /> : <>{TESTI.cta} <ArrowRight size={16} /></>}
+        </button>
         {sotto}
       </div>
     </div>

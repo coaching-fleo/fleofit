@@ -72,6 +72,34 @@ describe('Il benvenuto della prima apertura', () => {
     expect(JSON.parse(localStorage.getItem(CHIAVE_BENVENUTO))).toBe(true)
   })
 
+  it('interruttore lento: i puntini su «Iniziamo», poi «Crea il tuo account» appena risponde', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    const bottone = await screen.findByRole('button', { name: /iniziamo/i })
+    globalThis.funzioniLente = 800 // il finto non tiene cache: anche la lettura del tocco è lenta
+    await utente.click(bottone)
+    expect(screen.getByRole('button', { name: /iniziamo/i })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('button', { name: /iniziamo/i })).toBeDisabled()
+    expect(localStorage.getItem(CHIAVE_BENVENUTO)).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Crea il tuo account' }, { timeout: 2500 })).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(CHIAVE_BENVENUTO))).toBe(true)
+  })
+
+  it('interruttore che non risponde: dopo 3 secondi al login di sempre', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    const bottone = await screen.findByRole('button', { name: /iniziamo/i })
+    globalThis.funzioniLente = 10000
+    await utente.click(bottone)
+    expect(screen.getByRole('button', { name: /iniziamo/i })).toHaveAttribute('aria-busy', 'true')
+    // Prima dei 3 secondi si aspetta ancora…
+    await new Promise((r) => setTimeout(r, 2000))
+    expect(screen.queryByText('LOGIN')).not.toBeInTheDocument()
+    // …poi il login.
+    expect(await screen.findByText('LOGIN', {}, { timeout: 2500 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/login')
+  }, 10000)
+
   it('la volta dopo (segno già scritto): dritto al login', async () => {
     localStorage.setItem(CHIAVE_BENVENUTO, 'true')
     render(<App />)

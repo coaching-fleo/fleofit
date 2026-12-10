@@ -192,6 +192,14 @@ const chiaveCodiceCoach = (uid) => `pushfit_codice_coach_${uid}`
 // La registrazione aperta vale solo a stato `tutti`: `funzioneAttiva` guarda
 // anche il ruolo di una sessione precedente, che qui non c'entra.
 const registrazioneAperta = async () => (await statoFunzione('registrazione_aperta')) === 'tutti'
+// «Iniziamo» del benvenuto: quanto si aspetta l'interruttore (con i puntini sul
+// bottone) prima di andare al login di sempre. Sbagliare verso il login è
+// innocuo: lì «Non ho un codice» porta avanti lo stesso se è acceso.
+const ATTESA_INTERRUTTORE_MS = 3000
+const dopoIlBenvenuto = () => Promise.race([
+  registrazioneAperta().then((aperta) => (aperta ? '/registrati?passo=account' : '/login'), () => '/login'),
+  new Promise((fatto) => setTimeout(() => fatto('/login'), ATTESA_INTERRUTTORE_MS)),
+])
 
 function ProtectedRoute() {
   const [session, setSession] = useState(null)
@@ -221,7 +229,12 @@ function ProtectedRoute() {
   // Il benvenuto della prima apertura: il segno sta in localStorage; questo
   // stato rifà il giro quando si tocca «Iniziamo» e dice dove andare dopo.
   const [dopoBenvenuto, setDopoBenvenuto] = useState(null)
+  const [attesaBenvenuto, setAttesaBenvenuto] = useState(false)
   const location = useLocation()
+  // Sul benvenuto l'interruttore si chiede SUBITO: quando si tocca «Iniziamo»
+  // di solito la risposta c'è già, e si parte senza attesa.
+  const conBenvenuto = !session && mostraBenvenuto(location, Capacitor.isNativePlatform())
+  useEffect(() => { if (conBenvenuto) registrazioneAperta().catch(() => {}) }, [conBenvenuto])
   const desktop = eDesktop(useSchermoLargo(), role)
   // 🔴 Conta i giri di `handleSession`: vale solo l'ULTIMO. Gli eventi di
   // Supabase (INITIAL_SESSION, USER_UPDATED, TOKEN_REFRESHED…) ne fanno partire
@@ -576,12 +589,17 @@ function ProtectedRoute() {
     // (10/12/2026, src/lib/benvenuto.js). Solo sulla radice nuda: i deep link
     // (invito, ritorno da un login, Play Store) portano altrove e lo saltano.
     if (mostraBenvenuto(location, Capacitor.isNativePlatform())) {
-      return <>{apertura}<Suspense fallback={null}><Benvenuto onInizia={async () => {
-        segnaBenvenutoVisto()
+      return <>{apertura}<Suspense fallback={null}><Benvenuto attesa={attesaBenvenuto} onInizia={async () => {
         // Con la registrazione aperta si crea l'account (/registrati, il passo
-        // «Crea il tuo account»); chiusa, il login di sempre, col codice.
-        // Il segno è scritto: al prossimo giro `mostraBenvenuto` è falso.
-        setDopoBenvenuto(await registrazioneAperta() ? '/registrati?passo=account' : '/login')
+        // «Crea il tuo account»); chiusa, il login di sempre, col codice. Se
+        // l'interruttore non ha ancora risposto: i puntini sul bottone, al
+        // massimo ATTESA_INTERRUTTORE_MS, poi il login.
+        setAttesaBenvenuto(true)
+        const dove = await dopoIlBenvenuto()
+        // Il segno si scrive solo adesso: scritto prima, `mostraBenvenuto`
+        // diventerebbe falso e la schermata se ne andrebbe senza aspettare.
+        segnaBenvenutoVisto()
+        setDopoBenvenuto(dove)
       }} /></Suspense></>
     }
     if (dopoBenvenuto) return <Navigate to={dopoBenvenuto} replace />
