@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  GARMIN_TRAINING, oggiItalia, firmaWorkout, decidiInvio, idDaRisposta, invioInCorso,
+  GARMIN_TRAINING, oggiItalia, firmaWorkout, decidiInvio, idDaRisposta, invioInCorso, hyroxAcceso,
 } from '../../../supabase/functions/_shared/garminTraining.ts'
 
 // Perché questi test esistono
@@ -122,5 +122,25 @@ describe('GARMIN_TRAINING', () => {
   it('ha i due indirizzi', () => {
     expect(GARMIN_TRAINING.workout).toBe('https://apis.garmin.com/training-api/workout')
     expect(GARMIN_TRAINING.schedule).toBe('https://apis.garmin.com/training-api/schedule')
+  })
+})
+
+// L'Hyrox all'orologio si accende per gradi (spec 2026-12-10-garmin-hyrox §6):
+// prima gli atleti di prova (secret GARMIN_HYROX_PROVA), poi tutti con la riga
+// `garmin_hyrox` di funzioni_app a `tutti`.
+describe('hyroxAcceso', () => {
+  it.each([
+    ['a', 'a, b', null, true],
+    ['b', 'a,b', null, true],
+    ['b', 'a, b ', null, true],
+    ['c', 'a,b', null, false],
+    ['c', undefined, 'tutti', true],
+    ['c', '', 'admin', false],
+    ['c', undefined, 'spenta', false],
+    ['c', undefined, null, false],
+    ['', ',', null, false],
+    ['', undefined, null, false],
+  ])('atleta %s, prova %s, riga %s → %s', (id, prova, riga, atteso) => {
+    expect(hyroxAcceso(id, prova, riga)).toBe(atteso)
   })
 })

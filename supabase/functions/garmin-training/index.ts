@@ -34,8 +34,8 @@ import { haProfiloAtleta, stessoSegreto } from "../_shared/garminRegole.ts"
 import {
   ErroreGarmin, accessValido, cancellaWorkoutGarmin, creaWorkoutGarmin, programmaGarmin, spostaProgrammaGarmin,
 } from "../_shared/garmin.ts"
-import { type DecisioneInvio, decidiInvio, firmaWorkout, invioInCorso, oggiItalia } from "../_shared/garminTraining.ts"
-import { type GarminWorkout, corsaVersoGarmin } from "../_shared/workoutGarmin.ts"
+import { type DecisioneInvio, decidiInvio, firmaWorkout, hyroxAcceso, invioInCorso, oggiItalia } from "../_shared/garminTraining.ts"
+import { type GarminWorkout, workoutVersoGarmin } from "../_shared/workoutGarmin.ts"
 import { ruoloStaff } from "../_shared/staff.ts"
 
 const corsHeaders = {
@@ -74,6 +74,21 @@ const testoErrore = (e: unknown) => e instanceof ErroreGarmin ? `HTTP ${e.status
 
 // ── sincronizza: una assegnazione, allineata con l'orologio ────────────────
 /**
+ * Lo stato della riga `garmin_hyrox` di funzioni_app, o `null`. Mai
+ * un'eccezione: se la lettura non va, l'Hyrox resta spento e la Corsa parte
+ * lo stesso.
+ */
+async function statoHyrox(admin: Db): Promise<string | null> {
+  try {
+    const { data, error } = await admin.from('funzioni_app').select('stato').eq('nome', 'garmin_hyrox').maybeSingle();
+    if (error) return null;
+    return (data as { stato?: string } | null)?.stato ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Rilegge assegnazione, collegamento e invio, decide (`decidiInvio`) e lo fa.
  * Non lancia per un errore di Garmin: lo scrive nella riga e risponde `ok: false`.
  * Lancia solo se il database non risponde.
@@ -110,7 +125,8 @@ async function sincronizza(admin: Db, awId: string, giro = 0): Promise<Esito> {
 
   // Il join a molti-a-uno arriva come oggetto; per sicurezza anche come lista.
   const w = Array.isArray(aw?.workouts) ? aw.workouts[0] : aw?.workouts;
-  const workout = w ? corsaVersoGarmin({ title: w.title ?? '', sections: w.sections }) : null;
+  const hyrox = hyroxAcceso(athleteId, Deno.env.get('GARMIN_HYROX_PROVA'), await statoHyrox(admin));
+  const workout = w ? workoutVersoGarmin({ title: w.title ?? '', sections: w.sections }, { hyrox }) : null;
   const firma = workout ? await firmaWorkout(workout) : null;
   const assegnazione = aw
     ? { data: String(aw.completed_date ?? '').slice(0, 10), completata: aw.status === 'completed' }

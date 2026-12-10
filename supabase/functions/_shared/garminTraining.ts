@@ -81,3 +81,15 @@ export function decidiInvio(x: {
   if (invio.data !== assegnazione!.data) return 'sposta'
   return 'niente'
 }
+
+/**
+ * L'Hyrox va all'orologio di questo atleta? Accensione per gradi (spec
+ * 2026-12-10-garmin-hyrox §6): l'atleta è fra quelli di prova (`prova` =
+ * secret GARMIN_HYROX_PROVA, id separati da virgola) oppure la riga
+ * `garmin_hyrox` di funzioni_app vale `tutti`. Riga assente = spenta.
+ */
+export function hyroxAcceso(athleteId: string, prova: string | undefined, statoRiga: string | null): boolean {
+  if (statoRiga === 'tutti') return true
+  if (!athleteId) return false
+  return String(prova ?? '').split(',').map((s) => s.trim()).filter(Boolean).includes(athleteId)
+}
