@@ -4,9 +4,19 @@ import { describe, it, expect, vi } from 'vitest'
 // vede solo il coach, ma porta `codiceWorkout` (e con lui stima, archivio,
 // statistiche). Importata in testa a Home.jsx finiva in `index`, scaricato
 // anche dall'atleta all'avvio: +8 kB misurati il 18/11/2026. Va pigra.
-const spia = vi.hoisted(() => ({ codice: false }))
+const spia = vi.hoisted(() => ({ codice: false, giornoUno: false, riga: false }))
 vi.mock('../../lib/codiceWorkout', async (originale) => {
   spia.codice = true
+  return await originale()
+})
+// Il giorno 1 (con e senza coach, proposta D) e le righe delle notifiche sono
+// pigri dal 10/12/2026: in testa portavano `index` oltre i 620 KB.
+vi.mock('../../components/HomeAtletaVuotiUI', async (originale) => {
+  spia.giornoUno = true
+  return await originale()
+})
+vi.mock('../../components/RigaNotifica', async (originale) => {
+  spia.riga = true
   return await originale()
 })
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
@@ -15,5 +25,11 @@ describe('Peso del chunk della Home', () => {
   it('caricare Home.jsx non carica codiceWorkout', async () => {
     await import('../Home')
     expect(spia.codice).toBe(false)
+  }, 30_000)
+
+  it('caricare Home.jsx non carica il giorno 1 né le righe delle notifiche', async () => {
+    await import('../Home')
+    expect(spia.giornoUno).toBe(false)
+    expect(spia.riga).toBe(false)
   }, 30_000)
 })

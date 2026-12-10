@@ -9,21 +9,23 @@ import { sincronizzaPigro } from '../useCalendarioTelefono'
 import { useAuth } from '../App'
 import { startOfWeek, endOfWeek, format, parseISO, differenceInDays, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
-const CustomDatePicker = lazy(() => import('../components/CustomDatePicker'))
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import { createPortal } from 'react-dom'
 import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { battito, vibraPresa, vibraSuccesso } from '../lib/aptica'
 import { Network } from '@capacitor/network'
-import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
+import { titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
 import { leggiJson, scriviJson, leggiCoda, accodaSuStorage, chiaveCacheWorkout, CHIAVE_CODA } from '../lib/offlineQueue'
 import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
 const RpeModal = lazy(() => import('../components/RpeModal'))
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useSfidaCompletamento } from '../useSfidaCompletamento'
-import RigaNotifica, { SuggerimentoSwipe } from '../components/RigaNotifica'
+// Pigre (10/12/2026): servono solo a foglio delle notifiche aperto, e in testa
+// pesavano 4,4 KB su `index` (limite 620 KB, CLAUDE.md §2).
+const RigaNotifica = lazy(() => import('../components/RigaNotifica'))
+const SuggerimentoSwipe = lazy(() => import('../components/RigaNotifica').then(m => ({ default: m.SuggerimentoSwipe })))
 import { prendiAccenno } from '../lib/accennoNotifiche'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
 const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
@@ -43,9 +45,16 @@ import { useCentroAtleta } from '../useCentroAtleta'
 // il centro (piano 3). Importata in testa pesava 5 KB su `index` per tutti.
 const CardCentro = lazy(() => import('../components/centro/CardCentro'))
 import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
-import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
-         BannerObiettivoVuoto,
-         HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
+import { BannerObiettivoVuoto,
+         HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaRiposoUI'
+// Il giorno 1 è PIGRO (10/12/2026): si vede una volta nella vita dell'atleta, e
+// in testa pesava su `index` per tutti. Con lui la Home senza coach (proposta
+// D) e i suoi «primi passi», che restano nella prima settimana di chi non ha
+// un coach. `HomeChunk.test.jsx` controlla che non torni in testa.
+const HomeGiornoUno = lazy(() => import('../components/HomeGiornoUno'))
+const PrimiPassi = lazy(() => import('../components/HomeGiornoUno').then(m => ({ default: m.PrimiPassi })))
+import { etichettaLibero } from '../lib/primiPassi'
+const ModaleAllenamentoLibero = lazy(() => import('../components/ModaleAllenamentoLibero'))
 import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO, ATTESA_MIO_COACH_MS } from '../lib/coach'
 import { iscrizioneLibera } from '../lib/ruoli'
 import { inAnteprimaAtleta } from '../lib/anteprimaAtleta'
@@ -88,7 +97,7 @@ const CartaMioAllenamento = lazy(() => import('../components/CartaMioAllenamento
 import { scegliMioAllenamento } from '../lib/mioAllenamento'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { haAllenamentiDaFare } from '../lib/promemoriaNotifiche'
-import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARD_BASE, CARTA_MODALE,
+import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD_BASE, CARTA_MODALE,
          TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA } from '../lib/stiliCard'
 
 /**
@@ -1295,6 +1304,14 @@ setNotifications(prev => {
   }
 
 
+  // L'allenamento libero di una tessera della Home senza coach (10/12/2026):
+  // la disciplina scelta dà il nome al titolo generato («Corsa · mer 10 dic»,
+  // `etichettaLibero`). Il libero resta Custom: vedi src/lib/primiPassi.js.
+  const apriLibero = (disciplina) => {
+    setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null, disciplina })
+    setAutonomousModalOpen(true)
+  }
+
   const openEditAutonomous = (aw) => {
     setAutonomousForm({
       title: aw.workouts?.title || '',
@@ -1311,7 +1328,8 @@ setNotifications(prev => {
     const titoloFinale = titoloOppureGenerato(
       autonomousForm.title,
       autonomousForm.date,
-      await titoliDelGiorno(supabase, autonomousForm.date)
+      await titoliDelGiorno(supabase, autonomousForm.date),
+      etichettaLibero(autonomousForm.disciplina)
     )
     try {
       if (autonomousForm.id) {
@@ -1603,24 +1621,24 @@ setNotifications(prev => {
           {(loading || (vuoto && inAttesaCoach)) ? (
             <div className="rounded-[26px] border border-white/[.07] bg-[#1a1a1c] h-60 animate-pulse" />
           ) : vuoto ? (
-            <>
-              {senzaCoach ? (
-                <>
-                  <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />
-                  {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
-                </>
-              ) : (
-                <BenvenutoCoach coach={nomeCoach} onProfilo={() => navigate('/profile')} />
-              )}
-              {!senzaCoach && cardDalCoach}
-              {/* `onFissa` apre «Nuovo evento», la stessa modale del
-                  calendario: l'obiettivo nasce come workout `Event` e compare
-                  nel calendario e nel `BannerObiettivo` (fino al 12/10/2026
-                  apriva l'allenamento libero, BACKLOG 30-bis). */}
-              <CampoObiettivo senzaCoach={senzaCoach} onFissa={() => setEventoModalOpen(true)} />
-              {!senzaCoach && <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />}
-              {!senzaCoach && <ComeFunziona />}
-            </>
+            /* Pigro (HomeGiornoUno.jsx): con il coach il blocco giallo, senza
+               la proposta D (10/12/2026). Lo scheletro è lo stesso del
+               caricamento qui sopra: chi aspetta vede una cosa sola. */
+            <Suspense fallback={<div className="rounded-[26px] border border-white/[.07] bg-[#1a1a1c] h-60 animate-pulse" />}>
+              <HomeGiornoUno senzaCoach={senzaCoach} conCardCoach={cardHaiUnCoach} anteprima={inAnteprima}
+                userId={user?.id} nomeCoach={nomeCoach}
+                // Chi non ha un coach non vede «Dal coach» (10/12/2026).
+                cardDalCoach={senzaCoach ? null : cardDalCoach}
+                settimana={senzaCoach ? (
+                  <Suspense fallback={<div className="rounded-[16px] bg-[#1a1a1c] h-[150px] animate-pulse" />}>
+                    <SettimanaAtleta storico={storicoAtleta}
+                      onApri={(w) => navigate(`/workout/${w.workouts.id}?athlete_id=${user.id}`)} />
+                  </Suspense>
+                ) : null}
+                primo={completati.length > 0} obiettivo={!!nextEventHome}
+                onLibero={apriLibero} onObiettivo={() => setEventoModalOpen(true)}
+                onProfilo={() => navigate('/profile')} onOrologio={() => navigate('/profile/dispositivi')} />
+            </Suspense>
           ) : (
           <>
           {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
@@ -1746,9 +1764,23 @@ setNotifications(prev => {
           {nextEventHome ? (
             <BannerObiettivo evento={nextEventHome} giorni={countdownDays}
               onOpen={() => navigate(`/workout/${nextEventHome.workouts.id}?athlete_id=${user.id}`)} />
-          ) : primaSettimana ? (
+          ) : (primaSettimana && !senzaCoach) ? (
             <BannerObiettivoVuoto onFissa={() => setEventoModalOpen(true)} />
           ) : null}
+          {/* Senza coach, nella prima settimana: «Si comincia da qui» resta
+              finché i tre passi non sono fatti (10/12/2026). Il primo
+              allenamento o una gara chiudono il giorno 1, e senza questa card
+              i passi non si vedrebbero mai spuntati. Fa anche la domanda
+              dell'obiettivo: per questo qui sopra `BannerObiettivoVuoto` no. */}
+          {senzaCoach && primaSettimana && (
+            <Suspense fallback={null}>
+              <PrimiPassi userId={user?.id} anteprima={inAnteprima}
+                primo={completati.length > 0} obiettivo={!!nextEventHome}
+                dettaglioPrimo="Anche quello che fai da solo entra nello storico"
+                onPrimo={() => apriLibero(null)} onObiettivo={() => setEventoModalOpen(true)}
+                onOrologio={() => navigate('/profile/dispositivi')} />
+            </Suspense>
+          )}
 
           {medaglie && <Suspense fallback={null}><MedaglieHome medaglie={medaglie} /></Suspense>}
 
@@ -1855,7 +1887,7 @@ setNotifications(prev => {
             </div>
             <div className="overflow-y-auto p-4 flex flex-col gap-2 flex-1 hide-scrollbar">
               {notifications.length > 0 ? (
-                                <>
+                <Suspense fallback={null}>
                   <SuggerimentoSwipe desktop={desktop} daLeggere={unreadCount > 0} />
                   {notifications.map(notif => (
                     <RigaNotifica key={notif.id} notifica={notif}
@@ -1883,7 +1915,7 @@ setNotifications(prev => {
                       <Trash2 size={14} /> Svuota cronologia
                     </button>
                   </div>
-                </>
+                </Suspense>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-center p-6 opacity-50">
                   <BellRing size={48} className="text-muted mb-4" />
@@ -1910,52 +1942,14 @@ setNotifications(prev => {
         document.body
       )}
 
-      {/* MODAL ALLENAMENTO AUTONOMO */}
+      {/* MODAL ALLENAMENTO AUTONOMO — pigro dal 10/12/2026 (ModaleAllenamentoLibero.jsx):
+          si apre solo a un tocco, e in testa pesava su `index` per tutti. */}
       {autonomousModalOpen && createPortal(
-        <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
-            <div className="flex justify-between items-center mb-2">
-               <h2 className="text-xl font-bold text-white">{autonomousForm.id ? 'Modifica Allenamento' : 'Allenamento Libero'}</h2>
-               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="text-muted hover:text-white"><X size={20} /></button>
-            </div>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Titolo <span className="text-muted font-normal">(facoltativo)</span></label>
-                <input 
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base"
-                  value={autonomousForm.title}
-                  onChange={(e) => setAutonomousForm({ ...autonomousForm, title: e.target.value })}
-                  placeholder={generaTitolo(autonomousForm.date)}
-                />
-              </div>
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Data</label>
-                <Suspense fallback={<div className="h-[50px]" />}><CustomDatePicker
-                  date={autonomousForm.date}
-                  onChange={(d) => setAutonomousForm({ ...autonomousForm, date: d })}
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
-                /></Suspense>
-              </div>
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
-                <textarea 
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base resize-none"
-                  rows={3}
-                  value={autonomousForm.notes}
-                  onChange={(e) => setAutonomousForm({ ...autonomousForm, notes: e.target.value })}
-                  placeholder="Com'è andata?"
-                />
-              </div>
-              <button 
-                onClick={handleSaveAutonomous}
-                disabled={savingAutonomous}
-                className="w-full mt-2 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50"
-              >
-                {savingAutonomous ? 'Salvataggio...' : 'Conferma'}
-              </button>
-            </div>
-          </div>
-        </div>,
+        <Suspense fallback={null}>
+          <ModaleAllenamentoLibero form={autonomousForm} setForm={setAutonomousForm}
+            salvando={savingAutonomous} onSalva={handleSaveAutonomous}
+            onChiudi={() => setAutonomousModalOpen(false)} />
+        </Suspense>,
         document.body
       )}
 
