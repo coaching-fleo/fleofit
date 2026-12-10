@@ -24,6 +24,12 @@
   del centro è quello della palestra fisica, pagato lì (3.1.3(e)). «Abbonamento in scadenza» del
   Centro è probabilmente ciò che ha fatto nascere la domanda. ✅ Confermato dal committente il
   10/12/2026: **i coach non pagano niente** per usare l'app (risposta 5: «No»).
+- **Build 1.2.8 (2)** caricata il 10/12/2026 alle 17:17, da `8698dce` (contiene anche Vista Centro e
+  margini iPhone Duo). Note di revisione aggiornate (Apple Watch «Continua», LIVE ACTIVITY, BUSINESS
+  MODEL). Alle 17:22 risposta inviata ad Apple, build 2 al posto della 1 e versione **rimandata in
+  revisione** («In attesa di verifica»). Il revisore usava un **iPad Air**: lì la Live
+  Activity non c'è, ed è per questo che non trovava il widget.
+- Classificazione per età (posizione e incontri): Apple chiede di aggiornarla **entro il 15/01/2027**.
 
 ## Il revisore dal 10/12/2026: `demo@fleofit.it` è un COACH
 
