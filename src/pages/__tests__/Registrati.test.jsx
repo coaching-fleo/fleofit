@@ -32,6 +32,7 @@ const { CHIAVE_BENVENUTO } = await import('../../lib/benvenuto')
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   vi.clearAllMocks()
   finto.supabase.auth.signInWithPassword.mockImplementation(() => Promise.resolve({ data: {}, error: { message: 'Invalid login credentials' } }))
   finto.supabase.auth.signUp.mockImplementation(() => Promise.resolve({ data: { user: { identities: [{}] }, session: null }, error: null }))
@@ -48,6 +49,12 @@ function monta(percorso = '/registrati') {
       </Routes>
     </MemoryRouter>,
   )
+}
+
+// Il codice d'invito come lo lascia il login quando lo verifica ADESSO (link o a mano).
+const codiceDiOggi = (codice) => {
+  localStorage.setItem('pushfit_invite_code', codice)
+  sessionStorage.setItem('pushfit_invito_sessione', codice)
 }
 
 const titolo = (nome) => screen.findByRole('heading', { name: nome })
@@ -106,7 +113,7 @@ describe('/registrati', () => {
   })
 
   it('Nuovo account: signUp con l\'email, il codice d\'invito nel ritorno, poi «Controlla la mail» e «Ho confermato, entra»', async () => {
-    localStorage.setItem('pushfit_invite_code', 'COACH123')
+    codiceDiOggi('COACH123')
     const utente = userEvent.setup()
     await alPassoAccount(utente)
     await utente.type(screen.getByLabelText('Email'), 'nuova@esempio.it')
@@ -175,13 +182,25 @@ describe('/registrati', () => {
   })
 
   it('Google: signInWithOAuth col codice d\'invito nel ritorno; niente Apple fuori dall\'iPhone', async () => {
-    localStorage.setItem('pushfit_invite_code', 'COACH123')
+    codiceDiOggi('COACH123')
     const utente = userEvent.setup()
     await alPassoAccount(utente)
     expect(screen.queryByRole('button', { name: /Apple/ })).not.toBeInTheDocument()
     await utente.click(screen.getByRole('button', { name: /Continua con Google/ }))
     await waitFor(() => expect(finto.supabase.auth.signInWithOAuth).toHaveBeenCalledTimes(1))
     expect(finto.supabase.auth.signInWithOAuth.mock.calls[0][0].options.redirectTo).toContain('inviteCode=COACH123')
+  })
+
+  it('🔴 un codice rimasto da un\'altra volta non vale: tolto dal dispositivo, signUp senza codice', async () => {
+    localStorage.setItem('pushfit_invite_code', 'VECCHIO1')
+    const utente = userEvent.setup()
+    await alPassoAccount(utente)
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+    await utente.type(screen.getByLabelText('Email'), 'nuova@esempio.it')
+    await utente.type(screen.getByLabelText('Password'), 'password-lunga')
+    await utente.click(screen.getByRole('button', { name: 'Crea account' }))
+    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalledTimes(1))
+    expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).not.toContain('inviteCode')
   })
 
   it('con una sessione già aperta: dentro', async () => {

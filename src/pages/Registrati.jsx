@@ -31,6 +31,7 @@ import Verifica from '../components/Verifica'
 import { useSchermoLargo } from '../useDesktop'
 import { useFunzione } from '../useFunzione'
 import { segnaBenvenutoVisto } from '../lib/benvenuto'
+import { codiceDiQuestaSessione } from '../lib/codiceInvito'
 import { mostraAlert } from '../lib/alert'
 import { eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import { traccia } from '../lib/avvioStatistiche'
@@ -100,6 +101,11 @@ export default function Registrati() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, s) => { if (s) setDentro(true) })
     return () => { vivo = false; subscription.unsubscribe() }
   }, [])
+
+  // 🔴 Un codice rimasto sul dispositivo da un'altra volta non deve valere: il
+  // cancello lo riscatterebbe di nascosto (anche con Apple, che non lo passa).
+  // Si tiene solo quello verificato in questa sessione (src/lib/codiceInvito.js).
+  useEffect(() => { codiceDiQuestaSessione() }, [])
 
   // Il benvenuto si è visto qui: l'app non lo ripete (src/lib/benvenuto.js).
   useEffect(() => { if (largo || passo === 'account') segnaBenvenutoVisto() }, [largo, passo])
@@ -176,10 +182,11 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
   const navigate = useNavigate()
   const campoPassword = useRef(null)
   const apple = suIPhone()
-  // Il codice di un coach o di un centro arrivato da un link: viaggia col
-  // ritorno di Google e della mail, e il cancello lo riscatta. Senza, va bene lo
-  // stesso: con la registrazione aperta il codice è facoltativo.
-  const codiceInvito = () => localStorage.getItem('pushfit_invite_code') || null
+  // Il codice di un coach o di un centro arrivato in QUESTA sessione (link
+  // d'invito, verificato dal login): viaggia col ritorno di Google e della mail,
+  // e il cancello lo riscatta. Senza, va bene lo stesso: con la registrazione
+  // aperta il codice è facoltativo.
+  const codiceInvito = () => codiceDiQuestaSessione()
 
   const entrato = (metodo) => {
     traccia('accesso', { passo: 'entrato', metodo })

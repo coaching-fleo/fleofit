@@ -13,6 +13,7 @@ import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import {
   normalizzaCodice, codiceCompleto, LUNGHEZZA_CODICE,
   AVVISO_CODICE_RIFIUTATO, AVVISO_CODICE_OFFLINE,
+  segnaCodiceDiQuestaSessione,
 } from '../lib/codiceInvito'
 import {
   Guscio, Marchio, BottoneIdentita, IconaApple, IconaGoogle, NotaInvito,
@@ -198,6 +199,8 @@ export default function Login() {
     // riscattarlo (UPDATE con `used_by`), perché quella scrittura richiede una
     // sessione e a questo punto la sessione non c'è ancora.
     localStorage.setItem('pushfit_invite_code', daVerificare)
+    // E vale per questa sessione: /registrati lo tiene (src/lib/codiceInvito.js).
+    segnaCodiceDiQuestaSessione(daVerificare)
     setInvito(daVerificare)
     traccia('accesso', { passo: 'codice_inserito' })
     vibraSuccesso()

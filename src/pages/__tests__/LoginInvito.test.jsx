@@ -111,6 +111,8 @@ describe('Il passo 2 — il codice', () => {
 
     expect(await screen.findByText('7KQ2M4XB')).toBeInTheDocument()
     expect(localStorage.getItem('pushfit_invite_code')).toBe('7KQ2M4XB')
+    // …e lo segna come di questa sessione: /registrati lo tiene (codiceInvito.js).
+    expect(sessionStorage.getItem('pushfit_invito_sessione')).toBe('7KQ2M4XB')
   })
 
   // ⚠️ La minuscola arriva davvero: la tastiera iOS parte in maiuscolo, ma

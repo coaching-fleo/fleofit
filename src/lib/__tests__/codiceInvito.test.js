@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import {
   normalizzaCodice, codiceCompleto, celleCodice, LUNGHEZZA_CODICE,
+  segnaCodiceDiQuestaSessione, codiceDiQuestaSessione,
 } from '../codiceInvito'
 
 describe('normalizzaCodice', () => {
@@ -56,3 +57,29 @@ describe('celleCodice', () => {
     expect(celleCodice('7KQ2M4XB').some(c => c.attiva)).toBe(false)
   })
 })
+
+describe('il codice salvato vale solo per questa sessione', () => {
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
+
+  it('niente codice: null', () => {
+    expect(codiceDiQuestaSessione()).toBeNull()
+  })
+
+  it('verificato in questa sessione: resta e si usa', () => {
+    localStorage.setItem('pushfit_invite_code', '7KQ2M4XB')
+    segnaCodiceDiQuestaSessione('7KQ2M4XB')
+    expect(codiceDiQuestaSessione()).toBe('7KQ2M4XB')
+    expect(localStorage.getItem('pushfit_invite_code')).toBe('7KQ2M4XB')
+  })
+
+  it('rimasto da un\'altra volta (o un altro codice segnato): tolto dal dispositivo', () => {
+    localStorage.setItem('pushfit_invite_code', 'VECCHIO1')
+    expect(codiceDiQuestaSessione()).toBeNull()
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+    localStorage.setItem('pushfit_invite_code', 'VECCHIO1')
+    segnaCodiceDiQuestaSessione('NUOVO123')
+    expect(codiceDiQuestaSessione()).toBeNull()
+    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
+  })
+})
+

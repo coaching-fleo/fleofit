@@ -92,3 +92,32 @@ export const AVVISO_CODICE_OFFLINE = {
   titolo: 'Non riusciamo a verificare il codice.',
   corpo: 'Controlla la connessione e riprova fra un momento: il codice che hai scritto va bene così com\'è.',
 }
+
+// ── Il codice salvato sul dispositivo vale solo per questa sessione ─────────
+// (10/12/2026, revisione di /registrati). `pushfit_invite_code` resta in
+// localStorage finché il cancello non lo riscatta: un codice di settimane fa,
+// mai usato, verrebbe riscattato di nascosto da chi si registra oggi da
+// /registrati. Per questo il login segna in sessionStorage il codice verificato
+// ADESSO (link `?invite=`, pagina ponte /invito/:codice, codice scritto a mano),
+// e /registrati tiene solo quello; gli altri li toglie, come «Non ho un codice».
+const CHIAVE_CODICE = 'pushfit_invite_code'
+const CHIAVE_SESSIONE = 'pushfit_invito_sessione'
+
+/** Il login ha appena verificato questo codice (e lo salva in `pushfit_invite_code`). */
+export function segnaCodiceDiQuestaSessione(codice) {
+  try { sessionStorage.setItem(CHIAVE_SESSIONE, codice) } catch { /* senza sessionStorage: niente codice da /registrati */ }
+}
+
+/**
+ * Il codice salvato, se è arrivato in questa sessione; se no lo toglie dal
+ * dispositivo (non deve più valere) e torna null.
+ */
+export function codiceDiQuestaSessione() {
+  const salvato = localStorage.getItem(CHIAVE_CODICE)
+  if (!salvato) return null
+  let diSessione = null
+  try { diSessione = sessionStorage.getItem(CHIAVE_SESSIONE) } catch { /* come assente */ }
+  if (salvato === diSessione) return salvato
+  localStorage.removeItem(CHIAVE_CODICE)
+  return null
+}
