@@ -13,7 +13,9 @@
 --      sono «liberi» (lo staff è escluso). Gli admin li vedono come oggi
 --      (decisione del 10/12/2026), ma le LORO notifiche (workout completato,
 --      nota…) non andranno più agli admin. Se non sono zero, lo si dice al
---      committente prima di applicare;
+--      committente prima di applicare. (Con niente_ripiego_admin non avvisano
+--      gli admin, senza coach, nemmeno lo staff non admin e i membri dei centri
+--      di un titolare non admin: I-a, 10/12/2026);
 --   2. le letture della sezione 0, a occhio;
 --   3. questa migrazione (una transazione: o passa tutto, o niente);
 --   4. tools/verifica-registrazione.sql → «TUTTI I CONTROLLI DELLA

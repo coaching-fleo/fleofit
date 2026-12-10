@@ -145,7 +145,9 @@
    (`supabase/schema/registrazione_aperta_2026-12-09.sql`, `…_indietro.sql`, `tools/verifica-registrazione.sql`,
    `docs/memoria/accesso.md`). 👁️ Dal 10/12/2026 (decisione del committente, «l'admin può vedere sempre tutto»)
    **non** tocca più `mio_atleta`, `vedo_workout` né `messaggi_coach`: gli admin vedono anche gli atleti liberi;
-   `atleta_libero` serve solo a non mandare agli admin le notifiche di chi non ha un coach.
+   `niente_ripiego_admin` (con `atleta_libero`) serve solo a non mandare agli admin le notifiche di chi non ha un coach
+   e non è «degli admin»: libero, staff non admin, membro di un centro di un titolare non admin (10/12/2026).
+   🔴 Prima di accendere `registrazione_aperta` va eseguito `tools/admin-pushfit.sql` (demo → coach): `accesso.md`.
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

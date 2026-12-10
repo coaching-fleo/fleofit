@@ -152,7 +152,15 @@ Additiva salvo dove detto; **va proposta e applicata a mano dal committente**.
      passato) deve continuare a funzionare; `pdf_coach` leggibile solo dal suo coach,
      dai suoi atleti e dagli admin; `send-reminders` (`immediate`, `voice_note`)
      manda la push solo se il `record_id` è di un atleta del chiamante.
-8. **Gli admin non vedono gli atleti senza coach** (deciso il 09/12/2026; ⚠️ non
+8. ⚠️ **SUPERATO il 10/12/2026 — gli admin vedono tutto.** Decisione del committente:
+   «l'admin può vedere sempre tutto». Gli admin vedono anche gli atleti liberi (lista,
+   cruscotto, report, workout) e i loro messaggi «tutti» li raggiungono: `mio_atleta`,
+   `vedo_workout` e «messaggi_coach lettura» **non** si ridefiniscono. Resta solo la
+   parte delle **notifiche**: senza coach, non ripiegano sugli admin per un atleta libero,
+   per lo staff non admin e per i membri di un centro il cui titolare non è admin
+   (`niente_ripiego_admin`, ri-revisione I-a). `demo@fleofit.it` dal 10/12/2026 è un
+   coach. Stato vero: `docs/memoria/accesso.md`, «Registrazione aperta».
+   Il testo di prima, per la storia — **Gli admin non vedono gli atleti senza coach** (deciso il 09/12/2026; ⚠️ non
    additiva). Un atleta **libero** (criterio qui sotto) è invisibile agli admin — a
    Federico e a `demo@fleofit.it` — finché un coach non lo collega: niente lista
    Atleti, cruscotto, report, workout (`mio_atleta`, `vedo_workout` ridefinite).
@@ -173,8 +181,8 @@ Additiva salvo dove detto; **va proposta e applicata a mano dal committente**.
    firma vecchia invariata; `codice_invito_coach` non espone email; un coach non
    cancella il vocale di un altro né un modello base del catalogo, sì il suo custom;
    un coach non crea la riga `athletes` di un utente registrato; `pdf_coach` non si
-   legge da un altro coach; l'admin e il demo non vedono un atleta libero, sì un
-   atleta senza coach creato a mano.
+   legge da un altro coach; ~~l'admin e il demo non vedono un atleta libero~~ (dal
+   10/12/2026: l'admin lo vede, il demo, coach, no), sì un atleta senza coach creato a mano.
 
 Fuori dalla migrazione, **dato e non schema**: la riga `centro` di `funzioni_app`
 passa a `tutti` **quando esce la 1.2.8** (deciso: Centro acceso per tutti).

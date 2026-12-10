@@ -85,6 +85,11 @@ begin
     drop policy if exists "pdf_coach lettura" on public.pdf_coach;
     -- `e_admin()`: com'è OGGI pdf_coach_2026-11-11.sql (cambiato il 10/12/2026,
     -- prima di essere applicato), quindi «com'era prima» della migrazione.
+    -- ⚠️ Lo è SOLO se pdf_coach è stata applicata col file aggiornato (o non
+    -- c'era). Se era stata applicata prima del 10/12/2026, col vecchio
+    -- `e_staff()`, questa policy è più stretta di quella di prima (innocuo: gli
+    -- altri coach non leggono la firma). Si vede nella lettura salvata della
+    -- sezione 0 della migrazione (pg_policies). docs/memoria/accesso.md, lista d'uscita.
     create policy "pdf_coach lettura" on public.pdf_coach
       as permissive for select to authenticated
       using (

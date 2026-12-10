@@ -566,7 +566,7 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   `centro_crea`, `elenco_staff` e le policy di `athletes`, `pdf_coach`,
   `scarpe_catalogo`, vocali e foto del catalogo su `storage.objects`; toglie al client l'UPDATE di `staff`.
   Cosa porta, in breve: `staff.abilitato_il` (`default now()`: chi c'è oggi resta abilitato),
-  `e_abilitato()`, `atleta_libero()`, `iscrivimi_staff()`, `codice_invito_coach()`, `collega_coach()`,
+  `e_abilitato()`, `atleta_libero()`, `niente_ripiego_admin()`, `iscrivimi_staff()`, `codice_invito_coach()`, `collega_coach()`,
   `abilita_coach()` (non dal demo). `riscatta_codice_invito` e `codice_invito_valido` **non cambiano**
   e la migrazione **non ne ha bisogno**: in produzione non ci sono (il tempo 1 di
   `codici_invito_2026-11-11.sql` non è applicato), e `collega_coach`/`codice_invito_coach` leggono e
@@ -578,6 +578,17 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   (eseguibile solo da `service_role`): le notifiche di un atleta libero non vanno agli admin — vedere non
   è essere avvisati. Casi 16, 18, 20 della verifica rovesciati, caso 22 nuovo (`atleta_libero` non è
   chiamabile da `authenticated`/`anon`, `workout_di_liberi` non c'è).
+  🔔 **Dal 10/12/2026 (ri-revisione finale, I-a) il ripiego sugli admin lo decide CHI è l'atleta**:
+  `niente_ripiego_admin()` (anche lei solo `service_role`) è vera per un atleta libero, per uno dello
+  staff **non admin** (anche l'allenamento di un coach completato da Garmin o Apple Watch, col token di
+  servizio: M-h) e per un **membro di un centro il cui titolare non è admin** (ne basta uno). Prima un
+  centro aperto da sé, con un atleta invitato, faceva arrivare a tutti gli admin push col testo scelto
+  dall'atleta. Il ripiego resta per gli atleti di prima (nessun legame, o un codice usato) e per i membri
+  dei centri di un admin. ⚠️ Vale anche per i centri che un admin ha creato **nominando titolare un
+  coach**: i loro atleti senza coach personale non avvisano più gli admin. Caso **23** della verifica.
+  🔁 `iscrivimi_staff`: chi è **già** dello staff riceve `gia_staff` **prima** del cancello, anche a
+  interruttore spento (M-c: la risposta persa e il nuovo tentativo dopo lo spegnimento). Il cancello
+  ferma solo le righe nuove; caso 21 della verifica.
   🔒 **L'interruttore è un cancello del server** (10/12/2026, revisione finale I1): `iscrivimi_staff` e
   `collega_coach` rifiutano con **42501 «registrazione chiusa»** se `funzioni_app.registrazione_aperta` non
   è `tutti` (spenta, `admin` o riga assente). Prima chiunque diventava coach chiamando la RPC a mano dal
@@ -673,8 +684,10 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
   (pg_cron) o segreto del cron, **mai un coach** (`puoModoCron`, C1): con l'iscrizione libera chiunque è coach.
   Gli altri modi riservati ricontrollati: `notifica_test`/`broadcast_prova` solo per sé, `team_invito` e
   `athlete_moved` solo sui propri, `immediate`/`voice_note` solo sui propri atleti, `garmin_registrato` solo servizio.
-- **`send-reminders`**: `coach_notification` chiede `rpc('atleta_libero')` (errore = non libero) e un
-  atleta libero senza coach **non** avvisa gli admin (`destinatariNotificaCoach(..., libero)`); un coach che
+- **`send-reminders`**: `coach_notification` chiede `rpc('niente_ripiego_admin')` (`nienteRipiegoAdmin`,
+  una chiamata; errore = il ripiego di prima) e, senza coach, **non** avvisa gli admin per un atleta libero,
+  per lo staff non admin, per un membro di un centro di un titolare non admin (I-a, 10/12/2026; prima
+  `atleta_libero`, che guardava solo il libero); un coach che
   notifica **di sé stesso** va solo ai suoi coach, mai agli admin (`senzaRipiegoAdmin`, I2); `immediate` e
   `voice_note` da un coach valgono solo per i suoi atleti (403 altrimenti); nuova azione **`collegato`**
   (l'atleta per sé, `coach_id` verificato in `coach_atleti`, una volta per coppia, solo a quel coach).
@@ -701,6 +714,11 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
 - ✅ **Lista d'uscita per il committente** (nell'ordine):
   0. **Passo a sé, in qualunque momento** (anche prima o senza la migrazione, solo dati di `staff`,
      `athletes` e `coach_atleti`): il demo diventa coach e c'è l'admin nuovo.
+     🔴 **OBBLIGATORIO prima del passo 5**: finché `tools/admin-pushfit.sql` non è eseguito il demo è
+     ancora **admin** in `staff`, e con `registrazione_aperta` a `tutti` l'account del revisore Apple
+     leggerebbe gli atleti di ogni coach e centro iscritto da solo (ri-revisione M-f). E `admin@pushfit.it`
+     (passo a) va creato **prima** di pubblicare le Edge Function o spedire una build che lo porta in
+     `ADMIN_EMAILS`: la riserva non deve nominare un indirizzo senza account.
      a. in Supabase → Authentication → Users → «Add user», «Auto Confirm User» acceso: `admin@pushfit.it`
         e i tre atleti `atleta1@pushfit.it`, `atleta2@pushfit.it`, `atleta3@pushfit.it` (password a scelta);
      b. `tools/admin-pushfit.sql` (admin@pushfit.it admin, demo@fleofit.it coach), poi
@@ -719,7 +737,11 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
      ⚠️ **Prima di ogni SQL a mano** si controlla che l'URL del progetto Supabase sia quello di produzione
      `riyqtcssllupakjtoehj` (ce n'è un secondo). **Per tornare indietro**:
      `supabase/schema/registrazione_aperta_2026-12-09_indietro.sql`, che richiede l'output salvato della
-     sezione 0;
+     sezione 0. ⚠️ La policy «pdf_coach lettura» che l'indietro rimette (con `e_admin()`) è quella di
+     prima **solo** se `pdf_coach` non era applicata o è stata applicata col file aggiornato il 10/12/2026;
+     se era stata applicata prima, col vecchio `e_staff()`, l'indietro la lascia più stretta di com'era
+     (innocuo: gli altri coach non leggono più la firma). Si vede nella lettura `pg_policies` della sezione 0
+     (ri-revisione M-e);
   3. pubblicare le Edge Function nell'ordine: `mio-coach` → `send-reminders` → `ai-workout`,
      `ricerca-coach`, `estrai-note` → `richiesta-staff` (con il secret `RESEND_API_KEY`);
   4. 1.2.8 su App Store e Play Store; nelle note per la revisione: «registrazione aperta, IA dei coach
@@ -727,7 +749,8 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
      la 1.2.8 porta anche il CAPTCHA: la sua lista d'uscita è «Il CAPTCHA all'accesso — Cloudflare
      Turnstile» qui sopra (partono insieme);
   5. `registrazione_aperta` e `centro` a `tutti` in `funzioni_app` **solo** quando la migrazione e tutte le
-     funzioni sono online **e** l'app è approvata;
+     funzioni sono online, l'app è approvata **e il passo 0 è fatto** (`tools/admin-pushfit.sql` eseguito:
+     `demo@fleofit.it` coach in `staff`, controllato con una lettura);
   6. `git push origin app:main` **solo su richiesta esplicita** del committente.
 - ✅ **Revisione finale, correzioni del 10/12/2026** (una riga ciascuna):
   - App: `iscrivimi_staff`/`collega_coach` che rispondono «registrazione chiusa» → esito `chiusa`
@@ -744,5 +767,11 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
   - Impostazioni → Coach: il tocco dell'interruttore IA si libera anche se la chiamata lancia (T10-b);
     Collega coach: dopo «non valido» il fuoco torna sul campo (T11-b).
   - `tools/prova-registrazione/prova.sh` esce con 1 su `FALLITO` o su un errore (M12).
+- ✅ **Ri-revisione finale, ultimo giro del 10/12/2026**: I-a e M-h (`niente_ripiego_admin`, sopra); M-c
+  (`gia_staff` prima del cancello); M-b (`COACH_RISERVA` di `src/lib/ruoli.js`: se `staff` non risponde il
+  demo è **coach**, non atleta); M-a (`tools/verifica-ipa.sh` cerca le cinque email di `ADMIN_EMAILS` e il
+  demo a parte; `ruoli.test.js` tiene lo script allineato); M-d (spec §8 aggiornata); M-e e M-f (lista
+  d'uscita, sopra). Resta al committente M-g: il consenso di un atleta di un centro senza coach personale
+  dice «il tuo coach usa…», non «PUSHFIT usa…».
 - Non verificato a mano in questa seduta (nessun browser): i flussi di iscrizione Coach, Centro, Atleta, il
   foglio di collegamento nei tre casi, la Home senza coach, l'IA bloccata e l'interruttore admin.
