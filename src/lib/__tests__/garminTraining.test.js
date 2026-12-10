@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  GARMIN_TRAINING, oggiItalia, firmaWorkout, decidiInvio, idDaRisposta, invioInCorso, hyroxAcceso,
+  GARMIN_TRAINING, oggiItalia, firmaWorkout, decidiInvio, idDaRisposta, invioInCorso, hyroxAcceso, statoRigaHyrox,
 } from '../../../supabase/functions/_shared/garminTraining.ts'
 
 // Perché questi test esistono
@@ -142,5 +142,20 @@ describe('hyroxAcceso', () => {
     ['', undefined, null, false],
   ])('atleta %s, prova %s, riga %s → %s', (id, prova, riga, atteso) => {
     expect(hyroxAcceso(id, prova, riga)).toBe(atteso)
+  })
+})
+
+// Se la riga `garmin_hyrox` non si legge, NON si tratta l'Hyrox come spento:
+// un workout null farebbe cancellare dall'orologio un Hyrox già mandato
+// (decidiInvio → cancella). Si lancia, come per ogni lettura del database.
+describe('statoRigaHyrox', () => {
+  it('riga presente: il suo stato', () => {
+    expect(statoRigaHyrox({ data: { stato: 'tutti' }, error: null })).toBe('tutti')
+  })
+  it('riga assente: null (spenta)', () => {
+    expect(statoRigaHyrox({ data: null, error: null })).toBeNull()
+  })
+  it('errore del database: lancia', () => {
+    expect(() => statoRigaHyrox({ data: null, error: { message: 'timeout' } })).toThrow(/garmin_hyrox/)
   })
 })

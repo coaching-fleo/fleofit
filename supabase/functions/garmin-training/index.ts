@@ -34,8 +34,8 @@ import { haProfiloAtleta, stessoSegreto } from "../_shared/garminRegole.ts"
 import {
   ErroreGarmin, accessValido, cancellaWorkoutGarmin, creaWorkoutGarmin, programmaGarmin, spostaProgrammaGarmin,
 } from "../_shared/garmin.ts"
-import { type DecisioneInvio, decidiInvio, firmaWorkout, hyroxAcceso, invioInCorso, oggiItalia } from "../_shared/garminTraining.ts"
-import { type GarminWorkout, workoutVersoGarmin } from "../_shared/workoutGarmin.ts"
+import { type DecisioneInvio, decidiInvio, firmaWorkout, hyroxAcceso, invioInCorso, oggiItalia, statoRigaHyrox } from "../_shared/garminTraining.ts"
+import { type GarminWorkout, categoriaGarmin, workoutVersoGarmin } from "../_shared/workoutGarmin.ts"
 import { ruoloStaff } from "../_shared/staff.ts"
 
 const corsHeaders = {
@@ -74,18 +74,12 @@ const testoErrore = (e: unknown) => e instanceof ErroreGarmin ? `HTTP ${e.status
 
 // ── sincronizza: una assegnazione, allineata con l'orologio ────────────────
 /**
- * Lo stato della riga `garmin_hyrox` di funzioni_app, o `null`. Mai
- * un'eccezione: se la lettura non va, l'Hyrox resta spento e la Corsa parte
- * lo stesso.
+ * Lo stato della riga `garmin_hyrox` di funzioni_app, o `null` se non c'è.
+ * Se il database non risponde lancia (`statoRigaHyrox`): trattarlo da spento
+ * cancellerebbe dall'orologio gli Hyrox già mandati.
  */
 async function statoHyrox(admin: Db): Promise<string | null> {
-  try {
-    const { data, error } = await admin.from('funzioni_app').select('stato').eq('nome', 'garmin_hyrox').maybeSingle();
-    if (error) return null;
-    return (data as { stato?: string } | null)?.stato ?? null;
-  } catch {
-    return null;
-  }
+  return statoRigaHyrox(await admin.from('funzioni_app').select('stato').eq('nome', 'garmin_hyrox').maybeSingle());
 }
 
 /**
@@ -125,7 +119,13 @@ async function sincronizza(admin: Db, awId: string, giro = 0): Promise<Esito> {
 
   // Il join a molti-a-uno arriva come oggetto; per sicurezza anche come lista.
   const w = Array.isArray(aw?.workouts) ? aw.workouts[0] : aw?.workouts;
-  const hyrox = hyroxAcceso(athleteId, Deno.env.get('GARMIN_HYROX_PROVA'), await statoHyrox(admin));
+  // La riga `garmin_hyrox` si legge solo per un Hyrox e solo se l'atleta non è
+  // già fra quelli di prova: una Corsa non dipende mai da questa lettura.
+  let hyrox = false;
+  if (w && categoriaGarmin(w.sections) === 'Hyrox') {
+    const prova = Deno.env.get('GARMIN_HYROX_PROVA');
+    hyrox = hyroxAcceso(athleteId, prova, null) || hyroxAcceso(athleteId, prova, await statoHyrox(admin));
+  }
   const workout = w ? workoutVersoGarmin({ title: w.title ?? '', sections: w.sections }, { hyrox }) : null;
   const firma = workout ? await firmaWorkout(workout) : null;
   const assegnazione = aw

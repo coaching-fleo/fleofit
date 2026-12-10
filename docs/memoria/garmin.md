@@ -616,9 +616,17 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
   anche per l'Hyrox, per coerenza.
 - **Accensione per gradi**: l'Hyrox parte solo per gli id nel secret **`GARMIN_HYROX_PROVA`** (separati da
   virgola) o per tutti con la riga `garmin_hyrox` di `funzioni_app` a `tutti` (riga assente = spenta: un
-  dato, non una migrazione). Se la lettura della riga non va, l'Hyrox resta spento e la Corsa parte lo stesso.
-- Accendendo l'Hyrox, gli Hyrox **già assegnati** partono al primo cambiamento, con «Riprova», o
-  spegnendo e riaccendendo l'interruttore dell'atleta (che rimanda tutto il futuro).
+  dato, non una migrazione). La riga si legge **solo per un Hyrox** di un atleta non di prova: le Corse
+  non ne dipendono mai. 🔴 Se la lettura non va, l'invio **si ferma con un errore** (`statoRigaHyrox`
+  lancia) invece di trattare l'Hyrox da spento: un workout `null` farebbe cancellare da `decidiInvio`
+  un Hyrox già sull'orologio (trovato dalla revisione finale, 10/12/2026).
+- Accendendo l'Hyrox, gli Hyrox **già assegnati** partono al primo cambiamento del workout o
+  dell'assegnazione, oppure spegnendo e riaccendendo l'interruttore dell'atleta (che rimanda tutto il
+  futuro). ⚠️ Non con «Riprova»: senza riga in `garmin_invii` la scheda non la mostra.
+- Spegnendo l'Hyrox (riga non più `tutti`, o atleta tolto da `GARMIN_HYROX_PROVA`), gli Hyrox futuri
+  restano sull'orologio fino al loro primo cambiamento, che li **cancella**.
+- Le note dell'esercizio vanno in coda al suo testo; quelle del blocco in coda al passo unico di
+  WarmUp, AMRAP e For Time (un WarmUp con sole note, anche del formato vecchio, ha le note come testo).
 - Fuori: lezioni del Centro (puntano al segnaposto Custom), Gym, esercizi coi nomi Garmin (strada 3,
   possibile miglioramento).
 - ⚠️ **DA VERIFICARE alla prima prova**: lo sport `CARDIO_TRAINING` (se rifiutato, il ripiego che indica

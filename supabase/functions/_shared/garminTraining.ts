@@ -93,3 +93,14 @@ export function hyroxAcceso(athleteId: string, prova: string | undefined, statoR
   if (!athleteId) return false
   return String(prova ?? '').split(',').map((s) => s.trim()).filter(Boolean).includes(athleteId)
 }
+
+/**
+ * Lo stato della riga `garmin_hyrox` dalla risposta di funzioni_app: lo stato,
+ * `null` se la riga non c'è (= spenta). 🔴 Se la lettura fallisce LANCIA: un
+ * Hyrox trattato da spento diventa un workout null, e `decidiInvio` lo
+ * cancellerebbe dall'orologio dove era già stato mandato.
+ */
+export function statoRigaHyrox(r: { data: { stato?: string } | null; error: { message: string } | null }): string | null {
+  if (r.error) throw new Error(`garmin_hyrox non letta: ${r.error.message}`)
+  return r.data?.stato ?? null
+}

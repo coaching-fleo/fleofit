@@ -33,6 +33,11 @@ describe('testoEsercizio', () => {
     expect(testoEsercizio(ex)).toBe(atteso)
   })
 
+  it('le note dell\'esercizio vanno nel testo', () => {
+    expect(testoEsercizio({ reps: '20', name: 'Wall Balls', kg: '6', notes: 'unbroken' })).toBe('20 Wall Balls 6 kg unbroken')
+    expect(testoEsercizio({ reps: '20', name: 'Wall Balls', notes: ' - ' })).toBe('20 Wall Balls')
+  })
+
   it("con l'incremento aggiunge l'aumento come nella scheda", () => {
     expect(testoEsercizio({ reps: '10', name: 'Burpees', aumento: '5' }, true)).toBe('10 Burpees +5 ogni giro')
     expect(testoEsercizio({ reps: '10', name: 'Burpees', aumento: '5' })).toBe('10 Burpees')
@@ -54,6 +59,18 @@ describe('hyroxVersoGarmin — blocco per blocco', () => {
       expect.objectContaining({ type: 'WorkoutStep', stepOrder: 1, intensity: 'WARMUP', durationType: 'TIME',
         durationValue: 300, targetType: 'OPEN', description: '15 Wall Balls 9 kg, Max Burpees' }),
     ])
+  })
+
+  it('WarmUp con sole note (anche il formato vecchio): le note sono il testo', () => {
+    expect(passi([{ type: 'WarmUp', params: { duration: '5:00' }, notes: 'mobilità anche' }])[0])
+      .toMatchObject({ description: 'mobilità anche' })
+    const w = { title: 'Vecchio', sections: { warmup: { duration: '5:00', notes: 'corsa leggera' } } }
+    expect(hyroxVersoGarmin(w).steps[0]).toMatchObject({ description: 'corsa leggera' })
+  })
+
+  it('le note del blocco vanno in coda al passo unico (AMRAP, For Time)', () => {
+    expect(passi([{ type: 'AMRAP', params: { duration: '10:00' }, notes: 'ritmo gara', exercises: [WB] }])[0])
+      .toMatchObject({ description: 'AMRAP · 15 Wall Balls 9 kg · ritmo gara' })
   })
 
   it('Rest: un passo a tempo di recupero', () => {

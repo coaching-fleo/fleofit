@@ -189,7 +189,7 @@ const pienoTesto = (v: unknown): string => {
   return t === '-' ? '' : t
 }
 
-/** «15 Wall Balls 9 kg», «500m SkiErg 2:00 /500m», «Max Burpees». */
+/** «15 Wall Balls 9 kg», «500m SkiErg 2:00 /500m», «Max Burpees»; in coda le note dell'esercizio. */
 export function testoEsercizio(ex: Esercizio, conAumento = false): string {
   const nome = pienoTesto(ex?.name)
   if (nome === 'Rest') return ['Rest', pienoTesto(ex?.meters)].filter(Boolean).join(' ')
@@ -197,7 +197,7 @@ export function testoEsercizio(ex: Esercizio, conAumento = false): string {
   const kg = pienoTesto(ex?.kg)
   const peso = kg ? (/kg/i.test(kg) ? kg : `${kg} kg`) : ''
   const aumento = conAumento ? testoAumento(ex) : ''
-  return [quanti, nome, peso, pienoTesto(ex?.ergoPace), pienoTesto(ex?.speed), aumento]
+  return [quanti, nome, peso, pienoTesto(ex?.ergoPace), pienoTesto(ex?.speed), aumento, pienoTesto(ex?.notes)]
     .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
 }
 
@@ -225,7 +225,8 @@ function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: bo
   const p = (b.params || {}) as Record<string, unknown>
   const esercizi = (Array.isArray(b.exercises) ? b.exercises : []).filter((e) => e && typeof e === 'object')
   const elenco = (conAumento = false) => esercizi.map((e) => testoEsercizio(e, conAumento)).filter(Boolean).join(', ')
-  const conTesto = (etichetta: string, resto: string) => [etichetta, resto].filter(Boolean).join(' · ')
+  const nota = pienoTesto(b.notes)
+  const conTesto = (...parti: string[]) => parti.filter(Boolean).join(' · ')
   const aumenta = b.incremento === true
 
   switch (b.type) {
@@ -233,19 +234,19 @@ function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: bo
     case 'Rest': {
       const sec = parseDuration(p.duration || '3:00')
       if (sec <= 0) return []
-      return [{ giri: 1, passi: [{ intensity: b.type === 'WarmUp' ? 'WARMUP' : 'RECOVERY', secondi: sec, testo: b.type === 'WarmUp' ? elenco() : '' }] }]
+      return [{ giri: 1, passi: [{ intensity: b.type === 'WarmUp' ? 'WARMUP' : 'RECOVERY', secondi: sec, testo: b.type === 'WarmUp' ? conTesto(elenco(), nota) : '' }] }]
     }
     case 'AMRAP': {
       const sec = parseDuration(p.duration || '10:00')
       if (sec <= 0) return []
-      return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: sec, testo: conTesto('AMRAP', elenco(aumenta)) }] }]
+      return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: sec, testo: conTesto('AMRAP', elenco(aumenta), nota) }] }]
     }
     case 'For Time': {
       const cap = parseDuration(p.timecap)
-      if (cap > 0) return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: cap, testo: conTesto('For Time', elenco(aumenta)) }] }]
+      if (cap > 0) return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: cap, testo: conTesto('For Time', elenco(aumenta), nota) }] }]
       if (esercizi.length === 0) return []
       const giri = interoPositivo(p.rounds, 1)
-      return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: null, testo: conTesto(`For Time · ${giri} giri`, elenco()) }] }]
+      return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: null, testo: conTesto(`For Time · ${giri} giri`, elenco(), nota) }] }]
     }
     case 'EMOM': {
       const intervallo = parseDuration(p.interval || '1:00')
