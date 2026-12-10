@@ -71,6 +71,10 @@
 .lp-btn-largo { width: 100%; }
 .lp-azioni { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .lp-azioni-centro { justify-content: center; }
+/* Con la registrazione aperta: il bottone principale e, sotto, la riga «Registrati o accedi». */
+.lp-entra { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 30px; }
+.lp-btn-grande { min-height: 60px; padding: 0 32px; font-size: 1.1rem; border-radius: 16px; box-shadow: 0 10px 30px rgba(241, 197, 23, .18); }
+.lp-entra-sotto { font-size: .85rem; color: var(--muted); }
 
 /* ── Barra in alto ────────────────────────────────────────── */
 .lp-nav {

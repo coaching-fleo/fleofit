@@ -7,6 +7,8 @@ import AppFinta from './LandingApp'
 import './Landing.css'
 import { NOME_APP } from '../lib/marchio'
 import logo from '../assets/marchio/pushfit-logo.webp'
+import { ETICHETTA_ENTRA } from '../components/onboarding/testiBenvenuto'
+import { useFunzione } from '../useFunzione'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Landing pubblica /benvenuto (solo web), rivolta ai COACH.
@@ -18,8 +20,18 @@ import logo from '../assets/marchio/pushfit-logo.webp'
 // La pagina principale del sito (dal 18/11/2026): «/» e «/benvenuto» sono la
 // stessa pagina, e il canonical dice ai motori di ricerca di contare la radice.
 const URL_PAGINA = 'https://pushfit.it/'
-const TITOLO_SEO = `App per coach Hyrox e running | ${NOME_APP}`
-const DESCRIZIONE_SEO = 'Crea workout Hyrox, di corsa e da palestra a blocchi, assegnali ai tuoi atleti e segui aderenza, fatica e andamento. L\'app per coach, in italiano.'
+// ⚠️ DUE VERSIONI dei testi (10/12/2026): finché `registrazione_aperta` non è
+// `tutti` (in produzione è spenta fino all'approvazione della 1.2.8) la pagina
+// resta quella di sempre, per i coach e su invito; accesa, parla a tutti e porta
+// a /registrati col bottone «Entra in PUSHFIT» (`ETICHETTA_ENTRA`).
+// Docs: docs/memoria/landing.md, «Registrazione aperta».
+const TITOLO_SEO_INVITO = `App per coach Hyrox e running | ${NOME_APP}`
+const DESCRIZIONE_SEO_INVITO = 'Crea workout Hyrox, di corsa e da palestra a blocchi, assegnali ai tuoi atleti e segui aderenza, fatica e andamento. L\'app per coach, in italiano.'
+const TITOLO_SEO_APERTA = `Allenamenti Hyrox, corsa e palestra | ${NOME_APP}`
+const DESCRIZIONE_SEO_APERTA = 'Registra i tuoi allenamenti Hyrox, di corsa e in palestra e allenati col timer guidato, da solo o con il tuo coach. Per i coach e i centri: workout a blocchi, atleti e andamento. In italiano.'
+const seo = (aperta) => (aperta
+  ? { titolo: TITOLO_SEO_APERTA, descrizione: DESCRIZIONE_SEO_APERTA }
+  : { titolo: TITOLO_SEO_INVITO, descrizione: DESCRIZIONE_SEO_INVITO })
 
 const ridotto = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const attesa = (ms) => new Promise((r) => setTimeout(r, ridotto() ? 0 : ms))
@@ -42,7 +54,7 @@ function useInVista(ref, { soglia = 0.35, unaVolta = false } = {}) {
 
 /* ═══════════════════════════ SEO ═══════════════════════════ */
 
-const FAQ = [
+const FAQ_BASE = [
   {
     d: `Cos'è ${NOME_APP}?`,
     r: 'È un\'app per coach di Hyrox, running e palestra. Crei gli allenamenti a blocchi, li assegni ai tuoi atleti, loro li eseguono dall\'app e ti mandano fatica percepita (RPE) e note. Tu vedi aderenza, carico e andamento di tutta la squadra.',
@@ -67,21 +79,26 @@ const FAQ = [
     d: 'Posso lavorare insieme ad altri coach?',
     r: 'Sì. Più coach possono lavorare nello stesso spazio, ognuno con i propri atleti, i propri workout e i propri codici invito.',
   },
-  {
-    d: 'Come si accede?',
-    r: 'L\'accesso è su invito. Se hai già un account coach entri dal bottone Accedi; i tuoi atleti si registrano con il codice invito che gli mandi tu.',
-  },
 ]
+const FAQ_ACCESSO_INVITO = {
+  d: 'Come si accede?',
+  r: 'L\'accesso è su invito. Se hai già un account coach entri dal bottone Accedi; i tuoi atleti si registrano con il codice invito che gli mandi tu.',
+}
+const FAQ_ACCESSO_APERTA = {
+  d: 'Come si accede?',
+  r: `Dal bottone «${ETICHETTA_ENTRA}»: crei l'account con Apple, Google o l'email, oppure accedi se ce l'hai già. Il codice di un coach o di un centro lo inserisci quando vuoi.`,
+}
+const faq = (aperta) => [...FAQ_BASE, aperta ? FAQ_ACCESSO_APERTA : FAQ_ACCESSO_INVITO]
 
-const DATI_STRUTTURATI = {
+const datiStrutturati = ({ titolo, descrizione }, domande) => ({
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'WebPage',
       '@id': `${URL_PAGINA}#pagina`,
       url: URL_PAGINA,
-      name: TITOLO_SEO,
-      description: DESCRIZIONE_SEO,
+      name: titolo,
+      description: descrizione,
       inLanguage: 'it-IT',
     },
     {
@@ -90,7 +107,7 @@ const DATI_STRUTTURATI = {
       applicationCategory: 'HealthApplication',
       operatingSystem: 'iOS, Web',
       inLanguage: 'it-IT',
-      description: DESCRIZIONE_SEO,
+      description: descrizione,
       url: URL_PAGINA,
       featureList: [
         'Builder di workout a blocchi Hyrox: WarmUp, Cash In, ON/OFF, EMOM, AMRAP, For Time, Interval, Rest, Cash Out',
@@ -103,19 +120,20 @@ const DATI_STRUTTURATI = {
     },
     {
       '@type': 'FAQPage',
-      mainEntity: FAQ.map((f) => ({
+      mainEntity: domande.map((f) => ({
         '@type': 'Question',
         name: f.d,
         acceptedAnswer: { '@type': 'Answer', text: f.r },
       })),
     },
   ],
-}
+})
 
 // Titolo, meta e dati strutturati della pagina; tolti all'uscita, così le
 // pagine dell'app non se li portano dietro.
-function useTestaPagina() {
+function useTestaPagina(aperta) {
   useEffect(() => {
+    const { titolo: TITOLO_SEO, descrizione: DESCRIZIONE_SEO } = seo(aperta)
     const prima = document.title
     document.title = TITOLO_SEO
     const aggiunti = []
@@ -139,14 +157,14 @@ function useTestaPagina() {
     link.rel = 'canonical'; link.href = URL_PAGINA
     document.head.appendChild(link)
     const ld = document.createElement('script')
-    ld.type = 'application/ld+json'; ld.textContent = JSON.stringify(DATI_STRUTTURATI)
+    ld.type = 'application/ld+json'; ld.textContent = JSON.stringify(datiStrutturati(seo(aperta), faq(aperta)))
     document.head.appendChild(ld)
     return () => {
       document.title = prima
       link.remove(); ld.remove()
       aggiunti.forEach((f) => f())
     }
-  }, [])
+  }, [aperta])
 }
 
 /* ═══════════════════════════ Il telefono ═══════════════════════════ */
@@ -291,7 +309,7 @@ const mescola = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[
 // Il punto di un capitolo dove la camera si avvicina al dettaglio: sale, resta, torna.
 const avvicina = (f) => liscio(Math.min(1, Math.max(0, (f - 0.1) / 0.16))) * (1 - liscio(Math.min(1, Math.max(0, (f - 0.42) / 0.16))))
 
-function ScenaTelefono() {
+function ScenaTelefono({ aperta }) {
   const sezione = useRef(null)
   const oggetto = useRef(null)
   const vista = useRef(null)
@@ -427,17 +445,28 @@ function ScenaTelefono() {
       </div>
 
       <div className="lp-apertura">
-        <h1 id="lp-titolo" className="lp-h1">L'app per coach Hyrox e running.<br /><span className="lp-giallo">Scrivi la seduta, segui ogni atleta.</span></h1>
-        <p className="lp-sotto">
-          Componi i workout con i blocchi veri di Hyrox, le ripetute di corsa e le schede da palestra.
-          Li assegni in un tocco: l'atleta li riceve sul telefono, li esegue con il timer e ti dice
-          com'è andata.
-        </p>
-        <div className="lp-azioni lp-azioni-centro">
-          <Link to="/login" className="lp-btn lp-btn-primario"><LogIn size={18} aria-hidden="true" /> Accedi</Link>
-          <Link to="/tv" className="lp-btn lp-btn-secondario"><Tv size={18} aria-hidden="true" /> Schermata TV</Link>
-        </div>
-        <p className="lp-nota" ref={nota}>L'accesso per i coach è su invito. Il telefono qui sotto è una demo con dati di esempio: si tocca.</p>
+        {aperta ? (
+          <>
+            <h1 id="lp-titolo" className="lp-h1">Hyrox, corsa e palestra.<br /><span className="lp-giallo">Allenati con un piano, <span style={{ whiteSpace: 'nowrap' }}>non a caso.</span></span></h1>
+            <p className="lp-sotto">
+              Registri ogni allenamento e il timer ti guida blocco dopo blocco, da solo o con il tuo coach.
+              Se alleni tu, o hai un box, una palestra o uno studio: scrivi le sedute a blocchi e segui
+              ogni atleta.
+            </p>
+            <Entra />
+          </>
+        ) : (
+          <>
+            <h1 id="lp-titolo" className="lp-h1">L'app per coach Hyrox e running.<br /><span className="lp-giallo">Scrivi la seduta, segui ogni atleta.</span></h1>
+            <p className="lp-sotto">
+              Componi i workout con i blocchi veri di Hyrox, le ripetute di corsa e le schede da palestra.
+              Li assegni in un tocco: l'atleta li riceve sul telefono, li esegue con il timer e ti dice
+              com'è andata.
+            </p>
+            <AzioniInvito />
+          </>
+        )}
+        <p className="lp-nota" ref={nota}>{aperta ? '' : 'L\'accesso per i coach è su invito. '}Il telefono qui sotto è una demo con dati di esempio: si tocca.</p>
         <button className="lp-scorri" onClick={() => vaiA('lp-cap-1')}>Scorri <ChevronDown size={18} aria-hidden="true" /></button>
       </div>
 
@@ -655,14 +684,14 @@ function SezioneTV() {
 
 /* ═══════════════════════════ Domande ═══════════════════════════ */
 
-function SezioneDomande() {
+function SezioneDomande({ aperta }) {
   return (
     <section className="lp-sezione" id="lp-domande" aria-labelledby="lp-faq-t">
       <div className="lp-sezione-testa">
         <h2 id="lp-faq-t" className="lp-h2">Domande dei coach.</h2>
       </div>
       <div className="lp-faq">
-        {FAQ.map((f) => (
+        {faq(aperta).map((f) => (
           <details key={f.d} className="lp-domanda">
             <summary><h3>{f.d}</h3><Plus size={20} aria-hidden="true" /></summary>
             <p>{f.r}</p>
@@ -673,10 +702,37 @@ function SezioneDomande() {
   )
 }
 
+/* ═══════════════════════════ Entra ═══════════════════════════ */
+
+// Con la registrazione aperta, l'unico invito della pagina: un bottone grande
+// che porta alla registrazione guidata (/registrati), e sotto la riga che dice
+// cosa c'è dietro. Lì il passo dell'account fa sia creare un account sia
+// accedere: «Accedi» non serve a parte.
+function Entra() {
+  return (
+    <div className="lp-entra">
+      <Link to="/registrati" className="lp-btn lp-btn-primario lp-btn-grande">{ETICHETTA_ENTRA} <ArrowRight size={20} aria-hidden="true" /></Link>
+      <span className="lp-entra-sotto">Registrati o accedi</span>
+    </div>
+  )
+}
+
+// Su invito (registrazione chiusa): i due bottoni di sempre.
+function AzioniInvito() {
+  return (
+    <div className="lp-azioni lp-azioni-centro">
+      <Link to="/login" className="lp-btn lp-btn-primario"><LogIn size={18} aria-hidden="true" /> Accedi</Link>
+      <Link to="/tv" className="lp-btn lp-btn-secondario"><Tv size={18} aria-hidden="true" /> Schermata TV</Link>
+    </div>
+  )
+}
+
 /* ═══════════════════════════ Pagina ═══════════════════════════ */
 
 export default function Landing() {
-  useTestaPagina()
+  // `true` solo a stato `tutti`; finché non si sa (null) e da spenta, la pagina di sempre.
+  const aperta = useFunzione('registrazione_aperta') === true
+  useTestaPagina(aperta)
   const [scorso, setScorso] = useState(false)
   useEffect(() => {
     const su = () => setScorso(window.scrollY > 8)
@@ -691,29 +747,28 @@ export default function Landing() {
         <Link to="/" className="lp-logo" aria-label={NOME_APP}><img src={logo} alt="" /></Link>
         <nav className="lp-nav-azioni" aria-label="Accesso">
           <Link to="/tv" className="lp-btn lp-btn-piccolo lp-btn-secondario"><Tv size={16} aria-hidden="true" /><span>Schermata TV</span></Link>
-          <Link to="/login" className="lp-btn lp-btn-piccolo lp-btn-primario"><LogIn size={16} aria-hidden="true" /><span>Accedi</span></Link>
+          {aperta
+            ? <Link to="/registrati" className="lp-btn lp-btn-piccolo lp-btn-primario">{ETICHETTA_ENTRA}</Link>
+            : <Link to="/login" className="lp-btn lp-btn-piccolo lp-btn-primario"><LogIn size={16} aria-hidden="true" /><span>Accedi</span></Link>}
         </nav>
       </header>
 
       <Indice />
       <main>
-        <ScenaTelefono />
+        <ScenaTelefono aperta={aperta} />
         <SezioneComputer />
         <SezioneTV />
-        <SezioneDomande />
+        <SezioneDomande aperta={aperta} />
 
         <section className="lp-chiusura" aria-labelledby="lp-chiudi-t">
           <h2 id="lp-chiudi-t" className="lp-h1 lp-h1-chiusura">Scrivi la prossima seduta.<br /><span className="lp-giallo">Il resoconto arriva da solo.</span></h2>
-          <div className="lp-azioni lp-azioni-centro">
-            <Link to="/login" className="lp-btn lp-btn-primario"><LogIn size={18} aria-hidden="true" /> Accedi</Link>
-            <Link to="/tv" className="lp-btn lp-btn-secondario"><Tv size={18} aria-hidden="true" /> Schermata TV</Link>
-          </div>
+          {aperta ? <Entra /> : <AzioniInvito />}
         </section>
       </main>
 
       <footer className="lp-piede">
         <span className="lp-logo lp-logo-piccolo"><img src={logo} alt={NOME_APP} /></span>
-        <span>L'app per coach di Hyrox, running e palestra</span>
+        <span>{aperta ? 'Hyrox, corsa e palestra: per chi si allena e per chi allena' : 'L\'app per coach di Hyrox, running e palestra'}</span>
         <span className="lp-piede-legale">
           <a href="/termini">Termini e condizioni</a>
           <a href="/privacy">Privacy</a>
