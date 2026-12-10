@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Perché questi test esistono
 // ────────────────────────────
-// Segnalazione del 02/11/2026: confermato «Completiamo il profilo!», l'app
+// Segnalazione del 02/11/2026: confermato «Completiamo il profilo!» (la schermata
+// unica di allora; dal 10/12/2026 è l'iscrizione guidata), l'app
 // tornava indietro sulla stessa schermata. Era una gara: `updateUser` fa
 // partire USER_UPDATED, e `ProtectedRoute` rileggeva la riga atleta PRIMA che
 // l'upsert del profilo fosse arrivato — la trovava vuota e rimetteva
@@ -58,6 +59,7 @@ vi.mock('@capacitor/network', () => ({
   },
 }))
 
+const P = await import('../test/percorsoIscrizione')
 const App = (await import('../App')).default
 
 beforeEach(() => {
@@ -66,24 +68,26 @@ beforeEach(() => {
   localStorage.setItem('pushfit_invite_code', 'ABCD1234')
 })
 
-describe("L'onboarding dell'atleta nuovo", () => {
+describe("L'iscrizione dell'atleta nuovo (invitato da un coach)", () => {
   it('chiede nome, cognome e data di nascita prima di salvare', async () => {
     const utente = userEvent.setup()
     render(<App />)
-    const conferma = await screen.findByRole('button', { name: /inizia ad usare/i })
+    // Col codice di un coach il ruolo non si chiede: si parte dal nome.
+    await P.titolo('Come ti chiami?')
 
-    await utente.click(conferma)
+    await utente.click(P.continua())
     expect(await screen.findByRole('alert')).toHaveTextContent(/nome/i)
-    expect(finto.chiamateA('athletes', 'upsert')).toHaveLength(0)
 
     await utente.type(screen.getByLabelText('Nome'), '   ')
     await utente.type(screen.getByLabelText('Cognome'), 'Bianchi')
-    await utente.click(conferma)
+    await utente.click(P.continua())
     expect(screen.getByRole('alert')).toHaveTextContent(/nome/i)
 
     await utente.clear(screen.getByLabelText('Nome'))
     await utente.type(screen.getByLabelText('Nome'), 'Luca')
-    await utente.click(conferma)
+    await utente.click(P.continua())
+    await P.titolo('La tua data di nascita')
+    await utente.click(P.continua())
     expect(screen.getByRole('alert')).toHaveTextContent(/data di nascita/i)
     expect(finto.chiamateA('athletes', 'upsert')).toHaveLength(0)
   })
@@ -91,18 +95,13 @@ describe("L'onboarding dell'atleta nuovo", () => {
   it('🔴 dopo la conferma entra nell\'app e NON torna al profilo', async () => {
     const utente = userEvent.setup()
     render(<App />)
-    await screen.findByRole('button', { name: /inizia ad usare/i })
-
-    await utente.type(screen.getByLabelText('Nome'), 'Luca')
-    await utente.type(screen.getByLabelText('Cognome'), 'Bianchi')
-    fireEvent.change(screen.getByLabelText('Data di nascita'), { target: { value: '1995-04-12' } })
-
-    await utente.click(screen.getByRole('button', { name: /inizia ad usare/i }))
+    await P.compilaFinoAlRiepilogo(utente)
+    await P.entraDalRiepilogo(utente)
 
     await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
-    // Si lascia finire ogni lettura in volo: se una rimette l'onboarding, si vede qui.
+    // Si lascia finire ogni lettura in volo: se una rimette l'iscrizione, si vede qui.
     await new Promise((r) => setTimeout(r, 150))
-    expect(screen.queryByText('Completiamo il profilo!')).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar', { name: /quanto manca/i })).not.toBeInTheDocument()
     expect(document.querySelector('nav')).toBeInTheDocument()
   })
 })

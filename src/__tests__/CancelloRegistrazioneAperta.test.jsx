@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 
 // Il cancello con l'interruttore `registrazione_aperta` (spec 2026-12-09, §3):
-// senza un codice buono non si esce più, si va all'onboarding. Spento, il
+// senza un codice buono non si esce più, si va all\'iscrizione. Spento, il
 // cancello è quello di sempre (signOut + /login?serve=invito).
 
 const stato = vi.hoisted(() => ({ riga: null, rpc: {} }))
@@ -63,7 +63,7 @@ beforeEach(() => {
 describe('Il cancello con la registrazione aperta', () => {
   it('senza codice e senza profilo: niente signOut, si va all\'onboarding', async () => {
     render(<App />)
-    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: /quanto manca/i })).toBeInTheDocument()
     expect(finto.supabase.auth.signOut).not.toHaveBeenCalled()
   })
 
@@ -71,7 +71,7 @@ describe('Il cancello con la registrazione aperta', () => {
     localStorage.setItem('pushfit_invite_code', 'SBAGLIATO1')
     stato.rpc = { 'rpc:codice_invito_coach': { valido: false }, 'rpc:riscatta_invito_centro': null }
     render(<App />)
-    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: /quanto manca/i })).toBeInTheDocument()
     expect(await screen.findByText(/Il codice SBAGLIATO1 non è valido: puoi inserirlo più tardi dal profilo/)).toBeInTheDocument()
     expect(finto.supabase.auth.signOut).not.toHaveBeenCalled()
     expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
@@ -98,7 +98,7 @@ describe('Il cancello con la registrazione aperta', () => {
     stato.riga = null
     finto.supabase.rpc.mockClear()
     render(<App />)
-    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: /quanto manca/i })).toBeInTheDocument()
     expect(finto.supabase.rpc.mock.calls.filter(([n]) => n === 'riscatta_codice_invito')).toHaveLength(0)
   })
 
@@ -150,7 +150,7 @@ describe('Il cancello con la registrazione aperta', () => {
     localStorage.setItem('pushfit_invite_code', 'COACH123')
     stato.rpc = { 'rpc:riscatta_invito_centro': null, 'rpc:codice_invito_coach': { error: { code: '500' } } }
     render(<App />)
-    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: /quanto manca/i })).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('pushfit_codice_coach_u9'))).toBe('COACH123')
     expect(screen.queryByText(/non è valido/)).not.toBeInTheDocument()
   })

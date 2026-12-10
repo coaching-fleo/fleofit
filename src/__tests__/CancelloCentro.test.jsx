@@ -53,7 +53,7 @@ describe('Il cancello e il link del centro', () => {
     localStorage.setItem('pushfit_invite_code', 'ABCD2345')
     ctrl.riscatto = 'c1'
     render(<App />)
-    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: /quanto manca/i })).toBeInTheDocument()
     expect(rpcChiamate('riscatta_invito_centro')[0][1]).toEqual({ p_codice: 'ABCD2345' })
     expect(finto.chiamateA('coach_atleti')).toEqual([])
     expect(finto.supabase.auth.signOut).not.toHaveBeenCalled()
@@ -62,7 +62,7 @@ describe('Il cancello e il link del centro', () => {
   it('ha chiuso l\'app prima del profilo: già atleta del centro, entra anche senza codice', async () => {
     ctrl.membri = [{ centro_id: 'c1' }]
     render(<App />)
-    expect(await screen.findByRole('button', { name: /inizia ad usare/i })).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: /quanto manca/i })).toBeInTheDocument()
   })
 
   it('senza codice e senza centro: fuori come oggi (registrazione chiusa)', async () => {

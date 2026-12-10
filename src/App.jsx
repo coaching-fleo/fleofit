@@ -16,7 +16,10 @@ import { useSchermoLargo, eDesktop } from './useDesktop'
 import { Apertura } from './components/Apertura'
 // Pigro (10/12/2026): lo vede solo chi non ha ancora dato il consenso, e `index` sta sotto i 620 KB.
 const Consenso = lazy(() => import('./components/Consenso'))
-const SceltaProfilo = lazy(() => import('./components/SceltaProfilo'))
+// L'iscrizione guidata e il benvenuto della prima apertura (10/12/2026): pigri,
+// li vede una persona una volta sola (docs/memoria/accesso.md, «Iscrizione guidata»).
+const Iscrizione = lazy(() => import('./components/onboarding/Iscrizione'))
+const Benvenuto = lazy(() => import('./components/onboarding/Benvenuto'))
 const FoglioCollegaCoach = lazy(() => import('./components/FoglioCollegaCoach'))
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
@@ -24,8 +27,8 @@ import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
 // «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
 // (src/components/CollegaOrologio.jsx). Porta useDispositivi e i fogli.
 const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
-import { serveConsenso, datiConsenso, datiAccordo } from './lib/consenso'
-import { erroreProfilo } from './lib/profiloAtleta'
+import { serveConsenso, datiConsenso } from './lib/consenso'
+import { mostraBenvenuto, segnaBenvenutoVisto, benvenutoVisto } from './lib/benvenuto'
 import HomeOCentro from './components/HomeOCentro'
 // Statico: sta già nel chunk d'ingresso (HomeOCentro, Navbar); un import() qui non spostava niente
 import { azzeraCentroAtleta } from './useCentroAtleta'
@@ -103,7 +106,6 @@ export const useAuth = () => useContext(AuthContext)
 // ⚠️ La stessa lista è ri-hardcodata in supabase/functions/send-reminders/index.ts:
 // se aggiungi un indirizzo qui, aggiungilo anche lì e rideploya la function.
 export { ADMIN_EMAILS }
-import { User, Upload } from 'lucide-react'
 import { AlertHost } from './components/CustomModals'
 import { mostraErrore, mostraAlert } from './lib/alert'
 import { ADMIN_EMAILS, leggiRuolo, eStaff } from './lib/ruoli'
@@ -124,20 +126,11 @@ import { impostaRuoloFunzioni, statoFunzione } from './lib/funzioniApp'
 import { useFunzione } from './useFunzione'
 import { impostaUtenteStatistiche, ruoloPerStatistiche } from './lib/avvioStatistiche'
 import SoloSeAccesa from './components/SoloSeAccesa'
-import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
 import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
 import { chiudiAnteprimaSeNonStaff } from './lib/anteprimaAtleta'
 import { useCalendarioTelefono } from './useCalendarioTelefono'
-
-// I campi del profilo. ⚠️ `min-w-0` e `appearance-none` non sono cosmetica: su
-// iOS un `<input type="date">` ignora `w-full` e si allarga quanto il suo
-// valore, e nella griglia a due colonne un campo senza `min-w-0` non scende
-// sotto la sua larghezza naturale — sui telefoni stretti uscivano dalla card
-// (segnalazione del 02/11/2026).
-const CAMPO_PROFILO = 'block w-full min-w-0 h-12 appearance-none bg-[#111] border border-[#333] text-white text-base px-4 rounded-xl text-left focus:outline-none focus:border-brand'
-const ETICHETTA_PROFILO = 'block text-gray-400 text-xs font-semibold pl-1 mb-1.5'
 
 // La chiave si legge UNA volta per utente, non a ogni render: la schermata la
 // scrive appena si chiude, e smontarla toglierebbe anche il foglio di Garmin o
@@ -168,229 +161,6 @@ export function CollegaCoachSeServe({ role }) {
       <FoglioCollegaCoach codice={codiceCoachInAttesa}
         onChiudi={(esito) => { if (esito?.tieniCodice) setRimandato(true); else svuotaCodiceCoach?.() }} />
     </Suspense>
-  )
-}
-
-function Onboarding({ user, onComplete, scegli = false }) {
-  // L'onboarding del ruolo coach è disattivato: qui il ruolo è sempre 'athlete'.
-  // Se un giorno torna, ridiventa uno useState.
-  const role = 'athlete'
-  const meta = user.user_metadata || {}
-  const [name, setName] = useState(meta.first_name || meta.full_name?.split(' ')[0] || '')
-  const [surname, setSurname] = useState(meta.last_name || meta.full_name?.split(' ').slice(1).join(' ') || '')
-  const [dob, setDob] = useState('')
-  const [weight, setWeight] = useState('')
-  const [height, setHeight] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [errore, setErrore] = useState(null)
-  // L'accordo sul trattamento dei dati: obbligatorio a chi si iscrive da coach o centro.
-  const [accordo, setAccordo] = useState(false)
-  // Registrazione aperta: Atleta · Coach · Centro, solo a chi non ha un codice.
-  const [tipo, setTipo] = useState('athlete')
-  const [nomeCentro, setNomeCentro] = useState('')
-  const [photoFile, setPhotoFile] = useState(null)
-  const [photoPreview, setPhotoPreview] = useState(meta.avatar_url || '')
-  const oggi = new Date().toISOString().slice(0, 10)
-
-  const handlePhotoChange = (e) => {
-    const file = e.target.files[0]
-    if (file) {
-      setPhotoFile(file)
-      setPhotoPreview(URL.createObjectURL(file))
-    }
-  }
-
-  const handleComplete = async (e) => {
-    e?.preventDefault()
-    const manca = erroreProfilo({ name, surname, dob, weight, height })
-    if (manca) return setErrore(manca)
-    if (scegli && tipo === 'centro' && !nomeCentro.trim()) return setErrore('Scrivi il nome del centro.')
-    if (scegli && tipo !== 'athlete' && !accordo) return setErrore('Per iscriverti come coach o centro devi accettare l\'accordo sul trattamento dei dati.')
-    setErrore(null)
-    setSaving(true)
-
-    try {
-      let photoUrl = meta.avatar_url || null
-
-      if (photoFile) {
-        const ext = photoFile.name.split('.').pop()
-        const fileName = `${Date.now()}_${user.id}.${ext}`
-        const { error: uploadError } = await supabase.storage
-          .from('athlete-photos')
-          .upload(fileName, photoFile, { contentType: photoFile.type })
-
-        if (!uploadError) {
-          const { data: urlData } = supabase.storage.from('athlete-photos').getPublicUrl(fileName)
-          photoUrl = urlData.publicUrl
-        } else {
-          console.error('Foto profilo non caricata:', uploadError.message)
-        }
-      }
-
-      const nome = name.trim()
-      const cognome = surname.trim()
-
-      // 🔴 PRIMA la riga atleta, POI i metadati. `updateUser` fa partire
-      // USER_UPDATED, e `ProtectedRoute` a quel punto rilegge la riga: se non
-      // c'è ancora, rimette questa schermata — è il «confermo e torna
-      // indietro» del 02/11/2026. Nell'ordine opposto lo faceva quasi sempre.
-      const { error: dbError } = await supabase.from('athletes').upsert({
-        id: user.id,
-        name: nome,
-        surname: cognome,
-        birth_date: dob,
-        weight: weight ? parseFloat(String(weight).replace(',', '.')) : null,
-        height: height ? parseFloat(String(height).replace(',', '.')) : null,
-        photo_url: photoUrl
-      }, { onConflict: 'id' })
-
-      if (dbError) {
-        setErrore('Non siamo riusciti a salvare il profilo: ' + dbError.message)
-        return
-      }
-      localStorage.setItem(`pushfit_name_${user.id}`, nome)
-
-      // «👋 Nuovo atleta» al coach del codice invito (11/11/2026). DOPO la riga
-      // `athletes`: è il suo inserimento a far scattare `assegna_coach`, e senza
-      // quella il server non saprebbe a chi mandarla. Nome e destinatari li
-      // decide il server; una volta sola (se c'è già, non ne crea un'altra).
-      // Non si aspetta: una push che non parte non deve fermare l'ingresso.
-      // Con la scelta aperta nessuno ha un codice: non c'è un coach da avvisare.
-      if (!scegli) {
-        supabase.functions.invoke('send-reminders', {
-          body: { mode: 'coach_notification', action: 'registered' },
-        }).catch(() => {})
-      }
-
-      // Coach o Centro (registrazione aperta): la riga `staff` si crea PRIMA di
-      // `updateUser`, perché `updateUser` fa rileggere il ruolo al cancello
-      // (`handleSession` lo legge da `staff` a ogni giro: nessun riavvio).
-      // Se non parte, il profilo è salvato: si entra da atleta e si può riprovare.
-      let metaExtra = {}
-      if (scegli && tipo === 'athlete') metaExtra = { iscrizione: 'libera' }
-      if (scegli && tipo !== 'athlete') {
-        const { iscrivimiStaff, inviaRichiestaStaff } = await import('./lib/iscrizione')
-        const { esito } = await iscrivimiStaff(supabase, tipo, tipo === 'centro' ? nomeCentro.trim() : null)
-        if (esito === 'chiusa') {
-          // Il server ha chiuso le iscrizioni da coach e centro (interruttore spento
-          // dopo che questa schermata l'ha letto): si resta qui, il profilo salvato
-          // non si perde, e «Atleta» entra come sempre. Niente richiesta da riprovare.
-          setErrore('Le iscrizioni da coach e da centro sono chiuse in questo momento. Puoi entrare come atleta, o riprovare più tardi.')
-          return
-        }
-        if (esito === 'fatto' || esito === 'gia_staff') {
-          // Anche su `gia_staff`: una risposta persa può aver lasciato la riga fatta
-          // e la mail no (il server la manda una volta sola). Se non risponde, si
-          // riprova all'avvio. Una mail che non parte non blocca niente.
-          localStorage.removeItem(`pushfit_richiesta_staff_${user.id}`)
-          await inviaRichiestaStaff(supabase, user.id)
-        } else {
-          // Entra da atleta: per il database è un atleta libero, e la Home deve
-          // dirglielo anche qui (revisione finale, M5).
-          metaExtra = { iscrizione: 'libera' }
-          scriviJson(`pushfit_richiesta_staff_${user.id}`, tipo === 'centro' ? { tipo, nomeCentro: nomeCentro.trim() } : { tipo })
-          mostraAlert({ title: 'Richiesta non partita', message: 'La richiesta da coach non è partita: puoi riprovare dal profilo.', type: 'error' })
-        }
-      }
-
-      const { data, error: metaError } = await supabase.auth.updateUser({
-        data: { role, first_name: nome, last_name: cognome, avatar_url: photoUrl, ...metaExtra,
-          ...(scegli && tipo !== 'athlete' ? { accordo: datiAccordo() } : {}) }
-      })
-      if (metaError) {
-        setErrore('Profilo salvato, ma non siamo riusciti a completare l\'accesso. Controlla la connessione e riprova.')
-        return
-      }
-
-      await onComplete(data?.user ?? { ...user, user_metadata: { ...meta, role, first_name: nome, last_name: cognome } })
-    } catch (err) {
-      setErrore('Qualcosa non ha funzionato. Controlla la connessione e riprova.' + (err?.message ? ` (${err.message})` : ''))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <div className="min-h-[100dvh] bg-[#0B0B0B] flex flex-col items-center justify-center px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1rem)] page-transition">
-      <div className="w-full max-w-md min-w-0 bg-[#1e1e1e] border border-[#2a2a2a] rounded-3xl p-5 sm:p-6 shadow-2xl">
-        <div className="flex flex-col items-center mb-6">
-          <h1 className="mb-4 leading-none"><Logo altezza={28} /></h1>
-          <h2 className="text-2xl font-bold text-white text-center">Completiamo il profilo!</h2>
-          <p className="text-gray-400 text-sm mt-1 text-center">Abbiamo bisogno di qualche informazione in più per iniziare.</p>
-        </div>
-
-        <form onSubmit={handleComplete} noValidate className="flex flex-col gap-4">
-          {scegli && (
-            <Suspense fallback={null}>
-              <SceltaProfilo tipo={tipo} onTipo={setTipo} nomeCentro={nomeCentro} onNomeCentro={setNomeCentro}
-                accordo={accordo} onAccordo={setAccordo} />
-            </Suspense>
-          )}
-          <div className="flex flex-col items-center gap-2 mb-2">
-            <div className="relative shrink-0">
-              <div className="w-20 h-20 rounded-full bg-[#2a2a2a] border-2 border-[#333] flex items-center justify-center overflow-hidden">
-                {photoPreview ? (
-                  <img src={photoPreview} alt="Preview" className="w-full h-full object-cover" onError={() => setPhotoPreview(null)} />
-                ) : (
-                  <User size={48} className="text-gray-400" />
-                )}
-              </div>
-              <label className="absolute bottom-0 right-0 bg-brand p-1.5 rounded-full cursor-pointer hover:brightness-110 shadow-lg">
-                <Upload size={14} className="text-black" />
-                <input type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} aria-label="Foto profilo" />
-              </label>
-            </div>
-            <p className="text-muted text-xs">Foto Profilo (opzionale)</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="min-w-0">
-              <label htmlFor="ob-nome" className={ETICHETTA_PROFILO}>Nome *</label>
-              <input id="ob-nome" aria-label="Nome" autoComplete="given-name" value={name} onChange={e => setName(e.target.value)} className={CAMPO_PROFILO} />
-            </div>
-            <div className="min-w-0">
-              <label htmlFor="ob-cognome" className={ETICHETTA_PROFILO}>Cognome *</label>
-              <input id="ob-cognome" aria-label="Cognome" autoComplete="family-name" value={surname} onChange={e => setSurname(e.target.value)} className={CAMPO_PROFILO} />
-            </div>
-          </div>
-
-          {role === 'athlete' && (
-            <>
-              <div className="min-w-0">
-                <label htmlFor="ob-nascita" className={ETICHETTA_PROFILO}>Data di nascita *</label>
-                <input id="ob-nascita" aria-label="Data di nascita" type="date" max={oggi} min="1910-01-01" value={dob} onChange={e => setDob(e.target.value)} className={CAMPO_PROFILO} />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="min-w-0">
-                  <label htmlFor="ob-peso" className={ETICHETTA_PROFILO}>Peso (kg)</label>
-                  <input id="ob-peso" aria-label="Peso" type="text" inputMode="decimal" placeholder="es. 70" value={weight} onChange={e => setWeight(e.target.value)} className={CAMPO_PROFILO} />
-                </div>
-                <div className="min-w-0">
-                  <label htmlFor="ob-altezza" className={ETICHETTA_PROFILO}>Altezza (cm)</label>
-                  <input id="ob-altezza" aria-label="Altezza" type="text" inputMode="numeric" placeholder="es. 175" value={height} onChange={e => setHeight(e.target.value)} className={CAMPO_PROFILO} />
-                </div>
-              </div>
-            </>
-          )}
-
-          {errore && (
-            <p role="alert" className="rounded-xl bg-red-500/[.08] border border-red-500/30 text-red-400 text-sm font-medium px-3.5 py-2.5">
-              {errore}
-            </p>
-          )}
-
-          {/* 🔴 type="button" + onClick, NON type="submit" (10/11/2026). Aperto dal
-              link della mail di conferma dentro un riquadro con `sandbox` senza
-              `allow-forms` (anteprime di posta, browser interni), Chrome blocca
-              l'invio del modulo PRIMA dell'evento submit: onSubmit non parte e il
-              bottone sembra morto («Blocked form submission… allow-forms»). Il clic
-              invece arriva sempre, perché gli script lì girano. */}
-          <button type="button" onClick={handleComplete} disabled={saving} className="w-full mt-2 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50 shadow-lg flex justify-center items-center">
-            {saving ? 'Salvataggio...' : 'Inizia ad usare l\'app!'}
-          </button>
-        </form>
-      </div>
-    </div>
   )
 }
 
@@ -446,6 +216,9 @@ function ProtectedRoute() {
   // L'apertura si smonta da sé quando ha finito l'uscita: da lì in poi non
   // deve più tornare, nemmeno se questo componente si ri-renderizza.
   const [aperturaFinita, setAperturaFinita] = useState(false)
+  // Il benvenuto della prima apertura: il segno sta in localStorage, questo
+  // stato serve solo a rifare il giro quando si tocca «Iniziamo».
+  const [, setBenvenutoChiuso] = useState(false)
   const location = useLocation()
   const desktop = eDesktop(useSchermoLargo(), role)
   // 🔴 Conta i giri di `handleSession`: vale solo l'ULTIMO. Gli eventi di
@@ -478,6 +251,12 @@ function ProtectedRoute() {
     return () => document.removeEventListener('visibilitychange', quandoTorna)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- conta l'utente, non l'oggetto sessione rinnovato a ogni token
   }, [role, utente?.id, utente?.last_sign_in_at])
+
+  // Chi è entrato su questo telefono (anche da un link, o con una versione di
+  // prima del benvenuto) non deve vederlo dopo essere uscito: src/lib/benvenuto.js.
+  useEffect(() => {
+    if (utente?.id && Capacitor.isNativePlatform()) segnaBenvenutoVisto()
+  }, [utente?.id])
 
   // Apple Watch: gli allenamenti nuovi partono all'apertura e quando l'app
   // torna in primo piano (src/lib/appleWatch.js: lo spegne l'interruttore
@@ -791,9 +570,30 @@ function ProtectedRoute() {
     // Sul sito, la radice nuda mostra la landing a chi non è entrato
     // (dal 18/11/2026, src/lib/landingRadice.js). L'app nativa va al login.
     if (mostraLandingAllaRadice(location, Capacitor.isNativePlatform())) return <Landing />
+    // Nell'app nativa, la prima apertura in assoluto: il benvenuto, poi il login
+    // (10/12/2026, src/lib/benvenuto.js). Solo sulla radice nuda: i deep link
+    // (invito, ritorno da un login, Play Store) portano altrove e lo saltano.
+    if (mostraBenvenuto(location, Capacitor.isNativePlatform())) {
+      return <>{apertura}<Suspense fallback={null}><Benvenuto onInizia={() => {
+        segnaBenvenutoVisto()
+        // Il segno è scritto: al prossimo giro `mostraBenvenuto` è falso e si va al login.
+        setBenvenutoChiuso(true)
+      }} /></Suspense></>
+    }
     // ⚠️ Niente apertura qui: si sta uscendo verso il login, e un velo che si
     // dissolve sopra un redirect è un velo che nessuno vede.
     return <Navigate to={`/login${location.search}${location.hash}`} replace />
+  }
+
+  // L'ambiente di prova (`npm run demo`) ha sempre una sessione, quindi il ramo
+  // del benvenuto qui sopra non lo vede mai: lì il benvenuto si mostra prima del
+  // consenso o dell'iscrizione, finché il segno manca (per rivederlo si toglie
+  // `pushfit_benvenuto_visto`). In produzione `VITE_DEMO` non c'è e questo ramo sparisce.
+  if (import.meta.env.VITE_DEMO && (needsConsenso || needsOnboarding) && !benvenutoVisto()) {
+    return <>{apertura}<Suspense fallback={null}><Benvenuto onInizia={() => {
+      segnaBenvenutoVisto()
+      setBenvenutoChiuso(true)
+    }} /></Suspense></>
   }
 
   if (needsConsenso) {
@@ -824,7 +624,8 @@ function ProtectedRoute() {
     // Finito il profilo si rifà il cancello da capo con l'utente aggiornato,
     // come dopo il consenso: è il giro più recente, quindi vince su quelli
     // partiti prima che la riga atleta esistesse.
-    return <>{apertura}<Onboarding user={session.user} scegli={scegliProfilo} onComplete={(user) => { usaApertura(); handleSession({ ...session, user }) }} /></>
+    return <>{apertura}<Suspense fallback={null}><Iscrizione user={session.user} scegli={scegliProfilo}
+      onComplete={(user) => { usaApertura(); handleSession({ ...session, user }) }} /></Suspense></>
   }
 
   // Gli interruttori delle funzioni (funzioni_app) chiedono il ruolo anche da
