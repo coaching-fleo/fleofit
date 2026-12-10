@@ -26,6 +26,9 @@
 --  · e_abilitato(), utente_registrato() — per le policy e le Edge Function.
 --  · atleta_libero() — solo per send-reminders (service_role): le notifiche di
 --    un atleta libero non vanno agli admin. Nessuna policy la usa.
+--  · niente_ripiego_admin() — solo per send-reminders (service_role): oltre al
+--    libero, niente ripiego sugli admin per lo staff non admin e per i membri
+--    dei centri di un titolare non admin (I-a, 10/12/2026). Nessuna policy la usa.
 --  · iscrivimi_staff() — chi si iscrive da solo come coach o centro. Lei e
 --    collega_coach() rifiutano (42501, «registrazione chiusa») finché
 --    funzioni_app.registrazione_aperta non è `tutti`: l'interruttore è un cancello del server.
@@ -173,6 +176,32 @@ language sql stable security definer set search_path = '' as $$
                      where x.id = p_atleta)
 $$;
 
+-- La notifica «un atleta ha fatto qualcosa» di quest'atleta, se non ha un coach,
+-- NON ripiega sugli admin? Decide di CHI è l'atleta, non chi chiama (ri-revisione
+-- finale, I-a, 10/12/2026). Vero per:
+--  · un atleta libero (sopra);
+--  · uno dello staff che non è admin: l'allenamento di un coach (anche quello che
+--    completa Garmin o Apple Watch, col token di servizio) non è affare degli admin;
+--  · un membro di un centro il cui titolare non è admin: chi apre un centro da sé
+--    e ci invita qualcuno farebbe arrivare a tutti gli admin push col testo
+--    scelto dall'atleta. Basta UN centro così.
+-- Il ripiego resta per gli atleti di prima (nessun legame, o un codice usato) e
+-- per i membri dei centri di un admin. Solo send-reminders (service_role), in una
+-- sola chiamata. Errore o funzione assente: send-reminders ripiega come prima.
+create or replace function public.niente_ripiego_admin(p_atleta uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.atleta_libero(p_atleta)
+      or exists (select 1 from auth.users x
+                 join public.staff s on s.email = lower(x.email)
+                 where x.id = p_atleta and s.ruolo <> 'admin')
+      or exists (select 1 from public.centro_membri m
+                 join public.centri c on c.id = m.centro_id
+                 where m.utente_id = p_atleta
+                   and not exists (select 1 from auth.users t
+                                   join public.staff s on s.email = lower(t.email)
+                                   where t.id = c.titolare_id and s.ruolo = 'admin'))
+$$;
+
 
 -- Chi chiama può usare l'IA? Gli admin sempre; un coach se un admin l'ha
 -- abilitato (o se c'era già prima di oggi: default now()).
@@ -252,6 +281,16 @@ begin
   if io is null or e = '' or e = 'demo@fleofit.it' then
     raise exception 'non autorizzato' using errcode = '42501';
   end if;
+  -- Già dello staff: `gia_staff` PRIMA del cancello. Chi si è iscritto con
+  -- l'interruttore acceso e ha perso la risposta riprova anche a interruttore
+  -- spento, e deve sentirsi dire che è già coach, non «registrazione chiusa»
+  -- (ri-revisione finale, M-c). Il cancello ferma solo le righe NUOVE.
+  if exists (select 1 from public.staff s where s.email = e) then
+    select m.centro_id into c from public.centro_membri m
+     where m.utente_id = io and m.ruolo = 'titolare'
+     order by m.creato_il desc limit 1;
+    return jsonb_build_object('stato', 'gia_staff', 'centro_id', c);
+  end if;
   -- L'interruttore vale ANCHE qui, non solo nell'app: spento, solo admin o riga
   -- assente, nessuno diventa staff da solo, nemmeno chiamando la funzione a mano
   -- (revisione finale, I1). È anche il freno d'emergenza. Il client riconosce il
@@ -268,7 +307,7 @@ begin
 
   insert into public.staff (email, ruolo, abilitato_il) values (e, 'coach', null)
   on conflict (email) do nothing;
-  if not found then
+  if not found then  -- due chiamate insieme: l'altra ha scritto per prima
     select m.centro_id into c from public.centro_membri m
      where m.utente_id = io and m.ruolo = 'titolare'
      order by m.creato_il desc limit 1;
@@ -560,15 +599,16 @@ end $$;
 -- Il grant di default è a PUBLIC e, su Supabase, anche diretto ad anon e
 -- authenticated: si toglie e si dà solo a chi serve.
 revoke execute on function
-  public.utente_registrato(uuid), public.atleta_libero(uuid),
+  public.utente_registrato(uuid), public.atleta_libero(uuid), public.niente_ripiego_admin(uuid),
   public.e_abilitato(), public.centro_crea_interno(text, uuid),
   public.iscrivimi_staff(text, text), public.codice_invito_coach(text),
   public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
   public.elenco_staff()
   from public, anon;
 -- Solo per uso interno (centro_crea_interno la chiamano le funzioni qui sopra,
--- come proprietario; atleta_libero solo le Edge Function, qui sotto).
-revoke execute on function public.centro_crea_interno(text, uuid), public.atleta_libero(uuid)
+-- come proprietario; atleta_libero e niente_ripiego_admin solo le Edge Function, qui sotto).
+revoke execute on function public.centro_crea_interno(text, uuid), public.atleta_libero(uuid),
+  public.niente_ripiego_admin(uuid)
   from authenticated;
 grant execute on function
   public.utente_registrato(uuid), public.e_abilitato(),
@@ -576,8 +616,8 @@ grant execute on function
   public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
   public.elenco_staff()
   to authenticated;
--- Le Edge Function (send-reminders: le notifiche di un atleta libero non vanno agli admin).
-grant execute on function public.atleta_libero(uuid) to service_role;
+-- Le Edge Function (send-reminders: quando le notifiche non ripiegano sugli admin).
+grant execute on function public.atleta_libero(uuid), public.niente_ripiego_admin(uuid) to service_role;
 
 
 -- ── 8. controlli finali: se qualcosa riapre ciò che è stato chiuso, si annulla tutto ──

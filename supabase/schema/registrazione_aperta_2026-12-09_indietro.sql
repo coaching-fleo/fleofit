@@ -153,7 +153,7 @@ grant update on public.staff to anon, authenticated;
 drop function public.iscrivimi_staff(text, text), public.codice_invito_coach(text),
   public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
   public.centro_crea_interno(text, uuid), public.e_abilitato(),
-  public.atleta_libero(uuid), public.utente_registrato(uuid);
+  public.niente_ripiego_admin(uuid), public.atleta_libero(uuid), public.utente_registrato(uuid);
 
 -- ── 6. la colonna ────────────────────────────────────────────────────────
 -- ⚠️ I coach iscritti da soli restano in staff: senza la colonna diventano

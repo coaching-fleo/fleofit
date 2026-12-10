@@ -172,6 +172,7 @@ declare
   a6 uuid; a7 uuid; a8 uuid; s9 uuid; r14 uuid; m14 uuid; l16 uuid; m16 uuid; m20 uuid;
   c6 text; c6b text; c7 text; c7b text; c8d text; c8u text; c8x text; c9 text; c10 text; c11 text; c16 text;
   z21 uuid; c21 text; st21 text;
+  e23 uuid; f23 uuid; g23 uuid; h23 uuid; l23 uuid; ca23 uuid;   -- caso 23 (niente_ripiego_admin)
   r jsonb; ce uuid; seg uuid; wl uuid; t text;
   o1 uuid; o2 uuid; o3 uuid; o4 uuid; s1 uuid; s2 uuid;
   m_adm uuid; m_k1 uuid; m_nuovo uuid;
@@ -241,8 +242,25 @@ begin
         format('21. iscrivimi_staff(centro) con l''interruttore %s', coalesce(st21, 'assente')));
       perform pg_temp.chiusa(format('select public.collega_coach(%L)', c21),
         format('21. collega_coach con l''interruttore %s', coalesce(st21, 'assente')));
+      -- Chi è GIÀ dello staff (riprova dopo una risposta persa) non trova il
+      -- cancello: `gia_staff`, non «registrazione chiusa» (M-c). E niente di nuovo.
+      perform pg_temp.come(k1, pg_temp.mail(k1));
+      begin
+        r := public.iscrivimi_staff('coach');
+      exception when others then
+        raise exception 'FALLITO: 21. un coach che riprova con l''interruttore % riceve l''errore «%» (atteso gia_staff)',
+          coalesce(st21, 'assente'), sqlerrm;
+      end;
+      if r ->> 'stato' is distinct from 'gia_staff' then
+        raise exception 'FALLITO: 21. un coach che riprova con l''interruttore % riceve % (atteso gia_staff)',
+          coalesce(st21, 'assente'), r;
+      end if;
       perform pg_temp.torna();
     end loop;
+    if (select count(*) from public.staff where email = pg_temp.mail(k1)) <> 1
+       or exists (select 1 from public.centri where titolare_id = k1) then
+      raise exception 'FALLITO: 21. il coach che riprova a interruttore spento ha lasciato una riga nuova';
+    end if;
     if exists (select 1 from public.staff where email = pg_temp.mail(z21))
        or exists (select 1 from public.centri where titolare_id = z21)
        or exists (select 1 from public.coach_atleti where athlete_id = z21)
@@ -788,7 +806,7 @@ begin
 
     -- ── 18. le schede dello staff restano visibili agli admin ───────────
     -- Admin e coach hanno una riga athletes e nessun coach: non sono «liberi»
-    -- (le loro notifiche vanno agli admin come oggi, send-reminders).
+    -- (ma le loro notifiche non ripiegano sugli admin, se non sono admin: caso 23).
     if public.atleta_libero(k1) or public.atleta_libero(n) or public.atleta_libero(adm) or public.atleta_libero(dem) then
       raise exception 'FALLITO: 18. atleta_libero vero per uno dello staff';
     end if;
@@ -883,6 +901,48 @@ begin
     if exists (select 1 from pg_roles where rolname = 'service_role')
        and not has_function_privilege('service_role', 'public.atleta_libero(uuid)', 'execute') then
       raise exception 'FALLITO: 22. service_role (send-reminders) non può chiamare atleta_libero';
+    end if;
+
+    if has_function_privilege('authenticated', 'public.niente_ripiego_admin(uuid)', 'execute')
+       or has_function_privilege('anon', 'public.niente_ripiego_admin(uuid)', 'execute') then
+      raise exception 'FALLITO: 22. authenticated o anon possono chiamare niente_ripiego_admin';
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'service_role')
+       and not has_function_privilege('service_role', 'public.niente_ripiego_admin(uuid)', 'execute') then
+      raise exception 'FALLITO: 22. service_role (send-reminders) non può chiamare niente_ripiego_admin';
+    end if;
+
+    -- ── 23. il ripiego sugli admin dipende da CHI è l'atleta (I-a) ──────
+    -- Senza coach, la notifica va agli admin solo per gli atleti di prima e per
+    -- i membri dei centri di un admin. Mai per un libero, per lo staff non
+    -- admin (anche il demo), per i membri del centro aperto da sé (ce, di cc).
+    e23 := pg_temp.utente('e23', 'CentroAperto');
+    insert into public.centro_membri (centro_id, utente_id, ruolo) values (ce, e23, 'atleta');
+    ca23 := public.centro_crea_interno('Box Admin Verifica', adm);
+    f23 := pg_temp.utente('f23', 'CentroAdmin');
+    insert into public.centro_membri (centro_id, utente_id, ruolo) values (ca23, f23, 'atleta');
+    g23 := pg_temp.utente('g23', 'DueCentri');
+    insert into public.centro_membri (centro_id, utente_id, ruolo) values (ca23, g23, 'atleta'), (ce, g23, 'atleta');
+    h23 := pg_temp.utente('h23', 'ConCodice');
+    insert into public.invitation_codes (code, is_active, created_by, used_by)
+      values ('VERREG23' || upper(left(md5(random()::text), 8)), false, k1, h23);
+    l23 := pg_temp.utente('l23', 'Libero');   -- l16 intanto si è collegato a k2
+    if not public.niente_ripiego_admin(l23) then
+      raise exception 'FALLITO: 23. un atleta libero ripiega sugli admin';
+    end if;
+    if not public.niente_ripiego_admin(k1) or not public.niente_ripiego_admin(n)
+       or not public.niente_ripiego_admin(cc) or not public.niente_ripiego_admin(dem) then
+      raise exception 'FALLITO: 23. uno dello staff non admin (coach, iscritto da solo, titolare, demo) ripiega sugli admin';
+    end if;
+    if not public.niente_ripiego_admin(e23) or not public.niente_ripiego_admin(g23) then
+      raise exception 'FALLITO: 23. un membro di un centro di un titolare non admin ripiega sugli admin (solo %, con due centri %)',
+        not public.niente_ripiego_admin(e23), not public.niente_ripiego_admin(g23);
+    end if;
+    if public.niente_ripiego_admin(adm) or public.niente_ripiego_admin(f23)
+       or public.niente_ripiego_admin(h23) or public.niente_ripiego_admin(m16) then
+      raise exception 'FALLITO: 23. niente ripiego per chi lo aveva (admin %, centro di un admin %, codice usato %, creato a mano %)',
+        public.niente_ripiego_admin(adm), public.niente_ripiego_admin(f23),
+        public.niente_ripiego_admin(h23), public.niente_ripiego_admin(m16);
     end if;
 
     raise exception 'SENTINELLA';
