@@ -869,8 +869,10 @@ La seconda metà della proposta approvata: la porta d'ingresso quando `registraz
   **`src/lib/accessoAzioni.js`** (`accediConApple`, `accediConGoogle`, `accediConEmail`, `creaAccount`,
   `mandaRecuperoPassword`, `nonConfermata`, `indirizzoRitorno`), e le usano **sia `Login.jsx` sia
   `Registrati.jsx`**: captcha (`conCaptcha`, con `<Verifica />` montato nel passo), email già registrata
-  (utente senza identità → si passa ad «Accedi» e lo si dice), codice d'invito di `pushfit_invite_code`
-  nel ritorno di Google e della mail, ritorno OAuth (`login-callback` nell'app, origine sul sito).
+  (utente senza identità → si passa ad «Accedi» e lo si dice), codice d'invito nel ritorno di Google e
+  della mail — 🔴 **solo quello verificato in questa sessione** (il login lo segna in sessionStorage,
+  `pushfit_invito_sessione`; `codiceDiQuestaSessione` di `codiceInvito.js`): uno rimasto sul dispositivo da
+  un'altra volta `/registrati` lo toglie, come «Non ho un codice», o il cancello lo riscatterebbe di nascosto, ritorno OAuth (`login-callback` nell'app, origine sul sito).
   «Password dimenticata?» manda la stessa mail di reset del login: il link riapre il login sulla password
   nuova (`recuperoPassword.js`), lì non è cambiato niente. Dopo la mail di conferma il bottone diventa
   «Ho confermato, entra» (accede con la stessa password).
@@ -878,7 +880,8 @@ La seconda metà della proposta approvata: la porta d'ingresso quando `registraz
   chiave che il progetto non ha, su Android il plugin non c'è.
 - **Nell'app**: «Iniziamo» del benvenuto della prima apertura porta a `/registrati?passo=account` se
   `statoFunzione('registrazione_aperta') === 'tutti'`, se no al `/login` di sempre (`ProtectedRoute`,
-  stato `dopoBenvenuto`). `/registrati` stesso rimanda al login se l'interruttore è spento: doppia guardia.
+  stato `dopoBenvenuto`). L'interruttore si chiede già quando compare il benvenuto; se al tocco non ha
+  ancora risposto, il bottone mostra i puntini (`attesa`) e dopo **3 secondi** si va al login. `/registrati` stesso rimanda al login se l'interruttore è spento: doppia guardia.
 - **Cosa resta solo nel login**: il percorso col codice d'invito (passo 2, «Ho un codice invito»), il
   link `?invite=`, la password nuova del reset, «Non ho un codice». `/registrati` non li duplica: chi ha
   un codice da un link arriva comunque al login (o alla pagina ponte), e il codice salvato viaggia anche
