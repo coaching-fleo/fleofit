@@ -779,7 +779,7 @@ Ognuna è già costata almeno una volta; la storia di ciascuna è nel file indic
 ### Controlli obbligatori prima di ogni archive per App Store
 Il primo è quello mancato a maggio; storia e motivi in `docs/memoria/app-store.md`.
 ```bash
-grep -l "demo@fleofit.it" dist/assets/*.js                                  # DEVE stampare un file
+grep -l "demo@fleofit.it" dist/assets/*.js; grep -l "admin@pushfit.it" dist/assets/*.js   # DEVONO stampare un file ciascuno: il demo (dal 10/12/2026 COACH, riserva COACH_RISERVA) e l'admin nuovo (ADMIN_EMAILS)
 grep -l "AMBIENTE DI PROVA\|at-sara\|pushfit_demo_db" ios/App/App/public/assets/*.js   # NON deve stampare niente
 grep -rl "capacitor-health" ios/App/CapApp-SPM/Package.swift; grep -n "toShare:" ios/App/App/SaluteAllenamenti.swift   # il primo NIENTE, il secondo solo `toShare: nil` (dal 05/12/2026 NSHealthUpdateUsageDescription c'è: Apple la pretende, `apple-watch.md`)
 grep -l "captcha: " ios/App/App/public/assets/*.js; grep -l "1x00000000000000000000AA" public/verifica.html   # NON devono stampare niente: la riga di prova del captcha e la chiave di prova di Turnstile (`accesso.md`)

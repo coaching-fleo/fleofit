@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { leggiRuolo, eStaff, eAdmin, iscrizioneLibera, ADMIN_EMAILS } from '../ruoli'
+import { readFileSync } from 'node:fs'
+import { leggiRuolo, eStaff, eAdmin, iscrizioneLibera, ADMIN_EMAILS, COACH_RISERVA } from '../ruoli'
 import { leggiAbilitato } from '../../useIaAbilitata'
 import { ADMIN_EMAILS as ADMIN_SERVER, isAdminEmail } from '../../../supabase/functions/_shared/admin.ts'
 
@@ -92,5 +93,12 @@ describe('ADMIN_EMAILS, app ed Edge Function (10/12/2026)', () => {
     expect(ADMIN_EMAILS).not.toContain('demo@fleofit.it')
     expect(isAdminEmail(' ADMIN@pushfit.it ')).toBe(true)
     expect(isAdminEmail('demo@fleofit.it')).toBe(false)
+  })
+  it('tools/verifica-ipa.sh cerca nel bundle esattamente ADMIN_EMAILS, e il demo a parte', () => {
+    const script = readFileSync('tools/verifica-ipa.sh', 'utf8')
+    const lista = script.match(/for MAIL in ([^;]+); do/)[1].replace(/\\\n/g, ' ').trim().split(/\s+/)
+    expect([...lista].sort()).toEqual([...ADMIN_EMAILS].sort())
+    expect(COACH_RISERVA).toEqual(['demo@fleofit.it'])
+    expect(script).toMatch(/grep -rqs -- "demo@fleofit\.it" "\$APP"/)
   })
 })

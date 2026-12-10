@@ -47,19 +47,31 @@ echo "   pbxproj = 3, archivio = 2, ipa esportato = 4."
 #    ⚠️ In un'app Capacitor il bundle web sta in App.app/public/assets, NON nella
 #    radice del .app. La prima versione di questo script cercava nel posto
 #    sbagliato e dava un falso negativo (26/08/2026): cerca ricorsivamente.
-#    Si controllano TUTTE le email, non solo demo: se ADMIN_EMAILS non è finita
-#    nel bundle compilato, il ruolo coach è irraggiungibile per chiunque.
+#    Si controllano TUTTE le email di ADMIN_EMAILS (src/lib/ruoli.js): sono la
+#    riserva quando la tabella `staff` non risponde, e se non sono finite nel
+#    bundle compilato in quel caso nessuno è admin.
+#    Dal 10/12/2026 demo@fleofit.it NON è admin: è un COACH, e il suo ruolo viene
+#    dalla riga `staff` (tools/admin-pushfit.sql), non dal bundle. Nel bundle c'è
+#    per COACH_RISERVA (coach anche se `staff` non risponde, ri-revisione M-b) e
+#    per le sue esclusioni: assente = il revisore, a tabella giù, vede l'atleta.
 MANCANTI=0
 for MAIL in coaching@federicoleo.it alessandro.patrone@hotmail.it \
-            federico_leo@hotmail.it federico.leo88@gmail.com demo@fleofit.it; do
+            federico_leo@hotmail.it federico.leo88@gmail.com admin@pushfit.it; do
   if grep -rqs -- "$MAIL" "$APP"; then
-    echo "✅ $MAIL nel bundle"
+    echo "✅ $MAIL nel bundle (ADMIN_EMAILS)"
   else
-    echo "❌ $MAIL ASSENTE dal bundle"
+    echo "❌ $MAIL ASSENTE dal bundle (ADMIN_EMAILS)"
     MANCANTI=$((MANCANTI + 1))
   fi
 done
-[[ $MANCANTI -gt 0 ]] && echo "   ⚠️ demo@fleofit.it assente = rifiuto 2.3.1(a), è successo a maggio"
+[[ $MANCANTI -gt 0 ]] && echo "   ⚠️ ADMIN_EMAILS incompleta: a tabella staff giù quell'admin vede l'app dell'atleta"
+if grep -rqs -- "demo@fleofit.it" "$APP"; then
+  echo "✅ demo@fleofit.it nel bundle (COACH_RISERVA ed esclusioni del revisore)"
+else
+  echo "❌ demo@fleofit.it ASSENTE dal bundle: COACH_RISERVA persa, a tabella giù il revisore vede l'atleta (2.3.1(a), maggio)"
+fi
+echo "   ℹ️  Il ruolo coach del revisore viene dalla riga staff di demo@fleofit.it:"
+echo "      controllarla nel database (tools/admin-pushfit.sql), lo script non la vede."
 
 # 6. Residui che avevano insospettito lo scanner di Apple.
 for parola in cloud-sync "Modalità Bunker" cleartext; do

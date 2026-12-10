@@ -21,7 +21,11 @@
 > - Le esclusioni del demo nel codice (sola lettura del catalogo scarpe, niente broadcast, niente
 >   `iscrivimi_staff`/`abilita_coach`) restano: valgono anche da coach.
 > - Il controllo «`grep -l "demo@fleofit.it" dist/assets/*.js` DEVE stampare un file» (CLAUDE.md §9)
->   resta valido: l'email è ancora nel codice, per quelle esclusioni.
+>   resta valido: l'email è ancora nel codice, per quelle esclusioni e per `COACH_RISERVA` di
+>   `src/lib/ruoli.js` (se `staff` non risponde il demo resta **coach**, non atleta: ri-revisione M-b).
+>   Accanto, dal 10/12/2026, `grep -l "admin@pushfit.it"` (ADMIN_EMAILS). `tools/verifica-ipa.sh`
+>   controlla le cinque email di ADMIN_EMAILS e, a parte, il demo; il ruolo coach del revisore però
+>   sta nella riga `staff`, che lo script non vede.
 
 ## 9-ter. App Store — rifiuto del 1.1.0 (2) e ri-sottomissione del 1.1.0 (3)
 
