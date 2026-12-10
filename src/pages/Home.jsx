@@ -46,6 +46,7 @@ import { BenvenutoCoach, CampoObiettivo, CardPrimoLibero, ComeFunziona,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaVuotiUI'
 import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO, ATTESA_MIO_COACH_MS } from '../lib/coach'
 import { iscrizioneLibera } from '../lib/ruoli'
+import { inAnteprimaAtleta } from '../lib/anteprimaAtleta'
 import { useFunzione } from '../useFunzione'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
@@ -965,17 +966,24 @@ setNotifications(prev => {
   // Home «senza coach» (registrazione aperta): vedi `eSenzaCoach`.
   const aperta = useFunzione('registrazione_aperta')
   const libera = iscrizioneLibera(user)
+  // Lo staff in «Anteprima come atleta» (10/12/2026, richiesta del committente)
+  // non è seguito da nessuno: «il tuo coach ti segue da oggi» sarebbe falso
+  // anche per lui. Vede la Home senza coach, senza chiedere niente a mio-coach;
+  // la card «Hai un coach?» solo con la registrazione aperta accesa, come
+  // l'atleta vero, e in anteprima non collega (CardHaiUnCoach `anteprima`).
+  const inAnteprima = role === 'athlete' && inAnteprimaAtleta()
   const senzaCoach = role === 'athlete'
-    && eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro })
+    && (inAnteprima || eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro }))
+  const cardHaiUnCoach = senzaCoach && (!inAnteprima || aperta === true)
   // Chi si è iscritto libero NON vede mai, nemmeno per un istante, «il tuo coach
   // ti segue da oggi»: finché una delle due letture (interruttore,
   // mio-coach) è in corso si mostra lo scheletro. Appena ha risposto — anche con
   // «non so» — si smette di aspettare. Il centro NON si aspetta: è più veloce di
   // `mio-coach`, e se arrivasse dopo basta un lampo, mai uno scheletro infinito.
-  const inAttesaCoach = role === 'athlete' && libera && aperta !== false
+  const inAttesaCoach = role === 'athlete' && !inAnteprima && libera && aperta !== false
     && (aperta === null || !coachRisposto)
   useEffect(() => {
-    if (role !== 'athlete' || !(vuoto || (libera && aperta)) || !user?.id) return
+    if (role !== 'athlete' || inAnteprima || !(vuoto || (libera && aperta)) || !user?.id) return
     let vivo = true
     const leggi = () => leggiMioCoach(supabase, user.id).then(r => {
       if (vivo) { setNomeCoach(r.nome); setHaCoach(r.haCoach); setCoachRisposto(true) }
@@ -987,7 +995,7 @@ setNotifications(prev => {
     // Collegato a un coach adesso (foglio «Collega coach»): si rilegge.
     window.addEventListener(EVENTO_COACH_COLLEGATO, leggi)
     return () => { vivo = false; clearTimeout(basta); window.removeEventListener(EVENTO_COACH_COLLEGATO, leggi) }
-  }, [role, vuoto, libera, aperta, user?.id])
+  }, [role, inAnteprima, vuoto, libera, aperta, user?.id])
 
   // ⚠️ Si contano i COMPLETATI, non le righe di `storicoAtleta`: quelle
   // comprendono gli assegnati ancora da fare. Un atleta con cinque allenamenti
@@ -1538,12 +1546,12 @@ setNotifications(prev => {
               {senzaCoach ? (
                 <>
                   <CardPrimoLibero onAggiungi={() => setAutonomousModalOpen(true)} />
-                  <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach /></Suspense>
+                  {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
                 </>
               ) : (
                 <BenvenutoCoach coach={nomeCoach} onProfilo={() => navigate('/profile')} />
               )}
-              {cardDalCoach}
+              {!senzaCoach && cardDalCoach}
               {/* `onFissa` apre «Nuovo evento», la stessa modale del
                   calendario: l'obiettivo nasce come workout `Event` e compare
                   nel calendario e nel `BannerObiettivo` (fino al 12/10/2026
@@ -1554,7 +1562,7 @@ setNotifications(prev => {
             </>
           ) : (
           <>
-          {senzaCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach /></Suspense>}
+          {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
           {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
               coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
               ma non per oggi: oggi ha la card grande subito sotto. */}
@@ -1645,7 +1653,9 @@ setNotifications(prev => {
             </>
           )}
 
-          {cardDalCoach}
+          {/* Chi non ha un coach (anteprima, iscritto libero) non vede «Dal
+              coach»: nessuno lo segue (10/12/2026, richiesta del committente). */}
+          {!senzaCoach && cardDalCoach}
 
           {/* Il bento. La settimana non è più nascosta dietro uno swipe non
               segnalato: l'anello dice quanto manca, i sette punti sotto sono

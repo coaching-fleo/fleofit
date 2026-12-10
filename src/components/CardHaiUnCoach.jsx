@@ -4,10 +4,15 @@
 import { useState, lazy, Suspense } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { CARD } from '../lib/stiliCard'
+import { createPortal } from 'react-dom'
+import { CustomAlert } from './CustomModals'
 
 const FoglioCollegaCoach = lazy(() => import('./FoglioCollegaCoach'))
 
-export default function CardHaiUnCoach() {
+// `anteprima`: lo staff in «Anteprima come atleta» (10/12/2026) vede la card
+// com'è, ma il tocco non apre le caselle: `collega_coach` rifiuta lo staff, e
+// il foglio finirebbe in un errore. Al suo posto un avviso che lo spiega.
+export default function CardHaiUnCoach({ anteprima = false }) {
   const [aperto, setAperto] = useState(false)
   return (
     <>
@@ -21,7 +26,12 @@ export default function CardHaiUnCoach() {
         </span>
         <ChevronRight size={17} className="shrink-0 text-[#5b6070]" aria-hidden="true" />
       </button>
-      {aperto && (
+      {aperto && anteprima && (
+        createPortal(<CustomAlert onClose={() => setAperto(false)} info={{ type: 'success', title: 'Sei in anteprima',
+          message: "Qui l'atleta senza coach scrive il codice del suo coach e vi collegate. In anteprima non ci si collega: per tornare alla vista coach vai in Impostazioni." }} />,
+        document.body)
+      )}
+      {aperto && !anteprima && (
         <Suspense fallback={null}>
           <FoglioCollegaCoach onChiudi={() => setAperto(false)} />
         </Suspense>

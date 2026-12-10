@@ -775,3 +775,19 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
   dice «il tuo coach usa…», non «PUSHFIT usa…».
 - Non verificato a mano in questa seduta (nessun browser): i flussi di iscrizione Coach, Centro, Atleta, il
   foglio di collegamento nei tre casi, la Home senza coach, l'IA bloccata e l'interruttore admin.
+- ✅ **Anteprima come atleta = Home senza coach** (10/12/2026, richiesta del committente): lo staff in
+  «Anteprima come atleta» non è seguito da nessuno, e vedeva «Il tuo coach ti segue da oggi». Ora in
+  `Home.jsx` `inAnteprima` (da `inAnteprimaAtleta()`) vale come `senzaCoach`, senza chiedere `mio-coach`
+  e senza scheletro. La card «Hai un coach?» c'è solo con `registrazione_aperta` accesa, come per l'atleta
+  vero, e con `anteprima` il tocco mostra «Sei in anteprima» invece del foglio (`collega_coach` rifiuta lo
+  staff). Test in `HomeSenzaCoach.test.jsx`, «anteprima come atleta».
+  Nella stessa Home senza coach (anteprima e iscritto libero) **non c'è la card «Dal coach»**: nessuno lo
+  segue. La bacheca `/messaggi` e le push dei messaggi «tutti» degli admin restano come prima.
+- ✅ **Consenso per l'atleta di un centro e accordo dati di coach e centri** (10/12/2026, Task 14): il primo
+  paragrafo del consenso ha quattro testi (`consensoDestinatari`, `testoConsenso.js`): coach, «PUSHFIT usa»,
+  «il tuo centro e i suoi coach usano», «il tuo coach e il tuo centro usano». Il centro si sa senza rete:
+  `viaCentro` (invito appena riscattato, stato di `ProtectedRoute`) o la cache `pushfit_tipo_atleta_<uid>`.
+  Chi sceglie Coach o Centro nell'onboarding deve spuntare «accordo sul trattamento dei dati» (`SceltaProfilo`,
+  link `URL_ACCORDO`): si salva in `user_metadata.accordo = { versione: VERSIONE_ACCORDO, il }`. Lo staff
+  aggiunto dagli admin non lo vede. «Diventa coach» in Impostazioni non ha una casella sua: la riga esiste solo
+  dopo una scelta Coach/Centro già passata dalla casella (l'`accordo` è nei metadati anche se la richiesta non è partita).

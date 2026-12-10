@@ -7,7 +7,9 @@ import { montaPagina, UTENTE } from '../../test/montaPagina'
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
-  return fintoSupabase(() => ({ athlete_workouts: [], notifications: [] }))
+  return fintoSupabase(() => ({ athlete_workouts: [], notifications: [], messaggi_coach: [
+    { id: 'm1', testo: 'Ottimo lavoro a tutti oggi', fissato: false, autore: 'x', creato_at: new Date().toISOString(), modificato_at: null },
+  ] }))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('@capacitor/network', () => ({
@@ -112,5 +114,66 @@ describe('Home senza coach · prima risposta', () => {
     finto.supabase.functions.invoke.mockImplementation(() => new Promise(() => {}))
     monta(UTENTE)
     expect(await screen.findByText(/ti segue da oggi/i)).toBeInTheDocument()
+  })
+})
+
+// 10/12/2026: lo staff in «Anteprima come atleta» non è seguito da nessuno.
+// Vedeva «Il tuo coach ti segue da oggi»: ora vede la Home senza coach.
+describe('Home senza coach · anteprima come atleta', () => {
+  beforeEach(() => window.localStorage.setItem('adminRoleOverride', 'athlete'))
+
+  it('niente «ti segue da oggi», card «Hai un coach?» e allenamento libero', async () => {
+    monta(UTENTE)
+    expect(await screen.findByText('Hai un coach?')).toBeInTheDocument()
+    expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Il coach ti assegna gli allenamenti sul calendario.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Registra il primo allenamento')).toBeInTheDocument()
+  })
+
+  it('senza aspettare mio-coach (non viene nemmeno chiesto)', async () => {
+    finto.supabase.functions.invoke.mockImplementation(() => new Promise(() => {}))
+    monta(UTENTE)
+    expect(await screen.findByText('Hai un coach?')).toBeInTheDocument()
+    expect(finto.supabase.functions.invoke).not.toHaveBeenCalledWith('mio-coach', expect.anything())
+  })
+
+  it('la card non apre le caselle del codice: spiega che è un\'anteprima', async () => {
+    monta(UTENTE)
+    fireEvent.click(await screen.findByLabelText('Hai un coach?'))
+    expect(await screen.findByText(/Sei in anteprima/)).toBeInTheDocument()
+  })
+
+  it('interruttore della registrazione spento: niente card, ma nemmeno «ti segue da oggi»', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    monta(UTENTE)
+    expect(await screen.findByLabelText('Registra il primo allenamento')).toBeInTheDocument()
+    expect(screen.queryByText(/ti segue da oggi/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Hai un coach?')).not.toBeInTheDocument()
+  })
+})
+
+// 10/12/2026: chi non ha un coach (anteprima o iscritto libero) non vede la card
+// «Dal coach» in Home: nessuno lo segue, e il messaggio non è per lui.
+describe('Home senza coach · niente «Dal coach»', () => {
+  it('anteprima come atleta: la card «Dal coach» non c\'è', async () => {
+    window.localStorage.setItem('adminRoleOverride', 'athlete')
+    monta(UTENTE)
+    await screen.findByText('Hai un coach?')
+    await new Promise(r => setTimeout(r, 200))
+    expect(screen.queryByText('Ottimo lavoro a tutti oggi')).not.toBeInTheDocument()
+  })
+
+  it('iscritto libero senza coach: la card «Dal coach» non c\'è', async () => {
+    risposta({ haCoach: false, nome: null })
+    monta()
+    await screen.findByText('Hai un coach?')
+    await new Promise(r => setTimeout(r, 200))
+    expect(screen.queryByText('Ottimo lavoro a tutti oggi')).not.toBeInTheDocument()
+  })
+
+  it('atleta con coach: la card «Dal coach» resta', async () => {
+    risposta({ haCoach: true, nome: 'Giulia Bianchi' })
+    monta(UTENTE)
+    expect(await screen.findByText('Ottimo lavoro a tutti oggi')).toBeInTheDocument()
   })
 })
