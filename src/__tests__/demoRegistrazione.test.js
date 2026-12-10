@@ -26,6 +26,12 @@ describe('demo: la registrazione aperta', () => {
     expect(d.invitation_codes.some(c => c.used_by === 'at-libero')).toBe(false)
   })
 
+  it('i semi: demo@fleofit.it è un coach, admin@pushfit.it un admin (10/12/2026)', () => {
+    const d = semi()
+    expect(d.staff.find(s => s.email === 'demo@fleofit.it')?.ruolo).toBe('coach')
+    expect(d.staff.find(s => s.email === 'admin@pushfit.it')?.ruolo).toBe('admin')
+  })
+
   it('elenco_staff dà abilitato_il e iscritto_il, e abilita_coach li cambia', async () => {
     const db = clientDemo()
     const { data } = await db.rpc('elenco_staff')
@@ -109,12 +115,12 @@ describe('demo: la registrazione aperta', () => {
     expect(r.data).toEqual({ inviata: false })
   })
 
-  it('le liste della sessione admin non mostrano il coach nuovo né l\'atleta libera', async () => {
+  it('le liste della sessione admin mostrano l\'atleta libera (l\'admin vede tutto), non il coach nuovo', async () => {
     const db = clientDemo()
     const { data } = await db.from('athletes').select('id, name')
     const ids = data.map(a => a.id)
     expect(ids).not.toContain('coach-nuovo')
-    expect(ids).not.toContain('at-libero')
+    expect(ids).toContain('at-libero')
     expect(ids).toContain('at-marco')
     // ma per id (ProtectedRoute, profilo) ci sono
     const { data: lia } = await db.from('athletes').select('id').eq('id', 'at-libero')
@@ -138,7 +144,7 @@ describe('demo: la registrazione aperta', () => {
     vi.unstubAllEnvs()
   })
 
-  it('i messaggi «tutti» di un admin non arrivano all\'atleta libera, finché non ha un coach', async () => {
+  it('i messaggi «tutti» di un admin arrivano anche all\'atleta libera, prima e dopo il coach', async () => {
     vi.stubEnv('VITE_DEMO_ATLETA', 'at-libero')
     vi.resetModules()
     const { clientDemo: cd, azzeraDemo: az } = await import('../supabaseDemo')
@@ -146,7 +152,7 @@ describe('demo: la registrazione aperta', () => {
     const db = cd()
     await db.from('messaggi_coach').insert({ testo: 'Per tutti dall\'admin', autore: ADMIN.id, destinatari: 'tutti' })
     const testi = async () => (await db.from('messaggi_coach').select('*')).data.map(m => m.testo)
-    expect(await testi()).not.toContain('Per tutti dall\'admin')
+    expect(await testi()).toContain('Per tutti dall\'admin')
     await db.rpc('collega_coach', { p_codice: 'NUOVO001' })
     expect(await testi()).toContain('Per tutti dall\'admin')
     vi.unstubAllEnvs()

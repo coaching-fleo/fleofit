@@ -40,7 +40,7 @@ import { oggiRoma } from './lib/centro'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 37   // 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 38   // 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -566,7 +566,9 @@ const staff = () => [
   { email: 'coaching@federicoleo.it', ruolo: 'admin' },
   { email: 'alessandro.patrone@hotmail.it', ruolo: 'admin' },
   { email: 'federico.leo88@gmail.com', ruolo: 'admin' },
-  { email: 'demo@fleofit.it', ruolo: 'admin' },
+  { email: 'admin@pushfit.it', ruolo: 'admin' },
+  // Dal 10/12/2026 il revisore Apple è un coach (tools/admin-pushfit.sql).
+  { email: 'demo@fleofit.it', ruolo: 'coach' },
   { email: 'federico_leo@hotmail.it', ruolo: 'coach' },
   { email: COACH_DEMO.email, ruolo: 'coach' },
 ].map(r => ({ ...r, abilitato_il: fa(60), creato_at: fa(60) })).concat([

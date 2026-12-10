@@ -116,24 +116,3 @@ export function mioCoachDemo(d, uid) {
   return { haCoach: !!riga, nome: riga ? nomeDi(d, riga.coach_id) : null }
 }
 
-/**
- * Come `atleta_libero()` del database: iscritto da solo, senza coach, codice invito
- * usato, centro né riga in staff. Per la policy di messaggi_coach (Task 12): i
- * messaggi «tutti» degli admin non arrivano agli atleti liberi.
- */
-export function eAtletaLiberoDemo(d, utente) {
-  const mia = (utente?.email || '').trim().toLowerCase()
-  const id = utente?.id
-  return !!id
-    && !(d.staff || []).some(s => s.email === mia)
-    && !(d.coach_atleti || []).some(r => r.athlete_id === id)
-    && !(d.invitation_codes || []).some(c => c.used_by === id)
-    && !(d.centro_membri || []).some(m => m.utente_id === id)
-}
-
-/** Il messaggio è un «tutti» scritto da un admin? (`account`: email → id.) */
-export function eTuttiDiAdminDemo(d, m, account) {
-  if (m.destinatari !== 'tutti') return false
-  const email = Object.entries(account).find(([, id]) => id === m.autore)?.[0]
-  return (d.staff || []).some(s => s.email === email && s.ruolo === 'admin')
-}
