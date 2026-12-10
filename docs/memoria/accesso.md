@@ -791,3 +791,59 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
   link `URL_ACCORDO`): si salva in `user_metadata.accordo = { versione: VERSIONE_ACCORDO, il }`. Lo staff
   aggiunto dagli admin non lo vede. «Diventa coach» in Impostazioni non ha una casella sua: la riga esiste solo
   dopo una scelta Coach/Centro già passata dalla casella (l'`accordo` è nei metadati anche se la richiesta non è partita).
+
+## Iscrizione guidata (10/12/2026)
+
+La proposta «B+A» (copia `fleofit-app-prove-onboarding`), approvata dal committente, portata nell'app.
+
+- **Perché** (decisioni del committente): **una domanda per schermata** invece della schermata unica
+  «Completiamo il profilo!»; un **benvenuto prima del login** alla prima apertura dell'app; i **termini e
+  condizioni per tutti**, atleti compresi — un atleta che si iscrive da solo è un nostro utente, non solo
+  di un coach; l'**accordo sul trattamento dei dati solo per coach e centro**, che dei dati dei loro
+  atleti sono titolari (noi responsabili, art. 28).
+- **Il benvenuto** (`src/components/onboarding/Benvenuto.jsx`, pigro): logo grande, «Allenati con un piano,
+  non a caso.», tre righe, «Hai un coach? Lo colleghi quando vuoi.», «Iniziamo» → `/login`. Quando lo dice
+  `src/lib/benvenuto.js` (`mostraBenvenuto`), dal ramo «senza sessione» di `ProtectedRoute`, DOPO la landing:
+  - **solo nell'app nativa**: sul sito quel ruolo lo fa la landing alla radice;
+  - **solo sulla radice nuda** (`/`, niente `?` né `#`), **una volta per dispositivo**: segno
+    `pushfit_benvenuto_visto` (CLAUDE.md §8);
+  - **un deep link lo salta**: invito (`/invito/…`, `fleofit://invito/…` → `/login?invite=…`), ritorno
+    OAuth o reset (token nell'hash, o già una sessione), referrer del Play Store — portano tutti fuori da `/`.
+    **Decisione**: il deep link **non** scrive il segno; lo scrive invece `ProtectedRoute` appena c'è una
+    sessione sul telefono (effetto su `utente.id`). Così chi entra da un link, e chi aveva già l'app prima
+    di questa versione, non vede il benvenuto nemmeno dopo essere uscito; chi apre il link e poi chiude
+    l'app senza entrare lo vedrà alla prossima apertura normale, ed è giusto: non ha ancora visto niente.
+  - ⚠️ Limite noto: a freddo, se `appUrlOpen` arrivasse **dopo** la fine dell'apertura, il benvenuto
+    lampeggerebbe un attimo prima che il link porti altrove. In pratica l'evento arriva mentre
+    `getSession` è ancora in corso; non provato sul telefono.
+  - **Ambiente di prova**: la demo ha sempre una sessione, quindi lì il benvenuto compare **prima del
+    consenso o dell'iscrizione** finché manca il segno (ramo `import.meta.env.VITE_DEMO`, che il build di
+    produzione toglie). `VITE_DEMO=1 VITE_DEMO_ATLETA=at-libero` (Lia, senza ruolo nei metadati) arriva
+    così a benvenuto → consenso → iscrizione guidata. Per rivederlo: togliere `pushfit_benvenuto_visto`.
+- **Le domande** (`IscrizioneGuidata.jsx`, logica pura in `src/lib/iscrizioneGuidata.js`): Chi sei? →
+  nome del centro (Centro) → nome e cognome → data GG/MM/AAAA (tre caselle, niente calendario) → peso e
+  altezza con «Salta» (solo atleta) → foto → «Termini e accordo sui dati» (Coach/Centro: le due caselle)
+  → «Tutto pronto», il riepilogo con le righe da toccare (atleta: la casella dei termini sopra il bottone)
+  → «Entra in PUSHFIT». La barra ha **sempre** 5 segmenti (4 per chi è invitato) qualunque ruolo
+  (`segmentoDi`). Dal riepilogo si cambia ruolo tenendo tutto ciò che è scritto, e «Fatto» porta solo ai
+  passi dove manca qualcosa (`prossimoDalRiepilogo`: da Atleta a Centro, il nome del centro e l'accordo).
+  Chi arriva col codice di un coach o l'invito di un centro (`scegli` falso) salta «Chi sei?», come prima.
+- **Il salvataggio non è cambiato**: `Iscrizione.jsx` è l'`Onboarding` di `App.jsx` spostato parola per
+  parola (upsert prima di `updateUser`, `iscrivimi_staff`, `richiesta-staff`, «registered», `chiusa`…). In
+  più: `termini: { versione: VERSIONE_TERMINI (=1), il }` nei metadati, **sempre** (`src/lib/consenso.js`),
+  accanto ad `accordo` (solo Coach/Centro, invariato). Nessuna migrazione: sono metadati dell'utente.
+- 🔴 **L'iscrizione sta in un portale su `document.body`** (`fixed inset-0 z-[90]`, sotto avvisi e
+  apertura): il tasto indietro di Android tocca il bottone «Indietro» solo fuori da `#root`
+  (`indietroAndroid.js`), e la freccia porta il testo «Indietro» nascosto (`sr-only`) perché lo trovi.
+  Dentro `#root` faceva `history.back()` verso il login, e tornando `ProtectedRoute` si rimontava: dati persi.
+  Sul primo passo (niente freccia) il tasto non fa niente.
+- **Tolti**: la schermata unica, `SceltaProfilo.jsx` (le sue tre scelte sono in `IscrizioneGuidata`,
+  `NOME_CENTRO_MAX` in `iscrizioneGuidata.js`). Nessun selettore di varianti, niente B/C né «Oggi».
+- **Peso**: tutto pigro, `index` da 616,8 a **608,8 KB** (la schermata unica era nel chunk d'ingresso);
+  `Iscrizione` 24,6 KB, `Benvenuto` 2,7 KB.
+- **Test**: `IscrizioneGuidata.test.jsx` (era `OnboardingScelta.test.jsx`), `Benvenuto.test.jsx`,
+  `lib/__tests__/benvenuto.test.js`, `lib/__tests__/iscrizioneGuidata.test.js`; `OnboardingCancello`,
+  `CancelloCentro`, `CancelloRegistrazioneAperta` cercano la barra dei passi. Il percorso nei test sta in
+  `src/test/percorsoIscrizione.js`. Ognuno visto fallire rompendo il codice una volta.
+- Non provato sul telefono (niente simulatore in questa seduta): tastiera e salto del cursore nelle caselle
+  della data, il tasto indietro di Android, il benvenuto alla prima apertura vera.
