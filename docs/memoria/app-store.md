@@ -4,6 +4,25 @@
 > «§9-…» puntano a sezioni che ora stanno in altri file di questa cartella:
 > si trovano con `grep -rn '^## 9-<nome>' docs/memoria`. L'indice è in `CLAUDE.md`.
 
+## Il revisore dal 10/12/2026: `demo@fleofit.it` è un COACH
+
+> ⚠️ Decisione del committente del 10/12/2026: `demo@fleofit.it` **non è più admin**. È un
+> **coach semplice** con **tre atleti di prova** (`atleta1/2/3@pushfit.it`: Marco, Giulia e Luca
+> Prova); l'admin nuovo è `admin@pushfit.it`. Si fa con `tools/admin-pushfit.sql` e
+> `tools/atleti-demo.sql` (prima si creano a mano i quattro account in Authentication), passo a sé
+> della lista d'uscita in `accesso.md` («Registrazione aperta»). In codice: `ADMIN_EMAILS` di
+> `src/lib/ruoli.js` e `supabase/functions/_shared/admin.ts`.
+> - **Le note di revisione su App Store Connect vanno aggiornate**: il revisore entra con
+>   `demo@fleofit.it` e vede l'app di un **coach con tre atleti** (assegna un workout a uno di loro),
+>   non più le schermate da admin (niente Impostazioni → Coach, niente centri, niente cestino di tutti).
+> - 🔴 **Rovesciato quanto scritto più sotto** («il revisore è admin»): una funzione con la riga di
+>   `funzioni_app` ad **`admin`** il revisore **non la vede più**. Ciò che deve vedere in revisione va
+>   a `tutti`; ciò che non deve vedere resta `spenta` o `admin`.
+> - Le esclusioni del demo nel codice (sola lettura del catalogo scarpe, niente broadcast, niente
+>   `iscrivimi_staff`/`abilita_coach`) restano: valgono anche da coach.
+> - Il controllo «`grep -l "demo@fleofit.it" dist/assets/*.js` DEVE stampare un file» (CLAUDE.md §9)
+>   resta valido: l'email è ancora nel codice, per quelle esclusioni.
+
 ## 9-ter. App Store — rifiuto del 1.1.0 (2) e ri-sottomissione del 1.1.0 (3)
 
 ### Cronologia
@@ -92,7 +111,7 @@
   di Xcode allineata a `dist`, i tre grep obbligatori a posto, `LettoreQR.swift` nel target.
   🔒 **Le Scarpe escono spente**: si leggono da `funzioni_app` (`docs/memoria/scarpe.md`), e
   senza la tabella o con la riga a `spenta` nessuno le vede. ⚠️ **Durante la revisione la riga
-  NON va messa ad `admin`**: `demo@fleofit.it` è admin, il revisore le vedrebbe. Prima `spenta`,
+  NON va messa ad `admin`**: `demo@fleofit.it` è admin, il revisore le vedrebbe (fino al 10/12/2026: ora è un coach, e `admin` gliele nasconde — sezione in testa). Prima `spenta`,
   `tutti` (o `admin`) solo dopo l'approvazione. Restano da fare a mano: decidere la frase
   «Apple Health» della policy (sopra, 30 ott), l'URL privacy `https://fleofit.vercel.app/privacy`,
   le etichette privacy di Garmin se il collegamento è aperto a tutti (`garmin.md`, passo 8).
@@ -204,7 +223,7 @@ della configurazione Debug).
 > grep -rl "NSHealthUpdate\|capacitor-health" ios/App/App/*.plist ios/App/CapApp-SPM/Package.swift   # NON deve stampare niente
 > ```
 > 🍎 **Dal 03/12/2026 il terzo è capovolto** (Apple Watch, `apple-watch.md`): HealthKit **c'è**, in sola lettura (entitlement, `NSHealthShareUsageDescription`, link a `HealthKit.framework`), quindi non si cercano più «Apple Health» né l'entitlement. Restano vietati la **scrittura** nel codice (`toShare:` diverso da `nil`) e il vecchio plugin `capacitor-health`. ⚠️ Dal 05/12/2026 `NSHealthUpdateUsageDescription` **c'è**: senza, Apple rifiuta il caricamento (ITMS-90683, 1.2.6), anche per un'app che legge soltanto. Il controllo 10 di `verifica-ipa.sh` fa lo stesso sul binario.
-> **Nota per il revisore** (campo «Note» di App Store Connect, con la versione che porta l'Apple Watch): «Impostazioni → Apple Watch → Collega. Un allenamento registrato sull'Apple Watch compare, alla riapertura di PUSHFIT, come allenamento completato con durata, distanza, calorie e battiti.» ⚠️ `funzioni_app.apple_watch` resta `admin` durante la revisione (il revisore `demo@fleofit.it` è admin) e passa a `tutti` dopo l'approvazione; la policy aggiornata va pubblicata (`app:main`) **prima** dell'invio.
+> **Nota per il revisore** (campo «Note» di App Store Connect, con la versione che porta l'Apple Watch): «Impostazioni → Apple Watch → Collega. Un allenamento registrato sull'Apple Watch compare, alla riapertura di PUSHFIT, come allenamento completato con durata, distanza, calorie e battiti.» ⚠️ `funzioni_app.apple_watch` resta `admin` durante la revisione (il revisore `demo@fleofit.it` è admin — ⚠️ fino al 10/12/2026: ora è un coach, e con `admin` non la vedrebbe; sezione in testa) e passa a `tutti` dopo l'approvazione; la policy aggiornata va pubblicata (`app:main`) **prima** dell'invio.
 > ⚠️ Il terzo cerca i **marcatori**, non la parola «health»: `@supabase/realtime-js`
 > porta nel bundle un `primaryPassedHealthCheck` che con un grep generico fa scattare
 > l'allarme a ogni build — e un controllo che grida sempre è un controllo che si smette

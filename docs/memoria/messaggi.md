@@ -161,13 +161,14 @@ Versione dei semi 11.
 - **Conferme di lettura**: rimandate di proposito.
 - **Chat con il singolo atleta**: ancora aperta.
 
-## Registrazione aperta: i «tutti» degli admin e gli atleti liberi (Task 12, 10/12/2026)
-- Un atleta **libero** (iscritto da solo, senza coach: `atleta_libero(auth.uid())`) **non legge** i messaggi
-  `destinatari = 'tutti'` degli admin e **non ne riceve la push**. Appena si collega a un coach torna a riceverli.
-  Autore, admin e `e_mio_coach(autore)` non cambiano.
-- Tre posti, tutti da tenere allineati: la policy «messaggi_coach lettura» in `registrazione_aperta_2026-12-09.sql`
-  (e il suo contrario nel file `_indietro`), `atletiLiberi` + `liberi` di `destinatariBroadcast` in
-  `send-reminders/broadcast.ts` (tre letture in blocco: `coach_atleti`, `invitation_codes.used_by`, `centro_membri`;
-  se non si leggono, errore e «Riprova»), e la lettura della demo (`eAtletaLiberoDemo` in `demoRegistrazione.js`).
-- ⚠️ La push non controlla che l'account esista: un atleta creato a mano senza coach e senza account non riceve più
-  nemmeno la riga in `notifications` (non l'avrebbe letta comunque).
+## Registrazione aperta: i «tutti» degli admin e gli atleti liberi (Task 12 → Task 13, 10/12/2026)
+- **Decisione finale del committente (Task 13, 10/12/2026): «l'admin può vedere sempre tutto».** Un atleta
+  **libero** (iscritto da solo, senza coach) **legge** i messaggi `destinatari = 'tutti'` degli admin e **ne
+  riceve la push**, come ogni atleta. La policy «messaggi_coach lettura» resta quella di
+  `multi_coach_2026-10-15.sql`: la migrazione della registrazione aperta non la tocca.
+- Il Task 12, la mattina dello stesso giorno, li aveva esclusi in tre posti (policy con
+  `not atleta_libero(auth.uid())`, `atletiLiberi` + `liberi` in `send-reminders/broadcast.ts`, filtro
+  della demo `eAtletaLiberoDemo`): **tutti e tre tolti**. Il caso 20 di `tools/verifica-registrazione.sql`
+  ora controlla che il libero legga il «tutti» di un admin, e che **non** legga quello del demo, che dal
+  10/12/2026 è un coach (un «tutti» vale solo se l'autore è admin). Test sul sorgente della Edge
+  Function: `src/__tests__/adminVedeTutto.test.js`.

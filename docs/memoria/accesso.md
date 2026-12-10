@@ -562,8 +562,8 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   `docs/superpowers/specs/2026-12-09-registrazione-aperta-design.md`, piano
   `docs/superpowers/plans/2026-12-09-registrazione-aperta.md`.
 - ⛔ **Migrazione scritta, NON applicata**: `supabase/schema/registrazione_aperta_2026-12-09.sql`.
-  Serve il sì esplicito (CLAUDE.md §0, 0-bis) ed è **non solo additiva**: ridefinisce `mio_atleta`,
-  `vedo_workout`, `centro_crea`, `elenco_staff` e le policy di `athletes`, `pdf_coach`,
+  Serve il sì esplicito (CLAUDE.md §0, 0-bis) ed è **non solo additiva**: ridefinisce
+  `centro_crea`, `elenco_staff` e le policy di `athletes`, `pdf_coach`,
   `scarpe_catalogo`, vocali e foto del catalogo su `storage.objects`; toglie al client l'UPDATE di `staff`.
   Cosa porta, in breve: `staff.abilitato_il` (`default now()`: chi c'è oggi resta abilitato),
   `e_abilitato()`, `atleta_libero()`, `iscrivimi_staff()`, `codice_invito_coach()`, `collega_coach()`,
@@ -571,8 +571,13 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   e la migrazione **non ne ha bisogno**: in produzione non ci sono (il tempo 1 di
   `codici_invito_2026-11-11.sql` non è applicato), e `collega_coach`/`codice_invito_coach` leggono e
   scrivono `invitation_codes` da sé.
-  «Libero» = ha un account, nessun coach, nessun codice usato, nessun centro, **e non è dello staff**
-  (le schede di admin e coach restano visibili come oggi).
+  «Libero» = ha un account, nessun coach, nessun codice usato, nessun centro, **e non è dello staff**.
+  👁️ **Dal 10/12/2026 gli admin vedono anche gli atleti liberi** (decisione del committente: «l'admin può
+  vedere sempre tutto»): `mio_atleta`, `vedo_workout` e la policy «messaggi_coach lettura» **non si
+  toccano più**, `workout_di_liberi` è tolta. `atleta_libero()` resta **solo** per `send-reminders`
+  (eseguibile solo da `service_role`): le notifiche di un atleta libero non vanno agli admin — vedere non
+  è essere avvisati. Casi 16, 18, 20 della verifica rovesciati, caso 22 nuovo (`atleta_libero` non è
+  chiamabile da `authenticated`/`anon`, `workout_di_liberi` non c'è).
   🔒 **L'interruttore è un cancello del server** (10/12/2026, revisione finale I1): `iscrivimi_staff` e
   `collega_coach` rifiutano con **42501 «registrazione chiusa»** se `funzioni_app.registrazione_aperta` non
   è `tutti` (spenta, `admin` o riga assente). Prima chiunque diventava coach chiamando la RPC a mano dal
@@ -597,17 +602,16 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
 - ↩️ **Tornare indietro**: `supabase/schema/registrazione_aperta_2026-12-09_indietro.sql`, eseguibile
   così com'è (i corpi di prima copiati dai loro file; `pdf_coach lettura` con `e_admin()`, com'è oggi il
   suo file; le funzioni nuove si tolgono **per ultime**,
-  altrimenti `mio_atleta` chiamerebbe una funzione che non c'è e si fermerebbero web e app).
+  altrimenti la policy di `athletes` chiamerebbe `utente_registrato`, che non c'è più, e si fermerebbero
+  web e app). `mio_atleta`, `vedo_workout` e `messaggi_coach` non li rimette: la migrazione non li tocca.
   Provato: `CON_INDIETRO=1 tools/prova-registrazione/prova.sh` → funzioni, policy e permessi uguali
   a prima (stessa impronta), `verifica-centro.sql` passata.
 - 🔴 **L'ordine di applicazione**, tutto nella stessa seduta e con l'URL di produzione controllato:
   1. backup (`db-backup.yml` a mano, o export);
-  2. **prima la lettura**: `tools/conta-atleti-liberi.sql` — quanti atleti di oggi diventerebbero
-     invisibili agli admin (e al demo). Atteso **0** (lo staff è escluso dal criterio). Se non è
-     zero, **ci si ferma e si decide** col committente;
-     2-bis. `tools/indici-registrazione.sql` (sola lettura), parte 1: c'è un indice su
-     `athlete_workouts(workout_id)` e su `invitation_codes(used_by)`? Se no, **si chiede un sì** per i due
-     indici additivi (il testo `create index` è in testa al file) prima di accendere l'interruttore;
+  2. **prima la lettura**: `tools/conta-atleti-liberi.sql` — quanti atleti di oggi sono «liberi». Gli
+     admin li vedono come oggi; cambia solo che i **loro avvisi** (workout completato, nota…) non
+     arriveranno più agli admin. Atteso **0** (lo staff è escluso dal criterio); se non è zero, lo si
+     dice al committente (un admin può dare loro un coach);
   3. le letture della **sezione 0** della migrazione, e il risultato della lettura `pg_policies`
      va **SALVATO** (copia o export): serve all'indietro per rimettere come erano le due policy
      globali di `storage.objects`. Poi a occhio (le policy di `storage.objects` non
@@ -619,23 +623,42 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
      `registrazione_aperta` di `funzioni_app`, che serve alla schermata di accesso prima del login);
   5. `select count(*) from public.staff where abilitato_il is null;` → 0;
   6. **poi la verifica**: `tools/verifica-registrazione.sql` (senza le funzioni del codice invito il
-     caso 10 stampa due «AVVISO» ed è giusto così), poi `tools/verifica-centro.sql`;
-  7. **poi i tempi**: di nuovo `tools/indici-registrazione.sql` — la parte 2 fa `EXPLAIN ANALYZE` della
-     Home dell'admin e del demo, come loro, in una transazione annullata. Una riga `TEMPO` sopra ~1 s
-     (o «LENTA») = si chiede il sì per i due indici prima di accendere l'interruttore.
+     caso 10 stampa due «AVVISO» ed è giusto così), poi `tools/verifica-centro.sql`. La verifica tratta
+     `demo@fleofit.it` da **coach** anche se `tools/admin-pushfit.sql` non è ancora stato eseguito.
+  (Fino al 10/12/2026 qui c'erano anche i passi di `tools/indici-registrazione.sql`, indici e tempi della
+  Home dell'admin: servivano al ramo dell'admin che escludeva i liberi. Quel ramo non c'è più, e il file
+  è tolto.)
 - ✅ `pdf_coach_2026-11-11.sql` (non applicato) ha dal 10/12/2026 la stessa lettura della migrazione
   (`e_admin()`, non `e_staff()`): applicarlo **dopo** non riapre più niente (revisione finale M4).
-- ⚠️ `demo@fleofit.it` può ancora aggiungere coach (`staff scrittura admin`) e creare centri
-  (`centro_crea`): nascono **abilitati** (`default now()`). È il rischio già accettato del demo admin;
-  quello che non può più fare è cambiare `abilitato_il` (né con `abilita_coach` né scrivendo la colonna).
+- ✅ **Dal 10/12/2026 `demo@fleofit.it` non è più admin**: è un **coach** (l'account del revisore Apple),
+  con tre atleti di prova; l'admin nuovo è **`admin@pushfit.it`**. Nel codice: `ADMIN_EMAILS` di
+  `src/lib/ruoli.js` e `supabase/functions/_shared/admin.ts`; nel database: `tools/admin-pushfit.sql` e
+  `tools/atleti-demo.sql` (passo a sé della lista d'uscita). Le esclusioni del demo nel codice (sola
+  lettura del catalogo, niente `iscrivimi_staff`/`abilita_coach`, niente broadcast) **restano**: lo
+  proteggono anche da coach. Il rischio di prima (il demo che aggiunge coach e crea centri) sparisce
+  appena lo script è eseguito.
 
 ### Registrazione aperta — il blocco dell'IA nell'interfaccia
 - Lucchetto (`Lock`) sulle voci dell'IA di CreateWorkout e della scheda atleta; **deviazione voluta**: nessun lucchetto sulla barra di ricerca di Home/BarraAlta (cerca anche senza IA e sta nel chunk `index`, a zero margine).
 
-### Registrazione aperta — i messaggi «tutti» (Task 12, 10/12/2026)
-La policy «messaggi_coach lettura» esclude gli atleti liberi dal ramo `tutti` (`and not atleta_libero(auth.uid())`);
-il modo `broadcast` di `send-reminders` li toglie dai destinatari; caso 20 di `tools/verifica-registrazione.sql`.
-Dettagli in `messaggi.md`.
+### Registrazione aperta — i messaggi «tutti» (Task 12, poi Task 13, 10/12/2026)
+Il Task 12 escludeva gli atleti liberi dai messaggi `tutti` degli admin. **Rovesciato lo stesso giorno**
+(Task 13, «l'admin può vedere sempre tutto»): la policy «messaggi_coach lettura» non si tocca, il modo
+`broadcast` di `send-reminders` li raggiunge come ogni atleta, la demo non li nasconde. Il caso 20 di
+`tools/verifica-registrazione.sql` controlla che il libero **legga** il «tutti» di un admin (e non quello
+del demo, che è un coach). Dettagli in `messaggi.md`.
+
+### Registrazione aperta — le decisioni del 10/12/2026 (Task 13)
+- **Gli admin vedono tutto**, anche gli atleti senza coach (sopra, «Libero»). Restano escluse solo le
+  **notifiche** di un atleta libero agli admin (`destinatariNotificaCoach(..., libero)`).
+- **Il consenso per chi non ha un coach**: il primo paragrafo dice «Per seguirti, PUSHFIT usa dati…»
+  invece di «il tuo coach usa…» (`consensoSenzaCoach`, `src/lib/testoConsenso.js`). Senza coach = nessun
+  codice di coach in attesa (`codiceCoachInAttesa`) **e** registrazione aperta senza codice (`scegliProfilo`),
+  oppure iscritto libero col profilo che questo dispositivo non sa collegato (`haCoachSalvato`). Nessuna
+  lettura di rete in più; caselle e `VERSIONE_CONSENSO` invariate: collegarsi poi a un coach **non**
+  richiede un consenso nuovo. `Consenso.jsx` ora è **pigra** (fuori da `index`: 619,94 → 616,83 KB).
+  Test: `Consenso.test.jsx`, `ConsensoCancello.test.jsx`, `CancelloRegistrazioneAperta.test.jsx`.
+- **`demo@fleofit.it` coach, `admin@pushfit.it` admin** (sopra, e la lista d'uscita).
 
 ### Registrazione aperta — le Edge Function (09/12/2026)
 
@@ -643,7 +666,9 @@ Dettagli in `messaggi.md`.
   `estrai-note`: un coach con `staff.abilitato_il` vuota riceve **403** `{ error: 'ia_non_abilitata' }`.
   Admin e chiamate di servizio passano. Colonna assente = abilitato (prima della migrazione nessun coach
   vero perde l'IA); **ogni altro errore = no**, tranne gli admin di `ADMIN_EMAILS` (dal 10/12/2026, M7).
-- **`estrai-note`**: un admin non manda all'IA le note di un atleta libero (403, `atletaLibero`, M8).
+- **`estrai-note`**: dal 10/12/2026 un admin legge le note **anche** di un atleta libero (il 403 della
+  revisione finale, M8, è tolto: l'admin vede tutto). Test sul sorgente: `adminVedeTutto.test.js`.
+- **`send-reminders`, `broadcast`**: il «tutti» di un admin raggiunge anche gli atleti liberi (10/12/2026).
 - 🔴 **`send-reminders`, `morning`/`evening`** (i promemoria a tutti): solo admin vero, token di servizio
   (pg_cron) o segreto del cron, **mai un coach** (`puoModoCron`, C1): con l'iscrizione libera chiunque è coach.
   Gli altri modi riservati ricontrollati: `notifica_test`/`broadcast_prova` solo per sé, `team_invito` e
@@ -666,16 +691,27 @@ Dettagli in `messaggi.md`.
 - **Demo** (`npm run demo`): `src/demoRegistrazione.js` ha le funzioni della migrazione con gli stessi
   contratti (`iscrivimi_staff`, `codice_invito_coach`, `collega_coach`, `abilita_coach`, `elenco_staff`
   con `abilitato_il`/`iscritto_il`); `mio-coach` risponde `{ haCoach, nome }`, `richiesta-staff`
-  `{ inviata: false }`. Semi (versione 37): interruttore `registrazione_aperta` acceso, un coach NON
+  `{ inviata: false }`. Semi (versione 38: dal 10/12/2026 `demo@fleofit.it` coach e `admin@pushfit.it`
+  admin; l'atleta libera **compare** nelle liste della sessione admin e legge i «tutti» degli admin; il
+  coach nuovo no, è un coach): interruttore `registrazione_aperta` acceso, un coach NON
   abilitato (`coach.nuovo@fleofit.it`, codice `NUOVO001`; il coach dei semi ha `COACH001`: i codici della demo sono da 8 caratteri, quanti ne prendono le caselle del foglio; con `DEMO_ATLETA=at-libero` la sessione è Lia, un'atleta vera (email `lia@esempio.invalid`, fuori da `staff`: niente «sei staff»); a Sara, già seguita, `NUOVO001` chiede «Tieni / Passa»; qualsiasi altro codice di 8 caratteri è non valido), un'atleta libera (`at-libero`, da vedere con
   `DEMO_ATLETA=at-libero npm run demo:atleta`, metadato `iscrizione:'libera'`). Gli altri coach e admin
   dei semi hanno `abilitato_il` pieno. ⚠️ Niente RLS nella demo: serve a vedere i flussi.
   Test: `src/__tests__/demoRegistrazione.test.js`.
 - ✅ **Lista d'uscita per il committente** (nell'ordine):
-  1. `tools/conta-atleti-liberi.sql` (sola lettura): atteso 0; se no, ci si ferma e si decide;
-     1-bis. `tools/indici-registrazione.sql` (sola lettura): se mancano gli indici di
-     `athlete_workouts(workout_id)` e `invitation_codes(used_by)`, si chiede un sì per i due `create index`
-     additivi (testo pronto in testa al file); dopo la migrazione si rilancia per i tempi (parte 2);
+  0. **Passo a sé, in qualunque momento** (anche prima o senza la migrazione, solo dati di `staff`,
+     `athletes` e `coach_atleti`): il demo diventa coach e c'è l'admin nuovo.
+     a. in Supabase → Authentication → Users → «Add user», «Auto Confirm User» acceso: `admin@pushfit.it`
+        e i tre atleti `atleta1@pushfit.it`, `atleta2@pushfit.it`, `atleta3@pushfit.it` (password a scelta);
+     b. `tools/admin-pushfit.sql` (admin@pushfit.it admin, demo@fleofit.it coach), poi
+        `tools/atleti-demo.sql` (i tre atleti di prova collegati al demo; si può rieseguire);
+     c. su App Store Connect, le **note di revisione**: il revisore entra con `demo@fleofit.it`, un
+        **coach** con tre atleti di prova (non più un admin) — `app-store.md`.
+     ⚠️ Le app già sugli Store hanno ancora il demo in `ADMIN_EMAILS`: conta solo quando `staff` non
+     risponde (la riserva di `leggiRuolo`), o nelle app di prima del 16/10/2026 che decidono
+     l'interfaccia da quell'elenco. Il database lo tratta da coach comunque (le policy leggono `staff`).
+  1. `tools/conta-atleti-liberi.sql` (sola lettura): atteso 0; se no, lo si dice al committente (gli
+     avvisi di quegli atleti non arriveranno più agli admin);
   2. **salvare** l'output della sezione 0 della migrazione (`pg_policies`, `storage.buckets`, ecc.),
      **poi** applicare `supabase/schema/registrazione_aperta_2026-12-09.sql` a mano (URL di produzione
      `riyqtcssllupakjtoehj` controllato, dopo il backup), **poi** `tools/verifica-registrazione.sql` e

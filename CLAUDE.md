@@ -34,8 +34,11 @@
   sarà la **1.2.5**: porta gli universal link del link d'invito, controlli in `docs/memoria/app-store.md`.
   🏷️ **Nome sullo Store: «PUSHFIT: Training»** (deciso dal committente il 18/11/2026, con la 1.2.5;
   niente «Hyrox», marchio registrato). Vale anche per il Play Store.
-  ⚠️ Rischio noto, accettato il 26/10: `demo@fleofit.it` è admin e dalla 1.2.2 può aggiungere e
-  togliere coach e spostare atleti (Impostazioni → Coach).
+  ✅ **Dal 10/12/2026 `demo@fleofit.it` NON è più admin**: è un **coach** (l'account del revisore Apple)
+  con tre atleti di prova; l'admin nuovo è `admin@pushfit.it` (`tools/admin-pushfit.sql`,
+  `tools/atleti-demo.sql`, da eseguire a mano). Finché lo script non gira resta il rischio accettato il
+  26/10 (il demo admin aggiunge e toglie coach, sposta atleti). Note di revisione da aggiornare:
+  `docs/memoria/app-store.md`, in testa.
   ⚠️ Prima di archiviare si controlla lo stato della versione su App Store Connect
   (`docs/memoria/app-store.md`). 🔒 Privacy (27/10/2026): policy nuova pubblicata a
   `/privacy`, schermata del consenso fatta (nella 1.2.3); con la 1.2.3 va cambiato l'URL
@@ -114,7 +117,7 @@
    ✅ **Quindicesima eccezione** (19/11/2026, sì esplicito in sessione, «Sì, prepara la modifica»;
    ✅ **applicata a mano dal committente il 19/11/2026**, verifica con 13 casi passata): gli admin vedono e ripristinano il cestino di **tutti** i coach
    (ridefinisce la funzione `cestino_mio`, nessuna tabella; `supabase/schema/cestino_admin_2026-11-19.sql`,
-   `docs/memoria/cestino.md`). Anche `demo@fleofit.it`, rischio accettato.
+   `docs/memoria/cestino.md`). Anche `demo@fleofit.it`, rischio accettato (finché era admin: coach dal 10/12/2026).
    ⏳ **Sedicesima eccezione** (03/12/2026, sì esplicito in sessione, «Sì, approvo tutto»; **da scrivere e
    applicare a mano**): **Apple Watch** — tabelle `apple_attivita` e `apple_giornate`, riga
    `apple_watch` di `funzioni_app`, e le due funzioni del cestino (`cestino_copia`,
@@ -131,15 +134,18 @@
    committente il 05/12/2026**, letture REST di nuovo senza errore): la correzione urgente `centro_fk_2026-12-05.sql` — toglie la chiave esterna di `workout_lezione`
    (PGRST201 in produzione) e la sostituisce con un trigger; nessuna tabella né policy (`docs/memoria/centro.md`).
    ✅ **Ventesima eccezione** (09/12/2026, richiesta in sessione, «voglio farlo anche con demo@fleofit.it»; ✅ **applicata
-   a mano dal committente il 09/12/2026**): `centro_crea` non esclude più `demo@fleofit.it` — anche il demo crea i centri, rischio accettato.
+   a mano dal committente il 09/12/2026**): `centro_crea` non esclude più `demo@fleofit.it` — anche il demo crea i centri, rischio accettato
+   (dal 10/12/2026 il demo è un coach, e `centro_crea` vuole un admin: non li crea più).
    Solo la funzione, nessuna tabella (`supabase/schema/centro_demo_2026-12-09.sql`, `docs/memoria/centro.md`).
    ⏳ **Ventunesima eccezione** (09/12/2026, sì esplicito in sessione; ⏳ **scritta, da applicare a mano**): la **registrazione
    aperta** (atleta, coach o centro si iscrivono da soli). ⚠️ **Non solo additiva**: colonna `staff.abilitato_il`,
    funzioni nuove (`iscrivimi_staff`, `collega_coach`, `codice_invito_coach`, `abilita_coach`, `atleta_libero`…), e riscrive
-   le policy di `athletes`, `pdf_coach`, `scarpe_catalogo`, `storage.objects`, `messaggi_coach` e `funzioni_app` (lettura
-   anonima della riga `registrazione_aperta`), e ridefinisce `mio_atleta`, `vedo_workout`, `elenco_staff` e `centro_crea`
+   le policy di `athletes`, `pdf_coach`, `scarpe_catalogo`, `storage.objects` e `funzioni_app` (lettura
+   anonima della riga `registrazione_aperta`), e ridefinisce `elenco_staff` e `centro_crea`
    (`supabase/schema/registrazione_aperta_2026-12-09.sql`, `…_indietro.sql`, `tools/verifica-registrazione.sql`,
-   `docs/memoria/accesso.md`).
+   `docs/memoria/accesso.md`). 👁️ Dal 10/12/2026 (decisione del committente, «l'admin può vedere sempre tutto»)
+   **non** tocca più `mio_atleta`, `vedo_workout` né `messaggi_coach`: gli admin vedono anche gli atleti liberi;
+   `atleta_libero` serve solo a non mandare agli admin le notifiche di chi non ha un coach.
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`
@@ -267,7 +273,7 @@ differenze da iOS una per una: `docs/memoria/android.md`.
 |---|---|---|
 | `admin` | riga `ruolo='admin'` nella tabella **`staff`** (dal 16/10/2026; `ADMIN_EMAILS` in `src/lib/ruoli.js` resta solo come riserva se la tabella non risponde) | Tutto, di tutti i coach: in più gestione coach, Backup/Ripristino, «Simula atleta», codici invito di tutti |
 | `coach` | riga `ruolo='coach'` in `staff`: la aggiunge un admin, oppure — con l'interruttore `registrazione_aperta` — ci si iscrive da soli (`iscrivimi_staff`), **senza IA** finché un admin non accende «IA abilitata» (`staff.abilitato_il`). Gli atleti suoi stanno in **`coach_atleti`** (dal codice invito che hanno usato, o assegnati da un admin) | Solo i suoi atleti, i suoi workout, i suoi codici; «Messaggio a tutti» solo ai suoi. Lo impone la RLS, non l'interfaccia |
-| `athlete` | con `registrazione_aperta` acceso ci si iscrive da soli, senza codice, e si resta «liberi» (nessun coach: Home dedicata) finché non ci si collega a un coach con il suo codice (`collega_coach`); con l'interruttore spento serve un codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach (e i messaggi `tutti` degli admin, tranne l'atleta «libero») |
+| `athlete` | con `registrazione_aperta` acceso ci si iscrive da soli, senza codice, e si resta «liberi» (nessun coach: Home dedicata) finché non ci si collega a un coach con il suo codice (`collega_coach`); con l'interruttore spento serve un codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach e i messaggi `tutti` degli admin (anche l'atleta «libero», dal 10/12/2026). Gli admin vedono anche l'atleta libero, ma le sue notifiche non arrivano a loro |
 
 - Gli admin possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle in Settings).
 - L'account `coaching@federicoleo.it` ha ID `0118e43f-8791-4fd6-8032-bee028334c99` ed è **nascosto**
