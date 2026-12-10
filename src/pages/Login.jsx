@@ -24,7 +24,7 @@ import { NOME_APP } from '../lib/marchio'
 import { useFunzione } from '../useFunzione'
 import Verifica from '../components/Verifica'
 import { traccia, togliAttesaGoogle, consumaRitornoGoogle } from '../lib/avvioStatistiche'
-import { iscriviti as iscrivitiCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
+import { eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import {
   accediConApple, accediConGoogle, accediConEmail, creaAccount, mandaRecuperoPassword, nonConfermata,
 } from '../lib/accessoAzioni'
@@ -52,21 +52,6 @@ const FUNZIONE_ASSENTE = ['PGRST202', '42883']
  * fino al 04/09/2026 era un `signOut()` e un alert «Accesso Negato» senza
  * nessuna via d'uscita se non chiudere l'app.
  */
-// ⚠️ PROVVISORIO (09/12/2026): la riga che dice se il captcha ha dato un
-// token, per la prova sul telefono del piano 2026-12-09-captcha-turnstile.
-// Si toglie (costante e componente) quando la prova è passata.
-const PROVA_CAPTCHA = true
-
-function RigaProvaCaptcha() {
-  const [stato, setStato] = useState('in attesa')
-  useEffect(() => iscrivitiCaptcha((s) => setStato(s.haToken ? 'token ✓' : s.errore ? 'errore' : 'in attesa')), [])
-  return (
-    <p className="fixed bottom-[calc(env(safe-area-inset-bottom)+6px)] inset-x-0 text-center text-[11px] text-gray-500 pointer-events-none z-[5]">
-      captcha: {stato}
-    </p>
-  )
-}
-
 // L'imbuto d'accesso (statistiche d'uso, spec §5.4): mai il testo dell'errore,
 // solo la categoria. Il captcha lo si vede solo dall'esito, mai dentro l'iframe.
 const motivoErrore = (error) => eErroreCaptcha(error)
@@ -797,7 +782,6 @@ export default function Login() {
 
       <Verifica />
       {/* Solo nell'app: il sito è pubblicato prima della prova sul telefono. */}
-      {PROVA_CAPTCHA && isNativo && <RigaProvaCaptcha />}
 
       {createPortal(
         <CustomAlert info={alertInfo} onClose={() => setAlertInfo(null)} />,

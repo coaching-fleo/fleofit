@@ -154,21 +154,3 @@ describe('il token nelle chiamate del login', () => {
     expect(screen.getByText(MESSAGGIO_CAPTCHA)).toBeInTheDocument()
   })
 })
-
-// La riga di prova «captcha: …» serve solo alla prova sul telefono: sul sito,
-// pubblicato prima della prova, non deve vederla nessuno.
-describe('la riga di prova del captcha', () => {
-  it('sul sito non si vede', () => {
-    montaPagina(<Login />)
-    expect(screen.queryByText(/captcha:/)).toBeNull()
-  })
-  it("nell'app si vede", () => {
-    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }
-    try {
-      montaPagina(<Login />)
-      expect(screen.getByText(/captcha:/)).toBeInTheDocument()
-    } finally {
-      delete window.Capacitor
-    }
-  })
-})
