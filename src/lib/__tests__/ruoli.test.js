@@ -43,10 +43,16 @@ describe('leggiRuolo', () => {
     expect(await leggiRuolo(client, 'Coaching@FedericoLeo.it ')).toBe('admin')
     expect(await leggiRuolo(client, 'altro@x.it')).toBe(null)
   })
-  it('riserva: admin@pushfit.it è admin, demo@fleofit.it no (è un coach dal 10/12/2026)', async () => {
+  it('riserva: admin@pushfit.it è admin, demo@fleofit.it è coach (dal 10/12/2026), mai atleta', async () => {
     const { client } = finto({ data: null, error: { message: 'no table' } })
     expect(await leggiRuolo(client, 'Admin@PushFit.it')).toBe('admin')
-    expect(await leggiRuolo(client, 'demo@fleofit.it')).toBe(null)
+    expect(await leggiRuolo(client, ' Demo@Fleofit.it')).toBe('coach')
+    const rotto = { from: () => { throw new Error('rete') } }
+    expect(await leggiRuolo(rotto, 'demo@fleofit.it')).toBe('coach')
+    expect(await leggiRuolo(rotto, 'altro@x.it')).toBe(null)
+  })
+  it('con la tabella che risponde vale la tabella, anche per il demo', async () => {
+    expect(await leggiRuolo(finto({ data: null, error: null }).client, 'demo@fleofit.it')).toBe(null)
   })
   it('senza riga e senza errore: null', async () => {
     const { client } = finto({ data: null })
