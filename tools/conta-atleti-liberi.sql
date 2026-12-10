@@ -1,17 +1,21 @@
 -- ═══════════════════════════════════════════════════════════════════════════
--- Quanti atleti di OGGI diventerebbero «liberi», cioè invisibili agli admin
--- (anche a demo@fleofit.it), con supabase/schema/registrazione_aperta_2026-12-09.sql.
+-- Quanti atleti di OGGI sono «liberi» per supabase/schema/registrazione_aperta_2026-12-09.sql.
+-- Gli admin li VEDONO come oggi (decisione del committente, 10/12/2026: «l'admin
+-- può vedere sempre tutto»). Cambia una cosa sola: le LORO notifiche (workout
+-- completato, nota, vocale…) non vanno più agli admin, perché non hanno un
+-- coach (send-reminders, `atleta_libero`). Vedere non è essere avvisati.
 --
 -- SOLA LETTURA: non scrive niente e non ha bisogno della migrazione. Si esegue
 -- nell'SQL editor di Supabase PRIMA di applicarla (docs/memoria/accesso.md,
--- «Registrazione aperta»). Atteso: 0. Se non è zero, ci si ferma e si decide
--- col committente.
+-- «Registrazione aperta»). Atteso: 0. Se non è zero, lo si dice al committente:
+-- da quel momento gli avvisi di quegli atleti non arrivano più a nessuno, finché
+-- un admin non dà loro un coach.
 --
 -- «Libero» (la stessa regola di atleta_libero nella migrazione): la scheda è di
 -- un account (athletes.id in auth.users) E nessuna riga in coach_atleti E
 -- nessun codice d'invito usato E nessun centro E non è dello staff.
--- Gli atleti creati a mano dal coach (senza account) NON sono liberi: restano
--- visibili. Le schede dello staff (admin e coach) nemmeno.
+-- Gli atleti creati a mano dal coach (senza account) NON sono liberi. Le schede
+-- dello staff (admin e coach) nemmeno.
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- Il conteggio.

@@ -10,8 +10,10 @@
 --
 -- L'ordine, tutto nella stessa seduta (docs/memoria/accesso.md, «Registrazione aperta»):
 --   1. tools/conta-atleti-liberi.sql (sola lettura): quanti atleti di oggi
---      diventerebbero invisibili agli admin (lo staff è escluso). Se non sono
---      zero, ci si ferma e si decide col committente PRIMA di applicare;
+--      sono «liberi» (lo staff è escluso). Gli admin li vedono come oggi
+--      (decisione del 10/12/2026), ma le LORO notifiche (workout completato,
+--      nota…) non andranno più agli admin. Se non sono zero, lo si dice al
+--      committente prima di applicare;
 --   2. le letture della sezione 0, a occhio;
 --   3. questa migrazione (una transazione: o passa tutto, o niente);
 --   4. tools/verifica-registrazione.sql → «TUTTI I CONTROLLI DELLA
@@ -21,8 +23,9 @@
 --  · staff.abilitato_il — vuota = coach NON abilitato all'IA. `default now()`
 --    apposta: le righe di oggi e quelle che un admin aggiunge (anche dalle app
 --    vecchie, coachAtleti.js) nascono abilitate. Solo iscrivimi_staff scrive null.
---  · e_abilitato(), atleta_libero(), utente_registrato() — per le policy e le
---    Edge Function.
+--  · e_abilitato(), utente_registrato() — per le policy e le Edge Function.
+--  · atleta_libero() — solo per send-reminders (service_role): le notifiche di
+--    un atleta libero non vanno agli admin. Nessuna policy la usa.
 --  · iscrivimi_staff() — chi si iscrive da solo come coach o centro. Lei e
 --    collega_coach() rifiutano (42501, «registrazione chiusa») finché
 --    funzioni_app.registrazione_aperta non è `tutti`: l'interruttore è un cancello del server.
@@ -45,11 +48,10 @@
 --  · staff — il client non può più fare UPDATE (nessuna app lo fa: aggiunge e
 --    toglie righe soltanto). abilitato_il si cambia SOLO con abilita_coach, che
 --    esclude demo@fleofit.it (la policy «staff scrittura admin» non lo esclude).
---  · mio_atleta, vedo_workout — il ramo dell'admin (e quello di
---    federico_leo@hotmail.it, che legge tutti i workout) NON vale per un
---    atleta «libero»: ha un account e nessun coach, nessun codice usato, nessun
---    centro, e non è dello staff. Gli atleti senza coach di oggi creati a mano (senza account) restano
---    visibili come ora.
+--  · mio_atleta, vedo_workout, la policy «messaggi_coach lettura» — NON si
+--    toccano più (decisione del committente, 10/12/2026: «l'admin può vedere
+--    sempre tutto»). Gli admin vedono anche gli atleti liberi, e i liberi
+--    leggono i messaggi «tutti» degli admin, come ogni atleta.
 --  · athletes — «athletes proprio, del coach, admin»: un coach crea una riga
 --    athletes solo con un id che NON è di un account (prima poteva prendersi la
 --    scheda di chi non aveva finito l'iscrizione e diventarne il coach).
@@ -110,10 +112,7 @@
 -- select proname, pg_get_function_identity_arguments(oid), md5(prosrc) from pg_proc
 --  where proname in ('riscatta_codice_invito', 'codice_invito_valido');
 --
--- Le funzioni ridefinite qui, come sono oggi (devono essere quelle di
--- centro_2026-12-05.sql, multi_coach_2026-10-15.sql e centro_demo_2026-12-09.sql):
--- select pg_get_functiondef('public.vedo_workout(uuid)'::regprocedure);
--- select pg_get_functiondef('public.mio_atleta(uuid)'::regprocedure);
+-- La funzione ridefinita qui, com'è oggi (deve essere quella di centro_demo_2026-12-09.sql):
 -- select pg_get_functiondef('public.centro_crea(text, text)'::regprocedure);
 
 
@@ -156,12 +155,13 @@ $$;
 
 -- Un atleta «libero»: ha un account e NESSUN legame — nessun coach, nessun
 -- codice d'invito usato, nessun centro — e NON è dello staff. È chi si è
--- iscritto da solo come atleta con la 1.2.8. Agli admin resta invisibile
--- finché un coach non lo collega.
+-- iscritto da solo come atleta con la 1.2.8. Gli admin lo VEDONO (10/12/2026:
+-- «l'admin può vedere sempre tutto»); serve solo a send-reminders, perché le
+-- sue notifiche (workout completato, nota…) non vadano agli admin: vedere non
+-- è essere avvisati. Nessuna policy la usa.
 -- ⚠️ Il criterio NON sta nei metadati dell'utente: quelli l'utente li riscrive.
 -- ⚠️ Lo staff è escluso apposta: admin e coach hanno una scheda athletes e
--- nessun coach; senza questa riga gli admin non vedrebbero più le schede dello
--- staff, e chi ha già un account noterebbe la differenza (anti-obiettivo della spec).
+-- nessun coach, e non sono atleti liberi.
 create or replace function public.atleta_libero(p_atleta uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from auth.users where id = p_atleta)
@@ -173,16 +173,6 @@ language sql stable security definer set search_path = '' as $$
                      where x.id = p_atleta)
 $$;
 
--- Il workout è SOLO di atleti liberi? (assegnato almeno a uno, e a nessun
--- altro): è l'allenamento libero di chi si è iscritto da solo. Un workout senza
--- assegnazioni (la libreria di un coach) non lo è.
-create or replace function public.workout_di_liberi(w uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.athlete_workouts aw
-                 where aw.workout_id = w and public.atleta_libero(aw.athlete_id))
-     and not exists (select 1 from public.athlete_workouts aw
-                     where aw.workout_id = w and not public.atleta_libero(aw.athlete_id))
-$$;
 
 -- Chi chiama può usare l'IA? Gli admin sempre; un coach se un admin l'ha
 -- abilitato (o se c'era già prima di oggi: default now()).
@@ -194,39 +184,12 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 
--- ── 3. mio_atleta e vedo_workout: gli admin non vedono gli atleti liberi ──
--- Ridefinite: identiche a quelle di oggi (multi_coach_2026-10-15.sql;
--- centro_2026-12-05.sql) tranne il ramo dell'admin.
-create or replace function public.mio_atleta(atleta uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select (public.e_admin() and not public.atleta_libero(atleta))
-      or exists (select 1 from public.coach_atleti
-                 where athlete_id = atleta and coach_id = auth.uid())
-$$;
-
--- Anche il ramo di federico_leo@hotmail.it (workout_tutti_hotmail_2026-10-26.sql,
--- legge TUTTI i workout): l'allenamento libero di chi non è di nessuno non è suo.
-create or replace function public.vedo_workout(w uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select ((public.e_admin() or public.email_corrente() = 'federico_leo@hotmail.it')
-          and not public.workout_di_liberi(w))
-      or exists (select 1 from public.athlete_workouts aw
-                 where aw.workout_id = w
-                   and (aw.athlete_id = auth.uid()
-                        or (aw.lezione_id is null and public.mio_atleta(aw.athlete_id))))
-      -- il segnaposto di un centro: vuoto, lo legge chiunque
-      or exists (select 1 from public.centri c where c.segnaposto_id = w)
-      -- il workout vero di una lezione che ho (anche dopo l'uscita: è la mia storia)
-      or exists (select 1 from public.athlete_workouts aw
-                 where aw.workout_lezione = w and aw.athlete_id = auth.uid())
-      or exists (select 1 from public.workouts x
-                 where x.id = w and x.centro_id is not null and public.staff_centro(x.centro_id))
-      or exists (select 1 from public.centro_lezioni l
-                 where l.workout_id = w
-                   and (public.staff_centro(l.centro_id)
-                        or (l.data >= public.oggi_roma() and not l.annullata
-                            and public.atleta_attivo(l.centro_id))))
-$$;
+-- ── 3. mio_atleta e vedo_workout: NON si toccano ──────────────────────────
+-- Fino al 10/12/2026 qui il ramo dell'admin escludeva gli atleti liberi (e i
+-- loro workout). Il committente ha deciso il contrario («l'admin può vedere
+-- sempre tutto»): le due funzioni restano quelle di oggi (multi_coach_2026-10-15.sql,
+-- centro_2026-12-05.sql, workout_tutti_hotmail_2026-10-26.sql). Il numero della
+-- sezione resta, perché le altre sono citate per numero.
 
 
 -- ── 4. il centro: un corpo solo per admin e iscrizione ────────────────────
@@ -497,19 +460,8 @@ create policy "athletes proprio, del coach, admin" on public.athletes
   with check (auth.uid() = id or public.mio_atleta(id)
               or (public.e_staff() and not public.utente_registrato(id)));
 
--- messaggi_coach: i messaggi «tutti» degli admin NON arrivano agli atleti liberi
--- (iscritti da soli, senza coach: decisione del committente, sono fuori dalla
--- vista degli admin e viceversa). Prima il ramo `tutti` valeva per chiunque
--- fosse autenticato. Appena l'atleta si collega a un coach non è più libero
--- e torna a leggerli. Autore, admin e e_mio_coach(autore) restano com'erano.
-drop policy "messaggi_coach lettura" on public.messaggi_coach;
-create policy "messaggi_coach lettura" on public.messaggi_coach
-  for select to authenticated
-  using (autore = auth.uid()
-         or public.e_admin()
-         or public.e_mio_coach(autore)
-         or (destinatari = 'tutti' and public.utente_admin(autore)
-             and not public.atleta_libero(auth.uid())));
+-- messaggi_coach: la policy di lettura NON si tocca (10/12/2026): i messaggi
+-- «tutti» degli admin arrivano anche agli atleti liberi, come a ogni atleta.
 
 -- pdf_coach (se c'è: al 03/12/2026 era ancora «da applicare»). Senza
 -- `e_staff()`: un coach qualunque non legge più il template di un altro.
@@ -608,17 +560,18 @@ end $$;
 -- Il grant di default è a PUBLIC e, su Supabase, anche diretto ad anon e
 -- authenticated: si toglie e si dà solo a chi serve.
 revoke execute on function
-  public.utente_registrato(uuid), public.atleta_libero(uuid), public.workout_di_liberi(uuid),
+  public.utente_registrato(uuid), public.atleta_libero(uuid),
   public.e_abilitato(), public.centro_crea_interno(text, uuid),
   public.iscrivimi_staff(text, text), public.codice_invito_coach(text),
   public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
   public.elenco_staff()
   from public, anon;
--- Solo per uso interno (le chiamano le funzioni qui sopra, come proprietario).
-revoke execute on function public.centro_crea_interno(text, uuid), public.workout_di_liberi(uuid)
+-- Solo per uso interno (centro_crea_interno la chiamano le funzioni qui sopra,
+-- come proprietario; atleta_libero solo le Edge Function, qui sotto).
+revoke execute on function public.centro_crea_interno(text, uuid), public.atleta_libero(uuid)
   from authenticated;
 grant execute on function
-  public.utente_registrato(uuid), public.atleta_libero(uuid), public.e_abilitato(),
+  public.utente_registrato(uuid), public.e_abilitato(),
   public.iscrivimi_staff(text, text), public.codice_invito_coach(text),
   public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
   public.elenco_staff()

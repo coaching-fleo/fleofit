@@ -12,7 +12,10 @@
 -- Un caso sbagliato si ferma con `FALLITO: <caso>`.
 --
 -- Serve, fra i dati veri: un admin in `staff` che non sia il demo, l'account
--- demo@fleofit.it (admin) e federico_leo@hotmail.it. Il caso 15 si salta, con
+-- demo@fleofit.it e federico_leo@hotmail.it. Il demo qui è sempre un COACH
+-- (dal 10/12/2026 non è più admin: tools/admin-pushfit.sql), anche se lo
+-- script non è ancora stato eseguito: la verifica lo fa coach da sé, dentro la
+-- transazione che si annulla. Il caso 15 si salta, con
 -- un avviso, se la tabella pdf_coach non c'è (è ancora «da applicare»); il
 -- caso 10 prova le funzioni del codice invito solo se ci sono (in produzione,
 -- al 09/12/2026, non ci sono).
@@ -187,6 +190,10 @@ begin
     if adm is null then raise exception 'Dati mancanti: serve un admin in staff (non il demo)'; end if;
     select id into dem from auth.users where lower(email) = dem_email;
     if dem is null then raise exception 'Dati mancanti: serve l''account demo@fleofit.it'; end if;
+    -- Il demo è un coach (10/12/2026, tools/admin-pushfit.sql). Prima o dopo lo
+    -- script, qui lo è: la transazione si annulla, la riga vera non cambia.
+    insert into public.staff (email, ruolo) values (dem_email, 'coach')
+      on conflict (email) do update set ruolo = 'coach';
 
     -- ── 1. le righe di oggi sono abilitate; un admin aggiunge un abilitato ─
     if not exists (select 1 from information_schema.columns
@@ -346,7 +353,8 @@ begin
     perform pg_temp.deve_fallire_con(format('select public.abilita_coach(%L, true)', pg_temp.mail(n)), '42501', '5. un coach abilita');
     perform pg_temp.come(dem, dem_email);
     perform pg_temp.deve_fallire_con(format('select public.abilita_coach(%L, true)', pg_temp.mail(n)), '42501', '5. il demo abilita');
-    -- …e nemmeno scrivendo la colonna da sé (la policy «staff scrittura admin» lo lascerebbe passare)
+    -- …e nemmeno scrivendo la colonna da sé (se tornasse admin, la policy
+    -- «staff scrittura admin» lo lascerebbe passare: la colonna non è sua)
     begin
       x := pg_temp.righe(format('update public.staff set abilitato_il = now() where email = %L', pg_temp.mail(n)));
     exception when others then
@@ -716,7 +724,9 @@ begin
       perform pg_temp.torna();
     end if;
 
-    -- ── 16. gli admin non vedono gli atleti liberi ──────────────────────
+    -- ── 16. gli admin vedono anche gli atleti liberi (10/12/2026) ───────
+    -- «L'admin può vedere sempre tutto»: scheda, assegnazioni e allenamento
+    -- libero. Un coach (anche il demo) no, finché l'atleta non è suo.
     l16 := pg_temp.utente('l16', 'Libero');
     insert into public.workouts (title, date, sections, creato_da)
       values ('Verifica libero', current_date, '{"category": "Custom", "isAutonomous": true}', l16) returning id into wl;
@@ -728,10 +738,10 @@ begin
         public.atleta_libero(l16), public.atleta_libero(m16), public.atleta_libero(a6);
     end if;
     perform pg_temp.come(adm, adm_email);
-    if pg_temp.conta(format('select 1 from public.athletes where id = %L', l16)) <> 0
-       or pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L', l16)) <> 0
-       or pg_temp.conta(format('select 1 from public.workouts where id = %L', wl)) <> 0 then
-      raise exception 'FALLITO: 16. un admin vede un atleta libero (scheda, assegnazioni o allenamento libero)';
+    if pg_temp.conta(format('select 1 from public.athletes where id = %L', l16)) <> 1
+       or pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L', l16)) <> 1
+       or pg_temp.conta(format('select 1 from public.workouts where id = %L', wl)) <> 1 then
+      raise exception 'FALLITO: 16. un admin non vede un atleta libero (scheda, assegnazioni o allenamento libero)';
     end if;
     if pg_temp.conta(format('select 1 from public.athletes where id = %L', m16)) <> 1 then
       raise exception 'FALLITO: 16. un admin non vede più un atleta senza coach creato a mano';
@@ -739,19 +749,20 @@ begin
     if pg_temp.conta(format('select 1 from public.athletes where id = %L', a6)) <> 1 then
       raise exception 'FALLITO: 16. un admin non vede un atleta con il coach';
     end if;
+    -- Il demo è un coach: l'atleta libero non è suo, e nemmeno quello creato a mano senza coach.
     perform pg_temp.come(dem, dem_email);
     if pg_temp.conta(format('select 1 from public.athletes where id = %L', l16)) <> 0
        or pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L', l16)) <> 0
        or pg_temp.conta(format('select 1 from public.workouts where id = %L', wl)) <> 0 then
-      raise exception 'FALLITO: 16. il demo vede un atleta libero';
+      raise exception 'FALLITO: 16. il demo (coach) vede un atleta libero non suo';
     end if;
-    if pg_temp.conta(format('select 1 from public.athletes where id = %L', m16)) <> 1 then
-      raise exception 'FALLITO: 16. il demo non vede un atleta senza coach creato a mano';
+    if pg_temp.conta(format('select 1 from public.athletes where id = %L', m16)) <> 0 then
+      raise exception 'FALLITO: 16. il demo (coach) vede un atleta senza coach creato a mano: è ancora admin?';
     end if;
     perform pg_temp.torna();
     perform pg_temp.come((select id from auth.users where lower(email) = 'federico_leo@hotmail.it' limit 1), 'federico_leo@hotmail.it');
-    if pg_temp.conta(format('select 1 from public.workouts where id = %L', wl)) <> 0 then
-      raise exception 'FALLITO: 16. federico_leo@hotmail.it (legge tutti i workout) vede l''allenamento di un atleta libero';
+    if pg_temp.conta(format('select 1 from public.workouts where id = %L', wl)) <> 1 then
+      raise exception 'FALLITO: 16. federico_leo@hotmail.it (legge tutti i workout) non vede l''allenamento di un atleta libero';
     end if;
     perform pg_temp.come(l16, pg_temp.mail(l16));
     if pg_temp.conta(format('select 1 from public.athlete_workouts where athlete_id = %L', l16)) <> 1
@@ -776,7 +787,8 @@ begin
     perform pg_temp.torna();
 
     -- ── 18. le schede dello staff restano visibili agli admin ───────────
-    -- Admin e coach hanno una riga athletes e nessun coach: non sono «liberi».
+    -- Admin e coach hanno una riga athletes e nessun coach: non sono «liberi»
+    -- (le loro notifiche vanno agli admin come oggi, send-reminders).
     if public.atleta_libero(k1) or public.atleta_libero(n) or public.atleta_libero(adm) or public.atleta_libero(dem) then
       raise exception 'FALLITO: 18. atleta_libero vero per uno dello staff';
     end if;
@@ -784,9 +796,10 @@ begin
     if pg_temp.conta(format('select 1 from public.athletes where id in (%L, %L, %L)', k1, n, dem)) <> 3 then
       raise exception 'FALLITO: 18. un admin non vede le schede dello staff (un coach, un coach iscritto da solo, il demo)';
     end if;
+    -- Il demo, ora coach, non vede le schede degli altri coach (da admin le vedeva).
     perform pg_temp.come(dem, dem_email);
-    if pg_temp.conta(format('select 1 from public.athletes where id in (%L, %L)', k1, n)) <> 2 then
-      raise exception 'FALLITO: 18. il demo non vede le schede dello staff';
+    if pg_temp.conta(format('select 1 from public.athletes where id in (%L, %L)', k1, n)) <> 0 then
+      raise exception 'FALLITO: 18. il demo vede le schede degli altri coach: è ancora admin?';
     end if;
     perform pg_temp.torna();
 
@@ -826,12 +839,13 @@ begin
     end;
     perform pg_temp.torna();
 
-    -- ── 20. i messaggi «tutti» degli admin non raggiungono gli atleti liberi ─
+    -- ── 20. i messaggi «tutti» degli admin arrivano anche agli atleti liberi ─
+    -- (10/12/2026: la policy «messaggi_coach lettura» non si tocca più.)
     m20 := pg_temp.utente('l20', 'Libero2');
     insert into public.messaggi_coach (testo, autore, destinatari) values ('Verifica tutti', adm, 'tutti');
     perform pg_temp.come(m20, pg_temp.mail(m20));
-    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 0 then
-      raise exception 'FALLITO: 20. un atleta libero legge un messaggio «tutti» di un admin';
+    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 1 then
+      raise exception 'FALLITO: 20. un atleta libero non legge un messaggio «tutti» di un admin';
     end if;
     perform pg_temp.come(a6, pg_temp.mail(a6));
     if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 1 then
@@ -842,13 +856,34 @@ begin
       raise exception 'FALLITO: 20. un admin non legge un messaggio «tutti»';
     end if;
     perform pg_temp.torna();
-    -- Si collega a un coach: non è più libero e torna a riceverlo.
+    -- Si collega a un coach: lo legge ancora.
     insert into public.coach_atleti (coach_id, athlete_id) values (k1, m20);
     perform pg_temp.come(m20, pg_temp.mail(m20));
     if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti''') <> 1 then
-      raise exception 'FALLITO: 20. un atleta collegato a un coach non riceve più i messaggi «tutti»';
+      raise exception 'FALLITO: 20. un atleta collegato a un coach non legge più i messaggi «tutti»';
+    end if;
+    -- Un messaggio «tutti» di un COACH (il demo) non arriva a chi non è suo.
+    perform pg_temp.torna();
+    insert into public.messaggi_coach (testo, autore, destinatari) values ('Verifica tutti demo', dem, 'tutti');
+    perform pg_temp.come(m20, pg_temp.mail(m20));
+    if pg_temp.conta('select 1 from public.messaggi_coach where testo = ''Verifica tutti demo''') <> 0 then
+      raise exception 'FALLITO: 20. un «tutti» del demo (coach) arriva a un atleta non suo: il demo è ancora admin?';
     end if;
     perform pg_temp.torna();
+
+    -- ── 22. atleta_libero è solo delle Edge Function; workout_di_liberi non c'è ─
+    -- (10/12/2026: nessuna policy usa più atleta_libero, quindi nessun utente la chiama.)
+    if to_regprocedure('public.workout_di_liberi(uuid)') is not null then
+      raise exception 'FALLITO: 22. workout_di_liberi esiste ancora';
+    end if;
+    if has_function_privilege('authenticated', 'public.atleta_libero(uuid)', 'execute')
+       or has_function_privilege('anon', 'public.atleta_libero(uuid)', 'execute') then
+      raise exception 'FALLITO: 22. authenticated o anon possono chiamare atleta_libero';
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'service_role')
+       and not has_function_privilege('service_role', 'public.atleta_libero(uuid)', 'execute') then
+      raise exception 'FALLITO: 22. service_role (send-reminders) non può chiamare atleta_libero';
+    end if;
 
     raise exception 'SENTINELLA';
   exception when others then

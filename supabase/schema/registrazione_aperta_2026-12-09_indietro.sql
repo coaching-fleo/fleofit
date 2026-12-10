@@ -11,12 +11,14 @@
 --
 -- L'ordine conta: prima le policy e le funzioni di prima (che non chiamano le
 -- funzioni nuove), POI si tolgono le funzioni nuove. Al contrario, ogni
--- controllo di RLS che passa da mio_atleta fallirebbe («function does not
--- exist»): web, iOS e Android fermi.
+-- controllo di RLS che passa dalla policy di athletes (utente_registrato)
+-- fallirebbe («function does not exist»): web, iOS e Android fermi.
 --
 -- I corpi qui sotto sono COPIATI dai file da cui vengono (stesso testo):
---   mio_atleta, elenco_staff, «athletes…», «Solo i coach … vocali» — multi_coach_2026-10-15.sql
---   vedo_workout — centro_2026-12-05.sql · centro_crea — centro_demo_2026-12-09.sql
+--   elenco_staff, «athletes…», «Solo i coach … vocali» — multi_coach_2026-10-15.sql
+--   centro_crea — centro_demo_2026-12-09.sql
+-- (mio_atleta, vedo_workout e la policy «messaggi_coach lettura» la migrazione
+-- non li tocca più dal 10/12/2026: qui non si rimettono.)
 --   «scarpe_catalogo staff», «scarpe foto update/delete» — scarpe_2026-11-02.sql
 --   «pdf_coach lettura» — pdf_coach_2026-11-11.sql
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -26,36 +28,7 @@ begin;
 -- ── 0. l'interruttore non si legge più senza accesso ──
 drop policy if exists "funzioni_app lettura anonima registrazione" on public.funzioni_app;
 
--- ── 1. le funzioni di prima (non chiamano atleta_libero né workout_di_liberi) ──
-create or replace function public.mio_atleta(atleta uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select public.e_admin()
-      or exists (select 1 from public.coach_atleti
-                 where athlete_id = atleta and coach_id = auth.uid())
-$$;
-
-create or replace function public.vedo_workout(w uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select public.e_admin()
-      or public.email_corrente() = 'federico_leo@hotmail.it'
-      or exists (select 1 from public.athlete_workouts aw
-                 where aw.workout_id = w
-                   and (aw.athlete_id = auth.uid()
-                        or (aw.lezione_id is null and public.mio_atleta(aw.athlete_id))))
-      -- il segnaposto di un centro: vuoto, lo legge chiunque
-      or exists (select 1 from public.centri c where c.segnaposto_id = w)
-      -- il workout vero di una lezione che ho (anche dopo l'uscita: è la mia storia)
-      or exists (select 1 from public.athlete_workouts aw
-                 where aw.workout_lezione = w and aw.athlete_id = auth.uid())
-      or exists (select 1 from public.workouts x
-                 where x.id = w and x.centro_id is not null and public.staff_centro(x.centro_id))
-      or exists (select 1 from public.centro_lezioni l
-                 where l.workout_id = w
-                   and (public.staff_centro(l.centro_id)
-                        or (l.data >= public.oggi_roma() and not l.annullata
-                            and public.atleta_attivo(l.centro_id))))
-$$;
-
+-- ── 1. le funzioni di prima (non chiamano le funzioni nuove) ──
 create or replace function public.centro_crea(p_nome text, p_email_titolare text) returns uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -105,14 +78,6 @@ create policy "athletes proprio, del coach, admin" on public.athletes
   using      (auth.uid() = id or public.mio_atleta(id))
   with check (auth.uid() = id or public.mio_atleta(id) or public.e_staff());
 
--- messaggi_coach: la policy di lettura di multi_coach_2026-10-15.sql, com'era.
-drop policy "messaggi_coach lettura" on public.messaggi_coach;
-create policy "messaggi_coach lettura" on public.messaggi_coach
-  for select to authenticated
-  using (autore = auth.uid()
-         or public.e_admin()
-         or public.e_mio_coach(autore)
-         or (destinatari = 'tutti' and public.utente_admin(autore)));
 
 do $$
 begin
@@ -187,7 +152,7 @@ grant update on public.staff to anon, authenticated;
 -- ── 5. solo ora si tolgono le funzioni nuove ─────────────────────────────
 drop function public.iscrivimi_staff(text, text), public.codice_invito_coach(text),
   public.collega_coach(text, boolean), public.abilita_coach(text, boolean),
-  public.centro_crea_interno(text, uuid), public.e_abilitato(), public.workout_di_liberi(uuid),
+  public.centro_crea_interno(text, uuid), public.e_abilitato(),
   public.atleta_libero(uuid), public.utente_registrato(uuid);
 
 -- ── 6. la colonna ────────────────────────────────────────────────────────
