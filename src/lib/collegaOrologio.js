@@ -26,12 +26,20 @@ export function segnaVista(uid, storage = globalThis.localStorage) {
 /**
  * Cosa fare, letto lo stato dei due orologi.
  *  • 'collegato': ne ha già uno → non si mostra, e la chiave si scrive.
- *  • 'niente':    nessuna opzione disponibile (rete giù, niente Salute) →
- *                 non si mostra e la chiave NON si scrive: si riprova.
+ *                 Anche Garmin «da ricollegare»: l'atleta l'ha collegato, e un
+ *                 invito a «collegare» gli direbbe che non è servito
+ *                 (segnalazione del 10/12/2026). Il «Da ricollegare» lo vede
+ *                 nel profilo.
+ *  • 'niente':    lo stato Garmin non si è letto (rete giù) → non si mostra e
+ *                 la chiave NON si scrive: si riprova alla prossima apertura.
+ *                 Vale anche con Apple Watch disponibile: chi ha Garmin
+ *                 collegato si vedeva proporre solo Apple Watch (10/12/2026).
+ *                 Apple Watch senza Garmin non c'è mai (`useDispositivi`).
  *  • 'mostra'.
  */
 export function decidi({ garmin, apple }) {
-  if (garmin?.stato === 'attivo' || apple?.acceso) return 'collegato'
-  if (!garmin?.disponibile && !apple?.visibile) return 'niente'
+  if (apple?.acceso) return 'collegato'
+  if (!garmin?.disponibile) return 'niente'
+  if (garmin.stato === 'attivo' || garmin.stato === 'da_ricollegare') return 'collegato'
   return 'mostra'
 }

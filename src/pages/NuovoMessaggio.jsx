@@ -31,6 +31,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { traccia } from '../lib/avvioStatistiche'
 import { Pin, Send } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
@@ -181,6 +182,7 @@ export default function NuovoMessaggio() {
       return
     }
     cancellaBozza()
+    traccia('messaggio_inviato')
     await mandaPush(riga.id)
   })
 

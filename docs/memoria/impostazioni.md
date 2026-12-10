@@ -344,6 +344,15 @@ entra un atleta vero, e la spunta era ancora lì. Le Impostazioni leggono
 Ora `src/lib/anteprimaAtleta.js`: `chiudiAnteprimaSeNonAdmin` in `ProtectedRoute` (anche nel
 ramo senza rete) e `chiudiAnteprima` dopo ogni `signOut` delle Impostazioni.
 
+## «Anteprima come atleta» anche per i coach (09/12/2026)
+Richiesta del committente: l'interruttore deve esserci per tutto lo staff, così anche un
+coach vede l'app come la vede un atleta. In `App.jsx` l'override vale per `eStaff(ruoloDb)`
+(anche nel ramo senza rete); `chiudiAnteprimaSeNonAdmin` è diventata
+`chiudiAnteprimaSeNonStaff` (spegne la spunta a chi entra come atleta); in Settings
+`adminReale` è diventato `staffReale`. Il coach in anteprima vede **i soli dati suoi**: lo
+limita la RLS (la sua riga `athletes` e ciò che gli è assegnato), l'interruttore non sblocca
+niente. ⚠️ Non provato sul telefono.
+
 ## Promemoria notifiche — il foglio per chi non le ha (19/11/2026)
 
 Fino ad allora le notifiche si accendevano **solo** dall'interruttore delle

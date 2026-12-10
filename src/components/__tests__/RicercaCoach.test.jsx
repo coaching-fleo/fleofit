@@ -3,6 +3,7 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import RicercaCoach from '../RicercaCoach'
+import { traccia } from '../../lib/avvioStatistiche'
 import { ESEMPI, dettaglioAtleta } from '../../lib/rigaRicerca'
 import { dimenticaRicerca, ricercaSospesa, daRiaprire } from '../../lib/ricercaSospesa'
 
@@ -31,7 +32,10 @@ function Dove() {
   return <p data-testid="dove">{l.pathname}{l.search}</p>
 }
 
-beforeEach(() => dimenticaRicerca())
+// Statistiche d'uso: `traccia` finta. Si guarda l'ESITO della ricerca, mai la domanda scritta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+
+beforeEach(() => { dimenticaRicerca(); traccia.mockClear() })
 
 function monta(invoca, caricaDati = vi.fn(() => Promise.resolve(DATI))) {
   const onChiudi = vi.fn()
@@ -92,6 +96,24 @@ describe('RicercaCoach', () => {
     await utente.click(await screen.findByRole('button', { name: ESEMPI[0] }))
     expect(await screen.findByText("L'IA è sovraccarica: riprova fra poco.")).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Domanda' })).toBeEnabled()
+  })
+
+  it('statistiche: una risposta arrivata dice ricerca_coach ok, senza la domanda', async () => {
+    const utente = userEvent.setup()
+    const invoca = vi.fn().mockResolvedValueOnce(testo('Nessun allenamento oggi.'))
+    monta(invoca)
+    await utente.type(await screen.findByRole('textbox', { name: 'Domanda' }), 'chi è fermo da una settimana?')
+    await utente.click(screen.getByRole('button', { name: 'Cerca' }))
+    await screen.findByText('Nessun allenamento oggi.')
+    expect(traccia.mock.calls).toEqual([['ricerca_coach', { esito: 'ok' }]])
+  })
+
+  it('statistiche: un errore dice ricerca_coach errore', async () => {
+    const utente = userEvent.setup()
+    monta(vi.fn().mockRejectedValueOnce(new Error('IA sovraccarica')))
+    await utente.click(await screen.findByRole('button', { name: ESEMPI[0] }))
+    await screen.findByText('IA sovraccarica')
+    expect(traccia.mock.calls).toEqual([['ricerca_coach', { esito: 'errore' }]])
   })
 
   it('mostra il dettaglio tecnico sotto un errore', async () => {

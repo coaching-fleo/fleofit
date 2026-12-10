@@ -1,0 +1,72 @@
+// HomeCentro.jsx — la Home del centro per titolare e coach: letture e fogli.
+// Spec: docs/superpowers/specs/2026-12-09-home-centro-design.md; i conti in
+// src/lib/homeCentro.js, la presentazione in HomeCentroUI.jsx.
+//
+// La monta Home.jsx (pigra) al posto del corpo della Home coach, sotto la
+// stessa testata: qui non c'è testata.
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { leggiClassi, leggiLezioni, leggiAtletiCentro } from '../../lib/centroDb'
+import { oggiRoma } from '../../lib/centro'
+import { ordinaCarosello, daFare, piuGiorni } from '../../lib/homeCentro'
+import { vibraScelta } from '../../lib/aptica'
+import { CARD } from '../../lib/stiliCard'
+import HomeCentroUI from './HomeCentroUI'
+import FogliLezione from './FogliLezione'
+
+export default function HomeCentro({ centro, centri = [], onCentro = () => {}, laterale = false }) {
+  const navigate = useNavigate()
+  const titolare = centro.ruolo === 'titolare'
+  const oggi = oggiRoma()
+  const [classi, setClassi] = useState([])
+  const [lezioni, setLezioni] = useState(null)
+  const [atleti, setAtleti] = useState([])
+  const [aperta, setAperta] = useState(null)
+  const [scelta, setScelta] = useState(null)
+
+  const leggi = useCallback(() => {
+    leggiLezioni(centro.id, oggi, piuGiorni(oggi, 6))
+      .then(r => setLezioni(r.lezioni))
+      .catch(e => { console.warn('Lezioni non lette:', e); setLezioni(l => l ?? []) })
+  }, [centro.id, oggi])
+
+  useEffect(() => {
+    // Un altro centro = un altro componente (Home.jsx usa `key`): niente reset qui.
+    let vivo = true
+    leggi()
+    leggiClassi(centro.id)
+      .then(r => { if (vivo) setClassi(r.classi) })
+      .catch(e => console.warn('Classi non lette:', e))
+    if (titolare) {
+      leggiAtletiCentro(centro.id)
+        .then(r => { if (vivo) setAtleti(r.atleti) })
+        .catch(e => console.warn('Atleti del centro non letti:', e))
+    }
+    return () => { vivo = false }
+  }, [centro.id, titolare, leggi])
+
+  const nomi = useMemo(() => new Map(classi.map(c => [c.id, c.nome])), [classi])
+  const nomeClasse = useCallback((id) => nomi.get(id) || 'Lezione', [nomi])
+
+  if (lezioni === null) return <div className={`${CARD} h-40 animate-pulse`} />
+
+  const adesso = new Date()
+  const conNome = lezioni.map(l => ({ ...l, nome: nomeClasse(l.classe_id) }))
+  const diOggi = conNome.filter(l => l.data === oggi)
+  const domani = piuGiorni(oggi, 1)
+
+  return (
+    <>
+      <HomeCentroUI centri={centri} centroId={centro.id} onCentro={(id) => { vibraScelta(); onCentro(id) }} titolare={titolare} oggi={oggi} adesso={adesso}
+        carosello={ordinaCarosello(diOggi, adesso)}
+        domani={conNome.filter(l => l.data === domani)}
+        prenotatiOggi={diOggi.reduce((s, l) => s + (l.annullata ? 0 : l.prenotati || 0), 0)}
+        conti={daFare({ lezioni, atleti: titolare ? atleti : [], oggi, adesso, titolare })}
+        onScheda={(s) => { vibraScelta(); navigate(`/centro/${centro.id}?scheda=${s}`) }}
+        onApri={(l) => { vibraScelta(); setAperta(l) }} />
+      <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
+        aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta} onCambiato={leggi} />
+    </>
+  )
+}

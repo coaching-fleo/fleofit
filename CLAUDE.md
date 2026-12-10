@@ -273,11 +273,11 @@ differenze da iOS una per una: `docs/memoria/android.md`.
 ## 1.2 Ruoli
 | Ruolo | Come si ottiene | Cosa vede |
 |---|---|---|
-| `admin` | riga `ruolo='admin'` nella tabella **`staff`** (dal 16/10/2026; `ADMIN_EMAILS` in `src/lib/ruoli.js` resta solo come riserva se la tabella non risponde) | Tutto, di tutti i coach: in più gestione coach, Backup/Ripristino, «Simula atleta», codici invito di tutti |
+| `admin` | riga `ruolo='admin'` nella tabella **`staff`** (dal 16/10/2026; `ADMIN_EMAILS` in `src/lib/ruoli.js` resta solo come riserva se la tabella non risponde) | Tutto, di tutti i coach: in più gestione coach, Backup/Ripristino, codici invito di tutti |
 | `coach` | riga `ruolo='coach'` in `staff`: la aggiunge un admin, oppure — con l'interruttore `registrazione_aperta` — ci si iscrive da soli (`iscrivimi_staff`), **senza IA** finché un admin non accende «IA abilitata» (`staff.abilitato_il`). Gli atleti suoi stanno in **`coach_atleti`** (dal codice invito che hanno usato, o assegnati da un admin) | Solo i suoi atleti, i suoi workout, i suoi codici; «Messaggio a tutti» solo ai suoi. Lo impone la RLS, non l'interfaccia |
 | `athlete` | con `registrazione_aperta` acceso ci si iscrive da soli, senza codice, e si resta «liberi» (nessun coach: Home dedicata) finché non ci si collega a un coach con il suo codice (`collega_coach`); con l'interruttore spento serve un codice invito valido | Home personale, calendario, profilo, archivio; la bacheca del suo coach e i messaggi `tutti` degli admin (anche l'atleta «libero», dal 10/12/2026). Gli admin vedono anche l'atleta libero, ma le sue notifiche non arrivano a loro |
 
-- Gli admin possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle in Settings).
+- Admin **e coach** (dal 09/12/2026) possono **simulare l'atleta**: `localStorage.adminRoleOverride = 'athlete'` (toggle «Anteprima come atleta» in Settings, `src/lib/anteprimaAtleta.js`). Il coach vede i soli dati suoi: li limita la RLS, non l'interruttore.
 - L'account `coaching@federicoleo.it` ha ID `0118e43f-8791-4fd6-8032-bee028334c99` ed è **nascosto**
   dalla lista atleti (filtro hardcodato in `Athletes.jsx` e `WorkoutDetail.jsx`).
 - **Registrazione**: con l'interruttore `registrazione_aperta` (`funzioni_app`) a `tutti` chi non ha
@@ -697,12 +697,15 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_mail_staff_<uid>` (true: la mail «nuovo coach/centro» a noi non ha avuto risposta dal server; si riprova in silenzio all'avvio, `inviaRichiestaStaff` di `src/lib/iscrizione.js`),
   `pushfit_coach_<uid>` (il nome del coach dell'ultima risposta di `mio-coach`: «… ti segue da oggi» senza rete, `src/lib/coach.js`),
   `pushfit_tipo_atleta_<uid>` (l'ultima risposta di `leggiCentroAtleta`: solo centro / centro + personal e i suoi centri, per l'avvio senza rete e per non far lampeggiare la Home del solo centro, `src/useCentroAtleta.js`),
+  `pushfit_visuale_<uid>` (la Home di chi è titolare o coach di un centro: `{ visuale: 'centro'|'coach', centroId }`, l'ultima scelta col selettore [Centro | Coach]; assente = si apre il centro, `src/lib/visualeHome.js`),
+  `pushfit_miei_centri_<uid>` (l'ultima lista di `useMieiCentri`: la Home del centro compare subito all'avvio, senza passare dalla Home coach, `src/useMieiCentri.js`),
   `pushfit_ruolo_<uid>` (il ruolo dell'ultimo accesso con la rete: serve all'avvio senza rete, `src/lib/avvioSenzaRete.js`),
   `pushfit_funzioni` (l'ultimo stato letto degli interruttori di `funzioni_app`: serve all'avvio senza rete, `src/lib/funzioniApp.js`),
   `pushfit_extra_visti_<uid>` (gli avvisi degli Extra chiusi con la X da quell'utente su questo dispositivo, `id:chiave`, massimo 50: `src/lib/avvisiExtra.js`),
   `pushfit_referrer_letto` (Android: il codice d'invito del Play Store è già stato letto, una volta per installazione, `src/lib/referrerInvito.js`),
   ~~`pushfit_home_classica`~~ (la «Home classica», tolta il 05/12/2026: una chiave rimasta sul dispositivo non fa più niente),
   `pushfit_aggiornamento` (l'ultimo `versione.json` buono letto dal sito: serve senza rete) e `pushfit_aggiornamento_visto` (la versione consigliata per cui il banner è stato chiuso), `src/lib/aggiornamento.js`,
+  `pushfit_statistiche_secco` (solo sviluppo: `'1'` stampa in console gli eventi delle statistiche d'uso già filtrati, senza caricare PostHog; in produzione non fa niente, `docs/memoria/statistiche-uso.md`),
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
@@ -710,6 +713,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
   `pushfit_bozza_workout_<athleteId>` (la bozza di «Prepara workout con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaWorkout.js`; la frase che «Chiedi all'IA» le passa sta in **sessionStorage**, `pushfit_prepara_frase_<athleteId>`, `ricercaCoach.js`),
   `pushfit_codice_coach_<uid>` (il codice di un coach arrivato da un link, in attesa del foglio «Collega coach»: per utente, mai nella chiave generica `pushfit_invite_code`, `src/App.jsx`),
+  `pushfit_statistiche_no` (true: la persona si è opposta alle statistiche d'uso su questo dispositivo, Impostazioni → Privacy; dal 10/12/2026 il segno di Google in sessionStorage non c'è più, `docs/memoria/statistiche-uso.md`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:
@@ -835,9 +839,10 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `useDesktop.js`, `BarraAlta` (era `BarraLaterale`), `HomeCoachDesktop`, `CalendarioTeam`, `calendarioTeam.js`, `cosaGuardare.js`, `CreaWorkoutDesktop`, `AtletiDesktop`, `ArchivioDesktop`, `tabellaAtleti.js`, ogni cosa della versione desktop (solo coach) | `../piano-web-desktop.md` |
 | `Landing.jsx`, `Landing.css`, `LandingApp.jsx`, `landingDati.js`, `src/assets/landing/`, `tools/landing-schermate/` | `landing.md` |
 | `cestino.js`, `cestinoDb.js`, `Cestino.jsx`, `CestinoUI`, `FoglioRipristino`, il trigger `cestino_copia`, `tools/verifica-cestino.sql`, il testo della conferma di eliminazione nella scheda | `cestino.md` |
-| `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail` | `centro.md` |
+| `centro.js`, `centroDb.js`, `centroSettimana.js`, `centroAtleta.js`, le tabelle `centro_*`, `tools/verifica-centro.sql`, `tools/prova-centro/`, `Centro.jsx`, `CentroAtleta.jsx`, `components/centro/`, `HomeOCentro`, `CorniceFoglio`, `useMieiCentri.js`, `useCentroAtleta.js`, `demoCentro.js`, `invitoCentro.js`, `EntraCentro.jsx`, `send-reminders/centro.ts`, la voce del centro in Libreria e `BarraAlta`, il ramo `?lezione=` di `WorkoutDetail`, la Home del centro (`homeCentro.js`, `visualeHome.js`, `useVisualeHome.js`, `HomeCentro`, `HomeCentroUI`, `FogliLezione`, `SwitchVisuale`, il selettore in `HeaderCoach`) | `centro.md` |
 | `duplicaSettimana.js`, `mosseSettimana.js`, `bozzaSettimana.js`, `FoglioDuplicaSettimana`, la modalità «Ritocca» di `CreateWorkout` (`?bozza_settimana=`), il modo `mosse` di `ai-workout` (`eserciziAmmessi.ts`) | `duplica-settimana.md` |
 | `preparaWorkout.js`, `controlloFrase.js`, `bozzaWorkout.js`, `trascrizioneCoach.js`, `FoglioPreparaWorkout`, `_shared/iaJson.ts`, il modo `piu` di `ai-workout` | `prepara-workout.md` |
+| `statisticheUso.js`, `avvioStatistiche.js`, `motoreStatistiche.js`, `attrito.js`, `useImbuto.js`, `categoriaStatistiche.js`, il modo a secco, la bozza della policy sulle statistiche | `statistiche-uso.md` |
 | `medaglie.js`, `medaglieDati.js`, `useMedaglie.js`, `components/medaglie/`, la voce Medaglie del profilo, la fila in Home | `medaglie.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |

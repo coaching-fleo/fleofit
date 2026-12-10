@@ -44,10 +44,16 @@ describe('collegaOrologio · decidi', () => {
   it('Garmin non leggibile e niente Apple Watch → niente', () => {
     expect(decidi({ garmin: { disponibile: false, stato: null }, apple: senzaApple })).toBe('niente')
   })
-  it('Garmin non leggibile ma Apple Watch c\'è → mostra', () => {
-    expect(decidi({ garmin: { disponibile: false, stato: null }, apple: { visibile: true, acceso: false } })).toBe('mostra')
+  it('Garmin non leggibile ma Apple Watch c\'è → niente: Garmin potrebbe essere collegato, si riprova', () => {
+    expect(decidi({ garmin: { disponibile: false, stato: null }, apple: { visibile: true, acceso: false } })).toBe('niente')
   })
-  it('Garmin da ricollegare → mostra', () => {
-    expect(decidi({ garmin: { disponibile: true, stato: 'da_ricollegare' }, apple: senzaApple })).toBe('mostra')
+  it('Garmin non leggibile ma Apple Watch acceso → collegato', () => {
+    expect(decidi({ garmin: { disponibile: false, stato: null }, apple: { visibile: true, acceso: true } })).toBe('collegato')
+  })
+  it('Garmin da ricollegare → collegato: l\'ha già collegato, non lo si invita di nuovo', () => {
+    expect(decidi({ garmin: { disponibile: true, stato: 'da_ricollegare' }, apple: senzaApple })).toBe('collegato')
+  })
+  it('Garmin non collegato e Apple Watch disponibile → mostra', () => {
+    expect(decidi({ garmin: libero, apple: { visibile: true, acceso: false } })).toBe('mostra')
   })
 })

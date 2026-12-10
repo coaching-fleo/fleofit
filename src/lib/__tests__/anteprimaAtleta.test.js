@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { CHIAVE_ANTEPRIMA, chiudiAnteprimaSeNonAdmin, chiudiAnteprima } from '../anteprimaAtleta'
+import { CHIAVE_ANTEPRIMA, chiudiAnteprimaSeNonStaff, chiudiAnteprima } from '../anteprimaAtleta'
 
 // Segnalazione del 18/11/2026: sullo stesso telefono un admin attiva
 // «Visualizza come atleta», esce, ed entra con un atleta vero. La spunta era
@@ -8,18 +8,22 @@ import { CHIAVE_ANTEPRIMA, chiudiAnteprimaSeNonAdmin, chiudiAnteprima } from '..
 describe('anteprima atleta', () => {
   beforeEach(() => localStorage.clear())
 
-  it('chi entra senza essere admin la trova spenta', () => {
+  it('chi entra senza essere staff (un atleta) la trova spenta', () => {
     localStorage.setItem(CHIAVE_ANTEPRIMA, 'athlete')
-    chiudiAnteprimaSeNonAdmin(null)
+    chiudiAnteprimaSeNonStaff(null)
     expect(localStorage.getItem(CHIAVE_ANTEPRIMA)).toBeNull()
     localStorage.setItem(CHIAVE_ANTEPRIMA, 'athlete')
-    chiudiAnteprimaSeNonAdmin('coach')
+    chiudiAnteprimaSeNonStaff('athlete')
     expect(localStorage.getItem(CHIAVE_ANTEPRIMA)).toBeNull()
   })
 
-  it("l'admin la ritrova accesa", () => {
+  // Dal 09/12/2026 l'anteprima è di tutto lo staff: anche il coach guarda
+  // l'app come la vedrebbe un atleta (con i soli dati suoi, li limita la RLS).
+  it("admin e coach la ritrovano accesa", () => {
     localStorage.setItem(CHIAVE_ANTEPRIMA, 'athlete')
-    chiudiAnteprimaSeNonAdmin('admin')
+    chiudiAnteprimaSeNonStaff('admin')
+    expect(localStorage.getItem(CHIAVE_ANTEPRIMA)).toBe('athlete')
+    chiudiAnteprimaSeNonStaff('coach')
     expect(localStorage.getItem(CHIAVE_ANTEPRIMA)).toBe('athlete')
   })
 

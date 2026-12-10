@@ -8,6 +8,7 @@ import App from './App'
 import DemoBadge from './DemoBadge'
 import ErroreApp from './components/ErroreApp'
 import { avviaSentry } from './lib/sentry'
+import { avviaStatistiche } from './lib/avvioStatistiche'
 
 // ⚠️ `import.meta.env.VITE_DEMO` è sostituito da Vite in fase di build: in una
 // build normale questo vale `false`, il nastro non si monta e né lui né il
@@ -25,3 +26,6 @@ createRoot(document.getElementById('root')).render(
 
 // Sentry parte dopo il primo fotogramma, in un chunk suo (src/lib/sentry.js).
 setTimeout(() => { avviaSentry() }, 0)
+// Statistiche d'uso anonime (PostHog): stessa forma, chunk suo, e si scarica
+// solo se l'interruttore `analisi_uso` è acceso (src/lib/avvioStatistiche.js).
+setTimeout(() => { avviaStatistiche() }, 0)

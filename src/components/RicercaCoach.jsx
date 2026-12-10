@@ -28,6 +28,7 @@ import { IA } from '../lib/colori'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { caricaDatiRicerca } from '../lib/ricercaCoach'
 import { rispondi } from '../lib/dialogoRicerca'
+import { traccia } from '../lib/avvioStatistiche'
 import { ESEMPI, esempiAtleta, dettaglioAtleta, descriviFiltro, mostraDettaglio } from '../lib/rigaRicerca'
 import { datiSospesi, dimenticaRicerca, riaperta, ricercaSospesa, sospendiRicerca } from '../lib/ricercaSospesa'
 import { useIaAbilitata, FoglioIaBloccata, testoErroreIA } from '../useIaAbilitata'
@@ -253,9 +254,11 @@ function RicercaCoachInterno({ onChiudi, servizi = serviziVeri, atleta = null })
     try {
       const esito = await rispondi({ domanda: d, storia: storia.current, dati, invoca: servizi.invoca, atleta, prepara })
       storia.current = esito.storia
+      traccia('ricerca_coach', { esito: 'ok' })
       if (esito.percorso) { vai(esito.percorso); return }
       setTurni(t => t.map(x => x.id === id ? { ...x, stato: 'fatto', testo: esito.testo, risultati: esito.risultati } : x))
     } catch (e) {
+      traccia('ricerca_coach', { esito: 'errore' })
       setTurni(t => t.map(x => x.id === id ? { ...x, stato: 'errore', testo: e?.message || 'Qualcosa è andato storto.', dettaglio: e?.dettaglio || null } : x))
     }
   }, [dati, occupato, servizi, vai, atleta, prepara])

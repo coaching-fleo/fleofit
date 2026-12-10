@@ -26,6 +26,7 @@ import { NOME_APP } from '../lib/marchio'
 import { useFunzione } from '../useFunzione'
 import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
+import { traccia, misuraAccesso, segnaAttesaGoogle, togliAttesaGoogle, consumaRitornoGoogle } from '../lib/avvioStatistiche'
 import { iscriviti as iscrivitiCaptcha, conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
@@ -65,6 +66,18 @@ function RigaProvaCaptcha() {
     </p>
   )
 }
+
+// L'imbuto d'accesso (statistiche d'uso, spec §5.4): mai il testo dell'errore,
+// solo la categoria. Il captcha lo si vede solo dall'esito, mai dentro l'iframe.
+const motivoErrore = (error) => eErroreCaptcha(error)
+  ? 'captcha'
+  : /fetch|network|offline/i.test(error?.message || '') ? 'rete' : 'altro'
+const erroreAccesso = (motivo) => traccia('accesso', { passo: 'errore', motivo })
+// L'attesa del ritorno da Google sta SOLO in memoria (avvioStatistiche.js, 10/12/2026):
+// niente sul dispositivo. Un'attesa rimasta da un tentativo abbandonato non deve
+// finire su un altro accesso.
+const togliSegnoGoogle = togliAttesaGoogle
+const entrato = (metodo) => traccia('accesso', { passo: 'entrato', metodo })
 
 /** L'alert di un errore di autenticazione: quello del captcha in italiano. */
 function alertAutenticazione(error) {
@@ -116,6 +129,9 @@ export default function Login() {
   const invitoAllApertura = useRef(normalizzaCodice(searchParams.get('invite') || ''))
   const giaDentro = useRef(false)
 
+  // L'imbuto parte all'apertura della pagina (una volta sola).
+  useEffect(() => { traccia('accesso', { passo: 'aperto' }) }, [])
+
   // Il bottone Apple si mostra SOLO sul nativo. Il flusso web richiederebbe un
   // Services ID e una chiave .p8 su Apple Developer, che questo progetto non ha
   // (decisione del committente, 03/09/2026: la web app resta fuori dal lavoro
@@ -150,7 +166,7 @@ export default function Login() {
 
     // L'esito si SENTE: la verifica parte da sola all'ottavo carattere, quindi
     // non c'è un bottone premuto che dica «ora sta rispondendo».
-    if (esito === 'offline') { vibraErrore(); return setAvviso(AVVISO_CODICE_OFFLINE) }
+    if (esito === 'offline') { vibraErrore(); erroreAccesso('rete'); return setAvviso(AVVISO_CODICE_OFFLINE) }
     let centro = null
     if (esito === 'rifiutato') {
       // Il link del centro è lo stesso `/invito/<codice>` dei coach (piano 4
@@ -163,16 +179,17 @@ export default function Login() {
         console.warn('Invito del centro non verificato:', e)
         // Senza rete non è «codice sbagliato»: il codice può andare benissimo.
         // Solo la funzione assente (database vecchio) vale «non è del centro».
-        if (!FUNZIONE_ASSENTE.includes(e?.code)) { vibraErrore(); return setAvviso(AVVISO_CODICE_OFFLINE) }
+        if (!FUNZIONE_ASSENTE.includes(e?.code)) { vibraErrore(); erroreAccesso('rete'); return setAvviso(AVVISO_CODICE_OFFLINE) }
       }
       if (info && !info.valido) {
         vibraErrore()
+        erroreAccesso('codice_non_valido')
         return setAvviso({
           titolo: 'Questo invito è già stato usato.',
           corpo: `Ogni link vale per una persona sola. Chiedi a ${info.centro} un link nuovo.`,
         })
       }
-      if (!info) { vibraErrore(); return setAvviso(AVVISO_CODICE_RIFIUTATO) }
+      if (!info) { vibraErrore(); erroreAccesso('codice_non_valido'); return setAvviso(AVVISO_CODICE_RIFIUTATO) }
       centro = info.centro
     }
     setCentroInvito(centro)
@@ -183,6 +200,7 @@ export default function Login() {
     // sessione e a questo punto la sessione non c'è ancora.
     localStorage.setItem('pushfit_invite_code', daVerificare)
     setInvito(daVerificare)
+    traccia('accesso', { passo: 'codice_inserito' })
     vibraSuccesso()
   }, [])
 
@@ -213,6 +231,9 @@ export default function Login() {
     const dentro = () => {
       if (giaDentro.current) return
       giaDentro.current = true
+      // Tornato da Google con la sessione: l'unico punto in cui si vede l'ingresso.
+      // Senza l'attesa (chi era già dentro) non si manda niente.
+      if (consumaRitornoGoogle()) entrato('google')
       navigate(conInvito ? `/entra-centro/${conInvito}` : '/', { replace: true })
     }
 
@@ -322,6 +343,7 @@ export default function Login() {
    * `ProtectedRoute`, che è dove è sempre stato deciso davvero.
    */
   const entraConApple = async () => {
+    togliSegnoGoogle()
     setLoading(true)
     try {
       const nonce = await generaNonce()
@@ -355,9 +377,11 @@ export default function Login() {
         if (erroreNome) console.error('Nome da Apple non salvato:', erroreNome.message)
       }
 
+      entrato('apple')
       navigate('/')
     } catch (error) {
       if (annullatoDallUtente(error?.message)) return
+      erroreAccesso(motivoErrore(error))
       setAlertInfo(eErroreCaptcha(error)
         ? alertAutenticazione(error)
         : { title: 'Errore Sign in with Apple', message: error?.message || 'Accesso non riuscito.', type: 'error' })
@@ -371,6 +395,9 @@ export default function Login() {
     const redirectUrl = codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl
 
     try {
+      // In memoria, e solo se l'imbuto è misurato. Serve all'app (la pagina non si
+      // ricarica); sul web il ritorno lo riconosce l'hash (avvioStatistiche.js).
+      if (misuraAccesso()) segnaAttesaGoogle()
       if (isNativo) {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
@@ -390,6 +417,8 @@ export default function Login() {
         if (error) throw error
       }
     } catch (error) {
+      togliAttesaGoogle()
+      erroreAccesso(motivoErrore(error))
       setAlertInfo({ title: 'Errore Google OAuth', message: error.message, type: 'error' })
     }
   }
@@ -405,6 +434,7 @@ export default function Login() {
    * dirci chi sei prima che si arrivi a chiederlo.
    */
   const entraConEmail = async () => {
+    togliSegnoGoogle()
     if (!email || (!recuperoPassword && !password)) {
       setAlertInfo({ title: 'Errore', message: 'Compila tutti i campi richiesti.', type: 'error' })
       return
@@ -424,13 +454,16 @@ export default function Login() {
       const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email, password, options: captcha }))
       if (error) {
         if (/invalid login credentials/i.test(error.message || '')) {
+          erroreAccesso('altro')
           setNonRiconosciuto(true)
           return
         }
         throw error
       }
+      entrato('email')
       navigate('/')
     } catch (error) {
+      erroreAccesso(motivoErrore(error))
       setAlertInfo(alertAutenticazione(error))
     } finally {
       setLoading(false)
@@ -439,6 +472,7 @@ export default function Login() {
 
   /** Passo 2, percorso email: il codice è valido, manca solo la password. */
   const creaProfilo = async () => {
+    togliSegnoGoogle()
     // Senza codice solo se l'interruttore è acceso e l'utente l'ha scelto: il
     // codice eventualmente rimasto sul dispositivo non c'entra più.
     const senza = aperta && senzaCodice && !invito
@@ -472,10 +506,11 @@ export default function Login() {
       }
       // Con la conferma via mail spenta la sessione arriva subito, e
       // l'ascoltatore di `onAuthStateChange` porta già dentro.
-      if (data?.session) return
+      if (data?.session) { entrato('registrazione'); return }
       setMailInviata(true)
       setAlertInfo({ title: 'Controlla la mail', message: 'Ti abbiamo inviato un link per confermare la registrazione. Aprilo da questo telefono, oppure torna qui e tocca «Ho confermato, entra».', type: 'success' })
     } catch (error) {
+      erroreAccesso(motivoErrore(error))
       setAlertInfo(alertAutenticazione(error))
     } finally {
       setLoading(false)
@@ -484,6 +519,7 @@ export default function Login() {
 
   /** Dopo la mail: chi ha confermato (anche da un altro dispositivo) entra da qui. */
   const entraDopoConferma = async () => {
+    togliSegnoGoogle()
     setLoading(true)
     try {
       const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email: emailNota || email, password, options: captcha }))
@@ -494,8 +530,10 @@ export default function Login() {
         }
         throw error
       }
+      entrato('registrazione')
       navigate('/')
     } catch (error) {
+      erroreAccesso(motivoErrore(error))
       setAlertInfo(alertAutenticazione(error))
     } finally {
       setLoading(false)

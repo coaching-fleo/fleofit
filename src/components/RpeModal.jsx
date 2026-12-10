@@ -10,6 +10,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { Puntini } from './Puntini'
 import { CARD } from '../lib/stiliCard'
 import { battito } from '../lib/aptica'
+import { useImbuto, useFoglioSubito } from '../useImbuto'
 // Pigra: RpeModal sta nel chunk d'ingresso (Home), la riga serve solo a chi ha scarpe.
 const RigaScarpa = lazy(() => import('./RigaScarpa'))
 // Pigra anche questa: serve solo a chi è in una sfida del team.
@@ -24,6 +25,27 @@ export default function RpeModal({ score, onScoreChange, notes, onNotesChange, o
   const containerRef = useRef(null);
   const isDragging = useRef(false);
   const blurTimeoutRef = useRef(null);
+
+  // Statistiche d'uso, imbuto `completamento` (spec §5.2): aperto → rpe_scelto →
+  // salvato · oppure chiuso. Il salvataggio vero è del genitore (tre pagine), che
+  // smonta il foglio quando è riuscito: quindi «Fatto!» premuto e foglio smontato =
+  // salvato. Un errore lascia il foglio aperto, e «Annulla» dopo è `chiuso`.
+  // 🔒 Mai il valore dell'RPE: solo che è stato scelto.
+  const salvaPremuto = useRef(false);
+  const imbuto = useImbuto('completamento', { esitoUscita: () => (salvaPremuto.current ? 'salvato' : undefined) });
+  const foglioFatto = useFoglioSubito('rpe', true);
+  useEffect(() => { imbuto.passo('aperto') }, [imbuto]);
+  const salva = () => { salvaPremuto.current = true; foglioFatto(); onSave(); };
+  // 🔴 Salvataggio NON riuscito: `saving` torna falso col foglio ancora montato.
+  // «Fatto!» non vale più, o uscire dopo (pagina, background) sarebbe `salvato`.
+  // Quando riesce, i genitori mettono `saving` a falso e chiudono il foglio nello
+  // stesso giro di React (dopo l'await), quindi qui non si arriva.
+  const salvavaPrima = useRef(saving);
+  useEffect(() => {
+    if (salvavaPrima.current && !saving) salvaPremuto.current = false;
+    salvavaPrima.current = saving;
+  }, [saving]);
+  const annulla = () => { imbuto.chiudi('chiuso'); onCancel(); };
 
   const calculateValue = (clientX) => {
     if (!containerRef.current) return;
@@ -40,6 +62,7 @@ export default function RpeModal({ score, onScoreChange, notes, onNotesChange, o
       onScoreChange(String(newValue));
       battito();
     }
+    imbuto.passo('rpe_scelto');
   };
 
   const handlePointerDown = (e) => {
@@ -148,7 +171,7 @@ export default function RpeModal({ score, onScoreChange, notes, onNotesChange, o
           </div>
         )}
         <div className="flex gap-3">
-          <button onClick={onCancel} disabled={saving} className="flex-1 py-3.5 bg-[#2a2a2a] text-white font-semibold rounded-xl hover:bg-[#333] transition disabled:opacity-50">Annulla</button>
+          <button onClick={annulla} disabled={saving} className="flex-1 py-3.5 bg-[#2a2a2a] text-white font-semibold rounded-xl hover:bg-[#333] transition disabled:opacity-50">Annulla</button>
           {/* ⚠️ Si contrae invece di spegnersi: il salvataggio passa per la rete
               e, offline, per la coda. Un bottone spento con «...» dentro si
               legge come «non ha funzionato», e il gesto che ne segue è premere
@@ -156,7 +179,7 @@ export default function RpeModal({ score, onScoreChange, notes, onNotesChange, o
               completamento. Il perché della forma sta in src/index.css.
               ⚠️ `max-w-[100vw]`: da `none` il CSS non sa interpolare e il
               bottone salterebbe alla pillola invece di contrarsi. */}
-          <button onClick={onSave} disabled={saving || (sfida && !sfida.valido)} aria-busy={saving || undefined}
+          <button onClick={salva} disabled={saving || (sfida && !sfida.valido)} aria-busy={saving || undefined}
             className={`relative flex-1 max-w-[100vw] py-3.5 bg-brand text-black font-black rounded-xl
                         hover:brightness-110 overflow-hidden shadow-lg shadow-brand/20
                         transition-[max-width,border-radius,filter] duration-[570ms] ease-[cubic-bezier(.33,1,.68,1)]

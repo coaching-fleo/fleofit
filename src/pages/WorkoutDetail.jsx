@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
+import { traccia } from '../lib/avvioStatistiche'
+import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
+import { useImbuto, useFoglioSubito, percentualeTimer } from '../useImbuto'
 import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse, UserPlus, Plus, ChevronRight } from 'lucide-react'
 import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -323,6 +326,10 @@ export default function WorkoutDetail() {
   const igRef = useRef(null)
 
   const [assignModalOpen, setAssignModalOpen] = useState(false)
+  // Statistiche d'uso, imbuto `assegna` (spec §5.2): foglio_aperto → atleti_scelti
+  // («Procedi») → assegnato · oppure chiuso. E il foglio chiuso entro 2 s (§5.3).
+  const imbutoAssegna = useImbuto('assegna')
+  const assegnaFatto = useFoglioSubito('assegna', assignModalOpen)
   const [athletes, setAthletes] = useState([])
   const [assigning, setAssigning] = useState(false)
   const [athleteNote, setAthleteNote] = useState(null)
@@ -372,6 +379,8 @@ export default function WorkoutDetail() {
   const noteAw = useRef('')
   const [workoutStatus, setWorkoutStatus] = useState('pending')
 const [selectedAthletes, setSelectedAthletes] = useState([])
+// Statistiche d'uso: il coach ha scelto almeno un gruppo in questo foglio (`workout_assegnato.con_gruppo`).
+const gruppoUsato = useRef(false)
   const [assignStep, setAssignStep] = useState(1)
   // Gruppi di atleti (16/11/2026): una scorciatoia del coach nel foglio di
   // assegnazione. Tabella assente o lettura fallita = nessun chip, nessun alert.
@@ -881,6 +890,11 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     if (hasError) {
       setAlertInfo({ title: 'Errore', message: "Impossibile salvare: " + errorMessage, type: 'error' })
     } else {
+      traccia('workout_completato', {
+        categoria: categoriaPerStatistiche(workout?.sections),
+        con_rpe: Number.isFinite(parseInt(rpeScore, 10)),
+        con_nota_vocale: Boolean(voiceNoteUrl),
+      })
       setWorkoutStatus(newStatus)
       setEditingNote(rpeNotes)
       setAthleteNote({ text: testoCompleto, rpe: rpeScore, dichiarato: parseInt(rpeScore, 10), gradimento: athleteNote?.gradimento ?? null, athleteName: athleteNote?.athleteName || '' })
@@ -943,6 +957,13 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           }).catch(console.error)
         })
       }
+      traccia('workout_assegnato', {
+        quanti_atleti: selectedAthletes.length === 1 ? '1' : selectedAthletes.length <= 5 ? '2-5' : '6+',
+        con_gruppo: gruppoUsato.current,
+      })
+      gruppoUsato.current = false
+      imbutoAssegna.chiudi('assegnato')
+      assegnaFatto()
       segnalaMomentoNotifiche('coach')
       setAssignModalOpen(false)
             setSelectedAthletes([])
@@ -1086,7 +1107,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // Collega la TV con il suo codice (dal campo o dal QR di FoglioCollegaTV).
   // Niente alert: l'errore lo mostra il foglio sotto il campo, e il successo è
   // il telecomando che si apre (lo fa chi monta il foglio).
-  const collegaTV = async (codice) => {
+  const collegaTV = async (codice, come = 'codice') => {
     try {
       const { data, error: fetchErr } = await supabase.from('tv_sessions').select('*').eq('code', codice).single()
       if (fetchErr || !data) {
@@ -1104,6 +1125,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
 
       setTvQui({ workoutId: id, codice })
       ricordaTV(id, codice)
+      if (come) traccia('tv_collegata', { come })
       return { ok: true }
     } catch {
       return { errore: 'Collegamento non riuscito. Controlla la connessione e riprova.' }
@@ -1452,11 +1474,13 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           directory: Directory.Cache
         })
         await Share.share({ title: workout.title, url: result.uri })
+        traccia('pdf_esportato')
       } catch (e) {
         console.error("Errore esportazione PDF", e)
       }
     } else {
       doc.save(fileName)
+      traccia('pdf_esportato')
     }
   }
 
@@ -1476,6 +1500,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         
         try {
           await salvaInGalleria(result.uri, fileName)
+          traccia('story_condivisa')
           setAlertInfo({ title: 'Salvato!', message: 'La grafica IG è stata salvata direttamente nella tua galleria fotografica.', type: 'success' })
         } catch {
           setAlertInfo({ title: 'Errore', message: 'Permesso negato o errore durante il salvataggio in galleria.', type: 'error' })
@@ -1489,6 +1514,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         link.href = url;
         link.click();
         URL.revokeObjectURL(url);
+        traccia('story_condivisa')
       }
     } catch (err) {
       console.error(err)
@@ -1552,6 +1578,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
         } else {
           await Share.share({ title: workout.title, files: [file.uri] })
         }
+        traccia('story_condivisa')
       } else {
         const blob = await toBlob(storiaRef.current, opzioni)
         if (!blob) throw new Error('grafica vuota')
@@ -1566,6 +1593,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           link.click()
           URL.revokeObjectURL(url)
         }
+        traccia('story_condivisa')
       }
     } catch (e) {
       // Chi chiude il foglio di condivisione non ha sbagliato niente: un alert
@@ -1675,6 +1703,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     apriTimerDavvero()
   }
   const apriTimerDavvero = () => {
+    traccia('timer_avviato', { categoria: categoriaPerStatistiche(workout?.sections) })
     setTimerSequence(buildTimerSequence(workout))
     setTimerOpen(true)
     setTimerMinimized(false)
@@ -1697,9 +1726,11 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   // FoglioChiediTV): riuscito → telecomando; no → il foglio «Collega TV» con il
   // messaggio. Se nel frattempo il foglio è stato aperto (o chiuso) a mano, non
   // si salta. `sopraIlTimer`: a timer aperto il foglio va sopra il timer.
-  const collegaDaLink = async (codice) => {
+  // `come`: 'qr' dai link `?tv=` e `chiedi=1`; `null` per il rilancio della TV già
+  // ricordata, che non è un collegamento nuovo (niente tv_collegata).
+  const collegaDaLink = async (codice, come = 'qr') => {
     const giro = giroFoglioTV.current
-    const esito = await collegaTV(codice)
+    const esito = await collegaTV(codice, come)
     if (giro !== giroFoglioTV.current) return
     if (esito.ok) dopoCollegamentoTV()
     else {
@@ -1823,6 +1854,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
     // (con il segnale scarso un upsert senza risposta lo terrebbe fermo).
     // Ottimistico: la risposta vale subito, così l'invito sparisce.
     const poi = foglioComeStai?.poi
+    traccia('come_stai_risposto', { saltato: false })
     setFoglioComeStai(null)
     setComeStai({ athlete_id: user.id, giorno: oggiStr, ...risposte })
     poi?.()
@@ -1837,12 +1869,13 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
   const chiudiComeStai = () => setFoglioComeStai(null)
   const saltaComeStai = () => {
     segnaSaltato(oggiStr)
+    traccia('come_stai_risposto', { saltato: true })
     const poi = foglioComeStai?.poi
     setFoglioComeStai(null)
     poi?.()
   }
 
-  const apriAssegna = () => { setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setCercaAtleta(''); caricaGruppi() }
+  const apriAssegna = () => { gruppoUsato.current = false; imbutoAssegna.passo('foglio_aperto'); setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setCercaAtleta(''); caricaGruppi() }
 
   const comandoTv = connectedTvCode ? 'telecomando' : 'timer'
   const IconaTimer = timerOpen && !timerMinimized ? ChevronDown
@@ -2720,7 +2753,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 100px)' }}>
             <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
               <p className="text-white font-bold text-lg">Assegna Workout</p>
-              <button aria-label="Chiudi" onClick={() => { setAssignModalOpen(false); setSelectedAthletes([]); setAssignStep(1); }} className="text-muted hover:text-white"><X size={20} /></button>
+              <button aria-label="Chiudi" onClick={() => { imbutoAssegna.chiudi('chiuso'); setAssignModalOpen(false); setSelectedAthletes([]); setAssignStep(1); }} className="text-muted hover:text-white"><X size={20} /></button>
              </div>
             
             {assignStep === 1 ? (
@@ -2739,7 +2772,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
                         etichetta="Cerca un atleta" placeholder="Cerca nome o cognome" />
                     </div>
                     <ChipGruppi gruppi={gruppi} scelti={selectedAthletes} atleti={athletes}
-                      onAlterna={(g) => setSelectedAthletes(alternaGruppo(g, selectedAthletes, athletes))} />
+                      onAlterna={(g) => { gruppoUsato.current = true; setSelectedAthletes(alternaGruppo(g, selectedAthletes, athletes)) }} />
                     <div className="flex justify-between items-center mb-2 px-1 gap-3">
                       <span className="text-gray-400 text-sm">Seleziona atleti:</span>
                       <span className="flex items-center gap-4">
@@ -2799,7 +2832,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
                   })()
                 )}
                 {selectedAthletes.length > 0 && (
-                  <button onClick={() => setAssignStep(2)} className="w-full mt-3 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition sticky bottom-0 shadow-lg">
+                  <button onClick={() => { imbutoAssegna.passo('atleti_scelti'); setAssignStep(2) }} className="w-full mt-3 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition sticky bottom-0 shadow-lg">
                     Procedi ({selectedAthletes.length})
                   </button>
                 )}
@@ -2983,7 +3016,7 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           sottotitolo={`Il telefono è collegato alla TV ${tvDaPassare}.`}
           etichettaAltro="Un'altra TV"
           onChiudi={() => setTvDaPassare(null)}
-          onSi={() => { const c = tvDaPassare; setTvDaPassare(null); collegaDaLink(c) }}
+          onSi={() => { const c = tvDaPassare; setTvDaPassare(null); collegaDaLink(c, null) }}
           onAltro={() => { setTvDaPassare(null); apriFoglioTV() }}
         />
       )}
@@ -2992,9 +3025,9 @@ const [selectedAthletes, setSelectedAthletes] = useState([])
           sopraIlTimer={timerOpen && !timerMinimized}
           erroreIniziale={erroreTVIniziale}
           onChiudi={chiudiFoglioTV}
-          onCollega={async (codice) => {
+          onCollega={async (codice, come) => {
             const giro = giroFoglioTV.current
-            const esito = await collegaTV(codice)
+            const esito = await collegaTV(codice, come)
             if (esito.ok && giro === giroFoglioTV.current) {
               chiudiFoglioTV()
               dopoCollegamentoTV()
@@ -3099,6 +3132,17 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
   // Rispecchia timeLeft senza entrare nelle dipendenze dell'effetto del timer.
   const timeLeftRef = useRef(0);
   useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
+  // Statistiche d'uso, imbuto `timer` (spec §5.2): avviato (il timer si apre) →
+  // finito (arrivato a `done`) · oppure chiuso_a_meta con la percentuale fatta, a
+  // decine. Non si chiude andando in background: il timer continua (useImbuto.js).
+  const idxRef = useRef(0);
+  useEffect(() => { idxRef.current = currentIdx; }, [currentIdx]);
+  const imbutoTimer = useImbuto('timer', {
+    extraUscita: () => ({ percentuale: percentualeTimer(sequence, idxRef.current, timeLeftRef.current) }),
+  });
+  useEffect(() => { imbutoTimer.passo('avviato'); }, [imbutoTimer]);
+  const arrivato = sequence[currentIdx]?.type === 'done';
+  useEffect(() => { if (arrivato) imbutoTimer.chiudi('finito'); }, [arrivato, imbutoTimer]);
   const shortBeepAudio = useRef(null);
   const longBeepAudio = useRef(null);
   const longerBeepAudio = useRef(null);
@@ -3494,11 +3538,11 @@ return createPortal(
         <p className="text-sm font-medium text-gray-400 truncate">{currentStep?.task || 'Workout'}</p>
       </div>
       <div className="flex items-center gap-1 shrink-0">
-        <button aria-label="Passaggio precedente" onClick={handlePrev} className="p-3 text-gray-400 hover:text-white transition"><StepBack size={20}/></button>
+        <button data-tocchi-ok aria-label="Passaggio precedente" onClick={handlePrev} className="p-3 text-gray-400 hover:text-white transition"><StepBack size={20}/></button>
         <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={(e) => { e.stopPropagation(); initAudioAndPlay(); }} className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 ${currentTheme.btnBg}`}>
           {isRunning ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-1" />}
         </button>
-        <button aria-label="Passaggio successivo" onClick={handleNext} className="p-3 text-gray-400 hover:text-white transition"><StepForward size={20}/></button>
+        <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} className="p-3 text-gray-400 hover:text-white transition"><StepForward size={20}/></button>
         <div className="w-px h-8 bg-[#333] mx-1"></div>
         <button aria-label="Chiudi il timer" onClick={handleClose} className="p-3 text-red-500 hover:text-red-400 transition"><X size={20}/></button>
       </div>
@@ -3592,13 +3636,13 @@ return createPortal(
         )}
 
         <div className={`flex items-center justify-center gap-6 shrink-0 ${tvCode ? 'px-8 pt-4 pb-14' : 'p-8 pb-16'}`}>
-          <button aria-label="Passaggio precedente" onClick={handlePrev} disabled={!puoIndietro} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepBack size={28} /></button>
+          <button data-tocchi-ok aria-label="Passaggio precedente" onClick={handlePrev} disabled={!puoIndietro} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepBack size={28} /></button>
           {!isDone && (
             <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={initAudioAndPlay} className={`w-24 h-24 rounded-full flex items-center justify-center shadow-2xl hover:scale-105 transition-transform ${currentTheme.btnBg}`}>
               {isRunning ? <Pause size={40} fill="currentColor" /> : <Play size={40} fill="currentColor" className="ml-2" />}
             </button>
           )}
-          <button aria-label="Passaggio successivo" onClick={handleNext} disabled={isDone} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepForward size={28} /></button>
+          <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} disabled={isDone} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepForward size={28} /></button>
         </div>
 
       </div> {/* ← chiude: relative ${currentTheme.bg} flex flex-col rounded-t-3xl */}

@@ -4,6 +4,8 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import { traccia } from '../lib/avvioStatistiche'
+import { useImbuto, useFoglioSubito } from '../useImbuto'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import { Capacitor } from '@capacitor/core'
 import { VoiceRecorder } from '@independo/capacitor-voice-recorder'
@@ -631,6 +633,7 @@ function AiGenerationModal({ onClose, onGenerate, categoria = 'Hyrox', attuali =
       // tutto il resto.
       // Il testo scritto va al builder: dice se la simulazione Hyrox ha già la categoria.
       onGenerate(data?.[ia.chiave] ?? (ia.chiave === 'testo' ? '' : []), data?.modifica === true, body.prompt ?? '')
+      traccia('ia_generata', { categoria, esito: 'ok' })
       chiudi()
     } catch (e) {
       // Annullata dal coach: l'interruzione arriva come errore, ma non lo è.
@@ -638,6 +641,7 @@ function AiGenerationModal({ onClose, onGenerate, categoria = 'Hyrox', attuali =
       // ⚠️ Mai il messaggio grezzo: a quota finita era il JSON intero di
       // Google, e l'avviso usciva dalla finestra (src/lib/erroreIA.js).
       console.error('Errore generazione IA:', e?.message)
+      traccia('ia_generata', { categoria, esito: 'errore' })
       mostraErrore(messaggioErroreIA(e?.message))
     } finally {
       // Dopo un annullamento l'attesa l'ha già chiusa `annullaGenerazione`,
@@ -2916,6 +2920,10 @@ function Costruttore() {
   const awId = searchParams.get('aw_id')
   const athleteId = searchParams.get('athlete_id')
   const sourceId = editId || duplicateId
+  // Statistiche d'uso: da dove è partito questo workout (`workout_creato.da`). Vince il
+  // primo modo che compare; mai niente di ciò che c'è scritto dentro.
+  const origineWorkout = useRef(duplicateId ? 'duplica' : 'zero')
+  const segnaOrigine = (da) => { if (origineWorkout.current === 'zero') origineWorkout.current = da }
   // «Modalità modello» (16/10/2026): il builder per UN blocco, da /modelli.
   // `nuovo` con `categoria`, o l'id di un modello da modificare. Qui dentro la
   // bozza del workout (`pushfit_workout_draft`) non si legge, non si scrive e
@@ -3199,6 +3207,7 @@ function Costruttore() {
    */
   const usaDaTesto = ({ blocchi, fasi, note, sostituisci }) => {
     if (note) setCoachNotes(prev => (prev.trim() ? `${prev.trimEnd()}\n${note}` : note))
+    segnaOrigine('testo_scritto')
     if (fasi) {
       const nuove = fasi.map(f => ({ ...f, id: Math.random() }))
       setRunningSteps(prev => (sostituisci ? nuove : [...prev, ...nuove]))
@@ -3720,8 +3729,27 @@ function Costruttore() {
   const contenutoIA = { Hyrox: blocks, Running: runningSteps, Gym: gymGroups, Custom: coachNotes }[category]
   const impostaContenutoIA = { Hyrox: setBlocks, Running: setRunningSteps, Gym: setGymGroups, Custom: setCoachNotes }[category]
 
+  // ── Statistiche d'uso (spec §5.2, §5.3) ────────────────────────────────
+  // Imbuto `crea_workout`: aperto → primo_blocco → salvato · oppure abbandonato
+  // (uscito senza salvare). Solo per un workout NUOVO, anche duplicato: una
+  // modifica, un modello o una Ritocca non creano un workout.
+  // `primo_blocco` = il primo contenuto, da qualunque parte arrivi (a mano, IA,
+  // modello, duplica): un blocco, una fase, un gruppo o, in Custom, le note.
+  // 🔒 Mai il contenuto: solo che c'è.
+  const misuraCrea = !editId && !modello && !ritocco
+  const imbutoCrea = useImbuto('crea_workout')
+  useEffect(() => { if (misuraCrea) imbutoCrea.passo('aperto') }, [misuraCrea, imbutoCrea])
+  const haContenuto = blocks.length + runningSteps.length + gymGroups.length > 0
+    || (category === 'Custom' && coachNotes.trim() !== '')
+  useEffect(() => { if (haContenuto) imbutoCrea.passo('primo_blocco') }, [haContenuto, imbutoCrea])
+  // Fogli chiusi entro 2 s senza sceglierci niente. Il foglio delle fasi di corsa
+  // conta solo in aggiunta: aperto su una fase esistente è una modifica.
+  const bloccoScelto = useFoglioSubito('aggiungi_blocco', blockPickerOpen || (runningPickerOpen && !editingStep))
+  const iaUsata = useFoglioSubito('crea_workout_ia', aiModalOpen && Boolean(iaCategoria))
+
   /** Quello che l'IA ha scritto, aggiunto in coda o al posto di quello che c'era. */
   const usaIA = (risultato, modifica, testo = '') => {
+    iaUsata()
     let nuovo = iaCategoria.prepara(risultato)
     // Simulazione Hyrox (07/12/2026): con la categoria detta, i pesi si
     // rimettono dalla tabella (l'IA può sbagliarli); senza, si chiede.
@@ -3736,6 +3764,7 @@ function Costruttore() {
     // storta. Si tiene quello che c'era.
     if (vuoto && (modifica || category === 'Custom')) return mostraErrore(iaCategoria.vuoto)
     if (vuoto) return
+    segnaOrigine('ia')
     if (modifica) {
       setModificaIA({ categoria: category, prima: contenutoIA, dopo: nuovo })
       impostaContenutoIA(nuovo)
@@ -3957,6 +3986,8 @@ function Costruttore() {
         return 
       }
       targetId = newWorkout.id
+      traccia('workout_creato', { categoria: category, da: origineWorkout.current })
+      imbutoCrea.chiudi('salvato')
 
       // 🔴 Una copia nata da «Modifica» NON eredita gli atleti dell'originale
       // (richiesta del committente, 12/10/2026). Fino ad allora, entrando da un
@@ -4074,6 +4105,7 @@ function Costruttore() {
       } else {
         await aggiornaModello(modello, { nome: nomeDelModello, contenuto })
       }
+      traccia('modello_salvato', { categoria: category })
       vibraSuccesso()
       setSaved(true)
       navigate(`/modelli?categoria=${category}`, { replace: true })
@@ -4297,9 +4329,9 @@ function Costruttore() {
       {blockPickerOpen && (
         <BlockPickerModal 
           onClose={() => setBlockPickerOpen(false)}
-          onAdd={(type) => { pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
+          onAdd={(type) => { bloccoScelto(); pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
           // Un blocco da modello ha già i suoi numeri: entra senza FoglioParametri.
-          onModello={modello ? undefined : (m) => { setBlockPickerOpen(false); aggiungiBlocco(bloccoDaModello(m)) }}
+          onModello={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)) }}
         />
       )}
 
@@ -4454,7 +4486,7 @@ function Costruttore() {
           {!modello && fasciaIA}
 
           <Suspense fallback={<div className={`${CARD} h-40 animate-pulse`} />}>
-            <CreaGym gruppi={gymGroups} setGruppi={setGymGroups} modello={!!modello} />
+            <CreaGym gruppi={gymGroups} setGruppi={setGymGroups} modello={!!modello} onDaModello={() => segnaOrigine('modello')} />
           </Suspense>
 
           {!modello && <NoteCoach
@@ -4516,8 +4548,9 @@ function Costruttore() {
       {runningPickerOpen && (
         <RunningStepPicker
           initialStep={editingStep}
-          onModello={editingStep || modello ? undefined : (m) => setRunningSteps(prev => [...prev, bloccoDaModello(m)])}
+          onModello={editingStep || modello ? undefined : (m) => { bloccoScelto(); segnaOrigine('modello'); setRunningSteps(prev => [...prev, bloccoDaModello(m)]) }}
           onAdd={step => {
+            bloccoScelto()
             if (editingStep) {
               setRunningSteps(runningSteps.map(s => s.id === step.id ? step : s))
             } else {
