@@ -75,7 +75,7 @@ export const PROPRIETA_TECNICHE_AMMESSE = [
 // Le rotte di `App.jsx`, senza `*`. ⚠️ Chi aggiunge una <Route> la aggiunge anche qui,
 // altrimenti la sua schermata compare come «altro» (lo controlla statisticheUso.test.js).
 export const MODELLI_ROTTE = [
-  '/login', '/tv', '/invito/:codice', '/conferma', '/benvenuto', '/',
+  '/login', '/tv', '/invito/:codice', '/conferma', '/benvenuto', '/registrati', '/',
   '/calendar', '/create', '/athletes', '/athletes/:id', '/profile/:sezione?',
   '/workout/:id', '/archive', '/storico', '/collega-tv/:codice',
   '/report', '/report/:id', '/analisi', '/settings',
