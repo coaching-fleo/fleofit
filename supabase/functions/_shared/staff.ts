@@ -110,6 +110,8 @@ export function coachPuoSuAtleta(coachId: string | null | undefined, athleteId: 
  * L'atleta è «libero» (registrazione aperta: senza coach, senza codice, senza
  * centro, non staff)? Lo dice la RPC `atleta_libero` del database. Errore o
  * RPC assente (migrazione non applicata) = no, come prima. Mai un'eccezione.
+ * Dal 10/12/2026 serve SOLO alle notifiche (send-reminders): gli admin vedono
+ * l'atleta libero e i suoi dati, ma non ricevono i suoi avvisi.
  */
 export async function atletaLibero(db: any, athleteId: string | null): Promise<boolean> {
   if (!athleteId) return false
@@ -149,7 +151,8 @@ export function senzaRipiegoAdmin(
 /** Chi riceve la notifica «un atleta ha fatto qualcosa»: i suoi coach, e se non ne ha gli admin. */
 export function destinatariNotificaCoach(coachIds: string[], adminIds: string[], atletaId: string | null = null, libero = false): string[] {
   // Un atleta libero (registrazione aperta) senza coach non è di nessuno:
-  // non si avvisano gli admin al posto del coach che non c'è.
+  // non si avvisano gli admin al posto del coach che non c'è. Gli admin lo
+  // vedono (10/12/2026), ma vedere non è essere avvisati.
   if (libero && coachIds.length === 0) return []
   // Mai a chi si è allenato (18/11/2026): il coach che si allena anche lui, con
   // Garmin che completa da solo, si sarebbe avvisato di sé stesso.

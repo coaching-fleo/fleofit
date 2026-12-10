@@ -6,7 +6,7 @@ import { atletaLibero, atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi,
 import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
-import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva, atletiLiberi } from "./broadcast.ts"
+import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
 import { saltaPromemoria, avvisiScadenza, oggiRoma } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -504,34 +504,10 @@ serve(async (req) => {
         return new Response(JSON.stringify({ success: true, sent: 0, inviati: 0, motivo: 'nessun destinatario' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      // Un messaggio «tutti» di un admin non raggiunge gli atleti liberi (senza coach):
-      // quattro letture in tutto, non una per atleta. Se non si leggono, errore e «Riprova»
-      // (il dedup rende il nuovo tentativo sicuro): meglio di un messaggio a chi non deve.
-      let liberi: string[] = [];
-      if (ammessi === 'tutti') {
-        try {
-          const letture = await Promise.all([
-            supabase.from('coach_atleti').select('athlete_id'),
-            supabase.from('invitation_codes').select('used_by').not('used_by', 'is', null),
-            supabase.from('centro_membri').select('utente_id'),
-          ]);
-          for (const l of letture) if (l.error) throw l.error;
-          liberi = atletiLiberi(atleti || [], [
-            (letture[0].data || []).map((r: any) => r.athlete_id),
-            (letture[1].data || []).map((r: any) => r.used_by),
-            (letture[2].data || []).map((r: any) => r.utente_id),
-          ], idAdmin);
-        } catch (e) {
-          console.error('Broadcast: legami degli atleti non leggibili', e);
-          return new Response(JSON.stringify({ success: false, error: 'Atleti non leggibili' }), {
-            status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          });
-        }
-      }
-
+      // Un messaggio «tutti» di un admin raggiunge anche gli atleti liberi (iscritti da
+      // soli, senza coach): l'admin vede tutto (decisione del committente, 10/12/2026).
       const destinatari = destinatariBroadcast(atleti || [], {
         ammessi,
-        liberi,
         mittenteId: messaggio.autore,
         escludi: idAdmin,
         // Account nascosto del coach: stesso id di COACHING_ID in src/lib/constants.js
@@ -775,7 +751,8 @@ serve(async (req) => {
       console.log(`Notifica al coach da ${body.athleteName} per ${body.action}`);
       
       // Va ai coach DELL'ATLETA; se non ne ha, agli admin (D7).
-      // 'demo@fleofit.it' è l'account fornito ad App Review: è admin anche lui.
+      // 'demo@fleofit.it' (App Review) dal 10/12/2026 è un coach, non un admin:
+      // riceve solo le notifiche dei suoi atleti.
       // L'atleta: se chiama un atleta è SEMPRE lui (athleteId e rotta del corpo
       // si ignorano); per staff e servizio dal corpo o dalla rotta (`?athlete_id=`).
       const athleteId = atletaNotificaCoach(body, chiamante);

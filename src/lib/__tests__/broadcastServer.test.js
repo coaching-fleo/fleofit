@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   TITOLO_BROADCAST, EMAIL_DEMO, puoInviareBroadcast, anteprima, routeMessaggio, destinatariBroadcast,
-  TITOLO_PROVA, ROUTE_BACHECA, testoAccettabile, motivoFcm, routeProva, puoInviareQuestoMessaggio, atletiLiberi,
+  TITOLO_PROVA, ROUTE_BACHECA, testoAccettabile, motivoFcm, routeProva, puoInviareQuestoMessaggio,
 } from '../../../supabase/functions/send-reminders/broadcast.ts'
 import { COACHING_ID } from '../constants'
 
@@ -51,18 +51,6 @@ describe('routeMessaggio', () => {
   })
 })
 
-describe('atleti liberi (registrazione aperta)', () => {
-  const atleti = ['a1', 'a2', 'a3', 'a4', 'a5', 'stf'].map((id) => ({ id, deleted_at: null }))
-  it('atletiLiberi: chi non ha coach, codice usato, centro né staff', () => {
-    expect(atletiLiberi(atleti, [['a1'], ['a2'], ['a3']], ['stf'])).toEqual(['a4', 'a5'])
-    expect(atletiLiberi(atleti, [[], [], []])).toEqual(['a1', 'a2', 'a3', 'a4', 'a5', 'stf'])
-  })
-  it('un messaggio «tutti» non arriva ai liberi, il resto resta', () => {
-    const base = { mittenteId: 'm1', coachingId: COACHING_ID, giaNotificati: [], ammessi: 'tutti' }
-    expect(destinatariBroadcast(atleti, { ...base, liberi: ['a4', 'a5'] })).toEqual(['a1', 'a2', 'a3', 'stf'])
-    expect(destinatariBroadcast(atleti, base)).toHaveLength(6)
-  })
-})
 
 describe('destinatariBroadcast', () => {
   it('toglie eliminati, account nascosto, mittente e già notificati', () => {
