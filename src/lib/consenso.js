@@ -40,6 +40,20 @@ export function datiAccordo(adesso = new Date()) {
 }
 
 /**
+ * Versione dei termini e condizioni (`public/termini.html`) accettati da chi si
+ * iscrive (`user_metadata.termini`, accanto a `accordo`). Dal 10/12/2026 li
+ * accetta TUTTI, atleti compresi: un atleta che si iscrive da solo è un nostro
+ * utente (docs/memoria/accesso.md, «Iscrizione guidata»). Si alza solo se cambia
+ * la sostanza dei termini.
+ */
+export const VERSIONE_TERMINI = 1
+
+/** Ciò che si scrive nei metadati accettando i termini. */
+export function datiTermini(adesso = new Date()) {
+  return { versione: VERSIONE_TERMINI, il: adesso.toISOString() }
+}
+
+/**
  * `true` se all'utente va chiesto il consenso prima di entrare.
  * Lo staff (admin e coach) non lo vede: i coach usano l'app per lavoro, non
  * sono le persone di cui il coaching tratta i dati di salute.
