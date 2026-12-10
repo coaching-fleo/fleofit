@@ -44,14 +44,14 @@ export default function FoglioCollegaTV({ onCollega, onChiudi, erroreIniziale = 
   // ognuno farebbe partire il suo collegamento — due update su `tv_sessions`.
   const inCorso = useRef(false)
 
-  const collega = async (c) => {
+  const collega = async (c, come = 'codice') => {
     if (inCorso.current) return
     inCorso.current = true
     setAttesa(true)
     setErrore(null)
     let esito
     try {
-      esito = await onCollega(c)
+      esito = await onCollega(c, come)
     } catch {
       esito = { errore: 'Collegamento non riuscito. Riprova.' }
     }
@@ -82,7 +82,7 @@ export default function FoglioCollegaTV({ onCollega, onChiudi, erroreIniziale = 
       const trovato = codiceDaQR(letto?.valore)
       if (!trovato) { setStato('qr-errore'); return }
       vibraSuccesso()
-      await collega(trovato)
+      await collega(trovato, 'qr')
     } catch (e) {
       if (e?.code === 'permesso') setStato('permesso')
       else { setConQR(false); setStato('codice'); setErrore(MSG_SENZA_FOTOCAMERA) }

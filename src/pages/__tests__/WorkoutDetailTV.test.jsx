@@ -82,6 +82,8 @@ vi.mock('../../supabaseClient', () => {
   return { supabase: { ...finto.supabase, from: vi.fn(t => (t === 'tv_sessions' ? tv.catena() : daFinto(t))) } }
 })
 vi.mock('../../lib/lettoreQR', () => qr)
+// Statistiche d'uso: `traccia` finta, si guarda cosa dice la scheda (mai il codice della TV).
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 // Chi costruisce la sequenza del timer è l'unico passaggio di «il timer si apre»:
 // lo si spia per dire che NON si è aperto (su una corsa non si vede niente comunque).
 const sequenza = await vi.hoisted(async () => ({ costruita: 0 }))
@@ -98,6 +100,7 @@ vi.mock('@capacitor/network', () => ({ Network: {
 } }))
 
 const { supabase } = await import('../../supabaseClient')
+const { traccia } = await import('../../lib/avvioStatistiche')
 const { AuthContext } = await import('../../App')
 const WorkoutDetail = (await import('../WorkoutDetail')).default
 const { rottaDaLinkTV } = await import('../../lib/linkTimer')
@@ -165,6 +168,7 @@ beforeEach(() => {
   qr.leggiQR.mockReset()
   qr.apriImpostazioni.mockImplementation(() => Promise.resolve())
   supabase.from.mockClear()
+  traccia.mockClear()
   dimenticaTV()
   localStorage.removeItem('pushfit_tv_code')
   indirizzo.search = ''
@@ -215,6 +219,14 @@ describe('passare un altro workout alla TV già collegata', () => {
     expect(await screen.findByRole('button', { name: /TV collegata: scollega/i })).toBeInTheDocument()
   })
 
+  it('statistiche: rilanciare la TV già ricordata NON è un collegamento nuovo (niente tv_collegata)', async () => {
+    ricordaTV('w2', '4321')
+    await toccaTV()
+    await userEvent.click(within(screen.getByRole('dialog', { name: /Vuoi mandare in TV questo/i })).getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(tv.stato.aggiornamenti).toHaveLength(1))
+    expect(traccia.mock.calls.filter(c => c[0] === 'tv_collegata')).toHaveLength(0)
+  })
+
   it('«Un\'altra TV» apre il foglio del codice e non tocca la TV ricordata', async () => {
     ricordaTV('w2', '4321')
     await toccaTV()
@@ -256,6 +268,21 @@ describe('collegare la TV dal web', () => {
     expect(tvCollegata('w1')).toBe('4321')
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
     expect(screen.queryByText('Connesso!')).not.toBeInTheDocument()
+  })
+
+  it('statistiche: scrivere il codice dice tv_collegata «codice», una volta', async () => {
+    const foglio = await apriFoglioTV()
+    await userEvent.type(campoCodice(foglio), '4321')
+    await waitFor(() => expect(traccia).toHaveBeenCalledWith('tv_collegata', { come: 'codice' }))
+    // Una volta sola (il telecomando che si apre dopo è un altro evento: timer_avviato).
+    expect(traccia.mock.calls.filter(c => c[0] === 'tv_collegata')).toHaveLength(1)
+  })
+
+  it('statistiche: un codice che non esiste non conta come TV collegata', async () => {
+    const foglio = await apriFoglioTV()
+    await userEvent.type(campoCodice(foglio), '9999')
+    await within(foglio).findByText('Codice TV non trovato o scaduto.')
+    expect(traccia).not.toHaveBeenCalledWith('tv_collegata', expect.anything())
   })
 
   it('un codice che non esiste lascia il foglio, svuota il campo e lo dice sotto', async () => {
@@ -312,6 +339,13 @@ describe('collegare la TV dall app, con il QR', () => {
     expect(tv.stato.aggiornamenti).toHaveLength(1)
     expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1' })
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
+  })
+
+  it('statistiche: il QR dice tv_collegata «qr»', async () => {
+    qr.leggiQR.mockResolvedValue({ valore: 'fleofit://tv/4321' })
+    const foglio = await apriFoglioTV()
+    await userEvent.click(within(foglio).getByRole('button', { name: /Inquadra il QR/i }))
+    await waitFor(() => expect(traccia).toHaveBeenCalledWith('tv_collegata', { come: 'qr' }))
   })
 
   it('un QR estraneo lo dice, e si può riprovare o passare al codice', async () => {
@@ -432,6 +466,11 @@ describe('dal link con ?tv= (il QR della TV letto fuori dalla scheda)', () => {
     expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument()
   })
 
+  it('statistiche: il link con ?tv= (il QR della fotocamera) dice tv_collegata «qr»', async () => {
+    apriConTV('athlete_id=u1&tv=4321')
+    await waitFor(() => expect(traccia).toHaveBeenCalledWith('tv_collegata', { come: 'qr' }))
+  })
+
   it('un codice che non esiste apre il foglio con il messaggio, senza timer', async () => {
     apriConTV('tv=9999')
 
@@ -513,6 +552,12 @@ describe('dal link con ?tv=…&chiedi=1 (il QR inquadrato a scheda aperta)', () 
     expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: 'u1' })
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
     expect(screen.queryByRole('dialog', { name: 'Vuoi mandare in TV questo?' })).not.toBeInTheDocument()
+  })
+
+  it('statistiche: «Sì» sul QR inquadrato (chiedi=1) dice tv_collegata «qr»', async () => {
+    apriConTV('athlete_id=u1&tv=4321&chiedi=1')
+    await userEvent.click(within(await domanda()).getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(traccia).toHaveBeenCalledWith('tv_collegata', { come: 'qr' }))
   })
 
   it('«Sì» con un codice che non esiste apre «Collega TV» con il messaggio', async () => {

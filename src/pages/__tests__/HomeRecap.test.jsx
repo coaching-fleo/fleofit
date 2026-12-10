@@ -53,6 +53,9 @@ const aptica = vi.hoisted(() => ({
   vibraSuccesso: vi.fn(), vibraErrore: vi.fn(), vibraRichiamo: vi.fn(),
 }))
 vi.mock('../../lib/aptica', () => aptica)
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 
 const Home = (await import('../Home')).default
 const RecapAllenamento = (await import('../../components/RecapAllenamento')).default
@@ -77,6 +80,7 @@ const completa = async (utente) => {
 
 beforeEach(() => {
   ctrl.stato.valore = 'pending'
+  traccia.mockClear()
   ctrl.fetchFallisce.valore = false
   ctrl.storico.valore = []
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -84,6 +88,19 @@ beforeEach(() => {
 })
 
 describe('il recap si apre quando l atleta chiude un allenamento', () => {
+  it('statistiche: chiudere dalla Home dice workout_completato, senza il voto', async () => {
+    const utente = userEvent.setup()
+    montaPagina(<Home />)
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument())
+    await utente.click(screen.getByRole('button', { name: /^Completa$/ }))
+    const fatto = await screen.findByRole('button', { name: /Fatto!/ })
+    expect(traccia.mock.calls.filter(c => c[0] === 'workout_completato')).toHaveLength(0)
+    await utente.click(fatto)
+    await screen.findByRole('dialog', { name: /Recap/ })
+    expect(traccia.mock.calls.filter(c => c[0] === 'workout_completato'))
+      .toEqual([['workout_completato', { categoria: 'Hyrox', con_rpe: true, con_nota_vocale: false }]])
+  })
+
   it('chiudere l allenamento si SENTE, una volta sola', async () => {
     // È l'esito più atteso dell'app (CLAUDE.md §9-duoquadragies). ⚠️ UNA
     // volta: il salvataggio non passa da un CustomAlert, che vibrerebbe da sé,

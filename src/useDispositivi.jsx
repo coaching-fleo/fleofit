@@ -15,6 +15,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 import { supabase } from './supabaseClient'
+import { traccia } from './lib/avvioStatistiche'
 import FoglioGarmin from './components/FoglioGarmin'
 import FoglioAppleWatch from './components/FoglioAppleWatch'
 import { FUNZIONE_APPLE, statoAppleWatch, accendiAppleWatch, spegniAppleWatch, sincronizzaAppleWatch } from './lib/appleWatch'
@@ -102,6 +103,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     const rilettura = garminVisibile && user?.id ? leggiStatoGarmin(supabase, user.id) : Promise.resolve(null)
     rilettura.then(s => {
       if (s) setGarmin(s)
+      if (esitoGarmin === 'ok') traccia('orologio_collegato', { tipo: 'garmin' })
       setAlertInfo(info)
     })
   }, [esitoGarmin, motivoGarmin, garminVisibile, user?.id, navigate, percorso, setAlertInfo])
@@ -206,6 +208,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
       return
     }
     accendiAppleWatch(user.id, new Date())
+    traccia('orologio_collegato', { tipo: 'apple_watch' })
     setApple(statoAppleWatch(user.id))
     sincronizzaAppleWatch(supabase, user)
     setOccupato(null)

@@ -35,6 +35,9 @@ const finto = await vi.hoisted(async () => {
   }))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 
 const AthleteDetail = (await import('../AthleteDetail')).default
 
@@ -225,6 +228,20 @@ describe('La barra fissa', () => {
     expect(screen.getByPlaceholderText('Cerca workout...')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Crea nuovo workout/ }))
     expect(await screen.findByText('builder /create?athlete_id=a1')).toBeInTheDocument()
+  })
+
+  it('statistiche: assegnare dalla scheda atleta dice workout_assegnato «1», dopo la conferma', async () => {
+    traccia.mockClear()
+    dati.libreria = [{ id: 'lib1', title: 'Lento con bici', date: giorno(1), created_at: giorno(0), sections: {
+      category: 'Running', steps: [{ type: 'run', duration: '5 km', pace: 'Z2' }] } }]
+    comeCoach()
+    await attendi()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna$/ }))
+    await userEvent.click(await screen.findByText('Lento con bici'))
+    await userEvent.click(screen.getByRole('button', { name: /Procedi \(1\)/ }))
+    expect(traccia).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
+    await waitFor(() => expect(traccia.mock.calls).toEqual([['workout_assegnato', { quanti_atleti: '1', con_gruppo: false }]]))
   })
 
   it('l anteprima chiama le fasi col loro nome, anche il riscaldamento in bici (07/12/2026)', async () => {

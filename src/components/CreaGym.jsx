@@ -57,7 +57,7 @@ const copiaGruppo = (g) => ({
  * @param {object[]} p.gruppi     `sections.gym`
  * @param {Function} p.setGruppi  il setState di React (accetta anche una funzione)
  */
-export default function CreaGym({ gruppi, setGruppi, modello = false }) {
+export default function CreaGym({ gruppi, setGruppi, modello = false, onDaModello }) {
   // Dove aggiunge il picker: in una fase (un gruppo per esercizio) o dentro
   // una superserie esistente.
   const [picker, setPicker] = useState(null)
@@ -206,7 +206,7 @@ export default function CreaGym({ gruppi, setGruppi, modello = false }) {
       {picker && (
         <PickerGym titolo={picker.titolo} onAggiungi={aggiungi} onChiudi={() => setPicker(null)}
           // Solo aggiungendo a una fase: dentro una superserie un gruppo intero non entra.
-          onModello={picker.fase && !modello ? (m) => setGruppi(prev => [...prev, bloccoDaModello(m, { fase: picker.fase })]) : undefined} />
+          onModello={picker.fase && !modello ? (m) => { onDaModello?.(); setGruppi(prev => [...prev, bloccoDaModello(m, { fase: picker.fase })]) } : undefined} />
       )}
 
       {gruppoInEditor && esercizioInEditor && (

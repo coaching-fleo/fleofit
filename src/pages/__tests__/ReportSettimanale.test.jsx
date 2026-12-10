@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
 import { UTENTE } from '../../test/montaPagina'
+import { traccia } from '../../lib/avvioStatistiche'
 import { COACHING_ID } from '../../lib/constants'
 
 // Perché questi test esistono
@@ -31,6 +32,8 @@ const finto = await vi.hoisted(async () => {
   )
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 
 const WeeklyReport = (await import('../WeeklyReport')).default
 
@@ -80,12 +83,25 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   vi.setSystemTime(MERCOLEDI)
   finto.chiamate.length = 0
+  traccia.mockClear()
   dati.atleti = []
   dati.assegnazioni = []
   dati.guasti = []
   seme = 0
 })
 afterEach(() => { vi.useRealTimers() })
+
+describe('Report — statistiche d\'uso', () => {
+  it('il coach che apre il report dice report_aperto «settimanale»', async () => {
+    monta('admin')
+    await waitFor(() => expect(traccia.mock.calls).toEqual([['report_aperto', { tipo: 'settimanale' }]]))
+  })
+  it('l\'atleta rimandato alla Home non conta', async () => {
+    monta('athlete')
+    await waitFor(() => expect(rotta()).toBe('/'))
+    expect(traccia).not.toHaveBeenCalled()
+  })
+})
 
 // ── La guardia ────────────────────────────────────────────────────────────
 

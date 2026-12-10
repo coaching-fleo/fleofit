@@ -38,11 +38,15 @@ vi.mock('@capacitor-community/fcm', () => ({ FCM: { getToken: vi.fn(() => Promis
 vi.mock('@capacitor/app', () => ({ App: { getInfo: vi.fn(() => Promise.resolve({ version: '1.1.0', build: '4' })) } }))
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: vi.fn() }, Directory: {}, Encoding: {} }))
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn(), rifiutoScelto: () => false, rifiutoDalBrowser: () => false, impostaRifiutoStatistiche: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 
 const Settings = (await import('../Settings')).default
 
 beforeEach(() => {
   window.localStorage.clear()
+  traccia.mockClear()
   ctrl.permesso.valore = true
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
@@ -67,6 +71,8 @@ describe('«Collega Apple Watch» in Impostazioni', () => {
     await utente.click(within(foglio).getByRole('button', { name: /Collega Apple Watch/ }))
     expect(await screen.findByText('Apple Watch non collegato')).toBeInTheDocument()
     expect(window.localStorage.getItem(`pushfit_apple_watch_${UTENTE.id}`)).toBeNull()
+    // L'avviso d'errore manda `errore_mostrato` (spec §5.3): qui conta solo che non sia «collegato».
+    expect(traccia.mock.calls.filter(([nome]) => nome === 'orologio_collegato')).toEqual([])
   })
 
   it('richiesta mostrata: l\'interruttore si accende', async () => {
@@ -74,5 +80,6 @@ describe('«Collega Apple Watch» in Impostazioni', () => {
     await utente.click(within(foglio).getByRole('button', { name: /Collega Apple Watch/ }))
     await waitFor(() => expect(window.localStorage.getItem(`pushfit_apple_watch_${UTENTE.id}`)).toContain('attivatoAt'))
     expect(screen.queryByText('Apple Watch non collegato')).not.toBeInTheDocument()
+    expect(traccia.mock.calls).toEqual([['orologio_collegato', { tipo: 'apple_watch' }]])
   })
 })

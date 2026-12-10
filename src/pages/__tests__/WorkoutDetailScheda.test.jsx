@@ -34,6 +34,8 @@ const finto = await vi.hoisted(async () => {
 })
 
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Statistiche d'uso: `traccia` finta, si guarda cosa dice la scheda.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 vi.mock('jspdf', () => ({ default: class {}, jsPDF: class {} }))
 vi.mock('html-to-image', () => ({ toPng: vi.fn(), toBlob: vi.fn() }))
 vi.mock('@capacitor/network', () => ({ Network: {
@@ -41,6 +43,7 @@ vi.mock('@capacitor/network', () => ({ Network: {
   addListener: vi.fn(() => Promise.resolve({ remove: vi.fn() })),
 } }))
 
+const { traccia } = await import('../../lib/avvioStatistiche')
 const { AuthContext } = await import('../../App')
 const WorkoutDetail = (await import('../WorkoutDetail')).default
 
@@ -433,6 +436,68 @@ describe('il foglio «Assegna Workout»', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca un atleta' }), 'zzz')
     expect(screen.getByText('Nessun atleta per «zzz».')).toBeInTheDocument()
   })
+  describe('statistiche: workout_assegnato', () => {
+    beforeEach(() => traccia.mockClear())
+    const conferma = async () => {
+      await userEvent.click(foglio().getByRole('button', { name: /Procedi/ }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
+    }
+    const assegnato = () => traccia.mock.calls.filter(c => c[0] === 'workout_assegnato')
+
+    it('un atleta: «1», senza gruppo, dopo l\'insert riuscito', async () => {
+      await apriFoglio()
+      await userEvent.click(foglio().getByRole('button', { name: /^Marco Rinaldi/ }))
+      await conferma()
+      await waitFor(() => expect(assegnato()).toHaveLength(1))
+      expect(assegnato()[0][1]).toEqual({ quanti_atleti: '1', con_gruppo: false })
+    })
+
+    it('tre atleti scelti a mano: «2-5», senza gruppo', async () => {
+      await apriFoglio()
+      for (const n of [/^Marco Rinaldi/, /^Sara Bianchi/, /^Luca Bianco/]) await userEvent.click(foglio().getByRole('button', { name: n }))
+      await conferma()
+      await waitFor(() => expect(assegnato()).toHaveLength(1))
+      expect(assegnato()[0][1]).toEqual({ quanti_atleti: '2-5', con_gruppo: false })
+    })
+
+    it('scelti con un gruppo: con_gruppo vero', async () => {
+      ctrl.stato.gruppi = [{ id: 'g1', coach: 'coach', nome: 'Bianchi', atleti: ['u2', 'u3'], creato_at: '2026-11-01T00:00:00Z' }]
+      await apriFoglio()
+      await userEvent.click(await foglio().findByRole('button', { name: /^Gruppo Bianchi/ }))
+      await conferma()
+      await waitFor(() => expect(assegnato()).toHaveLength(1))
+      expect(assegnato()[0][1]).toEqual({ quanti_atleti: '2-5', con_gruppo: true })
+      delete ctrl.stato.gruppi
+    })
+
+    it('niente evento finché non si conferma', async () => {
+      await apriFoglio()
+      await userEvent.click(foglio().getByRole('button', { name: /^Marco Rinaldi/ }))
+      await userEvent.click(foglio().getByRole('button', { name: /Procedi/ }))
+      expect(assegnato()).toHaveLength(0)
+    })
+
+    // Imbuto `assegna` (spec §5.2): foglio_aperto → atleti_scelti → assegnato · oppure chiuso.
+    const passi = () => traccia.mock.calls.filter(c => c[0] === 'assegna').map(c => c[1].passo)
+
+    it('imbuto: foglio_aperto → atleti_scelti («Procedi») → assegnato, e mai «chiuso subito»', async () => {
+      await apriFoglio()
+      expect(passi()).toEqual(['foglio_aperto'])
+      await userEvent.click(foglio().getByRole('button', { name: /^Marco Rinaldi/ }))
+      await conferma()
+      await waitFor(() => expect(passi()).toEqual(['foglio_aperto', 'atleti_scelti', 'assegnato']))
+      expect(traccia.mock.calls.some(c => c[0] === 'foglio_chiuso_subito')).toBe(false)
+    })
+
+    it('imbuto: chiuso con la X → chiuso; entro 2 s anche foglio_chiuso_subito', async () => {
+      await apriFoglio()
+      const x = screen.getAllByRole('button', { name: 'Chiudi' }).find(b => b.closest('.modal-transition'))
+      await userEvent.click(x)
+      expect(passi()).toEqual(['foglio_aperto', 'chiuso'])
+      expect(traccia).toHaveBeenCalledWith('foglio_chiuso_subito', { foglio: 'assegna' })
+    })
+  })
+
   describe('i gruppi (16/11/2026)', () => {
     const G = (id, nome, atleti) => ({ id, coach: 'coach', nome, atleti, creato_at: '2026-11-01T00:00:00Z' })
     afterEach(() => { delete ctrl.stato.gruppi; delete ctrl.stato.guasti; finto.chiamate.length = 0 })

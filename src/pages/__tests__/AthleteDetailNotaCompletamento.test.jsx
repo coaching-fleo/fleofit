@@ -21,6 +21,9 @@ const finto = await vi.hoisted(async () => {
   }))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Statistiche d'uso: `traccia` finta.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+const { traccia } = await import('../../lib/avvioStatistiche')
 
 const AthleteDetail = (await import('../AthleteDetail')).default
 
@@ -72,6 +75,20 @@ describe('la nota dal profilo, su un allenamento di oggi non completato', () => 
     await waitFor(() => expect(scritture()).toHaveLength(1))
     expect(scritture()[0].status).toBe('completed')
     expect(scritture()[0].notes).toContain('Wall balls pesanti')
+  })
+
+  it('statistiche: il completamento dalla scheda/profilo atleta dice workout_completato, dopo il salvataggio', async () => {
+    traccia.mockClear()
+    const utente = userEvent.setup()
+    apri()
+    await scriviEConferma(utente, 'Wall balls pesanti')
+    await utente.click(within(await domanda()).getByRole('button', { name: /Sì, l.ho fatto/ }))
+    await waitFor(() => expect(screen.getAllByDisplayValue('Wall balls pesanti')).toHaveLength(2))
+    expect(traccia.mock.calls.filter(c => c[0] === 'workout_completato')).toHaveLength(0)
+    await utente.click(screen.getByRole('button', { name: /Fatto!/ }))
+    await waitFor(() => expect(scritture()).toHaveLength(1))
+    const chiamate = traccia.mock.calls.filter(c => c[0] === 'workout_completato')
+    expect(chiamate).toEqual([['workout_completato', { categoria: expect.stringMatching(/^(Hyrox|Running|Gym|Custom|Event)$/), con_rpe: true, con_nota_vocale: false }]])
   })
 
   it('con il «no» non salva niente e lascia il testo nella card', async () => {

@@ -6,6 +6,8 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
+import { traccia } from '../lib/avvioStatistiche'
+import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { leggiGiornate, oggiItalia } from '../lib/recuperoGarmin'
 import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
@@ -615,6 +617,12 @@ export default function AthleteDetail() {
     setSavingRpe(false)
 
     if (!error) {
+      // Dal profilo/scheda atleta non si registra la nota vocale: `con_nota_vocale` è no.
+      traccia('workout_completato', {
+        categoria: categoriaPerStatistiche(workoutToComplete.workouts?.sections),
+        con_rpe: Number.isFinite(parseInt(rpeScore, 10)),
+        con_nota_vocale: false,
+      })
       setWorkouts(prev => prev.map(w => w.id === workoutToComplete.id ? { ...w, status: newStatus, notes: finalNote } : w))
       setShowRpeModal(false)
       vibraSuccesso()
@@ -2532,6 +2540,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
           }).catch(console.error)
         })
       }
+      traccia('workout_assegnato', { quanti_atleti: '1', con_gruppo: false })
       segnalaMomentoNotifiche('coach')
       onAssigned()
     }

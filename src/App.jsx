@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, createContext, useContext, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
+import { traccia } from './lib/avvioStatistiche'
+import { fuoriMisura } from './lib/fuoriMisura'
+import { creaRilevatoreTocchi, eUnTocco, indietroSubito } from './lib/attrito'
 import { supabase } from './supabaseClient'
 import { riscattaCodiceInvito } from './lib/codiceInvitoDb'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -11,7 +14,8 @@ import { PushNotifications } from '@capacitor/push-notifications'
 import Navbar from './components/Navbar'
 import { useSchermoLargo, eDesktop } from './useDesktop'
 import { Apertura } from './components/Apertura'
-import Consenso from './components/Consenso'
+// Pigro (10/12/2026): lo vede solo chi non ha ancora dato il consenso, e `index` sta sotto i 620 KB.
+const Consenso = lazy(() => import('./components/Consenso'))
 import InvitoNotifiche from './components/InvitoNotifiche'
 import { usaApertura } from './lib/promemoriaNotifiche'
 import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
@@ -114,6 +118,7 @@ import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
 import { impostaRuoloFunzioni } from './lib/funzioniApp'
+import { impostaUtenteStatistiche, ruoloPerStatistiche } from './lib/avvioStatistiche'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import Logo from './components/Logo'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
@@ -320,6 +325,14 @@ function Onboarding({ user, onComplete }) {
   )
 }
 
+// Statistiche d'uso anonime (src/lib/avvioStatistiche.js): il ruolo dell'interfaccia
+// (un admin che simula l'atleta conta come atleta) e quello VERO, che decide
+// `staff` e l'interruttore `analisi_uso`. L'email serve solo a escludere
+// demo@fleofit.it: non esce dal telefono.
+function utenteStatistiche(ruolo, ruoloReale, user) {
+  impostaUtenteStatistiche({ ruolo: ruoloPerStatistiche(ruolo), ruoloReale: ruoloReale ?? null, email: user?.email ?? null })
+}
+
 /**
  * Cancello unico di tutte le pagine private, ed è una route di LAYOUT.
  *
@@ -426,6 +439,8 @@ function ProtectedRoute() {
     const mio = ++giro.current
     const superato = () => mio !== giro.current
     setSession(session)
+    // Uscito (o mai entrato): da qui in poi le statistiche non sanno chi sei.
+    if (!session?.user) impostaUtenteStatistiche({ ruolo: 'ospite', ruoloReale: null, email: null })
     if (session?.user) {
       // 🔴 UNA lettura sola della riga atleta, e sta in testa apposta.
       // Erano due `select` sulla STESSA riga, per due domande diverse —
@@ -458,7 +473,9 @@ function ProtectedRoute() {
         chiudiAnteprimaSeNonStaff(ricordato)
         const meta = session.user.user_metadata || {}
         const override = localStorage.getItem('adminRoleOverride')
-        setRole(eStaff(ricordato) && override === 'athlete' ? 'athlete' : ricordato)
+        const ruoloUi = eStaff(ricordato) && override === 'athlete' ? 'athlete' : ricordato
+        setRole(ruoloUi)
+        utenteStatistiche(ruoloUi, ricordato, session.user)
         setUserName(nomeSalvato || meta.first_name || session.user.email?.split('@')[0] || '')
         setNeedsConsenso(false)
         setNeedsOnboarding(false)
@@ -574,12 +591,14 @@ function ProtectedRoute() {
           r = ruoloDb
           setRole(ruoloDb)
         }
+        utenteStatistiche(r, ruoloDb, session.user)
       } else if (!r) {
         setNeedsOnboarding(true)
         setLoading(false)
         return
       } else {
         setRole(r)
+        utenteStatistiche(r, r, session.user)
       }
 
       if (r === 'athlete' || eStaff(r)) {
@@ -637,7 +656,7 @@ function ProtectedRoute() {
   }
 
   if (needsConsenso) {
-    return <>{apertura}<Consenso
+    return <>{apertura}<Suspense fallback={null}><Consenso
       onAccetta={async () => {
         const consenso = datiConsenso()
         const { data, error } = await supabase.auth.updateUser({ data: { consenso } })
@@ -656,7 +675,7 @@ function ProtectedRoute() {
       onRifiuta={async () => {
         await supabase.auth.signOut()
         window.location.href = '/login'
-      }} /></>
+      }} /></Suspense></>
   }
 
   if (needsOnboarding) {
@@ -763,6 +782,71 @@ function ScrollInCima() {
     window.scrollTo(0, 0)
   }, [key, tipo])
 
+  return null
+}
+
+// Statistiche d'uso: una `schermata_vista` a ogni cambio di rotta, al posto del
+// `$pageview` automatico. Il modello della rotta (mai l'indirizzo vero) lo mette il
+// motore al momento dell'invio. Restano fuori dalla misura la landing, la TV e la
+// pagina ponte dell'invito (spec §5): pagine pubbliche, nessun uso dell'app
+// (`src/lib/fuoriMisura.js`).
+// ⚠️ All'apertura dell'app questa prima `schermata_vista` parte quando l'utente
+// non è ancora noto, e `traccia` la scarta: la rimanda `impostaUtenteStatistiche`
+// appena sa chi è (src/lib/avvioStatistiche.js), senza doppioni.
+export function SchermataVista() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (fuoriMisura(pathname)) return
+    traccia('schermata_vista')
+  }, [pathname])
+  return null
+}
+
+// Statistiche d'uso, segnali di attrito (spec §5.3), logica in `src/lib/attrito.js`:
+// - `indietro_subito`: si TORNA indietro (POP: freccia indietro, tasto indietro di
+//   Android, swipe) da una schermata meno di 3 s dopo esserci entrati, con la
+//   `schermata` di quella lasciata. Andare avanti (Home → workout, tab bar, menù) è
+//   navigazione normale e non conta; nemmeno un `replace` (rimando del codice).
+//   L'ora d'ingresso è quella del cambio di rotta: la prima schermata non ne ha una
+//   (all'avvio dell'app ci sono apertura e accesso di mezzo), quindi non conta.
+// - `tocchi_ripetuti`: UN insieme di ascoltatori passivi per tutta l'app. Si conta
+//   il tocco FINITO (`pointerup`) senza `pointercancel` e mosso al massimo 10 px:
+//   `pointerdown` parte anche all'inizio di ogni scorrimento, e tre colpi di pollice
+//   sulla lista non sono attrito. Il rilevatore è nostro (spec §8, niente rage click
+//   di PostHog): solo coordinate e tempi, che non escono. Un controllo toccato
+//   apposta più volte di fila (avanti/indietro del timer) si esclude con `data-tocchi-ok`.
+export function SegnaliAttrito() {
+  const { pathname } = useLocation()
+  const tipo = useNavigationType()
+  const ingresso = useRef(null)
+  useEffect(() => {
+    const prima = ingresso.current
+    if (prima?.percorso === pathname) return
+    const ora = Date.now()
+    if (prima && tipo === 'POP' && !fuoriMisura(prima.percorso) && indietroSubito(prima.alle, ora)) {
+      traccia('indietro_subito', {}, prima.percorso)
+    }
+    ingresso.current = { percorso: pathname, alle: prima ? ora : null }
+  }, [pathname, tipo])
+
+  useEffect(() => {
+    const rileva = creaRilevatoreTocchi()
+    const giu = new Map()
+    const id = (e) => e.pointerId ?? 0
+    const suGiu = (e) => { giu.set(id(e), { x: e.clientX, y: e.clientY }) }
+    const suAnnulla = (e) => { giu.delete(id(e)) }
+    const suSu = (e) => {
+      const inizio = giu.get(id(e))
+      giu.delete(id(e))
+      const fine = { x: e.clientX, y: e.clientY }
+      if (!inizio || !eUnTocco(inizio, fine)) return
+      if (e.target?.closest?.('[data-tocchi-ok]') || fuoriMisura(window.location.pathname)) return
+      if (rileva({ ...fine, t: Date.now() })) traccia('tocchi_ripetuti')
+    }
+    const ascolti = [['pointerdown', suGiu], ['pointercancel', suAnnulla], ['pointerup', suSu]]
+    for (const [nome, fn] of ascolti) document.addEventListener(nome, fn, { passive: true })
+    return () => { for (const [nome, fn] of ascolti) document.removeEventListener(nome, fn) }
+  }, [])
   return null
 }
 
@@ -988,6 +1072,8 @@ function App() {
       `}</style>
       <DeeplinkHandler />
       <ScrollInCima />
+      <SchermataVista />
+      <SegnaliAttrito />
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
         <AvvisoAggiornamento />

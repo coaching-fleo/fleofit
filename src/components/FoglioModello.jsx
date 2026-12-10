@@ -9,6 +9,7 @@ import { salvaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
 import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import { useAuth } from '../App'
+import { traccia } from '../lib/avvioStatistiche'
 
 /**
  * «Salva come modello»: il coach dà un nome a un blocco Hyrox, a una fase
@@ -34,6 +35,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
     try {
       if (!user?.id) throw new Error('Nessun utente')
       await salvaModello({ coach: user.id, categoria, nome, contenuto: contenutoDaBlocco(categoria, blocco) })
+      traccia('modello_salvato', { categoria })
       vibraSuccesso()
       mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', 'Modello salvato')
       onChiudi()

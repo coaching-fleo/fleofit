@@ -3,7 +3,7 @@ import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone } from 'lucide-react'
+import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import Verifica from '../components/Verifica'
 import { conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
@@ -46,6 +46,7 @@ import { useDispositivi } from '../useDispositivi'
 import { useMieiCentri } from '../useMieiCentri'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
+import { rifiutoScelto, rifiutoDalBrowser, impostaRifiutoStatistiche } from '../lib/avvioStatistiche'
 
 export default function Settings() {
   const navigate = useNavigate()
@@ -58,6 +59,16 @@ export default function Settings() {
   // dalla causa costringe a ricordarsi cosa si è appena premuto.
   const [operazione, setOperazione] = useState(null)
   const loading = operazione !== null
+  // Statistiche d'uso: opporsi (art. 21 GDPR), su questo dispositivo. Il segnale
+  // del browser (GPC, Do Not Track) le tiene spente comunque (avvioStatistiche.js).
+  const [statisticheSi, setStatisticheSi] = useState(() => !rifiutoScelto())
+  const statisticheNoDalBrowser = rifiutoDalBrowser()
+  const cambiaStatistiche = () => {
+    if (statisticheNoDalBrowser) return
+    const si = !statisticheSi
+    impostaRifiutoStatistiche(!si)
+    setStatisticheSi(si)
+  }
   const [alertInfo, setAlertInfo] = useState(null)
   const [confirmInfo, setConfirmInfo] = useState(null)
   const athleteImportRef = useRef(null)
@@ -966,17 +977,28 @@ export default function Settings() {
       )}
       {/* Il coach (06/12/2026) ha termini e informativa nel piè di pagina, qui
           sotto: la riga resta all'atleta, che ha anche il consenso da ritirare. */}
-      {role === 'athlete' && <Sezione etichetta="Privacy">
-        <RigaAzione icona={ShieldCheck} titolo="Informativa privacy"
-          dettaglio={quandoConsenso ? `Consenso dato il ${quandoConsenso}` : 'Come trattiamo i dati'}
-          onClick={apriInformativa} />
-        {atletaVero && (<>
+      <Sezione etichetta="Privacy">
+        {role === 'athlete' && (<>
+          <RigaAzione icona={ShieldCheck} titolo="Informativa privacy"
+            dettaglio={quandoConsenso ? `Consenso dato il ${quandoConsenso}` : 'Come trattiamo i dati'}
+            onClick={apriInformativa} />
+          {atletaVero && (<>
+            <Separatore />
+            <RigaAzione icona={ShieldOff} titolo="Ritira il consenso"
+              dettaglio={`Senza consenso non puoi usare ${NOME_APP}`}
+              onClick={ritiraConsenso} occupato={operazione === 'consenso'} />
+          </>)}
           <Separatore />
-          <RigaAzione icona={ShieldOff} titolo="Ritira il consenso"
-            dettaglio={`Senza consenso non puoi usare ${NOME_APP}`}
-            onClick={ritiraConsenso} occupato={operazione === 'consenso'} />
         </>)}
-      </Sezione>}
+        {/* Per tutti i ruoli (10/12/2026): opporsi alle statistiche d'uso, art. 21 GDPR. */}
+        <RigaInterruttore
+          icona={ChartNoAxesColumn} tono="brand"
+          titolo="Statistiche d'uso"
+          dettaglio={statisticheNoDalBrowser ? 'Spente: il browser chiede di non essere tracciato'
+            : statisticheSi ? 'Quali funzioni si usano · senza nome né dati di salute'
+            : 'Spente su questo dispositivo'}
+          attivo={statisticheSi && !statisticheNoDalBrowser} onCambia={cambiaStatistiche} />
+      </Sezione>
     </>
   )
   const pElimina = (

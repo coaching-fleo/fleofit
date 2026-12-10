@@ -13,6 +13,7 @@
 // si può tornare indietro col browser e mandare il link a sé stessi.
 
 import { useEffect, useMemo, useState } from 'react'
+import { traccia } from '../lib/avvioStatistiche'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -83,6 +84,9 @@ export default function Analisi() {
   const [comeStai, setComeStai] = useState([])
   const [stato, setStato] = useState('carico') // 'carico' | 'errore' | 'pronto'
   const [caricatoIl, setCaricatoIl] = useState(() => Date.now())
+
+  // Statistiche d'uso: l'Analisi si è aperta (una volta per apertura della pagina).
+  useEffect(() => { traccia('report_aperto', { tipo: 'analisi' }) }, [])
 
   useEffect(() => {
     if (!desktop) return

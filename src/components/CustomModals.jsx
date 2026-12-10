@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AlertTriangle, Check } from 'lucide-react'
 import { registraAlertHost } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
+import { traccia } from '../lib/avvioStatistiche'
 import {
   BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE,
   TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
@@ -35,9 +36,12 @@ export function CustomAlert({ info, onClose }) {
   // che la vibrazione non può essere dimenticata da nessun chiamante.
   // ⚠️ Chi mostra un alert di successo NON chiami anche `vibraSuccesso()`: due
   // notifiche in fila per lo stesso esito si leggono come un errore.
+  // Statistiche d'uso (spec §5.3): `errore_mostrato` passa di qui per lo stesso
+  // motivo — anche quelli di `mostraErrore`. Solo che è comparso (e la `schermata`,
+  // proprietà comune): 🔒 MAI titolo né messaggio, che possono contenere dati.
   useEffect(() => {
     if (!info) return
-    if (info.type === 'error') vibraErrore()
+    if (info.type === 'error') { vibraErrore(); traccia('errore_mostrato') }
     else vibraSuccesso()
   }, [info])
 
