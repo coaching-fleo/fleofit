@@ -1,11 +1,16 @@
-// La Corsa di PUSHFIT tradotta nel formato Garmin Training API (v1, POST /workout).
+// La Corsa e l'Hyrox di PUSHFIT tradotti nel formato Garmin Training API (v1, POST /workout).
 //
-// Pura: niente rete, niente import Deno (solo `./ripetute.ts`), così si prova con
-// Vitest da `src/lib/__tests__/workoutGarmin.test.js`.
+// Pura: niente rete, niente import Deno (solo `./ripetute.ts` e `./blocchiHyrox.ts`),
+// così si prova con Vitest da `src/lib/__tests__/workoutGarmin.test.js` e
+// `hyroxGarmin.test.js`.
 // ⚠️ DA VERIFICARE alla prima prova vera: unità m/s per `PACE`, la zona come
 // `targetValue` per `HEART_RATE`, il limite di 100 caratteri.
+// ⚠️ DA VERIFICARE per l'Hyrox (10/12/2026, il portale non lo documenta in chiaro):
+// lo sport `CARDIO_TRAINING`, i passi `OPEN` (tasto giro) in un allenamento cardio,
+// il numero massimo di passi, `skipLastRestStep` sui gruppi dei Cash.
 
 import { partiRipetuta } from './ripetute.ts'
+import { type Blocco, type Esercizio, getNormalizedBlocks, intervalliDi, parseDuration, testoAumento } from './blocchiHyrox.ts'
 
 export type Intensita = 'WARMUP' | 'ACTIVE' | 'RECOVERY' | 'COOLDOWN' | 'INTERVAL'
 
@@ -43,7 +48,7 @@ export type GarminStep = GarminWorkoutStep | GarminRepeatStep
 
 export type GarminWorkout = {
   workoutName: string
-  sport: 'RUNNING'
+  sport: 'RUNNING' | 'CARDIO_TRAINING'
   workoutProvider: 'PUSHFIT'
   workoutSourceId: 'PUSHFIT'
   steps: GarminStep[]
@@ -172,4 +177,185 @@ export function corsaVersoGarmin(w: { title: string; sections: unknown }): Garmi
     workoutSourceId: 'PUSHFIT',
     steps,
   }
+}
+
+// ── Hyrox: il «cronometro guidato» (spec 2026-12-10-garmin-hyrox-design.md §5) ──
+// L'orologio scandisce i tempi e mostra il testo di ogni passo; le ripetizioni
+// le conta l'atleta. Mai passi a distanza: al chiuso un ergometro o una slitta
+// non danno metri all'orologio, e il passo non finirebbe più.
+
+const pienoTesto = (v: unknown): string => {
+  const t = testo(v)
+  return t === '-' ? '' : t
+}
+
+/** «15 Wall Balls 9 kg», «500m SkiErg 2:00 /500m», «Max Burpees». */
+export function testoEsercizio(ex: Esercizio, conAumento = false): string {
+  const nome = pienoTesto(ex?.name)
+  if (nome === 'Rest') return ['Rest', pienoTesto(ex?.meters)].filter(Boolean).join(' ')
+  const quanti = pienoTesto(ex?.reps) || pienoTesto(ex?.meters)
+  const kg = pienoTesto(ex?.kg)
+  const peso = kg ? (/kg/i.test(kg) ? kg : `${kg} kg`) : ''
+  const aumento = conAumento ? testoAumento(ex) : ''
+  return [quanti, nome, peso, pienoTesto(ex?.ergoPace), pienoTesto(ex?.speed), aumento]
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+}
+
+const taglia = (t: string): string => (t.length > MAX_TESTO ? `${t.slice(0, MAX_TESTO - 1)}…` : t)
+
+/** Il tipo di un workout come lo deduce l'app (WorkoutDetail, timerSequence). */
+export function categoriaGarmin(sections: unknown): 'Running' | 'Hyrox' | null {
+  // deno-lint-ignore no-explicit-any
+  const s: any = sections && typeof sections === 'object' ? sections : {}
+  const raw = s.category || (s.main?.type === 'Running' || s.steps ? 'Running' : 'Hyrox')
+  const autonomo = s.isAutonomous === true || raw === 'Autonomo'
+  if (raw === 'Event' || s.isEvent === true || raw === 'Custom' || autonomo) return null
+  return raw === 'Running' || raw === 'Hyrox' ? raw : null
+}
+
+const interoPositivo = (v: unknown, ripiego: number): number => {
+  const n = parseInt(String(v ?? ''), 10)
+  return Number.isFinite(n) && n > 0 ? n : ripiego
+}
+
+/** Un passo: `secondi` > 0 a tempo, `null` aperto (tasto giro). */
+type Passo = { intensity: Intensita; secondi: number | null; testo?: string }
+
+function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: boolean }[] {
+  const p = (b.params || {}) as Record<string, unknown>
+  const esercizi = (Array.isArray(b.exercises) ? b.exercises : []).filter((e) => e && typeof e === 'object')
+  const elenco = (conAumento = false) => esercizi.map((e) => testoEsercizio(e, conAumento)).filter(Boolean).join(', ')
+  const conTesto = (etichetta: string, resto: string) => [etichetta, resto].filter(Boolean).join(' · ')
+  const aumenta = b.incremento === true
+
+  switch (b.type) {
+    case 'WarmUp':
+    case 'Rest': {
+      const sec = parseDuration(p.duration || '3:00')
+      if (sec <= 0) return []
+      return [{ giri: 1, passi: [{ intensity: b.type === 'WarmUp' ? 'WARMUP' : 'RECOVERY', secondi: sec, testo: b.type === 'WarmUp' ? elenco() : '' }] }]
+    }
+    case 'AMRAP': {
+      const sec = parseDuration(p.duration || '10:00')
+      if (sec <= 0) return []
+      return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: sec, testo: conTesto('AMRAP', elenco(aumenta)) }] }]
+    }
+    case 'For Time': {
+      const cap = parseDuration(p.timecap)
+      if (cap > 0) return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: cap, testo: conTesto('For Time', elenco(aumenta)) }] }]
+      if (esercizi.length === 0) return []
+      const giri = interoPositivo(p.rounds, 1)
+      return [{ giri: 1, passi: [{ intensity: 'ACTIVE', secondi: null, testo: conTesto(`For Time · ${giri} giri`, elenco()) }] }]
+    }
+    case 'EMOM': {
+      const intervallo = parseDuration(p.interval || '1:00')
+      const round = interoPositivo(p.rounds, 10)
+      if (intervallo <= 0) return []
+      if (esercizi.length === 0) return [{ giri: 1, passi: [{ intensity: 'INTERVAL', secondi: intervallo * round }] }]
+      const stazioni: Passo[] = esercizi.map((e) => ({ intensity: 'INTERVAL', secondi: intervallo * intervalliDi(e), testo: testoEsercizio(e) }))
+      const giro = esercizi.reduce((t, e) => t + intervalliDi(e), 0)
+      const interi = Math.floor(round / giro)
+      const gruppi: { giri: number; passi: Passo[] }[] = []
+      if (interi > 0) gruppi.push({ giri: interi, passi: stazioni })
+      let avanzo = round - interi * giro
+      const resto: Passo[] = []
+      for (let i = 0; avanzo > 0; i++) {
+        const n = Math.min(intervalliDi(esercizi[i]), avanzo)
+        resto.push({ ...stazioni[i], secondi: intervallo * n })
+        avanzo -= n
+      }
+      if (resto.length) gruppi.push({ giri: 1, passi: resto })
+      return gruppi
+    }
+    case 'ON/OFF': {
+      const on = parseDuration(p.on || '1:00')
+      const off = parseDuration(p.off || '1:00')
+      const giri = interoPositivo(p.rounds, 10)
+      const lavori = esercizi.length ? esercizi.map((e) => testoEsercizio(e)) : ['']
+      const passi: Passo[] = []
+      for (const t of lavori) {
+        if (on > 0) passi.push({ intensity: 'INTERVAL', secondi: on, testo: t })
+        if (off > 0) passi.push({ intensity: 'RECOVERY', secondi: off })
+      }
+      return passi.length ? [{ giri, passi }] : []
+    }
+    case 'Interval': {
+      const passi: Passo[] = esercizi.map((e) => {
+        if (pienoTesto(e.name) === 'Rest') {
+          const sec = parseDuration(e.meters)
+          return { intensity: 'RECOVERY' as Intensita, secondi: sec > 0 ? sec : null, testo: testoEsercizio(e) }
+        }
+        const sec = pienoTesto(e.exTime) ? parseDuration(e.exTime) : 0
+        return { intensity: 'INTERVAL' as Intensita, secondi: sec > 0 ? sec : null, testo: testoEsercizio(e) }
+      })
+      return passi.length ? [{ giri: interoPositivo(p.rounds, 1), passi }] : []
+    }
+    case 'Cash In':
+    case 'Cash Out': {
+      if (esercizi.length === 0) return []
+      const giri = interoPositivo(p.rounds, 1)
+      const passi: Passo[] = esercizi.map((e) => ({ intensity: 'ACTIVE', secondi: null, testo: testoEsercizio(e) }))
+      const pausa = giri > 1 ? parseDuration(p.rest) : 0
+      if (pausa > 0) passi.push({ intensity: 'RECOVERY', secondi: pausa })
+      return [{ giri, passi, saltaUltimo: pausa > 0 }]
+    }
+    default:
+      return []
+  }
+}
+
+/** L'Hyrox di un workout nel formato Garmin; `null` se non ha passi. Non guarda la categoria. */
+export function hyroxVersoGarmin(w: { title: string; sections: unknown }): GarminWorkout | null {
+  let ordine = 0
+  const passo = (p: Passo): GarminWorkoutStep => {
+    const description = taglia(testo(p.testo))
+    return {
+      type: 'WorkoutStep',
+      stepOrder: ++ordine,
+      intensity: p.intensity,
+      ...(description ? { description } : {}),
+      ...(p.secondi && p.secondi > 0 ? { durationType: 'TIME' as const, durationValue: p.secondi } : { durationType: 'OPEN' as const }),
+      targetType: 'OPEN',
+    }
+  }
+  const steps: GarminStep[] = []
+  for (const b of getNormalizedBlocks(w as { sections?: unknown })) {
+    if (!b || typeof b !== 'object') continue
+    for (const g of hyroxPassi(b)) {
+      if (g.giri > 1) {
+        const stepOrder = ++ordine
+        steps.push({
+          type: 'WorkoutRepeatStep',
+          stepOrder,
+          repeatType: 'REPEAT_UNTIL_STEPS_CMPLT',
+          repeatValue: g.giri,
+          skipLastRestStep: !!g.saltaUltimo,
+          steps: g.passi.map(passo),
+        })
+      } else {
+        steps.push(...g.passi.map(passo))
+      }
+    }
+  }
+  if (steps.length === 0) return null
+  return {
+    workoutName: testo(w.title).slice(0, MAX_TESTO),
+    sport: 'CARDIO_TRAINING',
+    workoutProvider: 'PUSHFIT',
+    workoutSourceId: 'PUSHFIT',
+    steps,
+  }
+}
+
+/**
+ * Il workout da mandare all'orologio, o `null`. La Corsa passa da
+ * `corsaVersoGarmin` com'è sempre stata (la firma delle Corse già inviate non
+ * cambia); l'Hyrox solo se `opzioni.hyrox` (accensione per gradi, §6 della spec).
+ */
+export function workoutVersoGarmin(w: { title: string; sections: unknown }, opzioni: { hyrox: boolean }): GarminWorkout | null {
+  // deno-lint-ignore no-explicit-any
+  const s: any = w && w.sections && typeof w.sections === 'object' ? w.sections : {}
+  if (s.category === 'Running') return corsaVersoGarmin(w)
+  if (opzioni.hyrox && categoriaGarmin(w?.sections) === 'Hyrox') return hyroxVersoGarmin(w)
+  return null
 }

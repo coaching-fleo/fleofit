@@ -58,3 +58,25 @@ export const intervalliDi = (ex: unknown): number => {
   const n = parseInt((ex as any)?.intervals, 10)
   return Number.isFinite(n) && n > 1 ? Math.min(n, MASSIMO_INTERVALLI) : 1
 }
+
+// ── Da `src/lib/incremento.js` (For Time/AMRAP che aumentano a ogni giro) ──
+const pieno = (v: unknown): boolean => v != null && v !== '' && v !== '-'
+
+const campoIncremento = (ex: Esercizio | null | undefined): 'meters' | 'reps' | null => {
+  if (pieno(ex?.meters) && /^\d+\s*m$/.test(String(ex!.meters).trim())) return 'meters'
+  if (pieno(ex?.reps) && /^\d+$/.test(String(ex!.reps).trim())) return 'reps'
+  return null
+}
+
+const aumentoDi = (ex: Esercizio | null | undefined): number => {
+  const n = parseInt(String(ex?.aumento ?? '').replace(/\s/g, ''), 10)
+  return Number.isFinite(n) ? n : 0
+}
+
+/** «+100m ogni giro», «−5 ogni giro», o `''` se l'esercizio resta uguale. */
+export const testoAumento = (ex: Esercizio | null | undefined): string => {
+  const n = aumentoDi(ex)
+  const campo = campoIncremento(ex)
+  if (!n || !campo) return ''
+  return `${n > 0 ? '+' : '−'}${Math.abs(n)}${campo === 'meters' ? 'm' : ''} ogni giro`
+}

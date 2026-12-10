@@ -1,17 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import { getNormalizedBlocks as appBlocchi, parseDuration as appDurata } from '../timerSequence'
 import { intervalliDi as appIntervalli } from '../stazioniEmom'
+import { testoAumento as appAumento } from '../incremento'
 import {
   getNormalizedBlocks as serverBlocchi,
   parseDuration as serverDurata,
   intervalliDi as serverIntervalli,
+  testoAumento as serverAumento,
 } from '../../../supabase/functions/_shared/blocchiHyrox.ts'
 
 // Perché questo test esiste
 // ─────────────────────────
 // Le Edge Function non importano da `src/` (il deploy non lo garantisce), quindi
 // `_shared/blocchiHyrox.ts` COPIA `getNormalizedBlocks` e `parseDuration` di
-// `src/lib/timerSequence.js` e `intervalliDi` di `src/lib/stazioniEmom.js`.
+// `src/lib/timerSequence.js`, `intervalliDi` di `src/lib/stazioniEmom.js` e
+// `testoAumento` di `src/lib/incremento.js`.
 // Questo test confronta le due letture sugli stessi casi: se una cambia senza
 // l'altra, l'orologio Garmin scandisce un Hyrox diverso da quello della scheda.
 
@@ -43,4 +46,11 @@ describe('blocchi Hyrox lato server', () => {
     'intervalliDi(%o): server e app uguali', (ex) => {
       expect(serverIntervalli(ex)).toBe(appIntervalli(ex))
     })
+
+  it.each([
+    { reps: '10', aumento: '5' }, { meters: '200m', aumento: '100' }, { reps: '20', aumento: '-5' },
+    { reps: 'Max', aumento: '5' }, { reps: '10' }, { meters: '-', reps: '-', aumento: '3' }, null,
+  ])('testoAumento(%o): server e app uguali', (ex) => {
+    expect(serverAumento(ex)).toBe(appAumento(ex))
+  })
 })
