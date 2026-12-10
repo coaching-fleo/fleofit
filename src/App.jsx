@@ -11,7 +11,8 @@ import { PushNotifications } from '@capacitor/push-notifications'
 import Navbar from './components/Navbar'
 import { useSchermoLargo, eDesktop } from './useDesktop'
 import { Apertura } from './components/Apertura'
-import Consenso from './components/Consenso'
+// Pigro: la vede solo chi non ha ancora dato il consenso (fuori dal chunk `index`).
+const Consenso = lazy(() => import('./components/Consenso'))
 const SceltaProfilo = lazy(() => import('./components/SceltaProfilo'))
 const FoglioCollegaCoach = lazy(() => import('./components/FoglioCollegaCoach'))
 import InvitoNotifiche from './components/InvitoNotifiche'
@@ -769,7 +770,8 @@ function ProtectedRoute() {
   }
 
   if (needsConsenso) {
-    return <>{apertura}<Consenso
+    return <>{apertura}<Suspense fallback={null}><Consenso
+      user={session.user} codiceCoach={codiceCoachInAttesa} scegli={scegliProfilo}
       onAccetta={async () => {
         const consenso = datiConsenso()
         const { data, error } = await supabase.auth.updateUser({ data: { consenso } })
@@ -788,7 +790,7 @@ function ProtectedRoute() {
       onRifiuta={async () => {
         await supabase.auth.signOut()
         window.location.href = '/login'
-      }} /></>
+      }} /></Suspense></>
   }
 
   if (needsOnboarding) {

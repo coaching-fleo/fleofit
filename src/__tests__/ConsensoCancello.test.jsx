@@ -84,6 +84,28 @@ describe('Il cancello del consenso', () => {
     await waitFor(() => expect(document.querySelector('nav')).toBeInTheDocument())
   })
 
+  it('l\'atleta di un coach legge «il tuo coach usa…»', async () => {
+    render(<App />)
+    await bottoneAccetta()
+    expect(screen.getByText(/^Per seguirti, il tuo coach usa/)).toBeInTheDocument()
+  })
+
+  it('l\'iscritta da sola, senza coach, legge «PUSHFIT usa…» (10/12/2026)', async () => {
+    const { NOME_APP } = await import('../lib/marchio')
+    const prima = finto.supabase.auth.getSession.getMockImplementation()
+    finto.supabase.auth.getSession.mockImplementation(() => Promise.resolve({ data: { session: {
+      user: { id: 'u1', email: 'atleta@fleofit.it', user_metadata: { first_name: 'Marco', role: 'athlete', iscrizione: 'libera' } },
+    } } }))
+    try {
+      render(<App />)
+      await bottoneAccetta()
+      expect(screen.getByText(new RegExp(`^Per seguirti, ${NOME_APP} usa`))).toBeInTheDocument()
+      expect(screen.queryByText(/il tuo coach usa/)).not.toBeInTheDocument()
+    } finally {
+      finto.supabase.auth.getSession.mockImplementation(prima)
+    }
+  })
+
   it('«Non accetto» esce dall\'account', async () => {
     const utente = userEvent.setup()
     render(<App />)

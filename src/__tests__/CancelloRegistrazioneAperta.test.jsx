@@ -119,6 +119,33 @@ describe('Il cancello con la registrazione aperta', () => {
     expect(localStorage.getItem('pushfit_codice_coach_u9')).toBeNull()
   })
 
+  describe('il testo del consenso (10/12/2026)', () => {
+    // Questo utente ha già il consenso: qui glielo si toglie, e poi si rimette.
+    const senzaConsenso = async (prova) => {
+      const { data } = await finto.supabase.auth.getSession()
+      const meta = data.session.user.user_metadata
+      data.session.user.user_metadata = { role: 'athlete' }
+      try { await prova() } finally { data.session.user.user_metadata = meta }
+    }
+    const paragrafo = async () => {
+      await screen.findByRole('button', { name: 'Accetto ed entra' })
+      return screen.getByText(/^Per seguirti,/).textContent
+    }
+
+    it('senza profilo e senza codice (sceglie lui): «PUSHFIT usa…»', () => senzaConsenso(async () => {
+      const { NOME_APP } = await import('../lib/marchio')
+      render(<App />)
+      expect(await paragrafo()).toMatch(`Per seguirti, ${NOME_APP} usa`)
+    }))
+
+    it('senza profilo, con il codice di un coach in attesa: «il tuo coach usa…»', () => senzaConsenso(async () => {
+      localStorage.setItem('pushfit_invite_code', 'COACH123')
+      stato.rpc = { 'rpc:riscatta_invito_centro': null, 'rpc:codice_invito_coach': { valido: true, coach: 'Federico', coach_id: 'c1', attuali: [] } }
+      render(<App />)
+      expect(await paragrafo()).toMatch('Per seguirti, il tuo coach usa')
+    }))
+  })
+
   it('senza profilo, un codice non verificabile (errore) si tiene', async () => {
     localStorage.setItem('pushfit_invite_code', 'COACH123')
     stato.rpc = { 'rpc:riscatta_invito_centro': null, 'rpc:codice_invito_coach': { error: { code: '500' } } }

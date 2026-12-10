@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { apriInformativa } from '../lib/informativa'
 import { NOME_APP } from '../lib/marchio'
+import { consensoSenzaCoach } from '../lib/testoConsenso'
 import Logo from './Logo'
 
 /**
@@ -17,8 +18,15 @@ import Logo from './Logo'
  *
  * Il componente non parla con Supabase: `onAccetta` e `onRifiuta` li passa
  * `ProtectedRoute`, che sa cosa fare dopo.
+ *
+ * Il primo paragrafo cambia per chi non ha un coach (né un codice di coach in
+ * attesa): «PUSHFIT usa…» invece di «il tuo coach usa…» (10/12/2026,
+ * src/lib/testoConsenso.js). Caselle e informativa sono le stesse. `user`,
+ * `codiceCoach` e `scegli` li passa `ProtectedRoute`. Pigro (App.jsx): sta
+ * fuori dal chunk `index`.
  */
-export default function Consenso({ onAccetta, onRifiuta }) {
+export default function Consenso({ onAccetta, onRifiuta, user, codiceCoach = null, scegli = false }) {
+  const senzaCoach = consensoSenzaCoach({ user, codice: codiceCoach, scegli })
   const [letto, setLetto] = useState(false)
   const [acconsento, setAcconsento] = useState(false)
   const [invio, setInvio] = useState(false)
@@ -35,7 +43,7 @@ export default function Consenso({ onAccetta, onRifiuta }) {
           <h1 className="mb-4 leading-none"><Logo altezza={28} /></h1>
           <h2 className="text-2xl font-bold text-white text-center">I tuoi dati</h2>
           <p className="text-gray-400 text-sm mt-2 text-center leading-relaxed">
-            Per seguirti, il tuo coach usa dati sul tuo allenamento e sulla tua salute,
+            Per seguirti, {senzaCoach ? NOME_APP : 'il tuo coach'} usa dati sul tuo allenamento e sulla tua salute,
             anche con l'aiuto dell'intelligenza artificiale. Prima di entrare ci serve il tuo permesso.
           </p>
         </div>
