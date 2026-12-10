@@ -232,9 +232,17 @@ Spec `docs/superpowers/specs/2026-12-09-home-centro-design.md`, piano
   salvata diventa `[]`.
 - Su desktop, nella visuale Centro, la campanella sta nella riga del selettore (quella di
   `HomeRiepilogoDesktop` non c'è). Le righe usano `desktop-largo` come `BarraAlta`.
-- Rimasti da fare (revisione del 09/12): la Home coach su desktop scorre di una riga in più
-  (`min-h-screen` sotto il selettore); `adesso` è fermo al momento del disegno; «Crea nuovo»
-  partito dalla Home torna alla pagina del centro.
+- ✅ I tre rimasti della revisione del 09/12, sistemati il 10/12/2026:
+  - **La Home su desktop scorreva di 80 px** anche col contenuto corto. Non era il selettore:
+    il contenitore desktop di `Home.jsx` era `min-h-screen` **sotto `BarraAlta`** (80 px). Tolto
+    lì e in `HomeRiepilogoDesktop` (lo sfondo pieno lo dà già `App.jsx`). Misurato nel browser a
+    1440×2400: altezza della pagina = altezza dello schermo, in tutte e due le visuali.
+  - **`adesso` avanza da solo**: in `HomeCentro` è uno state aggiornato ogni minuto da un
+    `setInterval`, e da lì viene anche `oggi` (a mezzanotte si rilegge la settimana).
+  - **«Crea nuovo» dalla Home torna alla Home**: `FogliLezione` con `daHome` aggiunge `&da=home`
+    al link del builder, e `CreateWorkout` dopo il salvataggio va a `/` invece che alla
+    settimana. Dalla settimana non cambia niente.
+  Tre test nuovi (`HomeCentro.test.jsx`, `CreaWorkoutCentro.test.jsx`), visti fallire sul codice di prima.
 
 ## Ordine di applicazione
 

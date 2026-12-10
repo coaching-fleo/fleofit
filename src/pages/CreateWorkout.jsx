@@ -4035,7 +4035,9 @@ function Costruttore() {
         console.warn('Lezioni non assegnate:', e)
         mostraErrore('Workout salvato, ma non assegnato: riprova dalla lezione.')
       }
-      navigate(`/centro/${centroId}?giorno=${defaultDate || date}`, { replace: true })
+      // Partito dalla Home del centro (`da=home`) si torna lì: la Home riapre
+      // la visuale Centro, che è l'ultima scelta. Se no, alla settimana.
+      navigate(searchParams.get('da') === 'home' ? '/' : `/centro/${centroId}?giorno=${defaultDate || date}`, { replace: true })
       return
     }
     // Si esce dal builder senza nessun messaggio: la scheda che si apre è

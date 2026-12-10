@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 // La Home del centro, variante B2 (spec 2026-12-09-home-centro-design.md).
@@ -32,6 +32,7 @@ const monta = (ruolo = 'titolare') => render(
     <Routes>
       <Route path="/" element={<HomeCentro centro={{ id: 'c1', nome: 'FitCross', ruolo }} />} />
       <Route path="/centro/:id" element={<Dove />} />
+      <Route path="/create" element={<Dove />} />
     </Routes>
   </MemoryRouter>,
 )
@@ -111,6 +112,25 @@ describe('HomeCentro', () => {
     const card = within(carosello).getByRole('button', { name: 'WOD 18:30' })
     expect(within(card).getByText('In corso')).toBeInTheDocument()
     expect(within(carosello).getByRole('button', { name: 'WOD 07:00' })).toHaveTextContent('Fatta')
+  })
+
+  it('con la Home aperta il tempo avanza: la lezione delle 18:30 passa «In corso»', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(new Date('2026-12-09T18:29:30+01:00'))
+    monta()
+    const carosello = await screen.findByRole('list', { name: 'Lezioni di oggi' })
+    expect(within(within(carosello).getByRole('button', { name: 'WOD 18:30' })).queryByText('In corso')).toBeNull()
+    await act(async () => { vi.advanceTimersByTime(60 * 1000) })
+    expect(within(within(carosello).getByRole('button', { name: 'WOD 18:30' })).getByText('In corso')).toBeInTheDocument()
+  })
+
+  it('«Crea nuovo» dalla Home apre il builder con da=home', async () => {
+    db.lezioni = [L('l-19', '2026-12-09', '19:30:00')]
+    monta()
+    fireEvent.click(await screen.findByRole('button', { name: 'WOD 19:30' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Scegli workout' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Crea nuovo/ }))
+    expect(await screen.findByText('pagina /create?centro=c1&lezioni=l-19&date=2026-12-09&da=home')).toBeInTheDocument()
   })
 
   it('con un prenotato solo scrive «1 prenotato», e non conta le annullate', async () => {

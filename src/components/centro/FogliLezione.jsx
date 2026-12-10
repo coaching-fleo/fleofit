@@ -25,6 +25,7 @@ function testoErrore(e) {
 
 export default function FogliLezione({
   centro, nomeClasse, laterale = false, aperta, scelta, onAperta, onScelta, onCambiato, onFatto,
+  daHome = false,
 }) {
   const navigate = useNavigate()
 
@@ -46,7 +47,8 @@ export default function FogliLezione({
   }
   const crea = () => {
     const { ids, data } = scelta
-    navigate(`/create?centro=${centro.id}&lezioni=${ids.join(',')}&date=${data}`)
+    // `da=home`: salvato il workout, il builder torna alla Home e non alla settimana.
+    navigate(`/create?centro=${centro.id}&lezioni=${ids.join(',')}&date=${data}${daHome ? '&da=home' : ''}`)
   }
 
   const aggiorna = async (campi) => {

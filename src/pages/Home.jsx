@@ -1397,7 +1397,10 @@ setNotifications(prev => {
        sale MENTRE i suoi figli salgono è movimento doppio, e nel riferimento il
        contenitore è fermo — si muovono solo gli elementi. L'entrata la fanno
        `cascata-voce` sulla testata e `cascata` sui due rami. */
-    <div className={desktop ? 'min-h-screen' : `px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
+    // Su desktop niente `min-h-screen`: questo contenitore sta sotto BarraAlta
+    // (80 px), e uno schermo intero più la barra faceva scorrere la Home di una
+    // riga anche quando il contenuto ci stava. Lo sfondo pieno lo dà già App.jsx.
+    <div className={desktop ? '' : `px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)] pt-[calc(env(safe-area-inset-top)+1rem)]
                     min-h-screen bg-[radial-gradient(120%_60%_at_50%_0%,#17160f_0%,#0B0B0B_58%)]`}>
       {/* ── HOME COACH, DESKTOP ─────────────────────────────────────────────
           Al posto della testata e del ramo coach qui sotto: stessi dati, stesse

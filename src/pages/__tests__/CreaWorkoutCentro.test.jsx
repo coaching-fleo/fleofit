@@ -71,6 +71,13 @@ describe('il builder per le lezioni del centro', () => {
     expect(finto.chiamateA('athlete_workouts', 'insert')).toHaveLength(0)
   })
 
+  it('partito dalla Home del centro (da=home) torna alla Home, non alla settimana', async () => {
+    apri('duplicate=w1&centro=c1&lezioni=l1&date=2026-12-10&da=home')
+    await salva()
+    await waitFor(() => expect(ctrl.assegna).toHaveBeenCalledWith(['l1'], 'w1'))
+    expect(await screen.findByText('qui /')).toBeInTheDocument()
+  })
+
   it('assegnazione fallita: lo dice e torna lo stesso alla settimana', async () => {
     ctrl.assegna = vi.fn(async () => { throw new Error('rete') })
     apri('duplicate=w1&centro=c1&lezioni=l1&date=2026-12-10')

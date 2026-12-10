@@ -18,7 +18,16 @@ import FogliLezione from './FogliLezione'
 export default function HomeCentro({ centro, centri = [], onCentro = () => {}, laterale = false }) {
   const navigate = useNavigate()
   const titolare = centro.ruolo === 'titolare'
-  const oggi = oggiRoma()
+  // «Adesso» avanza da solo: con la Home lasciata aperta una lezione deve
+  // passare «in corso» e poi in fondo al carosello senza toccare niente.
+  // Ogni minuto basta (le lezioni sono a orari di minuti interi); col nuovo
+  // giorno cambia anche `oggi`, e `leggi` rilegge la settimana da lì.
+  const [adesso, setAdesso] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setAdesso(new Date()), 60 * 1000)
+    return () => clearInterval(t)
+  }, [])
+  const oggi = oggiRoma(adesso)
   const [classi, setClassi] = useState([])
   const [lezioni, setLezioni] = useState(null)
   const [atleti, setAtleti] = useState([])
@@ -51,7 +60,6 @@ export default function HomeCentro({ centro, centri = [], onCentro = () => {}, l
 
   if (lezioni === null) return <div className={`${CARD} h-40 animate-pulse`} />
 
-  const adesso = new Date()
   const conNome = lezioni.map(l => ({ ...l, nome: nomeClasse(l.classe_id) }))
   const diOggi = conNome.filter(l => l.data === oggi)
   const domani = piuGiorni(oggi, 1)
@@ -66,7 +74,7 @@ export default function HomeCentro({ centro, centri = [], onCentro = () => {}, l
         onScheda={(s) => { vibraScelta(); navigate(`/centro/${centro.id}?scheda=${s}`) }}
         onApri={(l) => { vibraScelta(); setAperta(l) }} />
       <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
-        aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta} onCambiato={leggi} />
+        aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta} onCambiato={leggi} daHome />
     </>
   )
 }

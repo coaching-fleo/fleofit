@@ -67,7 +67,10 @@ export default function HomeRiepilogoDesktop(props) {
   const oggi = new Date()
 
   return (
-    <div className="px-6 xl:px-8 pt-6 pb-[var(--fondo-pagina)] min-h-screen flex justify-center cascata">
+    // Niente `min-h-screen` qui: l'altezza la dà già il contenitore di Home.jsx.
+    // Con il selettore [Centro | Coach] sopra, uno schermo intero in più faceva
+    // scorrere la pagina di una riga anche quando il contenuto ci stava.
+    <div className="px-6 xl:px-8 pt-6 pb-[var(--fondo-pagina)] flex justify-center cascata">
       <div className="w-full max-w-[1320px] desktop-largo flex flex-col gap-5">
 
         {/* Testata come la tavola di riferimento del 02/12/2026, ma su UNA riga:
