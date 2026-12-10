@@ -97,18 +97,22 @@ Da fare DOPO che il committente ha applicato `multi_coach_2026-10-15.sql`; prima
 
 ## Testo per App Store Connect — «Novità di questa versione» (1.2.8)
 
-> Preparato il 09/12/2026 dai commit della registrazione aperta (branch `registrazione-aperta`).
-> **Prima di inviarla**: migrazione e Edge Function pubblicate (`docs/memoria/accesso.md`, «Registrazione
-> aperta»), controlli di §9 di CLAUDE.md. Il Centro resta fuori finché `centro` è spento.
-> **Note per la revisione**: «registrazione aperta, IA dei coach nuovi soggetta ad abilitazione».
+> Preparato il 10/12/2026 dai commit dopo la 1.2.7 (da `37b4c29` a `81d46bb`).
+> **Fuori**: il Centro (interruttore `centro` spento), Team, la versione desktop (solo web) e l'«Avviso
+> dell'app» (solo admin). La registrazione aperta parte spenta e si accende dopo l'approvazione: le Novità
+> la annunciano perché sarà accesa nel giro di poco.
+> **Note per la revisione**: l'account demo è un coach con tre atleti di prova; la registrazione aperta si
+> accende dopo l'approvazione, e l'IA dei coach nuovi si attiva dopo l'abilitazione del team PUSHFIT.
 
 ```
 NOVITÀ
-• Registrazione aperta: scegli se iscriverti come atleta, coach o centro, senza bisogno di un codice.
-• Atleti: puoi allenarti anche senza un coach, e collegarti a un coach in qualsiasi momento con il suo codice.
+• Iscrizione guidata: un benvenuto alla prima apertura e poi una domanda alla volta.
+• Registrazione aperta: iscriviti come atleta, coach o centro, anche senza codice d'invito.
+• Atleti: allenati anche senza coach, con una Home pensata per iniziare; il coach lo colleghi quando vuoi con il suo codice.
 • Coach: iscrizione da soli; l'IA si attiva dopo l'abilitazione del team PUSHFIT.
 
-• Correzioni e miglioramenti.
+• Privacy: puoi opporti alle statistiche d'uso anonime da Impostazioni.
+• Accesso più sicuro, correzioni e miglioramenti.
 ```
 
 ## Testo per App Store Connect — «Novità di questa versione» (1.2.7)
