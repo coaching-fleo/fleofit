@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   ruoloStaff, atletiDi, coachDi, destinatariNotificaCoach, idStaff, atletaNotificaCoach,
   nomeCompleto, nomeDi, primoCoachDi, staffAbilitato, coachPuoSuAtleta,
-  puoModoCron, senzaRipiegoAdmin, atletaLibero,
+  puoModoCron, senzaRipiegoAdmin, nienteRipiegoAdmin,
 } from '../../../supabase/functions/_shared/staff.ts'
 
 // Parte pura di «chi è staff» per le Edge Function: il client del database
@@ -267,18 +267,39 @@ describe('senzaRipiegoAdmin (coach che notifica di sé stesso)', () => {
   })
 })
 
-describe('atletaLibero (RPC atleta_libero)', () => {
+describe('nienteRipiegoAdmin (RPC niente_ripiego_admin: decide chi è l\'atleta, I-a)', () => {
   const db = (risposta) => ({ rpc: (nome, args) => {
     if (risposta instanceof Error) throw risposta
     return Promise.resolve(typeof risposta === 'function' ? risposta(nome, args) : risposta)
   } })
   it('true solo quando la RPC dice true', async () => {
-    expect(await atletaLibero(db((n, a) => ({ data: n === 'atleta_libero' && a.p_atleta === 'at1', error: null })), 'at1')).toBe(true)
-    expect(await atletaLibero(db({ data: false, error: null }), 'at1')).toBe(false)
+    expect(await nienteRipiegoAdmin(db((n, a) => ({ data: n === 'niente_ripiego_admin' && a.p_atleta === 'at1', error: null })), 'at1')).toBe(true)
+    expect(await nienteRipiegoAdmin(db({ data: false, error: null }), 'at1')).toBe(false)
   })
-  it('errore, eccezione, RPC assente o id vuoto: false', async () => {
-    expect(await atletaLibero(db({ data: true, error: { code: 'PGRST202' } }), 'at1')).toBe(false)
-    expect(await atletaLibero(db(new Error('rete')), 'at1')).toBe(false)
-    expect(await atletaLibero(db({ data: true, error: null }), null)).toBe(false)
+  it('errore, eccezione, RPC assente o id vuoto: false (il ripiego di prima)', async () => {
+    expect(await nienteRipiegoAdmin(db({ data: true, error: { code: 'PGRST202' } }), 'at1')).toBe(false)
+    expect(await nienteRipiegoAdmin(db(new Error('rete')), 'at1')).toBe(false)
+    expect(await nienteRipiegoAdmin(db({ data: true, error: null }), null)).toBe(false)
+  })
+
+  // Come in send-reminders: RPC → senzaRipiegoAdmin → destinatariNotificaCoach.
+  const destinatari = async (dbRisposta, chiamante, atleta, suoiCoach = []) =>
+    destinatariNotificaCoach(suoiCoach, ['ad1', 'ad2'], atleta,
+      senzaRipiegoAdmin(await nienteRipiegoAdmin(db(dbRisposta), atleta), chiamante, atleta))
+  // Il database: at-centro è membro del centro di un titolare non admin, c9 è un coach.
+  const nelDb = (n, a) => ({ data: n === 'niente_ripiego_admin' && ['at-centro', 'c9'].includes(a.p_atleta), error: null })
+
+  it('l\'atleta di un centro aperto da un coach, che notifica di sé: nessun admin', async () => {
+    expect(await destinatari(nelDb, { id: 'at-centro', ruoloStaff: null }, 'at-centro')).toEqual([])
+  })
+  it('l\'allenamento di un coach completato da Garmin (servizio): nessun admin', async () => {
+    expect(await destinatari(nelDb, { servizio: true }, 'c9')).toEqual([])
+  })
+  it('con un coach suo: solo il coach, come sempre', async () => {
+    expect(await destinatari(nelDb, { id: 'at-centro', ruoloStaff: null }, 'at-centro', ['k1'])).toEqual(['k1'])
+  })
+  it('un atleta di prima senza coach (o di un centro di un admin): gli admin, come prima', async () => {
+    expect(await destinatari(nelDb, { id: 'at-vecchio', ruoloStaff: null }, 'at-vecchio')).toEqual(['ad1', 'ad2'])
+    expect(await destinatari(nelDb, { servizio: true }, 'at-vecchio')).toEqual(['ad1', 'ad2'])
   })
 })

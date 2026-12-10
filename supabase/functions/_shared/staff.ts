@@ -107,16 +107,18 @@ export function coachPuoSuAtleta(coachId: string | null | undefined, athleteId: 
 }
 
 /**
- * L'atleta è «libero» (registrazione aperta: senza coach, senza codice, senza
- * centro, non staff)? Lo dice la RPC `atleta_libero` del database. Errore o
- * RPC assente (migrazione non applicata) = no, come prima. Mai un'eccezione.
- * Dal 10/12/2026 serve SOLO alle notifiche (send-reminders): gli admin vedono
- * l'atleta libero e i suoi dati, ma non ricevono i suoi avvisi.
+ * La notifica di quest'atleta, se non ha coach, NON deve ripiegare sugli admin?
+ * Lo dice la RPC `niente_ripiego_admin` del database, che guarda di CHI è
+ * l'atleta (ri-revisione finale, I-a, 10/12/2026): un atleta libero, uno dello
+ * staff che non è admin (anche quando chiama il servizio: Garmin, Apple Watch),
+ * un membro di un centro il cui titolare non è admin. Una sola chiamata.
+ * Errore o RPC assente (migrazione non applicata) = no, il ripiego di prima.
+ * Mai un'eccezione.
  */
-export async function atletaLibero(db: any, athleteId: string | null): Promise<boolean> {
+export async function nienteRipiegoAdmin(db: any, athleteId: string | null): Promise<boolean> {
   if (!athleteId) return false
   try {
-    const { data, error } = await db.rpc('atleta_libero', { p_atleta: athleteId })
+    const { data, error } = await db.rpc('niente_ripiego_admin', { p_atleta: athleteId })
     return !error && data === true
   } catch {
     return false
@@ -134,26 +136,28 @@ export function puoModoCron(chiamante: { ruoloStaff?: RuoloStaff; servizio?: boo
 }
 
 /**
- * La notifica al coach NON ripiega sugli admin: per un atleta libero, e per un
- * coach (non admin) che notifica di sé stesso. Un coach iscritto da solo non ha
- * coach, e il ripiego mandava agli admin una push col testo scelto da lui
- * (revisione finale, I2): ora la ricevono solo i suoi coach, se ne ha.
+ * La notifica al coach NON ripiega sugli admin quando lo dice il database
+ * (`nienteRipiegoAdmin`, deciso da chi è l'atleta) e, anche se la RPC non
+ * risponde, per un coach (non admin) che notifica di sé stesso: un coach
+ * iscritto da solo non ha coach, e il ripiego mandava agli admin una push col
+ * testo scelto da lui (revisione finale, I2). La ricevono solo i suoi coach.
  */
 export function senzaRipiegoAdmin(
-  libero: boolean,
+  niente: boolean,
   chiamante: { id?: string | null; ruoloStaff?: RuoloStaff; servizio?: boolean },
   athleteId: string | null,
 ): boolean {
-  if (libero) return true
+  if (niente) return true
   return chiamante.ruoloStaff === 'coach' && !chiamante.servizio && !!athleteId && athleteId === chiamante.id
 }
 
 /** Chi riceve la notifica «un atleta ha fatto qualcosa»: i suoi coach, e se non ne ha gli admin. */
-export function destinatariNotificaCoach(coachIds: string[], adminIds: string[], atletaId: string | null = null, libero = false): string[] {
-  // Un atleta libero (registrazione aperta) senza coach non è di nessuno:
+export function destinatariNotificaCoach(coachIds: string[], adminIds: string[], atletaId: string | null = null, senzaAdmin = false): string[] {
+  // Un atleta senza coach che non è «degli admin» (libero, staff non admin,
+  // membro di un centro aperto da altri: `senzaRipiegoAdmin`) non è di nessuno:
   // non si avvisano gli admin al posto del coach che non c'è. Gli admin lo
   // vedono (10/12/2026), ma vedere non è essere avvisati.
-  if (libero && coachIds.length === 0) return []
+  if (senzaAdmin && coachIds.length === 0) return []
   // Mai a chi si è allenato (18/11/2026): il coach che si allena anche lui, con
   // Garmin che completa da solo, si sarebbe avvisato di sé stesso.
   return (coachIds.length > 0 ? coachIds : adminIds).filter(id => id !== atletaId)

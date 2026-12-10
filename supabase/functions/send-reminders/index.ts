@@ -2,7 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts"
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
-import { atletaLibero, atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nomeDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
+import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nienteRipiegoAdmin, nomeDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
 import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
@@ -780,11 +780,14 @@ serve(async (req) => {
           console.error('coach_notification: coach dell\'atleta non leggibili, vado agli admin', e);
         }
       }
-      // Registrazione aperta: un atleta libero (senza coach, non staff) non va agli admin.
-      // Errore della RPC = non libero (come prima della migrazione).
-      const libero = await atletaLibero(supabase, athleteId);
-      // Un coach che notifica di sé stesso: solo i suoi coach, mai gli admin (I2).
-      let adminUserIds = destinatariNotificaCoach(suoiCoach, staffIds.admin, athleteId, senzaRipiegoAdmin(libero, chiamante, athleteId));
+      // Il ripiego sugli admin lo decide CHI è l'atleta, non chi chiama (I-a,
+      // 10/12/2026): niente per un atleta libero, per lo staff non admin (anche
+      // l'allenamento di un coach completato da Garmin o Apple Watch, col token di
+      // servizio) e per i membri di un centro il cui titolare non è admin. Una
+      // RPC sola; errore = il ripiego di prima della migrazione.
+      const nienteAdmin = await nienteRipiegoAdmin(supabase, athleteId);
+      // E comunque: un coach che notifica di sé stesso, solo i suoi coach (I2).
+      let adminUserIds = destinatariNotificaCoach(suoiCoach, staffIds.admin, athleteId, senzaRipiegoAdmin(nienteAdmin, chiamante, athleteId));
       if (body.action === 'collegato') adminUserIds = [];  // lo decide il blocco sotto, dalla coppia verificata
 
       // 'collegato': la manda l'atleta per sé; il coach è `body.coach_id`, ma solo se

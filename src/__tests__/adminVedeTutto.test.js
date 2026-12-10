@@ -20,15 +20,15 @@ describe('send-reminders, broadcast «tutti» di un admin', () => {
     expect(leggi('send-reminders/broadcast.ts')).not.toMatch(/liberi/)
   })
 
-  it('le notifiche di un atleta libero, invece, non vanno agli admin', () => {
+  it('le notifiche di un atleta libero, invece, non vanno agli admin (né quelle dei centri aperti da altri, I-a)', () => {
     const sorgente = leggi('send-reminders/index.ts')
-    expect(sorgente).toMatch(/const libero = await atletaLibero\(supabase, athleteId\)/)
-    expect(sorgente).toMatch(/destinatariNotificaCoach\(suoiCoach, staffIds\.admin, athleteId, senzaRipiegoAdmin\(libero,/)
+    expect(sorgente).toMatch(/const nienteAdmin = await nienteRipiegoAdmin\(supabase, athleteId\)/)
+    expect(sorgente).toMatch(/destinatariNotificaCoach\(suoiCoach, staffIds\.admin, athleteId, senzaRipiegoAdmin\(nienteAdmin,/)
   })
 })
 
 describe('estrai-note', () => {
   it('un admin legge le note anche di un atleta libero (niente 403 per i liberi)', () => {
-    expect(leggi('estrai-note/index.ts')).not.toMatch(/atletaLibero/)
+    expect(leggi('estrai-note/index.ts')).not.toMatch(/atletaLibero|nienteRipiegoAdmin/)
   })
 })
