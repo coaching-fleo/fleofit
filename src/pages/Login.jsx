@@ -5,10 +5,7 @@ import { supabase } from '../supabaseClient'
 import { verificaCodiceInvito } from '../lib/codiceInvitoDb'
 import { Mail, Lock } from 'lucide-react'
 import { CustomAlert } from '../components/CustomModals'
-import { Browser } from '@capacitor/browser'
 import { apriInformativa } from '../lib/informativa'
-import { SignInWithApple } from '@capacitor-community/apple-sign-in'
-import { generaNonce, nomeDaApple, annullatoDallUtente } from '../lib/appleLogin'
 import { leggiJson } from '../lib/offlineQueue'
 import { recuperoInCorso, avviaRecupero, chiudiRecupero } from '../lib/recuperoPassword'
 import { ascoltaErroreLink, messaggioErroreLink } from '../lib/esitoLink'
@@ -24,10 +21,12 @@ import {
 } from '../components/LoginUI'
 import { NOME_APP } from '../lib/marchio'
 import { useFunzione } from '../useFunzione'
-import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
-import { traccia, misuraAccesso, segnaAttesaGoogle, togliAttesaGoogle, consumaRitornoGoogle } from '../lib/avvioStatistiche'
-import { iscriviti as iscrivitiCaptcha, conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
+import { traccia, togliAttesaGoogle, consumaRitornoGoogle } from '../lib/avvioStatistiche'
+import { iscriviti as iscrivitiCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
+import {
+  accediConApple, accediConGoogle, accediConEmail, creaAccount, mandaRecuperoPassword, nonConfermata,
+} from '../lib/accessoAzioni'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
@@ -147,7 +146,7 @@ export default function Login() {
   // comunque un campo vero su cui funziona l'incolla di sistema.
   const puoIncollare = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText
 
-  const baseUrl = isNativo ? `${SCHEMA}://login-callback` : (typeof window !== 'undefined' ? window.location.origin : '')
+  // Dove tornano i link di Supabase: `indirizzoRitorno` di src/lib/accessoAzioni.js.
 
   /**
    * Verifica un codice contro il database.
@@ -346,41 +345,13 @@ export default function Login() {
     togliSegnoGoogle()
     setLoading(true)
     try {
-      const nonce = await generaNonce()
-
-      const { response } = await SignInWithApple.authorize({
-        // Sul nativo Apple riconosce l'app dal bundle id del binario:
-        // ASAuthorization ignora questi due campi, che il plugin però esige.
-        clientId: 'it.federicoleo.fleofit',
-        redirectURI: `${SCHEMA}://login-callback`,
-        scopes: 'email name',
-        // Al plugin l'HASH, a Supabase il valore in chiaro: vedi lib/appleLogin.js.
-        ...(nonce ? { nonce: nonce.hash } : {}),
-      })
-
-      // Supabase controlla il captcha anche qui (grant_type=id_token).
-      const { error } = await conCaptcha((captcha) => supabase.auth.signInWithIdToken({
-        provider: 'apple',
-        token: response.identityToken,
-        ...(nonce ? { nonce: nonce.chiaro } : {}),
-        options: captcha,
-      }))
-      if (error) throw error
-
-      // Il nome arriva SOLO adesso, e mai più: va scritto prima di lasciare la
-      // pagina. Se fallisce non si blocca l'accesso — al massimo l'onboarding
-      // parte con i campi vuoti — ma l'errore si logga invece di sparire
-      // (CLAUDE.md §9-quater: i catch muti hanno già nascosto tre guasti).
-      const nome = nomeDaApple(response)
-      if (nome) {
-        const { error: erroreNome } = await supabase.auth.updateUser({ data: nome })
-        if (erroreNome) console.error('Nome da Apple non salvato:', erroreNome.message)
-      }
-
+      // Le chiamate (Apple, Supabase col captcha, il nome che arriva solo
+      // adesso) stanno in src/lib/accessoAzioni.js, insieme a /registrati.
+      const { annullato } = await accediConApple(supabase)
+      if (annullato) return
       entrato('apple')
       navigate('/')
     } catch (error) {
-      if (annullatoDallUtente(error?.message)) return
       erroreAccesso(motivoErrore(error))
       setAlertInfo(eErroreCaptcha(error)
         ? alertAutenticazione(error)
@@ -392,32 +363,9 @@ export default function Login() {
 
   const entraConGoogle = async () => {
     const codiceInvito = aperta && senzaCodice ? null : localStorage.getItem('pushfit_invite_code')
-    const redirectUrl = codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl
-
     try {
-      // In memoria, e solo se l'imbuto è misurato. Serve all'app (la pagina non si
-      // ricarica); sul web il ritorno lo riconosce l'hash (avvioStatistiche.js).
-      if (misuraAccesso()) segnaAttesaGoogle()
-      if (isNativo) {
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: redirectUrl,
-            skipBrowserRedirect: true,
-            queryParams: { prompt: 'select_account' },
-          },
-        })
-        if (error) throw error
-        if (data?.url) await Browser.open({ url: data.url })
-      } else {
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: { redirectTo: redirectUrl, queryParams: { prompt: 'select_account' } },
-        })
-        if (error) throw error
-      }
+      await accediConGoogle(supabase, { codiceInvito })
     } catch (error) {
-      togliAttesaGoogle()
       erroreAccesso(motivoErrore(error))
       setAlertInfo({ title: 'Errore Google OAuth', message: error.message, type: 'error' })
     }
@@ -444,21 +392,16 @@ export default function Login() {
 
     try {
       if (recuperoPassword) {
-        const { error } = await conCaptcha((captcha) => supabase.auth.resetPasswordForEmail(email, { redirectTo: baseUrl, ...captcha }))
-        if (error) throw error
+        await mandaRecuperoPassword(supabase, email)
         setAlertInfo({ title: 'Email inviata', message: 'Se l\'indirizzo è corretto, riceverai un link per reimpostare la password.', type: 'success' })
         setRecuperoPassword(false)
         return
       }
 
-      const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email, password, options: captcha }))
-      if (error) {
-        if (/invalid login credentials/i.test(error.message || '')) {
-          erroreAccesso('altro')
-          setNonRiconosciuto(true)
-          return
-        }
-        throw error
+      if (await accediConEmail(supabase, email, password) === 'non_riconosciuto') {
+        erroreAccesso('altro')
+        setNonRiconosciuto(true)
+        return
       }
       entrato('email')
       navigate('/')
@@ -487,16 +430,10 @@ export default function Login() {
     }
     setLoading(true)
     try {
-      const { data, error } = await conCaptcha((captcha) => supabase.auth.signUp({
-        email: emailNota || email,
-        password,
-        options: { data: { role }, emailRedirectTo: codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl, ...captcha },
-      }))
-      if (error) throw error
+      const esito = await creaAccount(supabase, { email: emailNota || email, password, codiceInvito, role })
       // ⚠️ Per un indirizzo GIÀ registrato Supabase non dà errore (difesa
-      // contro l'enumerazione): torna un utente senza identità e non manda
-      // nessuna mail. Dire «controlla la mail» lì è un'attesa senza fine.
-      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      // contro l'enumerazione): `creaAccount` lo riconosce (src/lib/accessoAzioni.js).
+      if (esito === 'gia_registrata') {
         setAlertInfo({
           title: 'Questa email ha già un profilo',
           message: 'Torna indietro ed entra con la tua password. Se non la ricordi, usa «Password dimenticata».',
@@ -506,7 +443,7 @@ export default function Login() {
       }
       // Con la conferma via mail spenta la sessione arriva subito, e
       // l'ascoltatore di `onAuthStateChange` porta già dentro.
-      if (data?.session) { entrato('registrazione'); return }
+      if (esito === 'dentro') { entrato('registrazione'); return }
       setMailInviata(true)
       setAlertInfo({ title: 'Controlla la mail', message: 'Ti abbiamo inviato un link per confermare la registrazione. Aprilo da questo telefono, oppure torna qui e tocca «Ho confermato, entra».', type: 'success' })
     } catch (error) {
@@ -522,17 +459,17 @@ export default function Login() {
     togliSegnoGoogle()
     setLoading(true)
     try {
-      const { error } = await conCaptcha((captcha) => supabase.auth.signInWithPassword({ email: emailNota || email, password, options: captcha }))
-      if (error) {
-        if (/not confirmed/i.test(error.message || '')) {
-          setAlertInfo({ title: 'Non ancora confermata', message: 'Apri il link della mail che ti abbiamo mandato, poi riprova. Controlla anche nello spam.', type: 'error' })
-          return
-        }
-        throw error
+      // Come prima: una password non riconosciuta qui è un errore come un altro.
+      if (await accediConEmail(supabase, emailNota || email, password) === 'non_riconosciuto') {
+        throw new Error('Invalid login credentials')
       }
       entrato('registrazione')
       navigate('/')
     } catch (error) {
+      if (nonConfermata(error)) {
+        setAlertInfo({ title: 'Non ancora confermata', message: 'Apri il link della mail che ti abbiamo mandato, poi riprova. Controlla anche nello spam.', type: 'error' })
+        return
+      }
       erroreAccesso(motivoErrore(error))
       setAlertInfo(alertAutenticazione(error))
     } finally {
