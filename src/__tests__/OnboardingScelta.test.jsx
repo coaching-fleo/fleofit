@@ -75,6 +75,7 @@ vi.mock('@capacitor/network', () => ({
   },
 }))
 
+const { VERSIONE_ACCORDO } = await import('../lib/consenso')
 const App = (await import('../App')).default
 
 beforeEach(() => {
@@ -101,6 +102,7 @@ const compila = async (utente) => {
   fireEvent.change(screen.getByLabelText('Data di nascita'), { target: { value: '1995-04-12' } })
 }
 const conferma = () => screen.getByRole('button', { name: /inizia ad usare/i })
+const accetta = (utente) => utente.click(screen.getByRole('checkbox', { name: /accordo sul trattamento dei dati/i }))
 const scelta = (nome) => screen.getByRole('radio', { name: new RegExp(nome) })
 
 describe('Onboarding: Atleta, Coach o Centro', () => {
@@ -154,6 +156,7 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     render(<App />)
     await screen.findAllByRole('radio')
     await utente.click(scelta('Coach'))
+    await accetta(utente)
     await compila(utente)
     await utente.click(conferma())
     await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_ruolo_u9'))).toBe('coach'))
@@ -170,6 +173,7 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     await screen.findAllByRole('radio')
     await utente.click(scelta('Centro'))
     await utente.type(screen.getByLabelText('Nome del centro'), '  Box Nord  ')
+    await accetta(utente)
     await compila(utente)
     await utente.click(conferma())
     await waitFor(() => expect(finto.supabase.rpc).toHaveBeenCalledWith('iscrivimi_staff', { p_tipo: 'centro', p_nome_centro: 'Box Nord' }))
@@ -194,6 +198,7 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     render(<App />)
     await screen.findAllByRole('radio')
     await utente.click(scelta('Coach'))
+    await accetta(utente)
     await compila(utente)
     await utente.click(conferma())
     expect(await screen.findByText(/La richiesta da coach non è partita: puoi riprovare dal profilo/)).toBeInTheDocument()
@@ -210,6 +215,7 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     render(<App />)
     await screen.findAllByRole('radio')
     await utente.click(scelta('Coach'))
+    await accetta(utente)
     await compila(utente)
     await utente.click(conferma())
     expect(await screen.findByRole('alert')).toHaveTextContent(/iscrizioni da coach e da centro sono chiuse/)
@@ -228,6 +234,7 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     render(<App />)
     await screen.findAllByRole('radio')
     await utente.click(scelta('Coach'))
+    await accetta(utente)
     await compila(utente)
     await utente.click(conferma())
     await waitFor(() => expect(stato.ordine).toContain('richiesta-staff'))
@@ -240,6 +247,7 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     const { unmount } = render(<App />)
     await screen.findAllByRole('radio')
     await utente.click(scelta('Coach'))
+    await accetta(utente)
     await compila(utente)
     await utente.click(conferma())
     await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_mail_staff_u9'))).toBe(true))
@@ -274,5 +282,47 @@ describe('Onboarding: Atleta, Coach o Centro', () => {
     stato.rpc = { 'rpc:codice_invito_coach': { valido: false }, 'rpc:riscatta_invito_centro': null }
     render(<App />)
     expect(await screen.findAllByRole('radio')).toHaveLength(3)
+  })
+
+  describe('l\'accordo sul trattamento dei dati (Coach e Centro)', () => {
+    it.each(['Coach', 'Centro'])('%s: senza spunta non procede, non chiama iscrivimi_staff e non salva niente', async (nome) => {
+      const utente = userEvent.setup()
+      render(<App />)
+      await screen.findAllByRole('radio')
+      await utente.click(scelta(nome))
+      if (nome === 'Centro') await utente.type(screen.getByLabelText('Nome del centro'), 'Box Nord')
+      await compila(utente)
+      await utente.click(conferma())
+      expect(await screen.findByRole('alert')).toHaveTextContent(/accordo sul trattamento dei dati/i)
+      expect(finto.supabase.rpc).not.toHaveBeenCalledWith('iscrivimi_staff', expect.anything())
+      expect(finto.chiamateA('athletes', 'upsert')).toHaveLength(0)
+      expect(finto.supabase.auth.updateUser).not.toHaveBeenCalled()
+    })
+
+    it('con la spunta salva `accordo` (versione e data) nei metadati, insieme agli altri', async () => {
+      const utente = userEvent.setup()
+      render(<App />)
+      await screen.findAllByRole('radio')
+      await utente.click(scelta('Coach'))
+      await accetta(utente)
+      await compila(utente)
+      await utente.click(conferma())
+      await waitFor(() => expect(finto.supabase.auth.updateUser).toHaveBeenCalled())
+      const dati = finto.supabase.auth.updateUser.mock.calls[0][0].data
+      expect(dati.first_name).toBe('Luca')
+      expect(dati.accordo.versione).toBe(VERSIONE_ACCORDO)
+      expect(Number.isNaN(Date.parse(dati.accordo.il))).toBe(false)
+    })
+
+    it('Atleta: nessuna casella e nessun `accordo`', async () => {
+      const utente = userEvent.setup()
+      render(<App />)
+      await screen.findAllByRole('radio')
+      expect(screen.queryByRole('checkbox', { name: /accordo/i })).not.toBeInTheDocument()
+      await compila(utente)
+      await utente.click(conferma())
+      await waitFor(() => expect(finto.supabase.auth.updateUser).toHaveBeenCalled())
+      expect(finto.supabase.auth.updateUser.mock.calls[0][0].data.accordo).toBeUndefined()
+    })
   })
 })

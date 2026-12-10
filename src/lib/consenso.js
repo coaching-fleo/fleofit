@@ -28,6 +28,18 @@ export const URL_TERMINI = 'https://pushfit.it/termini'
 export const URL_ACCORDO = 'https://pushfit.it/accordo-dati'
 
 /**
+ * Versione dell'accordo sul trattamento dei dati accettato da chi si iscrive da
+ * coach o centro (`user_metadata.accordo`). Si alza solo se cambia la sostanza
+ * dell'accordo (`public/accordo-dati.html`).
+ */
+export const VERSIONE_ACCORDO = 1
+
+/** Ciò che si scrive nei metadati accettando l'accordo. */
+export function datiAccordo(adesso = new Date()) {
+  return { versione: VERSIONE_ACCORDO, il: adesso.toISOString() }
+}
+
+/**
  * `true` se all'utente va chiesto il consenso prima di entrare.
  * Lo staff (admin e coach) non lo vede: i coach usano l'app per lavoro, non
  * sono le persone di cui il coaching tratta i dati di salute.

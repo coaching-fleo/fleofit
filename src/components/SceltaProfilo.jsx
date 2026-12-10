@@ -1,4 +1,5 @@
-import { User, Dumbbell, Building2 } from 'lucide-react'
+import { User, Dumbbell, Building2, Check } from 'lucide-react'
+import { apriAccordo } from '../lib/informativa'
 
 // Le tre scelte dell'onboarding con la registrazione aperta (spec 2026-12-09, §4).
 // Sola presentazione: lo stato sta in `Onboarding` (App.jsx).
@@ -13,7 +14,7 @@ const SCELTE = [
 
 const CAMPO = 'block w-full min-w-0 h-12 appearance-none bg-[#111] border border-[#333] text-white text-base px-4 rounded-xl text-left focus:outline-none focus:border-brand'
 
-export default function SceltaProfilo({ tipo, onTipo, nomeCentro, onNomeCentro }) {
+export default function SceltaProfilo({ tipo, onTipo, nomeCentro, onNomeCentro, accordo = false, onAccordo }) {
   return (
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label="Come userai l'app" className="flex flex-col gap-2">
@@ -37,6 +38,22 @@ export default function SceltaProfilo({ tipo, onTipo, nomeCentro, onNomeCentro }
           <input id="ob-centro" aria-label="Nome del centro" maxLength={NOME_CENTRO_MAX} value={nomeCentro}
             onChange={(e) => onNomeCentro(e.target.value)} className={CAMPO} />
         </div>
+      )}
+      {tipo !== 'athlete' && (
+        <label className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition ${accordo ? 'bg-brand/10 border-brand/40' : 'bg-[#111] border-[#333]'}`}>
+          <input type="checkbox" checked={accordo} onChange={(e) => onAccordo?.(e.target.checked)} className="sr-only peer" />
+          <span aria-hidden="true"
+            className={`mt-0.5 w-5 h-5 shrink-0 rounded-md border flex items-center justify-center transition peer-focus-visible:ring-2 peer-focus-visible:ring-brand ${accordo ? 'bg-brand border-brand' : 'border-[#555]'}`}>
+            {accordo && <Check size={14} strokeWidth={3} className="text-black" />}
+          </span>
+          <span className="text-sm text-gray-200 leading-relaxed">
+            Ho letto e accetto l'{' '}
+            <button type="button" onClick={(e) => { e.preventDefault(); apriAccordo() }}
+              className="text-brand font-semibold underline underline-offset-2">
+              accordo sul trattamento dei dati
+            </button>
+          </span>
+        </label>
       )}
     </div>
   )

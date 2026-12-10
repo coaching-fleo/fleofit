@@ -10,6 +10,7 @@
 // richiede un consenso nuovo.
 import { haCoachSalvato } from './coach'
 import { iscrizioneLibera } from './ruoli'
+import { leggiJson } from './offlineQueue'
 
 /**
  * @param {object} p
@@ -23,4 +24,19 @@ export function consensoSenzaCoach({ user, codice, scegli }) {
   // Profilo già fatto (il consenso torna con una versione nuova): l'iscritto
   // libero ha un coach solo se questo dispositivo l'ha visto (`mio-coach`).
   return iscrizioneLibera(user) && haCoachSalvato(user?.id) !== true
+}
+
+/**
+ * Chi usa i dati dell'atleta, per il primo paragrafo: `'coach'` (il testo di
+ * sempre), `'centro'`, `'entrambi'` o `'app'` (PUSHFIT, senza coach).
+ * Il centro si sa senza rete: `viaCentro` (l'invito appena riscattato, passato
+ * da `ProtectedRoute`) o l'ultima risposta salvata in `pushfit_tipo_atleta_<uid>`
+ * (`src/useCentroAtleta.js`). Nel dubbio, il testo di prima.
+ * @param {boolean} p.viaCentro
+ */
+export function consensoDestinatari({ user, codice, scegli, viaCentro = false }) {
+  const tipo = leggiJson(`pushfit_tipo_atleta_${user?.id}`, null)?.tipo
+  if (tipo === 'solo-centro' || (viaCentro && !tipo)) return codice ? 'entrambi' : 'centro'
+  if (tipo === 'entrambi' || (viaCentro && tipo === 'personal')) return 'entrambi'
+  return consensoSenzaCoach({ user, codice, scegli }) ? 'app' : 'coach'
 }

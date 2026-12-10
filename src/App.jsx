@@ -21,7 +21,7 @@ import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
 // «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
 // (src/components/CollegaOrologio.jsx). Porta useDispositivi e i fogli.
 const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
-import { serveConsenso, datiConsenso } from './lib/consenso'
+import { serveConsenso, datiConsenso, datiAccordo } from './lib/consenso'
 import { erroreProfilo } from './lib/profiloAtleta'
 import HomeOCentro from './components/HomeOCentro'
 // Statico: sta già nel chunk d'ingresso (HomeOCentro, Navbar); un import() qui non spostava niente
@@ -179,6 +179,8 @@ function Onboarding({ user, onComplete, scegli = false }) {
   const [height, setHeight] = useState('')
   const [saving, setSaving] = useState(false)
   const [errore, setErrore] = useState(null)
+  // L'accordo sul trattamento dei dati: obbligatorio a chi si iscrive da coach o centro.
+  const [accordo, setAccordo] = useState(false)
   // Registrazione aperta: Atleta · Coach · Centro, solo a chi non ha un codice.
   const [tipo, setTipo] = useState('athlete')
   const [nomeCentro, setNomeCentro] = useState('')
@@ -199,6 +201,7 @@ function Onboarding({ user, onComplete, scegli = false }) {
     const manca = erroreProfilo({ name, surname, dob, weight, height })
     if (manca) return setErrore(manca)
     if (scegli && tipo === 'centro' && !nomeCentro.trim()) return setErrore('Scrivi il nome del centro.')
+    if (scegli && tipo !== 'athlete' && !accordo) return setErrore('Per iscriverti come coach o centro devi accettare l\'accordo sul trattamento dei dati.')
     setErrore(null)
     setSaving(true)
 
@@ -287,7 +290,8 @@ function Onboarding({ user, onComplete, scegli = false }) {
       }
 
       const { data, error: metaError } = await supabase.auth.updateUser({
-        data: { role, first_name: nome, last_name: cognome, avatar_url: photoUrl, ...metaExtra }
+        data: { role, first_name: nome, last_name: cognome, avatar_url: photoUrl, ...metaExtra,
+          ...(scegli && tipo !== 'athlete' ? { accordo: datiAccordo() } : {}) }
       })
       if (metaError) {
         setErrore('Profilo salvato, ma non siamo riusciti a completare l\'accesso. Controlla la connessione e riprova.')
@@ -314,7 +318,8 @@ function Onboarding({ user, onComplete, scegli = false }) {
         <form onSubmit={handleComplete} noValidate className="flex flex-col gap-4">
           {scegli && (
             <Suspense fallback={null}>
-              <SceltaProfilo tipo={tipo} onTipo={setTipo} nomeCentro={nomeCentro} onNomeCentro={setNomeCentro} />
+              <SceltaProfilo tipo={tipo} onTipo={setTipo} nomeCentro={nomeCentro} onNomeCentro={setNomeCentro}
+                accordo={accordo} onAccordo={setAccordo} />
             </Suspense>
           )}
           <div className="flex flex-col items-center gap-2 mb-2">
@@ -412,6 +417,8 @@ function ProtectedRoute() {
   // Le tre scelte dell'onboarding (registrazione aperta): solo a chi non ha un codice.
   const [scegliProfilo, setScegliProfilo] = useState(false)
   const [needsConsenso, setNeedsConsenso] = useState(false)
+  // Entrato da un invito di un centro: serve al testo del consenso (nessuna lettura in più).
+  const [viaCentro, setViaCentro] = useState(false)
   // Registrazione aperta: il codice di un coach arrivato da un link, in attesa
   // del foglio «Collega coach» (Task 7). Sta in una chiave PER UTENTE
   // (`pushfit_codice_coach_<uid>`), mai nella chiave generica: quella la
@@ -569,6 +576,7 @@ function ProtectedRoute() {
             if (!isAuthorized) {
               const { entraConCodice } = await import('./lib/invitoCentro')
               isAuthorized = !!(await entraConCodice(inviteCode))
+              if (isAuthorized) setViaCentro(true)
             }
           }
 
@@ -581,6 +589,7 @@ function ProtectedRoute() {
           if (!isAuthorized) {
             const { sonoAtletaDiUnCentro } = await import('./lib/invitoCentro')
             isAuthorized = await sonoAtletaDiUnCentro(supabase, session.user.id)
+            if (isAuthorized) setViaCentro(true)
           }
 
           if (superato()) return
@@ -663,7 +672,7 @@ function ProtectedRoute() {
             const { codiciConProfilo } = await import('./lib/cancelloRegistrazione')
             esito = await codiciConProfilo(supabase, session.user, { inAttesa, salvatoQui })
           }
-          if (esito.dentro) azzeraCentroAtleta()
+          if (esito.dentro) { azzeraCentroAtleta(); setViaCentro(true) }
           if (superato()) return
           const { tenuto } = esito
           if (tenuto) scriviJson(chiave, tenuto)
@@ -771,7 +780,7 @@ function ProtectedRoute() {
 
   if (needsConsenso) {
     return <>{apertura}<Suspense fallback={null}><Consenso
-      user={session.user} codiceCoach={codiceCoachInAttesa} scegli={scegliProfilo}
+      user={session.user} codiceCoach={codiceCoachInAttesa} scegli={scegliProfilo} viaCentro={viaCentro}
       onAccetta={async () => {
         const consenso = datiConsenso()
         const { data, error } = await supabase.auth.updateUser({ data: { consenso } })

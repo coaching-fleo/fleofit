@@ -41,6 +41,39 @@ describe('Consenso: il testo con e senza coach', () => {
   })
 })
 
+describe('Consenso: il testo per chi entra da un centro', () => {
+  const NUOVO = { id: 'u-c', user_metadata: {} }
+  const cache = (tipo) => localStorage.setItem('pushfit_tipo_atleta_u-c', JSON.stringify({ tipo, centri: [] }))
+
+  it('invito del centro appena riscattato: «il tuo centro e i suoi coach usano»', () => {
+    render(<Consenso onAccetta={noop} onRifiuta={noop} user={NUOVO} viaCentro />)
+    expect(paragrafo().textContent).toMatch('Per seguirti, il tuo centro e i suoi coach usano dati sul tuo allenamento')
+  })
+  it('atleta di un centro (ultima risposta salvata): il testo del centro', () => {
+    cache('solo-centro')
+    render(<Consenso onAccetta={noop} onRifiuta={noop} user={NUOVO} />)
+    expect(paragrafo().textContent).toMatch('il tuo centro e i suoi coach usano')
+  })
+  it('centro e coach (salvato, o invito del centro con un codice di coach): «il tuo coach e il tuo centro usano»', () => {
+    cache('entrambi')
+    const { unmount } = render(<Consenso onAccetta={noop} onRifiuta={noop} user={NUOVO} />)
+    expect(paragrafo().textContent).toMatch('Per seguirti, il tuo coach e il tuo centro usano dati')
+    unmount()
+    localStorage.clear()
+    render(<Consenso onAccetta={noop} onRifiuta={noop} user={NUOVO} viaCentro codiceCoach="COACH001" />)
+    expect(paragrafo().textContent).toMatch('il tuo coach e il tuo centro usano')
+  })
+  it('solo personal salvato, o nessun segnale: il testo del coach di sempre', () => {
+    cache('personal')
+    render(<Consenso onAccetta={noop} onRifiuta={noop} user={{ id: 'u-c', user_metadata: { role: 'athlete' } }} />)
+    expect(paragrafo().textContent).toMatch('il tuo coach usa dati')
+  })
+  it('le caselle non cambiano', () => {
+    render(<Consenso onAccetta={noop} onRifiuta={noop} user={NUOVO} viaCentro />)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+  })
+})
+
 describe('consensoSenzaCoach', () => {
   it('il codice in attesa vince su tutto', () => {
     expect(consensoSenzaCoach({ user: LIBERA, codice: 'X', scegli: true })).toBe(false)
