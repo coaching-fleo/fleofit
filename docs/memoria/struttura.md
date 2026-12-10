@@ -114,9 +114,12 @@ src/
 │  └─ montaPagina.jsx          # router e AuthContext VERI, non finti
 ├─ components/
 │  ├─ HomeAtletaUI.jsx         # i pezzi visivi della Home atleta (§9-octies) — sola presentazione
-│  ├─ HomeAtletaVuotiUI.jsx    # ⚠️ gli stati SENZA STORICO della Home atleta (§9-duodetricies):
-│  │                            #   giorno 1, prima settimana, riposo. Nessuna cella mostra
-│  │                            #   uno zero — è la regola, non una preferenza
+│  ├─ HomeAtletaVuotiUI.jsx    # ⚠️ il GIORNO 1 della Home atleta (§9-duodetricies), con e senza
+│  │                            #   coach (proposta D, 10/12/2026). PIGRO: lo carica HomeGiornoUno.jsx.
+│  │                            #   Nessuna cella mostra uno zero — è la regola, non una preferenza
+│  ├─ HomeGiornoUno.jsx        # il giorno 1 pigro (sceglie le due versioni) e `PrimiPassi`
+│  ├─ HomeAtletaRiposoUI.jsx   # prima settimana (BannerObiettivoVuoto) e giorno di riposo: nel chunk d'ingresso
+│  ├─ ModaleAllenamentoLibero.jsx # il modale dell'allenamento libero della Home, pigro
 │  ├─ HomeCoachUI.jsx          # i pezzi visivi della Home coach (§9-nonies) — sola presentazione
 │  ├─ CreaWorkoutUI.jsx        # i pezzi visivi del builder (§9-undecies) — RiepilogoWorkout e BarraAzioni
 │  │                           #   servono ANCHE la scheda: stesso codice in scrittura e in lettura

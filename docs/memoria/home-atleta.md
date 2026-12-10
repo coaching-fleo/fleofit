@@ -350,3 +350,46 @@ piano `docs/superpowers/plans/2026-12-05-home-atleta-stile.md`). Riferimento: Be
   `ListaInArrivo`) usano `CARTA_TRIO` ed `ETICHETTA_TRIO` di `stiliCard.js`. I 7 giorni e `HeroOggi`
   restano come prima, per scelta del committente. Test: `trioDati.test.js`, `DatiAtleta.test.jsx`,
   `HomeAtletaTrio.test.jsx`.
+
+## La Home senza coach: la proposta «D» (10/12/2026)
+
+Chi si iscrive da solo (registrazione aperta) o lo staff in «Anteprima come atleta» non ha un
+coach: il giorno 1 di prima (`CardPrimoLibero` + `CampoObiettivo` + «Hai un coach?») per il
+committente era «triste». Dopo tre proposte in localhost (A eroe giallo, B primi passi, C cosa
+fai oggi) ha chiesto un mix di C e B, meno piatto e con il calendario **identico** a quello della
+Home con coach: è la **D**, scelta il 10/12/2026 («scelgo la d»). Passaggio di consegne:
+`docs/superpowers/handoff/2026-12-10-home-senza-coach/` (nella cartella di `app`).
+
+Dall'alto (giorno 1, `vuoto && senzaCoach`):
+1. `SettimanaAtleta` vera, la stessa della Home con coach.
+2. «**Cosa fai oggi?**» (`CosaFaiOggi`): quattro tessere, Hyrox grande, Corsa e Palestra
+   quadrate, «Altro allenamento» larga, nei colori di categoria (`coloreCategoria`).
+3. «**Si comincia da qui**» (`CardPrimiPassi`): primo allenamento, obiettivo (→ «Nuovo evento»),
+   orologio (→ `/profile/dispositivi`); in fondo «A 10 allenamenti arriva la tua prima medaglia».
+4. «**Hai un coach?**» tratteggiata (`CardHaiUnCoach compatta`; in anteprima l'avviso «Sei in anteprima»).
+
+Le scelte fatte portandola nell'app:
+- **La tessera porta la disciplina nel modale del libero**, ma il libero resta
+  `{ category: 'Custom', isAutonomous: true }`: tutta l'app legge un libero come Custom
+  (`categoriaDi`), e un `category: 'Running'` senza `steps` romperebbe la scheda. La disciplina
+  dà la pillola colorata nel modale e il nome al titolo generato («Corsa · gio 10 dic»,
+  `etichettaLibero` → `generaTitolo`), come fanno i liberi di Garmin. Niente migrazione.
+  ⚠️ Quindi un libero «Corsa» **non** conta per le medaglie Runner/Hyrox/Gym/Ibrido.
+- **I passi si leggono dai dati** (`primiPassi` di `src/lib/primiPassi.js`): completati > 0,
+  `nextEventHome`, orologio collegato (`decidi` di `collegaOrologio.js` su `leggiStatoGarmin` +
+  `statoAppleWatch`; in anteprima Garmin non si legge). 🔴 Il contatore non scrive mai «0 di 3»:
+  senza passi fatti dice «**3 passi**» (`contaPassi`, la regola dello zero qui sopra).
+- 🔴 **Il primo allenamento o una gara chiudono il giorno 1** (`senzaStorico`): i passi non si
+  vedrebbero mai spuntati. Per questo `PrimiPassi` resta anche nella **prima settimana** di chi
+  non ha un coach (`senzaCoach && primaSettimana`), finché non sono fatti tutti e tre; lì fa
+  anche la domanda dell'obiettivo, e `BannerObiettivoVuoto` non c'è (sarebbe doppia).
+  Dopo `MINIMO_PRECEDENTI` completati sparisce comunque: senza orologio non resta per sempre.
+- 🔴 **Peso di `index`**: era 625,8 KB, oltre il limite di 620. Il giorno 1 (con e senza coach)
+  è diventato **pigro** (`HomeGiornoUno.jsx` → `HomeAtletaVuotiUI.jsx`); la prima settimana e il
+  riposo, che servono spesso, sono passati in `HomeAtletaRiposoUI.jsx`. Non bastava: sono pigri
+  anche il modale del libero (`ModaleAllenamentoLibero.jsx`) e le righe delle notifiche
+  (`RigaNotifica`, solo a foglio aperto). `index` → **616,3 KB**. `HomeChunk.test.jsx` cade se
+  `HomeAtletaVuotiUI` o `RigaNotifica` tornano in testa a Home.jsx.
+- Test: `HomeSenzaCoach.test.jsx` (tessere, passi veri, prima settimana, anteprima),
+  `primiPassi.test.js`. Tutti visti fallire rompendo il codice.
+
