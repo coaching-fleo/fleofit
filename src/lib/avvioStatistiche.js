@@ -19,6 +19,7 @@ import { statoFunzione, funzioneVisibile } from './funzioniApp'
 import { sentryAcceso } from './sentry'
 import { MEDIA_DESKTOP } from '../useDesktop'
 import { fuoriMisura } from './fuoriMisura'
+import { leggiJson, scriviJson } from './offlineQueue'
 
 // La chiave di progetto (`phc_…`) non è un segreto: dice solo DOVE mandare.
 // Progetto EU 391650 (09/12/2026). Da sola non accende niente: serve anche
@@ -34,9 +35,58 @@ const EMAIL_DEMO = 'demo@fleofit.it'
 const MASSIMO_CODA = 50
 
 // Ruoli dell'app → ruoli delle statistiche.
-const RUOLI = { athlete: 'atleta', atleta: 'atleta', coach: 'coach', admin: 'admin' }
+// 🔒 L'admin esce come «coach» (10/12/2026): gli admin sono due o tre persone,
+// e un ruolo così piccolo renderebbe riconoscibile chi sta usando l'app.
+const RUOLI = { athlete: 'atleta', atleta: 'atleta', coach: 'coach', admin: 'coach' }
 export const ruoloPerStatistiche = (ruolo) => RUOLI[ruolo] ?? 'ospite'
 const eStaff = (ruolo) => ruolo === 'coach' || ruolo === 'admin'
+
+// 🔒 Opporsi (art. 21 GDPR, 10/12/2026): la scelta «Statistiche d'uso: no» in
+// Impostazioni, su questo dispositivo. Vale anche il segnale del browser
+// (Global Privacy Control, Do Not Track): è l'unico modo di opporsi per chi non
+// ha ancora un account. Con il no, niente parte e PostHog non si scarica.
+const CHIAVE_RIFIUTO = 'pushfit_statistiche_no'
+
+/** Il browser chiede di non essere tracciato (GPC o DNT). */
+export function rifiutoDalBrowser(nav = globalThis.navigator) {
+  try { return nav?.globalPrivacyControl === true || nav?.doNotTrack === '1' } catch { return false }
+}
+
+/** La persona ha detto no su questo dispositivo (Impostazioni). */
+export const rifiutoScelto = () => leggiJson(CHIAVE_RIFIUTO, false) === true
+
+export const statisticheRifiutate = () => rifiutoScelto() || rifiutoDalBrowser()
+
+/** Da Impostazioni. Con il no si svuota la coda e PostHog dimentica l'id di questa apertura. */
+export function impostaRifiutoStatistiche(no) {
+  scriviJson(CHIAVE_RIFIUTO, Boolean(no))
+  if (no) {
+    coda = []
+    if (posthog) { try { posthog.reset() } catch { /* niente */ } }
+  } else if (avviata && serve()) {
+    avviaStatistiche()
+  }
+}
+
+// 🔒 Il ritorno dall'accesso con Google si ricorda SOLO in memoria (10/12/2026):
+// prima c'era un segno in sessionStorage, l'unica scrittura sul dispositivo fatta
+// per le statistiche. Sul web la pagina si ricarica e Supabase porta i token
+// nell'hash con `provider_token`, che solo un ritorno OAuth ha (non la conferma
+// email né il recupero password). Si legge qui, mentre `index` si carica: Supabase
+// pulisce l'indirizzo più tardi, dopo il suo lock asincrono. Nell'app la pagina
+// non si ricarica: lo segna il bottone (`segnaAttesaGoogle`).
+export function ritornoDaOAuth(hash) {
+  return typeof hash === 'string' && /(^|[#&])provider_token=/.test(hash)
+}
+let attesaGoogle = (() => { try { return ritornoDaOAuth(window.location.hash) } catch { return false } })()
+export function segnaAttesaGoogle() { attesaGoogle = true }
+export function togliAttesaGoogle() { attesaGoogle = false }
+/** Vero una volta sola, se si torna da Google e l'imbuto d'accesso è misurato. */
+export function consumaRitornoGoogle() {
+  const r = attesaGoogle
+  attesaGoogle = false
+  return r && accessoMisurato
+}
 
 // ─── stato del modulo ────────────────────────────────────────────────────────
 let caricatore = () => import('posthog-js/dist/module.slim.no-external.js')
@@ -185,6 +235,7 @@ export function traccia(nome, proprieta, percorso) {
   try {
     const aSecco = secco()
     if (!aSecco && !acceso()) return
+    if (statisticheRifiutate()) return
     if (utente?.email === EMAIL_DEMO) return
     if (typeof nome !== 'string') return
     const accesso = nome === 'accesso'
@@ -230,7 +281,7 @@ export function avviaStatistiche() {
   if (!acceso()) return Promise.resolve(null)
   avviata = true
   if (pronto) return pronto
-  if (!serve()) return Promise.resolve(null)
+  if (statisticheRifiutate() || !serve()) return Promise.resolve(null)
   pronto = Promise.all([caricatore(), caricaMotore(), leggiVersione()])
     .then(([modulo, m, v]) => {
       const ph = m.accendi(modulo, chiave)
@@ -262,4 +313,5 @@ export function azzeraStatistiche() {
   motore = null
   versione = null
   ultimaVista = null
+  attesaGoogle = false
 }

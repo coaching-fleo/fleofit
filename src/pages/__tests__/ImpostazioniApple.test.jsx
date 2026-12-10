@@ -39,7 +39,7 @@ vi.mock('@capacitor/app', () => ({ App: { getInfo: vi.fn(() => Promise.resolve({
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: vi.fn() }, Directory: {}, Encoding: {} }))
 vi.mock('@capacitor/share', () => ({ Share: { share: vi.fn() } }))
 // Statistiche d'uso: `traccia` finta.
-vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn(), rifiutoScelto: () => false, rifiutoDalBrowser: () => false, impostaRifiutoStatistiche: vi.fn() }))
 const { traccia } = await import('../../lib/avvioStatistiche')
 
 const Settings = (await import('../Settings')).default

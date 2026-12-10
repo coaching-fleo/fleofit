@@ -25,7 +25,7 @@ import {
 import { NOME_APP } from '../lib/marchio'
 import { SCHEMA } from '../lib/schema'
 import Verifica from '../components/Verifica'
-import { traccia, misuraAccesso } from '../lib/avvioStatistiche'
+import { traccia, misuraAccesso, segnaAttesaGoogle, togliAttesaGoogle, consumaRitornoGoogle } from '../lib/avvioStatistiche'
 import { iscriviti as iscrivitiCaptcha, conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 
 // PostgREST / Postgres: «funzione non trovata» (come in codiceInvitoDb.js).
@@ -72,10 +72,10 @@ const motivoErrore = (error) => eErroreCaptcha(error)
   ? 'captcha'
   : /fetch|network|offline/i.test(error?.message || '') ? 'rete' : 'altro'
 const erroreAccesso = (motivo) => traccia('accesso', { passo: 'errore', motivo })
-// sessionStorage: sopravvive al giro di Google nella stessa scheda, e muore con essa.
-const SEGNO_GOOGLE = 'pushfit_accesso_google'
-// Un segno di Google rimasto da un tentativo abbandonato non deve finire su un altro accesso.
-const togliSegnoGoogle = () => { try { sessionStorage.removeItem(SEGNO_GOOGLE) } catch { /* niente statistica */ } }
+// L'attesa del ritorno da Google sta SOLO in memoria (avvioStatistiche.js, 10/12/2026):
+// niente sul dispositivo. Un'attesa rimasta da un tentativo abbandonato non deve
+// finire su un altro accesso.
+const togliSegnoGoogle = togliAttesaGoogle
 const entrato = (metodo) => traccia('accesso', { passo: 'entrato', metodo })
 
 /** L'alert di un errore di autenticazione: quello del captcha in italiano. */
@@ -225,10 +225,8 @@ export default function Login() {
       if (giaDentro.current) return
       giaDentro.current = true
       // Tornato da Google con la sessione: l'unico punto in cui si vede l'ingresso.
-      // Senza il segno messo da `entraConGoogle` (chi era già dentro) non si manda niente.
-      try {
-        if (sessionStorage.getItem(SEGNO_GOOGLE)) { sessionStorage.removeItem(SEGNO_GOOGLE); entrato('google') }
-      } catch { /* sessionStorage non c'è: niente statistica */ }
+      // Senza l'attesa (chi era già dentro) non si manda niente.
+      if (consumaRitornoGoogle()) entrato('google')
       navigate(conInvito ? `/entra-centro/${conInvito}` : '/', { replace: true })
     }
 
@@ -390,8 +388,9 @@ export default function Login() {
     const redirectUrl = codiceInvito ? `${baseUrl}?inviteCode=${codiceInvito}` : baseUrl
 
     try {
-      // Il segno solo se l'imbuto è misurato: spento, in sessionStorage non si scrive niente.
-      try { if (misuraAccesso()) sessionStorage.setItem(SEGNO_GOOGLE, '1') } catch { /* niente statistica */ }
+      // In memoria, e solo se l'imbuto è misurato. Serve all'app (la pagina non si
+      // ricarica); sul web il ritorno lo riconosce l'hash (avvioStatistiche.js).
+      if (misuraAccesso()) segnaAttesaGoogle()
       if (isNativo) {
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: 'google',
@@ -411,7 +410,7 @@ export default function Login() {
         if (error) throw error
       }
     } catch (error) {
-      try { sessionStorage.removeItem(SEGNO_GOOGLE) } catch { /* niente statistica */ }
+      togliAttesaGoogle()
       erroreAccesso(motivoErrore(error))
       setAlertInfo({ title: 'Errore Google OAuth', message: error.message, type: 'error' })
     }

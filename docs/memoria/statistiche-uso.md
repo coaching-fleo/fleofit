@@ -5,6 +5,37 @@
 > progetto EU 391650, ma senza la riga `analisi_uso` in `funzioni_app` e con
 > `ACCESSO_MISURATO` a `false` non parte niente e `posthog-js` non si scarica.
 
+## 🔒 Niente banner: a quali condizioni (10/12/2026)
+
+Verifica GDPR/ePrivacy fatta il 10/12/2026 (sessione «GDPR e banner cookie sito»). Le linee
+guida cookie del Garante (10/06/2021) trattano come **tecniche** le statistiche ridotte al
+minimo, quindi **senza banner**, finché valgono TUTTE queste condizioni. Chi ne rompe una
+deve aggiungere il banner con consenso preventivo nello stesso lavoro:
+
+- **Niente scritto sul dispositivo per misurare.** `persistence: 'memory'`. Il segno di Google in
+  sessionStorage (`pushfit_accesso_google`) è **tolto**: l'attesa del ritorno sta in memoria
+  (`segnaAttesaGoogle`/`consumaRitornoGoogle`), e sul web si riconosce dall'hash con
+  `provider_token` (`ritornoDaOAuth`), letto quando `index` si carica, prima che Supabase pulisca
+  l'indirizzo. Un test fallisce se `Login.jsx` torna a scrivere in sessionStorage.
+- **Nessun gruppo piccolo**: `admin` esce come `coach` (`ruoloPerStatistiche`), e `filtraInvio`
+  scarta comunque `ruolo: 'admin'`.
+- **Opporsi (art. 21 GDPR)**: Impostazioni → Privacy → «Statistiche d'uso», per **tutti** i ruoli.
+  Il no sta in `pushfit_statistiche_no` (localStorage, del dispositivo: è una preferenza chiesta
+  dalla persona, non una misura). Vale come no anche **Global Privacy Control / Do Not Track**
+  (`rifiutoDalBrowser`): è l'unico modo di opporsi per chi non ha un account. Con il no `traccia`
+  non fa niente e `posthog-js` non si scarica; dato a metà apertura svuota la coda e fa `reset()`.
+- **Mai** identify, session replay, autocapture, heatmap; IP scartato e GeoIP in pausa sul server.
+- **I dati sono pseudonimi, non anonimi** (una sessione è legata da un id casuale, e PUSHFIT ha gli
+  orari degli accessi in Supabase): la policy NON dice più «anonimi, quindi niente diritti», ma
+  art. 11 + opposizione. Base: legittimo interesse; il bilanciamento (LIA) va scritto e tenuto.
+- **DPA con PostHog firmato** (dal pannello di PostHog) prima di accendere: è ciò che impedisce a
+  PostHog di usare i dati per sé. ⏳ Da fare a cura del committente.
+- Il session replay, se mai, richiede consenso preventivo e, con le schermate degli atleti, rischia
+  dati di salute (art. 9): sconsigliato.
+- Store: App Store «Dati di utilizzo → Interazione con il prodotto», Analisi, **non collegati**
+  all'identità, nessun tracciamento; nessun «Identificativo». Play «Attività nell'app → Interazioni»,
+  Analisi, non condivise, **non** temporanee (3 mesi), facoltative.
+
 ## Cosa si misura e perché è anonimo
 
 Quali funzioni si usano e dove l'app è difficile da usare (imbuti e attrito). **Mai** un id
@@ -82,9 +113,10 @@ note), un URL, un uuid.
   è «altro»: lo controlla un test che legge `App.jsx`.
 - `workout_completato.con_rpe` è **sempre `true`**: non porta informazione, non leggerlo.
 - `timer_avviato` parte anche alla riapertura e dal telecomando della TV.
-- L'accesso con Google rientra nell'app: l'evento `entrato` si riconosce dal segno
-  `pushfit_accesso_google` in **sessionStorage** (§8 di CLAUDE.md). Il segno si scrive
-  **solo** con `ACCESSO_MISURATO` vero (`misuraAccesso()`): spento, niente in sessionStorage.
+- L'accesso con Google rientra nell'app: l'evento `entrato` si riconosce dall'attesa **in
+  memoria** (`consumaRitornoGoogle`): nell'app la segna il bottone, sul web l'hash con
+  `provider_token` al caricamento. Dal 10/12/2026 niente più segno in sessionStorage
+  (vedi «Niente banner»). Vale solo con `ACCESSO_MISURATO` vero.
 - `captcha_mostrato` **non** si manda.
 
 ## Modo «a secco» (solo sviluppo)
@@ -122,15 +154,18 @@ Misurato il 09/12/2026 con `npm run build`, a lavoro finito:
 2. ✅ (09/12/2026) «Discard client IP data» acceso, trasformazione **GeoIP in pausa**,
    conservazione degli eventi **3 mesi** (scelta del committente: 1 mese non permette di
    confrontare un mese col precedente).
-3. 🔴 **Solo dopo il passo 2, fatto e verificato** (la policy dice che l'IP non viene
-   conservato): approvare la **bozza** della policy,
-   `docs/memoria/statistiche-uso-policy-bozza.html` (IT + EN, **non pubblicata**: la
-   `public/privacy-policy.html` di oggi non parla di PostHog), poi copiarla in
-   `public/privacy-policy.html` togliendo il commento «BOZZA» in cima, e aggiornare la data
-   «Versione del … · in vigore dal …» (l'«ultimo aggiornamento» della policy). Si pubblica con
-   `git push origin app:main`, **solo su richiesta esplicita**. Non si tocca
-   `src/lib/consenso.js` (la versione del consenso non cambia: le statistiche sono anonime,
-   base giuridica legittimo interesse).
+2-bis. ✅ DPA con PostHog firmato e salvato (10/12/2026, PDF fuori dal repo). ✅ PostHog Inc. iscritta
+   al **Data Privacy Framework** UE-USA, attiva, dati non-HR, prossima ricertificazione **03/10/2027**
+   (verificato il 10/12/2026 su dataprivacyframework.gov: ricontrollare dopo quella data). ✅ Il
+   **bilanciamento** `docs/memoria/statistiche-uso-bilanciamento.md` firmato dal committente il
+   10/12/2026 (PDF fuori dal repo, con il DPA). Impostazioni PostHog riverificate lo stesso giorno.
+3. ✅ (10/12/2026) Policy approvata dal committente e copiata in `public/privacy-policy.html`
+   (versione del 10 dicembre 2026, `versione-policy` 2026-12-10; la bozza in `docs/memoria/` è
+   tolta). Stesso giorno: l'**accordo sui dati** (`public/accordo-dati.html`, versione 2026-12-10)
+   mette le statistiche d'uso con PostHog fra i trattamenti in cui PUSHFIT è **titolare autonomo**
+   (non è un sub-responsabile del coach, quindi non sta nell'Allegato A). `src/lib/consenso.js` non
+   cambia. ⏳ Online solo con `git push origin app:main`, **su richiesta esplicita**, e **prima**
+   di accendere `analisi_uso` per tutti.
 4. App Store Connect **e Google Play (Data safety)**, **insieme alle dichiarazioni di Sentry**: Dati di utilizzo → Interazione con
    il prodotto (app interactions), **non collegati all'identità**, nessun tracciamento.
 5. Inserire la riga `analisi_uso` in `funzioni_app` a `admin` (SQL nel progetto

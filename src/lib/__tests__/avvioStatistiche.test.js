@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import {
   avviaStatistiche, traccia, impostaUtenteStatistiche, ruoloPerStatistiche, azzeraStatistiche,
   _impostaCaricatore, _impostaPerTest, _codaStatistiche, ACCESSO_MISURATO, CHIAVE_PROGETTO, misuraAccesso,
+  impostaRifiutoStatistiche, statisticheRifiutate, rifiutoDalBrowser, ritornoDaOAuth,
+  segnaAttesaGoogle, togliAttesaGoogle, consumaRitornoGoogle,
 } from '../avvioStatistiche'
 import { filtraInvio } from '../statisticheUso'
 
@@ -28,6 +30,7 @@ const attendi = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
   azzeraStatistiche()
+  localStorage.removeItem('pushfit_statistiche_no')
   // Su una rotta fuori misura: qui si contano gli eventi chiamati dal test, non la
   // `schermata_vista` che `impostaUtenteStatistiche` manda per la schermata di
   // adesso (quella ha i suoi test in src/__tests__/SchermataVistaPrima.test.jsx).
@@ -317,11 +320,97 @@ describe('traccia', () => {
   })
 })
 
+// Perché questi test esistono (10/12/2026)
+// ───────────────────────────────────────
+// Il banner non serve finché le statistiche restano minime (linee guida del
+// Garante 2021): niente scritto sul dispositivo per misurare, nessun gruppo così
+// piccolo da riconoscere la persona, e la possibilità di opporsi (art. 21 GDPR).
+describe('🔒 privacy: opporsi, admin come coach, niente sul dispositivo', () => {
+  it('un admin esce come «coach»', async () => {
+    impostaUtenteStatistiche({ ruolo: 'admin', ruoloReale: 'admin', email: 'boss@x.it' })
+    await attendi()
+    await avviaStatistiche()
+    traccia('pdf_esportato')
+    await attendi()
+    expect(ph.capture).toHaveBeenCalledWith('pdf_esportato', expect.objectContaining({ ruolo: 'coach' }))
+  })
+
+  it('con il no in Impostazioni PostHog non si scarica e niente resta in coda', async () => {
+    impostaRifiutoStatistiche(true)
+    expect(statisticheRifiutate()).toBe(true)
+    impostaUtenteStatistiche(atleta)
+    await attendi()
+    expect(await avviaStatistiche()).toBeNull()
+    traccia('timer', { passo: 'avviato' })
+    await attendi()
+    expect(caricatore).not.toHaveBeenCalled()
+    expect(_codaStatistiche()).toBe(0)
+  })
+
+  it('il no dato a metà apertura ferma gli invii e PostHog dimentica l\'id', async () => {
+    impostaUtenteStatistiche(atleta)
+    await attendi()
+    await avviaStatistiche()
+    impostaRifiutoStatistiche(true)
+    traccia('timer', { passo: 'avviato' })
+    await attendi()
+    expect(ph.capture).not.toHaveBeenCalled()
+    expect(ph.reset).toHaveBeenCalled()
+  })
+
+  it('tolto il no, si riparte', async () => {
+    impostaRifiutoStatistiche(true)
+    impostaUtenteStatistiche(atleta)
+    await attendi()
+    await avviaStatistiche()
+    impostaRifiutoStatistiche(false)
+    await attendi()
+    await attendi()
+    traccia('timer', { passo: 'avviato' })
+    await attendi()
+    expect(ph.capture).toHaveBeenCalledWith('timer', expect.objectContaining({ passo: 'avviato' }))
+  })
+
+  it('il segnale del browser (GPC, Do Not Track) vale come no', () => {
+    expect(rifiutoDalBrowser({ globalPrivacyControl: true })).toBe(true)
+    expect(rifiutoDalBrowser({ doNotTrack: '1' })).toBe(true)
+    expect(rifiutoDalBrowser({ doNotTrack: '0' })).toBe(false)
+    expect(rifiutoDalBrowser({})).toBe(false)
+    expect(rifiutoDalBrowser(undefined)).toBe(false)
+  })
+
+  it('il ritorno da Google si riconosce dall\'hash con provider_token, non da conferma email o recupero', () => {
+    expect(ritornoDaOAuth('#access_token=a&expires_in=3600&provider_token=b&refresh_token=c&token_type=bearer')).toBe(true)
+    expect(ritornoDaOAuth('#access_token=a&refresh_token=c&type=recovery')).toBe(false)
+    expect(ritornoDaOAuth('#access_token=a&refresh_token=c&type=signup')).toBe(false)
+    expect(ritornoDaOAuth('')).toBe(false)
+    expect(ritornoDaOAuth(undefined)).toBe(false)
+  })
+
+  it('l\'attesa di Google vale una volta sola, e solo con l\'imbuto misurato', () => {
+    segnaAttesaGoogle()
+    expect(consumaRitornoGoogle()).toBe(false)
+    _impostaPerTest({ accessoMisurato: true })
+    segnaAttesaGoogle()
+    expect(consumaRitornoGoogle()).toBe(true)
+    expect(consumaRitornoGoogle()).toBe(false)
+    segnaAttesaGoogle()
+    togliAttesaGoogle()
+    expect(consumaRitornoGoogle()).toBe(false)
+  })
+
+  it('🔴 nel codice dell\'app nessuno scrive in sessionStorage per le statistiche', () => {
+    const sorgente = readFileSync(join(__dirname, '../../pages/Login.jsx'), 'utf8')
+    expect(sorgente).not.toMatch(/sessionStorage\.setItem/)
+    expect(sorgente).not.toContain('pushfit_accesso_google')
+  })
+})
+
 describe('ruoloPerStatistiche', () => {
   it('traduce i ruoli dell\'app', () => {
     expect(ruoloPerStatistiche('athlete')).toBe('atleta')
     expect(ruoloPerStatistiche('coach')).toBe('coach')
-    expect(ruoloPerStatistiche('admin')).toBe('admin')
+    expect(ruoloPerStatistiche('admin')).toBe('coach')
     expect(ruoloPerStatistiche(null)).toBe('ospite')
     expect(ruoloPerStatistiche('boh')).toBe('ospite')
   })

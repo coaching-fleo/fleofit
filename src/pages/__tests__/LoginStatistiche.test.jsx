@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { montaPagina } from '../../test/montaPagina'
 import Login from '../Login'
-import { traccia } from '../../lib/avvioStatistiche'
+import { traccia, _attesaGoogle } from '../../lib/avvioStatistiche'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -13,7 +13,18 @@ import { traccia } from '../../lib/avvioStatistiche'
 // un codice invito, una password o il testo di un errore.
 
 // `misuraAccesso` (ACCESSO_MISURATO): qui vero, salvo i test che lo spengono.
-vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn(), misuraAccesso: () => globalThis.__misuraAccesso ?? true }))
+// L'attesa del ritorno da Google sta in memoria (avvioStatistiche.js): qui un gemello finto.
+vi.mock('../../lib/avvioStatistiche', () => {
+  let attesa = false
+  return {
+    traccia: vi.fn(),
+    misuraAccesso: () => globalThis.__misuraAccesso ?? true,
+    segnaAttesaGoogle: () => { attesa = true },
+    togliAttesaGoogle: () => { attesa = false },
+    consumaRitornoGoogle: () => { const r = attesa; attesa = false; return r && (globalThis.__misuraAccesso ?? true) },
+    _attesaGoogle: (v) => { if (v !== undefined) attesa = v; return attesa },
+  }
+})
 
 const ctrl = { accesso: null, registrazione: null }
 
@@ -55,6 +66,7 @@ beforeEach(() => {
   globalThis.__codiciFinti = [{ code: CODICE }]
   localStorage.clear()
   sessionStorage.clear()
+  _attesaGoogle(false)
   finto.supabase.auth.signInWithPassword = vi.fn(() => Promise.resolve({ data: { session: {} }, error: null }))
   finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: null } }))
   finto.supabase.auth.signUp = vi.fn(() => Promise.resolve({ data: { user: { id: 'n1', identities: [{ id: 'i' }] }, session: {} }, error: null }))
@@ -143,17 +155,17 @@ describe("l'imbuto dell'accesso", () => {
     expect(JSON.stringify(traccia.mock.calls)).not.toContain('Invalid')
   })
 
-  it('Google: il ritorno con la sessione e il segno manda `entrato` google, una volta, e toglie il segno', async () => {
-    sessionStorage.setItem('pushfit_accesso_google', '1')
+  it('Google: il ritorno con la sessione e l\'attesa manda `entrato` google, una volta, e toglie l\'attesa', async () => {
+    _attesaGoogle(true)
     finto.supabase.auth.getSession = vi.fn(() => Promise.resolve({ data: { session: {} } }))
     montaPagina(<Login />)
     await waitFor(() => expect(passi()).toContainEqual({ passo: 'entrato', metodo: 'google' }))
     expect(passi().filter((p) => p.passo === 'entrato')).toHaveLength(1)
-    expect(sessionStorage.getItem('pushfit_accesso_google')).toBeNull()
+    expect(_attesaGoogle()).toBe(false)
   })
 
   it('🔴 un segno di Google abbandonato non si somma a un accesso con email', async () => {
-    sessionStorage.setItem('pushfit_accesso_google', '1')
+    _attesaGoogle(true)
     let sessioneAscoltata
     finto.supabase.auth.onAuthStateChange = vi.fn((cb) => { sessioneAscoltata = cb; return { data: { subscription: { unsubscribe: vi.fn() } } } })
     const utente = userEvent.setup()
@@ -173,12 +185,13 @@ describe("l'imbuto dell'accesso", () => {
     expect(passi().some((p) => p.passo === 'entrato')).toBe(false)
   })
 
-  it('Google: toccando il bottone mette il segno', async () => {
+  it('🔒 Google: toccando il bottone mette l\'attesa in memoria, e sul dispositivo non scrive niente', async () => {
     finto.supabase.auth.signInWithOAuth = vi.fn(() => Promise.resolve({ data: {}, error: null }))
     const utente = userEvent.setup()
     montaPagina(<Login />)
     await utente.click(await screen.findByRole('button', { name: /Continua con Google/i }))
-    expect(sessionStorage.getItem('pushfit_accesso_google')).toBe('1')
+    expect(_attesaGoogle()).toBe(true)
+    expect(sessionStorage.length).toBe(0)
   })
 
   it('con l\'accesso non misurato (ACCESSO_MISURATO falso) il segno non si mette', async () => {
@@ -188,7 +201,7 @@ describe("l'imbuto dell'accesso", () => {
     montaPagina(<Login />)
     await utente.click(await screen.findByRole('button', { name: /Continua con Google/i }))
     expect(finto.supabase.auth.signInWithOAuth).toHaveBeenCalled()
-    expect(sessionStorage.getItem('pushfit_accesso_google')).toBeNull()
+    expect(_attesaGoogle()).toBe(false)
   })
 
   it('🔴 nessun evento contiene email, codice, password o testo dell\'errore', async () => {

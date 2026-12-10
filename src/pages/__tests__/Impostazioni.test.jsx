@@ -604,3 +604,27 @@ describe('La voce «Centri» (solo admin)', () => {
     expect(screen.queryByRole('button', { name: /^Centri/ })).not.toBeInTheDocument()
   })
 })
+
+// 10/12/2026: opporsi alle statistiche d'uso (art. 21 GDPR) è ciò che regge il
+// legittimo interesse senza banner. Deve esserci per OGNI ruolo, e il no deve restare.
+describe('Statistiche d\'uso: opporsi', () => {
+  beforeEach(() => localStorage.removeItem('pushfit_statistiche_no'))
+
+  it('🔴 il coach ha l\'interruttore, acceso di partenza; spento, il no resta sul dispositivo', async () => {
+    const utente = userEvent.setup()
+    montaCoach()
+    const interruttore = screen.getByRole('switch', { name: "Statistiche d'uso" })
+    expect(interruttore).toHaveAttribute('aria-checked', 'true')
+    await utente.click(interruttore)
+    expect(interruttore).toHaveAttribute('aria-checked', 'false')
+    expect(JSON.parse(localStorage.getItem('pushfit_statistiche_no'))).toBe(true)
+    // «Spente su questo dispositivo» lo dicono anche le notifiche: si cerca nella riga.
+    expect(interruttore.parentElement).toHaveTextContent('Spente su questo dispositivo')
+  })
+
+  it('🔴 anche l\'atleta lo ha, e un no già dato si legge all\'apertura', () => {
+    localStorage.setItem('pushfit_statistiche_no', 'true')
+    montaAtleta()
+    expect(screen.getByRole('switch', { name: "Statistiche d'uso" })).toHaveAttribute('aria-checked', 'false')
+  })
+})

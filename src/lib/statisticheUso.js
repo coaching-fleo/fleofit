@@ -98,7 +98,8 @@ const RE_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 
 // Valori ammessi per le proprietà comuni.
 const COMUNI_VALIDE = {
-  ruolo: (v) => ['ospite', 'coach', 'admin', 'atleta'].includes(v),
+  // Niente «admin»: esce come coach (avvioStatistiche.js), e qui si scarta comunque.
+  ruolo: (v) => ['ospite', 'coach', 'atleta'].includes(v),
   piattaforma: (v) => ['web', 'ios', 'android'].includes(v),
   desktop: (v) => typeof v === 'boolean',
   staff: (v) => typeof v === 'boolean',

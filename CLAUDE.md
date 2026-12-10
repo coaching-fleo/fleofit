@@ -691,7 +691,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),
   `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
   `pushfit_bozza_workout_<athleteId>` (la bozza di «Prepara workout con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaWorkout.js`; la frase che «Chiedi all'IA» le passa sta in **sessionStorage**, `pushfit_prepara_frase_<athleteId>`, `ricercaCoach.js`),
-  `pushfit_accesso_google` (in **sessionStorage**, non localStorage: il segno che l'accesso con Google è partito, per mandare `entrato` al ritorno; lo toglie `Login.jsx`, `docs/superpowers/specs/2026-12-09-posthog-design.md`),
+  `pushfit_statistiche_no` (true: la persona si è opposta alle statistiche d'uso su questo dispositivo, Impostazioni → Privacy; dal 10/12/2026 il segno di Google in sessionStorage non c'è più, `docs/memoria/statistiche-uso.md`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:
