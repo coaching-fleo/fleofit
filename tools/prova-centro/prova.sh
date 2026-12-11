@@ -4,7 +4,8 @@
 #   PGHOST=<cartella del socket> PGPORT=<porta> tools/prova-centro/prova.sh
 # Con SENZA_MIGRAZIONE=1 salta la migrazione (per vedere fallire la verifica);
 # con SENZA_COACH=1 salta solo centro_coach; con SENZA_FK=1 salta la correzione
-# della chiave esterna (per vedere fallire il caso 24).
+# della chiave esterna (per vedere fallire il caso 24); con SENZA_ORARIO=1
+# salta lezioni singole, chiusure e avvio guidato (per vedere fallire i casi 25–32).
 set -e
 cd "$(dirname "$0")/../.."
 DB=prova_centro
@@ -16,6 +17,7 @@ if [ -z "$SENZA_MIGRAZIONE" ]; then
   $P -f supabase/schema/centro_correzione_2026-12-05.sql
   [ -z "$SENZA_COACH" ] && $P -f supabase/schema/centro_coach_2026-12-05.sql
   [ -z "$SENZA_FK" ] && $P -f supabase/schema/centro_fk_2026-12-05.sql
+  [ -z "$SENZA_ORARIO" ] && $P -f supabase/schema/centro_orario_2026-12-11.sql
 fi
 $P -f tools/verifica-centro.sql 2>&1 | tail -5
 
