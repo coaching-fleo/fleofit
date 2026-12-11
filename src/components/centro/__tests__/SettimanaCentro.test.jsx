@@ -6,6 +6,9 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 // La settimana del centro e le quattro assegnazioni (piano 2, Task 5; spec §6.2).
 // Adesso = giovedì 10 dicembre 2026, 9:30 in Italia.
 
+// Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
+vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
+
 const db = await vi.hoisted(async () => ({ lezioni: [], prenotati: [], workout: [], assegna: null, aggiorna: null, lette: [] }))
 vi.mock('../../../lib/centroDb', () => ({
   leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),

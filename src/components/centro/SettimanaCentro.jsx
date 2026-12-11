@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { leggiLezioni } from '../../lib/centroDb'
+import { useLezioniDalVivo } from '../../useLezioniDalVivo'
 import { giorniSettimana, perGiorno as raggruppa } from '../../lib/centroSettimana'
 import { oggiRoma } from '../../lib/centro'
 import { mostraErrore } from '../../lib/alert'
@@ -54,6 +55,7 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
       .catch(e => { console.warn('Lezioni non lette:', e); setLezioni([]); mostraErrore('Non riesco a leggere le lezioni.') })
   }, [centro.id, giorni])
   useEffect(() => { leggi() }, [leggi])
+  useLezioniDalVivo(centro.id, leggi)
   useEffect(() => { if (giro) leggi() }, [giro, leggi])
 
   // Lette le lezioni la prima volta, si torna al punto salvato (dopo il disegno).

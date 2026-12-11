@@ -14,6 +14,9 @@ const giorno = (n) => new Date(Date.parse(`${oggiRoma()}T12:00:00Z`) + n * 86400
 const ctrl = await vi.hoisted(async () => ({
   centro: null, lezioni: [], esito: 'ok', errori: [], letture: 0, guastoDa: 0,
 }))
+// Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
+vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
+
 vi.mock('../../useCentroAtleta', () => ({ useCentroAtleta: () => ctrl.centro }))
 vi.mock('../../lib/centroDb', () => ({
   leggiLezioni: vi.fn(async () => {

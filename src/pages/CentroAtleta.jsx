@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { useCentroAtleta } from '../useCentroAtleta'
+import { useLezioniDalVivo } from '../useLezioniDalVivo'
 import { leggiLezioni, leggiClassi, prenota, cancellaPrenotazione } from '../lib/centroDb'
 import { oggiRoma } from '../lib/centro'
 import { perGiorno } from '../lib/centroSettimana'
@@ -57,6 +58,7 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
       .catch(e => { console.warn('Lezioni non lette:', e); setLezioni(l => l ?? []); mostraErrore('Non riesco a leggere le lezioni.') })
   }, [centro.id, oggi])
   useEffect(() => { leggi() }, [leggi])
+  useLezioniDalVivo(centro.id, leggi)
   useEffect(() => {
     leggiClassi(centro.id).then(r => setClassi(r.classi)).catch(e => console.warn('Classi non lette:', e))
   }, [centro.id])

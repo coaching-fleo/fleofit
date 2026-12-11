@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { leggiClassi, leggiLezioni, leggiAtletiCentro } from '../../lib/centroDb'
+import { useLezioniDalVivo } from '../../useLezioniDalVivo'
 import { oggiRoma } from '../../lib/centro'
 import { ordinaCarosello, daFare, piuGiorni } from '../../lib/homeCentro'
 import { vibraScelta } from '../../lib/aptica'
@@ -55,6 +56,7 @@ export default function HomeCentro({
   }, [centro.id, oggi])
   // Rilettura quando scrive la settimana (la prima lettura la fa l'effetto sotto).
   useEffect(() => { if (giro) leggi() }, [giro, leggi])
+  useLezioniDalVivo(centro.id, leggi)
 
   useEffect(() => {
     // Un altro centro = un altro componente (Home.jsx usa `key`): niente reset qui.

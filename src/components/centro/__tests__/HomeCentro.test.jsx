@@ -5,6 +5,9 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 // La Home del centro, variante B2 (spec 2026-12-09-home-centro-design.md).
 // Adesso = mercoledì 9 dicembre 2026, 15:00 in Italia.
 
+// Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
+vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
+
 const db = await vi.hoisted(async () => ({ lezioni: [], atleti: [], lette: [], atletiLetti: 0, assegna: null }))
 vi.mock('../../../lib/centroDb', () => ({
   leggiClassi: vi.fn(async () => ({ classi: [{ id: 'k1', nome: 'WOD' }, { id: 'k2', nome: 'Hyrox' }] })),
