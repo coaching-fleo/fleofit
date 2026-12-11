@@ -577,11 +577,19 @@ chiaro per aggiungere lezioni dalla settimana di «Da programmare».
   con «Seleziona» acceso o con il database vecchio.
 - **Un solo foglio** (`FoglioLezioneSingola`): in fondo «Solo questo giorno» (predefinito, la lezione
   singola) o «Ogni {martedì}» (una classe fissa di quel giorno con `salvaClasse`, come «Nuova
-  classe»; l'ora di oggi già passata va bene). `onCreata(id, tipo)`. Le classi nuove si rileggono
-  da sole (`useClassiMancanti`).
+  classe»; l'ora di oggi già passata va bene). `onCreata(id, tipo)`. Con «Ogni …» il bottone dice
+  «Aggiungi la classe», un rifiuto della RLS (42501) dice «Non sei più staff di questo centro.», e a
+  classe salvata un avviso spiega che le lezioni nascono nei prossimi 28 giorni tranne nei giorni
+  chiusi; la settimana chiede comunque di rileggere le classi (`onClassiMancanti`), perché su un
+  giorno chiuso o lontano non compare niente e si rischiava di crearla due volte (revisione dell'11/12).
+  La scelta è il toggle a indicatore che scorre del §6, come «Sposta l'allenamento».
 - **Il mese** (`MeseCentro`): si apre toccando le date della settimana («Scegli la settimana»);
   pallino giallo se ci sono lezioni ancora assegnabili senza workout, grigio se tutto il box è chiuso
-  (`pallini` di `centroSettimana.js`). Le letture che falliscono tolgono solo i pallini.
+  (`pallini` di `centroSettimana.js`). Le letture che falliscono tolgono solo i pallini. Legge con
+  `leggiLezioniMese` (giorno, ora, annullata, `workout_id`: niente prenotazioni né posti, si sfoglia
+  in fretta). Il pallino è anche nell'etichetta del giorno («…, da programmare» / «…, chiuso»), la
+  settimana mostrata è `aria-current`, il mese è `aria-live`. Scegliendo un giorno vibra solo la
+  settimana che cambia, non il mese (prima vibrava due volte).
 - **Classi**: sotto «Nuova classe» la riga «Le lezioni di un giorno solo le aggiungi dal calendario,
   col +.», solo se il database ha le chiusure (`chiusureFuture` non null: stessa migrazione).
 - Provato nel browser con `npm run demo` il 11/12/2026, telefono (375) e computer: classe «Ogni
