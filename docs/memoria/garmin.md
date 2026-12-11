@@ -632,10 +632,12 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
   col suo testo (mai `NaN`), un `blocks` che non è una lista dà `null` senza eccezioni. Il testo del
   foglio guarda lo stato **grezzo** della riga (`hyroxPerTutti` di `src/lib/garmin.js`): con «admin»
   un admin vedrebbe la funzione, ma il server non gli manda l'Hyrox.
-- **Il punto in fondo** (11/12/2026, prima prova sull'orologio): allo scadere del «successivo» l'orologio
-  attacca «Vai» al testo senza spazio («burpeesvai»). Ogni testo di un passo Hyrox finisce con un punto
-  (`chiudi` di `workoutGarmin.ts`), salvo se finisce già con . ! ? …: «Burpees. Vai». Corsa invariata.
-  ⏳ Da riprovare sull'orologio: se Garmin toglie la punteggiatura finale, non basta.
+- **L'a capo in fondo** (11/12/2026, prima prova sull'orologio): allo scadere del «successivo» l'orologio
+  attacca «Vai» al testo senza spazio («BurpeesVai», Forerunner del committente). Ogni testo di un passo
+  Hyrox finisce con un a capo (`chiudi` di `workoutGarmin.ts`, testo tagliato a 99 perché stia nei 100).
+  Prima si era provato il punto: sulla prima prova non si vedeva (forse workout non rimandato) e al
+  committente non piaceva. ⏳ Da riprovare: se l'orologio ignora l'a capo, la riserva è un separatore
+  («Burpees ·»), poi lasciare «BurpeesVai». Corsa invariata.
 - Fuori: lezioni del Centro (puntano al segnaposto Custom), Gym, esercizi coi nomi Garmin (strada 3,
   possibile miglioramento).
 - ⚠️ **DA VERIFICARE alla prima prova**: lo sport `CARDIO_TRAINING` (se rifiutato, il ripiego che indica
