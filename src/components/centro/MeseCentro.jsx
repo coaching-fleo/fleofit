@@ -53,7 +53,7 @@ export default function MeseCentro({ centroId, giorno, laterale = false, onScegl
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Mese prima" onClick={() => cambiaMese(-1)}
             className="w-10 h-10 rounded-full bg-white/[.07] flex items-center justify-center text-gray-200"><ChevronLeft size={18} /></button>
-          <p className="flex-1 text-center text-[16px] font-black text-white">{format(mese, 'LLLL yyyy', { locale: it })}</p>
+          <p aria-live="polite" className="flex-1 text-center text-[16px] font-black text-white">{format(mese, 'LLLL yyyy', { locale: it })}</p>
           <button type="button" aria-label="Mese dopo" onClick={() => cambiaMese(1)}
             className="w-10 h-10 rounded-full bg-white/[.07] flex items-center justify-center text-gray-200"><ChevronRight size={18} /></button>
         </div>
@@ -68,9 +68,14 @@ export default function MeseCentro({ centroId, giorno, laterale = false, onScegl
             const fuori = d.getMonth() !== mese.getMonth()
             const inSettimana = settimana.has(g)
             return (
-              <button key={g} type="button" aria-label={format(d, 'EEEE d MMMM', { locale: it })}
+              // Il pallino è anche nell'etichetta (il lettore di schermo non vede i colori),
+              // e la settimana mostrata è `aria-current`. Niente vibrazione qui: vibra
+              // la settimana quando cambia, una volta sola.
+              <button key={g} type="button"
+                aria-label={`${format(d, 'EEEE d MMMM', { locale: it })}${segno === 'da-fare' ? ', da programmare' : segno === 'chiuso' ? ', chiuso' : ''}`}
+                aria-current={inSettimana ? 'true' : undefined}
                 data-pallino={segno}
-                onClick={() => { vibraScelta(); onScegli(g) }}
+                onClick={() => onScegli(g)}
                 className={`h-11 rounded-xl flex flex-col items-center justify-center gap-1 tabular-nums transition-colors ${inSettimana ? 'bg-white/[.09]' : 'hover:bg-white/[.05]'}`}>
                 <span className={`text-[14px] font-bold leading-none ${g === oggi ? 'text-brand' : fuori ? 'text-gray-600' : 'text-gray-200'}`}>{d.getDate()}</span>
                 <i className={`w-1.5 h-1.5 rounded-full ${segno === 'da-fare' ? 'bg-brand' : segno === 'chiuso' ? 'bg-gray-500' : 'bg-transparent'}`} aria-hidden="true" />

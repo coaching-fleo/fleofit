@@ -43,7 +43,7 @@ export default function SettimanaUI({
         <button type="button" aria-label="Settimana prima" onClick={onPrima}
           className="w-10 h-10 rounded-full bg-white/[.07] flex items-center justify-center text-gray-200"><ChevronLeft size={18} /></button>
         {/* Le date aprono il mese piccolo, per saltare lontano (11/12/2026). */}
-        <button type="button" aria-label="Scegli la settimana" onClick={onMese}
+        <button type="button" aria-label={`Scegli la settimana, ${inizio} – ${fine}`} onClick={onMese}
           className="flex-1 h-10 rounded-full text-center text-[15px] font-bold text-white inline-flex items-center justify-center gap-1.5 hover:bg-white/[.05] transition-colors">
           {inizio} – {fine} <ChevronDown size={15} className="text-gray-400" aria-hidden="true" />
         </button>

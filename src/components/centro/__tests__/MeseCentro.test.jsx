@@ -10,7 +10,7 @@ vi.mock('../../../lib/centroDb', () => ({
   leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
   leggiChiusure: vi.fn(async (c, dal) => { db.chiusureLette.push(dal); return { disponibile: true, chiusure: db.chiusure } }),
 }))
-vi.mock('../../../lib/aptica', () => ({ vibraScelta: () => {}, battito: () => {} }))
+vi.mock('../../../lib/aptica', () => ({ vibraScelta: vi.fn(), battito: () => {} }))
 const MeseCentro = (await import('../MeseCentro')).default
 
 beforeEach(() => {
@@ -30,8 +30,9 @@ describe('MeseCentro', () => {
     // La griglia parte dal lunedì: 30 novembre – 3 gennaio.
     await vi.waitFor(() => expect(db.lette[0]).toEqual(['2026-11-30', '2027-01-03']))
     expect(db.chiusureLette[0]).toBe('2026-11-30')
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'martedì 15 dicembre' })).toHaveAttribute('data-pallino', 'da-fare'))
-    expect(screen.getByRole('button', { name: 'giovedì 24 dicembre' })).toHaveAttribute('data-pallino', 'chiuso')
+    // Il pallino si legge anche nell'etichetta: il lettore di schermo non vede i colori.
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'martedì 15 dicembre, da programmare' })).toHaveAttribute('data-pallino', 'da-fare'))
+    expect(screen.getByRole('button', { name: 'giovedì 24 dicembre, chiuso' })).toHaveAttribute('data-pallino', 'chiuso')
     expect(screen.getByRole('button', { name: 'mercoledì 16 dicembre' })).not.toHaveAttribute('data-pallino')
   })
 
@@ -68,5 +69,21 @@ describe('MeseCentro', () => {
     render(<MeseCentro centroId="c1" giorno="2026-12-11" onScegli={onScegli} onChiudi={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'martedì 22 dicembre' }))
     expect(onScegli).toHaveBeenCalledWith('2026-12-22')
+  })
+
+  it('la settimana mostrata è segnata (aria-current), e il cambio di mese si annuncia', async () => {
+    render(<MeseCentro centroId="c1" giorno="2026-12-11" onScegli={vi.fn()} onChiudi={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'lunedì 7 dicembre' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: 'domenica 13 dicembre' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: 'lunedì 14 dicembre' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByText('dicembre 2026')).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('scegliere un giorno non vibra qui: vibra chi cambia la settimana (una volta sola)', async () => {
+    const { vibraScelta } = await import('../../../lib/aptica')
+    render(<MeseCentro centroId="c1" giorno="2026-12-11" onScegli={vi.fn()} onChiudi={vi.fn()} />)
+    vibraScelta.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'martedì 22 dicembre' }))
+    expect(vibraScelta).not.toHaveBeenCalled()
   })
 })

@@ -122,7 +122,8 @@ describe('SettimanaCentro', () => {
   it('toccando le date si apre il mese; scelto un giorno si va alla sua settimana', async () => {
     monta()
     await screen.findByTestId('lezione-l-18')
-    await userEvent.click(screen.getByRole('button', { name: 'Scegli la settimana' }))
+    // L'etichetta contiene le date che si vedono (WCAG 2.5.3).
+    await userEvent.click(screen.getByRole('button', { name: 'Scegli la settimana, 7 dic – 13 dic' }))
     expect(screen.getByRole('dialog', { name: 'Scegli la settimana' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'martedì 22 dicembre' }))
     await vi.waitFor(() => expect(db.lette.at(-1)).toEqual(['2026-12-21', '2026-12-27']))
