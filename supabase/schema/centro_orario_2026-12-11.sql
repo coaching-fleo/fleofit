@@ -117,12 +117,37 @@ create table public.centro_chiusure (
 -- ── 2. il generatore: salta le classi singole e i giorni chiusi ───────────
 -- Come in centro_2026-12-05.sql, con `and not k.singola` nei tre passi e, nel
 -- terzo, nessuna lezione nei giorni chiusi (per tutto il box o per la classe).
+--
+-- 🔒 Il LUCCHETTO DEL CENTRO. Generatore e trigger delle chiusure prendono
+-- `pg_advisory_xact_lock(hashtext('centro_chiusure'), hashtext(<centro>))`, che
+-- dura fino alla fine della transazione. Senza, due transazioni insieme non si
+-- vedono (provato in locale con due sessioni, 11/12/2026):
+--  · il generatore non vede una chiusura non ancora confermata e crea una lezione
+--    ATTIVA nel giorno chiuso; la chiusura, a sua volta, non vede quella lezione;
+--  · due staff che riaprono insieme la chiusura della classe e quella del box
+--    dello stesso giorno si passano le lezioni a vicenda: restano annullate con
+--    una chiusura_id che non esiste più.
+-- Col lucchetto la seconda aspetta la prima, e i suoi comandi (in READ COMMITTED,
+-- come PostgREST: un'istantanea nuova a ogni comando) vedono quello che la prima
+-- ha confermato. Un lucchetto per centro, non per giorno: le chiusure sono rare,
+-- e il generatore copre 29 giorni (29 lucchetti a centro, per niente). Il
+-- generatore li prende in ordine di id e PRIMA di scrivere, così due generatori
+-- non si incrociano.
 create or replace function public.centro_genera_lezioni(p_classe uuid default null) returns int
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   n int;
   oggi date := public.oggi_roma();
+  c uuid;
 begin
+  -- Il lucchetto di ogni centro toccato (vedi sopra), prima di qualunque scrittura.
+  for c in select distinct k.centro_id from public.centro_classi k
+            where p_classe is null or k.id = p_classe
+            order by 1
+  loop
+    perform pg_advisory_xact_lock(hashtext('centro_chiusure'), hashtext(c::text));
+  end loop;
+
   -- Via quelle che la classe non ha più (giorno tolto, classe spenta).
   delete from public.centro_lezioni l
    using public.centro_classi k
@@ -214,6 +239,9 @@ end $$;
 create or replace function public.centro_chiusura_aggiunta() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- Il lucchetto del centro (vedi il generatore): una lezione che il generatore
+  -- sta creando ora la vediamo dopo il suo commit, e la annulliamo.
+  perform pg_advisory_xact_lock(hashtext('centro_chiusure'), hashtext(new.centro_id::text));
   update public.centro_lezioni l
      set annullata = true, chiusura_id = new.id
    where l.centro_id = new.centro_id and l.data = new.data
@@ -237,6 +265,9 @@ language plpgsql security definer set search_path = '' as $$
 declare
   k uuid;
 begin
+  -- Il lucchetto del centro (vedi il generatore): chi riapre un'altra chiusura
+  -- dello stesso giorno aspetta, e poi vede le lezioni che gli abbiamo passato.
+  perform pg_advisory_xact_lock(hashtext('centro_chiusure'), hashtext(old.centro_id::text));
   update public.centro_lezioni l
      set chiusura_id = (select x.id from public.centro_chiusure x
                          where x.id <> old.id and x.centro_id = l.centro_id and x.data = l.data

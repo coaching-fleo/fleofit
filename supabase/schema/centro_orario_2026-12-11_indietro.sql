@@ -43,6 +43,7 @@ drop table public.centro_chiusure;
 drop function public.centro_chiusura_aggiunta(), public.centro_chiusura_tolta();
 
 -- ── 2. il generatore di centro_2026-12-05.sql, parola per parola ──────────
+-- (Senza il lucchetto del centro: serviva solo contro le chiusure, che qui se ne vanno.)
 create or replace function public.centro_genera_lezioni(p_classe uuid default null) returns int
 language plpgsql volatile security definer set search_path = '' as $$
 declare

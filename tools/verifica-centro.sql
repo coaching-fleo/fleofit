@@ -643,6 +643,8 @@ begin
       lo uuid;    -- la lezione di oggi, già cominciata
       l6 uuid;    -- la lezione di oggi+6, annullata a mano
       ch1 uuid; cht uuid; ch uuid; chc uuid; chb uuid;  -- chiusure
+      ky uuid;    -- una classe creata con la classe CL chiusa
+      lsc uuid;   -- una lezione singola in un giorno chiuso
     begin
       -- ── 25. la lezione singola: una classe senza giorni, che il generatore non tocca ──
       perform pg_temp.come(t, pg_temp.mail(t));
@@ -759,6 +761,17 @@ begin
       -- ── 29. due chiusure sullo stesso giorno: riaprirne una passa all'altra ──
       perform pg_temp.come(c, pg_temp.mail(c));   -- anche un coach del centro chiude
       insert into public.centro_chiusure (centro_id, data, classe_id) values (ce, oggi + 7, cl) returning id into chc;
+      -- La chiusura di CL non ferma le altre classi: una classe nata ora ha la
+      -- sua lezione di oggi+7, attiva.
+      perform pg_temp.come(c, pg_temp.mail(c));
+      insert into public.centro_classi (centro_id, nome, giorni, ora, durata_min, posti)
+      values (ce, 'Altra', array[1,2,3,4,5,6,7]::smallint[], '07:00', 60, 5)
+      returning id into ky;
+      perform pg_temp.torna();
+      if not exists (select 1 from public.centro_lezioni lz
+                      where lz.classe_id = ky and lz.data = oggi + 7 and not lz.annullata and lz.chiusura_id is null) then
+        raise exception 'FALLITO: 29. la chiusura di una classe ha fermato la lezione di un''altra classe nello stesso giorno';
+      end if;
       perform pg_temp.come(t, pg_temp.mail(t));
       insert into public.centro_chiusure (centro_id, data) values (ce, oggi + 7) returning id into chb;
       perform pg_temp.deve_fallire_con(format('insert into public.centro_chiusure (centro_id, data) values (%L, %L)', ce, oggi + 7),
@@ -780,6 +793,36 @@ begin
       if exists (select 1 from public.centro_lezioni lz
                   where lz.centro_id = ce and lz.data = oggi + 7 and (lz.annullata or lz.chiusura_id is not null)) then
         raise exception 'FALLITO: 29. tolte tutte e due le chiusure, le lezioni del giorno non sono tornate attive';
+      end if;
+      -- La chiusura di una classe ferma la classe stessa anche quando si rigenera:
+      -- KN chiusa a oggi+10, la sua lezione di quel giorno tolta (non ha
+      -- prenotati), poi la classe cambia (il trigger rigenera): non rinasce.
+      perform pg_temp.come(t, pg_temp.mail(t));
+      insert into public.centro_chiusure (centro_id, data, classe_id) values (ce, oggi + 10, kn);
+      perform pg_temp.torna();
+      delete from public.centro_lezioni lz where lz.classe_id = kn and lz.data = oggi + 10;
+      perform pg_temp.come(c, pg_temp.mail(c));
+      if pg_temp.righe(format('update public.centro_classi set posti = 6 where id = %L', kn)) <> 1 then
+        raise exception 'FALLITO: 29. preparazione: il coach non cambia la classe';
+      end if;
+      perform pg_temp.torna();
+      if exists (select 1 from public.centro_lezioni lz where lz.classe_id = kn and lz.data = oggi + 10) then
+        raise exception 'FALLITO: 29. rigenerata la classe, è rinata la lezione del giorno in cui la classe è chiusa';
+      end if;
+      if not exists (select 1 from public.centro_lezioni lz where lz.classe_id = kn and lz.data = oggi + 11 and lz.posti = 6) then
+        raise exception 'FALLITO: 29. preparazione: rigenerata, la classe non segue i posti nuovi negli altri giorni';
+      end if;
+      if not exists (select 1 from public.centro_lezioni lz where lz.classe_id = cl and lz.data = oggi + 10 and not lz.annullata) then
+        raise exception 'FALLITO: 29. la chiusura di KN ha toccato la lezione di CL dello stesso giorno';
+      end if;
+      -- Una lezione singola in un giorno chiuso nasce attiva: chi la aggiunge a
+      -- mano la vuole (scelta del costruttore). Oggi+5 è chiuso per tutto il box.
+      perform pg_temp.come(t, pg_temp.mail(t));
+      lsc := public.centro_lezione_singola(ce, oggi + 5, '11:00'::time, 'Recupero', 45::smallint, 6::smallint);
+      perform pg_temp.torna();
+      if not exists (select 1 from public.centro_lezioni lz
+                      where lz.id = lsc and lz.data = oggi + 5 and not lz.annullata and lz.chiusura_id is null) then
+        raise exception 'FALLITO: 29. una lezione singola aggiunta in un giorno chiuso non è nata attiva';
       end if;
 
       -- ── 30. le chiusure: solo lo staff, mai nel passato, mai di un altro centro ──
