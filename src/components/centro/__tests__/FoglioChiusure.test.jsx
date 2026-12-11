@@ -123,6 +123,21 @@ describe('FoglioChiusure', () => {
     sblocca({ lezioni: [] })
   })
 
+  it('cambiando giorno le classi spuntate prima non restano: mai tutto il box per sbaglio', async () => {
+    monta()
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    const campo = screen.getByLabelText('Scegli il giorno da chiudere')
+    fireEvent.change(campo, { target: { value: '2026-12-20' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Solo alcune classi' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'WOD' }))
+    fireEvent.change(campo, { target: { value: '2027-02-02' } })
+    expect(screen.queryByRole('checkbox', { name: 'WOD' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    expect(db.chiudi).not.toHaveBeenCalled()
+    expect(screen.getByText('Scegli almeno una classe')).toBeInTheDocument()
+  })
+
   it('un giorno già passato non si chiude', async () => {
     monta()
     await screen.findAllByTestId('riga-chiusura')

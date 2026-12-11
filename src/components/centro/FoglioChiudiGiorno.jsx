@@ -51,7 +51,9 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
   const giorno = data ? format(parseISO(data), 'EEEE d MMMM', { locale: it }) : ''
   // Solo l'orario fisso, attivo, e non già chiuso quel giorno (la chiusura è unica per classe).
   const sceglibili = classiFisse(classi).filter(c => c.attiva !== false && !giaChiuse.includes(c.id))
-  const nessunaScelta = !tutto && scelte.length === 0
+  // Le spunte contano solo se la classe è ancora fra quelle scegliibili (la data può cambiare).
+  const sceltevalide = sceglibili.filter(c => scelte.includes(c.id)).map(c => c.id)
+  const nessunaScelta = !tutto && sceltevalide.length === 0
 
   const spunta = (id) => {
     vibraScelta()
@@ -78,7 +80,8 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
     setProvato(true)
     if (nessunaScelta || !data || passata) return
     // L'ordine delle caselle, non quello dei tocchi.
-    const classeIds = tutto ? null : sceglibili.map(c => c.id).filter(id => scelte.includes(id))
+    const classeIds = tutto ? null : sceltevalide
+    if (classeIds !== null && classeIds.length === 0) return
     // Chiusura in anticipo: le lezioni di quel giorno non sono caricate, le leggo io.
     let giorniLezioni = lezioni
     if (sceltaLibera) {
@@ -122,7 +125,7 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
         {sceltaLibera && (
           <div>
             <span className={ETICHETTA}>Giorno</span>
-            <CustomDatePicker date={dataScelta} onChange={setDataScelta} placeholder="Scegli il giorno"
+            <CustomDatePicker date={dataScelta} onChange={(d) => { setDataScelta(d); setScelte([]) }} placeholder="Scegli il giorno"
               ariaLabel="Scegli il giorno da chiudere" className={CAMPO} />
             {provato && !data && <p className="mt-1 text-[12.5px] font-semibold text-red-400">Scegli il giorno</p>}
             {passata && <p className="mt-1 text-[12.5px] font-semibold text-red-400">Scegli un giorno da oggi in poi</p>}
@@ -145,7 +148,7 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
             <div className="flex flex-col gap-1.5">
               {sceglibili.map(c => (
                 <label key={c.id} className="flex items-center gap-3 h-12 px-3.5 rounded-[14px] bg-white/[.04] border border-white/[.07] text-[15px] font-semibold text-white">
-                  <input type="checkbox" checked={scelte.includes(c.id)} onChange={() => spunta(c.id)}
+                  <input type="checkbox" checked={sceltevalide.includes(c.id)} onChange={() => spunta(c.id)}
                     className="w-5 h-5 accent-[#f1c517] shrink-0" />
                   <span className="truncate">{c.nome}</span>
                 </label>

@@ -240,6 +240,12 @@ describe('centroDb: orario guidato', () => {
     expect(tutto).toEqual([{ centro_id: 'c1', data: '2026-12-24', classe_id: null, nota: null }])
   })
 
+  it('chiudiGiorno: un elenco di classi vuoto lancia e non scrive (mai tutto il box)', async () => {
+    ctrl.tabelle = { centro_chiusure: [{ id: 'x1' }] }
+    await expect(db.chiudiGiorno({ centroId: 'c1', data: '2026-12-24', classeIds: [] })).rejects.toThrow()
+    expect(finti.generico.chiamateA('centro_chiusure', 'insert')).toHaveLength(0)
+  })
+
   it('riapriGiorno lancia se non toglie nessuna riga', async () => {
     ctrl.tabelle = { centro_chiusure: [] }
     await expect(db.riapriGiorno(['x'])).rejects.toThrow()

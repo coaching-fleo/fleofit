@@ -415,7 +415,11 @@ export const creaLezioneSingola = ({ centroId, data, ora, nome, durata_min, post
  * database (default auth.uid()).
  */
 export async function chiudiGiorno({ centroId, data, classeIds = null, nota = null }) {
-  const righe = (classeIds && classeIds.length ? classeIds : [null])
+  // null = tutto il box; altrimenti un elenco NON vuoto: un elenco vuoto non deve mai chiudere il box.
+  if (classeIds !== null && (!Array.isArray(classeIds) || classeIds.length === 0)) {
+    throw new Error('chiudiGiorno: classeIds deve essere null o un elenco non vuoto')
+  }
+  const righe = (classeIds || [null])
     .map(classe_id => ({ centro_id: centroId, data, classe_id, nota }))
   const { data: nuove, error } = await supabase.from(CHIUSURE).insert(righe).select('id')
   if (error) throw error
