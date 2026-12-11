@@ -30,7 +30,7 @@ const testoAvviso = (n) => (n === 0
 // `data` null = chiusura in anticipo (elenco delle chiusure): il giorno si sceglie
 // qui, da oggi in poi; oltre i 28 giorni non ci sono lezioni e si chiude senza
 // la conferma dei prenotati.
-export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, lezioni = [], giaChiuse = [], laterale = false, onChiuso, onChiudi }) {
+export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, lezioni = [], giaChiuse: giaChiuseProp = [], chiusure = [], laterale = false, onChiuso, onChiudi }) {
   const [tutto, setTutto] = useState(true)
   const [scelte, setScelte] = useState([])
   const [nota, setNota] = useState('')
@@ -42,6 +42,11 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
   const sceltaLibera = dataProp === null
   const data = sceltaLibera ? dataScelta : dataProp
   const passata = sceltaLibera && !!data && data < oggiRoma()
+
+  // Con la data scelta qui, le chiusure già presenti quel giorno si ricavano dall'elenco.
+  const delGiorno = sceltaLibera ? chiusure.filter(c => c.data === data) : []
+  const giaChiuse = sceltaLibera ? delGiorno.map(c => c.classe_id).filter(Boolean) : giaChiuseProp
+  const giornoChiuso = sceltaLibera && !!data && delGiorno.some(c => !c.classe_id)
 
   const giorno = data ? format(parseISO(data), 'EEEE d MMMM', { locale: it }) : ''
   // Solo l'orario fisso, attivo, e non già chiuso quel giorno (la chiusura è unica per classe).
@@ -123,6 +128,8 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
             {passata && <p className="mt-1 text-[12.5px] font-semibold text-red-400">Scegli un giorno da oggi in poi</p>}
           </div>
         )}
+        {giornoChiuso && <p className="text-[14px] font-semibold text-gray-300">Questo giorno è già chiuso.</p>}
+        {!giornoChiuso && <>
         <div className="grid grid-cols-2 gap-1.5 bg-[#111] p-1.5 rounded-2xl border border-[#333]">
           {[[true, 'Tutto il box'], [false, 'Solo alcune classi']].map(([valore, testo]) => (
             <button key={testo} type="button" aria-pressed={tutto === valore} onClick={() => modo(valore)}
@@ -160,6 +167,7 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
           className="h-12 rounded-xl bg-brand text-black font-black hover:brightness-110 disabled:opacity-60">
           Chiudi il giorno
         </button>
+        </>}
       </div>
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </CorniceFoglio>

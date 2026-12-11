@@ -93,6 +93,36 @@ describe('FoglioChiusure', () => {
     expect(db.chiudi).toHaveBeenCalledWith({ centroId: 'c1', data: '2027-04-05', classeIds: null, nota: null })
   })
 
+  it('un giorno già chiuso per tutto il box non si richiude', async () => {
+    monta()
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    fireEvent.change(screen.getByLabelText('Scegli il giorno da chiudere'), { target: { value: '2026-12-24' } })
+    expect(screen.getByText('Questo giorno è già chiuso.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Chiudi il giorno' })).toBeNull()
+  })
+
+  it('una classe già chiusa quel giorno non si può scegliere di nuovo', async () => {
+    monta()
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    fireEvent.change(screen.getByLabelText('Scegli il giorno da chiudere'), { target: { value: '2027-02-02' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Solo alcune classi' }))
+    expect(screen.queryByRole('checkbox', { name: 'WOD' })).toBeNull()
+  })
+
+  it('durante la lettura delle lezioni il bottone è disabilitato', async () => {
+    let sblocca
+    db.lezioni = vi.fn(() => new Promise(r => { sblocca = r }))
+    monta()
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    fireEvent.change(screen.getByLabelText('Scegli il giorno da chiudere'), { target: { value: '2026-12-20' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    expect(screen.getByRole('button', { name: 'Chiudi il giorno' })).toBeDisabled()
+    sblocca({ lezioni: [] })
+  })
+
   it('un giorno già passato non si chiude', async () => {
     monta()
     await screen.findAllByTestId('riga-chiusura')
