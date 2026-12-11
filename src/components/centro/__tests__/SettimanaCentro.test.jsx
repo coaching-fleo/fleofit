@@ -378,6 +378,39 @@ describe('SettimanaCentro', () => {
       expect(screen.getByRole('dialog', { name: 'Nuova lezione' })).toBeInTheDocument()
     })
 
+    // Il «+» del giorno (11/12/2026, spec 2026-12-11-centro-aggiungi-lezione).
+    it('un giorno vuoto da oggi in poi: il riquadro tratteggiato «Aggiungi lezione» al posto di «Nessuna lezione»', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      const sab = giornoSez('sab 12 dic')
+      const tasto = await within(sab).findByRole('button', { name: 'Aggiungi lezione, sab 12 dic' })
+      expect(tasto).toHaveTextContent('Aggiungi lezione')
+      expect(tasto.className).toMatch(/border-dashed/)
+      expect(within(sab).queryByText('Nessuna lezione')).toBeNull()
+      await userEvent.click(tasto)
+      expect(screen.getByRole('dialog', { name: 'Nuova lezione' })).toBeInTheDocument()
+      expect(screen.getByText(/sabato 12 dicembre/)).toBeInTheDocument()
+    })
+
+    it('un giorno con lezioni: un «+» piccolo nella testata, un solo bottone', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      const gio = giornoSez('gio 10 dic')
+      const tasti = await within(gio).findAllByRole('button', { name: /Aggiungi lezione/ })
+      expect(tasti).toHaveLength(1)
+      expect(tasti[0]).toHaveTextContent('')
+      expect(tasti[0].className).not.toMatch(/border-dashed/)
+    })
+
+    it('un giorno vuoto già passato dice «Nessuna lezione», senza «+»', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await within(giornoSez('sab 12 dic')).findByRole('button', { name: /Aggiungi lezione/ })
+      const lun = giornoSez('lun 7 dic')
+      expect(within(lun).getByText('Nessuna lezione')).toBeInTheDocument()
+      expect(within(lun).queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
+    })
+
     it('un giorno passato non ha i due bottoni', async () => {
       monta()
       await screen.findByTestId('lezione-l-18')

@@ -12,6 +12,11 @@
 // lezione» e «Chiudi giorno»; un giorno chiuso lo dice nella testata
 // («Chiuso» per tutto il box, «Chiuso: WOD, Hyrox» per alcune classi) e ha
 // «Riapri». Chiuso tutto il box, «Chiudi giorno» non c'è più.
+//
+// Il «+» del giorno (11/12/2026, spec 2026-12-11-centro-aggiungi-lezione):
+// un giorno vuoto ha al posto di «Nessuna lezione» il riquadro tratteggiato
+// «Aggiungi lezione»; un giorno con lezioni ha un «+» piccolo accanto al nome.
+// Tutti e due aprono lo stesso foglio (solo quel giorno o ogni settimana).
 
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -68,7 +73,17 @@ export default function SettimanaUI({
                   fissa così le lezioni partono alla stessa riga in tutti i giorni. */}
               <div className="flex items-center gap-2 min-h-8 lg:flex-col lg:items-stretch lg:gap-1.5 lg:min-h-[3.75rem]">
                 <div className="flex-1 lg:flex-none min-w-0">
-                  <h2 className={`whitespace-nowrap text-[14px] font-black first-letter:uppercase ${g === oggi ? 'text-brand' : 'text-gray-300'}`}>{etichetta}</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className={`flex-1 min-w-0 whitespace-nowrap text-[14px] font-black first-letter:uppercase ${g === oggi ? 'text-brand' : 'text-gray-300'}`}>{etichetta}</h2>
+                    {/* Su desktop resta piccolo: la testata ha un'altezza fissa (le lezioni
+                        partono alla stessa riga in tutte e sette le colonne). */}
+                    {azioni && delGiorno.length > 0 && (
+                      <button type="button" aria-label={`Aggiungi lezione, ${etichetta}`} onClick={() => onAggiungi(g)}
+                        className="shrink-0 w-8 h-8 lg:w-6 lg:h-6 rounded-full bg-white/[.07] text-gray-200 inline-flex items-center justify-center hover:bg-white/[.11] active:scale-[.96] transition">
+                        <Plus size={15} strokeWidth={2.6} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                   {tuttoChiuso && (
                     <p className="text-[12.5px] font-bold text-red-400 truncate">
                       <span>Chiuso</span>{tuttoChiuso.nota && <span className="font-semibold text-gray-400"> · {tuttoChiuso.nota}</span>}
@@ -83,7 +98,12 @@ export default function SettimanaUI({
                   </button>
                 )}
               </div>
-              {delGiorno.length === 0 && <p className="text-[13px] text-gray-600">Nessuna lezione</p>}
+              {delGiorno.length === 0 && (azioni ? (
+                <button type="button" aria-label={`Aggiungi lezione, ${etichetta}`} onClick={() => onAggiungi(g)}
+                  className="h-12 rounded-2xl border border-dashed border-[#333] text-[13px] font-bold text-gray-400 inline-flex items-center justify-center gap-1.5 hover:border-[#444] hover:text-gray-200 active:scale-[.99] transition">
+                  <Plus size={15} strokeWidth={2.6} aria-hidden="true" /> Aggiungi lezione
+                </button>
+              ) : <p className="text-[13px] text-gray-600">Nessuna lezione</p>)}
               {delGiorno.map(l => {
                 const libera = assegnabile(l, adesso)
                 const c = l.workout ? corsia(l.workout.categoria) : null
@@ -128,9 +148,6 @@ export default function SettimanaUI({
               })}
               {azioni && (
                 <div className="flex flex-wrap gap-2 lg:flex-col">
-                  <button type="button" aria-label={`Aggiungi lezione, ${etichetta}`} onClick={() => onAggiungi(g)} className={TASTO_GIORNO}>
-                    <Plus size={14} strokeWidth={2.6} aria-hidden="true" /> Aggiungi lezione
-                  </button>
                   {!tuttoChiuso && (
                     <button type="button" aria-label={`Chiudi giorno, ${etichetta}`} onClick={() => onChiudiGiorno(g)} className={TASTO_GIORNO}>
                       <CalendarX size={14} aria-hidden="true" /> Chiudi giorno
