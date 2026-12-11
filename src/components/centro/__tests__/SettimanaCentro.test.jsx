@@ -358,6 +358,19 @@ describe('SettimanaCentro', () => {
       expect(screen.getByText(/venerdì 11 dicembre/)).toBeInTheDocument()
     })
 
+    it('«Chiudi giorno» su un giorno già chiuso altrove: lo dice e la settimana si rilegge', async () => {
+      const { chiudiGiorno } = await import('../../../lib/centroDb')
+      chiudiGiorno.mockImplementationOnce(async () => { throw { code: '23505' } })
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await userEvent.click(await within(giornoSez('ven 11 dic')).findByRole('button', { name: 'Chiudi giorno, ven 11 dic' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+      const lettePrima = db.lette.length
+      await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Questo giorno è già chiuso.')
+      await vi.waitFor(() => expect(db.lette.length).toBeGreaterThan(lettePrima))
+    })
+
     it('«Aggiungi lezione» apre il foglio della lezione singola', async () => {
       monta()
       await screen.findByTestId('lezione-l-18')

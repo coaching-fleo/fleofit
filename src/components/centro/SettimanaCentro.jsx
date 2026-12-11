@@ -188,7 +188,7 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
         <FoglioChiudiGiorno centroId={centro.id} data={chiudi} classi={classi || []} laterale={laterale}
           lezioni={perGiorno.get(chiudi) || []}
           giaChiuse={(chiusurePerGiorno?.get(chiudi) || []).map(c => c.classe_id).filter(Boolean)}
-          onChiuso={() => { setChiudi(null); scritto() }} onChiudi={() => setChiudi(null)} />
+          onChiuso={() => { setChiudi(null); scritto() }} onCambiato={scritto} onChiudi={() => setChiudi(null)} />
       )}
       <CustomConfirm info={conferma} onClose={() => setConferma(null)} />
     </>

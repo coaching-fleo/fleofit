@@ -102,6 +102,33 @@ describe('FoglioChiudiGiorno', () => {
     expect(screen.getByText(/Nessuno è prenotato\./)).toBeInTheDocument()
   })
 
+  // Un altro dispositivo ha già chiuso quel giorno (vincolo unico, 23505): non
+  // è la connessione. Lo si dice, e chi ha aperto il foglio rilegge.
+  it('già chiuso da un altro dispositivo (tutto il box): lo dice e fa rileggere', async () => {
+    db.chiudi = vi.fn(async () => { throw { code: '23505', message: 'duplicate key value violates unique constraint' } })
+    const onChiuso = vi.fn()
+    const onCambiato = vi.fn()
+    monta({ onChiuso, onCambiato })
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Questo giorno è già chiuso.')
+    expect(onCambiato).toHaveBeenCalled()
+    expect(onChiuso).not.toHaveBeenCalled()
+    expect(db.avvisi).toEqual([])
+  })
+
+  it('già chiusa da un altro dispositivo (una classe): lo dice per la classe', async () => {
+    db.chiudi = vi.fn(async () => { throw { code: '23505' } })
+    const onCambiato = vi.fn()
+    monta({ onCambiato })
+    await userEvent.click(screen.getByRole('button', { name: 'Solo alcune classi' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'WOD' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Questa classe è già chiusa quel giorno.')
+    expect(onCambiato).toHaveBeenCalled()
+  })
+
   it('non riuscito: lo dice, e non avvisa nessuno', async () => {
     db.chiudi = vi.fn(async () => { throw new Error('Failed to fetch') })
     const onChiuso = vi.fn()

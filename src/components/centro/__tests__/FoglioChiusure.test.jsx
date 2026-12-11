@@ -114,6 +114,22 @@ describe('FoglioChiusure', () => {
     expect(db.chiudi).toHaveBeenCalledWith({ centroId: 'c1', data: '2027-04-05', classeIds: null, nota: null })
   })
 
+  it('chiuso intanto da un altro dispositivo: lo dice e rilegge l\'elenco', async () => {
+    db.chiudi = vi.fn(async () => { throw { code: '23505' } })
+    const onCambiato = vi.fn()
+    render(<FoglioChiusure centroId="c1" classi={classi} onCambiato={onCambiato} onChiudi={vi.fn()} />)
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    fireEvent.change(screen.getByLabelText('Scegli il giorno da chiudere'), { target: { value: '2027-04-05' } })
+    righe = [...righe, { id: 'c', data: '2027-04-05', classe_id: null, nota: null }]
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    // Riletto l'elenco, il foglio stesso sa che quel giorno è chiuso.
+    expect(await screen.findByText('Questo giorno è già chiuso.')).toBeInTheDocument()
+    expect(db.leggi).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('button', { name: 'Chiudi il giorno' })).toBeNull()
+    expect(onCambiato).toHaveBeenCalled()
+  })
+
   it('un giorno già chiuso per tutto il box non si richiude', async () => {
     monta()
     await screen.findAllByTestId('riga-chiusura')

@@ -90,7 +90,8 @@ export default function FoglioChiusure({ centroId, classi, laterale = false, onC
       </div>
       {nuova && (
         <FoglioChiudiGiorno centroId={centroId} data={null} classi={classi || []} chiusure={chiusure || []} laterale={laterale}
-          onChiuso={() => { setNuova(false); onCambiato?.(); leggi() }} onChiudi={() => setNuova(false)} />
+          onChiuso={() => { setNuova(false); onCambiato?.(); leggi() }}
+          onCambiato={() => { onCambiato?.(); leggi() }} onChiudi={() => setNuova(false)} />
       )}
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </CorniceFoglio>

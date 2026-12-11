@@ -27,10 +27,19 @@ const testoAvviso = (n) => (n === 0
   ? 'Nessuno è prenotato.'
   : n === 1 ? '1 prenotato riceverà un avviso.' : `${n} prenotati riceveranno un avviso.`)
 
+// Il vincolo unico di `centro_chiusure` (centro, data, classe): un altro
+// dispositivo ha già chiuso quel giorno, o quella classe. Non è la connessione.
+const giaChiuso = (e) => e?.code === '23505'
+const testoGiaChiuso = (classeIds) => (classeIds === null
+  ? 'Questo giorno è già chiuso.'
+  : classeIds.length === 1 ? 'Questa classe è già chiusa quel giorno.' : 'Una di queste classi è già chiusa quel giorno.')
+
 // `data` null = chiusura in anticipo (elenco delle chiusure): il giorno si sceglie
 // qui, da oggi in poi; oltre i 28 giorni non ci sono lezioni e si chiude senza
 // la conferma dei prenotati.
-export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, lezioni = [], giaChiuse: giaChiuseProp = [], chiusure = [], laterale = false, onChiuso, onChiudi }) {
+// `onCambiato`: le chiusure sono cambiate altrove (già chiuso da un altro
+// dispositivo): chi ha aperto il foglio rilegge, il foglio resta aperto col perché.
+export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, lezioni = [], giaChiuse: giaChiuseProp = [], chiusure = [], laterale = false, onChiuso, onCambiato, onChiudi }) {
   const [tutto, setTutto] = useState(true)
   const [scelte, setScelte] = useState([])
   const [nota, setNota] = useState('')
@@ -70,7 +79,12 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
       onChiuso?.()
     } catch (e) {
       console.warn('Giorno non chiuso:', e)
-      setErrore('Non sono riuscito a chiudere il giorno. Controlla la connessione e riprova.')
+      if (giaChiuso(e)) {
+        setErrore(testoGiaChiuso(classeIds))
+        onCambiato?.()
+      } else {
+        setErrore('Non sono riuscito a chiudere il giorno. Controlla la connessione e riprova.')
+      }
     } finally {
       setOccupato(false)
     }
