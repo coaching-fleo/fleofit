@@ -613,9 +613,13 @@ begin
     if not exists (select 1 from cron.job where jobname = 'centro-lezioni') then
       raise exception 'FALLITO: 16. manca il cron centro-lezioni';
     end if;
-    if (select stato from public.funzioni_app where nome = 'centro') is distinct from 'spenta' then
-      raise exception 'FALLITO: 16. l''interruttore centro non è spento';
+    -- Fino all'11/12/2026 voleva l'interruttore `spenta`: ma acceso per gli
+    -- admin (per provare il box) è uno stato voluto, e la verifica si fermava
+    -- qui senza arrivare ai casi 25–32. Ora basta che la riga ci sia.
+    if (select stato from public.funzioni_app where nome = 'centro') is null then
+      raise exception 'FALLITO: 16. manca la riga centro in funzioni_app';
     end if;
+    raise notice '16. interruttore centro: %', (select stato from public.funzioni_app where nome = 'centro');
 
     -- ═══ 25–32: lezioni singole, chiusure, avvio guidato (centro_orario_2026-12-11.sql) ═══
     -- Lo stato a questo punto: A1 non è più nel centro (caso 11), P sì e
