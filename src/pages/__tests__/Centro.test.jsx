@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route } from 'react-router-dom'
@@ -6,15 +6,24 @@ import { montaPagina } from '../../test/montaPagina'
 
 // La pagina del centro per titolare e coach (piano 2 del Centro).
 
-const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [] }))
+const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [], lezioni: [], classiLette: 0 }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => stato.miei }))
+// Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
+vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
 vi.mock('../../lib/centroDb', async (orig) => ({
   ...(await orig()),
   leggiCentro: vi.fn(async (id) => ({ disponibile: true, centro: stato.centro?.id === id ? stato.centro : null })),
-  leggiClassi: vi.fn(async () => ({ disponibile: true, classi: stato.classi })),
+  leggiClassi: vi.fn(async () => { stato.classiLette++; return { disponibile: true, classi: [...stato.classi] } }),
   salvaClasse: vi.fn(async (r) => r),
   leggiCoachCentro: vi.fn(async () => ({ disponibile: true, coach: [{ utente_id: 'u1', ruolo: 'titolare', nome: 'Marco', cognome: 'T', email: 'm@t.it' }] })),
-  leggiLezioni: vi.fn(async (c, dal, al) => { stato.lette.push([dal, al]); return { disponibile: true, lezioni: [] } }),
+  leggiLezioni: vi.fn(async (c, dal, al) => { stato.lette.push([dal, al]); return { disponibile: true, lezioni: [...stato.lezioni] } }),
+  leggiChiusure: vi.fn(async () => ({ disponibile: true, chiusure: [] })),
+  // Come il database: la lezione singola nasce con una classe «singola» tutta sua.
+  creaLezioneSingola: vi.fn(async ({ data, ora, nome, durata_min, posti }) => {
+    stato.classi.push({ id: 'k-sing', nome, giorni: [], ora, durata_min, posti, attiva: true, singola: true })
+    stato.lezioni.push({ id: 'l-sing', classe_id: 'k-sing', data, ora: `${ora}:00`, durata_min, posti, prenotati: 0, annullata: false, spostata: false, workout: null })
+    return 'l-sing'
+  }),
 }))
 
 const Centro = (await import('../Centro')).default
@@ -130,5 +139,34 @@ describe('Centro — Settimana', () => {
     monta('/centro/c1?giorno=2026-12-10')
     await vi.waitFor(() => expect(stato.lette[0]).toEqual(['2026-12-07', '2026-12-13']))
     expect(await screen.findByRole('button', { name: 'Seleziona' })).toBeInTheDocument()
+  })
+})
+
+// 12/12/2026: la lezione singola ha una classe nuova; senza rileggere le classi
+// la settimana la chiamerebbe «Lezione».
+describe('Centro — lezione singola', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-10T09:30:00+01:00'))
+    stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'coach' }]
+    stato.centro = { id: 'c1', nome: 'CrossFit Torino', titolare_id: 'altro' }
+    stato.classi = [{ id: 'k1', nome: 'WOD', giorni: [1], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true }]
+    stato.lezioni = []
+    stato.classiLette = 0
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('aggiunta dalla settimana, la lezione porta il suo nome', async () => {
+    monta('/centro/c1?giorno=2026-12-10')
+    await userEvent.click(await screen.findByRole('button', { name: 'Aggiungi lezione, ven 11 dic' }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'Open gym')
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi la lezione' }))
+    const riga = await screen.findByTestId('lezione-l-sing')
+    await vi.waitFor(() => expect(within(riga).getByText('Open gym')).toBeInTheDocument())
+    expect(stato.classiLette).toBe(2)
+    // La lista Classi resta l'orario fisso.
+    await userEvent.click(screen.getByRole('button', { name: 'Classi' }))
+    const righe = await screen.findAllByTestId('riga-classe')
+    expect(righe.map(r => within(r).getByRole('heading').textContent)).toEqual(['WOD'])
   })
 })

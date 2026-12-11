@@ -13,6 +13,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { useLezioniDalVivo } from '../useLezioniDalVivo'
+import { useClassiMancanti } from '../useClassiMancanti'
 import { leggiLezioni, leggiClassi, prenota, cancellaPrenotazione } from '../lib/centroDb'
 import { oggiRoma } from '../lib/centro'
 import { perGiorno } from '../lib/centroSettimana'
@@ -47,7 +48,8 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
   const { user } = useAuth() || {}
   const oggi = oggiRoma()
   const [lezioni, setLezioni] = useState(null)
-  const [classi, setClassi] = useState([])
+  // null = non ancora lette.
+  const [classi, setClassi] = useState(null)
   const [occupato, setOccupato] = useState(false)
   const [conferma, setConferma] = useState(null)
 
@@ -59,11 +61,17 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
   }, [centro.id, oggi])
   useEffect(() => { leggi() }, [leggi])
   useLezioniDalVivo(centro.id, leggi)
-  useEffect(() => {
-    leggiClassi(centro.id).then(r => setClassi(r.classi)).catch(e => console.warn('Classi non lette:', e))
+  const caricaClassi = useCallback(() => {
+    leggiClassi(centro.id)
+      .then(r => setClassi(r.classi))
+      .catch(e => { console.warn('Classi non lette:', e); setClassi(c => c ?? []) })
   }, [centro.id])
+  useEffect(() => { caricaClassi() }, [caricaClassi])
+  // Una lezione singola nuova (arrivata col tempo reale) porta una classe nuova:
+  // senza rileggere, l'atleta leggerebbe «Lezione».
+  useClassiMancanti(lezioni, classi, caricaClassi)
 
-  const nomi = useMemo(() => new Map(classi.map(c => [c.id, c.nome])), [classi])
+  const nomi = useMemo(() => new Map((classi || []).map(c => [c.id, c.nome])), [classi])
   const nomeClasse = (id) => nomi.get(id) || 'Lezione'
   const adesso = new Date()
   const giorni = useMemo(() => {

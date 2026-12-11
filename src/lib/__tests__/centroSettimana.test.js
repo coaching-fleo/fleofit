@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   giorniSettimana, perGiorno, testoGiorni, testoPosti, assegnabile,
-  lezioniDelGiorno, validaClasse, oraBreve, classiFisse, validaLezioneSingola,
+  lezioniDelGiorno, validaClasse, oraBreve, classiFisse, validaLezioneSingola, classiSconosciute,
 } from '../centroSettimana'
 
 // Le 9:30 di giovedì 10 dicembre 2026 in Italia (UTC+1).
@@ -115,5 +115,18 @@ describe('validaLezioneSingola', () => {
     const e = validaLezioneSingola({ ...buona, nome: '', durata_min: 5, posti: 0 }, ora)
     expect(e).toMatchObject({ nome: 'Scrivi un nome', durata_min: 'Fra 15 e 240 minuti', posti: 'Fra 1 e 500 posti' })
     expect(e.giorni).toBeUndefined()
+  })
+})
+
+describe('classiSconosciute', () => {
+  const classi = [{ id: 'k1' }, { id: 'k2' }]
+  it('gli id nominati dalle lezioni e non fra le classi, ordinati e senza doppi', () => {
+    const lezioni = [{ classe_id: 'k9' }, { classe_id: 'k1' }, { classe_id: 'k3' }, { classe_id: 'k9' }, { classe_id: null }]
+    expect(classiSconosciute(lezioni, classi)).toEqual(['k3', 'k9'])
+  })
+  it('tutte note, o classi/lezioni non ancora lette: vuoto', () => {
+    expect(classiSconosciute([{ classe_id: 'k2' }], classi)).toEqual([])
+    expect(classiSconosciute([{ classe_id: 'k9' }], null)).toEqual([])
+    expect(classiSconosciute(null, classi)).toEqual([])
   })
 })

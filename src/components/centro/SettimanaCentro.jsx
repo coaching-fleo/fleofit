@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { leggiLezioni, leggiChiusure, riapriGiorno } from '../../lib/centroDb'
 import { useLezioniDalVivo } from '../../useLezioniDalVivo'
+import { useClassiMancanti } from '../../useClassiMancanti'
 import { giorniSettimana, perGiorno as raggruppa } from '../../lib/centroSettimana'
 import { oggiRoma } from '../../lib/centro'
 import { mostraErrore } from '../../lib/alert'
@@ -41,7 +42,9 @@ const sposta = (g, verso) => new Date(Date.parse(`${g}T12:00:00Z`) + verso * SET
 
 // `giro`/`onScritto` (10/12/2026): sulla pagina del box su computer sopra la
 // settimana c'è la parte «Oggi» (HomeCentro): chi scrive avvisa l'altra, che rilegge.
-export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale, laterale = false, onGiorno, giro = 0, onScritto }) {
+// `onClassiMancanti` (12/12/2026): le classi le legge il genitore; una lezione di
+// una classe che non c'è fra `classi` (una lezione singola nuova) gli chiede di rileggerle.
+export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale, laterale = false, onGiorno, giro = 0, onScritto, onClassiMancanti }) {
   const oggi = oggiRoma()
   const [ritorno] = useState(() => leggiRitorno(centro.id))
   const [giorno, setGiorno] = useState(() => ritorno?.giorno || giornoIniziale || oggi)
@@ -58,24 +61,34 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
   const [chiudi, setChiudi] = useState(null)
   const [conferma, setConferma] = useState(null)
 
+  // Ogni lettura ha il suo numero: cambiando settimana in fretta, la risposta di
+  // una lettura superata (arrivata tardi) non sovrascrive quella giusta.
+  const turno = useRef(0)
   const leggi = useCallback(() => {
+    const mio = ++turno.current
+    const attuale = () => mio === turno.current
     leggiLezioni(centro.id, giorni[0], giorni[6])
       .then(r => {
+        if (!attuale()) return
         setLezioni(r.lezioni)
         // Di ritorno dalle presenze il foglio della lezione si riapre: lo fa
         // l'effetto sotto, DOPO aver rimesso la pagina al suo punto.
         const daRiaprire = prendiRiapertura(r.lezioni)
         if (daRiaprire) riaprire.current = daRiaprire
       })
-      .catch(e => { console.warn('Lezioni non lette:', e); setLezioni([]); mostraErrore('Non riesco a leggere le lezioni.') })
+      .catch(e => {
+        if (!attuale()) return
+        console.warn('Lezioni non lette:', e); setLezioni([]); mostraErrore('Non riesco a leggere le lezioni.')
+      })
     // Dentro un `then`: anche un errore immediato resta qui e non ferma la settimana.
     Promise.resolve()
       .then(() => leggiChiusure(centro.id, giorni[0]))
-      .then(r => setChiusure(r.disponibile ? r.chiusure.filter(c => c.data <= giorni[6]) : null))
-      .catch(e => { console.warn('Chiusure non lette:', e); setChiusure(null) })
+      .then(r => { if (attuale()) setChiusure(r.disponibile ? r.chiusure.filter(c => c.data <= giorni[6]) : null) })
+      .catch(e => { if (!attuale()) return; console.warn('Chiusure non lette:', e); setChiusure(null) })
   }, [centro.id, giorni])
   useEffect(() => { leggi() }, [leggi])
   useLezioniDalVivo(centro.id, leggi)
+  useClassiMancanti(lezioni, classi, onClassiMancanti)
   useEffect(() => { if (giro) leggi() }, [giro, leggi])
 
   // Lette le lezioni la prima volta, si torna al punto salvato (dopo il disegno).

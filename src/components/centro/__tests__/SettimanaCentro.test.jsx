@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
@@ -7,7 +7,9 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 // Adesso = giovedì 10 dicembre 2026, 9:30 in Italia.
 
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
-vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
+// Si tiene la rilettura che il tempo reale chiamerebbe, per chiamarla a mano.
+const vivo = await vi.hoisted(async () => ({ rileggi: null }))
+vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: (id, cb) => { vivo.rileggi = cb } }))
 
 const db = await vi.hoisted(async () => ({
   lezioni: [], prenotati: [], workout: [], assegna: null, aggiorna: null, lette: [],
@@ -45,10 +47,10 @@ const L = (id, data, ora, extra = {}) => ({
   annullata: false, spostata: false, workout: null, ...extra,
 })
 
-const monta = () => render(
+const monta = (props = {}) => render(
   <MemoryRouter initialEntries={['/centro/c1']}>
     <Routes>
-      <Route path="/centro/:id" element={<SettimanaCentro centro={{ id: 'c1', nome: 'CrossFit Torino' }} classi={classi} giorno="2026-12-10" />} />
+      <Route path="/centro/:id" element={<SettimanaCentro centro={{ id: 'c1', nome: 'CrossFit Torino' }} classi={classi} giorno="2026-12-10" {...props} />} />
       <Route path="/create" element={<Builder />} />
       <Route path="/workout/:id" element={<p>scheda workout</p>} />
       <Route path="/centro/:id/lezione/:lezioneId" element={<p>schermata presenze</p>} />
@@ -399,5 +401,55 @@ describe('SettimanaCentro', () => {
       expect(alert.errori).toEqual([])
       expect(screen.queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
     })
+  })
+
+  // Una lezione singola (o arrivata col tempo reale) ha una classe che qui non si conosce:
+  // si chiede al genitore di rileggere le classi, una volta per ogni insieme nuovo.
+  describe('classi che non si conoscono', () => {
+    it('una lezione di una classe sconosciuta chiede di rileggere le classi, una volta sola', async () => {
+      db.lezioni.push(L('l-sing', '2026-12-11', '10:00:00', { classe_id: 'k-sing' }))
+      const onClassiMancanti = vi.fn()
+      monta({ onClassiMancanti })
+      await screen.findByTestId('lezione-l-sing')
+      await vi.waitFor(() => expect(onClassiMancanti).toHaveBeenCalledTimes(1))
+      // Riletta col tempo reale, la classe è ancora sconosciuta: niente giro.
+      await act(async () => { vivo.rileggi() })
+      await vi.waitFor(() => expect(db.lette.length).toBe(2))
+      expect(onClassiMancanti).toHaveBeenCalledTimes(1)
+      // Ne arriva un'altra, di un'altra classe nuova: si rilegge di nuovo.
+      db.lezioni = [...db.lezioni, L('l-sing2', '2026-12-12', '10:00:00', { classe_id: 'k-sing2' })]
+      await act(async () => { vivo.rileggi() })
+      await screen.findByTestId('lezione-l-sing2')
+      await vi.waitFor(() => expect(onClassiMancanti).toHaveBeenCalledTimes(2))
+    })
+
+    it('con tutte le classi note non chiede niente', async () => {
+      const onClassiMancanti = vi.fn()
+      monta({ onClassiMancanti })
+      await screen.findByTestId('lezione-l-18')
+      await act(async () => { vivo.rileggi() })
+      expect(onClassiMancanti).not.toHaveBeenCalled()
+    })
+  })
+
+  // Cambiando settimana in fretta, una risposta vecchia che arriva tardi non vince.
+  it('le risposte di una settimana non più mostrata si ignorano (lezioni e chiusure)', async () => {
+    const { leggiLezioni, leggiChiusure } = await import('../../../lib/centroDb')
+    monta()
+    await screen.findByTestId('lezione-l-18')
+    let lezioniTarde, chiusureTarde
+    leggiLezioni.mockImplementationOnce(() => new Promise(r => { lezioniTarde = r }))
+    leggiChiusure.mockImplementationOnce(() => new Promise(r => { chiusureTarde = r }))
+    await userEvent.click(screen.getByRole('button', { name: 'Settimana dopo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Settimana prima' }))
+    await vi.waitFor(() => expect(db.lette.at(-1)).toEqual(['2026-12-07', '2026-12-13']))
+    await screen.findByTestId('lezione-l-18')
+    await act(async () => {
+      lezioniTarde({ disponibile: true, lezioni: [L('l-tarda', '2026-12-17', '18:00:00')] })
+      chiusureTarde({ disponibile: true, chiusure: [{ id: 'ch-t', data: '2026-12-12', classe_id: null, nota: null }] })
+    })
+    expect(screen.queryByTestId('lezione-l-tarda')).toBeNull()
+    expect(screen.getByTestId('lezione-l-18')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'sab 12 dic' })).queryByText('Chiuso')).toBeNull()
   })
 })

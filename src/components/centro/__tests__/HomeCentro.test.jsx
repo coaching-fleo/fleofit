@@ -6,11 +6,13 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 // Adesso = mercoledì 9 dicembre 2026, 15:00 in Italia.
 
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
-vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
+// Si tiene la rilettura che il tempo reale chiamerebbe, per chiamarla a mano.
+const vivo = await vi.hoisted(async () => ({ rileggi: null }))
+vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: (id, cb) => { vivo.rileggi = cb } }))
 
-const db = await vi.hoisted(async () => ({ lezioni: [], atleti: [], lette: [], atletiLetti: 0, assegna: null }))
+const db = await vi.hoisted(async () => ({ lezioni: [], atleti: [], lette: [], atletiLetti: 0, assegna: null, classi: [] }))
 vi.mock('../../../lib/centroDb', () => ({
-  leggiClassi: vi.fn(async () => ({ classi: [{ id: 'k1', nome: 'WOD' }, { id: 'k2', nome: 'Hyrox' }] })),
+  leggiClassi: vi.fn(async () => ({ classi: [...db.classi] })),
   leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
   leggiAtletiCentro: vi.fn(async () => { db.atletiLetti++; return { disponibile: true, atleti: db.atleti } }),
   leggiWorkoutLezione: vi.fn(async () => null),
@@ -55,6 +57,7 @@ beforeEach(() => {
   db.atleti = [{ stato: 'scaduto', scadenza: '2026-12-07' }, { stato: 'attivo', scadenza: '2027-02-01' }]
   db.lette = []
   db.atletiLetti = 0
+  db.classi = [{ id: 'k1', nome: 'WOD' }, { id: 'k2', nome: 'Hyrox' }]
   db.assegna = vi.fn(async (ids) => ids.length)
 })
 afterEach(() => vi.useRealTimers())
@@ -150,5 +153,36 @@ describe('HomeCentro', () => {
     monta()
     expect(await screen.findByText('Oggi niente lezioni.')).toBeInTheDocument()
     expect(screen.getByText('Domani niente lezioni.')).toBeInTheDocument()
+  })
+})
+
+// 12/12/2026: una lezione singola creata da un altro telefono arriva col tempo
+// reale con una classe che qui non si conosce: si rileggono le classi, una volta.
+describe('HomeCentro, classi nuove', () => {
+  it('una lezione di una classe sconosciuta fa rileggere le classi una volta, e prende il nome', async () => {
+    const { leggiClassi } = await import('../../../lib/centroDb')
+    leggiClassi.mockClear()
+    monta()
+    await screen.findAllByText('WOD')
+    await waitFor(() => expect(leggiClassi).toHaveBeenCalledTimes(1))
+    db.lezioni = [...db.lezioni, L('l-sing', '2026-12-09', '20:30:00', { classe_id: 'k-sing' })]
+    db.classi = [...db.classi, { id: 'k-sing', nome: 'Open gym', singola: true }]
+    await act(async () => { vivo.rileggi() })
+    await waitFor(() => expect(leggiClassi).toHaveBeenCalledTimes(2))
+    expect((await screen.findAllByText('Open gym')).length).toBeGreaterThan(0)
+    // Riletta di nuovo: tutte note, niente altre letture delle classi.
+    await act(async () => { vivo.rileggi() })
+    expect(leggiClassi).toHaveBeenCalledTimes(2)
+  })
+
+  it('una classe che non si riesce a leggere: una rilettura sola, niente giro', async () => {
+    const { leggiClassi } = await import('../../../lib/centroDb')
+    leggiClassi.mockClear()
+    db.lezioni = [...db.lezioni, L('l-sing', '2026-12-09', '20:30:00', { classe_id: 'k-sparita' })]
+    monta()
+    await waitFor(() => expect(leggiClassi).toHaveBeenCalledTimes(2))
+    await act(async () => { vivo.rileggi() })
+    await act(async () => { vivo.rileggi() })
+    expect(leggiClassi).toHaveBeenCalledTimes(2)
   })
 })

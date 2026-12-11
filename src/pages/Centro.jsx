@@ -155,14 +155,14 @@ function ContenutoCentro({ centro, ruolo }) {
 
       {scheda === 'settimana' && laterale && (
         <div className="mt-3">
-          <ProgrammaCentro centro={centro} ruolo={ruolo} centri={centri || []} classi={classi} onScheda={scegli}
+          <ProgrammaCentro centro={centro} ruolo={ruolo} centri={centri || []} classi={classi} onClassiMancanti={caricaClassi} onScheda={scegli}
             giorno={/^\d{4}-\d{2}-\d{2}$/.test(params.get('giorno') || '') ? params.get('giorno') : null}
             onGiorno={(g) => setParams(p => { const n = new URLSearchParams(p); n.set('giorno', g); return n }, { replace: true })} />
         </div>
       )}
 
       {scheda === 'settimana' && !laterale && (
-        <SettimanaCentro centro={centro} classi={classi} laterale={laterale}
+        <SettimanaCentro centro={centro} classi={classi} laterale={laterale} onClassiMancanti={caricaClassi}
           giorno={/^\d{4}-\d{2}-\d{2}$/.test(params.get('giorno') || '') ? params.get('giorno') : null}
           onGiorno={(g) => setParams(p => { const n = new URLSearchParams(p); n.set('giorno', g); return n }, { replace: true })} />
       )}

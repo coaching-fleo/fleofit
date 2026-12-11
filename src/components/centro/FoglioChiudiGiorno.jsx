@@ -8,6 +8,7 @@
 // riceveranno l'avviso: la somma delle lezioni toccate, non ancora cominciate.
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import CorniceFoglio from '../CorniceFoglio'
@@ -119,7 +120,7 @@ export default function FoglioChiudiGiorno({ centroId, data, classi, lezioni = [
           Chiudi il giorno
         </button>
       </div>
-      <CustomConfirm info={conferma} onClose={() => setConferma(null)} />
+      {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </CorniceFoglio>
   )
 }

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { leggiClassi, leggiLezioni, leggiAtletiCentro } from '../../lib/centroDb'
 import { useLezioniDalVivo } from '../../useLezioniDalVivo'
+import { useClassiMancanti } from '../../useClassiMancanti'
 import { oggiRoma } from '../../lib/centro'
 import { ordinaCarosello, daFare, piuGiorni } from '../../lib/homeCentro'
 import { vibraScelta } from '../../lib/aptica'
@@ -38,7 +39,8 @@ export default function HomeCentro({
     return () => clearInterval(t)
   }, [])
   const oggi = oggiRoma(adesso)
-  const [classi, setClassi] = useState([])
+  // null = non ancora lette.
+  const [classi, setClassi] = useState(null)
   const [lezioni, setLezioni] = useState(null)
   const [atleti, setAtleti] = useState([])
   const [aperta, setAperta] = useState(null)
@@ -57,23 +59,28 @@ export default function HomeCentro({
   // Rilettura quando scrive la settimana (la prima lettura la fa l'effetto sotto).
   useEffect(() => { if (giro) leggi() }, [giro, leggi])
   useLezioniDalVivo(centro.id, leggi)
+  // Una lezione singola nuova (anche da un altro dispositivo) porta una classe nuova.
+  const caricaClassi = useCallback(() => {
+    leggiClassi(centro.id)
+      .then(r => setClassi(r.classi))
+      .catch(e => { console.warn('Classi non lette:', e); setClassi(c => c ?? []) })
+  }, [centro.id])
+  useClassiMancanti(lezioni, classi, caricaClassi)
 
   useEffect(() => {
     // Un altro centro = un altro componente (Home.jsx usa `key`): niente reset qui.
     let vivo = true
     leggi()
-    leggiClassi(centro.id)
-      .then(r => { if (vivo) setClassi(r.classi) })
-      .catch(e => console.warn('Classi non lette:', e))
+    caricaClassi()
     if (titolare) {
       leggiAtletiCentro(centro.id)
         .then(r => { if (vivo) setAtleti(r.atleti) })
         .catch(e => console.warn('Atleti del centro non letti:', e))
     }
     return () => { vivo = false }
-  }, [centro.id, titolare, leggi])
+  }, [centro.id, titolare, leggi, caricaClassi])
 
-  const nomi = useMemo(() => new Map(classi.map(c => [c.id, c.nome])), [classi])
+  const nomi = useMemo(() => new Map((classi || []).map(c => [c.id, c.nome])), [classi])
   const nomeClasse = useCallback((id) => nomi.get(id) || 'Lezione', [nomi])
 
   if (lezioni === null) return <div className={`${CARD} h-40 animate-pulse`} />

@@ -12,7 +12,7 @@ import { oggiRoma } from '../../lib/centro'
 const giorno = (n) => new Date(Date.parse(`${oggiRoma()}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 
 const ctrl = await vi.hoisted(async () => ({
-  centro: null, lezioni: [], esito: 'ok', errori: [], letture: 0, guastoDa: 0,
+  centro: null, lezioni: [], esito: 'ok', errori: [], letture: 0, guastoDa: 0, classi: [],
 }))
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
 vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
@@ -24,7 +24,7 @@ vi.mock('../../lib/centroDb', () => ({
     if (ctrl.guastoDa && ctrl.letture >= ctrl.guastoDa) throw new Error('rete')
     return { disponibile: true, lezioni: ctrl.lezioni }
   }),
-  leggiClassi: vi.fn(async () => ({ disponibile: true, classi: [{ id: 'k1', nome: 'WOD' }] })),
+  leggiClassi: vi.fn(async () => ({ disponibile: true, classi: [...ctrl.classi] })),
   prenota: vi.fn(async () => ctrl.esito),
   cancellaPrenotazione: vi.fn(async () => ctrl.esito),
 }))
@@ -52,6 +52,7 @@ beforeEach(() => {
   ctrl.errori = []
   ctrl.letture = 0
   ctrl.guastoDa = 0
+  ctrl.classi = [{ id: 'k1', nome: 'WOD' }]
   vi.clearAllMocks()
 })
 
@@ -133,5 +134,20 @@ describe('il centro dell\'atleta', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Prenota/ }))
     await waitFor(() => expect(ctrl.errori).toEqual(['Non riesco a leggere le lezioni.']))
     expect(screen.getByText('WOD del centro')).toBeInTheDocument()
+  })
+})
+
+// 12/12/2026: una lezione singola ha una classe nuova; l'atleta la vede col suo
+// nome, non «Lezione»: le classi si rileggono una volta.
+describe('il centro dell\'atleta, classi nuove', () => {
+  it('una lezione di una classe sconosciuta fa rileggere le classi una volta', async () => {
+    ctrl.lezioni = [lez(), lez({ id: 'l2', classe_id: 'k-sing', ora: '20:00:00', workout: null })]
+    // La prima lettura delle classi arriva prima che la lezione singola esista.
+    db.leggiClassi
+      .mockImplementationOnce(async () => ({ disponibile: true, classi: [{ id: 'k1', nome: 'WOD' }] }))
+      .mockImplementationOnce(async () => ({ disponibile: true, classi: [{ id: 'k1', nome: 'WOD' }, { id: 'k-sing', nome: 'Open gym' }] }))
+    apri()
+    expect(await screen.findByText('Open gym')).toBeInTheDocument()
+    expect(db.leggiClassi).toHaveBeenCalledTimes(2)
   })
 })
