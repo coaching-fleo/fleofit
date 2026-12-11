@@ -50,4 +50,17 @@ describe('appiattisciCss', () => {
     expect(copia).toBeGreaterThanOrEqual(0)
     expect(originale).toBeGreaterThan(copia)
   })
+
+  it('i valori iniziali di @property diventano una regola su tutti gli elementi, in testa', () => {
+    const out = senzaSpazi(appiattisciCss(
+      '.a{color:#111}@property --tw-border-style{syntax:"*";inherits:false;initial-value:solid}'))
+    expect(out).toMatch(/^\*,:before,:after\{--tw-border-style:solid\}/)
+    expect(out).not.toContain('@property')
+  })
+
+  it('i gradienti perdono «in oklab», che i browser vecchi non capiscono', () => {
+    const out = appiattisciCss('.g{--tw-gradient-position:to bottom in oklab}.h{background-image:linear-gradient(in oklch longer hue, #111, #222)}')
+    expect(out).not.toMatch(/ in ok(lab|lch)/)
+    expect(senzaSpazi(out)).toContain('--tw-gradient-position:tobottom')
+  })
 })

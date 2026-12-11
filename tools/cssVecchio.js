@@ -58,9 +58,24 @@ function appiattisci(radice) {
     r.walkDecls('initial-value', (d) => { iniziali.set(r.params.trim(), d.value.trim()) })
     r.remove()
   })
+  // Senza @property (Chrome < 85) le --tw-* partono vuote: bordi, gradienti e
+  // ombre spariscono. Tailwind lo ripara solo per alcuni browser, con un
+  // @supports; qui i valori iniziali valgono per tutti, in testa al foglio.
+  if (iniziali.size) {
+    const regola = postcss.rule({ selector: '*,:before,:after' })
+    for (const [k, v] of iniziali) regola.append({ prop: k, value: v })
+    radice.prepend(regola)
+  }
   radice.walkAtRules('layer', (r) => {
     if (r.nodes && r.nodes.length) r.replaceWith(r.nodes)
     else r.remove()
+  })
+  // «to bottom in oklab»: lo spazio colore dei gradienti è di Chrome 111+.
+  radice.walkDecls((d) => {
+    if (d.prop === '--tw-gradient-position' || d.value.includes('gradient(')) {
+      d.value = d.value.replace(/\s*\bin\s+(oklab|oklch|srgb|srgb-linear|lab|lch|hsl|hwb|display-p3|xyz)(\s+(shorter|longer|increasing|decreasing)\s+hue)?/g, '')
+        .replace(/\(\s*,\s*/g, '(')
+    }
   })
 
   const variabili = new Map()
