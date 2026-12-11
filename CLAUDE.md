@@ -151,7 +151,7 @@
    ⏳ **Ventiduesima eccezione** (11/12/2026, sì esplicito in sessione, «Sì, preparali»; ⏳ **scritta, da applicare a mano**):
    la funzione `centro_presenza` — lo staff del box segna chi è presente (da 30 minuti prima dell'inizio) e il suo workout
    risulta fatto. Additiva, solo la funzione (`supabase/schema/centro_presenza_2026-12-11.sql`, `docs/memoria/centro.md`).
-   ✅ **Ventitreesima eccezione** (11/12/2026; ✅ **applicata a mano dal committente l'11/12/2026**, ⏳ `tools/verifica-centro.sql` casi 25–32 da eseguire): l'**orario guidato**
+   ✅ **Ventitreesima eccezione** (11/12/2026; ✅ **applicata a mano dal committente l'11/12/2026**, ✅ `tools/verifica-centro.sql` passata l'11/12/2026, casi 25–32 compresi): l'**orario guidato**
    del centro — colonne `centro_classi.singola`, `centro_lezioni.chiusura_id` (senza chiave esterna), `centri.avvio_guidato_fatto`,
    tabella `centro_chiusure` con i suoi trigger, funzioni `centro_lezione_singola` e `centro_avvio_fatto`, `centro_lezioni` e
    `centro_chiusure` nel tempo reale. ⚠️ **Non solo additiva**: ridefinisce il vincolo dei `giorni` e `centro_genera_lezioni`

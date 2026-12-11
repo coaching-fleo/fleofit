@@ -48,7 +48,7 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   che finché la funzione manca si salta con «SALTATO: 23.».
 - ⏳ **Avvio guidato, lezioni singole, chiusure (11/12/2026)**: l'app è fatta, la migrazione
   `supabase/schema/centro_orario_2026-12-11.sql` ✅ è **applicata a mano dal committente l'11/12/2026**
-  (ventitreesima eccezione; ⏳ da fare `tools/verifica-centro.sql`, casi 25–32), il modo `lezioni_annullate` di `send-reminders` ✅ **è pubblicato** (11/12/2026, versione 86).
+  (ventitreesima eccezione; ✅ `tools/verifica-centro.sql` passata, casi 25–32 compresi), il modo `lezioni_annullate` di `send-reminders` ✅ **è pubblicato** (11/12/2026, versione 86).
   Vedi «Avvio guidato, lezioni singole, chiusure» in fondo.
 
 ## Le schermate del coach (piano 2)
