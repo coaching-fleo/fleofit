@@ -250,3 +250,46 @@ describe('workoutVersoGarmin', () => {
     }
   })
 })
+
+// I difetti minori della revisione finale (10/12/2026), sistemati l'11/12.
+describe('casi limite', () => {
+  it('un «Rest» dentro un Cash è un recupero a tempo, come nell\'Interval', () => {
+    const [g] = passi([{ type: 'Cash In', params: { rounds: '2' }, exercises: [WB, { name: 'Rest', meters: '0:45' }, BURPEES] }])
+    expect(g.steps.map(s => [s.durationType, s.durationValue ?? null, s.intensity])).toEqual([
+      ['OPEN', null, 'ACTIVE'], ['TIME', 45, 'RECOVERY'], ['OPEN', null, 'ACTIVE'],
+    ])
+  })
+
+  it('un «Rest» senza durata leggibile dentro un Cash resta un passo aperto di recupero', () => {
+    expect(passi([{ type: 'Cash Out', params: {}, exercises: [{ name: 'Rest', meters: '-' }] }])[0])
+      .toMatchObject({ durationType: 'OPEN', intensity: 'RECOVERY' })
+  })
+
+  it('blocchi salvati in un formato sbagliato: null, senza eccezioni', () => {
+    for (const blocks of [{}, 'boh', 3]) {
+      expect(() => hyroxVersoGarmin({ title: 'x', sections: { category: 'Hyrox', blocks } })).not.toThrow()
+      expect(hyroxVersoGarmin({ title: 'x', sections: { category: 'Hyrox', blocks } })).toBeNull()
+    }
+  })
+
+  it('durate illeggibili («1:xx») diventano passi aperti col loro testo, mai NaN', () => {
+    const s = passi([
+      { type: 'WarmUp', params: { duration: '1:xx' }, exercises: [WB] },
+      { type: 'AMRAP', params: { duration: '1:xx' }, exercises: [WB] },
+      { type: 'EMOM', params: { interval: 'x:30', rounds: '2' }, exercises: [WB] },
+      { type: 'ON/OFF', params: { on: '1:xx', off: '0:10', rounds: '2' }, exercises: [WB] },
+    ])
+    const piatti = s.flatMap(p => (p.type === 'WorkoutRepeatStep' ? p.steps : [p]))
+    expect(piatti.every(p => p.durationType === 'OPEN' || (Number.isFinite(p.durationValue) && p.durationValue > 0))).toBe(true)
+    expect(piatti[0]).toMatchObject({ durationType: 'OPEN', intensity: 'WARMUP', description: '15 Wall Balls 9 kg' })
+    expect(piatti[1]).toMatchObject({ durationType: 'OPEN', description: 'AMRAP · 15 Wall Balls 9 kg' })
+    expect(JSON.stringify(s)).not.toContain('NaN')
+  })
+
+  it('senza nome dell\'esercizio niente numero orfano; 0 kg non si scrive', () => {
+    expect(testoEsercizio({ reps: '10' })).toBe('')
+    expect(testoEsercizio({ reps: '10', notes: 'veloci' })).toBe('veloci')
+    expect(testoEsercizio({ reps: '10', name: 'Burpees', kg: '0' })).toBe('10 Burpees')
+    expect(testoEsercizio({ reps: '10', name: 'Burpees', kg: '0 kg' })).toBe('10 Burpees')
+  })
+})

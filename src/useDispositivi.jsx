@@ -20,7 +20,8 @@ import FoglioGarmin from './components/FoglioGarmin'
 import FoglioAppleWatch from './components/FoglioAppleWatch'
 import { FUNZIONE_APPLE, statoAppleWatch, accendiAppleWatch, spegniAppleWatch, sincronizzaAppleWatch } from './lib/appleWatch'
 import { saluteDisponibile, chiediPermessoSalute } from './lib/saluteAllenamenti'
-import { GARMIN_IN_ARRIVO, VERSIONE_CONSENSO_GARMIN, dataCollegamento, leggiStatoGarmin, messaggioEsito, puoCollegareGarmin, ritornoGarmin } from './lib/garmin'
+import { GARMIN_IN_ARRIVO, VERSIONE_CONSENSO_GARMIN, dataCollegamento, hyroxPerTutti, leggiStatoGarmin, messaggioEsito, puoCollegareGarmin, ritornoGarmin } from './lib/garmin'
+import { statoFunzione, statoNoto } from './lib/funzioniApp'
 import { apriInformativa } from './lib/informativa'
 import { useFunzione } from './useFunzione'
 import { NOME_APP } from './lib/marchio'
@@ -62,7 +63,15 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
   }, [staffVero, user?.id])
   const garminVisibile = attivo && puoCollegareGarmin({ role, simulando, haProfilo })
   // L'Hyrox all'orologio acceso per tutti (riga `garmin_hyrox`): cambia solo il testo del foglio.
-  const hyroxGarmin = useFunzione('garmin_hyrox') === true
+  // Lo stato grezzo, non `useFunzione`: «admin» farebbe dire «Gli allenamenti» a un admin
+  // a cui il server l'Hyrox non lo manda (`hyroxPerTutti`).
+  const [statoHyrox, setStatoHyrox] = useState(() => statoNoto('garmin_hyrox'))
+  useEffect(() => {
+    let vivo = true
+    statoFunzione('garmin_hyrox').then(s => { if (vivo) setStatoHyrox(s) })
+    return () => { vivo = false }
+  }, [])
+  const hyroxGarmin = hyroxPerTutti(statoHyrox)
 
   // Apple Watch: solo su iPhone (Salute), con l'interruttore acceso, e NON dipende da Garmin.
   const funzioneApple = useFunzione(FUNZIONE_APPLE)

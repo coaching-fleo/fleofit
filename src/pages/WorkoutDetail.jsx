@@ -2322,7 +2322,7 @@ const gruppoUsato = useRef(false)
   )
   const pVocale = (
     <>
-      {/* SULL'OROLOGIO (Garmin): solo corsa, con l'assegnazione di un atleta in primo piano */}
+      {/* SULL'OROLOGIO (Garmin): Corsa e Hyrox, con l'assegnazione di un atleta in primo piano */}
       {(isRunning || category === 'Hyrox') && athleteWorkoutId && <RigaOrologio key={athleteWorkoutId} awId={athleteWorkoutId} />}
       {/* DA GARMIN: ogni categoria, anche Hyrox e Gym si completano dall'orologio */}
       {athleteWorkoutId && attivitaGarmin && (

@@ -599,7 +599,7 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
 | AMRAP, For Time a time cap | un passo lungo il tempo, esercizi (e «+N ogni giro») nel testo |
 | For Time vecchio a round | un passo aperto (tasto giro) |
 | Interval | gruppo: un passo a tempo `exTime` per esercizio, aperto se manca; un «Rest» dai suoi `meters` |
-| Cash In/Out | un passo aperto per esercizio; recupero `rest` fra i giri, non dopo l'ultimo |
+| Cash In/Out | un passo aperto per esercizio (un «Rest» è un recupero a tempo dai suoi `meters`, come nell'Interval); recupero `rest` fra i giri, non dopo l'ultimo |
 
 ### Cosa c'è, dove
 | Cosa | Dove |
@@ -615,7 +615,7 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
   Corsa già sull'orologio viene rifatta. Il nome del workout resta il titolo intero (codice compreso)
   anche per l'Hyrox, per coerenza.
 - **Accensione per gradi**: l'Hyrox parte solo per gli id nel secret **`GARMIN_HYROX_PROVA`** (separati da
-  virgola) o per tutti con la riga `garmin_hyrox` di `funzioni_app` a `tutti` (riga assente = spenta: un
+  virgola, maiuscole e minuscole indifferenti) o per tutti con la riga `garmin_hyrox` di `funzioni_app` a `tutti` (riga assente = spenta: un
   dato, non una migrazione). La riga si legge **solo per un Hyrox** di un atleta non di prova: le Corse
   non ne dipendono mai. 🔴 Se la lettura non va, l'invio **si ferma con un errore** (`statoRigaHyrox`
   lancia) invece di trattare l'Hyrox da spento: un workout `null` farebbe cancellare da `decidiInvio`
@@ -627,6 +627,11 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
   restano sull'orologio fino al loro primo cambiamento, che li **cancella**.
 - Le note dell'esercizio vanno in coda al suo testo; quelle del blocco in coda al passo unico di
   WarmUp, AMRAP e For Time (un WarmUp con sole note, anche del formato vecchio, ha le note come testo).
+- Correzioni dell'11/12/2026 (difetti minori della revisione): un esercizio senza nome dà solo le sue
+  note (mai un «10» orfano), `kg` a 0 non si scrive, una durata illeggibile («1:xx») dà un passo aperto
+  col suo testo (mai `NaN`), un `blocks` che non è una lista dà `null` senza eccezioni. Il testo del
+  foglio guarda lo stato **grezzo** della riga (`hyroxPerTutti` di `src/lib/garmin.js`): con «admin»
+  un admin vedrebbe la funzione, ma il server non gli manda l'Hyrox.
 - Fuori: lezioni del Centro (puntano al segnaposto Custom), Gym, esercizi coi nomi Garmin (strada 3,
   possibile miglioramento).
 - ⚠️ **DA VERIFICARE alla prima prova**: lo sport `CARDIO_TRAINING` (se rifiutato, il ripiego che indica

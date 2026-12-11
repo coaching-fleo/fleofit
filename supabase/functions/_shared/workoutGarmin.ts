@@ -193,9 +193,11 @@ const pienoTesto = (v: unknown): string => {
 export function testoEsercizio(ex: Esercizio, conAumento = false): string {
   const nome = pienoTesto(ex?.name)
   if (nome === 'Rest') return ['Rest', pienoTesto(ex?.meters)].filter(Boolean).join(' ')
+  // Senza nome un «10» da solo non dice niente: resta solo la nota, se c'è.
+  if (!nome) return pienoTesto(ex?.notes)
   const quanti = pienoTesto(ex?.reps) || pienoTesto(ex?.meters)
   const kg = pienoTesto(ex?.kg)
-  const peso = kg ? (/kg/i.test(kg) ? kg : `${kg} kg`) : ''
+  const peso = kg && parseFloat(kg.replace(',', '.')) !== 0 ? (/kg/i.test(kg) ? kg : `${kg} kg`) : ''
   const aumento = conAumento ? testoAumento(ex) : ''
   return [quanti, nome, peso, pienoTesto(ex?.ergoPace), pienoTesto(ex?.speed), aumento, pienoTesto(ex?.notes)]
     .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
@@ -220,6 +222,12 @@ const interoPositivo = (v: unknown, ripiego: number): number => {
 
 /** Un passo: `secondi` > 0 a tempo, `null` aperto (tasto giro). */
 type Passo = { intensity: Intensita; secondi: number | null; testo?: string }
+
+/** L'esercizio «Rest» (la durata sta in `meters`, come in `durataEsercizio`): un recupero a tempo, aperto se illeggibile. */
+const riposo = (e: Esercizio): Passo => {
+  const sec = parseDuration(e.meters)
+  return { intensity: 'RECOVERY', secondi: sec > 0 ? sec : null, testo: testoEsercizio(e) }
+}
 
 function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: boolean }[] {
   const p = (b.params || {}) as Record<string, unknown>
@@ -282,10 +290,7 @@ function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: bo
     }
     case 'Interval': {
       const passi: Passo[] = esercizi.map((e) => {
-        if (pienoTesto(e.name) === 'Rest') {
-          const sec = parseDuration(e.meters)
-          return { intensity: 'RECOVERY' as Intensita, secondi: sec > 0 ? sec : null, testo: testoEsercizio(e) }
-        }
+        if (pienoTesto(e.name) === 'Rest') return riposo(e)
         const sec = pienoTesto(e.exTime) ? parseDuration(e.exTime) : 0
         return { intensity: 'INTERVAL' as Intensita, secondi: sec > 0 ? sec : null, testo: testoEsercizio(e) }
       })
@@ -295,7 +300,9 @@ function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: bo
     case 'Cash Out': {
       if (esercizi.length === 0) return []
       const giri = interoPositivo(p.rounds, 1)
-      const passi: Passo[] = esercizi.map((e) => ({ intensity: 'ACTIVE', secondi: null, testo: testoEsercizio(e) }))
+      const passi: Passo[] = esercizi.map((e) => (pienoTesto(e.name) === 'Rest'
+        ? riposo(e)
+        : { intensity: 'ACTIVE', secondi: null, testo: testoEsercizio(e) }))
       const pausa = giri > 1 ? parseDuration(p.rest) : 0
       if (pausa > 0) passi.push({ intensity: 'RECOVERY', secondi: pausa })
       return [{ giri, passi, saltaUltimo: pausa > 0 }]
@@ -320,7 +327,10 @@ export function hyroxVersoGarmin(w: { title: string; sections: unknown }): Garmi
     }
   }
   const steps: GarminStep[] = []
-  for (const b of getNormalizedBlocks(w as { sections?: unknown })) {
+  // Un `blocks` che non è una lista (dato rovinato) non deve far fallire l'invio con un'eccezione.
+  const blocchi = getNormalizedBlocks(w as { sections?: unknown })
+  if (!Array.isArray(blocchi)) return null
+  for (const b of blocchi) {
     if (!b || typeof b !== 'object') continue
     for (const g of hyroxPassi(b)) {
       if (g.giri > 1) {

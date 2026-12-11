@@ -4,7 +4,7 @@ import {
   ritornoGarmin, rottaDaDeepLinkGarmin, MESSAGGI_ESITO, messaggioEsito, dataCollegamento,
   serveRecupero, recuperaAttivitaGarmin,
 } from '../garmin'
-import { puoCollegareGarmin, recuperoPerRuolo } from '../garmin'
+import { puoCollegareGarmin, recuperoPerRuolo, hyroxPerTutti } from '../garmin'
 import { MOTIVI_ERRORE } from '../../../supabase/functions/_shared/garminRegole.ts'
 
 // Perché questi test esistono
@@ -216,5 +216,12 @@ describe('recuperoPerRuolo', () => {
     expect(recuperoPerRuolo('admin')).toBe(true)
     expect(recuperoPerRuolo(null)).toBe(false)
     expect(recuperoPerRuolo(undefined)).toBe(false)
+  })
+})
+
+describe('hyroxPerTutti', () => {
+  it('il testo «Gli allenamenti» solo con la riga `garmin_hyrox` a «tutti»: il server non guarda il ruolo', () => {
+    expect(hyroxPerTutti('tutti')).toBe(true)
+    for (const s of ['admin', 'spenta', null, undefined]) expect(hyroxPerTutti(s)).toBe(false)
   })
 })

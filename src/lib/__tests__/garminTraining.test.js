@@ -159,3 +159,10 @@ describe('statoRigaHyrox', () => {
     expect(() => statoRigaHyrox({ data: null, error: { message: 'timeout' } })).toThrow(/garmin_hyrox/)
   })
 })
+
+describe('hyroxAcceso — id incollati in maiuscolo', () => {
+  it('confronta gli id senza badare a maiuscole e minuscole', () => {
+    expect(hyroxAcceso('015215b7-f93f-4bc0', '015215B7-F93F-4BC0', null)).toBe(true)
+    expect(hyroxAcceso('015215B7-F93F-4BC0', 'x, 015215b7-f93f-4bc0', null)).toBe(true)
+  })
+})

@@ -1,7 +1,9 @@
-// garmin-training — manda la Corsa all'orologio dell'atleta (Garmin Training API):
+// garmin-training — manda la Corsa (e dal 10/12/2026 l'Hyrox, se acceso: `hyroxAcceso`)
+// all'orologio dell'atleta (Garmin Training API):
 // crea il workout, lo programma nel giorno dell'assegnazione, lo rifà se cambia,
 // lo sposta se cambia il giorno, lo toglie se non va più mandato.
-// Piano: docs/superpowers/plans/2026-10-28-garmin-fase-3-corsa.md (Task 4).
+// Piano: docs/superpowers/plans/2026-10-28-garmin-fase-3-corsa.md (Task 4);
+// l'Hyrox: docs/superpowers/plans/2026-12-10-garmin-hyrox.md.
 //
 // Tre ingressi:
 //  · POST con header x-garmin-interno — i trigger `garmin_invii_assegnazioni`
@@ -10,10 +12,10 @@
 //  · POST {azione:'riprova', athlete_workout_id} con il JWT dell'utente — la
 //    «Riprova» della scheda (atleta o suo coach: lo decide la RLS).
 //  · POST {azione:'invia_workout', acceso} con il JWT dell'atleta — l'interruttore
-//    «Manda i workout all'orologio» (acceso: manda le Corse già assegnate da
+//    «Manda i workout all'orologio» (acceso: manda Corse e Hyrox già assegnati da
 //    oggi in avanti; spento: le toglie).
 //  Il primo ingresso riceve anche `{ tipo:'collegato', athlete_id }` da
-//  `garmin-auth`, a collegamento riuscito: stesse Corse future, all'orologio.
+//  `garmin-auth`, a collegamento riuscito: stessi workout futuri, all'orologio.
 //
 // Che cosa fare lo decide `decidiInvio` (garminTraining.ts, coperto dai test);
 // qui ci sono solo il database e la rete.
@@ -312,7 +314,7 @@ async function assegnazioniDaRivedere(admin: Db, workoutId: string): Promise<str
 /**
  * Le assegnazioni di un atleta da oggi in avanti: quelle da mandare quando
  * accende l'interruttore o collega Garmin per la prima volta. `decidiInvio`
- * scarta da sé ciò che non è una Corsa o che è già sull'orologio.
+ * scarta da sé ciò che l'orologio non riceve (non Corsa, né Hyrox acceso) o che è già lì.
  */
 async function futureDellAtleta(admin: Db, athleteId: string): Promise<string[]> {
   const { data, error } = await admin.from('athlete_workouts')
@@ -355,8 +357,8 @@ async function interno(req: Request): Promise<Response> {
         const id = idDi(corpo?.record);
         if (id) await sincronizzaTutte(admin, await assegnazioniDaRivedere(admin, id));
       } else if (corpo?.tipo === 'collegato') {
-        // Da `garmin-auth`, a collegamento appena riuscito: le Corse già
-        // assegnate da oggi in avanti vanno all'orologio.
+        // Da `garmin-auth`, a collegamento appena riuscito: Corse e Hyrox (se acceso)
+        // già assegnati da oggi in avanti vanno all'orologio.
         const athleteId = corpo?.athlete_id;
         if (typeof athleteId === 'string' && UUID.test(athleteId)) {
           await sincronizzaTutte(admin, await futureDellAtleta(admin, athleteId));
@@ -432,7 +434,7 @@ async function azioneUtente(req: Request): Promise<Response> {
     if (!righe?.length) return risposta({ error: 'Garmin non è collegato' }, 404);
 
     if (corpo.acceso) {
-      // Acceso: le Corse già assegnate da oggi in avanti vanno all'orologio
+      // Acceso: Corse e Hyrox (se acceso) già assegnati da oggi in avanti vanno all'orologio
       // (decisione del committente, 28/10/2026). In sottofondo: l'interruttore
       // non aspetta le chiamate a Garmin.
       const atleta = utente.id;

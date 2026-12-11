@@ -215,3 +215,12 @@ export function puoCollegareGarmin({ role, simulando, haProfilo }) {
 export function recuperoPerRuolo(role) {
   return role === 'athlete' || role === 'coach' || role === 'admin'
 }
+
+/**
+ * Il foglio Garmin dice «Gli allenamenti» (non solo «Le corse») solo se la riga
+ * `garmin_hyrox` è a «tutti». Lo stato grezzo, non `funzioneVisibile`: con «admin»
+ * un admin vedrebbe la funzione, ma il server (`hyroxAcceso`) l'Hyrox non lo manda.
+ */
+export function hyroxPerTutti(stato) {
+  return stato === 'tutti'
+}

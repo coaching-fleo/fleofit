@@ -91,7 +91,9 @@ export function decidiInvio(x: {
 export function hyroxAcceso(athleteId: string, prova: string | undefined, statoRiga: string | null): boolean {
   if (statoRiga === 'tutti') return true
   if (!athleteId) return false
-  return String(prova ?? '').split(',').map((s) => s.trim()).filter(Boolean).includes(athleteId)
+  // Gli id si confrontano in minuscolo: un UUID incollato in maiuscolo nel secret deve valere lo stesso.
+  const id = athleteId.toLowerCase()
+  return String(prova ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean).includes(id)
 }
 
 /**
