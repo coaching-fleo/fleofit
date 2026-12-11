@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event'
 
 const db = await vi.hoisted(async () => ({ lette: [], chiusureLette: [], lezioni: [], chiusure: [] }))
 vi.mock('../../../lib/centroDb', () => ({
-  leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
+  leggiLezioniMese: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
   leggiChiusure: vi.fn(async (c, dal) => { db.chiusureLette.push(dal); return { disponibile: true, chiusure: db.chiusure } }),
 }))
 vi.mock('../../../lib/aptica', () => ({ vibraScelta: vi.fn(), battito: () => {} }))
@@ -63,8 +63,8 @@ describe('MeseCentro', () => {
   })
 
   it('le lezioni non lette non fermano il mese: si sceglie lo stesso', async () => {
-    const { leggiLezioni } = await import('../../../lib/centroDb')
-    leggiLezioni.mockImplementationOnce(async () => { throw new Error('rete giù') })
+    const { leggiLezioniMese } = await import('../../../lib/centroDb')
+    leggiLezioniMese.mockImplementationOnce(async () => { throw new Error('rete giù') })
     const onScegli = vi.fn()
     render(<MeseCentro centroId="c1" giorno="2026-12-11" onScegli={onScegli} onChiudi={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'martedì 22 dicembre' }))

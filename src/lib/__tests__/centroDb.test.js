@@ -106,6 +106,33 @@ describe('centroDb', () => {
     ])
   })
 
+  // Il mese piccolo (11/12/2026): per i pallini bastano giorno, ora, annullata e
+  // se c'è il workout. Niente prenotazioni né posti occupati.
+  it('le lezioni del mese: solo i campi dei pallini, senza prenotazioni né posti', async () => {
+    ctrl.tabelle = {
+      centro_lezioni: [
+        { id: 'l1', data: '2026-12-15', ora: '18:00:00', annullata: false, workout_id: 'w1' },
+        { id: 'l2', data: '2026-12-16', ora: '07:00:00', annullata: true, workout_id: null },
+      ],
+    }
+    const r = await db.leggiLezioniMese('c1', '2026-11-30', '2027-01-03')
+    expect(r).toEqual({ disponibile: true, lezioni: [
+      { id: 'l1', data: '2026-12-15', ora: '18:00:00', annullata: false, workout: { id: 'w1' } },
+      { id: 'l2', data: '2026-12-16', ora: '07:00:00', annullata: true, workout: null },
+    ] })
+    expect(finti.generico.chiamateA('centro_lezioni', 'select')[0].args[0]).toBe('id, data, ora, annullata, workout_id')
+    expect(finti.generico.chiamateA('centro_lezioni', 'gte')[0].args).toEqual(['data', '2026-11-30'])
+    expect(finti.generico.chiamateA('centro_lezioni', 'lte')[0].args).toEqual(['data', '2027-01-03'])
+    expect(finti.generico.chiamateA('centro_prenotazioni', 'select')).toEqual([])
+    expect(finti.generico.supabase.rpc).not.toHaveBeenCalled()
+  })
+
+  it('le lezioni del mese con la migrazione assente: niente, senza errore', async () => {
+    ctrl.codice = 'assente'
+    ctrl.guasti = ['centro_lezioni']
+    await expect(db.leggiLezioniMese('c1', '2026-11-30', '2027-01-03')).resolves.toEqual({ disponibile: false, lezioni: [] })
+  })
+
   it('migrazione assente: niente lezioni, senza errore', async () => {
     ctrl.codice = 'assente'
     ctrl.guasti = ['centro_lezioni']

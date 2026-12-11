@@ -187,6 +187,27 @@ export async function leggiAvvioGuidato(centroId) {
 }
 
 /** Le chiusure del box da una data in poi ('yyyy-MM-dd'), per data. */
+/**
+ * Le lezioni per i pallini del mese piccolo (11/12/2026): solo giorno, ora,
+ * annullata e se c'è il workout. Niente prenotazioni né posti occupati, che
+ * `leggiLezioni` chiede per ogni settimana mostrata: qui si sfoglia in fretta.
+ */
+export async function leggiLezioniMese(centroId, dal, al) {
+  const { data, error } = await supabase.from(LEZIONI)
+    .select('id, data, ora, annullata, workout_id')
+    .eq('centro_id', centroId)
+    .gte('data', dal)
+    .lte('data', al)
+  if (error) {
+    if (assente(error)) return { disponibile: false, lezioni: [] }
+    throw error
+  }
+  return {
+    disponibile: true,
+    lezioni: (data || []).map(({ workout_id, ...l }) => ({ ...l, workout: workout_id ? { id: workout_id } : null })),
+  }
+}
+
 export async function leggiChiusure(centroId, dal) {
   const { data, error } = await supabase.from(CHIUSURE)
     .select('id, data, classe_id, nota')

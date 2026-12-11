@@ -29,6 +29,7 @@ vi.mock('../../../lib/centroDb', () => ({
   chiudiGiorno: vi.fn(async () => []),
   creaLezioneSingola: vi.fn(async () => 'l-nuova'),
   salvaClasse: vi.fn(async (r) => ({ id: 'k-nuova', ...r })),
+  leggiLezioniMese: vi.fn(async () => ({ disponibile: true, lezioni: [] })),
   avvisaAnnullate: vi.fn(async (...a) => { db.avvisi.push(a) }),
 }))
 const alert = await vi.hoisted(async () => ({ errori: [] }))

@@ -10,7 +10,7 @@ import { addMonths, eachDayOfInterval, endOfMonth, endOfWeek, format, parseISO, 
 import { it } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
-import { leggiLezioni, leggiChiusure } from '../../lib/centroDb'
+import { leggiLezioniMese, leggiChiusure } from '../../lib/centroDb'
 import { giorniSettimana, pallini } from '../../lib/centroSettimana'
 import { oggiRoma } from '../../lib/centro'
 import { vibraScelta } from '../../lib/aptica'
@@ -36,8 +36,9 @@ export default function MeseCentro({ centroId, giorno, laterale = false, onScegl
   useEffect(() => {
     let vivo = true
     Promise.all([
-      leggiLezioni(centroId, primo, ultimo).then(r => r.lezioni).catch(e => { console.warn('Lezioni del mese non lette:', e); return [] }),
-      leggiChiusure(centroId, primo).then(r => r.chiusure).catch(e => { console.warn('Chiusure del mese non lette:', e); return [] }),
+      // Dentro un `then`: anche un errore immediato toglie solo i pallini.
+      Promise.resolve().then(() => leggiLezioniMese(centroId, primo, ultimo)).then(r => r.lezioni).catch(e => { console.warn('Lezioni del mese non lette:', e); return [] }),
+      Promise.resolve().then(() => leggiChiusure(centroId, primo)).then(r => r.chiusure).catch(e => { console.warn('Chiusure del mese non lette:', e); return [] }),
     ]).then(([lezioni, chiusure]) => {
       if (vivo) setLetti({ primo, segni: pallini(lezioni, chiusure.filter(c => c.data <= ultimo)) })
     })
