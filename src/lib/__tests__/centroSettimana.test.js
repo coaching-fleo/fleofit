@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   giorniSettimana, perGiorno, testoGiorni, testoPosti, assegnabile,
-  lezioniDelGiorno, validaClasse, oraBreve,
+  lezioniDelGiorno, validaClasse, oraBreve, classiFisse, validaLezioneSingola,
 } from '../centroSettimana'
 
 // Le 9:30 di giovedì 10 dicembre 2026 in Italia (UTC+1).
@@ -90,5 +90,30 @@ describe('validaClasse', () => {
     expect(validaClasse({ nome: 'x'.repeat(40), giorni: [1, 7], ora: '23:59', durata_min: 240, posti: 500 })).toEqual({})
     expect(Object.keys(validaClasse({ nome: 'x'.repeat(41), giorni: [1], ora: '07:00', durata_min: 241, posti: 501 }))).toEqual(['nome', 'durata_min', 'posti'])
     expect(Object.keys(validaClasse({ nome: 'WOD', giorni: [0, 8], ora: '7', durata_min: 15, posti: 1 }))).toEqual(['giorni', 'ora'])
+  })
+})
+
+describe('classiFisse', () => {
+  it('toglie le classi delle lezioni singole', () => {
+    expect(classiFisse([{ id: 'a', singola: false }, { id: 'b', singola: true }])).toEqual([{ id: 'a', singola: false }])
+  })
+})
+
+describe('validaLezioneSingola', () => {
+  const ora = new Date('2026-12-10T08:30:00Z') // 09:30 a Roma
+  const buona = { nome: 'WOD', data: '2026-12-10', ora: '18:00', durata_min: 60, posti: 12 }
+  it('una lezione buona non ha errori', () => {
+    expect(validaLezioneSingola(buona, ora)).toEqual({})
+  })
+  it('un giorno passato è un errore sulla data', () => {
+    expect(validaLezioneSingola({ ...buona, data: '2026-12-09' }, ora).data).toBe('Scegli un giorno da oggi in poi')
+  })
+  it('oggi, un\'ora già passata è un errore sull\'ora', () => {
+    expect(validaLezioneSingola({ ...buona, ora: '09:00' }, ora).ora).toBe("Quest'ora è già passata")
+  })
+  it('stessi testi di validaClasse per nome, durata e posti', () => {
+    const e = validaLezioneSingola({ ...buona, nome: '', durata_min: 5, posti: 0 }, ora)
+    expect(e).toMatchObject({ nome: 'Scrivi un nome', durata_min: 'Fra 15 e 240 minuti', posti: 'Fra 1 e 500 posti' })
+    expect(e.giorni).toBeUndefined()
   })
 })

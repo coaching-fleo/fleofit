@@ -20,10 +20,25 @@ const MEMBRI = 'centro_membri'
 const CLASSI = 'centro_classi'
 const LEZIONI = 'centro_lezioni'
 const PRENOTAZIONI = 'centro_prenotazioni'
+const CHIUSURE = 'centro_chiusure'
 
 /** Tabella o funzione SQL che non c'è (migrazione non applicata). */
 export const assente = (error) =>
   !!error && ['42P01', 'PGRST205', 'PGRST202'].includes(error.code)
+
+/** Colonna che non c'è (migrazione dell'orario guidato non applicata). */
+const colonnaAssente = (error) => !!error && error.code === '42703'
+
+/**
+ * Una lettura che usa colonne nuove: `fa(conNuove)` la costruisce; se il
+ * database dice «colonna assente» (42703) si rifà senza, e chi legge riempie
+ * i valori di ripiego.
+ */
+async function leggiConRipiego(fa) {
+  const prima = await fa(true)
+  if (!colonnaAssente(prima.error)) return { ...prima, conNuove: true }
+  return { ...(await fa(false)), conNuove: false }
+}
 
 /** Il codice dell'invito come lo scrive il database: 8 caratteri maiuscoli. */
 export const normalizzaInvito = (codice) => String(codice || '').replace(/\s+/g, '').toUpperCase()
@@ -96,15 +111,15 @@ export async function workoutLezioni(ids) {
 
 /** Le classi (l'orario fisso) di un centro. */
 export async function leggiClassi(centroId) {
-  const { data, error } = await supabase.from(CLASSI)
-    .select('id, nome, giorni, ora, durata_min, posti, attiva')
+  const { data, error, conNuove } = await leggiConRipiego((conNuove) => supabase.from(CLASSI)
+    .select(conNuove ? 'id, nome, giorni, ora, durata_min, posti, attiva, singola' : 'id, nome, giorni, ora, durata_min, posti, attiva')
     .eq('centro_id', centroId)
-    .order('ora')
+    .order('ora'))
   if (error) {
     if (assente(error)) return { disponibile: false, classi: [] }
     throw error
   }
-  return { disponibile: true, classi: data || [] }
+  return { disponibile: true, classi: (data || []).map(c => (conNuove ? c : { ...c, singola: false })) }
 }
 
 /**
@@ -112,13 +127,13 @@ export async function leggiClassi(centroId) {
  * (di tutti), se chi legge è prenotato, e il workout se lo può vedere.
  */
 export async function leggiLezioni(centroId, dal, al) {
-  const { data, error } = await supabase.from(LEZIONI)
-    .select('id, centro_id, classe_id, data, ora, durata_min, posti, annullata, spostata, workouts(id, title, categoria:sections->>category)')
+  const { data, error, conNuove } = await leggiConRipiego((conNuove) => supabase.from(LEZIONI)
+    .select(`id, centro_id, classe_id, data, ora, durata_min, posti, annullata, spostata,${conNuove ? ' chiusura_id,' : ''} workouts(id, title, categoria:sections->>category)`)
     .eq('centro_id', centroId)
     .gte('data', dal)
     .lte('data', al)
     .order('data')
-    .order('ora')
+    .order('ora'))
   if (error) {
     if (assente(error)) return { disponibile: false, lezioni: [] }
     throw error
@@ -136,11 +151,41 @@ export async function leggiLezioni(centroId, dal, al) {
     disponibile: true,
     lezioni: (data || []).map(({ workouts: workout = null, ...l }) => ({
       ...l,
+      chiusura_id: conNuove ? (l.chiusura_id ?? null) : null,
       prenotati: conteggi.get(l.id) ?? 0,
       prenotato: prenotate.has(l.id),
       workout,
     })),
   }
+}
+
+/**
+ * L'avvio guidato dell'orario (12/12/2026): `fatto` dice se il titolare l'ha
+ * già concluso. Lettura a parte su `centri`: senza la colonna (migrazione non
+ * applicata) `disponibile: false`, e l'app non lo propone.
+ */
+export async function leggiAvvioGuidato(centroId) {
+  const { data, error } = await supabase.from('centri')
+    .select('avvio_guidato_fatto').eq('id', centroId).maybeSingle()
+  if (error) {
+    if (assente(error) || colonnaAssente(error)) return { disponibile: false, fatto: false }
+    throw error
+  }
+  return { disponibile: true, fatto: !!data?.avvio_guidato_fatto }
+}
+
+/** Le chiusure del box da una data in poi ('yyyy-MM-dd'), per data. */
+export async function leggiChiusure(centroId, dal) {
+  const { data, error } = await supabase.from(CHIUSURE)
+    .select('id, data, classe_id, nota')
+    .eq('centro_id', centroId)
+    .gte('data', dal)
+    .order('data')
+  if (error) {
+    if (assente(error) || colonnaAssente(error)) return { disponibile: false, chiusure: [] }
+    throw error
+  }
+  return { disponibile: true, chiusure: data || [] }
 }
 
 /** Chi è prenotato a una lezione (solo per lo staff del centro). */
@@ -354,3 +399,51 @@ export const riscattaInvito = (codice) =>
 /** Un admin crea un centro e ne nomina il titolare (account esistente). */
 export const creaCentro = (nome, emailTitolare) =>
   rpc('centro_crea', { p_nome: nome, p_email_titolare: String(emailTitolare || '').trim().toLowerCase() })
+
+// ── Orario guidato: lezioni singole e chiusure (12/12/2026) ─────────────────
+
+/** Una lezione fuori orario fisso: torna l'id della lezione. */
+export const creaLezioneSingola = ({ centroId, data, ora, nome, durata_min, posti }) =>
+  rpc('centro_lezione_singola', {
+    p_centro: centroId, p_data: data, p_ora: ora, p_nome: nome, p_durata: durata_min, p_posti: posti,
+  })
+
+/**
+ * Chiude un giorno: `classeIds` null = tutto il box (una riga), se no una riga
+ * per classe. Il database annulla le lezioni; qui si rileggono gli id di
+ * quelle annullate, per avvisare chi era prenotato. `creato_da` lo mette il
+ * database (default auth.uid()).
+ */
+export async function chiudiGiorno({ centroId, data, classeIds = null, nota = null }) {
+  const righe = (classeIds && classeIds.length ? classeIds : [null])
+    .map(classe_id => ({ centro_id: centroId, data, classe_id, nota }))
+  const { data: nuove, error } = await supabase.from(CHIUSURE).insert(righe).select('id')
+  if (error) throw error
+  const ids = (nuove || []).map(r => r.id)
+  if (ids.length === 0) return []
+  const { data: lezioni, error: e2 } = await supabase.from(LEZIONI).select('id').in('chiusura_id', ids)
+  if (e2) throw e2
+  return (lezioni || []).map(l => l.id)
+}
+
+/** Toglie una chiusura (le lezioni tornano da sole): lancia se non ne toglie nessuna. */
+export async function riapriGiorno(chiusuraIds) {
+  const { data, error } = await supabase.from(CHIUSURE).delete().in('id', chiusuraIds).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Chiusura non tolta: nessuna riga')
+}
+
+/** Il titolare ha concluso l'avvio guidato. */
+export const segnaAvvioFatto = (centroId) => rpc('centro_avvio_fatto', { p_centro: centroId })
+
+/** Avvisa chi era prenotato alle lezioni annullate. Non lancia mai: la push non deve far fallire l'annullamento. */
+export async function avvisaAnnullate(centroId, lezioneIds) {
+  try {
+    const { error } = await supabase.functions.invoke('send-reminders', {
+      body: { mode: 'lezioni_annullate', centro_id: centroId, lezione_ids: lezioneIds },
+    })
+    if (error) console.warn('avvisaAnnullate:', error.message || error)
+  } catch (e) {
+    console.warn('avvisaAnnullate:', e?.message || e)
+  }
+}

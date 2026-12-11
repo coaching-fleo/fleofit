@@ -8,13 +8,16 @@ const ctrl = await vi.hoisted(async () => ({ tabelle: {}, guasti: [], codice: un
 const finti = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
   const crea = (codiceErrore) => fintoSupabase(() => ctrl.tabelle, { erroreSu: () => ctrl.guasti, codiceErrore })
-  return { generico: crea(undefined), assente: crea('PGRST205'), vietato: crea('42501') }
+  // `colonna`: la prima lettura (le tabelle di ctrl.guasti) dice «colonna assente», la seconda riesce.
+  const colonna = fintoSupabase(() => ctrl.tabelle, { erroreSu: () => { const g = ctrl.guasti; ctrl.guasti = []; return g }, codiceErrore: '42703' })
+  return { generico: crea(undefined), assente: crea('PGRST205'), vietato: crea('42501'), colonna }
 })
 const attivo = () => finti[ctrl.codice || 'generico']
 vi.mock('../../supabaseClient', () => ({ supabase: {
   from: (t) => attivo().supabase.from(t),
   rpc: (...a) => attivo().supabase.rpc(...a),
   auth: { getUser: () => attivo().supabase.auth.getUser() },
+  functions: { invoke: (...a) => attivo().supabase.functions.invoke(...a) },
 } }))
 
 const db = await import('../centroDb')
@@ -195,5 +198,69 @@ describe('centroDb — inviti (piano 4)', () => {
     expect(c.find(x => x.metodo === 'eq').args).toEqual(['codice', 'ABCD2345'])
     ctrl.codice = 'vietato'; ctrl.guasti = ['centro_inviti']
     await expect(db.eliminaInvito('ABCD2345')).rejects.toMatchObject({ code: '42501' })
+  })
+})
+
+describe('centroDb: orario guidato', () => {
+  it('leggiClassi senza la colonna singola: rilegge e riempie false', async () => {
+    ctrl.codice = 'colonna'
+    ctrl.guasti = ['centro_classi']
+    ctrl.tabelle = { centro_classi: [{ id: 'k1', nome: 'WOD' }] }
+    const r = await db.leggiClassi('c1')
+    expect(r.classi).toEqual([{ id: 'k1', nome: 'WOD', singola: false }])
+    expect(finti.colonna.chiamateA('centro_classi', 'select')).toHaveLength(2)
+  })
+
+  it('leggiLezioni senza chiusura_id: rilegge e riempie null', async () => {
+    ctrl.codice = 'colonna'
+    ctrl.guasti = ['centro_lezioni']
+    ctrl.tabelle = { centro_lezioni: [{ id: 'l1', data: '2026-12-10', ora: '18:00' }] }
+    const r = await db.leggiLezioni('c1', '2026-12-07', '2026-12-13')
+    expect(r.lezioni[0]).toMatchObject({ id: 'l1', chiusura_id: null })
+  })
+
+  it('leggiAvvioGuidato: colonna assente = non disponibile; presente = fatto', async () => {
+    ctrl.codice = 'colonna'
+    ctrl.guasti = ['centri']
+    await expect(db.leggiAvvioGuidato('c1')).resolves.toEqual({ disponibile: false, fatto: false })
+    ctrl.codice = undefined
+    ctrl.tabelle = { centri: [{ avvio_guidato_fatto: true }] }
+    await expect(db.leggiAvvioGuidato('c1')).resolves.toEqual({ disponibile: true, fatto: true })
+  })
+
+  it('chiudiGiorno: una riga per classe, o una sola per tutto il box; torna le lezioni annullate', async () => {
+    ctrl.tabelle = { centro_chiusure: [{ id: 'x1' }, { id: 'x2' }], centro_lezioni: [{ id: 'l1' }, { id: 'l2' }] }
+    const ids = await db.chiudiGiorno({ centroId: 'c1', data: '2026-12-24', classeIds: ['k1', 'k2'] })
+    expect(ids).toEqual(['l1', 'l2'])
+    const righe = finti.generico.chiamateA('centro_chiusure', 'insert')[0].args[0]
+    expect(righe.map(r => r.classe_id)).toEqual(['k1', 'k2'])
+    expect(righe[0]).not.toHaveProperty('creato_da')
+    await db.chiudiGiorno({ centroId: 'c1', data: '2026-12-24', classeIds: null })
+    const tutto = finti.generico.chiamateA('centro_chiusure', 'insert')[1].args[0]
+    expect(tutto).toEqual([{ centro_id: 'c1', data: '2026-12-24', classe_id: null, nota: null }])
+  })
+
+  it('riapriGiorno lancia se non toglie nessuna riga', async () => {
+    ctrl.tabelle = { centro_chiusure: [] }
+    await expect(db.riapriGiorno(['x'])).rejects.toThrow()
+    ctrl.tabelle = { centro_chiusure: [{ id: 'x' }] }
+    await expect(db.riapriGiorno(['x'])).resolves.toBeUndefined()
+  })
+
+  it('creaLezioneSingola e segnaAvvioFatto chiamano le RPC giuste', async () => {
+    ctrl.tabelle = { 'rpc:centro_lezione_singola': 'l9' }
+    await expect(db.creaLezioneSingola({ centroId: 'c1', data: '2026-12-20', ora: '10:00', nome: 'Open', durata_min: 60, posti: 10 })).resolves.toBe('l9')
+    expect(finti.generico.supabase.rpc).toHaveBeenCalledWith('centro_lezione_singola', { p_centro: 'c1', p_data: '2026-12-20', p_ora: '10:00', p_nome: 'Open', p_durata: 60, p_posti: 10 })
+    await db.segnaAvvioFatto('c1')
+    expect(finti.generico.supabase.rpc).toHaveBeenCalledWith('centro_avvio_fatto', { p_centro: 'c1' })
+  })
+
+  it('avvisaAnnullate non lancia mai, nemmeno se invoke rifiuta', async () => {
+    const avviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    finti.generico.supabase.functions.invoke.mockRejectedValueOnce(new Error('giù'))
+    await expect(db.avvisaAnnullate('c1', ['l1'])).resolves.toBeUndefined()
+    await db.avvisaAnnullate('c1', ['l1'])
+    expect(finti.generico.supabase.functions.invoke).toHaveBeenLastCalledWith('send-reminders', { body: { mode: 'lezioni_annullate', centro_id: 'c1', lezione_ids: ['l1'] } })
+    avviso.mockRestore()
   })
 })

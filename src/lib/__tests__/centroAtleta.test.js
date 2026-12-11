@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { statoLezione, testoPostiLiberi, testoEsito, prossimaLezione, workoutDellaRiga } from '../centroAtleta'
+import { statoLezione, testoPostiLiberi, testoEsito, prossimaLezione, workoutDellaRiga, lezioniVisibiliAtleta } from '../centroAtleta'
 
 // La logica dell'atleta del centro (piano 3, Task 1).
 
@@ -63,5 +63,14 @@ describe('workoutDellaRiga', () => {
     expect(workoutDellaRiga({ lezione_id: 'l1', workouts: seg }, null)).toBeNull()
     expect(workoutDellaRiga({ lezione_id: 'l1', workouts: seg }, vero)).toBe(vero)
     expect(workoutDellaRiga({ lezione_id: null, workouts: seg }, vero)).toBe(seg)
+  })
+})
+
+describe('lezioniVisibiliAtleta', () => {
+  it('toglie le annullate da una chiusura, tiene le altre', () => {
+    const a = { id: 'a', annullata: true, chiusura_id: null }
+    const b = { id: 'b', annullata: true, chiusura_id: 'z' }
+    const c = { id: 'c', annullata: false, chiusura_id: 'z' }
+    expect(lezioniVisibiliAtleta([a, b, c])).toEqual([a, c])
   })
 })

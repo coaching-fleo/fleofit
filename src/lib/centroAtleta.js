@@ -60,3 +60,7 @@ export function prossimaLezione(lezioni, adesso = new Date()) {
 export function workoutDellaRiga(riga, workoutLezione) {
   return riga.lezione_id ? (workoutLezione ?? null) : (riga.workouts ?? null)
 }
+
+/** Le lezioni che l'atleta vede: quelle tolte da una chiusura del box spariscono (una annullata a mano resta, con «Annullata»). */
+export const lezioniVisibiliAtleta = (lezioni) =>
+  (lezioni || []).filter(l => !(l.annullata && l.chiusura_id))

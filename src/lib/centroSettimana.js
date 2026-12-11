@@ -79,3 +79,22 @@ export function validaClasse({ nome, giorni, ora, durata_min, posti }) {
   if (!Number.isInteger(p) || p < 1 || p > 500) e.posti = 'Fra 1 e 500 posti'
   return e
 }
+
+/** Le classi dell'orario fisso: le lezioni singole hanno una classe tutta loro, da non mostrare. */
+export const classiFisse = (classi) => (classi || []).filter(c => !c.singola)
+
+/**
+ * Controlla una lezione singola: stessi testi di `validaClasse` per nome, ora,
+ * durata e posti; in più il giorno non può essere passato e, se è oggi, l'ora
+ * non può essere già trascorsa (in Italia).
+ */
+export function validaLezioneSingola({ nome, data, ora, durata_min, posti }, adesso = new Date()) {
+  const e = validaClasse({ nome, giorni: [1], ora, durata_min, posti })
+  const oggi = oggiRoma(adesso)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(data || '')) || data < oggi) {
+    e.data = 'Scegli un giorno da oggi in poi'
+  } else if (!e.ora && data === oggi && lezioneIniziata({ data, ora }, adesso)) {
+    e.ora = "Quest'ora è già passata"
+  }
+  return e
+}
