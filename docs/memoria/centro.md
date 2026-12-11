@@ -532,3 +532,31 @@ di festa. Quando il box dice che una lezione non c'è, **tutti lo devono sapere 
   (i due trigger); un update che riattiva una lezione le toglie `chiusura_id`. Il «CrossFit Demo» ha
   l'avvio già fatto (la demo non si apre sulla procedura); un centro creato con `centro_crea` parte
   da «non fatto».
+- **Dopo la revisione finale** (11/12/2026):
+  - l'admin entra in ogni box «da titolare» (ruolo di ripiego): la procedura guidata è **solo del
+    titolare vero**, anche nel «Programma» su computer (`avvioGuidato` di `ProgrammaCentro` e
+    `HomeCentro`, che Centro.jsx passa a `titolareVero`; la Home non lo passa, lì il box è sempre
+    dell'utente). Il tasto «Procedura guidata» compare solo se il database ce l'ha;
+  - la push porta a `/mio-centro?centro=<id>&lezione=<id>` (prima solo `?lezione=`, e chi ha due
+    centri finiva sul primo); il `like` delle notifiche già mandate (`MODELLO_ROTTA_ANNULLATE`)
+    trova le due forme;
+  - con il database vecchio `leggiConRipiego` ricorda la colonna assente per la sessione (per
+    classi e lezioni): niente più doppia lettura con un 400 a ogni giro. Un database aggiornato a
+    metà sessione si vede alla prossima apertura;
+  - una chiusura già fatta da un altro dispositivo (vincolo unico, `23505`) dice «Questo giorno è
+    già chiuso.» / «Questa classe è già chiusa quel giorno.» e fa rileggere; «Riapri»
+    nell'elenco delle chiusure chiede conferma come nella settimana; il conto «Chiusure N in
+    programma» si rilegge a ogni ingresso in Classi.
+- ⚠️ **Limiti noti, accettati**:
+  - la push salta una persona se **una qualsiasi** delle lezioni annullate compare già in una sua
+    notifica: chiudere → riaprire → richiudere non avvisa una seconda volta;
+  - **nessun client si abbona a `centro_chiusure`** in tempo reale: una chiusura di un giorno
+    **senza lezioni** arriva agli altri dispositivi solo alla loro prossima lettura (quella con
+    lezioni arriva, perché cambia `centro_lezioni`);
+  - su computer la procedura guidata aperta dalla scheda Classi **riparte da capo** se si passa a
+    Settimana (sono due istanze: Classi e la parte «Oggi»);
+  - lo **Storico** dell'atleta elenca ancora le lezioni passate annullate da una chiusura come «non
+    fatte», come quelle annullate a mano;
+  - `send-reminders` risponde «Modalità ignorata» a un modo che non conosce (dal 13/05/2026): finché
+    la funzione con `lezioni_annullate` non è pubblicata, l'app chiama e **non parte nessuna push**,
+    senza errori.
