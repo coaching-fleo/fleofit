@@ -8,7 +8,7 @@ describe('rendiEs5', () => {
   it('traduce funzioni freccia, const e template', async () => {
     const out = await rendiEs5('!function(){const t=(a,b)=>()=>`${a}${b}`;window.x=t}()')
     expect(() => parse(out, { ecmaVersion: 5 })).not.toThrow()
-  })
+  }, 30000) // Babel a freddo, con tutta la suite in parallelo, supera i 5 secondi
 
   it('eEs5 riconosce il codice che non lo è', () => {
     expect(eEs5('var a = 1')).toBe(true)
