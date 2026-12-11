@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.config.tv-vecchia.ts",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
@@ -70,6 +70,7 @@
     "@types/node": "^24.12.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-legacy": "^8.2.5",
     "@vitejs/plugin-react": "^6.0.1",
     "eslint": "^10.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
@@ -77,9 +78,12 @@
     "globals": "^17.5.0",
     "jsdom": "^29.1.1",
     "patch-package": "^8.0.1",
+    "resize-observer-polyfill": "^1.5.1",
+    "terser": "^5.51.4",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
     "vite": "^8.0.10",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "whatwg-fetch": "^3.6.20"
   }
 }

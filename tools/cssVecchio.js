@@ -52,7 +52,12 @@ function risolvi(valore, variabili, profondita = 0) {
 }
 
 function appiattisci(radice) {
-  radice.walkAtRules('property', (r) => { r.remove() })
+  // I valori iniziali di @property: servono alla copia per Chrome < 49.
+  const iniziali = new Map()
+  radice.walkAtRules('property', (r) => {
+    r.walkDecls('initial-value', (d) => { iniziali.set(r.params.trim(), d.value.trim()) })
+    r.remove()
+  })
   radice.walkAtRules('layer', (r) => {
     if (r.nodes && r.nodes.length) r.replaceWith(r.nodes)
     else r.remove()
@@ -67,9 +72,20 @@ function appiattisci(radice) {
   })
 
   radice.walkDecls((d) => {
-    if (!d.value.includes('var(')) return
+    if (!d.value.includes('var(') || d.prop.startsWith('--')) return
     const valore = risolvi(d.value, variabili)
-    if (valore != null) d.value = valore
+    if (valore != null) { d.value = valore; return }
+    // Resta una variabile che cambia per elemento (le --tw-* delle classi).
+    // Chrome < 49 non conosce var() e scarterebbe la dichiarazione: gli si dà
+    // prima una copia coi valori di questa regola, di :root e di @property.
+    // I browser che conoscono var() usano l'originale, che viene dopo.
+    const locali = new Map(iniziali)
+    for (const [k, v] of variabili) locali.set(k, v)
+    if (d.parent && d.parent.nodes) {
+      for (const n of d.parent.nodes) if (n.type === 'decl' && n.prop.startsWith('--')) locali.set(n.prop, n.value.trim())
+    }
+    const copia = risolvi(d.value, locali)
+    if (copia != null) d.cloneBefore({ value: copia })
   })
 }
 
@@ -85,15 +101,17 @@ export function appiattisciCss(css) {
   return code.toString()
 }
 
-// Per la build di /tv-vecchia: appiattisce ogni .css uscito.
-export const pluginCssVecchio = {
-  name: 'css-vecchio',
-  apply: 'build',
-  enforce: 'post',
-  generateBundle(_, bundle) {
-    for (const f of Object.values(bundle)) {
-      if (f.type !== 'asset' || !f.fileName.endsWith('.css')) continue
-      f.source = appiattisciCss(typeof f.source === 'string' ? f.source : Buffer.from(f.source).toString())
-    }
-  },
+// Come plugin PostCSS, per la build di /tv-vecchia: plugin-legacy mette il CSS
+// dentro il JS, quindi va appiattito prima, quando Vite elabora ogni foglio.
+export function postcssVecchio() {
+  return {
+    postcssPlugin: 'css-vecchio',
+    OnceExit(radice, { result }) {
+      const nuovo = postcss.parse(appiattisciCss(radice.toString()))
+      radice.removeAll()
+      radice.append(nuovo.nodes)
+      result.root = radice
+    },
+  }
 }
+postcssVecchio.postcss = true

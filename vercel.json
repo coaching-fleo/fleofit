@@ -17,6 +17,10 @@
       "destination": "/verifica.html"
     },
     {
+      "source": "/tv-vecchia",
+      "destination": "/tv-vecchia.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

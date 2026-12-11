@@ -1,0 +1,36 @@
+// 📺 La seconda build: /tv-vecchia, la stessa TV per i browser vecchi delle
+// Smart TV (LG/Samsung vecchie, TV Android senza marca). Esce nella stessa
+// `dist` della build principale, senza svuotarla. La TV di oggi e il resto
+// dell'app NON passano di qui: restano come li fa vite.config.ts.
+// Progetto: docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import legacy from '@vitejs/plugin-legacy'
+import { postcssVecchio } from './tools/cssVecchio.js'
+
+export default defineConfig({
+  base: '/',
+  // public/ lo copia già la build principale.
+  publicDir: false,
+  plugins: [
+    react(),
+    tailwindcss(),
+    legacy({
+      targets: ['chrome >= 30', 'android >= 4.4', 'safari >= 9'],
+      renderModernChunks: false,
+    }),
+  ],
+  // Il CSS si appiattisce qui, foglio per foglio: plugin-legacy lo mette poi
+  // dentro il JS, dove un plugin di fine build non arriverebbe più.
+  css: { postcss: { plugins: [postcssVecchio()] } },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: false,
+    sourcemap: false,
+    // Terser: oxc non minifica i chunk legacy (Vite 8.0).
+    minify: 'terser',
+    chunkSizeWarningLimit: 2000,
+    rollupOptions: { input: 'tv-vecchia.html' },
+  },
+})

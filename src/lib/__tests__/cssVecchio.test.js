@@ -40,4 +40,14 @@ describe('appiattisciCss', () => {
     expect(out).not.toContain('oklch')
     expect(out).toMatch(/#|rgb/)
   })
+
+  it('per Chrome < 49 mette prima una copia senza var(), con i valori della regola e di @property', () => {
+    const out = senzaSpazi(appiattisciCss(
+      '@property --tw-b{syntax:"*";inherits:false;initial-value:0 0 #0000}' +
+      '.x{--tw-a:1px 1px #000;box-shadow:var(--tw-a),var(--tw-b)}'))
+    const copia = out.search(/box-shadow:1px1px#000,00(#0000|rgba\(0,0,0,0\))/)
+    const originale = out.indexOf('box-shadow:var(--tw-a),var(--tw-b)')
+    expect(copia).toBeGreaterThanOrEqual(0)
+    expect(originale).toBeGreaterThan(copia)
+  })
 })
