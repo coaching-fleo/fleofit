@@ -205,6 +205,13 @@ export function testoEsercizio(ex: Esercizio, conAumento = false): string {
 
 const taglia = (t: string): string => (t.length > MAX_TESTO ? `${t.slice(0, MAX_TESTO - 1)}…` : t)
 
+/**
+ * Chiude il testo di un passo Hyrox con un punto. Sull'orologio, allo scadere del
+ * «successivo», Garmin attacca «Vai» al testo senza spazio («burpeesvai», prova
+ * dell'11/12/2026): col punto si legge «Burpees. Vai». Non se finisce già con . ! ? …
+ */
+const chiudi = (t: string): string => (t && !/[.!?…]$/.test(t) ? `${t}.` : t)
+
 /** Il tipo di un workout come lo deduce l'app (WorkoutDetail, timerSequence). */
 export function categoriaGarmin(sections: unknown): 'Running' | 'Hyrox' | null {
   // deno-lint-ignore no-explicit-any
@@ -316,7 +323,7 @@ function hyroxPassi(b: Blocco): { giri: number; passi: Passo[]; saltaUltimo?: bo
 export function hyroxVersoGarmin(w: { title: string; sections: unknown }): GarminWorkout | null {
   let ordine = 0
   const passo = (p: Passo): GarminWorkoutStep => {
-    const description = taglia(testo(p.testo))
+    const description = taglia(chiudi(testo(p.testo)))
     return {
       type: 'WorkoutStep',
       stepOrder: ++ordine,

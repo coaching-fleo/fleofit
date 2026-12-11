@@ -57,20 +57,20 @@ describe('hyroxVersoGarmin — blocco per blocco', () => {
   it('WarmUp: un passo a tempo di riscaldamento col testo degli esercizi', () => {
     expect(passi([{ type: 'WarmUp', params: { duration: '5:00' }, exercises: [WB, BURPEES] }])).toEqual([
       expect.objectContaining({ type: 'WorkoutStep', stepOrder: 1, intensity: 'WARMUP', durationType: 'TIME',
-        durationValue: 300, targetType: 'OPEN', description: '15 Wall Balls 9 kg, Max Burpees' }),
+        durationValue: 300, targetType: 'OPEN', description: '15 Wall Balls 9 kg, Max Burpees.' }),
     ])
   })
 
   it('WarmUp con sole note (anche il formato vecchio): le note sono il testo', () => {
     expect(passi([{ type: 'WarmUp', params: { duration: '5:00' }, notes: 'mobilità anche' }])[0])
-      .toMatchObject({ description: 'mobilità anche' })
+      .toMatchObject({ description: 'mobilità anche.' })
     const w = { title: 'Vecchio', sections: { warmup: { duration: '5:00', notes: 'corsa leggera' } } }
-    expect(hyroxVersoGarmin(w).steps[0]).toMatchObject({ description: 'corsa leggera' })
+    expect(hyroxVersoGarmin(w).steps[0]).toMatchObject({ description: 'corsa leggera.' })
   })
 
   it('le note del blocco vanno in coda al passo unico (AMRAP, For Time)', () => {
     expect(passi([{ type: 'AMRAP', params: { duration: '10:00' }, notes: 'ritmo gara', exercises: [WB] }])[0])
-      .toMatchObject({ description: 'AMRAP · 15 Wall Balls 9 kg · ritmo gara' })
+      .toMatchObject({ description: 'AMRAP · 15 Wall Balls 9 kg · ritmo gara.' })
   })
 
   it('Rest: un passo a tempo di recupero', () => {
@@ -82,9 +82,9 @@ describe('hyroxVersoGarmin — blocco per blocco', () => {
     const [g] = passi([{ type: 'EMOM', params: { interval: '1:00', rounds: '6' }, exercises: [WB, SKI, BURPEES] }])
     expect(g).toMatchObject({ type: 'WorkoutRepeatStep', stepOrder: 1, repeatValue: 2, skipLastRestStep: false })
     expect(g.steps.map(s => [s.stepOrder, s.durationValue, s.intensity, s.description])).toEqual([
-      [2, 60, 'INTERVAL', '15 Wall Balls 9 kg'],
-      [3, 60, 'INTERVAL', '500m SkiErg 2:00 /500m'],
-      [4, 60, 'INTERVAL', 'Max Burpees'],
+      [2, 60, 'INTERVAL', '15 Wall Balls 9 kg.'],
+      [3, 60, 'INTERVAL', '500m SkiErg 2:00 /500m.'],
+      [4, 60, 'INTERVAL', 'Max Burpees.'],
     ])
   })
 
@@ -115,8 +115,8 @@ describe('hyroxVersoGarmin — blocco per blocco', () => {
     const [g] = passi([{ type: 'ON/OFF', params: { on: '0:50', off: '0:10', rounds: '4' }, exercises: [WB, BURPEES] }])
     expect(g).toMatchObject({ type: 'WorkoutRepeatStep', repeatValue: 4 })
     expect(g.steps.map(s => [s.intensity, s.durationValue, s.description ?? null])).toEqual([
-      ['INTERVAL', 50, '15 Wall Balls 9 kg'], ['RECOVERY', 10, null],
-      ['INTERVAL', 50, 'Max Burpees'], ['RECOVERY', 10, null],
+      ['INTERVAL', 50, '15 Wall Balls 9 kg.'], ['RECOVERY', 10, null],
+      ['INTERVAL', 50, 'Max Burpees.'], ['RECOVERY', 10, null],
     ])
   })
 
@@ -130,17 +130,17 @@ describe('hyroxVersoGarmin — blocco per blocco', () => {
     const s = passi([{ type: 'AMRAP', params: { duration: '12:00' }, incremento: true,
       exercises: [{ ...WB, aumento: '3' }, BURPEES] }])
     expect(s).toEqual([expect.objectContaining({ intensity: 'ACTIVE', durationType: 'TIME', durationValue: 720,
-      description: 'AMRAP · 15 Wall Balls 9 kg +3 ogni giro, Max Burpees' })])
+      description: 'AMRAP · 15 Wall Balls 9 kg +3 ogni giro, Max Burpees.' })])
   })
 
   it('For Time a time cap: come l\'AMRAP', () => {
     expect(passi([{ type: 'For Time', params: { timecap: '20:00' }, exercises: [WB] }])[0])
-      .toMatchObject({ durationType: 'TIME', durationValue: 1200, description: 'For Time · 15 Wall Balls 9 kg' })
+      .toMatchObject({ durationType: 'TIME', durationValue: 1200, description: 'For Time · 15 Wall Balls 9 kg.' })
   })
 
   it('For Time vecchio, a round: un passo aperto con i giri', () => {
     expect(passi([{ type: 'For Time', params: { rounds: '3' }, exercises: [WB] }])[0])
-      .toMatchObject({ durationType: 'OPEN', description: 'For Time · 3 giri · 15 Wall Balls 9 kg' })
+      .toMatchObject({ durationType: 'OPEN', description: 'For Time · 3 giri · 15 Wall Balls 9 kg.' })
   })
 
   it('Interval: tempo per esercizio, aperto se manca, Rest dai suoi `meters`', () => {
@@ -161,7 +161,7 @@ describe('hyroxVersoGarmin — blocco per blocco', () => {
     const [g] = passi([{ type: 'Cash In', params: { rounds: '2', rest: '1:00' }, exercises: [SKI, WB] }])
     expect(g).toMatchObject({ type: 'WorkoutRepeatStep', repeatValue: 2, skipLastRestStep: true })
     expect(g.steps.map(s => [s.durationType, s.intensity, s.description ?? null])).toEqual([
-      ['OPEN', 'ACTIVE', '500m SkiErg 2:00 /500m'], ['OPEN', 'ACTIVE', '15 Wall Balls 9 kg'], ['TIME', 'RECOVERY', null],
+      ['OPEN', 'ACTIVE', '500m SkiErg 2:00 /500m.'], ['OPEN', 'ACTIVE', '15 Wall Balls 9 kg.'], ['TIME', 'RECOVERY', null],
     ])
   })
 
@@ -281,8 +281,8 @@ describe('casi limite', () => {
     ])
     const piatti = s.flatMap(p => (p.type === 'WorkoutRepeatStep' ? p.steps : [p]))
     expect(piatti.every(p => p.durationType === 'OPEN' || (Number.isFinite(p.durationValue) && p.durationValue > 0))).toBe(true)
-    expect(piatti[0]).toMatchObject({ durationType: 'OPEN', intensity: 'WARMUP', description: '15 Wall Balls 9 kg' })
-    expect(piatti[1]).toMatchObject({ durationType: 'OPEN', description: 'AMRAP · 15 Wall Balls 9 kg' })
+    expect(piatti[0]).toMatchObject({ durationType: 'OPEN', intensity: 'WARMUP', description: '15 Wall Balls 9 kg.' })
+    expect(piatti[1]).toMatchObject({ durationType: 'OPEN', description: 'AMRAP · 15 Wall Balls 9 kg.' })
     expect(JSON.stringify(s)).not.toContain('NaN')
   })
 
@@ -291,5 +291,23 @@ describe('casi limite', () => {
     expect(testoEsercizio({ reps: '10', notes: 'veloci' })).toBe('veloci')
     expect(testoEsercizio({ reps: '10', name: 'Burpees', kg: '0' })).toBe('10 Burpees')
     expect(testoEsercizio({ reps: '10', name: 'Burpees', kg: '0 kg' })).toBe('10 Burpees')
+  })
+})
+
+// Sull'orologio, allo scadere del «successivo», Garmin attacca «Vai» al nostro testo senza
+// spazio («burpeesvai», prova dell'11/12/2026): ogni testo finisce con un punto.
+describe('il punto in fondo al testo', () => {
+  it('ogni passo con un testo finisce con un punto, uno solo', () => {
+    const s = passi([
+      { type: 'Cash In', params: { rounds: '1' }, exercises: [WB, { name: 'Burpees', reps: '10', notes: 'veloci!' }] },
+      { type: 'AMRAP', params: { duration: '5:00' }, exercises: [WB], notes: 'ritmo gara.' },
+    ])
+    expect(s.map(p => p.description)).toEqual(['15 Wall Balls 9 kg.', '10 Burpees veloci!', 'AMRAP · 15 Wall Balls 9 kg · ritmo gara.'])
+  })
+
+  it('un testo tagliato a 100 caratteri finisce con «…», senza punto', () => {
+    const [p] = passi([{ type: 'Cash In', params: {}, exercises: [{ name: 'Burpees', reps: '10', notes: 'x'.repeat(200) }] }])
+    expect(p.description).toHaveLength(100)
+    expect(p.description.endsWith('…')).toBe(true)
   })
 })
