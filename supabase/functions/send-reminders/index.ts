@@ -8,7 +8,7 @@ import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAcces
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
-import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate } from './centro.ts';
+import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -542,11 +542,12 @@ serve(async (req) => {
       const gia: any[] = [];
       for (let i = 0; i < utenti.length; i += 200) {
         const { data, error } = await supabase.from('notifications').select('user_id, route')
-          .like('route', '/mio-centro?lezione=%').in('user_id', utenti.slice(i, i + 200));
+          .like('route', MODELLO_ROTTA_ANNULLATE).in('user_id', utenti.slice(i, i + 200));
         if (error) throw error;
         gia.push(...(data || []));
       }
       const avvisi = avvisiAnnullate(
+        centroId,
         lezioni.map((l: any) => ({ id: l.id, data: l.data, ora: l.ora, nome: nomiClasse.get(l.classe_id) || 'La lezione' })),
         pren || [], gia,
       );

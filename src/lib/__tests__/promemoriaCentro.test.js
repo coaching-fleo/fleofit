@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { saltaPromemoria, giornoPrima, avvisiScadenza, avvisiAnnullate } from '../../../supabase/functions/send-reminders/centro.ts'
+import { saltaPromemoria, giornoPrima, avvisiScadenza, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from '../../../supabase/functions/send-reminders/centro.ts'
 
 // Il promemoria del mattino e della sera (send-reminders) è del coach personal.
 // Una lezione del centro non c'è nella lettura (`.is('lezione_id', null)`):
@@ -74,31 +74,45 @@ describe('avvisiScadenza', () => {
 })
 
 // La push «lezione annullata» ai prenotati (orario guidato, Task 3): una per persona.
+// La rotta porta anche il centro: CentroAtleta legge solo `?centro=`, e chi è
+// iscritto a due centri finiva sul primo.
 describe('avvisiAnnullate', () => {
   const lez = (id, data, ora, nome = 'WOD') => ({ id, data, ora, nome })
   const pren = (lezione_id, atleta_id) => ({ lezione_id, atleta_id })
 
   it('una lezione con due prenotati: due avvisi col testo esatto', () => {
-    const r = avvisiAnnullate([lez('l1', '2026-12-15', '18:30:00')], [pren('l1', 'a'), pren('l1', 'b')], [])
+    const r = avvisiAnnullate('c1', [lez('l1', '2026-12-15', '18:30:00')], [pren('l1', 'a'), pren('l1', 'b')], [])
     expect(r).toEqual([
-      { utente: 'a', titolo: 'Lezione annullata', corpo: 'WOD di mar 15 dic alle 18:30 è annullata.', route: '/mio-centro?lezione=l1' },
-      { utente: 'b', titolo: 'Lezione annullata', corpo: 'WOD di mar 15 dic alle 18:30 è annullata.', route: '/mio-centro?lezione=l1' },
+      { utente: 'a', titolo: 'Lezione annullata', corpo: 'WOD di mar 15 dic alle 18:30 è annullata.', route: '/mio-centro?centro=c1&lezione=l1' },
+      { utente: 'b', titolo: 'Lezione annullata', corpo: 'WOD di mar 15 dic alle 18:30 è annullata.', route: '/mio-centro?centro=c1&lezione=l1' },
     ])
   })
   it('stesso atleta su due lezioni dello stesso giorno: un avviso, route della prima per ora', () => {
-    const r = avvisiAnnullate([lez('l2', '2026-12-15', '19:30:00'), lez('l1', '2026-12-15', '18:30:00')], [pren('l2', 'a'), pren('l1', 'a')], [])
-    expect(r).toEqual([{ utente: 'a', titolo: 'Lezione annullata', corpo: 'Le tue 2 lezioni di mar 15 dic sono annullate.', route: '/mio-centro?lezione=l1' }])
+    const r = avvisiAnnullate('c1', [lez('l2', '2026-12-15', '19:30:00'), lez('l1', '2026-12-15', '18:30:00')], [pren('l2', 'a'), pren('l1', 'a')], [])
+    expect(r).toEqual([{ utente: 'a', titolo: 'Lezione annullata', corpo: 'Le tue 2 lezioni di mar 15 dic sono annullate.', route: '/mio-centro?centro=c1&lezione=l1' }])
   })
   it('giorni diversi: testo generico', () => {
-    const r = avvisiAnnullate([lez('l1', '2026-12-15', '18:30:00'), lez('l2', '2026-12-16', '18:30:00')], [pren('l1', 'a'), pren('l2', 'a')], [])
+    const r = avvisiAnnullate('c1', [lez('l1', '2026-12-15', '18:30:00'), lez('l2', '2026-12-16', '18:30:00')], [pren('l1', 'a'), pren('l2', 'a')], [])
     expect(r[0].corpo).toBe('Le tue 2 lezioni prenotate sono annullate.')
-    expect(r[0].route).toBe('/mio-centro?lezione=l1')
+    expect(r[0].route).toBe('/mio-centro?centro=c1&lezione=l1')
   })
-  it('chi ha già la notifica di una di quelle lezioni: saltato', () => {
-    const r = avvisiAnnullate([lez('l1', '2026-12-15', '18:30:00')], [pren('l1', 'a'), pren('l1', 'b')], [{ user_id: 'a', route: '/mio-centro?lezione=l1' }])
-    expect(r.map(x => x.utente)).toEqual(['b'])
+  it('chi ha già la notifica di una di quelle lezioni: saltato (rotta nuova o vecchia)', () => {
+    const lezioni = [lez('l1', '2026-12-15', '18:30:00')]
+    const prenotati = [pren('l1', 'a'), pren('l1', 'b'), pren('l1', 'c')]
+    const gia = [{ user_id: 'a', route: '/mio-centro?centro=c1&lezione=l1' }, { user_id: 'b', route: '/mio-centro?lezione=l1' }]
+    expect(avvisiAnnullate('c1', lezioni, prenotati, gia).map(x => x.utente)).toEqual(['c'])
   })
   it('prenotazione di una lezione sconosciuta: ignorata', () => {
-    expect(avvisiAnnullate([lez('l1', '2026-12-15', '18:30:00')], [pren('x', 'a')], [])).toEqual([])
+    expect(avvisiAnnullate('c1', [lez('l1', '2026-12-15', '18:30:00')], [pren('x', 'a')], [])).toEqual([])
+  })
+  // La Edge Function cerca le notifiche già mandate con un `like`: deve
+  // trovare la rotta di oggi e quella di prima (notifiche già nel database).
+  it('il modello del `like` trova la rotta nuova e quella vecchia, non le altre', () => {
+    const comeLike = new RegExp(`^${MODELLO_ROTTA_ANNULLATE.split('%').map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/_/g, '.')).join('.*')}$`)
+    const [nuova] = avvisiAnnullate('c1', [lez('l1', '2026-12-15', '18:30:00')], [pren('l1', 'a')], [])
+    expect(comeLike.test(nuova.route)).toBe(true)
+    expect(comeLike.test('/mio-centro?lezione=l1')).toBe(true)
+    expect(comeLike.test('/mio-centro?centro=c1')).toBe(false)
+    expect(comeLike.test('/centro/c1?scheda=atleti')).toBe(false)
   })
 })

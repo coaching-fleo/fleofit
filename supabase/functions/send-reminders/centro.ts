@@ -78,7 +78,17 @@ export function giornoBreve(data: string): string {
   return `${GIORNI[d.getUTCDay()]} ${g} ${MESI[m - 1]}`
 }
 
+/**
+ * Il `like` con cui la Edge Function cerca le notifiche «lezione annullata» già
+ * mandate: trova la rotta di oggi (`/mio-centro?centro=…&lezione=…`) e quella
+ * di prima del 12/12/2026 (`/mio-centro?lezione=…`), ancora nel database.
+ */
+export const MODELLO_ROTTA_ANNULLATE = '/mio-centro?%lezione=%'
+
+// La rotta porta anche il centro: CentroAtleta legge solo `?centro=`, e chi è
+// iscritto a due centri finiva sul primo.
 export function avvisiAnnullate(
+  centroId: string,
   lezioni: { id: string, data: string, ora: string, nome: string }[],
   prenotazioni: { lezione_id: string, atleta_id: string }[],
   gia: { user_id: string, route: string }[],
@@ -95,11 +105,12 @@ export function avvisiAnnullate(
   const fuori: Avviso[] = []
   for (const [utente, lista] of perAtleta) {
     const ids = lista.map(l => l.id)
-    // Chi ha già una notifica con l'id di una di queste lezioni non la riceve due volte.
+    // Chi ha già una notifica con l'id di una di queste lezioni non la riceve due volte
+    // (basta una: chiudere, riaprire e richiudere non avvisa di nuovo).
     if (gia.some(g => g.user_id === utente && ids.some(id => g.route.includes(id)))) continue
     lista.sort((x, y) => `${x.data} ${x.ora}`.localeCompare(`${y.data} ${y.ora}`))
     const prima = lista[0]
-    const route = `/mio-centro?lezione=${prima.id}`
+    const route = `/mio-centro?centro=${centroId}&lezione=${prima.id}`
     if (lista.length === 1) {
       fuori.push({ utente, titolo: 'Lezione annullata', corpo: `${prima.nome} di ${giornoBreve(prima.data)} alle ${prima.ora.slice(0, 5)} è annullata.`, route })
     } else {
