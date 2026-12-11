@@ -22,6 +22,7 @@ import SettimanaUI from './SettimanaUI'
 import FogliLezione from './FogliLezione'
 import FoglioLezioneSingola from './FoglioLezioneSingola'
 import FoglioChiudiGiorno from './FoglioChiudiGiorno'
+import MeseCentro from './MeseCentro'
 import { CustomConfirm } from '../CustomModals'
 import { prendiRiapertura } from '../../lib/lezioneRiaperta'
 
@@ -60,6 +61,8 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
   const [aggiungi, setAggiungi] = useState(null)
   const [chiudi, setChiudi] = useState(null)
   const [conferma, setConferma] = useState(null)
+  // Il mese piccolo per saltare a una settimana lontana.
+  const [mese, setMese] = useState(false)
 
   // Ogni lettura ha il suo numero: cambiando settimana in fretta, la risposta di
   // una lettura superata (arrivata tardi) non sovrascrive quella giusta.
@@ -173,7 +176,8 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
         chiusurePerGiorno={chiusurePerGiorno}
         onAggiungi={(g) => { vibraScelta(); setAggiungi(g) }}
         onChiudiGiorno={(g) => { vibraScelta(); setChiudi(g) }}
-        onRiapri={chiediRiapri} />
+        onRiapri={chiediRiapri}
+        onMese={() => { vibraScelta(); setMese(true) }} />
 
       <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
         aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta}
@@ -189,6 +193,10 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
           lezioni={perGiorno.get(chiudi) || []}
           giaChiuse={(chiusurePerGiorno?.get(chiudi) || []).map(c => c.classe_id).filter(Boolean)}
           onChiuso={() => { setChiudi(null); scritto() }} onCambiato={scritto} onChiudi={() => setChiudi(null)} />
+      )}
+      {mese && (
+        <MeseCentro centroId={centro.id} giorno={giorno} laterale={laterale}
+          onScegli={(g) => { setMese(false); cambiaGiorno(g) }} onChiudi={() => setMese(false)} />
       )}
       <CustomConfirm info={conferma} onClose={() => setConferma(null)} />
     </>

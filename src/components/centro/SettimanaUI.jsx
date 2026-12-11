@@ -20,7 +20,7 @@
 
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { CalendarCheck, CalendarX, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarCheck, CalendarX, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
 import { corsia } from '../../lib/categorie'
 import { assegnabile, lezioniDelGiorno, oraBreve, testoPosti } from '../../lib/centroSettimana'
@@ -31,7 +31,7 @@ const TASTO_GIORNO = 'h-8 px-3 rounded-full bg-white/[.07] text-[12px] font-bold
 export default function SettimanaUI({
   giorni, perGiorno, nomeClasse, oggi, adesso, selezione,
   onPrima, onDopo, onOggi, onSeleziona, onApri, onSpunta, onGiorno, onAssegnaSelezione, onScegli,
-  chiusurePerGiorno = null, onAggiungi, onChiudiGiorno, onRiapri,
+  chiusurePerGiorno = null, onAggiungi, onChiudiGiorno, onRiapri, onMese,
 }) {
   const inizio = format(parseISO(giorni[0]), 'd MMM', { locale: it })
   const fine = format(parseISO(giorni[6]), 'd MMM', { locale: it })
@@ -42,7 +42,11 @@ export default function SettimanaUI({
       <div className="flex items-center gap-2">
         <button type="button" aria-label="Settimana prima" onClick={onPrima}
           className="w-10 h-10 rounded-full bg-white/[.07] flex items-center justify-center text-gray-200"><ChevronLeft size={18} /></button>
-        <p className="flex-1 text-center text-[15px] font-bold text-white">{inizio} – {fine}</p>
+        {/* Le date aprono il mese piccolo, per saltare lontano (11/12/2026). */}
+        <button type="button" aria-label="Scegli la settimana" onClick={onMese}
+          className="flex-1 h-10 rounded-full text-center text-[15px] font-bold text-white inline-flex items-center justify-center gap-1.5 hover:bg-white/[.05] transition-colors">
+          {inizio} – {fine} <ChevronDown size={15} className="text-gray-400" aria-hidden="true" />
+        </button>
         <button type="button" aria-label="Settimana dopo" onClick={onDopo}
           className="w-10 h-10 rounded-full bg-white/[.07] flex items-center justify-center text-gray-200"><ChevronRight size={18} /></button>
       </div>

@@ -117,6 +117,18 @@ describe('SettimanaCentro', () => {
     expect(within(lezione('l-19')).queryByRole('button', { name: /Scegli il workout/ })).toBeNull()
   })
 
+  // Il mese per spostarsi (11/12/2026): le date della settimana aprono il mese.
+  it('toccando le date si apre il mese; scelto un giorno si va alla sua settimana', async () => {
+    monta()
+    await screen.findByTestId('lezione-l-18')
+    await userEvent.click(screen.getByRole('button', { name: 'Scegli la settimana' }))
+    expect(screen.getByRole('dialog', { name: 'Scegli la settimana' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'martedì 22 dicembre' }))
+    await vi.waitFor(() => expect(db.lette.at(-1)).toEqual(['2026-12-21', '2026-12-27']))
+    expect(screen.queryByRole('dialog', { name: 'Scegli la settimana' })).toBeNull()
+    expect(screen.getByText('21 dic – 27 dic')).toBeInTheDocument()
+  })
+
   it('la settimana dopo', async () => {
     monta()
     await screen.findByTestId('lezione-l-18')

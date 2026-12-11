@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   giorniSettimana, perGiorno, testoGiorni, testoPosti, assegnabile,
   lezioniDelGiorno, validaClasse, oraBreve, classiFisse, validaLezioneSingola, classiSconosciute,
-  giornoClasse, nomeGiorno,
+  giornoClasse, nomeGiorno, pallini,
 } from '../centroSettimana'
 
 // Le 9:30 di giovedì 10 dicembre 2026 in Italia (UTC+1).
@@ -141,5 +141,30 @@ describe('giornoClasse e nomeGiorno', () => {
   it('il nome intero, minuscolo', () => {
     expect(nomeGiorno(2)).toBe('martedì')
     expect(nomeGiorno(7)).toBe('domenica')
+  })
+})
+
+describe('pallini del mese', () => {
+  const L = (id, data, ora, extra = {}) => ({ id, data, ora, annullata: false, workout: null, ...extra })
+  it('giallo («da-fare») se c\'è una lezione ancora assegnabile senza workout', () => {
+    const m = pallini([L('a', '2026-12-15', '18:00:00')], [], adesso)
+    expect(m.get('2026-12-15')).toBe('da-fare')
+  })
+  it('niente se tutte hanno il workout, se è passata o annullata', () => {
+    const m = pallini([
+      L('a', '2026-12-15', '18:00:00', { workout: { id: 'w' } }),
+      L('b', '2026-12-09', '18:00:00'),
+      L('c', '2026-12-10', '07:00:00'),
+      L('d', '2026-12-16', '18:00:00', { annullata: true }),
+    ], [], adesso)
+    expect(m.size).toBe(0)
+  })
+  it('grigio («chiuso») se tutto il box è chiuso, anche con lezioni da fare', () => {
+    const m = pallini([L('a', '2026-12-24', '18:00:00')], [{ id: 'z', data: '2026-12-24', classe_id: null }], adesso)
+    expect(m.get('2026-12-24')).toBe('chiuso')
+  })
+  it('chiusa solo una classe: il giorno non è «chiuso»', () => {
+    const m = pallini([], [{ id: 'z', data: '2026-12-24', classe_id: 'k1' }], adesso)
+    expect(m.has('2026-12-24')).toBe(false)
   })
 })

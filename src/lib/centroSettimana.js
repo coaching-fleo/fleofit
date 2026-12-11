@@ -67,6 +67,22 @@ export function assegnabile(lezione, adesso = new Date()) {
   return !lezioneIniziata({ data: lezione.data, ora: oraBreve(lezione.ora) }, adesso)
 }
 
+/**
+ * I pallini del mese piccolo (11/12/2026): 'chiuso' se una chiusura di tutto il
+ * box copre il giorno; se no 'da-fare' se c'è almeno una lezione ancora
+ * assegnabile senza workout. I giorni senza niente non ci sono.
+ */
+export function pallini(lezioni, chiusure, adesso = new Date()) {
+  const m = new Map()
+  for (const l of lezioni || []) {
+    if (!l.workout && assegnabile(l, adesso)) m.set(l.data, 'da-fare')
+  }
+  for (const c of chiusure || []) {
+    if (!c.classe_id) m.set(c.data, 'chiuso')
+  }
+  return m
+}
+
 /** Gli id delle lezioni assegnabili di un giorno: «Workout del giorno». */
 export const lezioniDelGiorno = (lezioni, giorno, adesso = new Date()) =>
   (perGiorno(lezioni.filter(l => l.data === giorno)).get(giorno) || [])
