@@ -15,7 +15,7 @@ const ctrl = await vi.hoisted(async () => ({
   centro: null, lezioni: [], esito: 'ok', errori: [], letture: 0, guastoDa: 0, classi: [],
 }))
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
-vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
+vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: (_id, rileggi) => { ctrl.rileggi = rileggi } }))
 
 vi.mock('../../useCentroAtleta', () => ({ useCentroAtleta: () => ctrl.centro }))
 vi.mock('../../lib/centroDb', () => ({
@@ -57,6 +57,32 @@ beforeEach(() => {
 })
 
 describe('il centro dell\'atleta', () => {
+  it('non vede le lezioni dei giorni chiusi, vede quelle annullate a mano', async () => {
+    ctrl.classi = [{ id: 'k1', nome: 'WOD' }, { id: 'k2', nome: 'Mobilità' }, { id: 'k3', nome: 'Yoga' }]
+    ctrl.lezioni = [
+      lez({ id: 'n', classe_id: 'k1' }),
+      lez({ id: 'm', classe_id: 'k2', annullata: true }),
+      lez({ id: 'c', classe_id: 'k3', annullata: true, chiusura_id: 'z' }),
+    ]
+    apri()
+    expect(await screen.findByText('WOD')).toBeInTheDocument()
+    expect(screen.getByText('Mobilità')).toBeInTheDocument()
+    expect(screen.getByText('Annullata')).toBeInTheDocument()
+    expect(screen.queryByText('Yoga')).toBeNull()
+  })
+
+  it('una lezione che il tempo reale porta a «chiusa» sparisce dopo la rilettura', async () => {
+    ctrl.classi = [{ id: 'k1', nome: 'WOD' }, { id: 'k3', nome: 'Yoga' }]
+    ctrl.lezioni = [lez({ id: 'n', classe_id: 'k1' }), lez({ id: 'y', classe_id: 'k3' })]
+    apri()
+    expect(await screen.findByText('Yoga')).toBeInTheDocument()
+    ctrl.lezioni = [lez({ id: 'n', classe_id: 'k1' }), lez({ id: 'y', classe_id: 'k3', annullata: true, chiusura_id: 'z' })]
+    const { act } = await import('@testing-library/react')
+    await act(async () => { ctrl.rileggi() })
+    await waitFor(() => expect(screen.queryByText('Yoga')).toBeNull())
+    expect(screen.getByText('WOD')).toBeInTheDocument()
+  })
+
   it('mostra il centro, i posti e il workout anche prima di prenotarsi', async () => {
     apri()
     expect(await screen.findByRole('heading', { name: 'CrossFit Demo' })).toBeInTheDocument()

@@ -17,7 +17,7 @@ import { useClassiMancanti } from '../useClassiMancanti'
 import { leggiLezioni, leggiClassi, prenota, cancellaPrenotazione } from '../lib/centroDb'
 import { oggiRoma } from '../lib/centro'
 import { perGiorno } from '../lib/centroSettimana'
-import { prossimaLezione, testoEsito } from '../lib/centroAtleta'
+import { prossimaLezione, testoEsito, lezioniVisibiliAtleta } from '../lib/centroAtleta'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta, vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { CustomConfirm } from '../components/CustomModals'
@@ -55,7 +55,7 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
 
   const leggi = useCallback(() => {
     leggiLezioni(centro.id, oggi, sposta(oggi, 6))
-      .then(r => setLezioni(r.lezioni))
+      .then(r => setLezioni(lezioniVisibiliAtleta(r.lezioni)))
       // Una rilettura fallita (dopo una prenotazione) tiene quelle che c'erano.
       .catch(e => { console.warn('Lezioni non lette:', e); setLezioni(l => l ?? []); mostraErrore('Non riesco a leggere le lezioni.') })
   }, [centro.id, oggi])
