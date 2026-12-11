@@ -21,7 +21,7 @@ describe('useLezioniDalVivo', () => {
   it('tre eventi in 100 ms: una sola rilettura dopo 400 ms', () => {
     const onCambio = vi.fn()
     renderHook(() => useLezioniDalVivo('c1', onCambio))
-    expect(finto.supabase.channel).toHaveBeenCalledWith('centro_lezioni_c1')
+    expect(finto.supabase.channel).toHaveBeenCalledWith(expect.stringMatching(/^centro_lezioni_c1_/))
     const { filter, table } = finto.supabase.channel.mock.results[0].value.on.mock.calls[0][1]
     expect(table).toBe('centro_lezioni')
     expect(filter).toBe('centro_id=eq.c1')
@@ -46,5 +46,42 @@ describe('useLezioniDalVivo', () => {
   it('senza centro non apre nessun canale', () => {
     renderHook(() => useLezioniDalVivo(null, vi.fn()))
     expect(finto.supabase.channel).not.toHaveBeenCalled()
+  })
+
+  // Come realtime-js: lo stesso nome ridà lo stesso canale, e `.on` dopo `subscribe` lancia.
+  // Su desktop HomeCentro e SettimanaCentro stanno insieme sullo stesso centro.
+  it('due schermate sullo stesso centro non si pestano i piedi', () => {
+    const registro = new Map()
+    finto.supabase.channel.mockImplementation((nome) => {
+      if (!registro.has(nome)) {
+        const c = { sottoscritto: false }
+        c.on = vi.fn(() => { if (c.sottoscritto) throw new Error('cannot add postgres_changes callbacks after subscribe()'); return c })
+        c.subscribe = vi.fn(() => { c.sottoscritto = true; return c })
+        registro.set(nome, c)
+      }
+      return registro.get(nome)
+    })
+    const a = vi.fn(); const b = vi.fn()
+    expect(() => {
+      renderHook(() => useLezioniDalVivo('c1', a))
+      renderHook(() => useLezioniDalVivo('c1', b))
+    }).not.toThrow()
+    expect(registro.size).toBe(2)
+  })
+
+  it('se il canale non si apre la schermata non si rompe', () => {
+    finto.supabase.channel.mockImplementation(() => { throw new Error('realtime giù') })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(() => renderHook(() => useLezioniDalVivo('c1', vi.fn()))).not.toThrow()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('removeChannel che rifiuta non lascia errori non gestiti', async () => {
+    finto.supabase.channel.mockImplementation(() => finto.supabase.__canale ?? { on() { return this }, subscribe() { return this } })
+    finto.supabase.removeChannel.mockImplementation(() => Promise.reject(new Error('no')))
+    const { unmount } = renderHook(() => useLezioniDalVivo('c1', vi.fn()))
+    expect(() => unmount()).not.toThrow()
+    await Promise.resolve()
   })
 })
