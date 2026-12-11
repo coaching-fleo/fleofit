@@ -124,6 +124,24 @@ describe('Centro — Classi', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Nuova classe' }))
     expect(screen.getByRole('dialog', { name: 'Nuova classe' })).toBeInTheDocument()
   })
+  // Il «+» del giorno (11/12/2026): Classi dice dove si aggiungono le lezioni di un giorno solo.
+  it('sotto «Nuova classe» la riga che rimanda al + del calendario', async () => {
+    monta('/centro/c1?scheda=classi')
+    expect(await screen.findByText('Le lezioni di un giorno solo le aggiungi dal calendario, col +.')).toBeInTheDocument()
+  })
+  it('database vecchio (chiusure non disponibili): la riga non c\'è', async () => {
+    const { leggiChiusure } = await import('../../lib/centroDb')
+    leggiChiusure.mockImplementation(async () => ({ disponibile: false, chiusure: [] }))
+    try {
+      monta('/centro/c1?scheda=classi')
+      await screen.findAllByTestId('riga-classe')
+      await vi.waitFor(() => expect(leggiChiusure).toHaveBeenCalled())
+      await new Promise(r => setTimeout(r, 0))
+      expect(screen.queryByText(/Le lezioni di un giorno solo/)).toBeNull()
+    } finally {
+      leggiChiusure.mockImplementation(async () => ({ disponibile: true, chiusure: [...stato.chiusure] }))
+    }
+  })
   // Le chiusure si cambiano anche dalla settimana: tornando a Classi il conto
   // si rilegge, non resta quello dell'apertura della pagina.
   it('«Chiusure»: il conto si rilegge tornando a Classi', async () => {

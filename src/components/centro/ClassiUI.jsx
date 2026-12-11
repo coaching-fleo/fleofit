@@ -5,6 +5,9 @@
 // Solo presentazione: le letture e le scritture le fa Centro.jsx.
 // Dal 12/12/2026 qui sta solo l'orario fisso: le classi «singole» (una per
 // ogni lezione aggiunta dalla settimana) non si mostrano (`classiFisse`).
+// Dall'11/12/2026 una riga sotto «Nuova classe» dice dove si aggiungono quelle:
+// il «+» del giorno nel calendario. Solo se il database le ha (`chiusureFuture`
+// non null: è la stessa migrazione).
 
 import { Plus, ChevronRight, CalendarOff, ListChecks } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
@@ -24,6 +27,9 @@ export default function ClassiUI({ classi, onNuova, onApri, onRiattiva, chiusure
         className="h-12 rounded-2xl bg-brand text-black font-black flex items-center justify-center gap-2 hover:brightness-110 active:scale-[.99] transition">
         <Plus size={18} aria-hidden="true" /> Nuova classe
       </button>
+      {chiusureFuture !== null && (
+        <p className="-mt-1 px-1 text-[13px] text-gray-400">Le lezioni di un giorno solo le aggiungi dal calendario, col +.</p>
+      )}
       {chiusureFuture !== null && (
         <button type="button" onClick={onChiusure} data-testid="riga-chiusure"
           className={`${CARD} p-4 flex items-center gap-3 text-left`}>

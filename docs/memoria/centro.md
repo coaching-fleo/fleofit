@@ -560,3 +560,29 @@ di festa. Quando il box dice che una lezione non c'è, **tutti lo devono sapere 
   - `send-reminders` risponde «Modalità ignorata» a un modo che non conosce (dal 13/05/2026): prima
     della versione 86 (11/12/2026) l'app chiamava `lezioni_annullate` e **non partiva nessuna push**,
     senza errori.
+
+## Il «+» nel giorno e il mese per spostarsi (11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-centro-aggiungi-lezione-design.md`, piano
+`docs/superpowers/plans/2026-12-11-centro-aggiungi-lezione.md`. Il committente chiedeva un modo
+chiaro per aggiungere lezioni dalla settimana di «Da programmare».
+
+- **Settimana e non mese** (decisione del committente): nel mese non ci stanno il workout né
+  «Scegli workout». Il mese c'è solo per saltare lontano.
+- **Il «+»**: un giorno vuoto da oggi in poi ha il riquadro tratteggiato «Aggiungi lezione» al posto
+  di «Nessuna lezione»; un giorno con lezioni ha un «+» piccolo accanto al nome (su computer
+  `lg:w-6`, per non alzare la testata: le lezioni partono alla stessa riga in tutte le colonne).
+  Tutti e due hanno l'etichetta `Aggiungi lezione, {giorno}`. C'è anche nei giorni chiusi (una lezione
+  aggiunta a mano in un giorno chiuso si crea, decisione dell'orario guidato). Niente nei giorni passati,
+  con «Seleziona» acceso o con il database vecchio.
+- **Un solo foglio** (`FoglioLezioneSingola`): in fondo «Solo questo giorno» (predefinito, la lezione
+  singola) o «Ogni {martedì}» (una classe fissa di quel giorno con `salvaClasse`, come «Nuova
+  classe»; l'ora di oggi già passata va bene). `onCreata(id, tipo)`. Le classi nuove si rileggono
+  da sole (`useClassiMancanti`).
+- **Il mese** (`MeseCentro`): si apre toccando le date della settimana («Scegli la settimana»);
+  pallino giallo se ci sono lezioni ancora assegnabili senza workout, grigio se tutto il box è chiuso
+  (`pallini` di `centroSettimana.js`). Le letture che falliscono tolgono solo i pallini.
+- **Classi**: sotto «Nuova classe» la riga «Le lezioni di un giorno solo le aggiungi dal calendario,
+  col +.», solo se il database ha le chiusure (`chiusureFuture` non null: stessa migrazione).
+- Provato nel browser con `npm run demo` il 11/12/2026, telefono (375) e computer: classe «Ogni
+  sabato» creata dal riquadro, compare nella settimana e nei sabati del mese; salto al 22 dicembre.
