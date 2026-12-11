@@ -357,7 +357,9 @@ npx cap sync ios # solo la sincronizzazione, se il build è già fatto
 > §9-unetvicies, e 84 dal 02/09 con `previsione` + `PrevisioneUI` §9-quatervicies). Se risale sopra i 400, qualcuno ha rimesso `jspdf` o `html-to-image`
 > fra gli import in testa (§9-noviesdecies).
 >
-> ✅ **Dal 07/12/2026 `index` è a 612 KB** (era salito a 650): in Home sono pigri `NuovoEvento`, `VoiceRecorder`, `RpeModal`, `CustomDatePicker` e `risultatoGara`. Il limite di 620 lo controlla il plugin `sorvegliaIndex` di `vite.config.ts` **solo su `index`**; quello generico di Vite è a 900 per `Scarpa3D` (three.js, 886 KB, pigro).
+> ✅ **Dal 07/12/2026 `index` è a 612 KB** (era salito a 650): in Home sono pigri `NuovoEvento`, `VoiceRecorder`, `RpeModal`, `CustomDatePicker` e `risultatoGara`. Il limite generico di Vite è a 900 per `Scarpa3D` (three.js, 886 KB, pigro).
+>
+> 🔴 **Dall'11/12/2026 si misura l'AVVIO, non `index`**: il plugin `sorvegliaAvvio` di `vite.config.ts` somma `index` e tutti i chunk che importa in modo statico (`tools/pesoAvvio.js`), limite **700 KB**; all'11/12/2026 l'avvio pesa **685,2 KB** (index 630,1 + 15 file). Perché: il bundler (Rolldown) sposta da solo i moduli condivisi dentro e fuori da `index`. Fra il 07 e l'11/12 la logica dei workout (`stimaWorkout`, `timerSequence`, `esercizi`, 17 KB) è passata da un file a parte, caricato comunque all'avvio, a dentro `index`: `index` 612 → 630 KB, avvio vero +2 KB. I pesi di `index` qui sotto sono la storia; per confrontare oggi si guarda l'avvio.
 >
 > ⚠️ Dal 03/11/2026, dopo il banner delle scarpe, `index` è ≈**616,77 KB** (misura finale, `docs/memoria/scarpe.md`).
 >

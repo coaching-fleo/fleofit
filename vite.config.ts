@@ -3,25 +3,30 @@ import { sentryVitePlugin } from '@sentry/vite-plugin'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// Il limite che conta è quello del chunk d'ingresso `index`: è lui che decide il
-// primo fotogramma. L'avviso generico di Vite vale per tutti i chunk e scattava
-// sempre per `Scarpa3D` (three.js, ~886 KB, caricato solo aprendo la scarpa in 3D),
-// quindi non diceva più niente su `index` (07/12/2026).
-const LIMITE_INDEX_KB = 620
+import { pesoAvvio } from './tools/pesoAvvio.js'
 
-const sorvegliaIndex = {
-  name: 'sorveglia-index',
+// Il limite che conta è quello dell'AVVIO: il chunk d'ingresso `index` più tutti
+// i chunk che importa in modo statico, cioè ciò che si scarica prima del primo
+// fotogramma. L'avviso generico di Vite vale per tutti i chunk e scattava sempre
+// per `Scarpa3D` (three.js, ~886 KB, caricato solo aprendo la scarpa in 3D),
+// quindi non diceva più niente sull'avvio (07/12/2026).
+// Fino all'11/12/2026 si misurava il solo `index` (limite 620): ma il bundler
+// sposta da solo i moduli condivisi dentro e fuori da `index`, e il controllo
+// suonava per uno spostamento (612 → 630 KB, con l'avvio cresciuto di circa 2 KB).
+// Perché: `tools/pesoAvvio.js`. All'11/12/2026 l'avvio pesa 685,2 KB (index 630,1 + 15 file).
+const LIMITE_AVVIO_KB = 700
+
+const sorvegliaAvvio = {
+  name: 'sorveglia-avvio',
   apply: 'build' as const,
-  writeBundle(_: unknown, bundle: Record<string, { type: string; isEntry?: boolean; code?: string; fileName: string }>) {
-    for (const c of Object.values(bundle)) {
-      if (c.type !== 'chunk' || !c.isEntry || !c.code) continue
-      const kb = Buffer.byteLength(c.code) / 1000
-      if (kb > LIMITE_INDEX_KB) {
-        this.warn(`${c.fileName} pesa ${kb.toFixed(1)} KB, oltre i ${LIMITE_INDEX_KB}: qualcuno ha importato in modo NON pigro un pezzo che non serve all'avvio (CLAUDE.md §2).`)
-      }
+  writeBundle(_: unknown, bundle: Parameters<typeof pesoAvvio>[0]) {
+    const peso = pesoAvvio(bundle)
+    if (peso && peso.totale > LIMITE_AVVIO_KB) {
+      this.warn(`l'avvio pesa ${peso.totale.toFixed(1)} KB (index ${peso.index.toFixed(1)} + ${peso.file.length - 1} file importati subito), oltre i ${LIMITE_AVVIO_KB}: qualcuno ha importato in modo NON pigro un pezzo che non serve all'avvio (CLAUDE.md §2).`)
     }
   },
 }
+
 
 // Source map su Sentry (src/lib/sentry.js): solo se c'è il token, che sta in
 // `.env.local` (mai su GitHub) o nelle variabili d'ambiente di Vercel. Dopo il
@@ -34,7 +39,7 @@ export default defineConfig(({ mode }) => {
   plugins: [
     react(),
     tailwindcss(),
-    sorvegliaIndex,
+    sorvegliaAvvio,
     tokenSentry && sentryVitePlugin({
       org: 'pushfit',
       project: 'fleofit-ip',
@@ -51,7 +56,7 @@ export default defineConfig(({ mode }) => {
   build: {
     // 'hidden': le mappe si generano per Sentry ma il codice non le cita.
     sourcemap: tokenSentry ? 'hidden' : false,
-    // Il controllo su `index` (620 KB) lo fa `sorvegliaIndex` qui sopra. Questo
+    // Il controllo sull'avvio (700 KB) lo fa `sorvegliaAvvio` qui sopra. Questo
     // limite generico copre i chunk pigri: Scarpa3D (three.js) sta sotto i 900.
     // Un avviso che suona sempre smette di essere letto (§9-quadragies punto 6).
     chunkSizeWarningLimit: 900,
