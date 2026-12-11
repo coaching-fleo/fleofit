@@ -1146,3 +1146,26 @@ Scelta: la TV moderna resta com'è; uno script ES5 in `index.html` manda i brows
 Una prima prova (abbassare `target` di tutta l'app) è stata scartata: +22 KB per tutti.
 Progetto: `docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md`; piano:
 `docs/superpowers/plans/2026-12-11-tv-browser-vecchi.md`.
+
+**Com'è fatta** (11/12/2026):
+- Il controllo: script ES5 in testa a `index.html` (`<!-- controllo-tv -->`), solo su `/tv`:
+  senza `CSS.supports('color','color-mix(...)')` → `location.replace('/tv-vecchia' + search)`.
+  Test `controlloTv.test.js`.
+- `tv-vecchia.html` → `src/tvVecchia.jsx` (monta `TVDashboard`, nient'altro) → build
+  `vite.config.tv-vecchia.ts`, lanciata da `npm run build` dopo quella normale, nella stessa `dist`.
+  Vercel: regola `/tv-vecchia` prima di `/(.*)`. Pesa ~1 MB, ma solo per chi la apre.
+- 🔴 **Trappole trovate**: (1) plugin-legacy mette il CSS **dentro il JS**: un plugin di fine
+  build non lo vede, va appiattito come plugin PostCSS (`postcssVecchio`). (2) Togliendo
+  `@property` spariscono i valori iniziali delle `--tw-*` (bordi, gradienti, ombre persi anche
+  su Chrome moderno): diventano una regola `*,:before,:after` in testa. (3) Con Vite 8 il file
+  dei polyfill esce con `=>` (aiutante di rolldown): prima di Chrome 45 si ferma alla prima riga.
+  `tools/es5.js` lo ritraduce e **ferma la build** se resta qualcosa di non ES5.
+  (4) Supabase usa `AbortController`, `TextEncoder`/`TextDecoder`: core-js non li porta, li
+  aggiunge `src/lib/ripieghiTvVecchia.js`.
+- Per Chrome < 49 (niente `var()`) ogni dichiarazione con `--tw-*` ha davanti una copia coi
+  valori già calcolati; i browser più nuovi usano l'originale.
+- ⚠️ **Mai provata su un browser vecchio vero**: Chromium 53 e 39 dell'archivio ufficiale su
+  macOS 26 si avviano e si chiudono subito, e sul Mac non c'è Docker. Provata solo su Chrome
+  moderno (`/tv-vecchia` uguale alla TV di oggi, nessun errore). Resta da provare su una TV
+  vera o su un servizio con browser vecchi.
+

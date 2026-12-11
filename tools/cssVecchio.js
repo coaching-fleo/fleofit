@@ -12,6 +12,7 @@
 // Progetto: docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md
 import postcss from 'postcss'
 import { transform } from 'lightningcss'
+import { Buffer } from 'node:buffer'
 
 const RADICE = /^(:root|:host|html)$/
 
