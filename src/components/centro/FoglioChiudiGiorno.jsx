@@ -15,7 +15,8 @@ import CorniceFoglio from '../CorniceFoglio'
 import { CustomConfirm } from '../CustomModals'
 import { chiudiGiorno, avvisaAnnullate } from '../../lib/centroDb'
 import { classiFisse } from '../../lib/centroSettimana'
-import { lezioneIniziata } from '../../lib/centro'
+import { lezioneIniziata, oggiRoma } from '../../lib/centro'
+import CustomDatePicker from '../CustomDatePicker'
 import { vibraScelta, vibraSuccesso } from '../../lib/aptica'
 
 const CAMPO = 'w-full h-12 px-3.5 rounded-[14px] bg-[#0f0f10] border border-white/[.07] text-[15px] text-white outline-none focus:border-brand transition-colors'
@@ -26,7 +27,10 @@ const testoAvviso = (n) => (n === 0
   ? 'Nessuno è prenotato.'
   : n === 1 ? '1 prenotato riceverà un avviso.' : `${n} prenotati riceveranno un avviso.`)
 
-export default function FoglioChiudiGiorno({ centroId, data, classi, lezioni = [], giaChiuse = [], laterale = false, onChiuso, onChiudi }) {
+// `data` null = chiusura in anticipo (elenco delle chiusure): il giorno si sceglie
+// qui, da oggi in poi; oltre i 28 giorni non ci sono lezioni e si chiude senza
+// la conferma dei prenotati.
+export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, lezioni = [], giaChiuse = [], laterale = false, onChiuso, onChiudi }) {
   const [tutto, setTutto] = useState(true)
   const [scelte, setScelte] = useState([])
   const [nota, setNota] = useState('')
@@ -34,8 +38,12 @@ export default function FoglioChiudiGiorno({ centroId, data, classi, lezioni = [
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState('')
   const [conferma, setConferma] = useState(null)
+  const [dataScelta, setDataScelta] = useState('')
+  const sceltaLibera = dataProp === null
+  const data = sceltaLibera ? dataScelta : dataProp
+  const passata = sceltaLibera && !!data && data < oggiRoma()
 
-  const giorno = format(parseISO(data), 'EEEE d MMMM', { locale: it })
+  const giorno = data ? format(parseISO(data), 'EEEE d MMMM', { locale: it }) : ''
   // Solo l'orario fisso, attivo, e non già chiuso quel giorno (la chiusura è unica per classe).
   const sceglibili = classiFisse(classi).filter(c => c.attiva !== false && !giaChiuse.includes(c.id))
   const nessunaScelta = !tutto && scelte.length === 0
@@ -63,13 +71,14 @@ export default function FoglioChiudiGiorno({ centroId, data, classi, lezioni = [
 
   const chiedi = () => {
     setProvato(true)
-    if (nessunaScelta) return
+    if (nessunaScelta || !data || passata) return
     // L'ordine delle caselle, non quello dei tocchi.
     const classeIds = tutto ? null : sceglibili.map(c => c.id).filter(id => scelte.includes(id))
     const adesso = new Date()
-    const toccate = lezioni.filter(l => !l.annullata && !lezioneIniziata(l, adesso)
+    const toccate = lezioni.filter(l => (!sceltaLibera || l.data === data) && !l.annullata && !lezioneIniziata(l, adesso)
       && (classeIds === null || classeIds.includes(l.classe_id)))
     const prenotati = toccate.reduce((n, l) => n + (l.prenotati || 0), 0)
+    if (sceltaLibera && !lezioni.some(l => l.data === data)) { chiudi(classeIds); return }
     const quali = tutto ? 'Le lezioni di quel giorno risultano annullate.' : 'Le lezioni di quelle classi risultano annullate.'
     setConferma({
       title: `Chiudere ${giorno}?`,
@@ -80,8 +89,17 @@ export default function FoglioChiudiGiorno({ centroId, data, classi, lezioni = [
   }
 
   return (
-    <CorniceFoglio titolo="Chiudi giorno" sottotitolo={giorno} laterale={laterale} onChiudi={onChiudi} bloccata={occupato}>
+    <CorniceFoglio titolo="Chiudi giorno" sottotitolo={giorno || 'Scegli il giorno'} laterale={laterale} onChiudi={onChiudi} bloccata={occupato}>
       <div className="flex flex-col gap-4">
+        {sceltaLibera && (
+          <div>
+            <span className={ETICHETTA}>Giorno</span>
+            <CustomDatePicker date={dataScelta} onChange={setDataScelta} placeholder="Scegli il giorno"
+              ariaLabel="Scegli il giorno da chiudere" className={CAMPO} />
+            {provato && !data && <p className="mt-1 text-[12.5px] font-semibold text-red-400">Scegli il giorno</p>}
+            {passata && <p className="mt-1 text-[12.5px] font-semibold text-red-400">Scegli un giorno da oggi in poi</p>}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-1.5 bg-[#111] p-1.5 rounded-2xl border border-[#333]">
           {[[true, 'Tutto il box'], [false, 'Solo alcune classi']].map(([valore, testo]) => (
             <button key={testo} type="button" aria-pressed={tutto === valore} onClick={() => modo(valore)}

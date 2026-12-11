@@ -3,13 +3,13 @@
 // Dal 12/12/2026 qui sta solo l'orario fisso: le classi «singole» (una per
 // ogni lezione aggiunta dalla settimana) non si mostrano (`classiFisse`).
 
-import { Plus, ChevronRight } from 'lucide-react'
+import { Plus, ChevronRight, CalendarOff } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
 import { testoGiorni, oraBreve, classiFisse } from '../../lib/centroSettimana'
 
 const dettaglio = (c) => `${testoGiorni(c.giorni)} · ${oraBreve(c.ora)} · ${c.durata_min} min · ${c.posti} posti`
 
-export default function ClassiUI({ classi, onNuova, onApri, onRiattiva }) {
+export default function ClassiUI({ classi, onNuova, onApri, onRiattiva, chiusureFuture = null, onChiusure }) {
   if (classi === null) {
     return [0, 1].map(i => <div key={i} className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-20 animate-pulse" />)
   }
@@ -21,6 +21,19 @@ export default function ClassiUI({ classi, onNuova, onApri, onRiattiva }) {
         className="h-12 rounded-2xl bg-brand text-black font-black flex items-center justify-center gap-2 hover:brightness-110 active:scale-[.99] transition">
         <Plus size={18} aria-hidden="true" /> Nuova classe
       </button>
+      {chiusureFuture !== null && (
+        <button type="button" onClick={onChiusure} data-testid="riga-chiusure"
+          className={`${CARD} p-4 flex items-center gap-3 text-left`}>
+          <CalendarOff size={18} className="text-gray-400 shrink-0" aria-hidden="true" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-[16px] font-bold text-white">Chiusure</span>
+            <span className="block text-[13px] text-gray-400">
+              {chiusureFuture === 0 ? 'Nessuna in programma' : chiusureFuture === 1 ? '1 in programma' : `${chiusureFuture} in programma`}
+            </span>
+          </span>
+          <ChevronRight size={18} className="text-gray-500 shrink-0" aria-hidden="true" />
+        </button>
+      )}
       {ordinate.length === 0 && (
         <div className="border border-dashed border-[#333] rounded-2xl px-5 py-8 text-center text-sm text-gray-400">
           Nessuna classe. Crea l'orario fisso una volta: le lezioni dei prossimi 28 giorni nascono da sole.

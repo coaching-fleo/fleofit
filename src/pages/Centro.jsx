@@ -18,10 +18,12 @@ import { useMieiCentri } from '../useMieiCentri'
 import { eAdmin } from '../lib/ruoli'
 import { VETRO, CARD } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
-import { leggiCentro, leggiClassi, salvaClasse } from '../lib/centroDb'
+import { leggiCentro, leggiClassi, salvaClasse, leggiChiusure } from '../lib/centroDb'
 import { mostraErrore } from '../lib/alert'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import ClassiUI from '../components/centro/ClassiUI'
+import FoglioChiusure from '../components/centro/FoglioChiusure'
+import { oggiRoma } from '../lib/centro'
 import FoglioClasse from '../components/centro/FoglioClasse'
 import SettimanaCentro from '../components/centro/SettimanaCentro'
 import CoachUI from '../components/centro/CoachUI'
@@ -122,6 +124,16 @@ function ContenutoCentro({ centro, ruolo }) {
   }, [centro.id])
   useEffect(() => { caricaClassi() }, [caricaClassi])
 
+  // Le chiusure future: null = tabella non disponibile (la riga «Chiusure» non c'è).
+  const [chiusureFuture, setChiusureFuture] = useState(null)
+  const [chiusureAperte, setChiusureAperte] = useState(false)
+  const contaChiusure = useCallback(() => {
+    leggiChiusure(centro.id, oggiRoma())
+      .then(r => setChiusureFuture(r.disponibile ? new Set(r.chiusure.map(c => c.data)).size : null))
+      .catch(e => { console.warn('Chiusure non lette:', e); setChiusureFuture(null) })
+  }, [centro.id])
+  useEffect(() => { contaChiusure() }, [contaChiusure])
+
   // undefined = foglio chiuso; null = nuova classe.
   const [classeAperta, setClasseAperta] = useState(undefined)
   const riattiva = async (c) => {
@@ -168,7 +180,13 @@ function ContenutoCentro({ centro, ruolo }) {
       )}
 
       {scheda === 'classi' && (
-        <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva} />
+        <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva}
+          chiusureFuture={chiusureFuture} onChiusure={() => { vibraScelta(); setChiusureAperte(true) }} />
+      )}
+
+      {chiusureAperte && (
+        <FoglioChiusure centroId={centro.id} classi={classi || []} laterale={laterale}
+          onCambiato={contaChiusure} onChiudi={() => setChiusureAperte(false)} />
       )}
 
       {scheda === 'atleti' && <AtletiCentroUI centro={centro} titolare={ruolo === 'titolare'} laterale={laterale} />}
