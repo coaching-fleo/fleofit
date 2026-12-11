@@ -14,6 +14,7 @@ vi.mock('../../lib/centroDb', () => ({
   leggiLezioni: vi.fn(async () => ({ disponibile: true, lezioni: [] })),
   leggiAtletiCentro: vi.fn(async () => ({ disponibile: true, atleti: [] })),
   leggiInviti: vi.fn(async () => ({ disponibile: true, inviti: [] })),
+  leggiChiusure: vi.fn(async () => ({ disponibile: true, chiusure: [] })),
 }))
 
 const Centro = (await import('../Centro')).default
