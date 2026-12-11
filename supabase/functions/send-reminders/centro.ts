@@ -62,3 +62,53 @@ export function avvisiScadenza(
   }
   return fuori
 }
+
+// ── La push «lezione annullata» ai prenotati (orario guidato) ───────────────
+// Una push per persona, anche con più lezioni annullate. Niente date-fns: la
+// Edge Function non lo ha, e il giorno si calcola da `yyyy-MM-dd` in UTC (nessuna
+// deriva di fuso).
+
+const GIORNI = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab']
+const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
+
+/** `2026-12-15` → `mar 15 dic`. */
+export function giornoBreve(data: string): string {
+  const [a, m, g] = data.split('-').map(Number)
+  const d = new Date(Date.UTC(a, m - 1, g))
+  return `${GIORNI[d.getUTCDay()]} ${g} ${MESI[m - 1]}`
+}
+
+export function avvisiAnnullate(
+  lezioni: { id: string, data: string, ora: string, nome: string }[],
+  prenotazioni: { lezione_id: string, atleta_id: string }[],
+  gia: { user_id: string, route: string }[],
+): Avviso[] {
+  const perId = new Map(lezioni.map(l => [l.id, l]))
+  const perAtleta = new Map<string, typeof lezioni>()
+  for (const p of prenotazioni) {
+    const l = perId.get(p.lezione_id)
+    if (!l) continue
+    if (!perAtleta.has(p.atleta_id)) perAtleta.set(p.atleta_id, [])
+    const lista = perAtleta.get(p.atleta_id)!
+    if (!lista.some(x => x.id === l.id)) lista.push(l)
+  }
+  const fuori: Avviso[] = []
+  for (const [utente, lista] of perAtleta) {
+    const ids = lista.map(l => l.id)
+    // Chi ha già una notifica con l'id di una di queste lezioni non la riceve due volte.
+    if (gia.some(g => g.user_id === utente && ids.some(id => g.route.includes(id)))) continue
+    lista.sort((x, y) => `${x.data} ${x.ora}`.localeCompare(`${y.data} ${y.ora}`))
+    const prima = lista[0]
+    const route = `/mio-centro?lezione=${prima.id}`
+    if (lista.length === 1) {
+      fuori.push({ utente, titolo: 'Lezione annullata', corpo: `${prima.nome} di ${giornoBreve(prima.data)} alle ${prima.ora.slice(0, 5)} è annullata.`, route })
+    } else {
+      const stessoGiorno = lista.every(l => l.data === prima.data)
+      const corpo = stessoGiorno
+        ? `Le tue ${lista.length} lezioni di ${giornoBreve(prima.data)} sono annullate.`
+        : `Le tue ${lista.length} lezioni prenotate sono annullate.`
+      fuori.push({ utente, titolo: 'Lezione annullata', corpo, route })
+    }
+  }
+  return fuori
+}

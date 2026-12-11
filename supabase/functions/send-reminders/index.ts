@@ -8,7 +8,7 @@ import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAcces
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
-import { saltaPromemoria, avvisiScadenza, oggiRoma } from './centro.ts';
+import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -502,6 +502,74 @@ serve(async (req) => {
       const motivi = [...new Set(esiti.filter((e) => !e.ok).map((e) => e.motivo || 'ERRORE'))];
       console.log(`send-reminders: avviso${prova ? ' (prova)' : ''} di ${chiamante.email}: ${destinatari.length} persone, ${subscriptions.length} dispositivi, ${consegnate} consegnate`);
       return new Response(JSON.stringify({ success: true, sent: destinatari.length, dispositivi: subscriptions.length, consegnate, motivi }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // ==========================================
+    // LEZIONI ANNULLATE (orario guidato del Centro): una push per persona ai
+    // prenotati. Non è in `soloAdmin`: la chiama anche il titolare o il coach del
+    // centro, che non sono admin. Siccome qui si usa il client di servizio, l'
+    // autorizzazione è fatta a mano: admin, oppure titolare/coach di QUEL centro.
+    // ==========================================
+    if (mode === 'lezioni_annullate') {
+      const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const centroId = typeof body.centro_id === 'string' ? body.centro_id : '';
+      const ids: string[] = Array.isArray(body.lezione_ids) ? body.lezione_ids.filter((x: unknown) => typeof x === 'string').slice(0, 500) : [];
+      if (!centroId || ids.length === 0) return json({ error: 'Centro o lezioni mancanti' }, 400);
+      let autorizzato = chiamante.servizio || chiamante.ruoloStaff === 'admin';
+      if (!autorizzato && chiamante.id) {
+        const { data: membro, error: memErr } = await supabase.from('centro_membri').select('ruolo')
+          .eq('centro_id', centroId).eq('utente_id', chiamante.id).in('ruolo', ['titolare', 'coach']).limit(1);
+        if (memErr) throw memErr;
+        autorizzato = (membro || []).length > 0;
+      }
+      if (!autorizzato) {
+        console.warn(`send-reminders: 'lezioni_annullate' NON autorizzata per ${chiamante.email ?? 'anonimo'}`);
+        return json({ error: 'Non autorizzato' }, 403);
+      }
+      // Solo le lezioni di quel centro davvero annullate: un id altrui non conta.
+      const { data: lezioni, error: lezErr } = await supabase.from('centro_lezioni')
+        .select('id, classe_id, data, ora').eq('centro_id', centroId).eq('annullata', true).in('id', ids);
+      if (lezErr) throw lezErr;
+      if (!lezioni || lezioni.length === 0) return json({ success: true, sent: 0, dispositivi: 0 });
+      const classiIds = [...new Set(lezioni.map((l: any) => l.classe_id))];
+      const { data: classi, error: claErr } = await supabase.from('centro_classi').select('id, nome').in('id', classiIds);
+      if (claErr) throw claErr;
+      const nomiClasse = new Map<string, string>((classi || []).map((c: any) => [c.id, c.nome]));
+      const { data: pren, error: prenErr } = await supabase.from('centro_prenotazioni')
+        .select('lezione_id, atleta_id').in('lezione_id', lezioni.map((l: any) => l.id));
+      if (prenErr) throw prenErr;
+      const utenti = [...new Set((pren || []).map((p: any) => p.atleta_id))];
+      const gia: any[] = [];
+      for (let i = 0; i < utenti.length; i += 200) {
+        const { data, error } = await supabase.from('notifications').select('user_id, route')
+          .like('route', '/mio-centro?lezione=%').in('user_id', utenti.slice(i, i + 200));
+        if (error) throw error;
+        gia.push(...(data || []));
+      }
+      const avvisi = avvisiAnnullate(
+        lezioni.map((l: any) => ({ id: l.id, data: l.data, ora: l.ora, nome: nomiClasse.get(l.classe_id) || 'La lezione' })),
+        pren || [], gia,
+      );
+      if (avvisi.length === 0) return json({ success: true, sent: 0, dispositivi: 0 });
+      const { data: dbNotifs, error: dbErr } = await supabase.from('notifications').insert(
+        avvisi.map((a) => ({ user_id: a.utente, title: a.titolo, message: a.corpo, route: a.route })),
+      ).select();
+      if (dbErr) throw dbErr;
+      const idPerUtente = new Map<string, string>((dbNotifs || []).map((n: any) => [n.user_id, n.id]));
+      const perUtente = new Map(avvisi.map((a) => [a.utente, a]));
+      const subscriptions: any[] = [];
+      for (let i = 0; i < avvisi.length; i += 200) {
+        const { data, error } = await supabase.from('push_subscriptions').select('*').in('user_id', avvisi.slice(i, i + 200).map((a) => a.utente));
+        if (error) throw error;
+        subscriptions.push(...(data || []));
+      }
+      const esiti = await Promise.all(subscriptions.map((sub: any) => {
+        const a = perUtente.get(sub.user_id)!;
+        return sendPush(sub, a.titolo, a.corpo, a.route, idPerUtente.get(sub.user_id));
+      }));
+      const consegnate = esiti.filter((e) => e.ok).length;
+      console.log(`send-reminders: lezioni_annullate centro ${centroId}: ${avvisi.length} persone, ${subscriptions.length} dispositivi, ${consegnate} consegnate`);
+      return json({ success: true, sent: avvisi.length, dispositivi: subscriptions.length, consegnate });
     }
 
     // ==========================================
