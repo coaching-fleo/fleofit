@@ -16,7 +16,10 @@ const HomeCentro = lazy(() => import('./HomeCentro'))
 
 // `onClassiMancanti`: con le classi date dal genitore, è lui a rileggerle quando
 // una lezione ne nomina una nuova (una lezione singola, 12/12/2026).
-export default function ProgrammaCentro({ centro, ruolo, centri = [], classi: classiDate, onClassiMancanti, giorno = null, onGiorno, onScheda, onCentro }) {
+// `avvioGuidato`: passa a HomeCentro se la procedura guidata è di chi guarda
+// (Centro.jsx: solo il titolare vero, non l'admin «da titolare»). La Home non lo
+// passa: lì il box è sempre dell'utente.
+export default function ProgrammaCentro({ centro, ruolo, centri = [], classi: classiDate, onClassiMancanti, giorno = null, onGiorno, onScheda, onCentro, avvioGuidato = true }) {
   const navigate = useNavigate()
   const [giroOggi, setGiroOggi] = useState(0)
   const [giroSettimana, setGiroSettimana] = useState(0)
@@ -46,7 +49,7 @@ export default function ProgrammaCentro({ centro, ruolo, centri = [], classi: cl
           <HomeCentro key={centro.id} centro={{ ...centro, ruolo }} centri={centri} laterale inPagina
             onCentro={onCentro || ((id) => navigate(`/centro/${id}`))}
             giro={giroOggi} onScritto={() => setGiroSettimana(g => g + 1)}
-            onScheda={vaiAScheda} />
+            onScheda={vaiAScheda} avvioGuidato={avvioGuidato} />
         </Suspense>
       </div>
 

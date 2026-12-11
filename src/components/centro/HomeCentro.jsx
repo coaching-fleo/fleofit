@@ -25,9 +25,13 @@ import { prendiRiapertura } from '../../lib/lezioneRiaperta'
 // nella settimana sotto, e «Crea nuovo» torna alla pagina, non alla Home.
 // `giro` cambia quando la settimana scrive qualcosa: si rilegge; `onScritto`
 // avvisa la settimana quando a scrivere è questa parte.
+// `avvioGuidato` (11/12/2026): falso = la procedura guidata non è di chi guarda,
+// anche se `centro.ruolo` dice 'titolare' — l'admin entra nei box altrui «da
+// titolare» (Centro.jsx), e chiudendola la segnerebbe fatta al proprietario.
+// Chi non lo passa (la Home: solo i box dell'utente, ruolo vero) resta com'era.
 export default function HomeCentro({
   centro, centri = [], onCentro = () => {}, laterale = false,
-  inPagina = false, giro = 0, onScritto, onScheda: suScheda,
+  inPagina = false, giro = 0, onScritto, onScheda: suScheda, avvioGuidato = true,
 }) {
   const navigate = useNavigate()
   const titolare = centro.ruolo === 'titolare'
@@ -73,7 +77,7 @@ export default function HomeCentro({
   // telefono e, su computer, nella parte «Oggi» (inPagina) della Home del
   // titolare. Alla fine si rilegge; «Vai alla settimana» dal telefono porta alla
   // settimana del box, dal computer la settimana è già qui sotto (`onScritto`).
-  const avvio = useAvvioGuidato({ centro, ruolo: centro.ruolo, classi })
+  const avvio = useAvvioGuidato({ centro, ruolo: avvioGuidato ? centro.ruolo : null, classi })
   const fineAvvio = (allaSettimana) => {
     caricaClassi(); leggi(); onScritto?.()
     if (allaSettimana && !inPagina) navigate(`/centro/${centro.id}?scheda=settimana`)

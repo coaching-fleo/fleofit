@@ -249,4 +249,14 @@ describe('HomeCentro — avvio guidato', () => {
     expect(screen.getByText('pagina /')).toBeInTheDocument()
     expect(onScritto).toHaveBeenCalled()
   })
+
+  // L'admin entra nei box altrui «da titolare» (ruolo di ripiego): chi monta
+  // dice con `avvioGuidato` se la procedura è sua. Senza, come prima.
+  it('con avvioGuidato falso no, anche da «titolare»: chiuderla la segnerebbe fatta al proprietario', async () => {
+    montaBox('h5', { avvioGuidato: false, inPagina: true, laterale: true })
+    await screen.findByText('pagina /', {}, ATTESA)
+    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+    expect(db.segnati).toEqual([])
+  })
 })

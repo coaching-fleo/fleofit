@@ -6,7 +6,7 @@ import { montaPagina } from '../../test/montaPagina'
 
 // La pagina del centro per titolare e coach (piano 2 del Centro).
 
-const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [], lezioni: [], classiLette: 0, avvio: { disponibile: true, fatto: true }, segnati: [] }))
+const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [], lezioni: [], classiLette: 0, avvio: { disponibile: true, fatto: true }, segnati: [], chiusure: [] }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => stato.miei }))
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
 vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
@@ -17,7 +17,8 @@ vi.mock('../../lib/centroDb', async (orig) => ({
   salvaClasse: vi.fn(async (r) => r),
   leggiCoachCentro: vi.fn(async () => ({ disponibile: true, coach: [{ utente_id: 'u1', ruolo: 'titolare', nome: 'Marco', cognome: 'T', email: 'm@t.it' }] })),
   leggiLezioni: vi.fn(async (c, dal, al) => { stato.lette.push([dal, al]); return { disponibile: true, lezioni: [...stato.lezioni] } }),
-  leggiChiusure: vi.fn(async () => ({ disponibile: true, chiusure: [] })),
+  leggiChiusure: vi.fn(async () => ({ disponibile: true, chiusure: [...stato.chiusure] })),
+  leggiAtletiCentro: vi.fn(async () => ({ disponibile: true, atleti: [] })),
   // Di norma la procedura guidata è già fatta: la provano i test «avvio guidato».
   leggiAvvioGuidato: vi.fn(async () => stato.avvio),
   segnaAvvioFatto: vi.fn(async (id) => { stato.segnati.push(id) }),
@@ -30,6 +31,8 @@ vi.mock('../../lib/centroDb', async (orig) => ({
 }))
 
 const Centro = (await import('../Centro')).default
+const ProgrammaCentro = (await import('../../components/centro/ProgrammaCentro')).default
+const { leggiAvvioGuidato } = await import('../../lib/centroDb')
 
 const monta = (percorso, role = 'coach') => montaPagina(
   <Routes>
@@ -234,6 +237,51 @@ describe('Centro — avvio guidato', () => {
     await new Promise(r => setTimeout(r, 0))
     expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Procedura guidata' })).toBeNull()
+  })
+
+  // Su computer la scheda «Programma» monta ProgrammaCentro → HomeCentro con
+  // `ruolo` dato dalla pagina: per l'admin in un box altrui è 'titolare' di
+  // ripiego, e solo `avvioGuidato` (il titolare VERO) tiene chiusa la procedura.
+  describe('su computer', () => {
+    const originale = window.matchMedia
+    beforeEach(() => {
+      window.matchMedia = vi.fn((q) => ({ matches: /min-width/.test(q), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    })
+    afterEach(() => { window.matchMedia = originale })
+
+    it('l\'admin in un box non suo: il «Programma» non apre la procedura e non la segna fatta', async () => {
+      leggiAvvioGuidato.mockClear()
+      stato.lette = []
+      stato.centro = { id: 'c10', nome: 'Palestra Altra', titolare_id: 'x' }
+      montaPagina(
+        <ProgrammaCentro centro={stato.centro} ruolo="titolare" avvioGuidato={false} classi={[]} onClassiMancanti={() => {}} />,
+        { role: 'admin' },
+      )
+      expect(await screen.findByText('Da programmare', {}, ATTESA)).toBeInTheDocument()
+      // Montata la parte «Oggi» (HomeCentro) e la settimana, la lettura della
+      // procedura sarebbe già partita: non deve nemmeno partire.
+      await vi.waitFor(() => expect(stato.lette.length).toBeGreaterThan(1), ATTESA)
+      await new Promise(r => setTimeout(r, 50))
+      expect(leggiAvvioGuidato).not.toHaveBeenCalled()
+      expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+      expect(stato.segnati).toEqual([])
+    })
+
+    it('l\'admin che apre la pagina di un box non suo: alla Home, senza procedura', async () => {
+      stato.miei = []
+      stato.centro = { id: 'c11', nome: 'Palestra Altra', titolare_id: 'x' }
+      montaPagina(
+        <Routes>
+          <Route path="/" element={<p>home</p>} />
+          <Route path="/centro/:id" element={<Centro />} />
+        </Routes>,
+        { role: 'admin', percorso: '/centro/c11', rotta: '*' },
+      )
+      expect(await screen.findByText('home', {}, ATTESA)).toBeInTheDocument()
+      await new Promise(r => setTimeout(r, 0))
+      expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+      expect(stato.segnati).toEqual([])
+    })
   })
 
   it('con un orario fisso già fatto, niente procedura né bottone', async () => {
