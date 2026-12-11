@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import legacy from '@vitejs/plugin-legacy'
 import { postcssVecchio } from './tools/cssVecchio.js'
+import { pluginEs5 } from './tools/es5.js'
 
 export default defineConfig({
   base: '/',
@@ -20,6 +21,8 @@ export default defineConfig({
       targets: ['chrome >= 30', 'android >= 4.4', 'safari >= 9'],
       renderModernChunks: false,
     }),
+    // Il file dei polyfill esce con `=>` (Vite 8): si ritraduce in ES5.
+    pluginEs5(),
   ],
   // Il CSS si appiattisce qui, foglio per foglio: plugin-legacy lo mette poi
   // dentro il JS, dove un plugin di fine build non arriverebbe più.
