@@ -28,6 +28,7 @@ vi.mock('../../../lib/centroDb', () => ({
   riapriGiorno: (...a) => db.riapri(...a),
   chiudiGiorno: vi.fn(async () => []),
   creaLezioneSingola: vi.fn(async () => 'l-nuova'),
+  salvaClasse: vi.fn(async (r) => ({ id: 'k-nuova', ...r })),
   avvisaAnnullate: vi.fn(async (...a) => { db.avvisi.push(a) }),
 }))
 const alert = await vi.hoisted(async () => ({ errori: [] }))
@@ -421,6 +422,29 @@ describe('SettimanaCentro', () => {
       const lun = giornoSez('lun 7 dic')
       expect(within(lun).getByText('Nessuna lezione')).toBeInTheDocument()
       expect(within(lun).queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
+    })
+
+    // Revisione finale (11/12/2026): una classe «Ogni …» su un giorno chiuso o
+    // lontano non porta lezioni nella settimana mostrata; le classi si rileggono lo stesso.
+    it('«Ogni sabato» chiede di rileggere le classi, anche se nella settimana non compare niente', async () => {
+      const onClassiMancanti = vi.fn()
+      monta({ onClassiMancanti })
+      await screen.findByTestId('lezione-l-18')
+      await userEvent.click(await within(giornoSez('sab 12 dic')).findByRole('button', { name: 'Aggiungi lezione, sab 12 dic' }))
+      await userEvent.type(screen.getByLabelText('Nome'), 'Open gym')
+      await userEvent.click(screen.getByRole('button', { name: 'Ogni sabato' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Aggiungi la lezione' }))
+      await vi.waitFor(() => expect(onClassiMancanti).toHaveBeenCalled())
+      expect(screen.queryByRole('dialog', { name: 'Nuova lezione' })).toBeNull()
+    })
+
+    it('database vecchio: il giorno vuoto dice ancora «Nessuna lezione»', async () => {
+      db.chiusure = { disponibile: false, chiusure: [] }
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await vi.waitFor(() => expect(db.chiusureLette.length).toBe(1))
+      await new Promise(r => setTimeout(r, 0))
+      expect(within(giornoSez('sab 12 dic')).getByText('Nessuna lezione')).toBeInTheDocument()
     })
 
     it('un giorno passato non ha i due bottoni', async () => {

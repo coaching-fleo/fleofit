@@ -186,7 +186,7 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
 
       {aggiungi && (
         <FoglioLezioneSingola centroId={centro.id} data={aggiungi} laterale={laterale}
-          onCreata={() => { setAggiungi(null); scritto() }} onChiudi={() => setAggiungi(null)} />
+          onCreata={(id, tipo) => { setAggiungi(null); scritto(); if (tipo === 'classe') onClassiMancanti?.() }} onChiudi={() => setAggiungi(null)} />
       )}
       {chiudi && (
         <FoglioChiudiGiorno centroId={centro.id} data={chiudi} classi={classi || []} laterale={laterale}

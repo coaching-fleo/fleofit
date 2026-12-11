@@ -10,6 +10,8 @@ vi.mock('../../../lib/centroDb', () => ({
   creaLezioneSingola: (...a) => db.crea(...a),
   salvaClasse: (...a) => db.classe(...a),
 }))
+const avvisi = await vi.hoisted(async () => ({ successi: [] }))
+vi.mock('../../../lib/alert', () => ({ mostraSuccesso: (m) => avvisi.successi.push(m), mostraErrore: () => {} }))
 const FoglioLezioneSingola = (await import('../FoglioLezioneSingola')).default
 
 beforeEach(() => {
@@ -17,6 +19,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-10T09:30:00+01:00'))
   db.crea = vi.fn(async () => 'l-nuova')
   db.classe = vi.fn(async (r) => ({ id: 'k-nuova', ...r }))
+  avvisi.successi = []
 })
 afterEach(() => vi.useRealTimers())
 
@@ -87,6 +90,9 @@ describe('FoglioLezioneSingola', () => {
     expect(db.classe).toHaveBeenCalledWith({ centro_id: 'c1', nome: 'WOD', giorni: [2], ora: '18:00', durata_min: 60, posti: 12 })
     expect(db.crea).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(onCreata).toHaveBeenCalledWith('k-nuova', 'classe'))
+    // Le lezioni di una classe nuova possono non comparire nel giorno (chiuso, o
+    // oltre i 28 giorni): senza un avviso il foglio si chiuderebbe «senza fare niente».
+    expect(avvisi.successi).toEqual(['Classe aggiunta: ogni martedì alle 18:00. Le lezioni nascono da sole nei prossimi 28 giorni, tranne nei giorni chiusi.'])
   })
 
   it('«Solo questo giorno»: la lezione singola, e onCreata dice il tipo', async () => {

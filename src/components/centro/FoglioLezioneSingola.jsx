@@ -22,6 +22,7 @@ import CorniceFoglio from '../CorniceFoglio'
 import { creaLezioneSingola, salvaClasse } from '../../lib/centroDb'
 import { validaLezioneSingola, validaClasse, giornoClasse, nomeGiorno } from '../../lib/centroSettimana'
 import { vibraScelta, vibraSuccesso } from '../../lib/aptica'
+import { mostraSuccesso } from '../../lib/alert'
 
 const CAMPO = 'w-full h-12 px-3.5 rounded-[14px] bg-[#0f0f10] border border-white/[.07] text-[15px] text-white outline-none focus:border-brand transition-colors'
 const ETICHETTA = 'block text-[13px] font-bold text-gray-300 mb-1.5'
@@ -66,6 +67,12 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
         ? (await salvaClasse({ centro_id: centroId, ...rigaFissa })).id
         : await creaLezioneSingola({ centroId, ...riga })
       vibraSuccesso()
+      // Una classe nuova può non mostrare niente in quel giorno (chiuso, o oltre
+      // i 28 giorni del generatore): senza un avviso sembrerebbe non aver fatto
+      // niente, e si rischierebbe di crearla due volte (revisione dell'11/12/2026).
+      if (tipo === 'classe') {
+        mostraSuccesso(`Classe aggiunta: ogni ${nomeGiorno(n)} alle ${ora}. Le lezioni nascono da sole nei prossimi 28 giorni, tranne nei giorni chiusi.`)
+      }
       onCreata?.(id, tipo)
     } catch (e) {
       console.warn('Lezione singola non creata:', e)
