@@ -23,6 +23,8 @@ vi.mock('../../supabaseClient', () => ({ supabase: {
 const db = await import('../centroDb')
 
 beforeEach(() => {
+  // La memoria «colonna assente» dura la sessione: ogni prova riparte da zero.
+  db.azzeraRipieghi()
   ctrl.tabelle = {}
   ctrl.guasti = []
   ctrl.codice = undefined
@@ -209,6 +211,44 @@ describe('centroDb: orario guidato', () => {
     const r = await db.leggiClassi('c1')
     expect(r.classi).toEqual([{ id: 'k1', nome: 'WOD', singola: false }])
     expect(finti.colonna.chiamateA('centro_classi', 'select')).toHaveLength(2)
+  })
+
+  // Con il database vecchio la lettura nuova fallisce SEMPRE: rifarla ogni volta
+  // raddoppiava ogni lettura di classi e lezioni (un 400 a ogni giro, anche la
+  // card del centro nella Home dell'atleta). Si ricorda per la sessione.
+  it('colonna assente una volta: le letture dopo vanno dritte alla select vecchia', async () => {
+    ctrl.codice = 'colonna'
+    ctrl.tabelle = { centro_classi: [{ id: 'k1', nome: 'WOD' }], centro_lezioni: [{ id: 'l1', data: '2026-12-10', ora: '18:00' }] }
+    // Il finto database dice «colonna assente» una volta sola: una per tabella.
+    ctrl.guasti = ['centro_classi']
+    await db.leggiClassi('c1')
+    ctrl.guasti = ['centro_lezioni']
+    await db.leggiLezioni('c1', '2026-12-07', '2026-12-13')
+    finti.colonna.chiamate.length = 0
+    const r = await db.leggiClassi('c1')
+    expect(r.classi).toEqual([{ id: 'k1', nome: 'WOD', singola: false }])
+    const classi = finti.colonna.chiamateA('centro_classi', 'select')
+    expect(classi).toHaveLength(1)
+    expect(classi[0].args[0]).not.toContain('singola')
+    const l = await db.leggiLezioni('c1', '2026-12-07', '2026-12-13')
+    expect(l.lezioni[0]).toMatchObject({ id: 'l1', chiusura_id: null })
+    const lezioni = finti.colonna.chiamateA('centro_lezioni', 'select')
+    expect(lezioni).toHaveLength(1)
+    expect(lezioni[0].args[0]).not.toContain('chiusura_id')
+    // Azzerata la memoria (i test, o una sessione nuova), si riprova la nuova.
+    db.azzeraRipieghi()
+    finti.colonna.chiamate.length = 0
+    await db.leggiClassi('c1')
+    expect(finti.colonna.chiamateA('centro_classi', 'select')[0].args[0]).toContain('singola')
+  })
+
+  it('le classi senza colonna nuova non spengono la lettura nuova delle lezioni', async () => {
+    ctrl.codice = 'colonna'
+    ctrl.guasti = ['centro_classi']
+    ctrl.tabelle = { centro_classi: [{ id: 'k1', nome: 'WOD' }], centro_lezioni: [] }
+    await db.leggiClassi('c1')
+    await db.leggiLezioni('c1', '2026-12-07', '2026-12-13')
+    expect(finti.colonna.chiamateA('centro_lezioni', 'select')[0].args[0]).toContain('chiusura_id')
   })
 
   it('leggiLezioni senza chiusura_id: rilegge e riempie null', async () => {

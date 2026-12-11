@@ -29,14 +29,26 @@ export const assente = (error) =>
 /** Colonna che non c'è (migrazione dell'orario guidato non applicata). */
 const colonnaAssente = (error) => !!error && error.code === '42703'
 
+// Le letture (per tipo: 'classi', 'lezioni') che hanno già trovato la colonna
+// assente in questa sessione: le volte dopo vanno dritte alla select vecchia.
+// Senza, con il database vecchio OGNI lettura erano due richieste, la prima un
+// 400 (anche la card del centro nella Home dell'atleta). Un database aggiornato
+// a metà sessione si vede alla prossima apertura dell'app.
+const senzaColonneNuove = new Set()
+
+/** Solo per i test: dimentica le colonne trovate assenti. */
+export const azzeraRipieghi = () => senzaColonneNuove.clear()
+
 /**
  * Una lettura che usa colonne nuove: `fa(conNuove)` la costruisce; se il
  * database dice «colonna assente» (42703) si rifà senza, e chi legge riempie
- * i valori di ripiego.
+ * i valori di ripiego. `tipo` la ricorda per la sessione.
  */
-async function leggiConRipiego(fa) {
+async function leggiConRipiego(tipo, fa) {
+  if (senzaColonneNuove.has(tipo)) return { ...(await fa(false)), conNuove: false }
   const prima = await fa(true)
   if (!colonnaAssente(prima.error)) return { ...prima, conNuove: true }
+  senzaColonneNuove.add(tipo)
   return { ...(await fa(false)), conNuove: false }
 }
 
@@ -111,7 +123,7 @@ export async function workoutLezioni(ids) {
 
 /** Le classi (l'orario fisso) di un centro. */
 export async function leggiClassi(centroId) {
-  const { data, error, conNuove } = await leggiConRipiego((conNuove) => supabase.from(CLASSI)
+  const { data, error, conNuove } = await leggiConRipiego('classi', (conNuove) => supabase.from(CLASSI)
     .select(conNuove ? 'id, nome, giorni, ora, durata_min, posti, attiva, singola' : 'id, nome, giorni, ora, durata_min, posti, attiva')
     .eq('centro_id', centroId)
     .order('ora'))
@@ -127,7 +139,7 @@ export async function leggiClassi(centroId) {
  * (di tutti), se chi legge è prenotato, e il workout se lo può vedere.
  */
 export async function leggiLezioni(centroId, dal, al) {
-  const { data, error, conNuove } = await leggiConRipiego((conNuove) => supabase.from(LEZIONI)
+  const { data, error, conNuove } = await leggiConRipiego('lezioni', (conNuove) => supabase.from(LEZIONI)
     .select(`id, centro_id, classe_id, data, ora, durata_min, posti, annullata, spostata,${conNuove ? ' chiusura_id,' : ''} workouts(id, title, categoria:sections->>category)`)
     .eq('centro_id', centroId)
     .gte('data', dal)
