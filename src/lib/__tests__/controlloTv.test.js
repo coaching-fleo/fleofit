@@ -1,6 +1,7 @@
 // Il controllo in testa a index.html: su /tv un browser che non regge la TV di
-// oggi (Tailwind 4 vuole Chrome 111+) passa a /tv-vecchia, la stessa TV
-// costruita per i browser vecchi (docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md).
+// oggi (Tailwind 4 vuole Chrome 111+) carica, SENZA cambiare indirizzo, la
+// stessa TV costruita per i browser vecchi (i file di /tv-vecchia.html).
+// docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -10,12 +11,27 @@ const html = readFileSync(resolve(__dirname, '../../../index.html'), 'utf8')
 const dopo = html.split('<!-- controllo-tv -->')[1] || ''
 const codice = (dopo.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || ''
 
-function esegui({ pathname = '/tv', search = '', supporta, senzaCSS = false }) {
+// La pagina vecchia come la scrive la build (src/lib/__tests__ non la costruisce).
+const PAGINA = '<script crossorigin id="vite-legacy-polyfill" src="/assets/polyfills-legacy-A.js"></script>\n' +
+  '<script crossorigin id="vite-legacy-entry" data-src="/assets/tv-vecchia-legacy-B.js">System.import(...)</script>'
+
+function esegui({ pathname = '/tv', supporta, senzaCSS = false, risposta = PAGINA }) {
   const replace = vi.fn()
-  const window = { location: { pathname, search, replace } }
+  const aggiunti = []
+  const richieste = []
+  const window = { location: { pathname, search: '', replace } }
   if (!senzaCSS) window.CSS = { supports: () => supporta }
-  new Function('window', 'CSS', codice)(window, window.CSS)
-  return replace
+  function XMLHttpRequest() { richieste.push(this) }
+  XMLHttpRequest.prototype.open = function (m, u) { this.url = u }
+  XMLHttpRequest.prototype.send = function () {}
+  const document = {
+    createElement: () => ({}),
+    head: { appendChild: (s) => aggiunti.push(s) },
+  }
+  new Function('window', 'CSS', 'XMLHttpRequest', 'document', codice)(window, window.CSS, XMLHttpRequest, document)
+  // La risposta del server arriva.
+  for (const r of richieste) { r.status = 200; r.responseText = risposta; r.onload && r.onload() }
+  return { window, replace, aggiunti, richieste }
 }
 
 describe('controllo della TV in index.html', () => {
@@ -28,29 +44,51 @@ describe('controllo della TV in index.html', () => {
     expect(() => parse(codice, { ecmaVersion: 5 })).not.toThrow()
   })
 
-  it('browser vecchio su /tv → /tv-vecchia', () => {
-    expect(esegui({ supporta: false })).toHaveBeenCalledWith('/tv-vecchia')
+  it('browser vecchio su /tv: l\'indirizzo NON cambia, carica i file della TV vecchia', () => {
+    const { window, replace, aggiunti, richieste } = esegui({ supporta: false })
+    expect(replace).not.toHaveBeenCalled()
+    expect(window.__tvVecchia).toBe(true)
+    expect(richieste[0].url).toBe('/tv-vecchia.html')
+    expect(aggiunti).toHaveLength(1)
+    expect(aggiunti[0].src).toBe('/assets/polyfills-legacy-A.js')
   })
 
-  it('porta con sé la query', () => {
-    expect(esegui({ search: '?a=1', supporta: false })).toHaveBeenCalledWith('/tv-vecchia?a=1')
+  it('caricati i polyfill, parte la TV vecchia', () => {
+    const { window, aggiunti } = esegui({ supporta: false })
+    window.System = { import: vi.fn() }
+    // I polyfill definiscono System su window: lo script lo legge da lì.
+    aggiunti[0].onload()
+    expect(window.System.import).toHaveBeenCalledWith('/assets/tv-vecchia-legacy-B.js')
   })
 
   it('/tv/ e /TV valgono come /tv', () => {
-    expect(esegui({ pathname: '/tv/', supporta: false })).toHaveBeenCalledWith('/tv-vecchia')
-    expect(esegui({ pathname: '/TV', supporta: false })).toHaveBeenCalledWith('/tv-vecchia')
+    expect(esegui({ pathname: '/tv/', supporta: false }).window.__tvVecchia).toBe(true)
+    expect(esegui({ pathname: '/TV', supporta: false }).window.__tvVecchia).toBe(true)
   })
 
   it('senza window.CSS è vecchio, e non lancia', () => {
-    expect(esegui({ senzaCSS: true })).toHaveBeenCalledWith('/tv-vecchia')
+    expect(esegui({ senzaCSS: true }).window.__tvVecchia).toBe(true)
+  })
+
+  it('una risposta senza i file attesi non lancia', () => {
+    expect(() => esegui({ supporta: false, risposta: '<html></html>' })).not.toThrow()
   })
 
   it('browser recente: resta sulla TV di oggi', () => {
-    expect(esegui({ supporta: true })).not.toHaveBeenCalled()
+    const { window, richieste } = esegui({ supporta: true })
+    expect(window.__tvVecchia).toBeUndefined()
+    expect(richieste).toHaveLength(0)
   })
 
   it('le altre pagine non si toccano', () => {
     for (const pathname of ['/', '/tv-vecchia', '/collega-tv/1234', '/login'])
-      expect(esegui({ pathname, supporta: false })).not.toHaveBeenCalled()
+      expect(esegui({ pathname, supporta: false }).richieste).toHaveLength(0)
+  })
+})
+
+describe('main.jsx', () => {
+  it('non monta l\'app moderna quando parte la TV vecchia', () => {
+    const main = readFileSync(resolve(__dirname, '../../main.jsx'), 'utf8')
+    expect(main).toMatch(/if\s*\(\s*!window\.__tvVecchia\s*\)/)
   })
 })

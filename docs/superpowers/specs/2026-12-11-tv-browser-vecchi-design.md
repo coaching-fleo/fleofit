@@ -37,7 +37,8 @@ le classi) e, più indietro ancora, non legge proprio il JavaScript.
 1. **Il controllo.** In `index.html`, prima di caricare l'app, uno script ES5 in linea
    controlla, solo sul percorso `/tv`, se il browser conosce ciò che la TV usa. Deve stare
    lì: un browser vecchio non arriverebbe a leggere il codice dell'app. Se non lo conosce,
-   `location.replace('/tv-vecchia' + query)`.
+   carica lì i file della versione vecchia (elencati in `/tv-vecchia.html`): **l'indirizzo
+   resta `/tv`** (decisione del committente, 11/12/2026, dopo la prima versione che lo cambiava).
 2. **La versione vecchia.** Una pagina a parte (`/tv-vecchia`) che monta lo **stesso**
    `TVDashboard`, costruita in una seconda build fatta apposta (una configurazione separata
    da `vite.config.ts`, uscita nella stessa `dist`):

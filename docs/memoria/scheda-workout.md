@@ -1140,8 +1140,9 @@ Su una TV LG (browser webOS) `/tv` si è aperta tutta rotta. Non è il font (l'a
 scarica: usa quelli di sistema): Tailwind 4 e Vite 8 scrivono per Chrome 111+, e un browser
 vecchio scarta tutto ciò che sta dentro `@layer` (cioè ogni classe) o non legge il JS.
 Il committente vuole che la TV funzioni su **qualunque** televisore, tutta e non ridotta.
-Scelta: la TV moderna resta com'è; uno script ES5 in `index.html` manda i browser vecchi a
-`/tv-vecchia`, la stessa TV costruita da una seconda build per browser vecchi
+Scelta: la TV moderna resta com'è; uno script ES5 in `index.html` carica, sui browser vecchi,
+la stessa TV costruita da una seconda build per browser vecchi, **restando su `/tv`** (decisione
+del committente: «io voglio che si veda sempre /tv»)
 (`vite.config.tv-vecchia.ts`, CSS appiattito da `tools/cssVecchio.js`).
 Una prima prova (abbassare `target` di tutta l'app) è stata scartata: +22 KB per tutti.
 Progetto: `docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md`; piano:
@@ -1149,8 +1150,10 @@ Progetto: `docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md`; piano
 
 **Com'è fatta** (11/12/2026):
 - Il controllo: script ES5 in testa a `index.html` (`<!-- controllo-tv -->`), solo su `/tv`:
-  senza `CSS.supports('color','color-mix(...)')` → `location.replace('/tv-vecchia' + search)`.
-  Test `controlloTv.test.js`.
+  senza `CSS.supports('color','color-mix(...)')` mette `window.__tvVecchia = true` (e `main.jsx`
+  non monta l'app), legge `/tv-vecchia.html` con un XMLHttpRequest, ne prende i file dei polyfill
+  e d'ingresso e li carica lì. **L'indirizzo non cambia mai.** `tvVecchia.jsx` toglie il CSS
+  dell'app moderna (`/assets/index-*.css`). Test `controlloTv.test.js`.
 - `tv-vecchia.html` → `src/tvVecchia.jsx` (monta `TVDashboard`, nient'altro) → build
   `vite.config.tv-vecchia.ts`, lanciata da `npm run build` dopo quella normale, nella stessa `dist`.
   Vercel: regola `/tv-vecchia` prima di `/(.*)`. Pesa ~1 MB, ma solo per chi la apre.

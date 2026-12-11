@@ -4,15 +4,34 @@
     <meta charset="UTF-8" />
     <!-- 📺 Le Smart TV vecchie: la TV di oggi vuole Chrome 111+ (Tailwind 4), e un
          browser più vecchio la mostra rotta. Su /tv, se il browser non conosce
-         color-mix (la stessa soglia), si passa a /tv-vecchia: la stessa TV
-         costruita per i browser vecchi. ES5 apposta: deve leggerlo anche un
-         browser vecchissimo. Test: src/lib/__tests__/controlloTv.test.js -->
+         color-mix (la stessa soglia), si carica QUI, senza cambiare indirizzo,
+         la stessa TV costruita per i browser vecchi: i file li elenca
+         /tv-vecchia.html (vite.config.tv-vecchia.ts). window.__tvVecchia dice a
+         main.jsx di non montare l'app moderna. ES5 apposta: deve leggerlo anche
+         un browser vecchissimo. Test: src/lib/__tests__/controlloTv.test.js -->
     <!-- controllo-tv -->
     <script>
       try {
         if (/^\/tv\/?$/i.test(window.location.pathname)) {
           var moderno = !!(window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red, red)'));
-          if (!moderno) window.location.replace('/tv-vecchia' + (window.location.search || ''));
+          if (!moderno) {
+            window.__tvVecchia = true;
+            var richiesta = new XMLHttpRequest();
+            richiesta.open('GET', '/tv-vecchia.html', true);
+            richiesta.onload = function () {
+              try {
+                var pagina = richiesta.responseText || '';
+                var polyfill = pagina.match(/id="vite-legacy-polyfill" src="([^"]+)"/);
+                var ingresso = pagina.match(/id="vite-legacy-entry" data-src="([^"]+)"/);
+                if (!polyfill || !ingresso) return;
+                var s = document.createElement('script');
+                s.src = polyfill[1];
+                s.onload = function () { window.System.import(ingresso[1]); };
+                document.head.appendChild(s);
+              } catch (e) {}
+            };
+            richiesta.send();
+          }
         }
       } catch (e) {}
     </script>

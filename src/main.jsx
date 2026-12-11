@@ -15,7 +15,9 @@ import { avviaStatistiche } from './lib/avvioStatistiche'
 // finto client entrano nel bundle (CLAUDE.md §9-quinvicies).
 const inProva = import.meta.env.VITE_DEMO === '1'
 
-createRoot(document.getElementById('root')).render(
+// 📺 Su /tv con un browser vecchio lo script in testa a index.html carica la
+// TV per i browser vecchi: l'app moderna qui non si monta (11/12/2026).
+if (!window.__tvVecchia) createRoot(document.getElementById('root')).render(
   <StrictMode>
     {inProva && <DemoBadge />}
     <ErroreApp>
