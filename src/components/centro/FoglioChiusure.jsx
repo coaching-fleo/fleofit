@@ -9,6 +9,7 @@ import CorniceFoglio from '../CorniceFoglio'
 import FoglioChiudiGiorno from './FoglioChiudiGiorno'
 import { leggiChiusure, riapriGiorno } from '../../lib/centroDb'
 import { oggiRoma } from '../../lib/centro'
+import { nomeConOra } from '../../lib/centroSettimana'
 import { mostraErrore } from '../../lib/alert'
 import { vibraScelta } from '../../lib/aptica'
 
@@ -30,7 +31,7 @@ export default function FoglioChiusure({ centroId, classi, laterale = false, onC
     const perData = new Map()
     for (const c of chiusure || []) perData.set(c.data, [...(perData.get(c.data) || []), c])
     return [...perData.entries()].map(([data, voci]) => {
-      const nomi = voci.map(v => (classi || []).find(k => k.id === v.classe_id)?.nome).filter(Boolean)
+      const nomi = voci.map(v => (classi || []).find(k => k.id === v.classe_id)).filter(Boolean).map(nomeConOra)
       const cosa = voci.some(v => !v.classe_id) ? 'Tutto il box' : (nomi.join(', ') || 'Alcune classi')
       const note = [...new Set(voci.map(v => v.nota).filter(Boolean))]
       return { data, ids: voci.map(v => v.id), testo: [format(parseISO(data), 'EEE d MMM', { locale: it }), cosa, ...note].join(' · ') }

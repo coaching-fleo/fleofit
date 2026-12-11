@@ -23,6 +23,11 @@
 > (4-bis) ✅ piano 4 (ingresso col link, scadenze, uscita, atleti e inviti del titolare) fatto il 05/12/2026; ✅ `send-reminders` pubblicata il 05/12/2026 (versione 81, la push «Abbonamento in scadenza» al titolare il giorno stesso; controllare nei log il `morning` del 06/12); ⏳ **provare sul telefono** il link del centro con e senza account;
 > (4-ter) ✅ minori della revisione del piano 4 sistemati il 05/12/2026 (`docs/memoria/centro.md`, «Ingresso, scadenze e uscita»);
 > (5) prima di accendere `centro` per tutti / prima della release: un centro di prova per `demo@fleofit.it`, così il revisore App Store lo vede. Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
+> (6) ⏳ **Orario guidato (11/12/2026)**: avvio guidato, lezioni singole, chiusure, annullamento per tutti. L'app è fatta;
+> restano (a) **applicare a mano** `supabase/schema/centro_orario_2026-12-11.sql` (ventitreesima eccezione, prima il sì
+> esplicito e il backup), poi `tools/verifica-centro.sql` (casi 25–32) e una lettura REST di `centro_lezioni?select=*,workouts(id)`;
+> (b) **pubblicare `send-reminders`** (modo `lezioni_annullate`: senza, l'annullamento funziona ma la push non parte).
+> Le classi singole si accumulano senza pulizia, e le app sugli Store le vedono in Classi: da rivedere prima di accendere `centro`.
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla
 > sulla TV 4K vera e col telefono vero (locandina, pausa dopo il Cash In che finisce con Avanti, persone);

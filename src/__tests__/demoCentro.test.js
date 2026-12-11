@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { clientDemo, azzeraDemo } from '../supabaseDemo'
 import { oggiRoma } from '../lib/centro'
-import { rpcCentro, righeLezioniDemo } from '../demoCentro'
+import { rpcCentro, righeLezioniDemo, generaLezioniDemo } from '../demoCentro'
 import { semi } from '../demoSemi'
 import { tipoAtleta } from '../lib/centro'
 
@@ -270,5 +270,113 @@ describe('demo: la presenza', () => {
   it('chi non è staff del box non segna', () => {
     expect(() => rpcCentro(base(), 'centro_presenza', { p_lezione: 'l1', p_atleta: 'a1', p_presente: true },
       { utente: { id: 'estraneo' }, account: {} })).toThrow(/staff/)
+  })
+})
+
+// L'orario guidato (11/12/2026, centro_orario_2026-12-11.sql): lezioni singole,
+// chiusure con i loro trigger, avvio guidato. La demo li simula sui semi.
+describe('demo: lezioni singole, chiusure, avvio guidato', () => {
+  const titolare = '0118e43f-8791-4fd6-8032-bee028334c99'
+  // Un giorno feriale fra qualche giorno: ha i WOD e l'Hyrox (mar/gio) o solo i WOD.
+  const feriale = (() => { let n = 3; while ([0, 6].includes(new Date(`${dopo(n)}T12:00:00Z`).getUTCDay())) n++; return dopo(n) })()
+  const delGiorno = async (db, g) => (await db.from('centro_lezioni').select('id, classe_id, annullata, chiusura_id').eq('data', g)).data
+
+  it('il centro della demo ha già fatto l\'avvio guidato, e nessuna chiusura', async () => {
+    const db = clientDemo()
+    const { data } = await db.from('centri').select('avvio_guidato_fatto').eq('id', 'centro-demo').maybeSingle()
+    expect(data.avvio_guidato_fatto).toBe(true)
+    expect((await db.from('centro_chiusure').select('id')).data).toEqual([])
+  })
+
+  it('centro_lezione_singola: la lezione compare nella settimana, il generatore non la tocca', async () => {
+    const db = clientDemo()
+    const { data: id, error } = await db.rpc('centro_lezione_singola',
+      { p_centro: 'centro-demo', p_data: dopo(2), p_ora: '20:00', p_nome: 'Open gym', p_durata: 90, p_posti: 15 })
+    expect(error).toBeNull()
+    const { data: lez } = await db.from('centro_lezioni').select('id, data, ora, durata_min, posti, classe_id')
+      .eq('centro_id', 'centro-demo').gte('data', oggiRoma()).lte('data', dopo(7))
+    const l = lez.find(x => x.id === id)
+    expect(l).toEqual(expect.objectContaining({ data: dopo(2), ora: '20:00:00', durata_min: 90, posti: 15 }))
+    const { data: [k] } = await db.from('centro_classi').select('nome, giorni, singola').eq('id', l.classe_id)
+    expect(k).toEqual({ nome: 'Open gym', giorni: [], singola: true })
+    // Un'altra classe che cambia rigenera tutto: la singola resta.
+    await db.from('centro_classi').update({ posti: 10 }).eq('id', 'k-hyrox')
+    expect((await db.from('centro_lezioni').select('id').eq('classe_id', l.classe_id)).data).toHaveLength(1)
+  })
+
+  it('il generatore senza classe indicata (il cron) non cancella la lezione singola', () => {
+    const d = semi()
+    const id = rpcCentro(d, 'centro_lezione_singola',
+      { p_centro: 'centro-demo', p_data: dopo(2), p_ora: '20:00', p_nome: 'Open gym', p_durata: 90, p_posti: 15 },
+      { utente: { id: titolare }, account: {} })
+    generaLezioniDemo(d)
+    expect(d.centro_lezioni.filter(l => l.id === id)).toHaveLength(1)
+  })
+
+  it('centro_lezione_singola: mai nel passato', async () => {
+    const { error } = await clientDemo().rpc('centro_lezione_singola',
+      { p_centro: 'centro-demo', p_data: dopo(-1), p_ora: '20:00', p_nome: 'Open gym', p_durata: 60, p_posti: 10 })
+    expect(error.message).toBe('lezione passata')
+  })
+
+  it('chiudere il box annulla le lezioni del giorno; riaprire riattiva solo quelle', async () => {
+    const db = clientDemo()
+    const prima = await delGiorno(db, feriale)
+    expect(prima.length).toBeGreaterThan(1)
+    // Una annullata a mano prima della chiusura: riaprendo resta annullata.
+    await db.from('centro_lezioni').update({ annullata: true }).eq('id', prima[0].id)
+    const { data: [ch] } = await db.from('centro_chiusure').insert({ centro_id: 'centro-demo', data: feriale, classe_id: null, nota: 'Ponte' }).select('id')
+    const chiuse = await delGiorno(db, feriale)
+    expect(chiuse.every(l => l.annullata)).toBe(true)
+    expect(chiuse.find(l => l.id === prima[0].id).chiusura_id).toBeNull()
+    expect(chiuse.filter(l => l.chiusura_id === ch.id)).toHaveLength(prima.length - 1)
+    await db.from('centro_chiusure').delete().in('id', [ch.id]).select('id')
+    const riaperte = await delGiorno(db, feriale)
+    expect(riaperte.filter(l => l.annullata).map(l => l.id)).toEqual([prima[0].id])
+    expect(riaperte.every(l => l.chiusura_id == null)).toBe(true)
+  })
+
+  it('una chiusura di una classe tocca solo quella; ripristinare a mano toglie la chiusura', async () => {
+    const db = clientDemo()
+    await db.from('centro_chiusure').insert({ centro_id: 'centro-demo', data: feriale, classe_id: 'k-wod-07', nota: null })
+    const lez = await delGiorno(db, feriale)
+    expect(lez.filter(l => l.annullata).map(l => l.classe_id)).toEqual(['k-wod-07'])
+    const l07 = lez.find(l => l.classe_id === 'k-wod-07')
+    await db.from('centro_lezioni').update({ annullata: false }).eq('id', l07.id)
+    expect((await delGiorno(db, feriale)).find(l => l.id === l07.id).chiusura_id).toBeNull()
+  })
+
+  it('il box chiuso resta chiuso se si toglie la chiusura di una classe', async () => {
+    const db = clientDemo()
+    const { data: [kc] } = await db.from('centro_chiusure').insert({ centro_id: 'centro-demo', data: feriale, classe_id: 'k-wod-07' }).select('id')
+    const { data: [box] } = await db.from('centro_chiusure').insert({ centro_id: 'centro-demo', data: feriale, classe_id: null }).select('id')
+    await db.from('centro_chiusure').delete().in('id', [kc.id])
+    const lez = await delGiorno(db, feriale)
+    expect(lez.every(l => l.annullata && l.chiusura_id === box.id)).toBe(true)
+  })
+
+  it('il generatore salta i giorni chiusi; riaprire crea le lezioni mancanti', async () => {
+    const db = clientDemo()
+    const { data: [ch] } = await db.from('centro_chiusure').insert({ centro_id: 'centro-demo', data: feriale, classe_id: null }).select('id')
+    const { data: [k] } = await db.from('centro_classi')
+      .insert({ centro_id: 'centro-demo', nome: 'Yoga', giorni: [1, 2, 3, 4, 5, 6, 7], ora: '12:00', durata_min: 60, posti: 10, attiva: true })
+      .select()
+    const yoga = async () => (await db.from('centro_lezioni').select('data').eq('classe_id', k.id)).data.map(l => l.data)
+    expect(await yoga()).not.toContain(feriale)
+    expect(await yoga()).toHaveLength(28)
+    await db.from('centro_chiusure').delete().in('id', [ch.id])
+    expect(await yoga()).toContain(feriale)
+  })
+
+  it('centro_avvio_fatto: il titolare sì, un coach del centro no; un centro nuovo parte da «non fatto»', () => {
+    const d = semi()
+    const ctx = (id) => ({ utente: { id }, account: { 'coaching@federicoleo.it': titolare } })
+    d.centri[0].avvio_guidato_fatto = false
+    rpcCentro(d, 'centro_avvio_fatto', { p_centro: 'centro-demo' }, ctx(titolare))
+    expect(d.centri[0].avvio_guidato_fatto).toBe(true)
+    const coach = d.centro_membri.find(m => m.ruolo === 'coach').utente_id
+    expect(() => rpcCentro(d, 'centro_avvio_fatto', { p_centro: 'centro-demo' }, ctx(coach))).toThrow(/non autorizzato/)
+    const id = rpcCentro(d, 'centro_crea', { p_nome: 'Box Due', p_email_titolare: 'coaching@federicoleo.it' }, ctx(titolare))
+    expect(d.centri.find(c => c.id === id).avvio_guidato_fatto).toBe(false)
   })
 })

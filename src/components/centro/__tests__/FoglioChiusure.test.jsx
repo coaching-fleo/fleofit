@@ -41,6 +41,13 @@ afterEach(() => vi.useRealTimers())
 const monta = () => render(<FoglioChiusure centroId="c1" classi={classi} onCambiato={vi.fn()} onChiudi={vi.fn()} />)
 
 describe('FoglioChiusure', () => {
+  it('la classe chiusa porta anche l\'ora (tre «WOD» non si distinguerebbero)', async () => {
+    render(<FoglioChiusure centroId="c1" classi={[{ id: 'k1', nome: 'WOD', ora: '07:00:00', attiva: true, singola: false }]}
+      onCambiato={vi.fn()} onChiudi={vi.fn()} />)
+    const r = await screen.findAllByTestId('riga-chiusura')
+    expect(r[1]).toHaveTextContent('mar 2 feb · WOD 07:00')
+  })
+
   it('elenca le chiusure da oggi, nell\'ordine delle date, con i testi', async () => {
     monta()
     const r = await screen.findAllByTestId('riga-chiusura')

@@ -7,6 +7,12 @@
 // La demo non ha né trigger né funzioni: questo file fa le stesse cose sui
 // semi, SEMPLIFICATE (nessun permesso: nella demo si entra da titolare).
 // Lo importano solo supabaseDemo.js e demoSemi.js: non entra nell'app pubblicata.
+//
+// L'orario guidato (11/12/2026, centro_orario_2026-12-11.sql): lezioni singole
+// (`centro_lezione_singola`), chiusure (`centro_chiusure` con i suoi trigger,
+// `chiusuraAggiuntaDemo` e `chiusuraToltaDemo`, chiamati da supabaseDemo.js
+// all'insert e al delete) e l'avvio guidato (`centro_avvio_fatto`). Il centro
+// dei semi l'ha già fatto: la demo non si apre sulla procedura guidata.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { oggiRoma, statoAbbonamento, lezioneIniziata, presenzeAperte } from './lib/centro'
@@ -21,15 +27,19 @@ const ora8 = (o) => (String(o).length === 5 ? `${o}:00` : String(o))
 /** Le lezioni di una classe fra due giorni compresi (senza toccare quelle che ci sono). */
 function lezioniDi(k, dal, al) {
   const fuori = []
+  if (k.singola) return fuori
   for (let g = dal; g <= al; g = sposta(g, 1)) {
     if (!k.giorni.includes(isodow(g))) continue
     fuori.push({
       id: `lez-${k.id}-${g}`, classe_id: k.id, centro_id: k.centro_id, data: g, ora: ora8(k.ora),
-      durata_min: k.durata_min, posti: k.posti, workout_id: null, annullata: false, spostata: false,
+      durata_min: k.durata_min, posti: k.posti, workout_id: null, annullata: false, spostata: false, chiusura_id: null,
     })
   }
   return fuori
 }
+
+/** Una chiusura che copre quel giorno e quella classe (del box, o della classe). */
+const copre = (ch, l) => ch.centro_id === l.centro_id && ch.data === l.data && (ch.classe_id == null || ch.classe_id === l.classe_id)
 
 /**
  * I semi del centro: l'utente della demo (`coach`) è titolare, il coach finto
@@ -37,7 +47,9 @@ function lezioniDi(k, dal, al) {
  */
 export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
   const oggi = oggiRoma()
-  const centri = [{ id: CENTRO_DEMO, nome: 'CrossFit Demo', titolare_id: coach, creato_il: creatoIl, segnaposto_id: 'w-seg-centro' }]
+  // L'avvio guidato è già fatto: la demo si apre sulla settimana, non sulla procedura.
+  const centri = [{ id: CENTRO_DEMO, nome: 'CrossFit Demo', titolare_id: coach, creato_il: creatoIl, segnaposto_id: 'w-seg-centro',
+    avvio_guidato_fatto: true }]
   const workouts = [
     { id: 'w-seg-centro', title: 'Allenamento al CrossFit Demo', date: sposta(oggi, -30), coach_notes: '',
       sections: { category: 'Custom', isAutonomous: true, segnapostoCentro: true }, centro_id: CENTRO_DEMO, creato_da: null },
@@ -64,10 +76,10 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
     { centro_id: CENTRO_DEMO, utente_id: 'at-giulia', ruolo: 'atleta', scadenza: sposta(oggi, 20), creato_il: creatoIl },
   ]
   const centro_classi = [
-    { id: 'k-wod-07', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true },
-    { id: 'k-wod-1830', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '18:30:00', durata_min: 60, posti: 12, attiva: true },
-    { id: 'k-wod-10', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '10:00:00', durata_min: 60, posti: 12, attiva: true },
-    { id: 'k-hyrox', centro_id: CENTRO_DEMO, nome: 'Hyrox', giorni: [2, 4], ora: '19:30:00', durata_min: 75, posti: 8, attiva: true },
+    { id: 'k-wod-07', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true, singola: false },
+    { id: 'k-wod-1830', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '18:30:00', durata_min: 60, posti: 12, attiva: true, singola: false },
+    { id: 'k-wod-10', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '10:00:00', durata_min: 60, posti: 12, attiva: true, singola: false },
+    { id: 'k-hyrox', centro_id: CENTRO_DEMO, nome: 'Hyrox', giorni: [2, 4], ora: '19:30:00', durata_min: 75, posti: 8, attiva: true, singola: false },
   ]
   // Cinque settimane indietro (lo storico del profilo dell'iscritto) e 28 giorni avanti, come il cron.
   const centro_lezioni = centro_classi.flatMap(k => lezioniDi(k, sposta(oggi, -35), sposta(oggi, 28)))
@@ -124,7 +136,7 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
   // Piano 4: un link d'invito mandato e non ancora usato.
   const centro_inviti = [{ codice: 'LUCA2345', centro_id: CENTRO_DEMO, nome_atleta: 'Luca', scadenza: sposta(oggi, 30),
     creato_da: coach, creato_il: creatoIl, usato_da: null, usato_il: null }]
-  return { centri, workouts, centro_membri, centro_classi, centro_lezioni, centro_prenotazioni, centro_inviti }
+  return { centri, workouts, centro_membri, centro_classi, centro_lezioni, centro_prenotazioni, centro_inviti, centro_chiusure: [] }
 }
 
 /**
@@ -157,12 +169,17 @@ export function righeLezioniDemo(d) {
     || valide.has(`${r.lezione_id}|${r.athlete_id}`))
 }
 
-/** Come `centro_genera_lezioni`: le lezioni future seguono la classe, se nessuno è prenotato. */
+/**
+ * Come `centro_genera_lezioni`: le lezioni future seguono la classe, se nessuno
+ * è prenotato. Le classi singole non si toccano (la loro unica lezione non sta
+ * nei `giorni`), e nei giorni chiusi non nasce nessuna lezione.
+ */
 export function generaLezioniDemo(d, classeIds = null) {
   const oggi = oggiRoma()
   d.centro_lezioni ||= []
   const prenotate = new Set((d.centro_prenotazioni || []).map(p => p.lezione_id))
-  const classi = (d.centro_classi || []).filter(k => !classeIds || classeIds.includes(k.id))
+  const chiusure = d.centro_chiusure || []
+  const classi = (d.centro_classi || []).filter(k => !k.singola && (!classeIds || classeIds.includes(k.id)))
   for (const k of classi) {
     d.centro_lezioni = d.centro_lezioni.filter(l => !(l.classe_id === k.id && l.data >= oggi && !prenotate.has(l.id)
       && (!k.attiva || !k.giorni.includes(isodow(l.data)))))
@@ -173,8 +190,43 @@ export function generaLezioniDemo(d, classeIds = null) {
     }
     if (!k.attiva) continue
     const ci = new Set(d.centro_lezioni.filter(l => l.classe_id === k.id).map(l => l.data))
-    d.centro_lezioni.push(...lezioniDi(k, oggi, sposta(oggi, 28)).filter(l => !ci.has(l.data)))
+    d.centro_lezioni.push(...lezioniDi(k, oggi, sposta(oggi, 28))
+      .filter(l => !ci.has(l.data) && !chiusure.some(ch => copre(ch, l))))
   }
+}
+
+/**
+ * Come il trigger `centro_chiusure_annulla`: chiudere annulla le lezioni del
+ * giorno (del box o della classe) non già annullate e non ancora cominciate, e
+ * ci scrive la chiusura. Quelle annullate a mano restano «a mano».
+ */
+export function chiusuraAggiuntaDemo(d, ch) {
+  for (const l of d.centro_lezioni || []) {
+    if (!copre(ch, l) || l.annullata || lezioneIniziata({ data: l.data, ora: String(l.ora) })) continue
+    l.annullata = true
+    l.chiusura_id = ch.id
+  }
+}
+
+/**
+ * Come il trigger `centro_chiusure_riapri`, chiamato DOPO aver tolto la riga:
+ * le lezioni di quella chiusura non ancora cominciate passano a un'altra che
+ * copre ancora il giorno (il box chiuso resta chiuso), o tornano attive; poi
+ * le classi del giorno rigenerano le lezioni saltate mentre era chiuso.
+ */
+export function chiusuraToltaDemo(d, ch) {
+  for (const l of d.centro_lezioni || []) {
+    if (l.chiusura_id !== ch.id || lezioneIniziata({ data: l.data, ora: String(l.ora) })) continue
+    const altra = (d.centro_chiusure || []).filter(x => x.id !== ch.id && copre(x, l))
+      .sort((x, y) => (x.classe_id == null ? -1 : y.classe_id == null ? 1 : 0))[0]
+    if (altra) l.chiusura_id = altra.id
+    else { l.annullata = false; l.chiusura_id = null }
+  }
+  const oggi = oggiRoma()
+  if (ch.data < oggi || ch.data > sposta(oggi, 28)) return
+  const classi = (d.centro_classi || []).filter(k => k.centro_id === ch.centro_id && k.attiva && !k.singola
+    && (ch.classe_id == null || k.id === ch.classe_id))
+  if (classi.length) generaLezioniDemo(d, classi.map(k => k.id))
 }
 
 const nome = (d, id) => (d.athletes || []).find(a => a.id === id) || {}
@@ -268,13 +320,38 @@ export function rpcCentro(d, nomeRpc, a = {}, { utente, account }) {
       d.athlete_workouts = (d.athlete_workouts || []).filter(r => !(r.lezione_id === l.id && r.athlete_id === io))
       return 'ok'
     }
+    // Come centro_lezione_singola (centro_orario_2026-12-11.sql): la classe
+    // `singola` e la sua unica lezione, insieme. Torna l'id della lezione.
+    case 'centro_lezione_singola': {
+      const staff = (d.centro_membri || []).some(m => m.centro_id === a.p_centro && m.utente_id === utente?.id
+        && (m.ruolo === 'titolare' || m.ruolo === 'coach'))
+      if (!staff) errore('non autorizzato')
+      if (!a.p_data || !a.p_ora || lezioneIniziata({ data: a.p_data, ora: String(a.p_ora) })) errore('lezione passata')
+      const k = { id: `k-singola-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, centro_id: a.p_centro,
+        nome: String(a.p_nome || '').trim(), giorni: [], ora: ora8(a.p_ora), durata_min: a.p_durata, posti: a.p_posti,
+        attiva: true, singola: true }
+      ;(d.centro_classi ||= []).push(k)
+      const l = { id: `lez-${k.id}-${a.p_data}`, classe_id: k.id, centro_id: a.p_centro, data: a.p_data, ora: k.ora,
+        durata_min: k.durata_min, posti: k.posti, workout_id: null, annullata: false, spostata: false, chiusura_id: null }
+      ;(d.centro_lezioni ||= []).push(l)
+      return l.id
+    }
+    // La procedura guidata è fatta (o saltata): solo il titolare.
+    case 'centro_avvio_fatto': {
+      const titolare = (d.centro_membri || []).some(m => m.centro_id === a.p_centro && m.utente_id === utente?.id && m.ruolo === 'titolare')
+      if (!titolare) errore('non autorizzato')
+      const c = (d.centri || []).find(x => x.id === a.p_centro)
+      if (c) c.avvio_guidato_fatto = true
+      return null
+    }
     case 'centro_crea': {
       const t = account[String(a.p_email_titolare || '').trim().toLowerCase()] || errore('account non trovato')
       const id = `centro-${Date.now().toString(36)}`
       const seg = `w-seg-${id}`
       d.workouts.push({ id: seg, title: `Allenamento al ${a.p_nome}`, date: oggiRoma(), coach_notes: '',
         sections: { category: 'Custom', isAutonomous: true, segnapostoCentro: true }, centro_id: id, creato_da: null })
-      ;(d.centri ||= []).push({ id, nome: a.p_nome, titolare_id: t, creato_il: new Date().toISOString(), segnaposto_id: seg })
+      ;(d.centri ||= []).push({ id, nome: a.p_nome, titolare_id: t, creato_il: new Date().toISOString(), segnaposto_id: seg,
+        avvio_guidato_fatto: false })
       ;(d.centro_membri ||= []).push({ centro_id: id, utente_id: t, ruolo: 'titolare', scadenza: null, creato_il: new Date().toISOString() })
       return id
     }

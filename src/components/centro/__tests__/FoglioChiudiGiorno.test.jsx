@@ -39,6 +39,16 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('FoglioChiudiGiorno', () => {
+  it('due classi con lo stesso nome si distinguono dall\'ora', async () => {
+    monta({ classi: [
+      { id: 'w7', nome: 'WOD', ora: '07:00:00', attiva: true, singola: false },
+      { id: 'w18', nome: 'WOD', ora: '18:30:00', attiva: true, singola: false },
+    ] })
+    await userEvent.click(screen.getByRole('button', { name: 'Solo alcune classi' }))
+    expect(screen.getByRole('checkbox', { name: 'WOD 07:00' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'WOD 18:30' })).toBeInTheDocument()
+  })
+
   it('le caselle sono solo delle classi fisse', async () => {
     monta()
     await userEvent.click(screen.getByRole('button', { name: 'Solo alcune classi' }))

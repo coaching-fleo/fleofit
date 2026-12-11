@@ -27,7 +27,7 @@
 
 import { semi, VERSIONE_SEME, COACH_DEMO, COACH_NUOVO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
-import { rpcCentro, generaLezioniDemo } from './demoCentro'
+import { rpcCentro, generaLezioniDemo, chiusuraAggiuntaDemo, chiusuraToltaDemo } from './demoCentro'
 import { rpcRegistrazione, mioCoachDemo } from './demoRegistrazione'
 import { rispostaPiuFinta } from './demoPrepara'
 import { chiedeSimulazione, STAZIONI_GARA, PESI_GARA } from './lib/simulazioneHyrox'
@@ -226,7 +226,9 @@ function query(tabella) {
           ? { creato_at: new Date().toISOString(), modificato_at: null }
           : tabella === 'pdf_coach'
             ? { aggiornato_at: new Date().toISOString() }
-            : {}
+            : tabella === 'centro_chiusure'
+              ? { classe_id: null, nota: null, creato_da: UTENTE.id, creato_il: new Date().toISOString() }
+              : {}
       const nuove = (Array.isArray(dati) ? dati : [dati]).map(r => ({ id: uuid(), ...predefiniti, ...r }))
       const inserite = []
       for (const n of nuove) {
@@ -238,16 +240,28 @@ function query(tabella) {
           const i = tab.findIndex(r => colonne.every(c => r[c] === n[c]))
           if (i >= 0) { tab[i] = { ...tab[i], ...n, id: tab[i].id }; inserite.push(tab[i]); continue }
         }
+        // Il vincolo unico delle chiusure (centro_id, data, classe_id), null compreso.
+        if (tabella === 'centro_chiusure' && tab.some(r => r.centro_id === n.centro_id && r.data === n.data
+          && (r.classe_id ?? null) === (n.classe_id ?? null))) {
+          throw new Error('duplicate key value violates unique constraint')
+        }
         tab.push(n); inserite.push(n)
       }
       if (tabella === 'centro_classi') generaLezioniDemo(db(), inserite.map(r => r.id))
+      // Il trigger delle chiusure: annulla le lezioni del giorno (demoCentro.js).
+      if (tabella === 'centro_chiusure') inserite.forEach(ch => chiusuraAggiuntaDemo(db(), ch))
       salvaDb(db())
       return inserite
     }
 
     if (azione === 'update') {
       const tocca = filtrate()
-      for (const r of tocca) Object.assign(r, dati)
+      for (const r of tocca) {
+        const eraAnnullata = r.annullata
+        Object.assign(r, dati)
+        // Il trigger centro_lezioni_riattivata: una lezione che torna attiva perde la chiusura.
+        if (tabella === 'centro_lezioni' && eraAnnullata && !r.annullata) r.chiusura_id = null
+      }
       // Il trigger del database: una classe cambiata rigenera le sue lezioni.
       if (tabella === 'centro_classi') generaLezioniDemo(db(), tocca.map(r => r.id))
       salvaDb(db())
@@ -263,6 +277,8 @@ function query(tabella) {
         eliminaWorkoutDemo(db(), tocca, { staffIds: new Set([STAFF_ADMIN_ID, COACH_DEMO.id]), utente: UTENTE })
       }
       db()[tabella] = tab.filter(r => !ids.has(r.id))
+      // Il trigger delle chiusure, dopo il delete: riattiva o passa le lezioni (demoCentro.js).
+      if (tabella === 'centro_chiusure') tocca.forEach(ch => chiusuraToltaDemo(db(), ch))
       salvaDb(db())
       avvisaModifiche(tabella, 'DELETE', tocca)
       return tocca

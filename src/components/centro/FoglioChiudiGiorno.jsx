@@ -14,7 +14,7 @@ import { it } from 'date-fns/locale'
 import CorniceFoglio from '../CorniceFoglio'
 import { CustomConfirm } from '../CustomModals'
 import { chiudiGiorno, avvisaAnnullate, leggiLezioni } from '../../lib/centroDb'
-import { classiFisse } from '../../lib/centroSettimana'
+import { classiFisse, nomeConOra } from '../../lib/centroSettimana'
 import { lezioneIniziata, oggiRoma } from '../../lib/centro'
 import CustomDatePicker from '../CustomDatePicker'
 import { vibraScelta, vibraSuccesso } from '../../lib/aptica'
@@ -150,7 +150,7 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
                 <label key={c.id} className="flex items-center gap-3 h-12 px-3.5 rounded-[14px] bg-white/[.04] border border-white/[.07] text-[15px] font-semibold text-white">
                   <input type="checkbox" checked={sceltevalide.includes(c.id)} onChange={() => spunta(c.id)}
                     className="w-5 h-5 accent-[#f1c517] shrink-0" />
-                  <span className="truncate">{c.nome}</span>
+                  <span className="truncate">{nomeConOra(c)}</span>
                 </label>
               ))}
             </div>

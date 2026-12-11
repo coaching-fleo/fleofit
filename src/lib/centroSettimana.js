@@ -49,6 +49,9 @@ export const testoPosti = (l) => {
 
 export const oraBreve = (ora) => String(ora || '').slice(0, 5)
 
+/** Il nome della classe con l'ora («WOD 07:00»): un box ha spesso più classi con lo stesso nome. */
+export const nomeConOra = (classe) => [classe?.nome, oraBreve(classe?.ora)].filter(Boolean).join(' ')
+
 /** Si può ancora dare (o cambiare) il workout: né annullata, né passata, né cominciata. */
 export function assegnabile(lezione, adesso = new Date()) {
   if (lezione.annullata) return false

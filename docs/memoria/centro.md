@@ -46,6 +46,10 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   di aggiungere e mostra «L'elenco dei coach arriva con il prossimo aggiornamento del database.».
   Provata in locale (`prova.sh` la applica; `SENZA_COACH=1` per saltarla), caso 23 della verifica,
   che finché la funzione manca si salta con «SALTATO: 23.».
+- ⏳ **Avvio guidato, lezioni singole, chiusure (11/12/2026)**: l'app è fatta, la migrazione
+  `supabase/schema/centro_orario_2026-12-11.sql` è **scritta e da applicare a mano** (ventitreesima
+  eccezione, serve il sì esplicito), il modo `lezioni_annullate` di `send-reminders` **non è pubblicato**.
+  Vedi «Avvio guidato, lezioni singole, chiusure» in fondo.
 
 ## Le schermate del coach (piano 2)
 
@@ -465,3 +469,66 @@ lettera; più persone con la stessa lettera stanno nello stesso blocco. Chi è p
   ⚠️ Nella settimana il foglio si riapre **dopo** aver rimesso la pagina al suo punto: il foglio blocca la
   pagina dove si trova quando si apre (`useBottomSheet`), e aperto prima la settimana restava in cima
   (segnalato dal committente l'11/12/2026; il test controlla `body.style.top`).
+
+## Avvio guidato, lezioni singole, chiusure (11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-centro-orario-guidato-design.md`, piano
+`docs/superpowers/plans/2026-12-11-centro-orario-guidato.md`. Chi apre un box arriva a una
+settimana piena senza capire da solo le classi; poi la vita del box: una lezione in più, un giorno
+di festa. Quando il box dice che una lezione non c'è, **tutti lo devono sapere subito**.
+
+- **Avvio guidato** (`components/centro/AvvioGuidato.jsx`, `CampiClasse.jsx` condiviso con
+  `FoglioClasse`; quando aprirlo: `useAvvioGuidato.js`): si apre da solo **solo al titolare**, con
+  zero classi fisse (`classiFisse` di `lib/centroSettimana.js`: le singole non contano) e
+  `centri.avvio_guidato_fatto` falso. «Hai un orario fisso?» → sì: le classi una per volta e il
+  riepilogo; no: una riga che spiega e la settimana; «Salta». Tutte e tre lo segnano fatto
+  (`centro_avvio_fatto`, solo il titolare), così non ricompare su un altro dispositivo. In Classi
+  vuota resta il tasto per rifarla. «Ho finito» salva anche la classe scritta a metà.
+  ⚠️ Sul telefono «Salta» resta sulla Home del box (non porta alla settimana).
+- **Lezione singola** («Aggiungi lezione» nel giorno della settimana, `FoglioLezioneSingola.jsx`):
+  è una **classe `singola`** senza giorni con la sua unica lezione, create insieme da
+  `centro_lezione_singola` (approccio A della spec). Il generatore non la tocca, la lista Classi la
+  filtra (`classiFisse`). Si può aggiungere anche in un giorno chiuso. Il nome arriva agli altri
+  dispositivi con `useClassiMancanti.js` (rilegge le classi quando una lezione ne nomina una che
+  non conosce).
+  ⚠️ Le classi singole **si accumulano per sempre** (nessuna pulizia), e le **app sugli Store** le
+  vedono fra le Classi (leggono `centro_classi` senza filtro): accettato finché l'interruttore
+  `centro` è spento per tutti.
+- **Chiusure** (tabella `centro_chiusure`, `classe_id` null = tutto il box; `FoglioChiudiGiorno.jsx`
+  dal giorno, `FoglioChiusure.jsx` dalla riga «Chiusure» in Classi, anche oltre i 28 giorni). I
+  trigger: chiudere annulla le lezioni del giorno non già annullate e **non ancora cominciate** e ci
+  scrive `centro_lezioni.chiusura_id`; riaprire riattiva **solo** quelle (le annullate a mano restano
+  annullate), o le passa a un'altra chiusura che copre ancora il giorno (il box chiuso resta chiuso),
+  poi rigenera il giorno; ripristinare a mano una lezione le toglie `chiusura_id`. Il generatore
+  salta i giorni chiusi. `chiusura_id` è **senza chiave esterna**, apposta (PGRST201).
+  Nei due fogli le classi si scrivono col nome **e l'ora** (`nomeConOra` di `lib/centroSettimana.js`):
+  un box ha spesso tre «WOD», e col solo nome non si distinguevano (visto nella demo, 11/12/2026).
+  🔒 Generatore e trigger prendono un lucchetto per centro (`pg_advisory_xact_lock`): due transazioni
+  insieme altrimenti non si vedono (provato in locale). Il ragionamento vale in READ COMMITTED, il
+  livello di PostgREST.
+- **L'atleta** (decisione del committente: «deve vedere che non ci sono lezioni»): non legge
+  `centro_chiusure`; le lezioni annullate da una chiusura **spariscono** dalle sue schermate
+  (`lezioniVisibiliAtleta` di `lib/centroAtleta.js`, usata da `CentroAtleta.jsx`), quelle annullate
+  a mano restano visibili come annullate.
+- **Tempo reale** (`useLezioniDalVivo.js`, in settimana, Home del box e `CentroAtleta`): i cambi di
+  `centro_lezioni` del centro fanno rileggere, una volta dopo 400 ms di silenzio. Nome del canale
+  unico per istanza (su computer Home e settimana stanno insieme). ⚠️ Gli eventi DELETE di Realtime
+  **non passano dal filtro** `centro_id` (portano solo la chiave): chi cancella rilegge da sé.
+- **La push** «… è annullata» ai prenotati: `avvisaAnnullate` di `centroDb.js` (dal foglio della
+  lezione e da «Chiudi giorno»), modo `lezioni_annullate` di `send-reminders` (`avvisiAnnullate` in
+  `send-reminders/centro.ts`): una push per persona, mai due volte la stessa. ⏳ **Non pubblicata**:
+  finché manca l'annullamento funziona, la push no.
+- **App nuova, database vecchio**: `leggiClassi`, `leggiLezioni` e `leggiAvvioGuidato` rifanno la
+  lettura senza le colonne nuove se il database dice `42703`; le chiusure con tabella assente danno
+  `disponibile: false` e i tasti nuovi non compaiono.
+- **Database**: ⏳ `supabase/schema/centro_orario_2026-12-11.sql` (+ `…_indietro.sql`), ventitreesima
+  eccezione, **da applicare a mano** dopo il sì. Non solo additiva: ridefinisce il vincolo dei
+  `giorni` e `centro_genera_lezioni`. Mette `centro_lezioni` e `centro_chiusure` in
+  `supabase_realtime`. Dopo: `tools/verifica-centro.sql` (casi 25–32) e una lettura vera via REST di
+  `centro_lezioni?select=*,workouts(id)`. `centro_chiusure` è già nel backup notturno (`db-backup.yml`).
+- **Demo** (`npm run demo`, `VERSIONE_SEME` 41): `rpcCentro` di `demoCentro.js` fa
+  `centro_lezione_singola` e `centro_avvio_fatto`; `centro_chiusure` è una tabella in memoria e
+  `supabaseDemo.js`, all'insert e al delete, chiama `chiusuraAggiuntaDemo` / `chiusuraToltaDemo`
+  (i due trigger); un update che riattiva una lezione le toglie `chiusura_id`. Il «CrossFit Demo» ha
+  l'avvio già fatto (la demo non si apre sulla procedura); un centro creato con `centro_crea` parte
+  da «non fatto».
