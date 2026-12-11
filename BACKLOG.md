@@ -24,8 +24,8 @@
 > (4-ter) ✅ minori della revisione del piano 4 sistemati il 05/12/2026 (`docs/memoria/centro.md`, «Ingresso, scadenze e uscita»);
 > (5) prima di accendere `centro` per tutti / prima della release: un centro di prova per `demo@fleofit.it`, così il revisore App Store lo vede. Spec: `docs/superpowers/specs/2026-12-05-centro-design.md`.
 > (6) ⏳ **Orario guidato (11/12/2026)**: avvio guidato, lezioni singole, chiusure, annullamento per tutti. L'app è fatta;
-> restano (a) **applicare a mano** `supabase/schema/centro_orario_2026-12-11.sql` (ventitreesima eccezione, prima il sì
-> esplicito e il backup), poi `tools/verifica-centro.sql` (casi 25–32) e una lettura REST di `centro_lezioni?select=*,workouts(id)`;
+> (a) ✅ `supabase/schema/centro_orario_2026-12-11.sql` **applicata a mano dal committente l'11/12/2026** (ventitreesima eccezione);
+> ⏳ restano `tools/verifica-centro.sql` (casi 25–32) e una lettura REST di `centro_lezioni?select=*,workouts(id)`;
 > (b) ✅ `send-reminders` **pubblicata l'11/12/2026** (versione 86, modo `lezioni_annullate`, su richiesta del committente).
 > Le classi singole si accumulano senza pulizia, e le app sugli Store le vedono in Classi: da rivedere prima di accendere `centro`.
 

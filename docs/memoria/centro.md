@@ -47,8 +47,8 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   Provata in locale (`prova.sh` la applica; `SENZA_COACH=1` per saltarla), caso 23 della verifica,
   che finché la funzione manca si salta con «SALTATO: 23.».
 - ⏳ **Avvio guidato, lezioni singole, chiusure (11/12/2026)**: l'app è fatta, la migrazione
-  `supabase/schema/centro_orario_2026-12-11.sql` è **scritta e da applicare a mano** (ventitreesima
-  eccezione, serve il sì esplicito), il modo `lezioni_annullate` di `send-reminders` ✅ **è pubblicato** (11/12/2026, versione 86).
+  `supabase/schema/centro_orario_2026-12-11.sql` ✅ è **applicata a mano dal committente l'11/12/2026**
+  (ventitreesima eccezione; ⏳ da fare `tools/verifica-centro.sql`, casi 25–32), il modo `lezioni_annullate` di `send-reminders` ✅ **è pubblicato** (11/12/2026, versione 86).
   Vedi «Avvio guidato, lezioni singole, chiusure» in fondo.
 
 ## Le schermate del coach (piano 2)
@@ -521,8 +521,8 @@ di festa. Quando il box dice che una lezione non c'è, **tutti lo devono sapere 
 - **App nuova, database vecchio**: `leggiClassi`, `leggiLezioni` e `leggiAvvioGuidato` rifanno la
   lettura senza le colonne nuove se il database dice `42703`; le chiusure con tabella assente danno
   `disponibile: false` e i tasti nuovi non compaiono.
-- **Database**: ⏳ `supabase/schema/centro_orario_2026-12-11.sql` (+ `…_indietro.sql`), ventitreesima
-  eccezione, **da applicare a mano** dopo il sì. Non solo additiva: ridefinisce il vincolo dei
+- **Database**: ✅ `supabase/schema/centro_orario_2026-12-11.sql` (+ `…_indietro.sql`), ventitreesima
+  eccezione, **applicata a mano dal committente l'11/12/2026**. Non solo additiva: ridefinisce il vincolo dei
   `giorni` e `centro_genera_lezioni`. Mette `centro_lezioni` e `centro_chiusure` in
   `supabase_realtime`. Dopo: `tools/verifica-centro.sql` (casi 25–32) e una lettura vera via REST di
   `centro_lezioni?select=*,workouts(id)`. `centro_chiusure` è già nel backup notturno (`db-backup.yml`).
