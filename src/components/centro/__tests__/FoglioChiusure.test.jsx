@@ -57,13 +57,27 @@ describe('FoglioChiusure', () => {
     expect(db.leggi).toHaveBeenCalledWith('c1', '2026-12-10')
   })
 
-  it('«Riapri» toglie la chiusura e rilegge l\'elenco', async () => {
+  it('«Riapri» chiede conferma, poi toglie la chiusura e rilegge l\'elenco', async () => {
     monta()
     const r = await screen.findAllByTestId('riga-chiusura')
     righe = righe.slice(1)
     await userEvent.click(within(r[0]).getByRole('button', { name: 'Riapri' }))
+    // Come nella settimana: niente riapertura senza il «Riapri» della conferma.
+    expect(db.riapri).not.toHaveBeenCalled()
+    const conferma = screen.getByRole('dialog', { name: 'Riaprire gio 24 dic?' })
+    expect(within(conferma).getByText('Le lezioni di quel giorno tornano prenotabili. Chi era prenotato non riceve avvisi.')).toBeInTheDocument()
+    await userEvent.click(within(conferma).getByRole('button', { name: 'Riapri' }))
     expect(db.riapri).toHaveBeenCalledWith(['a'])
     expect(await screen.findAllByTestId('riga-chiusura')).toHaveLength(1)
+  })
+
+  it('«Riapri», poi «Annulla»: la chiusura resta', async () => {
+    monta()
+    const r = await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(within(r[0]).getByRole('button', { name: 'Riapri' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Riaprire gio 24 dic?' })).getByRole('button', { name: 'Annulla' }))
+    expect(db.riapri).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: 'Riaprire gio 24 dic?' })).toBeNull()
   })
 
   it('un giorno entro i 28 giorni con prenotati mostra la conferma col numero', async () => {
