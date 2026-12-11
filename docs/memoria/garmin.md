@@ -636,8 +636,8 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
   attacca «Vai» al testo senza spazio («BurpeesVai», Forerunner del committente). Ogni testo di un passo
   Hyrox finisce con un a capo (`chiudi` di `workoutGarmin.ts`, testo tagliato a 99 perché stia nei 100).
   Prima si era provato il punto: sulla prima prova non si vedeva (forse workout non rimandato) e al
-  committente non piaceva. ⏳ Da riprovare: se l'orologio ignora l'a capo, la riserva è un separatore
-  («Burpees ·»), poi lasciare «BurpeesVai». Corsa invariata.
+  committente non piaceva. ✅ **Provato sull'orologio l'11/12/2026: funziona**, «Vai» va sulla riga
+  sotto. Non togliere l'a capo. Corsa invariata.
 - Fuori: lezioni del Centro (puntano al segnaposto Custom), Gym, esercizi coi nomi Garmin (strada 3,
   possibile miglioramento).
 - ⚠️ **DA VERIFICARE alla prima prova**: lo sport `CARDIO_TRAINING` (se rifiutato, il ripiego che indica
