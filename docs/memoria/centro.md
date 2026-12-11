@@ -211,6 +211,26 @@ Spec `docs/superpowers/specs/2026-12-09-home-centro-design.md`, piano
   con le stesse icone. Misurato nel browser il 09/12: 18,52 sul telefono, 40,104 su desktop, in
   tutte e due le visuali. ⚠️ Chi aggiunge qualcosa sopra il selettore in una sola delle due
   Home lo fa ballare.
+- 🖥️ **Su computer, dal 10/12/2026, le due visuali NON ci sono** (il committente: «non mi piace in
+  browser che vedo centro e coach nella pillola»). Il selettore resta solo sul telefono. Su computer
+  decide il **ruolo nel box** (decisione del committente, stesso giorno):
+  - **Titolare**: la Home È il box (`boxTitolare` in `Home.jsx`): nome del box, campanella e
+    `ProgrammaCentro` — sopra «Oggi» (`HomeCentro` con `inPagina`: carosello e «Da fare», senza
+    scorciatoie né «Domani»), sotto «Da programmare», la settimana. In `BarraAlta`, subito dopo
+    «Home», **Classi · Iscritti · Coach** (`/centro/:id?scheda=…`, `VoceBox` le accende guardando
+    anche `?scheda`), poi una lineetta e le voci da personal; Analisi, Messaggi ed Extra vanno in
+    «Altro» anche a schermo largo, se no la fila non ci sta. Sulla pagina del box il titolare non ha
+    la fila di schede, e `?scheda=settimana` lo rimanda alla Home. «Iscritti» e non «Atleti»: Atleti
+    sono i suoi da personal. Il box è quello salvato in `pushfit_visuale_<uid>`, se no il primo di cui è titolare.
+  - **Coach del box**: la Home coach, con in cima `TastoBox` («Il tuo box», «Apri il box») per ogni
+    box; il nome del box è anche la seconda voce della barra. La pagina `/centro/:id` ha le schede
+    **Programma** (lo stesso `ProgrammaCentro`) · Classi · Atleti, senza freccia indietro.
+  «Oggi» e la settimana leggono le stesse lezioni: chi scrive avvisa l'altra (`giro`/`onScritto`).
+  «Assegna» di «Da fare» scorre alla settimana; «Crea nuovo» non porta `da=home`.
+- **«Scegli workout» sulla card** (10/12/2026, telefono e computer): nella settimana una lezione
+  senza workout e ancora assegnabile ha il bottone giallo sulla card, che apre subito la scelta del
+  workout senza passare dal foglio della lezione. Non c'è con «Seleziona» acceso. Test in
+  `SettimanaCentro.test.jsx`.
 - **Memoria**: `pushfit_visuale_<uid>` (ultima visuale e centro, `visualeHome.js`; la prima volta
   si apre il centro) e `pushfit_miei_centri_<uid>` (l'ultima lista dei centri: niente lampeggio
   della Home coach all'avvio). Un centro salvato che non c'è più lascia il posto al primo.
@@ -363,3 +383,85 @@ numeri), `prenota` / `cancella_prenotazione`, `centro_assegna` (le quattro asseg
   centro» oggi sta solo nell'interfaccia.
 - La concorrenza sull'ultimo posto è risolta dal `for update` in `prenota`, ma la verifica
   la prova solo in sequenza, non con due sessioni insieme.
+
+## Indietro, ritorno nella settimana e profilo dell'iscritto (11/12/2026)
+
+Spec `docs/superpowers/specs/2026-12-11-box-indietro-profilo-design.md`, piano `docs/superpowers/plans/2026-12-11-box-indietro-profilo.md`.
+
+- **Tasto indietro del box** (`PaginaCentro`, `SceltaCentro` in `Centro.jsx`): passa da `useIndietro('/libreria')`.
+  Prima andava **sempre** in Libreria, anche entrando dalla Home o da «Vedi»: ora torna da dove si è entrati,
+  e la Libreria resta solo il ripiego quando la pagina è la prima (link, notifica, ricarica).
+- **Ritorno nella settimana** (`SettimanaCentro`): aprendo un workout da una lezione si salvano in
+  **sessionStorage** `pushfit_settimana_scroll` = `{ centroId, y, giorno }`; al ritorno, lette le lezioni,
+  si rimettono settimana e scorrimento e la chiave si cancella (vale una volta). Un punto di un altro box
+  si ignora. 🔴 **Il punto si prende quando si APRE la lezione**, non quando si esce: col foglio aperto la
+  pagina è bloccata e `scrollY` vale 0 (visto nel browser; il test lo simula).
+- **Profilo dell'iscritto** `/centro/:id/atleta/:atletaId` (`pages/ProfiloIscritto.jsx`,
+  `components/centro/ProfiloIscrittoUI.jsx`, logica in `lib/profiloIscritto.js`, lettura
+  `leggiProfiloIscritto` di `centroDb.js`). Nessuna migrazione: bastano le policy di oggi. Lo apre
+  **tutto lo staff** dalla scheda Iscritti (ogni riga, anche in «Scadenze»); «Ha rinnovato» e «Rimuovi dal
+  centro» solo al titolare, ora anche nel profilo. Mostra scadenza, presenze degli ultimi 30 giorni e il
+  calendario del mese (da lunedì): pallino verde = fatto, giallo = prenotato e non segnato, grigio =
+  prenotato futuro, barrato = lezione annullata. Toccando un giorno: classe e ora, workout (apribile),
+  fatica (`rpeDichiarato`, «—» se manca) e note (`testoNota`).
+  ⚠️ «Presente» = **workout della lezione segnato fatto** (dall'11/12/2026 lo può segnare anche lo staff, sotto). Una riga fatta su una
+  lezione da cui la prenotazione è sparita resta verde. Chi non è (più) iscritto → «Iscritto non trovato».
+- **Lo storico nei dati di prova** (11/12/2026, `VERSIONE_SEME` 39): `centroSemi` crea le lezioni da 35
+  giorni indietro e dà a cinque iscritti le loro lezioni fisse (`ABITUDINI`: Marco WOD 18:30 lun/mer/ven,
+  Chiara WOD 07:00 mar/gio e Hyrox gio, Sara Hyrox, Elisa WOD 18:30 mar, Andrea WOD 07:00 lun/mer),
+  coi workout a rotazione (`w-centro-wod`, `w-centro-chipper`, `w-centro-sim`). In `demoSemi.js` le
+  passate risultano fatte con fatica e qualche nota, tranne una su sei lasciata «prenotata e non
+  segnata»; un 18:30 di Marco è annullato. ⚠️ Le note delle lezioni hanno anche il loro estratto
+  («Dalle note»): senza, `demoNoteEstratte.test.js` le conta «in analisi».
+
+## Presenza segnata dal coach (11/12/2026)
+
+Decisione del committente: a inizio lezione il titolare o un coach del box guarda chi c'è e lo segna;
+così anche il workout risulta fatto. Se il coach non lo fa, l'iscritto se lo segna da solo come prima.
+
+- **Dove**: nel foglio della lezione (`FoglioLezione`, anche dalla Home del box), il tasto giallo
+  **«Segna presenze»**: i prenotati diventano tasti (`aria-pressed`, «Tocca per segnare»), un tocco segna,
+  un altro toglie, «Fatto» chiude. Fuori da quel modo chi è presente ha il cerchio verde e il conto
+  «2/3 presenti». Il tasto c'è **da 30 minuti prima dell'inizio** (`presenzeAperte`,
+  `ANTICIPO_PRESENZE_MIN` di `lib/centro.js`: lo stesso anticipo sta nella funzione SQL, cambiarli
+  insieme); prima il foglio dice «Le presenze si segnano dalle 18:00». Mai su una lezione annullata, e
+  solo se la lezione ha un workout (senza, l'iscritto non ha la riga: il foglio lo dice).
+  Aggiornamento ottimistico, rollback e «Non sono riuscito a segnare la presenza.» se il database dice di no.
+- **Il foglio ridisegnato** (11/12/2026, il committente: «la grafica fa schifo»): pillole di stato (posti,
+  Iniziata/Passata, Annullata), il workout come carta con l'anteprima della Home coach (`anteprimaSeduta` +
+  `NumeriSeduta`/`SequenzaSeduta` di `SedutaUI`, le sezioni lette con `leggiWorkoutLezione`), prenotati con
+  le iniziali, gestione (Sposta · Annulla lezione) in fondo, separata.
+- **Database**: ⏳ la funzione `centro_presenza(p_lezione, p_atleta, p_presente)`
+  (`supabase/schema/centro_presenza_2026-12-11.sql`, ventiduesima eccezione, **da applicare a mano**).
+  Serve perché lo staff del box **legge** le righe delle lezioni ma non le modifica (la policy di modifica è
+  dell'atleta, del coach personal e degli admin). Tocca solo `status` e `completed_date` (= data della
+  lezione): fatica e note dell'iscritto restano. Togliere riporta `pending`.
+  ⚠️ Finché la funzione non c'è, in produzione il tasto mostra l'errore; nella demo funziona (`rpcCentro`).
+- Lettura: `leggiPresenze(lezioneId)` di `centroDb.js` (le righe della lezione, `fatti`), scrittura
+  `segnaPresenza`. Il profilo dell'iscritto non distingue chi l'ha segnato.
+- **Prova con la classe piena** (11/12/2026, `VERSIONE_SEME` 40): la classe `k-wod-10` (WOD alle 10:00,
+  lun–ven) e, nel primo giorno feriale, otto prenotati (Luca e Giulia iscritti apposta) col «Chipper».
+  Nella Home del box il carosello mette **in testa la lezione in corso** (`lezioneInCorso` e
+  `ordinaCarosello` di `lib/homeCentro.js`): è quella in cui si segnano le presenze.
+
+### La schermata «Presenze» (11/12/2026)
+Il committente ha bocciato il «Segna presenze» dentro il foglio della lezione («se le persone sono 50 è una
+merda»): serve una **schermata dedicata, non una modale**. Fra tre proposte provate in una copia
+(A griglia di tondi, B elenco, C appello uno alla volta) ha scelto **B, con le righe ben distinte «per
+evitare confusione»**. Provate le carte staccate (8px fra una e l'altra): bocciate, «troppo staccati». Restano
+**righe attaccate a fasce alterne**, una più chiara e una più scura (`data-fascia`), in un blocco arrotondato per
+lettera; più persone con la stessa lettera stanno nello stesso blocco. Chi è presente ha la spunta verde.
+- Rotta `/centro/:id/lezione/:lezioneId?data=…` (`pages/Presenze.jsx`, logica in `lib/presenze.js`): conto
+  grande fermo in alto con la barra, ricerca, filtri Tutti · Da segnare · Presenti, elenco alfabetico per
+  lettera, «Fatto» in fondo. Un tocco = `centro_presenza`, ottimistico con ritorno indietro.
+- Il foglio della lezione non elenca più i nomi: «N su M posti», **un pallino per posto** (verde presente,
+  giallo prenotato, vuoto libero), una riga di conti e il tasto «Segna presenze» (da 30 minuti prima) o
+  «Vedi chi è prenotato» (prima: la schermata si apre in sola lettura). Uscendo ricorda il punto della settimana.
+- `leggiLezioni` legge anche `centro_id` (serve al tasto).
+- Tornando dalla schermata (con «Fatto» o con la freccia) il **foglio della lezione si riapre**, dalla Home
+  del centro come dalla settimana (richiesta del committente, 11/12/2026): `lib/lezioneRiaperta.js`, chiave
+  di sessionStorage `pushfit_lezione_riaperta`, letta e cancellata da `HomeCentro` e `SettimanaCentro` quando
+  rileggono le lezioni.
+  ⚠️ Nella settimana il foglio si riapre **dopo** aver rimesso la pagina al suo punto: il foglio blocca la
+  pagina dove si trova quando si apre (`useBottomSheet`), e aperto prima la settimana restava in cima
+  (segnalato dal committente l'11/12/2026; il test controlla `body.style.top`).

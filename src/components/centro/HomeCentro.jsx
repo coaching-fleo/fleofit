@@ -14,8 +14,17 @@ import { vibraScelta } from '../../lib/aptica'
 import { CARD } from '../../lib/stiliCard'
 import HomeCentroUI from './HomeCentroUI'
 import FogliLezione from './FogliLezione'
+import { prendiRiapertura } from '../../lib/lezioneRiaperta'
 
-export default function HomeCentro({ centro, centri = [], onCentro = () => {}, laterale = false }) {
+// `inPagina` (10/12/2026): la monta la pagina del box su computer, sopra la
+// settimana (Centro.jsx). Lì le scorciatoie sono già le schede, «Domani» è già
+// nella settimana sotto, e «Crea nuovo» torna alla pagina, non alla Home.
+// `giro` cambia quando la settimana scrive qualcosa: si rilegge; `onScritto`
+// avvisa la settimana quando a scrivere è questa parte.
+export default function HomeCentro({
+  centro, centri = [], onCentro = () => {}, laterale = false,
+  inPagina = false, giro = 0, onScritto, onScheda: suScheda,
+}) {
   const navigate = useNavigate()
   const titolare = centro.ruolo === 'titolare'
   // «Adesso» avanza da solo: con la Home lasciata aperta una lezione deve
@@ -36,9 +45,16 @@ export default function HomeCentro({ centro, centri = [], onCentro = () => {}, l
 
   const leggi = useCallback(() => {
     leggiLezioni(centro.id, oggi, piuGiorni(oggi, 6))
-      .then(r => setLezioni(r.lezioni))
+      .then(r => {
+        setLezioni(r.lezioni)
+        // Di ritorno dalle presenze: il foglio della lezione si riapre.
+        const daRiaprire = prendiRiapertura(r.lezioni)
+        if (daRiaprire) setAperta(daRiaprire)
+      })
       .catch(e => { console.warn('Lezioni non lette:', e); setLezioni(l => l ?? []) })
   }, [centro.id, oggi])
+  // Rilettura quando scrive la settimana (la prima lettura la fa l'effetto sotto).
+  useEffect(() => { if (giro) leggi() }, [giro, leggi])
 
   useEffect(() => {
     // Un altro centro = un altro componente (Home.jsx usa `key`): niente reset qui.
@@ -68,13 +84,14 @@ export default function HomeCentro({ centro, centri = [], onCentro = () => {}, l
     <>
       <HomeCentroUI centri={centri} centroId={centro.id} onCentro={(id) => { vibraScelta(); onCentro(id) }} titolare={titolare} oggi={oggi} adesso={adesso}
         carosello={ordinaCarosello(diOggi, adesso)}
-        domani={conNome.filter(l => l.data === domani)}
+        domani={inPagina ? null : conNome.filter(l => l.data === domani)}
+        scorciatoie={!inPagina}
         prenotatiOggi={diOggi.reduce((s, l) => s + (l.annullata ? 0 : l.prenotati || 0), 0)}
         conti={daFare({ lezioni, atleti: titolare ? atleti : [], oggi, adesso, titolare })}
-        onScheda={(s) => { vibraScelta(); navigate(`/centro/${centro.id}?scheda=${s}`) }}
+        onScheda={(s) => { vibraScelta(); if (suScheda) suScheda(s); else navigate(`/centro/${centro.id}?scheda=${s}`) }}
         onApri={(l) => { vibraScelta(); setAperta(l) }} />
       <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
-        aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta} onCambiato={leggi} daHome />
+        aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta} onCambiato={() => { leggi(); onScritto?.() }} daHome={!inPagina} />
     </>
   )
 }

@@ -25,7 +25,7 @@ function testoErrore(e) {
 
 export default function FogliLezione({
   centro, nomeClasse, laterale = false, aperta, scelta, onAperta, onScelta, onCambiato, onFatto,
-  daHome = false,
+  daHome = false, onPrimaDiUscire,
 }) {
   const navigate = useNavigate()
 
@@ -70,7 +70,8 @@ export default function FogliLezione({
           onScegli={() => onScelta({ ids: [aperta.id], data: aperta.data })}
           onTogli={async () => { onAperta(null); await assegnaA([aperta.id], null) }}
           onAggiorna={aggiorna}
-          onApriWorkout={(id) => navigate(`/workout/${id}`)}
+          onApriWorkout={(id) => { onPrimaDiUscire?.(); navigate(`/workout/${id}`) }}
+          onPrimaDiUscire={onPrimaDiUscire}
           onChiudi={() => onAperta(null)} />
       )}
       {scelta && (

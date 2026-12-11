@@ -9,7 +9,7 @@
 
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
 import { corsia } from '../../lib/categorie'
 import { assegnabile, lezioniDelGiorno, oraBreve, testoPosti } from '../../lib/centroSettimana'
@@ -18,7 +18,7 @@ const etichettaGiorno = (g) => format(parseISO(g), 'EEE d MMM', { locale: it })
 
 export default function SettimanaUI({
   giorni, perGiorno, nomeClasse, oggi, adesso, selezione,
-  onPrima, onDopo, onOggi, onSeleziona, onApri, onSpunta, onGiorno, onAssegnaSelezione,
+  onPrima, onDopo, onOggi, onSeleziona, onApri, onSpunta, onGiorno, onAssegnaSelezione, onScegli,
 }) {
   const inizio = format(parseISO(giorni[0]), 'd MMM', { locale: it })
   const fine = format(parseISO(giorni[6]), 'd MMM', { locale: it })
@@ -66,9 +66,12 @@ export default function SettimanaUI({
               {delGiorno.map(l => {
                 const libera = assegnabile(l, adesso)
                 const c = l.workout ? corsia(l.workout.categoria) : null
+                // Il workout si sceglie dalla card, senza passare dal foglio della lezione
+                // (10/12/2026): un tocco in meno per ogni lezione da programmare.
+                const scegliSubito = !!onScegli && !selezione && libera && !l.workout
                 return (
                   <div key={l.id} data-testid={`lezione-${l.id}`}
-                    className={`${CARD} p-3 flex items-center gap-3 ${l.annullata ? 'opacity-50' : ''}`}>
+                    className={`${CARD} p-3 flex flex-wrap items-center gap-x-3 gap-y-2 ${l.annullata ? 'opacity-50' : ''}`}>
                     {selezione && libera && (
                       <input type="checkbox" checked={selezione.has(l.id)} onChange={() => onSpunta(l.id)}
                         aria-label={`${nomeClasse(l.classe_id)} ${oraBreve(l.ora)}, ${etichetta}`}
@@ -81,13 +84,24 @@ export default function SettimanaUI({
                         <span className={`flex-1 min-w-0 text-[15px] font-bold text-white truncate lg:order-last lg:basis-full ${l.annullata ? 'line-through' : ''}`}>{nomeClasse(l.classe_id)}</span>
                         <span className="text-[13px] font-bold text-gray-400 tabular-nums lg:ml-auto">{l.annullata ? 'Annullata' : testoPosti(l)}</span>
                       </span>
-                      <span className="mt-1 flex items-center gap-2 min-w-0">
-                        {c && <i className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.dot}`} aria-hidden="true" />}
-                        <span className={`text-[13px] truncate ${l.workout ? 'text-gray-300' : 'text-gray-500'}`}>
-                          {l.workout ? l.workout.title : 'Nessun workout'}
+                      {/* Senza workout e ancora assegnabile la riga lascia il posto al
+                          bottone qui sotto: «Nessun workout» lo direbbe due volte. */}
+                      {!scegliSubito && (
+                        <span className="mt-1 flex items-center gap-2 min-w-0">
+                          {c && <i className={`w-1.5 h-1.5 rounded-full shrink-0 ${c.dot}`} aria-hidden="true" />}
+                          <span className={`text-[13px] truncate ${l.workout ? 'text-gray-300' : 'text-gray-500'}`}>
+                            {l.workout ? l.workout.title : 'Nessun workout'}
+                          </span>
                         </span>
-                      </span>
+                      )}
                     </button>
+                    {scegliSubito && (
+                      <button type="button" onClick={() => onScegli(l)}
+                        aria-label={`Scegli il workout, ${nomeClasse(l.classe_id)} ${oraBreve(l.ora)}, ${etichetta}`}
+                        className="basis-full h-8 px-2 rounded-full bg-brand text-black text-[12px] font-black whitespace-nowrap inline-flex items-center justify-center gap-1 hover:brightness-110 active:scale-[.98] transition">
+                        <Plus size={14} strokeWidth={2.8} aria-hidden="true" /> Scegli workout
+                      </button>
+                    )}
                   </div>
                 )
               })}

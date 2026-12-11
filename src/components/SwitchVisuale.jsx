@@ -3,6 +3,8 @@
 // scritta «Coach» di HeaderCoach; su desktop in alto a sinistra): richiesta
 // del committente del 09/12/2026, «non si può spostare da una parte all'altra».
 // Larghezza fissa, così non balla nemmeno quando cambia la voce accesa.
+// ⚠️ Dal 10/12/2026 SOLO sul telefono: su computer il titolare ha il box come Home
+// e il coach del box un tasto verso il box (docs/memoria/centro.md).
 
 import { vibraScelta } from '../lib/aptica'
 

@@ -91,6 +91,9 @@ const HomeRiepilogoDesktop = lazy(() => import('../components/HomeRiepilogoDeskt
 const HomeRiepilogoTelefono = lazy(() => import('../components/HomeRiepilogoTelefono'))
 // La Home del centro (09/12/2026): pigra, la scarica solo chi lavora in un centro.
 const HomeCentro = lazy(() => import('../components/centro/HomeCentro'))
+// Su computer: la Home del titolare è la gestione del box; per il coach del box, il tasto che ci porta.
+const ProgrammaCentro = lazy(() => import('../components/centro/ProgrammaCentro'))
+const TastoBox = lazy(() => import('../components/centro/TastoBox'))
 // «Il tuo allenamento» (18/11/2026): pigra perché la vede solo il coach e porta
 // `codiceWorkout` (stima, archivio…), che in testa finiva in `index` (+8 kB
 // all'avvio anche per l'atleta). Test: HomeChunk.test.jsx.
@@ -137,10 +140,22 @@ export default function Home() {
   const desktop = eDesktop(useSchermoLargo(), role)
   // Chi è titolare o coach di un centro ha due Home, «Centro» e «Coach»
   // (spec docs/superpowers/specs/2026-12-09-home-centro-design.md).
+  // Su computer (10/12/2026, richiesta del committente) le due visuali non ci
+  // sono: la Home è sempre quella coach, e il box ha la sua voce in BarraAlta,
+  // subito dopo «Home», che apre la sua pagina (/centro/:id). Il selettore
+  // [Centro | Coach] resta solo sul telefono.
   const visuale = useVisualeHome()
-  const inCentro = visuale.staffCentro && visuale.visuale === 'centro'
+  const inCentro = !desktop && visuale.staffCentro && visuale.visuale === 'centro'
   const cambiaVisuale = (v) => { visuale.cambiaVisuale(v); window.scrollTo(0, 0) }
-  const selettore = visuale.staffCentro
+  // Su computer (10/12/2026, decisione del committente): il TITOLARE ha come Home
+  // il box (oggi, «Da fare», la settimana da programmare; Classi · Iscritti ·
+  // Coach nella barra in alto); il COACH del box ha la Home coach con in cima un
+  // tasto verso la pagina del box.
+  const boxTitolare = desktop
+    ? (visuale.centro?.ruolo === 'titolare' ? visuale.centro : (visuale.centri || []).find(c => c.ruolo === 'titolare')) || null
+    : null
+  const boxDaCoach = desktop && !boxTitolare ? (visuale.centri || []) : []
+  const selettore = visuale.staffCentro && !desktop
     ? <SwitchVisuale attiva={visuale.visuale} onCambia={cambiaVisuale} />
     : null
   const tipoCentro = useCentroAtleta()?.tipo
@@ -1410,38 +1425,37 @@ setNotifications(prev => {
           Al posto della testata e del ramo coach qui sotto: stessi dati, stesse
           callback, un'altra disposizione (src/components/HomeRiepilogoDesktop.jsx).
           Le modali in fondo a questa pagina restano condivise. */}
-      {/* Desktop, chi lavora in un centro: il selettore in alto a sinistra, nella
-          stessa riga e nello stesso punto sopra le due Home. */}
-      {desktop && selettore && (
-        <div className="px-6 xl:px-8 pt-6 flex justify-center">
-          {/* `desktop-largo` come BarraAlta e HomeRiepilogoDesktop: oltre i 1800 px
-              la colonna si allarga, e il selettore deve restare sul loro bordo. */}
-          <div className="w-full max-w-[1320px] desktop-largo flex items-center justify-between gap-3">
-            {selettore}
-            {/* Nella visuale Centro su desktop la campanella di HomeRiepilogoDesktop
-                non c'è: la si mette qui, se no le notifiche (anche gli
-                abbonamenti in scadenza del centro) non si aprono. */}
-            {inCentro && (
+      {boxTitolare && (
+        <div className="px-6 xl:px-8 pt-6 pb-[var(--fondo-pagina)] flex justify-center">
+          <div className="w-full max-w-[1320px] desktop-largo">
+            <div className="flex items-end justify-between gap-4 mb-5">
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold text-gray-400 first-letter:uppercase">{format(new Date(), 'EEEE d MMMM', { locale: it })}</p>
+                <h1 className="text-[34px] leading-tight font-black tracking-tight text-white truncate">{boxTitolare.nome}</h1>
+              </div>
               <BottoneVetro
                 label={unreadCount > 0 ? `Apri il centro notifiche, ${unreadCount} da leggere` : 'Apri il centro notifiche'}
                 title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0}>
                 <Bell size={18} />
               </BottoneVetro>
-            )}
+            </div>
+            <Suspense fallback={<div className="rounded-[22px] bg-[#1e1e1e] h-40 animate-pulse" />}>
+              <ProgrammaCentro key={boxTitolare.id} centro={boxTitolare} ruolo="titolare" onCentro={visuale.cambiaCentro}
+                centri={(visuale.centri || []).filter(c => c.ruolo === 'titolare')} />
+            </Suspense>
           </div>
         </div>
       )}
-      {desktop && inCentro && (
-        <div className="px-6 xl:px-8 pt-5 pb-[var(--fondo-pagina)] flex justify-center">
-          {/* Stesso contenitore della riga del selettore: il bordo sinistro coincide. */}
-          <div className="w-full max-w-[1320px] desktop-largo"><div>
-            <Suspense fallback={<div className="rounded-[22px] bg-[#1e1e1e] h-40 animate-pulse" />}>
-              <HomeCentro key={visuale.centro?.id} centro={visuale.centro} centri={visuale.centri} onCentro={visuale.cambiaCentro} laterale />
+      {desktop && boxDaCoach.length > 0 && (
+        <div className="px-6 xl:px-8 pt-6 flex justify-center">
+          <div className="w-full max-w-[1320px] desktop-largo flex flex-wrap gap-3">
+            <Suspense fallback={null}>
+              {boxDaCoach.map(c => <TastoBox key={c.id} centro={c} onApri={() => navigate(`/centro/${c.id}`)} />)}
             </Suspense>
-          </div></div>
+          </div>
         </div>
       )}
-      {desktop && !inCentro && (
+      {desktop && !boxTitolare && (
         <Suspense fallback={<div className="min-h-screen" />}>
           <HomeRiepilogoDesktop
             saluto={getGreeting()} nome={nome || userName}

@@ -4,7 +4,7 @@
 // 09/12/2026, condivisi con la Home del centro): dopo ogni scrittura si
 // rilegge la settimana.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { leggiLezioni } from '../../lib/centroDb'
 import { giorniSettimana, perGiorno as raggruppa } from '../../lib/centroSettimana'
 import { oggiRoma } from '../../lib/centro'
@@ -12,13 +12,29 @@ import { mostraErrore } from '../../lib/alert'
 import { vibraScelta } from '../../lib/aptica'
 import SettimanaUI from './SettimanaUI'
 import FogliLezione from './FogliLezione'
+import { prendiRiapertura } from '../../lib/lezioneRiaperta'
 
 const SETTE = 7 * 86400000
+
+// Il ritorno dalla scheda del workout (11/12/2026): prima di aprirla si salvano
+// settimana e punto di scorrimento; al ritorno, letto il box giusto, si rimettono
+// e la chiave si cancella (vale una volta sola). sessionStorage: è un passaggio
+// fra due pagine, non una preferenza.
+const CHIAVE_RITORNO = 'pushfit_settimana_scroll'
+const leggiRitorno = (centroId) => {
+  try {
+    const r = JSON.parse(window.sessionStorage.getItem(CHIAVE_RITORNO) || 'null')
+    return r?.centroId === centroId ? r : null
+  } catch { return null }
+}
 const sposta = (g, verso) => new Date(Date.parse(`${g}T12:00:00Z`) + verso * SETTE).toISOString().slice(0, 10)
 
-export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale, laterale = false, onGiorno }) {
+// `giro`/`onScritto` (10/12/2026): sulla pagina del box su computer sopra la
+// settimana c'è la parte «Oggi» (HomeCentro): chi scrive avvisa l'altra, che rilegge.
+export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale, laterale = false, onGiorno, giro = 0, onScritto }) {
   const oggi = oggiRoma()
-  const [giorno, setGiorno] = useState(giornoIniziale || oggi)
+  const [ritorno] = useState(() => leggiRitorno(centro.id))
+  const [giorno, setGiorno] = useState(() => ritorno?.giorno || giornoIniziale || oggi)
   const giorni = useMemo(() => giorniSettimana(giorno), [giorno])
   const [lezioni, setLezioni] = useState(null)
   const [selezione, setSelezione] = useState(null)
@@ -28,10 +44,44 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
 
   const leggi = useCallback(() => {
     leggiLezioni(centro.id, giorni[0], giorni[6])
-      .then(r => setLezioni(r.lezioni))
+      .then(r => {
+        setLezioni(r.lezioni)
+        // Di ritorno dalle presenze il foglio della lezione si riapre: lo fa
+        // l'effetto sotto, DOPO aver rimesso la pagina al suo punto.
+        const daRiaprire = prendiRiapertura(r.lezioni)
+        if (daRiaprire) riaprire.current = daRiaprire
+      })
       .catch(e => { console.warn('Lezioni non lette:', e); setLezioni([]); mostraErrore('Non riesco a leggere le lezioni.') })
   }, [centro.id, giorni])
   useEffect(() => { leggi() }, [leggi])
+  useEffect(() => { if (giro) leggi() }, [giro, leggi])
+
+  // Lette le lezioni la prima volta, si torna al punto salvato (dopo il disegno).
+  const rimesso = useRef(false)
+  const riaprire = useRef(null)
+  // Il punto della pagina quando si è aperta la lezione (vedi salvaRitorno).
+  const puntoAllApertura = useRef(0)
+  useEffect(() => {
+    if (lezioni === null || rimesso.current) return
+    rimesso.current = true
+    if (ritorno) window.sessionStorage.removeItem(CHIAVE_RITORNO)
+    if (!ritorno && !riaprire.current) return
+    window.requestAnimationFrame(() => {
+      if (ritorno) window.scrollTo(0, ritorno.y || 0)
+      // ⚠️ Il foglio blocca la pagina dove si trova quando si apre: aperto
+      // prima di scorrere, la settimana restava in cima (visto l'11/12/2026).
+      const l = riaprire.current
+      riaprire.current = null
+      if (l) { puntoAllApertura.current = Math.round(window.scrollY || 0); setAperta(l) }
+    })
+  }, [lezioni, ritorno])
+  // ⚠️ Il punto si prende quando si APRE la lezione: col foglio aperto la pagina
+  // è bloccata e `scrollY` vale 0 (visto nel browser l'11/12/2026).
+  const salvaRitorno = () => {
+    try {
+      window.sessionStorage.setItem(CHIAVE_RITORNO, JSON.stringify({ centroId: centro.id, y: puntoAllApertura.current, giorno }))
+    } catch { /* senza sessionStorage si torna in cima, come prima */ }
+  }
 
   const cambiaGiorno = (g) => { vibraScelta(); setGiorno(g); setSelezione(null); onGiorno?.(g) }
   const nomi = useMemo(() => new Map((classi || []).map(c => [c.id, c.nome])), [classi])
@@ -54,13 +104,15 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
         onOggi={() => cambiaGiorno(oggi)}
         onSeleziona={() => { vibraScelta(); setSelezione(s => (s ? null : new Set())) }}
         onSpunta={(id) => setSelezione(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })}
-        onApri={(l) => { vibraScelta(); setAperta(l) }}
+        onApri={(l) => { vibraScelta(); puntoAllApertura.current = Math.round(window.scrollY || 0); setAperta(l) }}
+        onScegli={(l) => { vibraScelta(); sceglie([l.id]) }}
         onGiorno={(g, ids) => { vibraScelta(); sceglie(ids) }}
         onAssegnaSelezione={() => sceglie([...selezione])} />
 
       <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
         aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta}
-        onCambiato={leggi} onFatto={() => setSelezione(null)} />
+        onCambiato={() => { leggi(); onScritto?.() }} onFatto={() => setSelezione(null)}
+        onPrimaDiUscire={salvaRitorno} />
     </>
   )
 }

@@ -13,7 +13,8 @@ import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CARD } from '../../lib/stiliCard'
 import { oggiRoma } from '../../lib/centro'
-import { UserPlus, Copy, Trash2 } from 'lucide-react'
+import { UserPlus, Copy, Trash2, ChevronRight } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { leggiAtletiCentro, rinnova, togliMembro, leggiInviti, eliminaInvito } from '../../lib/centroDb'
 import { linkInvito } from '../../lib/linkInvito'
 import { mostraErrore } from '../../lib/alert'
@@ -45,7 +46,8 @@ function Riga({ atleta, titolare, inScadenza, onRinnova, onRimuovi, onApri }) {
   if (inScadenza) {
     return (
       <div className={`${CARD} p-3.5 flex flex-col gap-3`}>
-        <div className="flex items-center gap-3">{testo}</div>
+        <button type="button" onClick={() => onApri(atleta)} aria-label={`Profilo di ${nome}`}
+          className="flex items-center gap-3 text-left">{testo}<ChevronRight size={18} className="text-gray-500 shrink-0" aria-hidden="true" /></button>
         {titolare && (
           <div className="flex gap-2">
             <button type="button" aria-label={`Ha rinnovato, ${nome}`} onClick={() => onRinnova(atleta)}
@@ -57,10 +59,11 @@ function Riga({ atleta, titolare, inScadenza, onRinnova, onRimuovi, onApri }) {
       </div>
     )
   }
-  return titolare ? (
-    <button type="button" onClick={() => onApri(atleta)} className={`${CARD} p-3.5 flex items-center gap-3 text-left`}>{testo}</button>
-  ) : (
-    <div className={`${CARD} p-3.5 flex items-center gap-3`}>{testo}</div>
+  // Dall'11/12/2026 il tocco apre il profilo (calendario di presenze e workout),
+  // per tutto lo staff; il rinnovo sta lì dentro, solo al titolare.
+  return (
+    <button type="button" onClick={() => onApri(atleta)} aria-label={`Profilo di ${nome}`}
+      className={`${CARD} p-3.5 flex items-center gap-3 text-left`}>{testo}<ChevronRight size={18} className="text-gray-500 shrink-0" aria-hidden="true" /></button>
   )
 }
 
@@ -158,6 +161,8 @@ export default function AtletiCentroUI({ centro, titolare, laterale = false }) {
   })
 
   const apri = (a) => { vibraScelta(); setAperto(a) }
+  const navigate = useNavigate()
+  const profilo = (a) => { vibraScelta(); navigate(`/centro/${centro.id}/atleta/${a.utente_id}`) }
 
   if (atleti === null) {
     return <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-24 animate-pulse" />
@@ -174,7 +179,7 @@ export default function AtletiCentroUI({ centro, titolare, laterale = false }) {
         <section aria-label="Scadenze" className="flex flex-col gap-2">
           <h2 className="mt-2 text-[14px] font-black text-gray-300">Scadenze</h2>
           {inScadenza.map(a => (
-            <Riga key={a.utente_id} atleta={a} titolare={titolare} inScadenza onRinnova={apri} onRimuovi={rimuovi} />
+            <Riga key={a.utente_id} atleta={a} titolare={titolare} inScadenza onRinnova={apri} onRimuovi={rimuovi} onApri={profilo} />
           ))}
         </section>
       )}
@@ -185,7 +190,7 @@ export default function AtletiCentroUI({ centro, titolare, laterale = false }) {
       ) : (
         <section aria-label="Tutti gli atleti" className="flex flex-col gap-2">
           <h2 className="mt-2 text-[14px] font-black text-gray-300">Tutti gli atleti</h2>
-          {atleti.map(a => <Riga key={a.utente_id} atleta={a} titolare={titolare} onApri={apri} />)}
+          {atleti.map(a => <Riga key={a.utente_id} atleta={a} titolare={titolare} onApri={profilo} />)}
         </section>
       )}
       {inviti.length > 0 && (

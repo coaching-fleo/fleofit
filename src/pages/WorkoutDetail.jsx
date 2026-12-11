@@ -80,6 +80,7 @@ import { gradimentoDi, riepilogoGradimento } from '../lib/gradimento'
 import { durataBlocco, mmss, minutiStimati, BLOCCHI_DI_LAVORO } from '../lib/stimaWorkout'
 import { caricoPrevisto, previsioneSquadra, finestraPrevisione, testoAvviso } from '../lib/previsione'
 import RigaOrologio from '../components/RigaOrologio'
+import RigaAutore from '../components/RigaAutore'
 // Pigra: la card serve solo dove c'è un'attività dell'orologio, e il chunk
 // della scheda deve restare leggero (CLAUDE.md §2).
 const CardDaGarmin = lazy(() => import('../components/CardDaGarmin'))
@@ -2162,6 +2163,8 @@ const gruppoUsato = useRef(false)
         classeIntensita={getIntensityColor(s?.intensity)}
         grande={desktop}
       />
+      {/* CREATO DA: solo gli admin, che vedono i workout di tutti (11/12/2026) */}
+      {role === 'admin' && workout.creato_da && <RigaAutore creatoDa={workout.creato_da} utente={user?.id} />}
     </>
   )
   // «Scarpe da corsa»: la scarpa di questa corsa, da correggere dopo (spec §2).

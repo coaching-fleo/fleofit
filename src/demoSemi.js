@@ -40,7 +40,7 @@ import { oggiRoma } from './lib/centro'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 38   // 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 40   // 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -300,7 +300,7 @@ const noteEstratte = (aws, ws) => aws
   .filter(a => a.status === 'completed' && testoPulito(a.notes))
   .map(a => {
     const testo = testoPulito(a.notes)
-    const w = ws.find(x => x.id === a.workout_id)
+    const w = ws.find(x => x.id === (a.workout_lezione || a.workout_id))
     return {
       athlete_workout_id: a.id, athlete_id: a.athlete_id, data: a.completed_date,
       impronta: impronta(testo), versione: VERSIONE_ESTRAZIONE,
@@ -842,8 +842,19 @@ export function semi() {
   }
   // Le righe delle lezioni prenotate (i trigger del database); quelle passate risultano fatte.
   righeLezioniDemo(d)
+  // Qualcuna resta «prenotata e non segnata» (una su sei, sempre le stesse), e
+  // fatica e note cambiano un po': il profilo dell'iscritto ha qualcosa da mostrare.
+  const NOTE_LEZIONE = ['', 'Bella tirata', '', 'Spalle stanche sui burpees', '', 'Ho scalato il peso al wall ball']
+  let n = 0
   for (const r of d.athlete_workouts) {
-    if (r.lezione_id && r.completed_date < oggiRoma()) { r.status = 'completed'; r.notes = '[RPE: 7/10]' }
+    if (!r.lezione_id || r.completed_date >= oggiRoma()) continue
+    n += 1
+    if (n % 6 === 0 && r.athlete_id !== 'at-elisa') continue
+    const testo = NOTE_LEZIONE[n % NOTE_LEZIONE.length]
+    r.status = 'completed'
+    r.notes = `[RPE: ${6 + (n % 4)}/10]${testo ? ` ${testo}` : ''}`
   }
+  // Anche le note delle lezioni passano da «estrai-note», come nel database vero.
+  d.note_estratte.push(...noteEstratte(d.athlete_workouts.filter(r => r.lezione_id), d.workouts))
   return d
 }

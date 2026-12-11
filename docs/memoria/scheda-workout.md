@@ -1126,3 +1126,11 @@ parola «Sforzo»**. Poi tre termini: «RPE», «Zona Z1–Z5», «Intensità» 
   spazio (segnalato dal committente). Ora va a capo sotto. Provato con quattro blocchi For Time
   e nomi lunghi, nella copia di prova. Nelle carte del carosello resta a destra (sono larghe 900px).
 - ⚠️ La TV gira da `main`: arriva con `app:main`. Carosello col timer acceso **non provato**.
+
+## «Creato da» (solo admin, 11/12/2026)
+
+Sotto il titolo della scheda, solo con `role === 'admin'`, una riga «Creato da …» (`RigaAutore`,
+`src/lib/autoreWorkout.js`): chi ha creato il workout (`workouts.creato_da`). Il nome si legge dalla
+riga `athletes` dell'autore, se manca da `elenco_staff()` (nome, poi email). Il workout dell'admin stesso
+dice «Creato da te»; senza `creato_da` (workout vecchi) o con le letture fallite non compare niente,
+mai un nome inventato. Nessuna modifica al database. In «Anteprima come atleta» il ruolo non è admin: la riga sparisce.

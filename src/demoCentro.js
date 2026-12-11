@@ -9,7 +9,7 @@
 // Lo importano solo supabaseDemo.js e demoSemi.js: non entra nell'app pubblicata.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { oggiRoma, statoAbbonamento, lezioneIniziata } from './lib/centro'
+import { oggiRoma, statoAbbonamento, lezioneIniziata, presenzeAperte } from './lib/centro'
 
 export const CENTRO_DEMO = 'centro-demo'
 const GIORNO_MS = 86400000
@@ -43,6 +43,11 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
       sections: { category: 'Custom', isAutonomous: true, segnapostoCentro: true }, centro_id: CENTRO_DEMO, creato_da: null },
     { id: 'w-centro-wod', title: 'WOD del centro · EM 20′ @7', date: oggi, coach_notes: '',
       sections: sezioniWod, centro_id: CENTRO_DEMO, creato_da: coach },
+    // I workout dello storico (11/12/2026): le lezioni passate ne hanno uno, a rotazione.
+    { id: 'w-centro-chipper', title: 'Chipper · 5 stazioni', date: sposta(oggi, -30), coach_notes: '',
+      sections: sezioniWod, centro_id: CENTRO_DEMO, creato_da: coach },
+    { id: 'w-centro-sim', title: 'Hyrox Sim · metà gara', date: sposta(oggi, -30), coach_notes: '',
+      sections: sezioniWod, centro_id: CENTRO_DEMO, creato_da: coach },
   ]
   const centro_membri = [
     { centro_id: CENTRO_DEMO, utente_id: coach, ruolo: 'titolare', scadenza: null, creato_il: creatoIl },
@@ -54,14 +59,18 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
     // Piano 3: Elisa ha solo il centro (nessun coach personal), Sara ha anche il coach.
     { centro_id: CENTRO_DEMO, utente_id: 'at-elisa', ruolo: 'atleta', scadenza: null, creato_il: creatoIl },
     { centro_id: CENTRO_DEMO, utente_id: 'at-sara', ruolo: 'atleta', scadenza: sposta(oggi, 60), creato_il: creatoIl },
+    // 11/12/2026: altri due, per riempire il WOD delle 10:00 (otto prenotati).
+    { centro_id: CENTRO_DEMO, utente_id: 'at-luca', ruolo: 'atleta', scadenza: sposta(oggi, 45), creato_il: creatoIl },
+    { centro_id: CENTRO_DEMO, utente_id: 'at-giulia', ruolo: 'atleta', scadenza: sposta(oggi, 20), creato_il: creatoIl },
   ]
   const centro_classi = [
     { id: 'k-wod-07', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true },
     { id: 'k-wod-1830', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '18:30:00', durata_min: 60, posti: 12, attiva: true },
+    { id: 'k-wod-10', centro_id: CENTRO_DEMO, nome: 'WOD', giorni: [1, 2, 3, 4, 5], ora: '10:00:00', durata_min: 60, posti: 12, attiva: true },
     { id: 'k-hyrox', centro_id: CENTRO_DEMO, nome: 'Hyrox', giorni: [2, 4], ora: '19:30:00', durata_min: 75, posti: 8, attiva: true },
   ]
-  // Una settimana indietro (da guardare) e 28 giorni avanti, come il cron.
-  const centro_lezioni = centro_classi.flatMap(k => lezioniDi(k, sposta(oggi, -7), sposta(oggi, 28)))
+  // Cinque settimane indietro (lo storico del profilo dell'iscritto) e 28 giorni avanti, come il cron.
+  const centro_lezioni = centro_classi.flatMap(k => lezioniDi(k, sposta(oggi, -35), sposta(oggi, 28)))
   // Il WOD dei primi due giorni feriali da oggi ha già il workout (nel fine
   // settimana il WOD non c'è: si guarda avanti).
   const primaFeriale = (da) => { let g = da; while (isodow(g) > 5) g = sposta(g, 1); return g }
@@ -72,16 +81,46 @@ export function centroSemi({ coach, coachDemo, sezioniWod, creatoIl }) {
   for (const l of centro_lezioni) {
     if (l.classe_id.startsWith('k-wod') && (l.data === feriale1 || l.data === feriale2)) l.workout_id = 'w-centro-wod'
     if (l.classe_id === 'k-wod-1830' && l.data === fattaIl) l.workout_id = 'w-centro-wod'
+    // Il WOD delle 10:00 del primo giorno feriale (oggi, se è feriale): col workout e otto prenotati,
+    // per provare «Segna presenze» (11/12/2026).
+    if (l.classe_id === 'k-wod-10' && l.data === feriale1) l.workout_id = 'w-centro-chipper'
   }
   const prenota = (classe, data, atleti) => {
     const l = centro_lezioni.find(x => x.classe_id === classe && x.data === data)
     return l ? atleti.map(a => ({ lezione_id: l.id, atleta_id: a, creato_il: creatoIl })) : []
   }
+  // Lo storico (11/12/2026): ogni iscritto ha le sue lezioni fisse delle ultime
+  // cinque settimane. Le passate col workout risultano fatte (demoSemi.js), tranne
+  // qualcuna lasciata «prenotata e non segnata»; una è annullata.
+  const ABITUDINI = [
+    ['at-marco', 'k-wod-1830', [1, 3, 5]],
+    ['at-chiara', 'k-wod-07', [2, 4]], ['at-chiara', 'k-hyrox', [4]],
+    ['at-sara', 'k-hyrox', [2, 4]],
+    ['at-elisa', 'k-wod-1830', [2]],
+    ['at-andrea', 'k-wod-07', [1, 3]],
+  ]
+  const ROTAZIONE = { 'k-wod-07': ['w-centro-wod', 'w-centro-chipper'], 'k-wod-1830': ['w-centro-chipper', 'w-centro-wod'], 'k-hyrox': ['w-centro-sim'] }
+  const storico = []
+  for (const l of centro_lezioni) {
+    if (l.data >= oggi) continue
+    const chi = ABITUDINI.filter(([, k, giorni]) => k === l.classe_id && giorni.includes(isodow(l.data))).map(([a]) => a)
+    if (chi.length === 0) continue
+    const giro = ROTAZIONE[l.classe_id]
+    l.workout_id = giro[Math.floor(Date.parse(l.data) / GIORNO_MS) % giro.length]
+    storico.push(...chi.map(a => ({ lezione_id: l.id, atleta_id: a, creato_il: creatoIl })))
+  }
+  // Un 18:30 di Marco di due settimane fa è stato annullato: niente workout, la prenotazione resta.
+  const annullata = centro_lezioni.filter(l => l.classe_id === 'k-wod-1830' && l.data < sposta(oggi, -10)
+    && storico.some(p => p.lezione_id === l.id && p.atleta_id === 'at-marco')).at(-1)
+  if (annullata) { annullata.annullata = true; annullata.workout_id = null }
+  const visti = new Set()
   const centro_prenotazioni = [
     ...prenota('k-wod-1830', feriale1, ['at-marco', 'at-chiara', 'at-elisa']),
     ...prenota('k-wod-1830', fattaIl, ['at-elisa']),
     ...prenota('k-wod-07', feriale2, ['at-marco', 'at-chiara', 'at-andrea']),
-  ]
+    ...prenota('k-wod-10', feriale1, ['at-marco', 'at-chiara', 'at-andrea', 'at-paolo', 'at-elisa', 'at-sara', 'at-luca', 'at-giulia']),
+    ...storico,
+  ].filter(p => { const k = `${p.lezione_id}|${p.atleta_id}`; if (visti.has(k)) return false; visti.add(k); return true })
   // Piano 4: un link d'invito mandato e non ancora usato.
   const centro_inviti = [{ codice: 'LUCA2345', centro_id: CENTRO_DEMO, nome_atleta: 'Luca', scadenza: sposta(oggi, 30),
     creato_da: coach, creato_il: creatoIl, usato_da: null, usato_il: null }]
@@ -169,6 +208,20 @@ export function rpcCentro(d, nomeRpc, a = {}, { utente, account }) {
         .sort((x, y) => (x.ruolo === 'titolare' ? -1 : y.ruolo === 'titolare' ? 1 : 0))
         .map(m => ({ utente_id: m.utente_id, ruolo: m.ruolo, nome: nome(d, m.utente_id).name ?? null,
           cognome: nome(d, m.utente_id).surname ?? null, email: titolare ? emailDi(m.utente_id) : null }))
+    }
+    case 'centro_presenza': {
+      // Come centro_presenza_2026-12-11.sql: lo staff segna chi c'è a una lezione iniziata.
+      const l = (d.centro_lezioni || []).find(x => x.id === a.p_lezione)
+      const staff = l && (d.centro_membri || []).some(m => m.centro_id === l.centro_id && m.utente_id === utente?.id
+        && (m.ruolo === 'titolare' || m.ruolo === 'coach'))
+      if (!staff) errore('non sei staff di questo centro')
+      if (l.annullata) errore('lezione annullata')
+      if (!presenzeAperte({ data: l.data, ora: String(l.ora).slice(0, 5) })) errore('presenze non ancora aperte')
+      const righe = (d.athlete_workouts || []).filter(r => r.lezione_id === l.id && r.athlete_id === a.p_atleta)
+      const prenotato = (d.centro_prenotazioni || []).some(p => p.lezione_id === l.id && p.atleta_id === a.p_atleta)
+      if (!prenotato && righe.length === 0) errore('non prenotato a questa lezione')
+      for (const r of righe) { r.status = a.p_presente ? 'completed' : 'pending'; r.completed_date = l.data }
+      return righe.length ? 'ok' : 'senza_workout'
     }
     case 'centro_assegna': {
       const ids = a.p_lezioni || []

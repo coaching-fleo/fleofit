@@ -19,6 +19,17 @@ describe('ordinaCarosello', () => {
     ]
     expect(ordinaCarosello(lezioni, adesso).map(l => l.ora.slice(0, 5))).toEqual(['18:30', '20:00', '07:00', '19:30'])
   })
+
+  // 11/12/2026: la lezione in corso (cominciata e non finita) va in testa: è quella
+  // in cui il coach segna le presenze. Adesso sono le 15:00.
+  it('la lezione in corso viene prima di tutte', () => {
+    const lezioni = [
+      L('a', oggi, '07:00:00'),
+      L('c', oggi, '18:30:00'),
+      L('e', oggi, '14:30:00', { durata_min: 60 }),
+    ]
+    expect(ordinaCarosello(lezioni, adesso).map(l => l.ora.slice(0, 5))).toEqual(['14:30', '18:30', '07:00'])
+  })
 })
 
 describe('daFare', () => {

@@ -148,6 +148,9 @@
    `niente_ripiego_admin` (con `atleta_libero`) serve solo a non mandare agli admin le notifiche di chi non ha un coach
    e non è «degli admin»: libero, staff non admin, membro di un centro di un titolare non admin (10/12/2026).
    🔴 Prima di accendere `registrazione_aperta` va eseguito `tools/admin-pushfit.sql` (demo → coach): `accesso.md`.
+   ⏳ **Ventiduesima eccezione** (11/12/2026, sì esplicito in sessione, «Sì, preparali»; ⏳ **scritta, da applicare a mano**):
+   la funzione `centro_presenza` — lo staff del box segna chi è presente (da 30 minuti prima dell'inizio) e il suo workout
+   risulta fatto. Additiva, solo la funzione (`supabase/schema/centro_presenza_2026-12-11.sql`, `docs/memoria/centro.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

@@ -50,7 +50,7 @@ describe('demo: il centro', () => {
     const { data: nomi } = await db.rpc('centro_prenotati', { p_lezione: pren[0].lezione_id })
     expect(nomi[0]).toEqual(expect.objectContaining({ atleta_id: expect.any(String), nome: expect.any(String) }))
     const { data: atl } = await db.rpc('centro_atleti', { p_centro: 'centro-demo' })
-    expect(atl.map(a => a.stato).sort()).toEqual(['attivo', 'attivo', 'attivo', 'attivo', 'scaduto', 'sospeso'])
+    expect(atl.map(a => a.stato).sort()).toEqual(['attivo', 'attivo', 'attivo', 'attivo', 'attivo', 'attivo', 'scaduto', 'sospeso'])
   })
 
   it('centro_coach: titolare e coach, il titolare prima', async () => {
@@ -233,5 +233,42 @@ describe('demo: inviti e rinnovo (piano 4)', () => {
     expect(d.centro_membri.find(m => m.utente_id === 'at-paolo').scadenza).toBe(dopo(30))
     const coach = d.centro_membri.find(m => m.ruolo === 'coach').utente_id
     expect(() => rpcCentro(d, 'centro_rinnova', { p_centro: 'centro-demo', p_atleta: 'at-paolo', p_scadenza: dopo(60) }, ctx(coach))).toThrow()
+  })
+})
+
+// La presenza (11/12/2026, centro_presenza_2026-12-11.sql): lo staff segna chi
+// c'è a una lezione iniziata, e il workout dell'iscritto risulta fatto.
+describe('demo: la presenza', () => {
+  const rigaDi = (d, lez, a) => d.athlete_workouts.find(r => r.lezione_id === lez && r.athlete_id === a)
+  const contesto = { utente: { id: 'u-coach' }, account: {} }
+  const base = (extra = {}) => {
+    const d = {
+      centri: [{ id: 'c1', segnaposto_id: 'seg' }],
+      centro_membri: [{ centro_id: 'c1', utente_id: 'u-coach', ruolo: 'coach' }],
+      centro_lezioni: [{ id: 'l1', centro_id: 'c1', data: dopo(-1), ora: '18:30:00', workout_id: 'w1', annullata: false, ...extra }],
+      centro_prenotazioni: [{ lezione_id: 'l1', atleta_id: 'a1' }],
+      athlete_workouts: [],
+    }
+    righeLezioniDemo(d)
+    rigaDi(d, 'l1', 'a1').notes = '[RPE: 8/10] dura'
+    return d
+  }
+
+  it('segna fatto e poi toglie, senza toccare le note', () => {
+    const d = base()
+    expect(rpcCentro(d, 'centro_presenza', { p_lezione: 'l1', p_atleta: 'a1', p_presente: true }, contesto)).toBe('ok')
+    expect(rigaDi(d, 'l1', 'a1')).toMatchObject({ status: 'completed', completed_date: dopo(-1), notes: '[RPE: 8/10] dura' })
+    rpcCentro(d, 'centro_presenza', { p_lezione: 'l1', p_atleta: 'a1', p_presente: false }, contesto)
+    expect(rigaDi(d, 'l1', 'a1').status).toBe('pending')
+  })
+
+  it('una lezione che deve ancora iniziare, o annullata, non si segna', () => {
+    expect(() => rpcCentro(base({ data: dopo(1) }), 'centro_presenza', { p_lezione: 'l1', p_atleta: 'a1', p_presente: true }, contesto)).toThrow(/non ancora aperte/)
+    expect(() => rpcCentro(base({ annullata: true }), 'centro_presenza', { p_lezione: 'l1', p_atleta: 'a1', p_presente: true }, contesto)).toThrow(/annullata/)
+  })
+
+  it('chi non è staff del box non segna', () => {
+    expect(() => rpcCentro(base(), 'centro_presenza', { p_lezione: 'l1', p_atleta: 'a1', p_presente: true },
+      { utente: { id: 'estraneo' }, account: {} })).toThrow(/staff/)
   })
 })

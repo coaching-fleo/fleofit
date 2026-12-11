@@ -66,6 +66,24 @@ export function lezioneIniziata({ data, ora }, adesso = new Date()) {
   return adesso.getTime() >= inizio
 }
 
+/**
+ * Le presenze si segnano da 30 minuti prima dell'inizio (11/12/2026): il coach
+ * le prende mentre la gente arriva. Lo stesso anticipo sta in centro_presenza
+ * (supabase/schema/centro_presenza_2026-12-11.sql): cambiarli insieme.
+ */
+export const ANTICIPO_PRESENZE_MIN = 30
+
+/** Si possono già segnare le presenze di questa lezione? */
+export const presenzeAperte = ({ data, ora }, adesso = new Date()) =>
+  lezioneIniziata({ data, ora }, new Date(adesso.getTime() + ANTICIPO_PRESENZE_MIN * 60000))
+
+/** Da che ora si segnano: «18:00» per una lezione delle 18:30. */
+export const oraPresenze = (ora) => {
+  const [h, m] = String(ora).split(':').map(Number)
+  const tot = (h * 60 + m - ANTICIPO_PRESENZE_MIN + 1440) % 1440
+  return `${String(Math.floor(tot / 60)).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`
+}
+
 const PESO = { sospeso: 0, scaduto: 1 }
 
 /** Per «Scadenze»: prima i sospesi, poi gli scaduti dal più vecchio, poi gli altri per cognome. */

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { Fragment, lazy, Suspense, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, Plus, Search } from 'lucide-react'
@@ -6,6 +6,8 @@ import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useMieiCentri } from '../useMieiCentri'
 import Logo from './Logo'
+import { leggiJson } from '../lib/offlineQueue'
+import { chiaveVisuale } from '../lib/visualeHome'
 
 // La barra della versione desktop, IN ALTO (02/12/2026, richiesta del
 // committente): prima era una colonna a sinistra (BarraLaterale, fase 2 di
@@ -18,7 +20,7 @@ import Logo from './Logo'
 //
 // Sotto i 1024px (l'iPhone Duo aperto: 951pt meno gli 84 della fotocamera, dal
 // 10/12/2026) tutto si stringe con `max-lg:` — pillole e bottoni (il logo no) — e le
-// voci meno usate (Analisi, Messaggi, Extra, il Centro) vanno nel menu «Altro»:
+// voci meno usate (Analisi, Messaggi, Extra) vanno nel menu «Altro» (il box no: sta dopo Home):
 // tutte in fila non ci stavano, e le ultime finivano fuori senza che si vedesse.
 // Sul web sotto i 1024 la barra non c'è, quindi questo vale solo per l'app.
 //
@@ -93,6 +95,15 @@ function Altro({ voci }) {
   )
 }
 
+/** Una parte del box (`/centro/:id?scheda=…`): accesa solo se coincidono pagina E scheda,
+ *  perché NavLink guarda solo il percorso e le accenderebbe tutte e tre. */
+function VoceBox({ a, etichetta }) {
+  const { pathname, search } = useLocation()
+  const [percorso, query] = a.split('?')
+  const isActive = pathname === percorso && new URLSearchParams(search).get('scheda') === new URLSearchParams(query).get('scheda')
+  return <NavLink to={a} replace state={{ daBarra: true }} aria-current={isActive ? 'page' : undefined} className={() => pillola({ isActive })}>{etichetta}</NavLink>
+}
+
 function Voce({ a, etichetta, esatta }) {
   // `replace` come nella tab bar: le voci sono destinazioni di pari grado,
   // non passi di un cammino (Navbar.jsx). `daBarra` lo legge il builder.
@@ -100,7 +111,7 @@ function Voce({ a, etichetta, esatta }) {
 }
 
 export default function BarraAlta() {
-  const { nome } = useAuth()
+  const { nome, user } = useAuth()
   const [ricercaAperta, setRicercaAperta] = useState(false)
   // Gli Extra (spec 2026-11-12 §1): una voce sola per tutti gli extra accesi.
   const extra = useExtra()
@@ -120,14 +131,34 @@ export default function BarraAlta() {
   }, [])
 
   const stretto = useStretto()
+  // Il box sta SUBITO DOPO «Home» e non va mai in «Altro» (10/12/2026, richiesta
+  // del committente: per chi ci lavora è la cosa principale, non l'ultima voce
+  // dopo Messaggi). Su computer sostituisce anche il selettore [Centro | Coach].
+  // Il TITOLARE ha il box come Home: dopo «Home» vengono le altre parti del box,
+  // Classi · Iscritti · Coach (Iscritti, non Atleti: «Atleti» sono i suoi da personal).
+  // Il box è quello aperto in Home (`pushfit_visuale_<uid>`), se no il primo di cui è titolare.
+  const salvato = user?.id ? leggiJson(chiaveVisuale(user.id), null)?.centroId : null
+  const titolare = (centri || []).find(c => c.ruolo === 'titolare' && c.id === salvato)
+    || (centri || []).find(c => c.ruolo === 'titolare')
+  const box = titolare
+    ? [
+        { a: `/centro/${titolare.id}?scheda=classi`, etichetta: 'Classi', box: true },
+        { a: `/centro/${titolare.id}?scheda=atleti`, etichetta: 'Iscritti', box: true },
+        { a: `/centro/${titolare.id}?scheda=coach`, etichetta: 'Coach', box: true },
+      ]
+    : centri?.length === 1 ? [{ a: `/centro/${centri[0].id}`, etichetta: centri[0].nome }]
+    : centri?.length > 1 ? [{ a: '/centro', etichetta: 'Centri' }]
+    : []
   const tutte = [
-    ...VOCI,
+    VOCI[0],
+    ...box,
+    ...VOCI.slice(1),
     ...(extra?.length > 0 ? [{ a: '/extra', etichetta: 'Extra', altro: true }] : []),
-    ...(centri?.length === 1 ? [{ a: `/centro/${centri[0].id}`, etichetta: centri[0].nome, altro: true }] : []),
-    ...(centri?.length > 1 ? [{ a: '/centro', etichetta: 'Centri', altro: true }] : []),
   ]
-  const inFila = stretto ? tutte.filter(v => !v.altro) : tutte
-  const inAltro = stretto ? tutte.filter(v => v.altro) : []
+  // Con le tre parti del box in più la fila non ci sta: le voci meno usate vanno in «Altro» anche a schermo largo.
+  const stringi = stretto || !!titolare
+  const inFila = stringi ? tutte.filter(v => !v.altro) : tutte
+  const inAltro = stringi ? tutte.filter(v => v.altro) : []
 
   const iniziali = (nome || 'Coach').trim().split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
@@ -143,7 +174,13 @@ export default function BarraAlta() {
           <nav aria-label="Navigazione principale"
             className="flex-1 min-w-0 flex justify-center">
             <div className="max-w-full p-1.5 rounded-full bg-[#141414] border border-[#2a2a2a] flex items-center gap-0.5 overflow-x-auto hide-scrollbar">
-              {inFila.map(v => <Voce key={v.a} {...v} />)}
+              {inFila.map((v, i) => (
+                <Fragment key={v.a}>
+                  {/* Una lineetta separa le parti del box dalle voci da personal. */}
+                  {!v.box && inFila[i - 1]?.box && <span aria-hidden="true" className="shrink-0 w-px h-5 mx-1.5 bg-white/15" />}
+                  {v.box ? <VoceBox {...v} /> : <Voce {...v} />}
+                </Fragment>
+              ))}
               {inAltro.length > 0 && <Altro voci={inAltro} />}
             </div>
           </nav>

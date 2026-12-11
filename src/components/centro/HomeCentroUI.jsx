@@ -10,14 +10,7 @@ import { CalendarDays, Hourglass, Layers, TriangleAlert, Users, UserCog } from '
 import { CARD, LABEL, RIGA, VETRO } from '../../lib/stiliCard'
 import { corsia } from '../../lib/categorie'
 import { assegnabile, oraBreve, testoPosti } from '../../lib/centroSettimana'
-import { lezioneIniziata } from '../../lib/centro'
-
-/** L'ora 'hh:mm' a `minuti` dall'inizio (per sapere quando una lezione finisce). */
-const oraMinuti = (ora, minuti) => {
-  const [h, m] = String(ora).split(':').map(Number)
-  const t = h * 60 + m + minuti
-  return t >= 24 * 60 ? '23:59' : `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
-}
+import { lezioneInCorso } from '../../lib/homeCentro'
 
 const SCHEDE = [
   { s: 'settimana', n: 'Settimana', i: CalendarDays },
@@ -43,7 +36,7 @@ function CardLezione({ l, oggi, adesso, onApri }) {
   const pieno = l.posti ? Math.min(1, (l.prenotati || 0) / l.posti) : 0
   const iniziata = !l.annullata && !assegnabile(l, adesso)
   // Cominciata ma non finita: «In corso», a colori pieni. Finita: «Fatta», grigia.
-  const inCorso = iniziata && !lezioneIniziata({ data: l.data, ora: oraMinuti(l.ora, l.durata_min || 60) }, adesso)
+  const inCorso = lezioneInCorso(l, adesso)
   const fatta = iniziata && !inCorso
   const quando = l.annullata ? 'Annullata' : inCorso ? 'In corso' : fatta ? 'Fatta' : l.data === oggi ? 'Oggi' : format(parseISO(l.data), 'EEE d', { locale: it })
   return (
@@ -136,12 +129,13 @@ function SceltaCentro({ centri, attivo, onCentro }) {
 
 const Vuoto = ({ testo }) => <p className="px-1 text-[13px] text-gray-500">{testo}</p>
 
-export default function HomeCentroUI({ centri, centroId, onCentro, titolare, oggi, adesso, carosello, domani, prenotatiOggi, conti, onScheda, onApri }) {
+// `domani` null = la sezione non c'è (pagina del box su computer: c'è la settimana sotto).
+export default function HomeCentroUI({ centri, centroId, onCentro, titolare, oggi, adesso, carosello, domani, prenotatiOggi, conti, onScheda, onApri, scorciatoie = true }) {
   const n = carosello.filter(l => !l.annullata).length
   return (
     <div className="flex flex-col gap-5">
       <SceltaCentro centri={centri} attivo={centroId} onCentro={onCentro} />
-      <Scorciatoie titolare={titolare} onScheda={onScheda} />
+      {scorciatoie && <Scorciatoie titolare={titolare} onScheda={onScheda} />}
 
       <section className="flex flex-col gap-2">
         <h2 className={`${LABEL} px-1`}>Oggi · {n} {n === 1 ? 'lezione' : 'lezioni'} · {prenotatiOggi} {prenotatiOggi === 1 ? 'prenotato' : 'prenotati'}</h2>
@@ -164,12 +158,14 @@ export default function HomeCentroUI({ centri, centroId, onCentro, titolare, ogg
       <div className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start">
         <DaFare conti={conti} onScheda={onScheda} />
 
-        <section className="flex flex-col gap-2">
-          <h2 className={`${LABEL} px-1`}>Domani</h2>
-          {domani.length
-            ? domani.map(l => <RigaLezione key={l.id} l={l} onApri={onApri} />)
-            : <Vuoto testo="Domani niente lezioni." />}
-        </section>
+        {domani && (
+          <section className="flex flex-col gap-2">
+            <h2 className={`${LABEL} px-1`}>Domani</h2>
+            {domani.length
+              ? domani.map(l => <RigaLezione key={l.id} l={l} onApri={onApri} />)
+              : <Vuoto testo="Domani niente lezioni." />}
+          </section>
+        )}
       </div>
     </div>
   )

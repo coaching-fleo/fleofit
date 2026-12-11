@@ -71,6 +71,8 @@ const Extra = lazy(() => import('./pages/Extra'))
 const Libreria = lazy(() => import('./pages/Libreria'))
 const Cestino = lazy(() => import('./pages/Cestino'))
 const Centro = lazy(() => import('./pages/Centro'))
+const ProfiloIscritto = lazy(() => import('./pages/ProfiloIscritto'))
+const Presenze = lazy(() => import('./pages/Presenze'))
 // Il centro dell'atleta (piano 3): pigro come quello del coach.
 const CentroAtleta = lazy(() => import('./pages/CentroAtleta'))
 const EntraCentro = lazy(() => import('./pages/EntraCentro'))
@@ -1094,6 +1096,8 @@ function App() {
             <Route path="/mio-centro" element={<SoloSeAccesa nome="centro"><CentroAtleta /></SoloSeAccesa>} />
             <Route path="/entra-centro/:codice" element={<SoloSeAccesa nome="centro"><EntraCentro /></SoloSeAccesa>} />
             <Route path="/centro/:id" element={<SoloSeAccesa nome="centro"><Centro /></SoloSeAccesa>} />
+            <Route path="/centro/:id/atleta/:atletaId" element={<SoloSeAccesa nome="centro"><ProfiloIscritto /></SoloSeAccesa>} />
+            <Route path="/centro/:id/lezione/:lezioneId" element={<SoloSeAccesa nome="centro"><Presenze /></SoloSeAccesa>} />
             <Route path="/scarpe" element={<SoloSeAccesa nome="scarpe"><Scarpe /></SoloSeAccesa>} />
             <Route path="/scarpe/modello/:id" element={<SoloSeAccesa nome="scarpe"><ModelloScarpa /></SoloSeAccesa>} />
             <Route path="/scarpe/:id" element={<SoloSeAccesa nome="scarpe"><DettaglioScarpa /></SoloSeAccesa>} />

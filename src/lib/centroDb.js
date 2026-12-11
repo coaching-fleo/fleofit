@@ -113,7 +113,7 @@ export async function leggiClassi(centroId) {
  */
 export async function leggiLezioni(centroId, dal, al) {
   const { data, error } = await supabase.from(LEZIONI)
-    .select('id, classe_id, data, ora, durata_min, posti, annullata, spostata, workouts(id, title, categoria:sections->>category)')
+    .select('id, centro_id, classe_id, data, ora, durata_min, posti, annullata, spostata, workouts(id, title, categoria:sections->>category)')
     .eq('centro_id', centroId)
     .gte('data', dal)
     .lte('data', al)
@@ -148,6 +148,34 @@ export async function leggiPrenotati(lezioneId) {
   return (await rpc('centro_prenotati', { p_lezione: lezioneId })) || []
 }
 
+/** Il workout di una lezione con le sue sezioni, per l'anteprima nel foglio; `null` se non si legge. */
+export async function leggiWorkoutLezione(id) {
+  const { data, error } = await supabase.from('workouts').select('id, title, sections').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+/**
+ * Chi ha il workout di una lezione segnato fatto (11/12/2026): Set degli id.
+ * Lo staff legge le righe delle lezioni (policy "athlete_workouts del centro").
+ * `conRiga`: chi ha la riga (senza, la lezione non ha workout: niente da segnare).
+ */
+export async function leggiPresenze(lezioneId) {
+  const { data, error } = await supabase.from('athlete_workouts')
+    .select('athlete_id, status').eq('lezione_id', lezioneId)
+  if (error) throw error
+  const righe = data || []
+  return { fatti: new Set(righe.filter(r => r.status === 'completed').map(r => r.athlete_id)), conRiga: new Set(righe.map(r => r.athlete_id)) }
+}
+
+/**
+ * Segna (o toglie) la presenza: il workout della lezione risulta fatto.
+ * Solo staff del box, lezione iniziata (centro_presenza_2026-12-11.sql).
+ * Torna 'ok' o 'senza_workout'.
+ */
+export const segnaPresenza = (lezioneId, atletaId, presente) =>
+  rpc('centro_presenza', { p_lezione: lezioneId, p_atleta: atletaId, p_presente: presente })
+
 /** Gli atleti del centro con lo stato dell'abbonamento, nell'ordine di «Scadenze». */
 export async function leggiAtletiCentro(centroId) {
   const { data, error } = await supabase.rpc('centro_atleti', { p_centro: centroId })
@@ -156,6 +184,32 @@ export async function leggiAtletiCentro(centroId) {
     throw error
   }
   return { disponibile: true, atleti: ordinaScadenze(data || []) }
+}
+
+/**
+ * Il profilo di un iscritto (11/12/2026): l'atleta (dalla RPC, che dà i nomi
+ * solo allo staff) e le sue lezioni fra due giorni, con prenotazioni e righe.
+ * Le policy di oggi bastano: lo staff legge le prenotazioni delle lezioni del
+ * box e le righe `athlete_workouts` con `lezione_id` dei suoi atleti.
+ * `atleta` null = non è (più) un iscritto del box.
+ */
+export async function leggiProfiloIscritto(centroId, atletaId, dal, al) {
+  const [{ atleti }, { lezioni }] = await Promise.all([
+    leggiAtletiCentro(centroId),
+    leggiLezioni(centroId, dal, al),
+  ])
+  const atleta = atleti.find(a => a.utente_id === atletaId) || null
+  if (!atleta || lezioni.length === 0) return { atleta, lezioni, prenotate: new Set(), righe: new Map(), workout: new Map() }
+  const ids = lezioni.map(l => l.id)
+  const [pren, aw] = await Promise.all([
+    supabase.from(PRENOTAZIONI).select('lezione_id').eq('atleta_id', atletaId).in('lezione_id', ids),
+    supabase.from('athlete_workouts').select('lezione_id, status, notes, workout_lezione').eq('athlete_id', atletaId).in('lezione_id', ids),
+  ])
+  if (pren.error) throw pren.error
+  if (aw.error) throw aw.error
+  const righe = new Map((aw.data || []).map(r => [r.lezione_id, r]))
+  const workout = await workoutLezioni((aw.data || []).map(r => r.workout_lezione))
+  return { atleta, lezioni, prenotate: new Set((pren.data || []).map(r => r.lezione_id)), righe, workout }
 }
 
 /** Un centro (per la sua pagina); `null` se non c'è o non è visibile. */

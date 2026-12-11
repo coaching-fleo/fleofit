@@ -9,6 +9,9 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 const db = await vi.hoisted(async () => ({ lezioni: [], prenotati: [], workout: [], assegna: null, aggiorna: null, lette: [] }))
 vi.mock('../../../lib/centroDb', () => ({
   leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
+  leggiWorkoutLezione: vi.fn(async () => null),
+  leggiPresenze: vi.fn(async () => ({ fatti: new Set(), conRiga: new Set() })),
+  segnaPresenza: vi.fn(async () => 'ok'),
   leggiPrenotati: vi.fn(async () => db.prenotati),
   workoutDaScegliere: vi.fn(async (c, t) => db.workout.filter(w => !t || w.title.toLowerCase().includes(t.toLowerCase()))),
   assegna: (...a) => db.assegna(...a),
@@ -37,6 +40,7 @@ const monta = () => render(
       <Route path="/centro/:id" element={<SettimanaCentro centro={{ id: 'c1', nome: 'CrossFit Torino' }} classi={classi} giorno="2026-12-10" />} />
       <Route path="/create" element={<Builder />} />
       <Route path="/workout/:id" element={<p>scheda workout</p>} />
+      <Route path="/centro/:id/lezione/:lezioneId" element={<p>schermata presenze</p>} />
     </Routes>
   </MemoryRouter>,
 )
@@ -71,7 +75,29 @@ describe('SettimanaCentro', () => {
     expect(within(lezione('l-18')).getByText('3/12')).toBeInTheDocument()
     expect(within(lezione('l-18')).getByText('Fran')).toBeInTheDocument()
     expect(within(lezione('l-19')).getByText('Hyrox')).toBeInTheDocument()
-    expect(within(lezione('l-19')).getByText('Nessun workout')).toBeInTheDocument()
+    // Già cominciata: niente bottone, solo la scritta.
+    expect(within(lezione('l-07')).getByText('Nessun workout')).toBeInTheDocument()
+    expect(within(lezione('l-07')).queryByRole('button', { name: /Scegli il workout/ })).toBeNull()
+  })
+
+  // 10/12/2026: il workout si sceglie dalla card, senza il foglio della lezione.
+  it('una lezione senza workout ha «Scegli workout» sulla card: un tocco e si sceglie', async () => {
+    monta()
+    await screen.findByTestId('lezione-l-18')
+    expect(within(lezione('l-19')).queryByText('Nessun workout')).toBeNull()
+    expect(within(lezione('l-18')).queryByRole('button', { name: /Scegli il workout/ })).toBeNull()
+    await userEvent.click(within(lezione('l-19')).getByRole('button', { name: 'Scegli il workout, Hyrox 19:30, gio 10 dic' }))
+    expect(screen.queryByRole('dialog', { name: 'Hyrox · 19:30' })).toBeNull()
+    const foglio = screen.getByRole('dialog', { name: 'Scegli il workout' })
+    await userEvent.click(await within(foglio).findByText('Murph · FT 60′ @9'))
+    expect(db.assegna).toHaveBeenCalledWith(['l-19'], 'w1')
+  })
+
+  it('con «Seleziona» acceso il bottone sulla card non c\'è', async () => {
+    monta()
+    await screen.findByTestId('lezione-l-18')
+    await userEvent.click(screen.getByRole('button', { name: 'Seleziona' }))
+    expect(within(lezione('l-19')).queryByRole('button', { name: /Scegli il workout/ })).toBeNull()
   })
 
   it('la settimana dopo', async () => {
@@ -119,13 +145,14 @@ describe('SettimanaCentro', () => {
     await vi.waitFor(() => expect(alert.errori).toEqual(['Questa lezione è già passata: aggiorna la settimana.']))
   })
 
-  it('una lezione: i prenotati per nome', async () => {
+  // Dall'11/12/2026 i nomi stanno nella schermata «Presenze»: il foglio dà il conto e il tasto.
+  it('una lezione: quanti sono prenotati, e il tasto per vederli', async () => {
     db.prenotati = [{ atleta_id: 'a1', nome: 'Marco', cognome: 'Rossi' }, { atleta_id: 'a2', nome: 'Sara', cognome: 'Bianchi' }]
     monta()
     await userEvent.click(within(await screen.findByTestId('lezione-l-18')).getByRole('button', { name: /WOD/ }))
     const foglio = screen.getByRole('dialog', { name: 'WOD · 18:00' })
-    expect(await within(foglio).findByText('Marco Rossi')).toBeInTheDocument()
-    expect(within(foglio).getByText('Sara Bianchi')).toBeInTheDocument()
+    expect(await within(foglio).findByText(/su 12 posti/)).toBeInTheDocument()
+    expect(within(foglio).getByRole('button', { name: 'Vedi chi è prenotato' })).toBeInTheDocument()
   })
 
   it('annullare con 3 prenotati: la conferma lo dice', async () => {
@@ -164,7 +191,7 @@ describe('SettimanaCentro', () => {
 
   it('«Crea nuovo» apre il builder per quelle lezioni', async () => {
     monta()
-    await userEvent.click(within(await screen.findByTestId('lezione-l-19')).getByRole('button', { name: /Hyrox/ }))
+    await userEvent.click(within(await screen.findByTestId('lezione-l-19')).getByRole('button', { name: /^19:30/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Scegli workout' }))
     await userEvent.click(screen.getByRole('button', { name: 'Crea nuovo' }))
     expect(screen.getByText('builder ?centro=c1&lezioni=l-19&date=2026-12-10')).toBeInTheDocument()
@@ -179,5 +206,70 @@ describe('SettimanaCentro', () => {
     await userEvent.type(within(foglio).getByRole('searchbox'), 'murph')
     await vi.waitFor(() => expect(within(foglio).queryByText('Corsa lenta')).toBeNull())
     expect(within(foglio).getByText('Murph · FT 60′ @9')).toBeInTheDocument()
+  })
+
+  // 11/12/2026: dalla scheda del workout si torna alla stessa settimana e allo stesso punto.
+  it('aprendo un workout si ricorda settimana e punto, e al ritorno li rimette', async () => {
+    window.sessionStorage.clear()
+    const scorri = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => { f(); return 0 })
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+    const { unmount } = monta()
+    // La settimana dopo, con una lezione che ha già il workout.
+    db.lezioni.push(L('l-17', '2026-12-17', '18:00:00', { workout: { id: 'w9', title: 'Fran bis' } }))
+    await screen.findByTestId('lezione-l-18')
+    await userEvent.click(screen.getByRole('button', { name: 'Settimana dopo' }))
+    await vi.waitFor(() => expect(db.lette.at(-1)).toEqual(['2026-12-14', '2026-12-20']))
+    await userEvent.click(within(await screen.findByTestId('lezione-l-17')).getByRole('button', { name: /WOD/ }))
+    // Col foglio aperto la pagina è bloccata e scrollY vale 0: conta il punto di prima.
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Fran bis/ }))
+    expect(screen.getByText('scheda workout')).toBeInTheDocument()
+    expect(JSON.parse(window.sessionStorage.getItem('pushfit_settimana_scroll'))).toEqual({ centroId: 'c1', y: 640, giorno: '2026-12-17' })
+    unmount()
+    db.lette = []
+    monta()
+    await screen.findByTestId('lezione-l-17')
+    await vi.waitFor(() => expect(scorri).toHaveBeenCalledWith(0, 640))
+    expect(db.lette[0]).toEqual(['2026-12-14', '2026-12-20'])
+    expect(window.sessionStorage.getItem('pushfit_settimana_scroll')).toBeNull()
+    scorri.mockRestore(); raf.mockRestore()
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+  })
+
+  it('tornando dalle presenze il foglio della lezione è di nuovo aperto', async () => {
+    window.sessionStorage.clear()
+    db.prenotati = [{ atleta_id: 'a1', nome: 'Marco', cognome: 'Rossi' }]
+    // scrollTo sposta davvero scrollY: così il blocco del foglio legge il punto vero.
+    const scorri = vi.spyOn(window, 'scrollTo').mockImplementation((x, y) => Object.defineProperty(window, 'scrollY', { value: y, configurable: true }))
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => { setTimeout(f, 0); return 0 })
+    Object.defineProperty(window, 'scrollY', { value: 640, configurable: true })
+    const { unmount } = monta()
+    await userEvent.click(within(await screen.findByTestId('lezione-l-18')).getByRole('button', { name: /WOD/ }))
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    await userEvent.click(await within(screen.getByRole('dialog')).findByRole('button', { name: /Segna presenze|Vedi chi è prenotato/ }))
+    expect(screen.getByText('schermata presenze')).toBeInTheDocument()
+    unmount()
+    // Una pagina nuova parte dall'alto.
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    monta()
+    expect(await screen.findByRole('dialog', { name: 'WOD · 18:00' })).toBeInTheDocument()
+    // La pagina torna al suo punto PRIMA che il foglio si apra: il foglio la blocca
+    // dove si trova, e la settimana deve restare lì sotto, non in cima.
+    await vi.waitFor(() => expect(document.body.style.top).toBe('-640px'))
+    scorri.mockRestore(); raf.mockRestore()
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true })
+    // Vale una volta sola.
+    expect(window.sessionStorage.getItem('pushfit_lezione_riaperta')).toBeNull()
+  })
+
+  it('un punto salvato di un altro box non si usa', async () => {
+    window.sessionStorage.setItem('pushfit_settimana_scroll', JSON.stringify({ centroId: 'altro', y: 900, giorno: '2026-12-24' }))
+    const scorri = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    monta()
+    await screen.findByTestId('lezione-l-18')
+    expect(db.lette[0]).toEqual(['2026-12-07', '2026-12-13'])
+    expect(scorri).not.toHaveBeenCalledWith(0, 900)
+    scorri.mockRestore()
   })
 })

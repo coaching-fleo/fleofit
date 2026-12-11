@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Building2 } from 'lucide-react'
 import { useAuth } from '../App'
+import { useIndietro } from '../useIndietro'
 import { useMieiCentri } from '../useMieiCentri'
 import { eAdmin } from '../lib/ruoli'
 import { VETRO, CARD } from '../lib/stiliCard'
@@ -25,6 +26,9 @@ import FoglioClasse from '../components/centro/FoglioClasse'
 import SettimanaCentro from '../components/centro/SettimanaCentro'
 import CoachUI from '../components/centro/CoachUI'
 import AtletiCentroUI from '../components/centro/AtletiCentroUI'
+
+// Su computer la scheda «Programma»: «Oggi» sopra, la settimana sotto.
+import ProgrammaCentro from '../components/centro/ProgrammaCentro'
 
 export default function Centro() {
   const { id } = useParams()
@@ -39,10 +43,11 @@ export default function Centro() {
 
 function SceltaCentro({ centri }) {
   const navigate = useNavigate()
+  const indietro = useIndietro('/libreria')
   if (centri.length === 0) return <Navigate to="/libreria" replace />
   if (centri.length === 1) return <Navigate to={`/centro/${centri[0].id}`} replace />
   return (
-    <Pagina titolo="Centri" onIndietro={() => navigate('/libreria')}>
+    <Pagina titolo="Centri" onIndietro={indietro}>
       {centri.map(c => (
         <button key={c.id} type="button" onClick={() => { vibraScelta(); navigate(`/centro/${c.id}`) }}
           className={`${CARD} p-4 flex items-center gap-3 text-left active:scale-[.99] transition`}>
@@ -61,7 +66,10 @@ function SceltaCentro({ centri }) {
 }
 
 function PaginaCentro({ id, ruolo }) {
-  const navigate = useNavigate()
+  // Indietro = da dove si è entrati (Home, Libreria, una notifica…); la
+  // Libreria solo se questa è la prima pagina (link, ricarica). 11/12/2026:
+  // prima andava SEMPRE in Libreria, anche entrando dalla Home.
+  const indietro = useIndietro('/libreria')
   // undefined = in lettura; null = non c'è (o non visibile).
   const [centro, setCentro] = useState(undefined)
 
@@ -73,11 +81,16 @@ function PaginaCentro({ id, ruolo }) {
     return () => { vivo = false }
   }, [id])
 
+  const { role } = useAuth() || {}
+  const desktop = eDesktop(useSchermoLargo(), role)
+
   if (centro === undefined) return null
   if (centro === null) return <Navigate to="/libreria" replace />
 
+  // Su computer la Libreria non c'è e il box è una voce della barra in alto:
+  // niente freccia indietro, è una destinazione come la Home.
   return (
-    <Pagina titolo={centro.nome} onIndietro={() => navigate('/libreria')}>
+    <Pagina titolo={centro.nome} onIndietro={desktop ? null : indietro}>
       <ContenutoCentro centro={centro} ruolo={ruolo} />
     </Pagina>
   )
@@ -88,6 +101,10 @@ const NOMI_SCHEDE = { settimana: 'Settimana', classi: 'Classi', atleti: 'Atleti'
 function ContenutoCentro({ centro, ruolo }) {
   const { role, user } = useAuth() || {}
   const laterale = eDesktop(useSchermoLargo(), role)
+  const centri = useMieiCentri()
+  // Il titolare su computer ha il «Programma» come Home e le altre schede
+  // nella barra in alto (BarraAlta): qui niente fila di schede.
+  const titolareDesktop = laterale && ruolo === 'titolare'
   const [params, setParams] = useSearchParams()
   const schede = ruolo === 'titolare' ? ['settimana', 'classi', 'atleti', 'coach'] : ['settimana', 'classi', 'atleti']
   const scheda = schede.includes(params.get('scheda')) ? params.get('scheda') : 'settimana'
@@ -117,9 +134,12 @@ function ContenutoCentro({ centro, ruolo }) {
     }
   }
 
+  // Il «Programma» del titolare su computer È la sua Home (che riprende il giorno, se c'è).
+  if (titolareDesktop && scheda === 'settimana') return <Navigate to="/" replace />
+
   return (
     <>
-      <div className="relative grid bg-[#111] p-1.5 rounded-2xl border border-[#333]"
+      {!titolareDesktop && <div className="relative grid bg-[#111] p-1.5 rounded-2xl border border-[#333]"
         style={{ gridTemplateColumns: `repeat(${schede.length}, minmax(0, 1fr))` }}>
         <span aria-hidden="true"
           className="absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-[#2a2a2a] transition-transform duration-300 ease-out"
@@ -127,12 +147,21 @@ function ContenutoCentro({ centro, ruolo }) {
         {schede.map(s => (
           <button key={s} type="button" aria-pressed={scheda === s} onClick={() => scegli(s)}
             className={`relative h-10 rounded-xl text-[14px] font-bold transition-colors ${scheda === s ? 'text-white' : 'text-gray-400'}`}>
-            {NOMI_SCHEDE[s]}
+            {/* Su computer la prima scheda porta anche «Oggi» e «Da fare»: «Programma». */}
+            {laterale && s === 'settimana' ? 'Programma' : NOMI_SCHEDE[s]}
           </button>
         ))}
-      </div>
+      </div>}
 
-      {scheda === 'settimana' && (
+      {scheda === 'settimana' && laterale && (
+        <div className="mt-3">
+          <ProgrammaCentro centro={centro} ruolo={ruolo} centri={centri || []} classi={classi} onScheda={scegli}
+            giorno={/^\d{4}-\d{2}-\d{2}$/.test(params.get('giorno') || '') ? params.get('giorno') : null}
+            onGiorno={(g) => setParams(p => { const n = new URLSearchParams(p); n.set('giorno', g); return n }, { replace: true })} />
+        </div>
+      )}
+
+      {scheda === 'settimana' && !laterale && (
         <SettimanaCentro centro={centro} classi={classi} laterale={laterale}
           giorno={/^\d{4}-\d{2}-\d{2}$/.test(params.get('giorno') || '') ? params.get('giorno') : null}
           onGiorno={(g) => setParams(p => { const n = new URLSearchParams(p); n.set('giorno', g); return n }, { replace: true })} />
@@ -160,10 +189,12 @@ export function Pagina({ titolo, onIndietro, testata = null, children }) {
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
       <div className="sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur">
         <div className="max-w-3xl lg:max-w-6xl mx-auto flex items-center gap-3">
-          <button type="button" aria-label="Torna indietro" onClick={onIndietro}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
-            <ChevronLeft size={19} />
-          </button>
+          {onIndietro && (
+            <button type="button" aria-label="Torna indietro" onClick={onIndietro}
+              className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
+              <ChevronLeft size={19} />
+            </button>
+          )}
           <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">{titolo}</h1>
         </div>
         {testata && <div className="max-w-3xl lg:max-w-6xl mx-auto mt-3">{testata}</div>}

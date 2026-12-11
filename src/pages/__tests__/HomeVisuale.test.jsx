@@ -98,11 +98,30 @@ describe('La Home di chi lavora in un centro', () => {
     expect(selettore()).toBeNull()
   })
 
-  it('su desktop, nella visuale Centro, le notifiche restano a un tocco', async () => {
+  // 10/12/2026: su computer niente selettore e sempre la Home coach, anche con
+  // la visuale Centro salvata: il box ha la sua voce nella barra in alto.
+  // 10/12/2026: su computer niente selettore. Il TITOLARE ha come Home il box,
+  // anche con «Coach» salvato; il COACH del box la Home coach con un tasto verso il box.
+  it('su computer il titolare ha come Home il box: oggi e la settimana da programmare', async () => {
     schermo.largo = true
     centri.valore = [FIT]
+    window.localStorage.setItem(`pushfit_visuale_${UTENTE.id}`, JSON.stringify({ visuale: 'coach', centroId: 'c1' }))
     montaPagina(<Home />, { role: 'coach' })
-    await screen.findByText('Oggi niente lezioni.')
+    expect(await screen.findByText('Oggi niente lezioni.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'FitCross' })).toBeInTheDocument()
+    expect(screen.getByText('Da programmare')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Apri il centro notifiche/ })).toBeInTheDocument()
+    expect(selettore()).toBeNull()
+    expect(screen.queryByText('In allenamento oggi')).toBeNull()
+  })
+
+  it('su computer il coach del box ha la Home coach, con in cima il tasto verso il box', async () => {
+    schermo.largo = true
+    centri.valore = [{ ...FIT, ruolo: 'coach' }]
+    montaPagina(<Home />, { role: 'coach' })
+    expect(await screen.findByText('In allenamento oggi')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Apri il box FitCross' })).toBeInTheDocument()
+    expect(selettore()).toBeNull()
+    expect(screen.queryByText('Oggi niente lezioni.')).toBeNull()
   })
 })
