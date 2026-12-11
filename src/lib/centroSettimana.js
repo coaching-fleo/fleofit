@@ -42,6 +42,14 @@ export function testoGiorni(giorni) {
   return g.map(n => SIGLE[n - 1]).join(' · ')
 }
 
+const NOMI_GIORNI = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica']
+
+/** Il giorno della classe (1 = lunedì … 7 = domenica) di una data 'yyyy-MM-dd'. */
+export const giornoClasse = (data) => ((new Date(`${data}T12:00:00Z`).getUTCDay() + 6) % 7) + 1
+
+/** 2 → 'martedì'. */
+export const nomeGiorno = (n) => NOMI_GIORNI[n - 1]
+
 export const testoPosti = (l) => {
   const prenotati = l.prenotati ?? 0
   return postiLiberi({ posti: l.posti, prenotati }) === 0 ? 'Piena' : `${prenotati}/${l.posti}`

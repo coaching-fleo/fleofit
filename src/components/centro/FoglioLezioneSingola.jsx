@@ -5,16 +5,22 @@
 //
 // Campi suoi, con lo stile di FoglioClasse (nome, ora, posti, durata a passi
 // di 15 minuti): il giorno non si sceglie, è quello da cui si è partiti e sta
-// nel sottotitolo. Riusabile da chi lo apre da un altro punto (un «+» nella
-// testata del giorno, una ricorrenza): basta passargli centro e data.
+// nel sottotitolo. Riusabile da chi lo apre da un altro punto: basta
+// passargli centro e data.
+//
+// Il «+» del giorno (11/12/2026, spec 2026-12-11-centro-aggiungi-lezione): in
+// fondo si sceglie «Solo questo giorno» (la lezione singola, predefinita) o
+// «Ogni {martedì}», che salva una classe fissa con quel giorno, come «Nuova
+// classe». `onCreata(id, tipo)`: l'id della lezione o della classe, e 'singola'
+// o 'classe'.
 
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { Minus, Plus } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
-import { creaLezioneSingola } from '../../lib/centroDb'
-import { validaLezioneSingola } from '../../lib/centroSettimana'
+import { creaLezioneSingola, salvaClasse } from '../../lib/centroDb'
+import { validaLezioneSingola, validaClasse, giornoClasse, nomeGiorno } from '../../lib/centroSettimana'
 import { vibraScelta, vibraSuccesso } from '../../lib/aptica'
 
 const CAMPO = 'w-full h-12 px-3.5 rounded-[14px] bg-[#0f0f10] border border-white/[.07] text-[15px] text-white outline-none focus:border-brand transition-colors'
@@ -40,19 +46,27 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
   const [provato, setProvato] = useState(false)
   const [occupato, setOccupato] = useState(false)
   const [errore, setErrore] = useState('')
+  // 'singola' = solo quel giorno; 'classe' = ogni settimana in quel giorno.
+  const [tipo, setTipo] = useState('singola')
 
   const riga = { nome: nome.trim(), data, ora, durata_min: durata, posti: Number(posti) }
-  const errori = provato ? validaLezioneSingola(riga) : {}
+  const n = giornoClasse(data)
+  const rigaFissa = { nome: riga.nome, giorni: [n], ora, durata_min: durata, posti: riga.posti }
+  // Ogni settimana l'ora di oggi già passata va bene: vale dalle settimane dopo.
+  const valida = () => (tipo === 'classe' ? validaClasse(rigaFissa) : validaLezioneSingola(riga))
+  const errori = provato ? valida() : {}
   const giorno = format(parseISO(data), 'EEEE d MMMM', { locale: it })
 
   const crea = async () => {
     setProvato(true)
-    if (Object.keys(validaLezioneSingola(riga)).length) return
+    if (Object.keys(valida()).length) return
     setOccupato(true); setErrore('')
     try {
-      const id = await creaLezioneSingola({ centroId, ...riga })
+      const id = tipo === 'classe'
+        ? (await salvaClasse({ centro_id: centroId, ...rigaFissa })).id
+        : await creaLezioneSingola({ centroId, ...riga })
       vibraSuccesso()
-      onCreata?.(id)
+      onCreata?.(id, tipo)
     } catch (e) {
       console.warn('Lezione singola non creata:', e)
       setErrore(testoErrore(e))
@@ -62,7 +76,7 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
   }
 
   return (
-    <CorniceFoglio titolo="Nuova lezione" sottotitolo={`Solo ${giorno}, fuori dall'orario fisso`} laterale={laterale} onChiudi={onChiudi}>
+    <CorniceFoglio titolo="Nuova lezione" sottotitolo={tipo === 'classe' ? `Ogni ${nomeGiorno(n)}, nell'orario fisso` : `Solo ${giorno}, fuori dall'orario fisso`} laterale={laterale} onChiudi={onChiudi}>
       <div className="flex flex-col gap-4">
         <div>
           <label htmlFor="singola-nome" className={ETICHETTA}>Nome</label>
@@ -103,8 +117,19 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
           <Errore testo={errori.durata_min} />
         </div>
 
+        {/* Solo quel giorno o ogni settimana: lo stesso foglio per tutte e due. */}
+        <div role="group" aria-label="Quando" className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#111] border border-[#333]">
+          {[['singola', 'Solo questo giorno'], ['classe', `Ogni ${nomeGiorno(n)}`]].map(([v, testo]) => (
+            <button key={v} type="button" aria-pressed={tipo === v}
+              onClick={() => { if (tipo !== v) { vibraScelta(); setTipo(v) } }}
+              className={`h-10 px-2 rounded-xl text-[13px] font-bold transition-colors duration-300 ${tipo === v ? 'bg-white text-black' : 'text-gray-300'}`}>
+              {testo}
+            </button>
+          ))}
+        </div>
+
         {/* Il giorno è fisso: se il foglio è rimasto aperto oltre la mezzanotte lo si dice. */}
-        <Errore testo={errori.data} />
+        {tipo === 'singola' && <Errore testo={errori.data} />}
         {errore && <p role="alert" className="text-[13px] font-semibold text-red-400">{errore}</p>}
 
         <button type="button" onClick={crea} disabled={occupato}

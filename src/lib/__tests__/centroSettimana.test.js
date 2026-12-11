@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   giorniSettimana, perGiorno, testoGiorni, testoPosti, assegnabile,
   lezioniDelGiorno, validaClasse, oraBreve, classiFisse, validaLezioneSingola, classiSconosciute,
+  giornoClasse, nomeGiorno,
 } from '../centroSettimana'
 
 // Le 9:30 di giovedì 10 dicembre 2026 in Italia (UTC+1).
@@ -128,5 +129,17 @@ describe('classiSconosciute', () => {
     expect(classiSconosciute([{ classe_id: 'k2' }], classi)).toEqual([])
     expect(classiSconosciute([{ classe_id: 'k9' }], null)).toEqual([])
     expect(classiSconosciute(null, classi)).toEqual([])
+  })
+})
+
+describe('giornoClasse e nomeGiorno', () => {
+  it('il giorno della classe dalla data: lunedì 1 … domenica 7', () => {
+    expect(giornoClasse('2026-12-14')).toBe(1)
+    expect(giornoClasse('2026-12-15')).toBe(2)
+    expect(giornoClasse('2026-12-20')).toBe(7)
+  })
+  it('il nome intero, minuscolo', () => {
+    expect(nomeGiorno(2)).toBe('martedì')
+    expect(nomeGiorno(7)).toBe('domenica')
   })
 })
