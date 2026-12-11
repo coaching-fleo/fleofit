@@ -1134,3 +1134,15 @@ Sotto il titolo della scheda, solo con `role === 'admin'`, una riga «Creato da 
 riga `athletes` dell'autore, se manca da `elenco_staff()` (nome, poi email). Il workout dell'admin stesso
 dice «Creato da te»; senza `creato_da` (workout vecchi) o con le letture fallite non compare niente,
 mai un nome inventato. Nessuna modifica al database. In «Anteprima come atleta» il ruolo non è admin: la riga sparisce.
+
+## TV sui browser delle Smart TV (11/12/2026)
+Su una TV LG (browser webOS) `/tv` si è aperta tutta rotta. Non è il font (l'app non ne
+scarica: usa quelli di sistema): Tailwind 4 e Vite 8 scrivono per Chrome 111+, e un browser
+vecchio scarta tutto ciò che sta dentro `@layer` (cioè ogni classe) o non legge il JS.
+Il committente vuole che la TV funzioni su **qualunque** televisore, tutta e non ridotta.
+Scelta: la TV moderna resta com'è; uno script ES5 in `index.html` manda i browser vecchi a
+`/tv-vecchia`, la stessa TV costruita da una seconda build per browser vecchi
+(`vite.config.tv-vecchia.ts`, CSS appiattito da `tools/cssVecchio.js`).
+Una prima prova (abbassare `target` di tutta l'app) è stata scartata: +22 KB per tutti.
+Progetto: `docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md`; piano:
+`docs/superpowers/plans/2026-12-11-tv-browser-vecchi.md`.
