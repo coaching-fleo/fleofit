@@ -13,7 +13,7 @@ import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import CorniceFoglio from '../CorniceFoglio'
 import { CustomConfirm } from '../CustomModals'
-import { chiudiGiorno, avvisaAnnullate } from '../../lib/centroDb'
+import { chiudiGiorno, avvisaAnnullate, leggiLezioni } from '../../lib/centroDb'
 import { classiFisse } from '../../lib/centroSettimana'
 import { lezioneIniziata, oggiRoma } from '../../lib/centro'
 import CustomDatePicker from '../CustomDatePicker'
@@ -69,17 +69,40 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
     }
   }
 
-  const chiedi = () => {
+  const chiedi = async () => {
     setProvato(true)
     if (nessunaScelta || !data || passata) return
     // L'ordine delle caselle, non quello dei tocchi.
     const classeIds = tutto ? null : sceglibili.map(c => c.id).filter(id => scelte.includes(id))
+    // Chiusura in anticipo: le lezioni di quel giorno non sono caricate, le leggo io.
+    let giorniLezioni = lezioni
+    if (sceltaLibera) {
+      setOccupato(true)
+      try {
+        const r = await leggiLezioni(centroId, data, data)
+        giorniLezioni = r?.lezioni || []
+      } catch (e) {
+        console.warn('Lezioni del giorno non lette:', e)
+        giorniLezioni = null
+      } finally {
+        setOccupato(false)
+      }
+    }
+    const quali = tutto ? 'Le lezioni di quel giorno risultano annullate.' : 'Le lezioni di quelle classi risultano annullate.'
+    if (giorniLezioni === null) {
+      setConferma({
+        title: `Chiudere ${giorno}?`,
+        message: 'Le lezioni di quel giorno verranno annullate.',
+        confirmLabel: 'Sì, chiudi',
+        onConfirm: () => chiudi(classeIds),
+      })
+      return
+    }
     const adesso = new Date()
-    const toccate = lezioni.filter(l => (!sceltaLibera || l.data === data) && !l.annullata && !lezioneIniziata(l, adesso)
+    const toccate = giorniLezioni.filter(l => (!sceltaLibera || l.data === data) && !l.annullata && !lezioneIniziata(l, adesso)
       && (classeIds === null || classeIds.includes(l.classe_id)))
     const prenotati = toccate.reduce((n, l) => n + (l.prenotati || 0), 0)
-    if (sceltaLibera && !lezioni.some(l => l.data === data)) { chiudi(classeIds); return }
-    const quali = tutto ? 'Le lezioni di quel giorno risultano annullate.' : 'Le lezioni di quelle classi risultano annullate.'
+    if (sceltaLibera && prenotati === 0) { chiudi(classeIds); return }
     setConferma({
       title: `Chiudere ${giorno}?`,
       message: `${quali} ${testoAvviso(prenotati)}`,

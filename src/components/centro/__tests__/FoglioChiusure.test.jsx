@@ -5,10 +5,11 @@ import userEvent from '@testing-library/user-event'
 // L'elenco delle chiusure e le chiusure in anticipo (12/12/2026).
 // Adesso = giovedì 10 dicembre 2026, 9:30 in Italia.
 
-const db = await vi.hoisted(async () => ({ leggi: null, riapri: null, chiudi: null }))
+const db = await vi.hoisted(async () => ({ lezioni: null, leggi: null, riapri: null, chiudi: null }))
 vi.mock('../../../lib/centroDb', () => ({
   leggiChiusure: (...a) => db.leggi(...a),
   riapriGiorno: (...a) => db.riapri(...a),
+  leggiLezioni: (...a) => db.lezioni(...a),
   chiudiGiorno: (...a) => db.chiudi(...a),
   avvisaAnnullate: vi.fn(async () => {}),
 }))
@@ -33,6 +34,7 @@ beforeEach(() => {
   db.leggi = vi.fn(async () => ({ disponibile: true, chiusure: [...righe] }))
   db.riapri = vi.fn(async () => {})
   db.chiudi = vi.fn(async () => [])
+  db.lezioni = vi.fn(async () => ({ disponibile: true, lezioni: [] }))
 })
 afterEach(() => vi.useRealTimers())
 
@@ -55,6 +57,31 @@ describe('FoglioChiusure', () => {
     await userEvent.click(within(r[0]).getByRole('button', { name: 'Riapri' }))
     expect(db.riapri).toHaveBeenCalledWith(['a'])
     expect(await screen.findAllByTestId('riga-chiusura')).toHaveLength(1)
+  })
+
+  it('un giorno entro i 28 giorni con prenotati mostra la conferma col numero', async () => {
+    db.lezioni = vi.fn(async () => ({ disponibile: true, lezioni: [
+      { id: 'l1', classe_id: 'k1', data: '2026-12-20', ora: '18:00:00', durata_min: 60, prenotati: 3, annullata: false },
+    ] }))
+    monta()
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    fireEvent.change(screen.getByLabelText('Scegli il giorno da chiudere'), { target: { value: '2026-12-20' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    expect(db.lezioni).toHaveBeenCalledWith('c1', '2026-12-20', '2026-12-20')
+    expect(await screen.findByText(/3 prenotati riceveranno un avviso/)).toBeInTheDocument()
+    expect(db.chiudi).not.toHaveBeenCalled()
+  })
+
+  it('se le lezioni del giorno non si leggono, la conferma è generica', async () => {
+    db.lezioni = vi.fn(async () => { throw new Error('rete') })
+    monta()
+    await screen.findAllByTestId('riga-chiusura')
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova chiusura' }))
+    fireEvent.change(screen.getByLabelText('Scegli il giorno da chiudere'), { target: { value: '2026-12-20' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
+    expect(await screen.findByText('Le lezioni di quel giorno verranno annullate.')).toBeInTheDocument()
+    expect(db.chiudi).not.toHaveBeenCalled()
   })
 
   it('una nuova chiusura lontana (oltre i 28 giorni) chiude senza la conferma dei prenotati', async () => {
