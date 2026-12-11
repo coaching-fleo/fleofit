@@ -3,16 +3,25 @@
 // in SettimanaUI.jsx; i fogli e le scritture in FogliLezione.jsx (dal
 // 09/12/2026, condivisi con la Home del centro): dopo ogni scrittura si
 // rilegge la settimana.
+//
+// Orario guidato (12/12/2026): per ogni giorno da oggi in poi «Aggiungi lezione»
+// (FoglioLezioneSingola), «Chiudi giorno» (FoglioChiudiGiorno) e «Riapri». Le
+// chiusure si leggono insieme alle lezioni; se la tabella non c'è ancora
+// (`disponibile: false`) o la lettura fallisce, i tre bottoni non compaiono e
+// la settimana resta quella di prima.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { leggiLezioni } from '../../lib/centroDb'
+import { leggiLezioni, leggiChiusure, riapriGiorno } from '../../lib/centroDb'
 import { useLezioniDalVivo } from '../../useLezioniDalVivo'
 import { giorniSettimana, perGiorno as raggruppa } from '../../lib/centroSettimana'
 import { oggiRoma } from '../../lib/centro'
 import { mostraErrore } from '../../lib/alert'
-import { vibraScelta } from '../../lib/aptica'
+import { vibraScelta, vibraSuccesso } from '../../lib/aptica'
 import SettimanaUI from './SettimanaUI'
 import FogliLezione from './FogliLezione'
+import FoglioLezioneSingola from './FoglioLezioneSingola'
+import FoglioChiudiGiorno from './FoglioChiudiGiorno'
+import { CustomConfirm } from '../CustomModals'
 import { prendiRiapertura } from '../../lib/lezioneRiaperta'
 
 const SETTE = 7 * 86400000
@@ -42,6 +51,12 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
   const [aperta, setAperta] = useState(null)
   // { ids, data } delle lezioni per cui si sceglie il workout.
   const [scelta, setScelta] = useState(null)
+  // Le chiusure della settimana; null = non disponibili (i bottoni del giorno non compaiono).
+  const [chiusure, setChiusure] = useState(null)
+  // La data del giorno a cui si aggiunge una lezione, o che si chiude.
+  const [aggiungi, setAggiungi] = useState(null)
+  const [chiudi, setChiudi] = useState(null)
+  const [conferma, setConferma] = useState(null)
 
   const leggi = useCallback(() => {
     leggiLezioni(centro.id, giorni[0], giorni[6])
@@ -53,6 +68,11 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
         if (daRiaprire) riaprire.current = daRiaprire
       })
       .catch(e => { console.warn('Lezioni non lette:', e); setLezioni([]); mostraErrore('Non riesco a leggere le lezioni.') })
+    // Dentro un `then`: anche un errore immediato resta qui e non ferma la settimana.
+    Promise.resolve()
+      .then(() => leggiChiusure(centro.id, giorni[0]))
+      .then(r => setChiusure(r.disponibile ? r.chiusure.filter(c => c.data <= giorni[6]) : null))
+      .catch(e => { console.warn('Chiusure non lette:', e); setChiusure(null) })
   }, [centro.id, giorni])
   useEffect(() => { leggi() }, [leggi])
   useLezioniDalVivo(centro.id, leggi)
@@ -89,6 +109,33 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
   const nomi = useMemo(() => new Map((classi || []).map(c => [c.id, c.nome])), [classi])
   const nomeClasse = (id) => nomi.get(id) || 'Lezione'
   const perGiorno = useMemo(() => raggruppa(lezioni || []), [lezioni])
+  const chiusurePerGiorno = useMemo(() => {
+    if (!chiusure) return null
+    const m = new Map()
+    for (const c of chiusure) m.set(c.data, [...(m.get(c.data) || []), c])
+    return m
+  }, [chiusure])
+
+  const scritto = () => { leggi(); onScritto?.() }
+  const chiediRiapri = (g, etichetta) => {
+    vibraScelta()
+    const ids = (chiusurePerGiorno?.get(g) || []).map(c => c.id)
+    setConferma({
+      title: `Riaprire ${etichetta}?`,
+      message: 'Le lezioni di quel giorno tornano prenotabili. Chi era prenotato non riceve avvisi.',
+      confirmLabel: 'Riapri',
+      onConfirm: async () => {
+        try {
+          await riapriGiorno(ids)
+          vibraSuccesso()
+        } catch (e) {
+          console.warn('Giorno non riaperto:', e)
+          mostraErrore('Non sono riuscito a riaprire il giorno.')
+        }
+        scritto()
+      },
+    })
+  }
 
   const dataDi = (ids) => (lezioni || []).find(l => l.id === ids[0])?.data || giorno
   const sceglie = (ids) => setScelta({ ids, data: dataDi(ids) })
@@ -109,12 +156,28 @@ export default function SettimanaCentro({ centro, classi, giorno: giornoIniziale
         onApri={(l) => { vibraScelta(); puntoAllApertura.current = Math.round(window.scrollY || 0); setAperta(l) }}
         onScegli={(l) => { vibraScelta(); sceglie([l.id]) }}
         onGiorno={(g, ids) => { vibraScelta(); sceglie(ids) }}
-        onAssegnaSelezione={() => sceglie([...selezione])} />
+        onAssegnaSelezione={() => sceglie([...selezione])}
+        chiusurePerGiorno={chiusurePerGiorno}
+        onAggiungi={(g) => { vibraScelta(); setAggiungi(g) }}
+        onChiudiGiorno={(g) => { vibraScelta(); setChiudi(g) }}
+        onRiapri={chiediRiapri} />
 
       <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
         aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta}
-        onCambiato={() => { leggi(); onScritto?.() }} onFatto={() => setSelezione(null)}
+        onCambiato={scritto} onFatto={() => setSelezione(null)}
         onPrimaDiUscire={salvaRitorno} />
+
+      {aggiungi && (
+        <FoglioLezioneSingola centroId={centro.id} data={aggiungi} laterale={laterale}
+          onCreata={() => { setAggiungi(null); scritto() }} onChiudi={() => setAggiungi(null)} />
+      )}
+      {chiudi && (
+        <FoglioChiudiGiorno centroId={centro.id} data={chiudi} classi={classi || []} laterale={laterale}
+          lezioni={perGiorno.get(chiudi) || []}
+          giaChiuse={(chiusurePerGiorno?.get(chiudi) || []).map(c => c.classe_id).filter(Boolean)}
+          onChiuso={() => { setChiudi(null); scritto() }} onChiudi={() => setChiudi(null)} />
+      )}
+      <CustomConfirm info={conferma} onClose={() => setConferma(null)} />
     </>
   )
 }

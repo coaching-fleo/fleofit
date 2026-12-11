@@ -8,7 +8,7 @@
 // rileggere: copie e posti li decide il database, non si indovinano qui.
 
 import { useNavigate } from 'react-router-dom'
-import { assegna, aggiornaLezione } from '../../lib/centroDb'
+import { assegna, aggiornaLezione, avvisaAnnullate } from '../../lib/centroDb'
 import { mostraErrore } from '../../lib/alert'
 import { vibraSuccesso } from '../../lib/aptica'
 import FoglioLezione from './FoglioLezione'
@@ -55,6 +55,8 @@ export default function FogliLezione({
     try {
       await aggiornaLezione(aperta.id, campi)
       vibraSuccesso()
+      // Annullata: chi era prenotato riceve la push (12/12/2026). Ripristinare non avvisa.
+      if (campi.annullata === true) avvisaAnnullate(centro.id, [aperta.id])
       onAperta(null)
     } catch (e) {
       console.warn('Lezione non aggiornata:', e)

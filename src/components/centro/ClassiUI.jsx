@@ -1,9 +1,11 @@
 // ClassiUI.jsx — la scheda Classi del centro: l'orario fisso (piano 2, Task 4).
 // Solo presentazione: le letture e le scritture le fa Centro.jsx.
+// Dal 12/12/2026 qui sta solo l'orario fisso: le classi «singole» (una per
+// ogni lezione aggiunta dalla settimana) non si mostrano (`classiFisse`).
 
 import { Plus, ChevronRight } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
-import { testoGiorni, oraBreve } from '../../lib/centroSettimana'
+import { testoGiorni, oraBreve, classiFisse } from '../../lib/centroSettimana'
 
 const dettaglio = (c) => `${testoGiorni(c.giorni)} · ${oraBreve(c.ora)} · ${c.durata_min} min · ${c.posti} posti`
 
@@ -11,7 +13,8 @@ export default function ClassiUI({ classi, onNuova, onApri, onRiattiva }) {
   if (classi === null) {
     return [0, 1].map(i => <div key={i} className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-20 animate-pulse" />)
   }
-  const ordinate = [...classi.filter(c => c.attiva), ...classi.filter(c => !c.attiva)]
+  const fisse = classiFisse(classi)
+  const ordinate = [...fisse.filter(c => c.attiva), ...fisse.filter(c => !c.attiva)]
   return (
     <>
       <button type="button" onClick={onNuova}

@@ -9,7 +9,10 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
 vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
 
-const db = await vi.hoisted(async () => ({ lezioni: [], prenotati: [], workout: [], assegna: null, aggiorna: null, lette: [] }))
+const db = await vi.hoisted(async () => ({
+  lezioni: [], prenotati: [], workout: [], assegna: null, aggiorna: null, lette: [],
+  chiusure: { disponibile: true, chiusure: [] }, chiusureLette: [], riapri: null, avvisi: [],
+}))
 vi.mock('../../../lib/centroDb', () => ({
   leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
   leggiWorkoutLezione: vi.fn(async () => null),
@@ -19,6 +22,11 @@ vi.mock('../../../lib/centroDb', () => ({
   workoutDaScegliere: vi.fn(async (c, t) => db.workout.filter(w => !t || w.title.toLowerCase().includes(t.toLowerCase()))),
   assegna: (...a) => db.assegna(...a),
   aggiornaLezione: (...a) => db.aggiorna(...a),
+  leggiChiusure: vi.fn(async (c, dal) => { db.chiusureLette.push(dal); return db.chiusure }),
+  riapriGiorno: (...a) => db.riapri(...a),
+  chiudiGiorno: vi.fn(async () => []),
+  creaLezioneSingola: vi.fn(async () => 'l-nuova'),
+  avvisaAnnullate: vi.fn(async (...a) => { db.avvisi.push(a) }),
 }))
 const alert = await vi.hoisted(async () => ({ errori: [] }))
 vi.mock('../../../lib/alert', () => ({ mostraErrore: (m) => alert.errori.push(m), mostraSuccesso: () => {} }))
@@ -63,6 +71,10 @@ beforeEach(() => {
   db.assegna = vi.fn(async (ids) => ids.length)
   db.aggiorna = vi.fn(async () => {})
   db.lette = []
+  db.chiusure = { disponibile: true, chiusure: [] }
+  db.chiusureLette = []
+  db.riapri = vi.fn(async () => {})
+  db.avvisi = []
   alert.errori = []
   aptica.successi = 0
 })
@@ -165,6 +177,18 @@ describe('SettimanaCentro', () => {
     expect(screen.getByText('3 prenotati la vedranno annullata.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Annulla la lezione' }))
     expect(db.aggiorna).toHaveBeenCalledWith('l-18', { annullata: true })
+    // Annullata: chi era prenotato riceve la push.
+    await vi.waitFor(() => expect(db.avvisi).toEqual([['c1', ['l-18']]]))
+  })
+
+  it('ripristinare una lezione annullata non manda nessuna push', async () => {
+    db.lezioni.push(L('l-sab', '2026-12-12', '10:00:00', { annullata: true }))
+    monta()
+    await userEvent.click(within(await screen.findByTestId('lezione-l-sab')).getByRole('button', { name: /WOD/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ripristina' }))
+    expect(db.aggiorna).toHaveBeenCalledWith('l-sab', { annullata: false })
+    await vi.waitFor(() => expect(aptica.successi).toBe(1))
+    expect(db.avvisi).toEqual([])
   })
 
   it('spostare l\'ora', async () => {
@@ -274,5 +298,106 @@ describe('SettimanaCentro', () => {
     expect(db.lette[0]).toEqual(['2026-12-07', '2026-12-13'])
     expect(scorri).not.toHaveBeenCalledWith(0, 900)
     scorri.mockRestore()
+  })
+
+  // ── Orario guidato (12/12/2026): lezioni singole e giorni chiusi ──────────
+  describe('giorni chiusi e lezioni singole', () => {
+    const giornoSez = (nome) => screen.getByRole('region', { name: nome })
+
+    it('legge le chiusure dal lunedì della settimana', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await vi.waitFor(() => expect(db.chiusureLette[0]).toBe('2026-12-07'))
+    })
+
+    it('un giorno chiuso per tutto il box: la testata dice «Chiuso», con la nota, e c\'è «Riapri»', async () => {
+      db.chiusure = { disponibile: true, chiusure: [{ id: 'ch1', data: '2026-12-12', classe_id: null, nota: 'Gara al box' }] }
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      const sab = giornoSez('sab 12 dic')
+      expect(await within(sab).findByText('Chiuso')).toBeInTheDocument()
+      expect(within(sab).getByText(/Gara al box/)).toBeInTheDocument()
+      expect(within(sab).getByRole('button', { name: 'Riapri, sab 12 dic' })).toBeInTheDocument()
+      expect(within(sab).queryByRole('button', { name: /Chiudi giorno/ })).toBeNull()
+      expect(within(sab).getByRole('button', { name: 'Aggiungi lezione, sab 12 dic' })).toBeInTheDocument()
+    })
+
+    it('chiuse solo alcune classi: «Chiuso:» con i nomi', async () => {
+      db.chiusure = { disponibile: true, chiusure: [
+        { id: 'ch1', data: '2026-12-11', classe_id: 'k1', nota: null },
+        { id: 'ch2', data: '2026-12-11', classe_id: 'k2', nota: null },
+      ] }
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      const ven = giornoSez('ven 11 dic')
+      expect(await within(ven).findByText('Chiuso: WOD, Hyrox')).toBeInTheDocument()
+      expect(within(ven).getByRole('button', { name: 'Chiudi giorno, ven 11 dic' })).toBeInTheDocument()
+      expect(within(ven).getByRole('button', { name: 'Riapri, ven 11 dic' })).toBeInTheDocument()
+    })
+
+    it('«Riapri»: conferma, poi riapriGiorno con gli id delle chiusure e si rilegge', async () => {
+      db.chiusure = { disponibile: true, chiusure: [{ id: 'ch1', data: '2026-12-12', classe_id: null, nota: null }] }
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await userEvent.click(await within(giornoSez('sab 12 dic')).findByRole('button', { name: 'Riapri, sab 12 dic' }))
+      expect(screen.getByText('Le lezioni di quel giorno tornano prenotabili. Chi era prenotato non riceve avvisi.')).toBeInTheDocument()
+      const lettePrima = db.lette.length
+      await userEvent.click(screen.getByRole('button', { name: 'Riapri' }))
+      expect(db.riapri).toHaveBeenCalledWith(['ch1'])
+      await vi.waitFor(() => expect(db.lette.length).toBeGreaterThan(lettePrima))
+      expect(db.avvisi).toEqual([])
+    })
+
+    it('«Chiudi giorno» apre il foglio di quel giorno', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await userEvent.click(await within(giornoSez('ven 11 dic')).findByRole('button', { name: 'Chiudi giorno, ven 11 dic' }))
+      expect(screen.getByRole('dialog', { name: 'Chiudi giorno' })).toBeInTheDocument()
+      expect(screen.getByText(/venerdì 11 dicembre/)).toBeInTheDocument()
+    })
+
+    it('«Aggiungi lezione» apre il foglio della lezione singola', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await userEvent.click(await within(giornoSez('gio 10 dic')).findByRole('button', { name: 'Aggiungi lezione, gio 10 dic' }))
+      expect(screen.getByRole('dialog', { name: 'Nuova lezione' })).toBeInTheDocument()
+    })
+
+    it('un giorno passato non ha i due bottoni', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await within(giornoSez('gio 10 dic')).findByRole('button', { name: /Aggiungi lezione/ })
+      const mer = giornoSez('mer 9 dic')
+      expect(within(mer).queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
+      expect(within(mer).queryByRole('button', { name: /Chiudi giorno/ })).toBeNull()
+    })
+
+    it('con «Seleziona» acceso i bottoni del giorno non ci sono', async () => {
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await within(giornoSez('gio 10 dic')).findByRole('button', { name: /Aggiungi lezione/ })
+      await userEvent.click(screen.getByRole('button', { name: 'Seleziona' }))
+      expect(screen.queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Chiudi giorno/ })).toBeNull()
+    })
+
+    it('senza la tabella delle chiusure (app più nuova del database) i bottoni non compaiono', async () => {
+      db.chiusure = { disponibile: false, chiusure: [] }
+      monta()
+      await screen.findByTestId('lezione-l-18')
+      await vi.waitFor(() => expect(db.chiusureLette.length).toBe(1))
+      await new Promise(r => setTimeout(r, 0))
+      expect(screen.queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Chiudi giorno/ })).toBeNull()
+    })
+
+    it('le chiusure non lette non fermano la settimana', async () => {
+      const { leggiChiusure } = await import('../../../lib/centroDb')
+      leggiChiusure.mockImplementationOnce(async () => { throw new Error('rete giù') })
+      monta()
+      expect(await screen.findByTestId('lezione-l-18')).toBeInTheDocument()
+      expect(alert.errori).toEqual([])
+      expect(screen.queryByRole('button', { name: /Aggiungi lezione/ })).toBeNull()
+    })
   })
 })

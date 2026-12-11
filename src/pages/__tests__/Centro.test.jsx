@@ -95,6 +95,14 @@ describe('Centro — Classi', () => {
     expect(within(righe[2]).getByRole('button', { name: 'Riattiva' })).toBeInTheDocument()
     expect(within(righe[0]).queryByRole('button', { name: 'Riattiva' })).toBeNull()
   })
+  // 12/12/2026: la lezione singola ha una classe tutta sua, che qui non si vede.
+  it('le classi delle lezioni singole non sono nella lista', async () => {
+    stato.classi.push({ id: 'k9', nome: 'Open gym di Natale', giorni: [], ora: '10:00:00', durata_min: 90, posti: 20, attiva: true, singola: true })
+    monta('/centro/c1?scheda=classi')
+    const righe = await screen.findAllByTestId('riga-classe')
+    expect(righe.map(r => within(r).getByRole('heading').textContent)).toEqual(['WOD', 'Hyrox', 'Yoga'])
+    expect(screen.queryByText('Open gym di Natale')).toBeNull()
+  })
   it('«Nuova classe» apre il foglio', async () => {
     monta('/centro/c1?scheda=classi')
     await userEvent.click(await screen.findByRole('button', { name: 'Nuova classe' }))
