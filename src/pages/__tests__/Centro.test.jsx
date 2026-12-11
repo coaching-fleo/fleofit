@@ -93,6 +93,7 @@ describe('Centro — ingresso', () => {
 
 describe('Centro — Classi', () => {
   beforeEach(() => {
+    stato.chiusure = []
     stato.miei = [{ id: 'c1', nome: 'CrossFit Torino', ruolo: 'coach' }]
     stato.centro = { id: 'c1', nome: 'CrossFit Torino', titolare_id: 'altro' }
     stato.classi = [
@@ -123,6 +124,17 @@ describe('Centro — Classi', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Nuova classe' }))
     expect(screen.getByRole('dialog', { name: 'Nuova classe' })).toBeInTheDocument()
   })
+  // Le chiusure si cambiano anche dalla settimana: tornando a Classi il conto
+  // si rilegge, non resta quello dell'apertura della pagina.
+  it('«Chiusure»: il conto si rilegge tornando a Classi', async () => {
+    monta('/centro/c1?scheda=classi')
+    expect(await within(await screen.findByTestId('riga-chiusure')).findByText('Nessuna in programma')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Settimana' }))
+    stato.chiusure = [{ id: 'x1', data: '2099-01-05', classe_id: null, nota: null }]
+    await userEvent.click(screen.getByRole('button', { name: 'Classi' }))
+    expect(await within(await screen.findByTestId('riga-chiusure')).findByText('1 in programma')).toBeInTheDocument()
+  })
+
   it('il coach non ha la scheda Coach, il titolare sì', async () => {
     monta('/centro/c1')
     expect(await screen.findByRole('button', { name: 'Classi' })).toBeInTheDocument()

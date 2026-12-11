@@ -127,6 +127,8 @@ function ContenutoCentro({ centro, ruolo, proprio }) {
   useEffect(() => { caricaClassi() }, [caricaClassi])
 
   // Le chiusure future: null = tabella non disponibile (la riga «Chiusure» non c'è).
+  // Si contano ogni volta che si entra in Classi: chiudere o riaprire un giorno
+  // dalla settimana lo cambia, e il conto letto all'apertura resterebbe vecchio.
   const [chiusureFuture, setChiusureFuture] = useState(null)
   const [chiusureAperte, setChiusureAperte] = useState(false)
   const contaChiusure = useCallback(() => {
@@ -134,7 +136,8 @@ function ContenutoCentro({ centro, ruolo, proprio }) {
       .then(r => setChiusureFuture(r.disponibile ? new Set(r.chiusure.map(c => c.data)).size : null))
       .catch(e => { console.warn('Chiusure non lette:', e); setChiusureFuture(null) })
   }, [centro.id])
-  useEffect(() => { contaChiusure() }, [contaChiusure])
+  const inClassi = scheda === 'classi'
+  useEffect(() => { if (inClassi) contaChiusure() }, [inClassi, contaChiusure])
 
   // undefined = foglio chiuso; null = nuova classe.
   const [classeAperta, setClasseAperta] = useState(undefined)
