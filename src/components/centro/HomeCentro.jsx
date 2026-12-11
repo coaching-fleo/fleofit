@@ -16,6 +16,8 @@ import { vibraScelta } from '../../lib/aptica'
 import { CARD } from '../../lib/stiliCard'
 import HomeCentroUI from './HomeCentroUI'
 import FogliLezione from './FogliLezione'
+import AvvioGuidato from './AvvioGuidato'
+import { useAvvioGuidato } from '../../useAvvioGuidato'
 import { prendiRiapertura } from '../../lib/lezioneRiaperta'
 
 // `inPagina` (10/12/2026): la monta la pagina del box su computer, sopra la
@@ -67,6 +69,16 @@ export default function HomeCentro({
   }, [centro.id])
   useClassiMancanti(lezioni, classi, caricaClassi)
 
+  // L'avvio guidato del box nuovo (solo titolare, zero classi fisse): qui sul
+  // telefono e, su computer, nella parte «Oggi» (inPagina) della Home del
+  // titolare. Alla fine si rilegge; «Vai alla settimana» dal telefono porta alla
+  // settimana del box, dal computer la settimana è già qui sotto (`onScritto`).
+  const avvio = useAvvioGuidato({ centro, ruolo: centro.ruolo, classi })
+  const fineAvvio = (allaSettimana) => {
+    caricaClassi(); leggi(); onScritto?.()
+    if (allaSettimana && !inPagina) navigate(`/centro/${centro.id}?scheda=settimana`)
+  }
+
   useEffect(() => {
     // Un altro centro = un altro componente (Home.jsx usa `key`): niente reset qui.
     let vivo = true
@@ -101,6 +113,9 @@ export default function HomeCentro({
         onApri={(l) => { vibraScelta(); setAperta(l) }} />
       <FogliLezione centro={centro} nomeClasse={nomeClasse} laterale={laterale}
         aperta={aperta} scelta={scelta} onAperta={setAperta} onScelta={setScelta} onCambiato={() => { leggi(); onScritto?.() }} daHome={!inPagina} />
+      {avvio.mostra && (
+        <AvvioGuidato centro={centro} laterale={laterale} onFatto={fineAvvio} onChiudi={avvio.chiudi} />
+      )}
     </>
   )
 }

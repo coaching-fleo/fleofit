@@ -1,15 +1,17 @@
 // ClassiUI.jsx — la scheda Classi del centro: l'orario fisso (piano 2, Task 4).
+// Senza orario fisso il riquadro vuoto offre al titolare «Procedura guidata»
+// (`onGuidata`, l'avvio guidato dell'11/12/2026; senza, niente bottone).
 // Solo presentazione: le letture e le scritture le fa Centro.jsx.
 // Dal 12/12/2026 qui sta solo l'orario fisso: le classi «singole» (una per
 // ogni lezione aggiunta dalla settimana) non si mostrano (`classiFisse`).
 
-import { Plus, ChevronRight, CalendarOff } from 'lucide-react'
+import { Plus, ChevronRight, CalendarOff, ListChecks } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
 import { testoGiorni, oraBreve, classiFisse } from '../../lib/centroSettimana'
 
 const dettaglio = (c) => `${testoGiorni(c.giorni)} · ${oraBreve(c.ora)} · ${c.durata_min} min · ${c.posti} posti`
 
-export default function ClassiUI({ classi, onNuova, onApri, onRiattiva, chiusureFuture = null, onChiusure }) {
+export default function ClassiUI({ classi, onNuova, onApri, onRiattiva, chiusureFuture = null, onChiusure, onGuidata }) {
   if (classi === null) {
     return [0, 1].map(i => <div key={i} className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-20 animate-pulse" />)
   }
@@ -37,6 +39,14 @@ export default function ClassiUI({ classi, onNuova, onApri, onRiattiva, chiusure
       {ordinate.length === 0 && (
         <div className="border border-dashed border-[#333] rounded-2xl px-5 py-8 text-center text-sm text-gray-400">
           Nessuna classe. Crea l'orario fisso una volta: le lezioni dei prossimi 28 giorni nascono da sole.
+          {onGuidata && (
+            <div className="mt-4">
+              <button type="button" onClick={onGuidata}
+                className="h-10 px-4 rounded-full bg-white/[.07] border border-white/[.08] text-[14px] font-bold text-white inline-flex items-center gap-2 active:scale-[.98] transition">
+                <ListChecks size={16} aria-hidden="true" /> Procedura guidata
+              </button>
+            </div>
+          )}
         </div>
       )}
       {ordinate.map(c => (

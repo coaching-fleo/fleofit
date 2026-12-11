@@ -6,7 +6,7 @@ import { montaPagina } from '../../test/montaPagina'
 
 // La pagina del centro per titolare e coach (piano 2 del Centro).
 
-const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [], lezioni: [], classiLette: 0 }))
+const stato = await vi.hoisted(async () => ({ miei: null, centro: null, classi: [], lette: [], lezioni: [], classiLette: 0, avvio: { disponibile: true, fatto: true }, segnati: [] }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => stato.miei }))
 // Il tempo reale ha il suo test (useLezioniDalVivo.test.jsx): qui niente websocket.
 vi.mock('../../useLezioniDalVivo', () => ({ useLezioniDalVivo: () => {} }))
@@ -18,6 +18,9 @@ vi.mock('../../lib/centroDb', async (orig) => ({
   leggiCoachCentro: vi.fn(async () => ({ disponibile: true, coach: [{ utente_id: 'u1', ruolo: 'titolare', nome: 'Marco', cognome: 'T', email: 'm@t.it' }] })),
   leggiLezioni: vi.fn(async (c, dal, al) => { stato.lette.push([dal, al]); return { disponibile: true, lezioni: [...stato.lezioni] } }),
   leggiChiusure: vi.fn(async () => ({ disponibile: true, chiusure: [] })),
+  // Di norma la procedura guidata è già fatta: la provano i test «avvio guidato».
+  leggiAvvioGuidato: vi.fn(async () => stato.avvio),
+  segnaAvvioFatto: vi.fn(async (id) => { stato.segnati.push(id) }),
   // Come il database: la lezione singola nasce con una classe «singola» tutta sua.
   creaLezioneSingola: vi.fn(async ({ data, ora, nome, durata_min, posti }) => {
     stato.classi.push({ id: 'k-sing', nome, giorni: [], ora, durata_min, posti, attiva: true, singola: true })
@@ -168,5 +171,77 @@ describe('Centro — lezione singola', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Classi' }))
     const righe = await screen.findAllByTestId('riga-classe')
     expect(righe.map(r => within(r).getByRole('heading').textContent)).toEqual(['WOD'])
+  })
+})
+
+// L'avvio guidato alla prima apertura del box (11/12/2026). Un box diverso per
+// prova: chi chiude la procedura la ricorda per tutta la sessione.
+describe('Centro — avvio guidato', () => {
+  // Pagina pesante e foglio con uscita animata: sotto il carico della suite
+  // intera il secondo di attesa di default non basta.
+  const ATTESA = { timeout: 4000 }
+  const box = (id, ruolo) => {
+    stato.miei = [{ id, nome: 'Box Nuovo', ruolo }]
+    stato.centro = { id, nome: 'Box Nuovo', titolare_id: 'u1' }
+  }
+  beforeEach(() => {
+    stato.classi = []
+    stato.lezioni = []
+    stato.classiLette = 0
+    stato.segnati = []
+    stato.avvio = { disponibile: true, fatto: false }
+  })
+  afterEach(() => { stato.avvio = { disponibile: true, fatto: true } })
+
+  it('il titolare di un box senza classi: la domanda; «No» porta alla settimana', async () => {
+    box('c5', 'titolare')
+    monta('/centro/c5?scheda=classi')
+    expect(await screen.findByText('Hai un orario fisso?', {}, ATTESA)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'No, cambia ogni settimana' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Vai alla settimana' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), ATTESA)
+    expect(stato.segnati).toEqual(['c5'])
+    // Il cambio di scheda passa dall'URL, che React Router aggiorna in una
+    // transizione: può arrivare un giro dopo la chiusura del foglio.
+    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Settimana' })).toHaveAttribute('aria-pressed', 'true'), ATTESA)
+    // Le classi si rileggono all'uscita.
+    expect(stato.classiLette).toBeGreaterThan(1)
+  })
+
+  it('un coach del box non la vede, e nemmeno il bottone in Classi', async () => {
+    box('c6', 'coach')
+    monta('/centro/c6?scheda=classi')
+    expect(await screen.findByText(/Nessuna classe/, {}, ATTESA)).toBeInTheDocument()
+    expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Procedura guidata' })).toBeNull()
+  })
+
+  it('già fatta: Classi vuota ha «Procedura guidata», che la riapre', async () => {
+    stato.avvio = { disponibile: true, fatto: true }
+    box('c7', 'titolare')
+    monta('/centro/c7?scheda=classi')
+    await userEvent.click(await screen.findByRole('button', { name: 'Procedura guidata' }, ATTESA))
+    expect(await screen.findByText('Hai un orario fisso?', {}, ATTESA)).toBeInTheDocument()
+  })
+
+  // L'admin entra in ogni box «da titolare»: la procedura però è del titolare
+  // vero, e chiuderla la segnerebbe fatta anche per lui.
+  it('l\'admin in un box non suo non la vede', async () => {
+    stato.miei = []
+    stato.centro = { id: 'c9', nome: 'Palestra Altra', titolare_id: 'x' }
+    monta('/centro/c9?scheda=classi', 'admin')
+    expect(await screen.findByText(/Nessuna classe/, {}, ATTESA)).toBeInTheDocument()
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Procedura guidata' })).toBeNull()
+  })
+
+  it('con un orario fisso già fatto, niente procedura né bottone', async () => {
+    box('c8', 'titolare')
+    stato.classi = [{ id: 'k1', nome: 'WOD', giorni: [1], ora: '07:00:00', durata_min: 60, posti: 12, attiva: true }]
+    monta('/centro/c8?scheda=classi')
+    expect(await screen.findAllByTestId('riga-classe', {}, ATTESA)).toHaveLength(1)
+    expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Procedura guidata' })).toBeNull()
   })
 })

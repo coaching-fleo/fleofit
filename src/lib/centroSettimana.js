@@ -80,6 +80,23 @@ export function validaClasse({ nome, giorni, ora, durata_min, posti }) {
   return e
 }
 
+/**
+ * I campi del foglio di una classe (CampiClasse): da una classe esistente o
+ * nuova (ore 18:00, 60 minuti, 12 posti). `posti` è testo: si scrive a mano.
+ */
+export const valoriClasse = (classe = null) => ({
+  nome: classe?.nome ?? '',
+  giorni: classe?.giorni ?? [],
+  ora: oraBreve(classe?.ora ?? '18:00'),
+  durata: classe?.durata_min ?? 60,
+  posti: String(classe?.posti ?? 12),
+})
+
+/** La riga da salvare dai campi del foglio: nome senza spazi, giorni ordinati. */
+export const rigaClasse = (v) => ({
+  nome: v.nome.trim(), giorni: [...v.giorni].sort((a, b) => a - b), ora: v.ora, durata_min: v.durata, posti: Number(v.posti),
+})
+
 /** Le classi dell'orario fisso: le lezioni singole hanno una classe tutta loro, da non mostrare. */
 export const classiFisse = (classi) => (classi || []).filter(c => !c.singola)
 

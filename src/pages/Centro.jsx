@@ -25,6 +25,8 @@ import ClassiUI from '../components/centro/ClassiUI'
 import FoglioChiusure from '../components/centro/FoglioChiusure'
 import { oggiRoma } from '../lib/centro'
 import FoglioClasse from '../components/centro/FoglioClasse'
+import AvvioGuidato from '../components/centro/AvvioGuidato'
+import { useAvvioGuidato } from '../useAvvioGuidato'
 import SettimanaCentro from '../components/centro/SettimanaCentro'
 import CoachUI from '../components/centro/CoachUI'
 import AtletiCentroUI from '../components/centro/AtletiCentroUI'
@@ -40,7 +42,7 @@ export default function Centro() {
   if (!id) return <SceltaCentro centri={centri} />
   const mio = centri.find(c => c.id === id)
   if (!mio && !eAdmin(role)) return <Navigate to="/libreria" replace />
-  return <PaginaCentro id={id} ruolo={mio?.ruolo ?? 'titolare'} />
+  return <PaginaCentro id={id} ruolo={mio?.ruolo ?? 'titolare'} proprio={!!mio} />
 }
 
 function SceltaCentro({ centri }) {
@@ -67,7 +69,7 @@ function SceltaCentro({ centri }) {
   )
 }
 
-function PaginaCentro({ id, ruolo }) {
+function PaginaCentro({ id, ruolo, proprio }) {
   // Indietro = da dove si è entrati (Home, Libreria, una notifica…); la
   // Libreria solo se questa è la prima pagina (link, ricarica). 11/12/2026:
   // prima andava SEMPRE in Libreria, anche entrando dalla Home.
@@ -93,14 +95,14 @@ function PaginaCentro({ id, ruolo }) {
   // niente freccia indietro, è una destinazione come la Home.
   return (
     <Pagina titolo={centro.nome} onIndietro={desktop ? null : indietro}>
-      <ContenutoCentro centro={centro} ruolo={ruolo} />
+      <ContenutoCentro centro={centro} ruolo={ruolo} proprio={proprio} />
     </Pagina>
   )
 }
 
 const NOMI_SCHEDE = { settimana: 'Settimana', classi: 'Classi', atleti: 'Atleti', coach: 'Coach' }
 
-function ContenutoCentro({ centro, ruolo }) {
+function ContenutoCentro({ centro, ruolo, proprio }) {
   const { role, user } = useAuth() || {}
   const laterale = eDesktop(useSchermoLargo(), role)
   const centri = useMieiCentri()
@@ -136,6 +138,20 @@ function ContenutoCentro({ centro, ruolo }) {
 
   // undefined = foglio chiuso; null = nuova classe.
   const [classeAperta, setClasseAperta] = useState(undefined)
+
+  // L'avvio guidato (solo titolare, box senza orario fisso). Su computer la
+  // scheda «Programma» monta HomeCentro, che ha il suo: qui non si apre, così
+  // non ce ne sono mai due. (Oggi il titolare su computer non ci arriva —
+  // la sua «settimana» è la Home — e i coach non la vedono: è una cintura.)
+  // Solo per il titolare VERO: l'admin entra in ogni box «da titolare», ma
+  // chiudendo la procedura la segnerebbe fatta anche per il proprietario.
+  const titolareVero = proprio && ruolo === 'titolare'
+  const avvio = useAvvioGuidato({ centro, ruolo: titolareVero ? 'titolare' : null, classi })
+  const avvioQui = !(laterale && scheda === 'settimana')
+  const fineAvvio = (allaSettimana) => {
+    caricaClassi()
+    if (allaSettimana) scegli('settimana')
+  }
   const riattiva = async (c) => {
     try {
       await salvaClasse({ ...c, centro_id: centro.id, attiva: true })
@@ -181,7 +197,8 @@ function ContenutoCentro({ centro, ruolo }) {
 
       {scheda === 'classi' && (
         <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva}
-          chiusureFuture={chiusureFuture} onChiusure={() => { vibraScelta(); setChiusureAperte(true) }} />
+          chiusureFuture={chiusureFuture} onChiusure={() => { vibraScelta(); setChiusureAperte(true) }}
+          onGuidata={titolareVero ? () => { vibraScelta(); avvio.apri() } : undefined} />
       )}
 
       {chiusureAperte && (
@@ -196,6 +213,10 @@ function ContenutoCentro({ centro, ruolo }) {
       {classeAperta !== undefined && (
         <FoglioClasse classe={classeAperta} centroId={centro.id} laterale={laterale}
           onSalvata={caricaClassi} onChiudi={() => setClasseAperta(undefined)} />
+      )}
+
+      {avvio.mostra && avvioQui && (
+        <AvvioGuidato centro={centro} laterale={laterale} onFatto={fineAvvio} onChiudi={avvio.chiudi} />
       )}
     </>
   )

@@ -10,9 +10,13 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 const vivo = await vi.hoisted(async () => ({ rileggi: null }))
 vi.mock('../../../useLezioniDalVivo', () => ({ useLezioniDalVivo: (id, cb) => { vivo.rileggi = cb } }))
 
-const db = await vi.hoisted(async () => ({ lezioni: [], atleti: [], lette: [], atletiLetti: 0, assegna: null, classi: [] }))
+const db = await vi.hoisted(async () => ({ lezioni: [], atleti: [], lette: [], atletiLetti: 0, assegna: null, classi: [], classiLette: 0, avvio: { disponibile: true, fatto: true }, segnati: [] }))
 vi.mock('../../../lib/centroDb', () => ({
-  leggiClassi: vi.fn(async () => ({ classi: [...db.classi] })),
+  leggiClassi: vi.fn(async () => { db.classiLette++; return { classi: [...db.classi] } }),
+  // Di norma la procedura guidata è già fatta: la provano i test «avvio guidato».
+  leggiAvvioGuidato: vi.fn(async () => db.avvio),
+  segnaAvvioFatto: vi.fn(async (id) => { db.segnati.push(id) }),
+  salvaClasse: vi.fn(async (r) => ({ id: 'k-nuova', ...r })),
   leggiLezioni: vi.fn(async (c, dal, al) => { db.lette.push([dal, al]); return { disponibile: true, lezioni: db.lezioni } }),
   leggiAtletiCentro: vi.fn(async () => { db.atletiLetti++; return { disponibile: true, atleti: db.atleti } }),
   leggiWorkoutLezione: vi.fn(async () => null),
@@ -184,5 +188,65 @@ describe('HomeCentro, classi nuove', () => {
     await act(async () => { vivo.rileggi() })
     await act(async () => { vivo.rileggi() })
     expect(leggiClassi).toHaveBeenCalledTimes(2)
+  })
+})
+
+// L'avvio guidato alla prima apertura del box (11/12/2026): sul telefono la
+// Home del box, su computer la parte «Oggi» (inPagina). Un box diverso per
+// prova: chi chiude la procedura la ricorda per tutta la sessione.
+describe('HomeCentro — avvio guidato', () => {
+  // Foglio con uscita animata: sotto il carico della suite intera il secondo
+  // di attesa di default non basta.
+  const ATTESA = { timeout: 4000 }
+  const montaBox = (id, { ruolo = 'titolare', ...altro } = {}) => render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route path="/" element={<><HomeCentro centro={{ id, nome: 'Box Nuovo', ruolo }} {...altro} /><Dove /></>} />
+        <Route path="/centro/:id" element={<Dove />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  beforeEach(() => {
+    db.classi = []
+    db.lezioni = []
+    db.classiLette = 0
+    db.segnati = []
+    db.avvio = { disponibile: true, fatto: false }
+  })
+  afterEach(() => { db.avvio = { disponibile: true, fatto: true } })
+
+  it('il titolare sul telefono: la domanda; «Vai alla settimana» porta alla settimana del box', async () => {
+    montaBox('h1')
+    expect(await screen.findByText('Hai un orario fisso?', {}, ATTESA)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'No, cambia ogni settimana' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Vai alla settimana' }))
+    expect(await screen.findByText('pagina /centro/h1?scheda=settimana', {}, ATTESA)).toBeInTheDocument()
+    expect(db.segnati).toEqual(['h1'])
+  })
+
+  it('«Salta per ora» resta sulla Home e rilegge le classi', async () => {
+    montaBox('h2')
+    fireEvent.click(await screen.findByRole('button', { name: 'Salta per ora' }, ATTESA))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), ATTESA)
+    expect(db.segnati).toEqual(['h2'])
+    expect(screen.getByText('pagina /')).toBeInTheDocument()
+    expect(db.classiLette).toBeGreaterThan(1)
+  })
+
+  it('un coach del box no', async () => {
+    montaBox('h3', { ruolo: 'coach' })
+    await screen.findByText('pagina /', {}, ATTESA)
+    await act(async () => { await new Promise(r => setTimeout(r, 0)) })
+    expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+  })
+
+  it('su computer (inPagina): «Vai alla settimana» resta lì e avvisa la settimana sotto', async () => {
+    const onScritto = vi.fn()
+    montaBox('h4', { inPagina: true, laterale: true, onScritto })
+    fireEvent.click(await screen.findByRole('button', { name: 'No, cambia ogni settimana' }, ATTESA))
+    fireEvent.click(screen.getByRole('button', { name: 'Vai alla settimana' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), ATTESA)
+    expect(screen.getByText('pagina /')).toBeInTheDocument()
+    expect(onScritto).toHaveBeenCalled()
   })
 })
