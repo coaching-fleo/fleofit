@@ -183,6 +183,47 @@ describe('AvvioGuidato: le uscite', () => {
     expect(db.salvaClasse).toHaveBeenCalledTimes(2)
   })
 
+  // Dopo «Aggiungi un'altra», «Ho finito» non deve perdere la classe a metà.
+  const unaClasseEPoiUnAltra = async () => {
+    render(<Prova />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sì, ho un orario fisso' }))
+    await userEvent.type(screen.getByLabelText('Nome'), 'WOD')
+    await userEvent.click(screen.getByRole('button', { name: 'Lun' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva classe' }))
+    await userEvent.click(await screen.findByRole('button', { name: "Aggiungi un'altra" }))
+  }
+
+  it('«Ho finito» con una classe scritta a metà: la salva, poi il riepilogo', async () => {
+    await unaClasseEPoiUnAltra()
+    await userEvent.type(screen.getByLabelText('Nome'), 'Hyrox')
+    await userEvent.click(screen.getByRole('button', { name: 'Ho finito' }))
+    expect(await screen.findByText('Ecco la tua settimana')).toBeInTheDocument()
+    expect(db.salvaClasse).toHaveBeenCalledTimes(2)
+    expect(db.salvaClasse).toHaveBeenLastCalledWith(expect.objectContaining({ nome: 'Hyrox', giorni: [1] }))
+    const riepilogo = screen.getByTestId('riepilogo-classi')
+    expect(within(riepilogo).getByText('WOD')).toBeInTheDocument()
+    expect(within(riepilogo).getByText('Hyrox')).toBeInTheDocument()
+  })
+
+  it('«Ho finito» con una classe a metà non valida: dice perché e resta', async () => {
+    await unaClasseEPoiUnAltra()
+    await userEvent.type(screen.getByLabelText('Nome'), 'Hyrox')
+    // Tolto l'unico giorno rimasto dalla classe di prima.
+    await userEvent.click(screen.getByRole('button', { name: 'Lun' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ho finito' }))
+    expect(screen.getByText('Scegli almeno un giorno')).toBeInTheDocument()
+    expect(screen.queryByText('Ecco la tua settimana')).not.toBeInTheDocument()
+    expect(db.salvaClasse).toHaveBeenCalledTimes(1)
+  })
+
+  it('«Ho finito» col nome vuoto: dritto al riepilogo, senza salvare', async () => {
+    await unaClasseEPoiUnAltra()
+    await userEvent.click(screen.getByRole('button', { name: 'Ho finito' }))
+    expect(await screen.findByText('Ecco la tua settimana')).toBeInTheDocument()
+    expect(db.salvaClasse).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Scrivi un nome')).not.toBeInTheDocument()
+  })
+
   it('campi non validi: non salva e dice perché', async () => {
     render(<Prova />)
     await userEvent.click(await screen.findByRole('button', { name: 'Sì, ho un orario fisso' }))

@@ -67,21 +67,34 @@ export default function AvvioGuidato({ centro, laterale = false, onFatto, onChiu
     onFatto?.(allaSettimana.current)
   }
 
+  // Salva la classe dei campi; torna true se è salvata.
   const salva = async () => {
     setProvato(true)
-    if (Object.keys(validaClasse(riga)).length) return
+    if (Object.keys(validaClasse(riga)).length) return false
     setOccupato(true); setErrore('')
     try {
       const salvata = await salvaClasse({ centro_id: centro.id, ...riga })
       vibraSuccesso()
       setCreate(c => [...c, { id: salvata?.id ?? `nuova-${c.length}`, ...riga, ...(salvata || {}) }])
       setScrivendo(false)
+      return true
     } catch (e) {
       console.warn('Classe non salvata:', e)
       setErrore('Non sono riuscito a salvare la classe. Controlla la connessione e riprova.')
+      return false
     } finally {
       setOccupato(false)
     }
+  }
+
+  // «Ho finito» con i campi aperti: una classe scritta a metà non si perde.
+  // Col nome vuoto si va dritti al riepilogo; se no si salva (con i controlli:
+  // se non va, gli errori restano a schermo) e poi il riepilogo.
+  const finito = async () => {
+    if (scrivendo && valori.nome.trim()) {
+      if (!(await salva())) return
+    }
+    vai('riepilogo')
   }
 
   // Un'altra classe: si riparte dal nome, il resto (giorni, ora, durata, posti)
@@ -142,7 +155,7 @@ export default function AvvioGuidato({ centro, laterale = false, onFatto, onChiu
                 {errore && <p role="alert" className="text-[13px] font-semibold text-red-400">{errore}</p>}
                 <button type="button" onClick={salva} disabled={occupato} className={PRIMARIO}>Salva classe</button>
                 {create.length > 0 && (
-                  <button type="button" onClick={() => vai('riepilogo')} className={SECONDARIO}>Ho finito</button>
+                  <button type="button" onClick={finito} disabled={occupato} className={SECONDARIO}>Ho finito</button>
                 )}
               </>
             ) : (
