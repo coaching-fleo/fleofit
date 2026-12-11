@@ -199,7 +199,7 @@ function ContenutoCentro({ centro, ruolo, proprio }) {
       {scheda === 'classi' && (
         <ClassiUI classi={classi} onNuova={() => setClasseAperta(null)} onApri={setClasseAperta} onRiattiva={riattiva}
           chiusureFuture={chiusureFuture} onChiusure={() => { vibraScelta(); setChiusureAperte(true) }}
-          onGuidata={titolareVero ? () => { vibraScelta(); avvio.apri() } : undefined} />
+          onGuidata={titolareVero && avvio.disponibile ? () => { vibraScelta(); avvio.apri() } : undefined} />
       )}
 
       {chiusureAperte && (

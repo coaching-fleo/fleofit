@@ -227,6 +227,19 @@ describe('Centro — avvio guidato', () => {
     expect(await screen.findByText('Hai un orario fisso?', {}, ATTESA)).toBeInTheDocument()
   })
 
+  // Database vecchio: il ramo «No» della procedura porta ad «Aggiungi lezione»,
+  // che lì non c'è. Niente bottone.
+  it('database vecchio: Classi vuota non ha «Procedura guidata»', async () => {
+    stato.avvio = { disponibile: false, fatto: false }
+    box('c12', 'titolare')
+    monta('/centro/c12?scheda=classi')
+    expect(await screen.findByText(/Nessuna classe/, {}, ATTESA)).toBeInTheDocument()
+    await vi.waitFor(() => expect(leggiAvvioGuidato).toHaveBeenCalledWith('c12'), ATTESA)
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.queryByRole('button', { name: 'Procedura guidata' })).toBeNull()
+    expect(screen.queryByText('Hai un orario fisso?')).toBeNull()
+  })
+
   // L'admin entra in ogni box «da titolare»: la procedura però è del titolare
   // vero, e chiuderla la segnerebbe fatta anche per lui.
   it('l\'admin in un box non suo non la vede', async () => {

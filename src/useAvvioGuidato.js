@@ -9,6 +9,9 @@
 // Una volta aperta resta aperta finché non si chiude: la prima classe salvata
 // (rilette dal genitore o dal tempo reale) non deve farla sparire a metà. Una
 // volta chiusa non torna da sola; `apri` la riapre a mano (Classi vuota).
+// `disponibile` dice se il database ha la procedura: con uno vecchio il
+// bottone «Procedura guidata» non compare (il ramo «No» porterebbe ad
+// «Aggiungi lezione», che lì non c'è).
 
 import { useEffect, useState } from 'react'
 import { leggiAvvioGuidato } from './lib/centroDb'
@@ -57,6 +60,7 @@ export function useAvvioGuidato({ centro, ruolo, classi }) {
 
   return {
     mostra: titolare && (fase === 'aperta' || daAprire || aMano),
+    disponibile: titolare && stato?.disponibile === true,
     apri: () => { if (titolare) setAMano(true) },
     chiudi: () => { chiusiQui.add(id); setFase('chiusa'); setAMano(false) },
   }

@@ -1,6 +1,7 @@
 // ClassiUI.jsx — la scheda Classi del centro: l'orario fisso (piano 2, Task 4).
 // Senza orario fisso il riquadro vuoto offre al titolare «Procedura guidata»
-// (`onGuidata`, l'avvio guidato dell'11/12/2026; senza, niente bottone).
+// (`onGuidata`, l'avvio guidato dell'11/12/2026; senza, niente bottone: chi
+// non è il titolare vero, o un database senza la procedura).
 // Solo presentazione: le letture e le scritture le fa Centro.jsx.
 // Dal 12/12/2026 qui sta solo l'orario fisso: le classi «singole» (una per
 // ogni lezione aggiunta dalla settimana) non si mostrano (`classiFisse`).
