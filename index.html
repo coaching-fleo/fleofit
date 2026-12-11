@@ -16,21 +16,43 @@
           var moderno = !!(window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red, red)'));
           if (!moderno) {
             window.__tvVecchia = true;
-            var richiesta = new XMLHttpRequest();
-            richiesta.open('GET', '/tv-vecchia.html', true);
-            richiesta.onload = function () {
-              try {
-                var pagina = richiesta.responseText || '';
-                var polyfill = pagina.match(/id="vite-legacy-polyfill" src="([^"]+)"/);
-                var ingresso = pagina.match(/id="vite-legacy-entry" data-src="([^"]+)"/);
-                if (!polyfill || !ingresso) return;
-                var s = document.createElement('script');
-                s.src = polyfill[1];
-                s.onload = function () { window.System.import(ingresso[1]); };
-                document.head.appendChild(s);
-              } catch (e) {}
+            // Se qualcosa non arriva non deve restare il logo sul nero: si dice
+            // che si riprova, e si riprova ogni 5 secondi.
+            var fallisci = function () {
+              var radice = document.getElementById('root');
+              if (radice) radice.innerHTML = '<p style="color:#fff;font:24px sans-serif;text-align:center;margin-top:40vh">Connessione in corso… riprovo tra pochi secondi.</p>';
+              setTimeout(carica, 5000);
             };
-            richiesta.send();
+            var carica = function () {
+              var finito = false;
+              var fine = function (ok) { if (finito) return; finito = true; clearTimeout(scadenza); if (!ok) fallisci(); };
+              var richiesta = new XMLHttpRequest();
+              var scadenza = setTimeout(function () { try { richiesta.abort(); } catch (e) {} fine(false); }, 20000);
+              richiesta.open('GET', '/tv-vecchia.html', true);
+              richiesta.onerror = function () { fine(false); };
+              richiesta.onload = function () {
+                try {
+                  if (richiesta.status !== 200) return fine(false);
+                  var pagina = richiesta.responseText || '';
+                  var polyfill = pagina.match(/id="vite-legacy-polyfill" src="([^"]+)"/);
+                  var ingresso = pagina.match(/id="vite-legacy-entry" data-src="([^"]+)"/);
+                  if (!polyfill || !ingresso) return fine(false);
+                  fine(true);
+                  var s = document.createElement('script');
+                  s.src = polyfill[1];
+                  s.onerror = fallisci;
+                  s.onload = function () {
+                    try {
+                      var p = window.System.import(ingresso[1]);
+                      if (p && p['catch']) p['catch'](fallisci);
+                    } catch (e) { fallisci(); }
+                  };
+                  document.head.appendChild(s);
+                } catch (e) { fine(false); }
+              };
+              richiesta.send();
+            };
+            carica();
           }
         }
       } catch (e) {}

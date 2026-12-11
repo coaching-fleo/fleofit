@@ -28,7 +28,10 @@ function chiusa(s, i) {
 
 // Sostituisce ogni var(--x[, riserva]) che si sa risolvere. Ritorna null se
 // ne resta una senza valore: la dichiarazione allora si lascia com'è.
-function risolvi(valore, variabili, profondita = 0) {
+// `riserva` false: una variabile che non sta in `variabili` NON prende la sua
+// riserva, perché può arrivare dall'elemento (una classe, uno style in linea:
+// il `--i` della cascata della TV). La riserva la usa solo la copia per Chrome < 49.
+function risolvi(valore, variabili, riserva = true, profondita = 0) {
   if (profondita > 10 || !valore.includes('var(')) return valore
   let out = ''
   let i = 0
@@ -41,10 +44,10 @@ function risolvi(valore, variabili, profondita = 0) {
     const dentro = valore.slice(k + 4, fine)
     const virgola = dentro.indexOf(',')
     const nome = (virgola < 0 ? dentro : dentro.slice(0, virgola)).trim()
-    const riserva = virgola < 0 ? null : dentro.slice(virgola + 1).trim()
-    const trovato = variabili.has(nome) ? variabili.get(nome) : riserva
+    const ripiego = virgola < 0 ? null : dentro.slice(virgola + 1).trim()
+    const trovato = variabili.has(nome) ? variabili.get(nome) : (riserva ? ripiego : null)
     if (trovato == null) return null
-    const sotto = risolvi(trovato, variabili, profondita + 1)
+    const sotto = risolvi(trovato, variabili, riserva, profondita + 1)
     if (sotto == null) return null
     out += sotto
     i = fine + 1
@@ -89,7 +92,7 @@ function appiattisci(radice) {
 
   radice.walkDecls((d) => {
     if (!d.value.includes('var(') || d.prop.startsWith('--')) return
-    const valore = risolvi(d.value, variabili)
+    const valore = risolvi(d.value, variabili, false)
     if (valore != null) { d.value = valore; return }
     // Resta una variabile che cambia per elemento (le --tw-* delle classi).
     // Chrome < 49 non conosce var() e scarterebbe la dichiarazione: gli si dà
@@ -101,8 +104,61 @@ function appiattisci(radice) {
       for (const n of d.parent.nodes) if (n.type === 'decl' && n.prop.startsWith('--')) locali.set(n.prop, n.value.trim())
     }
     const copia = risolvi(d.value, locali)
-    if (copia != null) d.cloneBefore({ value: copia })
+    if (copia != null && copia.trim() && copia !== d.value) d.cloneBefore({ value: copia })
   })
+
+  aggiungiRipieghi(radice, variabili, iniziali)
+}
+
+// Un selettore fatto di una sola classe (`.gap-4`, `.-translate-x-1\/2`): gli
+// altri (varianti md:, hover:…) non si toccano.
+const UNA_CLASSE = /^\.(?:[\w-]|\\.)+$/
+
+// I valori della regola, di :root e di @property, con le riserve: come la copia.
+function valoreLocale(regola, valore, variabili, iniziali) {
+  const locali = new Map(iniziali)
+  for (const [k, v] of variabili) locali.set(k, v)
+  regola.walkDecls(/^--/, (d) => { locali.set(d.prop, d.value.trim()) })
+  return risolvi(valore, locali)
+}
+
+// Ciò che i browser vecchi non hanno, rifatto sotto una classe che
+// src/lib/ripieghiTvVecchia.js mette su <html> SOLO dove serve:
+// - `.senza-gap`: il gap delle flexbox (Chrome < 84) → margini fra i figli;
+// - `.senza-translate`: la proprietà `translate` (Chrome < 104) → transform.
+function aggiungiRipieghi(radice, variabili, iniziali) {
+  const nuove = []
+  const tx = []
+  const ty = []
+  radice.each((regola) => {
+    if (regola.type !== 'rule' || !UNA_CLASSE.test(regola.selector)) return
+    const sel = regola.selector
+    regola.each((d) => {
+      if (d.type !== 'decl') return
+      if (d.prop === 'gap' || d.prop === 'column-gap' || d.prop === 'row-gap') {
+        const v = valoreLocale(regola, d.value, variabili, iniziali)
+        if (v == null) return
+        const parti = v.trim().split(/\s+(?![^(]*\))/)
+        const riga = d.prop === 'row-gap' ? null : (d.prop === 'gap' ? (parti[1] || parti[0]) : parti[0])
+        const colonna = d.prop === 'column-gap' ? null : parti[0]
+        if (riga) nuove.push(`.senza-gap .flex${sel}:not(.flex-col)>*+*,.senza-gap .inline-flex${sel}:not(.flex-col)>*+*{margin-left:${riga}}`)
+        if (colonna) nuove.push(`.senza-gap .flex-col${sel}>*+*{margin-top:${colonna}}`)
+      }
+      if (d.prop === 'translate') {
+        const locali = new Map()
+        regola.walkDecls(/^--tw-translate-/, (x) => { locali.set(x.prop, x.value.trim()) })
+        if (locali.has('--tw-translate-x')) tx.push({ sel, v: valoreLocale(regola, locali.get('--tw-translate-x'), variabili, iniziali) })
+        if (locali.has('--tw-translate-y')) ty.push({ sel, v: valoreLocale(regola, locali.get('--tw-translate-y'), variabili, iniziali) })
+      }
+    })
+  })
+  const trasla = (x, y) => `-webkit-transform:translate(${x},${y});transform:translate(${x},${y})`
+  for (const a of tx) if (a.v != null) nuove.push(`.senza-translate ${a.sel}{${trasla(a.v, 0)}}`)
+  for (const b of ty) if (b.v != null) nuove.push(`.senza-translate ${b.sel}{${trasla(0, b.v)}}`)
+  for (const a of tx) for (const b of ty) {
+    if (a.v != null && b.v != null) nuove.push(`.senza-translate ${a.sel}${b.sel}{${trasla(a.v, b.v)}}`)
+  }
+  if (nuove.length) radice.append(postcss.parse(nuove.join('\n')).nodes)
 }
 
 export function appiattisciCss(css) {

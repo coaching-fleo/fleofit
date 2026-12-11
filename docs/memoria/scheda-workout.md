@@ -1172,3 +1172,20 @@ Progetto: `docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md`; piano
   moderno (`/tv-vecchia` uguale alla TV di oggi, nessun errore). Resta da provare su una TV
   vera o su un servizio con browser vecchi.
 
+
+**Revisione finale (11/12/2026), corretto dopo la prima pubblicazione:**
+- Le riserve `var(--x, r)` andavano solo nella copia per Chrome < 49: prima l'originale le
+  fissava, e `tabular-nums`, filtri e la cascata `--i` della TV uscivano vuoti anche su Chrome moderno.
+- `transform` & co. scritti in linea da React → `webkitTransform` (Chrome < 36: la tela
+  1920×1080 non si rimpiccioliva): `prefissaStili` in `ripieghiTvVecchia.js`.
+- Su `<html>` le classi `senza-gap`, `senza-translate`, `senza-grid`, solo se mancano davvero
+  (`classiMancanti`; il gap delle flexbox si misura). Sotto le prime due `cssVecchio.js` mette
+  margini e `transform`; con `senza-grid` (Chrome < 57) la griglia della locandina diventa una
+  flexbox (`adattaGriglia`, osservando solo i nodi, mai gli attributi: si riavvierebbe da sola).
+- Se `/tv-vecchia.html` o i suoi file non arrivano: «Connessione in corso… riprovo» e nuovo
+  tentativo ogni 5 secondi (tempo massimo 20 s), invece del logo sul nero per sempre.
+- Lasciati (minori): su Chrome 80–110 si scarica anche l'app moderna prima della guardia
+  (banda in più); su Chrome < 49 gradienti e ombre composti da più classi si perdono; i ~1,2 MB
+  di `/tv-vecchia` finiscono anche nelle app iOS/Android; il `grep` di `demo@fleofit.it` del §9 di
+  CLAUDE.md ora può stampare due file (l'app e la TV vecchia); `pluginEs5` riscrive i file dopo
+  l'hash; nessun ErrorBoundary in `tvVecchia.jsx`.

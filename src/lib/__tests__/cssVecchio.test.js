@@ -23,8 +23,18 @@ describe('appiattisciCss', () => {
     expect(out).toMatch(/margin:(calc\(\.25rem\*2\)|\.5rem)/)
   })
 
-  it('usa il valore di riserva', () => {
-    expect(senzaSpazi(appiattisciCss('.x{margin:var(--nessuna, 4px)}'))).toContain('.x{margin:4px}')
+  it('la riserva va solo nella copia per Chrome < 49: l\'originale resta, la variabile può arrivare dall\'elemento', () => {
+    const out = senzaSpazi(appiattisciCss('.x{transition-delay:calc(.1s + var(--i, 0) * .04s)}'))
+    const copia = out.indexOf('transition-delay:.1s')
+    const originale = out.indexOf('var(--i,0)')
+    expect(copia).toBeGreaterThanOrEqual(0)
+    expect(originale).toBeGreaterThan(copia)
+  })
+
+  it('una variabile senza riserva e senza valore non svuota la dichiarazione (tabular-nums)', () => {
+    const out = senzaSpazi(appiattisciCss('.t{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal,) var(--tw-numeric-spacing,)}'))
+    expect(out).not.toMatch(/font-variant-numeric:(;|})/)
+    expect(out).toContain('font-variant-numeric:var(--tw-ordinal,)var(--tw-numeric-spacing,)')
   })
 
   it('lascia intatta una variabile che non si può risolvere', () => {
@@ -62,5 +72,23 @@ describe('appiattisciCss', () => {
     const out = appiattisciCss('.g{--tw-gradient-position:to bottom in oklab}.h{background-image:linear-gradient(in oklch longer hue, #111, #222)}')
     expect(out).not.toMatch(/ in ok(lab|lch)/)
     expect(senzaSpazi(out)).toContain('--tw-gradient-position:tobottom')
+  })
+
+  it('gap delle flexbox: margini solo sotto .senza-gap, in riga a sinistra, in colonna sopra', () => {
+    const out = senzaSpazi(appiattisciCss('.gap-4{gap:1rem}.gap-x-2{column-gap:.5rem}'))
+    expect(out).toMatch(/\.senza-gap\.flex\.gap-4:not\(\.flex-col\)>\*\+\*[^{]*\{margin-left:1rem\}/)
+    expect(out).toContain('.senza-gap.flex-col.gap-4>*+*{margin-top:1rem}')
+    expect(out).toMatch(/\.senza-gap\.flex\.gap-x-2:not\(\.flex-col\)>\*\+\*[^{]*\{margin-left:\.5rem\}/)
+    expect(out).not.toContain('.senza-gap.flex-col.gap-x-2')
+  })
+
+  it('translate: transform solo sotto .senza-translate, anche per la coppia x+y', () => {
+    const css = '@property --tw-translate-x{syntax:"*";inherits:false;initial-value:0}' +
+      '@property --tw-translate-y{syntax:"*";inherits:false;initial-value:0}' +
+      '.-translate-x-1\\/2{--tw-translate-x:-50%;translate:var(--tw-translate-x) var(--tw-translate-y)}' +
+      '.-translate-y-1\\/2{--tw-translate-y:-50%;translate:var(--tw-translate-x) var(--tw-translate-y)}'
+    const out = senzaSpazi(appiattisciCss(css))
+    expect(out).toMatch(/\.senza-translate\.-translate-x-1\\\/2\{[^}]*transform:translate\(-50%(,0)?\)/)
+    expect(out).toMatch(/\.senza-translate\.-translate-x-1\\\/2\.-translate-y-1\\\/2\{[^}]*transform:translate\(-50%,-50%\)/)
   })
 })

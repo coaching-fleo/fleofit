@@ -15,7 +15,7 @@ const codice = (dopo.match(/<script>([\s\S]*?)<\/script>/) || [])[1] || ''
 const PAGINA = '<script crossorigin id="vite-legacy-polyfill" src="/assets/polyfills-legacy-A.js"></script>\n' +
   '<script crossorigin id="vite-legacy-entry" data-src="/assets/tv-vecchia-legacy-B.js">System.import(...)</script>'
 
-function esegui({ pathname = '/tv', supporta, senzaCSS = false, risposta = PAGINA }) {
+function esegui({ pathname = '/tv', supporta, senzaCSS = false, risposta = PAGINA, stato = 200, errore = false }) {
   const replace = vi.fn()
   const aggiunti = []
   const richieste = []
@@ -24,14 +24,22 @@ function esegui({ pathname = '/tv', supporta, senzaCSS = false, risposta = PAGIN
   function XMLHttpRequest() { richieste.push(this) }
   XMLHttpRequest.prototype.open = function (m, u) { this.url = u }
   XMLHttpRequest.prototype.send = function () {}
+  const radice = { innerHTML: '' }
   const document = {
     createElement: () => ({}),
     head: { appendChild: (s) => aggiunti.push(s) },
+    getElementById: () => radice,
   }
-  new Function('window', 'CSS', 'XMLHttpRequest', 'document', codice)(window, window.CSS, XMLHttpRequest, document)
-  // La risposta del server arriva.
-  for (const r of richieste) { r.status = 200; r.responseText = risposta; r.onload && r.onload() }
-  return { window, replace, aggiunti, richieste }
+  const attese = []
+  const setTimeout = (f, ms) => { attese.push({ f, ms }); return attese.length }
+  const clearTimeout = () => {}
+  new Function('window', 'CSS', 'XMLHttpRequest', 'document', 'setTimeout', 'clearTimeout', codice)(window, window.CSS, XMLHttpRequest, document, setTimeout, clearTimeout)
+  // La risposta del server arriva (o non arriva).
+  for (const r of richieste.slice()) {
+    r.status = stato; r.responseText = risposta
+    if (errore) { if (r.onerror) r.onerror() } else if (r.onload) r.onload()
+  }
+  return { window, replace, aggiunti, richieste, radice, attese }
 }
 
 describe('controllo della TV in index.html', () => {
@@ -70,8 +78,26 @@ describe('controllo della TV in index.html', () => {
     expect(esegui({ senzaCSS: true }).window.__tvVecchia).toBe(true)
   })
 
-  it('una risposta senza i file attesi non lancia', () => {
-    expect(() => esegui({ supporta: false, risposta: '<html></html>' })).not.toThrow()
+  it('una risposta senza i file attesi non lancia, avvisa e riprova', () => {
+    const { radice, attese } = esegui({ supporta: false, risposta: '<html></html>' })
+    expect(radice.innerHTML).toMatch(/riprov/i)
+    expect(attese.some((a) => a.ms === 5000)).toBe(true)
+  })
+
+  it('server in errore (500) o rete giù: avvisa e riprova, non resta il nero', () => {
+    for (const caso of [{ stato: 500 }, { errore: true }]) {
+      const { radice, attese } = esegui({ supporta: false, ...caso })
+      expect(radice.innerHTML).toMatch(/riprov/i)
+      const nuovo = attese.find((a) => a.ms === 5000)
+      expect(nuovo).toBeTruthy()
+    }
+  })
+
+  it('polyfill che non si caricano: avvisa e riprova', () => {
+    const { aggiunti, radice, attese } = esegui({ supporta: false })
+    aggiunti[0].onerror()
+    expect(radice.innerHTML).toMatch(/riprov/i)
+    expect(attese.some((a) => a.ms === 5000)).toBe(true)
   })
 
   it('browser recente: resta sulla TV di oggi', () => {
