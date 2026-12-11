@@ -31,12 +31,15 @@ function Errore({ testo }) {
   return testo ? <p className="mt-1 text-[12.5px] font-semibold text-red-400">{testo}</p> : null
 }
 
-/** I messaggi del database (centro_lezione_singola) in italiano. */
-function testoErrore(e) {
+/**
+ * I messaggi del database in italiano: `centro_lezione_singola` dice «non
+ * autorizzato», l'insert della classe fissa viene fermato dalla RLS (42501).
+ */
+function testoErrore(e, tipo) {
   const m = String(e?.message || '')
   if (m.includes('lezione passata')) return "Quest'ora è già passata."
-  if (m.includes('non autorizzato')) return 'Non sei più staff di questo centro.'
-  return 'Non sono riuscito ad aggiungere la lezione. Controlla la connessione e riprova.'
+  if (m.includes('non autorizzato') || e?.code === '42501' || m.includes('row-level security')) return 'Non sei più staff di questo centro.'
+  return `Non sono riuscito ad aggiungere ${tipo === 'classe' ? 'la classe' : 'la lezione'}. Controlla la connessione e riprova.`
 }
 
 export default function FoglioLezioneSingola({ centroId, data, laterale = false, onCreata, onChiudi }) {
@@ -75,8 +78,8 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
       }
       onCreata?.(id, tipo)
     } catch (e) {
-      console.warn('Lezione singola non creata:', e)
-      setErrore(testoErrore(e))
+      console.warn(tipo === 'classe' ? 'Classe fissa non creata:' : 'Lezione singola non creata:', e)
+      setErrore(testoErrore(e, tipo))
     } finally {
       setOccupato(false)
     }
@@ -125,11 +128,15 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
         </div>
 
         {/* Solo quel giorno o ogni settimana: lo stesso foglio per tutte e due. */}
-        <div role="group" aria-label="Quando" className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-[#111] border border-[#333]">
+        {/* Il toggle segmentato del §6 (lo stesso di «Sposta l'allenamento»):
+            l'indicatore scorre sotto la scelta in 300 ms. */}
+        <div role="group" aria-label="Quando" className="relative grid grid-cols-2 p-1.5 rounded-2xl bg-[#111] border border-[#333]">
+          <span aria-hidden="true" data-testid="indicatore-quando"
+            className={`absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-xl bg-[#2a2a2a] transition-transform duration-300 ease-out ${tipo === 'classe' ? 'translate-x-full' : ''}`} />
           {[['singola', 'Solo questo giorno'], ['classe', `Ogni ${nomeGiorno(n)}`]].map(([v, testo]) => (
             <button key={v} type="button" aria-pressed={tipo === v}
               onClick={() => { if (tipo !== v) { vibraScelta(); setTipo(v) } }}
-              className={`h-10 px-2 rounded-xl text-[13px] font-bold transition-colors duration-300 ${tipo === v ? 'bg-white text-black' : 'text-gray-300'}`}>
+              className={`relative z-10 h-10 px-2 text-[13px] font-bold truncate transition-colors duration-300 ${tipo === v ? 'text-white' : 'text-muted'}`}>
               {testo}
             </button>
           ))}
@@ -141,7 +148,7 @@ export default function FoglioLezioneSingola({ centroId, data, laterale = false,
 
         <button type="button" onClick={crea} disabled={occupato}
           className="h-12 rounded-xl bg-brand text-black font-black hover:brightness-110 disabled:opacity-60">
-          Aggiungi la lezione
+          {tipo === 'classe' ? 'Aggiungi la classe' : 'Aggiungi la lezione'}
         </button>
       </div>
     </CorniceFoglio>

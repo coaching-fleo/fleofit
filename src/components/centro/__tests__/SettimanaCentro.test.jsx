@@ -433,7 +433,7 @@ describe('SettimanaCentro', () => {
       await userEvent.click(await within(giornoSez('sab 12 dic')).findByRole('button', { name: 'Aggiungi lezione, sab 12 dic' }))
       await userEvent.type(screen.getByLabelText('Nome'), 'Open gym')
       await userEvent.click(screen.getByRole('button', { name: 'Ogni sabato' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Aggiungi la lezione' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Aggiungi la classe' }))
       await vi.waitFor(() => expect(onClassiMancanti).toHaveBeenCalled())
       expect(screen.queryByRole('dialog', { name: 'Nuova lezione' })).toBeNull()
     })
