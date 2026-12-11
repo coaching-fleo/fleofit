@@ -48,7 +48,7 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   che finché la funzione manca si salta con «SALTATO: 23.».
 - ⏳ **Avvio guidato, lezioni singole, chiusure (11/12/2026)**: l'app è fatta, la migrazione
   `supabase/schema/centro_orario_2026-12-11.sql` è **scritta e da applicare a mano** (ventitreesima
-  eccezione, serve il sì esplicito), il modo `lezioni_annullate` di `send-reminders` **non è pubblicato**.
+  eccezione, serve il sì esplicito), il modo `lezioni_annullate` di `send-reminders` ✅ **è pubblicato** (11/12/2026, versione 86).
   Vedi «Avvio guidato, lezioni singole, chiusure» in fondo.
 
 ## Le schermate del coach (piano 2)
@@ -516,8 +516,8 @@ di festa. Quando il box dice che una lezione non c'è, **tutti lo devono sapere 
   **non passano dal filtro** `centro_id` (portano solo la chiave): chi cancella rilegge da sé.
 - **La push** «… è annullata» ai prenotati: `avvisaAnnullate` di `centroDb.js` (dal foglio della
   lezione e da «Chiudi giorno»), modo `lezioni_annullate` di `send-reminders` (`avvisiAnnullate` in
-  `send-reminders/centro.ts`): una push per persona, mai due volte la stessa. ⏳ **Non pubblicata**:
-  finché manca l'annullamento funziona, la push no.
+  `send-reminders/centro.ts`): una push per persona, mai due volte la stessa. ✅ **Pubblicata l'11/12/2026** (versione 86, su
+  richiesta del committente): la push parte appena c'è la migrazione, che crea le lezioni da annullare.
 - **App nuova, database vecchio**: `leggiClassi`, `leggiLezioni` e `leggiAvvioGuidato` rifanno la
   lettura senza le colonne nuove se il database dice `42703`; le chiusure con tabella assente danno
   `disponibile: false` e i tasti nuovi non compaiono.
@@ -557,6 +557,6 @@ di festa. Quando il box dice che una lezione non c'è, **tutti lo devono sapere 
     Settimana (sono due istanze: Classi e la parte «Oggi»);
   - lo **Storico** dell'atleta elenca ancora le lezioni passate annullate da una chiusura come «non
     fatte», come quelle annullate a mano;
-  - `send-reminders` risponde «Modalità ignorata» a un modo che non conosce (dal 13/05/2026): finché
-    la funzione con `lezioni_annullate` non è pubblicata, l'app chiama e **non parte nessuna push**,
+  - `send-reminders` risponde «Modalità ignorata» a un modo che non conosce (dal 13/05/2026): prima
+    della versione 86 (11/12/2026) l'app chiamava `lezioni_annullate` e **non partiva nessuna push**,
     senza errori.

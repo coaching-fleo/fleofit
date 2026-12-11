@@ -26,7 +26,7 @@
 > (6) ⏳ **Orario guidato (11/12/2026)**: avvio guidato, lezioni singole, chiusure, annullamento per tutti. L'app è fatta;
 > restano (a) **applicare a mano** `supabase/schema/centro_orario_2026-12-11.sql` (ventitreesima eccezione, prima il sì
 > esplicito e il backup), poi `tools/verifica-centro.sql` (casi 25–32) e una lettura REST di `centro_lezioni?select=*,workouts(id)`;
-> (b) **pubblicare `send-reminders`** (modo `lezioni_annullate`: senza, l'annullamento funziona ma la push non parte).
+> (b) ✅ `send-reminders` **pubblicata l'11/12/2026** (versione 86, modo `lezioni_annullate`, su richiesta del committente).
 > Le classi singole si accumulano senza pulizia, e le app sugli Store le vedono in Classi: da rivedere prima di accendere `centro`.
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla
