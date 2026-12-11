@@ -115,6 +115,26 @@ describe('La Home di chi lavora in un centro', () => {
     expect(screen.queryByText('In allenamento oggi')).toBeNull()
   })
 
+  // 11/12/2026: admin@pushfit.it sceglie la Home dalla riga «Vista» di
+  // Impostazioni, che su computer non ha altro posto: «Coach» vale anche lì.
+  it('su computer admin@pushfit.it con la vista «Coach» ha la Home coach, non il box', async () => {
+    schermo.largo = true
+    centri.valore = [FIT]
+    window.localStorage.setItem(`pushfit_visuale_${UTENTE.id}`, JSON.stringify({ visuale: 'coach', centroId: 'c1' }))
+    montaPagina(<Home />, { role: 'admin', user: { ...UTENTE, email: 'admin@pushfit.it' } })
+    expect(await screen.findByText('In allenamento oggi')).toBeInTheDocument()
+    expect(screen.queryByText('Oggi niente lezioni.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Apri il box FitCross' })).toBeNull()
+  })
+
+  it('su computer admin@pushfit.it con la vista «Centro» ha il box', async () => {
+    schermo.largo = true
+    centri.valore = [FIT]
+    window.localStorage.setItem(`pushfit_visuale_${UTENTE.id}`, JSON.stringify({ visuale: 'centro', centroId: 'c1' }))
+    montaPagina(<Home />, { role: 'admin', user: { ...UTENTE, email: 'admin@pushfit.it' } })
+    expect(await screen.findByText('Oggi niente lezioni.')).toBeInTheDocument()
+  })
+
   it('su computer il coach del box ha la Home coach, con in cima il tasto verso il box', async () => {
     schermo.largo = true
     centri.valore = [{ ...FIT, ruolo: 'coach' }]

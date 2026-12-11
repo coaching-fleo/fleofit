@@ -292,6 +292,10 @@ Centro dal vivo con l'app vera (telefono e computer). Spec
   (numeri uguali, 0 lezioni oltre i posti) e poi il togli (0 rimasti). Postgres di Homebrew vuole
   `LC_ALL=C` per partire.
 - Si entra dal telefono o dal computer con la riga «Vista» di Impostazioni (`impostazioni.md`).
+  ⚠️ Su computer il titolare ha **sempre** il box come Home, anche con «Coach» salvato: per
+  `admin@pushfit.it` no (11/12/2026), lì «Coach» dà la Home coach senza il tasto del box, perché la
+  riga «Vista» è l'unico modo che ha di sceglierla (`vistaCoachAdmin` in `Home.jsx`, test in
+  `HomeVisuale.test.jsx`). Prima la vista «Coach» su computer riapriva il box.
 
 ## Ordine di applicazione
 

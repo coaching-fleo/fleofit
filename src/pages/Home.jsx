@@ -62,6 +62,7 @@ import { useFunzione } from '../useFunzione'
 import { HeaderCoach, BarraRicerca, BannerLive } from '../components/HomeCoachUI'
 import SwitchVisuale from '../components/SwitchVisuale'
 import { useVisualeHome } from '../useVisualeHome'
+import { haVisteAdmin } from '../lib/vistaAdmin'
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
 import { leggiComeStaiFra } from '../lib/comeStai'
@@ -151,10 +152,14 @@ export default function Home() {
   // il box (oggi, «Da fare», la settimana da programmare; Classi · Iscritti ·
   // Coach nella barra in alto); il COACH del box ha la Home coach con in cima un
   // tasto verso la pagina del box.
-  const boxTitolare = desktop
+  // Eccezione (11/12/2026): admin@pushfit.it sceglie la Home dalla riga «Vista»
+  // di Impostazioni, l'unico posto dove la sceglie su computer: con «Coach» ha
+  // la Home coach pulita, senza box (src/lib/vistaAdmin.js).
+  const vistaCoachAdmin = haVisteAdmin(user?.email) && visuale.visuale === 'coach'
+  const boxTitolare = desktop && !vistaCoachAdmin
     ? (visuale.centro?.ruolo === 'titolare' ? visuale.centro : (visuale.centri || []).find(c => c.ruolo === 'titolare')) || null
     : null
-  const boxDaCoach = desktop && !boxTitolare ? (visuale.centri || []) : []
+  const boxDaCoach = desktop && !boxTitolare && !vistaCoachAdmin ? (visuale.centri || []) : []
   const selettore = visuale.staffCentro && !desktop
     ? <SwitchVisuale attiva={visuale.visuale} onCambia={cambiaVisuale} />
     : null

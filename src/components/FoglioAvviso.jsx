@@ -18,6 +18,7 @@ import { CustomConfirm } from './CustomModals'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { LABEL, VETRO } from '../lib/stiliCard'
 import { NOME_APP } from '../lib/marchio'
+import { esitoProva } from '../lib/messaggiCoach'
 
 const MAX = 2000
 const nuovoId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36)
@@ -45,9 +46,9 @@ export default function FoglioAvviso({ onChiudi, onInvia }) {
       const r = await onInvia(pulito, { prova, id: prova ? nuovoId() : idRef.current })
       vibraSuccesso()
       if (prova) {
-        setEsito({ errore: !r?.consegnate, testo: r?.consegnate
-          ? 'Prova mandata ai tuoi dispositivi.'
-          : `La prova non è partita${r?.motivi?.length ? ` (${r.motivi.join(', ')})` : ': nessun dispositivo iscritto alle notifiche'}.` })
+        // Stesse parole della prova del «Messaggio a tutti» (anche il caso Xcode/Debug):
+        // per esitoProva `sent` sono i dispositivi, qui si chiamano `dispositivi`.
+        setEsito(esitoProva({ sent: r?.dispositivi, consegnate: r?.consegnate, motivi: r?.motivi }))
       } else {
         setInviato(true)
         setEsito({ errore: false, testo: `Mandato a ${r?.sent ?? 0} persone (${r?.dispositivi ?? 0} dispositivi con le notifiche attive).` })
