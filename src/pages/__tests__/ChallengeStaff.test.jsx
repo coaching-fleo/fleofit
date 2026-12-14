@@ -7,15 +7,24 @@ import { montaPagina } from '../../test/montaPagina'
 // La schermata dello staff (Task 8): tempi da controllare, ospiti ufficiali,
 // tempi scritti a mano. Solo admin: gli altri tornano a /challenge.
 
-const d = vi.hoisted(() => ({ sospetti: [], ospiti: { ospiti: [], candidati: [] }, manuali: [], errore: null }))
+const d = vi.hoisted(() => ({ sospetti: [], ospiti: { ospiti: [], candidati: [] }, senza: [], conduttori: [], errore: null }))
 vi.mock('../../lib/challengeDb', () => ({
   leggiSospetti: vi.fn(() => (d.errore ? Promise.reject(d.errore) : Promise.resolve(d.sospetti))),
   leggiOspiti: vi.fn(() => Promise.resolve(d.ospiti)),
-  leggiManuali: vi.fn(() => Promise.resolve(d.manuali)),
+  leggiSenzaAccount: vi.fn(() => Promise.resolve(d.senza)),
+  leggiConduttori: vi.fn(() => Promise.resolve(d.conduttori)),
+  segnaConduce: vi.fn(() => Promise.resolve()),
+  collegaRisultato: vi.fn(() => Promise.resolve({ ok: true })),
   nascondi: vi.fn(() => Promise.resolve()),
   segnaOspite: vi.fn(() => Promise.resolve()),
   aggiungiManuale: vi.fn(() => Promise.resolve()),
   togliManuale: vi.fn(() => Promise.resolve()),
+}))
+
+vi.mock('../../components/challenge/ScegliAtleta', () => ({
+  default: ({ onScelto }) => (
+    <button type="button" onClick={() => onScelto({ id: 'a1', name: 'Anna', surname: 'Verdi' })}>Scegli Anna Verdi</button>
+  ),
 }))
 
 const db = await import('../../lib/challengeDb')
@@ -37,7 +46,11 @@ const sosp = (id, extra = {}) => ({
 beforeEach(() => {
   d.sospetti = [sosp('r1', { tempo_orologio_ms: 432000, fonte_orologio: 'garmin' })]
   d.ospiti = { ospiti: [{ utenteId: 'u5', nome: 'Luca Bianchi' }], candidati: [{ utenteId: 'u6', nome: 'Anna Verdi' }] }
-  d.manuali = [{ id: 'm1', nome_libero: 'Ospite Tizio', sesso: 'donna', tempo_ms: 400000 }]
+  d.senza = [
+    { id: 'm1', nome: 'Ospite Tizio', sesso: 'donna', tempo_ms: 400000, fonte: 'manuale', ospite: true },
+    { id: 'r9', nome: 'Gianni Al Volo', sesso: 'uomo', tempo_ms: 380000, fonte: 'condotta', ospite: true },
+  ]
+  d.conduttori = [{ utenteId: 'c1', nome: 'Paola Neri' }]
   d.errore = null
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -142,7 +155,7 @@ describe('Tempo a mano', () => {
 
   it('Togli chiede conferma e poi toglie la riga manuale', async () => {
     monta()
-    const r = await screen.findByRole('region', { name: 'Tempi a mano' })
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
     await userEvent.click(within(r).getByRole('button', { name: 'Togli Ospite Tizio' }))
     expect(db.togliManuale).not.toHaveBeenCalled()
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Togliere questo tempo?' })).getByRole('button', { name: 'Togli' }))
@@ -154,9 +167,67 @@ describe('Tempo a mano', () => {
     monta()
     const da = await screen.findByRole('region', { name: 'Da controllare' })
     expect(within(da).getByText('Ospite Tizio')).toBeInTheDocument()
-    const r = screen.getByRole('region', { name: 'Tempi a mano' })
+    const r = screen.getByRole('region', { name: 'Ospiti senza account' })
     await userEvent.click(within(r).getByRole('button', { name: 'Togli Ospite Tizio' }))
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Togliere questo tempo?' })).getByRole('button', { name: 'Togli' }))
     await waitFor(() => expect(within(da).queryByText('Ospite Tizio')).toBeNull())
+  })
+})
+
+describe('Chi conduce le prove', () => {
+  it('elenca i conduttori e Togli chiama segnaConduce(id, false)', async () => {
+    monta()
+    const r = await screen.findByRole('region', { name: 'Chi conduce le prove' })
+    expect(await within(r).findByText('Paola Neri')).toBeInTheDocument()
+    await userEvent.click(within(r).getByRole('button', { name: 'Togli Paola Neri' }))
+    expect(db.segnaConduce).toHaveBeenCalledWith('c1', false)
+  })
+
+  it('Abilita qualcuno: sceglie un atleta e chiama segnaConduce(id, true)', async () => {
+    monta()
+    const r = await screen.findByRole('region', { name: 'Chi conduce le prove' })
+    await userEvent.click(within(r).getByRole('button', { name: 'Abilita qualcuno' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Scegli Anna Verdi' }))
+    await waitFor(() => expect(db.segnaConduce).toHaveBeenCalledWith('a1', true))
+  })
+})
+
+describe('Ospiti senza account', () => {
+  it('«al volo» senza Togli, «a mano» con Togli', async () => {
+    monta()
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
+    expect(await within(r).findByText('Gianni Al Volo')).toBeInTheDocument()
+    expect(within(r).getByText('Uomo · al volo')).toBeInTheDocument()
+    expect(within(r).getByText('Donna · a mano')).toBeInTheDocument()
+    expect(within(r).queryByRole('button', { name: 'Togli Gianni Al Volo' })).toBeNull()
+    expect(within(r).getByRole('button', { name: 'Togli Ospite Tizio' })).toBeInTheDocument()
+    expect(within(r).getAllByRole('button', { name: /Collega a un profilo/ })).toHaveLength(2)
+  })
+
+  it('Collega: scelta atleta, conferma, collegaRisultato e ricarica', async () => {
+    monta()
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
+    await userEvent.click(await within(r).findByRole('button', { name: 'Collega a un profilo Gianni Al Volo' }))
+    const f = await screen.findByRole('dialog', { name: 'Collega a un profilo' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Scegli Anna Verdi' }))
+    const c = await screen.findByRole('dialog', { name: 'Collegare il tempo?' })
+    expect(within(c).getByText('Il tempo di Gianni Al Volo passa a Anna Verdi. Non si torna indietro da qui.')).toBeInTheDocument()
+    expect(db.collegaRisultato).not.toHaveBeenCalled()
+    const letture = db.leggiSenzaAccount.mock.calls.length
+    await userEvent.click(within(c).getByRole('button', { name: 'Collega' }))
+    await waitFor(() => expect(db.collegaRisultato).toHaveBeenCalledWith('r9', 'a1'))
+    await waitFor(() => expect(db.leggiSenzaAccount.mock.calls.length).toBeGreaterThan(letture))
+  })
+
+  it('errore di collegaRisultato: avviso calmo, il foglio resta aperto', async () => {
+    db.collegaRisultato.mockResolvedValueOnce({ errore: 'x' })
+    monta()
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
+    await userEvent.click(await within(r).findByRole('button', { name: 'Collega a un profilo Gianni Al Volo' }))
+    const f = await screen.findByRole('dialog', { name: 'Collega a un profilo' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Scegli Anna Verdi' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Collegare il tempo?' })).getByRole('button', { name: 'Collega' }))
+    expect(await screen.findByText('Non sono riuscito a collegarlo. Controlla la connessione e riprova.')).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Collega a un profilo' })).toBeInTheDocument()
   })
 })

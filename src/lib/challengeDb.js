@@ -309,19 +309,6 @@ export async function leggiOspiti() {
   }
 }
 
-/** Le righe scritte a mano da un admin, le più recenti prima. */
-export async function leggiManuali() {
-  const { data, error } = await supabase.from(RISULTATI)
-    .select('id, nome_libero, sesso, tempo_ms')
-    .eq('fonte', 'manuale')
-    .order('creato_il', { ascending: false })
-  if (error) {
-    if (assente(error)) return []
-    throw error
-  }
-  return data || []
-}
-
 /**
  * I tempi senza account (scritti a mano o condotti con un nome nuovo), i più
  * recenti prima: `[{ id, nome, sesso, tempo_ms, fonte, giorno, ospite }]`.

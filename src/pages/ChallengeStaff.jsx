@@ -1,10 +1,12 @@
 // ChallengeStaff.jsx — /challenge/staff: la schermata degli admin della
 // PUSHFIT CHALLENGE (dietro l'interruttore `challenge`, solo admin).
 //
-// Tre parti: «Da controllare» (i tempi sotto la soglia, con Nascondi/Rimetti:
+// Quattro parti: «Chi conduce le prove» (chi può far partire la challenge per un
+// ospite), «Da controllare» (i tempi sotto la soglia, con Nascondi/Rimetti:
 // un tempo sospetto resta in classifica finché un admin non lo nasconde),
 // «Ospiti ufficiali» (chi è ospite, e chi segnare fra chi ha già un tempo) e
-// «Tempi a mano» (un ospite senza account, scritto da qui). Un non admin torna
+// «Ospiti senza account» (i tempi a mano o al volo: si tolgono, solo quelli a mano,
+// o si collegano a un profilo). Un non admin torna
 // a /challenge. Errori di rete = avviso calmo con «Riprova», mai alert().
 // Si carica in modo pigro (App.jsx).
 
@@ -16,12 +18,15 @@ import { useAuth } from '../App'
 import LogoChallenge from '../components/LogoChallenge'
 import { CustomConfirm } from '../components/CustomModals'
 import FoglioTempoManuale from '../components/challenge/FoglioTempoManuale'
+import FoglioCollega from '../components/challenge/FoglioCollega'
 import {
-  aggiungiManuale, leggiManuali, leggiOspiti, leggiSospetti, nascondi, segnaOspite, togliManuale,
+  aggiungiManuale, collegaRisultato, leggiConduttori, leggiOspiti, leggiSenzaAccount, leggiSospetti,
+  nascondi, segnaConduce, segnaOspite, togliManuale,
 } from '../lib/challengeDb'
 import { formatTempoChallenge } from '../lib/challenge'
 import { eAdmin } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
+import { nomeAtleta } from '../lib/rigaAtleta'
 import { vibraScelta } from '../lib/aptica'
 import { BOTTONE_BRAND, CARD, LABEL, META, RIGA, VETRO } from '../lib/stiliCard'
 import { useIndietro } from '../useIndietro'
@@ -55,7 +60,11 @@ export default function ChallengeStaff() {
   // Ogni parte: undefined = in lettura · { dati } · { errore: true }
   const [sospetti, setSospetti] = useState()
   const [ospiti, setOspiti] = useState()
-  const [manuali, setManuali] = useState()
+  const [senza, setSenza] = useState()
+  const [conduttori, setConduttori] = useState()
+  const [foglioConduce, setFoglioConduce] = useState(false)
+  const [collega, setCollega] = useState(null) // la riga da collegare, col foglio aperto
+  const [erroreCollega, setErroreCollega] = useState(null)
   const [scelto, setScelto] = useState('')
   const [foglio, setFoglio] = useState(false)
   const [conferma, setConferma] = useState(null)
@@ -68,7 +77,8 @@ export default function ChallengeStaff() {
       .catch(e => { console.warn(`${cosa} della challenge non letti:`, e); if (vivo) imposta({ errore: true }) })
     leggi(leggiSospetti(), setSospetti, 'I tempi sospetti')
     leggi(leggiOspiti(), setOspiti, 'Gli ospiti')
-    leggi(leggiManuali(), setManuali, 'I tempi a mano')
+    leggi(leggiSenzaAccount(), setSenza, 'Gli ospiti senza account')
+    leggi(leggiConduttori(), setConduttori, 'Chi conduce')
     return () => { vivo = false }
   }, [])
 
@@ -76,7 +86,7 @@ export default function ChallengeStaff() {
 
   if (!admin) return <Navigate to="/challenge" replace />
 
-  const ricarica = () => { setSospetti(undefined); setOspiti(undefined); setManuali(undefined); setGiri(g => g + 1) }
+  const ricarica = () => { setSospetti(undefined); setOspiti(undefined); setSenza(undefined); setConduttori(undefined); setGiri(g => g + 1) }
 
   // Il cambio si vede subito e, se la scrittura fallisce, torna com'era.
   const cambiaNascosto = async (id, nascosto) => {
@@ -113,12 +123,12 @@ export default function ChallengeStaff() {
 
   const togli = (m) => setConferma({
     title: 'Togliere questo tempo?',
-    message: `Il tempo di ${m.nome_libero} (${formatTempoChallenge(m.tempo_ms)}) sparisce dalla classifica. Non si può annullare.`,
+    message: `Il tempo di ${m.nome} (${formatTempoChallenge(m.tempo_ms)}) sparisce dalla classifica. Non si può annullare.`,
     confirmLabel: 'Togli',
     onConfirm: async () => {
       try {
         await togliManuale(m.id)
-        setManuali(s => (s?.dati ? { dati: s.dati.filter(r => r.id !== m.id) } : s))
+        setSenza(s => (s?.dati ? { dati: s.dati.filter(r => r.id !== m.id) } : s))
         setSospetti(s => (s?.dati ? { dati: s.dati.filter(r => r.id !== m.id) } : s))
       } catch (e) {
         console.warn('Tempo a mano non tolto:', e)
@@ -126,6 +136,52 @@ export default function ChallengeStaff() {
       }
     },
   })
+
+  const abilita = async (atleta) => {
+    setFoglioConduce(false)
+    try {
+      await segnaConduce(atleta.id, true)
+      const dati = await leggiConduttori()
+      setConduttori({ dati })
+    } catch (e) {
+      console.warn('Conduttore non salvato:', e)
+      mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
+    }
+  }
+
+  const togliConduce = async (c) => {
+    vibraScelta()
+    try {
+      await segnaConduce(c.utenteId, false)
+      setConduttori(s => (s?.dati ? { dati: s.dati.filter(x => x.utenteId !== c.utenteId) } : s))
+    } catch (e) {
+      console.warn('Conduttore non tolto:', e)
+      mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
+    }
+  }
+
+  // Scelto l'atleta: prima si chiede conferma, poi si collega. Se fallisce, il
+  // foglio resta aperto con l'avviso.
+  const scegliPerCollegare = (atleta) => {
+    const riga = collega
+    setErroreCollega(null)
+    setConferma({
+      title: 'Collegare il tempo?',
+      message: `Il tempo di ${riga.nome} passa a ${nomeAtleta(atleta)}. Non si torna indietro da qui.`,
+      confirmLabel: 'Collega',
+      onConfirm: async () => {
+        let esito
+        try { esito = await collegaRisultato(riga.id, atleta.id) } catch (e) { esito = { errore: e } }
+        if (esito?.errore) {
+          console.warn('Tempo non collegato:', esito.errore)
+          setErroreCollega('Non sono riuscito a collegarlo. Controlla la connessione e riprova.')
+          return
+        }
+        setCollega(null)
+        ricarica()
+      },
+    })
+  }
 
   const lista = sospetti?.dati || []
   const candidati = ospiti?.dati?.candidati || []
@@ -144,6 +200,28 @@ export default function ChallengeStaff() {
           <h1 className="flex justify-center"><LogoChallenge altezza={30} /></h1>
           <p className={META}>Staff</p>
         </div>
+
+        <Sezione titolo="Chi conduce le prove">
+          {conduttori === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
+          {conduttori?.errore && <Errore testo="Non riesco a caricare chi conduce." onRiprova={ricarica} />}
+          {conduttori?.dati && (
+            <div className={`${CARD} p-4 flex flex-col gap-4`}>
+              {conduttori.dati.length === 0
+                ? <p className="text-sm text-gray-400">Nessuno è abilitato, oltre agli admin.</p>
+                : (
+                  <ul className="flex flex-col gap-2">
+                    {conduttori.dati.map(c => (
+                      <li key={c.utenteId} className="flex items-center gap-3">
+                        <span className="flex-1 min-w-0 truncate text-[15px] font-bold text-white">{c.nome}</span>
+                        <button type="button" aria-label={`Togli ${c.nome}`} onClick={() => togliConduce(c)} className={BOTTONE_PICCOLO}>Togli</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              <button type="button" onClick={() => { vibraScelta(); setFoglioConduce(true) }} className={BOTTONE_PICCOLO}>Abilita qualcuno</button>
+            </div>
+          )}
+        </Sezione>
 
         <Sezione titolo="Da controllare">
           {sospetti === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
@@ -211,22 +289,30 @@ export default function ChallengeStaff() {
           )}
         </Sezione>
 
-        <Sezione titolo="Tempi a mano">
+        <Sezione titolo="Ospiti senza account">
           <button type="button" onClick={() => { vibraScelta(); setFoglio(true) }} className={`${BOTTONE_BRAND} w-full inline-flex items-center justify-center gap-2`}>
             <Plus size={18} aria-hidden="true" />Aggiungi un tempo a mano
           </button>
-          {manuali === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
-          {manuali?.errore && <Errore testo="Non riesco a caricare i tempi a mano." onRiprova={ricarica} />}
-          {manuali?.dati && manuali.dati.length > 0 && (
+          {senza === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
+          {senza?.errore && <Errore testo="Non riesco a caricare gli ospiti senza account." onRiprova={ricarica} />}
+          {senza?.dati && senza.dati.length > 0 && (
             <ul className="flex flex-col gap-2">
-              {manuali.dati.map(m => (
-                <li key={m.id} className={`${RIGA} p-4 flex items-center gap-3`}>
-                  <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                    <span className="truncate text-[15px] font-bold text-white">{m.nome_libero}</span>
-                    <span className={META}>{SESSO[m.sesso]}</span>
+              {senza.dati.map(m => (
+                <li key={m.id} className={`${RIGA} p-4 flex flex-col gap-3`}>
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-bold text-white">{m.nome}</span>
+                      <span className={META}>{SESSO[m.sesso]} · {m.fonte === 'manuale' ? 'a mano' : 'al volo'}</span>
+                    </div>
+                    <span className="text-[17px] font-black tabular-nums text-white shrink-0">{formatTempoChallenge(m.tempo_ms)}</span>
                   </div>
-                  <span className="text-[17px] font-black tabular-nums text-white shrink-0">{formatTempoChallenge(m.tempo_ms)}</span>
-                  <button type="button" aria-label={`Togli ${m.nome_libero}`} onClick={() => togli(m)} className={BOTTONE_PICCOLO}>Togli</button>
+                  <div className="flex items-center gap-2">
+                    <button type="button" aria-label={`Collega a un profilo ${m.nome}`}
+                      onClick={() => { vibraScelta(); setErroreCollega(null); setCollega(m) }} className={BOTTONE_PICCOLO}>Collega a un profilo</button>
+                    {m.fonte === 'manuale' && (
+                      <button type="button" aria-label={`Togli ${m.nome}`} onClick={() => togli(m)} className={BOTTONE_PICCOLO}>Togli</button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -235,6 +321,10 @@ export default function ChallengeStaff() {
       </div>
 
       <FoglioTempoManuale aperto={foglio} onChiudi={() => setFoglio(false)} onAggiungi={aggiungi} />
+      <FoglioCollega aperto={foglioConduce} titolo="Abilita qualcuno" sottotitolo="Potrà far partire la challenge per un ospite"
+        onScelto={abilita} onChiudi={() => setFoglioConduce(false)} />
+      <FoglioCollega aperto={!!collega} sottotitolo={collega ? `Il tempo di ${collega.nome}` : undefined}
+        errore={erroreCollega} onScelto={scegliPerCollegare} onChiudi={() => setCollega(null)} />
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </div>
   )

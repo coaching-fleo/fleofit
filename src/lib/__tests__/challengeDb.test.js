@@ -32,7 +32,7 @@ vi.mock('../../supabaseClient', () => {
 const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
-  leggiOspiti, leggiManuali, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
+  leggiOspiti, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
 } = await import('../challengeDb')
 
 const CODA = 'pushfit_challenge_attesa'
@@ -377,10 +377,5 @@ describe('admin', () => {
   it('leggiOspiti: tabelle assenti = vuoto', async () => {
     ctrl.tabelle.challenge_persone = { data: null, error: { code: '42P01' } }
     expect(await leggiOspiti()).toEqual({ ospiti: [], candidati: [] })
-  })
-  it('leggiManuali: le righe scritte a mano, le più recenti prima', async () => {
-    ctrl.tabelle.challenge_risultati = { data: [{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000 }], error: null }
-    expect(await leggiManuali()).toEqual([{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000 }])
-    expect(ctrl.chiamate.some(c => c.metodo === 'eq' && c.args[0] === 'fonte' && c.args[1] === 'manuale')).toBe(true)
   })
 })
