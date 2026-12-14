@@ -397,7 +397,10 @@ Le scelte fatte portandola nell'app:
 - `FestaAtleta.jsx` (pigro, primo figlio della cascata atleta, mai in «Anteprima come atleta»): legge da solo
   `athletes.birth_date` e, solo dal 28/12 al 07/01, i completati dell'anno. Il giorno del compleanno
   `CardCompleanno` (chiusa = solo per quella apertura); con almeno 5 completati `CardAnno`, che apre
-  `ResocontoAnno` (grafica 9:16 inline, `html-to-image` pigro, Salva/Condividi come la story del recap).
+  `ResocontoAnno`: dal 14/12/2026 **a pagine** (proposta C scelta dal committente fra tre, in localhost): un fatto per
+  pagina (`pagineAnno`), si tocca per andare avanti, l'ultima è la frase dell'anno (`GraficaFrase`) ed è quella che si
+  salva o condivide (`html-to-image` pigro). 🔴 **Il logo PUSHFIT sta in OGNI pagina** (richiesta esplicita, lo controlla
+  `PagineAnno.test.jsx`). Compleanno: resta la card piccola (variante A). Le proposte scartate stanno in `../fleofit-app-prove-anno`.
   X → `pushfit_anno_visto_<uid>`. `?anno=<anno>` (la push del 31/12) apre subito il foglio.
 - Logica: `src/lib/annoAtleta.js` (`annoDaMostrare`, `resocontoAnno`, `compieOggiLocale`; km e RPE `null`
   se mancano, eventi esclusi). Le push stanno in `send-reminders/compleanno.ts` (`database.md`).

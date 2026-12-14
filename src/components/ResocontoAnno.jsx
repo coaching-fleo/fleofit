@@ -1,61 +1,31 @@
-// «Il tuo <anno>»: il foglio con la grafica 9:16 da salvare o condividere come
-// storia (14/12/2026). Pigro, dentro FestaAtleta: html-to-image si carica solo
+// «Il tuo <anno>»: il foglio a pagine (proposta C, scelta il 14/12/2026). Si
+// tocca per andare avanti (il terzo sinistro torna indietro); l'ultima pagina,
+// la frase dell'anno, è quella che si salva o si condivide. Pigro, dentro FestaAtleta: html-to-image si carica solo
 // quando si esporta, come in WorkoutDetail (CLAUDE.md §9).
 //
 // ⚠️ La grafica è tutta in `style` inline, come GraficaStoria: html-to-image
 // clona il nodo e una variabile CSS lì dentro non si risolve.
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { format } from 'date-fns'
-import { it } from 'date-fns/locale'
 import { X, Download, Send, Loader2 } from 'lucide-react'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { useBottomSheet } from '../useBottomSheet'
 import { salvaInGalleria } from '../lib/galleria'
-import { BRAND } from '../lib/colori'
 import { CustomAlert } from './CustomModals'
-import Logo from './Logo'
-import { celleAnno, nomeCategoria } from '../lib/annoAtleta'
+import { LARGHEZZA, ALTEZZA, PaginaAnno, GraficaFrase } from './PagineAnno'
+import { pagineAnno } from '../lib/annoAtleta'
 
-const LARGHEZZA = 360
-const ALTEZZA = 640
 const FATTORE = 3
-const GIALLO = BRAND
-
-function GraficaAnno({ resoconto, nodoRef }) {
-  const r = resoconto
-  const mese = format(new Date(r.anno, r.meseMigliore.mese, 1), 'MMMM', { locale: it })
-  return (
-    <div ref={nodoRef} style={{
-      width: LARGHEZZA, height: ALTEZZA, background: '#0B0B0B', color: '#fff', boxSizing: 'border-box',
-      padding: '44px 28px 36px', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif',
-    }}>
-      <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', color: GIALLO }}>Il mio anno</div>
-      <div style={{ fontSize: 84, fontWeight: 900, letterSpacing: -3, lineHeight: 1, marginTop: 6 }}>{r.anno}</div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 34 }}>
-        {celleAnno(r).map(c => (
-          <div key={c.etichetta} style={{ background: '#1e1e1e', border: '1px solid #2a2a2a', borderRadius: 18, padding: '16px 14px' }}>
-            <div style={{ fontSize: 36, fontWeight: 900, letterSpacing: -1, lineHeight: 1 }}>{c.valore}</div>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: '#9ca3af', marginTop: 6 }}>{c.etichetta}</div>
-          </div>
-        ))}
-      </div>
-      <div style={{ marginTop: 22, fontSize: 15, fontWeight: 600, color: '#d1d5db', lineHeight: 1.45 }}>
-        {nomeCategoria(r.categoria) && <div>Più fatto: <b style={{ color: '#fff' }}>{nomeCategoria(r.categoria)}</b></div>}
-        <div>Mese migliore: <b style={{ color: '#fff' }}>{mese}</b>, {r.meseMigliore.quanti} allenamenti</div>
-      </div>
-      <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'center' }}>
-        <Logo altezza={22} />
-      </div>
-    </div>
-  )
-}
 
 export default function ResocontoAnno({ resoconto, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   const nodo = useRef(null)
+  const pagine = pagineAnno(resoconto)
+  const [pagina, setPagina] = useState(0)
+  const ultima = pagina >= pagine.length
+  const sfoglia = (avanti) => setPagina(p => Math.max(0, Math.min(pagine.length, p + (avanti ? 1 : -1))))
   const [occupato, setOccupato] = useState(false)
   const [alertInfo, setAlertInfo] = useState(null)
   const nomeFile = `pushfit_${resoconto.anno}.png`
@@ -118,16 +88,33 @@ export default function ResocontoAnno({ resoconto, onChiudi }) {
         </div>
 
         {/* L'anteprima è la grafica vera riscalata con CSS; quella esportata è
-            la stessa a misura piena, fuori schermo (mai display:none, §9). */}
+            la frase finale a misura piena, fuori schermo (mai display:none, §9). */}
         <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
-          <div style={{ width: LARGHEZZA * 0.8, height: ALTEZZA * 0.8, borderRadius: 18, overflow: 'hidden' }}>
+          <div role="button" tabIndex={0} aria-label={ultima ? 'Pagina precedente' : 'Pagina successiva'}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect()
+              sfoglia(e.clientX - r.left > r.width / 3 && !ultima)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sfoglia(true) }
+              if (e.key === 'ArrowLeft') { e.preventDefault(); sfoglia(false) }
+            }}
+            style={{ width: LARGHEZZA * 0.8, height: ALTEZZA * 0.8, borderRadius: 18, overflow: 'hidden', position: 'relative', cursor: 'pointer' }}>
             <div style={{ transform: 'scale(0.8)', transformOrigin: 'top left' }}>
-              <GraficaAnno resoconto={resoconto} />
+              {ultima ? <GraficaFrase r={resoconto} /> : <PaginaAnno p={pagine[pagina]} />}
+            </div>
+            <div aria-hidden="true" style={{ position: 'absolute', top: 10, left: 12, right: 12, display: 'flex', gap: 4 }}>
+              {[...pagine, null].map((_, i) => (
+                <div key={i} style={{ flex: 1, height: 3, borderRadius: 2, background: i <= pagina ? '#fff' : 'rgba(255,255,255,.22)' }} />
+              ))}
             </div>
           </div>
         </div>
+        <p className={`text-center text-[12.5px] font-semibold text-gray-500 shrink-0 ${ultima ? 'invisible' : ''}`}>
+          Tocca per andare avanti
+        </p>
         <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0 }}>
-          <GraficaAnno resoconto={resoconto} nodoRef={nodo} />
+          <GraficaFrase r={resoconto} nodoRef={nodo} />
         </div>
 
         <div className="flex gap-2.5 shrink-0">

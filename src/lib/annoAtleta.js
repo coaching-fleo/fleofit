@@ -1,4 +1,5 @@
 import { format } from 'date-fns'
+import { it } from 'date-fns/locale'
 import { rpeDichiarato } from './rpe'
 import { categoriaDi } from './categorie'
 import { durataWorkout } from './statistiche'
@@ -106,3 +107,20 @@ export function compieOggiLocale(birthDate, oggi = new Date()) {
   if (mm === '02' && gg === '29' && !bisestile(anno)) return format(oggi, 'MM-dd') === '02-28'
   return format(oggi, 'MM-dd') === `${mm}-${gg}`
 }
+
+/** Il nome del mese, minuscolo («marzo»). */
+export const nomeMese = (anno, m) => format(new Date(anno, m, 1), 'MMMM', { locale: it })
+
+/** Le pagine dei fatti, nell'ordine; quelle senza dato non ci sono (mai uno zero). */
+export function pagineAnno(r) {
+  const [ore, ...unita] = testoTempo(r.minuti).split(' ')
+  const pagine = [
+    { sopra: `Nel ${r.anno} hai fatto`, grande: numeroAnno(r.allenamenti), sotto: 'allenamenti' },
+    { sopra: 'Hai lavorato per', grande: ore, sotto: unita.join(' ') },
+    { sopra: 'Il tuo mese migliore', grande: nomeMese(r.anno, r.meseMigliore.mese), sotto: `${r.meseMigliore.quanti} allenamenti`, parola: true },
+  ]
+  if (r.km != null) pagine.push({ sopra: 'Hai corso', grande: numeroAnno(r.km), sotto: 'chilometri' })
+  if (nomeCategoria(r.categoria)) pagine.push({ sopra: 'Quello che hai fatto di più', grande: nomeCategoria(r.categoria), sotto: '', parola: true })
+  return pagine
+}
+
