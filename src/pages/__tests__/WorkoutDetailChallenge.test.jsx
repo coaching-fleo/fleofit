@@ -20,14 +20,15 @@ const CHALLENGE = {
     { id: 5, name: 'Wall Balls', reps: '50', kg: '6' },
   ] }],
 }
-const scheda = await vi.hoisted(async () => ({ sections: null }))
+const scheda = await vi.hoisted(async () => ({ sections: null, status: 'pending' }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
   return fintoSupabase(() => ({
     workouts: [{ id: 'w1', title: 'Scheda di prova', date: '2026-12-14', coach_notes: '', sections: scheda.sections }],
-    athlete_workouts: [{ id: 'aw1', athlete_id: 'u1', workout_id: 'w1', completed_date: '2026-12-14', status: 'pending', notes: null }],
+    athlete_workouts: [{ id: 'aw1', athlete_id: 'u1', workout_id: 'w1', completed_date: '2026-12-14', status: scheda.status, notes: null }],
     athletes: [{ id: 'u1', name: 'Marco', surname: 'R' }],
+    'rpc:challenge_salva': [{ risultato_id: 'r1', sospetto: false, nuovo: true }],
   }))
 })
 
@@ -50,16 +51,33 @@ function apriScheda({ utente = 'u1', ruolo = 'athlete' } = {}) {
   return render(
     <MemoryRouter initialEntries={['/workout/w1?athlete_id=u1&challenge=1']}>
       <AuthContext.Provider value={{ user: { id: utente, email: 'a@b.it', user_metadata: {} }, role: ruolo }}>
-        <Routes><Route path="/workout/:id" element={<WorkoutDetail />} /></Routes>
+        <Routes>
+          <Route path="/workout/:id" element={<WorkoutDetail />} />
+          <Route path="/challenge" element={<p>Pagina della challenge</p>} />
+        </Routes>
       </AuthContext.Provider>
     </MemoryRouter>
   )
 }
 
+const CODA = 'pushfit_challenge_attesa'
+const salvataggi = () => finto.supabase.rpc.mock.calls.filter(c => c[0] === 'challenge_salva')
+const vociMenu = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+  return screen.getAllByRole('menuitem').map(b => b.textContent.trim())
+}
+
 const attendi = () => waitFor(() =>
   expect(screen.getByRole('heading', { name: 'Scheda di prova' })).toBeInTheDocument())
 
-beforeEach(() => { scheda.sections = null })
+const rpcVero = finto.supabase.rpc.getMockImplementation()
+beforeEach(() => {
+  finto.supabase.rpc.mockImplementation(rpcVero)
+  scheda.sections = null
+  scheda.status = 'pending'
+  localStorage.clear()
+  finto.supabase.rpc.mockClear()
+})
 
 describe('la scheda di una challenge', () => {
   it('il bottone dice «Inizia la challenge» e apre il cronometro della challenge, non il timer di sempre', async () => {
@@ -95,5 +113,63 @@ describe('la scheda di una challenge', () => {
     expect(screen.queryByRole('button', { name: /Inizia la challenge/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Avvia allenamento/i })).not.toBeInTheDocument()
     expect(screen.queryAllByRole('button', { name: 'Avvia il timer' })).toHaveLength(0)
+  })
+
+  // «Assegna ad atleta», «Duplica» e «Modifica» porterebbero la challenge a chi
+  // non ha visto l'avviso né scelto il sesso, o la toglierebbero dal workout
+  // (il builder non conosce `sections.challenge`): sulla challenge non ci sono.
+  it('il coach non la assegna, non la duplica, non la modifica', async () => {
+    scheda.sections = CHALLENGE
+    apriScheda({ utente: 'coach1', ruolo: 'coach' })
+    await attendi()
+    await screen.findByText('La challenge si fa dal telefono di chi la prova')
+    expect(screen.queryByRole('button', { name: /Assegna ad atleta/ })).not.toBeInTheDocument()
+    const voci = await vociMenu()
+    expect(voci.some(v => /Duplica|Modifica/.test(v))).toBe(false)
+    expect(voci.some(v => /Esporta PDF/.test(v))).toBe(true)
+  })
+
+  it('un Hyrox normale si assegna e si duplica come sempre', async () => {
+    scheda.sections = HYROX
+    apriScheda({ utente: 'coach1', ruolo: 'coach' })
+    await attendi()
+    expect(await screen.findByRole('button', { name: /Assegna ad atleta/ })).toBeInTheDocument()
+    const voci = await vociMenu()
+    expect(voci.some(v => /Duplica/.test(v))).toBe(true)
+  })
+
+  // Una challenge fatta ha il suo tempo in classifica: «Segna come da fare» la
+  // rimetterebbe in calendario col risultato che resta. Un altro tentativo
+  // parte da /challenge.
+  it('challenge fatta: «Nuovo tentativo» porta a /challenge, niente «Segna come da fare»', async () => {
+    scheda.sections = CHALLENGE
+    scheda.status = 'completed'
+    apriScheda()
+    await attendi()
+    const nuovo = await screen.findByRole('button', { name: /Nuovo tentativo/ })
+    expect(screen.queryByRole('button', { name: /Segna come da fare/ })).not.toBeInTheDocument()
+    const voci = await vociMenu()
+    expect(voci.some(v => /Segna come da fare/.test(v))).toBe(false)
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(nuovo)
+    expect(await screen.findByText('Pagina della challenge')).toBeInTheDocument()
+  })
+
+  // Riaperta la scheda dopo uno STOP senza rete: il tempo è sul telefono, il
+  // tentativo è fatto. Riproporre il cronometro vorrebbe dire un secondo tempo
+  // che il server ignorerebbe (tiene il primo).
+  it('tempo in coda per questo tentativo: la scheda lo dà per fatto e prova a rimandarlo', async () => {
+    scheda.sections = CHALLENGE
+    localStorage.setItem(CODA, JSON.stringify([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [] }]))
+    // Il server non risponde: il tempo resta in coda.
+    finto.supabase.rpc.mockImplementation((nome) => (nome === 'challenge_salva'
+      ? Promise.resolve({ data: null, error: { message: 'Failed to fetch' } })
+      : Promise.resolve({ data: [], error: null })))
+    apriScheda()
+    await attendi()
+    expect(await screen.findByRole('button', { name: /Nuovo tentativo/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Inizia la challenge/ })).not.toBeInTheDocument()
+    await waitFor(() => expect(salvataggi()).toHaveLength(1))
+    expect(salvataggi()[0][1]).toMatchObject({ p_athlete_workout: 'aw1', p_tempo_ms: 400000 })
   })
 })

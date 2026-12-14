@@ -119,6 +119,20 @@ describe('cronometro', () => {
     c = cronoStop(cronoAvanti(cronoAvanti(cronoAvanti(c, 100), 200), 300), 450)
     expect(cronoTrascorso(c, 10_000)).toBe(450)
   })
+  // L'orologio del telefono che torna indietro (ora legale, sincronizzazione
+  // di rete): un parziale negativo farebbe rifiutare a challenge_salva tutto
+  // il tempo («parziali non validi»), e il tentativo sarebbe perso.
+  it('orologio che torna indietro: trascorso e parziali mai negativi', () => {
+    let c = cronoParti(cronoNuovo(), 10_000)
+    expect(cronoTrascorso(c, 4_000)).toBe(0)
+    c = cronoAvanti(c, 60_000)
+    c = cronoAvanti(c, 50_000)   // l'orologio è tornato indietro di 20 s
+    expect(c.parziali).toEqual([50_000, 0])
+    c = cronoAvanti(c, 100_000)
+    c = cronoStop(c, 30_000)     // e di nuovo
+    expect(c.parziali.every(p => p >= 0)).toBe(true)
+    expect(cronoTrascorso(c, 30_000)).toBeGreaterThanOrEqual(0)
+  })
   it('lo STOP a tutto schermo si arma dopo 3 secondi', () => {
     let c = cronoParti(cronoNuovo(), 0)
     expect(stopArmato(c, 99_999)).toBe(false) // non è l'ultima stazione

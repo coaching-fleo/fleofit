@@ -26,7 +26,7 @@ function monta(props = {}) {
   const onChiudi = vi.fn()
   render(
     <StrictMode>
-      <FineChallenge tempoMs={183_500} parziali={PARZIALI} sesso="uomo" athleteWorkoutId="aw1"
+      <FineChallenge tempoMs={183_500} parziali={PARZIALI} sesso="uomo" athleteWorkoutId="aw1" utenteId="u1"
         onStato={onStato} onSalvato={onSalvato} onChiudi={onChiudi} {...props} />
     </StrictMode>,
   )
@@ -56,7 +56,8 @@ describe('la schermata finale della challenge', () => {
     expect(screen.getByText('0:03.5')).toBeInTheDocument()
 
     expect(db.salvaRisultato).toHaveBeenCalledTimes(1)
-    expect(db.salvaRisultato).toHaveBeenCalledWith({ athleteWorkoutId: 'aw1', tempoMs: 183_500, parziali: PARZIALI })
+    // Con chi l'ha fatto: la coda del telefono rimanda solo i tempi di chi è entrato.
+    expect(db.salvaRisultato).toHaveBeenCalledWith({ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 183_500, parziali: PARZIALI })
     expect(db.leggiClassifica).toHaveBeenCalledWith('uomo')
     expect(onSalvato).toHaveBeenCalledTimes(1)
     // Alla TV: subito il tempo, poi anche posizione e nome (quello scelto per la classifica).

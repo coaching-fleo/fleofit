@@ -99,21 +99,26 @@ export function cronoParti(c, ora) {
 // Quando è cominciata la stazione in corso.
 const inizioStazione = (c) => c.partenza + c.parziali.reduce((a, b) => a + b, 0)
 
+// ⚠️ Mai sotto zero: se l'orologio del telefono torna indietro (ora legale,
+// sincronizzazione di rete) un parziale negativo farebbe rifiutare a
+// challenge_salva tutto il tempo («parziali non validi»).
+const parziale = (c, ora) => Math.max(0, ora - inizioStazione(c))
+
 export function cronoAvanti(c, ora) {
   if (c.partenza == null || c.fine != null) return c
   if (c.stazione >= N_STAZIONI - 1) return c
-  return { ...c, parziali: [...c.parziali, ora - inizioStazione(c)], stazione: c.stazione + 1 }
+  return { ...c, parziali: [...c.parziali, parziale(c, ora)], stazione: c.stazione + 1 }
 }
 
 export function cronoStop(c, ora) {
   if (c.partenza == null || c.fine != null) return c
   if (c.stazione !== N_STAZIONI - 1) return c
-  return { ...c, parziali: [...c.parziali, ora - inizioStazione(c)], fine: ora }
+  return { ...c, parziali: [...c.parziali, parziale(c, ora)], fine: ora }
 }
 
 export function cronoTrascorso(c, ora) {
   if (c.partenza == null) return 0
-  return (c.fine ?? ora) - c.partenza
+  return Math.max(0, (c.fine ?? ora) - c.partenza)
 }
 
 export function stopArmato(c, ora) {

@@ -9,7 +9,7 @@ import { montaPagina } from '../../test/montaPagina'
 // scelta nome/iniziali e l'uscita dalla classifica.
 
 const d = await vi.hoisted(async () => ({
-  classifica: {}, scelta: null, inizia: null, erroreClassifica: null,
+  classifica: {}, scelta: null, inizia: null, erroreClassifica: null, riprova: null,
 }))
 vi.mock('../../lib/challengeDb', () => ({
   leggiClassifica: vi.fn((sesso) => (d.erroreClassifica
@@ -18,9 +18,10 @@ vi.mock('../../lib/challengeDb', () => ({
   leggiMiaScelta: vi.fn(() => (d.scelta instanceof Error ? Promise.reject(d.scelta) : Promise.resolve(d.scelta))),
   salvaMiaScelta: vi.fn(() => Promise.resolve()),
   iniziaChallenge: vi.fn((...a) => d.inizia(...a)),
+  riprovaInAttesa: vi.fn((...a) => d.riprova(...a)),
 }))
 
-const { leggiClassifica, salvaMiaScelta, iniziaChallenge } = await import('../../lib/challengeDb')
+const { leggiClassifica, salvaMiaScelta, iniziaChallenge, riprovaInAttesa } = await import('../../lib/challengeDb')
 const Challenge = (await import('../Challenge')).default
 
 const riga = (posizione, nome, extra = {}) => ({
@@ -51,8 +52,26 @@ beforeEach(() => {
   d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false }
   d.erroreClassifica = null
   d.inizia = () => Promise.resolve({ workoutId: 'w9', athleteWorkoutId: 'aw9' })
+  d.riprova = () => Promise.resolve(0)
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+describe('La coda dei tempi senza rete', () => {
+  it('aprendo la pagina si rimandano i tempi in coda; se ne parte uno, la classifica si rilegge', async () => {
+    d.riprova = () => Promise.resolve(1)
+    monta()
+    await waitFor(() => expect(riprovaInAttesa).toHaveBeenCalledWith('u1'))
+    await waitFor(() => expect(leggiClassifica.mock.calls.filter(c => c[0] === 'uomo').length).toBeGreaterThanOrEqual(2))
+    expect(await classifica()).toBeInTheDocument()
+  })
+  it('niente da rimandare: la classifica si legge una volta', async () => {
+    monta()
+    await classifica()
+    expect(riprovaInAttesa).toHaveBeenCalledWith('u1')
+    await new Promise(r => setTimeout(r, 20))
+    expect(leggiClassifica.mock.calls.filter(c => c[0] === 'uomo')).toHaveLength(1)
+  })
 })
 
 describe('La classifica', () => {
@@ -202,7 +221,8 @@ describe('Fai la challenge', () => {
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Donna' }))
     await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
-    expect(iniziaChallenge).toHaveBeenCalledWith('donna')
+    // Con chi comincia: prima di creare il tentativo si rimandano i suoi tempi in coda.
+    expect(iniziaChallenge).toHaveBeenCalledWith('donna', 'u1')
     expect(await screen.findByText('Sei su /workout/w9?athlete_id=u1&challenge=1')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('pushfit_challenge_sesso_u1'))).toBe('donna')
     // Nome già scelto: non si riscrive.

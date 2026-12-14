@@ -19,7 +19,7 @@ import LogoChallenge from '../components/LogoChallenge'
 import { CustomConfirm } from '../components/CustomModals'
 import { ClassificaVuota, SezioneClassifica, Selettore } from '../components/challenge/ChallengeUI'
 import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
-import { leggiClassifica, leggiMiaScelta, salvaMiaScelta } from '../lib/challengeDb'
+import { leggiClassifica, leggiMiaScelta, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
 import { sessoRicordato } from '../lib/challengeSesso'
 import { eAdmin } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
@@ -57,6 +57,16 @@ export default function Challenge() {
   }, [])
 
   useEffect(() => carica(sesso), [carica, sesso, giri])
+
+  // I tempi rimasti sul telefono (STOP senza rete) partono anche da qui: se ne
+  // è partito qualcuno la classifica si rilegge, con la propria riga nuova.
+  useEffect(() => {
+    let vivo = true
+    riprovaInAttesa(user?.id)
+      .then(salvati => { if (vivo && salvati > 0) { setClassifiche({}); setGiri(g => g + 1) } })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [user?.id])
 
   // Senza rete la scelta non si legge: la carta «Come compari» non c'è (mai un
   // rimando alla Home) e «Riprova» la rilegge insieme alla classifica.

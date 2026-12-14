@@ -111,6 +111,8 @@ const StatisticheGara = lazy(() => import('../components/RisultatoGara').then(m 
 // PUSHFIT CHALLENGE: il cronometro suo al posto del timer guidato (pigro, come tutta la challenge).
 const SessioneChallenge = lazy(() => import('../components/challenge/TimerChallenge'))
 import { eChallenge } from '../lib/challenge'
+import { tentativoInCoda } from '../lib/codaChallenge'
+import { riprovaChallenge } from '../useRiprovaChallenge'
 import {
   GraficaStoria, FoglioStoria, LARGHEZZA_STORIA, ALTEZZA_STORIA, FATTORE_STORIA,
 } from '../components/StoriaUI'
@@ -452,6 +454,10 @@ const gruppoUsato = useRef(false)
   const [timerOpen, setTimerOpen] = useState(false)
   const [timerMinimized, setTimerMinimized] = useState(false)
   const [challengeAperta, setChallengeAperta] = useState(false)
+  // Solo per ridisegnare quando la coda della challenge è stata rimandata: se
+  // il tentativo aperto ha il tempo in coda la scheda lo dà per fatto
+  // (`tentativoInCoda`, letto a ogni disegno).
+  const [, setGiroCodaChallenge] = useState(0)
   const [timerSequence, setTimerSequence] = useState([])
   // Le persone sfasate sul telecomando TV (src/lib/personeTV.js): restano in
   // memoria finché l'app è aperta, anche uscendo e rientrando nella scheda;
@@ -471,6 +477,21 @@ const gruppoUsato = useRef(false)
   const [domandaLiveActivity, setDomandaLiveActivity] = useState(false)
 
   useEffect(() => { fetchWorkout() }, [id, queryAthleteId, queryLezione])
+
+  // PUSHFIT CHALLENGE: i tempi rimasti sul telefono partono anche aprendo la
+  // scheda; se ne è partito qualcuno, lo stato si rilegge dal server.
+  useEffect(() => {
+    if (!user?.id) return undefined
+    let vivo = true
+    riprovaChallenge(user.id).then((salvati) => {
+      if (!vivo) return
+      setGiroCodaChallenge(g => g + 1)
+      if (salvati > 0) fetchWorkout()
+    })
+    return () => { vivo = false }
+    // fetchWorkout legge id e atleta correnti: basta rifarlo quando cambia l'utente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
 
   useEffect(() => {
     const initNetwork = async () => {
@@ -1793,7 +1814,10 @@ const gruppoUsato = useRef(false)
   const chiediTempo = isEvent && !!athleteWorkoutId && !!queryAthleteId && daChiedere(
     { sections: s, giorno: workout.date, note: athleteNote?.text, awId: athleteWorkoutId },
     format(new Date(), 'yyyy-MM-dd'), leggiIgnorate())
+  // Una challenge col tempo ancora in coda sul telefono (STOP senza rete) è
+  // fatta: il cronometro non si ripropone (il server terrà il primo tempo).
   const completato = workoutStatus === 'completed'
+    || (inChallenge && mioTentativo && tentativoInCoda(athleteWorkoutId))
   const rpeAtletaDichiarato = athleteNote?.dichiarato ?? null
   // ⚠️ Su un allenamento chiuso la terza colonna del riepilogo NON è più l'RPE
   // atteso — che è la stima del coach — ma quello che l'atleta ha dichiarato.
@@ -1817,6 +1841,10 @@ const gruppoUsato = useRef(false)
   const apriStoria = () => setStoriaAperta(true)
 
   const puoAssegnare = role !== 'athlete'
+  // La challenge non si assegna, non si duplica e non si modifica: arriverebbe
+  // a chi non ha visto l'avviso né scelto il sesso, o perderebbe
+  // `sections.challenge`. Un tentativo nasce solo da /challenge (challenge_inizia).
+  const puoAssegnareQuesto = puoAssegnare && !inChallenge
 
   // Prima di avviare, una volta al giorno, «Come stai oggi?». Si risponde o si
   // salta, e in entrambi i casi il timer parte: la domanda non blocca mai.
@@ -1869,8 +1897,11 @@ const gruppoUsato = useRef(false)
   let azioneSecondaria = null
   if (eAtleta && completato) {
     // Una challenge fatta non si «rifà» sullo stesso tentativo (la RPC
-    // restituirebbe il tempo di allora): un tentativo nuovo parte da /challenge.
-    azionePrimaria = timerDisponibile && !inChallenge
+    // restituirebbe il tempo di allora) né torna «da fare» (il tempo resterebbe
+    // in classifica): un tentativo nuovo parte da /challenge.
+    azionePrimaria = inChallenge
+      ? <CtaVetro onClick={() => navigate('/challenge')} icona={Timer}>Nuovo tentativo</CtaVetro>
+      : timerDisponibile
       ? <CtaVetro onClick={apriTimer} icona={IconaTimer}>{timerOpen ? etichettaTimer : 'Rifallo'}</CtaVetro>
       : <CtaVetro onClick={toggleStatus} icona={Undo2}>Segna come da fare</CtaVetro>
     // ⚠️ Il quadrato di «Condividi» apre la STORIA, non più l'export PDF +
@@ -1887,10 +1918,10 @@ const gruppoUsato = useRef(false)
       : null
   } else if (timerDisponibile) {
     azionePrimaria = <CtaPrimaria onClick={apriTimer} icona={IconaTimer}>{etichettaTimer}</CtaPrimaria>
-    azioneSecondaria = puoAssegnare
+    azioneSecondaria = puoAssegnareQuesto
       ? <BottoneQuadrato etichetta="Assegna ad atleta" icona={Users} onClick={apriAssegna} />
       : null
-  } else if (puoAssegnare) {
+  } else if (puoAssegnareQuesto) {
     azionePrimaria = <CtaPrimaria onClick={apriAssegna} icona={Users}>Assegna ad atleta</CtaPrimaria>
   }
   // La challenge di un altro: niente timer, una riga che dice perché.
@@ -1900,9 +1931,7 @@ const gruppoUsato = useRef(false)
         La challenge si fa dal telefono di chi la prova
       </p>
     )
-    azioneSecondaria = puoAssegnare
-      ? <BottoneQuadrato etichetta="Assegna ad atleta" icona={Users} onClick={apriAssegna} />
-      : null
+    azioneSecondaria = null
   }
 
   // ⚠️ Un workout che un atleta ha già SVOLTO non si modifica: la scheda è la
@@ -1968,10 +1997,10 @@ const gruppoUsato = useRef(false)
   }
 
   const vociMenu = [
-    puoAssegnare && { etichetta: 'Duplica', icona: Copy, onClick: () => navigate(`/create?duplicate=${id}`) },
-    puoAssegnare && !isAuto && { etichetta: 'Modifica', icona: Edit, onClick: apriModifica },
+    puoAssegnareQuesto && { etichetta: 'Duplica', icona: Copy, onClick: () => navigate(`/create?duplicate=${id}`) },
+    puoAssegnareQuesto && !isAuto && { etichetta: 'Modifica', icona: Edit, onClick: apriModifica },
     isAuto && { etichetta: 'Modifica', icona: Edit, onClick: openEditAutonomous },
-    eAtleta && completato && { etichetta: 'Segna come da fare', icona: Undo2, onClick: toggleStatus },
+    eAtleta && completato && !inChallenge && { etichetta: 'Segna come da fare', icona: Undo2, onClick: toggleStatus },
     // Una lezione prenotata ha il suo giorno e la sua ora: non si sposta.
     eAtleta && !queryLezione && puoSpostare({ status: workoutStatus, evento: isEvent }) && { etichetta: 'Sposta a un altro giorno', icona: CalendarDays, onClick: () => setSpostaAperto(true) },
     coachPuoSpostare && !eAtleta && { etichetta: 'Sposta a un altro giorno', icona: CalendarDays, onClick: () => setSpostaCoach({ aw: assegnazioneAperta }) },
@@ -3050,7 +3079,7 @@ const gruppoUsato = useRef(false)
       )}
       {challengeAperta && (
         <Suspense fallback={null}>
-          <SessioneChallenge sesso={s.sesso} athleteWorkoutId={athleteWorkoutId} tvCode={connectedTvCode}
+          <SessioneChallenge sesso={s.sesso} athleteWorkoutId={athleteWorkoutId} utenteId={user?.id} tvCode={connectedTvCode}
             onChiudi={() => setChallengeAperta(false)} onSalvato={() => setWorkoutStatus('completed')} />
         </Suspense>
       )}

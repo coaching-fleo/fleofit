@@ -83,6 +83,14 @@ describe('letture', () => {
 })
 
 describe('iniziaChallenge', () => {
+  it('prima rimanda i tempi in coda di chi comincia: il server ha il risultato e non ripropone quel tentativo', async () => {
+    localStorage.setItem(CODA, JSON.stringify([{ uid: 'u1', athleteWorkoutId: 'aw0', tempoMs: 400000, parziali: [] }]))
+    ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r0', sospetto: false, nuovo: true }], error: null })
+    ctrl.rpc.challenge_inizia = Promise.resolve({ data: [{ workout_id: 'w', athlete_workout_id: 'aw' }], error: null })
+    expect(await iniziaChallenge('uomo', 'u1')).toEqual({ workoutId: 'w', athleteWorkoutId: 'aw' })
+    expect(ctrl.chiamate.map(c => c.rpc)).toEqual(['challenge_salva', 'challenge_inizia'])
+    expect(coda()).toEqual([])
+  })
   it('torna gli id', async () => {
     ctrl.rpc.challenge_inizia = Promise.resolve({ data: [{ workout_id: 'w', athlete_workout_id: 'aw' }], error: null })
     expect(await iniziaChallenge('donna')).toEqual({ workoutId: 'w', athleteWorkoutId: 'aw' })
@@ -96,7 +104,7 @@ describe('iniziaChallenge', () => {
 })
 
 describe('salvaRisultato', () => {
-  const base = { athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }
+  const base = { uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }
   it('ok non sospetto: nessuna notifica', async () => {
     ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
     expect(await salvaRisultato(base)).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true })
@@ -109,10 +117,13 @@ describe('salvaRisultato', () => {
     expect(ctrl.invoke).toHaveBeenCalledTimes(1)
     expect(ctrl.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'challenge_sospetto', risultato_id: 'r2' } })
   })
-  it('sospetto ma non nuovo: nessuna notifica', async () => {
+  // La risposta del primo salvataggio può perdersi (rete che cade dopo il
+  // commit): il secondo torna `nuovo: false` e la notifica non partirebbe mai.
+  // La si chiede sempre; il server la manda una volta sola (avvisato_il).
+  it('sospetto ma non nuovo: la notifica si chiede lo stesso', async () => {
     ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r2', sospetto: true, nuovo: false }], error: null })
     await salvaRisultato(base)
-    expect(ctrl.invoke).not.toHaveBeenCalled()
+    expect(ctrl.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'challenge_sospetto', risultato_id: 'r2' } })
   })
   it('la notifica che fallisce non rompe il salvataggio', async () => {
     ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r2', sospetto: true, nuovo: true }], error: null })
@@ -120,12 +131,21 @@ describe('salvaRisultato', () => {
     const r = await salvaRisultato(base)
     expect(r.risultatoId).toBe('r2')
   })
-  it('rete giù: inAttesa e voce in coda; ripetuto = una voce sola', async () => {
+  it('rete giù: inAttesa e voce in coda, con chi l\'ha fatto; ripetuto = una voce sola', async () => {
     ctrl.rpc.challenge_salva = Promise.resolve(rete)
     expect(await salvaRisultato(base)).toEqual({ inAttesa: true })
     await salvaRisultato(base)
     expect(coda()).toHaveLength(1)
-    expect(coda()[0]).toMatchObject({ athleteWorkoutId: 'aw1', tempoMs: 400000 })
+    expect(coda()[0]).toMatchObject({ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000 })
+  })
+  // Il server tiene il PRIMO tempo di un tentativo (challenge_salva è
+  // idempotente): la coda deve fare lo stesso, o un secondo STOP vincerebbe
+  // sul telefono e perderebbe sul server.
+  it('un secondo STOP dello stesso tentativo non sostituisce il tempo in coda', async () => {
+    ctrl.rpc.challenge_salva = Promise.resolve(rete)
+    await salvaRisultato(base)
+    await salvaRisultato({ ...base, tempoMs: 390000 })
+    expect(coda()).toEqual([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }])
   })
   it('eccezione di rete (fetch che lancia): in coda', async () => {
     ctrl.rpc.challenge_salva = () => Promise.reject(new TypeError('Failed to fetch'))
@@ -137,7 +157,7 @@ describe('salvaRisultato', () => {
     ctrl.rpc.challenge_salva = () => new Promise(r => { rispondi = r })
     const salvataggio = salvaRisultato(base)
     await vi.waitFor(() => expect(rispondi).toBeTypeOf('function'))
-    expect(coda()).toEqual([{ athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }])
+    expect(coda()).toEqual([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }])
     rispondi({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
     expect(await salvataggio).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true })
     expect(coda()).toEqual([])
@@ -158,23 +178,45 @@ describe('salvaRisultato', () => {
 })
 
 describe('riprovaInAttesa', () => {
-  const voce = (id) => ({ athleteWorkoutId: id, tempoMs: 300001, parziali: [] })
+  const voce = (id, uid = 'u1') => ({ uid, athleteWorkoutId: id, tempoMs: 300001, parziali: [] })
   it('svuota la coda quando la RPC va, e conta', async () => {
     localStorage.setItem(CODA, JSON.stringify([voce('a'), voce('b')]))
     ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r', sospetto: false, nuovo: true }], error: null })
-    expect(await riprovaInAttesa()).toBe(2)
+    expect(await riprovaInAttesa('u1')).toBe(2)
     expect(coda()).toEqual([])
+  })
+  // La coda è del telefono, non della persona: chi entra dopo sullo stesso
+  // telefono non deve mandare (e far cadere con «non autorizzato») i tempi
+  // di un altro.
+  it('rimanda solo i tempi di chi è entrato; quelli degli altri restano', async () => {
+    localStorage.setItem(CODA, JSON.stringify([voce('a', 'u1'), voce('b', 'u2')]))
+    ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r', sospetto: false, nuovo: true }], error: null })
+    expect(await riprovaInAttesa('u1')).toBe(1)
+    expect(ctrl.chiamate.filter(c => c.rpc === 'challenge_salva').map(c => c.args.p_athlete_workout)).toEqual(['a'])
+    expect(coda()).toEqual([voce('b', 'u2')])
+  })
+  it('senza utente non rimanda niente', async () => {
+    localStorage.setItem(CODA, JSON.stringify([voce('a')]))
+    expect(await riprovaInAttesa()).toBe(0)
+    expect(ctrl.chiamate).toEqual([])
+    expect(coda()).toHaveLength(1)
+  })
+  it('un tempo sospetto rimandato chiede la notifica', async () => {
+    localStorage.setItem(CODA, JSON.stringify([voce('a')]))
+    ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r9', sospetto: true, nuovo: false }], error: null })
+    await riprovaInAttesa('u1')
+    expect(ctrl.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'challenge_sospetto', risultato_id: 'r9' } })
   })
   it('rete ancora giù: la voce resta', async () => {
     localStorage.setItem(CODA, JSON.stringify([voce('a')]))
     ctrl.rpc.challenge_salva = Promise.resolve(rete)
-    expect(await riprovaInAttesa()).toBe(0)
+    expect(await riprovaInAttesa('u1')).toBe(0)
     expect(coda()).toHaveLength(1)
   })
   it('errore del database: la voce cade, niente giri infiniti', async () => {
     localStorage.setItem(CODA, JSON.stringify([voce('a')]))
     ctrl.rpc.challenge_salva = Promise.resolve({ data: null, error: { code: '42501', message: 'challenge_spenta' } })
-    expect(await riprovaInAttesa()).toBe(0)
+    expect(await riprovaInAttesa('u1')).toBe(0)
     expect(coda()).toEqual([])
   })
   it('una voce salvata intanto da salvaRisultato non torna in coda se il riprova fallisce per la rete', async () => {
@@ -187,7 +229,7 @@ describe('riprovaInAttesa', () => {
       if (chiamata === 1) return new Promise(r => { rispondiRiprova = r })
       return Promise.resolve({ data: [{ risultato_id: 'r', sospetto: false, nuovo: true }], error: null })
     }
-    const riprova = riprovaInAttesa()
+    const riprova = riprovaInAttesa('u1')
     await vi.waitFor(() => expect(rispondiRiprova).toBeTypeOf('function'))
     // Lo STOP dello stesso tentativo va a buon fine e toglie la voce...
     await salvaRisultato(E)
@@ -201,7 +243,7 @@ describe('riprovaInAttesa', () => {
     localStorage.setItem(CODA, JSON.stringify([voce('a')]))
     let rispondi
     ctrl.rpc.challenge_salva = () => new Promise(r => { rispondi = r })
-    const riprova = riprovaInAttesa()
+    const riprova = riprovaInAttesa('u1')
     await vi.waitFor(() => expect(rispondi).toBeTypeOf('function'))
     localStorage.setItem(CODA, JSON.stringify([voce('a'), voce('b')]))
     rispondi({ data: [{ risultato_id: 'r', sospetto: false, nuovo: true }], error: null })
@@ -209,7 +251,7 @@ describe('riprovaInAttesa', () => {
     expect(coda()).toEqual([voce('b')])
   })
   it('coda vuota: 0 e nessuna RPC', async () => {
-    expect(await riprovaInAttesa()).toBe(0)
+    expect(await riprovaInAttesa('u1')).toBe(0)
     expect(ctrl.chiamate).toEqual([])
   })
 })

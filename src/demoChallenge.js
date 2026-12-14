@@ -99,6 +99,14 @@ export function rpcChallenge(d, nome, args, { utente }) {
     const sesso = args?.p_sesso
     if (!STAZIONI_CHALLENGE[sesso]) throw Object.assign(new Error('sesso non valido'), { code: '22023' })
     const oggi = new Date().toISOString().slice(0, 10)
+    // Come la RPC: il tentativo di oggi ancora da fare (stesso sesso, senza risultato) si riusa.
+    const riuso = (d.athlete_workouts ?? []).find((a) => {
+      const w0 = (d.workouts ?? []).find((x) => x.id === a.workout_id)
+      return a.athlete_id === utente.id && w0?.creato_da === utente.id && a.status === 'pending'
+        && a.completed_date === oggi && w0.sections?.challenge === CHALLENGE_DEMO_ID && w0.sections?.sesso === sesso
+        && !(d.challenge_risultati ?? []).some((x) => x.athlete_workout_id === a.id)
+    })
+    if (riuso) return [{ workout_id: riuso.workout_id, athlete_workout_id: riuso.id }]
     const w = { id: nuovoId('w-ch'), title: 'PUSHFIT CHALLENGE · 15′ @9', date: oggi, sections: sectionsChallenge(CHALLENGE_DEMO_ID, sesso), creato_da: utente.id, coach_notes: '' }
     const aw = { id: nuovoId('aw-ch'), athlete_id: utente.id, workout_id: w.id, status: 'pending', completed_date: oggi }
     ;(d.workouts ||= []).push(w)
@@ -112,6 +120,8 @@ export function rpcChallenge(d, nome, args, { utente }) {
     const aw = (d.athlete_workouts ?? []).find((a) => a.id === args.p_athlete_workout)
     if (!aw || aw.athlete_id !== utente.id) throw Object.assign(new Error('non autorizzato'), { code: '42501' })
     const w = (d.workouts ?? []).find((x) => x.id === aw.workout_id)
+    // Solo sul workout creato da challenge_inizia per chi salva (non assegnato né duplicato da un coach).
+    if (w?.creato_da !== utente.id) throw Object.assign(new Error('non autorizzato'), { code: '42501' })
     const gia = (d.challenge_risultati ?? []).find((x) => x.athlete_workout_id === aw.id)
     if (gia) return [{ risultato_id: gia.id, sospetto: gia.sospetto, nuovo: false }]
     const oggi = new Date().toISOString().slice(0, 10)

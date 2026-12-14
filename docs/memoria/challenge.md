@@ -9,7 +9,8 @@
   col sì esplicito del committente. Tre tabelle (`challenge`, `challenge_persone`,
   `challenge_risultati`), le RPC `challenge_inizia`, `challenge_salva`, `challenge_classifica`,
   `challenge_mia_scelta`, la funzione `challenge_accesa`, la riga `challenge` di `funzioni_app`
-  (nasce **spenta**). Nel backup notturno.
+  (nasce **spenta**). Nel backup notturno. Dalla revisione finale (14/12/2026) anche la colonna
+  `challenge_risultati.avvisato_il` (verifica, casi 14–16).
 - Il codice sta su `app` prima del sì: senza tabelle `assente(error)` (`teamDb.js`) nasconde tutto,
   senza alert. Rotte `/challenge` e `/challenge/staff` dietro `<SoloSeAccesa nome="challenge">`.
 - Nessuna prova sul telefono: la fa il committente.
@@ -41,7 +42,8 @@ ufficiali** in cima.
 - Edge: `send-reminders` modo `challenge_sospetto` (`send-reminders/challenge.ts`); `_shared/challengeOrologio.ts`,
   `_shared/attivitaLegate.ts` e le modifiche a `_shared/completaAttivita.ts`.
 - Chiavi del dispositivo: `pushfit_challenge_sesso_<uid>` (l'ultimo sesso scelto, solo per proporlo),
-  `pushfit_challenge_attesa` (la coda dei tempi non ancora salvati).
+  `pushfit_challenge_attesa` (la coda dei tempi non ancora salvati, `src/lib/codaChallenge.js`: ogni voce
+  porta `uid`, chi ha fatto il tempo).
 - Ambiente di prova: `src/demoChallenge.js` (specchio semplificato delle funzioni, dati inventati: due
   ospiti, un tempo sospetto già nascosto). `npm run demo`, poi `/challenge`. ⚠️ Una demo già aperta tiene il
   suo database nel `localStorage` (`pushfit_demo_db`): senza «AZZERA» non vede le tabelle nuove.
@@ -67,7 +69,18 @@ ufficiali** in cima.
 - **Tasti del volume: tolti** (App Store 2.5.9, servirebbe un plugin nativo). Nell'ultima stazione **tutto
   lo schermo è STOP**, armato dopo `ARMO_STOP_MS` (3 s); «Avanti» vale dopo `AVANTI_MIN_MS` (1,5 s).
 - Il sesso sta su ogni risultato: cambiarlo vale dai tentativi dopo.
-- La notifica va agli **admin** (tabella `staff`), non al coach della persona.
+- La notifica va agli **admin** (tabella `staff`), non al coach della persona. **Una volta sola**: il
+  client la chiede a ogni salvataggio sospetto (anche non `nuovo`: la risposta del primo può perdersi),
+  e `send-reminders/challenge.ts` prima di mandarla segna `avvisato_il` con un update
+  `where avvisato_il is null` (service role; il trigger lo lascia passare, al client no). Nessuna riga
+  tornata = l'ha già segnata un'altra richiesta (`gia_avvisato`). Senza la colonna avvisa lo stesso.
+- **Un tentativo da fare si riusa**: `challenge_inizia` restituisce il tentativo di oggi (Europe/Rome)
+  dello stesso sesso, ancora `pending`, senza risultato e creato da chi chiama, invece di crearne un
+  altro. Chi tocca «Fai la challenge» e chiude non lascia workout da fare nel calendario e all'orologio.
+- **Solo il proprio workout**: `challenge_salva` vuole `workouts.creato_da = auth.uid()` (lo scrive solo
+  `challenge_inizia`). Nella scheda una challenge non si **assegna**, non si **duplica** e non si
+  **modifica** (il builder toglierebbe `sections.challenge`/`sesso`); fatta, al posto di «Segna come da
+  fare» c'è **«Nuovo tentativo»**, che porta a `/challenge`.
 
 ## Trappole (dal piano)
 - 🔴 Il cronometro si calcola **sempre da `Date.now()` alla partenza**, mai dai tick: con il telefono
@@ -75,7 +88,18 @@ ufficiali** in cima.
 - 🔴 `challenge_salva` è idempotente su `athlete_workout_id`: un tentativo = un risultato, anche con doppio
   STOP o coda che riprova. Niente chiave esterna verso `athlete_workouts` (PGRST201, CLAUDE.md §9).
 - Allo STOP senza rete il tempo non si perde: va in `pushfit_challenge_attesa` **prima** della chiamata e
-  riparte con `riprovaInAttesa`. In coda va solo un errore di rete, mai un errore del database.
+  riparte con `riprovaInAttesa(uid)`. In coda va solo un errore di rete, mai un errore del database.
+  Chi la rimanda: l'avvio dell'app e il ritorno della rete (`useRiprovaChallenge` in `ProtectedRoute`,
+  che carica `challengeDb` solo se c'è qualcosa in coda), l'apertura di `/challenge` e della scheda
+  (`riprovaChallenge`), e `iniziaChallenge` prima di cominciare. Solo le voci di chi è entrato: la coda è
+  del telefono. Lo stesso tentativo due volte resta il **primo** tempo, come sul server. La scheda dà per
+  fatto un tentativo col tempo in coda (niente cronometro di nuovo).
+- Il cronometro non dà mai parziali o tempi negativi (`Math.max(0, …)`): con l'orologio del telefono che
+  torna indietro `challenge_salva` rifiuterebbe tutto il tempo.
+- L'orologio si lega al tentativo con due fini attese, vale la più vicina: inizio del workout
+  (`workouts.created_at`) + tempo, e `creato_il` (il salvataggio). La seconda serve al tentativo riusato,
+  nato ore prima. ⚠️ L'«aspetta» (telefono offline) guarda ancora solo `created_at`: un tentativo riusato
+  e fatto offline molte ore dopo può non aspettare.
 - La TV mostra il tempo che le manda il telefono (`trascorsoMs`) e interpola dal momento in cui lo
   riceve, mai dal suo orologio.
 - ⚠️ Chi tocca `completaAttivita.ts` ridistribuisce anche `garmin-webhook` e `apple-attivita`.

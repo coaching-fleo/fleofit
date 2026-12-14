@@ -69,7 +69,7 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
         await salvaMiaScelta(nuova)
         onScelta?.(nuova)
       }
-      const r = await iniziaChallenge(sesso)
+      const r = await iniziaChallenge(sesso, uid)
       if (r.errore === 'senza_profilo_atleta') { onSenzaProfilo?.(); return }
       if (r.errore) {
         vibraErrore()

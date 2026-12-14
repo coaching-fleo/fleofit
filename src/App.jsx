@@ -120,6 +120,7 @@ import { scriviJson, leggiJson } from './lib/offlineQueue'
 import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import { ATTESA_SESSIONE_MS, senzaRete, sessioneSalvata, entro, ruoloSalvato, salvaRuolo } from './lib/avvioSenzaRete'
 import { sincronizzaBadge } from './lib/badge'
+import { useRiprovaChallenge } from './useRiprovaChallenge'
 import { gestisciIndietro, puoTornareIndietro } from './lib/indietroAndroid'
 import { eUnLinkDiRecupero, recuperoInCorso, avviaRecupero, chiudiRecupero } from './lib/recuperoPassword'
 import { leggiErroreLink, segnalaLinkFallito } from './lib/esitoLink'
@@ -235,6 +236,9 @@ function ProtectedRoute() {
   const [dopoBenvenuto, setDopoBenvenuto] = useState(null)
   const [attesaBenvenuto, setAttesaBenvenuto] = useState(false)
   const location = useLocation()
+  // PUSHFIT CHALLENGE: i tempi rimasti sul telefono (STOP senza rete) partono
+  // all'avvio e quando la rete torna, qualunque pagina sia aperta.
+  useRiprovaChallenge(session?.user?.id)
   // Sul benvenuto l'interruttore si chiede SUBITO: quando si tocca «Iniziamo»
   // di solito la risposta c'è già, e si parte senza attesa.
   const conBenvenuto = !session && mostraBenvenuto(location, Capacitor.isNativePlatform())
@@ -1110,10 +1114,10 @@ function App() {
             <Route path="/team/:id/sfida/:sfidaId" element={<SoloSeAccesa nome="team"><DettaglioSfida /></SoloSeAccesa>} />
             {/* PUSHFIT CHALLENGE: interruttore `challenge` (funzioni_app); spento, il link porta alla Home. */}
             <Route path="/challenge" element={<SoloSeAccesa nome="challenge"><Challenge /></SoloSeAccesa>} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
             {/* Lo staff della challenge: la pagina rimanda a /challenge chi non è admin. */}
             <Route path="/challenge/staff" element={<SoloSeAccesa nome="challenge"><ChallengeStaff /></SoloSeAccesa>} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
       </div>

@@ -10,16 +10,18 @@
 //     idempotente: un tentativo = un risultato); qui si scrivono in modo
 //     diretto solo le azioni degli admin, che la RLS permette solo a loro;
 //   · allo STOP senza rete il tempo NON si perde: resta in
-//     `pushfit_challenge_attesa` e riparte con `riprovaInAttesa`. In coda va
-//     SOLO un errore di rete (nessuna risposta del server); un errore del
-//     database (con un codice: challenge_spenta, parziali non validi…) non si
-//     accoda e non si riprova, si restituisce a chi chiama.
+//     `pushfit_challenge_attesa` (src/lib/codaChallenge.js) e riparte con
+//     `riprovaInAttesa(uid)`, che chiamano l'avvio dell'app e il ritorno della
+//     rete (useRiprovaChallenge.js), la pagina /challenge, la scheda del
+//     workout e «Fai la challenge». In coda va SOLO un errore di rete (nessuna
+//     risposta del server); un errore del database (con un codice:
+//     challenge_spenta, parziali non validi…) non si accoda e non si riprova,
+//     si restituisce a chi chiama.
 
 import { supabase } from '../supabaseClient'
 import { assente } from './teamDb'
-import { leggiJson, scriviJson } from './offlineQueue'
+import { leggiCoda, scriviCoda, mettiInCoda, togliDallaCoda, vociDi } from './codaChallenge'
 
-const CHIAVE_ATTESA = 'pushfit_challenge_attesa'
 const RISULTATI = 'challenge_risultati'
 const PERSONE = 'challenge_persone'
 
@@ -78,8 +80,14 @@ export async function salvaMiaScelta({ mostra, fuori }) {
 
 // ── Il tentativo ────────────────────────────────────────────────────────────
 
-/** Crea il workout della challenge e lo assegna a chi chiama. */
-export async function iniziaChallenge(sesso) {
+/**
+ * Crea il workout della challenge e lo assegna a chi chiama (o restituisce il
+ * tentativo di oggi ancora da fare: challenge_inizia lo riusa). Prima rimanda
+ * i tempi in coda di `uid`: un tentativo col tempo ancora sul telefono, per il
+ * server, è da fare, e verrebbe riproposto.
+ */
+export async function iniziaChallenge(sesso, uid) {
+  if (uid) await riprovaInAttesa(uid).catch(() => 0)
   const { data, error } = await chiama('challenge_inizia', { p_sesso: sesso })
   if (error) {
     if (error.message === 'challenge_spenta') return { errore: 'challenge_spenta' }
@@ -90,7 +98,11 @@ export async function iniziaChallenge(sesso) {
   return { workoutId: r.workout_id, athleteWorkoutId: r.athlete_workout_id }
 }
 
-/** La notifica agli admin per un tempo sospetto: non blocca e non fa rumore. */
+/**
+ * La notifica agli admin per un tempo sospetto: non blocca e non fa rumore.
+ * Si chiede a OGNI salvataggio sospetto, anche non `nuovo`: la risposta del
+ * primo può essersi persa. La manda una volta sola il server (avvisato_il).
+ */
 function avvisaSospetto(risultatoId) {
   try {
     Promise.resolve(supabase.functions.invoke('send-reminders', {
@@ -110,24 +122,8 @@ async function inviaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
   if (error) return { error }
   const r = Array.isArray(data) ? data[0] : data
   const esito = { risultatoId: r.risultato_id, sospetto: !!r.sospetto, nuovo: !!r.nuovo }
-  if (esito.sospetto && esito.nuovo) avvisaSospetto(esito.risultatoId)
+  if (esito.sospetto) avvisaSospetto(esito.risultatoId)
   return { esito }
-}
-
-/** La coda dei tempi da mandare: una voce per tentativo, mai due. */
-function mettiInCoda(voce) {
-  const attesa = leggiJson(CHIAVE_ATTESA, [])
-  const lista = Array.isArray(attesa) ? attesa : []
-  const i = lista.findIndex(v => v.athleteWorkoutId === voce.athleteWorkoutId)
-  if (i >= 0) lista[i] = voce
-  else lista.push(voce)
-  scriviJson(CHIAVE_ATTESA, lista)
-}
-
-function togliDallaCoda(athleteWorkoutId) {
-  const attesa = leggiJson(CHIAVE_ATTESA, [])
-  if (!Array.isArray(attesa)) return
-  scriviJson(CHIAVE_ATTESA, attesa.filter(v => v.athleteWorkoutId !== athleteWorkoutId))
 }
 
 /**
@@ -137,8 +133,8 @@ function togliDallaCoda(athleteWorkoutId) {
  * dalla coda quando il server risponde, con il risultato o con un errore del
  * database; con la rete giù resta, e torna `{ inAttesa: true }`.
  */
-export async function salvaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
-  const voce = { athleteWorkoutId, tempoMs, parziali: parziali ?? [] }
+export async function salvaRisultato({ uid, athleteWorkoutId, tempoMs, parziali }) {
+  const voce = { uid, athleteWorkoutId, tempoMs, parziali: parziali ?? [] }
   mettiInCoda(voce)
   const { esito, error } = await inviaRisultato(voce)
   if (esito) { togliDallaCoda(athleteWorkoutId); return esito }
@@ -148,12 +144,13 @@ export async function salvaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
 
 let riprovando = null
 
-/** Rimanda i tempi in attesa. Torna quanti ne ha salvati. */
-export function riprovaInAttesa() {
+/** Rimanda i tempi in attesa di `uid` (gli altri restano). Torna quanti ne ha salvati. */
+export function riprovaInAttesa(uid) {
+  if (!uid) return Promise.resolve(0)
   if (riprovando) return riprovando
   riprovando = (async () => {
-    const attesa = leggiJson(CHIAVE_ATTESA, [])
-    if (!Array.isArray(attesa) || attesa.length === 0) return 0
+    const attesa = vociDi(uid)
+    if (attesa.length === 0) return 0
     // Le voci chiuse da questo giro: salvate, o scartate per un errore del database.
     const chiuse = new Set()
     let salvati = 0
@@ -166,8 +163,7 @@ export function riprovaInAttesa() {
     // Si riparte dalla coda di ADESSO, non da quella letta all'inizio: una voce
     // arrivata intanto (altro STOP) resta, e una tolta intanto (salvaRisultato
     // andato a buon fine mentre qui la rete falliva) non torna.
-    const adesso = leggiJson(CHIAVE_ATTESA, [])
-    scriviJson(CHIAVE_ATTESA, (Array.isArray(adesso) ? adesso : []).filter(v => !chiuse.has(v.athleteWorkoutId)))
+    scriviCoda(leggiCoda().filter(v => !chiuse.has(v.athleteWorkoutId)))
     return salvati
   })().finally(() => { riprovando = null })
   return riprovando

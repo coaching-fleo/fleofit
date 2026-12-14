@@ -32,7 +32,7 @@ const MOTIVI = {
 }
 const motivo = (codice) => MOTIVI[codice] || 'il server non ha risposto come doveva.'
 
-export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, onStato, onSalvato, onChiudi }) {
+export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, utenteId, onStato, onSalvato, onChiudi }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // null = sto salvando; { tipo: 'salvato'|'attesa'|'errore', … }
   const [esito, setEsito] = useState(null)
@@ -48,7 +48,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       // salvaRisultato non lancia per la rete; una risposta del server senza
       // la riga attesa sì: anche quella è un «non salvato», mai un'attesa infinita.
       const r = !athleteWorkoutId ? { errore: 'senza_assegnazione' }
-        : await salvaRisultato({ athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' }))
+        : await salvaRisultato({ uid: utenteId, athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' }))
       // In coda il tentativo è fatto lo stesso: la scheda lo segna, così non lo
       // ripropone (un secondo STOP sovrascriverebbe il tempo in attesa).
       if (r.inAttesa) { setEsito({ tipo: 'attesa' }); onSalvato?.(); return }
