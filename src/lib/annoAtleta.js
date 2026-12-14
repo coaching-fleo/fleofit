@@ -92,6 +92,7 @@ export function resocontoAnno(righe = [], anno) {
     km: km > 0 ? Math.round(km * 10) / 10 : null,
     categoria,
     meseMigliore: { mese, quanti: mesi[mese] },
+    mesi,
     rpeMedio: rpe.length ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null,
   }
 }
@@ -115,12 +116,12 @@ export const nomeMese = (anno, m) => format(new Date(anno, m, 1), 'MMMM', { loca
 export function pagineAnno(r) {
   const [ore, ...unita] = testoTempo(r.minuti).split(' ')
   const pagine = [
-    { sopra: `Nel ${r.anno} hai fatto`, grande: numeroAnno(r.allenamenti), sotto: 'allenamenti' },
-    { sopra: 'Hai lavorato per', grande: ore, sotto: unita.join(' ') },
-    { sopra: 'Il tuo mese migliore', grande: nomeMese(r.anno, r.meseMigliore.mese), sotto: `${r.meseMigliore.quanti} allenamenti`, parola: true },
+    { sopra: `Nel ${r.anno} hai fatto`, grande: numeroAnno(r.allenamenti), sotto: 'allenamenti', tipo: 'allenamenti' },
+    { sopra: 'Hai lavorato per', grande: ore, sotto: unita.join(' '), tipo: 'ore' },
+    { sopra: 'Il tuo mese migliore', grande: nomeMese(r.anno, r.meseMigliore.mese), sotto: `${r.meseMigliore.quanti} allenamenti`, parola: true, tipo: 'mese' },
   ]
-  if (r.km != null) pagine.push({ sopra: 'Hai corso', grande: numeroAnno(r.km), sotto: 'chilometri' })
-  if (nomeCategoria(r.categoria)) pagine.push({ sopra: 'Quello che hai fatto di più', grande: nomeCategoria(r.categoria), sotto: '', parola: true })
+  if (r.km != null) pagine.push({ sopra: 'Hai corso', grande: numeroAnno(r.km), sotto: 'chilometri', tipo: 'km' })
+  if (nomeCategoria(r.categoria)) pagine.push({ sopra: 'Quello che hai fatto di più', grande: nomeCategoria(r.categoria), sotto: '', parola: true, tipo: 'categoria' })
   return pagine
 }
 

@@ -399,7 +399,9 @@ Le scelte fatte portandola nell'app:
   `CardCompleanno` (chiusa = solo per quella apertura); con almeno 5 completati `CardAnno`, che apre
   `ResocontoAnno`: dal 14/12/2026 **a pagine** (proposta C scelta dal committente fra tre, in localhost): un fatto per
   pagina (`pagineAnno`), si tocca per andare avanti, l'ultima è la frase dell'anno (`GraficaFrase`) ed è quella che si
-  salva o condivide (`html-to-image` pigro). 🔴 **Il logo PUSHFIT sta in OGNI pagina** (richiesta esplicita, lo controlla
+  salva o condivide (`html-to-image` pigro). Stile scelto dopo un secondo giro di proposte: **C1 «disegnata dai dati»**
+  (puntini, anello dei mesi, barre, strada, colonne), **animata** (figura e numero crescono da zero in ~1 s, fermi con
+  «Riduci movimento» e nell'immagine esportata), su un **gradiente giallo leggero**. I conteggi per mese: `resocontoAnno().mesi`. 🔴 **Il logo PUSHFIT sta in OGNI pagina** (richiesta esplicita, lo controlla
   `PagineAnno.test.jsx`). Compleanno: resta la card piccola (variante A). Le proposte scartate stanno in `../fleofit-app-prove-anno`.
   X → `pushfit_anno_visto_<uid>`. `?anno=<anno>` (la push del 31/12) apre subito il foglio.
 - Logica: `src/lib/annoAtleta.js` (`annoDaMostrare`, `resocontoAnno`, `compieOggiLocale`; km e RPE `null`

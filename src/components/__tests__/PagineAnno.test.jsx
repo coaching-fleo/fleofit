@@ -10,6 +10,7 @@ describe('pagineAnno', () => {
     const p = pagineAnno(base)
     expect(p.map(x => x.grande)).toEqual(['142', '121', 'marzo', '312,5', 'Hyrox'])
     expect(p[1].sotto).toBe('ore')
+    expect(p.map(x => x.tipo)).toEqual(['allenamenti', 'ore', 'mese', 'km', 'categoria'])
   })
   it('senza km e senza categoria nota, quelle pagine non ci sono', () => {
     const p = pagineAnno({ ...base, km: null, categoria: 'Event' })
@@ -20,7 +21,7 @@ describe('pagineAnno', () => {
 describe('il logo PUSHFIT è in ogni pagina', () => {
   it('nelle pagine dei fatti', () => {
     for (const p of pagineAnno(base)) {
-      const { unmount } = render(<PaginaAnno p={p} />)
+      const { unmount } = render(<PaginaAnno p={p} r={base} fermo />)
       expect(screen.getByAltText('PUSHFIT')).toBeTruthy()
       unmount()
     }

@@ -1,9 +1,13 @@
-// «Il tuo <anno>» a pagine (scelta del committente, 14/12/2026, proposta C):
-// un fatto per pagina, poi la frase finale, che è quella che si salva o si
-// condivide. Il logo PUSHFIT sta in OGNI pagina (richiesta esplicita).
+// «Il tuo <anno>» a pagine (scelta del committente, 14/12/2026: proposta C1
+// «disegnata dai dati», animata come la C3, su un gradiente leggero).
+// Ogni pagina ha una figura costruita con i numeri veri; quando la pagina entra
+// figura e numero crescono insieme da zero. L'ultima pagina, la frase dell'anno,
+// è quella che si salva o si condivide, ed è ferma. Il logo PUSHFIT sta in OGNI
+// pagina (richiesta esplicita).
 //
 // ⚠️ Tutto in `style` inline, come GraficaStoria: html-to-image clona il nodo
 // e una variabile CSS lì dentro non si risolve.
+import { useEffect, useState } from 'react'
 import { BRAND } from '../lib/colori'
 import { numeroAnno, testoTempo, nomeMese } from '../lib/annoAtleta'
 import Logo from './Logo'
@@ -11,33 +15,142 @@ import Logo from './Logo'
 export const LARGHEZZA = 360
 export const ALTEZZA = 640
 const FONT = 'Inter, system-ui, sans-serif'
+const SPENTO = '#2c2c30'
+const INIZIALI = 'GFMAMGLASOND'
+const COLORE_CAT = { Hyrox: BRAND, Running: '#0094C6', Gym: '#14B8A6', Custom: '#D11149' }
+const DURATA = 1100
 
 const fondo = {
-  width: LARGHEZZA, height: ALTEZZA, background: '#0B0B0B', color: '#fff', boxSizing: 'border-box',
+  width: LARGHEZZA, height: ALTEZZA, color: '#fff', boxSizing: 'border-box',
+  background: 'radial-gradient(120% 70% at 50% 18%, rgba(241,197,23,.11), rgba(241,197,23,0) 62%), linear-gradient(180deg, #121212 0%, #0B0B0B 70%)',
   fontFamily: FONT, overflow: 'hidden', position: 'relative', display: 'flex', flexDirection: 'column',
 }
-const piede = <div style={{ marginTop: 'auto' }}><Logo altezza={20} /></div>
 
-export function PaginaAnno({ p }) {
-  const corpo = p.parola ? (p.grande.length > 7 ? 62 : 84) : (p.grande.length > 3 ? 120 : 160)
-  return (
-    <div style={{ ...fondo, padding: '40px 28px 30px' }}>
-      <div style={{ marginTop: 'auto' }}>
-        <div style={{ fontSize: 22, fontWeight: 700, color: '#c9ccd2' }}>{p.sopra}</div>
-        <div style={{ fontSize: corpo, fontWeight: 900, letterSpacing: -corpo * 0.06, lineHeight: 0.9, color: BRAND, marginTop: 14, textTransform: p.parola ? 'capitalize' : 'none' }}>{p.grande}</div>
-        {p.sotto && <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: -0.6, marginTop: 12 }}>{p.sotto}</div>}
+/** Da 0 a 1 in poco più di un secondo, rallentando alla fine. Fermo a 1 se `fermo` o con «Riduci movimento». */
+function useAvanzamento(fermo) {
+  const statico = fermo || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const [k, setK] = useState(statico ? 1 : 0)
+  useEffect(() => {
+    if (statico) return
+    let f
+    const t0 = performance.now()
+    const passo = (t) => {
+      const x = Math.min(1, (t - t0) / DURATA)
+      setK(1 - (1 - x) ** 3)
+      if (x < 1) f = requestAnimationFrame(passo)
+    }
+    f = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(f)
+  }, [statico])
+  return k
+}
+
+/** Il numero mentre conta: solo gli interi contano, il resto (476,8 · «marzo») compare intero. */
+function numeroAMeta(testo, k) {
+  if (k >= 1 || !/^[\d.]+$/.test(testo)) return testo
+  return numeroAnno(Math.round(Number(testo.replace(/\./g, '')) * k))
+}
+
+function Figura({ tipo, r, k }) {
+  const mesi = r.mesi || new Array(12).fill(0)
+  const max = Math.max(1, ...mesi)
+  if (tipo === 'allenamenti') {
+    const n = Math.min(r.allenamenti, 252)
+    const accesi = Math.round(n * k)
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(18, 1fr)', gap: 5, width: 270 }}>
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} style={{ aspectRatio: '1', borderRadius: 99, background: i < accesi ? BRAND : SPENTO, opacity: i < accesi ? 0.4 + 0.6 * ((i * 37) % 100) / 100 : 1 }} />
+        ))}
       </div>
-      {piede}
+    )
+  }
+  if (tipo === 'ore') {
+    const R = 92, C = 2 * Math.PI * R
+    return (
+      <svg width="230" height="230" viewBox="0 0 230 230">
+        {mesi.map((m, i) => {
+          const pieno = Math.max(0, Math.min(1, k * 12 - i))
+          return (
+            <circle key={i} cx="115" cy="115" r={R} fill="none" stroke={pieno > 0 ? BRAND : SPENTO} strokeWidth={10 + 22 * (m / max)}
+              strokeOpacity={pieno > 0 ? 0.25 + 0.75 * (m / max) : 1} strokeDasharray={`${Math.max(0.01, (C / 12 - 4) * (pieno || 1))} ${C}`}
+              strokeDashoffset={-(C / 12) * i} transform="rotate(-90 115 115)" />
+          )
+        })}
+        {mesi.map((_, i) => {
+          const a = (i + 0.5) / 12 * 2 * Math.PI - Math.PI / 2
+          return <text key={'t' + i} x={115 + 58 * Math.cos(a)} y={119 + 58 * Math.sin(a)} textAnchor="middle" fontSize="11" fontWeight="800" fill="#6b7078" fontFamily={FONT}>{INIZIALI[i]}</text>
+        })}
+      </svg>
+    )
+  }
+  if (tipo === 'mese') {
+    return (
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 7, height: 170 }}>
+        {mesi.map((m, i) => {
+          const migliore = i === r.meseMigliore.mese
+          return (
+            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
+              <div style={{ width: 16, height: Math.max(6, 150 * (m / max) * k), borderRadius: 5, background: migliore ? BRAND : SPENTO }} />
+              <div style={{ fontSize: 10, fontWeight: 800, color: migliore ? BRAND : '#55595f' }}>{INIZIALI[i]}</div>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+  if (tipo === 'km') {
+    const strada = 'M10 170 C 70 170, 60 110, 120 110 S 170 40, 230 60 S 280 20, 290 14'
+    const L = 420
+    return (
+      <svg width="300" height="190" viewBox="0 0 300 190">
+        <path d={strada} fill="none" stroke={SPENTO} strokeWidth="16" strokeLinecap="round" />
+        <path d={strada} fill="none" stroke={BRAND} strokeWidth="5" strokeLinecap="round" pathLength={L}
+          strokeDasharray={`${L * k} ${L}`} />
+        {k >= 1 && <circle cx="290" cy="14" r="9" fill={BRAND} />}
+      </svg>
+    )
+  }
+  const col = COLORE_CAT[r.categoria] || BRAND
+  return (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', height: 150 }}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} style={{ width: 40, height: (150 - i * 22) * k, borderRadius: 12, background: col, opacity: 1 - i * 0.18 }} />
+      ))}
     </div>
   )
 }
 
-/** L'ultima pagina, quella da condividere: l'anno detto in una frase. */
+export function PaginaAnno({ p, r, fermo = false }) {
+  const k = useAvanzamento(fermo)
+  const corpo = p.parola ? (p.grande.length > 7 ? 44 : 58) : (p.grande.length > 3 ? 84 : 112)
+  return (
+    <div style={{ ...fondo, padding: '40px 28px 30px' }}>
+      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 20 }}>
+        <Figura tipo={p.tipo} r={r} k={k} />
+      </div>
+      <div style={{ fontSize: 22, fontWeight: 700, color: '#c9ccd2' }}>{p.sopra}</div>
+      <div style={{ fontSize: corpo, fontWeight: 900, letterSpacing: -corpo * 0.06, lineHeight: 0.9, color: BRAND, marginTop: 14,
+        textTransform: p.parola ? 'capitalize' : 'none', fontVariantNumeric: 'tabular-nums' }}>{numeroAMeta(p.grande, k)}</div>
+      {p.sotto && <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: -0.6, marginTop: 12 }}>{p.sotto}</div>}
+      <div style={{ marginTop: 26 }}><Logo altezza={20} /></div>
+    </div>
+  )
+}
+
+/** L'ultima pagina, quella da condividere: le barre dei mesi e l'anno detto in una frase. */
 export function GraficaFrase({ r, nodoRef }) {
   const forte = { color: '#fff', fontWeight: 900 }
+  const mesi = r.mesi || []
+  const max = Math.max(1, ...mesi)
   return (
     <div ref={nodoRef} style={{ ...fondo, padding: '44px 28px 30px' }}>
       <div style={{ fontSize: 22, fontWeight: 800 }}>Il mio {r.anno}</div>
+      {mesi.length === 12 && (
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 90, marginTop: 30 }}>
+          {mesi.map((m, i) => <div key={i} style={{ flex: 1, height: Math.max(5, 90 * m / max), borderRadius: 4, background: i === r.meseMigliore.mese ? BRAND : SPENTO }} />)}
+        </div>
+      )}
       <div style={{ fontSize: 40, fontWeight: 600, letterSpacing: -1.4, lineHeight: 1.08, color: '#7d828b', marginTop: 'auto' }}>
         <span style={forte}>{numeroAnno(r.allenamenti)} allenamenti</span>, <span style={forte}>{testoTempo(r.minuti)}</span> di lavoro
         {r.km != null && <>, <span style={forte}>{numeroAnno(r.km)} km</span> di corsa</>}.

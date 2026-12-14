@@ -101,7 +101,7 @@ export default function ResocontoAnno({ resoconto, onChiudi }) {
             }}
             style={{ width: LARGHEZZA * 0.8, height: ALTEZZA * 0.8, borderRadius: 18, overflow: 'hidden', position: 'relative', cursor: 'pointer' }}>
             <div style={{ transform: 'scale(0.8)', transformOrigin: 'top left' }}>
-              {ultima ? <GraficaFrase r={resoconto} /> : <PaginaAnno p={pagine[pagina]} />}
+              {ultima ? <GraficaFrase r={resoconto} /> : <PaginaAnno key={pagina} p={pagine[pagina]} r={resoconto} />}
             </div>
             <div aria-hidden="true" style={{ position: 'absolute', top: 10, left: 12, right: 12, display: 'flex', gap: 4 }}>
               {[...pagine, null].map((_, i) => (

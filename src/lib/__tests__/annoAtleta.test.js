@@ -18,6 +18,11 @@ describe('annoDaMostrare', () => {
 })
 
 describe('resocontoAnno', () => {
+  it('conta gli allenamenti di ogni mese, per le figure', () => {
+    const riga = (d) => ({ status: 'completed', completed_date: d, workouts: { sections: { category: 'Hyrox' } } })
+    const r = resocontoAnno(['2026-01-05', '2026-01-06', '2026-03-01', '2026-03-02', '2026-03-03'].map(riga), 2026)
+    expect(r.mesi).toEqual([2, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  })
   it('la soglia è la stessa del server', () => {
     expect(MINIMO_ANNO).toBe(MINIMO_SERVER)
     expect(MINIMO_ANNO).toBe(5)
