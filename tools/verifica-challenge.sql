@@ -183,8 +183,8 @@ begin
         raise exception 'FALLITO: 1. uomo: Sandbag Lunges 20 kg e Wall Balls 6 kg attesi: %', sez;
       end if;
       if not exists (select 1 from public.workouts wk where wk.id = w and wk.creato_da = m
-                       and wk.date = oggi and wk.title like 'PUSHFIT CHALLENGE%') then
-        raise exception 'FALLITO: 1. il workout non è di Mario, di oggi, «PUSHFIT CHALLENGE…»';
+                       and wk.date = oggi and wk.title = 'PUSHFIT CHALLENGE') then
+        raise exception 'FALLITO: 1. il workout non è di Mario, di oggi, «PUSHFIT CHALLENGE»';
       end if;
       if not exists (select 1 from public.athlete_workouts x where x.id = aw and x.athlete_id = m
                        and x.workout_id = w and x.status = 'pending' and x.completed_date = oggi) then
@@ -689,8 +689,8 @@ begin
         raise exception 'FALLITO: 18. il workout non è la challenge degli uomini: %', sez;
       end if;
       if not exists (select 1 from public.workouts wk where wk.id = w and wk.creato_da = adm
-                       and wk.date = oggi and wk.title like 'PUSHFIT CHALLENGE%') then
-        raise exception 'FALLITO: 18. il workout non è dell''admin, di oggi, «PUSHFIT CHALLENGE…»';
+                       and wk.date = oggi and wk.title = 'PUSHFIT CHALLENGE') then
+        raise exception 'FALLITO: 18. il workout non è dell''admin, di oggi, «PUSHFIT CHALLENGE»';
       end if;
       select count(*) into n from public.athlete_workouts x where x.workout_id = w;
       if n <> 0 then raise exception 'FALLITO: 18. la prova condotta ha % assegnazioni alla partenza', n; end if;
@@ -1176,10 +1176,14 @@ begin
 
     -- ── 29. il blocco della challenge è un For Time anche nei workout di prima ─
     begin
-      -- Dopo la migrazione nessun workout della challenge è ancora un Cash In.
+      -- Dopo la migrazione nessun workout della challenge è ancora un Cash In
+      -- né ha il titolo col codice.
       select count(*) into n from public.workouts wk
        where wk.sections ? 'challenge' and wk.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In';
       if n <> 0 then raise exception 'FALLITO: 29. % workout della challenge sono ancora Cash In', n; end if;
+      select count(*) into n from public.workouts wk
+       where wk.sections ? 'challenge' and wk.title is distinct from 'PUSHFIT CHALLENGE';
+      if n <> 0 then raise exception 'FALLITO: 29. % workout della challenge non si chiamano «PUSHFIT CHALLENGE»', n; end if;
       -- La conversione della migrazione (la stessa espressione) su un workout
       -- della forma vecchia: cambia tipo e parametri, tiene id, note ed esercizi.
       perform pg_temp.come_servizio();
@@ -1192,10 +1196,16 @@ begin
                   'exercises', '[{"id": 0.1, "name": "SkiErg", "meters": "500m"}]'::jsonb))), m)
       returning id into w;
       update public.workouts wk
-         set sections = jsonb_set(wk.sections, '{blocks,0}',
-               (wk.sections -> 'blocks' -> 0) || '{"type": "For Time", "params": {"timecap": "30:00"}}'::jsonb)
+         set title = 'PUSHFIT CHALLENGE',
+             sections = case
+               when wk.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In' then
+                 jsonb_set(wk.sections, '{blocks,0}',
+                   (wk.sections -> 'blocks' -> 0) || '{"type": "For Time", "params": {"timecap": "30:00"}}'::jsonb)
+               else wk.sections
+             end
        where wk.sections ? 'challenge'
-         and wk.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In'
+         and (wk.title is distinct from 'PUSHFIT CHALLENGE'
+              or wk.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In')
          and wk.id = w;  -- solo quello di prova
       perform pg_temp.torna();
       select wk.sections -> 'blocks' -> 0 into sez from public.workouts wk where wk.id = w;
@@ -1204,6 +1214,9 @@ begin
       end if;
       if (select wk.sections ->> 'durataStimata' from public.workouts wk where wk.id = w) <> '15' then
         raise exception 'FALLITO: 29. la conversione ha toccato la durata stimata';
+      end if;
+      if (select wk.title from public.workouts wk where wk.id = w) is distinct from 'PUSHFIT CHALLENGE' then
+        raise exception 'FALLITO: 29. la conversione non ha tolto il codice dal titolo';
       end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;

@@ -9,9 +9,10 @@
 -- si esportano:
 --   select * from public.challenge_risultati where fonte = 'condotta';
 --   select utente_id from public.challenge_persone where conduce;
--- Il blocco della challenge torna un Cash In a un giro: challenge_inizia com'era
--- e i workout della challenge riconvertiti (`{ type: 'Cash In', params:
--- { rounds: '1' } }`, tenendo id, note ed esercizi). ⚠️ Come all'andata, ogni
+-- Il blocco della challenge torna un Cash In a un giro e il titolo torna
+-- «PUSHFIT CHALLENGE · 15′ @9»: challenge_inizia com'era e i workout della
+-- challenge riconvertiti (`{ type: 'Cash In', params: { rounds: '1' } }`,
+-- tenendo id, note ed esercizi). ⚠️ Come all'andata, ogni
 -- workout riconvertito fa scattare garmin_invii_workout: i tentativi di oggi
 -- ancora da fare, di chi ha l'Hyrox all'orologio, vengono rimandati
 -- all'orologio nella forma di prima.
@@ -132,12 +133,20 @@ end $$;
 revoke execute on function public.challenge_inizia(text) from public, anon;
 grant execute on function public.challenge_inizia(text) to authenticated;
 
--- I workout della challenge tornano Cash In a un giro (solo `type` e `params`).
+-- I workout della challenge tornano Cash In a un giro (solo `type` e `params`)
+-- e col titolo «PUSHFIT CHALLENGE · 15′ @9». ⚠️ Il titolo si rimette a tutti
+-- quelli che si chiamano «PUSHFIT CHALLENGE», anche alle copie di un coach che
+-- all'andata avevano un altro titolo: quello non si può ricostruire.
 update public.workouts w
-   set sections = jsonb_set(w.sections, '{blocks,0}',
-         (w.sections -> 'blocks' -> 0) || '{"type": "Cash In", "params": {"rounds": "1"}}'::jsonb)
+   set title = case when w.title = 'PUSHFIT CHALLENGE' then 'PUSHFIT CHALLENGE · 15′ @9' else w.title end,
+       sections = case
+         when w.sections -> 'blocks' -> 0 ->> 'type' = 'For Time' then
+           jsonb_set(w.sections, '{blocks,0}',
+             (w.sections -> 'blocks' -> 0) || '{"type": "Cash In", "params": {"rounds": "1"}}'::jsonb)
+         else w.sections
+       end
  where w.sections ? 'challenge'
-   and w.sections -> 'blocks' -> 0 ->> 'type' = 'For Time';
+   and (w.title = 'PUSHFIT CHALLENGE' or w.sections -> 'blocks' -> 0 ->> 'type' = 'For Time');
 
 -- Le regole com'erano in challenge_2026-12-14.sql (parola per parola).
 create or replace function public.challenge_risultati_regole() returns trigger
@@ -167,9 +176,11 @@ revoke execute on function public.challenge_risultati_regole() from public, anon
 
 commit;
 
--- Dopo, per verificare: nessun workout della challenge For Time (deve stampare 0)
+-- Dopo, per verificare: nessun workout della challenge For Time o col titolo
+-- senza codice (deve stampare 0)
 --   select count(*) from public.workouts
---    where sections ? 'challenge' and sections -> 'blocks' -> 0 ->> 'type' = 'For Time';
+--    where sections ? 'challenge'
+--      and (sections -> 'blocks' -> 0 ->> 'type' = 'For Time' or title = 'PUSHFIT CHALLENGE');
 -- e (deve stampare ZERO righe):
 --   select proname from pg_proc
 --    where proname in ('challenge_conduce', 'challenge_inizia_per', 'challenge_salva_per', 'challenge_collega')

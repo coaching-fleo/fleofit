@@ -43,10 +43,11 @@
 --    `challenge.collega`). Una riga manuale collegata resta 'manuale'.
 --  · Il blocco della challenge diventa un FOR TIME a time cap di 30:00 (era un
 --    Cash In a un giro; decisione del committente, 14/12/2026). For Time qui è
---    SOLO a time cap, mai a giri (CLAUDE.md §5). Durata stimata (15) e titolo
---    «PUSHFIT CHALLENGE · 15′ @9» non cambiano: la stima resta 15 minuti, il
---    tetto è 30. Si ridefinisce challenge_inizia (identica, salvo il blocco), e
---    si convertono i workout della challenge già creati (vedi §4 e il caso noto
+--    SOLO a time cap, mai a giri (CLAUDE.md §5). La durata stimata resta 15
+--    minuti, il tetto è 30. E il titolo diventa solo «PUSHFIT CHALLENGE», senza
+--    il codice «· 15′ @9» (decisione del committente, stesso giorno). Si
+--    ridefinisce challenge_inizia (identica, salvo blocco e titolo), e si
+--    convertono i workout della challenge già creati (vedi §4 e il caso noto
 --    Garmin qui sotto).
 --
 -- ⚠️ CASO NOTO, Garmin (Review Focus 5). Il trigger `garmin_invii_assegnazioni`
@@ -71,7 +72,8 @@
 --  · fatte, o di giorni passati: 'niente' (restano nello storico dell'orologio);
 --  · da fare oggi, atleta con Garmin attivo, «invia workout» acceso e l'Hyrox
 --    all'orologio acceso per lui (riga `garmin_hyrox` o lista di prova): la
---    firma del workout cambia (il passo «Cash In» diventa «For Time» con 30:00),
+--    firma del workout cambia (il passo «Cash In» diventa «For Time» con 30:00,
+--    e il titolo perde «· 15′ @9»),
 --    quindi 'rifai' = il workout sull'orologio viene RIMANDATO nella forma nuova
 --    (o 'crea', se non era mai arrivato). È l'effetto voluto, e tocca al più i
 --    tentativi di oggi ancora da fare.
@@ -185,11 +187,14 @@ end $$;
 -- (Il trigger challenge_risultati_regole c'è già e chiama questa funzione.)
 
 -- ── 4. il blocco della challenge: For Time a time cap di 30:00 ───────────
--- challenge_inizia identica a challenge_2026-12-14.sql, salvo il blocco: era
--- `{ type: 'Cash In', params: { rounds: '1' } }`, ora
--- `{ type: 'For Time', params: { timecap: '30:00' } }`. Durata stimata (15) e
--- titolo «PUSHFIT CHALLENGE · 15′ @9» restano come sono, per decisione del
--- committente: 15 minuti di stima, 30 di tetto.
+-- challenge_inizia identica a challenge_2026-12-14.sql, salvo due cose (decise
+-- dal committente):
+--  · il blocco: era `{ type: 'Cash In', params: { rounds: '1' } }`, ora
+--    `{ type: 'For Time', params: { timecap: '30:00' } }`;
+--  · il titolo: era «PUSHFIT CHALLENGE · 15′ @9», ora solo «PUSHFIT CHALLENGE».
+-- La durata stimata resta 15 (15 minuti di stima, 30 di tetto). Il riuso del
+-- tentativo di oggi non guarda il titolo (solo `sections`), quindi i tentativi
+-- già aperti col titolo vecchio si riusano come prima.
 create or replace function public.challenge_inizia(p_sesso text)
 returns table (workout_id uuid, athlete_workout_id uuid)
 language plpgsql volatile security definer set search_path = '' as $$
@@ -243,7 +248,7 @@ begin
     from jsonb_array_elements(ch.stazioni -> p_sesso) with ordinality as s(e, n);
 
   insert into public.workouts (title, date, sections, creato_da)
-  values ('PUSHFIT CHALLENGE · 15′ @9', oggi,
+  values ('PUSHFIT CHALLENGE', oggi,
           jsonb_build_object(
             'category', 'Hyrox',
             'intensity', '9',
@@ -269,19 +274,26 @@ begin
   return query select w, aw;
 end $$;
 
--- I workout della challenge già creati (da challenge_inizia, fatti o da fare):
--- il loro blocco diventa lo stesso For Time. Si cambiano SOLO `type` e
--- `params`; `id`, `notes` ed `exercises` restano. Solo i workout della
--- challenge (`sections ? 'challenge'`) con il blocco ancora Cash In: rieseguito,
--- non tocca niente. ⚠️ Fa scattare garmin_invii_workout: vedi il caso noto in
--- testa al file (al più, i tentativi di oggi ancora da fare vengono rimandati
--- all'orologio nella forma nuova).
+-- I workout della challenge già creati (`sections ? 'challenge'`, fatti o da
+-- fare): il titolo diventa «PUSHFIT CHALLENGE» e il blocco ancora Cash In
+-- diventa lo stesso For Time. Del blocco si cambiano SOLO `type` e `params`;
+-- `id`, `notes` ed `exercises` restano. ⚠️ Anche le copie della challenge fatte
+-- da un coach («Duplica», `sections.challenge` dentro) prendono il titolo.
+-- Rieseguito, non tocca niente. ⚠️ Fa scattare garmin_invii_workout: vedi il
+-- caso noto in testa al file (al più, i tentativi di oggi ancora da fare
+-- vengono rimandati all'orologio nella forma nuova, titolo compreso).
 -- Gira come proprietario (SQL editor): workouts_centro_valido lo lascia passare.
 update public.workouts w
-   set sections = jsonb_set(w.sections, '{blocks,0}',
-         (w.sections -> 'blocks' -> 0) || '{"type": "For Time", "params": {"timecap": "30:00"}}'::jsonb)
+   set title = 'PUSHFIT CHALLENGE',
+       sections = case
+         when w.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In' then
+           jsonb_set(w.sections, '{blocks,0}',
+             (w.sections -> 'blocks' -> 0) || '{"type": "For Time", "params": {"timecap": "30:00"}}'::jsonb)
+         else w.sections
+       end
  where w.sections ? 'challenge'
-   and w.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In';
+   and (w.title is distinct from 'PUSHFIT CHALLENGE'
+        or w.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In');
 
 -- ── 5. le funzioni che l'app chiama ───────────────────────────────────────
 -- security definer + search_path vuoto, come challenge_2026-12-14.sql. Il
@@ -394,7 +406,7 @@ begin
     from jsonb_array_elements(ch.stazioni -> p_sesso) with ordinality as s(e, n);
 
   insert into public.workouts (title, date, sections, creato_da)
-  values ('PUSHFIT CHALLENGE · 15′ @9', oggi,
+  values ('PUSHFIT CHALLENGE', oggi,
           jsonb_build_object(
             'category', 'Hyrox',
             'intensity', '9',
@@ -624,7 +636,8 @@ commit;
 --   le colonne: select column_name from information_schema.columns
 --    where table_schema = 'public' and table_name in ('challenge_persone', 'challenge_risultati')
 --      and column_name in ('conduce', 'workout_id', 'condotto_da');   -- tre righe
---   nessun workout della challenge ancora Cash In (deve stampare 0):
+--   nessun workout della challenge ancora Cash In o col titolo vecchio (deve stampare 0):
 --   select count(*) from public.workouts
---    where sections ? 'challenge' and sections -> 'blocks' -> 0 ->> 'type' = 'Cash In';
+--    where sections ? 'challenge'
+--      and (sections -> 'blocks' -> 0 ->> 'type' = 'Cash In' or title <> 'PUSHFIT CHALLENGE');
 -- Poi eseguire tools/verifica-challenge.sql.
