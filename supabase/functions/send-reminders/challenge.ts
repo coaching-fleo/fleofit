@@ -73,17 +73,26 @@ export async function notificaSospetto(
   chiamanteId: string | null | undefined,
   invia: (destinatari: string[], titolo: string, corpo: string, route: string, idPerUtente: Map<string, string>) => Promise<unknown>,
 ): Promise<EsitoSospetto> {
-  const { data: r, error } = await db.from('challenge_risultati')
-    .select('id, utente_id, tempo_ms, sesso, sospetto').eq('id', risultatoId).maybeSingle()
+  const leggi = (colonne: string) => db.from('challenge_risultati').select(colonne).eq('id', risultatoId).maybeSingle()
+  let { data: r, error } = await leggi('id, utente_id, tempo_ms, sesso, sospetto, condotto_da, nome_libero')
+  // Migrazione delle prove condotte non ancora applicata: si legge come prima.
+  if (error && colonnaAssente(error)) ({ data: r, error } = await leggi('id, utente_id, tempo_ms, sesso, sospetto'))
   if (error) {
     if (tabellaAssente(error)) return 'non_sospetto'
     throw error
   }
-  if (!r || !chiamanteId || r.utente_id !== chiamanteId) return 'non_tuo'
+  // Il tempo lo avvisa chi l'ha fatto, o chi ha condotto la prova per lui.
+  if (!r || !chiamanteId || (r.utente_id !== chiamanteId && r.condotto_da !== chiamanteId)) return 'non_tuo'
   if (r.sospetto !== true) return 'non_sospetto'
 
-  const { data: persona } = await db.from('athletes').select('name, surname').eq('id', r.utente_id).maybeSingle()
-  const nome = `${persona?.name ?? ''} ${persona?.surname ?? ''}`.trim() || 'Un atleta'
+  // Ospite col nome scritto al volo: utente_id è null e il nome sta in nome_libero.
+  let nome = 'Un atleta'
+  if (r.utente_id) {
+    const { data: persona } = await db.from('athletes').select('name, surname').eq('id', r.utente_id).maybeSingle()
+    nome = `${persona?.name ?? ''} ${persona?.surname ?? ''}`.trim() || nome
+  } else if (typeof r.nome_libero === 'string' && r.nome_libero.trim()) {
+    nome = r.nome_libero.trim()
+  }
   const { titolo, corpo } = testoSospetto({ nome, tempoMs: r.tempo_ms, sesso: r.sesso })
 
   const admin = await adminDaAvvisare(db)

@@ -9,7 +9,8 @@ import { formatTempoChallenge } from '../challenge'
 // Un `db` finto: tabelle come array, filtri .eq / .in, maybeSingle, insert().select().
 // `avvisato`: avvisato_il è già segnato (un'altra richiesta è arrivata prima);
 // `segnaErr`: l'update di avvisato_il fallisce con questo errore.
-function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssente, avvisato = false, segnaErr } = {}) {
+function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssente, avvisato = false, segnaErr, senzaCondotto = false } = {}) {
+  const selezioni = []
   const notifiche = []
   const segnature = []
   const ordine = []
@@ -32,11 +33,12 @@ function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssen
         }
         return u
       },
-      select: () => q,
+      select: (cols) => { q.cols = cols; if (nome === 'challenge_risultati') selezioni.push(cols); return q },
       eq: (c, v) => { filtri.push([c, v]); return q },
       maybeSingle: async () => {
         if (nome === 'challenge_risultati') {
           if (tabellaAssente) return { data: null, error: { code: 'PGRST205' } }
+          if (senzaCondotto && /condotto_da/.test(q.cols || '')) return { data: null, error: { code: '42703' } }
           return { data: risultato ?? null, error: null }
         }
         if (nome === 'athletes') return { data: athlete ?? null, error: null }
@@ -59,6 +61,7 @@ function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssen
     from: tabella,
     auth: { admin: { listUsers: async () => ({ data: { users: utenti ?? [] }, error: null }) } },
     notifiche,
+    selezioni,
     segnature,
     ordine,
   }
@@ -171,5 +174,42 @@ describe('notificaSospetto', () => {
     const invia = vi.fn()
     expect(await notificaSospetto(dbFinto({ tabellaAssente: true }), 'r1', 'u1', invia)).toBe('non_sospetto')
     expect(invia).not.toHaveBeenCalled()
+  })
+
+  describe('prove condotte', () => {
+    const OSPITE = { id: 'r1', utente_id: null, condotto_da: 'c1', nome_libero: 'Ospite Prova', tempo_ms: 281200, sesso: 'uomo', sospetto: true }
+
+    it('ospite col nome scritto al volo: il conduttore avvisa gli admin col nome libero', async () => {
+      const db = dbFinto({ risultato: OSPITE, staff: STAFF, utenti: UTENTI })
+      const invia = vi.fn(async () => {})
+      expect(await notificaSospetto(db, 'r1', 'c1', invia)).toBe('inviata')
+      expect(db.notifiche[0].message).toBe('Ospite Prova: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)')
+      expect(invia).toHaveBeenCalledTimes(1)
+    })
+
+    it('ospite: un altro chiamante riceve non_tuo', async () => {
+      const db = dbFinto({ risultato: OSPITE, staff: STAFF, utenti: UTENTI })
+      const invia = vi.fn()
+      expect(await notificaSospetto(db, 'r1', 'x2', invia)).toBe('non_tuo')
+      expect(invia).not.toHaveBeenCalled()
+    })
+
+    it('atleta condotto: nome dell\'atleta, chiamante il conduttore', async () => {
+      const db = dbFinto({
+        risultato: { ...OSPITE, utente_id: 'u1', nome_libero: null },
+        athlete: { name: 'Luca', surname: 'Rossi' }, staff: STAFF, utenti: UTENTI,
+      })
+      const invia = vi.fn(async () => {})
+      expect(await notificaSospetto(db, 'r1', 'c1', invia)).toBe('inviata')
+      expect(db.notifiche[0].message).toBe('Luca Rossi: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)')
+    })
+
+    it('colonne assenti (migrazione non applicata): rilegge senza e si comporta come prima', async () => {
+      const db = dbFinto({ risultato: SOSPETTO, athlete: { name: 'Luca', surname: 'Rossi' }, staff: STAFF, utenti: UTENTI, senzaCondotto: true })
+      const invia = vi.fn(async () => {})
+      expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('inviata')
+      expect(db.selezioni).toHaveLength(2)
+      expect(db.selezioni[1]).not.toMatch(/condotto_da/)
+    })
   })
 })
