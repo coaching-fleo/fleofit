@@ -1,10 +1,12 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Verifica della PUSHFIT CHALLENGE (supabase/schema/challenge_2026-12-14.sql,
 -- casi 1–16) e della prova condotta per un ospite
--- (supabase/schema/challenge_ospiti_2026-12-14.sql, casi 17–30).
+-- (supabase/schema/challenge_ospiti_2026-12-14.sql, casi 17–30) e
+-- dell'eliminazione dei tempi di prova (challenge_elimina_2026-12-14.sql, casi 31–33).
 -- Eseguire nell'SQL editor di Supabase SUBITO DOPO aver applicato le migrazioni.
 -- ⚠️ Il caso 1 e i casi 17–30 vogliono anche la seconda (il blocco For Time e
--- la prova condotta): senza, si fermano al caso 1.
+-- la prova condotta): senza, si fermano al caso 1. I casi 31–33 vogliono
+-- anche la terza (challenge_elimina): senza, si fermano al caso 31.
 --
 -- NON LASCIA TRACCE: crea utenti, workout e risultati di prova, li prova come
 -- utenti veri (ruolo `authenticated` + JWT finto) e annulla tutto con
@@ -1328,6 +1330,73 @@ begin
       end if;
       if (select x.ospite from public.challenge_persone x where x.utente_id = q) is distinct from false then
         raise exception 'FALLITO: 30c. per.ospite scritto da un coach ha segnato ospite Quinto';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 31. l'admin elimina il SUO tempo di prova, con la prova ──────────
+    -- (challenge_elimina_2026-12-14.sql: senza, si ferma qui con «function … does not exist»)
+    begin
+      xa := pg_temp.utente('e', 'Admin', 'Elimina');
+      xa_email := pg_temp.mail(xa);
+      insert into public.staff (email, ruolo) values (xa_email, 'admin');
+      perform pg_temp.come(xa, xa_email);
+      select x.workout_id, x.athlete_workout_id into w, aw from public.challenge_inizia('uomo') x;
+      select x.risultato_id into rid from public.challenge_salva(aw, 60000, '[15000, 15000, 15000, 15000]'::jsonb) x;
+      perform pg_temp.come(adm, adm_email);
+      if not exists (select 1 from public.challenge_eliminabili() e where e.risultato_id = rid) then
+        raise exception 'FALLITO: 31. il tempo di un admin non è fra gli eliminabili';
+      end if;
+      perform public.challenge_elimina(rid);
+      perform pg_temp.torna();
+      if exists (select 1 from public.challenge_risultati x where x.id = rid) then
+        raise exception 'FALLITO: 31. il tempo è ancora lì';
+      end if;
+      if exists (select 1 from public.workouts x where x.id = w)
+         or exists (select 1 from public.athlete_workouts x where x.id = aw) then
+        raise exception 'FALLITO: 31. la prova (workout o assegnazione) è ancora lì';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 32. l'admin elimina una prova che ha condotto ────────────────────
+    begin
+      perform pg_temp.come(adm, adm_email);
+      select x.workout_id into w from public.challenge_inizia_per('uomo', null, 'Ospite Da Eliminare', false) x;
+      select x.risultato_id into rid from public.challenge_salva_per(w, 60000, '[15000, 15000, 15000, 15000]'::jsonb) x;
+      if not exists (select 1 from public.challenge_eliminabili() e where e.risultato_id = rid) then
+        raise exception 'FALLITO: 32. la prova condotta da un admin non è fra gli eliminabili';
+      end if;
+      perform public.challenge_elimina(rid);
+      perform pg_temp.torna();
+      if exists (select 1 from public.challenge_risultati x where x.id = rid)
+         or exists (select 1 from public.workouts x where x.id = w) then
+        raise exception 'FALLITO: 32. il tempo o la scheda della prova condotta è ancora lì';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 33. il tempo di un atleta NON si elimina (si nasconde soltanto) ──
+    begin
+      rid := pg_temp.tentativo(m, 'uomo', 60000);
+      perform pg_temp.come(adm, adm_email);
+      if exists (select 1 from public.challenge_eliminabili() e where e.risultato_id = rid) then
+        raise exception 'FALLITO: 33. il tempo di un atleta è fra gli eliminabili';
+      end if;
+      perform pg_temp.deve_fallire_con(format('select public.challenge_elimina(%L)', rid),
+        'non_eliminabile', '33. l''admin elimina il tempo di un atleta');
+      -- L'atleta non elimina niente, nemmeno il suo, e non vede eliminabili.
+      perform pg_temp.come(m, pg_temp.mail(m));
+      perform pg_temp.deve_fallire_con(format('select public.challenge_elimina(%L)', rid),
+        'non autorizzato', '33. un atleta chiama challenge_elimina');
+      select count(*) into n from public.challenge_eliminabili();
+      if n <> 0 then raise exception 'FALLITO: 33. un atleta vede % tempi eliminabili', n; end if;
+      perform pg_temp.torna();
+      if not exists (select 1 from public.challenge_risultati x where x.id = rid) then
+        raise exception 'FALLITO: 33. il tempo dell''atleta è sparito';
       end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;

@@ -31,6 +31,24 @@ describe('rpcChallenge (demo)', () => {
     expect(d.challenge_risultati).toEqual([])
   })
 
+  it('elimina: il proprio tempo e la prova; quello condotto; mai quello di un atleta', () => {
+    const d = db()
+    const [a] = rpcChallenge(d, 'challenge_inizia', { p_sesso: 'uomo' }, UTENTE)
+    const [ra] = rpcChallenge(d, 'challenge_salva', { p_athlete_workout: a.athlete_workout_id, p_tempo_ms: 60000 }, UTENTE)
+    const [w] = rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'uomo', p_utente: null, p_nome: 'Prova', p_ospite: false }, UTENTE)
+    const [rc] = rpcChallenge(d, 'challenge_salva_per', { p_workout: w.workout_id, p_tempo_ms: 60000, p_parziali: [] }, UTENTE)
+    d.challenge_risultati.push({ id: 'r-atleta', utente_id: 'altro', fonte: 'app', tempo_ms: 70000 })
+    const ids = rpcChallenge(d, 'challenge_eliminabili', {}, UTENTE).map((x) => x.risultato_id)
+    expect(ids).toEqual(expect.arrayContaining([ra.risultato_id, rc.risultato_id]))
+    expect(ids).not.toContain('r-atleta')
+    rpcChallenge(d, 'challenge_elimina', { p_risultato: ra.risultato_id }, UTENTE)
+    rpcChallenge(d, 'challenge_elimina', { p_risultato: rc.risultato_id }, UTENTE)
+    expect(d.challenge_risultati.map((x) => x.id)).toEqual(['r-atleta'])
+    expect(d.workouts).toEqual([])
+    expect(d.athlete_workouts).toEqual([])
+    expect(() => rpcChallenge(d, 'challenge_elimina', { p_risultato: 'r-atleta' }, UTENTE)).toThrow('non_eliminabile')
+  })
+
   it('prova condotta: nome nuovo, salva_per, collega', () => {
     const d = { ...db(), athletes: [{ id: 'a1', name: 'Anna', surname: 'Bianchi' }] }
     const [w] = rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'uomo', p_utente: null, p_nome: ' Mario ', p_ospite: true }, UTENTE)

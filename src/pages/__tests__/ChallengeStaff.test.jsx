@@ -7,7 +7,7 @@ import { montaPagina } from '../../test/montaPagina'
 // La schermata dello staff (Task 8): tempi da controllare, ospiti ufficiali,
 // tempi scritti a mano. Solo admin: gli altri tornano a /challenge.
 
-const d = vi.hoisted(() => ({ sospetti: [], ospiti: { ospiti: [], candidati: [] }, senza: [], conduttori: { disponibile: true, conduttori: [] }, errore: null }))
+const d = vi.hoisted(() => ({ sospetti: [], ospiti: { ospiti: [], candidati: [] }, senza: [], conduttori: { disponibile: true, conduttori: [] }, eliminabili: { disponibile: true, ids: new Set() }, elimina: { ok: true }, errore: null }))
 vi.mock('../../lib/challengeDb', () => ({
   leggiSospetti: vi.fn(() => (d.errore ? Promise.reject(d.errore) : Promise.resolve(d.sospetti))),
   leggiOspiti: vi.fn(() => Promise.resolve(d.ospiti)),
@@ -19,7 +19,12 @@ vi.mock('../../lib/challengeDb', () => ({
   segnaOspite: vi.fn(() => Promise.resolve()),
   aggiungiManuale: vi.fn(() => Promise.resolve()),
   togliManuale: vi.fn(() => Promise.resolve()),
+  leggiEliminabili: vi.fn(() => Promise.resolve(d.eliminabili)),
+  eliminaTempo: vi.fn(() => Promise.resolve(d.elimina)),
 }))
+
+const errori = vi.hoisted(() => [])
+vi.mock('../../lib/alert', () => ({ mostraErrore: (m) => errori.push(m), mostraSuccesso: () => {}, mostraAlert: () => {} }))
 
 vi.mock('../../components/challenge/ScegliAtleta', () => ({
   default: ({ onScelto }) => (
@@ -51,7 +56,10 @@ beforeEach(() => {
     { id: 'r9', nome: 'Gianni Al Volo', sesso: 'uomo', tempo_ms: 380000, fonte: 'condotta', ospite: true },
   ]
   d.conduttori = { disponibile: true, conduttori: [{ utenteId: 'c1', nome: 'Paola Neri' }] }
+  d.eliminabili = { disponibile: true, ids: new Set() }
+  d.elimina = { ok: true }
   d.errore = null
+  errori.length = 0
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -95,6 +103,49 @@ describe('Da controllare', () => {
     d.errore = null
     await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
     expect(await screen.findByText('Mario Rossi')).toBeInTheDocument()
+  })
+})
+
+describe('Elimina un tempo di prova', () => {
+  it('solo sui tempi eliminabili: conferma, eliminaTempo e la riga sparisce', async () => {
+    d.sospetti = [sosp('r1'), sosp('r2', { nome: 'Federico Leo' })]
+    d.eliminabili = { disponibile: true, ids: new Set(['r2']) }
+    monta()
+    const r = await screen.findByRole('region', { name: 'Da controllare' })
+    expect(await within(r).findByRole('button', { name: 'Elimina il tempo di Federico Leo' })).toBeInTheDocument()
+    expect(within(r).queryByRole('button', { name: 'Elimina il tempo di Mario Rossi' })).toBeNull()
+    await userEvent.click(within(r).getByRole('button', { name: 'Elimina il tempo di Federico Leo' }))
+    expect(db.eliminaTempo).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Eliminare questo tempo?' })).getByRole('button', { name: 'Elimina' }))
+    expect(db.eliminaTempo).toHaveBeenCalledWith('r2')
+    await waitFor(() => expect(within(r).queryByText('Federico Leo')).toBeNull())
+    expect(within(r).getByText('Mario Rossi')).toBeInTheDocument()
+  })
+
+  it('annullare non elimina niente', async () => {
+    d.eliminabili = { disponibile: true, ids: new Set(['r1']) }
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina il tempo di Mario Rossi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Eliminare questo tempo?' })).getByRole('button', { name: 'Annulla' }))
+    expect(db.eliminaTempo).not.toHaveBeenCalled()
+    expect(screen.getByText('Mario Rossi')).toBeInTheDocument()
+  })
+
+  it('errore: avviso calmo e la riga resta', async () => {
+    d.eliminabili = { disponibile: true, ids: new Set(['r1']) }
+    d.elimina = { errore: 'rete' }
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina il tempo di Mario Rossi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Eliminare questo tempo?' })).getByRole('button', { name: 'Elimina' }))
+    await waitFor(() => expect(errori).toEqual(['Non sono riuscito a eliminarlo. Controlla la connessione e riprova.']))
+    expect(screen.getByText('Mario Rossi')).toBeInTheDocument()
+  })
+
+  it('senza la migrazione, o se la lettura fallisce, niente Elimina', async () => {
+    d.eliminabili = { disponibile: false, ids: new Set() }
+    monta()
+    expect(await screen.findByRole('button', { name: 'Nascondi' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Elimina il tempo/ })).toBeNull()
   })
 })
 

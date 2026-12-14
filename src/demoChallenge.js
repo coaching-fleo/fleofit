@@ -139,6 +139,8 @@ export function rpcChallenge(d, nome, args, { utente }) {
   if (nome === 'challenge_inizia_per') return iniziaPerDemo(d, args, utente)
   if (nome === 'challenge_salva_per') return salvaPerDemo(d, args, utente)
   if (nome === 'challenge_collega') return collegaDemo(d, args)
+  if (nome === 'challenge_eliminabili') return eliminabiliDemo(d, utente)
+  if (nome === 'challenge_elimina') return eliminaDemo(d, args, utente)
   return undefined
 }
 
@@ -217,6 +219,31 @@ function salvaPerDemo(d, args, utente) {
   }
   per.fatta = true
   return [{ risultato_id: x.id, sospetto: x.sospetto, nuovo: true, chiave: chiaveRiga(x) }]
+}
+
+// Come challenge_eliminabili / challenge_elimina: nella demo l'unico admin è
+// chi la sta usando. Si eliminano i tempi a mano, i suoi e quelli che ha
+// condotto, con la prova a cui appartengono.
+const eliminabile = (r, utente) =>
+  r.fonte === 'manuale' || r.utente_id === utente.id || r.condotto_da === utente.id
+
+function eliminabiliDemo(d, utente) {
+  return (d.challenge_risultati ?? []).filter((r) => eliminabile(r, utente)).map((r) => ({ risultato_id: r.id }))
+}
+
+function eliminaDemo(d, args, utente) {
+  const righe = d.challenge_risultati ?? []
+  const x = righe.find((r) => r.id === args.p_risultato)
+  if (!x) throw errore('risultato inesistente', 'P0002')
+  if (!eliminabile(x, utente)) throw errore('non_eliminabile', '42501')
+  const wid = x.workout_id ?? (d.athlete_workouts ?? []).find((a) => a.id === x.athlete_workout_id)?.workout_id ?? null
+  d.challenge_risultati = righe.filter((r) => r.id !== x.id)
+  const w = wid && (d.workouts ?? []).find((q) => q.id === wid)
+  if (w?.sections?.challenge) {
+    d.workouts = d.workouts.filter((q) => q.id !== wid)
+    d.athlete_workouts = (d.athlete_workouts ?? []).filter((a) => a.workout_id !== wid)
+  }
+  return null
 }
 
 function collegaDemo(d, args) {

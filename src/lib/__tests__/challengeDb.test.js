@@ -33,6 +33,7 @@ const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
   leggiOspiti, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
+  leggiEliminabili, eliminaTempo,
 } = await import('../challengeDb')
 
 const CODA = 'pushfit_challenge_attesa'
@@ -245,6 +246,28 @@ describe('prova condotta', () => {
     expect(ctrl.chiamate[0]).toEqual({ rpc: 'challenge_collega', args: { p_risultato: 'r1', p_utente: 'u2' } })
     ctrl.rpc.challenge_collega = Promise.resolve({ data: null, error: { code: '22023', message: 'già collegato' } })
     expect(await collegaRisultato('r1', 'u2')).toEqual({ errore: 'già collegato' })
+  })
+  it('leggiEliminabili: gli id da challenge_eliminabili', async () => {
+    ctrl.rpc.challenge_eliminabili = Promise.resolve({ data: [{ risultato_id: 'r1' }, { risultato_id: 'r2' }], error: null })
+    const r = await leggiEliminabili()
+    expect(r.disponibile).toBe(true)
+    expect([...r.ids]).toEqual(['r1', 'r2'])
+  })
+  it('leggiEliminabili: funzione assente = non disponibile; la rete giù lancia', async () => {
+    for (const code of ['PGRST202', '42883']) {
+      ctrl.rpc.challenge_eliminabili = Promise.resolve({ data: null, error: { code, message: 'x' } })
+      const r = await leggiEliminabili()
+      expect(r.disponibile).toBe(false)
+      expect(r.ids.size).toBe(0)
+    }
+    ctrl.rpc.challenge_eliminabili = Promise.resolve(rete)
+    await expect(leggiEliminabili()).rejects.toBeTruthy()
+  })
+  it('eliminaTempo', async () => {
+    expect(await eliminaTempo('r1')).toEqual({ ok: true })
+    expect(ctrl.chiamate[0]).toEqual({ rpc: 'challenge_elimina', args: { p_risultato: 'r1' } })
+    ctrl.rpc.challenge_elimina = Promise.resolve({ data: null, error: { code: '42501', message: 'non_eliminabile' } })
+    expect(await eliminaTempo('r1')).toEqual({ errore: 'non_eliminabile' })
   })
   it('segnaConduce: upsert su challenge_persone', async () => {
     await segnaConduce('u1', true)

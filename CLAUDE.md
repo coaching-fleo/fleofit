@@ -166,6 +166,10 @@
    le RPC `challenge_conduce`, `challenge_inizia_per`, `challenge_salva_per`, `challenge_collega`, e `challenge_inizia` ridefinita (For Time a time cap 30:00, titolo
    «PUSHFIT CHALLENGE», con un `UPDATE` dei workout esistenti). ⚠️ **Non solo additiva** (`supabase/schema/challenge_ospiti_2026-12-14.sql`, `…_indietro.sql`,
    `tools/verifica-challenge.sql`, `docs/memoria/challenge.md`, che ha i passi del committente; dopo averla applicata si ripubblica `send-reminders`).
+   ⏳ **Ventiseiesima eccezione** (14/12/2026, sì esplicito in sessione, «Sì, preparala»; ⏳ **scritta, da applicare a mano**): eliminare i
+   **tempi di prova** della challenge fatti con un account admin — le funzioni `challenge_eliminabili` e `challenge_elimina` (più `challenge_utente_admin`
+   d'appoggio), che tolgono il tempo e il workout della sua prova. Additiva, solo funzioni (`supabase/schema/challenge_elimina_2026-12-14.sql`,
+   `…_indietro.sql`, `tools/verifica-challenge.sql` casi 31–33, `docs/memoria/challenge.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

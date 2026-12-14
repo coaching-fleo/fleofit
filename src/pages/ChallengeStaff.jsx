@@ -3,7 +3,8 @@
 //
 // Quattro parti: «Chi conduce le prove» (chi può far partire la challenge per un
 // ospite), «Da controllare» (i tempi sotto la soglia, con Nascondi/Rimetti:
-// un tempo sospetto resta in classifica finché un admin non lo nasconde),
+// un tempo sospetto resta in classifica finché un admin non lo nasconde; quelli
+// fatti con un account admin, le prove, anche con Elimina),
 // «Ospiti ufficiali» (chi è ospite, e chi segnare fra chi ha già un tempo) e
 // «Ospiti senza account» (i tempi a mano o al volo: si tolgono, solo quelli a mano,
 // o si collegano a un profilo). Un non admin torna
@@ -20,8 +21,8 @@ import { CustomConfirm } from '../components/CustomModals'
 import FoglioTempoManuale from '../components/challenge/FoglioTempoManuale'
 import FoglioCollega from '../components/challenge/FoglioCollega'
 import {
-  aggiungiManuale, collegaRisultato, leggiConduttori, leggiOspiti, leggiSenzaAccount, leggiSospetti,
-  nascondi, segnaConduce, segnaOspite, togliManuale,
+  aggiungiManuale, collegaRisultato, eliminaTempo, leggiConduttori, leggiEliminabili, leggiOspiti,
+  leggiSenzaAccount, leggiSospetti, nascondi, segnaConduce, segnaOspite, togliManuale,
 } from '../lib/challengeDb'
 import { formatTempoChallenge } from '../lib/challenge'
 import { eAdmin } from '../lib/ruoli'
@@ -33,6 +34,9 @@ import { useIndietro } from '../useIndietro'
 
 const OROLOGI = { garmin: 'Garmin', apple: 'Apple Watch', apple_watch: 'Apple Watch' }
 const BOTTONE_PICCOLO = `min-h-[40px] px-4 rounded-full text-[13.5px] font-bold text-white shrink-0 ${VETRO}`
+// Come BOTTONE_PICCOLO ma rosso: due colori del testo nella stessa classe non
+// si sovrascrivono (CLAUDE.md §9), quindi è una costante a parte.
+const BOTTONE_ELIMINA = BOTTONE_PICCOLO.replace('text-white', 'text-red-400')
 const SESSO = { uomo: 'Uomo', donna: 'Donna' }
 
 function Sezione({ titolo, children }) {
@@ -62,6 +66,9 @@ export default function ChallengeStaff() {
   const [ospiti, setOspiti] = useState()
   const [senza, setSenza] = useState()
   const [conduttori, setConduttori] = useState()
+  // Gli id che si possono eliminare (challenge_eliminabili). Senza la funzione,
+  // o se la lettura fallisce, l'insieme è vuoto: il tasto Elimina non compare.
+  const [eliminabili, setEliminabili] = useState(() => new Set())
   const [foglioConduce, setFoglioConduce] = useState(false)
   const [collega, setCollega] = useState(null) // la riga da collegare, col foglio aperto
   const [erroreCollega, setErroreCollega] = useState(null)
@@ -81,6 +88,9 @@ export default function ChallengeStaff() {
     leggiConduttori()
       .then(r => { if (vivo) setConduttori({ dati: r.conduttori, disponibile: r.disponibile }) })
       .catch(e => { console.warn('Chi conduce della challenge non letto:', e); if (vivo) setConduttori({ errore: true }) })
+    leggiEliminabili()
+      .then(r => { if (vivo) setEliminabili(r.ids) })
+      .catch(e => { console.warn('Tempi eliminabili della challenge non letti:', e); if (vivo) setEliminabili(new Set()) })
     return () => { vivo = false }
   }, [])
 
@@ -139,6 +149,23 @@ export default function ChallengeStaff() {
         console.warn('Tempo a mano non tolto:', e)
         mostraErrore('Non sono riuscito a toglierlo. Controlla la connessione e riprova.')
       }
+    },
+  })
+
+  const elimina = (r) => setConferma({
+    title: 'Eliminare questo tempo?',
+    message: `Il tempo di ${r.nome} (${formatTempoChallenge(r.tempo_ms)}) sparisce dalla classifica, e con lui la sua prova nel calendario. Non si torna indietro.`,
+    confirmLabel: 'Elimina',
+    onConfirm: async () => {
+      let esito
+      try { esito = await eliminaTempo(r.id) } catch (e) { esito = { errore: e } }
+      if (esito?.errore) {
+        console.warn('Tempo non eliminato:', esito.errore)
+        mostraErrore('Non sono riuscito a eliminarlo. Controlla la connessione e riprova.')
+        return
+      }
+      setSospetti(s => (s?.dati ? { dati: s.dati.filter(x => x.id !== r.id) } : s))
+      setSenza(s => (s?.dati ? { dati: s.dati.filter(x => x.id !== r.id) } : s))
     },
   })
 
@@ -256,9 +283,17 @@ export default function ChallengeStaff() {
                       )}
                     </div>
                     <span className="text-[17px] font-black tabular-nums text-brand shrink-0">{formatTempoChallenge(r.tempo_ms)}</span>
-                    <button type="button" onClick={() => cambiaNascosto(r.id, !r.nascosto)} className={BOTTONE_PICCOLO}>
-                      {r.nascosto ? 'Rimetti' : 'Nascondi'}
-                    </button>
+                    <div className="flex flex-col gap-2 shrink-0">
+                      <button type="button" onClick={() => cambiaNascosto(r.id, !r.nascosto)} className={BOTTONE_PICCOLO}>
+                        {r.nascosto ? 'Rimetti' : 'Nascondi'}
+                      </button>
+                      {eliminabili.has(r.id) && (
+                        <button type="button" aria-label={`Elimina il tempo di ${r.nome}`} onClick={() => { vibraScelta(); elimina(r) }}
+                          className={BOTTONE_ELIMINA}>
+                          Elimina
+                        </button>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>

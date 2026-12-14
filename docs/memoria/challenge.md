@@ -152,6 +152,23 @@ fine prova, la TV può mostrare la **classifica completa**.
 4. **Ripubblicare `send-reminders`** (la nuova `notificaSospetto`), dopo la migrazione.
 5. Provare sul telefono e sulla TV: far partire per un ospite, fine con «Prova di …», classifica sulla TV, «Collega a un profilo».
 
+## Eliminare i tempi di prova (14/12/2026)
+
+> ⏳ **Ventiseiesima eccezione** (CLAUDE.md §0-bis), **scritta, da applicare a mano**: `supabase/schema/challenge_elimina_2026-12-14.sql`
+> (e `…_indietro.sql`), poi `tools/verifica-challenge.sql` (casi 31–33). Senza la migrazione il tasto non compare.
+
+- **Perché**: il committente prova la challenge col suo account admin, e i tempi di prova (veloci, quindi sospetti) restano in
+  «Da controllare» e in classifica. La RLS lascia cancellare solo le righe manuali: le altre si potevano solo nascondere.
+- **Cosa**: in «Da controllare» (`ChallengeStaff.jsx`), sotto «Nascondi», compare **«Elimina»** solo sui tempi che
+  `challenge_eliminabili()` dà: quelli **scritti a mano**, quelli **di un account admin** e quelli **condotti da un admin**. Conferma
+  con `CustomConfirm` («… sparisce dalla classifica, e con lui la sua prova nel calendario. Non si torna indietro.»).
+- `challenge_elimina(risultato)`: solo un admin meno `demo@fleofit.it`, anche a interruttore spento. Toglie il tempo e il workout
+  della prova (quello condotto, o quello del tentativo dall'app) **solo se** è un workout della challenge (`sections ? 'challenge'`);
+  l'assegnazione va via per cascata. Passa dal trigger del cestino e dai trigger Garmin come ogni workout eliminato.
+- I tempi degli atleti (fatti da loro o condotti da un coach) **non** si eliminano: si nascondono soltanto. Lo prova il caso 33.
+- Client: `leggiEliminabili()` (`{ disponibile, ids }`, funzione assente = niente tasto) ed `eliminaTempo(id)` in `challengeDb.js`;
+  la demo le imita in `demoChallenge.js` (l'unico admin è chi la usa).
+
 ## Trappole (dal piano)
 - 🔴 Il cronometro si calcola **sempre da `Date.now()` alla partenza**, mai dai tick: con il telefono
   bloccato i tick si fermano, il tempo no.

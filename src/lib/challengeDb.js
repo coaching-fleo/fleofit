@@ -264,6 +264,28 @@ export async function collegaRisultato(risultatoId, utenteId) {
   return { ok: true }
 }
 
+/**
+ * Gli id dei tempi che l'admin può eliminare (i suoi, quelli che ha condotto un
+ * admin, quelli a mano): `{ disponibile, ids: Set }`. Funzione assente =
+ * `disponibile: false` (challenge_elimina_2026-12-14.sql non applicata: il tasto
+ * non compare).
+ */
+export async function leggiEliminabili() {
+  const { data, error } = await chiama('challenge_eliminabili', {})
+  if (error) {
+    if (assente(error) || error.code === '42883' || error.code === 'PGRST202') return { disponibile: false, ids: new Set() }
+    throw error
+  }
+  return { disponibile: true, ids: new Set((data || []).map((r) => r.risultato_id)) }
+}
+
+/** Elimina un tempo di prova e la prova a cui appartiene: `{ ok }` o `{ errore }`. */
+export async function eliminaTempo(risultatoId) {
+  const { error } = await chiama('challenge_elimina', { p_risultato: risultatoId })
+  if (error) return { errore: messaggio(error) }
+  return { ok: true }
+}
+
 export async function segnaOspite(utenteId, ospite) {
   const { error } = await supabase.from(PERSONE)
     .upsert({ utente_id: utenteId, ospite: !!ospite }, { onConflict: 'utente_id' })
