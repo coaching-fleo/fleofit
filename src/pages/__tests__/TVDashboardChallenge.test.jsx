@@ -75,7 +75,7 @@ describe('la TV con un workout challenge', () => {
     expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('Rowing')
   })
 
-  it('la classifica: titolo, nessun beep, e dopo 8 secondi la pagina 2 anche con la TV che si ridisegna', async () => {
+  it('la classifica: titolo, nessun beep, e dopo 8 secondi la pagina 2', async () => {
     globalThis.URL.createObjectURL ??= () => ''
     const crea = vi.spyOn(globalThis.URL, 'createObjectURL').mockImplementation(() => 'blob:beep')
     await montaTV()
@@ -93,11 +93,30 @@ describe('la TV con un workout challenge', () => {
       expect(screen.getByText('Classifica · Uomini')).toBeInTheDocument()
       expect(suonati).toEqual([])
       expect(screen.getByText('1 / 2')).toBeInTheDocument()
-      // La TV si ridisegna di continuo: il giro non deve ripartire.
-      for (let i = 0; i < 4; i++) { act(() => { vi.advanceTimersByTime(2000) }) }
+      act(() => { vi.advanceTimersByTime(8000) })
       expect(screen.getByText('2 / 2')).toBeInTheDocument()
       expect(screen.getByText('Atleta 11')).toBeInTheDocument()
     } finally { vi.useRealTimers(); crea.mockRestore() }
+  })
+
+  it('la classifica: un ridisegno della TV senza un payload nuovo non riavvia il giro delle pagine', async () => {
+    const righe = Array.from({ length: 12 }, (_, i) => ({ posizione: i + 1, chiave: `k${i + 1}`, nome: `Atleta ${i + 1}`, tempo_ms: 300_000 + i * 1000, ospite: false }))
+    await montaTV()
+    expect(await screen.findByText(/Premi «OK» sul telecomando/)).toBeInTheDocument()
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      manda({ challenge: { fase: 'classifica', variante: 'globale', sesso: 'uomo', righe, evidenzia: 'k3' } })
+      expect(screen.getByText('1 / 2')).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(2000) })
+      // Lo sblocco dell'audio (il primo «OK») è l'unico stato di TVDashboard che
+      // si può cambiare senza un payload: la TV si ridisegna e ClassificaTV
+      // riceve un oggetto `stato` nuovo, con gli stessi dati.
+      act(() => { window.dispatchEvent(new Event('click')) })
+      expect(screen.queryByText(/Premi «OK» sul telecomando/)).not.toBeInTheDocument()
+      expect(screen.getByText('1 / 2')).toBeInTheDocument()
+      act(() => { vi.advanceTimersByTime(6000) })
+      expect(screen.getByText('2 / 2')).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
   })
 
   it('sulla TV vecchia resta la locandina Hyrox di sempre', async () => {
