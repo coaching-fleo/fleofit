@@ -59,6 +59,10 @@ describe('Navbar ed Extra', () => {
     montaPagina(<Navbar />, { percorso: '/scarpe/3' })
     expect(screen.getByRole('link', { name: 'Profilo' })).toHaveClass('text-brand')
   })
+  it('atleta dentro la PUSHFIT CHALLENGE: Profilo resta acceso (la riga sta nel profilo)', () => {
+    montaPagina(<Navbar />, { percorso: '/challenge' })
+    expect(screen.getByRole('link', { name: 'Profilo' })).toHaveClass('text-brand')
+  })
   it('coach: «Libreria» su /archive, senza pallino anche con avvisi', () => {
     dati.extra = [{ id: 'scarpe' }]
     dati.aperti = new Set(['scarpe'])

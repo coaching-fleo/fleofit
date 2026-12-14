@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, render, waitFor } from '@testing-library/react'
+import { screen, render, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
@@ -10,7 +10,7 @@ import { ICONA_APPLE_HEALTH } from '../../lib/appleWatch'
 // titolo, avatar, nome, il coach, la nota del coach e due gruppi di righe.
 // I dati stanno dietro le righe, in pagine loro: niente fogli dal basso.
 
-const dati = await vi.hoisted(async () => ({ atleta: null, coach: null, garmin: [], iphone: false, centro: null }))
+const dati = await vi.hoisted(async () => ({ atleta: null, coach: null, garmin: [], iphone: false, centro: null, challenge: false }))
 // Chi è rispetto al centro (piano 3): di solito il personal di oggi.
 vi.mock('../../useCentroAtleta', () => ({ useCentroAtleta: () => dati.centro }))
 // Salute c'è solo su iPhone: qui la si accende a comando, insieme all'interruttore `apple_watch`.
@@ -22,7 +22,8 @@ vi.mock('../../lib/saluteAllenamenti', () => ({
 }))
 vi.mock('../../useFunzione', async (originale) => {
   const vero = await originale()
-  return { useFunzione: (nome) => (nome === 'apple_watch' ? dati.iphone : vero.useFunzione(nome)) }
+  // `challenge` (PUSHFIT CHALLENGE) acceso o spento a comando, come `apple_watch`.
+  return { useFunzione: (nome) => (nome === 'apple_watch' ? dati.iphone : nome === 'challenge' ? dati.challenge : vero.useFunzione(nome)) }
 })
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
@@ -62,6 +63,7 @@ beforeEach(() => {
   dati.garmin = []
   dati.iphone = false
   dati.centro = { tipo: 'personal', centri: [] }
+  dati.challenge = false
   finto.supabase.functions.invoke.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'no' } }))
   finto.supabase.rpc.mockClear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -172,6 +174,24 @@ describe('Le sotto-pagine del profilo', () => {
     monta('/profile/record')
     await userEvent.click(await screen.findByRole('button', { name: 'Torna indietro' }))
     expect(await screen.findByRole('button', { name: 'Come sto andando' })).toBeInTheDocument()
+  })
+})
+
+// PUSHFIT CHALLENGE (14/12/2026): una riga nel gruppo «Il mio allenamento»,
+// solo con l'interruttore `challenge` acceso.
+describe('PUSHFIT CHALLENGE nel profilo', () => {
+  it('interruttore spento: la riga non c\'è', async () => {
+    monta()
+    await attendi()
+    expect(screen.queryByRole('button', { name: 'PUSHFIT CHALLENGE' })).toBeNull()
+  })
+  it('acceso: la riga sta nel gruppo «Il mio allenamento» e apre /challenge', async () => {
+    dati.challenge = true
+    monta()
+    await attendi()
+    const allenamento = screen.getByRole('region', { name: 'Il mio allenamento' })
+    await userEvent.click(within(allenamento).getByRole('button', { name: 'PUSHFIT CHALLENGE' }))
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/challenge$/)
   })
 })
 

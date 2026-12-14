@@ -83,6 +83,7 @@ const InvitoTeam = lazy(() => import('./pages/InvitoTeam'))
 const Team = lazy(() => import('./pages/Team'))
 const SchedaTeam = lazy(() => import('./pages/SchedaTeam'))
 const DettaglioSfida = lazy(() => import('./pages/DettaglioSfida'))
+const Challenge = lazy(() => import('./pages/Challenge'))
 // /team ha due facce: i team del coach (staff) o i team dell'atleta. Un admin
 // che simula l'atleta ha già `role === 'athlete'` e vede la seconda.
 function TeamIndice() {
@@ -1106,6 +1107,8 @@ function App() {
             <Route path="/team/invito/:id" element={<SoloSeAccesa nome="team"><InvitoTeam /></SoloSeAccesa>} />
             <Route path="/team/:id" element={<SoloSeAccesa nome="team"><SchedaTeam /></SoloSeAccesa>} />
             <Route path="/team/:id/sfida/:sfidaId" element={<SoloSeAccesa nome="team"><DettaglioSfida /></SoloSeAccesa>} />
+            {/* PUSHFIT CHALLENGE: interruttore `challenge` (funzioni_app); spento, il link porta alla Home. */}
+            <Route path="/challenge" element={<SoloSeAccesa nome="challenge"><Challenge /></SoloSeAccesa>} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

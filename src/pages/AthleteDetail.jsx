@@ -17,7 +17,7 @@ import { useFunzione } from '../useFunzione'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraSuccesso } from '../lib/aptica'
@@ -53,6 +53,7 @@ import { RigaAvviso, AvvisoEsteso } from '../components/PrevisioneUI'
 import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARTA_MODALE,
          RIGA, TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA } from '../lib/stiliCard'
 import { MenuScheda } from '../components/WorkoutDetailUI'
+import { NOME_APP } from '../lib/marchio'
 import { BarraAzioni, CtaPrimaria } from '../components/CreaWorkoutUI'
 import {
   TestataCompatta, RiquadriAtleta,
@@ -353,6 +354,8 @@ export default function AthleteDetail() {
   // «Prepara workout con IA» (09/12/2026): solo con l'interruttore acceso. Si
   // accende dopo il deploy di `ai-workout` col modo `piu` (prepara-workout.md).
   const preparaAcceso = useFunzione('prepara_workout') === true
+  // PUSHFIT CHALLENGE (14/12/2026): la riga del profilo, solo con l'interruttore acceso.
+  const challengeAccesa = useFunzione('challenge') === true
   const [teamAtleta, setTeamAtleta] = useState(null)
   const [giroTeam, setGiroTeam] = useState(0)
   useEffect(() => {
@@ -1370,6 +1373,7 @@ export default function AthleteDetail() {
             dettaglio={(n => (n ? `${n} di ${medaglie.length} conquistate` : `${medaglie.length} da conquistare`))(medaglie.filter(m => m.livello != null).length)}
             onClick={() => navigate('/profile/medaglie')} />
         )}
+        {challengeAccesa && <RigaProfilo icona={Medal} titolo={`${NOME_APP} CHALLENGE`} onClick={() => navigate('/challenge')} />}
         {!soloCentro && <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />}
       </GruppoProfilo>
       <GruppoProfilo titolo="Account">

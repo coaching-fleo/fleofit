@@ -10,7 +10,8 @@
 // ⚠️ Qui solo icone e testi. Pagine e letture degli extra si caricano con
 // `import()` pigro: questo file finisce nel chunk d'ingresso.
 
-import { Footprints } from 'lucide-react'
+import { Footprints, Medal } from 'lucide-react'
+import { NOME_APP } from './marchio'
 
 export const EXTRA = [
   {
@@ -24,6 +25,17 @@ export const EXTRA = [
     // Ognuna: (uid, ruolo) => Promise<…>, mai un'eccezione.
     stato: () => import('./extra/scarpe').then(m => m.stato),
     avviso: () => import('./extra/scarpe').then(m => m.avviso),
+  },
+  {
+    // PUSHFIT CHALLENGE (14/12/2026): per il coach la voce della Libreria (e
+    // della barra in alto sul desktop); l'atleta la trova nel profilo.
+    id: 'challenge',
+    nome: `${NOME_APP} CHALLENGE`,
+    icona: Medal,
+    interruttore: 'challenge',
+    rotta: '/challenge',
+    ruoli: ['athlete', 'coach'],
+    descrizione: { athlete: 'La classifica di tutti', coach: 'La classifica di tutti' },
   },
 ]
 

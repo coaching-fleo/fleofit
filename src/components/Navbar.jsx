@@ -133,7 +133,7 @@ export default function Navbar() {
 
         {soloCentro ? (<>
           <Voce a="/storico" icona={History}>Storico</Voce>
-          <Voce a="/profile" icona={User} anche={['/profile', '/scarpe']}>Profilo</Voce>
+          <Voce a="/profile" icona={User} anche={['/profile', '/scarpe', '/challenge']}>Profilo</Voce>
         </>) : role === 'athlete' ? (<>
           {/* L'atleta non ha l'archivio (11/11/2026, scelta del committente):
               al suo posto lo storico dei suoi allenamenti già fatti. La rotta
@@ -143,7 +143,7 @@ export default function Navbar() {
           {/* Niente più «Extra» (03/12/2026, scelta del committente): le Scarpe
               stanno nel profilo («Le mie cose»), e lì andrà anche Team. Profilo
               resta acceso anche dentro le Scarpe. La rotta /extra resta. */}
-          <Voce a="/profile" icona={User} anche={['/profile', '/scarpe']}>Profilo</Voce>
+          <Voce a="/profile" icona={User} anche={['/profile', '/scarpe', '/challenge']}>Profilo</Voce>
         </>) : (<>
           {/* Il coach (proposta A, 11/11/2026): due voci, il «+», due voci.
               Prima il builder era la voce «Workout» col manubrio. */}
