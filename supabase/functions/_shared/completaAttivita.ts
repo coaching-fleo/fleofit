@@ -10,11 +10,14 @@
 import { scegliAbbinamento, diventaLibero, titoloLibero, minutiMinimi, type Candidato } from "./abbinaGarmin.ts"
 import { MINUTI_DOPPIONE, stessaSeduta } from "./appleWatch.ts"
 import { unisciDati } from "./unisciDati.ts"
+import { abbinaChallenge } from "./challengeOrologio.ts"
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
 
 export type Fonte = {
+  /** L'id minuscolo dell'orologio, quello che sta in `challenge_risultati.fonte_orologio`. */
+  id: 'garmin' | 'apple';
   tabella: 'garmin_attivita' | 'apple_attivita';
   chiave: 'garmin_id' | 'apple_id';
   nome: 'Garmin' | 'Apple Watch';
@@ -23,17 +26,17 @@ export type Fonte = {
 };
 
 export const FONTE_GARMIN: Fonte = {
-  tabella: 'garmin_attivita', chiave: 'garmin_id', nome: 'Garmin', segno: 'daGarmin', modoAtleta: 'garmin_registrato',
+  id: 'garmin', tabella: 'garmin_attivita', chiave: 'garmin_id', nome: 'Garmin', segno: 'daGarmin', modoAtleta: 'garmin_registrato',
 };
 export const FONTE_APPLE: Fonte = {
-  tabella: 'apple_attivita', chiave: 'apple_id', nome: 'Apple Watch', segno: 'daApple', modoAtleta: 'garmin_registrato',
+  id: 'apple', tabella: 'apple_attivita', chiave: 'apple_id', nome: 'Apple Watch', segno: 'daApple', modoAtleta: 'garmin_registrato',
 };
 
 /** Le tabelle dove un'assegnazione può avere la sua attività (`haAttivita`). */
 const TABELLE_ATTIVITA = [FONTE_GARMIN.tabella, FONTE_APPLE.tabella] as const;
 
 /** La tabella non c'è ancora (migrazione non applicata): vale «nessuna riga». */
-const tabellaAssente = (e: { code?: string } | null | undefined) => e?.code === '42P01' || e?.code === 'PGRST205';
+export const tabellaAssente = (e: { code?: string } | null | undefined) => e?.code === '42P01' || e?.code === 'PGRST205';
 
 /** I minuti stimati del workout (`sections.durataStimata`, scritto dal builder); null sui workout vecchi. */
 const durataStimata = (sections: Record<string, unknown> | null | undefined): number | null => {
@@ -60,7 +63,7 @@ async function avvisa(fonte: Fonte, corpo: Record<string, unknown>, cosa: string
 }
 
 /** Gli id, fra quelli dati, delle assegnazioni che hanno già un'attività, in qualunque tabella. */
-async function conAttivitaLegata(admin: Admin, ids: string[]): Promise<Set<string>> {
+export async function conAttivitaLegata(admin: Admin, ids: string[]): Promise<Set<string>> {
   const conAttivita = new Set<string>();
   if (!ids.length) return conAttivita;
   for (const tabella of TABELLE_ATTIVITA) {
@@ -94,6 +97,9 @@ export async function decidi(
     .select('giorno, tipo, durata_s, inizio, abbinamento, athlete_workout_id')
     .eq(fonte.chiave, id).eq('athlete_id', coll.athleteId).maybeSingle();
   if (eRiga || !riga) throw new Error(`riga non riletta: ${eRiga?.message ?? 'assente'}`);
+
+  // La challenge: il tempo dell'orologio sta accanto al risultato, il workout non si tocca.
+  if (await abbinaChallenge(admin, fonte, coll.athleteId, id, riga)) return 'salvata';
 
   const { data: righe, error: eCand } = await admin.from('athlete_workouts')
     .select('id, status, completed_date, workout_id, workouts(title, sections)')
