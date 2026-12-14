@@ -1,33 +1,35 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import LogoChallenge from '../LogoChallenge'
 import { NOME_APP } from '../../lib/marchio'
 
 // Il logo della PUSHFIT CHALLENGE (14/12/2026): il logo PUSHFIT di sempre e
-// sotto «CHALLENGE» bianco, larga quanto il logo.
+// sotto «CHALLENGE» bianco. È un'immagine sola, uguale su iPhone, Android,
+// web e TV: la fa tools/logo-challenge.py.
 describe('LogoChallenge', () => {
-  it('è il logo PUSHFIT con sotto CHALLENGE, e si legge come un nome solo', () => {
+  it('è l\'immagine del marchio, con il nome intero come testo alternativo', () => {
     render(<LogoChallenge altezza={40} />)
-    const marchio = screen.getByLabelText(`${NOME_APP} CHALLENGE`)
-    expect(marchio).toBeTruthy()
-    const logo = screen.getByAltText(NOME_APP)
+    const logo = screen.getByAltText(`${NOME_APP} CHALLENGE`)
     expect(logo.tagName).toBe('IMG')
-    expect(logo.style.height).toBe('40px')
-    expect(screen.getByText('CHALLENGE')).toBeTruthy()
+    expect(logo.getAttribute('src')).toMatch(/pushfit-challenge\.webp/)
+    expect(logo.getAttribute('draggable')).toBe('false')
   })
 
-  it('la parola è larga quanto il logo raddrizzato, a qualunque altezza', () => {
-    // textLength fa allargare la spaziatura al browser: niente misure nel DOM,
-    // quindi vale anche in html-to-image e nei test.
+  it('`altezza` è l\'altezza delle lettere PUSHFIT, come in <Logo />', () => {
+    // L'immagine intera è alta 1,76 volte le lettere PUSHFIT (logo + spazio + CHALLENGE).
     const { rerender } = render(<LogoChallenge altezza={40} />)
-    const parola = () => screen.getByText('CHALLENGE')
-    const a40 = Number(parola().getAttribute('textLength'))
+    const img = () => screen.getByAltText(`${NOME_APP} CHALLENGE`)
+    expect(img().style.height).toBe(`${40 * 1.76}px`)
+    expect(img().style.width).toBe('auto')
     rerender(<LogoChallenge altezza={100} />)
-    const a100 = Number(parola().getAttribute('textLength'))
-    expect(a100 / a40).toBeCloseTo(2.5, 5)
-    // Il logo è largo 8,03 volte l'altezza; raddrizzato (tolta l'inclinazione) 7,6:
-    // la parola, aria delle lettere compresa, poco di più.
-    expect(a100).toBeGreaterThan(760)
-    expect(a100).toBeLessThan(780)
+    expect(img().style.height).toBe('176px')
+  })
+
+  it('le immagini sono quelle per cui vale 1,76: se si rigenerano diverse, va rivisto', () => {
+    // tools/logo-challenge.py stampa ALTO_SU_LETTERE; 3000×638 è la misura di oggi.
+    const png = readFileSync(join(__dirname, '..', '..', 'assets', 'marchio', 'pushfit-challenge.png'))
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([3000, 638])
   })
 })

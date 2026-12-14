@@ -3,12 +3,12 @@
 Uso (le immagini nel progetto sono uscite da questa riga, il 14/12/2026):
       python tools/logo-challenge.py --font /System/Library/Fonts/SFNS.ttf --variante "Expanded Black"
   Un altro font pesante va bene, es. --font "/System/Library/Fonts/Supplemental/Arial Black.ttf".
-  SF Pro Expanded Black è largo e piatto come le lettere del logo, ed è il
-  carattere di sistema dell'app (src/index.css): la parola nel componente
-  `LogoChallenge.jsx` gli somiglia sui telefoni Apple.
+  SF Pro Expanded Black è largo e piatto come le lettere del logo.
+  Serve Pillow (pip install pillow).
 
 Produce, in src/assets/marchio/:
   - pushfit-challenge.png           sfondo trasparente (largo 3000 px)
+  - pushfit-challenge.webp          la stessa, per l'app: la mostra LogoChallenge.jsx
   - pushfit-challenge-quadrato.png  1024×1024 su #0B0B0B, come l'icona dell'app
 
 Come allinea: il logo è inclinato (la gamba della P sale verso destra). La
@@ -142,7 +142,7 @@ def componi(args):
     bianco.putalpha(inclinata)
     tela.alpha_composite(bianco, (round(sposta + x_parola), round(margine + cima)))
     tela = tela.crop(tela.getbbox())
-    return tela
+    return tela, hl
 
 
 def main():
@@ -153,16 +153,22 @@ def main():
                    help='altezza delle maiuscole di CHALLENGE rispetto al logo (default 0,5)')
     p.add_argument('--spazio', type=float, default=.25,
                    help='distanza fra logo e parola rispetto al logo (default 0,25)')
-    p.add_argument('--uscita', default=str(MARCHIO), help='cartella dove scrivere i due PNG')
+    p.add_argument('--uscita', default=str(MARCHIO), help='cartella dove scrivere le immagini')
     args = p.parse_args()
 
-    marchio = componi(args)
+    marchio, hl = componi(args)
     uscita = Path(args.uscita)
 
-    # Trasparente, largo 3000 px.
+    # Trasparente, largo 3000 px: il PNG, e il WebP che usa l'app (LogoChallenge.jsx),
+    # come pushfit-logo.png / pushfit-logo.webp.
     w = 3000
     trasparente = marchio.resize((w, round(marchio.height * w / marchio.width)), Image.LANCZOS)
     trasparente.save(uscita / 'pushfit-challenge.png', optimize=True)
+    trasparente.save(uscita / 'pushfit-challenge.webp', quality=92, method=6)
+    # Il logo comincia in cima all'immagine: l'immagine intera è alta
+    # marchio.height / hl volte le lettere PUSHFIT. Va copiato in
+    # ALTO_SU_LETTERE di LogoChallenge.jsx se cambia.
+    print(f'ALTO_SU_LETTERE = {marchio.height / hl:.4f}  (immagine {trasparente.size})')
 
     # Quadrato 1024 su #0B0B0B: il logo largo come nell'icona (82% del lato).
     lato = 1024
@@ -171,7 +177,7 @@ def main():
     quadrato = Image.new('RGBA', (lato, lato), FONDO + (255,))
     quadrato.alpha_composite(piccolo, ((lato - piccolo.width) // 2, (lato - piccolo.height) // 2))
     quadrato.convert('RGB').save(uscita / 'pushfit-challenge-quadrato.png', optimize=True)
-    print('fatto:', uscita / 'pushfit-challenge.png', uscita / 'pushfit-challenge-quadrato.png')
+    print('fatto: pushfit-challenge.png, .webp e -quadrato.png in', uscita)
 
 
 if __name__ == '__main__':
