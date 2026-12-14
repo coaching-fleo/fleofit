@@ -112,10 +112,10 @@ In ordine, una volta sola:
 - Ogni riga: posizione, nome, tempo, segno «Ospite» se lo è. La propria riga è evidenziata e, se si
   è fuori dalla parte visibile, compare in fondo.
 - I tempi sospetti **restano in classifica** (decisione: confermati in automatico); lo staff decide
-  cosa fare dopo la notifica (vedi «Da chiedere»).
+  cosa fare dopo la notifica: può nascondere il tempo (vedi «Risposte del committente»).
 
 ### Ospiti ufficiali
-Li indica un admin (vedi «Da chiedere» per come entra il loro tempo).
+Li indica un admin, oppure un admin scrive il loro tempo a mano (vedi «Risposte del committente»).
 
 ### Tempo sospetto
 - Sotto la soglia (oggi **5:00**) il risultato si salva **segnato come sospetto** e parte una
@@ -155,7 +155,7 @@ Senza le tabelle l'app nasconde la sezione, come per Team e Scarpe.
 
 ## Privacy
 Nome e tempo diventano visibili a tutti: lo si dice prima del primo tentativo e serve un «Sì» esplicito
-(o la scelta di comparire con le sole iniziali, vedi «Da chiedere»). La policy sulla privacy va
+(con la scelta fra nome e iniziali). La policy sulla privacy va
 aggiornata con questa voce.
 
 ## Vincoli
