@@ -79,7 +79,7 @@ export async function decidi(
 
   // La challenge: il tempo dell'orologio sta accanto al risultato, il workout non si tocca.
   // 'aspetta': c'è un tentativo senza risultato (il telefono non ha ancora salvato):
-  // l'attività resta libera, e la prossima rivalutazione la lega.
+  // l'attività resta libera; la lega una rivalutazione successiva, se ne gira una dopo il salvataggio (non è garantito).
   if ((await abbinaChallenge(admin, fonte, coll.athleteId, id, riga)) !== 'no') return 'salvata';
 
   const { data: righe, error: eCand } = await admin.from('athlete_workouts')
@@ -87,11 +87,13 @@ export async function decidi(
     .eq('athlete_id', coll.athleteId).eq('completed_date', riga.giorno);
   if (eCand) throw new Error(`candidati non letti: ${eCand.message}`);
 
-  // I tentativi della challenge non passano dal percorso normale: se non sono
-  // l'attività di questa riga li gestisce abbinaChallenge, e uno abbandonato non
-  // deve né completarsi né far annullare un libero.
+  // I tentativi della challenge ancora da fare non passano dal percorso normale:
+  // se non sono l'attività di questa riga li gestisce abbinaChallenge, e uno
+  // abbandonato non deve né completarsi né far annullare un libero. Quelli già
+  // completati restano: scegliAbbinamento non li sceglie e bloccano il libero
+  // (un'attività della challenge non combaciata non deve diventare «da Garmin»).
   // deno-lint-ignore no-explicit-any
-  const assegnazioni = ((righe ?? []) as any[]).filter((r) => !r.workouts?.sections?.challenge);
+  const assegnazioni = ((righe ?? []) as any[]).filter((r) => !(r.workouts?.sections?.challenge && r.status !== 'completed'));
   const candidati: Candidato[] = assegnazioni.map((r) => ({
     id: r.id,
     giorno: r.completed_date,

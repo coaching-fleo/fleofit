@@ -253,6 +253,14 @@ describe('tentativo abbandonato, e salvataggio in ritardo', () => {
     expect(esito).toBe('creata')
   })
 
+  it('challenge già salvata (completata) ma l\'attività è fuori finestra di 45 minuti: salvata, niente libero né avvisi', async () => {
+    const fin = finto({ assegnazioni: [{ ...tentativo, status: 'completed', completed_date: riga.giorno, workout_id: 'w1' }], risultati: [ris('aw1')] })
+    const { esito, avvisi } = await decidiCon(fin, { ...riga, inizio: '2026-12-14T10:55:00Z' })
+    expect(esito).toBe('salvata')
+    expect(avvisi).toHaveLength(0)
+    expect(fin.query.some((q) => q.op === 'update' || q.op === 'insert')).toBe(false)
+  })
+
   it('senza orario di inizio non aspetta: no', async () => {
     const { admin } = finto({ assegnazioni: [tentativo], risultati: [] })
     expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', { ...riga, inizio: null })).toBe('no')
