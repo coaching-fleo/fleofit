@@ -462,6 +462,7 @@ const gruppoUsato = useRef(false)
   const [timerOpen, setTimerOpen] = useState(false)
   const [timerMinimized, setTimerMinimized] = useState(false)
   const [challengeAperta, setChallengeAperta] = useState(false)
+  const [provaCondottaFatta, setProvaCondottaFatta] = useState(false)
   // Solo per ridisegnare quando la coda della challenge è stata rimandata: se
   // il tentativo aperto ha il tempo in coda la scheda lo dà per fatto
   // (`tentativoInCoda`, letto a ogni disegno).
@@ -1706,9 +1707,14 @@ const gruppoUsato = useRef(false)
   // sulla scheda del suo atleta arriverebbe allo STOP per un «non salvato»).
   const inChallenge = eChallenge(workout)
   const mioTentativo = isOwnProfile && !!athleteWorkoutId
-  const timerDisponibile = haTimerGuidato(workout) && (!inChallenge || mioTentativo)
+  // La prova condotta (chi conduce la fa partire per un ospite): il workout ha
+  // `sections.per` e lo ha creato chi lo apre. Non ha assegnazione per lui.
+  const per = workout?.sections?.per
+  const condotta = inChallenge && !!per && !!user?.id && workout?.creato_da === user.id
+  const condottaFatta = condotta && (per.fatta === true || provaCondottaFatta || tentativoInCoda('w:' + workout.id))
+  const timerDisponibile = haTimerGuidato(workout) && (!inChallenge || mioTentativo || condotta)
   const apriTimer = () => {
-    if (inChallenge) { if (mioTentativo) setChallengeAperta(true); return }
+    if (inChallenge) { if (mioTentativo || condotta) setChallengeAperta(true); return }
     if (timerOpen && !timerMinimized) { setTimerMinimized(true); return }
     if (timerOpen && timerMinimized) { setTimerMinimized(false); return }
     // La prima volta su iPhone si chiede della Live Activity, poi si apre
@@ -1946,7 +1952,22 @@ const gruppoUsato = useRef(false)
     azionePrimaria = <CtaPrimaria onClick={apriAssegna} icona={Users}>Assegna ad atleta</CtaPrimaria>
   }
   // La challenge di un altro: niente timer, una riga che dice perché.
-  if (inChallenge && !mioTentativo) {
+  if (condotta) {
+    azionePrimaria = (
+      <div className="flex flex-1 flex-col gap-1.5">
+        <p className="text-center text-[13px] font-semibold text-gray-400">Prova di {per.nome}</p>
+        {condottaFatta
+          ? (
+            <>
+              <p className="text-center text-[15px] font-black text-white">Fatta</p>
+              <CtaVetro onClick={() => navigate('/challenge')} icona={Timer}>Nuova prova per un ospite</CtaVetro>
+            </>
+          )
+          : <CtaPrimaria onClick={apriTimer} icona={Timer}>Inizia la challenge</CtaPrimaria>}
+      </div>
+    )
+    azioneSecondaria = null
+  } else if (inChallenge && !mioTentativo) {
     azionePrimaria = (
       <p className="flex-1 self-center px-2 text-center text-[13.5px] font-semibold text-gray-400">
         La challenge si fa dal telefono di chi la prova
@@ -3104,8 +3125,11 @@ const gruppoUsato = useRef(false)
       )}
       {challengeAperta && (
         <Suspense fallback={null}>
-          <SessioneChallenge sesso={s.sesso} athleteWorkoutId={athleteWorkoutId} utenteId={user?.id} tvCode={connectedTvCode}
-            onChiudi={() => setChallengeAperta(false)} onSalvato={() => setWorkoutStatus('completed')}
+          <SessioneChallenge sesso={s.sesso} athleteWorkoutId={condotta ? null : athleteWorkoutId}
+            workoutId={condotta ? workout.id : null} per={condotta ? per : null}
+            utenteId={user?.id} tvCode={connectedTvCode}
+            onChiudi={() => setChallengeAperta(false)}
+            onSalvato={() => { if (condotta) setProvaCondottaFatta(true); else setWorkoutStatus('completed') }}
             onClassifica={() => { setChallengeAperta(false); navigate('/challenge') }} />
         </Suspense>
       )}

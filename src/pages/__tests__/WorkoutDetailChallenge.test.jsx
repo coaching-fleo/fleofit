@@ -20,13 +20,13 @@ const CHALLENGE = {
     { id: 5, name: 'Wall Balls', reps: '50', kg: '6' },
   ] }],
 }
-const scheda = await vi.hoisted(async () => ({ sections: null, status: 'pending' }))
+const scheda = await vi.hoisted(async () => ({ sections: null, status: 'pending', creato_da: undefined, senzaAw: false }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
   return fintoSupabase(() => ({
-    workouts: [{ id: 'w1', title: 'Scheda di prova', date: '2026-12-14', coach_notes: '', sections: scheda.sections }],
-    athlete_workouts: [{ id: 'aw1', athlete_id: 'u1', workout_id: 'w1', completed_date: '2026-12-14', status: scheda.status, notes: null }],
+    workouts: [{ id: 'w1', title: 'Scheda di prova', date: '2026-12-14', coach_notes: '', sections: scheda.sections, creato_da: scheda.creato_da }],
+    athlete_workouts: scheda.senzaAw ? [] : [{ id: 'aw1', athlete_id: 'u1', workout_id: 'w1', completed_date: '2026-12-14', status: scheda.status, notes: null }],
     athletes: [{ id: 'u1', name: 'Marco', surname: 'R' }],
     'rpc:challenge_salva': [{ risultato_id: 'r1', sospetto: false, nuovo: true }],
   }))
@@ -47,9 +47,9 @@ beforeAll(() => {
   globalThis.Audio = class { play() { return Promise.resolve() } pause() {} }
 })
 
-function apriScheda({ utente = 'u1', ruolo = 'athlete' } = {}) {
+function apriScheda({ utente = 'u1', ruolo = 'athlete', url = '/workout/w1?athlete_id=u1&challenge=1' } = {}) {
   return render(
-    <MemoryRouter initialEntries={['/workout/w1?athlete_id=u1&challenge=1']}>
+    <MemoryRouter initialEntries={[url]}>
       <AuthContext.Provider value={{ user: { id: utente, email: 'a@b.it', user_metadata: {} }, role: ruolo }}>
         <Routes>
           <Route path="/workout/:id" element={<WorkoutDetail />} />
@@ -75,6 +75,8 @@ beforeEach(() => {
   finto.supabase.rpc.mockImplementation(rpcVero)
   scheda.sections = null
   scheda.status = 'pending'
+  scheda.creato_da = undefined
+  scheda.senzaAw = false
   localStorage.clear()
   finto.supabase.rpc.mockClear()
 })
@@ -185,5 +187,50 @@ describe('la scheda di una challenge', () => {
     expect(screen.queryByRole('button', { name: /Inizia la challenge/ })).not.toBeInTheDocument()
     await waitFor(() => expect(salvataggi()).toHaveLength(1))
     expect(salvataggi()[0][1]).toMatchObject({ p_athlete_workout: 'aw1', p_tempo_ms: 400000 })
+  })
+})
+
+describe('la scheda di una prova condotta', () => {
+  const PER = (fatta) => ({ ...CHALLENGE, per: { nome: 'Ospite Prova', ospite: true, fatta } })
+  const apriCondotta = (utente = 'u1') => {
+    scheda.creato_da = 'u1'
+    scheda.senzaAw = true
+    return apriScheda({ utente, ruolo: 'coach', url: '/workout/w1?challenge=1' })
+  }
+
+  it('chi l\'ha creata, senza assegnazione: «Prova di <nome>» e «Inizia la challenge»', async () => {
+    scheda.sections = PER(false)
+    apriCondotta()
+    await attendi()
+    expect(await screen.findByText('Prova di Ospite Prova')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Inizia la challenge/ })).toBeInTheDocument()
+    expect(screen.queryByText('La challenge si fa dal telefono di chi la prova')).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /Segna come completato/ })).toHaveLength(0)
+  })
+
+  it('con per.fatta: «Fatta» e «Nuova prova per un ospite» porta a /challenge', async () => {
+    scheda.sections = PER(true)
+    apriCondotta()
+    await attendi()
+    expect(await screen.findByText('Fatta')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Inizia la challenge/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Nuova prova per un ospite/ }))
+    expect(await screen.findByText('Pagina della challenge')).toBeInTheDocument()
+  })
+
+  it('tempo in coda per la prova condotta: la scheda la dà per fatta', async () => {
+    scheda.sections = PER(false)
+    localStorage.setItem(CODA, JSON.stringify([{ uid: 'u1', chiave: 'w:w1', workoutId: 'w1', tempoMs: 400000, parziali: [] }]))
+    finto.supabase.rpc.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }))
+    apriCondotta()
+    await attendi()
+    expect(await screen.findByText('Fatta')).toBeInTheDocument()
+  })
+
+  it('aperta da chi non l\'ha creata: il blocco di sempre', async () => {
+    scheda.sections = PER(false)
+    apriCondotta('u2')
+    await attendi()
+    expect(await screen.findByText('La challenge si fa dal telefono di chi la prova')).toBeInTheDocument()
   })
 })
