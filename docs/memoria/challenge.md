@@ -154,7 +154,7 @@ fine prova, la TV può mostrare la **classifica completa**.
 
 ## Eliminare i tempi di prova (14/12/2026)
 
-> ⏳ **Ventiseiesima eccezione** (CLAUDE.md §0-bis), **scritta, da applicare a mano**: `supabase/schema/challenge_elimina_2026-12-14.sql`
+> ✅ **Ventiseiesima eccezione** (CLAUDE.md §0-bis), **applicata a mano dal committente il 14/12/2026**, verifica passata (casi 31–33 compresi): `supabase/schema/challenge_elimina_2026-12-14.sql`
 > (e `…_indietro.sql`), poi `tools/verifica-challenge.sql` (casi 31–33). Senza la migrazione il tasto non compare.
 
 - **Perché**: il committente prova la challenge col suo account admin, e i tempi di prova (veloci, quindi sospetti) restano in
