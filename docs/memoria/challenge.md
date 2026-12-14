@@ -4,9 +4,10 @@
 > piano: `docs/superpowers/plans/2026-12-14-pushfit-challenge.md`. Lavoro fatto su `app`.
 
 ## Stato
-- ⏳ **Ventiquattresima eccezione** (CLAUDE.md §0-bis): `supabase/schema/challenge_2026-12-14.sql`
-  (e `…_indietro.sql`, controllo `tools/verifica-challenge.sql`) **scritta, da applicare a mano**,
-  col sì esplicito del committente. Tre tabelle (`challenge`, `challenge_persone`,
+- ✅ **Ventiquattresima eccezione** (CLAUDE.md §0-bis): `supabase/schema/challenge_2026-12-14.sql`
+  (e `…_indietro.sql`, controllo `tools/verifica-challenge.sql`) **applicata a mano dal committente il 14/12/2026**.
+  Edge Function pubblicate lo stesso giorno, dal commit `7f09df1`: `send-reminders` v89,
+  `garmin-webhook` v29 (`--no-verify-jwt`), `apple-attivita` v6. Tre tabelle (`challenge`, `challenge_persone`,
   `challenge_risultati`), le RPC `challenge_inizia`, `challenge_salva`, `challenge_classifica`,
   `challenge_mia_scelta`, la funzione `challenge_accesa`, la riga `challenge` di `funzioni_app`
   (nasce **spenta**). Nel backup notturno. Dalla revisione finale (14/12/2026) anche la colonna
@@ -105,10 +106,10 @@ ufficiali** in cima.
 - ⚠️ Chi tocca `completaAttivita.ts` ridistribuisce anche `garmin-webhook` e `apple-attivita`.
 
 ## Passi del committente, in ordine
-1. **Sì esplicito** e applicazione a mano di `supabase/schema/challenge_2026-12-14.sql` dal SQL editor,
+1. ✅ (14/12/2026) **Sì esplicito** e applicazione a mano di `supabase/schema/challenge_2026-12-14.sql` dal SQL editor,
    **controllando prima l'URL del progetto: `riyqtcssllupakjtoehj`** (esistono due progetti).
-2. Eseguire `tools/verifica-challenge.sql`: nessuna riga `FALLITO`.
-3. Pubblicare le Edge Function: `send-reminders` (modo `challenge_sospetto`), `garmin-webhook` e
+2. ✅ (14/12/2026, nessun `FALLITO`) Eseguire `tools/verifica-challenge.sql`: nessuna riga `FALLITO`.
+3. ✅ (14/12/2026, v89 / v29 / v6) Pubblicare le Edge Function: `send-reminders` (modo `challenge_sospetto`), `garmin-webhook` e
    `apple-attivita` (importano `_shared/completaAttivita.ts`, cambiato).
 4. Mettere `challenge` a `admin` in `funzioni_app` e **provarla** (telefono, TV, orologio).
 5. Hyrox al Garmin per tutti (`garmin_hyrox` a `tutti`, `docs/memoria/garmin.md`), se non già fatto.
