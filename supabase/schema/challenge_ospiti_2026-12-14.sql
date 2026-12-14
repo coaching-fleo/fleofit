@@ -4,7 +4,7 @@
 -- la VENTICINQUESIMA eccezione (CLAUDE.md §0, regola 0-bis: lo schema è
 -- congelato). Si applica dal SQL editor di Supabase DOPO challenge_2026-12-14.sql,
 -- controllando PRIMA che l'URL sia quello di produzione (`riyqtcssllupakjtoehj`).
--- Subito dopo: tools/verifica-challenge.sql (casi 1–29).
+-- Subito dopo: tools/verifica-challenge.sql (casi 1–30).
 --
 -- Spec: docs/superpowers/specs/2026-12-14-challenge-ospiti-design.md
 -- Piano: docs/superpowers/plans/2026-12-14-challenge-ospiti.md
@@ -439,7 +439,8 @@ end $$;
 --  · Atleta: il tempo è suo, come se l'avesse fatto lui. L'assegnazione nasce
 --    QUI, già fatta, per oggi (⚠️ caso noto Garmin in testa al file); la sua
 --    riga di challenge_persone, se manca, nasce con le iniziali (non ha mai
---    scelto); `per.ospite` acceso lo segna ospite, spento non toglie niente.
+--    scelto); `per.ospite` acceso lo segna ospite (solo se chi salva è un
+--    admin non demo: `per` lo scrive il client), spento non toglie niente.
 -- Poi `per.fatta = true`: chi conduce non legge i risultati degli altri, e la
 -- scheda riaperta deve dire «Fatta».
 create or replace function public.challenge_salva_per(p_workout uuid, p_tempo_ms integer, p_parziali jsonb)
@@ -454,6 +455,7 @@ declare
   per        jsonb;
   atleta     uuid;
   ospite_per boolean;
+  nome_per   text;
   ass        uuid;
   ch         public.challenge%rowtype;
   r          public.challenge_risultati%rowtype;
@@ -507,22 +509,43 @@ begin
     raise exception 'challenge inesistente' using errcode = 'P0002';
   end if;
 
+  -- 🔴 `sections.per` NON è una prova: il client lo può scrivere. Un abilitato
+  -- che è solo atleta inserisce un proprio workout «autonomo» con dentro `per`
+  -- (policy «workouts creazione»), un coach abilitato cambia `per` sul suo
+  -- workout condotto («workouts modifica staff»). Quindi qui si RIFANNO i
+  -- controlli di challenge_inizia_per su quello che c'è scritto:
+  --  · il sesso è uno dei due;
+  --  · un atleta lo sceglie solo lo staff, e solo uno «suo» (mio_atleta);
+  --  · «ospite» su un atleta lo mette solo un admin non demo;
+  --  · un nome nuovo è lungo da 1 a 80 caratteri, senza spazi ai bordi.
+  if coalesce(sez ->> 'sesso', '') not in ('uomo', 'donna') then
+    raise exception 'sesso non valido' using errcode = '22023';
+  end if;
   atleta := nullif(per ->> 'utente', '')::uuid;
   ospite_per := coalesce((per ->> 'ospite')::boolean, false);
   if atleta is not null then
+    if not public.e_staff() or not public.mio_atleta(atleta) then
+      raise exception 'non autorizzato' using errcode = '42501';
+    end if;
     if not exists (select 1 from public.athletes a where a.id = atleta and a.deleted_at is null) then
       raise exception 'senza_profilo_atleta' using errcode = 'P0002';
     end if;
+    ospite_per := ospite_per and public.e_admin() and public.email_corrente() <> 'demo@fleofit.it';
     -- L'id dell'assegnazione si decide prima: la riga del risultato la nomina
     -- già all'inserimento (il trigger non lascia cambiare l'assegnazione dopo).
     ass := gen_random_uuid();
+  else
+    nome_per := btrim(coalesce(per ->> 'nome', ''));
+    if char_length(nome_per) not between 1 and 80 then
+      raise exception 'nome non valido' using errcode = '22023';
+    end if;
   end if;
 
   insert into public.challenge_risultati
     (challenge_id, utente_id, nome_libero, sesso, tempo_ms, parziali, fonte,
      athlete_workout_id, workout_id, condotto_da, giorno, sospetto, ospite_manuale)
   values
-    (ch.id, atleta, case when atleta is null then per ->> 'nome' end, sez ->> 'sesso', p_tempo_ms,
+    (ch.id, atleta, nome_per, sez ->> 'sesso', p_tempo_ms,
      coalesce(p_parziali, '[]'::jsonb), 'condotta',
      ass, p_workout, uid, oggi, p_tempo_ms < ch.soglia_sospetto_s * 1000,
      atleta is null and ospite_per)

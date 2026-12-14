@@ -1,9 +1,9 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 -- Verifica della PUSHFIT CHALLENGE (supabase/schema/challenge_2026-12-14.sql,
 -- casi 1–16) e della prova condotta per un ospite
--- (supabase/schema/challenge_ospiti_2026-12-14.sql, casi 17–29).
+-- (supabase/schema/challenge_ospiti_2026-12-14.sql, casi 17–30).
 -- Eseguire nell'SQL editor di Supabase SUBITO DOPO aver applicato le migrazioni.
--- ⚠️ Il caso 1 e i casi 17–29 vogliono anche la seconda (il blocco For Time e
+-- ⚠️ Il caso 1 e i casi 17–30 vogliono anche la seconda (il blocco For Time e
 -- la prova condotta): senza, si fermano al caso 1.
 --
 -- NON LASCIA TRACCE: crea utenti, workout e risultati di prova, li prova come
@@ -1217,6 +1217,99 @@ begin
       end if;
       if (select wk.title from public.workouts wk where wk.id = w) is distinct from 'PUSHFIT CHALLENGE' then
         raise exception 'FALLITO: 29. la conversione non ha tolto il codice dal titolo';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 30. challenge_salva_per non si fida di sections.per (lo scrive il client) ─
+    begin
+      -- Un coach abilitato (Quinto è suo, Mario no).
+      xc := pg_temp.utente('c', 'Coach', 'Prova');
+      xc_email := pg_temp.mail(xc);
+      insert into public.staff (email, ruolo) values (xc_email, 'coach');
+      insert into public.coach_atleti (athlete_id, coach_id) values (q, xc);
+      insert into public.challenge_persone (utente_id, conduce) values (xc, true);
+      if exists (select 1 from public.challenge_persone x where x.utente_id in (m, q)) then
+        raise exception 'FALLITO: 30. preparazione: Mario o Quinto hanno già la riga in challenge_persone';
+      end if;
+
+      -- a) Il coach cambia per.utente della sua prova verso un atleta non suo, poi salva.
+      perform pg_temp.come(xc, xc_email);
+      select x.workout_id into w from public.challenge_inizia_per('uomo', q, null, false) x;
+      if pg_temp.righe(format(
+           'update public.workouts set sections = jsonb_set(sections, ''{per,utente}'', to_jsonb(%L::text)) where id = %L',
+           m, w)) <> 1 then
+        raise exception 'FALLITO: 30a. preparazione: il coach non riesce a cambiare per.utente del suo workout';
+      end if;
+      perform pg_temp.deve_fallire_con(format(
+        'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', w),
+        'non autorizzato', '30a. il coach salva un tempo a nome di un atleta non suo');
+      perform pg_temp.torna();
+      if exists (select 1 from public.challenge_risultati x where x.workout_id = w)
+         or exists (select 1 from public.athlete_workouts x where x.workout_id = w) then
+        raise exception 'FALLITO: 30a. è rimasto un risultato o un''assegnazione';
+      end if;
+
+      -- b) Paolo, abilitato ma solo atleta, si scrive un workout «autonomo» con per.utente = Mario.
+      insert into public.challenge_persone (utente_id, conduce) values (p, true);
+      perform pg_temp.come(p, pg_temp.mail(p));
+      insert into public.workouts (title, date, sections, creato_da)
+      values ('Finto', oggi,
+              jsonb_build_object('category', 'Hyrox', 'isAutonomous', true, 'challenge', ch, 'sesso', 'uomo',
+                'blocks', '[]'::jsonb,
+                'per', jsonb_build_object('nome', 'Mario Rossi', 'utente', m, 'ospite', true, 'fatta', false)),
+              p)
+      returning id into w2;
+      perform pg_temp.deve_fallire_con(format(
+        'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', w2),
+        'non autorizzato', '30b. un abilitato non staff salva a nome di un atleta con un workout scritto da sé');
+      -- Lo stesso, con un nome troppo lungo o un sesso che non c'è.
+      insert into public.workouts (title, date, sections, creato_da)
+      values ('Finto', oggi,
+              jsonb_build_object('category', 'Hyrox', 'isAutonomous', true, 'challenge', ch, 'sesso', 'uomo',
+                'blocks', '[]'::jsonb,
+                'per', jsonb_build_object('nome', repeat('x', 81), 'utente', null, 'ospite', true, 'fatta', false)),
+              p)
+      returning id into wn;
+      perform pg_temp.deve_fallire_con(format(
+        'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', wn),
+        'nome non valido', '30b. un nome di 81 caratteri scritto nel workout');
+      insert into public.workouts (title, date, sections, creato_da)
+      values ('Finto', oggi,
+              jsonb_build_object('category', 'Hyrox', 'isAutonomous', true, 'challenge', ch, 'sesso', 'altro',
+                'blocks', '[]'::jsonb,
+                'per', jsonb_build_object('nome', 'Ospite Finto', 'utente', null, 'ospite', true, 'fatta', false)),
+              p)
+      returning id into wn;
+      perform pg_temp.deve_fallire_con(format(
+        'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', wn),
+        'sesso non valido', '30b. un sesso che non c''è scritto nel workout');
+      perform pg_temp.torna();
+      if exists (select 1 from public.challenge_risultati x where x.workout_id = w2 or x.utente_id = m)
+         or exists (select 1 from public.athlete_workouts x where x.workout_id = w2)
+         or exists (select 1 from public.challenge_persone x where x.utente_id = m) then
+        raise exception 'FALLITO: 30b. il workout scritto da Paolo ha lasciato un tempo, un''assegnazione o una riga per Mario';
+      end if;
+
+      -- c) Il coach accende per.ospite sulla prova del SUO atleta e salva: il
+      --    tempo entra, ma Quinto non diventa ospite (lo decide solo un admin).
+      perform pg_temp.come(xc, xc_email);
+      select x.workout_id into w from public.challenge_inizia_per('uomo', q, null, false) x;
+      if pg_temp.righe(format(
+           'update public.workouts set sections = jsonb_set(sections, ''{per,ospite}'', ''true''::jsonb) where id = %L',
+           w)) <> 1 then
+        raise exception 'FALLITO: 30c. preparazione: il coach non riesce a cambiare per.ospite del suo workout';
+      end if;
+      select x.nuovo into nv from public.challenge_salva_per(w, 400000, '[]'::jsonb) x;
+      if nv is distinct from true then raise exception 'FALLITO: 30c. il coach non salva la prova del suo atleta'; end if;
+      perform pg_temp.torna();
+      if not exists (select 1 from public.challenge_risultati x where x.workout_id = w and x.utente_id = q
+                       and not x.ospite_manuale) then
+        raise exception 'FALLITO: 30c. il tempo non è di Quinto';
+      end if;
+      if (select x.ospite from public.challenge_persone x where x.utente_id = q) is distinct from false then
+        raise exception 'FALLITO: 30c. per.ospite scritto da un coach ha segnato ospite Quinto';
       end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
