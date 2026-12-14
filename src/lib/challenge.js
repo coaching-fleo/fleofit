@@ -142,11 +142,22 @@ export function avantiPermesso(c, ora) {
 // il telefono lì vibra soltanto.
 export function beepChallengeTV(prima, adesso) {
   if (!prima || !adesso) return null
-  if (adesso.fase === 'fine') return prima.fase === 'fine' ? null : 'finale'
+  if (adesso.fase === 'fine') return prima.fase === 'fine' || prima.fase === 'classifica' ? null : 'finale'
   if (adesso.fase === 'corsa') return prima.fase === 'pronto' ? 'lungo' : null
   const p = prima.preparazione, a = adesso.preparazione
   if (p != null && a != null && p - a === 1 && a >= 1 && a <= 3) return 'corto'
   return null
+}
+
+// La classifica sulla TV a pagine: `righe` (già ordinate) a `perPagina` per volta,
+// e l'indice della pagina che contiene `evidenzia` (una `chiave`, confrontata e
+// mai letta: 0 se manca). Ordinamento e posizioni arrivano dal telefono.
+export function paginaClassifica(righe, evidenzia, perPagina = 10) {
+  const lista = Array.isArray(righe) ? righe : []
+  const pagine = []
+  for (let i = 0; i < lista.length; i += perPagina) pagine.push(lista.slice(i, i + perPagina))
+  const indice = evidenzia == null ? -1 : lista.findIndex((r) => r.chiave === evidenzia)
+  return { pagine, paginaEvidenziata: indice < 0 ? 0 : Math.floor(indice / perPagina) }
 }
 
 // Un tempo scritto a mano, 'm:ss' o 'm:ss.d' → millisecondi; illeggibile → null.

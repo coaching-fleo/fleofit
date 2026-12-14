@@ -28,6 +28,7 @@ import { useEffect, useState } from 'react'
 import { Play } from 'lucide-react'
 import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione } from '../../lib/challenge'
 import LogoChallenge from '../LogoChallenge'
+import ClassificaTV from './ClassificaTV'
 import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
 
 const etichettaSesso = (sesso) => (sesso === 'donna' ? 'Donne' : 'Uomini')
@@ -42,6 +43,7 @@ export default function ChallengeTV({ workout, stato, audioAttivo = true }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   const fase = stato?.fase || 'pronto'
   if (fase === 'fine') return <FineTV stato={stato} stazioni={stazioni} sesso={sesso} />
+  if (fase === 'classifica') return <ClassificaTV stato={stato} />
   const preparazione = stato?.preparazione ?? null
   const anteprima = fase === 'pronto' && preparazione != null && preparazione <= PASSA_ALLA_STAZIONE
   // Stesso `Entrata` per l'anteprima e la corsa: al via React lo tiene montato,

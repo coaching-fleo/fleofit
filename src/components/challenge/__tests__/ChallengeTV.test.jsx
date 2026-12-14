@@ -80,3 +80,55 @@ describe('la challenge sulla TV', () => {
     expect(screen.getByText('1:22.3')).toBeInTheDocument()
   })
 })
+
+describe('la classifica sulla TV', () => {
+  const righe = Array.from({ length: 23 }, (_, i) => ({ posizione: i + 1, chiave: `k${i + 1}`, nome: `Atleta ${i + 1}`, tempo_ms: 300_000 + i * 1000, ospite: i % 2 === 1 }))
+  const classifica = (extra = {}) => ({ fase: 'classifica', variante: 'globale', sesso: 'uomo', righe, evidenzia: 'k3', ricevuto: 0, ...extra })
+
+  it('titolo, dieci righe e la riga evidenziata con aria-current; non è la fine', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={classifica()} />)
+    expect(screen.getByText('Classifica · Uomini')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(10)
+    const evidenziata = screen.getByText('Atleta 3').closest('li')
+    expect(evidenziata).toHaveAttribute('aria-current', 'true')
+    expect(document.querySelectorAll('[aria-current="true"]')).toHaveLength(1)
+    expect(screen.queryByText('Il tuo tempo')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Tempo finale')).not.toBeInTheDocument()
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  })
+
+  it('«Ospite» solo nella variante globale; il titolo degli ospiti', () => {
+    const { unmount } = render(<ChallengeTV workout={WORKOUT} stato={classifica()} />)
+    expect(screen.getAllByText('Ospite').length).toBeGreaterThan(0)
+    unmount()
+    render(<ChallengeTV workout={WORKOUT} stato={classifica({ variante: 'ospiti', sesso: 'donna' })} />)
+    expect(screen.getByText('Ospiti · Donne')).toBeInTheDocument()
+    expect(screen.queryByText('Ospite')).not.toBeInTheDocument()
+  })
+
+  it('parte dalla pagina evidenziata e dopo 8 secondi passa alla successiva', () => {
+    vi.useFakeTimers()
+    render(<ChallengeTV workout={WORKOUT} stato={classifica({ evidenzia: 'k15' })} />)
+    expect(screen.getByText('2 / 3')).toBeInTheDocument()
+    expect(screen.getByText('Atleta 15')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(8000) })
+    expect(screen.getByText('3 / 3')).toBeInTheDocument()
+    expect(screen.getByText('Atleta 21')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(8000) })
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  })
+
+  it('una pagina sola: niente indicatore e niente giri', () => {
+    vi.useFakeTimers()
+    render(<ChallengeTV workout={WORKOUT} stato={classifica({ righe: righe.slice(0, 4) })} />)
+    expect(screen.queryByText(/ \/ /)).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(20000) })
+    expect(screen.getByText('Atleta 1')).toBeInTheDocument()
+  })
+
+  it('la fine resta com\'era (testo preso prima della modifica)', () => {
+    const stato = { fase: 'fine', stazione: 3, trascorsoMs: 412_300, tempoMs: 412_300, parziali: [100_000, 120_000, 110_000, 82_300], posizione: 3, nome: 'Giulia V.', sesso: 'donna', ricevuto: 0 }
+    const { container } = render(<ChallengeTV workout={null} stato={stato} />)
+    expect(container.textContent).toBe('6:52.3Giulia V.Donne3°in classificaSkiErg1:40.0Sandbag Lunges2:00.0Rowing1:50.0Wall Balls1:22.3')
+  })
+})

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { beepChallengeTV,
   STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali, quantoStazione,
   cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
-  avantiPermesso, AVANTI_MIN_MS, leggiTempoScritto,
+  avantiPermesso, AVANTI_MIN_MS, leggiTempoScritto, paginaClassifica,
 } from '../challenge'
 
 describe('stazioni', () => {
@@ -192,5 +192,31 @@ describe('beepChallengeTV', () => {
     expect(beepChallengeTV({ fase: 'corsa', stazione: 0 }, { fase: 'corsa', stazione: 1 })).toBe(null)
     expect(beepChallengeTV(null, { fase: 'fine' })).toBe(null)
     expect(beepChallengeTV({ fase: 'fine' }, null)).toBe(null)
+  })
+})
+
+describe('beepChallengeTV con la classifica', () => {
+  it('da fine a classifica e ritorno: niente finale', () => {
+    expect(beepChallengeTV({ fase: 'fine' }, { fase: 'classifica' })).toBe(null)
+    expect(beepChallengeTV({ fase: 'classifica' }, { fase: 'fine' })).toBe(null)
+  })
+  it('dalla corsa alla fine il finale resta', () => {
+    expect(beepChallengeTV({ fase: 'corsa' }, { fase: 'fine' })).toBe('finale')
+  })
+})
+
+describe('paginaClassifica', () => {
+  const righe = Array.from({ length: 23 }, (_, i) => ({ posizione: i + 1, chiave: `k${i + 1}`, nome: `N${i + 1}`, tempo_ms: 1000 * (i + 1), ospite: false }))
+  it('23 righe a 10 per pagina: 3 pagine, e quella della 15ª è la seconda', () => {
+    const r = paginaClassifica(righe, 'k15')
+    expect(r.pagine.map((p) => p.length)).toEqual([10, 10, 3])
+    expect(r.paginaEvidenziata).toBe(1)
+  })
+  it('senza evidenzia o con una chiave che non c\'è: pagina 0', () => {
+    expect(paginaClassifica(righe, null).paginaEvidenziata).toBe(0)
+    expect(paginaClassifica(righe, 'zzz').paginaEvidenziata).toBe(0)
+  })
+  it('nessuna riga: nessuna pagina', () => {
+    expect(paginaClassifica([], null)).toEqual({ pagine: [], paginaEvidenziata: 0 })
   })
 })
