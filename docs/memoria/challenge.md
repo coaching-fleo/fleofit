@@ -103,6 +103,55 @@ ufficiali** in cima.
     volte dopo l'uscita scelta resta, e la fine dice «Sei fuori dalla classifica» con «Rientra in
     classifica», che rilegge e mostra la posizione.
 
+## La prova condotta per un ospite e la classifica sulla TV (14/12/2026)
+> ⏳ **Venticinquesima eccezione** (CLAUDE.md §0-bis), **scritta, da applicare a mano**:
+> `supabase/schema/challenge_ospiti_2026-12-14.sql` (e `…_indietro.sql`). Spec:
+> `docs/superpowers/specs/2026-12-14-challenge-ospiti-design.md`. Controllo: `tools/verifica-challenge.sql`, ora fino al caso 30.
+> Senza la migrazione l'app nasconde i tasti nuovi e «Fai la challenge» va come prima.
+
+**Cosa fa.** Chi conduce (un admin che non sia `demo@fleofit.it`, o chi ha `challenge_persone.conduce`)
+fa partire la challenge **per un ospite**: un nome scritto al volo o un atleta. Il cronometro, la scheda e
+la fine sono quelli di oggi; il tempo va all'ospite, e si **collega dopo a un profilo**. Dal telefono, a
+fine prova, la TV può mostrare la **classifica completa**.
+
+**Come è fatta.**
+- La prova condotta è un workout della challenge creato da chi conduce con `sections.per`, **senza**
+  assegnazione per chi conduce. Colonne nuove: `challenge_persone.conduce`, `challenge_risultati.workout_id`
+  (indice unico parziale, **senza chiave esterna**, CLAUDE.md §9) e `condotto_da`; `fonte` ammette anche `'condotta'`.
+- RPC nuove: `challenge_conduce`, `challenge_inizia_per`, `challenge_salva_per`, `challenge_collega`. Il trigger
+  delle regole è ridefinito: l'identità di un risultato cambia **solo** con `challenge_collega`.
+- Client: `challengeDb` (`iniziaPer`, `salvaRisultato` con `workoutId` → `challenge_salva_per`, `collegaRisultato`,
+  `segnaConduce`, `leggiConduttori`, `leggiSenzaAccount`); la voce in coda senza rete ha chiave `'w:'+workoutId`,
+  così non si scontra con quelle di «Fai la challenge». Fogli: `FoglioPerOspite` + `ScegliAtleta` («Fai partire per
+  un ospite» in `/challenge`), `FoglioCollega` («Collega a un profilo»). `ChallengeStaff`: «Chi conduce le prove»
+  e «Ospiti senza account».
+- Classifica sulla TV: fase nuova `fase: 'classifica'` dello stato che il telefono manda già (`ClassificaTV`).
+  `FineTV` **non cambia** e non risuona un secondo beep finale. `FineChallenge` mostra «Prova di …» e
+  «Classifica sulla TV» («Solo ospiti» / «Globale», «Torna al tempo»). «Solo ospiti» riparte da 1.
+
+**Scelte.**
+- Un coach conduce **solo per i suoi atleti**; `demo@fleofit.it` non conduce mai; solo un admin non demo segna un
+  atleta come ospite o collega un risultato. I conduttori si abilitano **solo dalla lista atleti**.
+- Una scheda condotta riaperta dice «Fatta» (chi conduce non legge i risultati degli altri: `sections.per.fatta`).
+- `send-reminders` `notificaSospetto` autorizza anche chi conduce e per un ospite usa `nome_libero`: la push
+  «tempo sospetto» arriva agli admin col nome scritto al volo.
+- **Richiesta del committente durante il lavoro**: `challenge_inizia` è ridefinita, il blocco della challenge è un
+  **For Time con time cap 30:00** (niente round, `durataStimata` 15) e il titolo del workout è solo **PUSHFIT
+  CHALLENGE**. Un `UPDATE` della migrazione converte i workout della challenge già esistenti (titolo e blocco).
+
+**Effetti noti (da sapere prima di applicare).**
+- ⚠️ L'`UPDATE` fa scattare `garmin_invii_workout`: i tentativi della challenge di oggi **ancora da fare**
+  rivengono rimandati agli orologi nella forma nuova.
+- ⚠️ Le copie duplicate dai coach vengono rinominate anch'esse.
+- Salvare o collegare una prova condotta crea un'assegnazione già `completed`: il trigger Garmin risponde `niente`.
+
+**Passi del committente, in ordine.**
+1. **Controllare che l'URL di Supabase sia il progetto di produzione `riyqtcssllupakjtoehj`** (esistono due progetti).
+2. Applicare a mano `supabase/schema/challenge_ospiti_2026-12-14.sql` dal SQL editor.
+3. Eseguire `tools/verifica-challenge.sql` (tutti i casi, fino al 30): nessuna riga `FALLITO`.
+4. **Ripubblicare `send-reminders`** (la nuova `notificaSospetto`), dopo la migrazione.
+5. Provare sul telefono e sulla TV: far partire per un ospite, fine con «Prova di …», classifica sulla TV, «Collega a un profilo».
+
 ## Trappole (dal piano)
 - 🔴 Il cronometro si calcola **sempre da `Date.now()` alla partenza**, mai dai tick: con il telefono
   bloccato i tick si fermano, il tempo no.
