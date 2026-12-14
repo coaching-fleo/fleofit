@@ -7,7 +7,7 @@
 // due ospiti ufficiali, uno senza account scritto a mano da un admin).
 //   · `challengeSemi()` riempie le tre tabelle;
 //   · `rpcChallenge()` risponde a challenge_classifica / _inizia / _salva /
-//     _mia_scelta, o torna `undefined` se la funzione non è sua.
+//     _mia_scelta e alla prova condotta (_inizia_per / _salva_per / _collega), o torna `undefined` se la funzione non è sua.
 // Lo importano solo demoSemi.js e supabaseDemo.js: non entra mai nell'app pubblicata.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -32,8 +32,8 @@ export function challengeSemi(fa, giorno) {
       id: CHALLENGE_DEMO_ID, nome: 'PUSHFIT CHALLENGE', stazioni: {}, soglia_sospetto_s: SOGLIA_S, attiva: true,
     }],
     challenge_persone: [
-      { utente_id: 'at-luca', ospite: true, mostra: 'nome', fuori_classifica: false },
-      { utente_id: 'at-paolo', ospite: false, mostra: 'iniziali', fuori_classifica: false },
+      { utente_id: 'at-luca', ospite: true, mostra: 'nome', fuori_classifica: false, conduce: false },
+      { utente_id: 'at-paolo', ospite: false, mostra: 'iniziali', fuori_classifica: false, conduce: false },
     ],
     challenge_risultati: [
       // Uomini
@@ -92,7 +92,7 @@ export function rpcChallenge(d, nome, args, { utente }) {
     d.challenge_persone ||= []
     const riga = d.challenge_persone.find((p) => p.utente_id === utente.id)
     if (riga) Object.assign(riga, { mostra: args.p_mostra, fuori_classifica: !!args.p_fuori })
-    else d.challenge_persone.push({ utente_id: utente.id, ospite: false, mostra: args.p_mostra, fuori_classifica: !!args.p_fuori })
+    else d.challenge_persone.push({ utente_id: utente.id, ospite: false, mostra: args.p_mostra, fuori_classifica: !!args.p_fuori, conduce: false })
     return null
   }
   if (nome === 'challenge_inizia') {
@@ -107,12 +107,12 @@ export function rpcChallenge(d, nome, args, { utente }) {
         && !(d.challenge_risultati ?? []).some((x) => x.athlete_workout_id === a.id)
     })
     if (riuso) return [{ workout_id: riuso.workout_id, athlete_workout_id: riuso.id }]
-    const w = { id: nuovoId('w-ch'), title: 'PUSHFIT CHALLENGE · 15′ @9', date: oggi, sections: sectionsChallenge(CHALLENGE_DEMO_ID, sesso), creato_da: utente.id, coach_notes: '' }
+    const w = { id: nuovoId('w-ch'), title: 'PUSHFIT CHALLENGE', date: oggi, sections: sectionsChallenge(CHALLENGE_DEMO_ID, sesso), creato_da: utente.id, coach_notes: '' }
     const aw = { id: nuovoId('aw-ch'), athlete_id: utente.id, workout_id: w.id, status: 'pending', completed_date: oggi }
     ;(d.workouts ||= []).push(w)
     ;(d.athlete_workouts ||= []).push(aw)
     if (!(d.challenge_persone ||= []).some((p) => p.utente_id === utente.id)) {
-      d.challenge_persone.push({ utente_id: utente.id, ospite: false, mostra: 'nome', fuori_classifica: false })
+      d.challenge_persone.push({ utente_id: utente.id, ospite: false, mostra: 'nome', fuori_classifica: false, conduce: false })
     }
     return [{ workout_id: w.id, athlete_workout_id: aw.id }]
   }
@@ -136,5 +136,105 @@ export function rpcChallenge(d, nome, args, { utente }) {
     aw.completed_date = oggi
     return [{ risultato_id: x.id, sospetto: x.sospetto, nuovo: true }]
   }
+  if (nome === 'challenge_inizia_per') return iniziaPerDemo(d, args, utente)
+  if (nome === 'challenge_salva_per') return salvaPerDemo(d, args, utente)
+  if (nome === 'challenge_collega') return collegaDemo(d, args)
   return undefined
+}
+
+const errore = (messaggio, code) => Object.assign(new Error(messaggio), { code })
+const oggiIso = () => new Date().toISOString().slice(0, 10)
+
+// L'utente della demo conduce (è admin). Come challenge_inizia_per: UNO fra
+// l'atleta e il nome nuovo, nessuna assegnazione, una prova di oggi ancora
+// aperta per lo stesso ospite si riusa.
+function iniziaPerDemo(d, args, utente) {
+  const sesso = args?.p_sesso
+  if (!STAZIONI_CHALLENGE[sesso]) throw errore('sesso non valido', '22023')
+  let nome = (args?.p_nome ?? '').trim() || null
+  const atleta = args?.p_utente ?? null
+  if ((atleta === null) === (nome === null)) throw errore('nome non valido', '22023')
+  let ospite
+  if (atleta) {
+    const a = (d.athletes ?? []).find((x) => x.id === atleta && !x.deleted_at)
+    if (!a) throw errore('senza_profilo_atleta', 'P0002')
+    nome = `${a.name || ''} ${a.surname || ''}`.trim() || '—'
+    ospite = !!args.p_ospite
+  } else {
+    if (nome.length > 80) throw errore('nome non valido', '22023')
+    ospite = args.p_ospite ?? true
+  }
+  const oggi = oggiIso()
+  const riuso = (d.workouts ?? []).find((w) => w.creato_da === utente.id && w.date === oggi
+    && w.sections?.challenge === CHALLENGE_DEMO_ID && w.sections?.sesso === sesso
+    && w.sections?.per && typeof w.sections.per === 'object'
+    && (w.sections.per.utente ?? null) === atleta && (atleta !== null || w.sections.per.nome === nome)
+    && !w.sections.per.fatta
+    && !(d.challenge_risultati ?? []).some((x) => x.workout_id === w.id))
+  if (riuso) {
+    riuso.sections.per.ospite = ospite
+    return [{ workout_id: riuso.id }]
+  }
+  const w = {
+    id: nuovoId('w-ch'), title: 'PUSHFIT CHALLENGE', date: oggi, creato_da: utente.id, coach_notes: '',
+    sections: { ...sectionsChallenge(CHALLENGE_DEMO_ID, sesso), per: { nome, utente: atleta, ospite, fatta: false } },
+  }
+  ;(d.workouts ||= []).push(w)
+  return [{ workout_id: w.id }]
+}
+
+const chiaveRiga = (x) => x.utente_id || `m:${x.id}`
+
+function salvaPerDemo(d, args, utente) {
+  const w = (d.workouts ?? []).find((x) => x.id === args.p_workout)
+  if (!w || w.creato_da !== utente.id) throw errore('non autorizzato', '42501')
+  const per = w.sections?.per
+  if (!w.sections?.challenge || !per || typeof per !== 'object') throw errore('non è una challenge', '22023')
+  const gia = (d.challenge_risultati ?? []).find((x) => x.workout_id === w.id)
+  if (gia) return [{ risultato_id: gia.id, sospetto: gia.sospetto, nuovo: false, chiave: chiaveRiga(gia) }]
+  if (!(args.p_tempo_ms > 0)) throw errore('tempo non valido', '22023')
+  const parziali = args.p_parziali ?? []
+  if (!Array.isArray(parziali) || parziali.length > 4 || parziali.some((p) => typeof p === 'number' && p < 0)) {
+    throw errore('parziali non validi', '22023')
+  }
+  const oggi = oggiIso()
+  const atleta = per.utente ?? null
+  const ass = atleta ? nuovoId('aw-ch') : null
+  const x = {
+    id: nuovoId('cr'), challenge_id: CHALLENGE_DEMO_ID, utente_id: atleta, nome_libero: atleta ? null : per.nome,
+    sesso: w.sections.sesso, tempo_ms: args.p_tempo_ms, parziali, fonte: 'condotta',
+    tempo_orologio_ms: null, fonte_orologio: null, athlete_workout_id: ass, workout_id: w.id, condotto_da: utente.id,
+    giorno: oggi, sospetto: args.p_tempo_ms < SOGLIA_S * 1000, nascosto: false,
+    ospite_manuale: !atleta && !!per.ospite, creato_il: new Date().toISOString(),
+  }
+  ;(d.challenge_risultati ||= []).push(x)
+  if (atleta) {
+    ;(d.athlete_workouts ||= []).push({ id: ass, athlete_id: atleta, workout_id: w.id, status: 'completed', completed_date: oggi })
+    const persone = (d.challenge_persone ||= [])
+    let p = persone.find((q) => q.utente_id === atleta)
+    if (!p) persone.push(p = { utente_id: atleta, ospite: false, mostra: 'iniziali', fuori_classifica: false, conduce: false })
+    if (per.ospite) p.ospite = true
+  }
+  per.fatta = true
+  return [{ risultato_id: x.id, sospetto: x.sospetto, nuovo: true, chiave: chiaveRiga(x) }]
+}
+
+function collegaDemo(d, args) {
+  const x = (d.challenge_risultati ?? []).find((r) => r.id === args.p_risultato)
+  if (!x) throw errore('risultato inesistente', 'P0002')
+  if (x.utente_id) throw errore('già collegato', '22023')
+  const a = (d.athletes ?? []).find((q) => q.id === args.p_utente && !q.deleted_at)
+  if (!args.p_utente || !a) throw errore('senza_profilo_atleta', 'P0002')
+  if (x.fonte === 'condotta' && x.workout_id && (d.workouts ?? []).some((w) => w.id === x.workout_id)) {
+    const aw = { id: nuovoId('aw-ch'), athlete_id: args.p_utente, workout_id: x.workout_id, status: 'completed', completed_date: x.giorno }
+    ;(d.athlete_workouts ||= []).push(aw)
+    x.athlete_workout_id = aw.id
+  }
+  const persone = (d.challenge_persone ||= [])
+  let p = persone.find((q) => q.utente_id === args.p_utente)
+  if (!p) persone.push(p = { utente_id: args.p_utente, ospite: false, mostra: 'nome', fuori_classifica: false, conduce: false })
+  if (x.ospite_manuale) p.ospite = true
+  x.utente_id = args.p_utente
+  x.nome_libero = null
+  return null
 }

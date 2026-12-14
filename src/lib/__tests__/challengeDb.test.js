@@ -32,7 +32,7 @@ vi.mock('../../supabaseClient', () => {
 const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
-  leggiOspiti, leggiManuali,
+  leggiOspiti, leggiManuali, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
 } = await import('../challengeDb')
 
 const CODA = 'pushfit_challenge_attesa'
@@ -63,9 +63,9 @@ describe('letture', () => {
     ctrl.tabelle.challenge_persone = { data: null, error: { code: '42P01' } }
     expect((await leggiMiaScelta()).disponibile).toBe(false)
     ctrl.tabelle.challenge_persone = { data: [{ mostra: 'iniziali', fuori_classifica: true, ospite: false }], error: null }
-    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'iniziali', fuori: true, ospite: false })
+    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'iniziali', fuori: true, ospite: false, conduce: false })
     ctrl.tabelle.challenge_persone = { data: [], error: null }
-    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: false })
+    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: false })
   })
   // Rete giù NON è «tabelle assenti»: la pagina mostrerebbe la Home invece di «Riprova».
   it('rete giù: le letture lanciano, non dicono «non disponibile»', async () => {
@@ -107,7 +107,7 @@ describe('salvaRisultato', () => {
   const base = { uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }
   it('ok non sospetto: nessuna notifica', async () => {
     ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
-    expect(await salvaRisultato(base)).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true })
+    expect(await salvaRisultato(base)).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true, chiave: null })
     expect(ctrl.invoke).not.toHaveBeenCalled()
     expect(coda()).toEqual([])
   })
@@ -136,7 +136,7 @@ describe('salvaRisultato', () => {
     expect(await salvaRisultato(base)).toEqual({ inAttesa: true })
     await salvaRisultato(base)
     expect(coda()).toHaveLength(1)
-    expect(coda()[0]).toMatchObject({ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000 })
+    expect(coda()[0]).toMatchObject({ chiave: 'aw1', uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000 })
   })
   // Il server tiene il PRIMO tempo di un tentativo (challenge_salva è
   // idempotente): la coda deve fare lo stesso, o un secondo STOP vincerebbe
@@ -145,7 +145,7 @@ describe('salvaRisultato', () => {
     ctrl.rpc.challenge_salva = Promise.resolve(rete)
     await salvaRisultato(base)
     await salvaRisultato({ ...base, tempoMs: 390000 })
-    expect(coda()).toEqual([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }])
+    expect(coda()).toEqual([{ chiave: 'aw1', uid: 'u1', athleteWorkoutId: 'aw1', workoutId: null, tempoMs: 400000, parziali: [1, 2] }])
   })
   it('eccezione di rete (fetch che lancia): in coda', async () => {
     ctrl.rpc.challenge_salva = () => Promise.reject(new TypeError('Failed to fetch'))
@@ -157,9 +157,9 @@ describe('salvaRisultato', () => {
     ctrl.rpc.challenge_salva = () => new Promise(r => { rispondi = r })
     const salvataggio = salvaRisultato(base)
     await vi.waitFor(() => expect(rispondi).toBeTypeOf('function'))
-    expect(coda()).toEqual([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }])
+    expect(coda()).toEqual([{ chiave: 'aw1', uid: 'u1', athleteWorkoutId: 'aw1', workoutId: null, tempoMs: 400000, parziali: [1, 2] }])
     rispondi({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
-    expect(await salvataggio).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true })
+    expect(await salvataggio).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true, chiave: null })
     expect(coda()).toEqual([])
   })
   it('al successo toglie solo la sua voce, non quelle degli altri tentativi', async () => {
@@ -174,6 +174,93 @@ describe('salvaRisultato', () => {
     ctrl.rpc.challenge_salva = Promise.resolve({ data: null, error: { code: '22023', message: 'parziali non validi' } })
     expect(await salvaRisultato(base)).toEqual({ errore: 'parziali non validi' })
     expect(coda()).toEqual([])
+  })
+})
+
+describe('prova condotta', () => {
+  const condotta = { uid: 'u1', workoutId: 'w9', tempoMs: 90000, parziali: [] }
+  it('leggiMiaScelta: conduce dalla colonna', async () => {
+    ctrl.tabelle.challenge_persone = { data: [{ mostra: 'nome', fuori_classifica: false, ospite: false, conduce: true }], error: null }
+    expect((await leggiMiaScelta()).conduce).toBe(true)
+  })
+  it('leggiMiaScelta: colonna conduce assente (42703) = riprova senza, conduce false', async () => {
+    const risposte = [{ data: null, error: { code: '42703' } }, { data: [{ mostra: 'nome', fuori_classifica: false, ospite: true }], error: null }]
+    ctrl.tabelle.challenge_persone = { then: (ok, ko) => Promise.resolve(risposte.shift()).then(ok, ko) }
+    const r = await leggiMiaScelta()
+    expect(r).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: true, conduce: false })
+  })
+  it('salvaRisultato con workoutId chiama challenge_salva_per e porta la chiave', async () => {
+    ctrl.rpc.challenge_salva_per = Promise.resolve({ data: [{ risultato_id: 'r9', sospetto: false, nuovo: true, chiave: 'm:r9' }], error: null })
+    expect(await salvaRisultato(condotta)).toEqual({ risultatoId: 'r9', sospetto: false, nuovo: true, chiave: 'm:r9' })
+    expect(ctrl.chiamate[0]).toEqual({ rpc: 'challenge_salva_per', args: { p_workout: 'w9', p_tempo_ms: 90000, p_parziali: [] } })
+    expect(coda()).toEqual([])
+  })
+  it('condotta sospetta: la notifica si chiede', async () => {
+    ctrl.rpc.challenge_salva_per = Promise.resolve({ data: [{ risultato_id: 'r9', sospetto: true, nuovo: true, chiave: 'm:r9' }], error: null })
+    await salvaRisultato(condotta)
+    expect(ctrl.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'challenge_sospetto', risultato_id: 'r9' } })
+  })
+  it('condotta con rete giù: in coda con chiave w:, e non si scontra con un tentativo normale', async () => {
+    localStorage.setItem(CODA, JSON.stringify([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 1, parziali: [] }]))
+    ctrl.rpc.challenge_salva_per = Promise.resolve(rete)
+    expect(await salvaRisultato(condotta)).toEqual({ inAttesa: true })
+    expect(coda().map(v => v.chiave ?? v.athleteWorkoutId)).toEqual(['aw1', 'w:w9'])
+    expect(coda()[1]).toMatchObject({ chiave: 'w:w9', workoutId: 'w9' })
+  })
+  it('riprovaInAttesa: la condotta con salva_per, la normale con salva', async () => {
+    localStorage.setItem(CODA, JSON.stringify([
+      { chiave: 'w:w9', uid: 'u1', workoutId: 'w9', tempoMs: 90000, parziali: [] },
+      { chiave: 'aw1', uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [] },
+    ]))
+    ctrl.rpc.challenge_salva_per = Promise.resolve({ data: [{ risultato_id: 'r9', sospetto: false, nuovo: true, chiave: 'x' }], error: null })
+    ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
+    expect(await riprovaInAttesa('u1')).toBe(2)
+    expect(ctrl.chiamate.map(c => c.rpc)).toEqual(['challenge_salva_per', 'challenge_salva'])
+    expect(coda()).toEqual([])
+  })
+  it('condotta in coda rifiutata con 42501 (conduttore revocato): la voce cade', async () => {
+    localStorage.setItem(CODA, JSON.stringify([{ chiave: 'w:w9', uid: 'u1', workoutId: 'w9', tempoMs: 90000, parziali: [] }]))
+    ctrl.rpc.challenge_salva_per = Promise.resolve({ data: null, error: { code: '42501', message: 'non autorizzato' } })
+    expect(await riprovaInAttesa('u1')).toBe(0)
+    expect(coda()).toEqual([])
+  })
+  it('iniziaPer chiama challenge_inizia_per e torna il workout', async () => {
+    ctrl.rpc.challenge_inizia_per = Promise.resolve({ data: [{ workout_id: 'w9' }], error: null })
+    expect(await iniziaPer({ sesso: 'uomo', nome: 'Mario', ospite: true })).toEqual({ workoutId: 'w9' })
+    expect(ctrl.chiamate[0]).toEqual({ rpc: 'challenge_inizia_per', args: { p_sesso: 'uomo', p_utente: null, p_nome: 'Mario', p_ospite: true } })
+    await iniziaPer({ sesso: 'donna', utenteId: 'a1', ospite: false })
+    expect(ctrl.chiamate[1].args).toEqual({ p_sesso: 'donna', p_utente: 'a1', p_nome: null, p_ospite: false })
+  })
+  it('iniziaPer: errori leggibili', async () => {
+    const err = (code, message) => { ctrl.rpc.challenge_inizia_per = Promise.resolve({ data: null, error: { code, message } }) }
+    err('PGRST202', 'x'); expect(await iniziaPer({ sesso: 'uomo', nome: 'a', ospite: true })).toEqual({ errore: 'non_disponibile' })
+    err('42883', 'x'); expect(await iniziaPer({ sesso: 'uomo', nome: 'a', ospite: true })).toEqual({ errore: 'non_disponibile' })
+    err('42501', 'non autorizzato'); expect(await iniziaPer({ sesso: 'uomo', nome: 'a', ospite: true })).toEqual({ errore: 'non_autorizzato' })
+    err('22023', 'nome non valido'); expect(await iniziaPer({ sesso: 'uomo', nome: 'a', ospite: true })).toEqual({ errore: 'nome_non_valido' })
+    err('P0002', 'senza_profilo_atleta'); expect(await iniziaPer({ sesso: 'uomo', utenteId: 'a', ospite: false })).toEqual({ errore: 'senza_profilo_atleta' })
+    err('42501', 'challenge_spenta'); expect(await iniziaPer({ sesso: 'uomo', nome: 'a', ospite: true })).toEqual({ errore: 'challenge_spenta' })
+  })
+  it('collegaRisultato', async () => {
+    expect(await collegaRisultato('r1', 'u2')).toEqual({ ok: true })
+    expect(ctrl.chiamate[0]).toEqual({ rpc: 'challenge_collega', args: { p_risultato: 'r1', p_utente: 'u2' } })
+    ctrl.rpc.challenge_collega = Promise.resolve({ data: null, error: { code: '22023', message: 'già collegato' } })
+    expect(await collegaRisultato('r1', 'u2')).toEqual({ errore: 'già collegato' })
+  })
+  it('segnaConduce: upsert su challenge_persone', async () => {
+    await segnaConduce('u1', true)
+    expect(ctrl.chiamate).toContainEqual({ tabella: 'challenge_persone', metodo: 'upsert', args: [{ utente_id: 'u1', conduce: true }, { onConflict: 'utente_id' }] })
+  })
+  it('leggiConduttori: nome da athletes', async () => {
+    ctrl.tabelle.challenge_persone = { data: [{ utente_id: 'u1' }], error: null }
+    ctrl.tabelle.athletes = { data: [{ id: 'u1', name: 'Anna', surname: 'Bianchi' }], error: null }
+    expect(await leggiConduttori()).toEqual([{ utenteId: 'u1', nome: 'Anna Bianchi' }])
+    ctrl.tabelle.challenge_persone = { data: null, error: { code: '42703' } }
+    expect(await leggiConduttori()).toEqual([])
+  })
+  it('leggiSenzaAccount: le righe con utente_id null, manuali e condotte', async () => {
+    ctrl.tabelle.challenge_risultati = { data: [{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000, fonte: 'condotta', giorno: '2026-12-14', ospite_manuale: true }], error: null }
+    expect(await leggiSenzaAccount()).toEqual([{ id: 'm1', nome: 'Luca', sesso: 'uomo', tempo_ms: 420000, fonte: 'condotta', giorno: '2026-12-14', ospite: true }])
+    expect(ctrl.chiamate.some(c => c.metodo === 'is' && c.args[0] === 'utente_id' && c.args[1] === null)).toBe(true)
   })
 })
 

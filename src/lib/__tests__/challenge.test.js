@@ -18,11 +18,11 @@ describe('stazioni', () => {
 })
 
 describe('sectionsChallenge', () => {
-  it('è un Hyrox con un Cash In a un giro e le quattro stazioni', () => {
+  it('è un Hyrox con un For Time a time cap di 30 minuti e le quattro stazioni', () => {
     const s = sectionsChallenge('abc', 'donna')
     expect(s).toMatchObject({ category: 'Hyrox', intensity: '9', challenge: 'abc', sesso: 'donna', durataStimata: 15 })
     expect(s.blocks).toHaveLength(1)
-    expect(s.blocks[0]).toMatchObject({ type: 'Cash In', params: { rounds: '1' }, notes: '' })
+    expect(s.blocks[0]).toMatchObject({ type: 'For Time', params: { timecap: '30:00' }, notes: '' })
     expect(s.blocks[0].exercises.map((e) => { const copia = { ...e }; delete copia.id; return copia })).toEqual([
       { name: 'SkiErg', meters: '500m' },
       { name: 'Sandbag Lunges', reps: '50', kg: '10' },

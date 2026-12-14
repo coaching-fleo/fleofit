@@ -20,7 +20,7 @@
 
 import { supabase } from '../supabaseClient'
 import { assente } from './teamDb'
-import { leggiCoda, scriviCoda, mettiInCoda, togliDallaCoda, vociDi } from './codaChallenge'
+import { leggiCoda, scriviCoda, mettiInCoda, togliDallaCoda, vociDi, chiaveDi } from './codaChallenge'
 
 const RISULTATI = 'challenge_risultati'
 const PERSONE = 'challenge_persone'
@@ -57,9 +57,10 @@ export async function leggiClassifica(sesso) {
 export async function leggiMiaScelta() {
   const { data: u } = await supabase.auth.getUser()
   const id = u?.user?.id
-  const { data, error } = await supabase.from(PERSONE)
-    .select('mostra, fuori_classifica, ospite')
-    .eq('utente_id', id)
+  const leggi = (campi) => supabase.from(PERSONE).select(campi).eq('utente_id', id)
+  let { data, error } = await leggi('mostra, fuori_classifica, ospite, conduce')
+  // Migrazione della prova condotta non ancora applicata: senza la colonna `conduce`.
+  if (error?.code === '42703') ({ data, error } = await leggi('mostra, fuori_classifica, ospite'))
   if (error) {
     if (assente(error)) return { disponibile: false }
     throw error
@@ -70,6 +71,7 @@ export async function leggiMiaScelta() {
     mostra: r?.mostra || 'nome',
     fuori: !!r?.fuori_classifica,
     ospite: !!r?.ospite,
+    conduce: !!r?.conduce,
   }
 }
 
@@ -99,6 +101,29 @@ export async function iniziaChallenge(sesso, uid) {
 }
 
 /**
+ * Fa partire la prova condotta per un ospite (nome nuovo o atleta): crea il
+ * workout, senza assegnazione per chi conduce. Errori leggibili come
+ * `iniziaChallenge`; funzione assente (migrazione non applicata) =
+ * `non_disponibile`.
+ */
+export async function iniziaPer({ sesso, utenteId = null, nome = null, ospite }) {
+  const { data, error } = await chiama('challenge_inizia_per', {
+    p_sesso: sesso, p_utente: utenteId, p_nome: nome, p_ospite: !!ospite,
+  })
+  if (error) {
+    if (assente(error) || error.code === '42883') return { errore: 'non_disponibile' }
+    const m = error.message
+    if (m === 'challenge_spenta') return { errore: 'challenge_spenta' }
+    if (m === 'senza_profilo_atleta') return { errore: 'senza_profilo_atleta' }
+    if (m === 'non autorizzato') return { errore: 'non_autorizzato' }
+    if (m === 'nome non valido') return { errore: 'nome_non_valido' }
+    return { errore: messaggio(error) }
+  }
+  const r = Array.isArray(data) ? data[0] : data
+  return { workoutId: r.workout_id }
+}
+
+/**
  * La notifica agli admin per un tempo sospetto: non blocca e non fa rumore.
  * Si chiede a OGNI salvataggio sospetto, anche non `nuovo`: la risposta del
  * primo può essersi persa. La manda una volta sola il server (avvisato_il).
@@ -113,15 +138,15 @@ function avvisaSospetto(risultatoId) {
   }
 }
 
-async function inviaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
-  const { data, error } = await chiama('challenge_salva', {
-    p_athlete_workout: athleteWorkoutId,
-    p_tempo_ms: tempoMs,
-    p_parziali: parziali ?? [],
-  })
+async function inviaRisultato({ athleteWorkoutId, workoutId, tempoMs, parziali }) {
+  // Una prova condotta non ha assegnazione: si salva per il workout.
+  const condotta = !athleteWorkoutId && !!workoutId
+  const { data, error } = condotta
+    ? await chiama('challenge_salva_per', { p_workout: workoutId, p_tempo_ms: tempoMs, p_parziali: parziali ?? [] })
+    : await chiama('challenge_salva', { p_athlete_workout: athleteWorkoutId, p_tempo_ms: tempoMs, p_parziali: parziali ?? [] })
   if (error) return { error }
   const r = Array.isArray(data) ? data[0] : data
-  const esito = { risultatoId: r.risultato_id, sospetto: !!r.sospetto, nuovo: !!r.nuovo }
+  const esito = { risultatoId: r.risultato_id, sospetto: !!r.sospetto, nuovo: !!r.nuovo, chiave: r.chiave ?? null }
   if (esito.sospetto) avvisaSospetto(esito.risultatoId)
   return { esito }
 }
@@ -133,12 +158,13 @@ async function inviaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
  * dalla coda quando il server risponde, con il risultato o con un errore del
  * database; con la rete giù resta, e torna `{ inAttesa: true }`.
  */
-export async function salvaRisultato({ uid, athleteWorkoutId, tempoMs, parziali }) {
-  const voce = { uid, athleteWorkoutId, tempoMs, parziali: parziali ?? [] }
+export async function salvaRisultato({ uid, athleteWorkoutId = null, workoutId = null, tempoMs, parziali }) {
+  const chiave = athleteWorkoutId ?? `w:${workoutId}`
+  const voce = { chiave, uid, athleteWorkoutId, workoutId, tempoMs, parziali: parziali ?? [] }
   mettiInCoda(voce)
   const { esito, error } = await inviaRisultato(voce)
-  if (esito) { togliDallaCoda(athleteWorkoutId); return esito }
-  if (!eDiRete(error)) { togliDallaCoda(athleteWorkoutId); return { errore: messaggio(error) } }
+  if (esito) { togliDallaCoda(chiave); return esito }
+  if (!eDiRete(error)) { togliDallaCoda(chiave); return { errore: messaggio(error) } }
   return { inAttesa: true }
 }
 
@@ -156,14 +182,14 @@ export function riprovaInAttesa(uid) {
     let salvati = 0
     for (const voce of attesa) {
       const { esito, error } = await inviaRisultato(voce)
-      if (esito) { salvati++; chiuse.add(voce.athleteWorkoutId) }
+      if (esito) { salvati++; chiuse.add(chiaveDi(voce)) }
       // Solo la rete giù si riprova: un errore del database ripeterebbe all'infinito.
-      else if (!eDiRete(error)) chiuse.add(voce.athleteWorkoutId)
+      else if (!eDiRete(error)) chiuse.add(chiaveDi(voce))
     }
     // Si riparte dalla coda di ADESSO, non da quella letta all'inizio: una voce
     // arrivata intanto (altro STOP) resta, e una tolta intanto (salvaRisultato
     // andato a buon fine mentre qui la rete falliva) non torna.
-    scriviCoda(leggiCoda().filter(v => !chiuse.has(v.athleteWorkoutId)))
+    scriviCoda(leggiCoda().filter(v => !chiuse.has(chiaveDi(v))))
     return salvati
   })().finally(() => { riprovando = null })
   return riprovando
@@ -200,6 +226,32 @@ export async function leggiSospetti() {
 export async function nascondi(id, nascosto) {
   const { error } = await supabase.from(RISULTATI).update({ nascosto: !!nascosto }).eq('id', id)
   if (error) throw error
+}
+
+/** Abilita o toglie chi può condurre le prove (solo admin: la RLS). */
+export async function segnaConduce(utenteId, conduce) {
+  const { error } = await supabase.from(PERSONE)
+    .upsert({ utente_id: utenteId, conduce: !!conduce }, { onConflict: 'utente_id' })
+  if (error) throw error
+}
+
+/** Chi è abilitato a condurre: `[{ utenteId, nome }]`. Colonna o tabella assente = vuoto. */
+export async function leggiConduttori() {
+  const { data, error } = await supabase.from(PERSONE).select('utente_id').eq('conduce', true)
+  if (error) {
+    if (assente(error) || error.code === '42703') return []
+    throw error
+  }
+  const ids = [...new Set((data || []).map(x => x.utente_id))]
+  const nomi = await nomiAtleti(ids)
+  return ids.map(id => ({ utenteId: id, nome: nomi[id] || '—' }))
+}
+
+/** Un admin lega un tempo senza account a un profilo (challenge_collega). */
+export async function collegaRisultato(risultatoId, utenteId) {
+  const { error } = await chiama('challenge_collega', { p_risultato: risultatoId, p_utente: utenteId })
+  if (error) return { errore: messaggio(error) }
+  return { ok: true }
 }
 
 export async function segnaOspite(utenteId, ospite) {
@@ -268,4 +320,23 @@ export async function leggiManuali() {
     throw error
   }
   return data || []
+}
+
+/**
+ * I tempi senza account (scritti a mano o condotti con un nome nuovo), i più
+ * recenti prima: `[{ id, nome, sesso, tempo_ms, fonte, giorno, ospite }]`.
+ */
+export async function leggiSenzaAccount() {
+  const { data, error } = await supabase.from(RISULTATI)
+    .select('id, nome_libero, sesso, tempo_ms, fonte, giorno, ospite_manuale')
+    .is('utente_id', null)
+    .order('creato_il', { ascending: false })
+  if (error) {
+    if (assente(error)) return []
+    throw error
+  }
+  return (data || []).map(r => ({
+    id: r.id, nome: r.nome_libero, sesso: r.sesso, tempo_ms: r.tempo_ms,
+    fonte: r.fonte, giorno: r.giorno, ospite: !!r.ospite_manuale,
+  }))
 }

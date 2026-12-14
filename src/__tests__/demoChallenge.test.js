@@ -30,4 +30,34 @@ describe('rpcChallenge (demo)', () => {
       .toThrow('non autorizzato')
     expect(d.challenge_risultati).toEqual([])
   })
+
+  it('prova condotta: nome nuovo, salva_per, collega', () => {
+    const d = { ...db(), athletes: [{ id: 'a1', name: 'Anna', surname: 'Bianchi' }] }
+    const [w] = rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'uomo', p_utente: null, p_nome: ' Mario ', p_ospite: true }, UTENTE)
+    expect(d.workouts[0].title).toBe('PUSHFIT CHALLENGE')
+    expect(d.workouts[0].sections.blocks[0]).toMatchObject({ type: 'For Time', params: { timecap: '30:00' } })
+    expect(d.workouts[0].sections.per).toEqual({ nome: 'Mario', utente: null, ospite: true, fatta: false })
+    expect(d.athlete_workouts).toEqual([])
+    expect(rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'uomo', p_utente: null, p_nome: 'Mario', p_ospite: true }, UTENTE)[0]).toEqual(w)
+    const [r] = rpcChallenge(d, 'challenge_salva_per', { p_workout: w.workout_id, p_tempo_ms: 250000, p_parziali: [] }, UTENTE)
+    expect(r).toMatchObject({ sospetto: true, nuovo: true })
+    expect(d.challenge_risultati[0]).toMatchObject({ utente_id: null, nome_libero: 'Mario', fonte: 'condotta', workout_id: w.workout_id, ospite_manuale: true })
+    expect(d.workouts[0].sections.per.fatta).toBe(true)
+    expect(rpcChallenge(d, 'challenge_salva_per', { p_workout: w.workout_id, p_tempo_ms: 1, p_parziali: [] }, UTENTE)[0]).toMatchObject({ risultato_id: r.risultato_id, nuovo: false })
+    rpcChallenge(d, 'challenge_collega', { p_risultato: r.risultato_id, p_utente: 'a1' }, UTENTE)
+    expect(d.challenge_risultati[0]).toMatchObject({ utente_id: 'a1', nome_libero: null })
+    expect(d.athlete_workouts[0]).toMatchObject({ athlete_id: 'a1', status: 'completed' })
+    expect(() => rpcChallenge(d, 'challenge_collega', { p_risultato: r.risultato_id, p_utente: 'a1' }, UTENTE)).toThrow('già collegato')
+  })
+
+  it('prova condotta per un atleta: assegnazione già fatta, nome non valido, atleta inesistente', () => {
+    const d = { ...db(), athletes: [{ id: 'a1', name: 'Anna', surname: 'Bianchi' }] }
+    expect(() => rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'donna', p_utente: null, p_nome: '  ', p_ospite: true }, UTENTE)).toThrow('nome non valido')
+    expect(() => rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'donna', p_utente: 'zz', p_nome: null, p_ospite: false }, UTENTE)).toThrow('senza_profilo_atleta')
+    const [w] = rpcChallenge(d, 'challenge_inizia_per', { p_sesso: 'donna', p_utente: 'a1', p_nome: null, p_ospite: false }, UTENTE)
+    rpcChallenge(d, 'challenge_salva_per', { p_workout: w.workout_id, p_tempo_ms: 700000, p_parziali: [] }, UTENTE)
+    expect(d.challenge_risultati[0]).toMatchObject({ utente_id: 'a1', nome_libero: null })
+    expect(d.athlete_workouts[0]).toMatchObject({ athlete_id: 'a1', status: 'completed' })
+    expect(d.challenge_persone.find((p) => p.utente_id === 'a1')).toMatchObject({ mostra: 'iniziali' })
+  })
 })

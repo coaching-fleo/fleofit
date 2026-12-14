@@ -3,13 +3,19 @@
 // Supabase: la legge anche l'avvio dell'app e la scheda del workout, che non
 // devono caricare challengeDb per sapere se c'è qualcosa da rimandare.
 //
-// Una voce = `{ uid, athleteWorkoutId, tempoMs, parziali }`. La coda è del
+// Una voce = `{ chiave, uid, athleteWorkoutId, workoutId, tempoMs, parziali }`.
+// `chiave` = `athleteWorkoutId` per «Fai la challenge», `'w:' + workoutId` per
+// una prova condotta (che non ha assegnazione, e si rimanda con
+// `challenge_salva_per`). Le voci vecchie, senza `chiave`, usano `athleteWorkoutId`. La coda è del
 // TELEFONO: `uid` dice di chi è il tempo, e si rimandano solo quelli di chi è
 // entrato (il server rifiuterebbe gli altri, e la voce cadrebbe).
 
 import { leggiJson, scriviJson } from './offlineQueue'
 
 export const CHIAVE_ATTESA = 'pushfit_challenge_attesa'
+
+/** La chiave di una voce: quella scritta, o (voce vecchia) l'assegnazione. */
+export const chiaveDi = (voce) => voce?.chiave ?? voce?.athleteWorkoutId
 
 export function leggiCoda() {
   const lista = leggiJson(CHIAVE_ATTESA, [])
@@ -25,17 +31,18 @@ export const scriviCoda = (lista) => scriviJson(CHIAVE_ATTESA, lista)
  */
 export function mettiInCoda(voce) {
   const lista = leggiCoda()
-  if (lista.some(v => v.athleteWorkoutId === voce.athleteWorkoutId)) return
+  const k = chiaveDi(voce)
+  if (lista.some(v => chiaveDi(v) === k)) return
   scriviCoda([...lista, voce])
 }
 
-export function togliDallaCoda(athleteWorkoutId) {
-  scriviCoda(leggiCoda().filter(v => v.athleteWorkoutId !== athleteWorkoutId))
+export function togliDallaCoda(chiave) {
+  scriviCoda(leggiCoda().filter(v => chiaveDi(v) !== chiave))
 }
 
 /** Il tempo di questo tentativo è sul telefono, in attesa di rete: il tentativo è fatto. */
-export const tentativoInCoda = (athleteWorkoutId) =>
-  !!athleteWorkoutId && leggiCoda().some(v => v.athleteWorkoutId === athleteWorkoutId)
+export const tentativoInCoda = (chiave) =>
+  !!chiave && leggiCoda().some(v => chiaveDi(v) === chiave)
 
 /** Le voci di questo utente. */
 export const vociDi = (uid) => (uid ? leggiCoda().filter(v => v.uid === uid) : [])

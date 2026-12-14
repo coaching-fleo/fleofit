@@ -42,8 +42,8 @@ export function sectionsChallenge(challengeId, sesso) {
     durataStimata: 15,
     blocks: [{
       id: Math.random(),
-      type: 'Cash In',
-      params: { rounds: '1' },
+      type: 'For Time',
+      params: { timecap: '30:00' },
       notes: '',
       exercises: stazioni.map((s) => {
         const e = { id: Math.random(), name: s.nome }
