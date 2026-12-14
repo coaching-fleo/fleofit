@@ -78,7 +78,9 @@ export default function ChallengeStaff() {
     leggi(leggiSospetti(), setSospetti, 'I tempi sospetti')
     leggi(leggiOspiti(), setOspiti, 'Gli ospiti')
     leggi(leggiSenzaAccount(), setSenza, 'Gli ospiti senza account')
-    leggi(leggiConduttori(), setConduttori, 'Chi conduce')
+    leggiConduttori()
+      .then(r => { if (vivo) setConduttori({ dati: r.conduttori, disponibile: r.disponibile }) })
+      .catch(e => { console.warn('Chi conduce della challenge non letto:', e); if (vivo) setConduttori({ errore: true }) })
     return () => { vivo = false }
   }, [])
 
@@ -92,12 +94,15 @@ export default function ChallengeStaff() {
   const cambiaNascosto = async (id, nascosto) => {
     vibraScelta()
     const metti = (v) => setSospetti(s => (s?.dati ? { dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) } : s))
+    const mettiSenza = (v) => setSenza(s => (s?.dati ? { dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) } : s))
     metti(nascosto)
+    mettiSenza(nascosto)
     try {
       await nascondi(id, nascosto)
     } catch (e) {
       console.warn('Tempo non nascosto:', e)
       metti(!nascosto)
+      mettiSenza(!nascosto)
       mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
     }
   }
@@ -141,8 +146,8 @@ export default function ChallengeStaff() {
     setFoglioConduce(false)
     try {
       await segnaConduce(atleta.id, true)
-      const dati = await leggiConduttori()
-      setConduttori({ dati })
+      const r = await leggiConduttori()
+      setConduttori({ dati: r.conduttori, disponibile: r.disponibile })
     } catch (e) {
       console.warn('Conduttore non salvato:', e)
       mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
@@ -153,7 +158,7 @@ export default function ChallengeStaff() {
     vibraScelta()
     try {
       await segnaConduce(c.utenteId, false)
-      setConduttori(s => (s?.dati ? { dati: s.dati.filter(x => x.utenteId !== c.utenteId) } : s))
+      setConduttori(s => (s?.dati ? { ...s, dati: s.dati.filter(x => x.utenteId !== c.utenteId) } : s))
     } catch (e) {
       console.warn('Conduttore non tolto:', e)
       mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
@@ -183,6 +188,9 @@ export default function ChallengeStaff() {
     })
   }
 
+  // Senza la migrazione della prova condotta (colonna `conduce` assente) i tasti
+  // nuovi non ci sono. Finché non si sa, nemmeno: compaiono solo a lettura finita.
+  const condotta = conduttori?.disponibile === true
   const lista = sospetti?.dati || []
   const candidati = ospiti?.dati?.candidati || []
 
@@ -201,7 +209,7 @@ export default function ChallengeStaff() {
           <p className={META}>Staff</p>
         </div>
 
-        <Sezione titolo="Chi conduce le prove">
+        {(conduttori === undefined || conduttori.errore || condotta) && <Sezione titolo="Chi conduce le prove">
           {conduttori === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
           {conduttori?.errore && <Errore testo="Non riesco a caricare chi conduce." onRiprova={ricarica} />}
           {conduttori?.dati && (
@@ -221,7 +229,7 @@ export default function ChallengeStaff() {
               <button type="button" onClick={() => { vibraScelta(); setFoglioConduce(true) }} className={BOTTONE_PICCOLO}>Abilita qualcuno</button>
             </div>
           )}
-        </Sezione>
+        </Sezione>}
 
         <Sezione titolo="Da controllare">
           {sospetti === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
@@ -302,13 +310,17 @@ export default function ChallengeStaff() {
                   <div className="flex items-center gap-3">
                     <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                       <span className="truncate text-[15px] font-bold text-white">{m.nome}</span>
-                      <span className={META}>{SESSO[m.sesso]} · {m.fonte === 'manuale' ? 'a mano' : 'al volo'}</span>
+                      <span className={META}>{SESSO[m.sesso]} · {m.fonte === 'manuale' ? 'a mano' : 'al volo'}{m.nascosto ? ' · nascosto' : ''}</span>
                     </div>
                     <span className="text-[17px] font-black tabular-nums text-white shrink-0">{formatTempoChallenge(m.tempo_ms)}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button type="button" aria-label={`Collega a un profilo ${m.nome}`}
-                      onClick={() => { vibraScelta(); setErroreCollega(null); setCollega(m) }} className={BOTTONE_PICCOLO}>Collega a un profilo</button>
+                    {condotta && (
+                      <button type="button" aria-label={`Collega a un profilo ${m.nome}`}
+                        onClick={() => { vibraScelta(); setErroreCollega(null); setCollega(m) }} className={BOTTONE_PICCOLO}>Collega a un profilo</button>
+                    )}
+                    <button type="button" aria-label={`${m.nascosto ? 'Rimetti' : 'Nascondi'} ${m.nome}`}
+                      onClick={() => cambiaNascosto(m.id, !m.nascosto)} className={BOTTONE_PICCOLO}>{m.nascosto ? 'Rimetti' : 'Nascondi'}</button>
                     {m.fonte === 'manuale' && (
                       <button type="button" aria-label={`Togli ${m.nome}`} onClick={() => togli(m)} className={BOTTONE_PICCOLO}>Togli</button>
                     )}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { StrictMode } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Perché questo test esiste
@@ -216,6 +216,25 @@ describe('la prova condotta e la classifica sulla TV', () => {
         { posizione: 2, chiave: 'm:r9', nome: 'Ospite Prova', tempo_ms: 183_500, ospite: true },
       ],
     }))
+    await userEvent.click(screen.getByRole('button', { name: 'Torna al tempo' }))
+    expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'fine', posizione: 3, nome: 'Ospite Prova' }))
+  })
+
+  it('la lettura della posizione arriva tardi con la classifica già sulla TV: non la copre, ma Torna al tempo porta la posizione', async () => {
+    let rispondi
+    db.salvaRisultato.mockResolvedValue({ risultatoId: 'r9', sospetto: false, nuovo: true, chiave: 'm:r9' })
+    db.leggiClassifica
+      .mockReturnValueOnce(new Promise(r => { rispondi = r }))
+      .mockResolvedValue({ disponibile: true, righe: RIGHE })
+    const { onStato } = condotta({ tv: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Classifica sulla TV' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Globale' }))
+    await waitFor(() => expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'classifica' })))
+    const mandati = onStato.mock.calls.length
+    await act(async () => { rispondi({ disponibile: true, righe: RIGHE }) })
+    expect(await screen.findByText('3°')).toBeInTheDocument()
+    expect(onStato).toHaveBeenCalledTimes(mandati)
+    expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'classifica' }))
     await userEvent.click(screen.getByRole('button', { name: 'Torna al tempo' }))
     expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'fine', posizione: 3, nome: 'Ospite Prova' }))
   })

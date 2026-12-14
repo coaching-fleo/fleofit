@@ -55,6 +55,8 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   const chiaveMia = useRef(null)
   // Il tasto «Classifica sulla TV»: null → 'scelta' (Solo ospiti / Globale) → 'sulTV' (Torna al tempo).
   const [tvPasso, setTvPasso] = useState(null)
+  // La classifica è sulla TV adesso (specchio di tvPasso === 'sulTV', leggibile da una lettura che arriva tardi).
+  const sulTV = useRef(false)
   const [mandando, setMandando] = useState(false)
 
   const manda = (stato) => {
@@ -71,6 +73,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       if (variante === 'ospiti') elenco = elenco.filter(x => x.ospite).map((x, i) => ({ ...x, posizione: i + 1 }))
       const evidenzia = chiaveMia.current ?? (righe || []).find(x => x.mio)?.chiave ?? null
       manda({ fase: 'classifica', variante, sesso, righe: elenco, evidenzia })
+      sulTV.current = true
       setTvPasso('sulTV')
     } catch { /* la TV resta com'è: si può riprovare */ }
     setMandando(false)
@@ -90,7 +93,11 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
     }
     setAssente(null)
     setMia(riga)
-    manda({ ...base.current, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
+    const fine = { ...base.current, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) }
+    // Letta tardi, con la classifica già sulla TV: non la si copre. Si ricorda
+    // solo lo stato, che «Torna al tempo» manderà con la posizione.
+    if (sulTV.current) ultimoFine.current = fine
+    else manda(fine)
   }
 
   const rientra = async () => {
@@ -197,7 +204,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
               <button type="button" disabled={mandando} onClick={() => mandaClassifica('globale')} className={BOTTONE_QUIETO}>Globale</button>
             </>
           ) : tvPasso === 'sulTV' ? (
-            <button type="button" onClick={() => { if (ultimoFine.current) manda(ultimoFine.current); setTvPasso(null) }} className={BOTTONE_QUIETO}>Torna al tempo</button>
+            <button type="button" onClick={() => { if (ultimoFine.current) manda(ultimoFine.current); sulTV.current = false; setTvPasso(null) }} className={BOTTONE_QUIETO}>Torna al tempo</button>
           ) : (
             <button type="button" onClick={() => setTvPasso('scelta')} className={BOTTONE_QUIETO}>Classifica sulla TV</button>
           )}

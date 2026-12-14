@@ -7,7 +7,7 @@ import { montaPagina } from '../../test/montaPagina'
 // La schermata dello staff (Task 8): tempi da controllare, ospiti ufficiali,
 // tempi scritti a mano. Solo admin: gli altri tornano a /challenge.
 
-const d = vi.hoisted(() => ({ sospetti: [], ospiti: { ospiti: [], candidati: [] }, senza: [], conduttori: [], errore: null }))
+const d = vi.hoisted(() => ({ sospetti: [], ospiti: { ospiti: [], candidati: [] }, senza: [], conduttori: { disponibile: true, conduttori: [] }, errore: null }))
 vi.mock('../../lib/challengeDb', () => ({
   leggiSospetti: vi.fn(() => (d.errore ? Promise.reject(d.errore) : Promise.resolve(d.sospetti))),
   leggiOspiti: vi.fn(() => Promise.resolve(d.ospiti)),
@@ -50,7 +50,7 @@ beforeEach(() => {
     { id: 'm1', nome: 'Ospite Tizio', sesso: 'donna', tempo_ms: 400000, fonte: 'manuale', ospite: true },
     { id: 'r9', nome: 'Gianni Al Volo', sesso: 'uomo', tempo_ms: 380000, fonte: 'condotta', ospite: true },
   ]
-  d.conduttori = [{ utenteId: 'c1', nome: 'Paola Neri' }]
+  d.conduttori = { disponibile: true, conduttori: [{ utenteId: 'c1', nome: 'Paola Neri' }] }
   d.errore = null
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -193,6 +193,31 @@ describe('Chi conduce le prove', () => {
 })
 
 describe('Ospiti senza account', () => {
+  it('ogni riga ha Nascondi / Rimetti, anche quelle condotte, e dice «nascosto»', async () => {
+    monta()
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
+    await userEvent.click(await within(r).findByRole('button', { name: 'Nascondi Gianni Al Volo' }))
+    expect(db.nascondi).toHaveBeenCalledWith('r9', true)
+    expect(await within(r).findByRole('button', { name: 'Rimetti Gianni Al Volo' })).toBeInTheDocument()
+    expect(within(r).getByText(/nascosto/)).toBeInTheDocument()
+    expect(within(r).getByRole('button', { name: 'Nascondi Ospite Tizio' })).toBeInTheDocument()
+    await userEvent.click(within(r).getByRole('button', { name: 'Rimetti Gianni Al Volo' }))
+    expect(db.nascondi).toHaveBeenLastCalledWith('r9', false)
+  })
+
+  it('senza la migrazione: niente «Collega a un profilo» e niente «Chi conduce», il resto resta', async () => {
+    d.conduttori = { disponibile: false, conduttori: [] }
+    monta()
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
+    expect(await within(r).findByText('Gianni Al Volo')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Chi conduce le prove' })).toBeNull())
+    expect(screen.queryByRole('button', { name: 'Abilita qualcuno' })).toBeNull()
+    expect(within(r).queryByRole('button', { name: /Collega a un profilo/ })).toBeNull()
+    expect(within(r).getByRole('button', { name: 'Aggiungi un tempo a mano' })).toBeInTheDocument()
+    expect(within(r).getByRole('button', { name: 'Togli Ospite Tizio' })).toBeInTheDocument()
+    expect(within(r).getByRole('button', { name: 'Nascondi Gianni Al Volo' })).toBeInTheDocument()
+  })
+
   it('«al volo» senza Togli, «a mano» con Togli', async () => {
     monta()
     const r = await screen.findByRole('region', { name: 'Ospiti senza account' })

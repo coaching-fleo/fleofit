@@ -59,8 +59,13 @@ export async function leggiMiaScelta() {
   const id = u?.user?.id
   const leggi = (campi) => supabase.from(PERSONE).select(campi).eq('utente_id', id)
   let { data, error } = await leggi('mostra, fuori_classifica, ospite, conduce')
-  // Migrazione della prova condotta non ancora applicata: senza la colonna `conduce`.
-  if (error?.code === '42703') ({ data, error } = await leggi('mostra, fuori_classifica, ospite'))
+  // Migrazione della prova condotta non ancora applicata: senza la colonna `conduce`
+  // (e i tasti della prova condotta restano nascosti: `conduceDisponibile`).
+  let conduceDisponibile = true
+  if (error?.code === '42703') {
+    conduceDisponibile = false
+    ;({ data, error } = await leggi('mostra, fuori_classifica, ospite'))
+  }
   if (error) {
     if (assente(error)) return { disponibile: false }
     throw error
@@ -72,6 +77,7 @@ export async function leggiMiaScelta() {
     fuori: !!r?.fuori_classifica,
     ospite: !!r?.ospite,
     conduce: !!r?.conduce,
+    conduceDisponibile,
   }
 }
 
@@ -235,16 +241,20 @@ export async function segnaConduce(utenteId, conduce) {
   if (error) throw error
 }
 
-/** Chi è abilitato a condurre: `[{ utenteId, nome }]`. Colonna o tabella assente = vuoto. */
+/**
+ * Chi è abilitato a condurre: `{ disponibile, conduttori: [{ utenteId, nome }] }`.
+ * Colonna o tabella assente = `disponibile: false` (migrazione non applicata:
+ * la schermata nasconde i tasti nuovi).
+ */
 export async function leggiConduttori() {
   const { data, error } = await supabase.from(PERSONE).select('utente_id').eq('conduce', true)
   if (error) {
-    if (assente(error) || error.code === '42703') return []
+    if (assente(error) || error.code === '42703') return { disponibile: false, conduttori: [] }
     throw error
   }
   const ids = [...new Set((data || []).map(x => x.utente_id))]
   const nomi = await nomiAtleti(ids)
-  return ids.map(id => ({ utenteId: id, nome: nomi[id] || '—' }))
+  return { disponibile: true, conduttori: ids.map(id => ({ utenteId: id, nome: nomi[id] || '—' })) }
 }
 
 /** Un admin lega un tempo senza account a un profilo (challenge_collega). */
@@ -311,11 +321,11 @@ export async function leggiOspiti() {
 
 /**
  * I tempi senza account (scritti a mano o condotti con un nome nuovo), i più
- * recenti prima: `[{ id, nome, sesso, tempo_ms, fonte, giorno, ospite }]`.
+ * recenti prima: `[{ id, nome, sesso, tempo_ms, fonte, giorno, ospite, nascosto }]`.
  */
 export async function leggiSenzaAccount() {
   const { data, error } = await supabase.from(RISULTATI)
-    .select('id, nome_libero, sesso, tempo_ms, fonte, giorno, ospite_manuale')
+    .select('id, nome_libero, sesso, tempo_ms, fonte, giorno, ospite_manuale, nascosto')
     .is('utente_id', null)
     .order('creato_il', { ascending: false })
   if (error) {
@@ -324,6 +334,6 @@ export async function leggiSenzaAccount() {
   }
   return (data || []).map(r => ({
     id: r.id, nome: r.nome_libero, sesso: r.sesso, tempo_ms: r.tempo_ms,
-    fonte: r.fonte, giorno: r.giorno, ospite: !!r.ospite_manuale,
+    fonte: r.fonte, giorno: r.giorno, ospite: !!r.ospite_manuale, nascosto: !!r.nascosto,
   }))
 }

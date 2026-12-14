@@ -63,9 +63,9 @@ describe('letture', () => {
     ctrl.tabelle.challenge_persone = { data: null, error: { code: '42P01' } }
     expect((await leggiMiaScelta()).disponibile).toBe(false)
     ctrl.tabelle.challenge_persone = { data: [{ mostra: 'iniziali', fuori_classifica: true, ospite: false }], error: null }
-    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'iniziali', fuori: true, ospite: false, conduce: false })
+    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'iniziali', fuori: true, ospite: false, conduce: false, conduceDisponibile: true })
     ctrl.tabelle.challenge_persone = { data: [], error: null }
-    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: false })
+    expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: false, conduceDisponibile: true })
   })
   // Rete giù NON è «tabelle assenti»: la pagina mostrerebbe la Home invece di «Riprova».
   it('rete giù: le letture lanciano, non dicono «non disponibile»', async () => {
@@ -187,7 +187,7 @@ describe('prova condotta', () => {
     const risposte = [{ data: null, error: { code: '42703' } }, { data: [{ mostra: 'nome', fuori_classifica: false, ospite: true }], error: null }]
     ctrl.tabelle.challenge_persone = { then: (ok, ko) => Promise.resolve(risposte.shift()).then(ok, ko) }
     const r = await leggiMiaScelta()
-    expect(r).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: true, conduce: false })
+    expect(r).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: true, conduce: false, conduceDisponibile: false })
   })
   it('salvaRisultato con workoutId chiama challenge_salva_per e porta la chiave', async () => {
     ctrl.rpc.challenge_salva_per = Promise.resolve({ data: [{ risultato_id: 'r9', sospetto: false, nuovo: true, chiave: 'm:r9' }], error: null })
@@ -253,13 +253,19 @@ describe('prova condotta', () => {
   it('leggiConduttori: nome da athletes', async () => {
     ctrl.tabelle.challenge_persone = { data: [{ utente_id: 'u1' }], error: null }
     ctrl.tabelle.athletes = { data: [{ id: 'u1', name: 'Anna', surname: 'Bianchi' }], error: null }
-    expect(await leggiConduttori()).toEqual([{ utenteId: 'u1', nome: 'Anna Bianchi' }])
+    expect(await leggiConduttori()).toEqual({ disponibile: true, conduttori: [{ utenteId: 'u1', nome: 'Anna Bianchi' }] })
+  })
+  it('leggiConduttori: colonna (42703) o tabella (42P01) assente = non disponibile', async () => {
     ctrl.tabelle.challenge_persone = { data: null, error: { code: '42703' } }
-    expect(await leggiConduttori()).toEqual([])
+    expect(await leggiConduttori()).toEqual({ disponibile: false, conduttori: [] })
+    ctrl.tabelle.challenge_persone = { data: null, error: { code: '42P01' } }
+    expect(await leggiConduttori()).toEqual({ disponibile: false, conduttori: [] })
   })
   it('leggiSenzaAccount: le righe con utente_id null, manuali e condotte', async () => {
-    ctrl.tabelle.challenge_risultati = { data: [{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000, fonte: 'condotta', giorno: '2026-12-14', ospite_manuale: true }], error: null }
-    expect(await leggiSenzaAccount()).toEqual([{ id: 'm1', nome: 'Luca', sesso: 'uomo', tempo_ms: 420000, fonte: 'condotta', giorno: '2026-12-14', ospite: true }])
+    ctrl.tabelle.challenge_risultati = { data: [{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000, fonte: 'condotta', giorno: '2026-12-14', ospite_manuale: true, nascosto: true }], error: null }
+    expect(await leggiSenzaAccount()).toEqual([{ id: 'm1', nome: 'Luca', sesso: 'uomo', tempo_ms: 420000, fonte: 'condotta', giorno: '2026-12-14', ospite: true, nascosto: true }])
+    const sel = ctrl.chiamate.find(c => c.tabella === 'challenge_risultati' && c.metodo === 'select')
+    expect(sel.args[0]).toContain('nascosto')
     expect(ctrl.chiamate.some(c => c.metodo === 'is' && c.args[0] === 'utente_id' && c.args[1] === null)).toBe(true)
   })
 })

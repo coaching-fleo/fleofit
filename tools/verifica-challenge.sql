@@ -1176,15 +1176,29 @@ begin
 
     -- ── 29. il blocco della challenge è un For Time anche nei workout di prima ─
     begin
-      -- Dopo la migrazione nessun workout della challenge è ancora un Cash In
-      -- né ha il titolo col codice.
+      -- Dopo la migrazione nessun workout creato da challenge_inizia o da
+      -- challenge_inizia_per è ancora un Cash In né ha il titolo col codice.
+      -- ⚠️ Solo QUESTI: una copia fatta da un coach («Duplica») porta dentro
+      -- `sections.challenge` ma può avere un altro titolo, e rieseguendo la
+      -- verifica non deve fallire. Il predicato: assegnato al suo stesso
+      -- creatore (challenge_inizia assegna a chi chiama), oppure con
+      -- `sections.per` (challenge_inizia_per non assegna a nessuno e lo scrive).
+      -- Queste due verifiche SONO l'effetto reale della migrazione sui dati
+      -- veri: l'update non si può rieseguire da qui (cambia dati e fa scattare
+      -- garmin_invii_workout).
       select count(*) into n from public.workouts wk
-       where wk.sections ? 'challenge' and wk.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In';
+       where wk.sections ? 'challenge'
+         and (wk.sections ? 'per'
+              or exists (select 1 from public.athlete_workouts x where x.workout_id = wk.id and x.athlete_id = wk.creato_da))
+         and wk.sections -> 'blocks' -> 0 ->> 'type' = 'Cash In';
       if n <> 0 then raise exception 'FALLITO: 29. % workout della challenge sono ancora Cash In', n; end if;
       select count(*) into n from public.workouts wk
-       where wk.sections ? 'challenge' and wk.title is distinct from 'PUSHFIT CHALLENGE';
+       where wk.sections ? 'challenge'
+         and (wk.sections ? 'per'
+              or exists (select 1 from public.athlete_workouts x where x.workout_id = wk.id and x.athlete_id = wk.creato_da))
+         and wk.title is distinct from 'PUSHFIT CHALLENGE';
       if n <> 0 then raise exception 'FALLITO: 29. % workout della challenge non si chiamano «PUSHFIT CHALLENGE»', n; end if;
-      -- La conversione della migrazione (la stessa espressione) su un workout
+      -- Copia dell'espressione dell'update della migrazione (da tenere uguale) su un workout
       -- della forma vecchia: cambia tipo e parametri, tiene id, note ed esercizi.
       perform pg_temp.come_servizio();
       insert into public.workouts (title, date, sections, creato_da)

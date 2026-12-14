@@ -122,7 +122,8 @@ export default function Challenge() {
     navigate(`/workout/${workoutId}?athlete_id=${user?.id}&challenge=1`)
   }
 
-  const conduce = eAdmin(role) || scelta?.conduce === true
+  // Senza la migrazione della prova condotta il tasto non c'è, nemmeno per un admin.
+  const conduce = scelta?.conduceDisponibile !== false && (eAdmin(role) || scelta?.conduce === true)
 
   const partitoPerOspite = (workoutId) => {
     setFoglioOspite(false)

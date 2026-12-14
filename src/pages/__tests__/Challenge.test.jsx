@@ -371,6 +371,13 @@ describe('Fai partire per un ospite', () => {
     expect(within(foglioAdmin).getByText('Oppure scegli un atleta')).toBeInTheDocument()
   })
 
+  it('senza la migrazione (conduceDisponibile false) neanche un admin vede il tasto', async () => {
+    d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: false, conduceDisponibile: false }
+    monta('admin')
+    await classifica()
+    await waitFor(() => expect(screen.queryByRole('button', VOCE)).toBeNull())
+  })
+
   it('nome nuovo: iniziaPer e si apre la scheda con ?challenge=1', async () => {
     monta('admin')
     await classifica()
