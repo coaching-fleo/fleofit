@@ -10,7 +10,7 @@
 -- Piano: docs/superpowers/plans/2026-12-14-pushfit-challenge.md
 --
 -- Migrazione ADDITIVA: tre tabelle nuove che `main` (la web app di oggi) e le
--- app già sugli Store non conoscono e non leggono, cinque funzioni, una riga
+-- app già sugli Store non conoscono e non leggono, sei funzioni, una riga
 -- in funzioni_app. Nessuna tabella, policy o funzione esistente cambia.
 --
 --  · challenge            — la challenge (oggi una sola, «PUSHFIT CHALLENGE»):
@@ -36,6 +36,8 @@
 --                           = un risultato, anche con doppio STOP o coda che riprova.
 --  · challenge_classifica — la classifica pubblica: SOLO nome visibile e tempo.
 --  · challenge_mia_scelta — nome o iniziali, dentro o fuori dalla classifica.
+--  · challenge_accesa     — l'interruttore letto dal SERVER: inizia e salva
+--                           rifiutano se `challenge` è spenta (o solo admin).
 --  · funzioni_app 'challenge' — parte SPENTA.
 --
 -- Per tornare indietro: supabase/schema/challenge_2026-12-14_indietro.sql
@@ -43,7 +45,7 @@
 --   drop function public.challenge_classifica(text), public.challenge_mia_scelta(text, boolean),
 --     public.challenge_salva(uuid, integer, jsonb), public.challenge_inizia(text);
 --   drop table public.challenge_risultati, public.challenge_persone, public.challenge;
---   drop function public.challenge_risultati_regole();
+--   drop function public.challenge_risultati_regole(), public.challenge_accesa();
 --   delete from public.funzioni_app where nome = 'challenge';
 -- ⚠️ Toglie i tempi di tutti. I workout «PUSHFIT CHALLENGE» già creati restano
 -- (sono Hyrox normali nel calendario di chi li ha fatti).
@@ -160,6 +162,20 @@ create trigger challenge_risultati_regole
 -- nomi di colonne vere (workout_id, sospetto…), e senza la direttiva ogni query
 -- che le nomina fallirebbe con «column reference is ambiguous».
 
+-- L'interruttore vale ANCHE qui, non solo nell'app (come registrazione_aperta,
+-- registrazione_aperta_2026-12-09.sql): spento o riga assente, nessuno comincia
+-- né salva, nemmeno chiamando le funzioni a mano via REST; con 'admin' solo gli
+-- admin. Così prima del lancio nessuno mette tempi nella classifica pubblica, ed
+-- è anche il freno d'emergenza. Il client riconosce il messaggio «challenge_spenta».
+create or replace function public.challenge_accesa() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case coalesce((select f.stato from public.funzioni_app f where f.nome = 'challenge'), 'spenta')
+           when 'tutti' then true
+           when 'admin' then public.e_admin()
+           else false
+         end
+$$;
+
 -- Crea il workout della challenge e lo assegna a chi chiama, per oggi (in
 -- Italia). Serve la riga in `athletes`: coach e admin senza riga vedono solo
 -- la classifica. Il titolo porta il codice in coda come ogni titolo
@@ -179,6 +195,9 @@ declare
 begin
   if uid is null then
     raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  if not public.challenge_accesa() then
+    raise exception 'challenge_spenta' using errcode = '42501';
   end if;
   if p_sesso is null or p_sesso not in ('uomo', 'donna') then
     raise exception 'sesso non valido' using errcode = '22023';
@@ -204,7 +223,7 @@ begin
             'intensity', '9',
             'challenge', ch.id,
             'sesso', p_sesso,
-            'durataStimata', 10,
+            'durataStimata', 15,
             'blocks', jsonb_build_array(jsonb_build_object(
               'id', random(),
               'type', 'Cash In',
@@ -239,9 +258,13 @@ declare
   sez    jsonb;
   ch     public.challenge%rowtype;
   r      public.challenge_risultati%rowtype;
+  storti integer;
 begin
   if uid is null then
     raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  if not public.challenge_accesa() then
+    raise exception 'challenge_spenta' using errcode = '42501';
   end if;
   select aw.athlete_id, w.sections into atleta, sez
     from public.athlete_workouts aw join public.workouts w on w.id = aw.workout_id
@@ -263,6 +286,21 @@ begin
   if p_tempo_ms is null or p_tempo_ms <= 0 then
     raise exception 'tempo non valido' using errcode = '22023';
   end if;
+  -- I parziali: null, oppure una lista di al massimo 4 numeri non negativi (ms,
+  -- uno per stazione). ⚠️ Il conteggio si fa PRIMA dell'if: in plpgsql la
+  -- condizione di un `if` finisce al primo `then`, e un `case … then` lì
+  -- dentro la tronca (team_2026-11-06.sql, 09/11/2026).
+  if p_parziali is not null then
+    if jsonb_typeof(p_parziali) <> 'array' then
+      raise exception 'parziali non validi' using errcode = '22023';
+    end if;
+    select count(*) into storti
+      from jsonb_array_elements(p_parziali) e
+     where case when jsonb_typeof(e) = 'number' then (e #>> '{}')::numeric < 0 else true end;
+    if jsonb_array_length(p_parziali) > 4 or storti > 0 then
+      raise exception 'parziali non validi' using errcode = '22023';
+    end if;
+  end if;
   select * into ch from public.challenge c where c.id = (sez ->> 'challenge')::uuid;
   if not found then
     raise exception 'challenge inesistente' using errcode = 'P0002';
@@ -283,24 +321,27 @@ begin
     return;
   end if;
 
-  update public.athlete_workouts aw set status = 'completed'
-   where aw.id = p_athlete_workout and aw.status is distinct from 'completed';
+  -- Fatto, e nel giorno del risultato: calendario e classifica non si
+  -- contraddicono mai (chi la fa un altro giorno la vede in quel giorno).
+  update public.athlete_workouts aw set status = 'completed', completed_date = oggi
+   where aw.id = p_athlete_workout;
 
   return query select r.id, r.sospetto, true;
 end $$;
 
 -- La classifica di un sesso: il miglior tempo NON nascosto di ogni persona
--- (chiave = l'account, o 'm:<id>' per una riga manuale, che è una persona a
--- sé), senza chi è fuori dalla classifica e senza gli atleti eliminati. A pari
--- tempo vince il risultato salvato prima. Restituisce SOLO il nome visibile
--- (nome e cognome, o le iniziali «M. R.» se la persona le ha scelte) e il tempo:
--- le tabelle restano chiuse a chi non è admin.
+-- (chiave = md5 dell'account, così l'id dell'utente non esce; 'm:<id>' per una
+-- riga manuale, che è una persona a sé; la propria riga la dice `mio`), senza
+-- chi è fuori dalla classifica e senza gli atleti eliminati. A pari tempo vince
+-- il risultato salvato prima. Restituisce SOLO il nome visibile (nome e
+-- cognome, o le iniziali «M. R.» se la persona le ha scelte) e il tempo: le
+-- tabelle restano chiuse a chi non è admin.
 create or replace function public.challenge_classifica(p_sesso text)
 returns table (posizione integer, chiave text, nome text, tempo_ms integer, ospite boolean, mio boolean)
 language sql stable security definer set search_path = '' as $$
   with righe as (
     select r.id, r.utente_id, r.nome_libero, r.tempo_ms, r.creato_il, r.ospite_manuale,
-           coalesce(r.utente_id::text, 'm:' || r.id::text) as chiave
+           coalesce(md5(r.utente_id::text), 'm:' || r.id::text) as chiave
       from public.challenge_risultati r
       join public.challenge c on c.id = r.challenge_id and c.nome = 'PUSHFIT CHALLENGE'
       left join public.athletes a on a.id = r.utente_id
@@ -369,6 +410,10 @@ create policy "challenge lettura" on public.challenge
   as permissive for select to authenticated
   using (true);
 
+-- 🔴 Gli admin LEGGONO tutto, ma SCRIVONO (ospiti, nascosti, righe manuali)
+-- solo gli admin MENO l'account del revisore Apple, come funzioni_app
+-- (scarpe_2026-11-02.sql): il demo non deve toccare una classifica pubblica.
+
 -- challenge_persone: ognuno legge la propria riga e la scrive SOLO con
 -- challenge_mia_scelta; gli admin leggono tutto e segnano gli ospiti.
 create policy "challenge_persone lettura" on public.challenge_persone
@@ -376,11 +421,11 @@ create policy "challenge_persone lettura" on public.challenge_persone
   using (utente_id = auth.uid() or public.e_admin());
 create policy "challenge_persone admin inserimento" on public.challenge_persone
   as permissive for insert to authenticated
-  with check (public.e_admin());
+  with check (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it');
 create policy "challenge_persone admin modifica" on public.challenge_persone
   as permissive for update to authenticated
-  using (public.e_admin())
-  with check (public.e_admin());
+  using      (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it')
+  with check (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it');
 
 -- challenge_risultati: ognuno legge i propri; gli admin leggono tutto,
 -- nascondono e rimettono (il trigger lascia cambiare solo `nascosto` sui tempi
@@ -391,15 +436,15 @@ create policy "challenge_risultati lettura" on public.challenge_risultati
   using (utente_id = auth.uid() or public.e_admin());
 create policy "challenge_risultati admin manuale" on public.challenge_risultati
   as permissive for insert to authenticated
-  with check (public.e_admin() and fonte = 'manuale'
-              and utente_id is null and athlete_workout_id is null);
+  with check (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it'
+              and fonte = 'manuale' and utente_id is null and athlete_workout_id is null);
 create policy "challenge_risultati admin modifica" on public.challenge_risultati
   as permissive for update to authenticated
-  using (public.e_admin())
-  with check (public.e_admin());
+  using      (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it')
+  with check (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it');
 create policy "challenge_risultati admin cancella manuale" on public.challenge_risultati
   as permissive for delete to authenticated
-  using (public.e_admin() and fonte = 'manuale');
+  using (public.e_admin() and public.email_corrente() <> 'demo@fleofit.it' and fonte = 'manuale');
 
 -- ── 5. i permessi delle funzioni ──────────────────────────────────────────
 -- Il grant di default è a PUBLIC e (su Supabase) anche ad anon: si toglie e
@@ -408,6 +453,8 @@ revoke execute on function public.challenge_inizia(text), public.challenge_salva
   public.challenge_classifica(text), public.challenge_mia_scelta(text, boolean) from public, anon;
 grant execute on function public.challenge_inizia(text), public.challenge_salva(uuid, integer, jsonb),
   public.challenge_classifica(text), public.challenge_mia_scelta(text, boolean) to authenticated;
+revoke execute on function public.challenge_accesa() from public, anon;
+grant execute on function public.challenge_accesa() to authenticated;
 -- Solo il trigger la esegue.
 revoke execute on function public.challenge_risultati_regole() from public, anon, authenticated;
 

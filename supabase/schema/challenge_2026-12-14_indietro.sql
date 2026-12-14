@@ -24,6 +24,7 @@ drop function if exists public.challenge_classifica(text);
 drop function if exists public.challenge_mia_scelta(text, boolean);
 drop function if exists public.challenge_salva(uuid, integer, jsonb);
 drop function if exists public.challenge_inizia(text);
+drop function if exists public.challenge_accesa();
 
 drop table if exists public.challenge_risultati;
 drop table if exists public.challenge_persone;
