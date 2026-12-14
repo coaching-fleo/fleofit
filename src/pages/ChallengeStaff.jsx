@@ -81,7 +81,7 @@ export default function ChallengeStaff() {
   // Il cambio si vede subito e, se la scrittura fallisce, torna com'era.
   const cambiaNascosto = async (id, nascosto) => {
     vibraScelta()
-    const metti = (v) => setSospetti(s => ({ dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) }))
+    const metti = (v) => setSospetti(s => (s?.dati ? { dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) } : s))
     metti(nascosto)
     try {
       await nascondi(id, nascosto)
@@ -118,7 +118,8 @@ export default function ChallengeStaff() {
     onConfirm: async () => {
       try {
         await togliManuale(m.id)
-        setManuali(s => ({ dati: s.dati.filter(r => r.id !== m.id) }))
+        setManuali(s => (s?.dati ? { dati: s.dati.filter(r => r.id !== m.id) } : s))
+        setSospetti(s => (s?.dati ? { dati: s.dati.filter(r => r.id !== m.id) } : s))
       } catch (e) {
         console.warn('Tempo a mano non tolto:', e)
         mostraErrore('Non sono riuscito a toglierlo. Controlla la connessione e riprova.')

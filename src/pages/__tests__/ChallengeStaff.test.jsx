@@ -148,4 +148,15 @@ describe('Tempo a mano', () => {
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Togliere questo tempo?' })).getByRole('button', { name: 'Togli' }))
     expect(db.togliManuale).toHaveBeenCalledWith('m1')
   })
+
+  it('una riga a mano anche sospetta, tolta, sparisce pure da «Da controllare»', async () => {
+    d.sospetti = [sosp('m1', { nome: 'Ospite Tizio', fonte: 'manuale', tempo_ms: 281000 })]
+    monta()
+    const da = await screen.findByRole('region', { name: 'Da controllare' })
+    expect(within(da).getByText('Ospite Tizio')).toBeInTheDocument()
+    const r = screen.getByRole('region', { name: 'Tempi a mano' })
+    await userEvent.click(within(r).getByRole('button', { name: 'Togli Ospite Tizio' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Togliere questo tempo?' })).getByRole('button', { name: 'Togli' }))
+    await waitFor(() => expect(within(da).queryByText('Ospite Tizio')).toBeNull())
+  })
 })
