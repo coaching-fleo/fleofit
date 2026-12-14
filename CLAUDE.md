@@ -731,6 +731,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),
+  `pushfit_anno_visto_<uid>` (l'ultimo anno per cui quell'utente ha chiuso con la X la card «Il tuo <anno>» su questo dispositivo; la push del 31/12 la riapre lo stesso, `src/components/FestaAtleta.jsx`),
   `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
   `pushfit_bozza_workout_<athleteId>` (la bozza di «Prepara workout con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaWorkout.js`; la frase che «Chiedi all'IA» le passa sta in **sessionStorage**, `pushfit_prepara_frase_<athleteId>`, `ricercaCoach.js`),
   `pushfit_codice_coach_<uid>` (il codice di un coach arrivato da un link, in attesa del foglio «Collega coach»: per utente, mai nella chiave generica `pushfit_invite_code`, `src/App.jsx`),

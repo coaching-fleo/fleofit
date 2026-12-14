@@ -29,6 +29,8 @@ const SuggerimentoSwipe = lazy(() => import('../components/RigaNotifica').then(m
 import { prendiAccenno } from '../lib/accennoNotifiche'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
 const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
+// Compleanno e «Il tuo <anno>» (14/12/2026): pigro, fa le sue letture da solo.
+const FestaAtleta = lazy(() => import('../components/FestaAtleta'))
 const NuovoEvento = lazy(() => import('../components/NuovoEvento'))
 import { InvitoRisultato } from '../components/InvitoRisultato'
 import RecapAllenamento from '../components/RecapAllenamento'
@@ -1638,6 +1640,9 @@ setNotifications(prev => {
             nel foglio di stile, in silenzio (è la trappola di `CARTA_RIGA`,
             CLAUDE.md §9-octodecies). */
         <div style={{ '--cascata-da': 1 }} className="flex flex-col gap-3.5 cascata">
+
+          {/* Gli auguri e «Il tuo <anno>»: niente finché non è il giorno giusto. */}
+          {!inAnteprima && <Suspense fallback={null}><FestaAtleta userId={user?.id} nome={userName} /></Suspense>}
 
           {/* 🔴 IL GIORNO 1 ESCE PRIMA DI TUTTO, E CHIUDE LA PAGINA.
               Non è una card in più sopra l'albero esistente: al giorno 1 non

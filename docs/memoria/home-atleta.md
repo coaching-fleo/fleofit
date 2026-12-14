@@ -393,3 +393,14 @@ Le scelte fatte portandola nell'app:
 - Test: `HomeSenzaCoach.test.jsx` (tessere, passi veri, prima settimana, anteprima),
   `primiPassi.test.js`. Tutti visti fallire rompendo il codice.
 
+## Compleanno e «Il tuo <anno>» (14/12/2026)
+- `FestaAtleta.jsx` (pigro, primo figlio della cascata atleta, mai in «Anteprima come atleta»): legge da solo
+  `athletes.birth_date` e, solo dal 28/12 al 07/01, i completati dell'anno. Il giorno del compleanno
+  `CardCompleanno` (chiusa = solo per quella apertura); con almeno 5 completati `CardAnno`, che apre
+  `ResocontoAnno` (grafica 9:16 inline, `html-to-image` pigro, Salva/Condividi come la story del recap).
+  X → `pushfit_anno_visto_<uid>`. `?anno=<anno>` (la push del 31/12) apre subito il foglio.
+- Logica: `src/lib/annoAtleta.js` (`annoDaMostrare`, `resocontoAnno`, `compieOggiLocale`; km e RPE `null`
+  se mancano, eventi esclusi). Le push stanno in `send-reminders/compleanno.ts` (`database.md`).
+  `MINIMO_ANNO` deve coincidere fra app e server: lo controlla `annoAtleta.test.js`.
+- Spec `docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md`, piano `docs/superpowers/plans/2026-12-14-compleanno-e-anno.md`.
+

@@ -62,6 +62,7 @@ Progetto Supabase: `riyqtcssllupakjtoehj`.
 - **`estrai-note`** (pubblicata il 09/10/2026; Zero Data Retention attiva su Groq) — `POST { athlete_id }`, solo admin. Legge le note dell'atleta, manda le mancanti a **Groq soltanto** (niente riserva Gemini: le note sono parole degli atleti) e salva in `note_estratte`. La web app non la chiama. Secret: `GROQ_API_KEY`, `GROQ_MODELLO` facoltativo.
 - **`send-reminders`** — 5 modalità via `body.mode`:
   - `morning` / `evening` (cron): promemoria agli **atleti**, personalizzato per nome, con fallback "Giorno di Rest".
+    Dal 14/12/2026, prima del promemoria e in un `try/catch` suo: `morning` manda gli **auguri di compleanno** (da `athletes.birth_date`, giorno in Italia, 29/02 → 28/02 negli anni non bisestili, firma del primo coach o «PUSHFIT») e il **31/12** la push «Il tuo <anno> con PUSHFIT è pronto» a chi ha almeno 5 allenamenti completati nell'anno; `evening` avvisa ogni coach dei suoi atleti che compiono gli anni **domani**, una notifica sola. Testi in `send-reminders/compleanno.ts`, spec `docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md`.
     ⚠️ **Gli account in `ADMIN_EMAILS` sono esclusi** (28/08/2026): questa modalità parla a chi si
     allena («Oggi ti aspetta…»), e il coach riceveva due push al giorno su allenamenti suoi che non
     esistono. L'esclusione toglie anche la riga in `notifications` e il badge, non solo la push.

@@ -2,13 +2,14 @@ import "@supabase/functions-js/edge-runtime.d.ts"
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
-import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nienteRipiegoAdmin, nomeDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
+import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nienteRipiegoAdmin, nomeCompleto, nomeDi, primoCoachDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
 import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
 import { notificaSospetto } from "./challenge.ts"
+import { compieOggi, etaA, giornoDopo, testoAuguri, testoAvvisoCoach, testoAnno, MINIMO_ANNO } from './compleanno.ts';
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -1078,6 +1079,78 @@ serve(async (req) => {
       } catch (e) {
         console.error('Scadenze del centro non inviate (i promemoria proseguono):', e);
       }
+    }
+
+    // 0-bis. Compleanni e resoconto dell'anno (14/12/2026, docs/superpowers/specs/
+    // 2026-12-14-compleanno-e-anno-design.md). Mattina: gli auguri all'atleta,
+    // firmati dal primo coach, e il 31/12 la push del resoconto. Sera: l'avviso
+    // ai coach per chi compie gli anni domani. Ogni guasto resta qui dentro:
+    // i promemoria partono comunque.
+    try {
+      const oggiIt = oggiRoma();
+      // Una notifica (riga + push su ogni dispositivo) a ciascun utente.
+      const manda = async (avvisi: { utente: string; title: string; bodyMsg: string; route: string }[]) => {
+        if (avvisi.length === 0) return;
+        const utenti = [...new Set(avvisi.map(a => a.utente))];
+        const { data: inserite, error: errIns } = await supabase.from('notifications')
+          .insert(avvisi.map(a => ({ user_id: a.utente, title: a.title, message: a.bodyMsg, route: a.route }))).select();
+        if (errIns) console.error('Compleanni: notifiche non salvate (le push partono lo stesso):', errIns);
+        const { data: dispositivi } = await supabase.from('push_subscriptions').select('*').in('user_id', utenti);
+        await Promise.all(avvisi.flatMap(a => (dispositivi ?? []).filter((d: any) => d.user_id === a.utente)
+          .map((d: any) => sendPush(d, a.title, a.bodyMsg, a.route, (inserite ?? []).find((n: any) => n.user_id === a.utente && n.route === a.route && n.title === a.title)?.id))));
+      };
+      const giornoCompleanno = mode === 'morning' ? oggiIt : giornoDopo(oggiIt);
+      const { data: nati, error: errNati } = await supabase.from('athletes')
+        .select('id, name, surname, birth_date').is('deleted_at', null).not('birth_date', 'is', null);
+      if (errNati) throw errNati;
+      const staffIds = (await idStaff(supabase)).tutti;
+      const festeggiati = (nati ?? []).filter((a: any) => !staffIds.includes(a.id) && compieOggi(a.birth_date, giornoCompleanno));
+
+      if (mode === 'morning' && festeggiati.length > 0) {
+        const avvisi = await Promise.all(festeggiati.map(async (a: any) => {
+          const coach = await primoCoachDi(supabase, a.id).catch(() => null);
+          const firma = coach ? await nomeDi(supabase, coach) : null;
+          return { utente: a.id, ...testoAuguri(a.name, firma), route: '/' };
+        }));
+        await manda(avvisi);
+        console.log(`Compleanni: ${avvisi.length} auguri.`);
+      }
+
+      if (mode === 'evening' && festeggiati.length > 0) {
+        const { data: legami, error: errLegami } = await supabase.from('coach_atleti')
+          .select('coach_id, athlete_id').in('athlete_id', festeggiati.map((a: any) => a.id));
+        if (errLegami) throw errLegami;
+        const perCoach = new Map<string, any[]>();
+        for (const l of legami ?? []) {
+          const atleta = festeggiati.find((a: any) => a.id === l.athlete_id);
+          if (!atleta) continue;
+          perCoach.set(l.coach_id, [...(perCoach.get(l.coach_id) ?? []), atleta]);
+        }
+        const avvisi = [...perCoach.entries()].map(([coach, atleti]) => ({
+          utente: coach,
+          ...testoAvvisoCoach(atleti.map((a: any) => ({ nome: nomeCompleto(a) ?? 'Un atleta', eta: etaA(a.birth_date, giornoCompleanno) }))),
+          route: atleti.length === 1 ? `/athletes/${atleti[0].id}` : '/athletes',
+        }));
+        await manda(avvisi);
+        console.log(`Compleanni di domani: ${avvisi.length} avvisi ai coach.`);
+      }
+
+      if (mode === 'morning' && oggiIt.endsWith('-12-31')) {
+        const anno = Number(oggiIt.slice(0, 4));
+        const { data: fatti, error: errFatti } = await supabase.from('athlete_workouts')
+          .select('athlete_id').eq('status', 'completed').is('lezione_id', null)
+          .gte('completed_date', `${anno}-01-01`).lte('completed_date', `${anno}-12-31`);
+        if (errFatti) throw errFatti;
+        const conta = new Map<string, number>();
+        for (const r of fatti ?? []) conta.set(r.athlete_id, (conta.get(r.athlete_id) ?? 0) + 1);
+        const testo = testoAnno(anno);
+        const avvisi = [...conta.entries()].filter(([id, n]) => n >= MINIMO_ANNO && !staffIds.includes(id))
+          .map(([id]) => ({ utente: id, title: testo.title, bodyMsg: testo.bodyMsg, route: testo.route }));
+        await manda(avvisi);
+        console.log(`Resoconto ${anno}: ${avvisi.length} push.`);
+      }
+    } catch (e) {
+      console.error('Compleanni/resoconto non inviati (i promemoria proseguono):', e);
     }
 
     // Calcola le date: "oggi" per la mattina, "domani" per la sera
