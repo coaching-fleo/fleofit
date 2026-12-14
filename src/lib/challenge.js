@@ -1,0 +1,113 @@
+// PUSHFIT CHALLENGE — la logica pura: le stazioni, le `sections` del workout,
+// il formato del tempo e il cronometro (una macchina a stati senza tempo proprio).
+// 🔴 Il tempo si calcola SEMPRE da `Date.now()` alla partenza, mai contando i tick:
+// con il telefono bloccato o l'app in secondo piano i tick si fermano, il tempo no.
+
+// Nell'ordine in cui si fanno. `metri` ha l'unità, come l'app (`meters: '500m'`);
+// `kg` no. Devono coincidere con la riga seme di `challenge.stazioni` nel database
+// (`supabase/schema/challenge_2026-12-14.sql`): lo controlla `challenge.test.js`.
+export const STAZIONI_CHALLENGE = {
+  uomo: [
+    { nome: 'SkiErg', metri: '500m' },
+    { nome: 'Sandbag Lunges', reps: '50', kg: '20' },
+    { nome: 'Rowing', metri: '500m' },
+    { nome: 'Wall Balls', reps: '50', kg: '6' },
+  ],
+  donna: [
+    { nome: 'SkiErg', metri: '500m' },
+    { nome: 'Sandbag Lunges', reps: '50', kg: '10' },
+    { nome: 'Rowing', metri: '500m' },
+    { nome: 'Wall Balls', reps: '50', kg: '4' },
+  ],
+}
+
+// Dopo quanti ms dall'inizio dell'ultima stazione lo STOP a tutto schermo si arma
+// (contro i tocchi involontari).
+export const ARMO_STOP_MS = 3000
+
+// Le stesse `sections` che scrive la RPC `challenge_inizia`, senza il titolo.
+// Gli `id` sono casuali come quelli del builder.
+export function sectionsChallenge(challengeId, sesso) {
+  const stazioni = STAZIONI_CHALLENGE[sesso]
+  if (!stazioni) throw new Error('sesso non valido')
+  return {
+    category: 'Hyrox',
+    intensity: '9',
+    challenge: challengeId,
+    sesso,
+    durataStimata: 15,
+    blocks: [{
+      id: Math.random(),
+      type: 'Cash In',
+      params: { rounds: '1' },
+      notes: '',
+      exercises: stazioni.map((s) => {
+        const e = { id: Math.random(), name: s.nome }
+        if (s.metri) e.meters = s.metri
+        if (s.reps) e.reps = s.reps
+        if (s.kg) e.kg = s.kg
+        return e
+      }),
+    }],
+  }
+}
+
+export const eChallenge = (workout) => !!workout?.sections?.challenge
+
+// '7:05.3' sotto l'ora, '1:02:05.3' sopra. I decimi si troncano, mai per eccesso.
+export function formatTempoChallenge(ms) {
+  const decimi = Math.floor(Math.max(0, Number(ms) || 0) / 100)
+  const d = decimi % 10
+  const s = Math.floor(decimi / 10) % 60
+  const m = Math.floor(decimi / 600) % 60
+  const h = Math.floor(decimi / 36000)
+  const ss = String(s).padStart(2, '0')
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}.${d}`
+  return `${m}:${ss}.${d}`
+}
+
+// 'Mario','Rossi' → 'M. R.'; un solo nome → 'M.'; vuoti → '—'.
+export function iniziali(nome, cognome) {
+  const lettere = [nome, cognome]
+    .map((t) => String(t ?? '').trim())
+    .filter(Boolean)
+    .map((t) => `${Array.from(t)[0].toUpperCase()}.`)
+  return lettere.length ? lettere.join(' ') : '—'
+}
+
+// ── Il cronometro ──────────────────────────────────────────────────────────
+// `ora` la passa sempre il chiamante (Date.now()): qui dentro non c'è nessun orologio.
+const N_STAZIONI = 4
+
+export const cronoNuovo = () => ({ partenza: null, parziali: [], fine: null, stazione: 0 })
+
+export function cronoParti(c, ora) {
+  if (c.partenza != null) return c
+  return { ...c, partenza: ora }
+}
+
+// Quando è cominciata la stazione in corso.
+const inizioStazione = (c) => c.partenza + c.parziali.reduce((a, b) => a + b, 0)
+
+export function cronoAvanti(c, ora) {
+  if (c.partenza == null || c.fine != null) return c
+  if (c.stazione >= N_STAZIONI - 1) return c
+  return { ...c, parziali: [...c.parziali, ora - inizioStazione(c)], stazione: c.stazione + 1 }
+}
+
+export function cronoStop(c, ora) {
+  if (c.partenza == null || c.fine != null) return c
+  if (c.stazione !== N_STAZIONI - 1) return c
+  return { ...c, parziali: [...c.parziali, ora - inizioStazione(c)], fine: ora }
+}
+
+export function cronoTrascorso(c, ora) {
+  if (c.partenza == null) return 0
+  return (c.fine ?? ora) - c.partenza
+}
+
+export function stopArmato(c, ora) {
+  if (c.partenza == null || c.fine != null) return false
+  if (c.stazione !== N_STAZIONI - 1) return false
+  return ora - inizioStazione(c) >= ARMO_STOP_MS
+}

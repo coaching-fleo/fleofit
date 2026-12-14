@@ -1,0 +1,125 @@
+import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import {
+  STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali,
+  cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
+} from '../challenge'
+
+describe('stazioni', () => {
+  it('i pesi delle donne', () => {
+    const lunges = STAZIONI_CHALLENGE.donna.find((s) => s.nome === 'Sandbag Lunges')
+    expect(lunges).toEqual({ nome: 'Sandbag Lunges', reps: '50', kg: '10' })
+    expect(STAZIONI_CHALLENGE.uomo.find((s) => s.nome === 'Wall Balls').kg).toBe('6')
+  })
+  it('l\'ordine: SkiErg, lunges, Rowing, Wall Balls', () => {
+    expect(STAZIONI_CHALLENGE.uomo.map((s) => s.nome)).toEqual(['SkiErg', 'Sandbag Lunges', 'Rowing', 'Wall Balls'])
+  })
+})
+
+describe('sectionsChallenge', () => {
+  it('è un Hyrox con un Cash In a un giro e le quattro stazioni', () => {
+    const s = sectionsChallenge('abc', 'donna')
+    expect(s).toMatchObject({ category: 'Hyrox', intensity: '9', challenge: 'abc', sesso: 'donna', durataStimata: 15 })
+    expect(s.blocks).toHaveLength(1)
+    expect(s.blocks[0]).toMatchObject({ type: 'Cash In', params: { rounds: '1' }, notes: '' })
+    expect(s.blocks[0].exercises.map((e) => { const copia = { ...e }; delete copia.id; return copia })).toEqual([
+      { name: 'SkiErg', meters: '500m' },
+      { name: 'Sandbag Lunges', reps: '50', kg: '10' },
+      { name: 'Rowing', meters: '500m' },
+      { name: 'Wall Balls', reps: '50', kg: '4' },
+    ])
+    expect(s.blocks[0].exercises.every((e) => typeof e.id === 'number')).toBe(true)
+  })
+  it('sesso sconosciuto: errore', () => {
+    expect(() => sectionsChallenge('abc', 'x')).toThrow()
+  })
+  it('eChallenge', () => {
+    expect(eChallenge({ sections: sectionsChallenge('abc', 'uomo') })).toBe(true)
+    expect(eChallenge({ sections: { category: 'Hyrox' } })).toBe(false)
+    expect(eChallenge(null)).toBe(false)
+  })
+})
+
+describe('parità con il database', () => {
+  it('le stazioni del seme SQL coincidono con STAZIONI_CHALLENGE', () => {
+    const sql = readFileSync('supabase/schema/challenge_2026-12-14.sql', 'utf8')
+    const m = sql.match(/insert into public\.challenge[\s\S]*?'(\{[\s\S]*?\})'::jsonb/)
+    expect(m).not.toBeNull()
+    const seme = JSON.parse(m[1])
+    for (const sesso of ['uomo', 'donna']) {
+      const daSql = seme[sesso].map((e) => ({ nome: e.name, metri: e.meters, reps: e.reps, kg: e.kg }))
+      const daApp = STAZIONI_CHALLENGE[sesso].map((s) => ({ nome: s.nome, metri: s.metri, reps: s.reps, kg: s.kg }))
+      expect(daApp).toEqual(daSql)
+    }
+  })
+})
+
+describe('formato', () => {
+  it('formatta senza arrotondare per eccesso', () => {
+    expect(formatTempoChallenge(425_399)).toBe('7:05.3')
+    expect(formatTempoChallenge(0)).toBe('0:00.0')
+    expect(formatTempoChallenge(59_999)).toBe('0:59.9')
+  })
+  it('sopra l\'ora', () => expect(formatTempoChallenge(3_725_300)).toBe('1:02:05.3'))
+  it('valori strani', () => {
+    expect(formatTempoChallenge(-5)).toBe('0:00.0')
+    expect(formatTempoChallenge(NaN)).toBe('0:00.0')
+  })
+  it('iniziali', () => {
+    expect(iniziali('Mario', 'Rossi')).toBe('M. R.')
+    expect(iniziali('mario', '')).toBe('M.')
+    expect(iniziali('', '')).toBe('—')
+    expect(iniziali(null, undefined)).toBe('—')
+  })
+})
+
+describe('cronometro', () => {
+  it('il tempo non dipende dai tick: telefono bloccato 4 minuti', () => {
+    const c = cronoParti(cronoNuovo(), 1_000)
+    expect(cronoTrascorso(c, 241_000)).toBe(240_000)
+  })
+  it('prima della partenza il trascorso è 0 e avanti/stop non fanno niente', () => {
+    const c = cronoNuovo()
+    expect(cronoTrascorso(c, 5000)).toBe(0)
+    expect(cronoAvanti(c, 5000)).toBe(c)
+    expect(cronoStop(c, 5000)).toBe(c)
+  })
+  it('un secondo parti non riparte', () => {
+    const c = cronoParti(cronoNuovo(), 100)
+    expect(cronoParti(c, 900)).toBe(c)
+  })
+  it('avanti chiude la stazione in corso con il suo parziale', () => {
+    let c = cronoParti(cronoNuovo(), 1000)
+    c = cronoAvanti(c, 1500)
+    c = cronoAvanti(c, 2700)
+    expect(c.parziali).toEqual([500, 1200])
+    expect(c.stazione).toBe(2)
+  })
+  it('avanti sull\'ultima stazione è ignorato', () => {
+    let c = cronoParti(cronoNuovo(), 0)
+    c = cronoAvanti(cronoAvanti(cronoAvanti(c, 100), 200), 300)
+    expect(cronoAvanti(c, 400)).toBe(c)
+  })
+  it('stop solo sull\'ultima stazione e solo una volta', () => {
+    let c = cronoParti(cronoNuovo(), 0)
+    expect(cronoStop(c, 10).fine).toBeNull()
+    c = cronoAvanti(cronoAvanti(cronoAvanti(c, 100), 200), 300)
+    c = cronoStop(c, 450)
+    expect(c.fine).toBe(450)
+    expect(c.parziali).toEqual([100, 100, 100, 150])
+    expect(cronoStop(c, 999)).toBe(c)
+  })
+  it('a cronometro fermo il trascorso non cresce', () => {
+    let c = cronoParti(cronoNuovo(), 0)
+    c = cronoStop(cronoAvanti(cronoAvanti(cronoAvanti(c, 100), 200), 300), 450)
+    expect(cronoTrascorso(c, 10_000)).toBe(450)
+  })
+  it('lo STOP a tutto schermo si arma dopo 3 secondi', () => {
+    let c = cronoParti(cronoNuovo(), 0)
+    expect(stopArmato(c, 99_999)).toBe(false) // non è l'ultima stazione
+    c = cronoAvanti(cronoAvanti(cronoAvanti(c, 100), 200), 1000)
+    expect(stopArmato(c, 1000 + 2999)).toBe(false)
+    expect(stopArmato(c, 1000 + 3000)).toBe(true)
+    expect(stopArmato(cronoStop(c, 5000), 9000)).toBe(false)
+  })
+})
