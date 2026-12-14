@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render } from '@testing-library/react'
-import { BannerObiettivo, ListaInArrivo } from '../HomeAtletaUI'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { BannerObiettivo, ListaInArrivo, HeroOggi } from '../HomeAtletaUI'
 import { InvitoRisultato } from '../InvitoRisultato'
 import CardTrio from '../CardTrio'
 
@@ -37,5 +37,19 @@ describe('card sotto i dati in stile Trio', () => {
     const { getByText } = render(<CardTrio trio={{ titolo: 'Recupero', voci: [],
       frase: { forte: 'Recuperi bene.', testo: 'Notti regolari.', nota: 'Stamattina hai detto: energia bassa.' } }} />)
     expect(getByText('Stamattina hai detto: energia bassa.')).toBeInTheDocument()
+  })
+})
+
+describe('HeroOggi', () => {
+  it('con `etichetta` (la challenge) il bottone grande dice quella, e il tocco va a onToggle', () => {
+    const onToggle = vi.fn()
+    render(<HeroOggi titolo="PUSHFIT CHALLENGE" categoria="Hyrox" stato="Allenamento di oggi" onOpen={() => {}} onToggle={onToggle} etichetta="Fai la challenge" />)
+    expect(screen.queryByRole('button', { name: /Completa/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Fai la challenge/ }))
+    expect(onToggle).toHaveBeenCalledTimes(1)
+  })
+  it('senza, resta «Completa»', () => {
+    render(<HeroOggi titolo="Hyrox" categoria="Hyrox" stato="Allenamento di oggi" onOpen={() => {}} onToggle={() => {}} />)
+    expect(screen.getByRole('button', { name: /Completa/ })).toBeInTheDocument()
   })
 })

@@ -5,7 +5,11 @@
 //   · `pronto`: il logo grande, le quattro stazioni coi pesi, «Avvia dal
 //     telefono» (o il conto alla rovescia della preparazione);
 //   · `corsa`: il cronometro molto grande, la stazione in corso al centro con
-//     le vicine più piccole ai lati, i parziali fatti in fondo;
+//     le vicine più piccole ai lati, i parziali fatti in fondo. Ci si arriva
+//     GIÀ durante l'attesa (committente, 14/12/2026): i primi secondi dopo
+//     «Via» resta la locandina, poi una dissolvenza porta alla prima stazione,
+//     col conto alla rovescia al posto del tempo; al via parte il cronometro
+//     sulla stessa schermata, senza una seconda transizione;
 //   · `fine`, stile Hyrox: fondo #0B0B0B, «PUSHFIT CHALLENGE» enorme, il
 //     tempo enorme (giallo, l'unico punto giallo), nome, Uomini/Donne,
 //     posizione, i parziali piccoli.
@@ -28,14 +32,43 @@ import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
 
 const etichettaSesso = (sesso) => (sesso === 'donna' ? 'Donne' : 'Uomini')
 
+// Da quale secondo dell'attesa (10 → 1) la TV passa alla prima stazione: con
+// 10 secondi, i primi quattro restano sulla locandina.
+export const PASSA_ALLA_STAZIONE = 6
+
 // `audioAttivo`: la TV ha avuto il suo «OK» e i beep suonano (TVDashboard).
 export default function ChallengeTV({ workout, stato, audioAttivo = true }) {
   const sesso = stato?.sesso || workout?.sections?.sesso || 'uomo'
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   const fase = stato?.fase || 'pronto'
   if (fase === 'fine') return <FineTV stato={stato} stazioni={stazioni} sesso={sesso} />
-  if (fase === 'corsa') return <CorsaTV stato={stato} stazioni={stazioni} sesso={sesso} audioAttivo={audioAttivo} />
+  const preparazione = stato?.preparazione ?? null
+  const anteprima = fase === 'pronto' && preparazione != null && preparazione <= PASSA_ALLA_STAZIONE
+  // Stesso `Entrata` per l'anteprima e la corsa: al via React lo tiene montato,
+  // e la dissolvenza c'è una volta sola.
+  if (fase === 'corsa' || anteprima) {
+    return (
+      <Entrata>
+        <CorsaTV stato={stato} stazioni={stazioni} sesso={sesso} audioAttivo={audioAttivo} attesa={anteprima ? preparazione : null} />
+      </Entrata>
+    )
+  }
   return <ProntoTV stazioni={stazioni} sesso={sesso} preparazione={stato?.preparazione ?? null} audioAttivo={audioAttivo} />
+}
+
+/** La schermata che arriva: dissolvenza con un leggero avvicinamento, una volta, al montaggio. */
+function Entrata({ children }) {
+  const [dentro, setDentro] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setDentro(true)))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  return (
+    <div className="absolute inset-0 transition-[opacity,transform] duration-[900ms] ease-out"
+      style={{ opacity: dentro ? 1 : 0, transform: dentro ? 'none' : 'scale(1.03)' }}>
+      {children}
+    </div>
+  )
 }
 
 function Sesso({ sesso, grande = false }) {
@@ -110,7 +143,8 @@ function useTrascorso(stato) {
 const LARGHEZZA_CARTA = 760
 const PASSO_CARTA = 640
 
-function CorsaTV({ stato, stazioni, sesso, audioAttivo }) {
+// `attesa`: i secondi che mancano al via (anteprima), al posto del cronometro.
+function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
   const trascorso = useTrascorso(stato)
   const corrente = Math.min(Math.max(0, stato.stazione || 0), stazioni.length - 1)
   const parziali = Array.isArray(stato.parziali) ? stato.parziali : []
@@ -124,9 +158,16 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo }) {
         </span>
       </div>
 
-      <p aria-label="Tempo" className="absolute left-0 right-0 top-[150px] text-center text-[300px] font-bold tracking-[-.045em] leading-none tabular-nums">
-        {formatTempoChallenge(trascorso)}
-      </p>
+      {attesa != null ? (
+        <div className="absolute left-0 right-0 top-[120px] flex flex-col items-center">
+          <span className="text-[40px] font-semibold text-gray-300">Si parte fra</span>
+          <p aria-label="Si parte fra" className="mt-[4px] text-[270px] font-black tracking-[-.045em] leading-none tabular-nums text-brand">{attesa}</p>
+        </div>
+      ) : (
+        <p aria-label="Tempo" className="absolute left-0 right-0 top-[150px] text-center text-[300px] font-bold tracking-[-.045em] leading-none tabular-nums">
+          {formatTempoChallenge(trascorso)}
+        </p>
+      )}
 
       {/* Il carosello: la stazione in corso al centro, le vicine ridotte ai lati. */}
       <div className="absolute left-0 right-0 top-[500px] h-[390px]">

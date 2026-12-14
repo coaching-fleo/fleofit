@@ -16,11 +16,14 @@
 //   · la posizione ha il suo posto da subito («…» mentre arriva), così non
 //     sposta niente quando compare; in fondo due uscite (committente,
 //     14/12/2026): «Vai al workout» (la scheda) e «Classifica» (/challenge).
+//   · se la propria riga non c'è, si dice perché: fuori dalla classifica per
+//     scelta (con «Rientra in classifica», che rilegge e mostra la posizione),
+//     o assente per altro (tempo nascosto dallo staff…). Prima non diceva niente.
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { STAZIONI_CHALLENGE, formatTempoChallenge } from '../../lib/challenge'
-import { salvaRisultato, leggiClassifica } from '../../lib/challengeDb'
+import { salvaRisultato, leggiClassifica, leggiMiaScelta, salvaMiaScelta } from '../../lib/challengeDb'
 import LogoChallenge from '../LogoChallenge'
 import { BOTTONE_BRAND, BOTTONE_QUIETO } from '../../lib/stiliCard'
 
@@ -42,13 +45,42 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   const [mia, setMia] = useState(null)
   // La lettura della classifica: 'leggo' → 'fatta' (con o senza riga) | 'no'.
   const [lettura, setLettura] = useState('leggo')
+  // La propria riga non c'è: { fuori, mostra } dalla propria scelta.
+  const [assente, setAssente] = useState(null)
+  const [rientrando, setRientrando] = useState(false)
   const partito = useRef(false)
+  const base = useRef(null)
+
+  // La propria riga in classifica: la mostra e la manda alla TV; se non c'è, chiede perché.
+  const leggiPosizione = async () => {
+    const { righe } = await leggiClassifica(sesso)
+    const riga = (righe || []).find(x => x.mio)
+    setLettura('fatta')
+    if (!riga) {
+      const scelta = await leggiMiaScelta().catch(() => null)
+      setAssente({ fuori: !!scelta?.fuori, mostra: scelta?.mostra || 'nome' })
+      return
+    }
+    setAssente(null)
+    setMia(riga)
+    onStato?.({ ...base.current, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
+  }
+
+  const rientra = async () => {
+    if (!assente || rientrando) return
+    setRientrando(true)
+    try {
+      await salvaMiaScelta({ mostra: assente.mostra, fuori: false })
+      await leggiPosizione()
+    } catch { /* resta il bottone: si può riprovare */ }
+    setRientrando(false)
+  }
 
   useEffect(() => {
     if (partito.current) return
     partito.current = true
-    const base = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso }
-    onStato?.(base)
+    base.current = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso }
+    onStato?.(base.current)
     ;(async () => {
       // salvaRisultato non lancia per la rete; una risposta del server senza
       // la riga attesa sì: anche quella è un «non salvato», mai un'attesa infinita.
@@ -61,12 +93,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       setEsito({ tipo: 'salvato', nuovo: r.nuovo !== false })
       onSalvato?.()
       try {
-        const { righe } = await leggiClassifica(sesso)
-        const riga = (righe || []).find(x => x.mio)
-        setLettura('fatta')
-        if (!riga) return
-        setMia(riga)
-        onStato?.({ ...base, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
+        await leggiPosizione()
       } catch { setLettura('no') /* classifica non raggiungibile: niente posizione, il tempo resta */ }
     })()
     // Una volta sola, all'arrivo: i valori sono quelli dello STOP e non cambiano.
@@ -96,6 +123,19 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
             </span>
             <span className="text-[16px] font-bold text-gray-300">in classifica</span>
           </p>
+        )}
+        {!mia && assente && (
+          <div className="mt-5 flex flex-col items-center gap-3">
+            <p className="text-[14px] font-semibold text-gray-300 max-w-xs">
+              {assente.fuori ? 'Sei fuori dalla classifica: il tuo tempo non compare.' : 'Il tuo tempo non compare in classifica.'}
+            </p>
+            {assente.fuori && (
+              <button type="button" onClick={rientra} disabled={rientrando}
+                className="px-5 min-h-[44px] rounded-full bg-white/[.07] border border-white/[.12] text-[14px] font-bold text-white transition active:scale-[.98] disabled:opacity-50">
+                Rientra in classifica
+              </button>
+            )}
+          </div>
         )}
         {record != null && (
           <p className="mt-2 text-[14px] font-semibold text-gray-400">Il tuo record: <b className="text-gray-200 tabular-nums">{formatTempoChallenge(record)}</b></p>

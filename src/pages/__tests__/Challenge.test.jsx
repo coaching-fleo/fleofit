@@ -248,6 +248,24 @@ describe('Fai la challenge', () => {
     expect(salvaMiaScelta.mock.invocationCallOrder[0]).toBeLessThan(iniziaChallenge.mock.invocationCallOrder[0])
   })
 
+  it('«Accetto e inizia» da fuori classifica: il consenso a comparire rimette in classifica', async () => {
+    d.scelta = { disponibile: true, mostra: 'nome', fuori: true, ospite: false }
+    const foglio = await apri()
+    await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
+    await screen.findByText(/Sei su \/workout\/w9/)
+    expect(salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'nome', fuori: false })
+  })
+
+  it('«Inizia» le volte dopo, da fuori classifica: la scelta resta', async () => {
+    localStorage.setItem('pushfit_challenge_sesso_u1', JSON.stringify('uomo'))
+    d.scelta = { disponibile: true, mostra: 'nome', fuori: true, ospite: false }
+    const foglio = await apri()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await screen.findByText(/Sei su \/workout\/w9/)
+    expect(salvaMiaScelta).not.toHaveBeenCalled()
+  })
+
   it('senza profilo atleta: il bottone sparisce, resta la classifica', async () => {
     d.inizia = () => Promise.resolve({ errore: 'senza_profilo_atleta' })
     const foglio = await apri()

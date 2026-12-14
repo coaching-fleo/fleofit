@@ -47,6 +47,7 @@ import { useCentroAtleta } from '../useCentroAtleta'
 // il centro (piano 3). Importata in testa pesava 5 KB su `index` per tutti.
 const CardCentro = lazy(() => import('../components/centro/CardCentro'))
 import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
+import { eChallenge } from '../lib/challenge'
 import { BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaRiposoUI'
 // Il giorno 1 è PIGRO (10/12/2026): si vede una volta nella vita dell'atleta, e
@@ -1693,7 +1694,10 @@ setNotifications(prev => {
               const todayIsAuto = sections?.isAutonomous === true || rawCat === 'Autonomo'
               const category = rawCat === 'Event' ? 'Event' : (rawCat === 'Custom' || todayIsAuto) ? 'Custom' : rawCat
               const completato = todayWorkout.status === 'completed'
-              const scorrevole = !completato
+              // La PUSHFIT CHALLENGE è fatta solo dallo STOP del suo cronometro:
+              // niente «Completa» né scorrimento, il bottone apre la scheda.
+              const challenge = eChallenge(todayWorkout.workouts)
+              const scorrevole = !completato && !challenge
 
               return (
                 <div key={todayWorkout.id} className="relative overflow-hidden rounded-[26px]">
@@ -1717,7 +1721,10 @@ setNotifications(prev => {
                     stato={completato ? 'Completato oggi' : category === 'Event' ? 'Oggi è il grande giorno' : 'Allenamento di oggi'}
                     meta={metaEroe(sections, category)}
                     onOpen={() => navigate(percorsoSeduta(todayWorkout.workouts.id, { atletaId: user.id, awId: todayWorkout.id }))}
-                    onToggle={(e) => toggleTodayWorkout(e, todayWorkout)}
+                    onToggle={challenge
+                      ? () => navigate(percorsoSeduta(todayWorkout.workouts.id, { atletaId: user.id, awId: todayWorkout.id }))
+                      : (e) => toggleTodayWorkout(e, todayWorkout)}
+                    etichetta={challenge ? (completato ? 'Fatta' : 'Fai la challenge') : null}
                     azioni={todayIsAuto && role === 'athlete' ? (
                       <>
                         <button aria-label="Modifica l'allenamento libero" title="Modifica"

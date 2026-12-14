@@ -91,6 +91,17 @@ ufficiali** in cima.
     browser della TV non suona, come per il timer guidato;
   - fine challenge: la posizione ha il suo posto da subito («…» mentre la classifica arriva) e al posto
     di «Chiudi» ci sono **«Vai al workout»** (la scheda) e **«Classifica»** (`/challenge`).
+  - una challenge non fatta non si segna a mano: niente «Segna come completato» nella scheda, e nella
+    card «Oggi» della Home niente «Completa» né scorrimento (il bottone dice «Fai la challenge» e apre la
+    scheda). È fatta solo dallo STOP del suo cronometro.
+  - TV: dopo «Via» i primi 4 secondi restano sulla locandina, poi (a 6 secondi dal via,
+    `PASSA_ALLA_STAZIONE` di `ChallengeTV.jsx`) una dissolvenza porta alla schermata dell'esercizio con
+    la prima stazione e il conto alla rovescia al posto del tempo; al via il cronometro parte lì, senza
+    una seconda transizione;
+  - posizione che non usciva: il committente era «fuori dalla classifica» (`challenge_persone`) e la fine
+    non lo diceva. Ora «Accetto e inizia» (la prima volta, il sì a comparire) rimette in classifica; le
+    volte dopo l'uscita scelta resta, e la fine dice «Sei fuori dalla classifica» con «Rientra in
+    classifica», che rilegge e mostra la posizione.
 
 ## Trappole (dal piano)
 - 🔴 Il cronometro si calcola **sempre da `Date.now()` alla partenza**, mai dai tick: con il telefono

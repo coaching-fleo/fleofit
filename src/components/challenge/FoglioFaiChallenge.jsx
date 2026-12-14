@@ -64,8 +64,11 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
     setPartendo(true)
     setErrore(null)
     try {
-      if (scelta && mostra !== scelta.mostra) {
-        const nuova = { mostra, fuori: !!scelta.fuori }
+      // «Accetto e inizia» è il sì a comparire: chi era uscito dalla classifica
+      // ci rientra. Le volte dopo («Inizia») l'uscita scelta resta.
+      const fuori = primaVolta ? false : !!scelta?.fuori
+      if (scelta && (mostra !== scelta.mostra || fuori !== !!scelta.fuori)) {
+        const nuova = { mostra, fuori }
         await salvaMiaScelta(nuova)
         onScelta?.(nuova)
       }

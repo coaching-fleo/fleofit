@@ -93,6 +93,20 @@ describe('la scheda di una challenge', () => {
     expect(screen.queryAllByRole('button', { name: 'Avvia il timer' })).toHaveLength(0)
   })
 
+  it('challenge non fatta: niente «Segna come completato» (la segnerebbe fatta senza tempo)', async () => {
+    scheda.sections = CHALLENGE
+    apriScheda()
+    await attendi()
+    expect(await screen.findByRole('button', { name: /Inizia la challenge/ })).toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: /Segna come completato/ })).toHaveLength(0)
+  })
+
+  it('un Hyrox senza `challenge` ha ancora «Segna come completato»', async () => {
+    apriScheda()
+    await attendi()
+    expect((await screen.findAllByRole('button', { name: /Segna come completato/ })).length).toBeGreaterThan(0)
+  })
+
   it('un Hyrox senza `challenge` apre il timer di sempre', async () => {
     scheda.sections = HYROX
     apriScheda()

@@ -81,7 +81,8 @@ export function BottoneVetro({ label, onClick, children, badge = false, title })
 // la card resterebbe immobile sotto il dito. L'entrata la mette `cascata` di
 // Home.jsx sul contenitore, che invece non viene mai trasformato — ed è la
 // ragione per cui la cascata va sul wrapper e mai sulla card.
-export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOpen, onToggle, azioni, swipe = {} }) {
+// `etichetta`: il testo del bottone grande al posto di «Completa»/«Fatto» (la challenge: «Fai la challenge»).
+export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOpen, onToggle, azioni, swipe = {}, etichetta = null }) {
   const c = corsia(categoria)
   const Icona = completato ? CheckCircle2 : c.icona
   return (
@@ -138,7 +139,7 @@ export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOp
               ${completato
                 ? 'bg-green-500/15 text-green-400 border border-green-500/30 hover:bg-green-500/25'
                 : 'bg-brand text-black shadow-[0_12px_24px_-8px_rgba(241,197,23,.45),inset_0_1px_0_rgba(255,255,255,.35)] hover:brightness-110'}`}>
-            <CheckCircle2 size={18} /> {completato ? 'Fatto' : 'Completa'}
+            <CheckCircle2 size={18} /> {etichetta ?? (completato ? 'Fatto' : 'Completa')}
           </button>
           <button onClick={onOpen}
             className="w-[118px] min-h-[50px] rounded-[15px] bg-white/[.07] border border-white/[.12] text-white text-sm font-bold

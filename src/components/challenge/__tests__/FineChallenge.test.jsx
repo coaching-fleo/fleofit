@@ -13,6 +13,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 const db = await vi.hoisted(async () => ({
   salvaRisultato: vi.fn(),
   leggiClassifica: vi.fn(),
+  leggiMiaScelta: vi.fn(),
+  salvaMiaScelta: vi.fn(),
 }))
 vi.mock('../../../lib/challengeDb', () => db)
 
@@ -130,6 +132,33 @@ describe('la schermata finale della challenge', () => {
     screen.getByRole('button', { name: 'Classifica' }).click()
     expect(onClassifica).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('button', { name: 'Chiudi' })).not.toBeInTheDocument()
+  })
+
+  it('fuori dalla classifica: lo dice, e «Rientra in classifica» mostra la posizione', async () => {
+    const senzaMe = { disponibile: true, righe: [{ posizione: 1, chiave: 'a', nome: 'Luca B.', tempo_ms: 170_000, ospite: false, mio: false }] }
+    db.leggiClassifica.mockResolvedValueOnce(senzaMe).mockResolvedValue({
+      disponibile: true,
+      righe: [
+        { posizione: 1, chiave: 'a', nome: 'Luca B.', tempo_ms: 170_000, ospite: false, mio: false },
+        { posizione: 2, chiave: 'b', nome: 'Marco Rossi', tempo_ms: 183_500, ospite: false, mio: true },
+      ],
+    })
+    db.leggiMiaScelta.mockResolvedValue({ disponibile: true, mostra: 'iniziali', fuori: true, ospite: false })
+    db.salvaMiaScelta.mockResolvedValue()
+    monta()
+    expect(await screen.findByText(/Sei fuori dalla classifica/)).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Rientra in classifica' }).click()
+    await waitFor(() => expect(screen.getByLabelText('Posizione in classifica')).toHaveTextContent('2°'))
+    expect(db.salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'iniziali', fuori: false })
+    expect(screen.queryByText(/Sei fuori dalla classifica/)).not.toBeInTheDocument()
+  })
+
+  it('assente per un altro motivo (tempo nascosto dallo staff): niente bottone, una riga', async () => {
+    db.leggiClassifica.mockResolvedValue({ disponibile: true, righe: [] })
+    db.leggiMiaScelta.mockResolvedValue({ disponibile: true, mostra: 'nome', fuori: false, ospite: false })
+    monta()
+    expect(await screen.findByText(/non compare in classifica/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rientra in classifica' })).not.toBeInTheDocument()
   })
 
   it('senza rete non resta il «…» della posizione', async () => {

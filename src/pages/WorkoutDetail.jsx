@@ -1932,7 +1932,9 @@ const gruppoUsato = useRef(false)
     azionePrimaria = timerDisponibile
       ? <CtaPrimaria onClick={apriTimer} icona={IconaTimer}>{etichettaTimer}</CtaPrimaria>
       : <CtaPrimaria onClick={toggleStatus} icona={CheckCircle2}>Segna come completato</CtaPrimaria>
-    azioneSecondaria = timerDisponibile
+    // La challenge no: segnata a mano sarebbe «fatta» senza un tempo, e il
+    // tentativo dopo ne aprirebbe uno nuovo. È fatta solo dallo STOP.
+    azioneSecondaria = timerDisponibile && !inChallenge
       ? <BottoneQuadrato etichetta="Segna come completato" icona={CheckCircle2} onClick={toggleStatus} />
       : null
   } else if (timerDisponibile) {

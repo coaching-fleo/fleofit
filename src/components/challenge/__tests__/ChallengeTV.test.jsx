@@ -32,6 +32,25 @@ describe('la challenge sulla TV', () => {
     expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('7')
   })
 
+  it('nei primi secondi dell\'attesa resta la locandina, poi passa alla prima stazione e conta lì fino al via', () => {
+    const prep = (n) => ({ fase: 'pronto', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'donna', preparazione: n, ricevuto: performance.now() })
+    const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={prep(7)} />)
+    expect(screen.queryByRole('group', { name: 'Stazione in corso' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Si parte fra/)).toBeInTheDocument()
+
+    rerender(<ChallengeTV workout={WORKOUT} stato={prep(6)} />)
+    // La schermata dell'esercizio: la prima stazione al centro, al posto del tempo il conto alla rovescia.
+    expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('SkiErg')
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('6')
+    expect(screen.queryByLabelText('Tempo')).not.toBeInTheDocument()
+    const schermo = screen.getByRole('group', { name: 'Stazione in corso' }).closest('section')
+
+    rerender(<ChallengeTV workout={WORKOUT} stato={{ fase: 'corsa', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'donna', ricevuto: performance.now() }} />)
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent(/^0:00/)
+    // Al via la schermata è la STESSA: niente seconda dissolvenza.
+    expect(screen.getByRole('group', { name: 'Stazione in corso' }).closest('section')).toBe(schermo)
+  })
+
   it('in corsa: trascorsoMs 60000 ricevuto 2 s fa mostra 1:02', () => {
     const stato = { fase: 'corsa', stazione: 1, trascorsoMs: 60_000, parziali: [45_000], sesso: 'donna', ricevuto: performance.now() - 2000 }
     render(<ChallengeTV workout={WORKOUT} stato={stato} />)
