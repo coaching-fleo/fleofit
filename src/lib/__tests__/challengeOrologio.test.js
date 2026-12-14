@@ -9,7 +9,7 @@ const { FONTE_GARMIN, FONTE_APPLE } = await import(/* @vite-ignore */ COMPLETA)
 
 // Una HIIT 10:00 -> 10:10:12; il telefono ha salvato alle 10:10:30.
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-14T20:00:00Z')) })
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 const riga = { giorno: '2026-12-14', durata_s: 612, tipo: 'HIIT', inizio: '2026-12-14T10:00:00Z', abbinamento: null, athlete_workout_id: null }
 const SALVATO = '2026-12-14T10:10:30Z'
 const ris = (id, extra = {}) => ({ athlete_workout_id: id, tempo_orologio_ms: null, creato_il: SALVATO, tempo_ms: 600000, ...extra })
@@ -46,7 +46,8 @@ function finto({ assegnazioni = [], risultati = [], legate = [], errori = {} }) 
   return { admin, query }
 }
 
-const tentativo = { id: 'aw1', workouts: { sections: { challenge: 'c1', category: 'Hyrox' } } }
+// Il tentativo è cominciato alle 10:00 (workouts.created_at, quando gira challenge_inizia).
+const tentativo = { id: 'aw1', workouts: { created_at: '2026-12-14T10:00:00Z', sections: { challenge: 'c1', category: 'Hyrox' } } }
 const normale = { id: 'aw2', workouts: { sections: { category: 'Hyrox' } } }
 const scritture = (query, tabella) => query.filter((q) => q.tabella === tabella && q.op === 'update')
 
@@ -128,7 +129,6 @@ describe('decidi con un tentativo della challenge', () => {
       assegnazioni: [tentativo], risultati: [ris('aw1')],
     })
     const esito = await decidi(admin, FONTE_GARMIN, { athleteId: 'a1', collegatoAt: '2026-11-01T00:00:00Z' }, {}, 'g1', '2026-12-14T10:00:00Z')
-    vi.unstubAllGlobals()
     expect(esito).toBe('salvata')
     expect(fetchSpia).not.toHaveBeenCalled()
     expect(scritture(query, 'athlete_workouts')).toHaveLength(0)
@@ -169,10 +169,10 @@ describe('abbinaChallenge: quale attività, quale tentativo', () => {
 
   it('due tentativi lo stesso giorno: sceglie il più vicino, non il primo', async () => {
     const { admin, query } = finto({
-      assegnazioni: [tentativo, { id: 'aw3', workouts: { sections: { challenge: 'c1' } } }],
+      assegnazioni: [{ ...tentativo, workouts: { ...tentativo.workouts, created_at: '2026-12-14T10:25:00Z' } }, { id: 'aw3', workouts: { created_at: '2026-12-14T10:01:00Z', sections: { challenge: 'c1' } } }],
       risultati: [
-        ris('aw1', { creato_il: '2026-12-14T10:35:00Z' }), // 25 minuti dopo la fine
-        ris('aw3', { creato_il: '2026-12-14T10:11:00Z' }), // il più vicino
+        ris('aw1'), // cominciato alle 10:25, finirebbe alle 10:35: 25 minuti dalla fine
+        ris('aw3'), // cominciato alle 10:01, finirebbe alle 10:11: il più vicino
       ],
     })
     expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', riga)).toBe('abbinata')
@@ -190,9 +190,8 @@ describe('decidi: la challenge non ruba le altre attività', () => {
     const running = { id: 'aw2', status: 'pending', completed_date: riga.giorno, workout_id: 'w2', workouts: { title: 'Corsa', sections: { category: 'Running', durataStimata: 50 } } }
     const { admin, query } = finto({ assegnazioni: [{ ...tentativo, completed_date: riga.giorno }, running], risultati: [ris('aw1')] })
     const sera = { ...riga, tipo: 'RUNNING', inizio: '2026-12-14T18:00:00Z', durata_s: 3600 }
-    admin.from = ((orig) => (t) => { const b = orig(t); const m = b.maybeSingle; b.maybeSingle = async () => ({ data: sera, error: null }); return b })(admin.from)
+    admin.from = ((orig) => (t) => { const b = orig(t); b.maybeSingle = async () => ({ data: sera, error: null }); return b })(admin.from)
     const esito = await decidi(admin, FONTE_GARMIN, coll, {}, 'g1', sera.inizio)
-    vi.unstubAllGlobals()
     expect(esito).toBe('completata')
     expect(scritture(query, 'challenge_risultati')).toHaveLength(0)
   })
@@ -204,9 +203,63 @@ describe('decidi: la challenge non ruba le altre attività', () => {
     vi.stubGlobal('fetch', fetchSpia)
     const { admin, query } = finto({ assegnazioni: [tentativo], risultati: [] })
     const esito = await decidi(admin, FONTE_GARMIN, coll, {}, 'g1', riga.inizio)
-    vi.unstubAllGlobals()
     expect(esito).toBe('salvata')
     expect(fetchSpia).not.toHaveBeenCalled()
     expect(query.some((q) => q.op === 'update' || q.op === 'insert')).toBe(false)
+  })
+})
+
+describe('tentativo abbandonato, e salvataggio in ritardo', () => {
+  const coll = { athleteId: 'a1', collegatoAt: '2026-11-01T00:00:00Z' }
+  // Un tentativo cominciato ieri mattina e mai salvato: sono passate più di 24 ore.
+  const abbandonato = { id: 'awx', completed_date: riga.giorno, status: 'pending', workout_id: 'wx', workouts: { title: 'CHALLENGE', created_at: '2026-12-13T08:00:00Z', sections: { challenge: 'c1', category: 'Hyrox' } } }
+  const decidiCon = async (fin, attivita) => {
+    const { decidi } = await import(/* @vite-ignore */ COMPLETA)
+    vi.stubGlobal('Deno', { env: { get: () => undefined } })
+    const avvisi = []
+    vi.stubGlobal('fetch', vi.fn(async (_u, init) => { avvisi.push(JSON.parse(init.body)); return { ok: true, status: 200, body: null } }))
+    fin.admin.from = ((orig) => (t) => { const b = orig(t); b.maybeSingle = async () => ({ data: attivita, error: null }); return b })(fin.admin.from)
+    const esito = await decidi(fin.admin, FONTE_GARMIN, coll, {}, 'g1', attivita.inizio)
+    return { esito, avvisi }
+  }
+  const gym = { id: 'awg', status: 'pending', completed_date: riga.giorno, workout_id: 'wg', workouts: { title: 'Gym', created_at: '2026-12-14T07:00:00Z', sections: { category: 'Gym', durataStimata: 50 } } }
+
+  it('abbandonato + Gym assegnata + STRENGTH_TRAINING serale: completa la Gym e avvisa', async () => {
+    const fin = finto({ assegnazioni: [abbandonato, gym], risultati: [] })
+    const { esito, avvisi } = await decidiCon(fin, { ...riga, tipo: 'STRENGTH_TRAINING', inizio: '2026-12-14T18:00:00Z', durata_s: 3000 })
+    expect(esito).toBe('completata')
+    expect(avvisi.length).toBeGreaterThan(0)
+    expect(fin.query.some((q) => q.tabella === 'athlete_workouts' && q.op === 'update' && q.filtri.some((f) => f[2] === 'awg'))).toBe(true)
+    expect(fin.query.some((q) => q.tabella === 'athlete_workouts' && q.op === 'update' && q.filtri.some((f) => f[2] === 'awx'))).toBe(false)
+  })
+
+  it('abbandonato + HIIT senza niente di assegnato: nasce l\'allenamento libero', async () => {
+    const fin = finto({ assegnazioni: [abbandonato], risultati: [] })
+    const { esito } = await decidiCon(fin, { ...riga, inizio: '2026-12-14T18:00:00Z', durata_s: 1800 })
+    expect(esito).toBe('creata')
+  })
+
+  it('tentativo di oggi senza risultato, HIIT 5 minuti dopo l\'inizio: aspetta, nessuna scrittura', async () => {
+    const fin = finto({ assegnazioni: [tentativo], risultati: [] })
+    const { esito, avvisi } = await decidiCon(fin, { ...riga, inizio: '2026-12-14T10:05:00Z' })
+    expect(esito).toBe('salvata')
+    expect(avvisi).toHaveLength(0)
+    expect(fin.query.some((q) => q.op === 'update' || q.op === 'insert')).toBe(false)
+  })
+
+  it('tentativo di stamattina senza risultato, HIIT serale: non aspetta, percorso normale (nasce il libero)', async () => {
+    const fin = finto({ assegnazioni: [tentativo], risultati: [] })
+    const { esito } = await decidiCon(fin, { ...riga, inizio: '2026-12-14T18:00:00Z', durata_s: 1800 })
+    expect(esito).toBe('creata')
+  })
+
+  it('senza orario di inizio non aspetta: no', async () => {
+    const { admin } = finto({ assegnazioni: [tentativo], risultati: [] })
+    expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', { ...riga, inizio: null })).toBe('no')
+  })
+
+  it('il telefono era offline e salva 3 ore dopo: il tempo dell\'orologio si lega lo stesso', async () => {
+    const { admin } = finto({ assegnazioni: [tentativo], risultati: [ris('aw1', { creato_il: '2026-12-14T13:10:00Z' })] })
+    expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', riga)).toBe('abbinata')
   })
 })

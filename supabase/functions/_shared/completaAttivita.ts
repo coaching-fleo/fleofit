@@ -87,8 +87,11 @@ export async function decidi(
     .eq('athlete_id', coll.athleteId).eq('completed_date', riga.giorno);
   if (eCand) throw new Error(`candidati non letti: ${eCand.message}`);
 
+  // I tentativi della challenge non passano dal percorso normale: se non sono
+  // l'attività di questa riga li gestisce abbinaChallenge, e uno abbandonato non
+  // deve né completarsi né far annullare un libero.
   // deno-lint-ignore no-explicit-any
-  const assegnazioni = (righe ?? []) as any[];
+  const assegnazioni = ((righe ?? []) as any[]).filter((r) => !r.workouts?.sections?.challenge);
   const candidati: Candidato[] = assegnazioni.map((r) => ({
     id: r.id,
     giorno: r.completed_date,
