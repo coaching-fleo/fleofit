@@ -154,19 +154,20 @@ export function riprovaInAttesa() {
   riprovando = (async () => {
     const attesa = leggiJson(CHIAVE_ATTESA, [])
     if (!Array.isArray(attesa) || attesa.length === 0) return 0
-    const restano = []
+    // Le voci chiuse da questo giro: salvate, o scartate per un errore del database.
+    const chiuse = new Set()
     let salvati = 0
     for (const voce of attesa) {
       const { esito, error } = await inviaRisultato(voce)
-      if (esito) salvati++
+      if (esito) { salvati++; chiuse.add(voce.athleteWorkoutId) }
       // Solo la rete giù si riprova: un errore del database ripeterebbe all'infinito.
-      else if (eDiRete(error)) restano.push(voce)
+      else if (!eDiRete(error)) chiuse.add(voce.athleteWorkoutId)
     }
-    // Una voce arrivata nel frattempo (altro STOP) non si perde.
+    // Si riparte dalla coda di ADESSO, non da quella letta all'inizio: una voce
+    // arrivata intanto (altro STOP) resta, e una tolta intanto (salvaRisultato
+    // andato a buon fine mentre qui la rete falliva) non torna.
     const adesso = leggiJson(CHIAVE_ATTESA, [])
-    const gia = new Set(attesa.map(v => v.athleteWorkoutId))
-    const nuove = (Array.isArray(adesso) ? adesso : []).filter(v => !gia.has(v.athleteWorkoutId))
-    scriviJson(CHIAVE_ATTESA, [...restano, ...nuove])
+    scriviJson(CHIAVE_ATTESA, (Array.isArray(adesso) ? adesso : []).filter(v => !chiuse.has(v.athleteWorkoutId)))
     return salvati
   })().finally(() => { riprovando = null })
   return riprovando

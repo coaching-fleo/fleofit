@@ -52,3 +52,12 @@ export function beepURI(freq, durataMs) {
     return null
   }
 }
+
+/**
+ * L'<audio> di un beep, o null se `beepURI` non l'ha potuto fare: mai
+ * `new Audio(null)`, che punterebbe all'indirizzo «null» della pagina.
+ * Chi suona controlla già che l'audio ci sia.
+ */
+export function audioBeep(uri) {
+  return uri ? new Audio(uri) : null
+}

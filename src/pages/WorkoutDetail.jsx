@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
-import { beepURI } from '../lib/beepWav'
+import { beepURI, audioBeep } from '../lib/beepWav'
 import { traccia } from '../lib/avvioStatistiche'
 import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { useImbuto, useFoglioSubito, percentualeTimer } from '../useImbuto'
@@ -3315,9 +3315,9 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
     // Prima di qualunque suono: i beep si mescolano alla musica dell'atleta
     // invece di fermarla (src/lib/sessioneAudio.js).
     suonaSopraLaMusica();
-    shortBeepAudio.current = new Audio(shortBeepURI);
-    longBeepAudio.current = new Audio(longBeepURI);
-    longerBeepAudio.current = new Audio(longerBeepURI);
+    shortBeepAudio.current = audioBeep(shortBeepURI);
+    longBeepAudio.current = audioBeep(longBeepURI);
+    longerBeepAudio.current = audioBeep(longerBeepURI);
     
     // Avvia l'animazione di entrata "Slide-Up" 10 millisecondi dopo il rendering
     const t = setTimeout(() => setIsOpening(false), 10);

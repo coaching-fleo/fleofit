@@ -176,6 +176,37 @@ describe('riprovaInAttesa', () => {
     expect(await riprovaInAttesa()).toBe(0)
     expect(coda()).toEqual([])
   })
+  it('una voce salvata intanto da salvaRisultato non torna in coda se il riprova fallisce per la rete', async () => {
+    const E = voce('aw1')
+    localStorage.setItem(CODA, JSON.stringify([E]))
+    let rispondiRiprova
+    let chiamata = 0
+    ctrl.rpc.challenge_salva = () => {
+      chiamata++
+      if (chiamata === 1) return new Promise(r => { rispondiRiprova = r })
+      return Promise.resolve({ data: [{ risultato_id: 'r', sospetto: false, nuovo: true }], error: null })
+    }
+    const riprova = riprovaInAttesa()
+    await vi.waitFor(() => expect(rispondiRiprova).toBeTypeOf('function'))
+    // Lo STOP dello stesso tentativo va a buon fine e toglie la voce...
+    await salvaRisultato(E)
+    expect(coda()).toEqual([])
+    // ...poi il riprova, partito prima, torna con la rete giù.
+    rispondiRiprova(rete)
+    expect(await riprova).toBe(0)
+    expect(coda()).toEqual([])
+  })
+  it('a fine riprova restano le voci arrivate intanto, e via quelle salvate', async () => {
+    localStorage.setItem(CODA, JSON.stringify([voce('a')]))
+    let rispondi
+    ctrl.rpc.challenge_salva = () => new Promise(r => { rispondi = r })
+    const riprova = riprovaInAttesa()
+    await vi.waitFor(() => expect(rispondi).toBeTypeOf('function'))
+    localStorage.setItem(CODA, JSON.stringify([voce('a'), voce('b')]))
+    rispondi({ data: [{ risultato_id: 'r', sospetto: false, nuovo: true }], error: null })
+    expect(await riprova).toBe(1)
+    expect(coda()).toEqual([voce('b')])
+  })
   it('coda vuota: 0 e nessuna RPC', async () => {
     expect(await riprovaInAttesa()).toBe(0)
     expect(ctrl.chiamate).toEqual([])

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
 import { supabase } from '../supabaseClient'
-import { beepURI } from '../lib/beepWav'
+import { beepURI, audioBeep } from '../lib/beepWav'
 import { Capacitor } from '@capacitor/core'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { coloreCategoria, BRAND } from '../lib/colori'
@@ -127,9 +127,9 @@ export default function TVDashboard() {
   }, []);
 
   useEffect(() => {
-    shortBeepAudio.current = new Audio(shortBeepURI);
-    longBeepAudio.current = new Audio(longBeepURI);
-    longerBeepAudio.current = new Audio(longerBeepURI);
+    shortBeepAudio.current = audioBeep(shortBeepURI);
+    longBeepAudio.current = audioBeep(longBeepURI);
+    longerBeepAudio.current = audioBeep(longerBeepURI);
 
     const handleFirstInteraction = () => {
       unlockAudio();

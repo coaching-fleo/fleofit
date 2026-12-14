@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wavBeep, beepURI } from '../beepWav'
+import { wavBeep, beepURI, audioBeep } from '../beepWav'
 
 // I beep di timer, TV e challenge escono da UN generatore (prima erano tre
 // copie). Deve dare gli STESSI byte di prima: qui sotto la copia di com'era in
@@ -60,5 +60,15 @@ describe('il beep WAV', () => {
     URL.createObjectURL = undefined
     expect(beepURI(600, 200)).toBeNull()
     URL.createObjectURL = vero
+  })
+  it('audioBeep: niente <audio> se il beep non c\'è (mai new Audio(null))', () => {
+    const vero = globalThis.Audio
+    const creati = []
+    globalThis.Audio = class { constructor(src) { creati.push(src) } }
+    expect(audioBeep(null)).toBeNull()
+    expect(creati).toEqual([])
+    expect(audioBeep('blob:x')).toBeInstanceOf(globalThis.Audio)
+    expect(creati).toEqual(['blob:x'])
+    globalThis.Audio = vero
   })
 })

@@ -34,7 +34,7 @@ import {
   stopArmato, avantiPermesso, formatTempoChallenge, quantoStazione,
 } from '../../lib/challenge'
 import { beepCorto } from '../../lib/avanzaTimer'
-import { beepURI } from '../../lib/beepWav'
+import { beepURI, audioBeep } from '../../lib/beepWav'
 import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../../lib/sessioneAudio'
 import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../../lib/aptica'
 import { CustomConfirm } from '../CustomModals'
@@ -53,7 +53,7 @@ function useBeep() {
   useEffect(() => {
     suonaSopraLaMusica()
     const url = { corto: beepURI(600, 200), lungo: beepURI(1200, 1000), finale: beepURI(1200, 1500) }
-    suoni.current = Object.fromEntries(Object.entries(url).map(([k, u]) => [k, u ? new Audio(u) : null]))
+    suoni.current = Object.fromEntries(Object.entries(url).map(([k, u]) => [k, audioBeep(u)]))
     return () => {
       ripristinaSessioneAudio()
       // Più tardi: allo STOP il beep finale suona mentre il cronometro lascia il posto alla fine.
