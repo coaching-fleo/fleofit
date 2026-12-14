@@ -8,6 +8,7 @@ import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAcces
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
+import { notificaSospetto } from "./challenge.ts"
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -725,6 +726,28 @@ serve(async (req) => {
       await Promise.all((subscriptions || []).map((sub: any) =>
         sendPush(sub, TITOLO_INVITO, testo, route, idPerUtente.get(sub.user_id))));
       return new Response(JSON.stringify({ success: true, sent: destinatari.length }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // ==========================================
+    // MODALITÀ CHALLENGE_SOSPETTO (PUSHFIT CHALLENGE, 14/12/2026)
+    // ==========================================
+    // La chiede l'atleta stesso dopo aver salvato un tempo sotto soglia: NON è
+    // fra le modalità solo-staff. La verifica è dentro `notificaSospetto`: rilegge
+    // il risultato e manda solo se è sospetto e di chi chiama. Agli admin, mai al coach.
+    if (mode === 'challenge_sospetto') {
+      const risultatoId = typeof body.risultato_id === 'string' ? body.risultato_id : '';
+      if (!risultatoId || !chiamante.id) {
+        return new Response(JSON.stringify({ skipped: 'richiesta incompleta' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+      const esito = await notificaSospetto(supabase, risultatoId, chiamante.id,
+        async (destinatari, titolo, corpo, route, idPerUtente) => {
+          const { data: iscrizioni, error: subError } = await supabase
+            .from('push_subscriptions').select('*').in('user_id', destinatari);
+          if (subError) throw subError;
+          await Promise.all((iscrizioni || []).map((sub: any) =>
+            sendPush(sub, titolo, corpo, route, idPerUtente.get(sub.user_id))));
+        });
+      return new Response(JSON.stringify({ success: true, esito }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // ==========================================

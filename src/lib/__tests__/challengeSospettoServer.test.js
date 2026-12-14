@@ -1,0 +1,113 @@
+import { describe, it, expect, vi } from 'vitest'
+import {
+  testoSospetto, notificaSospetto, adminDaAvvisare, formatTempo, ROUTE_SOSPETTO,
+} from '../../../supabase/functions/send-reminders/challenge.ts'
+import { formatTempoChallenge } from '../challenge'
+
+// La notifica agli admin per un tempo sospetto (PUSHFIT CHALLENGE, Task 7).
+
+// Un `db` finto: tabelle come array, filtri .eq / .in, maybeSingle, insert().select().
+function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssente } = {}) {
+  const notifiche = []
+  const tabella = (nome) => {
+    const filtri = []
+    const q = {
+      select: () => q,
+      eq: (c, v) => { filtri.push([c, v]); return q },
+      maybeSingle: async () => {
+        if (nome === 'challenge_risultati') {
+          if (tabellaAssente) return { data: null, error: { code: 'PGRST205' } }
+          return { data: risultato ?? null, error: null }
+        }
+        if (nome === 'athletes') return { data: athlete ?? null, error: null }
+        return { data: null, error: null }
+      },
+      then: (ok) => ok({ data: nome === 'staff' ? (staff ?? []) : [], error: null }),
+      insert: (righe) => ({
+        select: async () => {
+          if (notificheErr) return { data: null, error: notificheErr }
+          const data = righe.map((r, i) => ({ id: `n${i}`, ...r }))
+          notifiche.push(...righe)
+          return { data, error: null }
+        },
+      }),
+    }
+    return q
+  }
+  return {
+    from: tabella,
+    auth: { admin: { listUsers: async () => ({ data: { users: utenti ?? [] }, error: null }) } },
+    notifiche,
+  }
+}
+
+const SOSPETTO = { id: 'r1', utente_id: 'u1', tempo_ms: 281200, sesso: 'uomo', sospetto: true }
+const UTENTI = [
+  { id: 'a1', email: 'Admin@pushfit.it' },
+  { id: 'd1', email: 'demo@fleofit.it' },
+  { id: 'c1', email: 'coach@x.it' },
+]
+const STAFF = [{ email: 'admin@pushfit.it', ruolo: 'admin' }, { email: 'demo@fleofit.it', ruolo: 'admin' }]
+
+describe('testoSospetto', () => {
+  it('titolo e corpo come da piano', () => {
+    expect(testoSospetto({ nome: 'Luca Rossi', tempoMs: 281200, sesso: 'uomo' })).toEqual({
+      titolo: 'Tempo da controllare',
+      corpo: 'Luca Rossi: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)',
+    })
+    expect(testoSospetto({ nome: 'Anna', tempoMs: 290000, sesso: 'donna' }).corpo)
+      .toBe('Anna: 4:50.0 alla PUSHFIT CHALLENGE (Donne)')
+  })
+})
+
+describe('formatTempo (copia lato server)', () => {
+  it('coincide con formatTempoChallenge del client', () => {
+    for (const ms of [0, 99, 100, 281299, 281200, 299999, 300000, 3599999, 3600000, 4000123, -5, null]) {
+      expect(formatTempo(ms)).toBe(formatTempoChallenge(ms))
+    }
+  })
+})
+
+describe('adminDaAvvisare', () => {
+  it('gli admin di staff, mai il demo né i coach', async () => {
+    expect(await adminDaAvvisare(dbFinto({ staff: STAFF, utenti: UTENTI }))).toEqual(['a1'])
+  })
+})
+
+describe('notificaSospetto', () => {
+  it('sospetto e proprietario: inserisce la notifica per gli admin e manda le push', async () => {
+    const db = dbFinto({ risultato: SOSPETTO, athlete: { name: 'Luca', surname: 'Rossi' }, staff: STAFF, utenti: UTENTI })
+    const invia = vi.fn(async () => {})
+    expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('inviata')
+    expect(db.notifiche).toEqual([{
+      user_id: 'a1', title: 'Tempo da controllare',
+      message: 'Luca Rossi: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)', route: ROUTE_SOSPETTO,
+    }])
+    expect(ROUTE_SOSPETTO).toBe('/challenge/staff')
+    expect(invia).toHaveBeenCalledTimes(1)
+    expect(invia.mock.calls[0][0]).toEqual(['a1'])
+  })
+
+  it('non sospetto: niente', async () => {
+    const db = dbFinto({ risultato: { ...SOSPETTO, sospetto: false }, staff: STAFF, utenti: UTENTI })
+    const invia = vi.fn()
+    expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('non_sospetto')
+    expect(db.notifiche).toEqual([])
+    expect(invia).not.toHaveBeenCalled()
+  })
+
+  it('di un altro, o inesistente: non_tuo', async () => {
+    const db = dbFinto({ risultato: SOSPETTO, staff: STAFF, utenti: UTENTI })
+    const invia = vi.fn()
+    expect(await notificaSospetto(db, 'r1', 'altro', invia)).toBe('non_tuo')
+    expect(await notificaSospetto(dbFinto({ risultato: null }), 'r1', 'u1', invia)).toBe('non_tuo')
+    expect(await notificaSospetto(db, 'r1', null, invia)).toBe('non_tuo')
+    expect(invia).not.toHaveBeenCalled()
+  })
+
+  it('tabelle assenti: nessun errore, niente inviato', async () => {
+    const invia = vi.fn()
+    expect(await notificaSospetto(dbFinto({ tabellaAssente: true }), 'r1', 'u1', invia)).toBe('non_sospetto')
+    expect(invia).not.toHaveBeenCalled()
+  })
+})
