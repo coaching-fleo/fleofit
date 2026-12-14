@@ -136,7 +136,7 @@ fine prova, la TV può mostrare la **classifica completa**.
 - `send-reminders` `notificaSospetto` autorizza anche chi conduce e per un ospite usa `nome_libero`: la push
   «tempo sospetto» arriva agli admin col nome scritto al volo.
 - **Richiesta del committente durante il lavoro**: `challenge_inizia` è ridefinita, il blocco della challenge è un
-  **For Time con time cap 30:00** (niente round, `durataStimata` 15) e il titolo del workout è solo **PUSHFIT
+  **For Time con time cap 30:00** (niente round). ⏱ L'app la conta **30 minuti** (scheda, minuti della settimana, medaglie, carico del coach: gli stimatori leggono il time cap), anche per le prove già fatte: deciso dal committente il 14/12/2026. `durataStimata` 15 serve solo al server, per abbinare l'attività dell'orologio e il titolo del workout è solo **PUSHFIT
   CHALLENGE**. Un `UPDATE` della migrazione converte i workout della challenge già esistenti (titolo e blocco).
 
 **Effetti noti (da sapere prima di applicare).**

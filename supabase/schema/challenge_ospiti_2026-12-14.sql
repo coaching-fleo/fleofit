@@ -43,8 +43,10 @@
 --    `challenge.collega`). Una riga manuale collegata resta 'manuale'.
 --  · Il blocco della challenge diventa un FOR TIME a time cap di 30:00 (era un
 --    Cash In a un giro; decisione del committente, 14/12/2026). For Time qui è
---    SOLO a time cap, mai a giri (CLAUDE.md §5). La durata stimata resta 15
---    minuti, il tetto è 30. E il titolo diventa solo «PUSHFIT CHALLENGE», senza
+--    SOLO a time cap, mai a giri (CLAUDE.md §5). L'app conta 30 minuti (gli
+--    stimatori leggono il time cap; deciso dal committente il 14/12/2026, anche
+--    per le prove già fatte); `durataStimata` 15 serve solo al server, per
+--    abbinare l'attività dell'orologio. E il titolo diventa solo «PUSHFIT CHALLENGE», senza
 --    il codice «· 15′ @9» (decisione del committente, stesso giorno). Si
 --    ridefinisce challenge_inizia (identica, salvo blocco e titolo), e si
 --    convertono i workout della challenge già creati (vedi §4 e il caso noto
@@ -192,7 +194,8 @@ end $$;
 --  · il blocco: era `{ type: 'Cash In', params: { rounds: '1' } }`, ora
 --    `{ type: 'For Time', params: { timecap: '30:00' } }`;
 --  · il titolo: era «PUSHFIT CHALLENGE · 15′ @9», ora solo «PUSHFIT CHALLENGE».
--- La durata stimata resta 15 (15 minuti di stima, 30 di tetto). Il riuso del
+-- L'app conta 30 minuti (il time cap); `durataStimata` 15 resta solo per
+-- abbinare l'attività dell'orologio. Il riuso del
 -- tentativo di oggi non guarda il titolo (solo `sections`), quindi i tentativi
 -- già aperti col titolo vecchio si riusano come prima.
 create or replace function public.challenge_inizia(p_sesso text)
