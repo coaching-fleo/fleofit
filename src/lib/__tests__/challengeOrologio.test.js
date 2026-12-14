@@ -171,8 +171,8 @@ describe('abbinaChallenge: quale attività, quale tentativo', () => {
     const { admin, query } = finto({
       assegnazioni: [{ ...tentativo, workouts: { ...tentativo.workouts, created_at: '2026-12-14T10:25:00Z' } }, { id: 'aw3', workouts: { created_at: '2026-12-14T10:01:00Z', sections: { challenge: 'c1' } } }],
       risultati: [
-        ris('aw1'), // cominciato alle 10:25, finirebbe alle 10:35: 25 minuti dalla fine
-        ris('aw3'), // cominciato alle 10:01, finirebbe alle 10:11: il più vicino
+        ris('aw1', { creato_il: '2026-12-14T10:35:30Z' }), // cominciato alle 10:25, finito alle 10:35: 25 minuti dalla fine
+        ris('aw3', { creato_il: '2026-12-14T10:11:30Z' }), // cominciato alle 10:01, finito alle 10:11: il più vicino
       ],
     })
     expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', riga)).toBe('abbinata')
@@ -264,6 +264,17 @@ describe('tentativo abbandonato, e salvataggio in ritardo', () => {
   it('senza orario di inizio non aspetta: no', async () => {
     const { admin } = finto({ assegnazioni: [tentativo], risultati: [] })
     expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', { ...riga, inizio: null })).toBe('no')
+  })
+
+  // challenge_inizia riusa il tentativo di oggi ancora da fare: il workout può
+  // essere nato al mattino («Fai la challenge» e poi chiuso) e la prova farsi
+  // la sera. L'inizio vero, col telefono online, è il salvataggio meno il tempo.
+  it('tentativo riusato: creato al mattino, fatto la sera, salvato subito: si lega', async () => {
+    const mattino = { ...tentativo, workouts: { ...tentativo.workouts, created_at: '2026-12-14T07:00:00Z' } }
+    const sera = { ...riga, inizio: '2026-12-14T18:00:00Z' } // 18:00 → 18:10:12
+    const { admin, query } = finto({ assegnazioni: [mattino], risultati: [ris('aw1', { creato_il: '2026-12-14T18:10:30Z' })] })
+    expect(await abbinaChallenge(admin, FONTE_GARMIN, 'a1', 'g1', sera)).toBe('abbinata')
+    expect(scritture(query, 'challenge_risultati')[0].filtri).toContainEqual(['eq', 'athlete_workout_id', 'aw1'])
   })
 
   it('il telefono era offline e salva 3 ore dopo: il tempo dell\'orologio si lega lo stesso', async () => {

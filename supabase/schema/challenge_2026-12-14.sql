@@ -32,8 +32,15 @@
 --  · challenge_inizia     — crea il workout Hyrox della challenge (Cash In a un
 --                           giro, i pesi del sesso scelto) e lo assegna a chi
 --                           chiama, per oggi: arriva all'orologio come ogni Hyrox.
+--                           Un tentativo di oggi ancora da fare (stesso sesso,
+--                           senza risultato) si riusa invece di crearne un altro.
 --  · challenge_salva      — salva il tempo del timer. Idempotente: un tentativo
 --                           = un risultato, anche con doppio STOP o coda che riprova.
+--                           Solo sul workout creato da challenge_inizia per chi
+--                           salva (`creato_da`): una challenge assegnata o duplicata
+--                           da un coach non entra in classifica.
+--  · challenge_risultati.avvisato_il — la push «tempo da controllare» parte una
+--                           volta sola: la segna la Edge Function, prima di mandarla.
 --  · challenge_classifica — la classifica pubblica: SOLO nome visibile e tempo.
 --  · challenge_mia_scelta — nome o iniziali, dentro o fuori dalla classifica.
 --  · challenge_accesa     — l'interruttore letto dal SERVER: inizia e salva
@@ -92,6 +99,12 @@ create table public.challenge_risultati (
   nascosto           boolean not null default false,
   ospite_manuale     boolean not null default false,
   creato_il          timestamptz not null default now(),
+  -- Quando gli admin sono stati avvisati di un tempo sospetto. Lo segna SOLO la
+  -- Edge Function (send-reminders, modo challenge_sospetto) con un update
+  -- «where avvisato_il is null»: chi lo segna per primo manda la push, gli altri
+  -- no. Così la richiesta si può ripetere (risposta persa, coda che riprova)
+  -- senza mai avvisare due volte. Il trigger lo chiude al client.
+  avvisato_il        timestamptz,
   -- Chi è: un account oppure un nome scritto a mano. Mai nessuno dei due.
   check (utente_id is not null or nome_libero is not null)
 );
@@ -210,6 +223,23 @@ begin
     raise exception 'challenge_non_attiva' using errcode = 'P0002';
   end if;
 
+  -- Un tentativo di oggi ancora da fare (stesso sesso, senza risultato) si
+  -- riusa: chi tocca «Fai la challenge» e poi chiude, e ci riprova, non lascia
+  -- nel calendario (e all'orologio) un workout in più da fare, che risulterebbe
+  -- saltato. Solo i propri, creati da challenge_inizia (`creato_da`).
+  select w0.id, aw0.id into w, aw
+    from public.athlete_workouts aw0 join public.workouts w0 on w0.id = aw0.workout_id
+   where aw0.athlete_id = uid and w0.creato_da = uid
+     and aw0.status = 'pending' and aw0.completed_date = oggi
+     and w0.sections ->> 'challenge' = ch.id::text and w0.sections ->> 'sesso' = p_sesso
+     and not exists (select 1 from public.challenge_risultati x where x.athlete_workout_id = aw0.id)
+   order by aw0.id
+   limit 1;
+  if found then
+    return query select w, aw;
+    return;
+  end if;
+
   -- Gli esercizi del sesso scelto, nell'ordine, ognuno con il suo `id` come
   -- quelli creati dal builder (Math.random()).
   select jsonb_agg(s.e || jsonb_build_object('id', random()) order by s.n)
@@ -244,7 +274,7 @@ begin
 end $$;
 
 -- Salva il tempo del timer. Solo sul PROPRIO athlete_workout di un workout
--- della challenge. Idempotente: se il risultato di quel tentativo c'è già lo
+-- della challenge creato da challenge_inizia per chi salva. Idempotente: se il risultato di quel tentativo c'è già lo
 -- restituisce com'è (nuovo = false), senza toccarlo. Sotto la soglia il
 -- risultato entra lo stesso, segnato `sospetto` (lo staff può nasconderlo).
 create or replace function public.challenge_salva(p_athlete_workout uuid, p_tempo_ms integer, p_parziali jsonb)
@@ -255,6 +285,7 @@ declare
   uid    uuid := auth.uid();
   oggi   date := (now() at time zone 'Europe/Rome')::date;
   atleta uuid;
+  autore uuid;
   sez    jsonb;
   ch     public.challenge%rowtype;
   r      public.challenge_risultati%rowtype;
@@ -266,10 +297,16 @@ begin
   if not public.challenge_accesa() then
     raise exception 'challenge_spenta' using errcode = '42501';
   end if;
-  select aw.athlete_id, w.sections into atleta, sez
+  select aw.athlete_id, w.sections, w.creato_da into atleta, sez, autore
     from public.athlete_workouts aw join public.workouts w on w.id = aw.workout_id
    where aw.id = p_athlete_workout;
   if atleta is null or atleta <> uid then
+    raise exception 'non autorizzato' using errcode = '42501';
+  end if;
+  -- Solo sul workout che challenge_inizia ha creato PER chi salva: uno arrivato
+  -- con «Assegna ad atleta» o con una copia («Duplica») di un coach salterebbe
+  -- l'avviso e la scelta del sesso. Non si guarda `sez ->> 'challenge'` da solo.
+  if autore is distinct from uid then
     raise exception 'non autorizzato' using errcode = '42501';
   end if;
   if coalesce(sez ->> 'challenge', '') = '' then

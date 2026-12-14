@@ -3,10 +3,13 @@
 // esterni: è importata anche dai test (vitest). Il client del database e
 // l'invio delle push si passano da fuori.
 //
-// La chiede l'atleta stesso subito dopo `challenge_salva` (solo se il risultato è
-// `nuovo` e `sospetto`): la funzione rilegge tutto dal database e manda SOLO se il
-// risultato è davvero sospetto e di chi chiama. Va agli admin di `staff`, mai al
-// coach della persona e mai al demo (l'account del revisore Apple).
+// La chiede l'atleta stesso dopo OGNI `challenge_salva` sospetto (anche non
+// `nuovo`: la risposta del primo salvataggio può essersi persa): la funzione
+// rilegge tutto dal database e manda SOLO se il risultato è davvero sospetto e di
+// chi chiama, e UNA volta sola: prima di mandare segna `avvisato_il` con un update
+// «where avvisato_il is null», e se la riga non torna l'ha già segnata un'altra
+// richiesta. Va agli admin di `staff`, mai al coach della persona e mai al demo
+// (l'account del revisore Apple).
 
 export const TITOLO_SOSPETTO = 'Tempo da controllare'
 export const ROUTE_SOSPETTO = '/challenge/staff'
@@ -33,6 +36,8 @@ export function testoSospetto(
 }
 
 const tabellaAssente = (error: any) => error?.code === '42P01' || error?.code === 'PGRST205'
+// La colonna avvisato_il che non c'è (un database con la migrazione di prima).
+const colonnaAssente = (error: { code?: string } | null) => error?.code === '42703' || error?.code === 'PGRST204'
 const normalizza = (e: string | null | undefined) => (e || '').trim().toLowerCase()
 
 /** Gli id degli admin di `staff`, senza il demo. Lancia se l'Auth non risponde. */
@@ -55,7 +60,7 @@ export async function adminDaAvvisare(db: any): Promise<string[]> {
   return ids
 }
 
-export type EsitoSospetto = 'inviata' | 'non_sospetto' | 'non_tuo'
+export type EsitoSospetto = 'inviata' | 'non_sospetto' | 'non_tuo' | 'gia_avvisato'
 
 /**
  * `invia(destinatari, titolo, corpo, route, idPerUtente)` manda le push: lo
@@ -83,6 +88,21 @@ export async function notificaSospetto(
 
   const admin = await adminDaAvvisare(db)
   if (admin.length === 0) return 'inviata'
+
+  // Una volta sola: chi segna per primo manda. Il trigger della tabella lascia
+  // passare il service role (nessun utente). Senza la colonna si avvisa lo stesso,
+  // come prima: meglio una push doppia che un tempo sospetto mai segnalato.
+  const { data: segnati, error: eSegna } = await db.from('challenge_risultati')
+    .update({ avvisato_il: new Date().toISOString() })
+    .eq('id', r.id).is('avvisato_il', null)
+    .select('id')
+  if (eSegna) {
+    if (!colonnaAssente(eSegna)) throw eSegna
+    console.warn('challenge_sospetto: colonna avvisato_il assente, avviso senza controllo dei doppioni')
+  } else if (!segnati?.length) {
+    return 'gia_avvisato'
+  }
+
   const { data: righe, error: dbErr } = await db.from('notifications').insert(
     admin.map((user_id) => ({ user_id, title: titolo, message: corpo, route: ROUTE_SOSPETTO })),
   ).select()

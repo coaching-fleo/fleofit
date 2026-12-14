@@ -32,6 +32,15 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end $$;
 
+-- Come la Edge Function: chi esegue lo script (scavalca la RLS come il service
+-- role) con un JWT di servizio, senza utente (auth.uid() è null).
+create or replace function pg_temp.come_servizio() returns void
+language plpgsql as $$
+begin
+  perform set_config('role', session_user, true);
+  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+end $$;
+
 -- Esegue `istruzione` e si aspetta un ERRORE che contiene `atteso`: un errore
 -- qualsiasi (un tipo sbagliato, una funzione che manca) non vale.
 create or replace function pg_temp.deve_fallire_con(istruzione text, atteso text, caso text) returns void
@@ -111,7 +120,7 @@ declare
   xa uuid; xa_email text;          -- un admin di prova CON la riga in athletes (caso 11)
   ch uuid;                         -- la PUSHFIT CHALLENGE
   oggi date := (now() at time zone 'Europe/Rome')::date;
-  w uuid; aw uuid; aw2 uuid; wn uuid; awn uuid;
+  w uuid; aw uuid; aw2 uuid; wn uuid; awn uuid; w2 uuid; awd uuid;
   rid uuid; rid2 uuid; s boolean; nv boolean;
   sez jsonb; n int; man uuid;
   r record;
@@ -488,6 +497,122 @@ begin
       if not exists (select 1 from public.challenge_risultati x2 where x2.id = rid) then
         raise exception 'FALLITO: 13. il demo admin non legge i risultati';
       end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 14. si salva solo sul PROPRIO workout della challenge ────────────
+    -- «Assegna ad atleta» o «Duplica» di un coach porterebbero la challenge a
+    -- chi non ha visto l'avviso né scelto il sesso: challenge_salva vuole che il
+    -- workout l'abbia creato challenge_inizia per chi salva (`creato_da`).
+    begin
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select x2.workout_id into w from public.challenge_inizia('uomo') x2;
+      perform pg_temp.torna();
+      -- Lo stesso workout assegnato a Daria (come farebbe «Assegna ad atleta»).
+      insert into public.athlete_workouts (athlete_id, workout_id, status, completed_date)
+      values (d, w, 'pending', oggi) returning id into awd;
+      perform pg_temp.come(d, pg_temp.mail(d));
+      perform pg_temp.deve_fallire_con(format(
+        'select * from public.challenge_salva(%L, 400000, ''[]''::jsonb)', awd),
+        'non autorizzato', '14. Daria salva sul workout della challenge di Mario assegnato a lei');
+      perform pg_temp.torna();
+      -- Una copia fatta da un coach (sections con `challenge`, creato_da = il coach).
+      insert into public.workouts (title, date, sections, creato_da)
+      values ('Copia', oggi, (select wk.sections from public.workouts wk where wk.id = w), adm) returning id into w2;
+      insert into public.athlete_workouts (athlete_id, workout_id, status, completed_date)
+      values (m, w2, 'pending', oggi) returning id into awn;
+      perform pg_temp.come(m, pg_temp.mail(m));
+      perform pg_temp.deve_fallire_con(format(
+        'select * from public.challenge_salva(%L, 400000, ''[]''::jsonb)', awn),
+        'non autorizzato', '14. Mario salva su una copia della challenge fatta da un coach');
+      perform pg_temp.torna();
+      if exists (select 1 from public.challenge_risultati x2 where x2.athlete_workout_id in (awd, awn)) then
+        raise exception 'FALLITO: 14. è rimasto un risultato';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 15. «Fai la challenge» due volte: lo stesso tentativo, se è ancora da fare ─
+    begin
+      -- Una copia della challenge assegnata a Mario da un coach: non è un suo tentativo.
+      insert into public.workouts (title, date, sections, creato_da)
+      values ('Copia', oggi, jsonb_build_object('category', 'Hyrox', 'challenge', ch, 'sesso', 'uomo', 'blocks', '[]'::jsonb), adm)
+      returning id into wn;
+      insert into public.athlete_workouts (athlete_id, workout_id, status, completed_date)
+      values (m, wn, 'pending', oggi) returning id into awn;
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select x2.workout_id, x2.athlete_workout_id into w, aw from public.challenge_inizia('uomo') x2;
+      if aw = awn then raise exception 'FALLITO: 15. challenge_inizia riusa una copia assegnata da un coach'; end if;
+      select x2.workout_id, x2.athlete_workout_id into w2, aw2 from public.challenge_inizia('uomo') x2;
+      perform pg_temp.torna();
+      if w2 is distinct from w or aw2 is distinct from aw then
+        raise exception 'FALLITO: 15. il secondo «Fai la challenge» di oggi ha creato un tentativo nuovo';
+      end if;
+      select count(*) into n from public.workouts wk where wk.creato_da = m and wk.sections ->> 'challenge' is not null;
+      if n <> 1 then raise exception 'FALLITO: 15. % workout della challenge per Mario, atteso 1', n; end if;
+      -- L'altro sesso è un altro tentativo.
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select x2.athlete_workout_id into aw2 from public.challenge_inizia('donna') x2;
+      if aw2 = aw then raise exception 'FALLITO: 15. cambiando sesso torna il tentativo dell''altro sesso'; end if;
+      -- Un tentativo di un altro non si riusa mai.
+      perform pg_temp.come(p, pg_temp.mail(p));
+      select x2.athlete_workout_id into aw2 from public.challenge_inizia('uomo') x2;
+      if aw2 = aw then raise exception 'FALLITO: 15. Paolo riceve il tentativo di Mario'; end if;
+      -- Salvato il tempo, il prossimo è un tentativo nuovo.
+      perform pg_temp.come(m, pg_temp.mail(m));
+      perform public.challenge_salva(aw, 400000, '[]'::jsonb);
+      select x2.athlete_workout_id into aw2 from public.challenge_inizia('uomo') x2;
+      if aw2 = aw then raise exception 'FALLITO: 15. dopo il salvataggio torna lo stesso tentativo'; end if;
+      -- Col risultato salvato non si riusa nemmeno se torna «da fare» (un'app vecchia, «Segna come da fare»).
+      perform pg_temp.torna();
+      update public.athlete_workouts set status = 'pending' where id = aw;
+      update public.athlete_workouts set status = 'completed' where id = aw2;
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select x2.athlete_workout_id into aw2 from public.challenge_inizia('uomo') x2;
+      if aw2 = aw then raise exception 'FALLITO: 15. torna un tentativo che ha già il risultato'; end if;
+      -- Segnato fatto a mano (senza risultato): non è più «da fare», non si riusa.
+      perform pg_temp.torna();
+      update public.athlete_workouts set status = 'completed' where id = aw2;
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select x2.athlete_workout_id into aw from public.challenge_inizia('uomo') x2;
+      if aw = aw2 then raise exception 'FALLITO: 15. torna un tentativo già segnato fatto'; end if;
+      -- Quello di ieri, rimasto da fare: non si riusa.
+      perform pg_temp.torna();
+      update public.athlete_workouts set completed_date = oggi - 1 where id = aw;
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select x2.athlete_workout_id into aw2 from public.challenge_inizia('uomo') x2;
+      if aw2 = aw then raise exception 'FALLITO: 15. torna il tentativo di ieri'; end if;
+      perform pg_temp.torna();
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 16. avvisato_il: lo segna una volta sola la Edge Function ────────
+    begin
+      rid := pg_temp.tentativo(m, 'uomo', 250000);
+      if (select x2.avvisato_il from public.challenge_risultati x2 where x2.id = rid) is not null then
+        raise exception 'FALLITO: 16. un risultato nuovo ha già avvisato_il';
+      end if;
+      -- La Edge Function (service role, nessun utente): la prima volta una riga, poi zero.
+      perform pg_temp.come_servizio();
+      if pg_temp.righe(format('update public.challenge_risultati set avvisato_il = now() where id = %L and avvisato_il is null', rid)) <> 1 then
+        raise exception 'FALLITO: 16. la prima segnatura di avvisato_il non tocca la riga';
+      end if;
+      if pg_temp.righe(format('update public.challenge_risultati set avvisato_il = now() where id = %L and avvisato_il is null', rid)) <> 0 then
+        raise exception 'FALLITO: 16. avvisato_il si segna due volte';
+      end if;
+      -- Né l'atleta né un admin lo toccano dal client.
+      perform pg_temp.come(m, pg_temp.mail(m));
+      if pg_temp.righe(format('update public.challenge_risultati set avvisato_il = null where id = %L', rid)) <> 0 then
+        raise exception 'FALLITO: 16. l''atleta cambia avvisato_il';
+      end if;
+      perform pg_temp.come(adm, adm_email);
+      perform pg_temp.deve_fallire_con(format(
+        'update public.challenge_risultati set avvisato_il = null where id = %L', rid),
+        'si cambia solo', '16. l''admin cambia avvisato_il');
+      perform pg_temp.torna();
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;

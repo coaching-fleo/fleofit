@@ -7,11 +7,31 @@ import { formatTempoChallenge } from '../challenge'
 // La notifica agli admin per un tempo sospetto (PUSHFIT CHALLENGE, Task 7).
 
 // Un `db` finto: tabelle come array, filtri .eq / .in, maybeSingle, insert().select().
-function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssente } = {}) {
+// `avvisato`: avvisato_il è già segnato (un'altra richiesta è arrivata prima);
+// `segnaErr`: l'update di avvisato_il fallisce con questo errore.
+function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssente, avvisato = false, segnaErr } = {}) {
   const notifiche = []
+  const segnature = []
+  const ordine = []
   const tabella = (nome) => {
     const filtri = []
     const q = {
+      update: (valori) => {
+        const f = []
+        const u = {
+          eq: (c, v) => { f.push(['eq', c, v]); return u },
+          is: (c, v) => { f.push(['is', c, v]); return u },
+          select: async () => {
+            segnature.push({ tabella: nome, valori, filtri: f })
+            ordine.push('segna')
+            if (segnaErr) return { data: null, error: segnaErr }
+            if (avvisato) return { data: [], error: null }
+            avvisato = true
+            return { data: [{ id: risultato?.id }], error: null }
+          },
+        }
+        return u
+      },
       select: () => q,
       eq: (c, v) => { filtri.push([c, v]); return q },
       maybeSingle: async () => {
@@ -25,6 +45,7 @@ function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssen
       then: (ok) => ok({ data: nome === 'staff' ? (staff ?? []) : [], error: null }),
       insert: (righe) => ({
         select: async () => {
+          ordine.push('notifiche')
           if (notificheErr) return { data: null, error: notificheErr }
           const data = righe.map((r, i) => ({ id: `n${i}`, ...r }))
           notifiche.push(...righe)
@@ -38,6 +59,8 @@ function dbFinto({ risultato, athlete, staff, utenti, notificheErr, tabellaAssen
     from: tabella,
     auth: { admin: { listUsers: async () => ({ data: { users: utenti ?? [] }, error: null }) } },
     notifiche,
+    segnature,
+    ordine,
   }
 }
 
@@ -86,6 +109,45 @@ describe('notificaSospetto', () => {
     expect(ROUTE_SOSPETTO).toBe('/challenge/staff')
     expect(invia).toHaveBeenCalledTimes(1)
     expect(invia.mock.calls[0][0]).toEqual(['a1'])
+  })
+
+  // La richiesta si ripete (risposta persa, coda che riprova, doppio STOP): la
+  // push parte una volta sola. Chi segna avvisato_il per primo manda, gli altri no.
+  it('due richieste per lo stesso risultato: una sola notifica, segnata prima di inviare', async () => {
+    const db = dbFinto({ risultato: SOSPETTO, athlete: { name: 'Luca', surname: 'Rossi' }, staff: STAFF, utenti: UTENTI })
+    const invia = vi.fn(async () => {})
+    expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('inviata')
+    expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('gia_avvisato')
+    expect(invia).toHaveBeenCalledTimes(1)
+    expect(db.notifiche).toHaveLength(1)
+    expect(db.segnature[0].tabella).toBe('challenge_risultati')
+    expect(Object.keys(db.segnature[0].valori)).toEqual(['avvisato_il'])
+    expect(db.segnature[0].filtri).toEqual([['eq', 'id', 'r1'], ['is', 'avvisato_il', null]])
+    expect(db.ordine.slice(0, 2)).toEqual(['segna', 'notifiche'])
+  })
+
+  it('già avvisato da un\'altra richiesta: niente', async () => {
+    const db = dbFinto({ risultato: SOSPETTO, staff: STAFF, utenti: UTENTI, avvisato: true })
+    const invia = vi.fn()
+    expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('gia_avvisato')
+    expect(db.notifiche).toEqual([])
+    expect(invia).not.toHaveBeenCalled()
+  })
+
+  it('colonna avvisato_il assente (database più vecchio): avvisa lo stesso, senza errore', async () => {
+    for (const code of ['42703', 'PGRST204']) {
+      const db = dbFinto({ risultato: SOSPETTO, staff: STAFF, utenti: UTENTI, segnaErr: { code, message: 'avvisato_il' } })
+      const invia = vi.fn(async () => {})
+      expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('inviata')
+      expect(invia).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('un altro errore nel segnare: si propaga, niente inviato', async () => {
+    const db = dbFinto({ risultato: SOSPETTO, staff: STAFF, utenti: UTENTI, segnaErr: { code: '57014', message: 'timeout' } })
+    const invia = vi.fn()
+    await expect(notificaSospetto(db, 'r1', 'u1', invia)).rejects.toBeTruthy()
+    expect(invia).not.toHaveBeenCalled()
   })
 
   it('non sospetto: niente', async () => {

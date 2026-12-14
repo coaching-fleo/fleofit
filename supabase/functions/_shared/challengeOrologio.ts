@@ -75,14 +75,23 @@ export async function abbinaChallenge(
   const legate = await conAttivitaLegata(admin, ids);
 
   // Quanto «sta bene» questo risultato con l'attività: più piccolo = più vicino; null = non è lui.
-  // La fine attesa è l'inizio del tentativo + il tempo ufficiale, mai creato_il: con il
-  // telefono offline il salvataggio può arrivare ore dopo.
+  // Due fini attese, vale la più vicina:
+  //  · l'inizio del tentativo + il tempo ufficiale: regge col telefono offline, che salva
+  //    anche ore dopo (creato_il lontano);
+  //  · creato_il, cioè il salvataggio (l'inizio vero = creato_il − tempo): regge col
+  //    tentativo RIUSATO, il cui workout può essere nato ore prima (challenge_inizia
+  //    riusa quello di oggi ancora da fare).
   const inizio = riga.inizio ? Date.parse(riga.inizio) : NaN;
   // deno-lint-ignore no-explicit-any
   const distanza = (r: any): number | null => {
     const partenza = inizioTentativo.get(r.athlete_workout_id) ?? NaN;
-    if (Number.isFinite(inizio) && Number.isFinite(partenza)) {
-      const d = Math.abs(inizio + durata * 1000 - (partenza + r.tempo_ms));
+    const salvato = Date.parse(r.creato_il ?? '');
+    if (Number.isFinite(inizio) && (Number.isFinite(partenza) || Number.isFinite(salvato))) {
+      const fine = inizio + durata * 1000;
+      const d = Math.min(
+        Number.isFinite(partenza) ? Math.abs(fine - (partenza + r.tempo_ms)) : Infinity,
+        Number.isFinite(salvato) ? Math.abs(fine - salvato) : Infinity,
+      );
       return d <= FINESTRA_MS ? d : null;
     }
     const rapporto = (durata * 1000) / r.tempo_ms;
