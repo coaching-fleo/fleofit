@@ -1,0 +1,110 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { StrictMode } from 'react'
+import { render, screen, waitFor } from '@testing-library/react'
+
+// Perché questo test esiste
+// ──────────────────────────
+// La schermata finale della challenge sul telefono: salva il tempo UNA volta
+// (anche in StrictMode, che ripete gli effetti), poi cerca la posizione in
+// classifica. Rete giù allo STOP: il tempo resta sul telefono e lo si dice.
+// Un errore del database (challenge spenta) non è un alert: una riga calma.
+// La classifica che non risponde toglie solo la posizione, mai il tempo.
+
+const db = await vi.hoisted(async () => ({
+  salvaRisultato: vi.fn(),
+  leggiClassifica: vi.fn(),
+}))
+vi.mock('../../../lib/challengeDb', () => db)
+
+const FineChallenge = (await import('../FineChallenge')).default
+
+const PARZIALI = [60_000, 60_000, 60_000, 3500]
+
+function monta(props = {}) {
+  const onStato = vi.fn()
+  const onSalvato = vi.fn()
+  const onChiudi = vi.fn()
+  render(
+    <StrictMode>
+      <FineChallenge tempoMs={183_500} parziali={PARZIALI} sesso="uomo" athleteWorkoutId="aw1"
+        onStato={onStato} onSalvato={onSalvato} onChiudi={onChiudi} {...props} />
+    </StrictMode>,
+  )
+  return { onStato, onSalvato, onChiudi }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  db.salvaRisultato.mockResolvedValue({ risultatoId: 'r1', sospetto: false, nuovo: true })
+  db.leggiClassifica.mockResolvedValue({
+    disponibile: true,
+    righe: [
+      { posizione: 1, chiave: 'a', nome: 'Luca B.', tempo_ms: 170_000, ospite: false, mio: false },
+      { posizione: 2, chiave: 'b', nome: 'Marco Rossi', tempo_ms: 183_500, ospite: false, mio: true },
+    ],
+  })
+})
+
+describe('la schermata finale della challenge', () => {
+  it('salva una volta sola, mostra tempo, logo, posizione e parziali', async () => {
+    const { onStato, onSalvato } = monta()
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(screen.getByRole('img', { name: 'PUSHFIT CHALLENGE' })).toBeInTheDocument()
+    expect(await screen.findByText('2°')).toBeInTheDocument()
+    expect(screen.getByText(/Uomini/)).toBeInTheDocument()
+    expect(screen.getByText('Wall Balls')).toBeInTheDocument()
+    expect(screen.getByText('0:03.5')).toBeInTheDocument()
+
+    expect(db.salvaRisultato).toHaveBeenCalledTimes(1)
+    expect(db.salvaRisultato).toHaveBeenCalledWith({ athleteWorkoutId: 'aw1', tempoMs: 183_500, parziali: PARZIALI })
+    expect(db.leggiClassifica).toHaveBeenCalledWith('uomo')
+    expect(onSalvato).toHaveBeenCalledTimes(1)
+    // Alla TV: subito il tempo, poi anche posizione e nome (quello scelto per la classifica).
+    expect(onStato).toHaveBeenCalledWith(expect.objectContaining({ fase: 'fine', tempoMs: 183_500, parziali: PARZIALI, sesso: 'uomo' }))
+    await waitFor(() => expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'fine', posizione: 2, nome: 'Marco Rossi' })))
+  })
+
+  it('se in classifica c è un tempo migliore, lo dice e alla TV non manda la posizione', async () => {
+    db.leggiClassifica.mockResolvedValue({
+      disponibile: true,
+      righe: [{ posizione: 4, chiave: 'b', nome: 'Marco Rossi', tempo_ms: 175_000, ospite: false, mio: true }],
+    })
+    const { onStato } = monta()
+    expect(await screen.findByText(/Il tuo record/)).toHaveTextContent('2:55.0')
+    expect(screen.getByText('4°')).toBeInTheDocument()
+    await waitFor(() => expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ nome: 'Marco Rossi' })))
+    expect(onStato.mock.lastCall[0].posizione).toBeUndefined()
+  })
+
+  it('senza rete: il tempo resta sul telefono, e non si cerca la classifica', async () => {
+    db.salvaRisultato.mockResolvedValue({ inAttesa: true })
+    const { onSalvato } = monta()
+    expect(await screen.findByText("Tempo salvato sul telefono, lo mandiamo appena c'è rete")).toBeInTheDocument()
+    expect(db.leggiClassifica).not.toHaveBeenCalled()
+    expect(onSalvato).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+  })
+
+  it('un errore del database è una riga calma, il tempo resta a schermo', async () => {
+    db.salvaRisultato.mockResolvedValue({ errore: 'challenge_spenta' })
+    monta()
+    expect(await screen.findByText('Tempo non salvato: la challenge non è attiva in questo momento.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(db.leggiClassifica).not.toHaveBeenCalled()
+  })
+
+  it('un salvataggio che lancia non lascia «Salvo il tempo…» per sempre', async () => {
+    db.salvaRisultato.mockRejectedValue(new TypeError('risposta vuota'))
+    monta()
+    expect(await screen.findByText('Tempo non salvato: il server non ha risposto come doveva.')).toBeInTheDocument()
+  })
+
+  it('la classifica che non risponde toglie solo la posizione', async () => {
+    db.leggiClassifica.mockRejectedValue(new Error('rete'))
+    monta()
+    await waitFor(() => expect(db.leggiClassifica).toHaveBeenCalled())
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(screen.queryByText(/°$/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Chiudi' })).toBeInTheDocument()
+  })
+})

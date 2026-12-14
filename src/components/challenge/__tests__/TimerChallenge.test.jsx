@@ -1,0 +1,142 @@
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
+import { render, screen, fireEvent, act } from '@testing-library/react'
+
+// Perché questo test esiste
+// ──────────────────────────
+// Il cronometro della PUSHFIT CHALLENGE (spec 2026-12-14, «Il timer challenge»):
+// dieci secondi di preparazione, poi un tempo che SALE, una stazione per volta
+// con «Avanti», e nell'ultima tutto lo schermo è STOP — ma solo dopo
+// ARMO_STOP_MS (3 s) dall'inizio della stazione, contro i tocchi involontari.
+// Il tempo viene da Date.now() alla partenza: i tick servono solo a ridisegnare.
+
+vi.mock('../../../lib/aptica', () => ({
+  vibraScelta: vi.fn(), vibraSuccesso: vi.fn(), vibraPresa: vi.fn(), battito: vi.fn(),
+  vibraErrore: vi.fn(), vibraRichiamo: vi.fn(),
+}))
+
+const { TimerChallenge } = await import('../TimerChallenge')
+const aptica = await import('../../../lib/aptica')
+
+beforeAll(() => {
+  // jsdom non suona: senza, ogni beep stampa «Not implemented» in console.
+  globalThis.Audio = class { play() { return Promise.resolve() } pause() {} }
+})
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
+  vi.setSystemTime(new Date('2026-12-14T10:00:00Z'))
+  vi.clearAllMocks()
+})
+afterEach(() => { vi.useRealTimers() })
+
+const passa = (ms) => act(() => { vi.advanceTimersByTime(ms) })
+
+function monta(props = {}) {
+  const onFine = vi.fn()
+  const onStato = vi.fn()
+  const onAnnulla = vi.fn()
+  render(<TimerChallenge sesso="uomo" onFine={onFine} onStato={onStato} onAnnulla={onAnnulla} {...props} />)
+  return { onFine, onStato, onAnnulla }
+}
+
+/** «Via», poi i dieci secondi di preparazione: il cronometro è partito. */
+function parti() {
+  fireEvent.click(screen.getByRole('button', { name: /^Via/ }))
+  passa(10_000)
+}
+
+describe('il cronometro della challenge', () => {
+  it('prima del via mostra le quattro stazioni coi pesi del sesso', () => {
+    monta({ sesso: 'donna' })
+    expect(screen.getByText('SkiErg')).toBeInTheDocument()
+    expect(screen.getByText('Sandbag Lunges')).toBeInTheDocument()
+    expect(screen.getByText('50 · 10 kg')).toBeInTheDocument()
+    expect(screen.getByText('50 · 4 kg')).toBeInTheDocument()
+  })
+
+  it('la preparazione dura 10 secondi, poi il tempo sale da zero', () => {
+    monta()
+    fireEvent.click(screen.getByRole('button', { name: /^Via/ }))
+    passa(4000)
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('6')
+    passa(6000)
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:00.0')
+    passa(65_300)
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('1:05.3')
+  })
+
+  it('Avanti tre volte, uno STOP prima di 3 s non ferma, dopo sì: onFine con quattro parziali', () => {
+    const { onFine } = monta()
+    parti()
+    vi.mocked(aptica.vibraScelta).mockClear()
+    for (let i = 0; i < 3; i++) {
+      passa(60_000)
+      fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    }
+    expect(aptica.vibraScelta).toHaveBeenCalledTimes(3)
+    // Ultima stazione: niente più «Avanti», lo schermo è lo STOP.
+    expect(screen.queryByRole('button', { name: /^Avanti/ })).not.toBeInTheDocument()
+    expect(screen.getByText('Lo STOP si attiva fra un attimo')).toBeInTheDocument()
+
+    passa(1000)
+    fireEvent.click(screen.getByRole('button', { name: 'Ferma il tempo' }))
+    expect(onFine).not.toHaveBeenCalled()
+
+    passa(2500)
+    fireEvent.click(screen.getByRole('button', { name: 'Ferma il tempo' }))
+    expect(onFine).toHaveBeenCalledTimes(1)
+    expect(onFine).toHaveBeenCalledWith({ tempoMs: 183_500, parziali: [60_000, 60_000, 60_000, 3500] })
+    expect(aptica.vibraSuccesso).toHaveBeenCalledTimes(1)
+
+    // Un secondo tocco (dito che rimbalza) non chiama due volte.
+    fireEvent.click(screen.getByRole('button', { name: 'Ferma il tempo' }))
+    expect(onFine).toHaveBeenCalledTimes(1)
+  })
+
+  it('il tempo resta giusto anche se i tick si fermano (telefono bloccato)', () => {
+    const { onFine } = monta()
+    parti()
+    // Tre minuti senza un solo tick: solo l'orologio va avanti.
+    vi.setSystemTime(Date.now() + 180_000)
+    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    vi.setSystemTime(Date.now() + 5000)
+    fireEvent.click(screen.getByRole('button', { name: 'Ferma il tempo' }))
+    expect(onFine).toHaveBeenCalledWith({ tempoMs: 185_000, parziali: [180_000, 0, 0, 5000] })
+  })
+
+  it('manda lo stato alla TV a ogni cambio e una volta al secondo durante la corsa', () => {
+    const { onStato } = monta()
+    expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'pronto', stazione: 0, sesso: 'uomo' }))
+    parti()
+    expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'corsa', stazione: 0, trascorsoMs: 0, parziali: [] }))
+    const prima = onStato.mock.calls.length
+    // Un act per secondo: dentro un solo act React ridisegna una volta sola.
+    for (let i = 0; i < 5; i++) passa(1000)
+    const alSecondo = onStato.mock.calls.slice(prima).map(([s]) => s)
+    expect(alSecondo.map(s => s.fase)).toEqual(['corsa', 'corsa', 'corsa', 'corsa', 'corsa'])
+    expect(alSecondo.map(s => s.trascorsoMs)).toEqual([1000, 2000, 3000, 4000, 5000])
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'corsa', stazione: 1, parziali: [5000] }))
+  })
+
+  it('«Annulla» chiede conferma e chiude senza salvare', () => {
+    const { onAnnulla, onFine } = monta()
+    parti()
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla la challenge' }))
+    expect(onAnnulla).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Continua' }))
+    expect(onAnnulla).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla la challenge' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Annullare la challenge?' })
+    fireEvent.click(dialogo.querySelector('button:last-child'))
+    expect(onAnnulla).toHaveBeenCalledTimes(1)
+    expect(onFine).not.toHaveBeenCalled()
+  })
+
+  it('non c è nessuna pausa', () => {
+    monta()
+    parti()
+    expect(screen.queryByRole('button', { name: /pausa/i })).not.toBeInTheDocument()
+  })
+})

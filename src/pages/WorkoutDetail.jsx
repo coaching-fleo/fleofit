@@ -107,6 +107,9 @@ const FoglioComeStai = lazy(() => import('../components/FoglioComeStai'))
 // La scheda da palestra (13/10/2026): pigra, la scaricano solo i workout Gym.
 const SchedaGymUI = lazy(() => import('../components/SchedaGymUI'))
 const StatisticheGara = lazy(() => import('../components/RisultatoGara').then(m => ({ default: m.StatisticheGara })))
+// PUSHFIT CHALLENGE: il cronometro suo al posto del timer guidato (pigro, come tutta la challenge).
+const SessioneChallenge = lazy(() => import('../components/challenge/TimerChallenge'))
+import { eChallenge } from '../lib/challenge'
 import {
   GraficaStoria, FoglioStoria, LARGHEZZA_STORIA, ALTEZZA_STORIA, FATTORE_STORIA,
 } from '../components/StoriaUI'
@@ -486,6 +489,7 @@ const gruppoUsato = useRef(false)
   // Timer
   const [timerOpen, setTimerOpen] = useState(false)
   const [timerMinimized, setTimerMinimized] = useState(false)
+  const [challengeAperta, setChallengeAperta] = useState(false)
   const [timerSequence, setTimerSequence] = useState([])
   // Le persone sfasate sul telecomando TV (src/lib/personeTV.js): restano in
   // memoria finché l'app è aperta, anche uscendo e rientrando nella scheda;
@@ -1695,7 +1699,11 @@ const gruppoUsato = useRef(false)
   // Il timer e il suo «dopo la TV» stanno prima del ritorno anticipato del
   // caricamento: li chiama anche l'effetto del link con `?tv=` qui sotto.
   const timerDisponibile = haTimerGuidato(workout)
+  // Un workout con `sections.challenge` apre il cronometro della challenge, mai
+  // il timer guidato (spec 2026-12-14): è il workout a deciderlo, non l'indirizzo.
+  const inChallenge = eChallenge(workout)
   const apriTimer = () => {
+    if (inChallenge) { setChallengeAperta(true); return }
     if (timerOpen && !timerMinimized) { setTimerMinimized(true); return }
     if (timerOpen && timerMinimized) { setTimerMinimized(false); return }
     // La prima volta su iPhone si chiede della Live Activity, poi si apre
@@ -1883,7 +1891,8 @@ const gruppoUsato = useRef(false)
     : timerOpen ? ChevronUp
     : connectedTvCode ? MonitorUp
     : Timer
-  const etichettaTimer = timerOpen && !timerMinimized ? `Minimizza ${comandoTv}`
+  const etichettaTimer = inChallenge ? 'Inizia la challenge'
+    : timerOpen && !timerMinimized ? `Minimizza ${comandoTv}`
     : timerOpen ? `Apri ${comandoTv}`
     : connectedTvCode ? 'Avvia telecomando TV'
     : 'Avvia allenamento'
@@ -1894,7 +1903,9 @@ const gruppoUsato = useRef(false)
   let azionePrimaria = null
   let azioneSecondaria = null
   if (eAtleta && completato) {
-    azionePrimaria = timerDisponibile
+    // Una challenge fatta non si «rifà» sullo stesso tentativo (la RPC
+    // restituirebbe il tempo di allora): un tentativo nuovo parte da /challenge.
+    azionePrimaria = timerDisponibile && !inChallenge
       ? <CtaVetro onClick={apriTimer} icona={IconaTimer}>{timerOpen ? etichettaTimer : 'Rifallo'}</CtaVetro>
       : <CtaVetro onClick={toggleStatus} icona={Undo2}>Segna come da fare</CtaVetro>
     // ⚠️ Il quadrato di «Condividi» apre la STORIA, non più l'export PDF +
@@ -3060,6 +3071,12 @@ const gruppoUsato = useRef(false)
           coloreCategoria={coloreCategoria(category)}
           categoriaLiveActivity={category === 'Custom' ? 'LIBERO' : String(category || 'Hyrox').toUpperCase()}
         />
+      )}
+      {challengeAperta && (
+        <Suspense fallback={null}>
+          <SessioneChallenge sesso={s.sesso} athleteWorkoutId={athleteWorkoutId} tvCode={connectedTvCode}
+            onChiudi={() => setChallengeAperta(false)} onSalvato={() => setWorkoutStatus('completed')} />
+        </Suspense>
       )}
       {domandaLiveActivity && (
         <FoglioLiveActivity onAttiva={() => rispondiLiveActivity(true)} onNonOra={() => rispondiLiveActivity(false)} />

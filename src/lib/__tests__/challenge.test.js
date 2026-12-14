@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
-  STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali,
+  STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali, quantoStazione,
   cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
 } from '../challenge'
 
@@ -64,6 +64,10 @@ describe('formato', () => {
   it('valori strani', () => {
     expect(formatTempoChallenge(-5)).toBe('0:00.0')
     expect(formatTempoChallenge(NaN)).toBe('0:00.0')
+  })
+  it('quanto fare in una stazione', () => {
+    expect(STAZIONI_CHALLENGE.uomo.map(quantoStazione)).toEqual(['500 m', '50 · 20 kg', '500 m', '50 · 6 kg'])
+    expect(STAZIONI_CHALLENGE.donna.map(quantoStazione)).toEqual(['500 m', '50 · 10 kg', '500 m', '50 · 4 kg'])
   })
   it('iniziali', () => {
     expect(iniziali('Mario', 'Rossi')).toBe('M. R.')

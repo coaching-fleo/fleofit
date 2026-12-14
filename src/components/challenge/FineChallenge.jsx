@@ -1,0 +1,116 @@
+// FineChallenge.jsx — la schermata finale della PUSHFIT CHALLENGE sul
+// telefono (e sul telecomando): il logo, il tempo enorme, la posizione in
+// classifica e i parziali. È anche chi SALVA il tempo, appena compare.
+//
+// Regole (spec 2026-12-14, «Il timer challenge»; controller del Task 6):
+//   · salvaRisultato una volta sola — anche in StrictMode, che ripete gli
+//     effetti (la RPC è comunque idempotente sul tentativo);
+//   · `{ inAttesa }` (rete giù allo STOP): il tempo è sul telefono, lo si dice;
+//   · `{ errore }` (challenge spenta…): una riga calma, mai un alert;
+//   · la classifica si legge solo a tempo salvato, e se non risponde si perde
+//     solo la posizione;
+//   · alla TV il nome è quello della classifica (nome o iniziali, come la
+//     persona ha scelto), mai quello del profilo. La posizione va alla TV solo
+//     se è QUESTO tempo a essere in classifica: sotto un tempo più lento una
+//     posizione presa dal record direbbe una cosa falsa.
+
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { STAZIONI_CHALLENGE, formatTempoChallenge } from '../../lib/challenge'
+import { salvaRisultato, leggiClassifica } from '../../lib/challengeDb'
+import LogoChallenge from '../LogoChallenge'
+import { BOTTONE_BRAND } from '../../lib/stiliCard'
+
+const MOTIVI = {
+  challenge_spenta: 'la challenge non è attiva in questo momento.',
+  'non autorizzato': 'questo tentativo non è tuo.',
+  'non è una challenge': 'questo allenamento non è una challenge.',
+  'tempo non valido': 'il tempo non è valido.',
+  'parziali non validi': 'il tempo non è valido.',
+  'challenge inesistente': 'la challenge non esiste più.',
+  senza_assegnazione: 'questo allenamento non è assegnato a te.',
+}
+const motivo = (codice) => MOTIVI[codice] || 'il server non ha risposto come doveva.'
+
+export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, onStato, onSalvato, onChiudi }) {
+  const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
+  // null = sto salvando; { tipo: 'salvato'|'attesa'|'errore', … }
+  const [esito, setEsito] = useState(null)
+  const [mia, setMia] = useState(null)
+  const partito = useRef(false)
+
+  useEffect(() => {
+    if (partito.current) return
+    partito.current = true
+    const base = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso }
+    onStato?.(base)
+    ;(async () => {
+      // salvaRisultato non lancia per la rete; una risposta del server senza
+      // la riga attesa sì: anche quella è un «non salvato», mai un'attesa infinita.
+      const r = !athleteWorkoutId ? { errore: 'senza_assegnazione' }
+        : await salvaRisultato({ athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' }))
+      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); return }
+      if (r.errore) { setEsito({ tipo: 'errore', motivo: r.errore }); return }
+      setEsito({ tipo: 'salvato', nuovo: r.nuovo !== false })
+      onSalvato?.()
+      try {
+        const { righe } = await leggiClassifica(sesso)
+        const riga = (righe || []).find(x => x.mio)
+        if (!riga) return
+        setMia(riga)
+        onStato?.({ ...base, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
+      } catch { /* classifica non raggiungibile: niente posizione, il tempo resta */ }
+    })()
+    // Una volta sola, all'arrivo: i valori sono quelli dello STOP e non cambiano.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const record = mia && mia.tempo_ms !== tempoMs ? mia.tempo_ms : null
+
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Risultato della challenge"
+      className="fixed inset-0 z-[200] bg-[#0B0B0B] text-white flex flex-col items-center text-center px-6
+                 pt-[calc(var(--margine-alto)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] overflow-y-auto modal-transition">
+      <div className="flex justify-center"><LogoChallenge altezza={32} /></div>
+      <span className="mt-4 px-3 py-1 rounded-full bg-white/[.07] border border-white/[.12] text-[12px] font-bold uppercase tracking-[.14em] text-gray-200">
+        {sesso === 'donna' ? 'Donne' : 'Uomini'}
+      </span>
+
+      <div className="flex-1 flex flex-col items-center justify-center py-6">
+        <p className="text-[13px] font-bold uppercase tracking-[.14em] text-muted">Il tuo tempo</p>
+        <p aria-label="Il tuo tempo" className="mt-2 text-[80px] font-black tracking-tighter leading-none tabular-nums text-brand">
+          {formatTempoChallenge(tempoMs)}
+        </p>
+        {mia && (
+          <p className="mt-5 flex items-baseline gap-2">
+            <span className="text-[44px] font-black leading-none text-white">{`${mia.posizione}°`}</span>
+            <span className="text-[16px] font-bold text-gray-300">in classifica</span>
+          </p>
+        )}
+        {record != null && (
+          <p className="mt-2 text-[14px] font-semibold text-gray-400">Il tuo record: <b className="text-gray-200 tabular-nums">{formatTempoChallenge(record)}</b></p>
+        )}
+        <p role="status" className="mt-4 min-h-[1.25rem] text-[14px] font-medium text-gray-400 max-w-xs">
+          {esito == null ? 'Salvo il tempo…'
+            : esito.tipo === 'attesa' ? "Tempo salvato sul telefono, lo mandiamo appena c'è rete"
+            : esito.tipo === 'errore' ? `Tempo non salvato: ${motivo(esito.motivo)}`
+            : esito.nuovo ? '' : 'Questo tentativo era già salvato: resta il tempo di allora.'}
+        </p>
+      </div>
+
+      <ol aria-label="Parziali" className="w-full max-w-sm flex flex-col gap-2 mb-6">
+        {stazioni.map((s, i) => (
+          <li key={s.nome} className="flex items-center justify-between rounded-2xl bg-white/[.04] border border-white/[.07] px-4 py-3">
+            <span className="text-[15px] font-bold text-gray-200">{s.nome}</span>
+            <span className="text-[15px] font-black tabular-nums text-white">{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="w-full max-w-sm flex shrink-0">
+        <button type="button" onClick={onChiudi} className={BOTTONE_BRAND}>Chiudi</button>
+      </div>
+    </div>,
+    document.body,
+  )
+}

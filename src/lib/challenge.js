@@ -66,6 +66,12 @@ export function formatTempoChallenge(ms) {
   return `${m}:${ss}.${d}`
 }
 
+// Quanto fare in una stazione, da leggere: '500m' → '500 m'; 50 con 20 kg → '50 · 20 kg'.
+// Lo mostrano il cronometro del telefono e la TV.
+export const quantoStazione = (s) => (s.metri
+  ? s.metri.replace(/^(\d+)\s*m$/, '$1 m')
+  : [s.reps, s.kg ? `${s.kg} kg` : null].filter(Boolean).join(' · '))
+
 // 'Mario','Rossi' → 'M. R.'; un solo nome → 'M.'; vuoti → '—'.
 export function iniziali(nome, cognome) {
   const lettere = [nome, cognome]
