@@ -63,6 +63,7 @@ Progetto Supabase: `riyqtcssllupakjtoehj`.
 - **`send-reminders`** — 5 modalità via `body.mode`:
   - `morning` / `evening` (cron): promemoria agli **atleti**, personalizzato per nome, con fallback "Giorno di Rest".
     Dal 14/12/2026, prima del promemoria e in un `try/catch` suo: `morning` manda gli **auguri di compleanno** (da `athletes.birth_date`, giorno in Italia, 29/02 → 28/02 negli anni non bisestili, firma del primo coach o «PUSHFIT») e il **31/12** la push «Il tuo <anno> con PUSHFIT è pronto» a chi ha almeno 5 allenamenti completati nell'anno; `evening` avvisa ogni coach dei suoi atleti che compiono gli anni **domani**, una notifica sola. Testi in `send-reminders/compleanno.ts`, spec `docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md`.
+    ✅ **Pubblicata il 14/12/2026** (versione 88, su richiesta del committente), dal codice salvato (`fbfb8b0`), non dalla cartella di lavoro: lì c'erano modifiche non salvate di altre sessioni. Con lei è partito anche il modo `challenge_sospetto` (`2b008fa`), fermo finché le tabelle della challenge non ci sono. Da controllare nei log: domattina il giro delle 6 UTC (righe «Compleanni:»), stasera alle 20 UTC «Compleanni di domani».
     ⚠️ **Gli account in `ADMIN_EMAILS` sono esclusi** (28/08/2026): questa modalità parla a chi si
     allena («Oggi ti aspetta…»), e il coach riceveva due push al giorno su allenamenti suoi che non
     esistono. L'esclusione toglie anche la riga in `notifications` e il badge, non solo la push.
