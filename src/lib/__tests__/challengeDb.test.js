@@ -131,6 +131,22 @@ describe('salvaRisultato', () => {
     expect(await salvaRisultato(base)).toEqual({ inAttesa: true })
     expect(coda()).toHaveLength(1)
   })
+  it('mentre la RPC è in corso il tempo è già in coda (app chiusa a metà: non si perde)', async () => {
+    let rispondi
+    ctrl.rpc.challenge_salva = () => new Promise(r => { rispondi = r })
+    const salvataggio = salvaRisultato(base)
+    await vi.waitFor(() => expect(rispondi).toBeTypeOf('function'))
+    expect(coda()).toEqual([{ athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [1, 2] }])
+    rispondi({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
+    expect(await salvataggio).toEqual({ risultatoId: 'r1', sospetto: false, nuovo: true })
+    expect(coda()).toEqual([])
+  })
+  it('al successo toglie solo la sua voce, non quelle degli altri tentativi', async () => {
+    localStorage.setItem(CODA, JSON.stringify([{ athleteWorkoutId: 'altro', tempoMs: 1, parziali: [] }, { athleteWorkoutId: 'aw1', tempoMs: 5, parziali: [] }]))
+    ctrl.rpc.challenge_salva = Promise.resolve({ data: [{ risultato_id: 'r1', sospetto: false, nuovo: true }], error: null })
+    await salvaRisultato(base)
+    expect(coda()).toEqual([{ athleteWorkoutId: 'altro', tempoMs: 1, parziali: [] }])
+  })
   it('errore del database (challenge_spenta, 22023): non in coda, errore restituito', async () => {
     ctrl.rpc.challenge_salva = Promise.resolve({ data: null, error: { code: '42501', message: 'challenge_spenta' } })
     expect(await salvaRisultato(base)).toEqual({ errore: 'challenge_spenta' })

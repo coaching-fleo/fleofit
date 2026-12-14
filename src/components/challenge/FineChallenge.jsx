@@ -49,7 +49,9 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       // la riga attesa sì: anche quella è un «non salvato», mai un'attesa infinita.
       const r = !athleteWorkoutId ? { errore: 'senza_assegnazione' }
         : await salvaRisultato({ athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' }))
-      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); return }
+      // In coda il tentativo è fatto lo stesso: la scheda lo segna, così non lo
+      // ripropone (un secondo STOP sovrascriverebbe il tempo in attesa).
+      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); onSalvato?.(); return }
       if (r.errore) { setEsito({ tipo: 'errore', motivo: r.errore }); return }
       setEsito({ tipo: 'salvato', nuovo: r.nuovo !== false })
       onSalvato?.()

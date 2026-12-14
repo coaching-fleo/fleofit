@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
+import { beepURI } from '../lib/beepWav'
 import { traccia } from '../lib/avvioStatistiche'
 import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { useImbuto, useFoglioSubito, percentualeTimer } from '../useImbuto'
@@ -256,53 +257,14 @@ const getEmojiDataURL = (emoji) => {
 }
 
 
-// --- AUDIO GENERATOR HELPER ---
-const writeString = (view, offset, string) => {
-  for (let i = 0; i < string.length; i++) {
-    view.setUint8(offset + i, string.charCodeAt(i));
-  }
-};
-
-const createBeepURI = (freq, durationMs) => {
-  const sampleRate = 44100;
-  const numSamples = Math.floor(sampleRate * (durationMs / 1000));
-  const buffer = new ArrayBuffer(44 + numSamples * 2);
-  const view = new DataView(buffer);
-  
-  writeString(view, 0, 'RIFF');
-  view.setUint32(4, 36 + numSamples * 2, true);
-  writeString(view, 8, 'WAVE');
-  writeString(view, 12, 'fmt ');
-  view.setUint32(16, 16, true); 
-  view.setUint16(20, 1, true); 
-  view.setUint16(22, 1, true); 
-  view.setUint32(24, sampleRate, true); 
-  view.setUint32(28, sampleRate * 2, true); 
-  view.setUint16(32, 2, true); 
-  view.setUint16(34, 16, true); 
-  writeString(view, 36, 'data');
-  view.setUint32(40, numSamples * 2, true); 
-  
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const sample = Math.sin(2 * Math.PI * freq * t);
-    let envelope = 1;
-    if (i < 1000) envelope = i / 1000;
-    else if (i > numSamples - 1000) envelope = (numSamples - i) / 1000;
-    view.setInt16(44 + i * 2, sample * 32767 * envelope, true);
-  }
-  
-  const blob = new Blob([buffer], { type: 'audio/wav' });
-  return URL.createObjectURL(blob);
-};
-
+// I tre beep: src/lib/beepWav.js (gli stessi byte di sempre).
 let shortBeepURI = null;
 let longBeepURI = null;
 let longerBeepURI = null;
 if (typeof window !== 'undefined') {
-  shortBeepURI = createBeepURI(600, 200);
-  longBeepURI = createBeepURI(1200, 1000);
-  longerBeepURI = createBeepURI(1200, 1500);
+  shortBeepURI = beepURI(600, 200);
+  longBeepURI = beepURI(1200, 1000);
+  longerBeepURI = beepURI(1200, 1500);
 }
 
 export default function WorkoutDetail() {
@@ -1698,12 +1660,15 @@ const gruppoUsato = useRef(false)
 
   // Il timer e il suo «dopo la TV» stanno prima del ritorno anticipato del
   // caricamento: li chiama anche l'effetto del link con `?tv=` qui sotto.
-  const timerDisponibile = haTimerGuidato(workout)
   // Un workout con `sections.challenge` apre il cronometro della challenge, mai
   // il timer guidato (spec 2026-12-14): è il workout a deciderlo, non l'indirizzo.
+  // E solo per chi la prova: challenge_salva rifiuta chiunque altro (un coach
+  // sulla scheda del suo atleta arriverebbe allo STOP per un «non salvato»).
   const inChallenge = eChallenge(workout)
+  const mioTentativo = isOwnProfile && !!athleteWorkoutId
+  const timerDisponibile = haTimerGuidato(workout) && (!inChallenge || mioTentativo)
   const apriTimer = () => {
-    if (inChallenge) { setChallengeAperta(true); return }
+    if (inChallenge) { if (mioTentativo) setChallengeAperta(true); return }
     if (timerOpen && !timerMinimized) { setTimerMinimized(true); return }
     if (timerOpen && timerMinimized) { setTimerMinimized(false); return }
     // La prima volta su iPhone si chiede della Live Activity, poi si apre
@@ -1927,6 +1892,17 @@ const gruppoUsato = useRef(false)
       : null
   } else if (puoAssegnare) {
     azionePrimaria = <CtaPrimaria onClick={apriAssegna} icona={Users}>Assegna ad atleta</CtaPrimaria>
+  }
+  // La challenge di un altro: niente timer, una riga che dice perché.
+  if (inChallenge && !mioTentativo) {
+    azionePrimaria = (
+      <p className="flex-1 self-center px-2 text-center text-[13.5px] font-semibold text-gray-400">
+        La challenge si fa dal telefono di chi la prova
+      </p>
+    )
+    azioneSecondaria = puoAssegnare
+      ? <BottoneQuadrato etichetta="Assegna ad atleta" icona={Users} onClick={apriAssegna} />
+      : null
   }
 
   // ⚠️ Un workout che un atleta ha già SVOLTO non si modifica: la scheda è la

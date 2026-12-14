@@ -25,6 +25,10 @@ export const STAZIONI_CHALLENGE = {
 // (contro i tocchi involontari).
 export const ARMO_STOP_MS = 3000
 
+// Quanto deve durare almeno una stazione prima che «Avanti» valga: un doppio
+// tocco non salta una stazione (nessuna delle quattro si fa in 1,5 s).
+export const AVANTI_MIN_MS = 1500
+
 // Le stesse `sections` che scrive la RPC `challenge_inizia`, senza il titolo.
 // Gli `id` sono casuali come quelli del builder.
 export function sectionsChallenge(challengeId, sesso) {
@@ -116,4 +120,12 @@ export function stopArmato(c, ora) {
   if (c.partenza == null || c.fine != null) return false
   if (c.stazione !== N_STAZIONI - 1) return false
   return ora - inizioStazione(c) >= ARMO_STOP_MS
+}
+
+// «Avanti» vale? Solo a cronometro partito, prima dell'ultima stazione (lì c'è
+// lo STOP) e dopo AVANTI_MIN_MS dall'inizio di quella in corso.
+export function avantiPermesso(c, ora) {
+  if (c.partenza == null || c.fine != null) return false
+  if (c.stazione >= N_STAZIONI - 1) return false
+  return ora - inizioStazione(c) >= AVANTI_MIN_MS
 }

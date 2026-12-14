@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import {
   STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali, quantoStazione,
   cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
+  avantiPermesso, AVANTI_MIN_MS,
 } from '../challenge'
 
 describe('stazioni', () => {
@@ -125,5 +126,17 @@ describe('cronometro', () => {
     expect(stopArmato(c, 1000 + 2999)).toBe(false)
     expect(stopArmato(c, 1000 + 3000)).toBe(true)
     expect(stopArmato(cronoStop(c, 5000), 9000)).toBe(false)
+  })
+  it('«Avanti» vale solo dopo 1,5 s dall\'inizio della stazione (doppio tocco = una stazione sola)', () => {
+    expect(AVANTI_MIN_MS).toBe(1500)
+    expect(avantiPermesso(cronoNuovo(), 99_999)).toBe(false) // non partito
+    let c = cronoParti(cronoNuovo(), 1000)
+    expect(avantiPermesso(c, 1000 + 1499)).toBe(false)
+    expect(avantiPermesso(c, 1000 + 1500)).toBe(true)
+    c = cronoAvanti(c, 61_000)
+    expect(avantiPermesso(c, 61_200)).toBe(false) // il secondo tocco del doppio
+    expect(avantiPermesso(c, 62_500)).toBe(true)
+    c = cronoAvanti(cronoAvanti(c, 70_000), 80_000)
+    expect(avantiPermesso(c, 999_999)).toBe(false) // ultima stazione: c'è lo STOP
   })
 })

@@ -46,10 +46,10 @@ beforeAll(() => {
   globalThis.Audio = class { play() { return Promise.resolve() } pause() {} }
 })
 
-function apriScheda() {
+function apriScheda({ utente = 'u1', ruolo = 'athlete' } = {}) {
   return render(
     <MemoryRouter initialEntries={['/workout/w1?athlete_id=u1&challenge=1']}>
-      <AuthContext.Provider value={{ user: { id: 'u1', email: 'a@b.it', user_metadata: {} }, role: 'athlete' }}>
+      <AuthContext.Provider value={{ user: { id: utente, email: 'a@b.it', user_metadata: {} }, role: ruolo }}>
         <Routes><Route path="/workout/:id" element={<WorkoutDetail />} /></Routes>
       </AuthContext.Provider>
     </MemoryRouter>
@@ -83,5 +83,17 @@ describe('la scheda di una challenge', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Avvia allenamento/i }))
     expect((await screen.findAllByRole('button', { name: 'Avvia il timer' })).length).toBeGreaterThan(0)
     expect(screen.queryByRole('dialog', { name: 'PUSHFIT CHALLENGE' })).not.toBeInTheDocument()
+  })
+
+  it('il coach sulla challenge di un atleta non può farla al suo posto, né col timer di sempre', async () => {
+    // challenge_salva rifiuta chi non è l'atleta del tentativo: un coach
+    // arriverebbe in fondo per leggere «Tempo non salvato».
+    scheda.sections = CHALLENGE
+    apriScheda({ utente: 'coach1', ruolo: 'coach' })
+    await attendi()
+    expect(await screen.findByText('La challenge si fa dal telefono di chi la prova')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Inizia la challenge/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Avvia allenamento/i })).not.toBeInTheDocument()
+    expect(screen.queryAllByRole('button', { name: 'Avvia il timer' })).toHaveLength(0)
   })
 })

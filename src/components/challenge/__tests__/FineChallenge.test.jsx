@@ -81,14 +81,17 @@ describe('la schermata finale della challenge', () => {
     const { onSalvato } = monta()
     expect(await screen.findByText("Tempo salvato sul telefono, lo mandiamo appena c'è rete")).toBeInTheDocument()
     expect(db.leggiClassifica).not.toHaveBeenCalled()
-    expect(onSalvato).not.toHaveBeenCalled()
+    // Il tentativo è fatto (il tempo è in coda): la scheda non deve riproporlo,
+    // o un secondo STOP sovrascriverebbe il tempo in attesa.
+    expect(onSalvato).toHaveBeenCalledTimes(1)
     expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
   })
 
   it('un errore del database è una riga calma, il tempo resta a schermo', async () => {
     db.salvaRisultato.mockResolvedValue({ errore: 'challenge_spenta' })
-    monta()
+    const { onSalvato } = monta()
     expect(await screen.findByText('Tempo non salvato: la challenge non è attiva in questo momento.')).toBeInTheDocument()
+    expect(onSalvato).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
     expect(db.leggiClassifica).not.toHaveBeenCalled()
   })

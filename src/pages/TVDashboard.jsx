@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
 import { supabase } from '../supabaseClient'
+import { beepURI } from '../lib/beepWav'
 import { Capacitor } from '@capacitor/core'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { coloreCategoria, BRAND } from '../lib/colori'
@@ -17,53 +18,14 @@ import {
   AttesaTV, CaricamentoTV, ErroreTV, LocandinaTV, InCorsoTV,
 } from '../components/TVDashboardUI'
 
-// --- AUDIO GENERATOR HELPER ---
-const writeString = (view, offset, string) => {
-  for (let i = 0; i < string.length; i++) {
-    view.setUint8(offset + i, string.charCodeAt(i));
-  }
-};
-
-const createBeepURI = (freq, durationMs) => {
-  const sampleRate = 44100;
-  const numSamples = Math.floor(sampleRate * (durationMs / 1000));
-  const buffer = new ArrayBuffer(44 + numSamples * 2);
-  const view = new DataView(buffer);
-  
-  writeString(view, 0, 'RIFF');
-  view.setUint32(4, 36 + numSamples * 2, true);
-  writeString(view, 8, 'WAVE');
-  writeString(view, 12, 'fmt ');
-  view.setUint32(16, 16, true); 
-  view.setUint16(20, 1, true); 
-  view.setUint16(22, 1, true); 
-  view.setUint32(24, sampleRate, true); 
-  view.setUint32(28, sampleRate * 2, true); 
-  view.setUint16(32, 2, true); 
-  view.setUint16(34, 16, true); 
-  writeString(view, 36, 'data');
-  view.setUint32(40, numSamples * 2, true); 
-  
-  for (let i = 0; i < numSamples; i++) {
-    const t = i / sampleRate;
-    const sample = Math.sin(2 * Math.PI * freq * t);
-    let envelope = 1;
-    if (i < 1000) envelope = i / 1000;
-    else if (i > numSamples - 1000) envelope = (numSamples - i) / 1000;
-    view.setInt16(44 + i * 2, sample * 32767 * envelope, true);
-  }
-  
-  const blob = new Blob([buffer], { type: 'audio/wav' });
-  return URL.createObjectURL(blob);
-};
-
+// I tre beep: src/lib/beepWav.js (gli stessi byte di sempre).
 let shortBeepURI = null;
 let longBeepURI = null;
 let longerBeepURI = null;
 if (typeof window !== 'undefined') {
-  shortBeepURI = createBeepURI(600, 200);
-  longBeepURI = createBeepURI(1200, 1000);
-  longerBeepURI = createBeepURI(1200, 1500);
+  shortBeepURI = beepURI(600, 200);
+  longBeepURI = beepURI(1200, 1000);
+  longerBeepURI = beepURI(1200, 1500);
 }
 
 // La PUSHFIT CHALLENGE ha schermate sue (components/challenge/ChallengeTV.jsx),

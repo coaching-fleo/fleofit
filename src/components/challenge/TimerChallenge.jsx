@@ -31,9 +31,10 @@ import { MonitorUp, X } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import {
   STAZIONI_CHALLENGE, cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso,
-  stopArmato, formatTempoChallenge, quantoStazione,
+  stopArmato, avantiPermesso, formatTempoChallenge, quantoStazione,
 } from '../../lib/challenge'
 import { beepCorto } from '../../lib/avanzaTimer'
+import { beepURI } from '../../lib/beepWav'
 import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../../lib/sessioneAudio'
 import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../../lib/aptica'
 import { CustomConfirm } from '../CustomModals'
@@ -44,34 +45,14 @@ const PREPARAZIONE_MS = 10_000
 const ULTIMA = 3
 
 // ── I beep ──────────────────────────────────────────────────────────────────
-// Gli stessi tre del timer guidato (WorkoutDetail): un WAV sinusoidale in un
-// <audio>, sopra la musica dell'atleta (src/lib/sessioneAudio.js).
-function beepWav(freq, durataMs) {
-  try {
-    const campioni = Math.floor(44100 * (durataMs / 1000))
-    const buffer = new ArrayBuffer(44 + campioni * 2)
-    const v = new DataView(buffer)
-    const scrivi = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) }
-    scrivi(0, 'RIFF'); v.setUint32(4, 36 + campioni * 2, true); scrivi(8, 'WAVE'); scrivi(12, 'fmt ')
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
-    v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true)
-    scrivi(36, 'data'); v.setUint32(40, campioni * 2, true)
-    for (let i = 0; i < campioni; i++) {
-      const inviluppo = i < 1000 ? i / 1000 : i > campioni - 1000 ? (campioni - i) / 1000 : 1
-      v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * freq * (i / 44100)) * 32767 * inviluppo, true)
-    }
-    return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }))
-  } catch {
-    return null
-  }
-}
-
+// Gli stessi tre del timer guidato (src/lib/beepWav.js) in un <audio>, sopra
+// la musica dell'atleta (src/lib/sessioneAudio.js).
 function useBeep() {
   const suoni = useRef({})
   const sbloccati = useRef(false)
   useEffect(() => {
     suonaSopraLaMusica()
-    const url = { corto: beepWav(600, 200), lungo: beepWav(1200, 1000), finale: beepWav(1200, 1500) }
+    const url = { corto: beepURI(600, 200), lungo: beepURI(1200, 1000), finale: beepURI(1200, 1500) }
     suoni.current = Object.fromEntries(Object.entries(url).map(([k, u]) => [k, u ? new Audio(u) : null]))
     return () => {
       ripristinaSessioneAudio()
@@ -173,10 +154,13 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
     setOra(Date.now())
     setFase('prep')
   }
+  // Un doppio tocco non salta una stazione: sotto AVANTI_MIN_MS il tocco non vale.
   const avanti = () => {
-    vibraScelta()
     const adesso = Date.now()
-    setCrono(c => cronoAvanti(c, adesso))
+    if (!avantiPermesso(crono, adesso)) return
+    vibraScelta()
+    // Ricontrollato sullo stato vero: due tocchi nello stesso giro di React.
+    setCrono(c => (avantiPermesso(c, adesso) ? cronoAvanti(c, adesso) : c))
     setOra(adesso)
   }
   const stop = () => {
@@ -369,7 +353,8 @@ function useCanaleTV(tvCode) {
 /**
  * La challenge aperta dalla scheda: `sesso` del workout, `athleteWorkoutId`
  * dove salvare, `tvCode` se la TV è collegata. `onSalvato()`: il tempo è nel
- * database (la RPC segna anche l'allenamento come fatto). `onChiudi()`.
+ * database (la RPC segna anche l'allenamento come fatto) o in coda sul
+ * telefono: in tutti e due i casi il tentativo è fatto. `onChiudi()`.
  */
 export default function SessioneChallenge({ sesso, athleteWorkoutId, tvCode = null, onChiudi, onSalvato }) {
   const [fine, setFine] = useState(null)

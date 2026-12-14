@@ -93,15 +93,38 @@ describe('il cronometro della challenge', () => {
     expect(onFine).toHaveBeenCalledTimes(1)
   })
 
+  it('un doppio tocco su «Avanti» non salta una stazione (sotto 1,5 s si ignora)', () => {
+    const { onFine } = monta()
+    parti()
+    passa(60_000)
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    passa(200)
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    expect(screen.getByText('Stazione 2 di 4')).toBeInTheDocument()
+    expect(onFine).not.toHaveBeenCalled()
+  })
+
+  it('«Avanti» appena dopo il via non vale', () => {
+    monta()
+    parti()
+    passa(500)
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    expect(screen.getByText('Stazione 1 di 4')).toBeInTheDocument()
+  })
+
   it('il tempo resta giusto anche se i tick si fermano (telefono bloccato)', () => {
     const { onFine } = monta()
     parti()
     // Tre minuti senza un solo tick: solo l'orologio va avanti.
     vi.setSystemTime(Date.now() + 180_000)
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    for (let i = 0; i < 2; i++) {
+      vi.setSystemTime(Date.now() + 2000)
+      fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    }
     vi.setSystemTime(Date.now() + 5000)
     fireEvent.click(screen.getByRole('button', { name: 'Ferma il tempo' }))
-    expect(onFine).toHaveBeenCalledWith({ tempoMs: 185_000, parziali: [180_000, 0, 0, 5000] })
+    expect(onFine).toHaveBeenCalledWith({ tempoMs: 189_000, parziali: [180_000, 2000, 2000, 5000] })
   })
 
   it('manda lo stato alla TV a ogni cambio e una volta al secondo durante la corsa', () => {

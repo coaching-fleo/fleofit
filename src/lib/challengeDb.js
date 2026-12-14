@@ -114,21 +114,35 @@ async function inviaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
   return { esito }
 }
 
-/**
- * Salva il tempo del timer. Senza rete lo mette in attesa (una voce per
- * tentativo) e torna `{ inAttesa: true }`.
- */
-export async function salvaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
-  const { esito, error } = await inviaRisultato({ athleteWorkoutId, tempoMs, parziali })
-  if (esito) return esito
-  if (!eDiRete(error)) return { errore: messaggio(error) }
+/** La coda dei tempi da mandare: una voce per tentativo, mai due. */
+function mettiInCoda(voce) {
   const attesa = leggiJson(CHIAVE_ATTESA, [])
   const lista = Array.isArray(attesa) ? attesa : []
-  const voce = { athleteWorkoutId, tempoMs, parziali: parziali ?? [] }
-  const i = lista.findIndex(v => v.athleteWorkoutId === athleteWorkoutId)
+  const i = lista.findIndex(v => v.athleteWorkoutId === voce.athleteWorkoutId)
   if (i >= 0) lista[i] = voce
   else lista.push(voce)
   scriviJson(CHIAVE_ATTESA, lista)
+}
+
+function togliDallaCoda(athleteWorkoutId) {
+  const attesa = leggiJson(CHIAVE_ATTESA, [])
+  if (!Array.isArray(attesa)) return
+  scriviJson(CHIAVE_ATTESA, attesa.filter(v => v.athleteWorkoutId !== athleteWorkoutId))
+}
+
+/**
+ * Salva il tempo del timer. Il tempo va in coda PRIMA della chiamata: se l'app
+ * viene chiusa o sospesa mentre la RPC è in volo, alla prossima apertura
+ * `riprovaInAttesa` lo rimanda (la RPC è idempotente sul tentativo). Esce
+ * dalla coda quando il server risponde, con il risultato o con un errore del
+ * database; con la rete giù resta, e torna `{ inAttesa: true }`.
+ */
+export async function salvaRisultato({ athleteWorkoutId, tempoMs, parziali }) {
+  const voce = { athleteWorkoutId, tempoMs, parziali: parziali ?? [] }
+  mettiInCoda(voce)
+  const { esito, error } = await inviaRisultato(voce)
+  if (esito) { togliDallaCoda(athleteWorkoutId); return esito }
+  if (!eDiRete(error)) { togliDallaCoda(athleteWorkoutId); return { errore: messaggio(error) } }
   return { inAttesa: true }
 }
 
