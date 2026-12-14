@@ -5,13 +5,17 @@
 // (regola del committente: ogni foglio nuovo riusa quello stile); la X ha
 // aria-label="Chiudi", che il tasto indietro di Android cerca.
 //
-// «La prima volta» = su questo telefono non c'è ancora `pushfit_challenge_sesso`:
-// allora il sesso non è scelto e compare l'avviso che nome e tempo sono pubblici.
-// Il sesso si ricorda solo quando la challenge parte davvero.
-// L'avviso e il tocco su «Inizia» sono il «sì» della spec (Privacy); se la
-// persona sceglie Iniziali, la scelta si salva PRIMA di creare il tentativo.
+// «La prima volta» = per QUESTA persona su questo telefono non c'è ancora
+// `pushfit_challenge_sesso_<uid>` (src/lib/challengeSesso.js): allora il sesso
+// non è scelto, compare l'avviso che nome e tempo sono pubblici e il bottone
+// dice «Accetto e inizia» — quel tocco è il «sì» della spec (Privacy). Le volte
+// dopo dice «Inizia». Il sesso si ricorda solo quando la challenge parte davvero.
+// Se la persona sceglie Iniziali, la scelta si salva PRIMA di creare il
+// tentativo. Se la sua scelta non si è potuta leggere (`scelta` null, rete giù)
+// il selettore non c'è: riscriverla alla cieca la rimetterebbe in classifica.
 
 import { useState } from 'react'
+import { useAuth } from '../../App'
 import CorniceFoglio from '../CorniceFoglio'
 import { Puntini } from '../Puntini'
 import { Selettore } from './ChallengeUI'
@@ -32,7 +36,8 @@ const ERRORI = {
 const ERRORE_RETE = 'Non sono riuscito a farla partire. Controlla la connessione e riprova.'
 
 /**
- * `scelta`: `{ mostra, fuori }` di leggiMiaScelta (come si compare oggi).
+ * `scelta`: `{ mostra, fuori }` di leggiMiaScelta (come si compare oggi), o
+ * null se non si è letta.
  * `onScelta(nuova)`: la scelta è stata salvata qui dentro.
  * `onSenzaProfilo()`: chi chiama non ha la riga in `athletes` (un coach senza
  * profilo atleta): la sezione resta con la sola classifica.
@@ -44,8 +49,9 @@ export default function FoglioFaiChallenge({ aperto, onChiudi, onPartito, scelta
 }
 
 function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
-  const [primaVolta] = useState(() => sessoRicordato() === null)
-  const [sesso, setSesso] = useState(sessoRicordato)
+  const uid = useAuth()?.user?.id
+  const [primaVolta] = useState(() => sessoRicordato(uid) === null)
+  const [sesso, setSesso] = useState(() => sessoRicordato(uid))
   const [mostra, setMostra] = useState(scelta?.mostra || 'nome')
   const [partendo, setPartendo] = useState(false)
   const [errore, setErrore] = useState(null)
@@ -58,8 +64,8 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
     setPartendo(true)
     setErrore(null)
     try {
-      if (mostra !== (scelta?.mostra || 'nome')) {
-        const nuova = { mostra, fuori: !!scelta?.fuori }
+      if (scelta && mostra !== scelta.mostra) {
+        const nuova = { mostra, fuori: !!scelta.fuori }
         await salvaMiaScelta(nuova)
         onScelta?.(nuova)
       }
@@ -71,7 +77,7 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
         setPartendo(false)
         return
       }
-      ricordaSesso(sesso)
+      ricordaSesso(uid, sesso)
       vibraSuccesso()
       onPartito(r.athleteWorkoutId, r.workoutId)
     } catch (e) {
@@ -107,11 +113,13 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
           </p>
         )}
 
-        <div className="flex flex-col gap-2">
-          <h3 className={`${LABEL} px-1`}>Come compari in classifica</h3>
-          <Selettore etichetta="Come compari in classifica" voci={[['nome', 'Nome'], ['iniziali', 'Iniziali']]}
-            valore={mostra} onScegli={scegliMostra} piccolo />
-        </div>
+        {scelta && (
+          <div className="flex flex-col gap-2">
+            <h3 className={`${LABEL} px-1`}>Come compari in classifica</h3>
+            <Selettore etichetta="Come compari in classifica" voci={[['nome', 'Nome'], ['iniziali', 'Iniziali']]}
+              valore={mostra} onScegli={scegliMostra} piccolo />
+          </div>
+        )}
 
         {primaVolta && (
           <p className="rounded-2xl border border-brand/30 bg-brand/[.07] px-4 py-3 text-[13.5px] font-semibold text-gray-200 leading-relaxed">
@@ -123,7 +131,7 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
 
         <button type="button" onClick={inizia} disabled={!sesso || partendo}
           className={`${BOTTONE_BRAND} relative w-full disabled:opacity-40`}>
-          <span className={partendo ? 'opacity-0' : ''}>Inizia</span>
+          <span className={partendo ? 'opacity-0' : ''}>{primaVolta ? 'Accetto e inizia' : 'Inizia'}</span>
           {partendo && <span className="absolute inset-0 flex items-center justify-center"><Puntini /></span>}
         </button>
       </div>

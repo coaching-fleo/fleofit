@@ -15,7 +15,7 @@ vi.mock('../../lib/challengeDb', () => ({
   leggiClassifica: vi.fn((sesso) => (d.erroreClassifica
     ? Promise.reject(d.erroreClassifica)
     : Promise.resolve(d.classifica[sesso] ?? { disponibile: true, righe: [] }))),
-  leggiMiaScelta: vi.fn(() => Promise.resolve(d.scelta)),
+  leggiMiaScelta: vi.fn(() => (d.scelta instanceof Error ? Promise.reject(d.scelta) : Promise.resolve(d.scelta))),
   salvaMiaScelta: vi.fn(() => Promise.resolve()),
   iniziaChallenge: vi.fn((...a) => d.inizia(...a)),
 }))
@@ -75,7 +75,7 @@ describe('La classifica', () => {
   })
 
   it('apre sul sesso dell\'ultima scelta del telefono', async () => {
-    localStorage.setItem('pushfit_challenge_sesso', JSON.stringify('donna'))
+    localStorage.setItem('pushfit_challenge_sesso_u1', JSON.stringify('donna'))
     monta()
     expect(await screen.findByText('Giulia V.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Donne' })).toHaveAttribute('aria-checked', 'true')
@@ -157,7 +157,32 @@ describe('Fai la challenge', () => {
     expect(within(foglio).getByRole('radio', { name: 'Uomo' })).toHaveAttribute('aria-checked', 'false')
     expect(within(foglio).getByRole('radio', { name: 'Donna' })).toHaveAttribute('aria-checked', 'false')
     expect(within(foglio).getByText('Il tuo nome e il tuo tempo saranno visibili a tutti nella classifica')).toBeInTheDocument()
-    expect(within(foglio).getByRole('button', { name: 'Inizia' })).toBeDisabled()
+    // La prima volta il tocco è anche il «sì» all'avviso.
+    expect(within(foglio).getByRole('button', { name: 'Accetto e inizia' })).toBeDisabled()
+    expect(within(foglio).queryByRole('button', { name: 'Inizia' })).toBeNull()
+  })
+
+  it('un secondo account sullo stesso telefono è alla sua prima volta: vede l\'avviso', async () => {
+    // Anna fa la challenge su questo telefono…
+    const anna = montaPagina(
+      <Routes>
+        <Route path="/challenge" element={<Challenge />} />
+        <Route path="*" element={<Dove />} />
+      </Routes>,
+      { role: 'athlete', percorso: '/challenge', rotta: '*', user: { id: 'anna', email: 'anna@x.it' } },
+    )
+    await classifica()
+    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    const suo = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    await userEvent.click(within(suo).getByRole('radio', { name: 'Uomo' }))
+    await userEvent.click(within(suo).getByRole('button', { name: 'Accetto e inizia' }))
+    await screen.findByText(/Sei su \/workout\/w9\?athlete_id=anna/)
+    anna.unmount()
+    // …poi entra Marco (u1): per lui è la prima volta.
+    const foglio = await apri()
+    expect(within(foglio).getByRole('radio', { name: 'Uomo' })).toHaveAttribute('aria-checked', 'false')
+    expect(within(foglio).getByText('Il tuo nome e il tuo tempo saranno visibili a tutti nella classifica')).toBeInTheDocument()
+    expect(within(foglio).getByRole('button', { name: 'Accetto e inizia' })).toBeInTheDocument()
   })
 
   it('Donna: 10 kg e 4 kg; Uomo: 20 kg e 6 kg', async () => {
@@ -176,27 +201,28 @@ describe('Fai la challenge', () => {
   it('Inizia: crea la challenge, ricorda il sesso e apre la scheda in modo challenge', async () => {
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Donna' }))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     expect(iniziaChallenge).toHaveBeenCalledWith('donna')
     expect(await screen.findByText('Sei su /workout/w9?athlete_id=u1&challenge=1')).toBeInTheDocument()
-    expect(JSON.parse(localStorage.getItem('pushfit_challenge_sesso'))).toBe('donna')
+    expect(JSON.parse(localStorage.getItem('pushfit_challenge_sesso_u1'))).toBe('donna')
     // Nome già scelto: non si riscrive.
     expect(salvaMiaScelta).not.toHaveBeenCalled()
   })
 
   it('le volte dopo: il sesso è già scelto e l\'avviso non c\'è', async () => {
-    localStorage.setItem('pushfit_challenge_sesso', JSON.stringify('uomo'))
+    localStorage.setItem('pushfit_challenge_sesso_u1', JSON.stringify('uomo'))
     const foglio = await apri()
     expect(within(foglio).getByRole('radio', { name: 'Uomo' })).toHaveAttribute('aria-checked', 'true')
     expect(within(foglio).queryByText('Il tuo nome e il tuo tempo saranno visibili a tutti nella classifica')).toBeNull()
     expect(within(foglio).getByRole('button', { name: 'Inizia' })).toBeEnabled()
+    expect(within(foglio).queryByRole('button', { name: 'Accetto e inizia' })).toBeNull()
   })
 
   it('scegliere Iniziali nel foglio la salva prima di partire', async () => {
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Iniziali' }))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     await screen.findByText(/Sei su \/workout\/w9/)
     expect(salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'iniziali', fuori: false })
     expect(salvaMiaScelta.mock.invocationCallOrder[0]).toBeLessThan(iniziaChallenge.mock.invocationCallOrder[0])
@@ -206,7 +232,7 @@ describe('Fai la challenge', () => {
     d.inizia = () => Promise.resolve({ errore: 'senza_profilo_atleta' })
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Fai la challenge' })).toBeNull())
     expect(screen.queryByRole('dialog', { name: 'Fai la challenge' })).toBeNull()
     expect(within(await classifica()).getByText('Mario R.')).toBeInTheDocument()
@@ -216,10 +242,10 @@ describe('Fai la challenge', () => {
     d.inizia = () => Promise.resolve({ errore: 'challenge_spenta' })
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     expect(await within(foglio).findByRole('alert')).toHaveTextContent('La challenge non è attiva in questo momento')
     d.inizia = () => Promise.reject(new Error('Failed to fetch'))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     expect(await within(foglio).findByText(/Controlla la connessione/)).toBeInTheDocument()
     expect(screen.queryByText(/Sei su \/workout/)).toBeNull()
   })
@@ -245,6 +271,22 @@ describe('Come compari e uscita dalla classifica', () => {
     expect(salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'nome', fuori: true })
     await userEvent.click(await screen.findByRole('button', { name: 'Rientra in classifica' }))
     expect(salvaMiaScelta).toHaveBeenLastCalledWith({ mostra: 'nome', fuori: false })
+  })
+})
+
+describe('Rete giù sulla propria scelta', () => {
+  it('«Come compari» non c\'è, e il foglio non riscrive una scelta che non conosce', async () => {
+    d.scelta = new Error('Failed to fetch')
+    localStorage.setItem('pushfit_challenge_sesso_u1', JSON.stringify('uomo'))
+    monta()
+    await classifica()
+    expect(screen.queryByRole('radiogroup', { name: 'Come compari' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    expect(within(foglio).queryByRole('radiogroup', { name: 'Come compari in classifica' })).toBeNull()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
+    await screen.findByText(/Sei su \/workout\/w9/)
+    expect(salvaMiaScelta).not.toHaveBeenCalled()
   })
 })
 

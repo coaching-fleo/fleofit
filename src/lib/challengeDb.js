@@ -4,7 +4,8 @@
 // Regole, come `teamDb.js`:
 //   · tabelle o funzioni assenti (migrazione non applicata) = «funzione non
 //     disponibile», mai un errore né un alert: le letture tornano
-//     `{ disponibile: false }`;
+//     `{ disponibile: false }`. La rete giù invece LANCIA (non è «assente»):
+//     chi legge mostra un errore con «Riprova», non toglie la sezione;
 //   · i tempi dell'app si scrivono SOLO con le RPC (`challenge_salva` è
 //     idempotente: un tentativo = un risultato); qui si scrivono in modo
 //     diretto solo le azioni degli admin, che la RLS permette solo a loro;
@@ -42,7 +43,9 @@ async function chiama(nome, args) {
 export async function leggiClassifica(sesso) {
   const { data, error } = await chiama('challenge_classifica', { p_sesso: sesso })
   if (error) {
-    if (assente(error) || eDiRete(error)) return { disponibile: false, righe: [] }
+    // Solo la funzione assente vuol dire «non c'è»: la rete giù è un errore,
+    // e la pagina offre «Riprova» invece di sparire.
+    if (assente(error)) return { disponibile: false, righe: [] }
     throw error
   }
   return { disponibile: true, righe: data || [] }
@@ -56,7 +59,7 @@ export async function leggiMiaScelta() {
     .select('mostra, fuori_classifica, ospite')
     .eq('utente_id', id)
   if (error) {
-    if (assente(error) || eDiRete(error)) return { disponibile: false }
+    if (assente(error)) return { disponibile: false }
     throw error
   }
   const r = (data || [])[0]

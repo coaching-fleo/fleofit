@@ -7,7 +7,7 @@
 // «Fai la challenge» apre il foglio; chi non ha la riga in `athletes` (un
 // coach senza profilo atleta) vede solo la classifica.
 // Tabelle assenti (migrazione non applicata) = la pagina non c'è: Home.
-// Un errore del database = un avviso calmo con «Riprova», mai un alert.
+// Un errore (rete giù o database) = un avviso calmo con «Riprova», mai un alert.
 // La pagina si carica in modo pigro (App.jsx): niente qui finisce nell'avvio.
 
 import { useCallback, useEffect, useState } from 'react'
@@ -34,7 +34,7 @@ export default function Challenge() {
   const { user, role } = useAuth() || {}
   const navigate = useNavigate()
   const indietro = useIndietro(role === 'athlete' ? '/profile' : '/libreria')
-  const [sesso, setSesso] = useState(() => sessoRicordato() || 'uomo')
+  const [sesso, setSesso] = useState(() => sessoRicordato(user?.id) || 'uomo')
   // Per sesso: undefined = in lettura · { righe } · { errore: true } · { assente: true }
   const [classifiche, setClassifiche] = useState({})
   // { disponibile, mostra, fuori } — null finché non arriva (o se non si legge)
@@ -43,6 +43,7 @@ export default function Challenge() {
   const [senzaProfilo, setSenzaProfilo] = useState(false)
   const [conferma, setConferma] = useState(null)
   const [giri, setGiri] = useState(0)
+  const [giriScelta, setGiriScelta] = useState(0)
 
   const carica = useCallback((s) => {
     let vivo = true
@@ -57,13 +58,15 @@ export default function Challenge() {
 
   useEffect(() => carica(sesso), [carica, sesso, giri])
 
+  // Senza rete la scelta non si legge: la carta «Come compari» non c'è (mai un
+  // rimando alla Home) e «Riprova» la rilegge insieme alla classifica.
   useEffect(() => {
     let vivo = true
     leggiMiaScelta()
       .then(r => { if (vivo && r.disponibile) setScelta(r) })
       .catch(e => console.warn('Scelta della challenge non letta:', e))
     return () => { vivo = false }
-  }, [])
+  }, [giriScelta])
 
   const corrente = classifiche[sesso]
   if (corrente?.assente) return <Navigate to="/" replace />
@@ -72,6 +75,8 @@ export default function Challenge() {
 
   // Si rilegge tutto: la propria riga entra, esce o cambia nome.
   const ricarica = () => { setClassifiche({}); setGiri(g => g + 1) }
+  // «Riprova»: anche la propria scelta, se non si era letta.
+  const riprova = () => { ricarica(); if (!scelta) setGiriScelta(g => g + 1) }
 
   const salva = async (nuova) => {
     const prima = scelta
@@ -141,7 +146,7 @@ export default function Challenge() {
         {corrente?.errore && (
           <div className="flex flex-col items-start gap-3 px-1">
             <p role="alert" className="text-sm text-gray-300">Non riesco a caricare la classifica.</p>
-            <button type="button" onClick={ricarica}
+            <button type="button" onClick={riprova}
               className={`min-h-[40px] px-4 rounded-full text-[14px] font-bold text-white ${VETRO}`}>
               Riprova
             </button>

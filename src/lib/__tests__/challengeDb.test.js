@@ -66,6 +66,15 @@ describe('letture', () => {
     ctrl.tabelle.challenge_persone = { data: [], error: null }
     expect(await leggiMiaScelta()).toEqual({ disponibile: true, mostra: 'nome', fuori: false, ospite: false })
   })
+  // Rete giù NON è «tabelle assenti»: la pagina mostrerebbe la Home invece di «Riprova».
+  it('rete giù: le letture lanciano, non dicono «non disponibile»', async () => {
+    ctrl.rpc.challenge_classifica = Promise.resolve(rete)
+    await expect(leggiClassifica('uomo')).rejects.toBeTruthy()
+    ctrl.rpc.challenge_classifica = () => Promise.reject(new TypeError('Failed to fetch'))
+    await expect(leggiClassifica('uomo')).rejects.toBeTruthy()
+    ctrl.tabelle.challenge_persone = rete
+    await expect(leggiMiaScelta()).rejects.toBeTruthy()
+  })
   it('salvaMiaScelta chiama la RPC', async () => {
     await salvaMiaScelta({ mostra: 'iniziali', fuori: false })
     expect(ctrl.chiamate[0]).toEqual({ rpc: 'challenge_mia_scelta', args: { p_mostra: 'iniziali', p_fuori: false } })
