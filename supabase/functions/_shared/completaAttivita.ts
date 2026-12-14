@@ -11,6 +11,7 @@ import { scegliAbbinamento, diventaLibero, titoloLibero, minutiMinimi, type Cand
 import { MINUTI_DOPPIONE, stessaSeduta } from "./appleWatch.ts"
 import { unisciDati } from "./unisciDati.ts"
 import { abbinaChallenge } from "./challengeOrologio.ts"
+import { conAttivitaLegata, tabellaAssente } from "./attivitaLegate.ts"
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -31,12 +32,6 @@ export const FONTE_GARMIN: Fonte = {
 export const FONTE_APPLE: Fonte = {
   id: 'apple', tabella: 'apple_attivita', chiave: 'apple_id', nome: 'Apple Watch', segno: 'daApple', modoAtleta: 'garmin_registrato',
 };
-
-/** Le tabelle dove un'assegnazione può avere la sua attività (`haAttivita`). */
-const TABELLE_ATTIVITA = [FONTE_GARMIN.tabella, FONTE_APPLE.tabella] as const;
-
-/** La tabella non c'è ancora (migrazione non applicata): vale «nessuna riga». */
-export const tabellaAssente = (e: { code?: string } | null | undefined) => e?.code === '42P01' || e?.code === 'PGRST205';
 
 /** I minuti stimati del workout (`sections.durataStimata`, scritto dal builder); null sui workout vecchi. */
 const durataStimata = (sections: Record<string, unknown> | null | undefined): number | null => {
@@ -62,22 +57,6 @@ async function avvisa(fonte: Fonte, corpo: Record<string, unknown>, cosa: string
   }
 }
 
-/** Gli id, fra quelli dati, delle assegnazioni che hanno già un'attività, in qualunque tabella. */
-export async function conAttivitaLegata(admin: Admin, ids: string[]): Promise<Set<string>> {
-  const conAttivita = new Set<string>();
-  if (!ids.length) return conAttivita;
-  for (const tabella of TABELLE_ATTIVITA) {
-    const { data: legate, error: eLeg } = await admin.from(tabella)
-      .select('athlete_workout_id').in('athlete_workout_id', ids);
-    if (eLeg) {
-      if (tabellaAssente(eLeg)) continue;
-      throw new Error(`attività legate non lette (${tabella}): ${eLeg.message}`);
-    }
-    for (const l of (legate ?? []) as { athlete_workout_id: string }[]) conAttivita.add(l.athlete_workout_id);
-  }
-  return conAttivita;
-}
-
 /**
  * Dopo il salvataggio: completa un workout assegnato, o crea l'allenamento
  * libero, o lascia la voce grigia. La usano il Push di Garmin, `rivalutaSalvate`
@@ -99,7 +78,9 @@ export async function decidi(
   if (eRiga || !riga) throw new Error(`riga non riletta: ${eRiga?.message ?? 'assente'}`);
 
   // La challenge: il tempo dell'orologio sta accanto al risultato, il workout non si tocca.
-  if (await abbinaChallenge(admin, fonte, coll.athleteId, id, riga)) return 'salvata';
+  // 'aspetta': c'è un tentativo senza risultato (il telefono non ha ancora salvato):
+  // l'attività resta libera, e la prossima rivalutazione la lega.
+  if ((await abbinaChallenge(admin, fonte, coll.athleteId, id, riga)) !== 'no') return 'salvata';
 
   const { data: righe, error: eCand } = await admin.from('athlete_workouts')
     .select('id, status, completed_date, workout_id, workouts(title, sections)')

@@ -61,6 +61,9 @@ function finto({ righe = {}, assegnazioni = [], legate = {} }) {
 
 let corpi
 beforeEach(() => {
+  // L'orologio fermo: GIORNO è del 03/12 e oltre GIORNI_MASSIMI (7) l'attività non completa niente.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-04T12:00:00Z'))
   corpi = []
   vi.stubGlobal('Deno', { env: { get: () => undefined } })
   vi.stubGlobal('fetch', vi.fn(async (_url, init) => {
@@ -71,7 +74,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const corsa = (inizio) => ({
   giorno: GIORNO, tipo: 'RUNNING', durata_s: 1800, inizio, abbinamento: null, athlete_workout_id: null,
