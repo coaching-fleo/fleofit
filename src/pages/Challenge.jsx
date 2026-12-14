@@ -19,12 +19,13 @@ import LogoChallenge from '../components/LogoChallenge'
 import { CustomConfirm } from '../components/CustomModals'
 import { ClassificaVuota, SezioneClassifica, Selettore } from '../components/challenge/ChallengeUI'
 import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
+import FoglioPerOspite from '../components/challenge/FoglioPerOspite'
 import { leggiClassifica, leggiMiaScelta, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
 import { sessoRicordato } from '../lib/challengeSesso'
-import { eAdmin } from '../lib/ruoli'
+import { eAdmin, eStaff } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta } from '../lib/aptica'
-import { BOTTONE_BRAND, CARD, LABEL, VETRO } from '../lib/stiliCard'
+import { BOTTONE_BRAND, BOTTONE_QUIETO, CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { useIndietro } from '../useIndietro'
 
 // Quante righe della classifica si mostrano; la propria, se è più giù, va in fondo.
@@ -40,6 +41,7 @@ export default function Challenge() {
   // { disponibile, mostra, fuori } — null finché non arriva (o se non si legge)
   const [scelta, setScelta] = useState(null)
   const [foglio, setFoglio] = useState(false)
+  const [foglioOspite, setFoglioOspite] = useState(false)
   const [senzaProfilo, setSenzaProfilo] = useState(false)
   const [conferma, setConferma] = useState(null)
   const [giri, setGiri] = useState(0)
@@ -120,6 +122,13 @@ export default function Challenge() {
     navigate(`/workout/${workoutId}?athlete_id=${user?.id}&challenge=1`)
   }
 
+  const conduce = eAdmin(role) || scelta?.conduce === true
+
+  const partitoPerOspite = (workoutId) => {
+    setFoglioOspite(false)
+    navigate(`/workout/${workoutId}?challenge=1`)
+  }
+
   const righe = corrente?.righe || []
   const ospiti = righe.filter(r => r.ospite)
   const visibili = righe.slice(0, PRIMI)
@@ -145,6 +154,11 @@ export default function Challenge() {
         {!senzaProfilo && (
           <button type="button" onClick={() => { vibraScelta(); setFoglio(true) }} className={`${BOTTONE_BRAND} w-full`}>
             Fai la challenge
+          </button>
+        )}
+        {conduce && (
+          <button type="button" onClick={() => { vibraScelta(); setFoglioOspite(true) }} className={`${BOTTONE_QUIETO} w-full`}>
+            Fai partire per un ospite
           </button>
         )}
 
@@ -195,6 +209,9 @@ export default function Challenge() {
       <FoglioFaiChallenge aperto={foglio} onChiudi={() => setFoglio(false)} onPartito={partito}
         scelta={scelta} onScelta={(nuova) => setScelta(s => ({ ...s, ...nuova }))}
         onSenzaProfilo={() => { setFoglio(false); setSenzaProfilo(true) }} />
+
+      <FoglioPerOspite aperto={foglioOspite} onChiudi={() => setFoglioOspite(false)} onPartito={partitoPerOspite}
+        puoScegliereAtleta={eStaff(role)} eAdmin={eAdmin(role)} />
 
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </div>

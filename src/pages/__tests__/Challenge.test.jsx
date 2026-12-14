@@ -19,9 +19,13 @@ vi.mock('../../lib/challengeDb', () => ({
   salvaMiaScelta: vi.fn(() => Promise.resolve()),
   iniziaChallenge: vi.fn((...a) => d.inizia(...a)),
   riprovaInAttesa: vi.fn((...a) => d.riprova(...a)),
+  iniziaPer: vi.fn((...a) => d.iniziaPer(...a)),
+}))
+vi.mock('../../components/challenge/ScegliAtleta', () => ({
+  default: ({ onScelto }) => <button type="button" onClick={() => onScelto({ id: 'a1', name: 'Anna', surname: 'Rossi' })}>Atleta finto</button>,
 }))
 
-const { leggiClassifica, salvaMiaScelta, iniziaChallenge, riprovaInAttesa } = await import('../../lib/challengeDb')
+const { leggiClassifica, salvaMiaScelta, iniziaChallenge, riprovaInAttesa, iniziaPer } = await import('../../lib/challengeDb')
 const Challenge = (await import('../Challenge')).default
 
 const riga = (posizione, nome, extra = {}) => ({
@@ -53,6 +57,7 @@ beforeEach(() => {
   d.erroreClassifica = null
   d.inizia = () => Promise.resolve({ workoutId: 'w9', athleteWorkoutId: 'aw9' })
   d.riprova = () => Promise.resolve(0)
+  d.iniziaPer = () => Promise.resolve({ workoutId: 'w9' })
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -338,5 +343,65 @@ describe('Admin', () => {
     monta('coach')
     await classifica()
     expect(screen.queryByRole('link', { name: 'Tempi da controllare' })).toBeNull()
+  })
+})
+
+describe('Fai partire per un ospite', () => {
+  const VOCE = { name: 'Fai partire per un ospite' }
+
+  it('un atleta qualunque non vede il tasto', async () => {
+    monta()
+    await classifica()
+    expect(screen.queryByRole('button', VOCE)).toBeNull()
+  })
+
+  it('un admin lo vede; un atleta con conduce:true pure, ma senza la lista degli atleti', async () => {
+    d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: true }
+    const prima = monta()
+    await classifica()
+    await userEvent.click(await screen.findByRole('button', VOCE))
+    const foglio = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
+    expect(within(foglio).queryByText('Oppure scegli un atleta')).toBeNull()
+    prima.unmount()
+    d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: false }
+    monta('admin')
+    await classifica()
+    await userEvent.click(screen.getByRole('button', VOCE))
+    const foglioAdmin = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
+    expect(within(foglioAdmin).getByText('Oppure scegli un atleta')).toBeInTheDocument()
+  })
+
+  it('nome nuovo: iniziaPer e si apre la scheda con ?challenge=1', async () => {
+    monta('admin')
+    await classifica()
+    await userEvent.click(screen.getByRole('button', VOCE))
+    const foglio = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
+    await userEvent.type(within(foglio).getByRole('textbox', { name: 'Nome e cognome' }), 'Mario Rossi')
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Fai partire' }))
+    expect(iniziaPer).toHaveBeenCalledWith({ sesso: 'uomo', utenteId: null, nome: 'Mario Rossi', ospite: true })
+    expect(await screen.findByText('Sei su /workout/w9?challenge=1')).toBeInTheDocument()
+  })
+
+  it('da admin con un atleta scelto: il nome si svuota e iniziaPer porta utenteId', async () => {
+    monta('admin')
+    await classifica()
+    await userEvent.click(screen.getByRole('button', VOCE))
+    const foglio = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
+    await userEvent.type(within(foglio).getByRole('textbox', { name: 'Nome e cognome' }), 'Mario')
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Atleta finto' }))
+    expect(within(foglio).getByRole('textbox', { name: 'Nome e cognome' })).toHaveValue('')
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Fai partire' }))
+    expect(iniziaPer).toHaveBeenCalledWith({ sesso: 'uomo', utenteId: 'a1', nome: null, ospite: true })
+  })
+
+  it('«Fai la challenge» chiama ancora iniziaChallenge', async () => {
+    monta('admin')
+    await classifica()
+    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
+    expect(iniziaChallenge).toHaveBeenCalled()
+    expect(iniziaPer).not.toHaveBeenCalled()
   })
 })
