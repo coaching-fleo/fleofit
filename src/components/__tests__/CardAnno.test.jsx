@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { CardAnno, CardCompleanno, chiaveAnnoVisto } from '../FestaAtletaUI'
+import { CardAnno, CardCompleanno } from '../FestaAtletaUI'
+import { chiaveAnnoVisto } from '../../lib/annoAtleta'
 
 const base = { anno: 2026, allenamenti: 142, minuti: 7260, km: null, categoria: 'Hyrox', meseMigliore: { mese: 2, quanti: 18 }, rpeMedio: null }
 

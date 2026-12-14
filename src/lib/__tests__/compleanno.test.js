@@ -78,3 +78,34 @@ it('nessun testo ha emoji', () => {
   const testi = [testoAuguri('M', 'F'), testoAvvisoCoach([{ nome: 'M', eta: 3 }]), testoAnno(2026)]
   for (const t of testi) expect(emoji.test(t.title + t.bodyMsg)).toBe(false)
 })
+
+import { chiRiceveAnno, avvisiCoachDomani, contaPerAnno } from '../../../supabase/functions/send-reminders/compleanno.ts'
+
+describe('chiRiceveAnno', () => {
+  const r = (id, category = 'Hyrox') => ({ athlete_id: id, workouts: { sections: { category } } })
+  it('almeno 5 completati, vivi e non staff', () => {
+    const righe = [...Array(5)].map(() => r('a')).concat([...Array(5)].map(() => r('s')), [...Array(5)].map(() => r('morto')), [...Array(4)].map(() => r('b')))
+    expect(chiRiceveAnno(righe, new Set(['a', 's', 'b']), ['s'])).toEqual(['a'])
+  })
+  it('le gare non contano, come nell\'app', () => {
+    const righe = [...Array(4)].map(() => r('a')).concat([r('a', 'Event')])
+    expect(chiRiceveAnno(righe, new Set(['a']), [])).toEqual([])
+  })
+  it('contaPerAnno: sections mancanti contano, Event no', () => {
+    expect(contaPerAnno([{ athlete_id: 'a', workouts: null }, r('a', 'Event')]).get('a')).toBe(1)
+  })
+})
+
+describe('avvisiCoachDomani', () => {
+  const marco = { id: 'm', name: 'Marco', surname: 'Rossi', birth_date: '1997-12-15' }
+  const giulia = { id: 'g', name: 'Giulia', surname: null, birth_date: 'x' }
+  it('una notifica per coach, solo coach che sono staff', () => {
+    const legami = [{ coach_id: 'c1', athlete_id: 'm' }, { coach_id: 'c1', athlete_id: 'g' }, { coach_id: 'ex', athlete_id: 'm' }, { coach_id: 'c2', athlete_id: 'altro' }]
+    const avvisi = avvisiCoachDomani(legami, [marco, giulia], ['c1', 'c2'], '2026-12-15')
+    expect(avvisi).toEqual([{ utente: 'c1', title: 'Compleanni di domani', bodyMsg: 'Domani compiono gli anni: Marco Rossi e Giulia', route: '/athletes' }])
+  })
+  it('un atleta solo: rotta della sua scheda e l\'età', () => {
+    const [a] = avvisiCoachDomani([{ coach_id: 'c1', athlete_id: 'm' }], [marco], ['c1'], '2026-12-15')
+    expect(a).toEqual({ utente: 'c1', title: 'Compleanni di domani', bodyMsg: 'Domani Marco Rossi compie 29 anni', route: '/athletes/m' })
+  })
+})

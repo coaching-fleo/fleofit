@@ -8,25 +8,38 @@ import { useEffect, useState, lazy, Suspense } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
 import { leggiJson, scriviJson } from '../lib/offlineQueue'
-import { annoDaMostrare, resocontoAnno, compieOggiLocale } from '../lib/annoAtleta'
-import { CardAnno, CardCompleanno, chiaveAnnoVisto } from './FestaAtletaUI'
+import { annoDaMostrare, resocontoAnno, compieOggiLocale, chiaveAnnoVisto } from '../lib/annoAtleta'
+import { CardAnno, CardCompleanno } from './FestaAtletaUI'
 
 const ResocontoAnno = lazy(() => import('./ResocontoAnno'))
 
-export default function FestaAtleta({ userId, nome }) {
+// Il compleanno chiuso con la X resta chiuso per tutta la sessione (fino alla
+// chiusura dell'app), non solo finché Home resta montata.
+const chiaveAuguriChiusi = (uid) => `pushfit_auguri_chiusi_${uid}`
+
+export default function FestaAtleta({ userId }) {
   const [params, setParams] = useSearchParams()
-  const [compleanno, setCompleanno] = useState(false)
+  const [compleanno, setCompleanno] = useState(null) // il nome da festeggiare ('' senza nome), o null
   const [resoconto, setResoconto] = useState(null)
   const [aperto, setAperto] = useState(false)
   const annoChiesto = Number(params.get('anno')) || null
+  // L'anno da mostrare adesso: dalla push, o nella finestra se non è stato chiuso.
+  // Si ricava a ogni render: il resoconto letto vale solo se è di quest'anno.
+  const [chiuso, setChiuso] = useState(() => (userId ? leggiJson(chiaveAnnoVisto(userId), null) : null))
+  const annoFinestra = annoDaMostrare(new Date())
+  const annoAttivo = annoChiesto ?? (annoFinestra !== chiuso ? annoFinestra : null)
+  const visibile = resoconto && resoconto.anno === annoAttivo ? resoconto : null
 
   useEffect(() => {
     if (!userId) return
     let vivo = true
     ;(async () => {
       try {
-        const { data } = await supabase.from('athletes').select('birth_date').eq('id', userId).maybeSingle()
-        if (vivo && compieOggiLocale(data?.birth_date, new Date())) setCompleanno(true)
+        if (sessionStorage.getItem(chiaveAuguriChiusi(userId)) === new Date().toDateString()) return
+        // Il nome dalla scheda, non quello di ripiego della Home (che può essere
+        // il pezzo dell'email): senza nome, solo «Buon compleanno!».
+        const { data } = await supabase.from('athletes').select('birth_date, name').eq('id', userId).maybeSingle()
+        if (vivo && compieOggiLocale(data?.birth_date, new Date())) setCompleanno((data?.name || '').trim())
       } catch { /* nessuna card */ }
     })()
     return () => { vivo = false }
@@ -34,10 +47,8 @@ export default function FestaAtleta({ userId, nome }) {
 
   useEffect(() => {
     if (!userId) return
-    const anno = annoChiesto ?? annoDaMostrare(new Date())
+    const anno = annoAttivo
     if (!anno) return
-    // Chiusa con la X: torna solo se la si chiede dalla push.
-    if (!annoChiesto && leggiJson(chiaveAnnoVisto(userId), null) === anno) return
     let vivo = true
     ;(async () => {
       try {
@@ -53,7 +64,7 @@ export default function FestaAtleta({ userId, nome }) {
       } catch { /* nessuna card */ }
     })()
     return () => { vivo = false }
-  }, [userId, annoChiesto])
+  }, [userId, annoAttivo, annoChiesto])
 
   const chiudiFoglio = () => {
     setAperto(false)
@@ -62,17 +73,22 @@ export default function FestaAtleta({ userId, nome }) {
 
   const chiudiAnno = () => {
     scriviJson(chiaveAnnoVisto(userId), resoconto.anno)
-    setResoconto(null)
+    setChiuso(resoconto.anno)
   }
 
-  if (!compleanno && !resoconto) return null
+  const chiudiAuguri = () => {
+    try { sessionStorage.setItem(chiaveAuguriChiusi(userId), new Date().toDateString()) } catch { /* resta chiusa finché Home è montata */ }
+    setCompleanno(null)
+  }
+
+  if (compleanno == null && !visibile) return null
   return (
     <>
-      {compleanno && <CardCompleanno nome={nome} onChiudi={() => setCompleanno(false)} />}
-      {resoconto && <CardAnno resoconto={resoconto} onApri={() => setAperto(true)} onChiudi={chiudiAnno} />}
-      {aperto && resoconto && (
+      {compleanno != null && <CardCompleanno nome={compleanno} onChiudi={chiudiAuguri} />}
+      {visibile && <CardAnno resoconto={visibile} onApri={() => setAperto(true)} onChiudi={chiudiAnno} />}
+      {aperto && visibile && (
         <Suspense fallback={null}>
-          <ResocontoAnno resoconto={resoconto} onChiudi={chiudiFoglio} />
+          <ResocontoAnno resoconto={visibile} onChiudi={chiudiFoglio} />
         </Suspense>
       )}
     </>

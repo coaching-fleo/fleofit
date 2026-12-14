@@ -4,16 +4,7 @@
 // Spec: docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md
 import { X, Cake, Sparkles, ChevronRight } from 'lucide-react'
 import { CARD } from '../lib/stiliCard'
-
-/** La chiave del dispositivo: l'ultimo anno per cui la card è stata chiusa con la X. */
-export const chiaveAnnoVisto = (uid) => `pushfit_anno_visto_${uid}`
-
-const numero = (n) => n.toLocaleString('it-IT', { maximumFractionDigits: 1 })
-
-/** «48 ore», o i minuti sotto l'ora. */
-export const testoTempo = (minuti) => (minuti >= 60
-  ? `${numero(Math.round(minuti / 60))} ${Math.round(minuti / 60) === 1 ? 'ora' : 'ore'}`
-  : `${minuti} minuti`)
+import { numeroAnno as numero, testoTempo } from '../lib/annoAtleta'
 
 function Chiudi({ onChiudi }) {
   return (

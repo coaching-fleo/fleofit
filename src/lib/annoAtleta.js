@@ -9,6 +9,36 @@ import { kmAllenamento } from './kmScarpe'
 // I testi delle push stanno in supabase/functions/send-reminders/compleanno.ts:
 // la soglia deve restare uguale (lo controlla annoAtleta.test.js).
 
+/** La chiave del dispositivo: l'ultimo anno per cui la card è stata chiusa con la X. */
+export const chiaveAnnoVisto = (uid) => `pushfit_anno_visto_${uid}`
+
+/** Un numero all'italiana, con il punto delle migliaia anche a quattro cifre (1.200). */
+export const numeroAnno = (n) => {
+  const [intero, decimali] = String(Math.round(n * 10) / 10).split('.')
+  return intero.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decimali ? `,${decimali}` : '')
+}
+
+/** «48 ore», o i minuti sotto l'ora. */
+export const testoTempo = (minuti) => (minuti >= 60
+  ? `${numeroAnno(Math.round(minuti / 60))} ${Math.round(minuti / 60) === 1 ? 'ora' : 'ore'}`
+  : `${minuti} minuti`)
+
+const NOMI_CATEGORIA = { Hyrox: 'Hyrox', Running: 'Corsa', Gym: 'Gym', Custom: 'Allenamento libero' }
+/** Il nome da mostrare della categoria più fatta, o null. */
+export const nomeCategoria = (c) => NOMI_CATEGORIA[c] ?? null
+
+/** Le celle della grafica: solo i numeri che esistono (mai uno zero, mai un dato inventato). */
+export function celleAnno(r) {
+  const [valore, ...resto] = testoTempo(r.minuti).split(' ')
+  const celle = [
+    { valore: numeroAnno(r.allenamenti), etichetta: 'allenamenti' },
+    { valore, etichetta: resto.join(' ') },
+  ]
+  if (r.km != null) celle.push({ valore: numeroAnno(r.km), etichetta: 'km di corsa' })
+  if (r.rpeMedio != null) celle.push({ valore: numeroAnno(r.rpeMedio), etichetta: 'RPE medio' })
+  return celle
+}
+
 /** Almeno tanti allenamenti completati nell'anno, se no niente resoconto. */
 export const MINIMO_ANNO = 5
 

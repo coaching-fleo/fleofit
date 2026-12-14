@@ -9,7 +9,7 @@ import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLIT
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
 import { notificaSospetto } from "./challenge.ts"
-import { compieOggi, etaA, giornoDopo, testoAuguri, testoAvvisoCoach, testoAnno, MINIMO_ANNO } from './compleanno.ts';
+import { compieOggi, giornoDopo, testoAuguri, testoAnno, chiRiceveAnno, avvisiCoachDomani } from './compleanno.ts';
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -1099,12 +1099,22 @@ serve(async (req) => {
         await Promise.all(avvisi.flatMap(a => (dispositivi ?? []).filter((d: any) => d.user_id === a.utente)
           .map((d: any) => sendPush(d, a.title, a.bodyMsg, a.route, (inserite ?? []).find((n: any) => n.user_id === a.utente && n.route === a.route && n.title === a.title)?.id))));
       };
+      // 🔴 PostgREST torna al massimo 1000 righe (`max_rows`): si legge a pagine,
+      // se no oltre la millesima riga gli atleti spariscono in silenzio.
+      const tutte = async (leggi: (da: number, a: number) => any): Promise<any[]> => {
+        const righe: any[] = [];
+        for (let da = 0; ; da += 1000) {
+          const { data, error } = await leggi(da, da + 999);
+          if (error) throw error;
+          righe.push(...(data ?? []));
+          if (!data || data.length < 1000) return righe;
+        }
+      };
       const giornoCompleanno = mode === 'morning' ? oggiIt : giornoDopo(oggiIt);
-      const { data: nati, error: errNati } = await supabase.from('athletes')
-        .select('id, name, surname, birth_date').is('deleted_at', null).not('birth_date', 'is', null);
-      if (errNati) throw errNati;
+      const vivi = await tutte((da, a) => supabase.from('athletes')
+        .select('id, name, surname, birth_date').is('deleted_at', null).order('id').range(da, a));
       const staffIds = (await idStaff(supabase)).tutti;
-      const festeggiati = (nati ?? []).filter((a: any) => !staffIds.includes(a.id) && compieOggi(a.birth_date, giornoCompleanno));
+      const festeggiati = vivi.filter((a: any) => !staffIds.includes(a.id) && compieOggi(a.birth_date, giornoCompleanno));
 
       if (mode === 'morning' && festeggiati.length > 0) {
         const avvisi = await Promise.all(festeggiati.map(async (a: any) => {
@@ -1120,32 +1130,20 @@ serve(async (req) => {
         const { data: legami, error: errLegami } = await supabase.from('coach_atleti')
           .select('coach_id, athlete_id').in('athlete_id', festeggiati.map((a: any) => a.id));
         if (errLegami) throw errLegami;
-        const perCoach = new Map<string, any[]>();
-        for (const l of legami ?? []) {
-          const atleta = festeggiati.find((a: any) => a.id === l.athlete_id);
-          if (!atleta) continue;
-          perCoach.set(l.coach_id, [...(perCoach.get(l.coach_id) ?? []), atleta]);
-        }
-        const avvisi = [...perCoach.entries()].map(([coach, atleti]) => ({
-          utente: coach,
-          ...testoAvvisoCoach(atleti.map((a: any) => ({ nome: nomeCompleto(a) ?? 'Un atleta', eta: etaA(a.birth_date, giornoCompleanno) }))),
-          route: atleti.length === 1 ? `/athletes/${atleti[0].id}` : '/athletes',
-        }));
+        const avvisi = avvisiCoachDomani(legami ?? [], festeggiati, staffIds, giornoCompleanno);
         await manda(avvisi);
         console.log(`Compleanni di domani: ${avvisi.length} avvisi ai coach.`);
       }
 
       if (mode === 'morning' && oggiIt.endsWith('-12-31')) {
         const anno = Number(oggiIt.slice(0, 4));
-        const { data: fatti, error: errFatti } = await supabase.from('athlete_workouts')
-          .select('athlete_id').eq('status', 'completed').is('lezione_id', null)
-          .gte('completed_date', `${anno}-01-01`).lte('completed_date', `${anno}-12-31`);
-        if (errFatti) throw errFatti;
-        const conta = new Map<string, number>();
-        for (const r of fatti ?? []) conta.set(r.athlete_id, (conta.get(r.athlete_id) ?? 0) + 1);
+        const fatti = await tutte((da, a) => supabase.from('athlete_workouts')
+          .select('id, athlete_id, workouts(sections)').eq('status', 'completed').is('lezione_id', null)
+          .gte('completed_date', `${anno}-01-01`).lte('completed_date', `${anno}-12-31`)
+          .order('id').range(da, a));
         const testo = testoAnno(anno);
-        const avvisi = [...conta.entries()].filter(([id, n]) => n >= MINIMO_ANNO && !staffIds.includes(id))
-          .map(([id]) => ({ utente: id, title: testo.title, bodyMsg: testo.bodyMsg, route: testo.route }));
+        const avvisi = chiRiceveAnno(fatti, new Set(vivi.map((a: any) => a.id)), staffIds)
+          .map(id => ({ utente: id, title: testo.title, bodyMsg: testo.bodyMsg, route: testo.route }));
         await manda(avvisi);
         console.log(`Resoconto ${anno}: ${avvisi.length} push.`);
       }

@@ -68,3 +68,50 @@ export function testoAnno(anno: number): TestoNotifica & { route: string } {
 
 /** Almeno tanti allenamenti completati nell'anno per avere il resoconto (uguale a `MINIMO_ANNO` dell'app). */
 export const MINIMO_ANNO = 5
+
+// ── Chi riceve cosa (revisione del 14/12/2026): pure, così si provano ──────────
+
+type RigaAnno = { athlete_id: string; workouts?: { sections?: any } | null }
+
+/** I completati dell'anno per atleta, senza le gare: la stessa regola di `resocontoAnno` dell'app. */
+export function contaPerAnno(righe: RigaAnno[]): Map<string, number> {
+  const conta = new Map<string, number>()
+  for (const r of righe) {
+    if (r?.workouts?.sections?.category === 'Event') continue
+    conta.set(r.athlete_id, (conta.get(r.athlete_id) ?? 0) + 1)
+  }
+  return conta
+}
+
+/** Chi riceve la push del 31/12: almeno `MINIMO_ANNO`, non cancellato (`vivi`), non staff. */
+export function chiRiceveAnno(righe: RigaAnno[], vivi: Set<string>, staffIds: string[]): string[] {
+  return [...contaPerAnno(righe).entries()]
+    .filter(([id, n]) => n >= MINIMO_ANNO && vivi.has(id) && !staffIds.includes(id))
+    .map(([id]) => id)
+}
+
+type Festeggiato = { id: string; name?: string | null; surname?: string | null; birth_date: string }
+
+/** Una notifica per coach (solo chi è ancora staff) con i suoi atleti che compiono gli anni `giorno`. */
+export function avvisiCoachDomani(
+  legami: { coach_id: string; athlete_id: string }[],
+  festeggiati: Festeggiato[],
+  staffIds: string[],
+  giorno: string,
+): { utente: string; title: string; bodyMsg: string; route: string }[] {
+  const perCoach = new Map<string, Festeggiato[]>()
+  for (const l of legami) {
+    if (!staffIds.includes(l.coach_id)) continue
+    const atleta = festeggiati.find(a => a.id === l.athlete_id)
+    if (!atleta) continue
+    const lista = perCoach.get(l.coach_id) ?? []
+    if (!lista.includes(atleta)) lista.push(atleta)
+    perCoach.set(l.coach_id, lista)
+  }
+  const nome = (a: Festeggiato) => `${(a.name ?? '').trim()} ${(a.surname ?? '').trim()}`.trim() || 'Un atleta'
+  return [...perCoach.entries()].map(([coach, atleti]) => ({
+    utente: coach,
+    ...testoAvvisoCoach(atleti.map(a => ({ nome: nome(a), eta: etaA(a.birth_date, giorno) }))),
+    route: atleti.length === 1 ? `/athletes/${atleti[0].id}` : '/athletes',
+  }))
+}

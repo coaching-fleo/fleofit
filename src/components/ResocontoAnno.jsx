@@ -17,26 +17,12 @@ import { salvaInGalleria } from '../lib/galleria'
 import { BRAND } from '../lib/colori'
 import { CustomAlert } from './CustomModals'
 import Logo from './Logo'
-import { testoTempo } from './FestaAtletaUI'
+import { celleAnno, nomeCategoria } from '../lib/annoAtleta'
 
 const LARGHEZZA = 360
 const ALTEZZA = 640
 const FATTORE = 3
 const GIALLO = BRAND
-const NOMI_CATEGORIA = { Hyrox: 'Hyrox', Running: 'Corsa', Gym: 'Gym', Custom: 'Allenamento libero' }
-
-const numero = (n) => n.toLocaleString('it-IT', { maximumFractionDigits: 1 })
-
-/** Le celle della grafica: solo i numeri che esistono (mai uno zero, mai un dato inventato). */
-export function celleAnno(r) {
-  const celle = [
-    { valore: numero(r.allenamenti), etichetta: 'allenamenti' },
-    { valore: testoTempo(r.minuti).split(' ')[0], etichetta: testoTempo(r.minuti).split(' ').slice(1).join(' ') },
-  ]
-  if (r.km != null) celle.push({ valore: numero(r.km), etichetta: 'km di corsa' })
-  if (r.rpeMedio != null) celle.push({ valore: numero(r.rpeMedio), etichetta: 'RPE medio' })
-  return celle
-}
 
 function GraficaAnno({ resoconto, nodoRef }) {
   const r = resoconto
@@ -57,7 +43,7 @@ function GraficaAnno({ resoconto, nodoRef }) {
         ))}
       </div>
       <div style={{ marginTop: 22, fontSize: 15, fontWeight: 600, color: '#d1d5db', lineHeight: 1.45 }}>
-        {r.categoria && NOMI_CATEGORIA[r.categoria] && <div>Più fatto: <b style={{ color: '#fff' }}>{NOMI_CATEGORIA[r.categoria]}</b></div>}
+        {nomeCategoria(r.categoria) && <div>Più fatto: <b style={{ color: '#fff' }}>{nomeCategoria(r.categoria)}</b></div>}
         <div>Mese migliore: <b style={{ color: '#fff' }}>{mese}</b>, {r.meseMigliore.quanti} allenamenti</div>
       </div>
       <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'center' }}>

@@ -79,3 +79,16 @@ describe('compieOggiLocale', () => {
     expect(compieOggiLocale('abc', new Date())).toBe(false)
   })
 })
+
+import { numeroAnno, celleAnno } from '../annoAtleta'
+describe('numeroAnno e celleAnno', () => {
+  it('migliaia col punto anche a quattro cifre, decimali con la virgola', () => {
+    expect(numeroAnno(1200)).toBe('1.200')
+    expect(numeroAnno(312.5)).toBe('312,5')
+    expect(numeroAnno(7)).toBe('7')
+  })
+  it('niente cella km o RPE quando mancano', () => {
+    const celle = celleAnno({ allenamenti: 20, minuti: 900, km: null, rpeMedio: null })
+    expect(celle.map(c => c.etichetta)).toEqual(['allenamenti', 'ore'])
+  })
+})
