@@ -145,8 +145,12 @@ begin
     if (select c.soglia_sospetto_s from public.challenge c where c.id = ch) <> 300 then
       raise exception 'FALLITO: 0. la soglia sospetta non è 300 secondi';
     end if;
-    if (select f.stato from public.funzioni_app f where f.nome = 'challenge') is distinct from 'spenta' then
-      raise exception 'FALLITO: 0. l''interruttore «challenge» non è spento';
+    -- L'interruttore nasce spento, ma dopo la prima migrazione il committente
+    -- lo accende: qui basta che la riga ci sia. Lo stato vero non si tocca, lo
+    -- script annulla tutto alla fine (14/12/2026, la verifica rifatta a
+    -- challenge già accesa si fermava qui).
+    if not exists (select 1 from public.funzioni_app f where f.nome = 'challenge') then
+      raise exception 'FALLITO: 0. manca la riga «challenge» in funzioni_app';
     end if;
 
     -- Da qui la challenge è accesa per tutti (il caso 11 prova l'interruttore).
