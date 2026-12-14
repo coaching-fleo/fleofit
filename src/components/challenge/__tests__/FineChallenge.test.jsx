@@ -109,6 +109,33 @@ describe('la schermata finale della challenge', () => {
     await waitFor(() => expect(db.leggiClassifica).toHaveBeenCalled())
     expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
     expect(screen.queryByText(/°$/)).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Chiudi' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Vai al workout' })).toBeInTheDocument()
+    // Il «…» della posizione se ne va: non resta un'attesa che non finisce.
+    await waitFor(() => expect(screen.queryByLabelText('Posizione in classifica')).not.toBeInTheDocument())
+  })
+
+  it('la posizione ha il suo posto da subito, e in fondo due uscite: il workout e la classifica', async () => {
+    let rispondi
+    db.leggiClassifica.mockReturnValue(new Promise(r => { rispondi = r }))
+    const onClassifica = vi.fn()
+    const { onChiudi } = monta({ onClassifica })
+    const posizione = screen.getByLabelText('Posizione in classifica')
+    expect(posizione).toHaveTextContent('…')
+    rispondi({ disponibile: true, righe: [{ posizione: 3, chiave: 'b', nome: 'Marco Rossi', tempo_ms: 183_500, ospite: false, mio: true }] })
+    await waitFor(() => expect(screen.getByLabelText('Posizione in classifica')).toHaveTextContent('3°'))
+
+    screen.getByRole('button', { name: 'Vai al workout' }).click()
+    expect(onChiudi).toHaveBeenCalledTimes(1)
+    expect(onClassifica).not.toHaveBeenCalled()
+    screen.getByRole('button', { name: 'Classifica' }).click()
+    expect(onClassifica).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Chiudi' })).not.toBeInTheDocument()
+  })
+
+  it('senza rete non resta il «…» della posizione', async () => {
+    db.salvaRisultato.mockResolvedValue({ inAttesa: true })
+    monta()
+    await screen.findByText("Tempo salvato sul telefono, lo mandiamo appena c'è rete")
+    expect(screen.queryByLabelText('Posizione in classifica')).not.toBeInTheDocument()
   })
 })

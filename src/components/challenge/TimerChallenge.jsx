@@ -354,16 +354,17 @@ function useCanaleTV(tvCode) {
  * La challenge aperta dalla scheda: `sesso` del workout, `athleteWorkoutId`
  * dove salvare, `utenteId` chi lo fa (per la coda), `tvCode` se la TV è collegata. `onSalvato()`: il tempo è nel
  * database (la RPC segna anche l'allenamento come fatto) o in coda sul
- * telefono: in tutti e due i casi il tentativo è fatto. `onChiudi()`.
+ * telefono: in tutti e due i casi il tentativo è fatto. `onChiudi()`: torna alla
+ * scheda. `onClassifica()`: dalla fine, alla classifica (/challenge).
  */
-export default function SessioneChallenge({ sesso, athleteWorkoutId, utenteId, tvCode = null, onChiudi, onSalvato }) {
+export default function SessioneChallenge({ sesso, athleteWorkoutId, utenteId, tvCode = null, onChiudi, onSalvato, onClassifica }) {
   const [fine, setFine] = useState(null)
   const invia = useCanaleTV(tvCode)
   useSchermoAcceso()
   if (fine) {
     return (
       <FineChallenge tempoMs={fine.tempoMs} parziali={fine.parziali} sesso={sesso} athleteWorkoutId={athleteWorkoutId}
-        utenteId={utenteId} onStato={invia} onSalvato={onSalvato} onChiudi={onChiudi} />
+        utenteId={utenteId} onStato={invia} onSalvato={onSalvato} onChiudi={onChiudi} onClassifica={onClassifica} />
     )
   }
   return <TimerChallenge sesso={sesso} telecomando={!!tvCode} onStato={invia} onFine={setFine} onAnnulla={onChiudi} />

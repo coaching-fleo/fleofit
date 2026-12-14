@@ -151,7 +151,7 @@ export function NotaInvito({ aperta = false }) {
       </div>
       <p className="text-[12.5px] leading-[1.45] font-medium text-gray-300">
         {aperta
-          ? <>Hai il <b className="text-brand font-bold">codice</b> di un coach? Lo puoi usare al passo 2, oppure entrare senza.</>
+          ? <>Hai il <b className="text-brand font-bold">codice</b> di un coach? Lo inserisci dopo, quando sei dentro.</>
           : <>Primo accesso? Ti servirà il <b className="text-brand font-bold">codice invito</b> del tuo coach. Lo chiediamo dopo.</>}
       </p>
     </div>

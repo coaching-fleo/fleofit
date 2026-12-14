@@ -28,6 +28,7 @@ import {
   ScheletroGiorno, RigaGarmin,
 } from '../components/CalendarioUI'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
 
 // Pigro: il foglio serve solo a chi tocca una voce Garmin, e porta con sé
 // le righe e il foglio a scomparsa (~4 KB) che il calendario non usa.
@@ -183,7 +184,7 @@ export default function Calendar() {
     avvisaCoachSpostamento(supabase, {
       athleteName: nomeAtleta(user),
       workoutTitle: w.title, data,
-      route: `/workout/${w.id}?athlete_id=${user.id}`,
+      route: percorsoSeduta(w.id, { atletaId: user.id, awId: w.aw_id }),
     })
     const nuovo = parseISO(data)
     setSelectedDay(nuovo)
@@ -283,7 +284,7 @@ export default function Calendar() {
                 // ⚠️ All'atleta serve `athlete_id`: senza, la scheda non carica la SUA
                 // assegnazione (nota, stato, RPE, tempo di gara) e mostra il workout
                 // nudo (corretto il 13/10/2026). Il coach qui vede la programmazione.
-                onApri={() => navigate(isAtleta ? `/workout/${w.id}?athlete_id=${user.id}` : `/workout/${w.id}`)}
+                onApri={() => navigate(isAtleta ? percorsoSeduta(w.id, { atletaId: user.id, awId: w.aw_id }) : `/workout/${w.id}`)}
                 onSposta={isAtleta && w.aw_id && puoSpostare({ status: w.status, evento: eEvento(w) })
                   ? () => setDaSpostare(w) : undefined}
               />

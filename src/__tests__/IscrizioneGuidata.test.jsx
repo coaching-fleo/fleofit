@@ -138,6 +138,17 @@ describe('Iscrizione guidata: chi sei', () => {
     expect(screen.queryByRole('button', { name: 'Indietro' })).not.toBeInTheDocument()
   })
 
+  it('interruttore `centro` spento: solo Atleta e Coach', async () => {
+    globalThis.funzioniSpente = ['centro']
+    render(<App />)
+    await P.iscrizione()
+    await P.titolo('Chi sei?')
+    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Atleta'), expect.stringContaining('Coach'),
+    ])
+    expect(screen.queryByText('Centro')).not.toBeInTheDocument()
+  })
+
   it('Centro: chiede il nome del centro (massimo 60) e senza non va avanti', async () => {
     const utente = userEvent.setup()
     render(<App />)
@@ -181,6 +192,7 @@ describe('Iscrizione guidata: chi sei', () => {
     stato.rpc = { 'rpc:codice_invito_coach': { valido: false }, 'rpc:riscatta_invito_centro': null }
     render(<App />)
     await P.titolo('Chi sei?')
+    await screen.findByRole('radio', { name: /Centro/ })
     expect(screen.getAllByRole('radio')).toHaveLength(3)
   })
 
@@ -189,6 +201,7 @@ describe('Iscrizione guidata: chi sei', () => {
     await finto.supabase.from('athletes').upsert({ id: 'u9', name: 'Luca', surname: 'Bianchi' })
     render(<App />)
     await P.iscrizione()
+    if (scelte) await screen.findByRole('radio', { name: /Centro/ })
     expect(screen.queryAllByRole('radio')).toHaveLength(scelte)
     // Il nome già salvato torna nei campi (dai metadati, se ci sono): si riparte da lì.
     if (!scelte) expect(screen.getByRole('heading', { name: 'Come ti chiami?' })).toBeInTheDocument()

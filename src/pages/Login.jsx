@@ -387,6 +387,20 @@ export default function Login() {
       }
 
       if (await accediConEmail(supabase, email, password) === 'non_riconosciuto') {
+        // Registrazione aperta (14/12/2026, richiesta del committente): niente
+        // «ho un codice / non ho un codice». Se la password non apre, si prova
+        // a creare l'account con la stessa email e password: Supabase dice se
+        // l'indirizzo c'era già (`gia_registrata`), e allora era la password
+        // sbagliata. Con una password troppo corta non si crea niente.
+        if (aperta && password.length >= 6) {
+          const esito = await creaAccount(supabase, { email, password, codiceInvito: invito, role })
+          if (esito === 'dentro') { entrato('registrazione'); return }
+          if (esito === 'mail') {
+            setEmailNota(email); setRipresa('email'); setSenzaCodice(!invito)
+            setMailInviata(true); setVista('codice')
+            return
+          }
+        }
         erroreAccesso('altro')
         setNonRiconosciuto(true)
         return
@@ -571,7 +585,7 @@ export default function Login() {
         {recuperoPassword
           ? 'Ti mandiamo un link per sceglierne una nuova.'
           : aperta
-            ? 'Se non hai ancora un profilo te ne accorgi qui: al passo 2 puoi usare il codice del tuo coach, oppure entrare senza.'
+            ? 'Se non hai ancora un profilo, lo creiamo con questa email e questa password. Al coach potrai collegarti dopo.'
             : 'Se non hai ancora un profilo te ne accorgi qui: al passo 2 ti chiediamo il codice del tuo coach.'}
       </p>
 
@@ -591,20 +605,26 @@ export default function Login() {
       {nonRiconosciuto && (
         <div className="mt-3">
           <AvvisoCodice
-            titolo="Non riusciamo a farti entrare."
-            corpo={aperta
-              ? "O la password non è quella giusta, oppure non hai ancora un profilo: in quel caso puoi crearlo adesso, con o senza il codice del tuo coach."
-              : "O la password non è quella giusta, oppure non hai ancora un profilo: in quel caso serve il codice invito del tuo coach."}
+            titolo={aperta && password.length >= 6 ? 'La password non è giusta.' : 'Non riusciamo a farti entrare.'}
+            corpo={!aperta
+              ? "O la password non è quella giusta, oppure non hai ancora un profilo: in quel caso serve il codice invito del tuo coach."
+              : password.length >= 6
+                ? 'Questa email ha già un profilo. Se non ricordi la password, reimpostala.'
+                : 'O la password non è quella giusta, oppure non hai ancora un profilo: per crearlo scegli una password di almeno 6 caratteri.'}
           />
           <div className="flex gap-2.5 mt-2.5">
             <button type="button" onClick={() => { setNonRiconosciuto(false); setRecuperoPassword(true) }}
               className="flex-1 bg-surface2 border border-[#383838] rounded-2xl p-3.5 text-[15px] font-bold text-white hover:bg-[#333] transition">
               Password dimenticata
             </button>
-            <button type="button" onClick={() => { setEmailNota(email); setRipresa('email'); setNonRiconosciuto(false); setVista('codice') }}
-              className="flex-1 bg-surface2 border border-[#383838] rounded-2xl p-3.5 text-[15px] font-bold text-white hover:bg-[#333] transition">
-              Ho un codice invito
-            </button>
+            {/* Con la registrazione aperta il profilo nuovo si crea da solo
+                (`entraConEmail`): il codice non serve per entrare. */}
+            {!aperta && (
+              <button type="button" onClick={() => { setEmailNota(email); setRipresa('email'); setNonRiconosciuto(false); setVista('codice') }}
+                className="flex-1 bg-surface2 border border-[#383838] rounded-2xl p-3.5 text-[15px] font-bold text-white hover:bg-[#333] transition">
+                Ho un codice invito
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -681,10 +701,12 @@ export default function Login() {
       ) : aperta && senzaCodice ? (
         <>
           <h1 className="text-[28px] font-black tracking-[-.03em] leading-[1.1] text-white mb-2">
-            Crea il<br />tuo profilo
+            {mailInviata ? <>Controlla la<br />tua mail</> : <>Crea il<br />tuo profilo</>}
           </h1>
           <p className="text-sm leading-[1.5] font-medium text-muted mb-2">
-            Entri senza codice. Potrai collegarti a un coach più avanti, quando vuoi.
+            {mailInviata
+              ? 'Il profilo è creato, manca solo la conferma. Al coach potrai collegarti più avanti, quando vuoi.'
+              : 'Entri senza codice. Potrai collegarti a un coach più avanti, quando vuoi.'}
           </p>
           {corpoProfilo(
             'Rientra con lo stesso accesso di prima.',

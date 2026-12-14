@@ -20,6 +20,7 @@ import {
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { workoutLezioni } from '../lib/centroDb'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
 
 // L'archivio a griglia sul desktop (src/useDesktop.js): pigro, il telefono non
 // lo scarica mai.
@@ -77,7 +78,7 @@ export default function WorkoutsArchive({ storico = false }) {
   // Una lezione del centro (piano 3) si apre sulla SUA riga: `?lezione=`.
   const apri = (w) => {
     const base = isCoach ? `/workout/${w.id}`
-      : `/workout/${w.id}?athlete_id=${user.id}${w.lezione_id ? `&lezione=${w.lezione_id}` : ''}`
+      : percorsoSeduta(w.id, { atletaId: user.id, awId: w.lezione_id ? null : w.aw_id, extra: w.lezione_id ? `lezione=${w.lezione_id}` : '' })
     if (codiceTV) navigate(`${base}${isCoach ? '?' : '&'}tv=${codiceTV}`, { replace: true })
     else navigate(base)
   }

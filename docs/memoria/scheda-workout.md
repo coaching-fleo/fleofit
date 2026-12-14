@@ -1189,3 +1189,30 @@ Progetto: `docs/superpowers/specs/2026-12-11-tv-browser-vecchi-design.md`; piano
   di `/tv-vecchia` finiscono anche nelle app iOS/Android; il `grep` di `demo@fleofit.it` del §9 di
   CLAUDE.md ora può stampare due file (l'app e la TV vecchia); `pluginEs5` riscrive i file dopo
   l'hash; nessun ErrorBoundary in `tvVecchia.jsx`.
+
+## Assegna su più date e il parametro `aw` (14/12/2026)
+Spec `docs/superpowers/specs/2026-12-14-assegna-piu-date-design.md`, piano `docs/superpowers/plans/2026-12-14-assegna-piu-date.md`.
+- Il foglio «Assegna Workout» della scheda prende **più giorni**: con una data il selettore la cambia come prima, con più
+  date diventano pillole con la X (mai meno di una), «+ Aggiungi un altro giorno» ne aggiunge. Una riga di
+  `athlete_workouts` per atleta × data (`righeAssegnazione` di `src/lib/dateAssegnazione.js`). Nessuna migrazione.
+- **Una notifica per atleta**, sulla sua prima data (`daNotificare`): il testo di `send-reminders` non è cambiato
+  («Il coach ti ha appena assegnato: …»), per non pubblicare la funzione condivisa col sito.
+- Gli avvisi di carico si calcolano per ogni data (una `previsioneSquadra` per giorno); con più date portano il giorno.
+- 🔴 **Quale assegnazione apre la scheda.** Prima la query prendeva `limit(1)` sulla data più avanti: con lo stesso
+  workout su più giorni chi apriva lunedì segnava fatto giovedì. Ora i link portano `&aw=<id assegnazione>`
+  (`percorsoSeduta` di `src/lib/assegnazioneScelta.js`) e la scheda sceglie con `scegliAssegnazione`: con `aw` quella,
+  senza (notifiche già inviate, link non aggiornati: Home coach, report, ricerca) **oggi → la prossima da fare → la
+  più recente**. Le righe «assegnati» della scheda riconoscono la riga aperta per id, non per atleta (`eAperta`).
+- Link già con `aw`: Calendario, Home atleta, archivio, scheda atleta (calendario compreso), calendario del team, il
+  cambio atleta, le `route` delle notifiche dentro la scheda, il «prossimo» del recap (Home, scheda atleta, scheda
+  workout), i feedback e gli scaduti della Home coach, i report (settimanale e atleta), il ritorno dalla modifica
+  (`aw_id`). Chi aggiunge un link alla scheda con l'id dell'assegnazione in mano usa `percorsoSeduta`.
+- Le notifiche si segnano lette quando la `route` è quella senza `aw` **o** quella con l'`aw` aperto.
+- Lasciati (minori, revisione del 14/12/2026): la cache offline tiene solo la riga scelta (un workout aperto da una
+  push e poi dalla Home senza rete non trova l'assegnazione); nell'elenco «Assegnato a» due date della stessa persona
+  si distinguono solo per la data che non coincide con quella del workout; il selettore «Aggiungi un altro giorno»
+  non evidenzia i giorni già scelti; le `route` delle notifiche al coach in `Home`/`AthleteDetail` sono senza `aw`.
+- Anche la scheda atleta (scegli i workout, poi i giorni; richiesta del committente, 14/12/2026): righe workout × data
+  (`righePerAtleta`), **una notifica per workout** sulla sua prima data (`daNotificare` raggruppa per atleta e
+  workout: due workout restano due notifiche, come prima). La scelta dei giorni è un componente solo per i due fogli:
+  `src/components/SceltaDate.jsx`.

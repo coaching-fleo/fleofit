@@ -125,3 +125,16 @@ La proposta approvata dal committente (copia `fleofit-app-prove-onboarding`), po
   tre bottoni verso `/registrati`, titolo SEO, FAQ, piede). Ferma `requestAnimationFrame`: in jsdom il giro
   dello scroll della scena calcola un capitolo che non esiste.
 
+## Dal sito all'app (14/12/2026)
+- **Badge App Store** nella landing: il file **ufficiale** di Apple in italiano
+  (`public/apple/scarica-su-app-store.svg`, da toolbox.marketingtools.apple.com, **non modificato**:
+  le regole di Apple chiedono di non ridisegnarlo), sotto l'invito d'apertura, nella chiusura e
+  piccolo nel piè di pagina (`BadgeAppStore` in `Landing.jsx`). Niente Google Play finché l'app non è lì.
+- **Fascia «Apri / Scarica l'app»** (`src/components/InvitoApp.jsx`, regole in `src/lib/invitoApp.js`):
+  solo da telefono e solo **dopo «Entra in PUSHFIT»** (decisione del committente) — mai sulla landing,
+  `/tv`, `/invito`, privacy e termini. iPhone: «Scarica» + «Ho già l'app: aprila»; Android solo «Apri».
+  X = 14 giorni. Scartato lo Smart App Banner di Apple: Safari lo mostrerebbe anche sulla landing.
+- 🔴 «Aprila» usa `fleofit://timer`, il link della Live Activity che l'app ignora: un `fleofit://`
+  qualunque porterebbe al login con l'errore «link senza sessione».
+- Spec: `docs/superpowers/specs/2026-12-14-invito-app-dal-sito-design.md`.
+

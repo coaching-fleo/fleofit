@@ -484,6 +484,13 @@ verify_jwt = false
 import_map = "./functions/garmin-webhook/deno.json"
 entrypoint = "./functions/garmin-webhook/index.ts"
 
+[functions.coros-webhook]
+enabled = true
+# false perché COROS chiama senza un JWT Supabase. Versione minima del 14/12/2026:
+# risponde solo 200 (il controllo «service status» della domanda API), non salva niente.
+verify_jwt = false
+entrypoint = "./functions/coros-webhook/index.ts"
+
 [functions.garmin-training]
 enabled = true
 # false perché i trigger `garmin_invii_assegnazioni` e `garmin_invii_workout`

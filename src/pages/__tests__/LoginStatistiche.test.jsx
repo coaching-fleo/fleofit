@@ -62,6 +62,9 @@ async function apriEmail(utente) {
 }
 
 beforeEach(() => {
+  // Il percorso col codice c'è solo a registrazione chiusa: aperta, il profilo
+  // nuovo nasce da solo al passo 1 (14/12/2026, LoginSenzaCodice.test.jsx).
+  globalThis.funzioniSpente = ['registrazione_aperta']
   vi.clearAllMocks()
   globalThis.__codiciFinti = [{ code: CODICE }]
   localStorage.clear()

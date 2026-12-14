@@ -83,6 +83,15 @@ ufficiali** in cima.
   **modifica** (il builder toglierebbe `sections.challenge`/`sesso`); fatta, al posto di «Segna come da
   fare» c'è **«Nuovo tentativo»**, che porta a `/challenge`.
 
+- **Dopo la prima prova del committente (14/12/2026)**:
+  - la TV ora suona: gli stessi beep del telefono (ultimi tre secondi della preparazione, via, fine) da
+    `beepChallengeTV` di `src/lib/challenge.js`, in un effetto di `TVDashboard` sul campo `challenge`.
+    Prima la challenge non aveva beep sulla TV, e le sue schermate non mostravano nemmeno l'avviso
+    «Premi OK per attivare l'audio» (ora sì, `AvvisoAudio` di `TVDashboardUI`). Senza quel tocco il
+    browser della TV non suona, come per il timer guidato;
+  - fine challenge: la posizione ha il suo posto da subito («…» mentre la classifica arriva) e al posto
+    di «Chiudi» ci sono **«Vai al workout»** (la scheda) e **«Classifica»** (`/challenge`).
+
 ## Trappole (dal piano)
 - 🔴 Il cronometro si calcola **sempre da `Date.now()` alla partenza**, mai dai tick: con il telefono
   bloccato i tick si fermano, il tempo no.

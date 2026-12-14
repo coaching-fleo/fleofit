@@ -383,6 +383,12 @@ function query(tabella) {
 // `VITE_DEMO_RUOLO=coach` (npm run demo:coach) entra come il coach finto di
 // demoSemi.js (ruolo `coach` in `staff`): l'interfaccia senza le voci da admin.
 const COME_COACH = import.meta.env.VITE_DEMO_RUOLO === 'coach'
+// `VITE_DEMO_FUORI=1`: nessuna sessione, si parte dalla pagina d'accesso. La
+// password giusta è «giusta123»; `sara@esempio.it` è un'email già registrata.
+const FUORI = import.meta.env.VITE_DEMO_FUORI === '1'
+const EMAIL_REGISTRATE = ['sara@esempio.it']
+let senzaSessione = FUORI // diventa false quando si entra: da lì la sessione c'è
+const creati = new Map()   // email → password dei profili creati in questa prova
 const STAFF_ADMIN_ID = '0118e43f-8791-4fd6-8032-bee028334c99'
 // ⚠️ Solo `at-libero` fa eccezione: è un atleta VERO, iscritto da solo (registrazione aperta), con la
 // sua email e fuori da `staff` — con quella admin le funzioni risponderebbero «sei staff».
@@ -402,6 +408,19 @@ const ACCOUNT_DEMO = () => ({ 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_
 // Il coach iscritto da solo: fuori dalle liste atleti, salvo che la sessione sia la sua.
 const NASCOSTI_ALLA_DEMO = [COACH_NUOVO.id]
 const SESSIONE = { user: UTENTE, access_token: 'demo', refresh_token: 'demo' }
+// Fuori (VITE_DEMO_FUORI): si entra come l'email scritta, non come l'admin finto.
+// Lo staff della demo resta sé stesso; `sara@esempio.it` è l'atleta Sara dei semi;
+// ogni altra email è un account nuovo, senza profilo (si arriva alla scelta Atleta/Coach/Centro).
+// UTENTE si cambia sul posto: tutti lo leggono per riferimento.
+const entraCome = (email) => {
+  const chi = String(email || '').toLowerCase()
+  const id = ACCOUNT_DEMO()[chi] || (chi === 'sara@esempio.it' ? 'at-sara' : `nuovo-${chi.replace(/[^a-z0-9]/g, '-')}`)
+  const nuovo = !ACCOUNT_DEMO()[chi] && id !== 'at-sara'
+  UTENTE.id = id
+  UTENTE.email = chi
+  UTENTE.user_metadata = id === 'at-sara' ? { first_name: 'Sara' } : id === STAFF_ADMIN_ID ? UTENTE.user_metadata : {}
+  if (nuovo) UTENTE.created_at = new Date().toISOString()
+}
 
 // Il realtime fra due SCHEDE dello stesso browser (30/10/2026): telefono in una,
 // `/tv` nell'altra, per provare il telecomando TV senza database. `broadcast`
@@ -456,19 +475,46 @@ export function clientDemo() {
     __demo: true,
     from: (tabella) => query(tabella),
     auth: {
-      getSession: async () => ({ data: { session: SESSIONE }, error: null }),
-      getUser: async () => ({ data: { user: UTENTE }, error: null }),
+      getSession: async () => ({ data: { session: senzaSessione ? null : SESSIONE }, error: null }),
+      getUser: async () => ({ data: { user: senzaSessione ? null : UTENTE }, error: null }),
       onAuthStateChange: (cb) => {
         // Sincrono come il client vero al primo giro: l'app si aspetta di
         // ricevere la sessione senza attendere un evento.
-        setTimeout(() => cb?.('SIGNED_IN', SESSIONE), 0)
+        if (!senzaSessione) setTimeout(() => cb?.('SIGNED_IN', SESSIONE), 0)
         if (cb) ascoltatoriAuth.add(cb)
         return { data: { subscription: { unsubscribe: () => { ascoltatoriAuth.delete(cb) } } } }
       },
-      signInWithPassword: async () => ({ data: { session: SESSIONE, user: UTENTE }, error: null }),
+      signInWithPassword: async ({ email, password } = {}) => {
+        const giusta = password === 'giusta123' || creati.get(String(email).toLowerCase()) === password
+        // Fuori la password si controlla sempre, anche con una sessione già aperta.
+        if (FUORI && !giusta) return { data: {}, error: { message: 'Invalid login credentials' } }
+        if (FUORI) {
+          senzaSessione = false
+          entraCome(email)
+          setTimeout(() => ascoltatoriAuth.forEach(cb => cb('SIGNED_IN', SESSIONE)), 0)
+        }
+        return { data: { session: SESSIONE, user: UTENTE }, error: null }
+      },
       signInWithOAuth: async () => ({ data: {}, error: null }),
-      signUp: async () => ({ data: { session: SESSIONE, user: UTENTE }, error: null }),
-      signOut: async () => ({ error: null }),
+      // Fuori (VITE_DEMO_FUORI): un'email già registrata risponde come Supabase,
+      // utente senza identità; le altre «mandano la mail» (nessuna sessione).
+      // Le nuove si ricordano: con la loro password «Ho confermato, entra» fa entrare.
+      signUp: async ({ email, password } = {}) => {
+        if (!senzaSessione) return { data: { session: SESSIONE, user: UTENTE }, error: null }
+        const chi = String(email).toLowerCase()
+        if (EMAIL_REGISTRATE.includes(chi) || ACCOUNT_DEMO()[chi]) return { data: { user: { identities: [] }, session: null }, error: null }
+        creati.set(chi, password)
+        return { data: { user: { identities: [{}] }, session: null }, error: null }
+      },
+      // Fuori (VITE_DEMO_FUORI): uscire chiude davvero la sessione finta, o l'accesso
+      // seguente (senza ricaricare) entrerebbe con qualunque password come chi c'era prima.
+      signOut: async () => {
+        if (FUORI && !senzaSessione) {
+          senzaSessione = true
+          setTimeout(() => ascoltatoriAuth.forEach(cb => cb('SIGNED_OUT', null)), 0)
+        }
+        return { error: null }
+      },
       // Come il client vero: i metadati nuovi si fondono con quelli di prima (consenso, scelta del
       // profilo…) e chi ascolta riceve USER_UPDATED. UTENTE è l'oggetto condiviso: getUser e
       // getSession lo restituiscono già aggiornato. Non si salva fra un ricaricamento e l'altro.

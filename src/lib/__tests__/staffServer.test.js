@@ -142,7 +142,7 @@ describe('atletaNotificaCoach', () => {
   })
 })
 
-// «Mario Rossi ti segue da oggi» e «👋 Nuovo atleta» (11/11/2026).
+// «Mario Rossi ti segue da oggi» e «Nuovo atleta» (11/11/2026).
 describe('nomeCompleto', () => {
   it('unisce nome e cognome, null se vuoti', () => {
     expect(nomeCompleto({ name: ' Giulia ', surname: 'Bianchi' })).toBe('Giulia Bianchi')

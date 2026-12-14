@@ -92,7 +92,7 @@ const gruppiCorsa = (steps = []) => steps.map(step => {
     const giri = parseInt(step?.rounds, 10)
     const volte = Number.isFinite(giri) && giri > 0 ? giri : 1
     return {
-      intestazione: { genere: 'blocco', titolo: 'Ripetute', dettaglio: `${volte}×` },
+      intestazione: { genere: 'blocco', titolo: nomeFase(step), dettaglio: `${volte}×` },
       esercizi: partiRipetuta(step).map(p => ({
         genere: 'esercizio', nome: etichettaParte(p), specifiche: misura(p.duration, p.pace),
       })),

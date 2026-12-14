@@ -893,3 +893,20 @@ La seconda metà della proposta approvata: la porta d'ingresso quando `registraz
   i 71 test del login invariati e verdi dopo il passaggio ad `accessoAzioni.js`. Ognuno visto fallire.
 - Non provato su un telefono né su un browser vero: Google e Apple veri, captcha vero, la pagina divisa.
 
+
+### Il profilo nuovo nasce da solo al passo 1 (14/12/2026)
+- Accesa `registrazione_aperta` (14/12/2026, a mano dal committente, dopo il controllo che il demo non fosse admin),
+  la prima prova sul telefono: email nuova → «Non riusciamo a farti entrare… puoi crearlo adesso, con o senza il
+  codice», ma l'unica strada era «Ho un codice invito» → «Non ho un codice». Il committente: **niente bottone in più,
+  deve capire da solo se l'account esiste** («il passaggio ho un codice / non ho un codice è troppo incasinato»).
+- ✅ Con l'interruttore acceso, `entraConEmail`: se la password non apre (`non_riconosciuto`) e ha almeno 6
+  caratteri, chiama `creaAccount` con la stessa email e password (codice solo se `invito` è verificato, mai quello
+  rimasto sul dispositivo). `gia_registrata` → l'account c'era: riquadro «La password non è giusta.» con solo
+  «Password dimenticata». `mail` → passo 2 «Controlla la tua mail» con «Ho confermato, entra». `dentro` → si entra.
+  Password più corta: non si crea niente, il riquadro lo dice. Il codice del coach si usa dopo (`collega_coach`).
+- ⚠️ Un errore di battitura nell'email crea un account a quell'indirizzo (non confermato): la schermata della mail
+  mostra l'indirizzo, così ci si accorge. Rischio accettato, è l'unico modo senza una migrazione (Supabase non dice
+  se un'email esiste, se non tentando `signUp`).
+- Spento: come prima, percorso col codice. I test del percorso col codice (`LoginInvito`, `LoginCaptcha`,
+  `LoginStatistiche`) girano a interruttore spento; quelli nuovi in `LoginSenzaCodice.test.jsx`.
+- ⚠️ Nelle app già sugli Store (fino alla 1.2.8) resta il percorso vecchio: arriva con il prossimo aggiornamento.

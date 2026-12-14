@@ -211,6 +211,34 @@ describe('ON/OFF: senza un numero si lavora a Max', () => {
   })
 })
 
+describe('gli allunghi dall IA (14/12/2026)', () => {
+  const parti = [{ tipo: 'run', duration: '80m', pace: 'Z5', intensity: '8' }, { tipo: 'recover', duration: '1 min', pace: 'Camminata', intensity: '2' }]
+
+  it('una ripetuta con "allunghi": true resta allunghi', () => {
+    const [f] = preparaFasiIA([{ type: 'repeat', allunghi: true, rounds: '6', parti }])
+    expect(f).toMatchObject({ type: 'repeat', allunghi: true, rounds: '6', runDuration: '80m' })
+  })
+
+  it('anche col formato vecchio, senza parti', () => {
+    const [f] = preparaFasiIA([{ type: 'repeat', allunghi: true, rounds: '4', runDuration: '100m', runPace: 'Z5' }])
+    expect(f).toMatchObject({ type: 'repeat', allunghi: true, rounds: '4' })
+  })
+
+  it('"type": "allunghi" scritto per sbaglio diventa una ripetuta con il segno', () => {
+    const [f] = preparaFasiIA([{ type: 'allunghi', rounds: '6', parti }])
+    expect(f).toMatchObject({ type: 'repeat', allunghi: true })
+  })
+
+  it('il segno non va sulle altre fasi, né sulle ripetute normali', () => {
+    const [corsa, rip] = preparaFasiIA([
+      { type: 'run', allunghi: true, duration: '5 km' },
+      { type: 'repeat', rounds: '8', parti },
+    ])
+    expect(corsa.allunghi).toBeUndefined()
+    expect(rip.allunghi).toBeUndefined()
+  })
+})
+
 describe('il riscaldamento in bici o pre-run dall IA (07/12/2026)', () => {
   it('la bici resta bici, a tempo e a zona', () => {
     const [f] = preparaFasiIA([{ type: 'warmup', modo: 'bike', duration: '10 minuti', pace: 'Z2' }])

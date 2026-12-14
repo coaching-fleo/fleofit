@@ -75,6 +75,8 @@ export function riceviMessaggio(evento) {
  */
 export function attendiToken(ms = 4000) {
   if (stato.token) return Promise.resolve(stato.token)
+  // L'ambiente di prova non monta il widget (Verifica.jsx): niente da aspettare.
+  if (import.meta.env.VITE_DEMO === '1') return Promise.resolve(null)
   return new Promise((risolvi) => {
     let timer
     const fine = (valore) => {

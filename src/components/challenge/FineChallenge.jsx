@@ -13,13 +13,16 @@
 //     persona ha scelto), mai quello del profilo. La posizione va alla TV solo
 //     se è QUESTO tempo a essere in classifica: sotto un tempo più lento una
 //     posizione presa dal record direbbe una cosa falsa.
+//   · la posizione ha il suo posto da subito («…» mentre arriva), così non
+//     sposta niente quando compare; in fondo due uscite (committente,
+//     14/12/2026): «Vai al workout» (la scheda) e «Classifica» (/challenge).
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { STAZIONI_CHALLENGE, formatTempoChallenge } from '../../lib/challenge'
 import { salvaRisultato, leggiClassifica } from '../../lib/challengeDb'
 import LogoChallenge from '../LogoChallenge'
-import { BOTTONE_BRAND } from '../../lib/stiliCard'
+import { BOTTONE_BRAND, BOTTONE_QUIETO } from '../../lib/stiliCard'
 
 const MOTIVI = {
   challenge_spenta: 'la challenge non è attiva in questo momento.',
@@ -32,11 +35,13 @@ const MOTIVI = {
 }
 const motivo = (codice) => MOTIVI[codice] || 'il server non ha risposto come doveva.'
 
-export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, utenteId, onStato, onSalvato, onChiudi }) {
+export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // null = sto salvando; { tipo: 'salvato'|'attesa'|'errore', … }
   const [esito, setEsito] = useState(null)
   const [mia, setMia] = useState(null)
+  // La lettura della classifica: 'leggo' → 'fatta' (con o senza riga) | 'no'.
+  const [lettura, setLettura] = useState('leggo')
   const partito = useRef(false)
 
   useEffect(() => {
@@ -51,17 +56,18 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
         : await salvaRisultato({ uid: utenteId, athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' }))
       // In coda il tentativo è fatto lo stesso: la scheda lo segna, così non lo
       // ripropone (un secondo STOP sovrascriverebbe il tempo in attesa).
-      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); onSalvato?.(); return }
-      if (r.errore) { setEsito({ tipo: 'errore', motivo: r.errore }); return }
+      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); setLettura('no'); onSalvato?.(); return }
+      if (r.errore) { setEsito({ tipo: 'errore', motivo: r.errore }); setLettura('no'); return }
       setEsito({ tipo: 'salvato', nuovo: r.nuovo !== false })
       onSalvato?.()
       try {
         const { righe } = await leggiClassifica(sesso)
         const riga = (righe || []).find(x => x.mio)
+        setLettura('fatta')
         if (!riga) return
         setMia(riga)
         onStato?.({ ...base, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
-      } catch { /* classifica non raggiungibile: niente posizione, il tempo resta */ }
+      } catch { setLettura('no') /* classifica non raggiungibile: niente posizione, il tempo resta */ }
     })()
     // Una volta sola, all'arrivo: i valori sono quelli dello STOP e non cambiano.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,9 +89,11 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
         <p aria-label="Il tuo tempo" className="mt-2 text-[80px] font-black tracking-tighter leading-none tabular-nums text-brand">
           {formatTempoChallenge(tempoMs)}
         </p>
-        {mia && (
-          <p className="mt-5 flex items-baseline gap-2">
-            <span className="text-[44px] font-black leading-none text-white">{`${mia.posizione}°`}</span>
+        {(mia || lettura === 'leggo') && (
+          <p aria-label="Posizione in classifica" aria-busy={!mia} className="mt-5 flex items-baseline gap-2">
+            <span className={`text-[44px] font-black leading-none tabular-nums ${mia ? 'text-white' : 'text-gray-600 animate-pulse'}`}>
+              {mia ? `${mia.posizione}°` : '…'}
+            </span>
             <span className="text-[16px] font-bold text-gray-300">in classifica</span>
           </p>
         )}
@@ -109,8 +117,9 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
         ))}
       </ol>
 
-      <div className="w-full max-w-sm flex shrink-0">
-        <button type="button" onClick={onChiudi} className={BOTTONE_BRAND}>Chiudi</button>
+      <div className="w-full max-w-sm flex gap-3 shrink-0">
+        <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Vai al workout</button>
+        <button type="button" onClick={onClassifica ?? onChiudi} className={BOTTONE_BRAND}>Classifica</button>
       </div>
     </div>,
     document.body,

@@ -31,6 +31,7 @@ import {
   reportSettimanale, settimanaReport, SETTIMANE_CRONICO, FEEDBACK_IN_REPORT,
 } from '../lib/reportSettimanale'
 import { IntestazioneSezione } from '../components/ArchivioUI'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
 import {
   TestataReport, EroeSettimana, BentoSettimana, FasciaAzioni, NessunaAzione,
   RigaReport, NotaCarico, MixCorsie, SezioneProgramma, FeedbackReport,
@@ -152,7 +153,7 @@ export default function WeeklyReport() {
   const apriAtleta = useCallback((a) => navigate(`/athletes/${a.id}`), [navigate])
   const apriFeedback = useCallback((f) => {
     // Il formato del deep link ai workout, lo stesso di `notifications.route`.
-    if (f.workoutId) navigate(`/workout/${f.workoutId}?athlete_id=${f.atletaId}`)
+    if (f.workoutId) navigate(percorsoSeduta(f.workoutId, { atletaId: f.atletaId, awId: f.id }))
     else navigate(`/athletes/${f.atletaId}`)
   }, [navigate])
 

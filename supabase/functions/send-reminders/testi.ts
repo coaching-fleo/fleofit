@@ -13,7 +13,10 @@ export function fonteAmmessa(v: unknown): Fonte | null {
 
 export type TestoNotifica = { title: string; bodyMsg: string }
 
-export const TITOLO_REGISTRATO = '👋 Nuovo atleta'
+export const TITOLO_REGISTRATO = 'Nuovo atleta'
+// Il titolo fino al 14/12/2026, con l'emoji: serve solo al controllo dei doppioni,
+// perché le notifiche già mandate lo portano ancora.
+export const TITOLO_REGISTRATO_VECCHIO = '👋 Nuovo atleta'
 // Come `registered` (spec §6): per il coach è un atleta nuovo, cambia solo il testo.
 export const TITOLO_COLLEGATO = TITOLO_REGISTRATO
 

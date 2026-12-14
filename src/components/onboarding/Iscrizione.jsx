@@ -18,6 +18,7 @@ import { ERRORE_TERMINI, ERRORE_ACCORDO } from '../../lib/iscrizioneGuidata'
 import { scriviJson } from '../../lib/offlineQueue'
 import { mostraAlert } from '../../lib/alert'
 import IscrizioneGuidata from './IscrizioneGuidata'
+import { useFunzione } from '../../useFunzione'
 
 export default function Iscrizione({ user, onComplete, scegli = false }) {
   // Il ruolo nei metadati è sempre 'athlete': coach e centro diventano staff
@@ -38,6 +39,10 @@ export default function Iscrizione({ user, onComplete, scegli = false }) {
   // Registrazione aperta: Atleta · Coach · Centro, solo a chi non ha un codice.
   const [tipo, setTipo] = useState('athlete')
   const [nomeCentro, setNomeCentro] = useState('')
+  // «Centro» fra le scelte solo con l'interruttore `centro` acceso (funzioni_app):
+  // spento il 14/12/2026, si riaccende dal SQL editor senza aggiornare l'app.
+  // Finché non si sa (null) non si mostra: meglio due scelte per un attimo che una che sparisce.
+  const centroAcceso = useFunzione('centro') === true
   const [photoFile, setPhotoFile] = useState(null)
   const [photoPreview, setPhotoPreview] = useState(meta.avatar_url || '')
 
@@ -101,7 +106,7 @@ export default function Iscrizione({ user, onComplete, scegli = false }) {
       }
       localStorage.setItem(`pushfit_name_${user.id}`, nome)
 
-      // «👋 Nuovo atleta» al coach del codice invito (11/11/2026). DOPO la riga
+      // «Nuovo atleta» al coach del codice invito (11/11/2026). DOPO la riga
       // `athletes`: è il suo inserimento a far scattare `assegna_coach`, e senza
       // quella il server non saprebbe a chi mandarla. Nome e destinatari li
       // decide il server; una volta sola (se c'è già, non ne crea un'altra).
@@ -165,7 +170,7 @@ export default function Iscrizione({ user, onComplete, scegli = false }) {
   const p = {
     scegli, tipo, setTipo, name, setName, surname, setSurname, dob, setDob, weight, setWeight, height, setHeight,
     nomeCentro, setNomeCentro, accordo, setAccordo, termini, setTermini, photoPreview, setPhotoPreview, handlePhotoChange,
-    saving, errore, setErrore, salva: handleComplete,
+    saving, errore, setErrore, salva: handleComplete, centroAcceso,
   }
   // z-[90]: sopra la pagina, sotto gli avvisi (150) e l'apertura (200), che deve coprirla all'avvio.
   return createPortal(

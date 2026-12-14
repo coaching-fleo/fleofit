@@ -41,7 +41,7 @@ import { challengeSemi } from './demoChallenge'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 41   // 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 42   // 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -825,7 +825,12 @@ export function semi() {
     // Nella demo Scarpe, Team e la corsa nel dettaglio di Garmin sono accesi: l'interruttore
     // vero (funzioni_app) parte spento. Con VITE_DEMO_SPENTE=1 (gli screenshot dell'App Store)
     // restano spenti come nell'app inviata. `prepara_workout` dal 09/12/2026 (prepara-workout.md).
-    funzioni_app: ['scarpe', 'team', 'corsa_garmin', 'centro', 'medaglie', 'prepara_workout', 'registrazione_aperta', 'challenge'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+    // Il centro è SEMPRE spento anche qui (decisione del committente, 14/12/2026: spento in
+    // produzione, se ne riparlerà): per riaccenderlo in demo basta rimetterlo nella lista.
+    funzioni_app: [
+      ...['scarpe', 'team', 'corsa_garmin', 'medaglie', 'prepara_workout', 'registrazione_aperta', 'challenge'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+      { nome: 'centro', stato: 'spenta', aggiornato_at: fa(1) },
+    ],
     centri: centro.centri,
     centro_membri: centro.centro_membri,
     centro_classi: centro.centro_classi,

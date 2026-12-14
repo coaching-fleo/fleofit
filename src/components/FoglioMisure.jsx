@@ -114,13 +114,15 @@ function NumeroGrande({ vista, valore, onChange, attivo = true, onTocca, piccolo
   const conferma = (chiudiComunque) => {
     const t = (testo ?? '').trim()
     if (!t) { setTesto(null); setErrore(null); return }
-    const v = valoreDaTesto(vista.scala, t)
+    const v = valoreDaTesto(vista.scala, t, valore)
     if (v) { onChange(v); setTesto(null); setErrore(null); return }
     if (chiudiComunque) { setTesto(null); setErrore(null); return }
     setErrore(scala?.tastiera === 'tempo' ? 'Scrivi un tempo, per esempio 130 per 1:30' : 'Scrivi solo il numero')
   }
 
   const dimensione = piccolo ? 'text-[46px]' : 'text-[64px]'
+  const inScrittura = testo !== null && vista.scala === 'distanzaCorsa' ? valoreDaTesto(vista.scala, testo, valore) : null
+  const unitaScrivendo = inScrittura ? unitaDi(vista.scala, inScrittura) : unita
 
   if (testo !== null) {
     return (
@@ -144,7 +146,9 @@ function NumeroGrande({ vista, valore, onChange, attivo = true, onTocca, piccolo
             style={{ width: `${Math.max(2, testo.length) + 0.4}ch` }}
             className={`max-w-[6ch] bg-transparent text-center ${dimensione} font-black leading-none tracking-[-.035em] tabular-nums
                         text-white caret-brand focus:outline-none border-b-2 border-white/15 focus:border-brand pb-1`} />
-          {unita && <span className="text-[16px] font-bold text-muted">{unita}</span>}
+          {/* L'unità segue quello che si sta scrivendo: nella distanza di corsa
+              «60» diventa metri e «5» chilometri, e va visto prima di confermare. */}
+          {unitaScrivendo && <span className="text-[16px] font-bold text-muted">{unitaScrivendo}</span>}
         </div>
         {/* ⚠️ «Fatto» non è un doppione dell'invio: la tastiera numerica di
             iOS NON HA il tasto invio, e senza questo bottone l'unico modo di

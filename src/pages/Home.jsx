@@ -106,6 +106,7 @@ import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { haAllenamentiDaFare } from '../lib/promemoriaNotifiche'
 import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD_BASE, CARTA_MODALE,
          TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA } from '../lib/stiliCard'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
 
 /**
  * Quanti giorni di storico la Home carica insieme alla settimana corrente.
@@ -1020,7 +1021,10 @@ setNotifications(prev => {
   // anche per lui. Vede la Home senza coach, senza chiedere niente a mio-coach;
   // la card «Hai un coach?» solo con la registrazione aperta accesa, come
   // l'atleta vero, e in anteprima non collega (CardHaiUnCoach `anteprima`).
-  const inAnteprima = role === 'athlete' && inAnteprimaAtleta()
+  // Nell'ambiente di prova con un atleta finto (VITE_DEMO_ATLETA) l'anteprima è
+  // il solo modo di vedere il lato atleta: la sessione È quell'atleta, col suo
+  // coach — si tratta come un atleta vero (stessa eccezione di EntraCentro).
+  const inAnteprima = role === 'athlete' && inAnteprimaAtleta() && !import.meta.env.VITE_DEMO_ATLETA
   const senzaCoach = role === 'athlete'
     && (inAnteprima || eSenzaCoach({ acceso: aperta, libera, haCoach, tipoCentro }))
   const cardHaiUnCoach = senzaCoach && (!inAnteprima || aperta === true)
@@ -1144,7 +1148,9 @@ setNotifications(prev => {
   const scadutiCoach = useMemo(() => allenamentiScaduti(atletiCoach, assegnazioniCoach, { limite: Infinity })
     .map(x => ({ ...x, quando: quandoScaduto(x) })), [atletiCoach, assegnazioniCoach])
   const creaPer = ({ atletaId, data }) => navigate(`/create?athlete_id=${atletaId}&date=${data}`)
-  const apriSeduta = (x) => navigate(`/workout/${x.workoutId}?athlete_id=${x.atletaId}`)
+  const apriSeduta = (x) => navigate(percorsoSeduta(x.workoutId, { atletaId: x.atletaId, awId: x.awId }))
+  // Gli scaduti sono righe di `athlete_workouts`: `id` è l'assegnazione (14/12/2026).
+  const apriScaduto = (x) => apriSeduta({ ...x, awId: x.id })
 
   /**
    * Apre UN feedback, e nello stesso gesto lo segna come letto.
@@ -1163,7 +1169,7 @@ setNotifications(prev => {
       const precedenti = (leggiJson(chiaveFeedbackVisti(user.id), []) || []).filter(id => nellaFinestra.has(id))
       scriviJson(chiaveFeedbackVisti(user.id), Array.from(new Set([...precedenti, f.id])))
     }
-    navigate(`/workout/${f.workoutId}?athlete_id=${f.atletaId}`)
+    navigate(percorsoSeduta(f.workoutId, { atletaId: f.atletaId, awId: f.id }))
   }
 
   /**
@@ -1485,7 +1491,7 @@ setNotifications(prev => {
             onGuardaLive={guardaLive}
             onApriFeedback={apriFeedback}
             onApriAtleta={(a) => navigate(`/athletes/${a.id}`)}
-            onApriScaduto={apriSeduta}
+            onApriScaduto={apriScaduto}
             onApriSeduta={apriSeduta}
             onMessaggio={() => navigate('/messaggi')}
             mio={mioAllenamento && <Suspense fallback={null}><CartaMioAllenamento mio={mioAllenamento} onApri={apriMioAllenamento} /></Suspense>}
@@ -1616,7 +1622,7 @@ setNotifications(prev => {
               onCalendario={() => navigate('/calendar')}
               onApriAtleta={(a) => navigate(`/athletes/${a.id}`)}
               onApriFeedback={apriFeedback}
-              onApriScaduto={apriSeduta}
+              onApriScaduto={apriScaduto}
               onApriSeduta={apriSeduta}
               onReport={() => navigate('/report')} />
           </Suspense>
@@ -1663,7 +1669,7 @@ setNotifications(prev => {
                 settimana={senzaCoach ? (
                   <Suspense fallback={<div className="rounded-[16px] bg-[#1a1a1c] h-[150px] animate-pulse" />}>
                     <SettimanaAtleta storico={storicoAtleta}
-                      onApri={(w) => navigate(`/workout/${w.workouts.id}?athlete_id=${user.id}`)} />
+                      onApri={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))} />
                   </Suspense>
                 ) : null}
                 primo={completati.length > 0} obiettivo={!!nextEventHome}
@@ -1678,7 +1684,7 @@ setNotifications(prev => {
               ma non per oggi: oggi ha la card grande subito sotto. */}
           <Suspense fallback={<div className="rounded-[16px] bg-[#1a1a1c] h-[150px] animate-pulse" />}>
             <SettimanaAtleta storico={storicoAtleta}
-              onApri={(w) => navigate(`/workout/${w.workouts.id}?athlete_id=${user.id}`)} />
+              onApri={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))} />
           </Suspense>
           {todayWorkouts.length > 0 ? (
             todayWorkouts.map((todayWorkout) => {
@@ -1710,7 +1716,7 @@ setNotifications(prev => {
                     completato={completato}
                     stato={completato ? 'Completato oggi' : category === 'Event' ? 'Oggi è il grande giorno' : 'Allenamento di oggi'}
                     meta={metaEroe(sections, category)}
-                    onOpen={() => navigate(`/workout/${todayWorkout.workouts.id}?athlete_id=${user.id}`)}
+                    onOpen={() => navigate(percorsoSeduta(todayWorkout.workouts.id, { atletaId: user.id, awId: todayWorkout.id }))}
                     onToggle={(e) => toggleTodayWorkout(e, todayWorkout)}
                     azioni={todayIsAuto && role === 'athlete' ? (
                       <>
@@ -1756,7 +1762,7 @@ setNotifications(prev => {
                     etichetta={fra === 1 ? 'Domani' : 'In arrivo'}
                     quando={format(parseISO(prossimo.completed_date), 'EEE d', { locale: it })}
                     meta={metaProssimo(prossimo.workouts.sections)}
-                    onOpen={() => navigate(`/workout/${prossimo.workouts.id}?athlete_id=${user.id}`)} />
+                    onOpen={() => navigate(percorsoSeduta(prossimo.workouts.id, { atletaId: user.id, awId: prossimo.id }))} />
                 )
               })()}
               <RigaFattoComunque onAggiungi={() => setAutonomousModalOpen(true)} />
@@ -1790,11 +1796,11 @@ setNotifications(prev => {
               a chi non ha una gara sarebbe rumore. */}
           {garaDaChiudere && (
             <InvitoRisultato titolo={garaDaChiudere.workouts?.title}
-              onOpen={() => navigate(`/workout/${garaDaChiudere.workouts.id}?athlete_id=${user.id}`)} />
+              onOpen={() => navigate(percorsoSeduta(garaDaChiudere.workouts.id, { atletaId: user.id, awId: garaDaChiudere.id }))} />
           )}
           {nextEventHome ? (
             <BannerObiettivo evento={nextEventHome} giorni={countdownDays}
-              onOpen={() => navigate(`/workout/${nextEventHome.workouts.id}?athlete_id=${user.id}`)} />
+              onOpen={() => navigate(percorsoSeduta(nextEventHome.workouts.id, { atletaId: user.id, awId: nextEventHome.id }))} />
           ) : (primaSettimana && !senzaCoach) ? (
             <BannerObiettivoVuoto onFissa={() => setEventoModalOpen(true)} />
           ) : null}
@@ -1823,7 +1829,7 @@ setNotifications(prev => {
           ) : (
             <ListaInArrivo
               items={prossimiWorkout}
-              onOpen={(w) => navigate(`/workout/${w.workouts.id}?athlete_id=${user.id}`)}
+              onOpen={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))}
               onAggiungiLibero={role === 'athlete' ? () => setAutonomousModalOpen(true) : null}
               azioniRiga={(w) => {
                 const isAuto = w.workouts?.sections?.isAutonomous === true || w.workouts?.sections?.category === 'Autonomo'
@@ -2049,7 +2055,7 @@ setNotifications(prev => {
           onNote={(awId, notes) => setTodayWorkouts(prev => prev.map(w => w.id === awId ? { ...w, notes } : w))}
           onApri={(passo) => {
             setRecapAw(null)
-            if (passo.workoutId) navigate(`/workout/${passo.workoutId}?athlete_id=${user.id}`)
+            if (passo.workoutId) navigate(percorsoSeduta(passo.workoutId, { atletaId: user.id, awId: passo.id }))
           }}
           onLibero={() => {
             setRecapAw(null)

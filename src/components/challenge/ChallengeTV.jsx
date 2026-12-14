@@ -24,16 +24,18 @@ import { useEffect, useState } from 'react'
 import { Play } from 'lucide-react'
 import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione } from '../../lib/challenge'
 import LogoChallenge from '../LogoChallenge'
+import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
 
 const etichettaSesso = (sesso) => (sesso === 'donna' ? 'Donne' : 'Uomini')
 
-export default function ChallengeTV({ workout, stato }) {
+// `audioAttivo`: la TV ha avuto il suo «OK» e i beep suonano (TVDashboard).
+export default function ChallengeTV({ workout, stato, audioAttivo = true }) {
   const sesso = stato?.sesso || workout?.sections?.sesso || 'uomo'
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   const fase = stato?.fase || 'pronto'
   if (fase === 'fine') return <FineTV stato={stato} stazioni={stazioni} sesso={sesso} />
-  if (fase === 'corsa') return <CorsaTV stato={stato} stazioni={stazioni} sesso={sesso} />
-  return <ProntoTV stazioni={stazioni} sesso={sesso} preparazione={stato?.preparazione ?? null} />
+  if (fase === 'corsa') return <CorsaTV stato={stato} stazioni={stazioni} sesso={sesso} audioAttivo={audioAttivo} />
+  return <ProntoTV stazioni={stazioni} sesso={sesso} preparazione={stato?.preparazione ?? null} audioAttivo={audioAttivo} />
 }
 
 function Sesso({ sesso, grande = false }) {
@@ -47,12 +49,13 @@ function Sesso({ sesso, grande = false }) {
 
 // ── Prima del via ───────────────────────────────────────────────────────────
 
-function ProntoTV({ stazioni, sesso, preparazione }) {
+function ProntoTV({ stazioni, sesso, preparazione, audioAttivo }) {
   return (
     <section className="absolute inset-0 flex flex-col items-center justify-center px-[96px] overflow-hidden">
       <span aria-hidden="true"
         className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1500px] h-[1500px] pointer-events-none
                    bg-[radial-gradient(closest-side,rgba(241,197,23,.08),transparent_70%)]" />
+      <div className="absolute top-[48px] right-[48px] z-10"><AudioTV audioAttivo={audioAttivo} /></div>
       <div className="relative flex justify-center"><LogoChallenge altezza={120} /></div>
       <div className="relative mt-[28px]"><Sesso sesso={sesso} /></div>
 
@@ -85,6 +88,8 @@ function ProntoTV({ stazioni, sesso, preparazione }) {
           </>
         )}
       </div>
+      {/* Senza un «OK» sul telecomando il browser della TV non suona: lo si dice prima del via. */}
+      {!audioAttivo && <div className="relative mt-[24px]"><AvvisoAudio /></div>}
     </section>
   )
 }
@@ -105,7 +110,7 @@ function useTrascorso(stato) {
 const LARGHEZZA_CARTA = 760
 const PASSO_CARTA = 640
 
-function CorsaTV({ stato, stazioni, sesso }) {
+function CorsaTV({ stato, stazioni, sesso, audioAttivo }) {
   const trascorso = useTrascorso(stato)
   const corrente = Math.min(Math.max(0, stato.stazione || 0), stazioni.length - 1)
   const parziali = Array.isArray(stato.parziali) ? stato.parziali : []
@@ -113,7 +118,10 @@ function CorsaTV({ stato, stazioni, sesso }) {
     <section className="absolute inset-0 overflow-hidden">
       <div className="absolute left-[72px] right-[72px] top-[44px] flex items-center justify-between">
         <LogoChallenge altezza={52} />
-        <Sesso sesso={sesso} />
+        <span className="flex items-center gap-[20px]">
+          {!audioAttivo && <AudioTV audioAttivo={false} />}
+          <Sesso sesso={sesso} />
+        </span>
       </div>
 
       <p aria-label="Tempo" className="absolute left-0 right-0 top-[150px] text-center text-[300px] font-bold tracking-[-.045em] leading-none tabular-nums">

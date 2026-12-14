@@ -35,7 +35,7 @@ it('l\'atleta apre la SUA assegnazione', async () => {
   }]
   montaPagina(<Calendar />, { role: 'athlete' })
   await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(await screen.findByText('HYROX Turin'))
-  expect(naviga).toHaveBeenCalledWith('/workout/w1?athlete_id=u1')
+  expect(naviga).toHaveBeenCalledWith('/workout/w1?athlete_id=u1&aw=aw1')
 })
 
 it('il coach apre la programmazione, senza atleta', async () => {

@@ -264,6 +264,13 @@ RIPETUTE ("type": "repeat"), es. "8 x 400 metri a 3:45 recupero 1 minuto":
   Ogni tratto: { "tipo": "run" | "recover", "duration", "pace", "paceMax", "intensity" }.
   "run*" e "rec*" restano comunque i primi due tratti (il secondo anche se è una corsa).
 
+ALLUNGHI (es. "6 allunghi da 80 metri", "strides", "4 allunghi progressivi"): sono RIPETUTE con in più
+"allunghi": true, mai un "type" nuovo. Tratti brevi e svelti, di solito 60-150 metri (o 15-25 secondi)
+a "Z5" con intensità 8, e il ritorno camminando o di corsa lenta. Se l'utente non dice il recupero,
+metti come secondo tratto { "tipo": "recover", "duration": "1 min", "pace": "Camminata", "intensity": "2" }.
+Se non dice quante volte, "rounds" è "6". "allunghi": true va SOLO su "type": "repeat"; delle ripetute
+normali (400m, 1000m, a ritmo) non sono allunghi.
+
 INTENSITÀ: se l'utente non la dice, stimala: riscaldamento e defaticamento 3-4, corsa lenta/Z2 4-5,
 medio/soglia 6-7, ripetute veloci 8-9, all out 10, recuperi 2-3.
 Non inventare fasi che l'utente non ha chiesto, salvo riscaldamento e defaticamento quando chiede
@@ -277,6 +284,12 @@ Esempio di struttura richiesta:
     "parti": [
       { "tipo": "run", "duration": "400m", "pace": "3:45 /km", "intensity": "8" },
       { "tipo": "recover", "duration": "1 min", "pace": "Da fermo", "intensity": "2" }
+    ] },
+  { "type": "repeat", "allunghi": true, "rounds": "6", "runDuration": "80m", "runPace": "Z5", "runIntensity": "8",
+    "recDuration": "1 min", "recPace": "Camminata", "recIntensity": "2",
+    "parti": [
+      { "tipo": "run", "duration": "80m", "pace": "Z5", "intensity": "8" },
+      { "tipo": "recover", "duration": "1 min", "pace": "Camminata", "intensity": "2" }
     ] },
   { "type": "run", "duration": "5 km", "pace": "4:30 /km", "paceMax": "4:40 /km", "intensity": "6" },
   { "type": "cooldown", "duration": "10 min", "pace": "Libero", "intensity": "3" }
@@ -460,7 +473,7 @@ LE MOSSE (usa solo queste cinque):
    "blocco" aggiunge un blocco, una fase o un gruppo intero. "dopo" è la posizione dopo cui metterlo (-1 = in testa);
    senza "dopo" va in fondo. "elemento" ha lo stesso formato dei workout della settimana qui sopra, senza id:
    - blocco Hyrox: { "type": <tipo>, "params": {...}, "exercises": [ { "name", "reps" | "meters", "kg", "intensity" } ] }
-   - fase di corsa: { "type": <tipo>, "duration", "pace", "intensity" }; ripetuta: "rounds" e "parti": [ { "tipo": "run" | "recover", "duration", "pace", "intensity" } ]
+   - fase di corsa: { "type": <tipo>, "duration", "pace", "intensity" }; ripetuta: "rounds" e "parti": [ { "tipo": "run" | "recover", "duration", "pace", "intensity" } ]; allunghi: una ripetuta con in più "allunghi": true
    - gruppo Gym: { "fase": <fase>, "serie", "recupero", "esercizi": [ { "name", "reps" | "durata", "kg" } ] }
    - tratto di ripetuta (con "blocco"): { "tipo": "run" | "recover", "duration", "pace", "intensity" }
    Quello che aggiungi DEVE dire il suo tipo: "type" per un blocco o una fase, "fase" per un gruppo Gym, "tipo" per un

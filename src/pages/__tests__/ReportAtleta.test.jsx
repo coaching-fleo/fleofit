@@ -263,7 +263,7 @@ describe('Report atleta — seduta per seduta', () => {
     monta()
 
     await userEvent.click(await screen.findByRole('button', { name: /Simulazione: Fatto/ }))
-    expect(rotta()).toBe('/workout/w1?athlete_id=a1')
+    expect(rotta()).toBe('/workout/w1?athlete_id=a1&aw=aw1')
   })
 })
 

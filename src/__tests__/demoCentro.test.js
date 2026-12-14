@@ -17,12 +17,14 @@ beforeEach(() => {
 const dopo = (n) => new Date(Date.parse(`${oggiRoma()}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 
 describe('demo: il centro', () => {
-  it('l\'utente della demo è titolare di «CrossFit Demo», con l\'interruttore acceso', async () => {
+  // Dal 14/12/2026 l'interruttore della demo è spento come in produzione (decisione del
+  // committente): i dati del centro restano, per quando si riaccende.
+  it('l\'utente della demo è titolare di «CrossFit Demo», con l\'interruttore spento', async () => {
     const db = clientDemo()
     const { data: miei } = await db.from('centro_membri').select('ruolo, scadenza, centri(id, nome)').eq('utente_id', '0118e43f-8791-4fd6-8032-bee028334c99')
     expect(miei).toEqual([expect.objectContaining({ ruolo: 'titolare', centri: expect.objectContaining({ nome: 'CrossFit Demo' }) })])
     const { data: f } = await db.from('funzioni_app').select('nome, stato').eq('nome', 'centro')
-    expect(f[0].stato).toBe('tutti')
+    expect(f[0].stato).toBe('spenta')
   })
 
   it('le lezioni dei prossimi 28 giorni, col workout e la sua categoria', async () => {

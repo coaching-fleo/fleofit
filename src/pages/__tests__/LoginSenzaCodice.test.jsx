@@ -28,32 +28,76 @@ vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), con
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); globalThis.__codiciFinti = [] })
 afterEach(() => { globalThis.funzioniSpente = [] })
 
-/** Email sconosciuta -> «Ho un codice invito» -> passo 2 con l'email in mano. */
-async function arrivaAlPasso2() {
+/** Passo 1: email e password, poi «Continua». */
+async function provaAdEntrare(password = 'password-lunga', opzioni) {
   const utente = userEvent.setup()
-  montaPagina(<Login />)
-  await utente.click(screen.getByRole('button', { name: /Continua con email/i }))
+  montaPagina(<Login />, opzioni)
+  await utente.click(await screen.findByRole('button', { name: /Continua con email/i }))
   await utente.type(screen.getByLabelText('Email'), 'nuovo@esempio.it')
-  await utente.type(screen.getByLabelText('Password'), 'sbagliata')
+  await utente.type(screen.getByLabelText('Password'), password)
   await utente.click(screen.getByRole('button', { name: 'Continua' }))
-  await utente.click(await screen.findByRole('button', { name: /Ho un codice invito/i }))
   return utente
 }
 
-describe('Registrazione aperta: il passo 2 senza codice', () => {
-  it('«Non ho un codice» porta avanti, e signUp parte senza inviteCode', async () => {
-    const utente = await arrivaAlPasso2()
-    await utente.click(await screen.findByRole('button', { name: /Non ho un codice/i }))
-
-    expect(screen.queryByRole('dialog', { name: /Non ho un codice/i })).not.toBeInTheDocument()
-    await utente.type(screen.getByLabelText(/password/i), 'password-lunga')
-    await utente.click(screen.getByRole('button', { name: 'Crea il profilo' }))
-
+describe('Registrazione aperta: il profilo nuovo nasce da solo (14/12/2026)', () => {
+  it('email sconosciuta: signUp parte da solo, senza codice, e si arriva a «Controlla la mail»', async () => {
+    await provaAdEntrare()
     await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalledTimes(1))
-    const { options } = finto.supabase.auth.signUp.mock.calls[0][0]
+    const { email, password, options } = finto.supabase.auth.signUp.mock.calls[0][0]
+    expect(email).toBe('nuovo@esempio.it')
+    expect(password).toBe('password-lunga')
     expect(options.emailRedirectTo).not.toContain('inviteCode')
+    expect(await screen.findByText(/Il profilo è creato/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Ho confermato, entra/i })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /codice invito/i })).not.toBeInTheDocument()
   })
 
+  it('email già registrata: è la password sbagliata, niente mail e niente codice', async () => {
+    finto.supabase.auth.signUp.mockResolvedValueOnce({ data: { user: { identities: [] }, session: null }, error: null })
+    await provaAdEntrare()
+    expect(await screen.findByText('La password non è giusta.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Password dimenticata' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ho un codice invito/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Il profilo è creato/i)).not.toBeInTheDocument()
+  })
+
+  it('con la sessione subito (conferma spenta) si entra', async () => {
+    finto.supabase.auth.signUp.mockResolvedValueOnce({ data: { user: { identities: [{}] }, session: { user: {} } }, error: null })
+    await provaAdEntrare()
+    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText(/La password non è giusta/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Il profilo è creato/i)).not.toBeInTheDocument()
+  })
+
+  it('password sotto i 6 caratteri: non si crea niente, e lo si dice', async () => {
+    await provaAdEntrare('corta')
+    expect(await screen.findByText(/almeno 6 caratteri/i)).toBeInTheDocument()
+    expect(finto.supabase.auth.signUp).not.toHaveBeenCalled()
+  })
+
+  it('un codice rimasto sul dispositivo non finisce nel redirect', async () => {
+    localStorage.setItem('pushfit_invite_code', '7KQ2M4XB')
+    await provaAdEntrare()
+    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalled())
+    expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).not.toContain('inviteCode')
+  })
+
+  it('con ?invite= il codice verificato arriva a emailRedirectTo', async () => {
+    globalThis.__codiciFinti = [{ code: '7KQ2M4XB' }]
+    await provaAdEntrare('password-lunga', { percorso: '/login?invite=7KQ2M4XB', rotta: '/login' })
+    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalled())
+    expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).toContain('inviteCode=7KQ2M4XB')
+  })
+
+  it('a registrazione chiusa non si crea niente: resta il percorso col codice', async () => {
+    globalThis.funzioniSpente = ['registrazione_aperta']
+    await provaAdEntrare()
+    expect(await screen.findByRole('button', { name: /Ho un codice invito/i })).toBeInTheDocument()
+    expect(finto.supabase.auth.signUp).not.toHaveBeenCalled()
+  })
+})
+
+describe('Registrazione aperta: il passo 2 senza codice', () => {
   it('senza email nota porta ai modi per entrare, con Google senza codice', async () => {
     const utente = userEvent.setup()
     montaPagina(<Login />, { percorso: '/login?error=unauthorized', rotta: '/login' })
@@ -62,40 +106,6 @@ describe('Registrazione aperta: il passo 2 senza codice', () => {
     await utente.click(screen.getByRole('button', { name: /Continua con Google/i }))
     await waitFor(() => expect(finto.supabase.auth.signInWithOAuth).toHaveBeenCalled())
     expect(finto.supabase.auth.signInWithOAuth.mock.calls[0][0].options.redirectTo).not.toContain('inviteCode')
-  })
-
-  it('un codice rimasto sul dispositivo non finisce nel redirect', async () => {
-    localStorage.setItem('pushfit_invite_code', '7KQ2M4XB')
-    const utente = await arrivaAlPasso2()
-    await utente.click(await screen.findByRole('button', { name: /Non ho un codice/i }))
-    await utente.type(screen.getByLabelText(/password/i), 'password-lunga')
-    await utente.click(screen.getByRole('button', { name: 'Crea il profilo' }))
-    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalled())
-    expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).not.toContain('inviteCode')
-  })
-
-  it('🔴 scegliere «Non ho un codice» toglie il codice rimasto sul dispositivo', async () => {
-    localStorage.setItem('pushfit_invite_code', '7KQ2M4XB')
-    const utente = await arrivaAlPasso2()
-    await utente.click(await screen.findByRole('button', { name: /Non ho un codice/i }))
-    expect(localStorage.getItem('pushfit_invite_code')).toBeNull()
-  })
-
-  it('con ?invite= il flusso col codice resta, e il codice arriva a emailRedirectTo', async () => {
-    globalThis.__codiciFinti = [{ code: '7KQ2M4XB' }]
-    const utente = userEvent.setup()
-    montaPagina(<Login />, { percorso: '/login?invite=7KQ2M4XB', rotta: '/login' })
-    expect(await screen.findByText(/Invito valido/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Non ho un codice/i })).not.toBeInTheDocument()
-    await utente.click(screen.getByRole('button', { name: /Continua con email/i }))
-    await utente.type(screen.getByLabelText('Email'), 'nuovo@esempio.it')
-    await utente.type(screen.getByLabelText('Password'), 'sbagliata')
-    await utente.click(screen.getByRole('button', { name: 'Continua' }))
-    await utente.click(await screen.findByRole('button', { name: /Ho un codice invito/i }))
-    await utente.type(await screen.findByLabelText(/password/i), 'password-lunga')
-    await utente.click(screen.getByRole('button', { name: 'Crea il profilo' }))
-    await waitFor(() => expect(finto.supabase.auth.signUp).toHaveBeenCalled())
-    expect(finto.supabase.auth.signUp.mock.calls[0][0].options.emailRedirectTo).toContain('inviteCode=7KQ2M4XB')
   })
 
   it('?serve=invito: «Non ho un codice» riporta ai modi di rientrare con lo stesso accesso', async () => {
@@ -110,7 +120,7 @@ describe('Registrazione aperta: il passo 2 senza codice', () => {
 
   it('la nota del benvenuto: con l\'interruttore acceso il codice è un\'opzione, spento è quella di oggi', async () => {
     const { unmount } = montaPagina(<Login />)
-    expect(await screen.findByText(/oppure entrare senza/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Lo inserisci dopo, quando sei dentro/i)).toBeInTheDocument()
     expect(screen.queryByText(/Ti servirà il/i)).not.toBeInTheDocument()
     unmount()
     globalThis.funzioniSpente = ['registrazione_aperta']
@@ -120,7 +130,8 @@ describe('Registrazione aperta: il passo 2 senza codice', () => {
 
   it('interruttore spento: «Non ho un codice» apre il foglio, e senza codice si viene respinti', async () => {
     globalThis.funzioniSpente = ['registrazione_aperta']
-    const utente = await arrivaAlPasso2()
+    const utente = await provaAdEntrare()
+    await utente.click(await screen.findByRole('button', { name: /Ho un codice invito/i }))
     await utente.click(await screen.findByRole('button', { name: /Non ho un codice/i }))
     expect(await screen.findByRole('dialog', { name: /Non ho un codice/i })).toBeInTheDocument()
   })

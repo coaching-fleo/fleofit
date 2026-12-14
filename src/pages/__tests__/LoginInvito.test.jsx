@@ -43,6 +43,9 @@ vi.mock('../../lib/captcha', async (originale) => ({ ...(await originale()), con
 const scrivi = (utente, testo) => utente.type(screen.getByLabelText('Codice invito'), testo)
 
 beforeEach(() => {
+  // Il percorso col codice c'è solo a registrazione chiusa: aperta, il profilo
+  // nuovo nasce da solo al passo 1 (14/12/2026, LoginSenzaCodice.test.jsx).
+  globalThis.funzioniSpente = ['registrazione_aperta']
   globalThis.__codiciFinti = stato.codici
   globalThis.__erroreFinto = []
   stato.codici = [CODICE_VALIDO]

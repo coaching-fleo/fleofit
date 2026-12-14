@@ -135,6 +135,20 @@ export function avantiPermesso(c, ora) {
   return ora - inizioStazione(c) >= AVANTI_MIN_MS
 }
 
+// Quale beep suona la TV fra due stati della challenge mandati dal telefono:
+// gli stessi del telefono (TimerChallenge). 'corto' sugli ultimi tre secondi
+// della preparazione (solo se il numero scende di UNO: un salto non suona),
+// 'lungo' al via, 'finale' all'arrivo della fine. Il cambio di stazione no:
+// il telefono lì vibra soltanto.
+export function beepChallengeTV(prima, adesso) {
+  if (!prima || !adesso) return null
+  if (adesso.fase === 'fine') return prima.fase === 'fine' ? null : 'finale'
+  if (adesso.fase === 'corsa') return prima.fase === 'pronto' ? 'lungo' : null
+  const p = prima.preparazione, a = adesso.preparazione
+  if (p != null && a != null && p - a === 1 && a >= 1 && a <= 3) return 'corto'
+  return null
+}
+
 // Un tempo scritto a mano, 'm:ss' o 'm:ss.d' → millisecondi; illeggibile → null.
 // I secondi stanno sotto i 60 e i decimi sono uno solo; un tempo a zero non è un tempo.
 export function leggiTempoScritto(testo) {

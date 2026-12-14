@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import {
+import { beepChallengeTV,
   STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali, quantoStazione,
   cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
   avantiPermesso, AVANTI_MIN_MS, leggiTempoScritto,
@@ -165,5 +165,32 @@ describe('leggiTempoScritto', () => {
     for (const t of ['', 'abc', '4', '4:6', '4:60', '4:41.25', '-1:10', '0:00', null, undefined]) {
       expect(leggiTempoScritto(t), String(t)).toBeNull()
     }
+  })
+})
+
+describe('beepChallengeTV', () => {
+  const pronto = (preparazione) => ({ fase: 'pronto', stazione: 0, ...(preparazione != null ? { preparazione } : {}) })
+  it('gli ultimi tre secondi della preparazione: corto', () => {
+    expect(beepChallengeTV(pronto(4), pronto(3))).toBe('corto')
+    expect(beepChallengeTV(pronto(2), pronto(1))).toBe('corto')
+  })
+  it('prima degli ultimi tre, e su un salto o una ripetizione: niente', () => {
+    expect(beepChallengeTV(pronto(6), pronto(5))).toBe(null)
+    expect(beepChallengeTV(pronto(5), pronto(2))).toBe(null)
+    expect(beepChallengeTV(pronto(3), pronto(3))).toBe(null)
+    expect(beepChallengeTV(pronto(null), pronto(10))).toBe(null)
+  })
+  it('il via: lungo', () => {
+    expect(beepChallengeTV(pronto(1), { fase: 'corsa', stazione: 0 })).toBe('lungo')
+  })
+  it('la fine: finale, una volta', () => {
+    const corsa = { fase: 'corsa', stazione: 3 }
+    expect(beepChallengeTV(corsa, { fase: 'fine' })).toBe('finale')
+    expect(beepChallengeTV({ fase: 'fine' }, { fase: 'fine', posizione: 2 })).toBe(null)
+  })
+  it('in corsa, al cambio di stazione e senza stato di prima: niente', () => {
+    expect(beepChallengeTV({ fase: 'corsa', stazione: 0 }, { fase: 'corsa', stazione: 1 })).toBe(null)
+    expect(beepChallengeTV(null, { fase: 'fine' })).toBe(null)
+    expect(beepChallengeTV({ fase: 'fine' }, null)).toBe(null)
   })
 })

@@ -24,7 +24,8 @@ import {
   SECONDARIO, ETICHETTA, TastoIndietro, Errore, CampoData, CampoMisura, CampoFoto, CasellaAccordo, CasellaTermini,
 } from './pezzi'
 
-// Le tre scelte della registrazione aperta.
+// Le tre scelte della registrazione aperta. «Centro» c'è solo con l'interruttore
+// `centro` acceso (`p.centroAcceso`, da Iscrizione.jsx).
 const SCELTE = [
   { tipo: 'athlete', titolo: 'Atleta', riga: 'Ti alleni con i programmi di un coach o per conto tuo.', Icona: User },
   { tipo: 'coach', titolo: 'Coach', riga: 'Segui i tuoi atleti e crei i loro allenamenti.', Icona: Dumbbell },
@@ -169,7 +170,7 @@ export default function IscrizioneGuidata({ p }) {
           <div className="mt-6">
             {f.passo === 'ruolo' && (
               <div role="radiogroup" aria-label="Come userai l'app" className="flex flex-col gap-2.5">
-                {SCELTE.map(({ tipo, titolo: nome, riga, Icona }) => {
+                {SCELTE.filter((s) => s.tipo !== 'centro' || p.centroAcceso).map(({ tipo, titolo: nome, riga, Icona }) => {
                   const attiva = p.tipo === tipo
                   return (
                     <button key={tipo} type="button" role="radio" aria-checked={attiva} onClick={() => scegliRuolo(tipo)}

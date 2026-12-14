@@ -34,6 +34,7 @@ import NuovoEvento from '../components/NuovoEvento'
 import { categoriaDi, corsia } from '../lib/categorie'
 import { separaCodice } from '../lib/codiceWorkout'
 import { giorniSettimana, chiave, grigliaTeam, caricoGiorni, spostamentoValido, copiaSettimana, liberoDellAtleta } from '../lib/calendarioTeam'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
 
 const FILTRI = [
   { valore: null, etichetta: 'Tutti' },
@@ -489,7 +490,7 @@ export default function CalendarioTeam({ onVistaMese }) {
                       {c.chips.map(chip => (
                         <Chip key={chip.id} chip={chip} onTrascina={iniziaDaChip}
                           onPrendi={prendiSessione} preso={preso?.tipo === 'sessione' && preso.id === chip.id}
-                          onApri={() => (preso ? mettiPreso(r.id, c.data) : navigate(`/workout/${chip.workoutId}?athlete_id=${chip.atletaId}`))} />
+                          onApri={() => (preso ? mettiPreso(r.id, c.data) : navigate(percorsoSeduta(chip.workoutId, { atletaId: chip.atletaId, awId: chip.id })))} />
                       ))}
                     </div>
                   )

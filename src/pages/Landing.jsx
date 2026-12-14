@@ -9,6 +9,7 @@ import { NOME_APP } from '../lib/marchio'
 import logo from '../assets/marchio/pushfit-logo.webp'
 import { ETICHETTA_ENTRA } from '../components/onboarding/testiBenvenuto'
 import { useFunzione } from '../useFunzione'
+import { urlAppStore } from '../lib/linkInvito'
 
 /* ─────────────────────────────────────────────────────────────────────────
    Landing pubblica /benvenuto (solo web), rivolta ai COACH.
@@ -453,7 +454,7 @@ function ScenaTelefono({ aperta }) {
               Se alleni tu, o hai un box, una palestra o uno studio: scrivi le sedute a blocchi e segui
               ogni atleta.
             </p>
-            <Entra />
+            <div className="lp-cta"><Entra /><BadgeAppStore /></div>
           </>
         ) : (
           <>
@@ -463,7 +464,7 @@ function ScenaTelefono({ aperta }) {
               Li assegni in un tocco: l'atleta li riceve sul telefono, li esegue con il timer e ti dice
               com'è andata.
             </p>
-            <AzioniInvito />
+            <div className="lp-cta"><AzioniInvito /><BadgeAppStore /></div>
           </>
         )}
         <p className="lp-nota" ref={nota}>{aperta ? '' : 'L\'accesso per i coach è su invito. '}Il telefono qui sotto è una demo con dati di esempio: si tocca.</p>
@@ -727,6 +728,20 @@ function AzioniInvito() {
   )
 }
 
+// Il badge UFFICIALE di Apple, in italiano, senza modifiche (le regole di
+// Apple chiedono di non ridisegnarlo): public/apple/scarica-su-app-store.svg,
+// scaricato da toolbox.marketingtools.apple.com il 14/12/2026. Niente Google
+// Play finché l'app non è pubblicata lì (vedi «A chi parla» in landing.md).
+function BadgeAppStore({ piccolo = false }) {
+  const url = urlAppStore()
+  if (!url) return null
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={`lp-badge ${piccolo ? 'lp-badge-piccolo' : ''}`}>
+      <img src="/apple/scarica-su-app-store.svg" alt="Scarica su App Store" />
+    </a>
+  )
+}
+
 /* ═══════════════════════════ Pagina ═══════════════════════════ */
 
 export default function Landing() {
@@ -762,13 +777,14 @@ export default function Landing() {
 
         <section className="lp-chiusura" aria-labelledby="lp-chiudi-t">
           <h2 id="lp-chiudi-t" className="lp-h1 lp-h1-chiusura">Scrivi la prossima seduta.<br /><span className="lp-giallo">Il resoconto arriva da solo.</span></h2>
-          {aperta ? <Entra /> : <AzioniInvito />}
+          <div className="lp-cta">{aperta ? <Entra /> : <AzioniInvito />}<BadgeAppStore /></div>
         </section>
       </main>
 
       <footer className="lp-piede">
         <span className="lp-logo lp-logo-piccolo"><img src={logo} alt={NOME_APP} /></span>
         <span>{aperta ? 'Hyrox, corsa e palestra: per chi si allena e per chi allena' : 'L\'app per coach di Hyrox, running e palestra'}</span>
+        <BadgeAppStore piccolo />
         <span className="lp-piede-legale">
           <a href="/termini">Termini e condizioni</a>
           <a href="/privacy">Privacy</a>

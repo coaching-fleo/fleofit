@@ -995,13 +995,13 @@ export default function Settings() {
           <>
             <Separatore />
             <RigaVista icona={Eye} titolo="Vista"
-              dettaglio={centroAcceso === false
-                ? 'Il Centro è spento: accendilo almeno per gli admin'
-                : 'Cambia solo la navigazione. Non sblocca nulla.'}
+              dettaglio="Cambia solo la navigazione. Non sblocca nulla."
+              // Con l'interruttore `centro` spento la voce non c'è proprio (14/12/2026,
+              // il Centro è sospeso); finché non si sa resta, ma non si tocca.
               voci={[
                 { valore: 'coach', etichetta: 'Coach' },
                 { valore: 'atleta', etichetta: 'Atleta' },
-                { valore: 'centro', etichetta: 'Centro', spenta: !centroAcceso },
+                ...(centroAcceso === false ? [] : [{ valore: 'centro', etichetta: 'Centro', spenta: !centroAcceso }]),
               ]}
               attiva={vistaOra} onScegli={cambiaVista} occupato={cambioVista} />
           </>

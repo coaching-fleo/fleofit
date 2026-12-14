@@ -4,6 +4,22 @@
 > «§9-…» puntano a sezioni che ora stanno in altri file di questa cartella:
 > si trovano con `grep -rn '^## 9-<nome>' docs/memoria`. L'indice è in `CLAUDE.md`.
 
+## 1.2.8 approvata (registrato il 14/12/2026)
+
+- ✅ **La 1.2.8 (build 2) è approvata**: il committente l'ha comunicato il 14/12/2026 e quel
+  giorno l'App Store la dava già scaricabile (ricerca dell'App Store per il bundle id: `"version":"1.2.8"`). È
+  la build mandata dopo il rifiuto qui sotto, da `8698dce`: CAPTCHA Turnstile all'accesso (riga di
+  prova tolta in `28922cf`), Sentry, Vista Centro, margini iPhone Duo.
+- `public/versione.json` dal 14/12/2026: `consigliata` **1.2.8** (il banner, commit `1f9f32b`,
+  pubblicato sul sito con `app:main` lo stesso giorno), `minima` resta **1.2.6**. Decisione del
+  committente: **prima il banner, poi il blocco** (alzare `minima` a 1.2.8 fra qualche giorno).
+- Da fare, in ordine (`accesso.md`, «Il CAPTCHA all'accesso»): alzare `minima`; contare su App
+  Store Connect chi è ancora su ≤1.2.6 (resterà fuori dal login con email); **solo alla fine**
+  accendere il CAPTCHA in Supabase e provare login, registrazione, password dimenticata e Apple su
+  web, iPhone e Android. La prova del captcha su Android è rimandata al Play Store.
+- Etichette privacy per Sentry su App Store Connect (Arresti anomali, Diagnostica; non collegati
+  all'identità): da controllare se non già fatte.
+
 ## Rifiuto della 1.2.8 (10/12/2026): 5.1.1(iv), 2.1 widget, 2.1(b) modello di business
 
 - **5.1.1(iv) — il messaggio prima del permesso di Salute.** Il foglio `FoglioAppleWatch` (spento)

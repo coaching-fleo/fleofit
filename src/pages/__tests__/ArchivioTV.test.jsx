@@ -65,7 +65,7 @@ describe('Archivio con ?tv=', () => {
   it('atleta: il tocco porta alla scheda con athlete_id e il codice', async () => {
     monta('/archive?tv=1234', { role: 'athlete', user: ATLETA })
     await userEvent.click(await screen.findByRole('button', { name: /Full Body/ }))
-    expect(screen.getByTestId('arrivo')).toHaveTextContent('scheda:/workout/w1?athlete_id=u1&tv=1234')
+    expect(screen.getByTestId('arrivo')).toHaveTextContent('scheda:/workout/w1?athlete_id=u1&aw=aw1&tv=1234')
   })
 
   it('la X della striscia esce dalla modalità: via la striscia e via `tv`', async () => {

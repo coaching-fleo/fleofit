@@ -285,12 +285,13 @@ describe('La vista di admin@pushfit.it', () => {
     expect(within(gruppo).getByRole('button', { name: 'Atleta' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  it('con il Centro spento la voce Centro non si tocca', async () => {
+  it('con il Centro spento la voce Centro non c\'è (sospeso il 14/12/2026)', async () => {
     globalThis.funzioniSpente = ['centro']
     montaPagina(<Settings />, { role: 'admin', user: ADMIN })
     const gruppo = screen.getByRole('group', { name: 'Vista' })
-    await waitFor(() => expect(within(gruppo).getByRole('button', { name: 'Centro' })).toBeDisabled())
-    expect(screen.getByText(/Il Centro è spento/)).toBeInTheDocument()
+    await waitFor(() => expect(within(gruppo).queryByRole('button', { name: 'Centro' })).not.toBeInTheDocument())
+    expect(within(gruppo).getByRole('button', { name: 'Coach' })).toBeInTheDocument()
+    expect(within(gruppo).getByRole('button', { name: 'Atleta' })).toBeInTheDocument()
   })
 
   it('Centro senza centri chiede conferma, crea il Demo Box e lo apre', async () => {

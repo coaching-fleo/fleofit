@@ -51,7 +51,7 @@ import { parseDuration, getNormalizedBlocks } from '../lib/timerSequence'
 import { riepilogoGym } from '../lib/gym'
 import { durataStimataReale } from '../lib/statistiche'
 import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte, MAX_PARTI } from '../lib/ripetute'
-import { MODI_RISCALDAMENTO, modoRiscaldamento, conModo, nomeFase, ZONE_BIKE } from '../lib/riscaldamentoCorsa'
+import { MODI_RISCALDAMENTO, modoRiscaldamento, conModo, nomeFase, ZONE_BIKE, eAllunghi } from '../lib/riscaldamentoCorsa'
 import { FoglioMisure, FoglioParametri } from '../components/FoglioMisure'
 import { SCALE, grandezza, testoMisura } from '../lib/scaleMisura'
 import { fotoDisponibile } from '../lib/lettoreTesto'
@@ -2333,7 +2333,22 @@ const TIPI_FASE = [
   { id: 'recover', nome: 'Recupero' },
   { id: 'cooldown', nome: 'Defaticamento' },
   { id: 'repeat', nome: 'Ripetute' },
+  // Non è un tipo salvato: si salva `type: 'repeat'` con `allunghi: true`
+  // (eAllunghi di src/lib/riscaldamentoCorsa.js), così le app vecchie lo leggono.
+  { id: 'allunghi', nome: 'Allunghi' },
 ]
+
+/** Il tipo della fase come lo mostra il foglio: gli allunghi hanno la loro pillola. */
+const tipoNelFoglio = (step) => (eAllunghi(step) ? 'allunghi' : step?.type)
+
+/** Ripetute e allunghi hanno la stessa forma: volte più una sequenza di tratti. */
+const aTratti = (tipo) => tipo === 'repeat' || tipo === 'allunghi'
+
+/** Gli allunghi come li si mette di solito: 6 × (80m svelti + 1′ camminando). */
+const ALLUNGHI_TIPICI = { volte: '6', parti: () => [
+  { id: Math.random(), tipo: 'run', duration: '80m', paceMin: 'Z5', paceMax: '-', intensity: '8' },
+  { id: Math.random(), tipo: 'recover', duration: '1 min', paceMin: 'Camminata', paceMax: '-', intensity: '2' },
+] }
 
 /** Una durata di corsa è un tempo («10 min», «30 sec») o una distanza («400m», «5 km»)? */
 const eTempoCorsa = (v) => /\b(min|sec)$/.test(String(v ?? ''))
@@ -2429,7 +2444,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
   const parseMin = (p) => p ? (p.includes(' - ') ? p.split(' - ')[0] + (p.includes('/km') ? ' /km' : '') : p) : 'Libero'
   const parseMax = (p) => p ? (p.includes(' - ') ? p.split(' - ')[1] : '-') : '-'
 
-  const [type, setType] = useState(initialStep?.type || 'run')
+  const [type, setType] = useState(tipoNelFoglio(initialStep) || 'run')
   const [modo, setModo] = useState(() => modoRiscaldamento(initialStep))
   const [duration, setDuration] = useState(initialStep?.duration || '10 min')
   const [pace, setPace] = useState(initialStep?.paceMin || parseMin(initialStep?.pace))
@@ -2460,7 +2475,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
 
   // Le schede aperte: «Volte» più una per ogni tratto (ciascuno ha il suo
   // foglio), oppure quella del tratto singolo.
-  const [attiva, setAttiva] = useState(initialStep?.type === 'repeat' ? 'volte' : 'quanto')
+  const [attiva, setAttiva] = useState(aTratti(type) ? 'volte' : 'quanto')
   const [attivePerParte, setAttivePerParte] = useState({})
 
   // Cambiare il tipo di una fase già messa (l'IA ha fatto «Corsa» dove andava
@@ -2470,23 +2485,28 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
   const cambiaTipo = (nuovo) => {
     if (nuovo === type) return
     vibraScelta()
-    setAttiva(nuovo === 'repeat' ? 'volte' : 'quanto')
-    if (nuovo === 'repeat' && type !== 'repeat') {
+    setAttiva(aTratti(nuovo) ? 'volte' : 'quanto')
+    if (nuovo === 'allunghi' && !aTratti(type)) {
+      // Da una fase singola i suoi numeri (10 min, Z2) non dicono niente di
+      // un allungo: si parte da quelli tipici. Fra ripetute e allunghi i
+      // tratti restano quelli che sono.
+      setRounds(ALLUNGHI_TIPICI.volte); setParti(ALLUNGHI_TIPICI.parti())
+    } else if (nuovo === 'repeat' && !aTratti(type)) {
       setParti(([prima, ...resto]) => [{ ...prima, duration, paceMin: pace, paceMax, intensity }, ...resto])
-    } else if (nuovo !== 'repeat' && type === 'repeat') {
+    } else if (!aTratti(nuovo) && aTratti(type)) {
       const prima = parti[0]
       setDuration(prima.duration); setPace(prima.paceMin); setPaceMax(prima.paceMax); setIntensity(prima.intensity)
     }
     // Tornando a un riscaldamento in bici o pre-run, i numeri messi nel
     // frattempo passano da `conModo`: quello che si vede è quello che si salva.
     if (nuovo === 'warmup' && modo !== 'corsa') {
-      const da = type === 'repeat' ? parti[0] : { duration, paceMin: pace, paceMax }
+      const da = aTratti(type) ? parti[0] : { duration, paceMin: pace, paceMax }
       const adattato = conModo({ type: 'warmup', duration: da.duration, pace: da.paceMin, paceMin: da.paceMin, paceMax: da.paceMax }, modo)
       setDuration(adattato.duration); setPace(adattato.paceMin || 'Libero'); setPaceMax(adattato.paceMax)
     }
     setType(nuovo)
   }
-  const tipoDiPrima = initialStep && initialStep.type !== type ? TIPI_FASE.find(t => t.id === initialStep.type)?.nome : null
+  const tipoDiPrima = initialStep && tipoNelFoglio(initialStep) !== type ? TIPI_FASE.find(t => t.id === tipoNelFoglio(initialStep))?.nome : null
 
   // Il modo del riscaldamento porta durata e passo a quello che accetta:
   // «2 km @ 5:30 /km» in bici diventa «10 min @ Libero» (src/lib/riscaldamentoCorsa.js).
@@ -2515,12 +2535,13 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
       duration, pace: formatPace(pace, paceMax), paceMin: pace, paceMax, intensity, notes,
     }
     if (type === 'warmup') { onAdd(conModo(base, modo)); onClose(); return }
-    if (type !== 'repeat') { onAdd(base); onClose(); return }
+    if (!aTratti(type)) { onAdd(base); onClose(); return }
     const salvate = parti.map(p => ({
       id: p.id, tipo: p.tipo, duration: p.duration,
       pace: formatPace(p.paceMin, p.paceMax), paceMin: p.paceMin, paceMax: p.paceMax, intensity: p.intensity,
     }))
-    const ripetuta = { ...base, rounds, parti: salvate, ...campiVecchiRipetuta(salvate) }
+    const ripetuta = { ...base, type: 'repeat', rounds, parti: salvate, ...campiVecchiRipetuta(salvate) }
+    if (type === 'allunghi') ripetuta.allunghi = true
     // L'intensità della fase è quella del tratto più duro: è quella che la
     // riga del builder e le statistiche mostrano.
     onAdd({ ...ripetuta, intensity: String(intensitaRipetuta(ripetuta) ?? intensity) })
@@ -2610,8 +2631,8 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
           </div>
         )}
 
-        <div className="flex flex-col gap-4 passo-entra" key={type === 'repeat' ? 'ripetute' : `singola-${modoAttivo}`}>
-          {type === 'repeat' ? (
+        <div className="flex flex-col gap-4 passo-entra" key={aTratti(type) ? 'ripetute' : `singola-${modoAttivo}`}>
+          {aTratti(type) ? (
             <>
               <FoglioMisure misure={misureVolte} attiva="volte" onAttiva={() => {}} accento="running" />
 
@@ -2670,7 +2691,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
           <RigaTesto
             icona={FileText}
             etichetta="Note della fase"
-            placeholder={type === 'repeat' ? 'Es: ultima tirata a tutta…' : modoAttivo === 'prerun' ? 'Es: skip A, calciata, mobilità anche…' : modoAttivo === 'bike' ? 'Es: cadenza sciolta, ultimi 2 min più forte…' : 'Es: corsa leggera, focus tecnica…'}
+            placeholder={type === 'allunghi' ? 'Es: progressivi, ritorno camminando…' : type === 'repeat' ? 'Es: ultima tirata a tutta…' : modoAttivo === 'prerun' ? 'Es: skip A, calciata, mobilità anche…' : modoAttivo === 'bike' ? 'Es: cadenza sciolta, ultimi 2 min più forte…' : 'Es: corsa leggera, focus tecnica…'}
             valore={notes}
             onChange={setNotes}
           />
@@ -4044,7 +4065,9 @@ function Costruttore() {
     // l'esito, e la vibrazione è la conferma che il salvataggio è riuscito.
     vibraSuccesso()
     const conAtleta = athleteId && !(saveAsNew && editId)
-    navigate(`/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}` : ''}`, { replace: true })
+    // Tornando dalla modifica di UNA data (`aw_id`) si riapre quella (14/12/2026).
+    const conAw = conAtleta && awId && !saveAsNew
+    navigate(`/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : ''}`, { replace: true })
   }
 
   /** Un blocco nuovo del tipo scelto: dal foglio «Aggiungi blocco» o, sul desktop, dalla colonna. */

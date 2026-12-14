@@ -17,7 +17,8 @@ export const casellaAccordo = () => screen.getByRole('checkbox', { name: /accord
 /** Sceglie il ruolo e aspetta la schermata dopo (la card porta avanti da sola). */
 export async function scegliRuolo(utente, nome) {
   await screen.findByRole('heading', { name: 'Chi sei?' })
-  await utente.click(scelta(nome))
+  // «Centro» compare quando arriva l'interruttore `centro` (funzioni_app): si aspetta.
+  await utente.click(await screen.findByRole('radio', { name: new RegExp(nome) }))
   await screen.findByRole('heading', { name: nome === 'Centro' ? 'Come si chiama?' : 'Come ti chiami?' })
 }
 

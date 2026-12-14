@@ -705,6 +705,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_offline_queue`, `pushfit_cache_workouts_<uid>`, `pushfit_cache_w_<id>`,
   `pushfit_cache_aw_<id>_<athleteId>` (con `_<lezione>` in coda per una lezione del centro), `pushfit_cache_all_aw_<id>`, ~~`pushfit_tv_code`~~ (dal 04/11/2026 la TV collegata sta solo in memoria, `codiceTV.js`; la scheda la cancella se la trova),
   `pushfit_ultimo_export`, `pushfit_invito_atteso`, `pushfit_segnalazione_bozza`,
+  `pushfit_invito_app_chiuso` (quando è stata chiusa la fascia «Apri / Scarica l'app» del sito da telefono; torna dopo 14 giorni, `src/lib/invitoApp.js`),
   `pushfit_cache_gare_hyrox`, `pushfit_cache_gare_corsa`, `pushfit_corsa_regione`, `pushfit_gare_senza_risultato`, `pushfit_cache_gare_passate`,
   `pushfit_cache_risultato_<stagione>_<idp>`,
   `pushfit_come_stai_saltato` (il giorno in cui l'atleta ha scelto «Salta»: memoria del dispositivo),
@@ -754,7 +755,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `?serve=invito` (ci manda `ProtectedRoute` a chi è autenticato senza profilo) e
   `?error=unauthorized` (la vecchia uscita, che nessuno produce più — §9-septvicies).
 - **Rotte**: `/`, `/login`, `/tv` (pubblica), `/invito/:codice` (pubblica: la pagina ponte del link d'invito, `src/lib/linkInvito.js`), `/registrati` (pubblica: «Crea il tuo account», solo con `registrazione_aperta`, se no rimanda a `/login`; `?passo=account`, `?modo=accedi`), `/collega-tv/:codice` (privata; `?altro=1` = parte dalla lista), `/calendar`, `/create`, `/athletes`, `/athletes/:id`,
-  `/profile`, `/workout/:id` (con `?tv=<4 cifre>` collega la TV da sola; con `&chiedi=1` prima chiede — il QR inquadrato a scheda aperta), `/archive` (con `?tv=` sceglie soltanto: il tocco porta alla scheda con `?tv=`), `/report` e `/report/:id` (**solo coach**, §9-vicies e §9-vicies-bis), `/libreria` (**solo coach**: il menù di Archivio, Modelli ed Extra), `/settings`. Deep link workout:
+  `/profile`, `/workout/:id` (con `&aw=<id assegnazione>` apre quella data, dal 14/12/2026: link con `percorsoSeduta`, `scheda-workout.md`; con `?tv=<4 cifre>` collega la TV da sola; con `&chiedi=1` prima chiede — il QR inquadrato a scheda aperta), `/archive` (con `?tv=` sceglie soltanto: il tocco porta alla scheda con `?tv=`), `/report` e `/report/:id` (**solo coach**, §9-vicies e §9-vicies-bis), `/libreria` (**solo coach**: il menù di Archivio, Modelli ed Extra), `/settings`. Deep link workout:
   `/workout/<workoutId>?athlete_id=<uid>` — è il formato usato anche in `notifications.route`.
 - **Aggiornamenti ottimistici**: si aggiorna lo state prima della chiamata Supabase e si fa rollback
   in caso di errore (pattern in `toggleTodayWorkout`, `toggleStatus`).

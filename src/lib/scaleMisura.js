@@ -104,9 +104,12 @@ const DURATA_CORSA = [
 
 // La distanza di una fase: metri fino al chilometro, poi chilometri. «1 km» e
 // non «1000m» perché è la voce che la lista di prima usava per il chilometro.
+// Dieci metri alla volta fino a 200 (14/12/2026, richiesta del committente:
+// prima da 50 si saltava a 100, e 60, 70, 80 — gli allunghi — non c'erano).
 const km = (n) => voce(`${n} km`, virgola(n), Number.isInteger(n) && (n <= 10 || n % 5 === 0) ? virgola(n) : null)
 const DISTANZA_CORSA = [
-  ...[10, 20, 30, 40, ...intervallo(50, 950, 50)].map(n => voce(`${n}m`, String(n), n % 200 === 0 ? String(n) : null)),
+  ...[...intervallo(10, 200, 10), ...intervallo(250, 950, 50)]
+    .map(n => voce(`${n}m`, String(n), (n <= 200 ? n % 50 === 0 : n % 200 === 0) ? String(n) : null)),
   ...intervallo(1, 10, 0.5).map(km),
   ...intervallo(11, 42, 1).map(km),
 ]
@@ -229,7 +232,7 @@ const numeroDaTesto = (testo) => {
  * `null` se non si capisce. Il numero scritto resta ESATTO — non viene
  * agganciato alla tacca più vicina: chi scrive 83 kg vuole 83 kg.
  */
-export const valoreDaTesto = (nome, testo) => {
+export const valoreDaTesto = (nome, testo, attuale = null) => {
   switch (nome) {
     case 'tempo':
     case 'recupero': {
@@ -247,10 +250,24 @@ export const valoreDaTesto = (nome, testo) => {
       return n && Number.isInteger(n) ? `${n} min` : null
     }
     case 'distanzaCorsa': {
-      // Sotto il 100 è in chilometri («5», «21,1»), da lì in su in metri («400»).
-      const n = numeroDaTesto(testo)
+      // L'unità scritta vince («60m», «5 km»). Senza: un numero con la virgola
+      // è in km («21,1»); un intero oltre la maratona è in metri («60», «400»);
+      // sotto il 10 è in km (nessuno corre 5 metri); da 10 a 42 segue l'unità
+      // del valore di prima — da «80m» il «40» sono metri, da «1 km» il «10» km.
+      // Fino al 14/12/2026 tutto sotto il 100 era km, e i 60 metri degli
+      // allunghi diventavano 60 km. Da 1000 metri in su si scrive in km
+      // («6000» → «6 km», «1500» → «1.5 km»), come la scala dopo il 950.
+      const t = String(testo).trim().toLowerCase().replace(/\s+/g, '')
+      const unita = t.match(/^(.*?)(km|m)$/)
+      const n = numeroDaTesto(unita ? unita[1] : t)
       if (!n) return null
-      return n < 100 ? `${n} km` : `${Math.round(n)}m`
+      const inKm = (km) => `${Math.round(km * 1000) / 1000} km`
+      const inMetri = (m) => (m >= 1000 ? inKm(m / 1000) : `${m}m`)
+      if (unita) return unita[2] === 'km' ? inKm(n) : (Number.isInteger(n) ? inMetri(n) : null)
+      if (!Number.isInteger(n)) return n < 100 ? inKm(n) : inMetri(Math.round(n))
+      if (n > 42) return inMetri(n)
+      if (n < 10) return inKm(n)
+      return /^\d+m$/.test(String(attuale ?? '').trim()) ? `${n}m` : `${n} km`
     }
     case 'peso': {
       const n = numeroDaTesto(testo)

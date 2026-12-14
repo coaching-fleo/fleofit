@@ -137,7 +137,7 @@ export function AttesaTV({ codice, audioAttivo, qr = null }) {
   )
 }
 
-function AvvisoAudio() {
+export function AvvisoAudio() {
   return (
     <p className="flex items-center gap-3 rounded-full px-8 py-4 bg-red-500/[.1] border-2 border-red-500/30
                   text-[30px] font-bold text-red-300 animate-pulse">

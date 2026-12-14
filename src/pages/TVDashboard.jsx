@@ -13,7 +13,7 @@ import { buildTimerSequence, getNormalizedBlocks, haTimerGuidato } from '../lib/
 import { statoTV, beepTV } from '../lib/avanzaTimer'
 import { vociLocandina, voceBlocco, statoCarosello, nomeFase, ACCENTO_TEMA } from '../lib/schermoTV'
 import useAdattaTesto from '../useAdattaTesto'
-import { eChallenge } from '../lib/challenge'
+import { eChallenge, beepChallengeTV } from '../lib/challenge'
 import {
   AttesaTV, CaricamentoTV, ErroreTV, LocandinaTV, InCorsoTV,
 } from '../components/TVDashboardUI'
@@ -196,6 +196,21 @@ export default function TVDashboard() {
     }
     prevTimerStateRef.current = statoMostrato;
   }, [statoMostrato, audioUnlocked, playBeep]);
+
+  // La PUSHFIT CHALLENGE ha un suo stato (il campo `challenge` del timer_state),
+  // che il beep qui sopra non vede: gli stessi tre beep del telefono, dalla
+  // preparazione, dal via e dalla fine (src/lib/challenge.js, 14/12/2026).
+  const statoChallenge = timerState?.challenge ?? null
+  const prevChallengeRef = useRef(null)
+  useEffect(() => {
+    if (audioUnlocked) {
+      const beep = beepChallengeTV(prevChallengeRef.current, statoChallenge);
+      if (beep === 'corto') playBeep(600, 0.2);
+      else if (beep === 'lungo') playBeep(1200, 1.0);
+      else if (beep === 'finale') playBeep(1200, 1.5);
+    }
+    prevChallengeRef.current = statoChallenge;
+  }, [statoChallenge, audioUnlocked, playBeep]);
 
   useEffect(() => {
     if (containerRef.current) {
@@ -383,7 +398,7 @@ export default function TVDashboard() {
       const stato = timerState?.challenge ? { ...timerState.challenge, ricevuto: timerState.ricevutoPerf } : null
       return (
         <Suspense fallback={<CaricamentoTV />}>
-          <ChallengeTV workout={workout} stato={stato} />
+          <ChallengeTV workout={workout} stato={stato} audioAttivo={audioUnlocked} />
         </Suspense>
       )
     }

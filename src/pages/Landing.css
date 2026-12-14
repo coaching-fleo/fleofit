@@ -75,6 +75,19 @@
 .lp-entra { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 30px; }
 .lp-btn-grande { min-height: 60px; padding: 0 32px; font-size: 1.1rem; border-radius: 16px; box-shadow: 0 10px 30px rgba(241, 197, 23, .18); }
 .lp-entra-sotto { font-size: .85rem; color: var(--muted); }
+.lp-badge { display: block; width: fit-content; margin: 18px auto 0; transition: transform .15s var(--esce), opacity .15s; }
+.lp-badge img { height: 48px; width: auto; display: block; }
+.lp-badge:hover { opacity: .85; }
+.lp-badge:active { transform: scale(.97); }
+.lp-piede a.lp-badge-piccolo { margin: 0; text-decoration: none; }
+.lp-badge-piccolo img { height: 34px; }
+/* Da computer il badge sta DI FIANCO a «Entra in PUSHFIT», alto come il bottone
+   (richiesta del committente, 14/12/2026); da telefono resta sotto. */
+@media (min-width: 860px) {
+  .lp-cta { display: flex; justify-content: center; align-items: flex-start; gap: 16px; }
+  .lp-cta > .lp-badge { margin: 30px 0 0; }
+  .lp-cta > .lp-badge img { height: 60px; }
+}
 
 /* ── Barra in alto ────────────────────────────────────────── */
 .lp-nav {

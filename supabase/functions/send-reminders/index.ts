@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
 import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nienteRipiegoAdmin, nomeCompleto, nomeDi, primoCoachDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
-import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
+import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_REGISTRATO_VECCHIO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
@@ -989,7 +989,7 @@ serve(async (req) => {
         }
         route = `/athletes/${athleteId}`;
         const { data: giaMandate } = await supabase.from('notifications')
-          .select('id').in('user_id', adminUserIds).eq('route', route).eq('title', body.action === 'collegato' ? TITOLO_COLLEGATO : TITOLO_REGISTRATO).limit(1);
+          .select('id').in('user_id', adminUserIds).eq('route', route).in('title', [body.action === 'collegato' ? TITOLO_COLLEGATO : TITOLO_REGISTRATO, TITOLO_REGISTRATO_VECCHIO]).limit(1);
         if (giaMandate && giaMandate.length > 0) {
           return new Response(JSON.stringify({ skipped: 'già notificato' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         }

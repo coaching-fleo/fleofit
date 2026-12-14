@@ -134,6 +134,7 @@ import { useFunzione } from './useFunzione'
 import { impostaUtenteStatistiche, ruoloPerStatistiche } from './lib/avvioStatistiche'
 import SoloSeAccesa from './components/SoloSeAccesa'
 import AvvisoAggiornamento from './components/AvvisoAggiornamento'
+import InvitoApp from './components/InvitoApp'
 import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
 import { chiudiAnteprimaSeNonStaff } from './lib/anteprimaAtleta'
@@ -1052,6 +1053,7 @@ function App() {
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
         <AvvisoAggiornamento />
+        <InvitoApp />
         <Suspense fallback={<div className="min-h-screen bg-[#0B0B0B]" />}>
         <Routes>
           <Route path="/login" element={<Login />} />

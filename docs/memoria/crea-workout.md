@@ -2087,3 +2087,38 @@ Richiesta di alcuni coach: un riscaldamento iniziale **in bici** e un **warm up 
   li violerebbe (una distanza o un ritmo al km su un riscaldamento in bici) invece di riscriverla.
 - Cercabili nell'archivio (`testoCercabile`): «bike», «pre-run».
 - ⚠️ `conModo` considera tempo anche «7:30» (lo scrive `leggiWorkout` per i minuti non tondi).
+
+---
+
+## Gli allunghi e i metri sotto il 100 nella corsa (14/12/2026)
+
+Richiesta del committente: «voglio aggiungere gli allunghi come opzione; 60 metri non si
+riesce a mettere; righello anche sotto 100; se scrivo 60 mi mette km e non metri».
+
+- **Righello della distanza di corsa** (`DISTANZA_CORSA` di `scaleMisura.js`): dieci metri alla
+  volta fino a 200, poi 50 fino a 950. Prima 10–50 e poi si saltava a 100: 60, 70, 80, 90 non
+  c'erano. Il formato salvato resta `"60m"`.
+- **Scritto a mano** (`valoreDaTesto('distanzaCorsa', testo, attuale)`): l'unità scritta vince
+  («60m», «5 km»); un numero con la virgola è in km; un intero oltre 42 è in metri; sotto il 10 è in
+  km; da 10 a 42 segue l'unità del valore di prima (da «80m» il «40» sono metri, da «1 km» il «10»
+  km). Prima ogni numero sotto il 100 era km. Mentre si scrive, l'unità accanto al numero cambia
+  già (`unitaScrivendo` in `NumeroGrande` di `FoglioMisure.jsx`).
+- **Allunghi**: una pillola in più nel tipo di fase (`TIPI_FASE` di `CreateWorkout.jsx`), ma
+  🔴 **non è un `type` nuovo**: si salva `type: 'repeat'` con `allunghi: true`, come il `modo` del
+  riscaldamento. Le app già sugli Store li vedono «Ripetute», e timer, Garmin, scarpe, statistiche
+  li contano come ripetute senza toccare niente. Il nome lo dà `nomeFase` (`eAllunghi` in
+  `riscaldamentoCorsa.js`); `recapStoria`, `modelliBlocco` e la scheda atleta passano da lì.
+  Partono da 6 × (80m Z5 + 1′ Camminata); fra Ripetute e Allunghi i tratti restano.
+- **L'IA conosce gli allunghi** (stesso giorno): in `ISTRUZIONI_CORSA` di `ai-workout/regole.ts`
+  (con un esempio) e nelle mosse di «Duplica settimana». `preparaFasiIA` (`blocchiIA.js`) tiene
+  `allunghi: true` solo su `repeat`, e capisce anche un `"type": "allunghi"` scritto per sbaglio.
+  In una MODIFICA il segno arriva all'IA da solo (`fasiPerIA` passa la fase intera).
+  ✅ **Deploy di `ai-workout` fatto il 14/12/2026** (versione 55, sì del committente in sessione).
+  ⚠️ L'app che legge il segno arriva sui telefoni solo con il prossimo aggiornamento: fino ad allora
+  le app installate mostrano gli allunghi dell'IA come «Ripetute», senza errori.
+- **Da 1000 metri in su, scritto a mano, diventa km** (richiesta dello stesso giorno): «6000» →
+  `"6 km"`, «1500» → `"1.5 km"`, anche «10000m» → `"10 km"`.
+
+Test: `scaleMisura.test.js` (5 nuovi, visti fallire col codice di prima), `blocchiIA.test.js` (4), in
+`CreaWorkoutBuilder.test.jsx` «le fasi di corsa» (2 nuovi, visti fallire togliendo il nome).
+⚠️ Il righello è un gesto: va riprovato sul telefono.

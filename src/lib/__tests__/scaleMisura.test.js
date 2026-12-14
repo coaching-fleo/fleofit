@@ -172,6 +172,39 @@ describe('scritto a mano', () => {
     expect(valoreDaTesto('distanzaCorsa', '21,1')).toBe('21.1 km')
   })
 
+  it('60 scritto a mano sono 60 metri, non 60 km (14/12/2026)', () => {
+    expect(valoreDaTesto('distanzaCorsa', '60', '1 km')).toBe('60m')
+    expect(valoreDaTesto('distanzaCorsa', '80')).toBe('80m')
+    expect(valoreDaTesto('distanzaCorsa', '42')).toBe('42 km')
+    expect(valoreDaTesto('distanzaCorsa', '42,2')).toBe('42.2 km')
+  })
+
+  it('da 10 a 42 la distanza segue l\'unità del valore di prima', () => {
+    expect(valoreDaTesto('distanzaCorsa', '30', '80m')).toBe('30m')
+    expect(valoreDaTesto('distanzaCorsa', '30', '5 km')).toBe('30 km')
+    expect(valoreDaTesto('distanzaCorsa', '5', '80m')).toBe('5 km')
+  })
+
+  it('da 1000 metri in su diventa chilometri: 6000 → 6 km', () => {
+    expect(valoreDaTesto('distanzaCorsa', '6000')).toBe('6 km')
+    expect(valoreDaTesto('distanzaCorsa', '1500')).toBe('1.5 km')
+    expect(valoreDaTesto('distanzaCorsa', '1000', '400m')).toBe('1 km')
+    expect(valoreDaTesto('distanzaCorsa', '10000m')).toBe('10 km')
+    expect(valoreDaTesto('distanzaCorsa', '999')).toBe('999m')
+  })
+
+  it('l\'unità scritta vince', () => {
+    expect(valoreDaTesto('distanzaCorsa', '30m', '5 km')).toBe('30m')
+    expect(valoreDaTesto('distanzaCorsa', '30 km', '80m')).toBe('30 km')
+    expect(valoreDaTesto('distanzaCorsa', '60 M')).toBe('60m')
+  })
+
+  it('il righello della distanza va di dieci metri fino a 200', () => {
+    const voci = SCALE.distanzaCorsa.voci.map(v => v.valore)
+    for (let n = 10; n <= 200; n += 10) expect(voci).toContain(`${n}m`)
+    expect(voci).toContain('250m')
+  })
+
   it('la velocità ha sempre un decimale, come la lista di prima', () => {
     expect(valoreDaTesto('velocita', '12')).toBe('12.0 km/h')
   })

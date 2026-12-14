@@ -25,8 +25,17 @@ export const NOMI_FASE = {
   warmup: 'Riscaldamento', run: 'Corsa', recover: 'Recupero', cooldown: 'Defaticamento', repeat: 'Ripetute',
 }
 
-/** Il nome di una fase: «Riscaldamento · Bike»; `''` se il tipo è sconosciuto. */
+/**
+ * Gli allunghi (14/12/2026, richiesta del committente): come il riscaldamento
+ * in bici, NON sono un `type` nuovo. Sono ripetute (`type: 'repeat'`) con
+ * `allunghi: true`: le app già sugli Store le vedono «Ripetute 6× 80m», il
+ * timer, Garmin, le scarpe e le statistiche le contano come tutte le ripetute.
+ */
+export const eAllunghi = (step) => step?.type === 'repeat' && step?.allunghi === true
+
+/** Il nome di una fase: «Riscaldamento · Bike», «Allunghi»; `''` se il tipo è sconosciuto. */
 export const nomeFase = (step) => {
+  if (eAllunghi(step)) return 'Allunghi'
   const base = NOMI_FASE[step?.type] || ''
   const modo = modoRiscaldamento(step)
   if (!base || modo === 'corsa') return base

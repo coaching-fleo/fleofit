@@ -28,6 +28,7 @@ import { reportAtleta, MOVIMENTI_IN_PAGINA, GIORNI_TRASCURATO } from '../lib/rep
 import { nomeAtleta } from '../lib/rigaAtleta'
 import { IntestazioneSezione } from '../components/ArchivioUI'
 import { VuotoReport } from '../components/ReportUI'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
 import {
   TestataReportAtleta, ProposteSettimana, NumeriAtleta, AndamentoSettimane,
   Diario, Movimenti, BarraAtleta, VuotoDiario, ScheletroAtleta,
@@ -110,7 +111,7 @@ export default function AthleteReport() {
 
   const apriSeduta = useCallback((s) => {
     // Il formato del deep link ai workout, lo stesso di `notifications.route`.
-    if (s.workoutId) navigate(`/workout/${s.workoutId}?athlete_id=${id}`)
+    if (s.workoutId) navigate(percorsoSeduta(s.workoutId, { atletaId: id, awId: s.id }))
   }, [navigate, id])
 
   const cambiaSettimana = (delta) => {

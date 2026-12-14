@@ -78,6 +78,9 @@ import { testoBox } from '../lib/esercizi'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import FoglioSposta from '../components/FoglioSposta'
 import { spostaDalCoach, daAvvisare, avvisaAtletiSpostamento } from '../lib/spostaAllenamento'
+import { percorsoSeduta } from '../lib/assegnazioneScelta'
+import { righePerAtleta, daNotificare, etichettaGiorno } from '../lib/dateAssegnazione'
+import SceltaDate from '../components/SceltaDate'
 
 const getRpeColorText = (val) => {
   if (val <= 3) return 'text-green-500';
@@ -982,6 +985,21 @@ export default function AthleteDetail() {
   // L'atleta test del centro demo: lo vede solo lo staff (l'atleta finto non lo sa).
   const test_ = pausaAtleta.test && role !== 'athlete' ? <PillolaTest /> : null
   const pillolaPausa = pausa_ && test_ ? <div className="flex flex-wrap gap-1.5">{test_}{pausa_}</div> : (test_ || pausa_)
+  // Solo admin (14/12/2026): chi segue questo atleta, scritto anche in testa
+  // alla scheda e non solo nella riga «Coach» in fondo. `null` = non admin o
+  // elenco non letto: niente riga.
+  const coachPerAdmin = eAdmin(role) && !isOwnProfile && staffCoach
+    ? (coachDi.length === 0 ? 'nessuno' : coachDi.map(c => {
+      const m = staffCoach.find(x => x.user_id === c)
+      return m ? (m.nome || m.email) : 'sconosciuto'
+    }).join(', '))
+    : null
+  const pCoachTesta = coachPerAdmin && (
+    <button type="button" onClick={() => setFoglioCoachAperto(true)}
+      className="self-start text-[14px] font-semibold text-gray-400 hover:text-white transition">
+      {coachDi.length === 0 ? 'Nessun coach' : `Coach: ${coachPerAdmin}`}
+    </button>
+  )
   const pIdentita = (
     <>
       {/* 🔴 La pillola «In pausa» è nascosta all'atleta, e non è pudore: questa
@@ -1009,6 +1027,7 @@ export default function AthleteDetail() {
       {/* ⚠️ È `pausaAtleta.testo`, mai `athlete.notes` grezzo: il marcatore
           `[PAUSA: …]` è uno stato, e mostrarlo qui lo farebbe leggere come
           testo scritto dal coach (CLAUDE.md §9-decies). */}
+      {pCoachTesta}
       {pausaAtleta.testo && <p className="text-sm text-muted whitespace-pre-wrap text-pretty">{pausaAtleta.testo}</p>}
     </>
   )
@@ -1045,6 +1064,7 @@ export default function AthleteDetail() {
         anagrafica={anagrafica}
         social={socialAtleta}
         pillola={pillolaPausa} />
+      {pCoachTesta}
       {pausaAtleta.testo && <p className="text-sm text-muted whitespace-pre-wrap text-pretty">{pausaAtleta.testo}</p>}
     </>
   )
@@ -1062,7 +1082,7 @@ export default function AthleteDetail() {
       obiettivo={nextEvent ? {
         titolo: separaCodice(nextEvent.workouts.title).nome || nextEvent.workouts.title,
         giorni: countdownDays,
-        onClick: () => navigate(`/workout/${nextEvent.workouts.id}?athlete_id=${id}`),
+        onClick: () => navigate(percorsoSeduta(nextEvent.workouts.id, { atletaId: id, awId: nextEvent.id })),
       } : null}
       // Con Garmin le risposte stanno già nella tessera del Recupero: qui sarebbero un doppione.
       comeStai={riepilogo?.comeStai ? null : comeStaiOggi}
@@ -1095,7 +1115,7 @@ export default function AthleteDetail() {
             testoBloccata={TESTO_IA_BLOCCATA}
             onApriWorkout={(awId) => {
               const w = workouts.find(x => x.id === awId)
-              if (w?.workouts?.id) navigate(`/workout/${w.workouts.id}?athlete_id=${id}`)
+              if (w?.workouts?.id) navigate(percorsoSeduta(w.workouts.id, { atletaId: id, awId: w.id }))
             }} />
         </Suspense>
       )}
@@ -1122,7 +1142,7 @@ export default function AthleteDetail() {
             stato={aw.workouts?.sections?.isEvent ? null : statoInSettimana(aw, oggiStr)}
             fatto={aw.status === 'completed'}
             onFatto={aw.workouts?.sections?.isEvent ? null : () => toggleWorkoutStatus(aw.id, aw.status, aw.completed_date)}
-            onApri={() => navigate(`/workout/${aw.workouts.id}?athlete_id=${id}`)}
+            onApri={() => navigate(percorsoSeduta(aw.workouts.id, { atletaId: id, awId: aw.id }))}
             onRimuovi={() => requestRemoveWorkout(aw.id)}
             onSposta={spostabile(aw.workouts?.sections) ? () => apriSposta(aw, aw.workouts.id, aw.workouts.title) : null} />
       )} />
@@ -1132,7 +1152,7 @@ export default function AthleteDetail() {
   // sempre visibili sul telefono. Solo per chi programma.
   const pCalendarioCompleto = role !== 'athlete' && !isOwnProfile && (
     <CalendarioCompletoAtleta assegnazioni={workouts || []} giornoDaMostrare={giornoDaMostrare}
-      onApri={(ch) => navigate(`/workout/${ch.workoutId}?athlete_id=${id}`)}
+      onApri={(ch) => navigate(percorsoSeduta(ch.workoutId, { atletaId: id, awId: ch.id }))}
       onProgramma={(cella) => { setDataAssegnazione(cella.data); setAssignModalOpen(true) }} />
   )
   // L'obiettivo: la prima cosa sotto la foto, col numero più grande della pagina.
@@ -1141,7 +1161,7 @@ export default function AthleteDetail() {
       titolo={separaCodice(nextEvent.workouts.title).nome || nextEvent.workouts.title}
       data={format(parseISO(nextEvent.completed_date), 'EEEE d MMMM', { locale: it })}
       giorni={countdownDays}
-      onClick={() => navigate(`/workout/${nextEvent.workouts.id}?athlete_id=${id}`)} />
+      onClick={() => navigate(percorsoSeduta(nextEvent.workouts.id, { atletaId: id, awId: nextEvent.id }))} />
   )
   const pScarpe = scarpe && (
     <Suspense fallback={null}><CardProfiloScarpe scarpe={scarpe} /></Suspense>
@@ -1225,7 +1245,7 @@ export default function AthleteDetail() {
                 titolo={separaCodice(entry.workouts.title).nome || entry.workouts.title}
                 categoria={corsia(cat).etichetta} colore={coloreCategoria(cat)}
                 dettaglio={entry.status === 'completed' ? 'fatto' : null}
-                onApri={() => navigate(`/workout/${entry.workouts.id}?athlete_id=${id}`)}
+                onApri={() => navigate(percorsoSeduta(entry.workouts.id, { atletaId: id, awId: entry.id }))}
                 onRimuovi={role !== 'athlete' || auto ? () => requestRemoveWorkout(entry.id) : null}
                 onSposta={spostabile(entry.workouts?.sections) ? () => apriSposta(entry, entry.workouts.id, entry.workouts.title) : null} />
             )
@@ -1261,13 +1281,8 @@ export default function AthleteDetail() {
       {guardaScarpe && gruppiCoach && (
         <RigaGruppiCoach gruppi={gruppiDi(gruppiCoach, id)} onApri={() => setFoglioTeamGruppi(true)} />
       )}
-      {eAdmin(role) && !isOwnProfile && staffCoach && (
-          <RigaCoach
-            nome={coachDi.length === 0 ? 'nessuno' : coachDi.map(c => {
-              const m = staffCoach.find(x => x.user_id === c)
-              return m ? (m.nome || m.email) : 'sconosciuto'
-            }).join(', ')}
-            onClick={() => setFoglioCoachAperto(true)} />
+      {coachPerAdmin && (
+          <RigaCoach nome={coachPerAdmin} onClick={() => setFoglioCoachAperto(true)} />
       )}
     </div>
     </>
@@ -1753,7 +1768,7 @@ export default function AthleteDetail() {
           onNote={(awId, notes) => setWorkouts(prev => prev.map(w => w.id === awId ? { ...w, notes } : w))}
           onApri={(passo) => {
             setRecapAw(null)
-            if (passo.workoutId) navigate(`/workout/${passo.workoutId}?athlete_id=${athlete?.id}`)
+            if (passo.workoutId) navigate(percorsoSeduta(passo.workoutId, { atletaId: athlete?.id, awId: passo.id }))
           }}
         />,
         document.body
@@ -1901,7 +1916,7 @@ function TodayAthleteWorkoutCard({ entry, onToggleStatus, onUpdateNote, onRemove
   const { nome: titolo } = separaCodice(entry.workouts?.title || '')
   const anteprima = useMemo(() => anteprimaSeduta(sections), [sections])
   const rpe = fatto ? rpeDichiarato(entry.notes) : null
-  const apri = () => navigate(`/workout/${entry.workouts.id}?athlete_id=${athleteId}`)
+  const apri = () => navigate(percorsoSeduta(entry.workouts.id, { atletaId: athleteId, awId: entry.id }))
 
   const handleSaveNote = async () => {
     setSaving(true)
@@ -2401,7 +2416,7 @@ function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navig
       <div className="flex justify-between items-start mb-3">
         <div 
           className="cursor-pointer group flex-1 pr-4"
-          onClick={() => navigate(`/workout/${entry.workouts.id}?athlete_id=${athleteId}`)}
+          onClick={() => navigate(percorsoSeduta(entry.workouts.id, { atletaId: athleteId, awId: entry.id }))}
         >
           <div className="flex items-center gap-2 flex-wrap">
             <p className={`font-semibold text-white transition underline underline-offset-4 leading-tight ${isEvent ? 'group-hover:text-white decoration-white/50' : isRun ? 'group-hover:text-running decoration-running/50' : isCustom ? 'group-hover:text-custom decoration-custom/50' : 'group-hover:text-brand decoration-brand/50'}`}>
@@ -2506,7 +2521,8 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
   const [loading, setLoading] = useState(true)
   const [assigning, setAssigning] = useState(false)
   const [alertInfo, setAlertInfo] = useState(null)
-  const [assignDate, setAssignDate] = useState(() => dataIniziale || format(new Date(), 'yyyy-MM-dd'))
+  // Più giorni (14/12/2026): ogni giorno è un'assegnazione sua (`dateAssegnazione.js`).
+  const [assignDates, setAssignDates] = useState(() => [dataIniziale || format(new Date(), 'yyyy-MM-dd')])
   const [selectedWorkouts, setSelectedWorkouts] = useState([])
   const [assignStep, setAssignStep] = useState(1)
   const [previewWorkout, setPreviewWorkout] = useState(null)
@@ -2528,34 +2544,27 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
   }, [])
 
   const handleAssign = async () => {
-   if (!assignDate) {
+    if (assignDates.length === 0) {
       setAlertInfo({ title: 'Errore', message: 'Seleziona una data per l\'assegnazione', type: 'error' })
       return
     }
     if (selectedWorkouts.length === 0) return
     setAssigning(true)
-    
-    const assignmentsToInsert = selectedWorkouts.map(w => ({
-      athlete_id: athleteId,
-      workout_id: w.id,
-      completed_date: assignDate,
-      status: 'pending'
-    }))
 
-    const { data: newAssignments, error } = await supabase.from('athlete_workouts').insert(assignmentsToInsert).select('id')
+    const assignmentsToInsert = righePerAtleta(athleteId, selectedWorkouts.map(w => w.id), assignDates)
+    const { data: newAssignments, error } = await supabase.from('athlete_workouts').insert(assignmentsToInsert)
+      .select('id, athlete_id, workout_id, completed_date')
 
     if (error) {
       setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
       setAssigning(false)
     } else {
-      // Invia la notifica in background, senza bloccare l'interfaccia
-      if (newAssignments && newAssignments.length > 0) {
-        newAssignments.forEach(na => {
-          supabase.functions.invoke('send-reminders', {
-            body: { mode: 'immediate', record_id: na.id }
-          }).catch(console.error)
-        })
-      }
+      // Le notifiche in background: una per workout, sulla sua prima data.
+      daNotificare(newAssignments).forEach(recordId => {
+        supabase.functions.invoke('send-reminders', {
+          body: { mode: 'immediate', record_id: recordId }
+        }).catch(console.error)
+      })
       traccia('workout_assegnato', { quanti_atleti: '1', con_gruppo: false })
       segnalaMomentoNotifiche('coach')
       onAssigned()
@@ -2571,9 +2580,12 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
   // volta sola e il carico previsto una volta per workout. È il verso opposto
   // della scheda del workout, dove l'atleta cambia a ogni riga — ed è la ragione
   // per cui `statoAtleta` è separato da `avvisoAssegnazione`.
-  const previsione = useMemo(
-    () => (atleta ? previsioneWorkout(atleta, storico || [], filtered, { data: assignDate }) : null),
-    [atleta, storico, filtered, assignDate])
+  // Una previsione per data; la lista dei workout mostra la prima.
+  const previsioniPerData = useMemo(
+    () => (atleta ? assignDates.map(data => ({ data,
+      previsione: previsioneWorkout(atleta, storico || [], filtered, { data }) })) : null),
+    [atleta, storico, filtered, assignDates])
+  const previsione = previsioniPerData ? previsioniPerData[0].previsione : null
 
   return (
     <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
@@ -2675,32 +2687,32 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
               <p className="text-gray-400 text-sm mb-1">Stai assegnando:</p>
               <p className="text-white font-bold">{selectedWorkouts.length === 1 ? selectedWorkouts[0].title : `${selectedWorkouts.length} workout selezionati`}</p>
             </div>
-            <div>
-              <label className="text-gray-400 text-sm mb-2 block">Seleziona la data dell'allenamento</label>
-              <CustomDatePicker
-                date={assignDate}
-                onChange={setAssignDate}
-                className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
-              />
-            </div>
+            <SceltaDate date={assignDates} onChange={setAssignDates} />
 
             {/* ⚠️ L'avviso NON blocca: «Conferma» resta com'era. Un avviso che
                 impedisce un gesto è un avviso che si impara a disattivare, e
                 questo è costruito su una stima. */}
-            {selectedWorkouts
-              .map(w => ({ w, avviso: previsione?.avvisi.get(w.id) }))
+            {(previsioniPerData || []).flatMap(({ data, previsione: p }) => selectedWorkouts
+              .map(w => ({ w, avviso: p?.avvisi.get(w.id) }))
               .filter(({ avviso }) => avviso)
-              .map(({ w, avviso }) => (
-                <AvvisoEsteso key={w.id} avviso={avviso}
-                  nome={selectedWorkouts.length > 1 ? w.title : null} />
-              ))}
+              .map(({ w, avviso }) => {
+                // Con più date l'avviso dice anche il giorno.
+                const parti = [
+                  assignDates.length > 1 ? etichettaGiorno(data) : null,
+                  selectedWorkouts.length > 1 ? w.title : null,
+                ].filter(Boolean)
+                return (
+                  <AvvisoEsteso key={`${data}-${w.id}`} avviso={avviso}
+                    nome={parti.length ? parti.join(' · ') : null} />
+                )
+              }))}
 
             <div className="flex gap-3 mt-2">
               <button onClick={() => setAssignStep(1)} className="flex-1 py-3 bg-[#2a2a2a] text-white font-semibold rounded-xl hover:bg-[#333] transition disabled:opacity-50">
                 Indietro
               </button>
                        <button onClick={handleAssign} disabled={assigning} className="flex-1 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50">
-                {assigning ? 'Assegno...' : 'Conferma'}
+                {assigning ? 'Assegno...' : assignDates.length > 1 ? `Conferma (${assignDates.length} date)` : 'Conferma'}
               </button>
             </div>
           </div>
@@ -2726,7 +2738,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
                   if (steps.length === 0) return <p className="text-muted text-sm">Nessun dettaglio disponibile.</p>;
                   return steps.map((step, i) => (
                     <div key={i} className="bg-[#2a2a2a] p-3 rounded-xl border border-[#383838]">
-                      <p className="text-running font-bold text-xs uppercase mb-1">{step.type === 'repeat' ? `Ripetute (${step.rounds}x)` : nomeFase(step) || step.type}</p>
+                      <p className="text-running font-bold text-xs uppercase mb-1">{step.type === 'repeat' ? `${nomeFase(step)} (${step.rounds}x)` : nomeFase(step) || step.type}</p>
                       {step.type === 'repeat' ? (
                         <div className="text-sm text-white flex flex-col gap-1">
                           {partiRipetuta(step).map(p => (

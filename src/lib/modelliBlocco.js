@@ -92,7 +92,7 @@ const fase = (durata, passo) => [durata, pieno(passo) && passo !== 'Libero' ? pa
 const testoCorsa = (step) => {
   if (step.type === 'repeat') {
     const rec = fase(step.recDuration, null)
-    return `Ripetute ${step.rounds || 1} × ${step.runDuration || ''}`.trim() + (rec ? ` · rec ${rec}` : '')
+    return `${nomeFase(step)} ${step.rounds || 1} × ${step.runDuration || ''}`.trim() + (rec ? ` · rec ${rec}` : '')
   }
   return [nomeFase(step) || 'Fase', fase(step.duration, step.pace)].filter(Boolean).join(' ')
 }

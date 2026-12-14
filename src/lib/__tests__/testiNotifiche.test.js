@@ -5,7 +5,7 @@ describe('testoNotificaCoach', () => {
   const base = { athleteName: 'Sara', workoutTitle: 'Sled' }
   it('registered: il nome dell\'atleta nuovo, senza genere', () => {
     expect(testoNotificaCoach({ athleteName: 'Sara Neri', action: 'registered' })).toEqual({
-      title: '👋 Nuovo atleta',
+      title: 'Nuovo atleta',
       bodyMsg: 'Sara Neri ha usato il tuo codice invito: da oggi è tra i tuoi atleti.',
     })
   })

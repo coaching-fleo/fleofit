@@ -48,7 +48,7 @@ vi.mock('qrcode', () => ({ default: { toDataURL: () => Promise.resolve('data:ima
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
-  globalThis.Audio = class { play() { return Promise.resolve() } pause() {} }
+  globalThis.Audio = class { constructor(src) { this.src = src } play() { suonati.push(this.src); return Promise.resolve() } pause() {} }
 })
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules() })
 
@@ -61,6 +61,7 @@ async function montaTV() {
   await act(async () => { await db.stato.handlers.db({ eventType: 'UPDATE', new: { workout_id: 'w1' } }) })
 }
 
+const suonati = []
 const manda = (payload) => act(() => { db.stato.handlers.timer_state({ payload }) })
 
 describe('la TV con un workout challenge', () => {
@@ -81,5 +82,28 @@ describe('la TV con un workout challenge', () => {
     manda({ challenge: { fase: 'corsa', stazione: 2, trascorsoMs: 125_000, parziali: [60_000, 65_000], sesso: 'uomo' } })
     expect(screen.getByText('Avvia il timer dal telefono per cominciare.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Tempo')).not.toBeInTheDocument()
+  })
+
+  it('suona come il telefono: ultimi tre secondi, via e fine; e dice di premere OK finché l\'audio è spento', async () => {
+    globalThis.URL.createObjectURL ??= () => ''
+    let n = 0
+    const crea = vi.spyOn(globalThis.URL, 'createObjectURL').mockImplementation(() => `blob:beep-${++n}`)
+    await montaTV()
+    expect(await screen.findByText(/Premi «OK» sul telecomando/)).toBeInTheDocument()
+    await act(async () => { screen.getByText(/Avvia dal telefono/).click() })
+    expect(screen.queryByText(/Premi «OK» sul telecomando/)).not.toBeInTheDocument()
+    suonati.length = 0
+    const pronto = (preparazione) => ({ challenge: { fase: 'pronto', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'uomo', preparazione } })
+    manda(pronto(5)); manda(pronto(4))
+    expect(suonati).toEqual([])
+    manda(pronto(3)); manda(pronto(2)); manda(pronto(1))
+    manda({ challenge: { fase: 'corsa', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'uomo' } })
+    manda({ challenge: { fase: 'corsa', stazione: 1, trascorsoMs: 60_000, parziali: [60_000], sesso: 'uomo' } })
+    manda({ challenge: { fase: 'fine', stazione: 3, trascorsoMs: 300_000, tempoMs: 300_000, parziali: [1, 2, 3, 4], sesso: 'uomo' } })
+    manda({ challenge: { fase: 'fine', stazione: 3, trascorsoMs: 300_000, tempoMs: 300_000, parziali: [1, 2, 3, 4], sesso: 'uomo', posizione: 2 } })
+    // I tre beep sono tre file: corto (600 Hz), lungo, finale — nell'ordine in cui TVDashboard li crea.
+    const [corto, lungo, finale] = ['blob:beep-1', 'blob:beep-2', 'blob:beep-3']
+    expect(suonati).toEqual([corto, corto, corto, lungo, finale])
+    crea.mockRestore()
   })
 })

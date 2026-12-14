@@ -1041,6 +1041,41 @@ describe('le fasi di corsa', () => {
     expect(within(within(foglio).getByRole('group', { name: 'Modo del riscaldamento' })).getByRole('button', { name: /Pre-run/ }))
       .toHaveAttribute('aria-pressed', 'true')
   })
+
+  // Richiesta del committente (14/12/2026): gli allunghi. Sono ripetute con
+  // `allunghi: true`, non un tipo nuovo: le app vecchie le leggono.
+  const tipoFase = (nome) => userEvent.click(within(screen.getByRole('group', { name: 'Tipo di fase' })).getByRole('button', { name: nome }))
+
+  it('gli allunghi partono da 6 × 80m svelti + 1′ camminando, e la riga dice «Allunghi»', async () => {
+    await apriFase()
+    await tipoFase('Allunghi')
+    expect(screen.getByRole('slider', { name: 'Volte' })).toBeInTheDocument()
+    expect(within(screen.getByRole('group', { name: 'Tratto 1' })).getByRole('button', { name: /^Distanza:/ }))
+      .toHaveAccessibleName('Distanza: 80 m')
+    await aggiungiFase()
+
+    expect(screen.getByText('Allunghi')).toBeInTheDocument()
+    expect(screen.getByText('x6')).toBeInTheDocument()
+    expect(screen.getByText('80m')).toBeInTheDocument()
+  })
+
+  it('riaperti, gli allunghi restano allunghi; e si cambiano in ripetute tenendo i tratti', async () => {
+    await apriFase()
+    await tipoFase('Allunghi')
+    await aggiungiFase()
+
+    await userEvent.click(screen.getByText('Allunghi'))
+    const foglio = screen.getByRole('dialog', { name: 'Modifica fase' })
+    expect(within(within(foglio).getByRole('group', { name: 'Tipo di fase' })).getByRole('button', { name: 'Allunghi' }))
+      .toHaveAttribute('aria-pressed', 'true')
+    await tipoFase('Ripetute')
+    expect(within(foglio).getByText('era Allunghi')).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Salva modifiche' }))
+
+    expect(screen.queryByText('Allunghi')).not.toBeInTheDocument()
+    expect(screen.getByText('Ripetute')).toBeInTheDocument()
+    expect(screen.getByText('80m')).toBeInTheDocument()
+  })
 })
 
 describe('«Genera con IA» non scende con la lista', () => {

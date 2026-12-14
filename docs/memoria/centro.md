@@ -33,6 +33,12 @@ personal: le due cose restano separate. Nome deciso dal committente: **Centro** 
   22 casi; ogni regola qui sotto è stata rotta apposta almeno una volta e il caso
   giusto si è fermato.
 - ✅ Lato app: `src/lib/centro.js` (pura) e `src/lib/centroDb.js` (accesso).
+- ⏸️ **Sospeso il 14/12/2026** (decisione del committente; ✅ interruttore messo a `spenta` dal committente lo stesso giorno): restano solo Atleta e Coach. Lo stesso
+  interruttore `centro` ora nasconde anche la scelta «Centro» dell'iscrizione (`Iscrizione.jsx` →
+  `p.centroAcceso`, `IscrizioneGuidata.jsx`) e la voce «Centro» della riga «Vista» in Impostazioni
+  (prima restava, grigia). Spegnere e riaccendere: `tools/centro-interruttore.sql`. Le app sugli Store
+  prima di questa modifica mostrano ancora «Centro» nell'iscrizione (il server la accetta: per
+  chiuderla anche lì servirebbe toccare `iscrivimi_staff`, cioè una migrazione).
 - ✅ **Piano 2 fatto il 05/12/2026** (titolare e coach), tutto dietro l'interruttore `centro`
   (spento): vedi «Le schermate del coach» qui sotto.
 - ✅ **Piano 3 fatto il 05/12/2026** (l'atleta): vedi «Le schermate dell'atleta». ✅ `send-reminders` pubblicata il 05/12/2026.
@@ -598,3 +604,11 @@ chiaro per aggiungere lezioni dalla settimana di «Da programmare».
   col +.», solo se il database ha le chiusure (`chiusureFuture` non null: stessa migrazione).
 - Provato nel browser con `npm run demo` il 11/12/2026, telefono (375) e computer: classe «Ogni
   sabato» creata dal riquadro, compare nella settimana e nei sabati del mese; salto al 22 dicembre.
+
+## Interruttore spento in produzione e in demo (14/12/2026)
+
+- Il committente ha spento `centro` in produzione (`funzioni_app`, stato `spenta`, dal SQL editor;
+  prima era `tutti`). «Ne parleremo più avanti».
+- Anche la demo in localhost lo tiene **sempre spento**, a prescindere da `VITE_DEMO_SPENTE`
+  (`funzioni_app` in `demoSemi.js`, seme 42). I dati del centro demo restano: per riaccenderlo
+  in demo si rimette `centro` nella lista degli accesi, e si aggiorna `demoCentro.test.js`.

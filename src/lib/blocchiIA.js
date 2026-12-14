@@ -191,7 +191,11 @@ export function preparaFasiIA(fasi) {
   return fasi
     .filter(f => f && typeof f === 'object')
     .map(f => {
-      const type = TIPI_FASE.has(f.type) ? f.type : 'run'
+      // Gli allunghi (14/12/2026) sono ripetute con `allunghi: true`, non un
+      // tipo: se l'IA scrive comunque "type": "allunghi" si capisce lo stesso.
+      const allunghi = f.allunghi === true || f.type === 'allunghi'
+      const type = f.type === 'allunghi' ? 'repeat' : TIPI_FASE.has(f.type) ? f.type : 'run'
+      const segno = type === 'repeat' && allunghi ? { allunghi: true } : {}
       const note = testo(f.notes)
       if (type === 'repeat' && Array.isArray(f.parti) && f.parti.some(p => p && typeof p === 'object')) {
         // Una sequenza di tratti (26/10/2026): «3 × (4′ Z3 + 3′ Z2)». I campi
@@ -206,7 +210,7 @@ export function preparaFasiIA(fasi) {
         const ripetuta = {
           id: Math.random(), type,
           rounds: String(parseInt(f.rounds, 10) > 0 ? parseInt(f.rounds, 10) : 1),
-          parti, ...campiVecchiRipetuta(parti), notes: note,
+          parti, ...campiVecchiRipetuta(parti), notes: note, ...segno,
         }
         return { ...ripetuta, intensity: String(intensitaRipetuta(ripetuta) ?? 8) }
       }
@@ -222,7 +226,7 @@ export function preparaFasiIA(fasi) {
           recDuration: quanto(f.recDuration),
           recPace: recupero.pace, recPaceMin: recupero.paceMin, recPaceMax: recupero.paceMax,
           recIntensity: intensitaValida(f.recIntensity) ?? '3',
-          notes: note,
+          notes: note, ...segno,
         }
       }
       const p = passo(f.pace ?? f.paceMin, f.paceMax)

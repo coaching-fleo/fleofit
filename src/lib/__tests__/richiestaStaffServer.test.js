@@ -68,7 +68,7 @@ describe('coach_notification «collegato»', () => {
   it('ha titolo e testo suoi', () => {
     const t = testoNotificaCoach({ action: 'collegato', athleteName: 'Luca' })
     expect(t.title).toBe(TITOLO_COLLEGATO)
-    expect(t.title).toBe('👋 Nuovo atleta')
+    expect(t.title).toBe('Nuovo atleta')
     expect(t.bodyMsg).toContain('Luca')
   })
 })

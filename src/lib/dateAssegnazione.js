@@ -1,0 +1,53 @@
+import { format, parseISO, isValid } from 'date-fns'
+import { it } from 'date-fns/locale'
+
+// Le date del foglio «Assegna Workout» (14/12/2026): lo stesso workout si
+// assegna alla stessa persona su più giorni. Ogni giorno è una riga sua di
+// `athlete_workouts`, con stato, RPE e note propri. Nessuna migrazione.
+// Spec: docs/superpowers/specs/2026-12-14-assegna-piu-date-design.md
+
+/** Aggiunge una data (`yyyy-MM-dd`): in ordine, senza doppioni, ignora i vuoti. */
+export function aggiungiData(date = [], nuova) {
+  if (!nuova) return [...date]
+  return [...new Set([...date, nuova])].sort()
+}
+
+/** Toglie una data, ma ne lascia sempre almeno una: il foglio non resta senza giorno. */
+export function togliData(date = [], data) {
+  const resto = date.filter(d => d !== data)
+  return resto.length > 0 ? resto : [...date]
+}
+
+/** Le righe da inserire: una per atleta e per data. */
+export function righeAssegnazione(atletiIds = [], workoutId, date = []) {
+  return atletiIds.flatMap(athlete_id => date.map(completed_date => ({
+    athlete_id, workout_id: workoutId, completed_date, status: 'pending',
+  })))
+}
+
+/** Dalla scheda atleta: una persona, più workout, più date. Una riga per workout e per data. */
+export function righePerAtleta(atletaId, workoutIds = [], date = []) {
+  return workoutIds.flatMap(workout_id => date.map(completed_date => ({
+    athlete_id: atletaId, workout_id, completed_date, status: 'pending',
+  })))
+}
+
+/**
+ * Le righe da notificare: una per atleta e per workout, la sua prima data.
+ * Tre date non sono tre notifiche: la prima basta a dire «hai un workout
+ * nuovo». Due workout diversi restano due notifiche, come prima.
+ */
+export function daNotificare(righe) {
+  const prima = new Map()
+  for (const r of righe || []) {
+    const chiave = `${r.athlete_id}|${r.workout_id ?? ''}`
+    const attuale = prima.get(chiave)
+    if (!attuale || r.completed_date < attuale.completed_date) prima.set(chiave, r)
+  }
+  return [...prima.values()].map(r => r.id)
+}
+
+/** «ven 4 set»: il giorno nelle pillole e davanti agli avvisi quando le date sono più d'una. */
+export function etichettaGiorno(d) {
+  return isValid(parseISO(d)) ? format(parseISO(d), 'EEE d MMM', { locale: it }) : d
+}

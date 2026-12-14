@@ -72,7 +72,7 @@ Progetto Supabase: `riyqtcssllupakjtoehj`.
   - `immediate` (`record_id`): "Nuovo Allenamento!" all'atleta appena assegnato
   - `voice_note` (`record_id`): "Nuova Nota Vocale!" all'atleta
   - `coach_notification` (`action: 'note' | 'completed' | 'custom_workout'`): notifica agli **admin**
-    > Dall'11/11/2026 c'è anche `action: 'registered'` («👋 Nuovo atleta»): la manda
+    > Dall'11/11/2026 c'è anche `action: 'registered'` («Nuovo atleta»; fino al 14/12/2026 «👋 Nuovo atleta», che il controllo dei doppioni riconosce ancora): la manda
     > l'onboarding (`App.jsx`, dopo la riga `athletes`, cioè dopo `assegna_coach`). Solo
     > un atleta per sé; nome e rotta (`/athletes/<id>`) li decide il server; **una volta
     > sola** (se esiste già una notifica con quel titolo e quella rotta, non la rifà).
