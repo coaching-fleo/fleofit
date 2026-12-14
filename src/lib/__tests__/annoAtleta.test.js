@@ -23,6 +23,13 @@ describe('resocontoAnno', () => {
     const r = resocontoAnno(['2026-01-05', '2026-01-06', '2026-03-01', '2026-03-02', '2026-03-03'].map(riga), 2026)
     expect(r.mesi).toEqual([2, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0])
   })
+  it('conta gli allenamenti di ogni settimana dell\'anno (53 caselle, dal 1° gennaio)', () => {
+    const riga = (d) => ({ status: 'completed', completed_date: d, workouts: { sections: { category: 'Hyrox' } } })
+    const r = resocontoAnno(['2026-01-01', '2026-01-07', '2026-01-08', '2026-01-08', '2026-12-31'].map(riga), 2026)
+    expect(r.settimane).toHaveLength(53)
+    expect(r.settimane.slice(0, 2)).toEqual([2, 2])
+    expect(r.settimane[52]).toBe(1)
+  })
   it('la soglia è la stessa del server', () => {
     expect(MINIMO_ANNO).toBe(MINIMO_SERVER)
     expect(MINIMO_ANNO).toBe(5)

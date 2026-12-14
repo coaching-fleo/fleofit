@@ -68,6 +68,8 @@ export function resocontoAnno(righe = [], anno) {
   let km = 0
   const categorie = new Map()
   const mesi = new Array(12).fill(0)
+  const settimane = new Array(53).fill(0)
+  const primo = Date.UTC(anno, 0, 1)
   const rpe = []
   for (const r of fatti) {
     const sections = r.workouts?.sections
@@ -76,6 +78,8 @@ export function resocontoAnno(righe = [], anno) {
     const cat = categoriaDi(sections)
     categorie.set(cat, (categorie.get(cat) ?? 0) + 1)
     mesi[Number(r.completed_date.slice(5, 7)) - 1]++
+    const [a, m, g] = r.completed_date.slice(0, 10).split('-').map(Number)
+    settimane[Math.min(52, Math.floor((Date.UTC(a, m - 1, g) - primo) / 864e5 / 7))]++
     const v = rpeDichiarato(r.notes)
     if (v != null) rpe.push(v)
   }
@@ -93,6 +97,7 @@ export function resocontoAnno(righe = [], anno) {
     categoria,
     meseMigliore: { mese, quanti: mesi[mese] },
     mesi,
+    settimane,
     rpeMedio: rpe.length ? Math.round((rpe.reduce((a, b) => a + b, 0) / rpe.length) * 10) / 10 : null,
   }
 }

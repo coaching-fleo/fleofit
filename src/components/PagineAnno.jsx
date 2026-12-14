@@ -55,13 +55,23 @@ function Figura({ tipo, r, k }) {
   const mesi = r.mesi || new Array(12).fill(0)
   const max = Math.max(1, ...mesi)
   if (tipo === 'allenamenti') {
-    const n = Math.min(r.allenamenti, 252)
-    const accesi = Math.round(n * k)
+    // 53 barre, una per settimana dell'anno: alte quanto ti sei allenato quella
+    // settimana (scelta del committente fra tre, al posto dei pallini). Crescono
+    // da gennaio a dicembre mentre il numero conta.
+    const sett = r.settimane || []
+    const mx = Math.max(1, ...sett)
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(18, 1fr)', gap: 5, width: 270 }}>
-        {Array.from({ length: n }, (_, i) => (
-          <div key={i} style={{ aspectRatio: '1', borderRadius: 99, background: i < accesi ? BRAND : SPENTO, opacity: i < accesi ? 0.4 + 0.6 * ((i * 37) % 100) / 100 : 1 }} />
-        ))}
+      <div style={{ width: 290 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2, height: 170 }}>
+          {sett.map((v, i) => {
+            const cresce = Math.max(0, Math.min(1, k * 1.6 - (i / sett.length) * 0.6))
+            return <div key={i} style={{ flex: 1, height: v ? Math.max(4, 165 * (v / mx) * cresce) : 4, borderRadius: 2,
+              background: v ? BRAND : SPENTO, opacity: v ? 0.45 + 0.55 * v / mx : 1 }} />
+          })}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, fontSize: 10, fontWeight: 800, color: '#55595f' }}>
+          <span>gennaio</span><span>dicembre</span>
+        </div>
       </div>
     )
   }
