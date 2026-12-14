@@ -129,3 +129,12 @@ export function avantiPermesso(c, ora) {
   if (c.stazione >= N_STAZIONI - 1) return false
   return ora - inizioStazione(c) >= AVANTI_MIN_MS
 }
+
+// Un tempo scritto a mano, 'm:ss' o 'm:ss.d' → millisecondi; illeggibile → null.
+// I secondi stanno sotto i 60 e i decimi sono uno solo; un tempo a zero non è un tempo.
+export function leggiTempoScritto(testo) {
+  const m = /^(\d{1,3}):([0-5]\d)(?:\.(\d))?$/.exec(String(testo ?? '').trim())
+  if (!m) return null
+  const ms = (Number(m[1]) * 60 + Number(m[2])) * 1000 + Number(m[3] || 0) * 100
+  return ms > 0 ? ms : null
+}

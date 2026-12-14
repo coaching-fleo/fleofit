@@ -32,6 +32,7 @@ vi.mock('../../supabaseClient', () => {
 const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
+  leggiOspiti, leggiManuali,
 } = await import('../challengeDb')
 
 const CODA = 'pushfit_challenge_attesa'
@@ -234,5 +235,23 @@ describe('admin', () => {
     await aggiungiManuale({ nome: 'Luca', sesso: 'uomo', tempoMs: 420000 })
     const ins = ctrl.chiamate.find(c => c.metodo === 'insert')
     expect(ins.args[0]).toMatchObject({ challenge_id: 'ch1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000, parziali: [], fonte: 'manuale', ospite_manuale: true })
+  })
+  it('leggiOspiti: gli ospiti segnati e chi ha già fatto la challenge e può essere segnato', async () => {
+    ctrl.tabelle.challenge_persone = { data: [{ utente_id: 'u1' }], error: null }
+    ctrl.tabelle.challenge_risultati = { data: [{ utente_id: 'u1' }, { utente_id: 'u2' }, { utente_id: 'u2' }], error: null }
+    ctrl.tabelle.athletes = { data: [{ id: 'u1', name: 'Mario', surname: 'Rossi' }, { id: 'u2', name: 'Anna', surname: 'Bianchi' }], error: null }
+    const r = await leggiOspiti()
+    expect(r.ospiti).toEqual([{ utenteId: 'u1', nome: 'Mario Rossi' }])
+    expect(r.candidati).toEqual([{ utenteId: 'u2', nome: 'Anna Bianchi' }])
+    expect(ctrl.chiamate.some(c => c.tabella === 'challenge_persone' && c.metodo === 'eq' && c.args[0] === 'ospite' && c.args[1] === true)).toBe(true)
+  })
+  it('leggiOspiti: tabelle assenti = vuoto', async () => {
+    ctrl.tabelle.challenge_persone = { data: null, error: { code: '42P01' } }
+    expect(await leggiOspiti()).toEqual({ ospiti: [], candidati: [] })
+  })
+  it('leggiManuali: le righe scritte a mano, le più recenti prima', async () => {
+    ctrl.tabelle.challenge_risultati = { data: [{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000 }], error: null }
+    expect(await leggiManuali()).toEqual([{ id: 'm1', nome_libero: 'Luca', sesso: 'uomo', tempo_ms: 420000 }])
+    expect(ctrl.chiamate.some(c => c.metodo === 'eq' && c.args[0] === 'fonte' && c.args[1] === 'manuale')).toBe(true)
   })
 })

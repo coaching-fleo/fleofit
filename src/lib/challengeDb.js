@@ -175,6 +175,17 @@ export function riprovaInAttesa() {
 
 // ── Admin ───────────────────────────────────────────────────────────────────
 
+/** `{ id: 'Nome Cognome' }` per gli id dati (quelli vuoti o doppi si ignorano). */
+async function nomiAtleti(idGrezzi) {
+  const ids = [...new Set(idGrezzi.filter(Boolean))]
+  const nomi = {}
+  if (ids.length) {
+    const { data: atleti } = await supabase.from('athletes').select('id, name, surname').in('id', ids)
+    for (const a of atleti || []) nomi[a.id] = [a.name, a.surname].filter(Boolean).join(' ').trim()
+  }
+  return nomi
+}
+
 /** I tempi sospetti, i più recenti prima, col nome da `athletes` (nessuna relazione diretta: utente_id punta ad auth.users). */
 export async function leggiSospetti() {
   const { data, error } = await supabase.from(RISULTATI)
@@ -186,12 +197,7 @@ export async function leggiSospetti() {
     throw error
   }
   const righe = data || []
-  const ids = [...new Set(righe.map(r => r.utente_id).filter(Boolean))]
-  const nomi = {}
-  if (ids.length) {
-    const { data: atleti } = await supabase.from('athletes').select('id, name, surname').in('id', ids)
-    for (const a of atleti || []) nomi[a.id] = [a.name, a.surname].filter(Boolean).join(' ').trim()
-  }
+  const nomi = await nomiAtleti(righe.map(r => r.utente_id))
   return righe.map(r => ({ ...r, nome: r.utente_id ? (nomi[r.utente_id] || '—') : r.nome_libero }))
 }
 
@@ -227,4 +233,43 @@ export async function aggiungiManuale({ nome, sesso, tempoMs, parziali = [] }) {
 export async function togliManuale(id) {
   const { error } = await supabase.from(RISULTATI).delete().eq('id', id).eq('fonte', 'manuale')
   if (error) throw error
+}
+
+/**
+ * Gli ospiti ufficiali e chi può essere segnato: `{ ospiti, candidati }`, ognuno
+ * `[{ utenteId, nome }]`. I candidati sono chi ha già un tempo e non è ospite.
+ * Tabelle assenti = vuoto.
+ */
+export async function leggiOspiti() {
+  const [p, r] = await Promise.all([
+    supabase.from(PERSONE).select('utente_id').eq('ospite', true),
+    supabase.from(RISULTATI).select('utente_id').not('utente_id', 'is', null),
+  ])
+  for (const { error } of [p, r]) {
+    if (error) {
+      if (assente(error)) return { ospiti: [], candidati: [] }
+      throw error
+    }
+  }
+  const idOspiti = [...new Set((p.data || []).map(x => x.utente_id))]
+  const idFatto = [...new Set((r.data || []).map(x => x.utente_id))]
+  const nomi = await nomiAtleti([...idOspiti, ...idFatto])
+  const voce = (id) => ({ utenteId: id, nome: nomi[id] || '—' })
+  return {
+    ospiti: idOspiti.map(voce),
+    candidati: idFatto.filter(id => !idOspiti.includes(id)).map(voce),
+  }
+}
+
+/** Le righe scritte a mano da un admin, le più recenti prima. */
+export async function leggiManuali() {
+  const { data, error } = await supabase.from(RISULTATI)
+    .select('id, nome_libero, sesso, tempo_ms')
+    .eq('fonte', 'manuale')
+    .order('creato_il', { ascending: false })
+  if (error) {
+    if (assente(error)) return []
+    throw error
+  }
+  return data || []
 }

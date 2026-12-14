@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import {
   STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali, quantoStazione,
   cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
-  avantiPermesso, AVANTI_MIN_MS,
+  avantiPermesso, AVANTI_MIN_MS, leggiTempoScritto,
 } from '../challenge'
 
 describe('stazioni', () => {
@@ -138,5 +138,18 @@ describe('cronometro', () => {
     expect(avantiPermesso(c, 62_500)).toBe(true)
     c = cronoAvanti(cronoAvanti(c, 70_000), 80_000)
     expect(avantiPermesso(c, 999_999)).toBe(false) // ultima stazione: c'è lo STOP
+  })
+})
+
+describe('leggiTempoScritto', () => {
+  it('m:ss.d e m:ss', () => {
+    expect(leggiTempoScritto('4:41.2')).toBe(281200)
+    expect(leggiTempoScritto('4:41')).toBe(281000)
+    expect(leggiTempoScritto(' 12:05.9 ')).toBe(725900)
+  })
+  it('illeggibile o secondi >= 60 = null', () => {
+    for (const t of ['', 'abc', '4', '4:6', '4:60', '4:41.25', '-1:10', '0:00', null, undefined]) {
+      expect(leggiTempoScritto(t), String(t)).toBeNull()
+    }
   })
 })
