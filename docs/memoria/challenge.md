@@ -104,7 +104,7 @@ ufficiali** in cima.
     classifica», che rilegge e mostra la posizione.
 
 ## La prova condotta per un ospite e la classifica sulla TV (14/12/2026)
-> ✅ **Venticinquesima eccezione** (CLAUDE.md §0-bis), **applicata a mano dal committente il 14/12/2026**, verifica passata (casi 17–30 compresi). Restava da ripubblicare `send-reminders`.
+> ✅ **Venticinquesima eccezione** (CLAUDE.md §0-bis), **applicata a mano dal committente il 14/12/2026**, verifica passata (casi 17–30 compresi). `send-reminders` ripubblicata lo stesso giorno.
 > `supabase/schema/challenge_ospiti_2026-12-14.sql` (e `…_indietro.sql`). Spec:
 > `docs/superpowers/specs/2026-12-14-challenge-ospiti-design.md`. Controllo: `tools/verifica-challenge.sql`, ora fino al caso 30.
 > Senza la migrazione l'app nasconde i tasti nuovi e «Fai la challenge» va come prima.
