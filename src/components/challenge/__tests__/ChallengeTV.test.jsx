@@ -1,0 +1,63 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, act } from '@testing-library/react'
+
+// Perché questo test esiste
+// ──────────────────────────
+// Le tre schermate della challenge sulla TV (spec 2026-12-14, «TV e
+// telecomando»). Il punto delicato è il tempo in corsa: la TV NON guarda il
+// suo orologio (telefono e TV non segnano la stessa ora). Mostra il
+// `trascorsoMs` che le ha mandato il telefono più il tempo passato da quando
+// l'ha ricevuto, misurato con performance.now() della TV stessa.
+
+const ChallengeTV = (await import('../ChallengeTV')).default
+
+const WORKOUT = { id: 'w1', title: 'PUSHFIT CHALLENGE · 15′ @9', sections: { category: 'Hyrox', challenge: 'c1', sesso: 'donna', blocks: [] } }
+
+afterEach(() => { vi.useRealTimers() })
+
+describe('la challenge sulla TV', () => {
+  it('prima del via: il logo grande e le quattro stazioni coi pesi del sesso', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={null} />)
+    expect(screen.getByRole('img', { name: 'PUSHFIT CHALLENGE' })).toBeInTheDocument()
+    for (const nome of ['SkiErg', 'Sandbag Lunges', 'Rowing', 'Wall Balls']) {
+      expect(screen.getByText(nome)).toBeInTheDocument()
+    }
+    expect(screen.getByText('50 · 10 kg')).toBeInTheDocument()
+    expect(screen.getByText('50 · 4 kg')).toBeInTheDocument()
+    expect(screen.getByText(/Avvia dal telefono/)).toBeInTheDocument()
+  })
+
+  it('in preparazione mostra il conto alla rovescia', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'pronto', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'donna', preparazione: 7, ricevuto: performance.now() }} />)
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('7')
+  })
+
+  it('in corsa: trascorsoMs 60000 ricevuto 2 s fa mostra 1:02', () => {
+    const stato = { fase: 'corsa', stazione: 1, trascorsoMs: 60_000, parziali: [45_000], sesso: 'donna', ricevuto: performance.now() - 2000 }
+    render(<ChallengeTV workout={WORKOUT} stato={stato} />)
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent(/^1:02/)
+    // La stazione in corso al centro, il parziale di quella fatta.
+    expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('Sandbag Lunges')
+    expect(screen.getByText('0:45.0')).toBeInTheDocument()
+  })
+
+  it('in corsa il tempo va avanti da solo, dal momento della ricezione', () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
+    const stato = { fase: 'corsa', stazione: 0, trascorsoMs: 10_000, parziali: [], sesso: 'uomo', ricevuto: performance.now() }
+    render(<ChallengeTV workout={WORKOUT} stato={stato} />)
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:10.0')
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:13.0')
+  })
+
+  it('alla fine: il logo, il tempo enorme, nome, Donne, posizione e parziali', () => {
+    const stato = { fase: 'fine', stazione: 3, trascorsoMs: 412_300, tempoMs: 412_300, parziali: [100_000, 120_000, 110_000, 82_300], posizione: 3, nome: 'Giulia V.', sesso: 'donna', ricevuto: performance.now() }
+    render(<ChallengeTV workout={WORKOUT} stato={stato} />)
+    expect(screen.getByRole('img', { name: 'PUSHFIT CHALLENGE' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Tempo finale')).toHaveTextContent('6:52.3')
+    expect(screen.getByText('Giulia V.')).toBeInTheDocument()
+    expect(screen.getByText('Donne')).toBeInTheDocument()
+    expect(screen.getByText('3°')).toBeInTheDocument()
+    expect(screen.getByText('1:22.3')).toBeInTheDocument()
+  })
+})

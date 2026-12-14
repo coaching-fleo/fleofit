@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
 import { supabase } from '../supabaseClient'
 import { Capacitor } from '@capacitor/core'
 import { KeepAwake } from '@capacitor-community/keep-awake'
@@ -12,6 +12,7 @@ import { buildTimerSequence, getNormalizedBlocks, haTimerGuidato } from '../lib/
 import { statoTV, beepTV } from '../lib/avanzaTimer'
 import { vociLocandina, voceBlocco, statoCarosello, nomeFase, ACCENTO_TEMA } from '../lib/schermoTV'
 import useAdattaTesto from '../useAdattaTesto'
+import { eChallenge } from '../lib/challenge'
 import {
   AttesaTV, CaricamentoTV, ErroreTV, LocandinaTV, InCorsoTV,
 } from '../components/TVDashboardUI'
@@ -64,6 +65,12 @@ if (typeof window !== 'undefined') {
   longBeepURI = createBeepURI(1200, 1000);
   longerBeepURI = createBeepURI(1200, 1500);
 }
+
+// La PUSHFIT CHALLENGE ha schermate sue (components/challenge/ChallengeTV.jsx),
+// caricate solo quando servono. NON nella TV per i browser vecchi delle Smart TV
+// (vite.config.tv-vecchia.ts definisce VITE_TV_VECCHIA): lì il ramo sparisce
+// dalla build, e una challenge resta la locandina Hyrox di sempre.
+const ChallengeTV = import.meta.env.VITE_TV_VECCHIA ? null : lazy(() => import('../components/challenge/ChallengeTV'))
 
 const getIntensityColor = (val) => {
   const num = parseInt(val, 10);
@@ -323,8 +330,9 @@ export default function TVDashboard() {
           }
         })
         .on('broadcast', { event: 'timer_state' }, (payload) => {
-          // L'ora della TV in cui è arrivato: da lì conta da sola.
-          setTimerState({ ...payload.payload, ricevuto: Date.now() })
+          // L'ora della TV in cui è arrivato: da lì conta da sola. La challenge
+          // misura con performance.now(), che non salta se l'orologio cambia.
+          setTimerState({ ...payload.payload, ricevuto: Date.now(), ricevutoPerf: performance.now() })
         })
         .on('broadcast', { event: 'timer_close' }, () => {
           setTimerState(null)
@@ -406,6 +414,16 @@ export default function TVDashboard() {
 
     if (status === 'loading' || !schermo) {
       return <CaricamentoTV />
+    }
+
+    // La challenge: il tempo arriva nel campo `challenge` del `timer_state`.
+    if (ChallengeTV && eChallenge(workout)) {
+      const stato = timerState?.challenge ? { ...timerState.challenge, ricevuto: timerState.ricevutoPerf } : null
+      return (
+        <Suspense fallback={<CaricamentoTV />}>
+          <ChallengeTV workout={workout} stato={stato} />
+        </Suspense>
+      )
     }
 
     const formatT = (totalSeconds) => {

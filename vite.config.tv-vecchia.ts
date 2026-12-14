@@ -14,6 +14,10 @@ export default defineConfig({
   base: '/',
   // public/ lo copia già la build principale.
   publicDir: false,
+  // La TV vecchia non ha le schermate della PUSHFIT CHALLENGE (TVDashboard.jsx):
+  // con questa costante il loro import sparisce dalla build, e una challenge
+  // resta la locandina Hyrox di sempre.
+  define: { 'import.meta.env.VITE_TV_VECCHIA': JSON.stringify('1') },
   plugins: [
     react(),
     tailwindcss(),
