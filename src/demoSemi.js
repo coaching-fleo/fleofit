@@ -34,6 +34,7 @@ import schedeScarpe from '../tools/scarpe/schede.json'
 import demoCorsa from './demoCorsa.json'
 import { centroSemi, righeLezioniDemo } from './demoCentro'
 import { oggiRoma } from './lib/centro'
+import { challengeSemi } from './demoChallenge'
 // Le foto stanno in tools/scarpe/foto e la demo gira solo sul server di sviluppo (`npm run demo`),
 // che serve i file della radice così come sono: l'URL è scritto a mano. ⚠️ Niente
 // `import.meta.glob`/`new URL` verso le PNG: Vite le copierebbe in dist/assets anche nella
@@ -832,6 +833,7 @@ export function semi() {
     centro_prenotazioni: centro.centro_prenotazioni,
     centro_inviti: centro.centro_inviti,
     centro_chiusure: centro.centro_chiusure,
+    ...challengeSemi(fa, giorno),
     team: team(),
     team_membri: team_membri(),
     team_sfide: team_sfide(),

@@ -156,6 +156,11 @@
    tabella `centro_chiusure` con i suoi trigger, funzioni `centro_lezione_singola` e `centro_avvio_fatto`, `centro_lezioni` e
    `centro_chiusure` nel tempo reale. ⚠️ **Non solo additiva**: ridefinisce il vincolo dei `giorni` e `centro_genera_lezioni`
    (`supabase/schema/centro_orario_2026-12-11.sql`, `…_indietro.sql`, `tools/verifica-centro.sql` casi 25–32, `docs/memoria/centro.md`).
+   ⏳ **Ventiquattresima eccezione** (14/12/2026; ⏳ **scritta, da applicare a mano**: serve prima il sì esplicito del committente): la
+   **PUSHFIT CHALLENGE** — tabelle `challenge`, `challenge_persone`, `challenge_risultati`, le RPC `challenge_inizia`,
+   `challenge_salva`, `challenge_classifica`, `challenge_mia_scelta`, la funzione `challenge_accesa` e la riga `challenge` di
+   `funzioni_app` (spenta). Additiva (`supabase/schema/challenge_2026-12-14.sql`, `…_indietro.sql`, `tools/verifica-challenge.sql`,
+   `docs/memoria/challenge.md`, che ha i passi del committente).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`
@@ -453,6 +458,7 @@ staging, **schema congelato** (§0, 0-bis).
 | `cestino_workout` | ✅ **applicata il 19/11/2026** (con l'admin che vede tutto: `cestino_admin_2026-11-19.sql`) (`supabase/schema/cestino_workout_2026-11-19.sql`; `docs/memoria/cestino.md`): una riga per workout eliminato, con la `copia` jsonb di tutto ciò che aveva attaccato. La scrive SOLO il trigger `cestino_copia` (prima di ogni delete su `workouts`, anche dalle app vecchie); fuori gli allenamenti liberi (autore = un atleta). Il coach vede le sue, gli admin tutte. Nessun delete dal client: la svuota il cron dopo 14 giorni. Si ripristina solo con `ripristina_workout`. Senza la tabella l'app nasconde tutto. Nel backup notturno |
 | `centri` · `centro_membri` · `centro_classi` · `centro_lezioni` · `centro_prenotazioni` · `centro_inviti` | ✅ **applicata e verificata il 05/12/2026** (con `centro_correzione_2026-12-05.sql`) (`supabase/schema/centro_2026-12-05.sql`; `docs/memoria/centro.md`): box, palestre e studi — classi a orario fisso, lezioni generate 28 giorni avanti, prenotazioni con posti massimi, inviti monouso (separati da `invitation_codes` apposta). Scadenza con **3 giorni** di tolleranza, contata in Italia. Il coach personal vede che un suo atleta è stato al centro, **non** il workout: la riga punta al **segnaposto** del centro, il workout vero sta in `athlete_workouts.workout_lezione`. Interruttore `centro` spento. Nel backup notturno |
 | `centro_chiusure` | ✅ **applicata a mano l'11/12/2026** (`supabase/schema/centro_orario_2026-12-11.sql`; `docs/memoria/centro.md`): i giorni chiusi del box (`classe_id` null = tutto il box). I trigger annullano le lezioni del giorno non ancora cominciate scrivendo `centro_lezioni.chiusura_id`, e riaprendo riattivano solo quelle. Legge e scrive solo lo staff del centro, l'atleta no (le lezioni chiuse gli spariscono). Nel backup notturno |
+| `challenge` · `challenge_persone` · `challenge_risultati` | ⏳ **scritta il 14/12/2026, da applicare a mano** (`supabase/schema/challenge_2026-12-14.sql`; `docs/memoria/challenge.md`): la PUSHFIT CHALLENGE, quattro stazioni fisse con la classifica Uomini/Donne e gli ospiti. Il tempo che conta è **solo quello del timer dell'app**; quello dell'orologio resta per il confronto dello staff. Le tabelle le scrivono solo le RPC `security definer` (e gli admin per nascondere o inserire a mano); la classifica esce da `challenge_classifica` con nome o iniziali e tempo. Soglia sospetta (300 s) in `challenge.soglia_sospetto_s`. Senza le tabelle l'app nasconde tutto; interruttore `challenge` spento. Nel backup notturno |
 | `personal_records` · `notifications` · `push_subscriptions` · `invitation_codes` · `tv_sessions` | `push_subscriptions.badge_count` è riletto da `send-reminders`: il badge si scrive solo con `sincronizzaBadge` (§8) |
 
 - 🔴 **Dal 16/10/2026 lo staff si cambia in UN posto: la tabella `staff`** (admin e coach).
@@ -729,6 +735,8 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_bozza_workout_<athleteId>` (la bozza di «Prepara workout con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaWorkout.js`; la frase che «Chiedi all'IA» le passa sta in **sessionStorage**, `pushfit_prepara_frase_<athleteId>`, `ricercaCoach.js`),
   `pushfit_codice_coach_<uid>` (il codice di un coach arrivato da un link, in attesa del foglio «Collega coach»: per utente, mai nella chiave generica `pushfit_invite_code`, `src/App.jsx`),
   `pushfit_statistiche_no` (true: la persona si è opposta alle statistiche d'uso su questo dispositivo, Impostazioni → Privacy; dal 10/12/2026 il segno di Google in sessionStorage non c'è più, `docs/memoria/statistiche-uso.md`),
+  `pushfit_challenge_sesso_<uid>` (l'ultimo sesso scelto nella PUSHFIT CHALLENGE da quell'utente su questo dispositivo, solo per proporlo, `src/lib/challengeSesso.js`),
+  `pushfit_challenge_attesa` (la coda dei tempi della challenge non ancora salvati per la rete assente; una voce per tentativo, `src/lib/challengeDb.js`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:
@@ -859,6 +867,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `preparaWorkout.js`, `controlloFrase.js`, `bozzaWorkout.js`, `trascrizioneCoach.js`, `FoglioPreparaWorkout`, `_shared/iaJson.ts`, il modo `piu` di `ai-workout` | `prepara-workout.md` |
 | `statisticheUso.js`, `avvioStatistiche.js`, `motoreStatistiche.js`, `attrito.js`, `useImbuto.js`, `categoriaStatistiche.js`, il modo a secco, la bozza della policy sulle statistiche | `statistiche-uso.md` |
 | `medaglie.js`, `medaglieDati.js`, `useMedaglie.js`, `components/medaglie/`, la voce Medaglie del profilo, la fila in Home | `medaglie.md` |
+| `challenge.js`, `challengeDb.js`, `challengeSesso.js`, `Challenge.jsx`, `ChallengeStaff.jsx`, `components/challenge/`, `LogoChallenge`, `TimerChallenge`, `ChallengeTV`, `FineChallenge`, `demoChallenge.js`, `tools/logo-challenge.py`, `tools/verifica-challenge.sql`, `send-reminders/challenge.ts`, `_shared/challengeOrologio.ts`, il ramo challenge di `completaAttivita.ts` | `challenge.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |
 | le funzionalità per sommi capi | `funzionalita.md` |

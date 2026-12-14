@@ -29,6 +29,7 @@ import { semi, VERSIONE_SEME, COACH_DEMO, COACH_NUOVO } from './demoSemi'
 import { eliminaWorkoutDemo, vociCestinoDemo, ripristinaWorkoutDemo } from './demoCestino'
 import { rpcCentro, generaLezioniDemo, chiusuraAggiuntaDemo, chiusuraToltaDemo } from './demoCentro'
 import { rpcRegistrazione, mioCoachDemo } from './demoRegistrazione'
+import { rpcChallenge } from './demoChallenge'
 import { rispostaPiuFinta } from './demoPrepara'
 import { chiedeSimulazione, STAZIONI_GARA, PESI_GARA } from './lib/simulazioneHyrox'
 
@@ -545,6 +546,9 @@ export function clientDemo() {
         if (dati !== undefined) { salvaDb(db()); return { data: dati, error: null } }
         const data = rpcCentro(db(), nome, argomenti, { utente: UTENTE, account })
         if (data !== undefined) { salvaDb(db()); return { data, error: null } }
+        // La PUSHFIT CHALLENGE (demoChallenge.js).
+        const sfida = rpcChallenge(db(), nome, argomenti, { utente: UTENTE })
+        if (sfida !== undefined) { salvaDb(db()); return { data: sfida, error: null } }
       } catch (e) {
         return { data: null, error: { message: e.message, code: e.code || 'P0001' } }
       }

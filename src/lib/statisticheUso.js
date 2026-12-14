@@ -83,7 +83,7 @@ export const MODELLI_ROTTE = [
   '/centro', '/mio-centro', '/entra-centro/:codice', '/centro/:id',
   '/scarpe', '/scarpe/modello/:id', '/scarpe/:id',
   '/team', '/team/invito/:id', '/team/:id', '/team/:id/sfida/:sfidaId',
-  '/challenge',
+  '/challenge', '/challenge/staff',
 ]
 
 // `/athletes/9b1c…` → `/athletes/:id`. Mai l'indirizzo vero: dentro ci sono gli id.

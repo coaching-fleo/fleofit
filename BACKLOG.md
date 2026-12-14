@@ -11,6 +11,14 @@
 > versione che usa gli URL firmati, poi, quando le app vecchie sono sparite, si chiude il bucket.
 > `athlete-photos` può restare pubblico. Non partire finché il committente non la riapre.
 
+> 🏁 **PUSHFIT CHALLENGE (14/12/2026)**, `docs/memoria/challenge.md`. L'app è fatta, la migrazione è **scritta, non applicata**
+> (ventiquattresima eccezione). Passi del committente, in ordine: (1) sì esplicito e applicazione a mano di
+> `supabase/schema/challenge_2026-12-14.sql` (controllando l'URL del progetto `riyqtcssllupakjtoehj`);
+> (2) `tools/verifica-challenge.sql` senza `FALLITO`; (3) pubblicare `send-reminders`, `garmin-webhook`, `apple-attivita`;
+> (4) `challenge` a `admin` e prova sul telefono, sulla TV e sull'orologio; (5) Hyrox al Garmin per tutti (`garmin_hyrox`
+> a `tutti`), se non già fatto; (6) dopo la prova, la soglia giusta in `challenge.soglia_sospetto_s`; (7) `challenge` a `tutti`.
+> La voce sulla classifica è già in `public/privacy-policy.html` (versione del 14/12/2026): arriva sul sito con il prossimo `app:main`.
+
 > 💳 **Dopo la registrazione aperta (09/12/2026)**, `docs/memoria/accesso.md`: (1) un **paywall** per coach e centro
 > (oggi l'IA dei coach nuovi la accende a mano un admin con «IA abilitata»); (2) il **«cambio piano»** dal profilo
 > dell'atleta (da atleta libero a coach, o a un altro coach) senza passare dal codice. Non partire senza il committente.
