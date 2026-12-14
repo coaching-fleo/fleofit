@@ -75,6 +75,31 @@ describe('la TV con un workout challenge', () => {
     expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('Rowing')
   })
 
+  it('la classifica: titolo, nessun beep, e dopo 8 secondi la pagina 2 anche con la TV che si ridisegna', async () => {
+    globalThis.URL.createObjectURL ??= () => ''
+    const crea = vi.spyOn(globalThis.URL, 'createObjectURL').mockImplementation(() => 'blob:beep')
+    await montaTV()
+    expect(await screen.findByText(/Premi «OK» sul telecomando/)).toBeInTheDocument()
+    await act(async () => { screen.getByText(/Avvia dal telefono/).click() })
+    const righe = Array.from({ length: 12 }, (_, i) => ({ posizione: i + 1, chiave: `k${i + 1}`, nome: `Atleta ${i + 1}`, tempo_ms: 300_000 + i * 1000, ospite: false }))
+    manda({ challenge: { fase: 'corsa', stazione: 3, trascorsoMs: 399_000, parziali: [], sesso: 'uomo' } })
+    suonati.length = 0
+    manda({ challenge: { fase: 'fine', stazione: 3, trascorsoMs: 400_000, tempoMs: 400_000, parziali: [], sesso: 'uomo', posizione: 2 } })
+    expect(suonati).toEqual(['blob:beep'])  // il finale, una volta, passando dalla corsa alla fine
+    suonati.length = 0
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      manda({ challenge: { fase: 'classifica', variante: 'globale', sesso: 'uomo', righe, evidenzia: 'k3' } })
+      expect(screen.getByText('Classifica · Uomini')).toBeInTheDocument()
+      expect(suonati).toEqual([])
+      expect(screen.getByText('1 / 2')).toBeInTheDocument()
+      // La TV si ridisegna di continuo: il giro non deve ripartire.
+      for (let i = 0; i < 4; i++) { act(() => { vi.advanceTimersByTime(2000) }) }
+      expect(screen.getByText('2 / 2')).toBeInTheDocument()
+      expect(screen.getByText('Atleta 11')).toBeInTheDocument()
+    } finally { vi.useRealTimers(); crea.mockRestore() }
+  })
+
   it('sulla TV vecchia resta la locandina Hyrox di sempre', async () => {
     vi.stubEnv('VITE_TV_VECCHIA', '1')
     await montaTV()

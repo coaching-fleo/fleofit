@@ -18,16 +18,20 @@ export default function ClassificaTV({ stato }) {
   const { pagine, paginaEvidenziata } = paginaClassifica(stato?.righe, stato?.evidenzia)
   // `giri`: quante pagine sono passate da sole dall'ultimo stato ricevuto. Un
   // nuovo stato lo azzera (si riparte dalla pagina evidenziata), durante il render.
-  const [giri, setGiri] = useState({ stato, n: 0 })
+  // Identità stabile del payload: TVDashboard ricrea l'oggetto `stato` a ogni
+  // render, quindi non si confronta quello. `ricevuto` è fisso per payload e
+  // cambia quando il telefono ne manda uno nuovo.
+  const id = `${stato?.ricevuto ?? ''}|${stato?.evidenzia ?? ''}|${stato?.variante ?? ''}|${stato?.sesso ?? ''}|${stato?.righe?.length ?? 0}`
+  const [giri, setGiri] = useState({ id, n: 0 })
   const quante = pagine.length
-  if (giri.stato !== stato) setGiri({ stato, n: 0 })
-  const pagina = quante ? (paginaEvidenziata + (giri.stato === stato ? giri.n : 0)) % quante : 0
+  if (giri.id !== id) setGiri({ id, n: 0 })
+  const pagina = quante ? (paginaEvidenziata + giri.n) % quante : 0
 
   useEffect(() => {
     if (quante < 2) return undefined
-    const id = setInterval(() => setGiri((g) => ({ stato, n: (g.stato === stato ? g.n : 0) + 1 })), SECONDI_PAGINA * 1000)
-    return () => clearInterval(id)
-  }, [stato, quante])
+    const timer = setInterval(() => setGiri((g) => ({ id, n: (g.id === id ? g.n : 0) + 1 })), SECONDI_PAGINA * 1000)
+    return () => clearInterval(timer)
+  }, [id, quante])
 
   const righe = pagine[pagina] || []
   return (

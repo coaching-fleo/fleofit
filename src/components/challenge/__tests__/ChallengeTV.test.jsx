@@ -118,6 +118,18 @@ describe('la classifica sulla TV', () => {
     expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 
+  it('un re-render con uno stato nuovo ma uguale non riavvia il giro', () => {
+    vi.useFakeTimers()
+    const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={classifica({ evidenzia: 'k3', ricevuto: 5 })} />)
+    act(() => { vi.advanceTimersByTime(5000) })
+    rerender(<ChallengeTV workout={WORKOUT} stato={classifica({ evidenzia: 'k3', ricevuto: 5 })} />)
+    act(() => { vi.advanceTimersByTime(3000) })
+    expect(screen.getByText('2 / 3')).toBeInTheDocument()
+    // Un payload nuovo (ricevuto diverso) riparte dalla pagina evidenziata.
+    rerender(<ChallengeTV workout={WORKOUT} stato={classifica({ evidenzia: 'k3', ricevuto: 9 })} />)
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  })
+
   it('una pagina sola: niente indicatore e niente giri', () => {
     vi.useFakeTimers()
     render(<ChallengeTV workout={WORKOUT} stato={classifica({ righe: righe.slice(0, 4) })} />)
