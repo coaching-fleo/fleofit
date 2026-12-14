@@ -63,7 +63,7 @@ export const intervalliDi = (ex: unknown): number => {
 const pieno = (v: unknown): boolean => v != null && v !== '' && v !== '-'
 
 const campoIncremento = (ex: Esercizio | null | undefined): 'meters' | 'reps' | null => {
-  if (pieno(ex?.meters) && /^\d+\s*m$/.test(String(ex!.meters).trim())) return 'meters'
+  if (pieno(ex?.meters) && /^\d+\s*(?:m|cal)$/.test(String(ex!.meters).trim())) return 'meters'
   if (pieno(ex?.reps) && /^\d+$/.test(String(ex!.reps).trim())) return 'reps'
   return null
 }
@@ -78,5 +78,6 @@ export const testoAumento = (ex: Esercizio | null | undefined): string => {
   const n = aumentoDi(ex)
   const campo = campoIncremento(ex)
   if (!n || !campo) return ''
-  return `${n > 0 ? '+' : '−'}${Math.abs(n)}${campo === 'meters' ? 'm' : ''} ogni giro`
+  const unita = campo !== 'meters' ? '' : /cal$/.test(String(ex!.meters).trim()) ? ' cal' : 'm'
+  return `${n > 0 ? '+' : '−'}${Math.abs(n)}${unita} ogni giro`
 }

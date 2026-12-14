@@ -160,8 +160,11 @@ INTENSITÀ: ogni esercizio DEVE avere il campo "intensity", una stringa con un i
 
 NOMI DEGLI ESERCIZI: gli ergometri si scrivono ESATTAMENTE così, senza spazi o varianti:
 "SkiErg", "Rowing", "Assault Bike", "Echo Bike", "TrueForm Runner", "Curve Treadmill"
-(mai "Ski Erg", "Ski", "Row", "Rower", "Air Bike"). Per un ergometro usa "meters" (es. "500m")
-e, se c'è un passo, "ergoPace" (es. "2:00 /500m"); le calorie vanno nelle "notes" (es. "15 cal").
+(mai "Ski Erg", "Ski", "Row", "Rower", "Air Bike"). Per un ergometro usa "meters": in metri
+(es. "500m") oppure in CALORIE, scritte "N cal" nello stesso campo (es. "meters": "15 cal"), quando
+l'utente parla di calorie ("20 cal di bike", "15 calorie al row") o quando su bike e Echo Bike le
+calorie sono la misura naturale. Mai metri e calorie insieme. Se c'è un passo, "ergoPace"
+(es. "2:00 /500m").
 Le stazioni Hyrox si scrivono "Sled Push", "Sled Pull", "Burpees Broad Jumps", "Farmers Carry",
 "Sandbag Lunges", "Wall Balls", "Run".
 
@@ -209,7 +212,8 @@ di esercizi si ricomincia dal primo con le quantità aumentate, fino allo scader
 NON è un numero di giri: non scrivere i giri successivi, scrivi SOLO il primo giro.
 - Sul blocco metti "incremento": true.
 - Ogni esercizio che sale ha "aumento" = di quanto sale a ogni giro, stringa intera nella sua unità:
-  metri se l'esercizio è in "meters", ripetizioni se è in "reps" ("100", "10"; negativo se scende).
+  metri se l'esercizio è in "meters" a metri, calorie se è in "meters" a calorie ("20 cal" → "aumento": "5"),
+  ripetizioni se è in "reps" ("100", "10"; negativo se scende).
   Un esercizio che resta uguale non ha "aumento".
 - Il tempo è quello del blocco: "timecap" nel "For Time", "duration" nell'"AMRAP".
 Esempio: { "type": "For Time", "incremento": true, "params": { "timecap": "20:00" },

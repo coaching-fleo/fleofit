@@ -89,6 +89,12 @@ const passo = (da, a, unita) => intervallo(da, a, 5)
 const PASSO_CORSA = passo(120, 595, '/km')
 const PASSO_ERGO = passo(90, 390, '/500m')
 
+// Le calorie degli ergometri (richiesta del committente, 14/12/2026): una alla
+// volta fino a 50, poi cinque alla volta fino a 300. Si salvano in `meters`
+// come «20 cal», così le app già sugli Store le mostrano scritte come sono.
+const CALORIE = [...intervallo(1, 50, 1), ...intervallo(55, 300, 5)]
+  .map(n => voce(`${n} cal`, String(n), (n <= 50 ? n % 10 === 0 : n % 50 === 0) ? String(n) : null))
+
 const CADENZA = intervallo(40, 120, 5)
   .map(n => voce(`${n} RPM`, String(n), n % 20 === 0 ? String(n) : null))
 
@@ -130,6 +136,7 @@ export const SCALE = {
   peso: { voci: PESO, unita: 'kg', tastiera: 'decimal', partenza: '10 kg' },
   pesoDoppio: { voci: PESO_DOPPIO, unita: 'kg', tastiera: 'numeric', partenza: '2x16 kg' },
   metri: { voci: METRI, unita: 'm', tastiera: 'numeric', partenza: '100m' },
+  calorie: { voci: CALORIE, unita: 'cal', tastiera: 'numeric', partenza: '15 cal' },
   tempo: { voci: TEMPO, unita: '', tastiera: 'tempo', partenza: '1:00' },
   recupero: { voci: RECUPERO, unita: '', tastiera: 'tempo', partenza: '1:00' },
   passoCorsa: { voci: PASSO_CORSA, unita: '/km', tastiera: 'tempo', partenza: '5:00 /km' },
@@ -162,7 +169,7 @@ export const grandezza = (valore) => {
   if (m) return parseFloat(m[1].replace(',', '.')) * 1000
   m = s.match(/^2x(\d+(?:[.,]\d+)?)\s*(?:kg)?$/)
   if (m) return parseFloat(m[1].replace(',', '.'))
-  m = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:kg|cm|m|rpm|km\/h|reps)?$/)
+  m = s.match(/^(\d+(?:[.,]\d+)?)\s*(?:kg|cm|m|rpm|km\/h|reps|cal)?$/)
   if (m) return parseFloat(m[1].replace(',', '.'))
   return null
 }
@@ -281,6 +288,10 @@ export const valoreDaTesto = (nome, testo, attuale = null) => {
       const n = numeroDaTesto(testo)
       return n && Number.isInteger(n) ? `${n}m` : null
     }
+    case 'calorie': {
+      const n = numeroDaTesto(testo)
+      return n && Number.isInteger(n) ? `${n} cal` : null
+    }
     case 'altezzaBox': {
       const n = numeroDaTesto(testo)
       return n && Number.isInteger(n) ? `${n} cm` : null
@@ -305,7 +316,7 @@ export const valoreDaTesto = (nome, testo, attuale = null) => {
 export const testoDaValore = (valore) => {
   const s = String(valore ?? '').trim()
   if (!s || s === '-' || s === 'Max') return ''
-  return s.replace(/^2x/, '').replace(/\s*(kg|km\/h|rpm|\/km|\/500m|min|sec|km|cm|m)$/i, '').replace('.', ',')
+  return s.replace(/^2x/, '').replace(/\s*(kg|km\/h|rpm|\/km|\/500m|min|sec|km|cm|cal|m)$/i, '').replace('.', ',')
 }
 
 /**
@@ -321,7 +332,7 @@ export const etichettaDi = (scala, valore) => {
   if (/^2x/i.test(s)) return s.replace(/^2x/i, '2×').replace(/\s*kg$/i, '').replace('.', ',')
   if (/\d+\s*sec$/i.test(s)) return s.replace(/\s*sec$/i, '″')
   if (/\d+\s*min$/i.test(s)) return s.replace(/\s*min$/i, '′')
-  return s.replace(/\s*(kg|km\/h|rpm|\/km|\/500m|km|cm|m)$/i, '').replace('.', ',')
+  return s.replace(/\s*(kg|km\/h|rpm|\/km|\/500m|km|cm|cal|m)$/i, '').replace('.', ',')
 }
 
 /**

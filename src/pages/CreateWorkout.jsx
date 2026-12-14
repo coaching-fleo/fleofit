@@ -27,7 +27,7 @@ import { TYPE_COLORS } from '../lib/blockColors'
 import { conVelo, coloreDaClasse, BRAND, RUNNING, CUSTOM, GYM, IA } from '../lib/colori'
 import { BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARTA_MODALE, CARTA_RIGA,
          LABEL, TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA, VETRO } from '../lib/stiliCard'
-import { durataBlocco, mmss, BLOCCHI_DI_LAVORO } from '../lib/stimaWorkout'
+import { durataBlocco, mmss, BLOCCHI_DI_LAVORO, calorieDi } from '../lib/stimaWorkout'
 import { caricoPrevisto, collocazioneCarico } from '../lib/previsione'
 import {
   TestataCrea, CardCategoria, RiepilogoWorkout, SpinaBlocco, DurataBlocco,
@@ -46,7 +46,7 @@ import { iaDellaCategoria, haGiaContenuto } from '../lib/iaCategorie'
 import { contieneSimulazione, categoriaDalTesto, conPesiCategoria } from '../lib/simulazioneHyrox'
 import { intervalliDi, etichetteStazioni, MASSIMO_INTERVALLI } from '../lib/stazioniEmom'
 import { TIPI_CON_POI, poiDi, poiValido, quantitaBreve, nomeRiga, specificheRiga } from '../lib/tempoCheResta'
-import { TIPI_CON_INCREMENTO, haIncremento, attivaIncremento, disattivaIncremento, campoIncremento, aumentoDi, testoAumento, esercizioAlGiro, giriDiEsempio, testoForTime, giriForTime, TIME_CAP_PREDEFINITO } from '../lib/incremento'
+import { TIPI_CON_INCREMENTO, haIncremento, attivaIncremento, disattivaIncremento, campoIncremento, unitaIncremento, aumentoDi, testoAumento, esercizioAlGiro, giriDiEsempio, testoForTime, giriForTime, TIME_CAP_PREDEFINITO } from '../lib/incremento'
 import { parseDuration, getNormalizedBlocks } from '../lib/timerSequence'
 import { riepilogoGym } from '../lib/gym'
 import { durataStimataReale } from '../lib/statistiche'
@@ -108,6 +108,7 @@ const ERGO_PACE_OPTIONS = [
 // anche sullo Squat. Senza storico, sul peso non si propone niente.
 const RAPIDI_REPS = ['10', '15', '20', '30']
 const RAPIDI_METRI = ['100m', '250m', '500m', '1000m']
+const RAPIDI_CALORIE = ['10 cal', '15 cal', '20 cal', '30 cal']
 const RAPIDI_DURATA = ['1:00', '2:00', '3:00', '5:00']
 const RAPIDI_REST = ['0:30', '1:00', '1:30', '2:00']
 const RAPIDI_LAVORO = ['0:20', '0:30', '0:40', '1:00']
@@ -1060,6 +1061,7 @@ function AiGenerationModal({ onClose, onGenerate, categoria = 'Hyrox', attuali =
  */
 const PASSI_METRI = [50, 100, 200]
 const PASSI_REPS = [5, 10, 20]
+const PASSI_CALORIE = [2, 5, 10]
 
 /**
  * Il numero dell'aumento, da scrivere a mano (richiesta del committente):
@@ -1103,14 +1105,15 @@ function CardAumento({ campo, valore, onChange, quantita }) {
       <div className={`${CARD} px-4 py-[15px] flex flex-col gap-1.5`}>
         <span className={LABEL}>A ogni giro</span>
         <p className="text-[12.5px] text-muted leading-snug">
-          Resta uguale a ogni giro. Per farlo salire scrivi un numero di metri o di ripetizioni (non «Max»).
+          Resta uguale a ogni giro. Per farlo salire scrivi un numero di metri, calorie o ripetizioni (non «Max»).
         </p>
       </div>
     )
   }
-  const metri = campo === 'meters'
+  // Metri e calorie stanno tutti e due in `meters`: l'unità dice quale.
+  const unita = unitaIncremento(quantita)
+  const metri = unita === 'm'
   const passo = metri ? 10 : 1
-  const unita = metri ? 'm' : ''
   const anteprima = [1, 2, 3].map(g => esercizioAlGiro({ ...quantita, aumento: String(valore) }, g)[campo])
   return (
     <div className={`${CARD} px-4 py-[15px] flex flex-col gap-3`}>
@@ -1130,7 +1133,7 @@ function CardAumento({ campo, valore, onChange, quantita }) {
         </button>
       </div>
       <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Aumenti rapidi">
-        {[0, ...(metri ? PASSI_METRI : PASSI_REPS)].map(n => {
+        {[0, ...(metri ? PASSI_METRI : unita === 'cal' ? PASSI_CALORIE : PASSI_REPS)].map(n => {
           const attivo = valore === n
           return (
             <button key={n} type="button" aria-pressed={attivo}
@@ -1138,7 +1141,7 @@ function CardAumento({ campo, valore, onChange, quantita }) {
               className={`min-h-11 rounded-xl border text-[13px] font-extrabold tabular-nums transition active:scale-95 ${
                 attivo ? 'bg-brand/15 border-brand/45 text-brand' : 'bg-white/[.055] border-white/10 text-[#c9ccd4] hover:border-white/20'
               }`}>
-              {n ? `+${n}${unita}` : 'Uguale'}
+              {n ? `+${n}${unita === 'cal' ? ' cal' : unita}` : 'Uguale'}
             </button>
           )
         })}
@@ -1258,6 +1261,9 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // Anche il secondo esercizio «nel tempo che resta» parte da Max (src/lib/tempoCheResta.js).
   const inizioOnOff = workoutType === 'ON/OFF' || perPoi ? 'Max' : '-'
   const [meters, setMeters] = useState(initialExercise?.meters || inizioOnOff)
+  // Un ergometro si misura in metri O in calorie (14/12/2026): le calorie
+  // stanno nello stesso campo, «20 cal» (src/lib/scaleMisura.js).
+  const [modoErgo, setModoErgo] = useState(calorieDi(initialExercise?.meters) !== null ? 'calorie' : 'metri')
   const [ergoPace, setErgoPace] = useState(initialExercise?.ergoPace || '-')
   const [speed, setSpeed] = useState(initialExercise?.speed || '-')
   const [reps, setReps] = useState(initialExercise?.reps || inizioOnOff)
@@ -1360,6 +1366,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
     // I modi seguono i valori, o il foglio mostrerebbe la scheda sbagliata:
     // un ibrido riusato «a distanza» resterebbe sulle ripetizioni vuote.
     if (ultimaVolta.meters && ultimaVolta.meters !== '-') setHybridMode('distance')
+    if (ultimaVolta.meters) setModoErgo(calorieDi(ultimaVolta.meters) !== null ? 'calorie' : 'metri')
     else if (ultimaVolta.reps && ultimaVolta.reps !== '-') setHybridMode('reps')
     setRunPaceMode(ultimaVolta.speed && ultimaVolta.speed !== '-' ? 'speed' : 'pace')
     setModoPasso(modoDelPasso(ultimaVolta))
@@ -1392,6 +1399,30 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
     { id: 'reps', titolo: 'Ripetizioni', attiva: hybridMode === 'reps', onClick: () => { setHybridMode('reps'); setMeters('-') } },
     { id: 'distanza', titolo: 'Distanza', attiva: hybridMode === 'distance', onClick: () => { setHybridMode('distance'); setReps('-') } },
   ] : []
+
+  // Un ergometro: «Metri» o «Calorie» sopra il numero. Cambiare modo svuota
+  // il valore, come per l'ibrido: 500 metri non sono 500 calorie.
+  const modiErgo = () => [
+    { id: 'metri', titolo: 'Metri', attiva: modoErgo === 'metri', onClick: () => { if (modoErgo !== 'metri') { setModoErgo('metri'); setMeters('-') } } },
+    { id: 'calorie', titolo: 'Calorie', attiva: modoErgo === 'calorie', onClick: () => { if (modoErgo !== 'calorie') { setModoErgo('calorie'); setMeters('-') } } },
+  ]
+  // Lo storico e gli standard mescolano metri e calorie: si tengono solo
+  // quelli del modo scelto, e se non ne resta nessuno, le scorciatoie fisse.
+  const rapidiErgo = (calorie) => {
+    const tenuti = rapidiDi('meters').filter(v => (calorieDi(v) !== null) === calorie)
+    return tenuti.length ? tenuti : (calorie ? RAPIDI_CALORIE : RAPIDI_METRI)
+  }
+  const vistaErgo = () => modoErgo === 'calorie'
+    ? {
+        chiave: 'meters', etichetta: 'Calorie', scala: 'calorie', valore: meters, onChange: setMeters,
+        rapidi: rapidiErgo(true),
+        pillole: [...modiErgo(), pillolaMax(meters, setMeters)],
+      }
+    : {
+        ...vistaMetri(RAPIDI_METRI),
+        rapidi: rapidiErgo(false),
+        pillole: [...modiErgo(), pillolaMax(meters, setMeters)],
+      }
 
   const vistaRipetizioni = () => ({
     chiave: 'reps', etichetta: 'Ripetizioni', scala: 'ripetizioni', valore: reps, onChange: setReps,
@@ -1488,7 +1519,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
   // non quali campi ha un esercizio né dove finiscono.
   const misure = !selected ? [] : workoutType === 'Interval'
     ? [vistaDurata(), isErgo(selected) ? vistaPassoErgo() : selected === 'Run' ? vistaPassoCorsa() : vistaPeso()]
-    : isErgo(selected) ? [vistaMetri(RAPIDI_METRI), vistaPassoErgo()]
+    : isErgo(selected) ? [vistaErgo(), vistaPassoErgo()]
     : selected === 'Run' ? [vistaMetri(RAPIDI_METRI), vistaPassoCorsa()]
     : selected === 'Rest' ? [vistaRecupero()]
     : isTimed(selected) ? [vistaDurata()]

@@ -93,8 +93,14 @@ describe('leggiEsercizio', () => {
     expect(ex.meters).toBe('')
     expect(ex.reps).toBe('')
     expect(ex.notes).toBe('15')
-    // Le calorie non hanno un campo, ma non si perdono.
-    expect(leggiEsercizio('15 cal ski')).toMatchObject({ name: 'SkiErg', meters: '', notes: '15 cal' })
+  })
+
+  it('le calorie sono la misura degli ergometri, la nota per il resto (14/12/2026)', () => {
+    const ski = leggiEsercizio('15 cal ski')
+    expect(ski).toMatchObject({ name: 'SkiErg', meters: '15 cal' })
+    expect(ski.notes).toBeUndefined()
+    expect(leggiEsercizio('20 cal assault bike')).toMatchObject({ name: 'Assault Bike', meters: '20 cal' })
+    expect(leggiEsercizio('10 burpees 15 cal')).toMatchObject({ meters: '', notes: '15 cal' })
   })
 
   it('un esercizio sconosciuto con un numero entra col suo nome', () => {

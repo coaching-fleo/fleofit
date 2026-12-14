@@ -85,6 +85,14 @@ const quantitaOnOff = (tipo, nome, ex) => {
   return isDistance(nome) || nome === 'Run' ? { meters: 'Max' } : { reps: 'Max' }
 }
 
+// Le calorie degli ergometri stanno in `meters` come «20 cal» (14/12/2026):
+// l'IA a volte le scrive «20kcal», «20 calorie», «20 Cal». Si riportano alla
+// forma che builder, stima e incremento sanno leggere.
+const calorieNormalizzate = (ex) => {
+  const m = String(ex?.meters ?? '').trim().match(/^(\d+)\s*(?:k?cal|calorie)$/i)
+  return m ? { meters: `${m[1]} cal` } : {}
+}
+
 export function preparaBlocchiIA(blocchi) {
   if (!Array.isArray(blocchi)) return []
   return blocchi
@@ -108,6 +116,7 @@ export function preparaBlocchiIA(blocchi) {
           return {
             ...resto,
             ...(resto.name !== undefined ? { name: nomeCanonico(resto.name) } : {}),
+            ...calorieNormalizzate(resto),
             ...quantitaOnOff(b.type, nomeCanonico(resto.name), resto),
             ...(valore ? { intensity: valore } : {}),
             ...(intervalli ? { intervals: intervalli } : {}),

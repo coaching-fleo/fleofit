@@ -134,6 +134,20 @@ export const metriDi = (v) => {
   return m ? parseFloat(m[1].replace(',', '.')) : null
 }
 
+/** Le calorie di un valore come "20 cal" (ergometri, dal 14/12/2026), o null. */
+export const calorieDi = (v) => {
+  const m = String(v ?? '').trim().match(/^(\d+)\s*(?:cal|kcal)$/i)
+  return m ? parseInt(m[1], 10) : null
+}
+
+/**
+ * I secondi di una caloria di ergometro: sulle bike se ne fa una ogni 3″
+ * (20 cal ≈ 1′), su remo, SkiErg e tapis una ogni 4″ (20 cal ≈ 1′20″).
+ */
+export const SECONDI_PER_CAL = { bike: 3, altro: 4 }
+const secondiCalorie = (ex, cal) =>
+  cal * (['Assault Bike', 'Echo Bike'].includes(ex?.name) ? SECONDI_PER_CAL.bike : SECONDI_PER_CAL.altro)
+
 /**
  * I secondi stimati di un esercizio, una volta sola.
  *
@@ -148,6 +162,8 @@ export const durataEsercizio = (ex) => {
 
   const metri = metriDi(ex.meters)
   if (metri !== null) return Math.round((metri / 100) * SECONDI_PER_100M)
+  const cal = calorieDi(ex.meters)
+  if (cal !== null) return secondiCalorie(ex, cal)
 
   const reps = parseInt(ex.reps, 10)
   if (Number.isFinite(reps) && reps > 0) return reps * SECONDI_PER_REP

@@ -14,7 +14,7 @@
 // Il dato:
 //   - `block.incremento = true` — l'interruttore è acceso;
 //   - `exercise.aumento = "100"` — di quanto sale a ogni giro, nell'unità
-//     dell'esercizio (metri se è in `meters`, ripetizioni se è in `reps`);
+//     dell'esercizio (metri o calorie se è in `meters`, ripetizioni se è in `reps`);
 //     vuoto o assente = resta uguale;
 //   - il tempo è quello del blocco: `params.timecap` del For Time (che dal
 //     15/10/2026 è SEMPRE a time cap), `duration` dell'AMRAP.
@@ -37,14 +37,21 @@ export const haIncremento = (block) =>
   block?.incremento === true && TIPI_CON_INCREMENTO.includes(block.type)
 
 /**
- * Il campo che sale: i metri se l'esercizio è a distanza («200m»), altrimenti
- * le ripetizioni («20»). `null` quando non c'è un numero da far salire:
- * «Max», un tempo, un campo vuoto.
+ * Il campo che sale: `meters` se l'esercizio è a distanza («200m») o a
+ * calorie («20 cal», ergometri, dal 14/12/2026: stanno nello stesso campo),
+ * altrimenti le ripetizioni («20»). `null` quando non c'è un numero da far
+ * salire: «Max», un tempo, un campo vuoto.
  */
 export const campoIncremento = (ex) => {
-  if (pieno(ex?.meters) && /^\d+\s*m$/.test(String(ex.meters).trim())) return 'meters'
+  if (pieno(ex?.meters) && /^\d+\s*(?:m|cal)$/.test(String(ex.meters).trim())) return 'meters'
   if (pieno(ex?.reps) && /^\d+$/.test(String(ex.reps).trim())) return 'reps'
   return null
+}
+
+/** L'unità di ciò che sale: «m», «cal» o niente (ripetizioni). */
+export const unitaIncremento = (ex) => {
+  if (campoIncremento(ex) !== 'meters') return ''
+  return /cal$/.test(String(ex.meters).trim()) ? 'cal' : 'm'
 }
 
 /** L'aumento di un esercizio a ogni giro, come intero (0 se manca). */
@@ -58,7 +65,8 @@ export const testoAumento = (ex) => {
   const n = aumentoDi(ex)
   const campo = campoIncremento(ex)
   if (!n || !campo) return ''
-  return `${n > 0 ? '+' : '−'}${Math.abs(n)}${campo === 'meters' ? 'm' : ''} ogni giro`
+  const unita = unitaIncremento(ex)
+  return `${n > 0 ? '+' : '−'}${Math.abs(n)}${unita === 'cal' ? ' cal' : unita} ogni giro`
 }
 
 /**
@@ -70,7 +78,8 @@ export const esercizioAlGiro = (ex, giro) => {
   const n = aumentoDi(ex)
   if (!campo || !n || giro <= 1) return ex
   const valore = Math.max(1, parseInt(ex[campo], 10) + n * (giro - 1))
-  return { ...ex, [campo]: campo === 'meters' ? `${valore}m` : String(valore) }
+  const unita = unitaIncremento(ex)
+  return { ...ex, [campo]: unita === 'cal' ? `${valore} cal` : unita === 'm' ? `${valore}m` : String(valore) }
 }
 
 /**

@@ -18,7 +18,7 @@
  * PRIMA di toccare le regole: è lì che si vede cosa una regola nuova rompe.
  */
 
-import { HYROX_EXERCISES, isDistance, isHybrid } from './esercizi'
+import { HYROX_EXERCISES, isDistance, isHybrid, isErgo } from './esercizi'
 import { ERGOMETERS } from './constants'
 import { mmss } from './stimaWorkout'
 import { conModo } from './riscaldamentoCorsa'
@@ -215,9 +215,11 @@ export const leggiEsercizio = (riga) => {
   m = !ex.kg && t.match(/@\s*(\d+(?:[.,]\d+)?)(?![\d:/])/)
   if (m) { ex.kg = String(numero(m[1])); t = togli(t, m.index, m.index + m[0].length) }
 
-  // Le calorie non hanno un campo: restano scritte nella nota.
+  // Le calorie: sugli ergometri sono la misura (dal 14/12/2026, «20 cal» in
+  // `meters`), su tutto il resto restano scritte nella nota. Si decide dopo il nome.
+  let calorie = null
   m = t.match(/(\d+)\s*(?:cal|kcal|calorie)\b/)
-  if (m) { note.push(`${m[1]} cal`); t = togli(t, m.index, m.index + m[0].length) }
+  if (m) { calorie = m[1]; t = togli(t, m.index, m.index + m[0].length) }
 
   // Serie per distanza, «4x25m»: la distanza è quella di UNA tratta.
   m = t.match(/(\d+)\s*x\s*(\d+(?:[.,]\d+)?)\s*(km|k|m|mt|metri)\b/)
@@ -250,7 +252,7 @@ export const leggiEsercizio = (riga) => {
 
   const testoNome = t.replace(/[^a-z0-9'\- ]/g, ' ').replace(/\b(di|de|con|the|of|x|a)\b/g, ' ').replace(/\s+/g, ' ').trim()
   const nome = testoNome ? trovaEsercizio(testoNome) : null
-  const haNumeri = !!(ex.reps || ex.meters || ex.kg || ex.exTime || numeroNudo || ex.ergoPace || note.length)
+  const haNumeri = !!(ex.reps || ex.meters || ex.kg || ex.exTime || numeroNudo || ex.ergoPace || calorie || note.length)
   if (!nome && (!testoNome || !haNumeri)) return null
 
   ex.name = nome ?? comeNome(pulisciRiga(riga)
@@ -258,6 +260,11 @@ export const leggiEsercizio = (riga) => {
     .replace(/\b(kg|km|k|m|mt|metri|max|reps?|rip|cal|rpe|x)\b/gi, ' '))
   if (!ex.name) return null
   ex.riconosciuto = !!nome
+
+  if (calorie) {
+    if (isErgo(ex.name) && !ex.meters) ex.meters = `${calorie} cal`
+    else note.unshift(`${calorie} cal`)
+  }
 
   // Un numero nudo è distanza sugli esercizi che si misurano in metri
   // («Row 500»), ripetizioni su tutti gli altri.

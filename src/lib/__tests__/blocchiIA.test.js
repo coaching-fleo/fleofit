@@ -257,3 +257,15 @@ describe('il riscaldamento in bici o pre-run dall IA (07/12/2026)', () => {
     expect('modo' in f).toBe(false)
   })
 })
+
+describe('le calorie degli ergometri dall IA (14/12/2026)', () => {
+  it('si riportano a «N cal» in meters, i metri non si toccano', () => {
+    const [b] = preparaBlocchiIA([{ type: 'For Time', incremento: true, params: { timecap: '20:00' }, exercises: [
+      { name: 'Assault Bike', meters: '20kcal', aumento: '5' },
+      { name: 'Rowing', meters: '15 Calorie' },
+      { name: 'SkiErg', meters: '500m' },
+    ] }])
+    expect(b.exercises.map(e => e.meters)).toEqual(['20 cal', '15 cal', '500m'])
+    expect(b.exercises[0].aumento).toBe('5')
+  })
+})

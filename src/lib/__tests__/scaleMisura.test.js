@@ -257,3 +257,23 @@ describe('i metri arrivano ai 10 km', () => {
     expect(valoreDaTesto('metri', '8000')).toBe('8000m')
   })
 })
+
+describe('le calorie degli ergometri (14/12/2026)', () => {
+  it('scrivono «N cal», da 1 a 300', () => {
+    const voci = SCALE.calorie.voci.map(v => v.valore)
+    expect(voci[0]).toBe('1 cal')
+    expect(voci).toContain('15 cal')
+    expect(voci.at(-1)).toBe('300 cal')
+    expect(eVoce(SCALE.calorie, SCALE.calorie.partenza)).toBe(true)
+  })
+  it('scritte a mano restano esatte, il righello si posa vicino', () => {
+    expect(valoreDaTesto('calorie', '23')).toBe('23 cal')
+    expect(valoreDaTesto('calorie', '2,5')).toBeNull()
+    expect(grandezza('57 cal')).toBe(57)
+    expect(SCALE.calorie.voci[indiceVicino(SCALE.calorie, '57 cal')].valore).toBe('55 cal')
+  })
+  it('pesano nella durata, e non come metri', () => {
+    expect(durataEsercizio({ name: 'Assault Bike', meters: '20 cal' })).toBe(60)
+    expect(durataEsercizio({ name: 'Rowing', meters: '20 cal' })).toBe(80)
+  })
+})

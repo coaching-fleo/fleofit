@@ -121,3 +121,15 @@ describe('giriForTime e testoForTime', () => {
     expect(b.params).toEqual({ timecap: '18:00' })
   })
 })
+
+describe('le calorie degli ergometri salgono (14/12/2026)', () => {
+  const ex = { name: 'Assault Bike', meters: '20 cal', aumento: '5' }
+  it('stanno in meters, e salgono restando calorie', () => {
+    expect(campoIncremento(ex)).toBe('meters')
+    expect(esercizioAlGiro(ex, 3).meters).toBe('30 cal')
+    expect(testoAumento(ex)).toBe('+5 cal ogni giro')
+  })
+  it('i metri restano metri', () => {
+    expect(esercizioAlGiro({ meters: '200m', aumento: '100' }, 2).meters).toBe('300m')
+  })
+})

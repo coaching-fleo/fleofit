@@ -50,6 +50,7 @@ describe('blocchi Hyrox lato server', () => {
   it.each([
     { reps: '10', aumento: '5' }, { meters: '200m', aumento: '100' }, { reps: '20', aumento: '-5' },
     { reps: 'Max', aumento: '5' }, { reps: '10' }, { meters: '-', reps: '-', aumento: '3' }, null,
+    { meters: '20 cal', aumento: '5' },
   ])('testoAumento(%o): server e app uguali', (ex) => {
     expect(serverAumento(ex)).toBe(appAumento(ex))
   })
