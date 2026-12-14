@@ -38,7 +38,7 @@ const MOTIVI = {
 }
 const motivo = (codice) => MOTIVI[codice] || 'il server non ha risposto come doveva.'
 
-export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
+export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, workoutId = null, per = null, tv = false, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // null = sto salvando; { tipo: 'salvato'|'attesa'|'errore', … }
   const [esito, setEsito] = useState(null)
@@ -50,12 +50,39 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   const [rientrando, setRientrando] = useState(false)
   const partito = useRef(false)
   const base = useRef(null)
+  // L'ultimo stato `fine` mandato alla TV (con nome e posizione, se c'erano) e la chiave della propria riga.
+  const ultimoFine = useRef(null)
+  const chiaveMia = useRef(null)
+  // Il tasto «Classifica sulla TV»: null → 'scelta' (Solo ospiti / Globale) → 'sulTV' (Torna al tempo).
+  const [tvPasso, setTvPasso] = useState(null)
+  const [mandando, setMandando] = useState(false)
+
+  const manda = (stato) => {
+    if (stato.fase === 'fine') ultimoFine.current = stato
+    onStato?.(stato)
+  }
+
+  const mandaClassifica = async (variante) => {
+    if (mandando) return
+    setMandando(true)
+    try {
+      const { righe } = await leggiClassifica(sesso)
+      let elenco = (righe || []).map(x => ({ posizione: x.posizione, chiave: x.chiave, nome: x.nome, tempo_ms: x.tempo_ms, ospite: !!x.ospite }))
+      if (variante === 'ospiti') elenco = elenco.filter(x => x.ospite).map((x, i) => ({ ...x, posizione: i + 1 }))
+      const evidenzia = chiaveMia.current ?? (righe || []).find(x => x.mio)?.chiave ?? null
+      manda({ fase: 'classifica', variante, sesso, righe: elenco, evidenzia })
+      setTvPasso('sulTV')
+    } catch { /* la TV resta com'è: si può riprovare */ }
+    setMandando(false)
+  }
 
   // La propria riga in classifica: la mostra e la manda alla TV; se non c'è, chiede perché.
   const leggiPosizione = async () => {
     const { righe } = await leggiClassifica(sesso)
-    const riga = (righe || []).find(x => x.mio)
+    const riga = (righe || []).find(x => per ? x.chiave === chiaveMia.current : x.mio)
     setLettura('fatta')
+    if (riga) chiaveMia.current = riga.chiave
+    if (!riga && per) return
     if (!riga) {
       const scelta = await leggiMiaScelta().catch(() => null)
       setAssente({ fuori: !!scelta?.fuori, mostra: scelta?.mostra || 'nome' })
@@ -63,7 +90,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
     }
     setAssente(null)
     setMia(riga)
-    onStato?.({ ...base.current, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
+    manda({ ...base.current, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) })
   }
 
   const rientra = async () => {
@@ -80,12 +107,16 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
     if (partito.current) return
     partito.current = true
     base.current = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso }
-    onStato?.(base.current)
+    manda(base.current)
     ;(async () => {
       // salvaRisultato non lancia per la rete; una risposta del server senza
       // la riga attesa sì: anche quella è un «non salvato», mai un'attesa infinita.
-      const r = !athleteWorkoutId ? { errore: 'senza_assegnazione' }
-        : await salvaRisultato({ uid: utenteId, athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' }))
+      const r = per
+        ? (!workoutId ? { errore: 'senza_assegnazione' }
+          : await salvaRisultato({ uid: utenteId, workoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' })))
+        : (!athleteWorkoutId ? { errore: 'senza_assegnazione' }
+          : await salvaRisultato({ uid: utenteId, athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' })))
+      if (r.chiave) chiaveMia.current = r.chiave
       // In coda il tentativo è fatto lo stesso: la scheda lo segna, così non lo
       // ripropone (un secondo STOP sovrascriverebbe il tempo in attesa).
       if (r.inAttesa) { setEsito({ tipo: 'attesa' }); setLettura('no'); onSalvato?.(); return }
@@ -112,7 +143,8 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       </span>
 
       <div className="flex-1 flex flex-col items-center justify-center py-6">
-        <p className="text-[13px] font-bold uppercase tracking-[.14em] text-muted">Il tuo tempo</p>
+        {per && <p className="mb-1 text-[16px] font-black text-white">Prova di {per.nome}</p>}
+        <p className="text-[13px] font-bold uppercase tracking-[.14em] text-muted">{per ? 'Il tempo' : 'Il tuo tempo'}</p>
         <p aria-label="Il tuo tempo" className="mt-2 text-[80px] font-black tracking-tighter leading-none tabular-nums text-brand">
           {formatTempoChallenge(tempoMs)}
         </p>
@@ -124,7 +156,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
             <span className="text-[16px] font-bold text-gray-300">in classifica</span>
           </p>
         )}
-        {!mia && assente && (
+        {!per && !mia && assente && (
           <div className="mt-5 flex flex-col items-center gap-3">
             <p className="text-[14px] font-semibold text-gray-300 max-w-xs">
               {assente.fuori ? 'Sei fuori dalla classifica: il tuo tempo non compare.' : 'Il tuo tempo non compare in classifica.'}
@@ -157,6 +189,20 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
         ))}
       </ol>
 
+      {tv && esito?.tipo === 'salvato' && (
+        <div className="w-full max-w-sm flex gap-3 mb-3 shrink-0">
+          {tvPasso === 'scelta' ? (
+            <>
+              <button type="button" disabled={mandando} onClick={() => mandaClassifica('ospiti')} className={BOTTONE_QUIETO}>Solo ospiti</button>
+              <button type="button" disabled={mandando} onClick={() => mandaClassifica('globale')} className={BOTTONE_QUIETO}>Globale</button>
+            </>
+          ) : tvPasso === 'sulTV' ? (
+            <button type="button" onClick={() => { if (ultimoFine.current) manda(ultimoFine.current); setTvPasso(null) }} className={BOTTONE_QUIETO}>Torna al tempo</button>
+          ) : (
+            <button type="button" onClick={() => setTvPasso('scelta')} className={BOTTONE_QUIETO}>Classifica sulla TV</button>
+          )}
+        </div>
+      )}
       <div className="w-full max-w-sm flex gap-3 shrink-0">
         <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Vai al workout</button>
         <button type="button" onClick={onClassifica ?? onChiudi} className={BOTTONE_BRAND}>Classifica</button>
