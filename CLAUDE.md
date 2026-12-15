@@ -178,6 +178,10 @@
    `challenge_parziali_primo` — tempo e parziali del primo in classifica, per il **fucsia** delle stazioni più veloci del primo. Additiva,
    solo la funzione (`supabase/schema/challenge_primo_2026-12-15.sql`, `…_indietro.sql`, `tools/verifica-challenge.sql` caso 35,
    `docs/memoria/challenge.md`).
+   ✅ **Ventinovesima eccezione** (15/12/2026, sì esplicito in sessione, «Sì, preparala»; ✅ **applicata a mano dal committente il 15/12/2026**): il
+   **tempo vero sul workout** della challenge — funzione e trigger `challenge_tempo_sul_workout` su `challenge_risultati`, che scrive il
+   tempo in `sections.blocks[0].fatto_ms`, più l'aggiornamento delle prove fatte. Additiva (`supabase/schema/challenge_tempo_2026-12-15.sql`,
+   `…_indietro.sql`, `tools/verifica-challenge.sql` caso 36, `docs/memoria/challenge.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

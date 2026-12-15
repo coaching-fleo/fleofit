@@ -240,6 +240,10 @@ export const durataBlocco = (block) => {
     // «Interval» no — lì ogni esercizio dichiara il proprio `exTime`, quindi
     // la somma è un dato e non una stima.
     case 'For Time':
+      // La PUSHFIT CHALLENGE già fatta (15/12/2026, richiesta del committente):
+      // il server scrive il tempo vero del timer in `fatto_ms`
+      // (challenge_tempo_2026-12-15.sql), e quello vale al posto del time cap.
+      if (Number(block.fatto_ms) > 0) return Math.round(Number(block.fatto_ms) / 1000)
       // Dal 15/10/2026 il For Time è a time cap: dura il suo tempo, come un
       // AMRAP. Il forfait qui sotto resta per i For Time vecchi, a round.
       if (p.timecap && parseDuration(p.timecap) > 0) return parseDuration(p.timecap)

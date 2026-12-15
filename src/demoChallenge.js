@@ -139,6 +139,7 @@ export function rpcChallenge(d, nome, args, { utente }) {
       sospetto: args.p_tempo_ms < SOGLIA_S * 1000, nascosto: false, ospite_manuale: false, creato_il: new Date().toISOString(),
     }
     ;(d.challenge_risultati ||= []).push(x)
+    tempoSulWorkout(w, x.tempo_ms)
     aw.status = 'completed'
     aw.completed_date = oggi
     return [{ risultato_id: x.id, sospetto: x.sospetto, nuovo: true }]
@@ -194,6 +195,13 @@ function iniziaPerDemo(d, args, utente) {
 
 const chiaveRiga = (x) => x.utente_id || `m:${x.id}`
 
+// Come il trigger challenge_tempo_sul_workout (challenge_tempo_2026-12-15.sql):
+// il tempo salvato finisce nel blocco della challenge, e la scheda conta quello.
+const tempoSulWorkout = (w, ms) => {
+  const b = w?.sections?.blocks?.[0]
+  if (b && ms > 0) b.fatto_ms = ms
+}
+
 function salvaPerDemo(d, args, utente) {
   const w = (d.workouts ?? []).find((x) => x.id === args.p_workout)
   if (!w || w.creato_da !== utente.id) throw errore('non autorizzato', '42501')
@@ -224,6 +232,7 @@ function salvaPerDemo(d, args, utente) {
     if (!p) persone.push(p = { utente_id: atleta, ospite: false, mostra: 'iniziali', fuori_classifica: false, conduce: false })
     if (per.ospite) p.ospite = true
   }
+  tempoSulWorkout(w, x.tempo_ms)
   per.fatta = true
   return [{ risultato_id: x.id, sospetto: x.sospetto, nuovo: true, chiave: chiaveRiga(x) }]
 }

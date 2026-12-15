@@ -133,10 +133,12 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       if (r.chiave) { chiaveMia.current = r.chiave; ricordaFine(base.current) }
       // In coda il tentativo è fatto lo stesso: la scheda lo segna, così non lo
       // ripropone (un secondo STOP sovrascriverebbe il tempo in attesa).
-      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); setLettura('no'); onSalvato?.(); return }
+      if (r.inAttesa) { setEsito({ tipo: 'attesa' }); setLettura('no'); onSalvato?.(tempoMs); return }
       if (r.errore) { setEsito({ tipo: 'errore', motivo: r.errore }); setLettura('no'); return }
       setEsito({ tipo: 'salvato', nuovo: r.nuovo !== false })
-      onSalvato?.()
+      // Il tempo per la scheda (che conta la durata da lì, `fatto_ms`): solo se
+      // è questo. Un tentativo già salvato tiene il PRIMO tempo, che qui non c'è.
+      onSalvato?.(r.nuovo !== false ? tempoMs : null)
       try {
         await leggiPosizione()
       } catch { setLettura('no') /* classifica non raggiungibile: niente posizione, il tempo resta */ }

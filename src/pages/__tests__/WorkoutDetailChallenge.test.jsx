@@ -183,6 +183,17 @@ describe('la scheda di una challenge', () => {
     expect(await screen.findByText('Pagina della challenge')).toBeInTheDocument()
   })
 
+  // Il server scrive il tempo vero del timer nel blocco (`fatto_ms`,
+  // challenge_tempo_2026-12-15.sql): la scheda conta quello, non il time cap.
+  it('challenge fatta: la durata è il tempo vero, non i 30 minuti del time cap', async () => {
+    scheda.sections = { ...CHALLENGE, blocks: [{ ...CHALLENGE.blocks[0], type: 'For Time', params: { timecap: '30:00' }, fatto_ms: 754600 }] }
+    scheda.status = 'completed'
+    apriScheda()
+    await attendi()
+    expect(await screen.findByText(/^13 min/)).toBeInTheDocument()
+    expect(screen.queryByText(/^30 min/)).not.toBeInTheDocument()
+  })
+
   // Riaperta la scheda dopo uno STOP senza rete: il tempo è sul telefono, il
   // tentativo è fatto. Riproporre il cronometro vorrebbe dire un secondo tempo
   // che il server ignorerebbe (tiene il primo).

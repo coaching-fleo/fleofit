@@ -6,6 +6,8 @@
 -- e delle prove condotte solo dagli admin (challenge_solo_admin_2026-12-15.sql:
 -- casi 19, 22, 25, 30 riscritti e caso 34) e dei parziali del primo
 -- (challenge_primo_2026-12-15.sql, caso 35: senza, si ferma al caso 35).
+-- e del tempo vero sul workout (challenge_tempo_2026-12-15.sql, caso 36: senza,
+-- si ferma al caso 36).
 -- Eseguire nell'SQL editor di Supabase SUBITO DOPO aver applicato le migrazioni.
 -- ⚠️ Il caso 1 e i casi 17–30 vogliono anche la seconda (il blocco For Time e
 -- la prova condotta): senza, si fermano al caso 1. I casi 31–33 vogliono
@@ -1410,6 +1412,48 @@ begin
       perform pg_temp.torna();
       if has_function_privilege('anon', 'public.challenge_parziali_primo(text)', 'execute') then
         raise exception 'FALLITO: 35. anon può leggere i parziali del primo';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 36. il tempo vero sul workout (challenge_tempo_2026-12-15.sql) ────
+    -- Il tempo salvato finisce in blocks[0].fatto_ms del workout della prova,
+    -- sia dell'atleta sia condotta; un tempo corretto dal SQL editor lo cambia
+    -- anche lì; una riga scritta a mano (nessun workout) non dà errore.
+    begin
+      rid := pg_temp.tentativo(m, 'uomo', 654321);
+      select aw0.workout_id into w from public.challenge_risultati x
+        join public.athlete_workouts aw0 on aw0.id = x.athlete_workout_id where x.id = rid;
+      if (select (wk.sections -> 'blocks' -> 0 ->> 'fatto_ms')::int from public.workouts wk where wk.id = w)
+         is distinct from 654321 then
+        raise exception 'FALLITO: 36. il tempo dell''atleta non è sul workout';
+      end if;
+      if (select wk.sections -> 'blocks' -> 0 -> 'params' ->> 'timecap' from public.workouts wk where wk.id = w)
+         is distinct from '30:00' then
+        raise exception 'FALLITO: 36. il time cap è cambiato';
+      end if;
+      -- Un tempo dell'app lo corregge solo il SQL editor (le regole lo vietano
+      -- dal client): qui si è chi esegue lo script.
+      if pg_temp.righe(format('update public.challenge_risultati set tempo_ms = 600000 where id = %L', rid)) <> 1 then
+        raise exception 'FALLITO: 36. il SQL editor non corregge il tempo';
+      end if;
+      perform pg_temp.come(adm, adm_email);
+      select x.workout_id into wn from public.challenge_inizia_per('donna', null, 'Ospite Tempo', false) x;
+      perform public.challenge_salva_per(wn, 512345, '[]'::jsonb);
+      insert into public.challenge_risultati (nome_libero, sesso, tempo_ms, parziali, fonte)
+      values ('Manuale Tempo', 'uomo', 700000, '[]'::jsonb, 'manuale');
+      perform pg_temp.torna();
+      if (select (wk.sections -> 'blocks' -> 0 ->> 'fatto_ms')::int from public.workouts wk where wk.id = w)
+         is distinct from 600000 then
+        raise exception 'FALLITO: 36. il tempo corretto non è sul workout';
+      end if;
+      if (select (wk.sections -> 'blocks' -> 0 ->> 'fatto_ms')::int from public.workouts wk where wk.id = wn)
+         is distinct from 512345 then
+        raise exception 'FALLITO: 36. il tempo della prova condotta non è sul workout';
+      end if;
+      if has_function_privilege('authenticated', 'public.challenge_tempo_sul_workout()', 'execute') then
+        raise exception 'FALLITO: 36. authenticated può chiamare la funzione del trigger';
       end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;

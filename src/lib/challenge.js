@@ -58,6 +58,19 @@ export function sectionsChallenge(challengeId, sesso) {
 
 export const eChallenge = (workout) => !!workout?.sections?.challenge
 
+// Il workout con il tempo vero nel blocco della challenge (`fatto_ms`), come lo
+// scrive il server (challenge_tempo_2026-12-15.sql): la scheda lo usa subito
+// dopo lo STOP, senza rileggere. Copia, mai il workout di prima modificato;
+// un workout che non è della challenge, o senza blocchi, torna com'è.
+export function tempoChallengeSulWorkout(workout, ms) {
+  const blocchi = workout?.sections?.blocks
+  if (!eChallenge(workout) || !Array.isArray(blocchi) || !blocchi[0] || !(ms > 0)) return workout
+  return {
+    ...workout,
+    sections: { ...workout.sections, blocks: [{ ...blocchi[0], fatto_ms: ms }, ...blocchi.slice(1)] },
+  }
+}
+
 // Il FUCSIA della stazione più veloce del primo in classifica: il settore viola
 // della Formula 1 (committente, 15/12/2026). Un valore JS e non un token: va in
 // `style` sul telefono e sulla TV, dove nessun'altra cosa usa questo colore.

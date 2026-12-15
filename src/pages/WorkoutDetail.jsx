@@ -112,7 +112,7 @@ const StatisticheGara = lazy(() => import('../components/RisultatoGara').then(m 
 const SessioneChallenge = lazy(() => import('../components/challenge/TimerChallenge'))
 // Dopo la fine, con la TV ancora collegata: tempo o classifica sulla TV (15/12/2026).
 const TelecomandoTV = lazy(() => import('../components/challenge/TelecomandoTV'))
-import { eChallenge } from '../lib/challenge'
+import { eChallenge, tempoChallengeSulWorkout } from '../lib/challenge'
 import { tentativoInCoda } from '../lib/codaChallenge'
 import { riprovaChallenge } from '../useRiprovaChallenge'
 import {
@@ -3157,7 +3157,12 @@ const gruppoUsato = useRef(false)
             workoutId={condotta ? workout.id : null} per={condotta ? per : null}
             utenteId={user?.id} tvCode={connectedTvCode} schedaId={workout.id}
             onChiudi={() => setChallengeAperta(false)}
-            onSalvato={() => { if (condotta) setProvaCondottaFatta(true); else setWorkoutStatus('completed') }}
+            onSalvato={(ms) => {
+              if (condotta) setProvaCondottaFatta(true); else setWorkoutStatus('completed')
+              // Il tempo vero sul workout, come lo scrive il server
+              // (challenge_tempo_2026-12-15.sql): la durata non resta ai 30′ del cap.
+              if (ms > 0) setWorkout(w => tempoChallengeSulWorkout(w, ms))
+            }}
             onClassifica={() => { setChallengeAperta(false); navigate('/challenge?vista=classifica') }} />
         </Suspense>
       )}

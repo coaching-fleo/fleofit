@@ -163,7 +163,7 @@ fine prova, la TV può mostrare la **classifica completa**.
 - `send-reminders` `notificaSospetto` autorizza anche chi conduce e per un ospite usa `nome_libero`: la push
   «tempo sospetto» arriva agli admin col nome scritto al volo.
 - **Richiesta del committente durante il lavoro**: `challenge_inizia` è ridefinita, il blocco della challenge è un
-  **For Time con time cap 30:00** (niente round). ⏱ L'app la conta **30 minuti** (scheda, minuti della settimana, medaglie, carico del coach: gli stimatori leggono il time cap), anche per le prove già fatte: deciso dal committente il 14/12/2026. `durataStimata` 15 serve solo al server, per abbinare l'attività dell'orologio e il titolo del workout è solo **PUSHFIT
+  **For Time con time cap 30:00** (niente round). ⏱ Da fare l'app la conta **30 minuti** (il time cap). ✅ **Fatta conta il tempo vero** (committente, 15/12/2026, cambia la decisione del 14/12): il trigger `challenge_tempo_sul_workout` scrive il tempo del timer in `sections.blocks[0].fatto_ms` e `durataBlocco` lo usa al posto del time cap, quindi scheda, calendario, archivio, minuti della settimana, medaglie e carico del coach. Dopo lo STOP la scheda lo mette subito (`tempoChallengeSulWorkout`, `onSalvato(ms)`; un tentativo già salvato passa `null`). Le app vecchie restano a 30. `durataStimata` 15 serve solo al server, per abbinare l'attività dell'orologio e il titolo del workout è solo **PUSHFIT
   CHALLENGE**. Un `UPDATE` della migrazione converte i workout della challenge già esistenti (titolo e blocco).
 
 **Effetti noti (da sapere prima di applicare).**
@@ -285,3 +285,16 @@ non colora, i suoi dati sono vecchi: `localStorage.removeItem('pushfit_demo_db')
 5. Hyrox al Garmin per tutti (`garmin_hyrox` a `tutti`, `docs/memoria/garmin.md`), se non già fatto.
 6. Dopo la prova, la soglia giusta in `challenge.soglia_sospetto_s`.
 7. `challenge` a `tutti`.
+
+## Il tempo vero sul workout (15/12/2026)
+**Per il server**: la **ventinovesima eccezione** (sì esplicito in sessione, «Sì, preparala»), ✅ **applicata a mano dal committente il 15/12/2026** (trigger attivo, nessuna prova senza tempo, tutti i tempi uguali alla classifica) —
+`supabase/schema/challenge_tempo_2026-12-15.sql`: funzione e trigger `challenge_tempo_sul_workout` su `challenge_risultati`
+(insert e update di `tempo_ms`, `athlete_workout_id`, `workout_id`), più l'aggiornamento delle prove già fatte. Additiva, nessuna
+tabella, colonna o policy. `…_indietro.sql` toglie tutto e `fatto_ms`. Caso 36 di `tools/verifica-challenge.sql`. Senza la
+migrazione l'app funziona come prima (30 minuti). ⚠️ Gli update dei workout fanno scattare `garmin_invii_workout` solo su prove fatte.
+
+**Passi del committente.**
+1. **Controllare che l'URL di Supabase sia il progetto di produzione `riyqtcssllupakjtoehj`** (esistono due progetti).
+2. Applicare a mano `supabase/schema/challenge_tempo_2026-12-15.sql` dal SQL editor.
+3. Eseguire le due query di controllo in fondo al file (trigger attivo; 0 prove senza tempo), poi `tools/verifica-challenge.sql`
+   (il caso 36 vuole anche la migrazione del caso 35).

@@ -274,3 +274,28 @@ describe('For Time con time cap (src/lib/incremento.js)', () => {
     expect(durataBlocco(b)).toBe(1500)
   })
 })
+
+// La PUSHFIT CHALLENGE fatta (15/12/2026): il server scrive il tempo vero del
+// timer in `fatto_ms` (challenge_tempo_2026-12-15.sql) e la scheda, il
+// calendario e le statistiche devono contare quello, non i 30 minuti del cap.
+describe('For Time della challenge già fatta', () => {
+  const challenge = (extra = {}) => ({
+    type: 'For Time', params: { timecap: '30:00' },
+    exercises: [{ name: 'SkiErg', meters: '500m' }, { name: 'Lunges', reps: '50', kg: '20' }],
+    ...extra,
+  })
+
+  it('da fare dura il time cap', () => {
+    expect(durataBlocco(challenge())).toBe(1800)
+  })
+
+  it('fatta dura il tempo del timer, arrotondato al secondo', () => {
+    expect(durataBlocco(challenge({ fatto_ms: 754600 }))).toBe(755)
+    expect(minutiStimati(riepilogoWorkout([challenge({ fatto_ms: 754600 })]).secondi)).toBe(13)
+  })
+
+  it('un fatto_ms illeggibile o a zero lascia il time cap', () => {
+    expect(durataBlocco(challenge({ fatto_ms: 0 }))).toBe(1800)
+    expect(durataBlocco(challenge({ fatto_ms: 'boh' }))).toBe(1800)
+  })
+})

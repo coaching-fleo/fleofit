@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { beepChallengeTV,
   STAZIONI_CHALLENGE, sectionsChallenge, eChallenge, formatTempoChallenge, iniziali, quantoStazione,
   cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso, stopArmato,
-  avantiPermesso, AVANTI_MIN_MS, leggiTempoScritto, paginaClassifica,
+  avantiPermesso, AVANTI_MIN_MS, leggiTempoScritto, paginaClassifica, tempoChallengeSulWorkout,
 } from '../challenge'
 
 describe('stazioni', () => {
@@ -244,3 +244,22 @@ describe('il fucsia della stazione più veloce del primo (15/12/2026)', () => {
 })
 
 
+describe('tempoChallengeSulWorkout: il tempo vero sul workout dopo lo STOP', () => {
+  const workout = () => ({ id: 'w1', sections: sectionsChallenge('ch-1', 'uomo') })
+
+  it('scrive fatto_ms nel blocco della challenge, senza toccare il time cap né il workout di prima', () => {
+    const prima = workout()
+    const dopo = tempoChallengeSulWorkout(prima, 754600)
+    expect(dopo.sections.blocks[0].fatto_ms).toBe(754600)
+    expect(dopo.sections.blocks[0].params.timecap).toBe('30:00')
+    expect(prima.sections.blocks[0].fatto_ms).toBeUndefined()
+  })
+
+  it('un workout che non è della challenge o un tempo non valido tornano com\'è', () => {
+    const libero = { id: 'w2', sections: { category: 'Hyrox', blocks: [{ type: 'For Time', params: {} }] } }
+    expect(tempoChallengeSulWorkout(libero, 1000)).toBe(libero)
+    const w = workout()
+    expect(tempoChallengeSulWorkout(w, 0)).toBe(w)
+    expect(tempoChallengeSulWorkout(null, 1000)).toBe(null)
+  })
+})
