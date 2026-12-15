@@ -15,16 +15,20 @@
 //     posizione presa dal record direbbe una cosa falsa.
 //   · la posizione ha il suo posto da subito («…» mentre arriva), così non
 //     sposta niente quando compare; in fondo due uscite (committente,
-//     14/12/2026): «Vai al workout» (la scheda) e «Classifica» (/challenge).
+//     14/12/2026): «Vai al workout» (la scheda) e «Classifica» (/challenge?vista=classifica, dal 15/12/2026: prima l'apertura).
 //   · se la propria riga non c'è, si dice perché: fuori dalla classifica per
 //     scelta (con «Rientra in classifica», che rilegge e mostra la posizione),
 //     o assente per altro (tempo nascosto dallo staff…). Prima non diceva niente.
+//   · con la TV, la fine e la propria chiave si ricordano in memoria
+//     (fineChallengeTV.js): uscendo da qui la TV resta sul tempo, e il
+//     telecomando della classifica e della scheda la ricomanda (15/12/2026).
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { STAZIONI_CHALLENGE, formatTempoChallenge } from '../../lib/challenge'
+import { STAZIONI_CHALLENGE, formatTempoChallenge, COLORE_PIU_VELOCE, piuVelociDelPrimo } from '../../lib/challenge'
 import { salvaRisultato, leggiClassifica, leggiMiaScelta, salvaMiaScelta } from '../../lib/challengeDb'
 import LogoChallenge from '../LogoChallenge'
+import { ricordaFineTV, segnaSullaTV, statoClassificaTV } from '../../lib/fineChallengeTV'
 import { BOTTONE_BRAND, BOTTONE_QUIETO } from '../../lib/stiliCard'
 
 const MOTIVI = {
@@ -38,7 +42,7 @@ const MOTIVI = {
 }
 const motivo = (codice) => MOTIVI[codice] || 'il server non ha risposto come doveva.'
 
-export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, workoutId = null, per = null, tv = false, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
+export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, workoutId = null, per = null, tv = false, schedaId = null, primo = null, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // null = sto salvando; { tipo: 'salvato'|'attesa'|'errore', … }
   const [esito, setEsito] = useState(null)
@@ -62,17 +66,20 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   const manda = (stato) => {
     if (stato.fase === 'fine') ultimoFine.current = stato
     onStato?.(stato)
+    if (tv) {
+      if (stato.fase === 'fine') ricordaFineTV({ schedaId, sesso, fine: stato, chiave: chiaveMia.current ?? undefined })
+      segnaSullaTV(stato.fase === 'classifica' ? stato.variante : 'tempo')
+    }
   }
+  // Letta tardi, con la classifica sulla TV: il telecomando di dopo rimanderà questa.
+  const ricordaFine = (fine) => { if (tv) ricordaFineTV({ schedaId, fine, chiave: chiaveMia.current ?? undefined }) }
 
   const mandaClassifica = async (variante) => {
     if (mandando) return
     setMandando(true)
     try {
       const { righe } = await leggiClassifica(sesso)
-      let elenco = (righe || []).map(x => ({ posizione: x.posizione, chiave: x.chiave, nome: x.nome, tempo_ms: x.tempo_ms, ospite: !!x.ospite }))
-      if (variante === 'ospiti') elenco = elenco.filter(x => x.ospite).map((x, i) => ({ ...x, posizione: i + 1 }))
-      const evidenzia = chiaveMia.current ?? (righe || []).find(x => x.mio)?.chiave ?? null
-      manda({ fase: 'classifica', variante, sesso, righe: elenco, evidenzia })
+      manda(statoClassificaTV({ righe, variante, sesso, evidenzia: chiaveMia.current }))
       sulTV.current = true
       setTvPasso('sulTV')
     } catch { /* la TV resta com'è: si può riprovare */ }
@@ -96,7 +103,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
     const fine = { ...base.current, nome: riga.nome, ...(riga.tempo_ms === tempoMs ? { posizione: riga.posizione } : {}) }
     // Letta tardi, con la classifica già sulla TV: non la si copre. Si ricorda
     // solo lo stato, che «Torna al tempo» manderà con la posizione.
-    if (sulTV.current) ultimoFine.current = fine
+    if (sulTV.current) { ultimoFine.current = fine; ricordaFine(fine) }
     else manda(fine)
   }
 
@@ -113,7 +120,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   useEffect(() => {
     if (partito.current) return
     partito.current = true
-    base.current = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso }
+    base.current = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso, ...(primo ? { primo } : {}) }
     manda(base.current)
     ;(async () => {
       // salvaRisultato non lancia per la rete; una risposta del server senza
@@ -123,7 +130,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
           : await salvaRisultato({ uid: utenteId, workoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' })))
         : (!athleteWorkoutId ? { errore: 'senza_assegnazione' }
           : await salvaRisultato({ uid: utenteId, athleteWorkoutId, tempoMs, parziali }).catch(() => ({ errore: 'risposta' })))
-      if (r.chiave) chiaveMia.current = r.chiave
+      if (r.chiave) { chiaveMia.current = r.chiave; ricordaFine(base.current) }
       // In coda il tentativo è fatto lo stesso: la scheda lo segna, così non lo
       // ripropone (un secondo STOP sovrascriverebbe il tempo in attesa).
       if (r.inAttesa) { setEsito({ tipo: 'attesa' }); setLettura('no'); onSalvato?.(); return }
@@ -139,6 +146,8 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   }, [])
 
   const record = mia && mia.tempo_ms !== tempoMs ? mia.tempo_ms : null
+  // Le stazioni più veloci del primo in classifica: fucsia, come in corsa.
+  const veloci = piuVelociDelPrimo(parziali, primo)
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Risultato della challenge"
@@ -191,7 +200,8 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
         {stazioni.map((s, i) => (
           <li key={s.nome} className="flex items-center justify-between rounded-2xl bg-white/[.04] border border-white/[.07] px-4 py-3">
             <span className="text-[15px] font-bold text-gray-200">{s.nome}</span>
-            <span className="text-[15px] font-black tabular-nums text-white">{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
+            <span className={`text-[15px] font-black tabular-nums ${veloci[i] ? '' : 'text-white'}`}
+              style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
           </li>
         ))}
       </ol>

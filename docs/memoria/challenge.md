@@ -138,6 +138,16 @@ fine prova, la TV può mostrare la **classifica completa**.
 - Classifica sulla TV: fase nuova `fase: 'classifica'` dello stato che il telefono manda già (`ClassificaTV`).
   `FineTV` **non cambia** e non risuona un secondo beep finale. `FineChallenge` mostra «Prova di …» e
   «Classifica sulla TV» («Solo ospiti» / «Globale», «Torna al tempo»). «Solo ospiti» riparte da 1.
+- 📺 **Dopo la fine la TV resta sul tempo** (committente, 15/12/2026: prima «Classifica» o «Vai al workout»
+  riportavano la TV alla locandina, perché uscendo il canale mandava `timer_close`). Il canale sta in
+  `components/challenge/useCanaleTV.js`: `timer_close` parte solo se l'ultimo stato non è `fine` né `classifica`
+  (`chiudeAllUscita`), quindi una prova annullata a metà chiude ancora la TV. «Classifica» della fine apre
+  `/challenge?vista=classifica`, non più l'apertura.
+- 📺 **Il telecomando di dopo** (`TelecomandoTV`, «Sulla TV»: Tempo · Solo ospiti · Globale): in cima alla classifica
+  e nella scheda del workout della prova, sotto l'esito. C'è finché la TV è collegata a QUEL workout
+  (`telecomandoFine` di `src/lib/fineChallengeTV.js`, in memoria come `codiceTV.js`: chiusa l'app sparisce, mandato
+  un altro workout sulla TV sparisce). La fine, la chiave della propria riga e cosa c'è sulla TV le scrive
+  `FineChallenge` (solo con `tv` e `schedaId`); la classifica si rilegge a ogni tocco. Il suo canale non chiude mai la TV.
 
 **Scelte.**
 - 🔴 **Dal 15/12/2026 le prove per un ospite le fa partire SOLO un admin** (decisione del committente: «l'ospite lo può
@@ -226,6 +236,36 @@ fine prova, la TV può mostrare la **classifica completa**.
 - «Fai partire» (`FoglioPerOspite`) si blocca con un **ref**, non con lo stato `partendo`: due tocchi rapidi
   arrivano prima del ridisegno e leggevano tutti e due `partendo` a false, creando due prove (corretto il
   15/12/2026, test «due tocchi di fila»).
+
+## Il fucsia «più veloce del primo» e il filtro della classifica (15/12/2026)
+
+**Cosa fa.**
+- 🟣 Durante la prova, a ogni «Avanti», la stazione appena chiusa che batte (strettamente) la stessa stazione del
+  **primo in classifica** (Uomini o Donne) compare in **fucsia** (`COLORE_PIU_VELOCE` `#ff1ec6` di
+  `src/lib/challenge.js`, il settore viola della F1, richiesta del committente): per 5 s (`LAMPO_MS`) «Più veloce
+  del primo · SkiErg 1:30.0» sotto il tempo del telefono e in alto al centro sulla TV, e il parziale resta fucsia
+  in fondo, nella fine del telefono e nella fine della TV. Regole pure: `piuVelociDelPrimo`, `lampoVeloce` (calcolato
+  dal tempo che c'è già, senza timer: una TV aperta a metà prova non fa lampeggiare una stazione vecchia).
+- I parziali del primo li legge `SessioneChallenge` all'apertura con `leggiParzialiPrimo` (`challengeDb.js`, mai
+  lancia: funzione assente, rete giù, classifica vuota o primo senza parziali = `null` = niente fucsia). Vanno alla
+  TV nel campo `primo` dello stato (`corsa` e `fine`); una TV vecchia lo ignora.
+- ⚠️ Le righe manuali (scritte a mano da un admin) non hanno parziali: se il primo è una di quelle, niente fucsia.
+- ⚠️ Il confronto è col primo **all'apertura del cronometro**: se durante la prova qualcun altro diventa primo,
+  non cambia.
+- **Filtro della classifica** (`/challenge?vista=classifica`): Globale | Solo ospiti sotto Uomini | Donne. Globale
+  è la classifica intera (la lista degli ospiti in cima non c'è più); Solo ospiti li rinumera da 1, come sulla TV.
+
+**Per il server**: la **ventottesima eccezione**, ✅ **applicata a mano dal committente il 15/12/2026** (verifica passata fino al caso 36) — `supabase/schema/challenge_primo_2026-12-15.sql`
+(funzione `challenge_parziali_primo(sesso)`, additiva, stessi filtri di `challenge_classifica`, solo numeri, niente nomi;
+`authenticated` sì, `anon` no), `…_indietro.sql`, caso 35 di `tools/verifica-challenge.sql`. Senza la funzione l'app
+funziona come prima, solo senza fucsia. Demo: `rpcChallenge` risponde, e i primi hanno parziali inventati (se la demo
+non colora, i suoi dati sono vecchi: `localStorage.removeItem('pushfit_demo_db')`).
+
+**Passi del committente.**
+1. **Controllare che l'URL di Supabase sia il progetto di produzione `riyqtcssllupakjtoehj`** (esistono due progetti).
+2. Applicare a mano `supabase/schema/challenge_primo_2026-12-15.sql` dal SQL editor.
+3. Eseguire `tools/verifica-challenge.sql` (fino al caso 35): alla fine `TUTTI I CONTROLLI DELLA CHALLENGE SONO PASSATI`.
+4. Nessuna Edge Function da ripubblicare. Provare sul telefono e sulla TV una stazione più veloce del primo.
 
 ## Passi del committente per le prove solo admin (15/12/2026) — ✅ fatti il 15/12/2026
 1. **Controllare che l'URL di Supabase sia il progetto di produzione `riyqtcssllupakjtoehj`** (esistono due progetti).

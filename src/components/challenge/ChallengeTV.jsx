@@ -13,6 +13,9 @@
 //   · `fine`, stile Hyrox: fondo #0B0B0B, «PUSHFIT CHALLENGE» enorme, il
 //     tempo enorme (giallo, l'unico punto giallo), nome, Uomini/Donne,
 //     posizione, i parziali piccoli.
+// Una stazione più veloce di quella del primo in classifica (`stato.primo`,
+// che il telefono manda) ha il tempo FUCSIA, e appena chiusa lo dice in alto
+// per qualche secondo (il settore viola della F1, 15/12/2026).
 //
 // `stato` è il campo `challenge` del `timer_state` del telefono, più
 // `ricevuto`: il performance.now() della TV quando è arrivato. 🔴 In corsa il
@@ -26,7 +29,7 @@
 
 import { useEffect, useState } from 'react'
 import { Play } from 'lucide-react'
-import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione } from '../../lib/challenge'
+import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione, COLORE_PIU_VELOCE, piuVelociDelPrimo, lampoVeloce } from '../../lib/challenge'
 import LogoChallenge from '../LogoChallenge'
 import ClassificaTV from './ClassificaTV'
 import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
@@ -150,6 +153,8 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
   const trascorso = useTrascorso(stato)
   const corrente = Math.min(Math.max(0, stato.stazione || 0), stazioni.length - 1)
   const parziali = Array.isArray(stato.parziali) ? stato.parziali : []
+  const veloci = piuVelociDelPrimo(parziali, stato.primo)
+  const lampo = attesa == null ? lampoVeloce(parziali, stato.primo, trascorso) : null
   return (
     <section className="absolute inset-0 overflow-hidden">
       <div className="absolute left-[72px] right-[72px] top-[44px] flex items-center justify-between">
@@ -159,6 +164,15 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
           <Sesso sesso={sesso} />
         </span>
       </div>
+
+      {lampo != null && (
+        <p role="status" aria-label="Più veloce del primo" key={lampo}
+          className="lampo-veloce absolute left-1/2 top-[42px] -translate-x-1/2 flex items-baseline gap-[18px] px-[30px] py-[10px] rounded-full whitespace-nowrap"
+          style={{ color: COLORE_PIU_VELOCE, background: 'rgba(255,30,198,.12)', boxShadow: 'inset 0 0 0 3px rgba(255,30,198,.55)' }}>
+          <span className="text-[22px] font-black uppercase tracking-[.14em]">Più veloce del primo</span>
+          <span className="text-[38px] font-black tabular-nums leading-none">{stazioni[lampo].nome} {formatTempoChallenge(parziali[lampo])}</span>
+        </p>
+      )}
 
       {attesa != null ? (
         <div className="absolute left-0 right-0 top-[120px] flex flex-col items-center">
@@ -200,7 +214,10 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
           <li key={s.nome} className={`flex-1 min-w-0 flex items-baseline justify-between gap-[16px] px-[28px] py-[16px] rounded-[20px] ${
             i === corrente ? 'bg-white/[.07]' : 'bg-white/[.03]'}`}>
             <span className={`truncate text-[26px] font-semibold ${i < corrente ? 'text-gray-300' : 'text-gray-500'}`}>{s.nome}</span>
-            {parziali[i] != null && <span className="text-[34px] font-bold tabular-nums text-white">{formatTempoChallenge(parziali[i])}</span>}
+            {parziali[i] != null && (
+              <span className={`text-[34px] tabular-nums ${veloci[i] ? 'font-black' : 'font-bold text-white'}`}
+                style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{formatTempoChallenge(parziali[i])}</span>
+            )}
           </li>
         ))}
       </ol>
@@ -213,6 +230,7 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
 function FineTV({ stato, stazioni, sesso }) {
   const tempo = stato.tempoMs ?? stato.trascorsoMs
   const parziali = Array.isArray(stato.parziali) ? stato.parziali : []
+  const veloci = piuVelociDelPrimo(parziali, stato.primo)
   return (
     <section className="absolute inset-0 bg-[#0B0B0B] flex flex-col items-center justify-center px-[96px] overflow-hidden">
       <div className="flex justify-center"><LogoChallenge altezza={92} /></div>
@@ -237,7 +255,8 @@ function FineTV({ stato, stazioni, sesso }) {
         {stazioni.map((s, i) => (
           <li key={s.nome} className="flex flex-col items-center gap-[6px]">
             <span className="text-[24px] font-semibold uppercase tracking-[.12em] text-gray-500">{s.nome}</span>
-            <span className="text-[40px] font-bold tabular-nums text-gray-200">{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
+            <span className={`text-[40px] tabular-nums ${veloci[i] ? 'font-black' : 'font-bold text-gray-200'}`}
+              style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
           </li>
         ))}
       </ol>

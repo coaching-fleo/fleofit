@@ -11,7 +11,8 @@
 // - `SessioneChallenge` (default, la carica WorkoutDetail in modo pigro): il
 //   cronometro, poi la schermata finale; tiene lo schermo acceso e manda lo
 //   stato alla TV nel `timer_state` di sempre, campo `challenge` (una TV
-//   vecchia ignora il campo e resta sulla locandina).
+//   vecchia ignora il campo e resta sulla locandina). Il canale sta in
+//   useCanaleTV.js: dopo lo STOP, uscendo, la TV resta sul tempo.
 //
 // 🔴 Il tempo viene SEMPRE da Date.now() (src/lib/challenge.js): i tick
 // servono solo a ridisegnare. Col telefono bloccato i tick si fermano e il
@@ -28,11 +29,12 @@ import { createPortal } from 'react-dom'
 import { Capacitor } from '@capacitor/core'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { MonitorUp, X } from 'lucide-react'
-import { supabase } from '../../supabaseClient'
 import {
   STAZIONI_CHALLENGE, cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso,
   stopArmato, avantiPermesso, formatTempoChallenge, quantoStazione,
+  COLORE_PIU_VELOCE, piuVelociDelPrimo, lampoVeloce,
 } from '../../lib/challenge'
+import { leggiParzialiPrimo } from '../../lib/challengeDb'
 import { beepCorto } from '../../lib/avanzaTimer'
 import { beepURI, audioBeep } from '../../lib/beepWav'
 import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../../lib/sessioneAudio'
@@ -40,6 +42,7 @@ import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../../lib/aptic
 import { CustomConfirm } from '../CustomModals'
 import LogoChallenge from '../LogoChallenge'
 import FineChallenge from './FineChallenge'
+import { useCanaleTV } from './useCanaleTV'
 
 const PREPARAZIONE_MS = 10_000
 const ULTIMA = 3
@@ -87,7 +90,9 @@ function useBeep() {
  * `onAnnulla()`: dopo la conferma; nessun tempo salvato.
  * `telecomando`: la TV è collegata (solo la pillola in alto).
  */
-export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando = false }) {
+// `primo`: i parziali del primo in classifica (o null). Una stazione chiusa più
+// veloce della sua diventa FUCSIA, qui e sulla TV (15/12/2026).
+export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando = false, primo = null }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // 'pronto' → 'prep' (10 s) → 'corsa' → 'ferma' (STOP dato)
   const [fase, setFase] = useState('pronto')
@@ -143,9 +148,10 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
       trascorsoMs: fase === 'corsa' ? cronoTrascorso(crono, Date.now()) : 0,
       parziali: crono.parziali,
       sesso,
+      ...(primo ? { primo } : {}),
       ...(restantePrep != null ? { preparazione: restantePrep } : {}),
     })
-  }, [fase, crono, secondo, restantePrep, sesso])
+  }, [fase, crono, secondo, restantePrep, sesso, primo])
 
   const via = () => {
     sblocca()
@@ -187,6 +193,8 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
   const ultima = inCorsa && crono.stazione === ULTIMA
   const armato = ultima && (fase === 'ferma' || stopArmato(crono, ora))
   const stazione = stazioni[crono.stazione]
+  const veloci = piuVelociDelPrimo(crono.parziali, primo)
+  const lampo = fase === 'corsa' ? lampoVeloce(crono.parziali, primo, trascorso) : null
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="PUSHFIT CHALLENGE"
@@ -233,6 +241,13 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
 
           <div className="flex-1 flex flex-col items-center justify-center">
             <p aria-label="Tempo" className="text-[84px] font-black tracking-tighter leading-none tabular-nums">{formatTempoChallenge(trascorso)}</p>
+            {/* La stazione appena chiusa, se batte il primo: fucsia per qualche secondo. */}
+            {lampo != null && !ultima && (
+              <p role="status" aria-label="Più veloce del primo" className="mt-5 flex flex-col items-center gap-1 lampo-veloce" style={{ color: COLORE_PIU_VELOCE }}>
+                <span className="text-[13px] font-black uppercase tracking-[.16em]">Più veloce del primo</span>
+                <span className="text-[30px] font-black tabular-nums leading-none">{stazioni[lampo].nome} {formatTempoChallenge(crono.parziali[lampo])}</span>
+              </p>
+            )}
             {ultima && (
               <p className={`mt-6 text-[17px] font-bold ${armato ? 'text-black' : 'text-gray-400'}`}>
                 {armato ? 'Tocca ovunque per fermare il tempo' : 'Lo STOP si attiva fra un attimo'}
@@ -244,7 +259,9 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
             <ol className="w-full max-w-sm flex flex-col gap-1.5 mb-4" aria-label="Parziali">
               {crono.parziali.map((p, i) => (
                 <li key={i} className="flex justify-between text-[14px] font-semibold text-gray-400">
-                  <span>{stazioni[i].nome}</span><span className="tabular-nums text-gray-200">{formatTempoChallenge(p)}</span>
+                  <span>{stazioni[i].nome}</span>
+                  <span className={`tabular-nums ${veloci[i] ? 'font-black' : 'text-gray-200'}`}
+                    style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{formatTempoChallenge(p)}</span>
                 </li>
               ))}
             </ol>
@@ -317,55 +334,29 @@ function useSchermoAcceso() {
 }
 
 /**
- * Il canale della TV collegata: lo stesso `tv_<codice>` e lo stesso evento
- * `timer_state` del timer guidato, col campo `challenge`. Alla chiusura
- * `timer_close`, e la TV torna alla locandina. Restituisce `invia(stato)`:
- * l'ultimo stato si ricorda e parte appena il canale è aperto.
- */
-function useCanaleTV(tvCode) {
-  const manda = useRef(null)
-  const ultimo = useRef(null)
-  useEffect(() => {
-    if (!tvCode) return
-    let unito = false
-    const canale = supabase.channel(`tv_${tvCode}`, { config: { broadcast: { ack: false } } })
-    const invia = (event, payload) => {
-      try { Promise.resolve(canale.send({ type: 'broadcast', event, payload })).catch(() => {}) } catch { /* la TV è un di più */ }
-    }
-    canale.subscribe((status) => {
-      if (status !== 'SUBSCRIBED') return
-      unito = true
-      if (ultimo.current) invia('timer_state', { challenge: ultimo.current })
-    })
-    manda.current = (stato) => { if (unito) invia('timer_state', { challenge: stato }) }
-    return () => {
-      if (unito) invia('timer_close', {})
-      manda.current = null
-      supabase.removeChannel(canale)
-    }
-  }, [tvCode])
-  return useCallback((stato) => {
-    ultimo.current = stato
-    manda.current?.(stato)
-  }, [])
-}
-
-/**
  * La challenge aperta dalla scheda: `sesso` del workout, `athleteWorkoutId`
  * dove salvare, `utenteId` chi lo fa (per la coda), `tvCode` se la TV è collegata. `onSalvato()`: il tempo è nel
  * database (la RPC segna anche l'allenamento come fatto) o in coda sul
  * telefono: in tutti e due i casi il tentativo è fatto. `onChiudi()`: torna alla
  * scheda. `onClassifica()`: dalla fine, alla classifica (/challenge).
+ * `schedaId`: il workout della scheda, per il telecomando di dopo (fineChallengeTV.js).
  */
-export default function SessioneChallenge({ sesso, athleteWorkoutId, workoutId = null, per = null, utenteId, tvCode = null, onChiudi, onSalvato, onClassifica }) {
+export default function SessioneChallenge({ sesso, athleteWorkoutId, workoutId = null, per = null, utenteId, tvCode = null, schedaId = null, onChiudi, onSalvato, onClassifica }) {
   const [fine, setFine] = useState(null)
+  // I parziali del primo in classifica, per il fucsia: letti una volta, senza aspettarli.
+  const [primo, setPrimo] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    leggiParzialiPrimo(sesso).then(p => { if (vivo) setPrimo(p) }).catch(() => {})
+    return () => { vivo = false }
+  }, [sesso])
   const invia = useCanaleTV(tvCode)
   useSchermoAcceso()
   if (fine) {
     return (
       <FineChallenge tempoMs={fine.tempoMs} parziali={fine.parziali} sesso={sesso} athleteWorkoutId={athleteWorkoutId}
-        workoutId={workoutId} per={per} tv={!!tvCode} utenteId={utenteId} onStato={invia} onSalvato={onSalvato} onChiudi={onChiudi} onClassifica={onClassifica} />
+        workoutId={workoutId} per={per} tv={!!tvCode} schedaId={schedaId} primo={primo} utenteId={utenteId} onStato={invia} onSalvato={onSalvato} onChiudi={onChiudi} onClassifica={onClassifica} />
     )
   }
-  return <TimerChallenge sesso={sesso} telecomando={!!tvCode} onStato={invia} onFine={setFine} onAnnulla={onChiudi} />
+  return <TimerChallenge sesso={sesso} telecomando={!!tvCode} primo={primo} onStato={invia} onFine={setFine} onAnnulla={onChiudi} />
 }

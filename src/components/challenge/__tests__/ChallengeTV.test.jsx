@@ -154,4 +154,22 @@ describe('la classifica sulla TV', () => {
     const { container } = render(<ChallengeTV workout={null} stato={stato} />)
     expect(container.textContent).toBe('6:52.3Giulia V.Donne3°in classificaSkiErg1:40.0Lunges2:00.0Rowing1:50.0Wall Balls1:22.3')
   })
+
+  it('in corsa: la stazione più veloce del primo è fucsia, e appena chiusa lo dice in alto', () => {
+    const stato = (ricevuto) => ({ fase: 'corsa', stazione: 1, trascorsoMs: 92_000, parziali: [90_000], sesso: 'donna', primo: [100_000, 100_000, 100_000, 100_000], ricevuto })
+    const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={stato(performance.now())} />)
+    expect(screen.getByRole('status', { name: 'Più veloce del primo' })).toHaveTextContent('SkiErg 1:30.0')
+    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+    // Una TV che riceve lo stato 10 s dopo la chiusura: niente lampo, il parziale resta fucsia.
+    rerender(<ChallengeTV workout={WORKOUT} stato={{ ...stato(performance.now()), trascorsoMs: 100_000 }} />)
+    expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
+    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+  })
+
+  it('alla fine: i parziali più veloci del primo sono fucsia', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'fine', stazione: 3, trascorsoMs: 400_000, tempoMs: 400_000, parziali: [90_000, 110_000, 100_000, 100_000], sesso: 'donna', primo: [100_000, 100_000, 100_000, 100_000] }} />)
+    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:50.0').style.color).toBe('')
+  })
 })
+

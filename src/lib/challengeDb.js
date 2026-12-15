@@ -53,6 +53,20 @@ export async function leggiClassifica(sesso) {
   return { disponibile: true, righe: data || [] }
 }
 
+/**
+ * I parziali del primo in classifica di un sesso (challenge_parziali_primo,
+ * supabase/schema/challenge_primo_2026-12-15.sql), per il fucsia del
+ * cronometro. Non lancia mai: funzione assente, rete giù o classifica vuota
+ * danno `null`, e il cronometro semplicemente non colora niente.
+ */
+export async function leggiParzialiPrimo(sesso) {
+  const { data, error } = await chiama('challenge_parziali_primo', { p_sesso: sesso })
+  if (error) return null
+  const riga = Array.isArray(data) ? data[0] : data
+  const parziali = Array.isArray(riga?.parziali) ? riga.parziali.map(Number) : null
+  return parziali && parziali.some(x => x > 0) ? parziali : null
+}
+
 /** La scelta di chi chiama: nome o iniziali, fuori classifica, ospite ufficiale. */
 export async function leggiMiaScelta() {
   const { data: u } = await supabase.auth.getUser()

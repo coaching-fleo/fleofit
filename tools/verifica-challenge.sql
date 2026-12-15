@@ -4,7 +4,8 @@
 -- (supabase/schema/challenge_ospiti_2026-12-14.sql, casi 17–30) e
 -- dell'eliminazione dei tempi di prova (challenge_elimina_2026-12-14.sql, casi 31–33)
 -- e delle prove condotte solo dagli admin (challenge_solo_admin_2026-12-15.sql:
--- casi 19, 22, 25, 30 riscritti e caso 34).
+-- casi 19, 22, 25, 30 riscritti e caso 34) e dei parziali del primo
+-- (challenge_primo_2026-12-15.sql, caso 35: senza, si ferma al caso 35).
 -- Eseguire nell'SQL editor di Supabase SUBITO DOPO aver applicato le migrazioni.
 -- ⚠️ Il caso 1 e i casi 17–30 vogliono anche la seconda (il blocco For Time e
 -- la prova condotta): senza, si fermano al caso 1. I casi 31–33 vogliono
@@ -183,14 +184,14 @@ begin
       end if;
       if (select string_agg(e ->> 'name', ',' order by i)
             from jsonb_array_elements(sez -> 'blocks' -> 0 -> 'exercises') with ordinality as t(e, i))
-         <> 'SkiErg,Sandbag Lunges,Rowing,Wall Balls' then
-        raise exception 'FALLITO: 1. le stazioni non sono SkiErg, Sandbag Lunges, Rowing, Wall Balls in quest''ordine';
+         <> 'SkiErg,Lunges,Rowing,Wall Balls' then
+        raise exception 'FALLITO: 1. le stazioni non sono SkiErg, Lunges, Rowing, Wall Balls in quest''ordine';
       end if;
       if (select e ->> 'kg' from jsonb_array_elements(sez -> 'blocks' -> 0 -> 'exercises') e
-           where e ->> 'name' = 'Sandbag Lunges') is distinct from '20'
+           where e ->> 'name' = 'Lunges') is distinct from '20'
          or (select e ->> 'kg' from jsonb_array_elements(sez -> 'blocks' -> 0 -> 'exercises') e
               where e ->> 'name' = 'Wall Balls') is distinct from '6' then
-        raise exception 'FALLITO: 1. uomo: Sandbag Lunges 20 kg e Wall Balls 6 kg attesi: %', sez;
+        raise exception 'FALLITO: 1. uomo: Lunges 20 kg e Wall Balls 6 kg attesi: %', sez;
       end if;
       if not exists (select 1 from public.workouts wk where wk.id = w and wk.creato_da = m
                        and wk.date = oggi and wk.title = 'PUSHFIT CHALLENGE') then
@@ -209,10 +210,10 @@ begin
       perform pg_temp.torna();
       select wk.sections into sez from public.workouts wk where wk.id = w;
       if (select e ->> 'kg' from jsonb_array_elements(sez -> 'blocks' -> 0 -> 'exercises') e
-           where e ->> 'name' = 'Sandbag Lunges') is distinct from '10'
+           where e ->> 'name' = 'Lunges') is distinct from '10'
          or (select e ->> 'kg' from jsonb_array_elements(sez -> 'blocks' -> 0 -> 'exercises') e
               where e ->> 'name' = 'Wall Balls') is distinct from '4' then
-        raise exception 'FALLITO: 1. donna: Sandbag Lunges 10 kg e Wall Balls 4 kg attesi: %', sez;
+        raise exception 'FALLITO: 1. donna: Lunges 10 kg e Wall Balls 4 kg attesi: %', sez;
       end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
@@ -1376,6 +1377,44 @@ begin
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;
 
+    -- ── 35. i parziali del primo in classifica (challenge_parziali_primo) ─
+    -- Le righe manuali da 1 e 2 ms battono qualunque tempo vero: il primo è
+    -- per forza una delle due. Nascosta la prima, il primo diventa la seconda.
+    begin
+      perform pg_temp.come(adm, adm_email);
+      insert into public.challenge_risultati (nome_libero, sesso, tempo_ms, parziali, fonte)
+      values ('Primo Verifica', 'uomo', 1, '[1, 0, 0, 0]'::jsonb, 'manuale') returning id into man;
+      insert into public.challenge_risultati (nome_libero, sesso, tempo_ms, parziali, fonte)
+      values ('Secondo Verifica', 'uomo', 2, '[2, 0, 0, 0]'::jsonb, 'manuale');
+      perform pg_temp.torna();
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select * into r from public.challenge_parziali_primo('uomo');
+      if r.tempo_ms is distinct from 1 or r.parziali is distinct from '[1, 0, 0, 0]'::jsonb then
+        raise exception 'FALLITO: 35. il primo è % con %', r.tempo_ms, r.parziali;
+      end if;
+      perform pg_temp.torna();
+      perform pg_temp.come(adm, adm_email);
+      if pg_temp.righe(format('update public.challenge_risultati set nascosto = true where id = %L', man)) <> 1 then
+        raise exception 'FALLITO: 35. l''admin non nasconde il tempo';
+      end if;
+      perform pg_temp.torna();
+      perform pg_temp.come(m, pg_temp.mail(m));
+      select * into r from public.challenge_parziali_primo('uomo');
+      if r.tempo_ms is distinct from 2 then
+        raise exception 'FALLITO: 35. un tempo nascosto resta il primo (%)', r.tempo_ms;
+      end if;
+      -- Le donne non vedono il primo degli uomini.
+      if exists (select 1 from public.challenge_parziali_primo('donna') x where x.tempo_ms in (1, 2)) then
+        raise exception 'FALLITO: 35. la classifica delle donne prende un tempo degli uomini';
+      end if;
+      perform pg_temp.torna();
+      if has_function_privilege('anon', 'public.challenge_parziali_primo(text)', 'execute') then
+        raise exception 'FALLITO: 35. anon può leggere i parziali del primo';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
     raise exception 'SENTINELLA';
   exception when others then
     if sqlerrm <> 'SENTINELLA' then raise; end if;
@@ -1383,3 +1422,8 @@ begin
 
   raise notice 'TUTTI I CONTROLLI DELLA CHALLENGE SONO PASSATI';
 end $$;
+
+-- Il SQL editor di Supabase non mostra il `raise notice` qui sopra: questa riga
+-- sì, nella tabella dei risultati. Arriva solo se il blocco è passato (un
+-- FALLITO ferma lo script prima).
+select 'TUTTI I CONTROLLI DELLA CHALLENGE SONO PASSATI' as esito;

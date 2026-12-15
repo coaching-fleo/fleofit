@@ -162,4 +162,35 @@ describe('il cronometro della challenge', () => {
     parti()
     expect(screen.queryByRole('button', { name: /pausa/i })).not.toBeInTheDocument()
   })
+
+  it('una stazione più veloce del primo diventa fucsia: il lampo per qualche secondo, il parziale resta', () => {
+    const { onStato } = monta({ primo: [100_000, 100_000, 100_000, 100_000] })
+    parti()
+    passa(90_000)
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    const lampo = screen.getByRole('status', { name: 'Più veloce del primo' })
+    expect(lampo).toHaveTextContent('SkiErg 1:30.0')
+    expect(lampo.style.color).toBe('rgb(255, 30, 198)')
+    // Alla TV va anche il primo, per colorare lì.
+    expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'corsa', parziali: [90_000], primo: [100_000, 100_000, 100_000, 100_000] }))
+    passa(5_000)
+    expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
+    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+    // La seconda più lenta del primo: niente lampo, parziale normale.
+    // 5 s già passati + 110 s = 1:55.0.
+    passa(110_000)
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
+    expect(screen.getByText('1:55.0').style.color).toBe('')
+  })
+
+  it('senza il primo niente fucsia e niente campo primo alla TV', () => {
+    const { onStato } = monta()
+    parti()
+    passa(30_000)
+    fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
+    expect(onStato.mock.lastCall[0]).not.toHaveProperty('primo')
+  })
 })
+

@@ -58,6 +58,43 @@ export function sectionsChallenge(challengeId, sesso) {
 
 export const eChallenge = (workout) => !!workout?.sections?.challenge
 
+// Il FUCSIA della stazione più veloce del primo in classifica: il settore viola
+// della Formula 1 (committente, 15/12/2026). Un valore JS e non un token: va in
+// `style` sul telefono e sulla TV, dove nessun'altra cosa usa questo colore.
+export const COLORE_PIU_VELOCE = '#ff1ec6'
+
+/**
+ * Per ogni stazione fatta, `true` se il suo parziale batte (strettamente)
+ * quello del primo in classifica (`primo`: i parziali di
+ * challenge_parziali_primo). Senza il primo, o col suo parziale assente o non
+ * positivo (righe manuali senza parziali), `false`: niente fucsia inventato.
+ */
+export function piuVelociDelPrimo(parziali, primo) {
+  const p = Array.isArray(parziali) ? parziali : []
+  const q = Array.isArray(primo) ? primo : []
+  return p.map((x, i) => Number.isFinite(x) && Number(q[i]) > 0 && x < Number(q[i]))
+}
+
+// Per quanto il tempo fucsia resta in evidenza dopo «Avanti».
+export const LAMPO_MS = 5000
+
+/**
+ * La stazione appena chiusa da far lampeggiare in fucsia, o `null`: l'ultima
+ * dei `parziali`, se batte il primo e se dalla sua fine (il tempo totale meno
+ * la somma dei parziali) sono passati meno di LAMPO_MS. Si calcola dal tempo
+ * che il telefono e la TV hanno già, senza timer: una TV aperta a metà prova
+ * non fa lampeggiare una stazione vecchia.
+ */
+export function lampoVeloce(parziali, primo, trascorsoMs) {
+  const p = Array.isArray(parziali) ? parziali : []
+  if (p.length === 0) return null
+  const ultima = p.length - 1
+  if (!piuVelociDelPrimo(p, primo)[ultima]) return null
+  const somma = p.reduce((t, x) => t + (Number(x) || 0), 0)
+  const dalla = (Number(trascorsoMs) || 0) - somma
+  return dalla >= 0 && dalla < LAMPO_MS ? ultima : null
+}
+
 // '7:05.3' sotto l'ora, '1:02:05.3' sopra. I decimi si troncano, mai per eccesso.
 export function formatTempoChallenge(ms) {
   const decimi = Math.floor(Math.max(0, Number(ms) || 0) / 100)

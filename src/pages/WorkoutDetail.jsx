@@ -110,6 +110,8 @@ const SchedaGymUI = lazy(() => import('../components/SchedaGymUI'))
 const StatisticheGara = lazy(() => import('../components/RisultatoGara').then(m => ({ default: m.StatisticheGara })))
 // PUSHFIT CHALLENGE: il cronometro suo al posto del timer guidato (pigro, come tutta la challenge).
 const SessioneChallenge = lazy(() => import('../components/challenge/TimerChallenge'))
+// Dopo la fine, con la TV ancora collegata: tempo o classifica sulla TV (15/12/2026).
+const TelecomandoTV = lazy(() => import('../components/challenge/TelecomandoTV'))
 import { eChallenge } from '../lib/challenge'
 import { tentativoInCoda } from '../lib/codaChallenge'
 import { riprovaChallenge } from '../useRiprovaChallenge'
@@ -2247,6 +2249,10 @@ const gruppoUsato = useRef(false)
       <RigaScarpa attive={scarpaCompletamento.attive} sceltaId={usoScarpa?.id ?? null} scelta={usoScarpa}
         vuoto="Aggiungi scarpa" onCambia={(id) => scarpaCompletamento.cambiaUso(athleteWorkoutId, id)} />
     ) : null
+  // Il telecomando della challenge finita, se la TV è ancora collegata a questa prova.
+  const pTelecomandoTV = inChallenge && connectedTvCode && !challengeAperta ? (
+    <Suspense fallback={null}><TelecomandoTV schedaId={workout.id} /></Suspense>
+  ) : null
   const pEsito = (
     <>
       {/* L'esito prima del contenuto: la domanda per cui si riapre la scheda di
@@ -2603,12 +2609,12 @@ const gruppoUsato = useRef(false)
                 </BarraAzioni>
               </div>
             )}
-            {pComeStai}{pVocale}{pNoteAtleta}{pAssegnazioni}
+            {pTelecomandoTV}{pComeStai}{pVocale}{pNoteAtleta}{pAssegnazioni}
           </div>
         </div>
       ) : (
         <>
-          {pOffline}{pTitolo}{pEsito}{pComeStai}{pRiepilogo}{pAvviso}{pContenuto}{pNoteCoach}
+          {pOffline}{pTitolo}{pEsito}{pTelecomandoTV}{pComeStai}{pRiepilogo}{pAvviso}{pContenuto}{pNoteCoach}
           {pVocale}{pNoteAtleta}{pAssegnazioni}{pStoria}
       {/* La barra fissa: «Avvia» non dipende più da quanto è lunga la lista dei
           blocchi. Prima stava sopra i blocchi per la stessa ragione, ma lì il
@@ -3149,10 +3155,10 @@ const gruppoUsato = useRef(false)
         <Suspense fallback={null}>
           <SessioneChallenge sesso={s.sesso} athleteWorkoutId={condotta ? null : athleteWorkoutId}
             workoutId={condotta ? workout.id : null} per={condotta ? per : null}
-            utenteId={user?.id} tvCode={connectedTvCode}
+            utenteId={user?.id} tvCode={connectedTvCode} schedaId={workout.id}
             onChiudi={() => setChallengeAperta(false)}
             onSalvato={() => { if (condotta) setProvaCondottaFatta(true); else setWorkoutStatus('completed') }}
-            onClassifica={() => { setChallengeAperta(false); navigate('/challenge') }} />
+            onClassifica={() => { setChallengeAperta(false); navigate('/challenge?vista=classifica') }} />
         </Suspense>
       )}
       {domandaLiveActivity && (

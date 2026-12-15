@@ -142,21 +142,33 @@ describe('La classifica', () => {
     expect(screen.getByRole('radio', { name: 'Donne' })).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('l\'ospite sta in cima e anche nella classifica, con «Ospite»', async () => {
+  it('Globale: tutti, l\'ospite col segno «Ospite» e niente lista degli ospiti sopra', async () => {
     monta()
     const c = await classifica()
-    const ospiti = screen.getByRole('region', { name: 'Ospiti ufficiali' })
-    expect(within(ospiti).getByText('Luca B.')).toBeInTheDocument()
-    expect(within(ospiti).queryByText('Mario R.')).toBeNull()
-    expect(ospiti.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Globale' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByRole('region', { name: 'Ospiti ufficiali' })).toBeNull()
     const rigaLuca = within(c).getByText('Luca B.').closest('li')
     expect(within(rigaLuca).getByText('Ospite')).toBeInTheDocument()
+    expect(within(c).getByText('Mario R.')).toBeInTheDocument()
   })
 
-  it('senza ospiti la lista degli ospiti non c\'è', async () => {
+  it('Solo ospiti: solo gli ospiti, rinumerati da 1, senza la classifica globale', async () => {
+    monta()
+    await classifica()
+    await userEvent.click(screen.getByRole('radio', { name: 'Solo ospiti' }))
+    const ospiti = screen.getByRole('region', { name: 'Ospiti ufficiali' })
+    const rigaLuca = within(ospiti).getByText('Luca B.').closest('li')
+    expect(within(rigaLuca).getByText('1')).toBeInTheDocument()
+    expect(within(ospiti).queryByText('Mario R.')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Classifica' })).toBeNull()
+  })
+
+  it('Solo ospiti senza ospiti lo dice', async () => {
     d.classifica.uomo = { disponibile: true, righe: [riga(1, 'Mario R.')] }
     monta()
     await classifica()
+    await userEvent.click(screen.getByRole('radio', { name: 'Solo ospiti' }))
+    expect(screen.getByText('Nessun ospite ufficiale ancora.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Ospiti ufficiali' })).toBeNull()
   })
 

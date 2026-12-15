@@ -220,3 +220,27 @@ describe('paginaClassifica', () => {
     expect(paginaClassifica([], null)).toEqual({ pagine: [], paginaEvidenziata: 0 })
   })
 })
+
+describe('il fucsia della stazione più veloce del primo (15/12/2026)', () => {
+  it('piuVelociDelPrimo: solo strettamente più veloce, e mai senza un parziale del primo', async () => {
+    const { piuVelociDelPrimo } = await import('../challenge')
+    expect(piuVelociDelPrimo([90_000, 100_000, 50_000], [100_000, 100_000, 0, 40_000])).toEqual([true, false, false])
+    expect(piuVelociDelPrimo([90_000], null)).toEqual([false])
+    expect(piuVelociDelPrimo([90_000, 80_000], [])).toEqual([false, false])
+    expect(piuVelociDelPrimo(null, [1])).toEqual([])
+  })
+
+  it('lampoVeloce: la stazione appena chiusa per 5 secondi, se batte il primo', async () => {
+    const { lampoVeloce, LAMPO_MS } = await import('../challenge')
+    const primo = [100_000, 100_000, 100_000, 100_000]
+    // Chiusa la prima a 90 s: a 92 s lampeggia, a 95 s no più.
+    expect(lampoVeloce([90_000], primo, 92_000)).toBe(0)
+    expect(lampoVeloce([90_000], primo, 90_000 + LAMPO_MS)).toBeNull()
+    // La seconda più lenta: niente, anche se la prima era veloce.
+    expect(lampoVeloce([90_000, 120_000], primo, 211_000)).toBeNull()
+    expect(lampoVeloce([], primo, 1000)).toBeNull()
+    expect(lampoVeloce([90_000], null, 91_000)).toBeNull()
+  })
+})
+
+

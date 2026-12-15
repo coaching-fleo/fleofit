@@ -33,7 +33,7 @@ const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
   leggiOspiti, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
-  leggiEliminabili, eliminaTempo,
+  leggiEliminabili, eliminaTempo, leggiParzialiPrimo,
 } = await import('../challengeDb')
 
 const CODA = 'pushfit_challenge_attesa'
@@ -408,3 +408,22 @@ describe('admin', () => {
     expect(await leggiOspiti()).toEqual({ ospiti: [], candidati: [] })
   })
 })
+
+describe('i parziali del primo in classifica (fucsia, 15/12/2026)', () => {
+  it('restituisce i parziali del primo; assente, rete giù, vuota o senza parziali = null', async () => {
+    ctrl.rpc.challenge_parziali_primo = { data: [{ tempo_ms: 492000, parziali: [105000, 252000, 95000, 40000] }], error: null }
+    expect(await leggiParzialiPrimo('uomo')).toEqual([105000, 252000, 95000, 40000])
+    expect(ctrl.chiamate.at(-1)).toEqual({ rpc: 'challenge_parziali_primo', args: { p_sesso: 'uomo' } })
+    ctrl.rpc.challenge_parziali_primo = { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }
+    expect(await leggiParzialiPrimo('uomo')).toBeNull()
+    ctrl.rpc.challenge_parziali_primo = rete
+    expect(await leggiParzialiPrimo('uomo')).toBeNull()
+    ctrl.rpc.challenge_parziali_primo = { data: [], error: null }
+    expect(await leggiParzialiPrimo('donna')).toBeNull()
+    ctrl.rpc.challenge_parziali_primo = { data: [{ tempo_ms: 492000, parziali: [] }], error: null }
+    expect(await leggiParzialiPrimo('uomo')).toBeNull()
+    ctrl.rpc.challenge_parziali_primo = () => Promise.reject(new Error('rete'))
+    expect(await leggiParzialiPrimo('uomo')).toBeNull()
+  })
+})
+

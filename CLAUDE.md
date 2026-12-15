@@ -174,6 +174,10 @@
    per un ospite della challenge le fa partire **solo un admin** (meno `demo@fleofit.it`) — ridefinisce `challenge_conduce`, che non legge
    più `challenge_persone.conduce`, e spegne `conduce` a tutti. Nessuna tabella, colonna né policy (`supabase/schema/challenge_solo_admin_2026-12-15.sql`,
    `…_indietro.sql`, `tools/verifica-challenge.sql` casi 19, 22, 25, 30 riscritti e caso 34, `docs/memoria/challenge.md`).
+   ✅ **Ventottesima eccezione** (15/12/2026, sì esplicito in sessione, «Sì, preparala»; ✅ **applicata a mano dal committente il 15/12/2026**, `tools/verifica-challenge.sql` passata fino al caso 36): la funzione
+   `challenge_parziali_primo` — tempo e parziali del primo in classifica, per il **fucsia** delle stazioni più veloci del primo. Additiva,
+   solo la funzione (`supabase/schema/challenge_primo_2026-12-15.sql`, `…_indietro.sql`, `tools/verifica-challenge.sql` caso 35,
+   `docs/memoria/challenge.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

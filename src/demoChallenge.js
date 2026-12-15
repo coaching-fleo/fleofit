@@ -6,7 +6,7 @@
 // ne è lo specchio SEMPLIFICATO, con dati INVENTATI (nomi dei sette atleti finti,
 // due ospiti ufficiali, uno senza account scritto a mano da un admin).
 //   · `challengeSemi()` riempie le tre tabelle;
-//   · `rpcChallenge()` risponde a challenge_classifica / _inizia / _salva /
+//   · `rpcChallenge()` risponde a challenge_classifica / _parziali_primo / _inizia / _salva /
 //     _mia_scelta e alla prova condotta (_inizia_per / _salva_per / _collega), o torna `undefined` se la funzione non è sua.
 // Lo importano solo demoSemi.js e supabaseDemo.js: non entra mai nell'app pubblicata.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,17 +38,17 @@ export function challengeSemi(fa, giorno) {
     challenge_risultati: [
       // Uomini
       r('cr-1', 'at-marco', 'uomo', 9, 42, { parziali: [118000, 301000, 112000, 51000] }),
-      r('cr-2', 'at-luca', 'uomo', 8, 55, { creato_il: fa(5) }),
+      r('cr-2', 'at-luca', 'uomo', 8, 55, { creato_il: fa(5), parziali: [98000, 275000, 104000, 58000] }),
       r('cr-3', 'at-paolo', 'uomo', 11, 20, { creato_il: fa(2) }),
       r('cr-4', 'at-marco', 'uomo', 10, 31, { creato_il: fa(9) }),
-      r('cr-5', null, 'uomo', 8, 12, { nome_libero: 'Ospite Hyrox', fonte: 'manuale', ospite_manuale: true, giorno: giorno(-6), creato_il: fa(6) }),
+      r('cr-5', null, 'uomo', 8, 12, { parziali: [105000, 252000, 95000, 40000], nome_libero: 'Ospite Hyrox', fonte: 'manuale', ospite_manuale: true, giorno: giorno(-6), creato_il: fa(6) }),
       // Un tempo sospetto (sotto i 5:00) già nascosto dallo staff: sta solo nella schermata dei sospetti.
       r('cr-6', 'at-paolo', 'uomo', 4, 30, { sospetto: true, nascosto: true, creato_il: fa(1), giorno: giorno(-1) }),
       // Donne
       r('cr-7', 'at-sara', 'donna', 12, 5, { parziali: [135000, 340000, 128000, 122000] }),
       r('cr-8', 'at-sofia', 'donna', 10, 48),
       r('cr-9', 'at-giulia', 'donna', 13, 30, { creato_il: fa(1) }),
-      r('cr-10', null, 'donna', 9, 40, { nome_libero: 'Giulia (ospite)', fonte: 'manuale', ospite_manuale: true, giorno: giorno(-6), creato_il: fa(6) }),
+      r('cr-10', null, 'donna', 9, 40, { parziali: [120000, 300000, 110000, 50000], nome_libero: 'Giulia (ospite)', fonte: 'manuale', ospite_manuale: true, giorno: giorno(-6), creato_il: fa(6) }),
     ],
   }
 }
@@ -88,6 +88,13 @@ function classifica(d, sesso, utenteId) {
 /** Risponde a una funzione della challenge, o `undefined` se non è sua. Muta `d`. */
 export function rpcChallenge(d, nome, args, { utente }) {
   if (nome === 'challenge_classifica') return classifica(d, args?.p_sesso, utente?.id)
+  if (nome === 'challenge_parziali_primo') {
+    const persone = new Map((d.challenge_persone ?? []).map((p) => [p.utente_id, p]))
+    const primo = (d.challenge_risultati ?? [])
+      .filter((x) => x.sesso === args?.p_sesso && !x.nascosto && !persone.get(x.utente_id)?.fuori_classifica)
+      .sort((a, b) => a.tempo_ms - b.tempo_ms)[0]
+    return primo ? [{ tempo_ms: primo.tempo_ms, parziali: primo.parziali ?? [] }] : []
+  }
   if (nome === 'challenge_mia_scelta') {
     d.challenge_persone ||= []
     const riga = d.challenge_persone.find((p) => p.utente_id === utente.id)

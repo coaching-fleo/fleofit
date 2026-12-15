@@ -246,4 +246,30 @@ describe('la prova condotta e la classifica sulla TV', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Globale' }))
     await waitFor(() => expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'classifica', variante: 'globale', evidenzia: 'b' })))
   })
+
+  it('con la TV ricorda la fine (con posizione e chiave) per il telecomando di dopo', async () => {
+    const { ricordaTV, dimenticaTV } = await import('../../../lib/codiceTV')
+    const { telecomandoFine, dimenticaFineTV } = await import('../../../lib/fineChallengeTV')
+    dimenticaFineTV(); dimenticaTV()
+    db.salvaRisultato.mockResolvedValue({ risultatoId: 'r1', sospetto: false, nuovo: true, chiave: 'b' })
+    ricordaTV('w1', '1234')
+    monta({ tv: true, schedaId: 'w1' })
+    await screen.findByText('2°')
+    expect(telecomandoFine('w1')).toMatchObject({ codice: '1234', sesso: 'uomo', chiave: 'b', sullaTV: 'tempo',
+      fine: { fase: 'fine', tempoMs: 183_500, posizione: 2, nome: 'Marco Rossi' } })
+    await userEvent.click(await screen.findByRole('button', { name: 'Classifica sulla TV' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Globale' }))
+    await waitFor(() => expect(telecomandoFine('w1').sullaTV).toBe('globale'))
+    dimenticaFineTV(); dimenticaTV()
+  })
+
+  it('i parziali più veloci del primo sono fucsia, e il primo va alla TV con la fine', async () => {
+    const { onStato } = monta({ primo: [70_000, 50_000, 70_000, 1000] })
+    await screen.findByText('2°')
+    const fucsia = screen.getAllByText('1:00.0').map(x => x.style.color)
+    expect(fucsia).toEqual(['rgb(255, 30, 198)', '', 'rgb(255, 30, 198)'])
+    expect(screen.getByText('0:03.5').style.color).toBe('')
+    expect(onStato.mock.calls[0][0]).toMatchObject({ fase: 'fine', primo: [70_000, 50_000, 70_000, 1000] })
+  })
 })
+

@@ -5,13 +5,17 @@
 // «Fai la challenge» e «Guarda la classifica completa», tutto in uno schermo)
 // e la CLASSIFICA (`?vista=classifica`, nella cronologia: il tasto indietro di
 // Android e la freccia tornano all'apertura).
-// La classifica: il logo, Uomini | Donne, gli ospiti ufficiali in cima, la classifica (il
-// miglior tempo di ognuno, ospiti compresi col segno «Ospite»), la propria
+// La classifica: il logo, Uomini | Donne, il filtro Globale | Solo ospiti
+// (committente, 15/12/2026: prima gli ospiti stavano sempre in cima, sopra la
+// globale), la classifica (il miglior tempo di ognuno, ospiti compresi col
+// segno «Ospite»; «Solo ospiti» li rinumera da 1, come sulla TV), la propria
 // riga in giallo e, se non è fra le prime PRIMI, ripetuta in fondo.
 // «Fai la challenge» apre il foglio; chi non ha la riga in `athletes` (un
 // coach senza profilo atleta) vede solo la classifica.
 // Tabelle assenti (migrazione non applicata) = la pagina non c'è: Home.
 // Un errore (rete giù o database) = un avviso calmo con «Riprova», mai un alert.
+// Dopo una prova con la TV collegata, in cima alla classifica c'è il telecomando
+// (TelecomandoTV: tempo, solo ospiti, globale sulla TV).
 // La pagina si carica in modo pigro (App.jsx): niente qui finisce nell'avvio.
 
 import { useCallback, useEffect, useState } from 'react'
@@ -25,6 +29,7 @@ import { ClassificaVuota, SezioneClassifica, Selettore } from '../components/cha
 import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
 import FoglioPerOspite from '../components/challenge/FoglioPerOspite'
 import IntroChallenge from '../components/challenge/IntroChallenge'
+import TelecomandoTV from '../components/challenge/TelecomandoTV'
 import { leggiClassifica, leggiMiaScelta, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
 import { sessoRicordato } from '../lib/challengeSesso'
 import { eAdmin, eStaff } from '../lib/ruoli'
@@ -60,6 +65,8 @@ export default function Challenge() {
   const [conferma, setConferma] = useState(null)
   const [giri, setGiri] = useState(0)
   const [giriScelta, setGiriScelta] = useState(0)
+  // 'globale' | 'ospiti': il filtro sopra la classifica.
+  const [filtro, setFiltro] = useState('globale')
 
   const carica = useCallback((s) => {
     let vivo = true
@@ -148,7 +155,7 @@ export default function Challenge() {
   }
 
   const righe = corrente?.righe || []
-  const ospiti = righe.filter(r => r.ospite)
+  const ospiti = righe.filter(r => r.ospite).map((r, i) => ({ ...r, posizione: i + 1 }))
   const visibili = righe.slice(0, PRIMI)
   const mia = righe.find(r => r.mio)
   const miaInFondo = mia && !visibili.includes(mia) ? mia : null
@@ -179,7 +186,12 @@ export default function Challenge() {
         {/* Centrato, come nelle altre schermate della challenge. */}
         <h1 className="flex justify-center pt-1"><LogoChallenge altezza={34} /></h1>
 
+        {/* Dopo una prova con la TV collegata: tempo o classifica sulla TV. */}
+        <TelecomandoTV />
+
         <Selettore etichetta="Classifica di" voci={[['uomo', 'Uomini'], ['donna', 'Donne']]} valore={sesso} onScegli={scegliSesso} />
+        <Selettore etichetta="Mostra" voci={[['globale', 'Globale'], ['ospiti', 'Solo ospiti']]} valore={filtro}
+          onScegli={(f) => { if (f !== filtro) { vibraScelta(); setFiltro(f) } }} piccolo />
 
         {conduce && (
           <button type="button" onClick={() => { vibraScelta(); setFoglioOspite(true) }} className={`${BOTTONE_QUIETO} w-full`}>
@@ -201,11 +213,12 @@ export default function Challenge() {
             </button>
           </div>
         )}
-        {corrente?.righe && (righe.length === 0 ? <ClassificaVuota /> : (
-          <>
-            {ospiti.length > 0 && <SezioneClassifica titolo="Ospiti ufficiali" righe={ospiti} />}
-            <SezioneClassifica titolo="Classifica" righe={visibili} dopo={miaInFondo} />
-          </>
+        {corrente?.righe && (righe.length === 0 ? <ClassificaVuota /> : filtro === 'ospiti' ? (
+          ospiti.length > 0
+            ? <SezioneClassifica titolo="Ospiti ufficiali" righe={ospiti} />
+            : <p className="px-1 text-[14px] text-gray-400">Nessun ospite ufficiale ancora.</p>
+        ) : (
+          <SezioneClassifica titolo="Classifica" righe={visibili} dopo={miaInFondo} />
         ))}
 
         {scelta && !senzaProfilo && (
