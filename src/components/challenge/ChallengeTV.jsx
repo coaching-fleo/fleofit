@@ -15,7 +15,9 @@
 //     posizione, i parziali piccoli.
 // Una stazione più veloce di quella del primo in classifica (`stato.primo`,
 // che il telefono manda) ha il tempo FUCSIA, e appena chiusa lo dice in alto
-// per qualche secondo (il settore viola della F1, 15/12/2026).
+// per qualche secondo (il settore viola della F1, 15/12/2026). Se no è VERDE se
+// batte il record di chi la fa (`stato.record`), GIALLA se no (`coloriParziali`).
+// ⚠️ Così il giallo non è più solo il tempo finale: lo ha chiesto il committente.
 //
 // `stato` è il campo `challenge` del `timer_state` del telefono, più
 // `ricevuto`: il performance.now() della TV quando è arrivato. 🔴 In corsa il
@@ -29,7 +31,8 @@
 
 import { useEffect, useState } from 'react'
 import { Play } from 'lucide-react'
-import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione, COLORE_PIU_VELOCE, piuVelociDelPrimo, lampoVeloce } from '../../lib/challenge'
+import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione, COLORE_PIU_VELOCE, coloriParziali, lampoVeloce } from '../../lib/challenge'
+import { conVelo } from '../../lib/colori'
 import LogoChallenge from '../LogoChallenge'
 import ClassificaTV from './ClassificaTV'
 import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
@@ -155,7 +158,7 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
   const trascorso = useTrascorso(stato)
   const corrente = Math.min(Math.max(0, stato.stazione || 0), stazioni.length - 1)
   const parziali = Array.isArray(stato.parziali) ? stato.parziali : []
-  const veloci = piuVelociDelPrimo(parziali, stato.primo)
+  const colori = coloriParziali(parziali, stato.primo, stato.record)
   const lampo = attesa == null ? lampoVeloce(parziali, stato.primo, trascorso) : null
   return (
     <section className="absolute inset-0 overflow-hidden">
@@ -170,7 +173,7 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
       {lampo != null && (
         <p role="status" aria-label="Più veloce del primo" key={lampo}
           className="lampo-veloce absolute left-1/2 top-[42px] -translate-x-1/2 flex items-baseline gap-[18px] px-[30px] py-[10px] rounded-full whitespace-nowrap"
-          style={{ color: COLORE_PIU_VELOCE, background: 'rgba(255,30,198,.12)', boxShadow: 'inset 0 0 0 3px rgba(255,30,198,.55)' }}>
+          style={{ color: COLORE_PIU_VELOCE, background: conVelo(COLORE_PIU_VELOCE, 0.12), boxShadow: `inset 0 0 0 3px ${conVelo(COLORE_PIU_VELOCE, 0.55)}` }}>
           <span className="text-[22px] font-black uppercase tracking-[.14em]">Più veloce del primo</span>
           <span className="text-[38px] font-black tabular-nums leading-none">{stazioni[lampo].nome} {formatTempoChallenge(parziali[lampo])}</span>
         </p>
@@ -217,8 +220,8 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
             i === corrente ? 'bg-white/[.07]' : 'bg-white/[.03]'}`}>
             <span className={`truncate text-[26px] font-semibold ${i < corrente ? 'text-gray-300' : 'text-gray-500'}`}>{s.nome}</span>
             {parziali[i] != null && (
-              <span className={`text-[34px] tabular-nums ${veloci[i] ? 'font-black' : 'font-bold text-white'}`}
-                style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{formatTempoChallenge(parziali[i])}</span>
+              <span className={`text-[34px] tabular-nums ${colori[i] ? 'font-black' : 'font-bold text-white'}`}
+                style={colori[i] ? { color: colori[i] } : undefined}>{formatTempoChallenge(parziali[i])}</span>
             )}
           </li>
         ))}
@@ -232,7 +235,7 @@ function CorsaTV({ stato, stazioni, sesso, audioAttivo, attesa = null }) {
 function FineTV({ stato, stazioni, sesso }) {
   const tempo = stato.tempoMs ?? stato.trascorsoMs
   const parziali = Array.isArray(stato.parziali) ? stato.parziali : []
-  const veloci = piuVelociDelPrimo(parziali, stato.primo)
+  const colori = coloriParziali(parziali, stato.primo, stato.record)
   return (
     <section className="absolute inset-0 bg-[#0B0B0B] flex flex-col items-center justify-center px-[96px] overflow-hidden">
       <div className="flex justify-center"><LogoChallenge altezza={92} /></div>
@@ -257,8 +260,8 @@ function FineTV({ stato, stazioni, sesso }) {
         {stazioni.map((s, i) => (
           <li key={s.nome} className="flex flex-col items-center gap-[6px]">
             <span className="text-[24px] font-semibold uppercase tracking-[.12em] text-gray-500">{s.nome}</span>
-            <span className={`text-[40px] tabular-nums ${veloci[i] ? 'font-black' : 'font-bold text-gray-200'}`}
-              style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
+            <span className={`text-[40px] tabular-nums ${colori[i] ? 'font-black' : 'font-bold text-gray-200'}`}
+              style={colori[i] ? { color: colori[i] } : undefined}>{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
           </li>
         ))}
       </ol>

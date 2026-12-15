@@ -173,12 +173,12 @@ describe('il cronometro della challenge', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
     const lampo = screen.getByRole('status', { name: 'Più veloce del primo' })
     expect(lampo).toHaveTextContent('SkiErg 1:30.00')
-    expect(lampo.style.color).toBe('rgb(255, 30, 198)')
+    expect(lampo.style.color).toBe('rgb(193, 37, 192)')
     // Alla TV va anche il primo, per colorare lì.
     expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'corsa', parziali: [90_000], primo: [100_000, 100_000, 100_000, 100_000] }))
     passa(5_000)
     expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
-    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(193, 37, 192)')
     // La seconda più lenta del primo: niente lampo, parziale normale.
     // 5 s già passati + 110 s = 1:55.00.
     passa(110_000)

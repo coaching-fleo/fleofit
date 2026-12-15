@@ -37,6 +37,7 @@ import { gruppiPerElenco, riepilogoGym } from './gym'
 import { fonteVisibile, eCorsa, positivo } from './attivitaGarmin'
 import { partiRipetuta, etichettaParte } from './ripetute'
 import { nomeFase } from './riscaldamentoCorsa'
+import { eChallenge, STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione, coloriParziali } from './challenge'
 
 // 🔴 NESSUN TETTO di righe (decisione del committente, 26/11/2026). Fino a
 // quel giorno l'elenco si fermava a 12 righe e chiudeva con «+N esercizi»; il
@@ -224,7 +225,7 @@ export const celleStoria = (workout, { rpe = null, minutiVeri = null, fonte = nu
  * giorno in cui l'allenamento è stato FATTO, non quello in cui era in
  * programma.
  */
-export const recapStoria = (workout, { rpe = null, fatto = false, data = null, attivita = null, forma = null } = {}) => {
+export const recapStoria = (workout, { rpe = null, fatto = false, data = null, attivita = null, forma = null, classifica = null, tentativo = null, primo = null, record = null } = {}) => {
   const categoria = categoriaDi(workout?.sections)
   const giorno = dataValida(data) || dataValida(workout?.date)
 
@@ -244,6 +245,55 @@ export const recapStoria = (workout, { rpe = null, fatto = false, data = null, a
     celle: celleStoria(workout, { rpe }),
     righe: righeAllenamento(workout),
     orologio: datiOrologio(attivita, forma),
+    challenge: datiChallenge(workout, classifica, tentativo, primo, record),
+  }
+}
+
+// ── La PUSHFIT CHALLENGE (15/12/2026) ──
+
+/**
+ * Lo sticker della challenge: il tempo del timer al centesimo, le quattro
+ * stazioni del sesso scelto e, se c'è, la posizione in classifica.
+ *
+ * 🔴 Niente inventato. Il tempo è `fatto_ms` (lo scrive il server dal timer
+ * dell'app, challenge_tempo_2026-12-15.sql): senza, nessun tempo. La posizione
+ * passa da `classifica` (`{ posizione, tempoMs }`, la riga `mio` di
+ * challenge_classifica) e vale solo se è QUESTO tentativo: la classifica tiene
+ * il tempo migliore, e mettere «3°» sotto un tentativo più lento sarebbe falso.
+ * Quanti sono in classifica NO (committente, 15/12/2026): solo la posizione.
+ * I parziali (`tentativo`, la riga mia di challenge_risultati) solo se sono di
+ * questo tempo, uno per stazione.
+ * Un workout che non è della challenge dà `null`, e lo sticker resta quello di sempre.
+ */
+export const datiChallenge = (workout, classifica = null, tentativo = null, primo = null, record = null) => {
+  if (!eChallenge(workout)) return null
+  const sesso = workout.sections.sesso === 'donna' ? 'donna' : 'uomo'
+  const ms = Number(workout.sections.blocks?.[0]?.fatto_ms)
+  const tempoMs = Number.isFinite(ms) && ms > 0 ? ms : null
+  const pos = Number(classifica?.posizione)
+  const posizione = tempoMs && Number.isInteger(pos) && pos > 0 && Number(classifica?.tempoMs) === tempoMs
+    ? { valore: pos }
+    : null
+  // I parziali solo se sono di QUESTO tempo: uno per stazione, tutti positivi,
+  // e la somma uguale al totale (il cronometro li fa così: cronoStop).
+  const elenco = STAZIONI_CHALLENGE[sesso]
+  const p = Array.isArray(tentativo?.parziali) ? tentativo.parziali.map(Number) : []
+  const parzialiBuoni = tempoMs && Number(tentativo?.tempoMs) === tempoMs && p.length === elenco.length
+    && p.every(x => Number.isFinite(x) && x > 0) && Math.abs(p.reduce((a, b) => a + b, 0) - tempoMs) <= 50
+  // Il colore di ogni parziale, come nel cronometro e sulla TV (`coloriParziali`):
+  // fucsia se batte il primo in classifica, se no verde o giallo contro il mio
+  // `record` di prima della prova. Senza riferimenti, nessun colore.
+  const colori = parzialiBuoni ? coloriParziali(p, primo, record) : []
+  return {
+    sesso,
+    etichettaSesso: sesso === 'donna' ? 'Donne' : 'Uomini',
+    tempo: tempoMs ? formatTempoChallenge(tempoMs) : null,
+    posizione,
+    stazioni: elenco.map((st, i) => ({
+      nome: st.nome, specifiche: quantoStazione(st),
+      parziale: parzialiBuoni ? formatTempoChallenge(p[i]) : null,
+      colore: colori[i] || null,
+    })),
   }
 }
 

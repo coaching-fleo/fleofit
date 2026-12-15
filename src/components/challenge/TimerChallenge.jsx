@@ -32,9 +32,9 @@ import { MonitorUp, X } from 'lucide-react'
 import {
   STAZIONI_CHALLENGE, cronoNuovo, cronoParti, cronoAvanti, cronoStop, cronoTrascorso,
   stopArmato, avantiPermesso, formatTempoChallenge, quantoStazione,
-  COLORE_PIU_VELOCE, piuVelociDelPrimo, lampoVeloce,
+  COLORE_PIU_VELOCE, coloriParziali, lampoVeloce,
 } from '../../lib/challenge'
-import { leggiParzialiPrimo } from '../../lib/challengeDb'
+import { leggiParzialiPrimo, leggiMioRecord } from '../../lib/challengeDb'
 import { beepCorto } from '../../lib/avanzaTimer'
 import { beepURI, audioBeep } from '../../lib/beepWav'
 import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../../lib/sessioneAudio'
@@ -93,7 +93,9 @@ function useBeep() {
  */
 // `primo`: i parziali del primo in classifica (o null). Una stazione chiusa più
 // veloce della sua diventa FUCSIA, qui e sulla TV (15/12/2026).
-export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando = false, primo = null }) {
+// `record`: i parziali del mio tentativo migliore (o null): se no fucsia, la
+// stazione è VERDE se lo batte, GIALLA se no (`coloriParziali`).
+export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando = false, primo = null, record = null }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // 'pronto' → 'prep' (5 s) → 'corsa' → 'ferma' (STOP dato)
   const [fase, setFase] = useState('pronto')
@@ -151,9 +153,10 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
       parziali: crono.parziali,
       sesso,
       ...(primo ? { primo } : {}),
+      ...(record ? { record } : {}),
       ...(restantePrep != null ? { preparazione: restantePrep } : {}),
     })
-  }, [fase, crono, secondo, restantePrep, sesso, primo])
+  }, [fase, crono, secondo, restantePrep, sesso, primo, record])
 
   const via = () => {
     sblocca()
@@ -195,7 +198,7 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
   const ultima = inCorsa && crono.stazione === ULTIMA
   const armato = ultima && (fase === 'ferma' || stopArmato(crono, ora))
   const stazione = stazioni[crono.stazione]
-  const veloci = piuVelociDelPrimo(crono.parziali, primo)
+  const colori = coloriParziali(crono.parziali, primo, record)
   const lampo = fase === 'corsa' ? lampoVeloce(crono.parziali, primo, trascorso) : null
 
   return createPortal(
@@ -265,8 +268,8 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
               {crono.parziali.map((p, i) => (
                 <li key={i} className="flex justify-between text-[14px] font-semibold text-gray-400">
                   <span>{stazioni[i].nome}</span>
-                  <span className={`tabular-nums ${veloci[i] ? 'font-black' : 'text-gray-200'}`}
-                    style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{formatTempoChallenge(p)}</span>
+                  <span className={`tabular-nums ${colori[i] ? 'font-black' : 'text-gray-200'}`}
+                    style={colori[i] ? { color: colori[i] } : undefined}>{formatTempoChallenge(p)}</span>
                 </li>
               ))}
             </ol>
@@ -348,6 +351,14 @@ function useSchermoAcceso() {
  */
 export default function SessioneChallenge({ sesso, athleteWorkoutId, workoutId = null, per = null, utenteId, tvCode = null, schedaId = null, onChiudi, onSalvato, onClassifica }) {
   const [fine, setFine] = useState(null)
+  // Il mio record, per il verde e il giallo: non per una prova condotta (è di un ospite).
+  const [record, setRecord] = useState(null)
+  useEffect(() => {
+    if (per || !utenteId) return
+    let vivo = true
+    leggiMioRecord({ sesso, utenteId }).then(r => { if (vivo) setRecord(r) }).catch(() => {})
+    return () => { vivo = false }
+  }, [sesso, utenteId, per])
   // I parziali del primo in classifica, per il fucsia: letti una volta, senza aspettarli.
   const [primo, setPrimo] = useState(null)
   useEffect(() => {
@@ -360,8 +371,8 @@ export default function SessioneChallenge({ sesso, athleteWorkoutId, workoutId =
   if (fine) {
     return (
       <FineChallenge tempoMs={fine.tempoMs} parziali={fine.parziali} sesso={sesso} athleteWorkoutId={athleteWorkoutId}
-        workoutId={workoutId} per={per} tv={!!tvCode} schedaId={schedaId} primo={primo} utenteId={utenteId} onStato={invia} onSalvato={onSalvato} onChiudi={onChiudi} onClassifica={onClassifica} />
+        workoutId={workoutId} per={per} tv={!!tvCode} schedaId={schedaId} primo={primo} record={record} utenteId={utenteId} onStato={invia} onSalvato={onSalvato} onChiudi={onChiudi} onClassifica={onClassifica} />
     )
   }
-  return <TimerChallenge sesso={sesso} telecomando={!!tvCode} primo={primo} onStato={invia} onFine={setFine} onAnnulla={onChiudi} />
+  return <TimerChallenge sesso={sesso} telecomando={!!tvCode} primo={primo} record={record} onStato={invia} onFine={setFine} onAnnulla={onChiudi} />
 }

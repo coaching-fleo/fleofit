@@ -254,7 +254,7 @@ fine prova, la TV può mostrare la **classifica completa**.
 
 **Cosa fa.**
 - 🟣 Durante la prova, a ogni «Avanti», la stazione appena chiusa che batte (strettamente) la stessa stazione del
-  **primo in classifica** (Uomini o Donne) compare in **fucsia** (`COLORE_PIU_VELOCE` `#ff1ec6` di
+  **primo in classifica** (Uomini o Donne) compare in **fucsia** (`COLORE_PIU_VELOCE` `#C125C0`, era `#ff1ec6` fino al 15/12/2026, di
   `src/lib/challenge.js`, il settore viola della F1, richiesta del committente): per 5 s (`LAMPO_MS`) «Più veloce
   del primo · SkiErg 1:30.0» sotto il tempo del telefono e in alto al centro sulla TV, e il parziale resta fucsia
   in fondo, nella fine del telefono e nella fine della TV. Regole pure: `piuVelociDelPrimo`, `lampoVeloce` (calcolato
@@ -325,3 +325,34 @@ conferma; il tempo resta salvato con `nascosto = true` e si rimette da «Tempi d
   uguale a `md5()` di Postgres; il browser non ha l'MD5). Nella demo la chiave è l'id stesso, e vale anche quello.
 - ⚠️ Si nasconde il tempo **mostrato**, non la persona: se ne ha altri, compare il suo tempo successivo. Per togliere la persona
   c'è «Esci dalla classifica» (la sua scelta).
+
+## Lo sticker della storia (15/12/2026)
+
+«Condividi come storia» su un workout della challenge non mostra lo sticker di un Hyrox qualsiasi: `ContenutoChallenge`
+di `StoriaUI.jsx` mette il logo della challenge, Uomini/Donne e il giorno, il **tempo del timer al centesimo** in giallo
+(da `fatto_ms`), la posizione «N° in classifica» (senza quanti sono: committente, 15/12/2026) e le quattro stazioni coi carichi del sesso e i parziali (dalla riga mia di `challenge_risultati`, `leggiMioTentativo`, solo se sono di questo tempo). I dati li prepara
+`datiChallenge` di `recapStoria.js` (test in `recapStoria.test.js`). Senza `fatto_ms` niente tempo; la posizione viene
+dalla riga `mio` di `challenge_classifica` (letta in `WorkoutDetail` solo a foglio aperto, `challengeDb` pigro) e compare
+**solo se il tempo della riga è quello di questo tentativo**: la classifica tiene il migliore. Il coach che apre la
+scheda di un atleta non vede la posizione (la riga `mio` è la sua).
+
+**Il fucsia sullo sticker** (15/12/2026, richiesta del committente): il parziale di una stazione è fucsia
+(`COLORE_PIU_VELOCE`) se batte strettamente quello del primo in classifica (`piuVelociDelPrimo`, come cronometro e TV).
+🔴 Il primo è quello di **prima della prova**: `FineChallenge` lo ricorda per tentativo (`ricordaPrimo`,
+`src/lib/primoDelTentativo.js`, chiave `pushfit_challenge_primo`). Col primo di adesso, chi ha appena fatto il record
+si confronterebbe con sé stesso: niente fucsia sullo sticker e tutto fucsia nella schermata di fine. Su un altro
+telefono la memoria non c'è e si ripiega sul primo di adesso (`leggiParzialiPrimo`). Sullo sticker non c'è più il
+«su N»: solo «N° in classifica» (committente, 15/12/2026).
+
+**Fucsia, verde e giallo, ovunque** (15/12/2026, committente): il fucsia è `#C125C0` (era `#ff1ec6`; anche la striscia
+«Più veloce del primo» della TV, che aveva il vecchio scritto a mano, ora passa da `conVelo(COLORE_PIU_VELOCE, …)`).
+Ogni parziale prende il colore da **una sola regola**, `coloriParziali(parziali, primo, record)` di `src/lib/challenge.js`:
+fucsia se batte strettamente il primo in classifica; se no **verde** `#33D635` (`COLORE_MEGLIO`) se batte strettamente la
+stessa stazione del **mio record** (il mio tentativo migliore, scelto dal committente fra «record» e «tentativo prima»),
+**giallo** `#f1c517` (`COLORE_PEGGIO`) se no; senza riferimento (primo tentativo, record senza parziali) nessun colore.
+Vale per cronometro, schermata di fine, TV (in corsa e alla fine) e sticker. Il record lo legge `leggiMioRecord` di
+`challengeDb.js` dalle mie righe di `challenge_risultati` (filtro `utente_id` obbligatorio: a un admin la RLS le fa leggere
+tutte; nascosti esclusi), all'apertura del cronometro; va alla TV nello stato (`record`) come il `primo`. Niente per una
+prova condotta (è di un ospite). Sullo sticker il record è quello di **prima** della prova: ricordato dal telefono con il
+primo (`ricordaPrimo(aw, primo, record)`), se no `leggiMioRecord({ primaDi: aw })`, che conta solo i tentativi creati prima.
+⚠️ Sulla TV il giallo non è più solo il tempo finale.

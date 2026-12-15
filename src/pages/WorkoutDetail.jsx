@@ -113,6 +113,7 @@ const SessioneChallenge = lazy(() => import('../components/challenge/TimerChalle
 // Dopo la fine, con la TV ancora collegata: tempo o classifica sulla TV (15/12/2026).
 const TelecomandoTV = lazy(() => import('../components/challenge/TelecomandoTV'))
 import { eChallenge, tempoChallengeSulWorkout } from '../lib/challenge'
+import { primoDelTentativo } from '../lib/primoDelTentativo'
 import { tentativoInCoda } from '../lib/codaChallenge'
 import { riprovaChallenge } from '../useRiprovaChallenge'
 import {
@@ -454,6 +455,12 @@ const gruppoUsato = useRef(false)
   const [storiaAperta, setStoriaAperta] = useState(false)
   const [storiaSfondo, setStoriaSfondo] = useState(false)
   const [storiaOccupata, setStoriaOccupata] = useState(false)
+  // La posizione in classifica per lo sticker della challenge (`datiChallenge`):
+  // si legge solo a foglio aperto, e challengeDb arriva pigro come tutta la challenge.
+  const [classificaStoria, setClassificaStoria] = useState(null)
+  const [tentativoStoria, setTentativoStoria] = useState(null)
+  const [primoStoria, setPrimoStoria] = useState(null)
+  const [recordStoria, setRecordStoria] = useState(null)
   const storiaRef = useRef(null)
   const [blocchiChiusi, setBlocchiChiusi] = useState([])
   const toggleBlocco = useCallback((chiave) => {
@@ -1709,6 +1716,37 @@ const gruppoUsato = useRef(false)
   // sulla scheda del suo atleta arriverebbe allo STOP per un «non salvato»).
   const inChallenge = eChallenge(workout)
   const mioTentativo = isOwnProfile && !!athleteWorkoutId
+  // Sticker della challenge: la mia riga in classifica (`mio`) e i parziali del
+  // tentativo, solo a foglio aperto e solo sul mio. datiChallenge li usa se il tempo è questo.
+  const sessoChallenge = workout?.sections?.sesso
+  useEffect(() => {
+    if (!storiaAperta || !inChallenge || !mioTentativo || !sessoChallenge) return
+    let vivo = true
+    import('../lib/challengeDb')
+      .then(({ leggiClassifica }) => leggiClassifica(sessoChallenge))
+      .then(({ righe }) => {
+        const mia = (righe || []).find(r => r.mio)
+        if (vivo && mia) setClassificaStoria({ posizione: mia.posizione, tempoMs: mia.tempo_ms })
+      })
+      .catch(() => {})
+    import('../lib/challengeDb')
+      .then(({ leggiMioTentativo }) => leggiMioTentativo(athleteWorkoutId))
+      .then((t) => { if (vivo && t) setTentativoStoria(t) })
+      .catch(() => {})
+    // Il primo di PRIMA della prova, se questo telefono lo ricorda (dopo lo
+    // STOP il primo di adesso può essere proprio questo tentativo).
+    // Lo stesso per il mio record (verde e giallo): se no, il migliore fatto prima di questo.
+    const ricordato = primoDelTentativo(athleteWorkoutId)
+    if (!ricordato?.primo) import('../lib/challengeDb')
+      .then(({ leggiParzialiPrimo }) => leggiParzialiPrimo(sessoChallenge))
+      .then((p) => { if (vivo && p) setPrimoStoria(p) })
+      .catch(() => {})
+    if (!ricordato?.record) import('../lib/challengeDb')
+      .then(({ leggiMioRecord }) => leggiMioRecord({ sesso: sessoChallenge, utenteId: user?.id, primaDi: athleteWorkoutId }))
+      .then((r) => { if (vivo && r) setRecordStoria(r) })
+      .catch(() => {})
+    return () => { vivo = false }
+  }, [storiaAperta, inChallenge, mioTentativo, sessoChallenge, athleteWorkoutId, user?.id])
   // La prova condotta (chi conduce la fa partire per un ospite): il workout ha
   // `sections.per` e lo ha creato chi lo apre. Non ha assegnazione per lui.
   const per = workout?.sections?.per
@@ -1862,8 +1900,11 @@ const gruppoUsato = useRef(false)
   // stessa spesa muta dei 480 KB di jspdf in testa al file (§9-noviesdecies).
   // Con un'attività dell'orologio lo sticker porta i suoi numeri e, se la corsa
   // si può mostrare («Vedi la corsa» acceso), la forma del percorso.
+  // Primo e record ricordati dal telefono per questo tentativo (primoDelTentativo.js):
+  // letti qui, al disegno; l'effetto sopra legge dal server solo ciò che manca.
+  const ricordatoStoria = storiaAperta && inChallenge && mioTentativo ? primoDelTentativo(athleteWorkoutId) : null
   const recap = storiaAperta ? recapStoria(workout, {
-    rpe: rpeAtletaDichiarato, fatto: completato,
+    rpe: rpeAtletaDichiarato, fatto: completato, classifica: classificaStoria, tentativo: tentativoStoria, primo: ricordatoStoria?.primo ?? primoStoria, record: ricordatoStoria?.record ?? recordStoria,
     attivita: attivitaGarmin, forma: conDettagliCorsa ? dettagliCorsa(attivitaGarmin).forma : null,
   }) : null
   const apriStoria = () => setStoriaAperta(true)

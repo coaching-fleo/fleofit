@@ -33,7 +33,7 @@ const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
   leggiOspiti, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
-  leggiEliminabili, eliminaTempo, leggiParzialiPrimo, idRisultatoDellaRiga,
+  leggiEliminabili, eliminaTempo, leggiParzialiPrimo, idRisultatoDellaRiga, leggiMioRecord,
 } = await import('../challengeDb')
 const { md5 } = await import('../md5')
 
@@ -428,6 +428,33 @@ describe('i parziali del primo in classifica (fucsia, 15/12/2026)', () => {
   })
 })
 
+
+describe('il mio record (verde e giallo, 15/12/2026)', () => {
+  const righe = [
+    { tempo_ms: 600000, parziali: [1, 2, 3, 4], athlete_workout_id: 'a1', creato_il: '2026-12-01T10:00:00Z' },
+    { tempo_ms: 500000, parziali: [5, 6, 7, 8], athlete_workout_id: 'a2', creato_il: '2026-12-05T10:00:00Z' },
+    { tempo_ms: 400000, parziali: [9, 9, 9, 9], athlete_workout_id: 'a3', creato_il: '2026-12-10T10:00:00Z' },
+  ]
+  it('il migliore, filtrato per me, sesso e non nascosti', async () => {
+    ctrl.tabelle.challenge_risultati = { data: righe, error: null }
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: 'u1' })).toEqual([9, 9, 9, 9])
+    const filtri = ctrl.chiamate.filter(c => c.metodo === 'eq').map(c => c.args)
+    expect(filtri).toEqual([['utente_id', 'u1'], ['sesso', 'uomo'], ['nascosto', false]])
+  })
+  it('primaDi: solo i tentativi fatti prima di quello', async () => {
+    ctrl.tabelle.challenge_risultati = { data: righe, error: null }
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: 'u1', primaDi: 'a2' })).toEqual([1, 2, 3, 4])
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: 'u1', primaDi: 'a1' })).toBeNull()
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: 'u1', primaDi: 'zz' })).toBeNull()
+  })
+  it('senza parziali, errore o rete giù: null', async () => {
+    ctrl.tabelle.challenge_risultati = { data: [{ ...righe[0], parziali: [] }], error: null }
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: 'u1' })).toBeNull()
+    ctrl.tabelle.challenge_risultati = { data: null, error: { code: '42P01' } }
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: 'u1' })).toBeNull()
+    expect(await leggiMioRecord({ sesso: 'uomo', utenteId: null })).toBeNull()
+  })
+})
 
 // Nascondere dalla classifica (15/12/2026): la riga dà solo la chiave, l'admin
 // ritrova il risultato di quella persona.

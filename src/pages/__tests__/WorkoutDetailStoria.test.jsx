@@ -162,8 +162,10 @@ describe('quello che la grafica dice', () => {
     const nodo = within((await apriFoglio(), nodoEsportabile()))
     expect(nodo.getByText('9')).toBeInTheDocument()
     expect(nodo.getByText('RPE')).toBeInTheDocument()
-    // La data è quella del completamento, non quella in programma.
-    expect(nodo.getByText(/dom 30 ago/i)).toBeInTheDocument()
+    // Niente data né nome del workout sullo sticker (committente, 15/12/2026):
+    // in cima solo il marchio.
+    expect(nodo.queryByText(/30 ago/i)).not.toBeInTheDocument()
+    expect(nodo.queryByText(/Hyrox Strength/i)).not.toBeInTheDocument()
   })
 
   it('senza RPE dichiarato NON scrive 5, e cambia etichetta', async () => {

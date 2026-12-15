@@ -233,6 +233,22 @@ describe('il fucsia della stazione più veloce del primo (15/12/2026)', () => {
     expect(piuVelociDelPrimo(null, [1])).toEqual([])
   })
 
+  it('coloriParziali: fucsia sul primo, poi verde o giallo contro il mio record', async () => {
+    const { coloriParziali, COLORE_PIU_VELOCE: F, COLORE_MEGLIO: V, COLORE_PEGGIO: G } = await import('../challenge')
+    const primo = [80_000, 80_000, 80_000, 80_000]
+    const record = [100_000, 100_000, 100_000, 0]
+    // batte il primo · batte il record · più lento del record · record senza quel parziale
+    expect(coloriParziali([70_000, 90_000, 110_000, 90_000], primo, record)).toEqual([F, V, G, null])
+    // uguale al record: non lo batte, giallo
+    expect(coloriParziali([100_000], null, record)).toEqual([G])
+    // nessun record (primo tentativo): solo il fucsia
+    expect(coloriParziali([70_000, 90_000], primo, null)).toEqual([F, null])
+    expect(coloriParziali(null, primo, record)).toEqual([])
+    expect(V).toBe('#33D635')
+    expect(G).toBe('#f1c517')
+    expect(F).toBe('#C125C0')
+  })
+
   it('lampoVeloce: la stazione appena chiusa per 5 secondi, se batte il primo', async () => {
     const { lampoVeloce, LAMPO_MS } = await import('../challenge')
     const primo = [100_000, 100_000, 100_000, 100_000]

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { righeAllenamento, celleStoria, recapStoria, datiOrologio } from '../recapStoria'
+import { righeAllenamento, celleStoria, recapStoria, datiOrologio, datiChallenge } from '../recapStoria'
 import { parametriBlocco } from '../rigaBlocco'
 
 // Perché questo test esiste
@@ -262,5 +262,67 @@ describe('datiOrologio: i numeri dell’orologio sullo sticker', () => {
   it('recapStoria lo porta come `orologio`, e senza attività resta null', () => {
     expect(recapStoria({ sections: { category: 'Custom' } }, { attivita: corsa, forma: FORMA }).orologio.forma).toBe(FORMA)
     expect(recapStoria({ sections: { category: 'Custom' } }, {}).orologio).toBeNull()
+  })
+})
+
+describe('datiChallenge: lo sticker della PUSHFIT CHALLENGE', () => {
+  const challenge = (sesso, fatto_ms) => ({
+    title: 'PUSHFIT CHALLENGE',
+    sections: { category: 'Hyrox', challenge: 'c1', sesso, blocks: [{ type: 'For Time', exercises: [], ...(fatto_ms ? { fatto_ms } : {}) }] },
+  })
+
+  it('un workout normale non ha la challenge', () => {
+    expect(datiChallenge({ sections: { category: 'Hyrox', blocks: [] } })).toBeNull()
+    expect(recapStoria({ sections: { category: 'Hyrox', blocks: [] } }).challenge).toBeNull()
+  })
+
+  it('tempo al centesimo e le stazioni del sesso', () => {
+    const d = datiChallenge(challenge('donna', 425340))
+    expect(d.tempo).toBe('7:05.34')
+    expect(d.etichettaSesso).toBe('Donne')
+    expect(d.stazioni.map(s => s.specifiche)).toEqual(['500 m', '50 · 10 kg', '500 m', '50 · 4 kg'])
+  })
+
+  it('senza tempo del timer, nessun tempo e nessuna posizione', () => {
+    const d = datiChallenge(challenge('uomo'), { posizione: 1, tempoMs: 400000 })
+    expect(d.tempo).toBeNull()
+    expect(d.posizione).toBeNull()
+  })
+
+  it('la posizione solo se è questo tentativo', () => {
+    expect(datiChallenge(challenge('uomo', 400000), { posizione: 3, tempoMs: 400000 }).posizione)
+      .toEqual({ valore: 3 })
+    expect(datiChallenge(challenge('uomo', 410000), { posizione: 3, tempoMs: 400000 }).posizione).toBeNull()
+  })
+
+  it('passa dal recap completo', () => {
+    const r = recapStoria(challenge('uomo', 400000), { classifica: { posizione: 1, tempoMs: 400000 } })
+    expect(r.challenge.posizione).toEqual({ valore: 1 })
+  })
+
+  it('i parziali solo se sono di questo tempo, uno per stazione', () => {
+    const w = challenge('uomo', 400000)
+    const buoni = { tempoMs: 400000, parziali: [100000, 150000, 90000, 60000] }
+    expect(datiChallenge(w, null, buoni).stazioni.map(s => s.parziale)).toEqual(['1:40.00', '2:30.00', '1:30.00', '1:00.00'])
+    expect(datiChallenge(w, null, { ...buoni, tempoMs: 410000 }).stazioni[0].parziale).toBeNull()
+    expect(datiChallenge(w, null, { tempoMs: 400000, parziali: [200000, 200000] }).stazioni[0].parziale).toBeNull()
+    expect(datiChallenge(w, null, { tempoMs: 400000, parziali: [100000, 150000, 90000, 0] }).stazioni[0].parziale).toBeNull()
+    expect(datiChallenge(w).stazioni[0].parziale).toBeNull()
+  })
+
+  it('fucsia sul primo, se no verde o giallo contro il mio record', () => {
+    const w = challenge('uomo', 400000)
+    const t = { tempoMs: 400000, parziali: [100000, 150000, 90000, 60000] }
+    const primo = [110000, 160000, 80000, 50000]
+    const record = [120000, 140000, 95000, 0]
+    expect(datiChallenge(w, null, t, primo, record).stazioni.map(s => s.colore)).toEqual(['#C125C0', '#C125C0', '#33D635', null])
+    expect(datiChallenge(w, null, t, null, record).stazioni.map(s => s.colore)).toEqual(['#33D635', '#f1c517', '#33D635', null])
+    expect(datiChallenge(w, null, t).stazioni.every(s => s.colore === null)).toBe(true)
+    expect(recapStoria(w, { tentativo: t, primo, record }).challenge.stazioni[2].colore).toBe('#33D635')
+  })
+
+  it('il primo con i miei stessi parziali non colora niente', () => {
+    const t = { tempoMs: 400000, parziali: [100000, 150000, 90000, 60000] }
+    expect(datiChallenge(challenge('uomo', 400000), null, t, [...t.parziali]).stazioni.some(s => s.colore)).toBe(false)
   })
 })

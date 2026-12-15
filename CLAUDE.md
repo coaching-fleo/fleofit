@@ -762,6 +762,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_statistiche_no` (true: la persona si è opposta alle statistiche d'uso su questo dispositivo, Impostazioni → Privacy; dal 10/12/2026 il segno di Google in sessionStorage non c'è più, `docs/memoria/statistiche-uso.md`),
   `pushfit_challenge_sesso_<uid>` (l'ultimo sesso scelto nella PUSHFIT CHALLENGE da quell'utente su questo dispositivo, solo per proporlo, `src/lib/challengeSesso.js`),
   `pushfit_challenge_attesa` (la coda dei tempi della challenge non ancora salvati per la rete assente; una voce per tentativo, `src/lib/challengeDb.js`),
+  `pushfit_challenge_primo` (i parziali del primo in classifica e del mio record con cui il cronometro ha confrontato un tentativo, per fucsia, verde e giallo dello sticker della storia; ultimi 20 tentativi, memoria del dispositivo, `src/lib/primoDelTentativo.js`),
   ⏳ `pushfit_messaggi_prova` (TEMPORANEO: le «Prova su di me» nella bacheca del coach),
   `adminRoleOverride`.
   ⚠️ `pushfit_ultimo_export` è una memoria **del dispositivo**, non un registro dei backup:

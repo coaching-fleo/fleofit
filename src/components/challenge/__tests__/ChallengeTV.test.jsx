@@ -159,17 +159,23 @@ describe('la classifica sulla TV', () => {
     const stato = (ricevuto) => ({ fase: 'corsa', stazione: 1, trascorsoMs: 92_000, parziali: [90_000], sesso: 'donna', primo: [100_000, 100_000, 100_000, 100_000], ricevuto })
     const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={stato(performance.now())} />)
     expect(screen.getByRole('status', { name: 'Più veloce del primo' })).toHaveTextContent('SkiErg 1:30.00')
-    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(193, 37, 192)')
     // Una TV che riceve lo stato 10 s dopo la chiusura: niente lampo, il parziale resta fucsia.
     rerender(<ChallengeTV workout={WORKOUT} stato={{ ...stato(performance.now()), trascorsoMs: 100_000 }} />)
     expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
-    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(193, 37, 192)')
   })
 
   it('alla fine: i parziali più veloci del primo sono fucsia', () => {
     render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'fine', stazione: 3, trascorsoMs: 400_000, tempoMs: 400_000, parziali: [90_000, 110_000, 100_000, 100_000], sesso: 'donna', primo: [100_000, 100_000, 100_000, 100_000] }} />)
-    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(193, 37, 192)')
     expect(screen.getByText('1:50.00').style.color).toBe('')
   })
-})
 
+  it('alla fine: se non batte il primo, verde sul record e giallo se più lenta', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'fine', stazione: 3, trascorsoMs: 400_000, tempoMs: 400_000, parziali: [90_000, 110_000, 100_000, 100_000], sesso: 'donna',
+      primo: [80_000, 80_000, 80_000, 80_000], record: [95_000, 105_000, 0, 0] }} />)
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(51, 214, 53)')
+    expect(screen.getByText('1:50.00').style.color).toBe('rgb(241, 197, 23)')
+  })
+})

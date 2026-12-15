@@ -74,7 +74,7 @@ export function tempoChallengeSulWorkout(workout, ms) {
 // Il FUCSIA della stazione più veloce del primo in classifica: il settore viola
 // della Formula 1 (committente, 15/12/2026). Un valore JS e non un token: va in
 // `style` sul telefono e sulla TV, dove nessun'altra cosa usa questo colore.
-export const COLORE_PIU_VELOCE = '#ff1ec6'
+export const COLORE_PIU_VELOCE = '#C125C0'
 
 /**
  * Per ogni stazione fatta, `true` se il suo parziale batte (strettamente)
@@ -86,6 +86,29 @@ export function piuVelociDelPrimo(parziali, primo) {
   const p = Array.isArray(parziali) ? parziali : []
   const q = Array.isArray(primo) ? primo : []
   return p.map((x, i) => Number.isFinite(x) && Number(q[i]) > 0 && x < Number(q[i]))
+}
+
+// Il verde e il giallo dei parziali (committente, 15/12/2026), come i settori
+// della Formula 1: verde se la stazione batte la stessa stazione del MIO record
+// (il mio tentativo migliore finora), giallo se no. Il fucsia vince su tutti e due.
+export const COLORE_MEGLIO = '#33D635'
+export const COLORE_PEGGIO = '#f1c517'
+
+/**
+ * Il colore di ogni parziale: fucsia se batte il primo in classifica
+ * (`piuVelociDelPrimo`), se no verde o giallo contro il mio `record` (i parziali
+ * del mio tentativo migliore prima di questo). Senza un riferimento — primo
+ * tentativo, record senza parziali — `null`: il colore normale, niente inventato.
+ */
+export function coloriParziali(parziali, primo, record) {
+  const p = Array.isArray(parziali) ? parziali : []
+  const r = Array.isArray(record) ? record : []
+  const veloci = piuVelociDelPrimo(p, primo)
+  return p.map((x, i) => {
+    if (veloci[i]) return COLORE_PIU_VELOCE
+    if (!Number.isFinite(x) || !(Number(r[i]) > 0)) return null
+    return x < Number(r[i]) ? COLORE_MEGLIO : COLORE_PEGGIO
+  })
 }
 
 // Per quanto il tempo fucsia resta in evidenza dopo «Avanti».

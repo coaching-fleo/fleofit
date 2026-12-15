@@ -267,9 +267,16 @@ describe('la prova condotta e la classifica sulla TV', () => {
     const { onStato } = monta({ primo: [70_000, 50_000, 70_000, 1000] })
     await screen.findByText('2°')
     const fucsia = screen.getAllByText('1:00.00').map(x => x.style.color)
-    expect(fucsia).toEqual(['rgb(255, 30, 198)', '', 'rgb(255, 30, 198)'])
+    expect(fucsia).toEqual(['rgb(193, 37, 192)', '', 'rgb(193, 37, 192)'])
     expect(screen.getByText('0:03.50').style.color).toBe('')
     expect(onStato.mock.calls[0][0]).toMatchObject({ fase: 'fine', primo: [70_000, 50_000, 70_000, 1000] })
   })
-})
 
+  it('senza battere il primo: verde dove batte il mio record, giallo dove no, e il record va alla TV', async () => {
+    const { onStato } = monta({ primo: [1000, 1000, 1000, 1000], record: [70_000, 50_000, 0, 1000] })
+    await screen.findByText('2°')
+    expect(screen.getAllByText('1:00.00').map(x => x.style.color)).toEqual(['rgb(51, 214, 53)', 'rgb(241, 197, 23)', ''])
+    expect(screen.getByText('0:03.50').style.color).toBe('rgb(241, 197, 23)')
+    expect(onStato.mock.calls[0][0]).toMatchObject({ fase: 'fine', record: [70_000, 50_000, 0, 1000] })
+  })
+})

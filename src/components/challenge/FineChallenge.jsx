@@ -25,9 +25,10 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { STAZIONI_CHALLENGE, formatTempoChallenge, COLORE_PIU_VELOCE, piuVelociDelPrimo } from '../../lib/challenge'
+import { STAZIONI_CHALLENGE, formatTempoChallenge, coloriParziali } from '../../lib/challenge'
 import { salvaRisultato, leggiClassifica, leggiMiaScelta, salvaMiaScelta } from '../../lib/challengeDb'
 import LogoChallenge from '../LogoChallenge'
+import { ricordaPrimo } from '../../lib/primoDelTentativo'
 import { ricordaFineTV, segnaSullaTV, statoClassificaTV } from '../../lib/fineChallengeTV'
 import { BOTTONE_BRAND, BOTTONE_QUIETO } from '../../lib/stiliCard'
 
@@ -42,7 +43,7 @@ const MOTIVI = {
 }
 const motivo = (codice) => MOTIVI[codice] || 'il server non ha risposto come doveva.'
 
-export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, workoutId = null, per = null, tv = false, schedaId = null, primo = null, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
+export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWorkoutId, workoutId = null, per = null, tv = false, schedaId = null, primo = null, record: recordPrima = null, utenteId, onStato, onSalvato, onChiudi, onClassifica }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   // null = sto salvando; { tipo: 'salvato'|'attesa'|'errore', … }
   const [esito, setEsito] = useState(null)
@@ -120,7 +121,9 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   useEffect(() => {
     if (partito.current) return
     partito.current = true
-    base.current = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso, ...(primo ? { primo } : {}) }
+    base.current = { fase: 'fine', stazione: stazioni.length - 1, trascorsoMs: tempoMs, tempoMs, parziali, sesso, ...(primo ? { primo } : {}), ...(recordPrima ? { record: recordPrima } : {}) }
+    // Il primo con cui si è confrontato, per lo sticker della storia (primoDelTentativo.js).
+    if (!per) ricordaPrimo(athleteWorkoutId, primo, recordPrima)
     manda(base.current)
     ;(async () => {
       // salvaRisultato non lancia per la rete; una risposta del server senza
@@ -148,8 +151,8 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
   }, [])
 
   const record = mia && mia.tempo_ms !== tempoMs ? mia.tempo_ms : null
-  // Le stazioni più veloci del primo in classifica: fucsia, come in corsa.
-  const veloci = piuVelociDelPrimo(parziali, primo)
+  // Fucsia se batte il primo in classifica, se no verde o giallo contro il mio record: come in corsa.
+  const colori = coloriParziali(parziali, primo, recordPrima)
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Risultato della challenge"
@@ -202,8 +205,8 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
         {stazioni.map((s, i) => (
           <li key={s.nome} className="flex items-center justify-between rounded-2xl bg-white/[.04] border border-white/[.07] px-4 py-3">
             <span className="text-[15px] font-bold text-gray-200">{s.nome}</span>
-            <span className={`text-[15px] font-black tabular-nums ${veloci[i] ? '' : 'text-white'}`}
-              style={veloci[i] ? { color: COLORE_PIU_VELOCE } : undefined}>{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
+            <span className={`text-[15px] font-black tabular-nums ${colori[i] ? '' : 'text-white'}`}
+              style={colori[i] ? { color: colori[i] } : undefined}>{parziali[i] != null ? formatTempoChallenge(parziali[i]) : '—'}</span>
           </li>
         ))}
       </ol>

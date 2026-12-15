@@ -27,6 +27,8 @@ import { coloreCategoria, conVelo } from '../lib/colori'
 import { useBottomSheet } from '../useBottomSheet'
 import { vibraScelta } from '../lib/aptica'
 import Logo from './Logo'
+import LogoChallenge from './LogoChallenge'
+import { BRAND as GIALLO } from '../lib/colori'
 import FormaPercorso from './corsa/FormaPercorso'
 
 /**
@@ -265,6 +267,7 @@ function Cella({ cella }) {
  * sfondo devono dire **la stessa cosa**: cambia la cornice, non il contenuto.
  */
 function Contenuto({ recap, colore }) {
+  if (recap.challenge) return <ContenutoChallenge recap={recap} />
   // Una gara, o un libero senza note: non c'è niente da elencare, e il titolo
   // diventa il contenuto invece di essere l'etichetta di ciò che sta sotto.
   const solaIntestazione = recap.righe.length === 0
@@ -279,39 +282,25 @@ function Contenuto({ recap, colore }) {
         <Logo altezza={ALTEZZA_LOGO} />
       </div>
 
-      {/* L'occhiello: la corsia e il giorno in cui l'allenamento è stato
-          fatto. Il pallino è il colore della categoria — la stessa Regola
-          della Corsia di tutta l'app, che qui esce dall'app insieme a lei. */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <span style={{ width: '8px', height: '8px', borderRadius: '99px', background: colore, display: 'block' }} />
-        <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.15em', color: 'rgba(255,255,255,0.82)' }}>
-          {recap.etichettaCategoria}{recap.giornoBreve ? ` · ${recap.giornoBreve}` : ''}
-        </span>
-      </div>
-
-      {/* ⚠️ Il titolo si rimpicciolisce quando SOTTO c'è un elenco, e cresce
-          quando non c'è: su una gara o su un libero senza note il titolo è
-          tutto il contenuto, mentre su un Hyrox è solo l'etichetta di quello
-          che si legge sotto. Sono due pagine diverse, non due gusti.
-          ⚠️ L'altezza è limitata con `maxHeight` e non con
-          `-webkit-line-clamp`: il clamp dipende da una proprietà che il
-          rasterizzatore potrebbe non applicare, e un titolo lungo uscirebbe
-          dal riquadro senza dare alcun errore. Qui, al peggio, si taglia. */}
-      <div style={{
-        fontSize: solaIntestazione ? '35px' : '27px',
-        fontWeight: 800,
-        letterSpacing: solaIntestazione ? '-1px' : '-0.7px',
-        lineHeight: 1.13,
-        marginTop: '10px',
-        maxHeight: solaIntestazione ? '120px' : '62px',
-        overflow: 'hidden', wordBreak: 'break-word',
-      }}>
-        {recap.titolo}
-      </div>
+      {/* 🔴 Niente nome del workout né data (committente, 15/12/2026): in
+          cima solo PUSHFIT, sotto l'elenco. L'occhiello con categoria e giorno
+          e il titolo sono stati tolti apposta.
+          ⚠️ Unica eccezione: se sotto non ci sarebbe NIENTE (una gara, un
+          libero senza note, senza numeri) il titolo resta, o lo sticker
+          sarebbe il solo logo. L'altezza è limitata con `maxHeight` e non con
+          `-webkit-line-clamp`, che il rasterizzatore potrebbe non applicare. */}
+      {solaIntestazione && !recap.orologio && recap.celle.length === 0 && (
+        <div style={{
+          fontSize: '35px', fontWeight: 800, letterSpacing: '-1px', lineHeight: 1.13,
+          maxHeight: '120px', overflow: 'hidden', wordBreak: 'break-word',
+        }}>
+          {recap.titolo}
+        </div>
+      )}
 
       {!solaIntestazione && (
         <>
-          <div style={{ height: '1.5px', width: '100%', background: 'rgba(255,255,255,0.34)', borderRadius: '1px', marginTop: '14px' }} />
+          <div style={{ height: '1.5px', width: '100%', background: 'rgba(255,255,255,0.34)', borderRadius: '1px' }} />
           <div style={{ marginTop: '11px' }}>
             <Elenco righe={recap.righe} colore={colore} />
           </div>
@@ -328,6 +317,66 @@ function Contenuto({ recap, colore }) {
         </div>
       )}
 
+    </>
+  )
+}
+
+// ── La PUSHFIT CHALLENGE (15/12/2026) ─────────────────────────────────────
+//
+// Uno sticker suo, non quello di un Hyrox qualsiasi: il marchio della
+// challenge, il TEMPO enorme in giallo (è la sola cosa che si guarda), la
+// posizione in classifica se è questo tentativo (senza quanti sono:
+// committente, 15/12/2026), e le quattro stazioni coi carichi del sesso
+// scelto e il parziale di ognuna, fucsia dove batte il primo, se no verde o
+// giallo contro il record di chi l'ha fatta. Dati in `recap.challenge` (src/lib/recapStoria.js).
+// Il tempo usa le cifre a larghezza fissa: «7:05.34» non deve ballare.
+function ContenutoChallenge({ recap }) {
+  const c = recap.challenge
+  return (
+    <>
+      <div style={{ lineHeight: 0 }}>
+        <LogoChallenge altezza={34} />
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '18px' }}>
+        <span style={{ width: '8px', height: '8px', borderRadius: '99px', background: GIALLO, display: 'block' }} />
+        <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.15em', color: 'rgba(255,255,255,0.82)' }}>
+          {c.etichettaSesso}{recap.giornoBreve ? ` · ${recap.giornoBreve}` : ''}
+        </span>
+      </div>
+
+      {c.tempo && (
+        <div style={{ marginTop: '12px' }}>
+          <div style={{
+            fontSize: '68px', fontWeight: 900, letterSpacing: '-2.6px', lineHeight: 0.95,
+            color: GIALLO, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap',
+          }}>{c.tempo}</div>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '14px', marginTop: '8px' }}>
+            <span style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.14em', color: 'rgba(255,255,255,0.6)' }}>
+              Tempo finale
+            </span>
+            {c.posizione && (
+              <span style={{ fontSize: '13px', fontWeight: 600, color: 'rgba(255,255,255,0.7)' }}>
+                <b style={{ fontSize: '22px', fontWeight: 900, color: '#fff', letterSpacing: '-0.5px' }}>{c.posizione.valore}°</b>{' in classifica'}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div style={{ height: '1.5px', width: '100%', background: 'rgba(255,255,255,0.34)', borderRadius: '1px', marginTop: '16px' }} />
+      <div style={{ marginTop: '8px' }}>
+        {c.stazioni.map((st, i) => (
+          <div key={st.nome} style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginTop: '6px' }}>
+            <span style={{ fontSize: '13px', fontWeight: 900, color: GIALLO, width: '14px', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>
+            <span style={{ fontSize: '19px', fontWeight: 700, color: '#fff', letterSpacing: '-0.25px', flex: 1, minWidth: 0 }}>{st.nome}</span>
+            <span style={{ fontSize: '14.5px', fontWeight: 600, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap' }}>{st.specifiche}</span>
+            {st.parziale && (
+              <span style={{ fontSize: '15px', fontWeight: 800, color: st.colore || '#fff', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', minWidth: '62px', textAlign: 'right' }}>{st.parziale}</span>
+            )}
+          </div>
+        ))}
+      </div>
     </>
   )
 }

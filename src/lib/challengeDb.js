@@ -67,6 +67,48 @@ export async function leggiParzialiPrimo(sesso) {
   return parziali && parziali.some(x => x > 0) ? parziali : null
 }
 
+/**
+ * Tempo e parziali di un mio tentativo (la RLS fa leggere a ognuno le sue righe),
+ * per lo sticker della storia. Non lancia mai: assente, rete giù o nessuna riga = `null`.
+ */
+export async function leggiMioTentativo(athleteWorkoutId) {
+  if (!athleteWorkoutId) return null
+  try {
+    const { data, error } = await supabase.from(RISULTATI)
+      .select('tempo_ms, parziali').eq('athlete_workout_id', athleteWorkoutId).maybeSingle()
+    if (error || !data) return null
+    return { tempoMs: Number(data.tempo_ms), parziali: Array.isArray(data.parziali) ? data.parziali.map(Number) : [] }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * I parziali del MIO tentativo migliore di quel sesso (il verde e il giallo:
+ * `coloriParziali`). `primaDi`: un mio tentativo (athlete_workout_id), per
+ * contare solo quelli fatti PRIMA di lui (lo sticker di una prova vecchia non si
+ * confronta con un record venuto dopo). Il filtro `utente_id` serve: a un admin
+ * la RLS fa leggere le righe di tutti. Tempi nascosti dallo staff esclusi.
+ * Non lancia mai: assente, rete giù, nessun tentativo o record senza parziali = `null`.
+ */
+export async function leggiMioRecord({ sesso, utenteId, primaDi = null }) {
+  if (!sesso || !utenteId) return null
+  try {
+    const { data, error } = await supabase.from(RISULTATI)
+      .select('tempo_ms, parziali, athlete_workout_id, creato_il')
+      .eq('utente_id', utenteId).eq('sesso', sesso).eq('nascosto', false)
+    if (error || !Array.isArray(data)) return null
+    const questo = primaDi ? data.find(r => r.athlete_workout_id === primaDi) : null
+    if (primaDi && !questo) return null
+    const prima = data.filter(r => !questo || (r.athlete_workout_id !== primaDi && r.creato_il < questo.creato_il))
+    const migliore = prima.filter(r => Number(r.tempo_ms) > 0).sort((a, b) => a.tempo_ms - b.tempo_ms)[0]
+    const parziali = Array.isArray(migliore?.parziali) ? migliore.parziali.map(Number) : null
+    return parziali && parziali.some(x => x > 0) ? parziali : null
+  } catch {
+    return null
+  }
+}
+
 /** La scelta di chi chiama: nome o iniziali, fuori classifica, ospite ufficiale. */
 export async function leggiMiaScelta() {
   const { data: u } = await supabase.auth.getUser()
