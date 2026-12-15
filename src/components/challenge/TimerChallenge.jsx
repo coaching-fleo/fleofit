@@ -4,7 +4,7 @@
 // challenge» e «TV e telecomando»).
 //
 // Due pezzi:
-// - `TimerChallenge`: solo il cronometro. Preparazione di 10 s con i beep di
+// - `TimerChallenge`: solo il cronometro. Preparazione di 5 s (dal 15/12/2026; erano 10) con i beep di
 //   sempre, poi un tempo che SALE, una stazione per volta con «Avanti»;
 //   nell'ultima tutto lo schermo è STOP, ma solo dopo ARMO_STOP_MS
 //   dall'inizio della stazione (contro il tocco involontario). Niente pausa.
@@ -44,7 +44,8 @@ import LogoChallenge from '../LogoChallenge'
 import FineChallenge from './FineChallenge'
 import { useCanaleTV } from './useCanaleTV'
 
-const PREPARAZIONE_MS = 10_000
+// Il conto alla rovescia dopo «Via»: 5 secondi (committente, 15/12/2026; erano 10).
+const PREPARAZIONE_MS = 5_000
 const ULTIMA = 3
 
 // ── I beep ──────────────────────────────────────────────────────────────────
@@ -94,7 +95,7 @@ function useBeep() {
 // veloce della sua diventa FUCSIA, qui e sulla TV (15/12/2026).
 export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando = false, primo = null }) {
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
-  // 'pronto' → 'prep' (10 s) → 'corsa' → 'ferma' (STOP dato)
+  // 'pronto' → 'prep' (5 s) → 'corsa' → 'ferma' (STOP dato)
   const [fase, setFase] = useState('pronto')
   const [inizioPrep, setInizioPrep] = useState(null)
   const [crono, setCrono] = useState(cronoNuovo)
@@ -241,9 +242,12 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
 
           <div className="flex-1 flex flex-col items-center justify-center">
             <p aria-label="Tempo" className="text-[84px] font-black tracking-tighter leading-none tabular-nums">{formatTempoChallenge(trascorso)}</p>
-            {/* La stazione appena chiusa, se batte il primo: fucsia per qualche secondo. */}
-            {lampo != null && !ultima && (
-              <p role="status" aria-label="Più veloce del primo" className="mt-5 flex flex-col items-center gap-1 lampo-veloce" style={{ color: COLORE_PIU_VELOCE }}>
+            {/* La stazione appena chiusa, se batte il primo: fucsia per qualche secondo.
+                Anche nell'ultima (il Rowing prima delle Wall Balls), ma lì sparisce appena
+                lo STOP si arma e lo schermo diventa giallo (committente, 15/12/2026). */}
+            {lampo != null && !armato && (
+              <p role="status" aria-label="Più veloce del primo" style={{ color: COLORE_PIU_VELOCE }}
+                className="mt-5 flex flex-col items-center gap-1 lampo-veloce">
                 <span className="text-[13px] font-black uppercase tracking-[.16em]">Più veloce del primo</span>
                 <span className="text-[30px] font-black tabular-nums leading-none">{stazioni[lampo].nome} {formatTempoChallenge(crono.parziali[lampo])}</span>
               </p>
@@ -301,7 +305,7 @@ function Pronto({ stazioni, sesso, onVia }) {
           </li>
         ))}
       </ol>
-      <p className="mt-6 text-[14px] text-gray-400 max-w-xs">Dopo «Via» hai 10 secondi per metterti in posizione. Nell'ultima stazione tutto lo schermo ferma il tempo.</p>
+      <p className="mt-6 text-[14px] text-gray-400 max-w-xs">Dopo «Via» hai 5 secondi per metterti in posizione. Nell'ultima stazione tutto lo schermo ferma il tempo.</p>
       <div className="flex-1" />
       <button type="button" onClick={onVia}
         className="w-full max-w-sm h-20 mb-[calc(env(safe-area-inset-bottom)+1.5rem)] mt-6 rounded-3xl bg-brand text-black text-[30px] font-black active:scale-[.98] transition-transform">

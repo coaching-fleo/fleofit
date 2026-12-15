@@ -104,6 +104,9 @@ ufficiali** in cima.
   - una challenge non fatta non si segna a mano: niente «Segna come completato» nella scheda, e nella
     card «Oggi» della Home niente «Completa» né scorrimento (il bottone dice «Fai la challenge» e apre la
     scheda). È fatta solo dallo STOP del suo cronometro.
+  - ⏱ Dal 15/12/2026 (committente) il conto alla rovescia dopo «Via» è di **5 secondi** (`PREPARAZIONE_MS` di
+    `TimerChallenge.jsx`; erano 10): la TV resta sulla locandina per i primi 2 e passa alla stazione a 3
+    (`PASSA_ALLA_STAZIONE`). Le righe qui sotto coi 10 secondi sono la storia.
   - TV: dopo «Via» i primi 4 secondi restano sulla locandina, poi (a 6 secondi dal via,
     `PASSA_ALLA_STAZIONE` di `ChallengeTV.jsx`) una dissolvenza porta alla schermata dell'esercizio con
     la prima stazione e il conto alla rovescia al posto del tempo; al via il cronometro parte lì, senza
@@ -250,6 +253,9 @@ fine prova, la TV può mostrare la **classifica completa**.
   lancia: funzione assente, rete giù, classifica vuota o primo senza parziali = `null` = niente fucsia). Vanno alla
   TV nel campo `primo` dello stato (`corsa` e `fine`); una TV vecchia lo ignora.
 - ⚠️ Le righe manuali (scritte a mano da un admin) non hanno parziali: se il primo è una di quelle, niente fucsia.
+- Anche entrando nell'**ultima stazione** (il Rowing che batte il primo, visto alle Wall Balls; committente,
+  15/12/2026: prima nell'ultima stazione non c'era): sul telefono resta finché lo STOP non si arma, poi sparisce
+  prima che lo schermo diventi giallo (`!armato`), anche se i 5 s non sono finiti. Sulla TV c'era già, per 5 s.
 - ⚠️ Il confronto è col primo **all'apertura del cronometro**: se durante la prova qualcun altro diventa primo,
   non cambia.
 - **Filtro della classifica** (`/challenge?vista=classifica`): Globale | Solo ospiti sotto Uomini | Donne. Globale
@@ -287,7 +293,7 @@ non colora, i suoi dati sono vecchi: `localStorage.removeItem('pushfit_demo_db')
 7. `challenge` a `tutti`.
 
 ## Il tempo vero sul workout (15/12/2026)
-**Per il server**: la **ventinovesima eccezione** (sì esplicito in sessione, «Sì, preparala»), ✅ **applicata a mano dal committente il 15/12/2026** (trigger attivo, nessuna prova senza tempo, tutti i tempi uguali alla classifica) —
+**Per il server**: la **ventinovesima eccezione** (sì esplicito in sessione, «Sì, preparala»), ✅ **applicata a mano dal committente il 15/12/2026** (trigger attivo, nessuna prova senza tempo, tutti i tempi uguali alla classifica; caso 36 passato) —
 `supabase/schema/challenge_tempo_2026-12-15.sql`: funzione e trigger `challenge_tempo_sul_workout` su `challenge_risultati`
 (insert e update di `tempo_ms`, `athlete_workout_id`, `workout_id`), più l'aggiornamento delle prove già fatte. Additiva, nessuna
 tabella, colonna o policy. `…_indietro.sql` toglie tutto e `fatto_ms`. Caso 36 di `tools/verifica-challenge.sql`. Senza la

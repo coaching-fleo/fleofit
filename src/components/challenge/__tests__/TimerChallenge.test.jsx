@@ -4,7 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 // Perché questo test esiste
 // ──────────────────────────
 // Il cronometro della PUSHFIT CHALLENGE (spec 2026-12-14, «Il timer challenge»):
-// dieci secondi di preparazione, poi un tempo che SALE, una stazione per volta
+// cinque secondi di preparazione (erano dieci fino al 15/12/2026), poi un tempo che SALE, una stazione per volta
 // con «Avanti», e nell'ultima tutto lo schermo è STOP — ma solo dopo
 // ARMO_STOP_MS (3 s) dall'inizio della stazione, contro i tocchi involontari.
 // Il tempo viene da Date.now() alla partenza: i tick servono solo a ridisegnare.
@@ -39,10 +39,10 @@ function monta(props = {}) {
   return { onFine, onStato, onAnnulla }
 }
 
-/** «Via», poi i dieci secondi di preparazione: il cronometro è partito. */
+/** «Via», poi i cinque secondi di preparazione: il cronometro è partito. */
 function parti() {
   fireEvent.click(screen.getByRole('button', { name: /^Via/ }))
-  passa(10_000)
+  passa(5_000)
 }
 
 describe('il cronometro della challenge', () => {
@@ -54,12 +54,15 @@ describe('il cronometro della challenge', () => {
     expect(screen.getByText('50 · 4 kg')).toBeInTheDocument()
   })
 
-  it('la preparazione dura 10 secondi, poi il tempo sale da zero', () => {
+  it('la preparazione dura 5 secondi, poi il tempo sale da zero', () => {
     monta()
     fireEvent.click(screen.getByRole('button', { name: /^Via/ }))
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('5')
     passa(4000)
-    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('6')
-    passa(6000)
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('1')
+    passa(999)
+    expect(screen.queryByLabelText('Tempo')).not.toBeInTheDocument()
+    passa(1)
     expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:00.0')
     passa(65_300)
     expect(screen.getByLabelText('Tempo')).toHaveTextContent('1:05.3')
@@ -191,6 +194,23 @@ describe('il cronometro della challenge', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
     expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
     expect(onStato.mock.lastCall[0]).not.toHaveProperty('primo')
+  })
+
+  it('il fucsia compare anche entrando nell ultima stazione, e sparisce quando lo STOP si arma', () => {
+    monta({ primo: [100_000, 100_000, 100_000, 100_000] })
+    parti()
+    for (let i = 0; i < 3; i++) {
+      passa(90_000)
+      fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
+    }
+    // Ultima stazione: il Rowing (90 s contro 100 s del primo) lampeggia lo stesso.
+    expect(screen.queryByRole('button', { name: /^Avanti/ })).not.toBeInTheDocument()
+    const lampo = screen.getByRole('status', { name: 'Più veloce del primo' })
+    expect(lampo).toHaveTextContent('Rowing 1:30.0')
+    // Lo STOP si arma (schermo giallo): il fucsia se ne va, anche se i 5 secondi non sono finiti.
+    passa(3_500)
+    expect(screen.getByText('Tocca ovunque per fermare il tempo')).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
   })
 })
 

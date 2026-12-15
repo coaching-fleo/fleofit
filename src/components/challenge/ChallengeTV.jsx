@@ -36,9 +36,10 @@ import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
 
 const etichettaSesso = (sesso) => (sesso === 'donna' ? 'Donne' : 'Uomini')
 
-// Da quale secondo dell'attesa (10 → 1) la TV passa alla prima stazione: con
-// 10 secondi, i primi quattro restano sulla locandina.
-export const PASSA_ALLA_STAZIONE = 6
+// Da quale secondo dell'attesa (5 → 1) la TV passa alla prima stazione: con
+// 5 secondi (dal 15/12/2026; erano 10 e si passava a 6), i primi due restano
+// sulla locandina.
+export const PASSA_ALLA_STAZIONE = 3
 
 // `audioAttivo`: la TV ha avuto il suo «OK» e i beep suonano (TVDashboard).
 export default function ChallengeTV({ workout, stato, audioAttivo = true }) {

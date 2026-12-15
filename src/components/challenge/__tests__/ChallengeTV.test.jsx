@@ -28,20 +28,20 @@ describe('la challenge sulla TV', () => {
   })
 
   it('in preparazione mostra il conto alla rovescia', () => {
-    render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'pronto', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'donna', preparazione: 7, ricevuto: performance.now() }} />)
-    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('7')
+    render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'pronto', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'donna', preparazione: 5, ricevuto: performance.now() }} />)
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('5')
   })
 
   it('nei primi secondi dell\'attesa resta la locandina, poi passa alla prima stazione e conta lì fino al via', () => {
     const prep = (n) => ({ fase: 'pronto', stazione: 0, trascorsoMs: 0, parziali: [], sesso: 'donna', preparazione: n, ricevuto: performance.now() })
-    const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={prep(7)} />)
+    const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={prep(4)} />)
     expect(screen.queryByRole('group', { name: 'Stazione in corso' })).not.toBeInTheDocument()
     expect(screen.getByText(/Si parte fra/)).toBeInTheDocument()
 
-    rerender(<ChallengeTV workout={WORKOUT} stato={prep(6)} />)
+    rerender(<ChallengeTV workout={WORKOUT} stato={prep(3)} />)
     // La schermata dell'esercizio: la prima stazione al centro, al posto del tempo il conto alla rovescia.
     expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('SkiErg')
-    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('6')
+    expect(screen.getByLabelText('Si parte fra')).toHaveTextContent('3')
     expect(screen.queryByLabelText('Tempo')).not.toBeInTheDocument()
     const schermo = screen.getByRole('group', { name: 'Stazione in corso' }).closest('section')
 
