@@ -240,6 +240,16 @@ fine prova, la TV può mostrare la **classifica completa**.
   arrivano prima del ridisegno e leggevano tutti e due `partendo` a false, creando due prove (corretto il
   15/12/2026, test «due tocchi di fila»).
 
+## I centesimi (15/12/2026)
+- Dal 15/12/2026 (committente) ogni tempo della challenge ha i **centesimi**: `7:05.39`, non più `7:05.3`
+  (`formatTempoChallenge` di `src/lib/challenge.js`, e la sua copia `formatTempo` in `send-reminders/challenge.ts`, che
+  un test confronta). Si troncano, mai per eccesso. I tempi nel database erano già in millisecondi: nessuna migrazione.
+- Il cronometro del telefono si ridisegna ogni 25 ms, la TV ogni 50 (non più spesso, per le Smart TV vecchie): con
+  100 ms i centesimi salterebbero di dieci in dieci.
+- Il tempo grande del telefono è `min(84px, 20vw)` (la fine `min(80px, 19vw)`): «18:58.88» a 84px non sta in 375 px.
+- Il tempo scritto a mano dallo staff accetta decimi o centesimi (`leggiTempoScritto`: `4:41.2` e `4:41.25`).
+- ⏳ La push «tempo sospetto» passa ai centesimi solo quando si ripubblica `send-reminders`; fino ad allora dice i decimi.
+
 ## Il fucsia «più veloce del primo» e il filtro della classifica (15/12/2026)
 
 **Cosa fa.**
@@ -304,3 +314,14 @@ migrazione l'app funziona come prima (30 minuti). ⚠️ Gli update dei workout 
 2. Applicare a mano `supabase/schema/challenge_tempo_2026-12-15.sql` dal SQL editor.
 3. Eseguire le due query di controllo in fondo al file (trigger attivo; 0 prove senza tempo), poi `tools/verifica-challenge.sql`
    (il caso 36 vuole anche la migrazione del caso 35).
+
+## Nascondere un tempo dalla classifica (15/12/2026)
+Richiesta del committente: un **admin** (mai `demo@fleofit.it`) fa sparire un tempo qualsiasi direttamente dalla classifica
+(scelto «Dalla classifica», non una lista nella pagina staff). Ogni riga ha l'icona `EyeOff` («Nascondi il tempo di …»), con
+conferma; il tempo resta salvato con `nascosto = true` e si rimette da «Tempi da controllare» → sezione **Nascosti**
+(`leggiNascosti`, «Rimetti»). **Nessuna migrazione**: usa la policy «challenge_risultati admin modifica» che c'era già.
+- La classifica non dà gli id: `idRisultatoDellaRiga` (challengeDb.js) usa `m:<id>` per le righe a mano, e per una persona
+  legge i suoi risultati non nascosti di quel sesso a quel tempo e confronta `md5(utente_id)` con la chiave (`src/lib/md5.js`,
+  uguale a `md5()` di Postgres; il browser non ha l'MD5). Nella demo la chiave è l'id stesso, e vale anche quello.
+- ⚠️ Si nasconde il tempo **mostrato**, non la persona: se ne ha altri, compare il suo tempo successivo. Per togliere la persona
+  c'è «Esci dalla classifica» (la sua scelta).

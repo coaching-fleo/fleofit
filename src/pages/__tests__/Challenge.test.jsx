@@ -20,12 +20,14 @@ vi.mock('../../lib/challengeDb', () => ({
   iniziaChallenge: vi.fn((...a) => d.inizia(...a)),
   riprovaInAttesa: vi.fn((...a) => d.riprova(...a)),
   iniziaPer: vi.fn((...a) => d.iniziaPer(...a)),
+  idRisultatoDellaRiga: vi.fn(() => Promise.resolve('r-mario')),
+  nascondi: vi.fn(() => Promise.resolve()),
 }))
 vi.mock('../../components/challenge/ScegliAtleta', () => ({
   default: ({ onScelto }) => <button type="button" onClick={() => onScelto({ id: 'a1', name: 'Anna', surname: 'Rossi' })}>Atleta finto</button>,
 }))
 
-const { leggiClassifica, salvaMiaScelta, iniziaChallenge, riprovaInAttesa, iniziaPer } = await import('../../lib/challengeDb')
+const { leggiClassifica, salvaMiaScelta, iniziaChallenge, riprovaInAttesa, iniziaPer, idRisultatoDellaRiga, nascondi } = await import('../../lib/challengeDb')
 const Challenge = (await import('../Challenge')).default
 
 const riga = (posizione, nome, extra = {}) => ({
@@ -121,7 +123,7 @@ describe('La classifica', () => {
     monta()
     const c = await classifica()
     expect(within(c).getByText('Mario R.')).toBeInTheDocument()
-    expect(within(c).getByText('6:41.0')).toBeInTheDocument()
+    expect(within(c).getByText('6:41.00')).toBeInTheDocument()
     expect(screen.queryByText('Giulia V.')).toBeNull()
     expect(leggiClassifica).toHaveBeenCalledWith('uomo')
     expect(screen.getByRole('radio', { name: 'Uomini' })).toHaveAttribute('aria-checked', 'true')
@@ -391,6 +393,32 @@ describe('Admin', () => {
     monta('coach')
     await classifica()
     expect(screen.queryByRole('link', { name: 'Tempi da controllare' })).toBeNull()
+  })
+})
+
+// Far sparire un tempo dalla classifica (committente, 15/12/2026): solo l'admin.
+describe('Nascondere un tempo dalla classifica', () => {
+  it('l\'admin nasconde una riga dopo la conferma, e la classifica si rilegge', async () => {
+    monta('admin')
+    await classifica()
+    leggiClassifica.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Nascondi il tempo di Mario R.' }))
+    expect(await screen.findByText(/sparisce dalla classifica per tutti/)).toBeInTheDocument()
+    expect(nascondi).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Nascondi' }))
+    await waitFor(() => expect(nascondi).toHaveBeenCalledWith('r-mario', true))
+    expect(idRisultatoDellaRiga).toHaveBeenCalledWith(expect.objectContaining({ chiave: 'k1' }), 'uomo')
+    await waitFor(() => expect(leggiClassifica).toHaveBeenCalled())
+  })
+
+  it('il coach e l\'atleta non hanno il tasto', async () => {
+    const { unmount } = monta('coach')
+    await classifica()
+    expect(screen.queryByRole('button', { name: /Nascondi il tempo/ })).toBeNull()
+    unmount()
+    monta('athlete')
+    await classifica()
+    expect(screen.queryByRole('button', { name: /Nascondi il tempo/ })).toBeNull()
   })
 })
 

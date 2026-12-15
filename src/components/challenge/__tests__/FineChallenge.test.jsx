@@ -51,12 +51,12 @@ beforeEach(() => {
 describe('la schermata finale della challenge', () => {
   it('salva una volta sola, mostra tempo, logo, posizione e parziali', async () => {
     const { onStato, onSalvato } = monta()
-    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.50')
     expect(screen.getByRole('img', { name: 'PUSHFIT CHALLENGE' })).toBeInTheDocument()
     expect(await screen.findByText('2°')).toBeInTheDocument()
     expect(screen.getByText(/Uomini/)).toBeInTheDocument()
     expect(screen.getByText('Wall Balls')).toBeInTheDocument()
-    expect(screen.getByText('0:03.5')).toBeInTheDocument()
+    expect(screen.getByText('0:03.50')).toBeInTheDocument()
 
     expect(db.salvaRisultato).toHaveBeenCalledTimes(1)
     // Con chi l'ha fatto: la coda del telefono rimanda solo i tempi di chi è entrato.
@@ -74,7 +74,7 @@ describe('la schermata finale della challenge', () => {
       righe: [{ posizione: 4, chiave: 'b', nome: 'Marco Rossi', tempo_ms: 175_000, ospite: false, mio: true }],
     })
     const { onStato } = monta()
-    expect(await screen.findByText(/Il tuo record/)).toHaveTextContent('2:55.0')
+    expect(await screen.findByText(/Il tuo record/)).toHaveTextContent('2:55.00')
     expect(screen.getByText('4°')).toBeInTheDocument()
     await waitFor(() => expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ nome: 'Marco Rossi' })))
     expect(onStato.mock.lastCall[0].posizione).toBeUndefined()
@@ -88,7 +88,7 @@ describe('la schermata finale della challenge', () => {
     // Il tentativo è fatto (il tempo è in coda): la scheda non deve riproporlo,
     // o un secondo STOP sovrascriverebbe il tempo in attesa.
     expect(onSalvato).toHaveBeenCalledTimes(1)
-    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.50')
   })
 
   it('un errore del database è una riga calma, il tempo resta a schermo', async () => {
@@ -96,7 +96,7 @@ describe('la schermata finale della challenge', () => {
     const { onSalvato } = monta()
     expect(await screen.findByText('Tempo non salvato: la challenge non è attiva in questo momento.')).toBeInTheDocument()
     expect(onSalvato).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.50')
     expect(db.leggiClassifica).not.toHaveBeenCalled()
   })
 
@@ -110,7 +110,7 @@ describe('la schermata finale della challenge', () => {
     db.leggiClassifica.mockRejectedValue(new Error('rete'))
     monta()
     await waitFor(() => expect(db.leggiClassifica).toHaveBeenCalled())
-    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.5')
+    expect(screen.getByLabelText('Il tuo tempo')).toHaveTextContent('3:03.50')
     expect(screen.queryByText(/°$/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Vai al workout' })).toBeInTheDocument()
     // Il «…» della posizione se ne va: non resta un'attesa che non finisce.
@@ -266,9 +266,9 @@ describe('la prova condotta e la classifica sulla TV', () => {
   it('i parziali più veloci del primo sono fucsia, e il primo va alla TV con la fine', async () => {
     const { onStato } = monta({ primo: [70_000, 50_000, 70_000, 1000] })
     await screen.findByText('2°')
-    const fucsia = screen.getAllByText('1:00.0').map(x => x.style.color)
+    const fucsia = screen.getAllByText('1:00.00').map(x => x.style.color)
     expect(fucsia).toEqual(['rgb(255, 30, 198)', '', 'rgb(255, 30, 198)'])
-    expect(screen.getByText('0:03.5').style.color).toBe('')
+    expect(screen.getByText('0:03.50').style.color).toBe('')
     expect(onStato.mock.calls[0][0]).toMatchObject({ fase: 'fine', primo: [70_000, 50_000, 70_000, 1000] })
   })
 })

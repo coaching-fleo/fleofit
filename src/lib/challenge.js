@@ -108,16 +108,17 @@ export function lampoVeloce(parziali, primo, trascorsoMs) {
   return dalla >= 0 && dalla < LAMPO_MS ? ultima : null
 }
 
-// '7:05.3' sotto l'ora, '1:02:05.3' sopra. I decimi si troncano, mai per eccesso.
+// '7:05.34' sotto l'ora, '1:02:05.34' sopra: coi centesimi (dal 15/12/2026, prima
+// i decimi). Si troncano, mai per eccesso.
 export function formatTempoChallenge(ms) {
-  const decimi = Math.floor(Math.max(0, Number(ms) || 0) / 100)
-  const d = decimi % 10
-  const s = Math.floor(decimi / 10) % 60
-  const m = Math.floor(decimi / 600) % 60
-  const h = Math.floor(decimi / 36000)
+  const centesimi = Math.floor(Math.max(0, Number(ms) || 0) / 10)
+  const c = String(centesimi % 100).padStart(2, '0')
+  const s = Math.floor(centesimi / 100) % 60
+  const m = Math.floor(centesimi / 6000) % 60
+  const h = Math.floor(centesimi / 360000)
   const ss = String(s).padStart(2, '0')
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}.${d}`
-  return `${m}:${ss}.${d}`
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}.${c}`
+  return `${m}:${ss}.${c}`
 }
 
 // Quanto fare in una stazione, da leggere: '500m' → '500 m'; 50 con 20 kg → '50 · 20 kg'.
@@ -213,8 +214,9 @@ export function paginaClassifica(righe, evidenzia, perPagina = 10) {
 // Un tempo scritto a mano, 'm:ss' o 'm:ss.d' → millisecondi; illeggibile → null.
 // I secondi stanno sotto i 60 e i decimi sono uno solo; un tempo a zero non è un tempo.
 export function leggiTempoScritto(testo) {
-  const m = /^(\d{1,3}):([0-5]\d)(?:\.(\d))?$/.exec(String(testo ?? '').trim())
+  // Decimi o centesimi: '7:05.3' e '7:05.34'.
+  const m = /^(\d{1,3}):([0-5]\d)(?:\.(\d{1,2}))?$/.exec(String(testo ?? '').trim())
   if (!m) return null
-  const ms = (Number(m[1]) * 60 + Number(m[2])) * 1000 + Number(m[3] || 0) * 100
+  const ms = (Number(m[1]) * 60 + Number(m[2])) * 1000 + Number((m[3] || '0').padEnd(2, '0')) * 10
   return ms > 0 ? ms : null
 }

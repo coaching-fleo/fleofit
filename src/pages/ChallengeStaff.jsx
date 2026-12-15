@@ -22,7 +22,7 @@ import FoglioTempoManuale from '../components/challenge/FoglioTempoManuale'
 import FoglioCollega from '../components/challenge/FoglioCollega'
 import {
   aggiungiManuale, collegaRisultato, eliminaTempo, leggiConduttori, leggiEliminabili, leggiOspiti,
-  leggiSenzaAccount, leggiSospetti, nascondi, segnaConduce, segnaOspite, togliManuale,
+  leggiNascosti, leggiSenzaAccount, leggiSospetti, nascondi, segnaConduce, segnaOspite, togliManuale,
 } from '../lib/challengeDb'
 import { formatTempoChallenge } from '../lib/challenge'
 import { eAdmin } from '../lib/ruoli'
@@ -65,6 +65,8 @@ export default function ChallengeStaff() {
   const [sospetti, setSospetti] = useState()
   const [ospiti, setOspiti] = useState()
   const [senza, setSenza] = useState()
+  // I tempi nascosti, anche quelli nascosti dalla classifica (15/12/2026): qui si rimettono.
+  const [nascosti, setNascosti] = useState()
   const [conduttori, setConduttori] = useState()
   // Gli id che si possono eliminare (challenge_eliminabili). Senza la funzione,
   // o se la lettura fallisce, l'insieme è vuoto: il tasto Elimina non compare.
@@ -84,6 +86,7 @@ export default function ChallengeStaff() {
     leggi(leggiSospetti(), setSospetti, 'I tempi sospetti')
     leggi(leggiOspiti(), setOspiti, 'Gli ospiti')
     leggi(leggiSenzaAccount(), setSenza, 'Gli ospiti senza account')
+    leggi(leggiNascosti(), setNascosti, 'I tempi nascosti')
     leggiConduttori()
       .then(r => { if (vivo) setConduttori({ dati: r.conduttori, disponibile: r.disponibile }) })
       .catch(e => { console.warn('Chi conduce della challenge non letto:', e); if (vivo) setConduttori({ errore: true }) })
@@ -97,21 +100,24 @@ export default function ChallengeStaff() {
 
   if (!admin) return <Navigate to="/challenge" replace />
 
-  const ricarica = () => { setSospetti(undefined); setOspiti(undefined); setSenza(undefined); setConduttori(undefined); setGiri(g => g + 1) }
+  const ricarica = () => { setSospetti(undefined); setOspiti(undefined); setSenza(undefined); setNascosti(undefined); setConduttori(undefined); setGiri(g => g + 1) }
 
   // Il cambio si vede subito e, se la scrittura fallisce, torna com'era.
   const cambiaNascosto = async (id, nascosto) => {
     vibraScelta()
     const metti = (v) => setSospetti(s => (s?.dati ? { dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) } : s))
     const mettiSenza = (v) => setSenza(s => (s?.dati ? { dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) } : s))
+    const mettiNascosti = (v) => setNascosti(s => (s?.dati ? { dati: s.dati.map(r => (r.id === id ? { ...r, nascosto: v } : r)) } : s))
     metti(nascosto)
     mettiSenza(nascosto)
+    mettiNascosti(nascosto)
     try {
       await nascondi(id, nascosto)
     } catch (e) {
       console.warn('Tempo non nascosto:', e)
       metti(!nascosto)
       mettiSenza(!nascosto)
+      mettiNascosti(!nascosto)
       mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
     }
   }
@@ -280,6 +286,30 @@ export default function ChallengeStaff() {
                         </button>
                       )}
                     </div>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </Sezione>
+
+        <Sezione titolo="Nascosti">
+          {nascosti === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
+          {nascosti?.errore && <Errore testo="Non riesco a caricare i tempi nascosti." onRiprova={ricarica} />}
+          {nascosti?.dati && (nascosti.dati.length === 0
+            ? <p className="px-1 text-sm text-gray-400">Nessun tempo nascosto</p>
+            : (
+              <ul className="flex flex-col gap-2">
+                {nascosti.dati.map(r => (
+                  <li key={r.id} className={`${RIGA} p-4 flex items-center gap-3 ${r.nascosto ? 'opacity-60' : ''}`}>
+                    <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-bold text-white">{r.nome}</span>
+                      <span className={META}>{SESSO[r.sesso]}{r.nascosto ? ' · nascosto' : ' · rimesso'}</span>
+                    </div>
+                    <span className="text-[17px] font-black tabular-nums text-brand shrink-0">{formatTempoChallenge(r.tempo_ms)}</span>
+                    <button type="button" aria-label={`${r.nascosto ? 'Rimetti' : 'Nascondi'} il tempo di ${r.nome}`}
+                      onClick={() => cambiaNascosto(r.id, !r.nascosto)} className={BOTTONE_PICCOLO}>
+                      {r.nascosto ? 'Rimetti' : 'Nascondi'}
+                    </button>
                   </li>
                 ))}
               </ul>

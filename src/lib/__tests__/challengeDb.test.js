@@ -33,8 +33,9 @@ const {
   leggiClassifica, leggiMiaScelta, salvaMiaScelta, iniziaChallenge, salvaRisultato,
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
   leggiOspiti, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
-  leggiEliminabili, eliminaTempo, leggiParzialiPrimo,
+  leggiEliminabili, eliminaTempo, leggiParzialiPrimo, idRisultatoDellaRiga,
 } = await import('../challengeDb')
+const { md5 } = await import('../md5')
 
 const CODA = 'pushfit_challenge_attesa'
 const rete = { error: { message: 'Failed to fetch' } }
@@ -427,3 +428,28 @@ describe('i parziali del primo in classifica (fucsia, 15/12/2026)', () => {
   })
 })
 
+
+// Nascondere dalla classifica (15/12/2026): la riga dà solo la chiave, l'admin
+// ritrova il risultato di quella persona.
+describe('idRisultatoDellaRiga', () => {
+  it('una riga manuale: l\'id è nella chiave, senza leggere niente', async () => {
+    expect(await idRisultatoDellaRiga({ chiave: 'm:r9', tempo_ms: 1 }, 'uomo')).toBe('r9')
+    expect(ctrl.chiamate).toHaveLength(0)
+  })
+
+  it('una persona: il suo risultato a quel tempo, il primo salvato; non quello di un altro allo stesso tempo', async () => {
+    ctrl.tabelle.challenge_risultati = { data: [
+      { id: 'altro', utente_id: 'u-b', tempo_ms: 400000, creato_il: '2026-12-15T08:00:00Z' },
+      { id: 'dopo', utente_id: 'u-a', tempo_ms: 400000, creato_il: '2026-12-15T10:00:00Z' },
+      { id: 'primo', utente_id: 'u-a', tempo_ms: 400000, creato_il: '2026-12-15T09:00:00Z' },
+    ], error: null }
+    expect(await idRisultatoDellaRiga({ chiave: md5('u-a'), tempo_ms: 400000 }, 'uomo')).toBe('primo')
+    const filtri = ctrl.chiamate.filter(c => c.metodo === 'eq').map(c => c.args)
+    expect(filtri).toEqual(expect.arrayContaining([['sesso', 'uomo'], ['nascosto', false], ['tempo_ms', 400000]]))
+  })
+
+  it('nessuno con quella chiave: null', async () => {
+    ctrl.tabelle.challenge_risultati = { data: [{ id: 'x', utente_id: 'u-b', tempo_ms: 1, creato_il: '' }], error: null }
+    expect(await idRisultatoDellaRiga({ chiave: md5('u-a'), tempo_ms: 1 }, 'uomo')).toBeNull()
+  })
+})

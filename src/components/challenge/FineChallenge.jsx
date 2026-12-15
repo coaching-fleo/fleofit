@@ -163,7 +163,7 @@ export default function FineChallenge({ tempoMs, parziali = [], sesso, athleteWo
       <div className="flex-1 flex flex-col items-center justify-center py-6">
         {per && <p className="mb-1 text-[16px] font-black text-white">Prova di {per.nome}</p>}
         <p className="text-[13px] font-bold uppercase tracking-[.14em] text-muted">{per ? 'Il tempo' : 'Il tuo tempo'}</p>
-        <p aria-label="Il tuo tempo" className="mt-2 text-[80px] font-black tracking-tighter leading-none tabular-nums text-brand">
+        <p aria-label="Il tuo tempo" className="mt-2 text-[min(80px,19vw)] font-black tracking-tighter leading-none tabular-nums text-brand">
           {formatTempoChallenge(tempoMs)}
         </p>
         {(mia || lettura === 'leggo') && (

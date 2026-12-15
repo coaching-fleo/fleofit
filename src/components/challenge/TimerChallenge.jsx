@@ -128,7 +128,8 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
       }
       setOra(adesso)
     }
-    const id = setInterval(tick, 100)
+    // Ogni 25 ms: il tempo mostra i centesimi.
+    const id = setInterval(tick, 25)
     const sveglia = () => { if (!document.hidden) tick() }
     document.addEventListener('visibilitychange', sveglia)
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', sveglia) }
@@ -241,7 +242,7 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
           <p className={`mt-2 text-[22px] font-bold ${armato ? 'text-black/70' : 'text-brand'}`}>{quantoStazione(stazione)}</p>
 
           <div className="flex-1 flex flex-col items-center justify-center">
-            <p aria-label="Tempo" className="text-[84px] font-black tracking-tighter leading-none tabular-nums">{formatTempoChallenge(trascorso)}</p>
+            <p aria-label="Tempo" className="text-[min(84px,20vw)] font-black tracking-tighter leading-none tabular-nums">{formatTempoChallenge(trascorso)}</p>
             {/* La stazione appena chiusa, se batte il primo: fucsia per qualche secondo.
                 Anche nell'ultima (il Rowing prima delle Wall Balls), ma lì sparisce appena
                 lo STOP si arma e lo schermo diventa giallo (committente, 15/12/2026). */}

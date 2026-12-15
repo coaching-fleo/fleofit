@@ -243,6 +243,42 @@ export async function leggiSospetti() {
   return righe.map(r => ({ ...r, nome: r.utente_id ? (nomi[r.utente_id] || '—') : r.nome_libero }))
 }
 
+/**
+ * L'id del risultato che una riga della classifica mostra (solo admin: la RLS
+ * fa leggere tutti i risultati solo a loro). La classifica non dà gli id: una
+ * riga manuale ha la chiave `m:<id>`, una persona `md5(utente_id)`. Si cerca il
+ * suo miglior tempo non nascosto in quel sesso, con lo stesso ordine di
+ * challenge_classifica (tempo, poi il primo salvato). `null` = non trovato.
+ */
+export async function idRisultatoDellaRiga(riga, sesso) {
+  if (!riga?.chiave) return null
+  if (riga.chiave.startsWith('m:')) return riga.chiave.slice(2)
+  const { data, error } = await supabase.from(RISULTATI)
+    .select('id, utente_id, tempo_ms, creato_il')
+    .eq('sesso', sesso).eq('nascosto', false).eq('tempo_ms', riga.tempo_ms)
+  if (error) throw error
+  const { md5 } = await import('./md5')
+  const suoi = (data || [])
+    .filter(r => r.utente_id && (md5(r.utente_id) === riga.chiave || r.utente_id === riga.chiave))
+    .sort((a, b) => String(a.creato_il).localeCompare(String(b.creato_il)) || String(a.id).localeCompare(String(b.id)))
+  return suoi[0]?.id ?? null
+}
+
+/** I tempi nascosti, i più recenti prima, col nome (per «Rimetti» nella pagina staff). */
+export async function leggiNascosti() {
+  const { data, error } = await supabase.from(RISULTATI)
+    .select('id, utente_id, nome_libero, sesso, tempo_ms, fonte, nascosto, creato_il')
+    .eq('nascosto', true)
+    .order('creato_il', { ascending: false })
+  if (error) {
+    if (assente(error)) return []
+    throw error
+  }
+  const righe = data || []
+  const nomi = await nomiAtleti(righe.map(r => r.utente_id))
+  return righe.map(r => ({ ...r, nome: r.utente_id ? (nomi[r.utente_id] || '—') : r.nome_libero }))
+}
+
 export async function nascondi(id, nascosto) {
   const { error } = await supabase.from(RISULTATI).update({ nascosto: !!nascosto }).eq('id', id)
   if (error) throw error

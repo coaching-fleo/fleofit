@@ -63,9 +63,9 @@ describe('il cronometro della challenge', () => {
     passa(999)
     expect(screen.queryByLabelText('Tempo')).not.toBeInTheDocument()
     passa(1)
-    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:00.0')
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:00.00')
     passa(65_300)
-    expect(screen.getByLabelText('Tempo')).toHaveTextContent('1:05.3')
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('1:05.30')
   })
 
   it('Avanti tre volte, uno STOP prima di 3 s non ferma, dopo sì: onFine con quattro parziali', () => {
@@ -172,19 +172,19 @@ describe('il cronometro della challenge', () => {
     passa(90_000)
     fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
     const lampo = screen.getByRole('status', { name: 'Più veloce del primo' })
-    expect(lampo).toHaveTextContent('SkiErg 1:30.0')
+    expect(lampo).toHaveTextContent('SkiErg 1:30.00')
     expect(lampo.style.color).toBe('rgb(255, 30, 198)')
     // Alla TV va anche il primo, per colorare lì.
     expect(onStato).toHaveBeenLastCalledWith(expect.objectContaining({ fase: 'corsa', parziali: [90_000], primo: [100_000, 100_000, 100_000, 100_000] }))
     passa(5_000)
     expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
-    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
     // La seconda più lenta del primo: niente lampo, parziale normale.
-    // 5 s già passati + 110 s = 1:55.0.
+    // 5 s già passati + 110 s = 1:55.00.
     passa(110_000)
     fireEvent.click(screen.getByRole('button', { name: /^Avanti/ }))
     expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
-    expect(screen.getByText('1:55.0').style.color).toBe('')
+    expect(screen.getByText('1:55.00').style.color).toBe('')
   })
 
   it('senza il primo niente fucsia e niente campo primo alla TV', () => {
@@ -206,7 +206,7 @@ describe('il cronometro della challenge', () => {
     // Ultima stazione: il Rowing (90 s contro 100 s del primo) lampeggia lo stesso.
     expect(screen.queryByRole('button', { name: /^Avanti/ })).not.toBeInTheDocument()
     const lampo = screen.getByRole('status', { name: 'Più veloce del primo' })
-    expect(lampo).toHaveTextContent('Rowing 1:30.0')
+    expect(lampo).toHaveTextContent('Rowing 1:30.00')
     // Lo STOP si arma (schermo giallo): il fucsia se ne va, anche se i 5 secondi non sono finiti.
     passa(3_500)
     expect(screen.getByText('Tocca ovunque per fermare il tempo')).toBeInTheDocument()

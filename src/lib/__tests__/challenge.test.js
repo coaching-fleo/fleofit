@@ -57,14 +57,14 @@ describe('parità con il database', () => {
 
 describe('formato', () => {
   it('formatta senza arrotondare per eccesso', () => {
-    expect(formatTempoChallenge(425_399)).toBe('7:05.3')
-    expect(formatTempoChallenge(0)).toBe('0:00.0')
-    expect(formatTempoChallenge(59_999)).toBe('0:59.9')
+    expect(formatTempoChallenge(425_399)).toBe('7:05.39')
+    expect(formatTempoChallenge(0)).toBe('0:00.00')
+    expect(formatTempoChallenge(59_999)).toBe('0:59.99')
   })
-  it('sopra l\'ora', () => expect(formatTempoChallenge(3_725_300)).toBe('1:02:05.3'))
+  it('sopra l\'ora', () => expect(formatTempoChallenge(3_725_300)).toBe('1:02:05.30'))
   it('valori strani', () => {
-    expect(formatTempoChallenge(-5)).toBe('0:00.0')
-    expect(formatTempoChallenge(NaN)).toBe('0:00.0')
+    expect(formatTempoChallenge(-5)).toBe('0:00.00')
+    expect(formatTempoChallenge(NaN)).toBe('0:00.00')
   })
   it('quanto fare in una stazione', () => {
     expect(STAZIONI_CHALLENGE.uomo.map(quantoStazione)).toEqual(['500 m', '50 · 20 kg', '500 m', '50 · 6 kg'])
@@ -160,9 +160,12 @@ describe('leggiTempoScritto', () => {
     expect(leggiTempoScritto('4:41.2')).toBe(281200)
     expect(leggiTempoScritto('4:41')).toBe(281000)
     expect(leggiTempoScritto(' 12:05.9 ')).toBe(725900)
+    // Anche coi centesimi (dal 15/12/2026).
+    expect(leggiTempoScritto('4:41.25')).toBe(281250)
+    expect(leggiTempoScritto('4:41.05')).toBe(281050)
   })
   it('illeggibile o secondi >= 60 = null', () => {
-    for (const t of ['', 'abc', '4', '4:6', '4:60', '4:41.25', '-1:10', '0:00', null, undefined]) {
+    for (const t of ['', 'abc', '4', '4:6', '4:60', '4:41.256', '-1:10', '0:00', null, undefined]) {
       expect(leggiTempoScritto(t), String(t)).toBeNull()
     }
   })

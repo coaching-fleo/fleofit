@@ -139,7 +139,8 @@ function ProntoTV({ stazioni, sesso, preparazione, audioAttivo }) {
 function useTrascorso(stato) {
   const [adesso, setAdesso] = useState(() => performance.now())
   useEffect(() => {
-    const id = setInterval(() => setAdesso(performance.now()), 100)
+    // Ogni 50 ms: il tempo mostra i centesimi (non più spesso, per le Smart TV vecchie).
+    const id = setInterval(() => setAdesso(performance.now()), 50)
     return () => clearInterval(id)
   }, [])
   const ricevuto = stato.ricevuto ?? adesso

@@ -12,6 +12,7 @@ vi.mock('../../lib/challengeDb', () => ({
   leggiSospetti: vi.fn(() => (d.errore ? Promise.reject(d.errore) : Promise.resolve(d.sospetti))),
   leggiOspiti: vi.fn(() => Promise.resolve(d.ospiti)),
   leggiSenzaAccount: vi.fn(() => Promise.resolve(d.senza)),
+  leggiNascosti: vi.fn(() => Promise.resolve(d.nascosti ?? [])),
   leggiConduttori: vi.fn(() => Promise.resolve(d.conduttori)),
   segnaConduce: vi.fn(() => Promise.resolve()),
   collegaRisultato: vi.fn(() => Promise.resolve({ ok: true })),
@@ -77,8 +78,8 @@ describe('Da controllare', () => {
     monta()
     const r = await screen.findByRole('region', { name: 'Da controllare' })
     expect(within(r).getByText('Mario Rossi')).toBeInTheDocument()
-    expect(within(r).getByText('4:10.0')).toBeInTheDocument()
-    expect(within(r).getByText('Garmin: 7:12.0')).toBeInTheDocument()
+    expect(within(r).getByText('4:10.00')).toBeInTheDocument()
+    expect(within(r).getByText('Garmin: 7:12.00')).toBeInTheDocument()
   })
 
   it('Nascondi chiama nascondi(id, true) e la riga diventa «Rimetti»', async () => {
@@ -173,7 +174,7 @@ describe('Tempo a mano', () => {
     return screen.findByRole('dialog', { name: 'Tempo a mano' })
   }
 
-  it('4:41.2 → aggiungiManuale con 281200', async () => {
+  it('4:41.20 → aggiungiManuale con 281200', async () => {
     const f = await apri()
     await userEvent.type(within(f).getByLabelText('Nome'), 'Giulia Ospite')
     await userEvent.click(within(f).getByRole('radio', { name: 'Donna' }))
@@ -315,5 +316,19 @@ describe('Ospiti senza account', () => {
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Collegare il tempo?' })).getByRole('button', { name: 'Collega' }))
     expect(await screen.findByText('Non sono riuscito a collegarlo. Controlla la connessione e riprova.')).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Collega a un profilo' })).toBeInTheDocument()
+  })
+})
+
+// I tempi nascosti dalla classifica (15/12/2026) si rimettono da qui.
+describe('Nascosti', () => {
+  it('elenca i tempi nascosti, e «Rimetti» li rimette', async () => {
+    d.nascosti = [{ id: 'n1', utente_id: 'u9', nome: 'Paolo Neri', sesso: 'uomo', tempo_ms: 401000, fonte: 'app', nascosto: true }]
+    monta()
+    const sezione = await screen.findByRole('region', { name: 'Nascosti' })
+    expect(await within(sezione).findByText('Paolo Neri')).toBeInTheDocument()
+    await userEvent.click(within(sezione).getByRole('button', { name: 'Rimetti il tempo di Paolo Neri' }))
+    expect(db.nascondi).toHaveBeenCalledWith('n1', false)
+    expect(within(sezione).getByRole('button', { name: 'Nascondi il tempo di Paolo Neri' })).toBeInTheDocument()
+    d.nascosti = []
   })
 })

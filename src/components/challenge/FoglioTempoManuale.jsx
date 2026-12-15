@@ -1,5 +1,5 @@
 // FoglioTempoManuale.jsx — lo staff scrive il tempo di un ospite senza account:
-// nome, Uomo/Donna, tempo `m:ss` o `m:ss.d`, parziali facoltativi (uno per
+// nome, Uomo/Donna, tempo `m:ss`, `m:ss.d` o `m:ss.cc`, parziali facoltativi (uno per
 // stazione, separati da virgole). Cornice: CorniceFoglio, lo stile dei fogli
 // dell'app (regola del committente). «Aggiungi» resta spento finché nome e
 // tempo non sono leggibili; chi chiama (`onAggiungi`) salva e può lanciare.
@@ -72,7 +72,7 @@ function Foglio({ onChiudi, onAggiungi }) {
           <label className="flex flex-col gap-2">
           <span className={`${LABEL} px-1`}>Tempo</span>
           <input type="text" inputMode="decimal" value={tempo} onChange={e => setTempo(e.target.value)}
-            placeholder="4:41.2" autoComplete="off" className={`${CAMPO} tabular-nums`} />
+            placeholder="4:41.25" autoComplete="off" className={`${CAMPO} tabular-nums`} />
           </label>
           {tempo.trim() !== '' && tempoMs === null && (
             <span className="px-1 text-[12.5px] text-gray-400">Scrivilo come minuti:secondi, ad esempio 4:41 o 4:41.2.</span>

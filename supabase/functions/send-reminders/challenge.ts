@@ -16,16 +16,16 @@ export const ROUTE_SOSPETTO = '/challenge/staff'
 const EMAIL_DEMO = 'demo@fleofit.it'
 
 // Copia di `formatTempoChallenge` di src/lib/challenge.js (il server non importa
-// da src/): m:ss.d, i decimi si troncano. Un test confronta le due.
+// da src/): m:ss.cc, i centesimi si troncano. Un test confronta le due.
 export function formatTempo(ms: unknown): string {
-  const decimi = Math.floor(Math.max(0, Number(ms) || 0) / 100)
-  const d = decimi % 10
-  const s = Math.floor(decimi / 10) % 60
-  const m = Math.floor(decimi / 600) % 60
-  const h = Math.floor(decimi / 36000)
+  const centesimi = Math.floor(Math.max(0, Number(ms) || 0) / 10)
+  const c = String(centesimi % 100).padStart(2, '0')
+  const s = Math.floor(centesimi / 100) % 60
+  const m = Math.floor(centesimi / 6000) % 60
+  const h = Math.floor(centesimi / 360000)
   const ss = String(s).padStart(2, '0')
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}.${d}`
-  return `${m}:${ss}.${d}`
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${ss}.${c}`
+  return `${m}:${ss}.${c}`
 }
 
 export function testoSospetto(

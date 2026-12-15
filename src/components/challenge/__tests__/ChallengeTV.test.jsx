@@ -57,27 +57,27 @@ describe('la challenge sulla TV', () => {
     expect(screen.getByLabelText('Tempo')).toHaveTextContent(/^1:02/)
     // La stazione in corso al centro, il parziale di quella fatta.
     expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('Lunges')
-    expect(screen.getByText('0:45.0')).toBeInTheDocument()
+    expect(screen.getByText('0:45.00')).toBeInTheDocument()
   })
 
   it('in corsa il tempo va avanti da solo, dal momento della ricezione', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
     const stato = { fase: 'corsa', stazione: 0, trascorsoMs: 10_000, parziali: [], sesso: 'uomo', ricevuto: performance.now() }
     render(<ChallengeTV workout={WORKOUT} stato={stato} />)
-    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:10.0')
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:10.00')
     act(() => { vi.advanceTimersByTime(3000) })
-    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:13.0')
+    expect(screen.getByLabelText('Tempo')).toHaveTextContent('0:13.00')
   })
 
   it('alla fine: il logo, il tempo enorme, nome, Donne, posizione e parziali', () => {
     const stato = { fase: 'fine', stazione: 3, trascorsoMs: 412_300, tempoMs: 412_300, parziali: [100_000, 120_000, 110_000, 82_300], posizione: 3, nome: 'Giulia V.', sesso: 'donna', ricevuto: performance.now() }
     render(<ChallengeTV workout={WORKOUT} stato={stato} />)
     expect(screen.getByRole('img', { name: 'PUSHFIT CHALLENGE' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Tempo finale')).toHaveTextContent('6:52.3')
+    expect(screen.getByLabelText('Tempo finale')).toHaveTextContent('6:52.30')
     expect(screen.getByText('Giulia V.')).toBeInTheDocument()
     expect(screen.getByText('Donne')).toBeInTheDocument()
     expect(screen.getByText('3°')).toBeInTheDocument()
-    expect(screen.getByText('1:22.3')).toBeInTheDocument()
+    expect(screen.getByText('1:22.30')).toBeInTheDocument()
   })
 })
 
@@ -152,24 +152,24 @@ describe('la classifica sulla TV', () => {
   it('la fine resta com\'era (testo preso prima della modifica)', () => {
     const stato = { fase: 'fine', stazione: 3, trascorsoMs: 412_300, tempoMs: 412_300, parziali: [100_000, 120_000, 110_000, 82_300], posizione: 3, nome: 'Giulia V.', sesso: 'donna', ricevuto: 0 }
     const { container } = render(<ChallengeTV workout={null} stato={stato} />)
-    expect(container.textContent).toBe('6:52.3Giulia V.Donne3°in classificaSkiErg1:40.0Lunges2:00.0Rowing1:50.0Wall Balls1:22.3')
+    expect(container.textContent).toBe('6:52.30Giulia V.Donne3°in classificaSkiErg1:40.00Lunges2:00.00Rowing1:50.00Wall Balls1:22.30')
   })
 
   it('in corsa: la stazione più veloce del primo è fucsia, e appena chiusa lo dice in alto', () => {
     const stato = (ricevuto) => ({ fase: 'corsa', stazione: 1, trascorsoMs: 92_000, parziali: [90_000], sesso: 'donna', primo: [100_000, 100_000, 100_000, 100_000], ricevuto })
     const { rerender } = render(<ChallengeTV workout={WORKOUT} stato={stato(performance.now())} />)
-    expect(screen.getByRole('status', { name: 'Più veloce del primo' })).toHaveTextContent('SkiErg 1:30.0')
-    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByRole('status', { name: 'Più veloce del primo' })).toHaveTextContent('SkiErg 1:30.00')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
     // Una TV che riceve lo stato 10 s dopo la chiusura: niente lampo, il parziale resta fucsia.
     rerender(<ChallengeTV workout={WORKOUT} stato={{ ...stato(performance.now()), trascorsoMs: 100_000 }} />)
     expect(screen.queryByRole('status', { name: 'Più veloce del primo' })).not.toBeInTheDocument()
-    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
   })
 
   it('alla fine: i parziali più veloci del primo sono fucsia', () => {
     render(<ChallengeTV workout={WORKOUT} stato={{ fase: 'fine', stazione: 3, trascorsoMs: 400_000, tempoMs: 400_000, parziali: [90_000, 110_000, 100_000, 100_000], sesso: 'donna', primo: [100_000, 100_000, 100_000, 100_000] }} />)
-    expect(screen.getByText('1:30.0').style.color).toBe('rgb(255, 30, 198)')
-    expect(screen.getByText('1:50.0').style.color).toBe('')
+    expect(screen.getByText('1:30.00').style.color).toBe('rgb(255, 30, 198)')
+    expect(screen.getByText('1:50.00').style.color).toBe('')
   })
 })
 

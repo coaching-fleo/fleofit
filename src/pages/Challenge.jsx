@@ -30,8 +30,9 @@ import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
 import FoglioPerOspite from '../components/challenge/FoglioPerOspite'
 import IntroChallenge from '../components/challenge/IntroChallenge'
 import TelecomandoTV from '../components/challenge/TelecomandoTV'
-import { leggiClassifica, leggiMiaScelta, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
+import { idRisultatoDellaRiga, leggiClassifica, leggiMiaScelta, nascondi, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
 import { sessoRicordato } from '../lib/challengeSesso'
+import { formatTempoChallenge } from '../lib/challenge'
 import { eAdmin, eStaff } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta } from '../lib/aptica'
@@ -154,6 +155,27 @@ export default function Challenge() {
     navigate(`/workout/${workoutId}?challenge=1`)
   }
 
+  // Far sparire un tempo dalla classifica (committente, 15/12/2026): solo un
+  // admin, mai il revisore Apple (la RLS glielo rifiuterebbe). Il tempo resta
+  // salvato, nascosto: si rimette da «Tempi da controllare» → Nascosti.
+  const puoNascondere = eAdmin(role) && user?.email !== 'demo@fleofit.it'
+  const chiediNascondi = (riga) => setConferma({
+    title: 'Nascondi questo tempo?',
+    message: `${formatTempoChallenge(riga.tempo_ms)} di ${riga.nome} sparisce dalla classifica per tutti. Resta salvato: lo rimetti da «Tempi da controllare».`,
+    confirmLabel: 'Nascondi',
+    onConfirm: async () => {
+      try {
+        const id = await idRisultatoDellaRiga(riga, sesso)
+        if (!id) throw new Error('risultato non trovato')
+        await nascondi(id, true)
+        ricarica()
+      } catch (e) {
+        console.warn('Tempo della challenge non nascosto:', e)
+        mostraErrore('Non sono riuscito a nascondere il tempo. Controlla la connessione e riprova.')
+      }
+    },
+  })
+
   const righe = corrente?.righe || []
   const ospiti = righe.filter(r => r.ospite).map((r, i) => ({ ...r, posizione: i + 1 }))
   const visibili = righe.slice(0, PRIMI)
@@ -215,10 +237,10 @@ export default function Challenge() {
         )}
         {corrente?.righe && (righe.length === 0 ? <ClassificaVuota /> : filtro === 'ospiti' ? (
           ospiti.length > 0
-            ? <SezioneClassifica titolo="Ospiti ufficiali" righe={ospiti} />
+            ? <SezioneClassifica titolo="Ospiti ufficiali" righe={ospiti} onNascondi={puoNascondere ? chiediNascondi : null} />
             : <p className="px-1 text-[14px] text-gray-400">Nessun ospite ufficiale ancora.</p>
         ) : (
-          <SezioneClassifica titolo="Classifica" righe={visibili} dopo={miaInFondo} />
+          <SezioneClassifica titolo="Classifica" righe={visibili} dopo={miaInFondo} onNascondi={puoNascondere ? chiediNascondi : null} />
         ))}
 
         {scelta && !senzaProfilo && (

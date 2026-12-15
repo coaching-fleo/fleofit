@@ -3,7 +3,7 @@
 // il selettore a due voci, le righe della classifica, il vuoto.
 // Solo disegno: letture e scelte stanno in pages/Challenge.jsx.
 
-import { Medal } from 'lucide-react'
+import { EyeOff, Medal } from 'lucide-react'
 import { formatTempoChallenge } from '../../lib/challenge'
 import { CARTA_RIGA_BASE, LABEL } from '../../lib/stiliCard'
 import PillolaTu from '../PillolaTu'
@@ -38,8 +38,9 @@ export function Selettore({ etichetta, voci, valore, onScegli, piccolo = false }
  * Una riga: posizione, nome (con «Ospite» e «Tu»), tempo. La propria ha il
  * bordo giallo: dichiarato qui, mai aggiunto sopra un bordo neutro
  * (CARTA_RIGA_BASE, la trappola di stiliCard.js).
+ * `onNascondi` (solo admin): il tasto per far sparire quel tempo.
  */
-export function RigaClassifica({ riga }) {
+export function RigaClassifica({ riga, onNascondi = null }) {
   return (
     <li aria-current={riga.mio ? 'true' : undefined}
       className={`${CARTA_RIGA_BASE} border flex items-center gap-3 px-4 py-3
@@ -57,21 +58,27 @@ export function RigaClassifica({ riga }) {
         {riga.mio && <PillolaTu />}
       </span>
       <span className="shrink-0 text-[16px] font-black tabular-nums text-white">{formatTempoChallenge(riga.tempo_ms)}</span>
+      {onNascondi && (
+        <button type="button" onClick={() => onNascondi(riga)} aria-label={`Nascondi il tempo di ${riga.nome}`}
+          className="shrink-0 -mr-2 w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:text-red-400 transition-colors">
+          <EyeOff size={17} aria-hidden="true" />
+        </button>
+      )}
     </li>
   )
 }
 
 /** Un gruppo di righe col suo titolo. `dopo`: la propria riga, ripetuta in fondo. */
-export function SezioneClassifica({ titolo, righe, dopo = null }) {
+export function SezioneClassifica({ titolo, righe, dopo = null, onNascondi = null }) {
   return (
     <section aria-label={titolo} className="flex flex-col gap-2.5">
       <h2 className={`${LABEL} px-1`}>{titolo}</h2>
       <ol className="flex flex-col gap-2">
-        {righe.map(r => <RigaClassifica key={r.chiave} riga={r} />)}
+        {righe.map(r => <RigaClassifica key={r.chiave} riga={r} onNascondi={onNascondi} />)}
         {dopo && (
           <>
             <li aria-hidden="true" role="presentation" className="text-center text-gray-600 font-black leading-none">⋯</li>
-            <RigaClassifica riga={dopo} />
+            <RigaClassifica riga={dopo} onNascondi={onNascondi} />
           </>
         )}
       </ol>

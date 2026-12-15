@@ -79,10 +79,10 @@ describe('testoSospetto', () => {
   it('titolo e corpo come da piano', () => {
     expect(testoSospetto({ nome: 'Luca Rossi', tempoMs: 281200, sesso: 'uomo' })).toEqual({
       titolo: 'Tempo da controllare',
-      corpo: 'Luca Rossi: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)',
+      corpo: 'Luca Rossi: 4:41.20 alla PUSHFIT CHALLENGE (Uomini)',
     })
     expect(testoSospetto({ nome: 'Anna', tempoMs: 290000, sesso: 'donna' }).corpo)
-      .toBe('Anna: 4:50.0 alla PUSHFIT CHALLENGE (Donne)')
+      .toBe('Anna: 4:50.00 alla PUSHFIT CHALLENGE (Donne)')
   })
 })
 
@@ -107,7 +107,7 @@ describe('notificaSospetto', () => {
     expect(await notificaSospetto(db, 'r1', 'u1', invia)).toBe('inviata')
     expect(db.notifiche).toEqual([{
       user_id: 'a1', title: 'Tempo da controllare',
-      message: 'Luca Rossi: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)', route: ROUTE_SOSPETTO,
+      message: 'Luca Rossi: 4:41.20 alla PUSHFIT CHALLENGE (Uomini)', route: ROUTE_SOSPETTO,
     }])
     expect(ROUTE_SOSPETTO).toBe('/challenge/staff')
     expect(invia).toHaveBeenCalledTimes(1)
@@ -183,7 +183,7 @@ describe('notificaSospetto', () => {
       const db = dbFinto({ risultato: OSPITE, staff: STAFF, utenti: UTENTI })
       const invia = vi.fn(async () => {})
       expect(await notificaSospetto(db, 'r1', 'c1', invia)).toBe('inviata')
-      expect(db.notifiche[0].message).toBe('Ospite Prova: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)')
+      expect(db.notifiche[0].message).toBe('Ospite Prova: 4:41.20 alla PUSHFIT CHALLENGE (Uomini)')
       expect(invia).toHaveBeenCalledTimes(1)
     })
 
@@ -201,7 +201,7 @@ describe('notificaSospetto', () => {
       })
       const invia = vi.fn(async () => {})
       expect(await notificaSospetto(db, 'r1', 'c1', invia)).toBe('inviata')
-      expect(db.notifiche[0].message).toBe('Luca Rossi: 4:41.2 alla PUSHFIT CHALLENGE (Uomini)')
+      expect(db.notifiche[0].message).toBe('Luca Rossi: 4:41.20 alla PUSHFIT CHALLENGE (Uomini)')
     })
 
     it('colonne assenti (migrazione non applicata): rilegge senza e si comporta come prima', async () => {
