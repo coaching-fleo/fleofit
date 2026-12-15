@@ -17,7 +17,7 @@
 - Nessuna prova sul telefono: la fa il committente.
 
 ## Cosa fa
-Una challenge fissa, uguale per tutti: **SkiErg 500 m, 50 Lunges (prima Sandbag Lunges; il 15/12/2026 messe per sbaglio a corpo libero con `challenge_lunges_2026-12-15.sql`, applicata, e riportate ai chili lo stesso giorno dal committente: «gli affondi sono coi chili», `challenge_lunges_kg_2026-12-15.sql`, ⏳ da applicare a mano), Rowing 500 m, 50 Wall Balls**.
+Una challenge fissa, uguale per tutti: **SkiErg 500 m, 50 Lunges (prima Sandbag Lunges; il 15/12/2026 messe per sbaglio a corpo libero con `challenge_lunges_2026-12-15.sql`, applicata, e riportate ai chili lo stesso giorno dal committente: «gli affondi sono coi chili», `challenge_lunges_kg_2026-12-15.sql`, ✅ applicata a mano dal committente il 15/12/2026: challenge 20 uomo e 10 donna, i 2 workout di prova con le Lunges tutti a 20, nessuno senza chili), Rowing 500 m, 50 Wall Balls**.
 Pesi: lunges 20 kg uomini e 10 kg donne, wall ball 6 kg e 4 kg. Si fa col timer dell'app, finisce
 in una classifica **Uomini / Donne** visibile a tutti quelli che hanno l'app, con una lista di **Ospiti
 ufficiali** in cima.
