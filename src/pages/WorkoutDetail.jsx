@@ -2057,7 +2057,10 @@ const gruppoUsato = useRef(false)
     // sarebbe finita, non che cosa contiene.
     { etichetta: 'Salva la scheda (PNG)', icona: ImmagineIcona, onClick: exportShare2 },
     { etichetta: type !== 'Event' ? 'Invia la scheda (PDF + PNG)' : 'Invia la scheda', icona: Send, onClick: shareWorkoutFiles },
-    (puoAssegnare || isAuto) && { etichetta: 'Elimina', icona: Trash2, onClick: () => setShowDeleteConfirm(true), pericolo: true },
+    // La challenge non si elimina da qui: il tempo in classifica non ha chiave
+    // esterna verso il workout e resterebbe senza scheda. I tempi si tolgono
+    // solo da «Da controllare» (challenge_elimina, docs/memoria/challenge.md).
+    (puoAssegnare || isAuto) && !inChallenge && { etichetta: 'Elimina', icona: Trash2, onClick: () => setShowDeleteConfirm(true), pericolo: true },
   ]
 
   /**

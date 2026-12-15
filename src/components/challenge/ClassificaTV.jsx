@@ -47,6 +47,13 @@ export default function ClassificaTV({ stato }) {
       </h1>
       <span aria-hidden="true" className="mt-[22px] block w-[220px] h-[8px] rounded-full bg-brand" />
 
+      {quante === 0 ? (
+        <div className="mt-[32px] flex-1 flex items-center justify-center">
+          <p className="text-[56px] font-bold text-gray-400 text-center">
+            {globale ? 'Nessun tempo in classifica, per ora' : 'Nessun ospite in classifica, per ora'}
+          </p>
+        </div>
+      ) : (
       <ol className="mt-[32px] flex-1 flex flex-col gap-[10px] min-h-0">
         {righe.map((r) => {
           const mia = stato?.evidenzia != null && r.chiave === stato.evidenzia
@@ -65,6 +72,7 @@ export default function ClassificaTV({ stato }) {
           )
         })}
       </ol>
+      )}
     </section>
   )
 }

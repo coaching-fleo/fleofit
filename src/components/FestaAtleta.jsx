@@ -1,7 +1,9 @@
 // FestaAtleta — compleanno e «Il tuo <anno>» in Home atleta (14/12/2026).
 // Pigro (Home.jsx): fuori dal chunk d'ingresso. Fa le sue due letture solo
-// quando servono: la data di nascita sempre (una riga), lo storico dell'anno
-// solo dal 28/12 al 07/01. Ogni errore = nessuna card, mai un crash.
+// quando servono: lo storico dell'anno solo dal 28/12 al 07/01. La data di
+// nascita NON la legge: arriva da `scheda`, la riga `athletes` già letta
+// all'avvio da App.jsx (15/12/2026: era una seconda lettura della stessa riga,
+// NavigazioneApp.test.jsx la conta). Ogni errore = nessuna card, mai un crash.
 // `?anno=<anno>` (la push del 31/12) apre subito il foglio.
 // Spec: docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md
 import { useEffect, useState, lazy, Suspense } from 'react'
@@ -17,7 +19,7 @@ const ResocontoAnno = lazy(() => import('./ResocontoAnno'))
 // chiusura dell'app), non solo finché Home resta montata.
 const chiaveAuguriChiusi = (uid) => `pushfit_auguri_chiusi_${uid}`
 
-export default function FestaAtleta({ userId }) {
+export default function FestaAtleta({ userId, scheda }) {
   const [params, setParams] = useSearchParams()
   const [compleanno, setCompleanno] = useState(null) // il nome da festeggiare ('' senza nome), o null
   const [resoconto, setResoconto] = useState(null)
@@ -30,20 +32,18 @@ export default function FestaAtleta({ userId }) {
   const annoAttivo = annoChiesto ?? (annoFinestra !== chiuso ? annoFinestra : null)
   const visibile = resoconto && resoconto.anno === annoAttivo ? resoconto : null
 
+  const nascita = scheda?.birth_date ?? null
+  const nomeScheda = scheda?.name ?? null
   useEffect(() => {
     if (!userId) return
-    let vivo = true
-    ;(async () => {
-      try {
-        if (sessionStorage.getItem(chiaveAuguriChiusi(userId)) === new Date().toDateString()) return
-        // Il nome dalla scheda, non quello di ripiego della Home (che può essere
-        // il pezzo dell'email): senza nome, solo «Buon compleanno!».
-        const { data } = await supabase.from('athletes').select('birth_date, name').eq('id', userId).maybeSingle()
-        if (vivo && compieOggiLocale(data?.birth_date, new Date())) setCompleanno((data?.name || '').trim())
-      } catch { /* nessuna card */ }
-    })()
-    return () => { vivo = false }
-  }, [userId])
+    try {
+      if (sessionStorage.getItem(chiaveAuguriChiusi(userId)) === new Date().toDateString()) return
+    } catch { /* senza sessionStorage la card compare */ }
+    // Il nome dalla scheda, non quello di ripiego della Home (che può essere
+    // il pezzo dell'email): senza nome, solo «Buon compleanno!».
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- deriva da props e da sessionStorage, una volta
+    if (compieOggiLocale(nascita, new Date())) setCompleanno((nomeScheda || '').trim())
+  }, [userId, nascita, nomeScheda])
 
   useEffect(() => {
     if (!userId) return

@@ -141,7 +141,7 @@ const quandoScaduto = (s) => s.giorni <= 6
 export default function Home() {
   const navigate = useNavigate()
   const [stats, setStats] = useState({ workouts: 0, athletes: 0 })
-  const { role, user, nome } = useAuth()
+  const { role, user, nome, schedaAtleta } = useAuth()
   const desktop = eDesktop(useSchermoLargo(), role)
   // Chi è titolare o coach di un centro ha due Home, «Centro» e «Coach»
   // (spec docs/superpowers/specs/2026-12-09-home-centro-design.md).
@@ -1649,7 +1649,7 @@ setNotifications(prev => {
         <div style={{ '--cascata-da': 1 }} className="flex flex-col gap-3.5 cascata">
 
           {/* Gli auguri e «Il tuo <anno>»: niente finché non è il giorno giusto. */}
-          {!inAnteprima && <Suspense fallback={null}><FestaAtleta userId={user?.id} nome={userName} /></Suspense>}
+          {!inAnteprima && <Suspense fallback={null}><FestaAtleta userId={user?.id} scheda={schedaAtleta} /></Suspense>}
 
           {/* 🔴 IL GIORNO 1 ESCE PRIMA DI TUTTO, E CHIUDE LA PAGINA.
               Non è una card in più sopra l'albero esistente: al giorno 1 non

@@ -355,15 +355,18 @@ describe('Fai partire per un ospite', () => {
     expect(screen.queryByRole('button', VOCE)).toBeNull()
   })
 
-  it('un admin lo vede; un atleta con conduce:true pure, ma senza la lista degli atleti', async () => {
+  // Le prove per un ospite le fa partire SOLO un admin (decisione del
+  // committente, 15/12/2026): anche chi era stato abilitato con `conduce`
+  // fa soltanto le prove per sé.
+  it.each([['athlete'], ['coach']])('%s abilitato (conduce:true): niente tasto, solo «Fai la challenge»', async (ruolo) => {
     d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: true }
-    const prima = monta()
+    monta(ruolo)
     await classifica()
-    await userEvent.click(await screen.findByRole('button', VOCE))
-    const foglio = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
-    expect(within(foglio).queryByText('Oppure scegli un atleta')).toBeNull()
-    prima.unmount()
-    d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: false }
+    expect(await screen.findByRole('button', { name: 'Fai la challenge' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', VOCE)).toBeNull()
+  })
+
+  it('un admin lo vede, con la lista degli atleti', async () => {
     monta('admin')
     await classifica()
     await userEvent.click(screen.getByRole('button', VOCE))

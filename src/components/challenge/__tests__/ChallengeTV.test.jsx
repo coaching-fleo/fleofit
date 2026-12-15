@@ -138,6 +138,17 @@ describe('la classifica sulla TV', () => {
     expect(screen.getByText('Atleta 1')).toBeInTheDocument()
   })
 
+  it('«Solo ospiti» senza nessun ospite: un testo al posto della lista vuota', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={classifica({ variante: 'ospiti', righe: [], evidenzia: null })} />)
+    expect(screen.getByText('Nessun ospite in classifica, per ora')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('classifica globale senza tempi: il suo testo', () => {
+    render(<ChallengeTV workout={WORKOUT} stato={classifica({ righe: undefined, evidenzia: null })} />)
+    expect(screen.getByText('Nessun tempo in classifica, per ora')).toBeInTheDocument()
+  })
+
   it('la fine resta com\'era (testo preso prima della modifica)', () => {
     const stato = { fase: 'fine', stazione: 3, trascorsoMs: 412_300, tempoMs: 412_300, parziali: [100_000, 120_000, 110_000, 82_300], posizione: 3, nome: 'Giulia V.', sesso: 'donna', ricevuto: 0 }
     const { container } = render(<ChallengeTV workout={null} stato={stato} />)

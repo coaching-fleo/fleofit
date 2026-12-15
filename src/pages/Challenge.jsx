@@ -123,7 +123,10 @@ export default function Challenge() {
   }
 
   // Senza la migrazione della prova condotta il tasto non c'è, nemmeno per un admin.
-  const conduce = scelta?.conduceDisponibile !== false && (eAdmin(role) || scelta?.conduce === true)
+  // Le prove per un ospite le fa partire SOLO un admin (decisione del committente,
+  // 15/12/2026): atleti e coach fanno solo le prove per sé, anche se un tempo
+  // erano stati abilitati con `conduce`.
+  const conduce = scelta?.conduceDisponibile !== false && eAdmin(role)
 
   const partitoPerOspite = (workoutId) => {
     setFoglioOspite(false)

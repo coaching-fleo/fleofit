@@ -37,3 +37,21 @@ export function pesoAvvio(bundle) {
   const totale = file.reduce((s, n) => s + kb(perNome.get(n)), 0)
   return { index: kb(ingresso), totale, file }
 }
+
+// I file della demo (`src/demo*.js`, `src/supabaseDemo.js`) che hanno lasciato
+// codice nel bundle. In una build vera devono essere zero: i loro dati si
+// costruiscono SOLO dentro funzioni, mai con una chiamata a livello di modulo
+// (`new Date()`, `Array.from`…), che il bundler non può buttare. Il 15/12/2026
+// i 50 atleti in più, le notifiche e i codici finti erano nel sito e nell'app.
+const FILE_DEMO = /(^|\/)src\/(demo[^/]*|supabaseDemo)\.(js|jsx|json)$/
+
+export function moduliDemo(bundle) {
+  const trovati = new Set()
+  for (const c of Object.values(bundle)) {
+    if (c.type !== 'chunk') continue
+    for (const [id, m] of Object.entries(c.modules || {})) {
+      if (m.renderedLength > 0 && FILE_DEMO.test(id)) trovati.add(id.slice(id.lastIndexOf('src/')))
+    }
+  }
+  return [...trovati].sort()
+}

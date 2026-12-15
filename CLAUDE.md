@@ -170,6 +170,10 @@
    **tempi di prova** della challenge fatti con un account admin — le funzioni `challenge_eliminabili` e `challenge_elimina` (più `challenge_utente_admin`
    d'appoggio), che tolgono il tempo e il workout della sua prova. Additiva, solo funzioni (`supabase/schema/challenge_elimina_2026-12-14.sql`,
    `…_indietro.sql`, `tools/verifica-challenge.sql` casi 31–33, `docs/memoria/challenge.md`).
+   ✅ **Ventisettesima eccezione** (15/12/2026, sì esplicito in sessione, «Sì, preparala»; ✅ **applicata a mano dal committente il 15/12/2026**, `conduce` a zero, `tools/verifica-challenge.sql` passata fino al caso 34): le prove
+   per un ospite della challenge le fa partire **solo un admin** (meno `demo@fleofit.it`) — ridefinisce `challenge_conduce`, che non legge
+   più `challenge_persone.conduce`, e spegne `conduce` a tutti. Nessuna tabella, colonna né policy (`supabase/schema/challenge_solo_admin_2026-12-15.sql`,
+   `…_indietro.sql`, `tools/verifica-challenge.sql` casi 19, 22, 25, 30 riscritti e caso 34, `docs/memoria/challenge.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`
@@ -374,7 +378,9 @@ npx cap sync ios # solo la sincronizzazione, se il build è già fatto
 >
 > ✅ **Dal 07/12/2026 `index` è a 612 KB** (era salito a 650): in Home sono pigri `NuovoEvento`, `VoiceRecorder`, `RpeModal`, `CustomDatePicker` e `risultatoGara`. Il limite generico di Vite è a 900 per `Scarpa3D` (three.js, 886 KB, pigro).
 >
-> 🔴 **Dall'11/12/2026 si misura l'AVVIO, non `index`**: il plugin `sorvegliaAvvio` di `vite.config.ts` somma `index` e tutti i chunk che importa in modo statico (`tools/pesoAvvio.js`), limite **700 KB**; all'11/12/2026 l'avvio pesa **685,2 KB** (index 630,1 + 15 file). Perché: il bundler (Rolldown) sposta da solo i moduli condivisi dentro e fuori da `index`. Fra il 07 e l'11/12 la logica dei workout (`stimaWorkout`, `timerSequence`, `esercizi`, 17 KB) è passata da un file a parte, caricato comunque all'avvio, a dentro `index`: `index` 612 → 630 KB, avvio vero +2 KB. I pesi di `index` qui sotto sono la storia; per confrontare oggi si guarda l'avvio.
+> 🔴 **Dall'11/12/2026 si misura l'AVVIO, non `index`**: il plugin `sorvegliaAvvio` di `vite.config.ts` somma `index` e tutti i chunk che importa in modo statico (`tools/pesoAvvio.js`), limite **700 KB**; all'11/12/2026 l'avvio pesa **685,2 KB** (index 630,1 + 15 file). Al **15/12/2026 690,8 KB** (era salito a 701): tolti i dati della demo finiti nel bundle e resi pigri `AvvisoAggiornamento`, `InvitoApp`, `InvitoNotifiche` in `App.jsx`. Il bundler ha spostato React in un file a parte (`index` ≈429 KB): conta il totale.
+>
+> 🔴 **Dal 15/12/2026 c'è anche `sorveglia-demo`** (`moduliDemo` di `tools/pesoAvvio.js`): in una build vera nessun file `src/demo*.js` o `src/supabaseDemo.js` deve lasciare codice. Una costante costruita con una chiamata a livello di modulo (`new Date()`, `Array.from`, `new BroadcastChannel`) il bundler non la butta: i 50 atleti finti, notifiche e codici di prova e un BroadcastChannel della demo erano nel sito e nell'app. I dati della demo stanno **dentro funzioni**, o con `/* @__PURE__ */`. Perché: il bundler (Rolldown) sposta da solo i moduli condivisi dentro e fuori da `index`. Fra il 07 e l'11/12 la logica dei workout (`stimaWorkout`, `timerSequence`, `esercizi`, 17 KB) è passata da un file a parte, caricato comunque all'avvio, a dentro `index`: `index` 612 → 630 KB, avvio vero +2 KB. I pesi di `index` qui sotto sono la storia; per confrontare oggi si guarda l'avvio.
 >
 > ⚠️ Dal 03/11/2026, dopo il banner delle scarpe, `index` è ≈**616,77 KB** (misura finale, `docs/memoria/scarpe.md`).
 >
@@ -820,7 +826,7 @@ Ognuna è già costata almeno una volta; la storia di ciascuna è nel file indic
 Il primo è quello mancato a maggio; storia e motivi in `docs/memoria/app-store.md`.
 ```bash
 grep -l "demo@fleofit.it" dist/assets/*.js; grep -l "admin@pushfit.it" dist/assets/*.js   # DEVONO stampare un file ciascuno: il demo (dal 10/12/2026 COACH, riserva COACH_RISERVA) e l'admin nuovo (ADMIN_EMAILS)
-grep -l "AMBIENTE DI PROVA\|at-sara\|pushfit_demo_db" ios/App/App/public/assets/*.js   # NON deve stampare niente
+grep -l "AMBIENTE DI PROVA\|at-sara\|pushfit_demo_\|Beatrice\|PUSH-2026" ios/App/App/public/assets/*.js   # NON deve stampare niente (e la build non deve dire «dati della demo nel codice pubblicato»)
 grep -rl "capacitor-health" ios/App/CapApp-SPM/Package.swift; grep -n "toShare:" ios/App/App/SaluteAllenamenti.swift   # il primo NIENTE, il secondo solo `toShare: nil` (dal 05/12/2026 NSHealthUpdateUsageDescription c'è: Apple la pretende, `apple-watch.md`)
 grep -l "captcha: " ios/App/App/public/assets/*.js; grep -l "1x00000000000000000000AA" public/verifica.html   # NON devono stampare niente: la riga di prova del captcha e la chiave di prova di Turnstile (`accesso.md`)
 ```

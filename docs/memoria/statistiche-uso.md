@@ -110,7 +110,8 @@ note), un URL, un uuid.
   `/invito/:codice`) stanno in `src/lib/fuoriMisura.js`.
 - `desktop` è vero solo sul **web** (come `useDesktop`): un iPad largo nell'app non conta.
 - Una `<Route>` nuova va anche in `MODELLI_ROTTE` di `statisticheUso.js`, o la sua schermata
-  è «altro»: lo controlla un test che legge `App.jsx`.
+  è «altro»: lo controlla un test che legge `App.jsx`. (Il 15/12/2026 mancavano `/centro/:id/atleta/:atletaId`
+  e `/centro/:id/lezione/:lezioneId`: il test era rosso da giorni e nessuno l'aveva letto.)
 - `workout_completato.con_rpe` è **sempre `true`**: non porta informazione, non leggerlo.
 - `timer_avviato` parte anche alla riapertura e dal telecomando della TV.
 - L'accesso con Google rientra nell'app: l'evento `entrato` si riconosce dall'attesa **in

@@ -145,6 +145,18 @@ describe('la scheda di una challenge', () => {
     expect(voci.some(v => /Esporta PDF/.test(v))).toBe(true)
   })
 
+  // Il tempo in classifica non ha chiave esterna verso il workout: eliminarlo
+  // dal menu lascerebbe il tempo senza scheda. I tempi si tolgono solo da
+  // «Da controllare» (challenge_elimina).
+  it('il coach non la elimina dal menu', async () => {
+    scheda.sections = CHALLENGE
+    apriScheda({ utente: 'coach1', ruolo: 'coach' })
+    await attendi()
+    await screen.findByText('La challenge si fa dal telefono di chi la prova')
+    const voci = await vociMenu()
+    expect(voci.some(v => /Elimina/.test(v))).toBe(false)
+  })
+
   it('un Hyrox normale si assegna e si duplica come sempre', async () => {
     scheda.sections = HYROX
     apriScheda({ utente: 'coach1', ruolo: 'coach' })
@@ -225,6 +237,16 @@ describe('la scheda di una prova condotta', () => {
     apriCondotta()
     await attendi()
     expect(await screen.findByText('Fatta')).toBeInTheDocument()
+  })
+
+  it('nel menu di chi l\'ha condotta non c\'è «Elimina»', async () => {
+    scheda.sections = PER(true)
+    apriCondotta()
+    await attendi()
+    await screen.findByText('Fatta')
+    const voci = await vociMenu()
+    expect(voci.some(v => /Elimina/.test(v))).toBe(false)
+    expect(voci.some(v => /Esporta PDF/.test(v))).toBe(true)
   })
 
   it('aperta da chi non l\'ha creata: il blocco di sempre', async () => {

@@ -23,7 +23,9 @@ const Benvenuto = lazy(() => import('./components/onboarding/Benvenuto'))
 // La registrazione guidata (pubblica): «Crea il tuo account», con la registrazione aperta.
 const Registrati = lazy(() => import('./pages/Registrati'))
 const FoglioCollegaCoach = lazy(() => import('./components/FoglioCollegaCoach'))
-import InvitoNotifiche from './components/InvitoNotifiche'
+// Pigri (15/12/2026, peso dell'avvio): compaiono dopo il primo fotogramma, a
+// risposta arrivata (versione.json, il permesso delle notifiche, il browser).
+const InvitoNotifiche = lazy(() => import('./components/InvitoNotifiche'))
 import { usaApertura } from './lib/promemoriaNotifiche'
 import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
 // «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
@@ -133,8 +135,8 @@ import { impostaRuoloFunzioni, statoFunzione } from './lib/funzioniApp'
 import { useFunzione } from './useFunzione'
 import { impostaUtenteStatistiche, ruoloPerStatistiche } from './lib/avvioStatistiche'
 import SoloSeAccesa from './components/SoloSeAccesa'
-import AvvisoAggiornamento from './components/AvvisoAggiornamento'
-import InvitoApp from './components/InvitoApp'
+const AvvisoAggiornamento = lazy(() => import('./components/AvvisoAggiornamento'))
+const InvitoApp = lazy(() => import('./components/InvitoApp'))
 import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
 import { chiudiAnteprimaSeNonStaff } from './lib/anteprimaAtleta'
@@ -229,6 +231,9 @@ function ProtectedRoute() {
     setCodiceCoachInAttesa(null)
   }
   const [userName, setUserName] = useState('')
+  // Nome e data di nascita della riga `athletes`, letti con la stessa query dell'avvio:
+  // li usa il compleanno in Home (FestaAtleta) senza rileggere la riga (15/12/2026).
+  const [schedaAtleta, setSchedaAtleta] = useState(null)
   // L'apertura si smonta da sé quando ha finito l'uscita: da lì in poi non
   // deve più tornare, nemmeno se questo componente si ri-renderizza.
   const [aperturaFinita, setAperturaFinita] = useState(false)
@@ -340,16 +345,18 @@ function ProtectedRoute() {
       // partiva solo quando la prima era tornata. Misurato con una latenza di
       // 100 ms per query, l'avvio spendeva ~5 giri di rete di cui 4 in serie
       // prima che la Home cominciasse a chiedere i suoi dati
-      // (§9-noviesdecies). `select('id, name, surname')` risponde a entrambe.
+      // (§9-noviesdecies). `select('id, name, surname')` risponde a entrambe; con
+      // `birth_date` risponde anche al compleanno della Home (FestaAtleta, 15/12/2026).
       // Il ruolo viene dalla tabella `staff` (riserva: ADMIN_EMAILS,
       // src/lib/ruoli.js) e parte INSIEME alla riga atleta, non prima: le due
       // letture non dipendono l'una dall'altra, e in fila sarebbero un giro di
       // rete in più prima della Home — la stessa trappola di sopra.
       const [ruoloDb, { data: rigaAtleta, error: erroreAtleta }] = await Promise.all([
         leggiRuolo(supabase, session.user.email),
-        supabase.from('athletes').select('id, name, surname').eq('id', session.user.id).maybeSingle(),
+        supabase.from('athletes').select('id, name, surname, birth_date').eq('id', session.user.id).maybeSingle(),
       ])
       if (superato()) return
+      setSchedaAtleta(rigaAtleta ? { name: rigaAtleta.name ?? null, birth_date: rigaAtleta.birth_date ?? null } : null)
 
       // 🔴 Senza rete la riga atleta NON «manca»: non si è potuta leggere. Qui
       // il cancello mandava l'atleta a riscattare un codice invito, cioè lo
@@ -670,11 +677,11 @@ function ProtectedRoute() {
     // volta (`athletes.select('name')`), per un dato che questo componente ha
     // già in mano. Chi consuma il contesto deve reggere `nome` mancante: i
     // test montano le pagine da sole e non lo passano (montaPagina.jsx).
-    <AuthContext.Provider value={{ user: session.user, role, nome: userName, codiceCoachInAttesa, svuotaCodiceCoach }}>
+    <AuthContext.Provider value={{ user: session.user, role, nome: userName, schedaAtleta, codiceCoachInAttesa, svuotaCodiceCoach }}>
       {apertura}
       {/* Propone le notifiche a chi non le ha, quando la Home o un'assegnazione
           lo segnala (src/components/InvitoNotifiche.jsx). Solo nell'app nativa. */}
-      <InvitoNotifiche userId={session.user.id} />
+      <Suspense fallback={null}><InvitoNotifiche userId={session.user.id} /></Suspense>
       {/* Una volta per account su questo telefono, sopra la Home: invita a
           collegare Garmin e Apple Watch (src/components/CollegaOrologio.jsx). */}
       <OrologioSeServe key={session.user.id} user={session.user} role={role} />
@@ -1052,8 +1059,8 @@ function App() {
       <SegnaliAttrito />
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
-        <AvvisoAggiornamento />
-        <InvitoApp />
+        <Suspense fallback={null}><AvvisoAggiornamento /></Suspense>
+        <Suspense fallback={null}><InvitoApp /></Suspense>
         <Suspense fallback={<div className="min-h-screen bg-[#0B0B0B]" />}>
         <Routes>
           <Route path="/login" element={<Login />} />

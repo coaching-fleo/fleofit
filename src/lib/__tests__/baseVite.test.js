@@ -11,6 +11,9 @@ import config from '../../../vite.config.ts'
 // serve il bundle dalla radice) non cambia niente.
 describe('vite.config', () => {
   it('chiede i file dalla radice del sito, non relativi alla pagina', () => {
-    expect(config.base).toBe('/')
+    // Dal 15/12/2026 la configurazione è una funzione di `mode` (Sentry, la
+    // guardia sulla demo): si legge come la legge Vite, per la build vera.
+    const vera = typeof config === 'function' ? config({ mode: 'production', command: 'build' }) : config
+    expect(vera.base).toBe('/')
   })
 })

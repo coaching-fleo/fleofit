@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { Guscio } from '../LoginUI'
+import { MEDIA_DESKTOP } from '../../useDesktop'
 
 // Il login sul computer (13/10/2026): su schermo largo la pagina si divide in
 // due, sul telefono resta esattamente com'era.
@@ -8,7 +9,8 @@ import { Guscio } from '../LoginUI'
 const originale = window.matchMedia
 const finestra = (larga) => {
   window.matchMedia = (query) => ({
-    matches: query.includes('min-width: 1024px') ? larga : /prefers-reduced-motion/.test(query),
+    // La soglia vera, non un numero copiato: era 1024 fino al 10/12/2026 (ora 900, iPhone Duo).
+    matches: query === MEDIA_DESKTOP ? larga : /prefers-reduced-motion/.test(query),
     media: query, onchange: null,
     addEventListener: () => {}, removeEventListener: () => {},
     addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,

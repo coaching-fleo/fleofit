@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { montaPagina } from '../../../test/montaPagina'
 
@@ -90,6 +90,19 @@ describe('FoglioPerOspite', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fai partire' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(testo)
     expect(onPartito).not.toHaveBeenCalled()
+  })
+
+  it('due tocchi di fila prima che React ridisegni: la prova parte una volta sola', async () => {
+    let risolvi
+    d.inizia = () => new Promise(r => { risolvi = r })
+    const onPartito = monta()
+    await userEvent.type(nome(), 'Mario')
+    const vai = screen.getByRole('button', { name: 'Fai partire' })
+    // Due click nativi nello stesso giro, senza act: il bottone non è ancora spento.
+    vai.click(); vai.click()
+    expect(iniziaPer).toHaveBeenCalledTimes(1)
+    await act(async () => { risolvi({ workoutId: 'w9' }) })
+    expect(onPartito).toHaveBeenCalledTimes(1)
   })
 
   it('errore sconosciuto o migrazione assente: messaggio generico', async () => {

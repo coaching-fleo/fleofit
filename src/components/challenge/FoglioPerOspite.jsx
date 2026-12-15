@@ -6,7 +6,7 @@
 // «Ospite ufficiale» è acceso di base; con un atleta lo vede solo l'admin.
 // Gli errori stanno sotto il bottone, calmi, mai un alert.
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useAuth } from '../../App'
 import CorniceFoglio from '../CorniceFoglio'
 import { Puntini } from '../Puntini'
@@ -48,13 +48,17 @@ function Foglio({ onChiudi, onPartito, puoScegliereAtleta, eAdmin }) {
   const [ospite, setOspite] = useState(true)
   const [partendo, setPartendo] = useState(false)
   const [errore, setErrore] = useState(null)
+  // Il ref chiude la porta subito: `partendo` arriva solo al prossimo disegno,
+  // e due tocchi rapidi lo leggerebbero tutti e due a false (due prove).
+  const inVolo = useRef(false)
 
   const scriviNome = (v) => { setNome(v); if (v) setAtleta(null); setErrore(null) }
   const scegliAtleta = (a) => { setAtleta(a); setNome(''); setErrore(null) }
   const pronto = !!atleta || nome.trim().length >= 1
 
   const parti = async () => {
-    if (!pronto || partendo) return
+    if (!pronto || inVolo.current) return
+    inVolo.current = true
     setPartendo(true)
     setErrore(null)
     try {
@@ -64,6 +68,7 @@ function Foglio({ onChiudi, onPartito, puoScegliereAtleta, eAdmin }) {
       if (r.errore) {
         vibraErrore()
         setErrore(ERRORI[r.errore] || ERRORE_GENERICO)
+        inVolo.current = false
         setPartendo(false)
         return
       }
@@ -74,6 +79,7 @@ function Foglio({ onChiudi, onPartito, puoScegliereAtleta, eAdmin }) {
       console.warn('Prova per un ospite non partita:', e)
       vibraErrore()
       setErrore(MESSAGGIO_RETE)
+      inVolo.current = false
       setPartendo(false)
     }
   }

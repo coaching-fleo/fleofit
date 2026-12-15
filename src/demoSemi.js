@@ -167,7 +167,11 @@ const NOMI_IN_PIU = ['Alessio', 'Beatrice', 'Carlo', 'Denise', 'Emanuele', 'Fede
 const COGNOMI_IN_PIU = ['Galli', 'Lombardi', 'Marino', 'Costa', 'Gallo', 'Fontana', 'Barbieri',
   'Santoro', 'Rinaldi', 'Caruso', 'Mancini', 'Colombo', 'Testa', 'Serra', 'Vitale', 'Pellegrini',
   'Cattaneo', 'Martini', 'Leone', 'Longo', 'Gentile', 'Bellini', 'Farina', 'Ruggiero', 'Bianco']
-const ATLETI_IN_PIU = Array.from({ length: 50 }, (_, i) => [
+// 🔴 Funzione, non costante (15/12/2026): come costante era un `Array.from`
+// a livello di modulo, che il bundler non può buttare, e i 50 nomi finti
+// finivano nel sito e nell'app per gli Store (+3,7 KB all'avvio). Vedi la nota
+// in testa al file.
+const atletiInPiu = () => Array.from({ length: 50 }, (_, i) => [
   `af-${String(i + 1).padStart(2, '0')}`,
   NOMI_IN_PIU[i % NOMI_IN_PIU.length],
   COGNOMI_IN_PIU[(i * 7 + Math.floor(i / NOMI_IN_PIU.length) * 3) % COGNOMI_IN_PIU.length],
@@ -183,7 +187,7 @@ const SETTIMANE_TIPO = [
   [null, 'w-medio', 'w-gym', null, 'w-corsa', 'w-leggero', null],
   ['w-lungo', 'w-gym', 'w-corsa2', null, 'w-medio', 'w-libero', null],
 ]
-const pianoInPiu = () => Object.fromEntries(ATLETI_IN_PIU.map(([id], i) => {
+const pianoInPiu = () => Object.fromEntries(atletiInPiu().map(([id], i) => {
   const piano = [...SETTIMANE_TIPO[i % SETTIMANE_TIPO.length]]
   if (i % 4 === 0) { piano[(i + 1) % 7] = null; piano[(i + 2) % 7] = null }
   return [id, piano]
@@ -213,7 +217,7 @@ const atleti = () => [
   A('at-sofia', 'Sofia', 'Greco'),                           // → atleta nuova, nessuna seduta
   A('at-elisa', 'Elisa', 'Conti'),                           // → solo centro (CrossFit Demo), nessun coach personal
   A('at-test', 'Tommaso', 'Prova', { photo_url: null, notes: '[TEST]\n' }), // → atleta test (chip «Test», fuori dai numeri)
-  ...ATLETI_IN_PIU.map(([id, nome, cognome]) => A(id, nome, cognome)),
+  ...atletiInPiu().map(([id, nome, cognome]) => A(id, nome, cognome)),
 ]
 
 // ── le assegnazioni ─────────────────────────────────────────────────────────
@@ -313,7 +317,7 @@ const noteEstratte = (aws, ws) => aws
 const assegnazioni = () => conSettimanaPiena([
   // Marco: leggero e costante. Un workout massimale gli fa saltare il carico.
   // I 50 in più: due atleti su tre con due settimane di sedute fatte (gli altri appena arrivati).
-  ...ATLETI_IN_PIU.filter((_, i) => i % 3 !== 2)
+  ...atletiInPiu().filter((_, i) => i % 3 !== 2)
     .flatMap(([id], i) => regolare(id, ['w-medio', 'w-corsa2', 'w-gym'][i % 3], 5 + (i % 4), 2, [-2, -1])),
   ...regolare('at-marco', 'w-leggero', 4),
   AW('at-marco', 'w-leggero', nellaSettimana(0, 0), 'completed', 4, 'Tutto liscio'),
@@ -440,8 +444,11 @@ const settimanaPiena = () => {
 }
 
 // ── il resto ────────────────────────────────────────────────────────────────
+// 🔴 Funzioni, non costanti (15/12/2026): con `new Date()` e `giorno()` dentro
+// erano chiamate a livello di modulo, e notifiche, codici e record (con «Giulia
+// Neri», «Marco Rossi») finivano nel sito e nell'app per gli Store.
 
-const notifications = [
+const notifications = () => [
   { id: 'n1', user_id: COACH, title: 'Allenamento completato',
     message: 'Giulia Neri ha completato «Hyrox medio · soglia»', route: '/athletes/at-giulia',
     is_read: false, created_at: new Date(Date.now() - 3600000).toISOString() },
@@ -456,7 +463,7 @@ const notifications = [
     is_read: false, created_at: new Date(Date.now() - 2 * 86400000).toISOString() },
 ]
 
-const invitation_codes = [
+const invitation_codes = () => [
   { id: 'i1', code: 'PUSH-2026-AAA', is_active: true, created_by: COACH,
     used_by: null, used_by_email: null, used_at: null, created_at: new Date().toISOString() },
   { id: 'i2', code: 'PUSH-2026-BBB', is_active: true, created_by: COACH,
@@ -470,7 +477,7 @@ const invitation_codes = [
     used_at: giorno(-20), created_at: new Date(Date.now() - 30 * 86400000).toISOString() },
 ]
 
-const personal_records = [
+const personal_records = () => [
   { id: 'p1', athlete_id: 'at-marco', exercise: '1 km', value: '3:42', date: giorno(-20) },
   { id: 'p2', athlete_id: 'at-marco', exercise: 'Sled Push 50m', value: '38"', date: giorno(-40) },
   { id: 'p3', athlete_id: 'at-luca', exercise: '5 km', value: '19:10', date: giorno(-12) },
@@ -801,9 +808,9 @@ export function semi() {
     workouts: [...ws, ...centro.workouts].map(w => ({ ...w })),
     athlete_workouts: aws.map(a => ({ ...a })),
     note_estratte: noteEstratte(aws, ws),
-    notifications: notifications.map(n => ({ ...n })),
-    invitation_codes: invitation_codes.map(c => ({ ...c })),
-    personal_records: personal_records.map(p => ({ ...p })),
+    notifications: notifications().map(n => ({ ...n })),
+    invitation_codes: invitation_codes().map(c => ({ ...c })),
+    personal_records: personal_records().map(p => ({ ...p })),
     come_stai: come_stai(),
     garmin_attivita: garmin_attivita(aws),
     apple_attivita: apple_attivita(aws),

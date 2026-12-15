@@ -394,8 +394,10 @@ Le scelte fatte portandola nell'app:
   `primiPassi.test.js`. Tutti visti fallire rompendo il codice.
 
 ## Compleanno e «Il tuo <anno>» (14/12/2026)
-- `FestaAtleta.jsx` (pigro, primo figlio della cascata atleta, mai in «Anteprima come atleta»): legge da solo
-  `athletes.birth_date` e, solo dal 28/12 al 07/01, i completati dell'anno. Il giorno del compleanno
+- `FestaAtleta.jsx` (pigro, primo figlio della cascata atleta, mai in «Anteprima come atleta»): nome e
+  `birth_date` arrivano dalla prop `scheda`, cioè dalla riga `athletes` che `App.jsx` legge già all'avvio
+  (`schedaAtleta` del contesto). 🔴 Dal 15/12/2026: prima la rileggeva da sola, una seconda lettura della stessa
+  riga a ogni apertura della Home, presa da `NavigazioneApp.test.jsx`. Legge da sé solo, dal 28/12 al 07/01, i completati dell'anno. Il giorno del compleanno
   `CardCompleanno` (chiusa = solo per quella apertura); con almeno 5 completati `CardAnno`, che apre
   `ResocontoAnno`: dal 14/12/2026 **a pagine** (proposta C scelta dal committente fra tre, in localhost): un fatto per
   pagina (`pagineAnno`), si tocca per andare avanti, l'ultima è la frase dell'anno (`GraficaFrase`) ed è quella che si

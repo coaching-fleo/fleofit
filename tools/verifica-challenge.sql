@@ -2,11 +2,15 @@
 -- Verifica della PUSHFIT CHALLENGE (supabase/schema/challenge_2026-12-14.sql,
 -- casi 1–16) e della prova condotta per un ospite
 -- (supabase/schema/challenge_ospiti_2026-12-14.sql, casi 17–30) e
--- dell'eliminazione dei tempi di prova (challenge_elimina_2026-12-14.sql, casi 31–33).
+-- dell'eliminazione dei tempi di prova (challenge_elimina_2026-12-14.sql, casi 31–33)
+-- e delle prove condotte solo dagli admin (challenge_solo_admin_2026-12-15.sql:
+-- casi 19, 22, 25, 30 riscritti e caso 34).
 -- Eseguire nell'SQL editor di Supabase SUBITO DOPO aver applicato le migrazioni.
 -- ⚠️ Il caso 1 e i casi 17–30 vogliono anche la seconda (il blocco For Time e
 -- la prova condotta): senza, si fermano al caso 1. I casi 31–33 vogliono
 -- anche la terza (challenge_elimina): senza, si fermano al caso 31.
+-- ⚠️ Dal 15/12/2026 i casi 19, 22, 25, 30 e 34 vogliono anche la quarta
+-- (challenge_solo_admin): senza, il 19 si ferma con «Paolo, abilitato, conduce».
 --
 -- NON LASCIA TRACCE: crea utenti, workout e risultati di prova, li prova come
 -- utenti veri (ruolo `authenticated` + JWT finto) e annulla tutto con
@@ -732,12 +736,14 @@ begin
        where wk.creato_da = adm and wk.date = oggi and wk.sections ->> 'sesso' = 'uomo'
          and wk.sections -> 'per' ->> 'nome' = 'Ospite Prova';
       if n <> 1 then raise exception 'FALLITO: 19. % prove per «Ospite Prova» uomo, attesa 1', n; end if;
-      -- Un altro conduttore non riceve mai la prova dell'admin.
+      -- Un atleta abilitato non conduce (challenge_solo_admin): non riceve la
+      -- prova dell'admin né ne crea una sua.
       insert into public.challenge_persone (utente_id, conduce) values (p, true)
         on conflict (utente_id) do update set conduce = true;
       perform pg_temp.come(p, pg_temp.mail(p));
-      select x.workout_id into w2 from public.challenge_inizia_per('uomo', null, 'Ospite Prova', true) x;
-      if w2 = w then raise exception 'FALLITO: 19. Paolo riceve la prova condotta dall''admin'; end if;
+      perform pg_temp.deve_fallire_con(
+        'select * from public.challenge_inizia_per(''uomo'', null, ''Ospite Prova'', true)',
+        'non autorizzato', '19. Paolo, abilitato, conduce');
       perform pg_temp.torna();
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
@@ -814,7 +820,7 @@ begin
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;
 
-    -- ── 22. l'abilitato che è solo atleta: nomi nuovi sì, atleti no ──────
+    -- ── 22. un atleta, anche abilitato, non conduce (challenge_solo_admin) ─
     begin
       -- Paolo non si abilita da solo.
       perform pg_temp.come(p, pg_temp.mail(p));
@@ -825,59 +831,35 @@ begin
       if pg_temp.righe(format('update public.challenge_persone set conduce = true where utente_id = %L', p)) <> 0 then
         raise exception 'FALLITO: 22. Paolo si abilita da solo';
       end if;
-      perform pg_temp.deve_fallire_con(
-        'select * from public.challenge_inizia_per(''uomo'', null, ''Amico di Paolo'', true)',
-        'non autorizzato', '22. Paolo conduce prima di essere abilitato');
-      -- L'admin lo abilita; la sua scelta nome/iniziali non tocca `conduce`.
+      -- Anche con `conduce` acceso da un admin (una riga rimasta da prima):
+      -- challenge_conduce è falso, e non parte niente.
       perform pg_temp.come(adm, adm_email);
       if pg_temp.righe(format('update public.challenge_persone set conduce = true where utente_id = %L', p)) <> 1 then
-        raise exception 'FALLITO: 22. l''admin non abilita Paolo';
+        raise exception 'FALLITO: 22. preparazione: l''admin non accende conduce di Paolo';
       end if;
       perform pg_temp.come(p, pg_temp.mail(p));
-      perform public.challenge_mia_scelta('iniziali', false);
-      perform pg_temp.torna();
-      if (select x.conduce from public.challenge_persone x where x.utente_id = p) is distinct from true then
-        raise exception 'FALLITO: 22. challenge_mia_scelta ha tolto conduce';
+      if public.challenge_conduce() is distinct from false then
+        raise exception 'FALLITO: 22. challenge_conduce è vero per Paolo, atleta abilitato';
       end if;
-      -- Paolo conduce un nome nuovo, anche da ospite.
-      perform pg_temp.come(p, pg_temp.mail(p));
-      if public.challenge_conduce() is distinct from true then
-        raise exception 'FALLITO: 22. challenge_conduce è falso per Paolo abilitato';
-      end if;
-      select x.workout_id into w from public.challenge_inizia_per('uomo', null, 'Amico di Paolo', true) x;
-      select x.risultato_id, x.nuovo into rid, nv from public.challenge_salva_per(w, 400000, '[]'::jsonb) x;
-      if nv is distinct from true then raise exception 'FALLITO: 22. Paolo non salva la prova che conduce'; end if;
-      -- Un atleta dalla lista no: lo sceglie solo lo staff (Ruling 2).
+      perform pg_temp.deve_fallire_con(
+        'select * from public.challenge_inizia_per(''uomo'', null, ''Amico di Paolo'', true)',
+        'non autorizzato', '22. Paolo, abilitato, conduce un nome nuovo da ospite');
+      perform pg_temp.deve_fallire_con(
+        'select * from public.challenge_inizia_per(''uomo'', null, ''Amico di Paolo'', false)',
+        'non autorizzato', '22. Paolo, abilitato, conduce un nome nuovo');
       perform pg_temp.deve_fallire_con(format(
         'select * from public.challenge_inizia_per(''uomo'', %L, null, false)', m),
-        'non autorizzato', '22. Paolo, solo atleta, conduce per un atleta');
-      perform pg_temp.deve_fallire_con(format(
-        'select * from public.challenge_inizia_per(''uomo'', %L, null, true)', m),
-        'non autorizzato', '22. Paolo, solo atleta, conduce per un atleta segnandolo ospite');
-      -- challenge_salva_per vale solo per una prova condotta, non per il proprio «Fai la challenge».
+        'non autorizzato', '22. Paolo, abilitato, conduce per un atleta');
+      -- La prova per sé resta: «Fai la challenge» parte, ma challenge_salva_per no.
       select x.workout_id into w2 from public.challenge_inizia('uomo') x;
       perform pg_temp.deve_fallire_con(format(
         'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', w2),
-        'non è una challenge', '22. challenge_salva_per su un «Fai la challenge»');
+        'non autorizzato', '22. challenge_salva_per su un «Fai la challenge» di Paolo');
       perform pg_temp.torna();
-      if not exists (select 1 from public.workouts wk where wk.id = w and wk.creato_da = p
-                       and wk.sections -> 'per' ->> 'ospite' = 'true') then
-        raise exception 'FALLITO: 22. la prova di Paolo non è sua, o non è da ospite';
+      if exists (select 1 from public.workouts wk where wk.creato_da = p
+                   and jsonb_typeof(wk.sections -> 'per') = 'object') then
+        raise exception 'FALLITO: 22. Paolo ha una prova condotta';
       end if;
-      if not exists (select 1 from public.challenge_risultati x where x.id = rid and x.condotto_da = p
-                       and x.nome_libero = 'Amico di Paolo' and x.ospite_manuale and x.utente_id is null) then
-        raise exception 'FALLITO: 22. il tempo condotto da Paolo non è «Amico di Paolo», ospite, condotto da lui';
-      end if;
-      -- Tolto `conduce`, Paolo non conduce più.
-      perform pg_temp.come(adm, adm_email);
-      if pg_temp.righe(format('update public.challenge_persone set conduce = false where utente_id = %L', p)) <> 1 then
-        raise exception 'FALLITO: 22. l''admin non toglie conduce';
-      end if;
-      perform pg_temp.come(p, pg_temp.mail(p));
-      perform pg_temp.deve_fallire_con(
-        'select * from public.challenge_inizia_per(''uomo'', null, ''Amico di Paolo'', true)',
-        'non autorizzato', '22. Paolo conduce dopo che l''admin gli ha tolto conduce');
-      perform pg_temp.torna();
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;
@@ -965,41 +947,34 @@ begin
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;
 
-    -- ── 25. un coach abilitato: i suoi atleti sì, ma «ospite» non lo mette ─
+    -- ── 25. un coach, anche abilitato, non conduce (challenge_solo_admin) ─
     begin
       xc := pg_temp.utente('c', 'Coach', 'Prova');
       xc_email := pg_temp.mail(xc);
       insert into public.staff (email, ruolo) values (xc_email, 'coach');
       insert into public.coach_atleti (athlete_id, coach_id) values (q, xc);
-      if exists (select 1 from public.challenge_persone x where x.utente_id = q) then
-        raise exception 'FALLITO: 25. preparazione: Quinto ha già la riga in challenge_persone';
-      end if;
-      -- Senza conduce, nemmeno lo staff conduce.
+      -- Senza conduce, no.
       perform pg_temp.come(xc, xc_email);
       perform pg_temp.deve_fallire_con(format(
-        'select * from public.challenge_inizia_per(''uomo'', %L, null, true)', q),
-        'non autorizzato', '25. un coach non abilitato conduce');
+        'select * from public.challenge_inizia_per(''uomo'', %L, null, false)', q),
+        'non autorizzato', '25. un coach non abilitato conduce per il suo atleta');
       perform pg_temp.torna();
+      -- Con conduce (una riga rimasta da prima), nemmeno: né il suo atleta né un nome nuovo.
       insert into public.challenge_persone (utente_id, conduce) values (xc, true);
       perform pg_temp.come(xc, xc_email);
-      select x.workout_id into w from public.challenge_inizia_per('uomo', q, null, true) x;
-      select x.nuovo into nv from public.challenge_salva_per(w, 400000, '[]'::jsonb) x;
-      if nv is distinct from true then raise exception 'FALLITO: 25. il coach abilitato non salva la prova del suo atleta'; end if;
-      -- Un atleta che non è suo: no.
+      if public.challenge_conduce() is distinct from false then
+        raise exception 'FALLITO: 25. challenge_conduce è vero per un coach abilitato';
+      end if;
       perform pg_temp.deve_fallire_con(format(
-        'select * from public.challenge_inizia_per(''uomo'', %L, null, false)', m),
-        'non autorizzato', '25. un coach conduce per un atleta che non è suo');
-      -- Un nome nuovo sì, anche ospite.
-      select x.workout_id into w2 from public.challenge_inizia_per('uomo', null, 'Ospite del Coach', true) x;
+        'select * from public.challenge_inizia_per(''uomo'', %L, null, false)', q),
+        'non autorizzato', '25. un coach abilitato conduce per il suo atleta');
+      perform pg_temp.deve_fallire_con(
+        'select * from public.challenge_inizia_per(''uomo'', null, ''Ospite del Coach'', true)',
+        'non autorizzato', '25. un coach abilitato conduce un nome nuovo da ospite');
       perform pg_temp.torna();
-      if (select wk.sections -> 'per' ->> 'ospite' from public.workouts wk where wk.id = w) is distinct from 'false' then
-        raise exception 'FALLITO: 25. per.ospite acceso da un coach su un atleta';
-      end if;
-      if (select x.ospite from public.challenge_persone x where x.utente_id = q) is distinct from false then
-        raise exception 'FALLITO: 25. un coach abilitato ha segnato ospite il suo atleta';
-      end if;
-      if (select wk.sections -> 'per' ->> 'ospite' from public.workouts wk where wk.id = w2) is distinct from 'true' then
-        raise exception 'FALLITO: 25. il coach non segna ospite un nome nuovo';
+      if exists (select 1 from public.workouts wk where wk.creato_da = xc
+                   and jsonb_typeof(wk.sections -> 'per') = 'object') then
+        raise exception 'FALLITO: 25. il coach ha una prova condotta';
       end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
@@ -1244,7 +1219,7 @@ begin
 
     -- ── 30. challenge_salva_per non si fida di sections.per (lo scrive il client) ─
     begin
-      -- Un coach abilitato (Quinto è suo, Mario no).
+      -- Un coach abilitato (Quinto è suo, Mario no): una riga rimasta da prima.
       xc := pg_temp.utente('c', 'Coach', 'Prova');
       xc_email := pg_temp.mail(xc);
       insert into public.staff (email, ruolo) values (xc_email, 'coach');
@@ -1254,17 +1229,19 @@ begin
         raise exception 'FALLITO: 30. preparazione: Mario o Quinto hanno già la riga in challenge_persone';
       end if;
 
-      -- a) Il coach cambia per.utente della sua prova verso un atleta non suo, poi salva.
+      -- a) Il coach abilitato si scrive da sé un workout «condotto» per il suo
+      --    atleta e prova a salvarlo: non conduce, quindi no.
       perform pg_temp.come(xc, xc_email);
-      select x.workout_id into w from public.challenge_inizia_per('uomo', q, null, false) x;
-      if pg_temp.righe(format(
-           'update public.workouts set sections = jsonb_set(sections, ''{per,utente}'', to_jsonb(%L::text)) where id = %L',
-           m, w)) <> 1 then
-        raise exception 'FALLITO: 30a. preparazione: il coach non riesce a cambiare per.utente del suo workout';
-      end if;
+      insert into public.workouts (title, date, sections, creato_da)
+      values ('Finto', oggi,
+              jsonb_build_object('category', 'Hyrox', 'isAutonomous', true, 'challenge', ch, 'sesso', 'uomo',
+                'blocks', '[]'::jsonb,
+                'per', jsonb_build_object('nome', 'Quinto Neri', 'utente', q, 'ospite', false, 'fatta', false)),
+              xc)
+      returning id into w;
       perform pg_temp.deve_fallire_con(format(
         'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', w),
-        'non autorizzato', '30a. il coach salva un tempo a nome di un atleta non suo');
+        'non autorizzato', '30a. il coach salva un tempo a nome del suo atleta con un workout scritto da sé');
       perform pg_temp.torna();
       if exists (select 1 from public.challenge_risultati x where x.workout_id = w)
          or exists (select 1 from public.athlete_workouts x where x.workout_id = w) then
@@ -1284,13 +1261,16 @@ begin
       perform pg_temp.deve_fallire_con(format(
         'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', w2),
         'non autorizzato', '30b. un abilitato non staff salva a nome di un atleta con un workout scritto da sé');
-      -- Lo stesso, con un nome troppo lungo o un sesso che non c'è.
+      -- Un nome troppo lungo o un sesso che non c'è, scritti nel workout: li
+      -- prova l'admin, l'unico che conduce (a Paolo il server risponde prima
+      -- «non autorizzato»).
+      perform pg_temp.come(adm, adm_email);
       insert into public.workouts (title, date, sections, creato_da)
       values ('Finto', oggi,
               jsonb_build_object('category', 'Hyrox', 'isAutonomous', true, 'challenge', ch, 'sesso', 'uomo',
                 'blocks', '[]'::jsonb,
                 'per', jsonb_build_object('nome', repeat('x', 81), 'utente', null, 'ospite', true, 'fatta', false)),
-              p)
+              adm)
       returning id into wn;
       perform pg_temp.deve_fallire_con(format(
         'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', wn),
@@ -1300,7 +1280,7 @@ begin
               jsonb_build_object('category', 'Hyrox', 'isAutonomous', true, 'challenge', ch, 'sesso', 'altro',
                 'blocks', '[]'::jsonb,
                 'per', jsonb_build_object('nome', 'Ospite Finto', 'utente', null, 'ospite', true, 'fatta', false)),
-              p)
+              adm)
       returning id into wn;
       perform pg_temp.deve_fallire_con(format(
         'select * from public.challenge_salva_per(%L, 400000, ''[]''::jsonb)', wn),
@@ -1312,25 +1292,6 @@ begin
         raise exception 'FALLITO: 30b. il workout scritto da Paolo ha lasciato un tempo, un''assegnazione o una riga per Mario';
       end if;
 
-      -- c) Il coach accende per.ospite sulla prova del SUO atleta e salva: il
-      --    tempo entra, ma Quinto non diventa ospite (lo decide solo un admin).
-      perform pg_temp.come(xc, xc_email);
-      select x.workout_id into w from public.challenge_inizia_per('uomo', q, null, false) x;
-      if pg_temp.righe(format(
-           'update public.workouts set sections = jsonb_set(sections, ''{per,ospite}'', ''true''::jsonb) where id = %L',
-           w)) <> 1 then
-        raise exception 'FALLITO: 30c. preparazione: il coach non riesce a cambiare per.ospite del suo workout';
-      end if;
-      select x.nuovo into nv from public.challenge_salva_per(w, 400000, '[]'::jsonb) x;
-      if nv is distinct from true then raise exception 'FALLITO: 30c. il coach non salva la prova del suo atleta'; end if;
-      perform pg_temp.torna();
-      if not exists (select 1 from public.challenge_risultati x where x.workout_id = w and x.utente_id = q
-                       and not x.ospite_manuale) then
-        raise exception 'FALLITO: 30c. il tempo non è di Quinto';
-      end if;
-      if (select x.ospite from public.challenge_persone x where x.utente_id = q) is distinct from false then
-        raise exception 'FALLITO: 30c. per.ospite scritto da un coach ha segnato ospite Quinto';
-      end if;
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;
@@ -1398,6 +1359,19 @@ begin
       if not exists (select 1 from public.challenge_risultati x where x.id = rid) then
         raise exception 'FALLITO: 33. il tempo dell''atleta è sparito';
       end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 34. nessuno resta abilitato, e l'admin conduce ancora (challenge_solo_admin) ─
+    begin
+      select count(*) into n from public.challenge_persone x where x.conduce;
+      if n <> 0 then raise exception 'FALLITO: 34. % persone hanno ancora conduce acceso', n; end if;
+      perform pg_temp.come(adm, adm_email);
+      if public.challenge_conduce() is distinct from true then
+        raise exception 'FALLITO: 34. challenge_conduce è falso per l''admin';
+      end if;
+      perform pg_temp.torna();
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;

@@ -3,7 +3,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-import { pesoAvvio } from './tools/pesoAvvio.js'
+import { pesoAvvio, moduliDemo } from './tools/pesoAvvio.js'
 
 // Il limite che conta è quello dell'AVVIO: il chunk d'ingresso `index` più tutti
 // i chunk che importa in modo statico, cioè ciò che si scarica prima del primo
@@ -13,7 +13,8 @@ import { pesoAvvio } from './tools/pesoAvvio.js'
 // Fino all'11/12/2026 si misurava il solo `index` (limite 620): ma il bundler
 // sposta da solo i moduli condivisi dentro e fuori da `index`, e il controllo
 // suonava per uno spostamento (612 → 630 KB, con l'avvio cresciuto di circa 2 KB).
-// Perché: `tools/pesoAvvio.js`. All'11/12/2026 l'avvio pesa 685,2 KB (index 630,1 + 15 file).
+// Perché: `tools/pesoAvvio.js`. All'11/12/2026 l'avvio pesa 685,2 KB (index 630,1 + 15 file);
+// al 15/12/2026 692,1 KB (era a 701: dati della demo nel bundle e tre componenti non pigri).
 const LIMITE_AVVIO_KB = 700
 
 const sorvegliaAvvio = {
@@ -40,6 +41,16 @@ export default defineConfig(({ mode }) => {
     react(),
     tailwindcss(),
     sorvegliaAvvio,
+    // In una build vera i file della demo non devono lasciare codice: se ne
+    // lasciano, i loro dati finti finiscono nel sito e nell'app (tools/pesoAvvio.js).
+    mode !== 'demo' && env.VITE_DEMO !== '1' && {
+      name: 'sorveglia-demo',
+      apply: 'build' as const,
+      writeBundle(_: unknown, bundle: Parameters<typeof moduliDemo>[0]) {
+        const resti = moduliDemo(bundle)
+        if (resti.length) this.warn(`dati della demo nel codice pubblicato: ${resti.join(', ')}. Una costante costruita con una chiamata a livello di modulo resta nel bundle: va messa dentro una funzione (src/demoSemi.js, in testa).`)
+      },
+    },
     tokenSentry && sentryVitePlugin({
       org: 'pushfit',
       project: 'fleofit-ip',

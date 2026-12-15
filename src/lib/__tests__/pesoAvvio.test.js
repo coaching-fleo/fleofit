@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pesoAvvio } from '../../../tools/pesoAvvio.js'
+import { pesoAvvio, moduliDemo } from '../../../tools/pesoAvvio.js'
 
 // Un bundle finto come lo passa Vite a writeBundle: `imports` sono gli import
 // statici (caricati all'avvio), `dynamicImports` quelli pigri (no).
@@ -43,5 +43,25 @@ describe('pesoAvvio', () => {
 
   it('senza chunk d\'ingresso torna null', () => {
     expect(pesoAvvio({ 'a.js': chunk('a.js', 10) })).toBeNull()
+  })
+})
+
+// I dati della demo fuori dal codice pubblicato (15/12/2026): una costante
+// costruita con una chiamata a livello di modulo resta nel bundle anche se
+// nessuno la usa, e i nomi finti finivano nel sito e nell'app per gli Store.
+describe('moduliDemo', () => {
+  const conModuli = (moduli) => ({
+    'index.js': { type: 'chunk', fileName: 'index.js', isEntry: true, imports: [], code: '',
+      modules: Object.fromEntries(Object.entries(moduli).map(([id, n]) => [id, { renderedLength: n }])) },
+  })
+
+  it('trova i file della demo che hanno lasciato codice', () => {
+    const b = conModuli({ '/app/src/demoSemi.js': 2800, '/app/src/supabaseDemo.js': 0, '/app/src/pages/Home.jsx': 78000 })
+    expect(moduliDemo(b)).toEqual(['src/demoSemi.js'])
+  })
+
+  it('nessun resto: lista vuota, anche con i file della demo a zero', () => {
+    const b = conModuli({ '/app/src/demoSemi.js': 0, '/app/src/demoChallenge.js': 0, '/app/src/lib/demo.js': 500 })
+    expect(moduliDemo(b)).toEqual([])
   })
 })

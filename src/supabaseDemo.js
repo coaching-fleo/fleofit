@@ -294,7 +294,7 @@ function query(tabella) {
     // compare nelle liste atleti (è un coach, come COACH_DEMO qui sopra). L'atleta «libera»
     // (at-libero) invece sì: dal 10/12/2026 l'admin vede tutto, anche chi non ha un coach,
     // e legge i messaggi «tutti» degli admin come ogni atleta.
-    if (tabella === 'athletes' && !perId) righe = righe.filter(r => !NASCOSTI_ALLA_DEMO.includes(r.id) || r.id === UTENTE.id)
+    if (tabella === 'athletes' && !perId) righe = righe.filter(r => !nascostiAllaDemo().includes(r.id) || r.id === UTENTE.id)
     for (const o of [...ordinamenti].reverse()) {
       righe = righe.sort((a, b) => (o.crescente ? 1 : -1) * confronta(a[o.colonna], b[o.colonna]))
     }
@@ -321,6 +321,20 @@ function query(tabella) {
     lte(c, v) { filtri.push(r => r[c] != null && r[c] <= v); return q },
     in(c, vals) { const s = new Set((vals || []).map(String)); filtri.push(r => s.has(String(r[c]))); return q },
     is(c, v) { filtri.push(r => (v === null ? r[c] == null : r[c] === v)); return q },
+    // `.not(colonna, operatore, valore)`: il contrario di un filtro, come in
+    // supabase-js (`not('utente_id', 'is', null)` in «Ospiti ufficiali»). Si
+    // applica il filtro vero su una query a parte e se ne prende l'opposto.
+    // `in` arriva nel formato di PostgREST, «(a,b)».
+    not(c, op, v) {
+      const prova = query(tabella)
+      if (typeof prova[op] !== 'function' || op === 'not') throw new Error(`demo: .not('${op}') non supportato`)
+      const val = op === 'in' && typeof v === 'string' ? v.replace(/^\(|\)$/g, '').split(',').map(x => x.trim()) : v
+      prova[op](c, val)
+      const dentro = prova._filtri()
+      filtri.push(r => !dentro.every(f => f(r)))
+      return q
+    },
+    _filtri() { return filtri },
     like(c, p) { const re = new RegExp(String(p).replace(/%/g, '.*'), 'i'); filtri.push(r => re.test(String(r[c] ?? ''))); return q },
     ilike(c, p) { return q.like(c, p) },
     // `.or('creato_da.eq.x,centro_id.eq.y')`: solo `eq` e `is.null`, quelli che l'app usa.
@@ -393,6 +407,12 @@ const STAFF_ADMIN_ID = '0118e43f-8791-4fd6-8032-bee028334c99'
 // ⚠️ Solo `at-libero` fa eccezione: è un atleta VERO, iscritto da solo (registrazione aperta), con la
 // sua email e fuori da `staff` — con quella admin le funzioni risponderebbero «sei staff».
 const LIBERO = import.meta.env.VITE_DEMO_ATLETA === 'at-libero'
+// 🔴 `/* @__PURE__ */` qui e sul BroadcastChannel qui sotto (15/12/2026): una
+// chiamata a livello di modulo il bundler non la butta, e nel sito vero
+// restavano l'utente finto e un BroadcastChannel della demo aperto a ogni
+// avvio. Con l'annotazione spariscono quando la demo è spenta; nella demo si
+// usano e restano. La guardia è `sorveglia-demo` di vite.config.ts.
+const isoGiorniFa = (giorni) => new Date(Date.now() - giorni * 86400000).toISOString()
 const UTENTE = {
   id: import.meta.env.VITE_DEMO_ATLETA || (COME_COACH ? COACH_DEMO.id : STAFF_ADMIN_ID),
   email: LIBERO ? 'lia@esempio.invalid' : COME_COACH ? COACH_DEMO.email : 'coaching@federicoleo.it',
@@ -401,12 +421,12 @@ const UTENTE = {
     ...(LIBERO ? { iscrizione: 'libera' } : {}) },
   // Iscritto da 20 giorni: serve alla regola «dalla tua iscrizione» della
   // bacheca «Dal coach» (i semi hanno un avviso di 30 giorni fa).
-  created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
+  created_at: /* @__PURE__ */ isoGiorniFa(20),
 }
 // Email → id degli account dello staff della demo (le RPC della registrazione e del centro).
 const ACCOUNT_DEMO = () => ({ 'coaching@federicoleo.it': STAFF_ADMIN_ID, [COACH_DEMO.email]: COACH_DEMO.id, [COACH_NUOVO.email]: COACH_NUOVO.id })
 // Il coach iscritto da solo: fuori dalle liste atleti, salvo che la sessione sia la sua.
-const NASCOSTI_ALLA_DEMO = [COACH_NUOVO.id]
+const nascostiAllaDemo = () => [COACH_NUOVO.id]
 const SESSIONE = { user: UTENTE, access_token: 'demo', refresh_token: 'demo' }
 // Fuori (VITE_DEMO_FUORI): si entra come l'email scritta, non come l'admin finto.
 // Lo staff della demo resta sé stesso; `sara@esempio.it` è l'atleta Sara dei semi;
@@ -427,7 +447,7 @@ const entraCome = (email) => {
 // passa su un BroadcastChannel col nome del canale; `postgres_changes` riceve
 // gli update/delete fatti dall'altra scheda (`avvisaModifiche`). Il resto tace.
 const BC = typeof BroadcastChannel !== 'undefined'
-const modifiche = BC ? new BroadcastChannel('pushfit_demo_modifiche') : null
+const modifiche = BC ? /* @__PURE__ */ new BroadcastChannel('pushfit_demo_modifiche') : null
 const avvisaModifiche = (tabella, eventType, righe) => {
   for (const r of righe) modifiche?.postMessage({ tabella, eventType, new: eventType === 'DELETE' ? {} : { ...r }, old: { ...r } })
 }

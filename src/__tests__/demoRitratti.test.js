@@ -10,7 +10,9 @@ import { semi, VERSIONE_SEME } from '../demoSemi'
 // I test girano dalla radice del progetto (npm test).
 const radice = resolve(process.cwd())
 // Le due persone della registrazione aperta (09/12/2026) non hanno foto: la schermata mostra le iniziali, ed è il caso da provare.
-const SENZA_FOTO = ['coach-nuovo', 'at-libero']
+// E l'atleta di prova `at-test` (`[TEST]` in nota, docs/memoria/atleti.md): come quelli veri di
+// tools/centro-demo.sql non ha foto, apposta.
+const SENZA_FOTO = ['coach-nuovo', 'at-libero', 'at-test']
 
 describe('i ritratti della demo', () => {
   const db = semi()

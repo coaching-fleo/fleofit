@@ -130,6 +130,13 @@ fine prova, la TV può mostrare la **classifica completa**.
   «Classifica sulla TV» («Solo ospiti» / «Globale», «Torna al tempo»). «Solo ospiti» riparte da 1.
 
 **Scelte.**
+- 🔴 **Dal 15/12/2026 le prove per un ospite le fa partire SOLO un admin** (decisione del committente: «l'ospite lo può
+  gestire soltanto l'admin; atleti e coach fanno solo le prove per loro stessi»). Nell'app «Fai partire per un ospite»
+  compare solo con `eAdmin(role)`, e `ChallengeStaff` non ha più «Abilita qualcuno»: chi era abilitato resta in
+  «Chi conduce le prove» solo per toglierlo. ✅ Per il server, la **ventisettesima eccezione**, **applicata a mano dal
+  committente il 15/12/2026** (funzione controllata, nessuno con `conduce`, verifica passata fino al caso 34): `supabase/schema/challenge_solo_admin_2026-12-15.sql` ridefinisce `challenge_conduce` (solo admin
+  meno il demo) e spegne `conduce` a tutti; `…_indietro.sql` rimette la funzione ma non gli abilitati. Verifica: casi
+  19, 22, 25, 30 riscritti per la regola nuova e caso 34. Le righe qui sotto sul coach e sugli abilitati sono la storia.
 - Un coach conduce **solo per i suoi atleti**; `demo@fleofit.it` non conduce mai; solo un admin non demo segna un
   atleta come ospite o collega un risultato. I conduttori si abilitano **solo dalla lista atleti**.
 - Una scheda condotta riaperta dice «Fatta» (chi conduce non legge i risultati degli altri: `sections.per.fatta`).
@@ -166,6 +173,8 @@ fine prova, la TV può mostrare la **classifica completa**.
   della prova (quello condotto, o quello del tentativo dall'app) **solo se** è un workout della challenge (`sections ? 'challenge'`);
   l'assegnazione va via per cascata. Passa dal trigger del cestino e dai trigger Garmin come ogni workout eliminato.
 - I tempi degli atleti (fatti da loro o condotti da un coach) **non** si eliminano: si nascondono soltanto. Lo prova il caso 33.
+- Dal 15/12/2026 il menu della scheda **non ha «Elimina»** su nessun workout della challenge (prova condotta compresa):
+  il tempo non ha chiave esterna verso il workout e resterebbe in classifica senza scheda. Si toglie solo da qui.
 - Client: `leggiEliminabili()` (`{ disponibile, ids }`, funzione assente = niente tasto) ed `eliminaTempo(id)` in `challengeDb.js`;
   la demo le imita in `demoChallenge.js` (l'unico admin è chi la usa).
 
@@ -190,6 +199,21 @@ fine prova, la TV può mostrare la **classifica completa**.
 - La TV mostra il tempo che le manda il telefono (`trascorsoMs`) e interpola dal momento in cui lo
   riceve, mai dal suo orologio.
 - ⚠️ Chi tocca `completaAttivita.ts` ridistribuisce anche `garmin-webhook` e `apple-attivita`.
+- `ClassificaTV` senza righe (per esempio «Solo ospiti» e nessun ospite) mostra un testo al centro, «Nessun
+  ospite in classifica, per ora» o «Nessun tempo…» per la globale, mai uno schermo vuoto (15/12/2026).
+- Il finto Supabase della demo (`src/supabaseDemo.js`) ha `.not(colonna, operatore, valore)` dal 15/12/2026: senza,
+  «Ospiti ufficiali» (che chiama `.not('utente_id', 'is', null)`) nella demo non si caricava (`demoNot.test.js`).
+- «Fai partire» (`FoglioPerOspite`) si blocca con un **ref**, non con lo stato `partendo`: due tocchi rapidi
+  arrivano prima del ridisegno e leggevano tutti e due `partendo` a false, creando due prove (corretto il
+  15/12/2026, test «due tocchi di fila»).
+
+## Passi del committente per le prove solo admin (15/12/2026) — ✅ fatti il 15/12/2026
+1. **Controllare che l'URL di Supabase sia il progetto di produzione `riyqtcssllupakjtoehj`** (esistono due progetti).
+2. Facoltativo: eseguire la `select` che sta in testa a `challenge_solo_admin_2026-12-15.sql`, che elenca le prove
+   condotte da un non admin non ancora salvate. Se ce ne sono, dopo la migrazione non si salvano più.
+3. Applicare a mano `supabase/schema/challenge_solo_admin_2026-12-15.sql` dal SQL editor.
+4. Eseguire `tools/verifica-challenge.sql` (tutti i casi, fino al 34): alla fine `TUTTI I CONTROLLI DELLA CHALLENGE SONO PASSATI`.
+5. Nessuna Edge Function da ripubblicare.
 
 ## Passi del committente, in ordine
 1. ✅ (14/12/2026) **Sì esplicito** e applicazione a mano di `supabase/schema/challenge_2026-12-14.sql` dal SQL editor,

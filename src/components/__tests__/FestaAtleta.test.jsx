@@ -18,7 +18,9 @@ const fatto = (d) => ({ status: 'completed', completed_date: d, notes: '', worko
 const cinque = ['2026-01-10', '2026-02-10', '2026-03-10', '2026-04-10', '2026-05-10'].map(fatto)
 
 function Dove() { return <p data-testid="dove">{useLocation().search}</p> }
-const monta = (url = '/') => render(<MemoryRouter initialEntries={[url]}><FestaAtleta userId="u1" nome="mario.rossi92" /><Dove /></MemoryRouter>)
+// `scheda` è la riga `athletes` già letta all'avvio da App.jsx: FestaAtleta non la rilegge.
+const stato2 = { scheda: null }
+const monta = (url = '/') => render(<MemoryRouter initialEntries={[url]}><FestaAtleta userId="u1" scheda={stato2.scheda} /><Dove /></MemoryRouter>)
 
 describe('FestaAtleta', () => {
   beforeEach(() => { localStorage.clear(); sessionStorage.clear(); void fintoSupabase })
@@ -26,14 +28,25 @@ describe('FestaAtleta', () => {
 
   it('il compleanno usa il nome della scheda, non quello di ripiego', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 12, 10) })
-    stato.risposte = { athletes: [{ birth_date: '1995-04-12', name: 'Mario' }], athlete_workouts: [] }
+    stato.risposte = { athlete_workouts: [] }
+    stato2.scheda = { birth_date: '1995-04-12', name: 'Mario' }
     monta()
     expect(await screen.findByText('Buon compleanno, Mario!')).toBeTruthy()
   })
 
-  it('il compleanno chiuso resta chiuso per tutta la sessione', async () => {
+  it('senza la riga (rete giù all\'avvio) niente card, e nessuna lettura di athletes', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 12, 10) })
     stato.risposte = { athletes: [{ birth_date: '1995-04-12', name: 'Mario' }], athlete_workouts: [] }
+    stato2.scheda = null
+    monta()
+    await act(async () => {})
+    expect(screen.queryByText(/Buon compleanno/)).toBeNull()
+  })
+
+  it('il compleanno chiuso resta chiuso per tutta la sessione', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 12, 10) })
+    stato.risposte = { athlete_workouts: [] }
+    stato2.scheda = { birth_date: '1995-04-12', name: 'Mario' }
     const { unmount } = monta()
     fireEvent.click(await screen.findByLabelText('Chiudi'))
     unmount()
@@ -44,7 +57,8 @@ describe('FestaAtleta', () => {
 
   it('la X sull\'anno scrive la chiave, e la card non torna', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 3, 10) })
-    stato.risposte = { athletes: [{ birth_date: null }], athlete_workouts: cinque }
+    stato.risposte = { athlete_workouts: cinque }
+    stato2.scheda = { birth_date: null, name: null }
     const { unmount } = monta()
     fireEvent.click(await screen.findByLabelText('Chiudi'))
     expect(JSON.parse(localStorage.getItem('pushfit_anno_visto_u1'))).toBe(2026)
@@ -58,7 +72,8 @@ describe('FestaAtleta', () => {
   it('?anno= apre il foglio; chiudendolo il parametro sparisce e, se la card era chiusa, non resta', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2027, 0, 15, 10) })
     localStorage.setItem('pushfit_anno_visto_u1', '2026')
-    stato.risposte = { athletes: [{ birth_date: null }], athlete_workouts: cinque }
+    stato.risposte = { athlete_workouts: cinque }
+    stato2.scheda = { birth_date: null, name: null }
     monta('/?anno=2026')
     fireEvent.click(await screen.findByText('chiudi foglio'))
     await act(async () => {})
@@ -68,7 +83,8 @@ describe('FestaAtleta', () => {
 
   it('sotto i 5 allenamenti niente card', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 29, 10) })
-    stato.risposte = { athletes: [{ birth_date: null }], athlete_workouts: cinque.slice(0, 4) }
+    stato.risposte = { athlete_workouts: cinque.slice(0, 4) }
+    stato2.scheda = { birth_date: null, name: null }
     monta()
     await act(async () => {})
     expect(screen.queryByText('Il tuo 2026')).toBeNull()

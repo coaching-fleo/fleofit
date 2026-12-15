@@ -225,21 +225,31 @@ describe('Tempo a mano', () => {
   })
 })
 
+// Dal 15/12/2026 le prove per un ospite le fa partire solo un admin: non si
+// abilita più nessuno. Chi era abilitato resta in lista solo per toglierlo.
 describe('Chi conduce le prove', () => {
-  it('elenca i conduttori e Togli chiama segnaConduce(id, false)', async () => {
+  it('chi era abilitato resta in lista per toglierlo: Togli chiama segnaConduce(id, false)', async () => {
     monta()
     const r = await screen.findByRole('region', { name: 'Chi conduce le prove' })
     expect(await within(r).findByText('Paola Neri')).toBeInTheDocument()
     await userEvent.click(within(r).getByRole('button', { name: 'Togli Paola Neri' }))
     expect(db.segnaConduce).toHaveBeenCalledWith('c1', false)
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Chi conduce le prove' })).toBeNull())
   })
 
-  it('Abilita qualcuno: sceglie un atleta e chiama segnaConduce(id, true)', async () => {
+  it('non si abilita più nessuno: niente «Abilita qualcuno»', async () => {
     monta()
     const r = await screen.findByRole('region', { name: 'Chi conduce le prove' })
-    await userEvent.click(within(r).getByRole('button', { name: 'Abilita qualcuno' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Scegli Anna Verdi' }))
-    await waitFor(() => expect(db.segnaConduce).toHaveBeenCalledWith('a1', true))
+    await within(r).findByText('Paola Neri')
+    expect(within(r).queryByRole('button', { name: 'Abilita qualcuno' })).toBeNull()
+  })
+
+  it('nessuno abilitato: la sezione non c\'è, «Collega a un profilo» sì', async () => {
+    d.conduttori = { disponibile: true, conduttori: [] }
+    monta()
+    const r = await screen.findByRole('region', { name: 'Ospiti senza account' })
+    expect(await within(r).findAllByRole('button', { name: /Collega/ })).not.toHaveLength(0)
+    expect(screen.queryByRole('region', { name: 'Chi conduce le prove' })).toBeNull()
   })
 })
 

@@ -1,8 +1,8 @@
 // ChallengeStaff.jsx — /challenge/staff: la schermata degli admin della
 // PUSHFIT CHALLENGE (dietro l'interruttore `challenge`, solo admin).
 //
-// Quattro parti: «Chi conduce le prove» (chi può far partire la challenge per un
-// ospite), «Da controllare» (i tempi sotto la soglia, con Nascondi/Rimetti:
+// Quattro parti: «Chi conduce le prove» (dal 15/12/2026 solo gli admin: la sezione
+// c'è solo se resta qualcuno abilitato prima, per toglierlo), «Da controllare» (i tempi sotto la soglia, con Nascondi/Rimetti:
 // un tempo sospetto resta in classifica finché un admin non lo nasconde; quelli
 // fatti con un account admin, le prove, anche con Elimina),
 // «Ospiti ufficiali» (chi è ospite, e chi segnare fra chi ha già un tempo) e
@@ -69,7 +69,6 @@ export default function ChallengeStaff() {
   // Gli id che si possono eliminare (challenge_eliminabili). Senza la funzione,
   // o se la lettura fallisce, l'insieme è vuoto: il tasto Elimina non compare.
   const [eliminabili, setEliminabili] = useState(() => new Set())
-  const [foglioConduce, setFoglioConduce] = useState(false)
   const [collega, setCollega] = useState(null) // la riga da collegare, col foglio aperto
   const [erroreCollega, setErroreCollega] = useState(null)
   const [scelto, setScelto] = useState('')
@@ -169,18 +168,6 @@ export default function ChallengeStaff() {
     },
   })
 
-  const abilita = async (atleta) => {
-    setFoglioConduce(false)
-    try {
-      await segnaConduce(atleta.id, true)
-      const r = await leggiConduttori()
-      setConduttori({ dati: r.conduttori, disponibile: r.disponibile })
-    } catch (e) {
-      console.warn('Conduttore non salvato:', e)
-      mostraErrore('Non sono riuscito a salvare la modifica. Controlla la connessione e riprova.')
-    }
-  }
-
   const togliConduce = async (c) => {
     vibraScelta()
     try {
@@ -218,6 +205,7 @@ export default function ChallengeStaff() {
   // Senza la migrazione della prova condotta (colonna `conduce` assente) i tasti
   // nuovi non ci sono. Finché non si sa, nemmeno: compaiono solo a lettura finita.
   const condotta = conduttori?.disponibile === true
+  const rimastiDaTogliere = conduttori?.dati || []
   const lista = sospetti?.dati || []
   const candidati = ospiti?.dati?.candidati || []
 
@@ -236,24 +224,22 @@ export default function ChallengeStaff() {
           <p className={META}>Staff</p>
         </div>
 
-        {(conduttori === undefined || conduttori.errore || condotta) && <Sezione titolo="Chi conduce le prove">
-          {conduttori === undefined && <div className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-16 animate-pulse" aria-hidden="true" />}
+        {/* Le prove per un ospite le fa partire solo un admin (15/12/2026): non si
+            abilita più nessuno. Chi era stato abilitato prima resta qui solo per
+            toglierlo; a lista vuota la sezione sparisce. */}
+        {(conduttori?.errore || rimastiDaTogliere.length > 0) && <Sezione titolo="Chi conduce le prove">
           {conduttori?.errore && <Errore testo="Non riesco a caricare chi conduce." onRiprova={ricarica} />}
-          {conduttori?.dati && (
+          {rimastiDaTogliere.length > 0 && (
             <div className={`${CARD} p-4 flex flex-col gap-4`}>
-              {conduttori.dati.length === 0
-                ? <p className="text-sm text-gray-400">Nessuno è abilitato, oltre agli admin.</p>
-                : (
-                  <ul className="flex flex-col gap-2">
-                    {conduttori.dati.map(c => (
-                      <li key={c.utenteId} className="flex items-center gap-3">
-                        <span className="flex-1 min-w-0 truncate text-[15px] font-bold text-white">{c.nome}</span>
-                        <button type="button" aria-label={`Togli ${c.nome}`} onClick={() => togliConduce(c)} className={BOTTONE_PICCOLO}>Togli</button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              <button type="button" onClick={() => { vibraScelta(); setFoglioConduce(true) }} className={BOTTONE_PICCOLO}>Abilita qualcuno</button>
+              <p className="text-sm text-gray-400">Le prove per un ospite le fanno partire solo gli admin. Queste persone erano abilitate: toglile.</p>
+              <ul className="flex flex-col gap-2">
+                {rimastiDaTogliere.map(c => (
+                  <li key={c.utenteId} className="flex items-center gap-3">
+                    <span className="flex-1 min-w-0 truncate text-[15px] font-bold text-white">{c.nome}</span>
+                    <button type="button" aria-label={`Togli ${c.nome}`} onClick={() => togliConduce(c)} className={BOTTONE_PICCOLO}>Togli</button>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
         </Sezione>}
@@ -368,8 +354,6 @@ export default function ChallengeStaff() {
       </div>
 
       <FoglioTempoManuale aperto={foglio} onChiudi={() => setFoglio(false)} onAggiungi={aggiungi} />
-      <FoglioCollega aperto={foglioConduce} titolo="Abilita qualcuno" sottotitolo="Potrà far partire la challenge per un ospite"
-        onScelto={abilita} onChiudi={() => setFoglioConduce(false)} />
       <FoglioCollega aperto={!!collega} sottotitolo={collega ? `Il tempo di ${collega.nome}` : undefined}
         errore={erroreCollega} onScelto={scegliPerCollegare} onChiudi={() => setCollega(null)} />
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
