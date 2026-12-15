@@ -49,8 +49,8 @@ describe('il cronometro della challenge', () => {
   it('prima del via mostra le quattro stazioni coi pesi del sesso', () => {
     monta({ sesso: 'donna' })
     expect(screen.getByText('SkiErg')).toBeInTheDocument()
-    expect(screen.getByText('Sandbag Lunges')).toBeInTheDocument()
-    expect(screen.getByText('50 · 10 kg')).toBeInTheDocument()
+    expect(screen.getByText('Lunges')).toBeInTheDocument()
+    expect(screen.queryByText(/10 kg/)).toBeNull()
     expect(screen.getByText('50 · 4 kg')).toBeInTheDocument()
   })
 

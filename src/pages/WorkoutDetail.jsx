@@ -1843,6 +1843,7 @@ const gruppoUsato = useRef(false)
   // fatta: il cronometro non si ripropone (il server terrà il primo tempo).
   const completato = workoutStatus === 'completed'
     || (inChallenge && mioTentativo && tentativoInCoda(athleteWorkoutId))
+  const challengeMiaEliminabile = inChallenge && mioTentativo && !tentativoInCoda(athleteWorkoutId)
   const rpeAtletaDichiarato = athleteNote?.dichiarato ?? null
   // ⚠️ Su un allenamento chiuso la terza colonna del riepilogo NON è più l'RPE
   // atteso — che è la stima del coach — ma quello che l'atleta ha dichiarato.
@@ -2057,10 +2058,15 @@ const gruppoUsato = useRef(false)
     // sarebbe finita, non che cosa contiene.
     { etichetta: 'Salva la scheda (PNG)', icona: ImmagineIcona, onClick: exportShare2 },
     { etichetta: type !== 'Event' ? 'Invia la scheda (PDF + PNG)' : 'Invia la scheda', icona: Send, onClick: shareWorkoutFiles },
-    // La challenge non si elimina da qui: il tempo in classifica non ha chiave
-    // esterna verso il workout e resterebbe senza scheda. I tempi si tolgono
-    // solo da «Da controllare» (challenge_elimina, docs/memoria/challenge.md).
+    // Una challenge altrui (il coach sulla scheda dell'atleta, la prova
+    // condotta) non si elimina da qui: i tempi si tolgono solo da «Da
+    // controllare» (challenge_elimina, docs/memoria/challenge.md).
     (puoAssegnare || isAuto) && !inChallenge && { etichetta: 'Elimina', icona: Trash2, onClick: () => setShowDeleteConfirm(true), pericolo: true },
+    // Il PROPRIO tentativo sì, fatto o no (15/12/2026): l'atleta toglie la sua
+    // assegnazione, staff e admin il workout che hanno creato (handleDeleteWorkout).
+    // Il tempo resta in classifica, e la conferma lo dice. Non col tempo ancora
+    // in coda sul telefono: il salvataggio non troverebbe più il tentativo.
+    challengeMiaEliminabile && { etichetta: 'Elimina', icona: Trash2, onClick: () => setShowDeleteConfirm(true), pericolo: true },
   ]
 
   /**
@@ -3013,7 +3019,13 @@ const gruppoUsato = useRef(false)
               {/* Il cestino (19/11/2026, docs/memoria/cestino.md): ci va il workout
                   del coach, non l'allenamento libero di un atleta né ciò che
                   l'atleta toglie dal suo calendario. */}
-              {role !== 'athlete' && conCestino && finisceNelCestino(workout, assignments.map(a => a.athlete_id))
+              {/* Il proprio tentativo della challenge: il tempo NON va via con lui
+                  (decisione del committente, 15/12/2026), e si dice dove uscirne. */}
+              {inChallenge
+                ? (completato
+                    ? 'Il tentativo sparisce dal tuo calendario, ma il tuo tempo resta nella classifica della challenge. Se non vuoi comparire, vai nella classifica e premi «Esci dalla classifica».'
+                    : 'La challenge sparisce dal tuo calendario. Non si torna indietro.')
+                : role !== 'athlete' && conCestino && finisceNelCestino(workout, assignments.map(a => a.athlete_id))
                 ? (role !== 'admin' && workout?.creato_da && workout.creato_da !== user?.id
                     ? `Il workout andrà per ${GIORNI_CESTINO} giorni nel cestino di chi l'ha creato: da lì potrà ripristinarlo.`
                     : `Il workout andrà nel cestino per ${GIORNI_CESTINO} giorni: da lì potrai ripristinarlo.`)
@@ -3035,6 +3047,13 @@ const gruppoUsato = useRef(false)
                 {deleting ? 'Eliminazione...' : 'Elimina'}
               </button>
             </div>
+            {inChallenge && completato && (
+              <button type="button" disabled={deleting}
+                onClick={() => { setShowDeleteConfirm(false); navigate('/challenge') }}
+                className="min-h-[44px] -mb-2 text-[14px] font-bold text-brand hover:brightness-110">
+                Vai alla classifica
+              </button>
+            )}
           </div>
         </div>,
         document.body

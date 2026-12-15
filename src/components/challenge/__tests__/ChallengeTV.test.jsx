@@ -19,10 +19,10 @@ describe('la challenge sulla TV', () => {
   it('prima del via: il logo grande e le quattro stazioni coi pesi del sesso', () => {
     render(<ChallengeTV workout={WORKOUT} stato={null} />)
     expect(screen.getByRole('img', { name: 'PUSHFIT CHALLENGE' })).toBeInTheDocument()
-    for (const nome of ['SkiErg', 'Sandbag Lunges', 'Rowing', 'Wall Balls']) {
+    for (const nome of ['SkiErg', 'Lunges', 'Rowing', 'Wall Balls']) {
       expect(screen.getByText(nome)).toBeInTheDocument()
     }
-    expect(screen.getByText('50 · 10 kg')).toBeInTheDocument()
+    expect(screen.queryByText(/10 kg/)).toBeNull()
     expect(screen.getByText('50 · 4 kg')).toBeInTheDocument()
     expect(screen.getByText(/Avvia dal telefono/)).toBeInTheDocument()
   })
@@ -56,7 +56,7 @@ describe('la challenge sulla TV', () => {
     render(<ChallengeTV workout={WORKOUT} stato={stato} />)
     expect(screen.getByLabelText('Tempo')).toHaveTextContent(/^1:02/)
     // La stazione in corso al centro, il parziale di quella fatta.
-    expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('Sandbag Lunges')
+    expect(screen.getByRole('group', { name: 'Stazione in corso' })).toHaveTextContent('Lunges')
     expect(screen.getByText('0:45.0')).toBeInTheDocument()
   })
 
@@ -152,6 +152,6 @@ describe('la classifica sulla TV', () => {
   it('la fine resta com\'era (testo preso prima della modifica)', () => {
     const stato = { fase: 'fine', stazione: 3, trascorsoMs: 412_300, tempoMs: 412_300, parziali: [100_000, 120_000, 110_000, 82_300], posizione: 3, nome: 'Giulia V.', sesso: 'donna', ricevuto: 0 }
     const { container } = render(<ChallengeTV workout={null} stato={stato} />)
-    expect(container.textContent).toBe('6:52.3Giulia V.Donne3°in classificaSkiErg1:40.0Sandbag Lunges2:00.0Rowing1:50.0Wall Balls1:22.3')
+    expect(container.textContent).toBe('6:52.3Giulia V.Donne3°in classificaSkiErg1:40.0Lunges2:00.0Rowing1:50.0Wall Balls1:22.3')
   })
 })

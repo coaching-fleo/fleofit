@@ -13,7 +13,7 @@ const CHALLENGE = {
   id: 'w1', title: 'PUSHFIT CHALLENGE · 15′ @9', coach_notes: '',
   sections: { category: 'Hyrox', intensity: '9', challenge: 'c1', sesso: 'uomo', blocks: [{ id: 1, type: 'Cash In', params: { rounds: '1' }, notes: '', exercises: [
     { id: 2, name: 'SkiErg', meters: '500m' },
-    { id: 3, name: 'Sandbag Lunges', reps: '50', kg: '20' },
+    { id: 3, name: 'Lunges', reps: '50' },
     { id: 4, name: 'Rowing', meters: '500m' },
     { id: 5, name: 'Wall Balls', reps: '50', kg: '6' },
   ] }] },
@@ -69,7 +69,7 @@ describe('la TV con un workout challenge', () => {
   it('mostra la locandina della challenge e poi il cronometro che arriva dal telefono', async () => {
     await montaTV()
     expect(await screen.findByText(/Avvia dal telefono/)).toBeInTheDocument()
-    expect(screen.getByText('50 · 20 kg')).toBeInTheDocument()
+    expect(screen.getByText('50 · 6 kg')).toBeInTheDocument()
 
     manda({ challenge: { fase: 'corsa', stazione: 2, trascorsoMs: 125_000, parziali: [60_000, 65_000], sesso: 'uomo' } })
     expect(screen.getByLabelText('Tempo')).toHaveTextContent(/^2:05/)

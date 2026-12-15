@@ -8,12 +8,12 @@ import { beepChallengeTV,
 
 describe('stazioni', () => {
   it('i pesi delle donne', () => {
-    const lunges = STAZIONI_CHALLENGE.donna.find((s) => s.nome === 'Sandbag Lunges')
-    expect(lunges).toEqual({ nome: 'Sandbag Lunges', reps: '50', kg: '10' })
+    const lunges = STAZIONI_CHALLENGE.donna.find((s) => s.nome === 'Lunges')
+    expect(lunges).toEqual({ nome: 'Lunges', reps: '50' })
     expect(STAZIONI_CHALLENGE.uomo.find((s) => s.nome === 'Wall Balls').kg).toBe('6')
   })
   it('l\'ordine: SkiErg, lunges, Rowing, Wall Balls', () => {
-    expect(STAZIONI_CHALLENGE.uomo.map((s) => s.nome)).toEqual(['SkiErg', 'Sandbag Lunges', 'Rowing', 'Wall Balls'])
+    expect(STAZIONI_CHALLENGE.uomo.map((s) => s.nome)).toEqual(['SkiErg', 'Lunges', 'Rowing', 'Wall Balls'])
   })
 })
 
@@ -25,7 +25,7 @@ describe('sectionsChallenge', () => {
     expect(s.blocks[0]).toMatchObject({ type: 'For Time', params: { timecap: '30:00' }, notes: '' })
     expect(s.blocks[0].exercises.map((e) => { const copia = { ...e }; delete copia.id; return copia })).toEqual([
       { name: 'SkiErg', meters: '500m' },
-      { name: 'Sandbag Lunges', reps: '50', kg: '10' },
+      { name: 'Lunges', reps: '50' },
       { name: 'Rowing', meters: '500m' },
       { name: 'Wall Balls', reps: '50', kg: '4' },
     ])
@@ -43,8 +43,8 @@ describe('sectionsChallenge', () => {
 
 describe('parità con il database', () => {
   it('le stazioni del seme SQL coincidono con STAZIONI_CHALLENGE', () => {
-    const sql = readFileSync('supabase/schema/challenge_2026-12-14.sql', 'utf8')
-    const m = sql.match(/insert into public\.challenge[\s\S]*?'(\{[\s\S]*?\})'::jsonb/)
+    const sql = readFileSync('supabase/schema/challenge_lunges_2026-12-15.sql', 'utf8')
+    const m = sql.match(/update public\.challenge set stazioni =[\s\S]*?'(\{[\s\S]*?\})'::jsonb/)
     expect(m).not.toBeNull()
     const seme = JSON.parse(m[1])
     for (const sesso of ['uomo', 'donna']) {
@@ -67,8 +67,8 @@ describe('formato', () => {
     expect(formatTempoChallenge(NaN)).toBe('0:00.0')
   })
   it('quanto fare in una stazione', () => {
-    expect(STAZIONI_CHALLENGE.uomo.map(quantoStazione)).toEqual(['500 m', '50 · 20 kg', '500 m', '50 · 6 kg'])
-    expect(STAZIONI_CHALLENGE.donna.map(quantoStazione)).toEqual(['500 m', '50 · 10 kg', '500 m', '50 · 4 kg'])
+    expect(STAZIONI_CHALLENGE.uomo.map(quantoStazione)).toEqual(['500 m', '50', '500 m', '50 · 6 kg'])
+    expect(STAZIONI_CHALLENGE.donna.map(quantoStazione)).toEqual(['500 m', '50', '500 m', '50 · 4 kg'])
   })
   it('iniziali', () => {
     expect(iniziali('Mario', 'Rossi')).toBe('M. R.')

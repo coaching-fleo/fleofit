@@ -1,5 +1,9 @@
 """Genera il logo PUSHFIT CHALLENGE: il logo PUSHFIT e sotto «CHALLENGE» bianco.
 
+⚠️ SUPERATO il 15/12/2026: le immagini in src/assets/marchio/pushfit-challenge*
+ora sono la versione «scritta bianca» del grafico (PushFit/(assets)/Logo challenge),
+ritagliata. Rilanciare questo script rimette il logo di prima.
+
 Uso (le immagini nel progetto sono uscite da questa riga, il 14/12/2026):
       python tools/logo-challenge.py --font /System/Library/Fonts/SFNS.ttf --variante "Expanded Black"
   Un altro font pesante va bene, es. --font "/System/Library/Fonts/Supplemental/Arial Black.ttf".

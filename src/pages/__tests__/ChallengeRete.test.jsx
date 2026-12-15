@@ -27,7 +27,7 @@ const monta = () => montaPagina(
     <Route path="/challenge" element={<Challenge />} />
     <Route path="*" element={<Dove />} />
   </Routes>,
-  { percorso: '/challenge', rotta: '*' },
+  { percorso: '/challenge?vista=classifica', rotta: '*' },
 )
 
 beforeEach(() => {

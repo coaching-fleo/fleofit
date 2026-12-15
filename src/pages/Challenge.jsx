@@ -1,7 +1,11 @@
 // Challenge.jsx — la sezione PUSHFIT CHALLENGE (/challenge, dietro
 // l'interruttore `challenge`; spec docs/superpowers/specs/2026-12-14-pushfit-challenge-design.md).
 //
-// Il logo, Uomini | Donne, gli ospiti ufficiali in cima, la classifica (il
+// Due viste (15/12/2026): l'APERTURA (IntroChallenge: cos'è, le stazioni,
+// «Fai la challenge» e «Guarda la classifica completa», tutto in uno schermo)
+// e la CLASSIFICA (`?vista=classifica`, nella cronologia: il tasto indietro di
+// Android e la freccia tornano all'apertura).
+// La classifica: il logo, Uomini | Donne, gli ospiti ufficiali in cima, la classifica (il
 // miglior tempo di ognuno, ospiti compresi col segno «Ospite»), la propria
 // riga in giallo e, se non è fra le prime PRIMI, ripetuta in fondo.
 // «Fai la challenge» apre il foglio; chi non ha la riga in `athletes` (un
@@ -12,7 +16,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ShieldAlert } from 'lucide-react'
 import { useAuth } from '../App'
 import LogoChallenge from '../components/LogoChallenge'
@@ -20,12 +24,13 @@ import { CustomConfirm } from '../components/CustomModals'
 import { ClassificaVuota, SezioneClassifica, Selettore } from '../components/challenge/ChallengeUI'
 import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
 import FoglioPerOspite from '../components/challenge/FoglioPerOspite'
+import IntroChallenge from '../components/challenge/IntroChallenge'
 import { leggiClassifica, leggiMiaScelta, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
 import { sessoRicordato } from '../lib/challengeSesso'
 import { eAdmin, eStaff } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta } from '../lib/aptica'
-import { BOTTONE_BRAND, BOTTONE_QUIETO, CARD, LABEL, VETRO } from '../lib/stiliCard'
+import { BOTTONE_QUIETO, CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { useIndietro } from '../useIndietro'
 
 // Quante righe della classifica si mostrano; la propria, se è più giù, va in fondo.
@@ -34,7 +39,16 @@ const PRIMI = 50
 export default function Challenge() {
   const { user, role } = useAuth() || {}
   const navigate = useNavigate()
-  const indietro = useIndietro(role === 'athlete' ? '/profile' : '/libreria')
+  const location = useLocation()
+  const esciDallaPagina = useIndietro(role === 'athlete' ? '/profile' : '/libreria')
+  const [parametri] = useSearchParams()
+  const inClassifica = parametri.get('vista') === 'classifica'
+  const apriClassifica = () => { vibraScelta(); navigate('/challenge?vista=classifica'); window.scrollTo(0, 0) }
+  // Dalla classifica si torna all'apertura: indietro nella cronologia se ci si
+  // è arrivati da lì, se no (link diretto) la si sostituisce.
+  const indietro = inClassifica
+    ? () => (location.key !== 'default' ? navigate(-1) : navigate('/challenge', { replace: true }))
+    : esciDallaPagina
   const [sesso, setSesso] = useState(() => sessoRicordato(user?.id) || 'uomo')
   // Per sesso: undefined = in lettura · { righe } · { errore: true } · { assente: true }
   const [classifiche, setClassifiche] = useState({})
@@ -140,7 +154,11 @@ export default function Challenge() {
   const miaInFondo = mia && !visibili.includes(mia) ? mia : null
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
+    // L'apertura è alta esattamente uno schermo meno la tab bar (lo spazio
+    // sotto per la barra lo mette già App.jsx): con `--fondo-pagina` in più
+    // la pagina scorreva di 100 px vuoti.
+    <div className={`bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)]
+                     ${inClassifica ? 'min-h-screen pb-[var(--fondo-pagina)]' : 'min-h-[calc(100dvh-var(--altezza-navbar))] pb-4 flex flex-col'}`}>
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
       <div className="sticky top-0 z-20 -mx-4 px-4 pb-2 pt-1 bg-[#0B0B0B]/95 backdrop-blur max-w-2xl md:mx-auto">
         <button type="button" aria-label="Torna indietro" onClick={indietro}
@@ -149,17 +167,20 @@ export default function Challenge() {
         </button>
       </div>
 
+      {!inClassifica && (
+        <div className="cascata flex-1 w-full max-w-2xl mx-auto flex flex-col">
+          <IntroChallenge righe={righe} mia={mia} puoFare={!senzaProfilo}
+            onFai={() => { vibraScelta(); setFoglio(true) }} onClassifica={apriClassifica} />
+        </div>
+      )}
+
+      {inClassifica && (
       <div className="cascata max-w-2xl mx-auto flex flex-col gap-6">
-        {/* Centrato: la C di CHALLENGE sporge a sinistra della P (LogoChallenge). */}
+        {/* Centrato, come nelle altre schermate della challenge. */}
         <h1 className="flex justify-center pt-1"><LogoChallenge altezza={34} /></h1>
 
         <Selettore etichetta="Classifica di" voci={[['uomo', 'Uomini'], ['donna', 'Donne']]} valore={sesso} onScegli={scegliSesso} />
 
-        {!senzaProfilo && (
-          <button type="button" onClick={() => { vibraScelta(); setFoglio(true) }} className={`${BOTTONE_BRAND} w-full`}>
-            Fai la challenge
-          </button>
-        )}
         {conduce && (
           <button type="button" onClick={() => { vibraScelta(); setFoglioOspite(true) }} className={`${BOTTONE_QUIETO} w-full`}>
             Fai partire per un ospite
@@ -209,6 +230,7 @@ export default function Challenge() {
           </Link>
         )}
       </div>
+      )}
 
       <FoglioFaiChallenge aperto={foglio} onChiudi={() => setFoglio(false)} onPartito={partito}
         scelta={scelta} onScelta={(nuova) => setScelta(s => ({ ...s, ...nuova }))}

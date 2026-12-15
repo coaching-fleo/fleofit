@@ -17,8 +17,8 @@
 - Nessuna prova sul telefono: la fa il committente.
 
 ## Cosa fa
-Una challenge fissa, uguale per tutti: **SkiErg 500 m, 50 Sandbag Lunges, Rowing 500 m, 50 Wall Balls**.
-Pesi: uomini 20 kg (lunges) e 6 kg (wall ball), donne 10 kg e 4 kg. Si fa col timer dell'app, finisce
+Una challenge fissa, uguale per tutti: **SkiErg 500 m, 50 Lunges (a corpo libero dal 15/12/2026, `challenge_lunges_2026-12-15.sql`, applicata a mano dal committente il 15/12/2026; prima Sandbag Lunges), Rowing 500 m, 50 Wall Balls**.
+Pesi della wall ball: 6 kg uomini, 4 kg donne (le lunges sono a corpo libero). Si fa col timer dell'app, finisce
 in una classifica **Uomini / Donne** visibile a tutti quelli che hanno l'app, con una lista di **Ospiti
 ufficiali** in cima.
 - **È un workout Hyrox vero**: `challenge_inizia` crea un Cash In a un giro con le quattro stazioni e lo
@@ -35,11 +35,21 @@ ufficiali** in cima.
 ## Dove sta
 - Logica pura: `src/lib/challenge.js` (stazioni, `sectionsChallenge`, formato del tempo, cronometro),
   `challengeSesso.js`, `beepWav.js`. Dati: `src/lib/challengeDb.js`.
-- Pagine: `src/pages/Challenge.jsx` (classifica, «Fai la challenge», «Come compari»),
+- Pagine: `src/pages/Challenge.jsx`, due viste (15/12/2026, variante «Uno schermo» scelta dal committente fra quattro
+  proposte in localhost, copia `../fleofit-app-prove-challenge`): l'**apertura** (`IntroChallenge`: cos'è, le quattro
+  stazioni in lista piccola, tre regole, «Fai la challenge» e «Guarda la classifica completa»; 🔴 deve stare in UNO
+  schermo da 375×812 senza scorrere, ed è alta `100dvh - --altezza-navbar` perché lo spazio della tab bar lo mette già
+  `App.jsx`) e la **classifica** (`?vista=classifica`, nella cronologia: indietro torna all'apertura; qui stanno anche
+  «Come compari», «Fai partire per un ospite» e «Tempi da controllare»). Prima era tutto in una pagina:
+  (classifica, «Fai la challenge», «Come compari»),
   `ChallengeStaff.jsx` (tempi da controllare, ospiti, tempi a mano). Componenti:
   `src/components/challenge/*`, `src/components/LogoChallenge.jsx`.
-- Logo: `src/assets/marchio/pushfit-challenge*`, generato da `tools/logo-challenge.py` (PUSHFIT del logo
-  originale + CHALLENGE bianco su `#0B0B0B`).
+- Logo: `src/assets/marchio/pushfit-challenge*`. Dal 15/12/2026 è la versione «scritta bianca» del grafico
+  (`PushFit/(assets)/Logo challenge/`, CHALLENGE bianco sottile e spaziato), ritagliata al contenuto: 1590×297,
+  alta 1,5 volte le lettere PUSHFIT (`ALTO_SU_LETTERE` di `LogoChallenge.jsx`). Scelta dal committente fra
+  cinque versioni provate in localhost (copia `../fleofit-app-prove-logo-challenge`, porta 5217); scartate
+  rettangolo bianco, rettangolo nero e scritta nera (le ultime due spariscono sul fondo scuro), scritta grande
+  e scritta grande sfocata. `tools/logo-challenge.py` faceva quella di prima: rilanciarlo la rimette.
 - Edge: `send-reminders` modo `challenge_sospetto` (`send-reminders/challenge.ts`); `_shared/challengeOrologio.ts`,
   `_shared/attivitaLegate.ts` e le modifiche a `_shared/completaAttivita.ts`.
 - Chiavi del dispositivo: `pushfit_challenge_sesso_<uid>` (l'ultimo sesso scelto, solo per proporlo),
@@ -173,8 +183,18 @@ fine prova, la TV può mostrare la **classifica completa**.
   della prova (quello condotto, o quello del tentativo dall'app) **solo se** è un workout della challenge (`sections ? 'challenge'`);
   l'assegnazione va via per cascata. Passa dal trigger del cestino e dai trigger Garmin come ogni workout eliminato.
 - I tempi degli atleti (fatti da loro o condotti da un coach) **non** si eliminano: si nascondono soltanto. Lo prova il caso 33.
-- Dal 15/12/2026 il menu della scheda **non ha «Elimina»** su nessun workout della challenge (prova condotta compresa):
-  il tempo non ha chiave esterna verso il workout e resterebbe in classifica senza scheda. Si toglie solo da qui.
+- Il menu della scheda **non ha «Elimina»** su una challenge **altrui** (il coach sulla scheda dell'atleta, la prova
+  condotta): il tempo non ha chiave esterna verso il workout. I tempi si tolgono solo da qui.
+- ✅ **Il proprio tentativo sì** (15/12/2026, richiesta del committente: chi la prova per curiosità non deve tenersela
+  nel calendario). «Elimina» compare quando `mioTentativo` (la scheda è la propria, con l'assegnazione), fatto o no;
+  **mai col tempo ancora in coda** sul telefono (`tentativoInCoda`): `challenge_salva` non troverebbe più il tentativo
+  e il tempo andrebbe perso. `handleDeleteWorkout` fa come sempre: l'atleta toglie la **sua assegnazione** (il workout
+  resta, orfano e invisibile, come per l'allenamento libero), staff e admin il **workout** che hanno creato (va nel
+  cestino). Nessuna migrazione.
+- 🔴 **Il tempo resta in classifica** (decisione del committente, 15/12/2026, «Resta in classifica»): la conferma, su
+  un tentativo fatto, lo dice e rimanda a «Esci dalla classifica», con il bottone «Vai alla classifica» (`/challenge`).
+  Su uno non fatto dice solo che sparisce dal calendario. Test: `WorkoutDetailChallenge.test.jsx`, «eliminare il
+  proprio tentativo».
 - Client: `leggiEliminabili()` (`{ disponibile, ids }`, funzione assente = niente tasto) ed `eliminaTempo(id)` in `challengeDb.js`;
   la demo le imita in `demoChallenge.js` (l'unico admin è chi la usa).
 

@@ -37,15 +37,20 @@ function Dove() {
   return <p>Sei su {pathname + search}</p>
 }
 
-const monta = (role = 'athlete') => montaPagina(
+// Si apre sulla classifica completa (`?vista=classifica`); `APERTURA` è la
+// schermata d'apertura, quella con «Fai la challenge».
+const CLASSIFICA = '/challenge?vista=classifica'
+const APERTURA = '/challenge'
+const monta = (role = 'athlete', percorso = CLASSIFICA) => montaPagina(
   <Routes>
     <Route path="/challenge" element={<Challenge />} />
     <Route path="*" element={<Dove />} />
   </Routes>,
-  { role, percorso: '/challenge', rotta: '*' },
+  { role, percorso, rotta: '*' },
 )
 
 const classifica = () => screen.findByRole('region', { name: 'Classifica' })
+const bottoneFai = () => screen.findByRole('button', { name: 'Fai la challenge' })
 
 beforeEach(() => {
   localStorage.clear()
@@ -60,6 +65,37 @@ beforeEach(() => {
   d.iniziaPer = () => Promise.resolve({ workoutId: 'w9' })
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+describe('L\'apertura', () => {
+  it('spiega la challenge: le quattro stazioni, il tempo da battere, i due bottoni', async () => {
+    monta('athlete', APERTURA)
+    const stazioni = await screen.findByRole('list', { name: 'Le stazioni' })
+    for (const nome of ['SkiErg', 'Lunges', 'Rowing', 'Wall Balls']) expect(within(stazioni).getByText(nome)).toBeInTheDocument()
+    expect(within(stazioni).getByText('6 kg U · 4 kg D')).toBeInTheDocument()
+    expect(await screen.findByText('Il tempo da battere')).toBeInTheDocument()
+    expect(screen.getByText('Mario R.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fai la challenge' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guarda la classifica completa' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Classifica' })).toBeNull()
+  })
+
+  it('chi è già in classifica vede il suo miglior tempo al posto del tempo da battere', async () => {
+    d.classifica.uomo = { disponibile: true, righe: [riga(1, 'Mario R.'), riga(2, 'Io', { mio: true })] }
+    monta('athlete', APERTURA)
+    expect(await screen.findByText('Il tuo miglior tempo · 2°')).toBeInTheDocument()
+    expect(screen.queryByText('Il tempo da battere')).toBeNull()
+  })
+
+  it('«Guarda la classifica completa» apre la classifica, la freccia torna all\'apertura', async () => {
+    monta('athlete', APERTURA)
+    await userEvent.click(await screen.findByRole('button', { name: 'Guarda la classifica completa' }))
+    expect(within(await classifica()).getByText('Mario R.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fai la challenge' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
+    expect(await bottoneFai()).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Classifica' })).toBeNull()
+  })
 })
 
 describe('La coda dei tempi senza rete', () => {
@@ -170,9 +206,8 @@ describe('La classifica', () => {
 
 describe('Fai la challenge', () => {
   const apri = async () => {
-    monta()
-    await classifica()
-    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    monta('athlete', APERTURA)
+    await userEvent.click(await bottoneFai())
     return screen.findByRole('dialog', { name: 'Fai la challenge' })
   }
 
@@ -195,8 +230,7 @@ describe('Fai la challenge', () => {
       </Routes>,
       { role: 'athlete', percorso: '/challenge', rotta: '*', user: { id: 'anna', email: 'anna@x.it' } },
     )
-    await classifica()
-    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    await userEvent.click(await bottoneFai())
     const suo = await screen.findByRole('dialog', { name: 'Fai la challenge' })
     await userEvent.click(within(suo).getByRole('radio', { name: 'Uomo' }))
     await userEvent.click(within(suo).getByRole('button', { name: 'Accetto e inizia' }))
@@ -209,16 +243,16 @@ describe('Fai la challenge', () => {
     expect(within(foglio).getByRole('button', { name: 'Accetto e inizia' })).toBeInTheDocument()
   })
 
-  it('Donna: 10 kg e 4 kg; Uomo: 20 kg e 6 kg', async () => {
+  it('Lunges a corpo libero; wall ball Donna 4 kg, Uomo 6 kg', async () => {
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Donna' }))
     const stazioni = within(foglio).getByRole('list', { name: 'Le stazioni' })
-    expect(within(stazioni).getByText('50 · 10 kg')).toBeInTheDocument()
+    expect(within(stazioni).getByText('50')).toBeInTheDocument()
     expect(within(stazioni).getByText('50 · 4 kg')).toBeInTheDocument()
     expect(within(stazioni).getAllByText('500 m')).toHaveLength(2)
-    expect(within(stazioni).queryByText(/20 kg|6 kg/)).toBeNull()
+    expect(within(stazioni).queryByText(/6 kg|10 kg|20 kg/)).toBeNull()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
-    expect(within(stazioni).getByText('50 · 20 kg')).toBeInTheDocument()
+    expect(within(stazioni).getByText('50')).toBeInTheDocument()
     expect(within(stazioni).getByText('50 · 6 kg')).toBeInTheDocument()
   })
 
@@ -278,7 +312,7 @@ describe('Fai la challenge', () => {
     await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Fai la challenge' })).toBeNull())
     expect(screen.queryByRole('dialog', { name: 'Fai la challenge' })).toBeNull()
-    expect(within(await classifica()).getByText('Mario R.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Guarda la classifica completa' })).toBeInTheDocument()
   })
 
   it('challenge spenta o rete: un messaggio nel foglio, nessuna scheda', async () => {
@@ -324,7 +358,8 @@ describe('Rete giù sulla propria scelta', () => {
     monta()
     await classifica()
     expect(screen.queryByRole('radiogroup', { name: 'Come compari' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
+    await userEvent.click(await bottoneFai())
     const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
     expect(within(foglio).queryByRole('radiogroup', { name: 'Come compari in classifica' })).toBeNull()
     await userEvent.click(within(foglio).getByRole('button', { name: 'Inizia' }))
@@ -362,7 +397,6 @@ describe('Fai partire per un ospite', () => {
     d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false, conduce: true }
     monta(ruolo)
     await classifica()
-    expect(await screen.findByRole('button', { name: 'Fai la challenge' })).toBeInTheDocument()
     expect(screen.queryByRole('button', VOCE)).toBeNull()
   })
 
@@ -405,9 +439,8 @@ describe('Fai partire per un ospite', () => {
   })
 
   it('«Fai la challenge» chiama ancora iniziaChallenge', async () => {
-    monta('admin')
-    await classifica()
-    await userEvent.click(screen.getByRole('button', { name: 'Fai la challenge' }))
+    monta('admin', APERTURA)
+    await userEvent.click(await bottoneFai())
     const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
     await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))

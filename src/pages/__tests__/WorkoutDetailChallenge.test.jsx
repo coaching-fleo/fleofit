@@ -202,6 +202,72 @@ describe('la scheda di una challenge', () => {
   })
 })
 
+// Il tentativo nasce da «Fai la challenge», non dal coach: chi l'ha provata per
+// curiosità lo toglie dal suo calendario, fatto o no. Il tempo NON va via
+// (decisione del committente, 15/12/2026): resta in classifica, e la conferma
+// lo dice, con la strada per uscirne.
+describe('eliminare il proprio tentativo', () => {
+  const dialogo = () => screen.findByRole('dialog', { name: 'Sei sicuro?' })
+
+  it('non fatto: l\'atleta lo elimina e va via solo la sua assegnazione', async () => {
+    scheda.sections = CHALLENGE
+    apriScheda()
+    await attendi()
+    await screen.findByRole('button', { name: /Inizia la challenge/ })
+    finto.chiamate.length = 0
+    await vociMenu()
+    await userEvent.click(screen.getByRole('menuitem', { name: /Elimina/ }))
+    const d = await dialogo()
+    expect(d).toHaveTextContent('sparisce dal tuo calendario')
+    expect(d).not.toHaveTextContent('classifica')
+    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+    await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'delete')).toHaveLength(1))
+    expect(finto.chiamateA('athlete_workouts', 'eq').at(-1).args).toEqual(['id', 'aw1'])
+    expect(finto.chiamateA('workouts', 'delete')).toHaveLength(0)
+  })
+
+  it('fatto: la conferma avvisa che il tempo resta in classifica e porta alla classifica', async () => {
+    scheda.sections = CHALLENGE
+    scheda.status = 'completed'
+    apriScheda()
+    await attendi()
+    await screen.findByRole('button', { name: /Nuovo tentativo/ })
+    finto.chiamate.length = 0
+    expect(await vociMenu()).toEqual(expect.arrayContaining([expect.stringMatching(/Elimina/)]))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Elimina/ }))
+    const d = await dialogo()
+    expect(d).toHaveTextContent('resta nella classifica')
+    expect(d).toHaveTextContent('Esci dalla classifica')
+    await userEvent.click(screen.getByRole('button', { name: 'Vai alla classifica' }))
+    expect(await screen.findByText('Pagina della challenge')).toBeInTheDocument()
+    expect(finto.chiamateA('athlete_workouts', 'delete')).toHaveLength(0)
+  })
+
+  it('col tempo ancora in coda sul telefono non si elimina (il tempo andrebbe perso)', async () => {
+    scheda.sections = CHALLENGE
+    localStorage.setItem(CODA, JSON.stringify([{ uid: 'u1', athleteWorkoutId: 'aw1', tempoMs: 400000, parziali: [] }]))
+    finto.supabase.rpc.mockImplementation(() => Promise.resolve({ data: null, error: { message: 'Failed to fetch' } }))
+    apriScheda()
+    await attendi()
+    await screen.findByRole('button', { name: /Nuovo tentativo/ })
+    const voci = await vociMenu()
+    expect(voci.some(v => /Elimina/.test(v))).toBe(false)
+  })
+
+  it('un coach che ha fatto la sua challenge la elimina come i suoi workout', async () => {
+    scheda.sections = CHALLENGE
+    apriScheda({ utente: 'u1', ruolo: 'coach' })
+    await attendi()
+    await screen.findByRole('button', { name: /Inizia la challenge/ })
+    finto.chiamate.length = 0
+    await vociMenu()
+    await userEvent.click(screen.getByRole('menuitem', { name: /Elimina/ }))
+    await dialogo()
+    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+    await waitFor(() => expect(finto.chiamateA('workouts', 'delete')).toHaveLength(1))
+  })
+})
+
 describe('la scheda di una prova condotta', () => {
   const PER = (fatta) => ({ ...CHALLENGE, per: { nome: 'Ospite Prova', ospite: true, fatta } })
   const apriCondotta = (utente = 'u1') => {
