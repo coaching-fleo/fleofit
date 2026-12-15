@@ -34,6 +34,7 @@ const {
   riprovaInAttesa, leggiSospetti, nascondi, segnaOspite, aggiungiManuale, togliManuale,
   leggiOspiti, iniziaPer, collegaRisultato, segnaConduce, leggiConduttori, leggiSenzaAccount,
   leggiEliminabili, eliminaTempo, leggiParzialiPrimo, idRisultatoDellaRiga, leggiMioRecord,
+  leggiNomiClassifica, salvaNomeClassifica, leggiMioNome,
 } = await import('../challengeDb')
 const { md5 } = await import('../md5')
 
@@ -408,6 +409,28 @@ describe('admin', () => {
     ctrl.tabelle.challenge_persone = { data: null, error: { code: '42P01' } }
     expect(await leggiOspiti()).toEqual({ ospiti: [], candidati: [] })
   })
+  // Il nome d'arte in classifica (challenge_nome_2026-12-15.sql).
+  it('leggiNomiClassifica: chi ha un tempo con l\'account, il nome scelto o null, in ordine di nome', async () => {
+    ctrl.tabelle.challenge_persone = { data: [{ utente_id: 'u2', nome_classifica: ' SESPO ' }, { utente_id: 'u1', nome_classifica: null }], error: null }
+    ctrl.tabelle.challenge_risultati = { data: [{ utente_id: 'u1' }, { utente_id: 'u2' }, { utente_id: 'u2' }], error: null }
+    ctrl.tabelle.athletes = { data: [{ id: 'u1', name: 'Mario', surname: 'Rossi' }, { id: 'u2', name: 'Edoardo', surname: 'Esposito' }], error: null }
+    expect(await leggiNomiClassifica()).toEqual({ disponibile: true, persone: [
+      { utenteId: 'u2', nome: 'Edoardo Esposito', nomeClassifica: 'SESPO' },
+      { utenteId: 'u1', nome: 'Mario Rossi', nomeClassifica: null },
+    ] })
+  })
+  it('leggiNomiClassifica: colonna assente = non disponibile; un altro errore lancia', async () => {
+    ctrl.tabelle.challenge_persone = { data: null, error: { code: '42703' } }
+    expect(await leggiNomiClassifica()).toEqual({ disponibile: false, persone: [] })
+    ctrl.tabelle.challenge_persone = { data: null, error: { code: '42501', message: 'no' } }
+    await expect(leggiNomiClassifica()).rejects.toMatchObject({ code: '42501' })
+  })
+  it('salvaNomeClassifica scrive il nome pulito, o null se vuoto', async () => {
+    await salvaNomeClassifica('u2', '  SESPO ')
+    expect(ctrl.chiamate).toContainEqual({ tabella: 'challenge_persone', metodo: 'upsert', args: [{ utente_id: 'u2', nome_classifica: 'SESPO' }, { onConflict: 'utente_id' }] })
+    await salvaNomeClassifica('u2', '   ')
+    expect(ctrl.chiamate).toContainEqual({ tabella: 'challenge_persone', metodo: 'upsert', args: [{ utente_id: 'u2', nome_classifica: null }, { onConflict: 'utente_id' }] })
+  })
 })
 
 describe('i parziali del primo in classifica (fucsia, 15/12/2026)', () => {
@@ -478,5 +501,17 @@ describe('idRisultatoDellaRiga', () => {
   it('nessuno con quella chiave: null', async () => {
     ctrl.tabelle.challenge_risultati = { data: [{ id: 'x', utente_id: 'u-b', tempo_ms: 1, creato_il: '' }], error: null }
     expect(await idRisultatoDellaRiga({ chiave: md5('u-a'), tempo_ms: 1 }, 'uomo')).toBeNull()
+  })
+})
+
+describe('leggiMioNome (anteprima di «Come compari», 15/12/2026)', () => {
+  it('nome, cognome e nome scelto; un errore dà null, mai un\'eccezione', async () => {
+    ctrl.tabelle.athletes = { data: [{ name: ' Edoardo ', surname: 'Esposito' }], error: null }
+    ctrl.tabelle.challenge_persone = { data: [{ nome_classifica: 'SESPO' }], error: null }
+    expect(await leggiMioNome()).toEqual({ nome: 'Edoardo', cognome: 'Esposito', nomeClassifica: 'SESPO' })
+    ctrl.tabelle.challenge_persone = { data: null, error: { code: '42703' } }
+    expect(await leggiMioNome()).toEqual({ nome: 'Edoardo', cognome: 'Esposito', nomeClassifica: null })
+    ctrl.tabelle.athletes = { data: null, error: { message: 'Failed to fetch' } }
+    expect(await leggiMioNome()).toBeNull()
   })
 })

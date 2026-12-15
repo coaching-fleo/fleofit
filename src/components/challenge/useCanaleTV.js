@@ -29,6 +29,10 @@ export function useCanaleTV(tvCode, { chiudi = true } = {}) {
     const invia = (event, payload) => {
       try { Promise.resolve(canale.send({ type: 'broadcast', event, payload })).catch(() => {}) } catch { /* la TV è un di più */ }
     }
+    // La TV riaccesa (corrente saltata) chiede lo stato: glielo si rimanda.
+    canale.on?.('broadcast', { event: 'tv_pronta' }, () => {
+      if (unito && ultimo.current) invia('timer_state', { challenge: ultimo.current })
+    })
     canale.subscribe((status) => {
       if (status !== 'SUBSCRIBED') return
       unito = true

@@ -137,6 +137,28 @@ export async function leggiMiaScelta() {
   }
 }
 
+// L'anteprima di «Come compari» (15/12/2026): nome e cognome del proprio
+// profilo e il nome scelto dallo staff, se c'è. Non è un dato che serve per
+// forza: un errore (rete, colonna assente) dà null e il foglio si arrangia.
+export async function leggiMioNome() {
+  try {
+    const { data: u } = await supabase.auth.getUser()
+    const id = u?.user?.id
+    if (!id) return null
+    const [profilo, persona] = await Promise.all([
+      supabase.from('athletes').select('name, surname').eq('id', id),
+      supabase.from(PERSONE).select('nome_classifica').eq('utente_id', id),
+    ])
+    if (profilo.error) return null
+    const a = (profilo.data || [])[0]
+    if (!a) return null
+    const scelto = persona.error ? null : ((persona.data || [])[0]?.nome_classifica || '').trim()
+    return { nome: (a.name || '').trim(), cognome: (a.surname || '').trim(), nomeClassifica: scelto || null }
+  } catch {
+    return null
+  }
+}
+
 export async function salvaMiaScelta({ mostra, fuori }) {
   const { error } = await chiama('challenge_mia_scelta', { p_mostra: mostra, p_fuori: !!fuori })
   if (error) throw error
@@ -381,6 +403,44 @@ export async function eliminaTempo(risultatoId) {
 export async function segnaOspite(utenteId, ospite) {
   const { error } = await supabase.from(PERSONE)
     .upsert({ utente_id: utenteId, ospite: !!ospite }, { onConflict: 'utente_id' })
+  if (error) throw error
+}
+
+// Colonna `nome_classifica` assente (challenge_nome_2026-12-15.sql non applicata).
+const colonnaAssente = (error) => !!error && ['42703', 'PGRST204'].includes(error.code)
+
+/**
+ * I nomi in classifica scelti dall'admin (challenge_nome_2026-12-15.sql), per
+ * chi ha un account e almeno un tempo: `{ disponibile, persone }`, ognuna
+ * `{ utenteId, nome, nomeClassifica }` (nome = nome e cognome del profilo;
+ * nomeClassifica null = in classifica va il profilo). In ordine di nome.
+ * Senza la colonna o le tabelle: `{ disponibile: false, persone: [] }`.
+ */
+export async function leggiNomiClassifica() {
+  const [p, r] = await Promise.all([
+    supabase.from(PERSONE).select('utente_id, nome_classifica'),
+    supabase.from(RISULTATI).select('utente_id').not('utente_id', 'is', null),
+  ])
+  for (const { error } of [p, r]) {
+    if (error) {
+      if (assente(error) || colonnaAssente(error)) return { disponibile: false, persone: [] }
+      throw error
+    }
+  }
+  const scelti = new Map((p.data || []).map(x => [x.utente_id, x.nome_classifica?.trim() || null]))
+  const ids = [...new Set((r.data || []).map(x => x.utente_id))]
+  const nomi = await nomiAtleti(ids)
+  const persone = ids
+    .map(id => ({ utenteId: id, nome: nomi[id] || '—', nomeClassifica: scelti.get(id) || null }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
+  return { disponibile: true, persone }
+}
+
+/** Scrive (o toglie, con un nome vuoto) il nome in classifica di una persona. */
+export async function salvaNomeClassifica(utenteId, nome) {
+  const pulito = (nome || '').trim()
+  const { error } = await supabase.from(PERSONE)
+    .upsert({ utente_id: utenteId, nome_classifica: pulito || null }, { onConflict: 'utente_id' })
   if (error) throw error
 }
 

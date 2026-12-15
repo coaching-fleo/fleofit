@@ -7,7 +7,9 @@
 -- casi 19, 22, 25, 30 riscritti e caso 34) e dei parziali del primo
 -- (challenge_primo_2026-12-15.sql, caso 35: senza, si ferma al caso 35).
 -- e del tempo vero sul workout (challenge_tempo_2026-12-15.sql, caso 36: senza,
--- si ferma al caso 36).
+-- si ferma al caso 36) e del nome in classifica scelto dall'admin
+-- (challenge_nome_2026-12-15.sql: casi 26 e 28 riscritti e caso 37; senza, si
+-- ferma al caso 26 con «la riga non è di Quinto, col nome scritto»).
 -- Eseguire nell'SQL editor di Supabase SUBITO DOPO aver applicato le migrazioni.
 -- ⚠️ Il caso 1 e i casi 17–30 vogliono anche la seconda (il blocco For Time e
 -- la prova condotta): senza, si fermano al caso 1. I casi 31–33 vogliono
@@ -998,21 +1000,24 @@ begin
       perform public.challenge_collega(rid, q);
       perform pg_temp.torna();
       select x.athlete_workout_id into aw from public.challenge_risultati x
-       where x.id = rid and x.utente_id = q and x.nome_libero is null and x.fonte = 'condotta'
+       where x.id = rid and x.utente_id = q and x.nome_libero = 'Ospite Prova' and x.fonte = 'condotta'
          and x.workout_id = w and x.tempo_ms = 90000;
+      -- Dal 15/12/2026 (challenge_nome) il nome scritto al volo RESTA sulla riga.
       if aw is null then
-        raise exception 'FALLITO: 26. dopo il collegamento la riga non è di Quinto, senza nome, con l''assegnazione';
+        raise exception 'FALLITO: 26. dopo il collegamento la riga non è di Quinto, col nome scritto, con l''assegnazione';
       end if;
       if not exists (select 1 from public.athlete_workouts x where x.id = aw and x.athlete_id = q
                        and x.workout_id = w and x.status = 'completed' and x.completed_date = oggi - 3) then
         raise exception 'FALLITO: 26. Quinto non ha la challenge fatta nel giorno della prova';
       end if;
       if not exists (select 1 from public.challenge_persone x where x.utente_id = q and x.ospite
-                       and x.mostra = 'iniziali' and not x.fuori_classifica) then
-        raise exception 'FALLITO: 26. Quinto collegato non è ospite, o ha perso la sua scelta';
+                       and x.mostra = 'iniziali' and not x.fuori_classifica
+                       and x.nome_classifica = 'Ospite Prova') then
+        raise exception 'FALLITO: 26. Quinto collegato non è ospite, ha perso la sua scelta o non ha il nome in classifica';
       end if;
+      -- In classifica il nome scritto dall'admin vince anche sulle iniziali.
       select * into r from pg_temp.in_classifica(q, 'uomo', md5(q::text));
-      if r.nome is distinct from 'Q. N.' or r.tempo_ms is distinct from 90000
+      if r.nome is distinct from 'Ospite Prova' or r.tempo_ms is distinct from 90000
          or r.ospite is distinct from true or r.mio is distinct from true then
         raise exception 'FALLITO: 26. Quinto in classifica è «%», tempo %, ospite %, mio %', r.nome, r.tempo_ms, r.ospite, r.mio;
       end if;
@@ -1120,18 +1125,21 @@ begin
       perform public.challenge_collega(man, p);
       perform pg_temp.torna();
       if not exists (select 1 from public.challenge_risultati x where x.id = man and x.fonte = 'manuale'
-                       and x.utente_id = p and x.nome_libero is null and x.athlete_workout_id is null
+                       and x.utente_id = p and x.nome_libero = 'Ospite Verifica' and x.athlete_workout_id is null
                        and x.workout_id is null and x.condotto_da is null and x.tempo_ms = 280000) then
-        raise exception 'FALLITO: 28. la riga manuale collegata non è manuale, di Paolo, senza assegnazione';
+        -- Dal 15/12/2026 (challenge_nome) il nome scritto a mano resta sulla riga.
+        raise exception 'FALLITO: 28. la riga manuale collegata non è manuale, di Paolo, col nome scritto, senza assegnazione';
       end if;
       select count(*) into n from public.athlete_workouts x where x.athlete_id = p;
       if n <> 0 then raise exception 'FALLITO: 28. collegare una riga manuale ha creato % assegnazioni', n; end if;
       if not exists (select 1 from public.challenge_persone x where x.utente_id = p and x.ospite
-                       and x.mostra = 'nome' and not x.fuori_classifica and not x.conduce) then
-        raise exception 'FALLITO: 28. Paolo non ha la riga di challenge_persone coi valori di sempre e ospite';
+                       and x.mostra = 'nome' and not x.fuori_classifica and not x.conduce
+                       and x.nome_classifica = 'Ospite Verifica') then
+        raise exception 'FALLITO: 28. Paolo non ha la riga di challenge_persone coi valori di sempre, ospite e col nome in classifica';
       end if;
+      -- In classifica il nome scritto dall'admin, non quello del profilo.
       select * into r from pg_temp.in_classifica(p, 'uomo', md5(p::text));
-      if r.nome is distinct from 'Paolo Bianchi' or r.tempo_ms is distinct from 280000
+      if r.nome is distinct from 'Ospite Verifica' or r.tempo_ms is distinct from 280000
          or r.ospite is distinct from true or r.mio is distinct from true then
         raise exception 'FALLITO: 28. Paolo in classifica è «%», tempo %, ospite %, mio %', r.nome, r.tempo_ms, r.ospite, r.mio;
       end if;
@@ -1455,6 +1463,72 @@ begin
       if has_function_privilege('authenticated', 'public.challenge_tempo_sul_workout()', 'execute') then
         raise exception 'FALLITO: 36. authenticated può chiamare la funzione del trigger';
       end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+
+    -- ── 37. il nome in classifica scelto dall'admin (challenge_nome_2026-12-15.sql) ──
+    -- Il nome scritto al volo resta il nome in classifica anche per le prove
+    -- fatte dopo col proprio account; un secondo collegamento non lo cambia; la
+    -- persona non lo cambia (né con «Come compari» né scrivendo la riga); senza
+    -- nome scelto torna nome e cognome; una riga scritta a mano fa lo stesso.
+    begin
+      perform pg_temp.come(adm, adm_email);
+      select x.workout_id into w from public.challenge_inizia_per('uomo', null, 'IlFulmine', true) x;
+      select x.risultato_id into rid from public.challenge_salva_per(w, 500000, '[]'::jsonb) x;
+      perform public.challenge_collega(rid, p);
+      select x.workout_id into w2 from public.challenge_inizia_per('uomo', null, 'AltroNome', true) x;
+      select x.risultato_id into rid2 from public.challenge_salva_per(w2, 510000, '[]'::jsonb) x;
+      perform public.challenge_collega(rid2, p);
+      perform pg_temp.torna();
+      if (select x.nome_classifica from public.challenge_persone x where x.utente_id = p) is distinct from 'IlFulmine' then
+        raise exception 'FALLITO: 37. il secondo collegamento ha cambiato il nome in classifica';
+      end if;
+      -- Paolo la rifà col suo account, più veloce: il nome resta IlFulmine.
+      rid2 := pg_temp.tentativo(p, 'uomo', 300000);
+      select * into r from pg_temp.in_classifica(m, 'uomo', md5(p::text));
+      if r.nome is distinct from 'IlFulmine' or r.tempo_ms is distinct from 300000 then
+        raise exception 'FALLITO: 37. Paolo in classifica è «%» con %', r.nome, r.tempo_ms;
+      end if;
+      -- «Come compari» non tocca il nome scelto dall'admin.
+      perform pg_temp.come(p, pg_temp.mail(p));
+      perform public.challenge_mia_scelta('iniziali', false);
+      if pg_temp.righe(format('update public.challenge_persone set nome_classifica = ''Io'' where utente_id = %L', p)) <> 0 then
+        raise exception 'FALLITO: 37. la persona cambia da sola il nome in classifica';
+      end if;
+      perform pg_temp.torna();
+      select * into r from pg_temp.in_classifica(m, 'uomo', md5(p::text));
+      if r.nome is distinct from 'IlFulmine' then
+        raise exception 'FALLITO: 37. dopo «Iniziali» Paolo è «%»', r.nome;
+      end if;
+      -- Il revisore Apple non lo cambia; l'admin sì, e togliendolo torna il profilo.
+      perform pg_temp.come(gen_random_uuid(), 'demo@fleofit.it');
+      if pg_temp.righe(format('update public.challenge_persone set nome_classifica = ''Demo'' where utente_id = %L', p)) <> 0 then
+        raise exception 'FALLITO: 37. il demo cambia il nome in classifica';
+      end if;
+      perform pg_temp.come(adm, adm_email);
+      if pg_temp.righe(format('update public.challenge_persone set nome_classifica = null where utente_id = %L', p)) <> 1 then
+        raise exception 'FALLITO: 37. l''admin non toglie il nome in classifica';
+      end if;
+      perform pg_temp.torna();
+      select * into r from pg_temp.in_classifica(m, 'uomo', md5(p::text));
+      if r.nome is distinct from 'P. B.' then
+        raise exception 'FALLITO: 37. senza nome scelto Paolo è «%» (atteso «P. B.»)', r.nome;
+      end if;
+      -- Una riga scritta a mano, collegata: il suo nome diventa quello in classifica.
+      perform pg_temp.come(adm, adm_email);
+      insert into public.challenge_risultati (nome_libero, sesso, tempo_ms, parziali, fonte)
+      values ('Daria la Rossa', 'donna', 640000, '[]'::jsonb, 'manuale') returning id into man;
+      perform public.challenge_collega(man, d);
+      perform pg_temp.torna();
+      select * into r from pg_temp.in_classifica(d, 'donna', md5(d::text));
+      if r.nome is distinct from 'Daria la Rossa' then
+        raise exception 'FALLITO: 37. la riga a mano collegata è «%»', r.nome;
+      end if;
+      -- Un nome troppo lungo no.
+      perform pg_temp.deve_fallire_con(format(
+        'update public.challenge_persone set nome_classifica = %L where utente_id = %L', repeat('x', 81), d),
+        'check', '37. un nome in classifica di 81 caratteri');
       raise exception 'SENTINELLA';
     exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
     end;

@@ -282,3 +282,33 @@ describe('tempoChallengeSulWorkout: il tempo vero sul workout dopo lo STOP', () 
     expect(tempoChallengeSulWorkout(null, 1000)).toBe(null)
   })
 })
+
+describe('siglaClassifica (l\'avatar della classifica, 15/12/2026)', () => {
+  it('due parole: le iniziali; una parola: le prime due lettere', async () => {
+    const { siglaClassifica } = await import('../challenge')
+    expect(siglaClassifica('Mario Rossi')).toBe('MR')
+    expect(siglaClassifica('M. R.')).toBe('MR')
+    expect(siglaClassifica('Mario R.')).toBe('MR')
+    expect(siglaClassifica('SESPO')).toBe('SE')
+    expect(siglaClassifica('Giulia (ospite)')).toBe('GO')
+    expect(siglaClassifica('élodie dupont')).toBe('ÉD')
+    expect(siglaClassifica('—')).toBe('?')
+    expect(siglaClassifica('')).toBe('?')
+    expect(siglaClassifica(null)).toBe('?')
+  })
+})
+
+describe('cercaInClassifica (15/12/2026)', () => {
+  const righe = [
+    { posizione: 1, nome: 'Mario Rossi' }, { posizione: 2, nome: 'Nicolò Bianchi' },
+    { posizione: 3, nome: 'SESPO' }, { posizione: 4, nome: 'M. R.' },
+  ]
+  it('maiuscole e accenti non contano, tutte le parole devono esserci, la posizione resta', async () => {
+    const { cercaInClassifica } = await import('../challenge')
+    expect(cercaInClassifica(righe, 'nicolo').map(r => r.posizione)).toEqual([2])
+    expect(cercaInClassifica(righe, 'sespo').map(r => r.posizione)).toEqual([3])
+    expect(cercaInClassifica(righe, 'mario  ro ').map(r => r.posizione)).toEqual([1])
+    expect(cercaInClassifica(righe, 'mario bi')).toEqual([])
+    expect(cercaInClassifica(righe, '   ')).toBe(righe)
+  })
+})

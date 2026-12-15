@@ -160,6 +160,11 @@ fine prova, la TV può mostrare la **classifica completa**.
   committente il 15/12/2026** (funzione controllata, nessuno con `conduce`, verifica passata fino al caso 34): `supabase/schema/challenge_solo_admin_2026-12-15.sql` ridefinisce `challenge_conduce` (solo admin
   meno il demo) e spegne `conduce` a tutti; `…_indietro.sql` rimette la funzione ma non gli abilitati. Verifica: casi
   19, 22, 25, 30 riscritti per la regola nuova e caso 34. Le righe qui sotto sul coach e sugli abilitati sono la storia.
+- **Dal 15/12/2026 «Fai partire per un ospite» c'è anche dentro «Fai la challenge»** (committente: un admin che fa la
+  challenge deve avere da lì l'opzione). Sotto «Inizia» di `FoglioFaiChallenge` (prop `onPerOspite`, solo se `conduce`
+  in `Challenge.jsx`): chiude il foglio e apre `FoglioPerOspite`. Un admin **senza profilo atleta** (dopo
+  `senza_profilo_atleta`) all'apertura ha «Fai partire per un ospite» al posto di «Fai la challenge» (`IntroChallenge`).
+  Il tasto nella classifica resta.
 - Un coach conduce **solo per i suoi atleti**; `demo@fleofit.it` non conduce mai; solo un admin non demo segna un
   atleta come ospite o collega un risultato. I conduttori si abilitano **solo dalla lista atleti**.
 - Una scheda condotta riaperta dice «Fatta» (chi conduce non legge i risultati degli altri: `sections.per.fatta`).
@@ -356,3 +361,89 @@ tutte; nascosti esclusi), all'apertura del cronometro; va alla TV nello stato (`
 prova condotta (è di un ospite). Sullo sticker il record è quello di **prima** della prova: ricordato dal telefono con il
 primo (`ricordaPrimo(aw, primo, record)`), se no `leggiMioRecord({ primaDi: aw })`, che conta solo i tentativi creati prima.
 ⚠️ Sulla TV il giallo non è più solo il tempo finale.
+
+## Il nome in classifica scelto dall'admin (15/12/2026) — ✅ applicata il 15/12/2026
+
+**Richiesta del committente**: per alcuni ospiti un nome tipo username finto, che resta in classifica anche dopo
+averli collegati al loro account con nome e cognome. Prima `challenge_collega` cancellava `nome_libero` e in
+classifica usciva il nome del profilo.
+
+- **Trentesima eccezione** (sì esplicito in sessione, «Sì, preparala»), ✅ **applicata a mano dal committente il 15/12/2026** (verifica passata fino al caso 37):
+  `supabase/schema/challenge_nome_2026-12-15.sql`, indietro `…_indietro.sql`. ⚠️ Non solo additiva: colonna nuova
+  `challenge_persone.nome_classifica` (1–80 caratteri, null di base), `challenge_collega` e `challenge_classifica` ridefinite.
+- `challenge_collega` non tocca più `nome_libero`, e lo copia in `nome_classifica` **solo se è vuoto** (un secondo
+  collegamento non cambia il primo nome). Vale anche per le righe scritte a mano.
+- `challenge_classifica`: `nome_classifica` vince su nome e cognome **e** sulle iniziali, per tutti i tempi della persona
+  (anche le prove fatte dopo col suo account). La TV usa la stessa classifica.
+- La persona non lo cambia: `challenge_mia_scelta` tocca solo `mostra`/`fuori_classifica`, e la policy di modifica di
+  `challenge_persone` è dei soli admin meno il demo. Un admin lo cambia o toglie **dall'app** (vedi sotto).
+- ⚠️ Gli ospiti collegati **prima** della migrazione hanno perso il nome scritto: si rimette dall'app.
+- **Dall'app (15/12/2026, committente: «SESPO» nome d'arte di Edoardo Esposito)**: `ChallengeStaff` ha la sezione
+  «Nomi in classifica» — chi ha un tempo con l'account, il nome scelto sopra e il profilo sotto, «Scegli»/«Cambia» apre
+  `FoglioNomeClassifica` (campo «Come compare», «Salva», «Usa il nome del profilo» che lo toglie). Dati:
+  `leggiNomiClassifica` e `salvaNomeClassifica` di `challengeDb.js` (upsert su `challenge_persone`, nessuna migrazione:
+  la policy admin c'era già). Senza la colonna la sezione non c'è. La conferma di «Collega a un profilo» dice che il
+  nome scritto resta quello in classifica. Il percorso intero: «Fai partire per un ospite» con «SESPO» → «Tempi da
+  controllare» → «Ospiti senza account» → «Collega a un profilo» → Edoardo Esposito.
+- App: il campo di `FoglioPerOspite` e di `FoglioTempoManuale` si chiama «Nome in classifica» (segnaposto «Nome e
+  cognome, o un nickname»). Nessun altro cambio nell'app: il nome arriva già da `challenge_classifica`. La demo
+  (`demoChallenge.js`) fa lo stesso. ⚠️ Finché la migrazione non è applicata, collegando il nome si perde come prima.
+- Verifica: `tools/verifica-challenge.sql`, casi 26 e 28 riscritti (dopo il collegamento la riga tiene «Ospite Prova» e
+  Quinto, con le iniziali scelte, compare come «Ospite Prova») e caso 37. Senza la migrazione si ferma al caso 26.
+
+**Passi del committente:** controllare che l'URL del SQL editor sia `riyqtcssllupakjtoehj`; eseguire
+`challenge_nome_2026-12-15.sql`; eseguire `tools/verifica-challenge.sql` (deve arrivare a «TUTTI I CONTROLLI…»);
+rimettere a mano i nomi degli ospiti già collegati, se servono.
+
+## La classifica a podio (15/12/2026)
+
+Il committente ha mandato una «leaderboard» di riferimento (podio coi primi tre, avatar, lista sotto) e ha chiesto
+di riadattarla allo stile dell'app. In `ChallengeUI.jsx`:
+- `SezioneClassifica`: i primi tre su tre pedane (`GradinoPodio`; a schermo 2-1-3 con `order-*`, nel DOM 1-2-3, lista
+  `aria-label="Podio"`), avatar con la medaglia col numero (oro = giallo del marchio, argento `#C9CDD3`, bronzo `#CB8A5C`,
+  solo per le medaglie), nome, tempo in una pillola di vetro, pedana col numero grande e tenue; dietro un bagliore
+  giallo appena accennato. Dal quarto in giù `RigaLista` in un pannello unico con i filetti; la propria riga col fondo
+  giallo e «Tu»; `⋯` e la propria riga in fondo come prima. Il tasto Nascondi dell'admin c'è sia sul podio sia in lista.
+- Le **foto non ci sono**: `challenge_classifica` non dà l'id della persona apposta, quindi l'avatar è la sigla del nome
+  che si vede (`siglaClassifica` di `src/lib/challenge.js`: «Mario R.» → «MR», «SESPO» → «SE»). Le foto vorrebbero una
+  migrazione (la classifica dovrebbe restituire l'URL della foto).
+- I filtri: i chip non sono piaciuti; fra quattro alternative provate nella copia `fleofit-app-prove-classifica` (porta
+  5219) il committente ha scelto la **A**, «con animazioni più smooth»: `FiltriClassifica` — «Uomini» e «Donne» come due
+  parole grandi (radio), la barretta gialla sotto che scorre misurata sul bottone attivo (curva `cubic-bezier(.32,.72,0,1)`,
+  la prima misura non si anima), a destra l'interruttore «Solo ospiti» (`role="switch"`, prima era il radio «Globale/Solo
+  ospiti»). Al cambio la classifica entra di lato (Donne da destra, Uomini da sinistra) o dal basso (ospiti): `entrata`
+  in `Challenge.jsx`, classi `.classifica-cambia`/`.classifica-da-*` in `index.css`, ridotte a una dissolvenza con
+  prefers-reduced-motion.
+- «Fai partire per un ospite» **non c'è più in classifica** (committente, 15/12/2026: «è ridondante»): resta dentro «Fai la
+  challenge» e nell'apertura di chi non ha il profilo atleta.
+- La TV (`ChallengeTV`) non è cambiata.
+
+## «Come compari» nella testata (15/12/2026)
+
+La card «Come compari» (Nome/Iniziali + «Esci dalla classifica») in fondo alla classifica il committente l'ha trovata
+«bruttissima». Provate tre posizioni nella copia `fleofit-app-prove-classifica` (A icona in testata, B riga quieta in fondo,
+C toccare la propria riga): scelta la **A**. Ora in classifica, a destra della freccia indietro, ci sono due icone tonde:
+`ShieldAlert` → «Tempi da controllare» (solo admin; il link in fondo non c'è più) e `UserRoundPen` → il foglio
+`FoglioComeCompari` (CorniceFoglio): anteprima della propria riga com'è in classifica («Il nome che tutti vedono in
+classifica»; fuori: «Non sei in classifica» / «Nessuno vede i tuoi tempi»), Nome/Iniziali,
+e in fondo «Esci dalla classifica» in rosso tenue (chiude il foglio e apre la conferma) o «Rientra in classifica» in giallo.
+Il committente ha bocciato «Così ti vedono gli altri» («non è italiano»).
+- L'anteprima c'è **anche senza un tempo** (il committente l'aveva provata e vedeva solo Nome/Iniziali): `leggiMioNome` di
+  `challengeDb.js` legge, alla prima apertura del foglio, nome e cognome da `athletes` e il proprio `nome_classifica`; un errore
+  dà null e si ripiega sulla propria riga in classifica. `anteprimaCompari` di `lib/challenge.js` scrive il nome come
+  `challenge_classifica` (nome scelto dallo staff > nome e cognome > iniziali «E. E.») e cambia subito con Nome/Iniziali.
+  Col nome scelto dallo staff Nome/Iniziali non c'è («Il nome che lo staff ha scelto per te»).
+
+## La ricerca in classifica (15/12/2026)
+
+Il committente: «una ricerca della classifica per trovare velocemente una persona». In testata, prima delle altre icone, la
+lente (`aria-label="Cerca in classifica"`, gialla quando è aperta) apre sotto i filtri `CampoCerca` (searchbox, autofocus, la X
+o Esc svuotano e chiudono). Con un nome scritto `RisultatiRicerca` prende il posto del podio: le righe trovate con la loro
+**posizione vera**, nella lista del quarto posto in giù, più «N persone trovate» / «Nessuno con questo nome in questa
+classifica». Cerca nella classifica che si sta guardando (sesso e «Solo ospiti»), su tutte le righe, non solo le prime 50.
+`cercaInClassifica` di `lib/challenge.js`: senza maiuscole né accenti, ogni parola scritta deve esserci nel nome.
+- Chiusura morbida (committente: «chiudere la ricerca non è smooth»): il campo sta in una griglia che va da `1fr` a `0fr` con
+  margine −24px (mangia il `gap-6`), opacità e 6px di salita, 320 ms sulla curva dei filtri (`DURATA_CAMPO`, `CURVA` in
+  `Challenge.jsx`); si apre due fotogrammi dopo il montaggio e si smonta solo a chiusura finita (`campoAperto` ≠ `cerca`).
+  Inline `animation: none`: la cascata della pagina col suo riempimento lo terrebbe visibile. I risultati valgono solo a campo
+  aperto (`cercando`): chiudendo il podio torna subito ed entra dal basso, mentre il campo finisce di richiudersi.

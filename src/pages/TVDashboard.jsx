@@ -11,6 +11,7 @@ import { minutiGym } from '../lib/gym'
 import { bloccoAScaglioni } from '../lib/personeTV'
 import QRCode from 'qrcode'
 import { contenutoQR } from '../lib/codiceTV'
+import { leggiCodiceTV, ricordaCodiceTV, dimenticaCodiceTV } from '../lib/codiceTVSalvato'
 import { buildTimerSequence, getNormalizedBlocks, haTimerGuidato } from '../lib/timerSequence'
 import { statoTV, beepTV } from '../lib/avanzaTimer'
 import { vociLocandina, voceBlocco, statoCarosello, nomeFase, ACCENTO_TEMA } from '../lib/schermoTV'
@@ -256,11 +257,17 @@ export default function TVDashboard() {
     let spenta = false
     
     const initTV = async () => {
-      // Genera un codice casuale di 4 cifre
-      const newCode = Math.floor(1000 + Math.random() * 9000).toString()
+      // Il codice di prima, se la TV si è solo riaccesa (corrente saltata):
+      // il telefono col timer in corso è ancora su quel canale. Se no, uno
+      // nuovo a caso di 4 cifre (src/lib/codiceTVSalvato.js).
+      const riusato = leggiCodiceTV()
+      const newCode = riusato || Math.floor(1000 + Math.random() * 9000).toString()
       codice = newCode
       setCode(newCode)
+      ricordaCodiceTV(newCode)
 
+      // L'upsert scrive solo `code` e `updated_at`: un `workout_id` già nella
+      // riga resta, ed è quello che ci serve per riprendere.
       const { error: insertErr } = await db().from('tv_sessions').upsert({
         code: newCode,
         updated_at: new Date().toISOString()
@@ -316,13 +323,38 @@ export default function TVDashboard() {
         .on('broadcast', { event: 'timer_close' }, () => {
           setTimerState(null)
         })
-        .subscribe()
+        .subscribe((stato) => {
+          if (stato !== 'SUBSCRIBED' || spenta) return
+          // Appena in ascolto: chiede al telefono lo stato del timer, che
+          // altrimenti, in pausa, non arriverebbe finché non cambia qualcosa.
+          channel.send({ type: 'broadcast', event: 'tv_pronta', payload: {} }).catch(() => {})
+        })
+
+      // Riaccesa a workout in corso: la riga tiene ancora il workout.
+      if (riusato) {
+        const { data: riga } = await db().from('tv_sessions').select('workout_id').eq('code', newCode).maybeSingle()
+        if (!spenta && riga?.workout_id) {
+          setStatus('loading')
+          const { data: wData } = await db().from('workouts').select('*').eq('id', riga.workout_id).maybeSingle()
+          if (spenta) return
+          if (wData) {
+            setWorkout(wData)
+            setStatus('active')
+            setError(null)
+          } else {
+            setStatus('waiting')
+          }
+        }
+      }
     }
 
     initTV()
 
     return () => {
       spenta = true
+      // Chiusa di proposito (non la corrente, che non passa di qui): la
+      // prossima volta un codice nuovo.
+      dimenticaCodiceTV()
       if (channel) {
         db().removeChannel(channel)
         db().from('tv_sessions').delete().eq('code', codice).then()

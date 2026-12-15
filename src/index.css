@@ -694,8 +694,25 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 .lampo-veloce { animation: lampoVeloce .35s cubic-bezier(.16, 1, .3, 1) backwards; }
 
+/* La classifica della challenge che cambia (15/12/2026): Uomini/Donne la fa
+   entrare di lato, «Solo ospiti» dal basso. Stessa curva morbida della
+   barretta dei filtri. `.cascata > ` serve a vincere sulla cascata della
+   pagina, che altrimenti la rifarebbe salire a ogni cambio. */
+@keyframes classificaCambia {
+  from { opacity: 0; transform: translate3d(var(--da-x, 0), var(--da-y, 0), 0); }
+  to   { opacity: 1; transform: none; }
+}
+.cascata > .classifica-cambia, .classifica-cambia {
+  animation: classificaCambia .45s cubic-bezier(.32, .72, 0, 1) both;
+  animation-delay: 0s;
+}
+.classifica-da-destra   { --da-x: 28px; }
+.classifica-da-sinistra { --da-x: -28px; }
+.classifica-da-basso    { --da-y: 14px; }
+
 /* Nessuna si esegue per chi ha chiesto meno movimento. */
 @media (prefers-reduced-motion: reduce) {
+  .cascata > .classifica-cambia, .classifica-cambia { animation: classificaCambia .25s ease both; --da-x: 0; --da-y: 0; }
   .lampo-veloce { animation: none; }
   /* La TV resta una dissolvenza: niente scala, niente salita. */
   .tv-pagina[data-visibile="false"], .tv-pagina[data-visibile="false"] .tv-pezzo { transform: none; }

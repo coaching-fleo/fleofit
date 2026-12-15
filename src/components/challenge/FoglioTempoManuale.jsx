@@ -57,9 +57,11 @@ function Foglio({ onChiudi, onAggiungi }) {
     <CorniceFoglio titolo="Tempo a mano" sottotitolo="Per un ospite senza account" onChiudi={onChiudi} bloccata={salvando} z="z-[110]">
       <div className="flex flex-col gap-5">
         <label className="flex flex-col gap-2">
-          <span className={`${LABEL} px-1`}>Nome</span>
+          {/* Anche un nickname: collegato poi al profilo, resta il nome in
+              classifica (challenge_nome_2026-12-15.sql, 15/12/2026). */}
+          <span className={`${LABEL} px-1`}>Nome in classifica</span>
           <input type="text" value={nome} maxLength={80} onChange={e => setNome(e.target.value)}
-            placeholder="Nome e cognome" autoComplete="off" className={CAMPO} />
+            placeholder="Nome e cognome, o un nickname" autoComplete="off" className={CAMPO} />
         </label>
 
         <div className="flex flex-col gap-2">

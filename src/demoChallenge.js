@@ -77,7 +77,10 @@ function classifica(d, sesso, utenteId) {
     return {
       posizione: i + 1,
       chiave,
-      nome: x.utente_id ? (p?.mostra === 'iniziali' ? inizialiDi(d, x.utente_id) : nomeDi(d, x.utente_id)) : x.nome_libero,
+      // Come challenge_nome_2026-12-15.sql: il nome scelto dall'admin vince.
+      nome: !x.utente_id ? x.nome_libero
+        : p?.nome_classifica?.trim() ? p.nome_classifica.trim()
+          : p?.mostra === 'iniziali' ? inizialiDi(d, x.utente_id) : nomeDi(d, x.utente_id),
       tempo_ms: x.tempo_ms,
       ospite: x.utente_id ? !!p?.ospite : !!x.ospite_manuale,
       mio: !!x.utente_id && x.utente_id === utenteId,
@@ -277,7 +280,9 @@ function collegaDemo(d, args) {
   let p = persone.find((q) => q.utente_id === args.p_utente)
   if (!p) persone.push(p = { utente_id: args.p_utente, ospite: false, mostra: 'nome', fuori_classifica: false, conduce: false })
   if (x.ospite_manuale) p.ospite = true
+  // Il nome scritto al volo resta e diventa il nome in classifica, se non ce
+  // n'è già uno (challenge_nome_2026-12-15.sql).
+  if (x.nome_libero?.trim() && !p.nome_classifica) p.nome_classifica = x.nome_libero.trim()
   x.utente_id = args.p_utente
-  x.nome_libero = null
   return null
 }

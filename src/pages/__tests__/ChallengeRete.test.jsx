@@ -44,8 +44,8 @@ describe('Challenge senza rete', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Non riesco a caricare la classifica')
     expect(screen.getByRole('button', { name: 'Riprova' })).toBeInTheDocument()
     expect(screen.queryByText(/Sei su/)).toBeNull()
-    // Anche la propria scelta non si legge: la carta non c'è, nessun rimando.
-    expect(screen.queryByRole('radiogroup', { name: 'Come compari' })).toBeNull()
+    // Anche la propria scelta non si legge: l'icona «Come compari» non c'è.
+    expect(screen.queryByRole('button', { name: 'Come compari' })).toBeNull()
   })
 
   it('torna la rete: «Riprova» rilegge classifica e propria scelta', async () => {
@@ -57,7 +57,7 @@ describe('Challenge senza rete', () => {
     d.personeGiu = false
     await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
     expect(await screen.findByText('Mario R.')).toBeInTheDocument()
-    expect(await screen.findByRole('radiogroup', { name: 'Come compari' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Come compari' })).toBeInTheDocument()
   })
 
   it('la funzione non esiste nel database: Home', async () => {

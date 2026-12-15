@@ -18,29 +18,34 @@
 // (TelecomandoTV: tempo, solo ospiti, globale sulla TV).
 // La pagina si carica in modo pigro (App.jsx): niente qui finisce nell'avvio.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ShieldAlert } from 'lucide-react'
+import { ChevronLeft, Search, ShieldAlert, UserRoundPen } from 'lucide-react'
 import { useAuth } from '../App'
 import LogoChallenge from '../components/LogoChallenge'
 import { CustomConfirm } from '../components/CustomModals'
-import { ClassificaVuota, SezioneClassifica, Selettore } from '../components/challenge/ChallengeUI'
+import { CampoCerca, ClassificaVuota, FiltriClassifica, RisultatiRicerca, SezioneClassifica } from '../components/challenge/ChallengeUI'
+import FoglioComeCompari from '../components/challenge/FoglioComeCompari'
 import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
 import FoglioPerOspite from '../components/challenge/FoglioPerOspite'
 import IntroChallenge from '../components/challenge/IntroChallenge'
 import TelecomandoTV from '../components/challenge/TelecomandoTV'
-import { idRisultatoDellaRiga, leggiClassifica, leggiMiaScelta, nascondi, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
+import { idRisultatoDellaRiga, leggiClassifica, leggiMiaScelta, leggiMioNome, nascondi, salvaMiaScelta, riprovaInAttesa } from '../lib/challengeDb'
 import { sessoRicordato } from '../lib/challengeSesso'
-import { formatTempoChallenge } from '../lib/challenge'
+import { cercaInClassifica, formatTempoChallenge } from '../lib/challenge'
 import { eAdmin, eStaff } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta } from '../lib/aptica'
-import { BOTTONE_QUIETO, CARD, LABEL, VETRO } from '../lib/stiliCard'
+import { VETRO } from '../lib/stiliCard'
 import { useIndietro } from '../useIndietro'
 
 // Quante righe della classifica si mostrano; la propria, se è più giù, va in fondo.
 const PRIMI = 50
+
+// Il campo di ricerca che si apre e si chiude: stessa curva morbida dei filtri.
+const DURATA_CAMPO = 320
+const CURVA = 'cubic-bezier(.32,.72,0,1)'
 
 export default function Challenge() {
   const { user, role } = useAuth() || {}
@@ -68,6 +73,26 @@ export default function Challenge() {
   const [giriScelta, setGiriScelta] = useState(0)
   // 'globale' | 'ospiti': il filtro sopra la classifica.
   const [filtro, setFiltro] = useState('globale')
+  const [foglioCompari, setFoglioCompari] = useState(false)
+  // La ricerca per nome: null = chiusa, una stringa = aperta (anche vuota).
+  // `campoAperto` guida l'altezza del campo: si apre un fotogramma dopo il
+  // montaggio e si chiude PRIMA di smontarlo, così entra ed esce scorrendo
+  // (il committente: «chiudere la ricerca non è smooth», 15/12/2026).
+  const [cerca, setCerca] = useState(null)
+  const [campoAperto, setCampoAperto] = useState(false)
+  const chiusuraCerca = useRef(null)
+  useEffect(() => () => clearTimeout(chiusuraCerca.current), [])
+  // Nome e cognome del profilo per l'anteprima di «Come compari»: letti alla
+  // prima apertura del foglio (undefined = non ancora chiesti).
+  const [mioNome, setMioNome] = useState(undefined)
+  useEffect(() => {
+    if (!foglioCompari || mioNome !== undefined) return
+    let vivo = true
+    leggiMioNome().then(n => { if (vivo) setMioNome(n) })
+    return () => { vivo = false }
+  }, [foglioCompari, mioNome])
+  // Da dove entra la classifica dopo un cambio di filtro (vedi scegliSesso).
+  const [entrata, setEntrata] = useState(null)
 
   const carica = useCallback((s) => {
     let vivo = true
@@ -105,7 +130,27 @@ export default function Challenge() {
   const corrente = classifiche[sesso]
   if (corrente?.assente) return <Navigate to="/" replace />
 
-  const scegliSesso = (s) => { if (s !== sesso) { vibraScelta(); setSesso(s) } }
+  // Da dove entra la classifica nuova: di lato cambiando sesso (Donne è a
+  // destra), dal basso accendendo o spegnendo «Solo ospiti». null = la prima
+  // volta, che entra con la cascata della pagina.
+  const scegliSesso = (s) => { if (s !== sesso) { vibraScelta(); setEntrata(s === 'donna' ? 'destra' : 'sinistra'); setSesso(s) } }
+  const scegliFiltro = (f) => { if (f !== filtro) { vibraScelta(); setEntrata('basso'); setFiltro(f) } }
+  const apriCerca = () => {
+    clearTimeout(chiusuraCerca.current)
+    setCerca('')
+    requestAnimationFrame(() => requestAnimationFrame(() => setCampoAperto(true)))
+  }
+  const chiudiCerca = () => {
+    setCampoAperto(false)
+    // Se c'erano dei risultati, il podio rientra dal basso.
+    if (cerca?.trim()) setEntrata('basso')
+    chiusuraCerca.current = setTimeout(() => setCerca(null), DURATA_CAMPO)
+  }
+  const scriviCerca = (testo) => {
+    // Dal podio ai risultati: anche loro entrano dal basso.
+    if (!cerca?.trim() && testo.trim()) setEntrata('basso')
+    setCerca(testo)
+  }
 
   // Si rilegge tutto: la propria riga entra, esce o cambia nome.
   const ricarica = () => { setClassifiche({}); setGiri(g => g + 1) }
@@ -181,6 +226,9 @@ export default function Challenge() {
   const visibili = righe.slice(0, PRIMI)
   const mia = righe.find(r => r.mio)
   const miaInFondo = mia && !visibili.includes(mia) ? mia : null
+  // I risultati solo a campo aperto: chiudendo, il podio torna subito,
+  // mentre il campo finisce di richiudersi.
+  const cercando = campoAperto && !!cerca?.trim()
 
   return (
     // L'apertura è alta esattamente uno schermo meno la tab bar (lo spazio
@@ -194,12 +242,36 @@ export default function Challenge() {
           className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
           <ChevronLeft size={19} />
         </button>
+        {/* A destra, in classifica: «Tempi da controllare» (admin) e «Come
+            compari» (committente, 15/12/2026: prima erano in fondo alla pagina). */}
+        {inClassifica && (
+          <div className="absolute right-4 top-1 flex gap-2">
+            <button type="button" aria-label="Cerca in classifica" aria-pressed={campoAperto}
+              onClick={() => { vibraScelta(); if (campoAperto) chiudiCerca(); else apriCerca() }}
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition ${campoAperto ? 'bg-brand text-black' : `text-gray-200 hover:text-white ${VETRO}`}`}>
+              <Search size={18} aria-hidden="true" />
+            </button>
+            {eAdmin(role) && (
+              <Link to="/challenge/staff" aria-label="Tempi da controllare"
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition ${VETRO}`}>
+                <ShieldAlert size={18} aria-hidden="true" />
+              </Link>
+            )}
+            {scelta && !senzaProfilo && (
+              <button type="button" aria-label="Come compari" onClick={() => { vibraScelta(); setFoglioCompari(true) }}
+                className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition ${VETRO}`}>
+                <UserRoundPen size={18} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {!inClassifica && (
         <div className="cascata flex-1 w-full max-w-2xl mx-auto flex flex-col">
           <IntroChallenge righe={righe} mia={mia} puoFare={!senzaProfilo}
-            onFai={() => { vibraScelta(); setFoglio(true) }} onClassifica={apriClassifica} />
+            onFai={() => { vibraScelta(); setFoglio(true) }} onClassifica={apriClassifica}
+            onPerOspite={conduce ? () => { vibraScelta(); setFoglioOspite(true) } : null} />
         </div>
       )}
 
@@ -211,15 +283,25 @@ export default function Challenge() {
         {/* Dopo una prova con la TV collegata: tempo o classifica sulla TV. */}
         <TelecomandoTV />
 
-        <Selettore etichetta="Classifica di" voci={[['uomo', 'Uomini'], ['donna', 'Donne']]} valore={sesso} onScegli={scegliSesso} />
-        <Selettore etichetta="Mostra" voci={[['globale', 'Globale'], ['ospiti', 'Solo ospiti']]} valore={filtro}
-          onScegli={(f) => { if (f !== filtro) { vibraScelta(); setFiltro(f) } }} piccolo />
+        {/* Le schede Uomini/Donne e «Solo ospiti» (variante A, 15/12/2026). */}
+        <FiltriClassifica sesso={{ valore: sesso, onScegli: scegliSesso }}
+          ospiti={{ valore: filtro, onScegli: scegliFiltro }} />
 
-        {conduce && (
-          <button type="button" onClick={() => { vibraScelta(); setFoglioOspite(true) }} className={`${BOTTONE_QUIETO} w-full`}>
-            Fai partire per un ospite
-          </button>
+        {/* L'altezza scorre da 0 (righe della griglia), il margine negativo
+            mangia lo spazio fra le sezioni finché è chiuso; niente cascata qui,
+            se no il suo riempimento terrebbe il campo visibile. */}
+        {cerca !== null && (
+          <div aria-hidden={!campoAperto}
+            style={{ animation: 'none', gridTemplateRows: campoAperto ? '1fr' : '0fr', marginBottom: campoAperto ? 0 : -24,
+              opacity: campoAperto ? 1 : 0, transform: campoAperto ? 'none' : 'translateY(-6px)',
+              transition: `grid-template-rows ${DURATA_CAMPO}ms ${CURVA}, margin ${DURATA_CAMPO}ms ${CURVA}, opacity ${DURATA_CAMPO}ms ${CURVA}, transform ${DURATA_CAMPO}ms ${CURVA}` }}
+            className="grid">
+            <div className="overflow-hidden min-h-0 p-px -m-px">
+              <CampoCerca valore={cerca} onCambia={scriviCerca} onChiudi={chiudiCerca} />
+            </div>
+          </div>
         )}
+
 
         {corrente === undefined && (
           <div className="flex flex-col gap-2" aria-hidden="true">
@@ -235,44 +317,39 @@ export default function Challenge() {
             </button>
           </div>
         )}
-        {corrente?.righe && (righe.length === 0 ? <ClassificaVuota /> : filtro === 'ospiti' ? (
+        {corrente?.righe && (
+        <div key={`${sesso}-${filtro}-${cercando ? 'ricerca' : 'podio'}`} className={entrata ? `classifica-cambia classifica-da-${entrata}` : undefined}>
+        {/* Con un nome scritto, i risultati prendono il posto del podio. */}
+        {cercando && righe.length > 0 ? (
+          <RisultatiRicerca righe={cercaInClassifica(filtro === 'ospiti' ? ospiti : righe, cerca)}
+            onNascondi={puoNascondere ? chiediNascondi : null} />
+        ) : righe.length === 0 ? <ClassificaVuota /> : filtro === 'ospiti' ? (
           ospiti.length > 0
             ? <SezioneClassifica titolo="Ospiti ufficiali" righe={ospiti} onNascondi={puoNascondere ? chiediNascondi : null} />
             : <p className="px-1 text-[14px] text-gray-400">Nessun ospite ufficiale ancora.</p>
         ) : (
           <SezioneClassifica titolo="Classifica" righe={visibili} dopo={miaInFondo} onNascondi={puoNascondere ? chiediNascondi : null} />
-        ))}
-
-        {scelta && !senzaProfilo && (
-          <section aria-label="La tua presenza in classifica" className={`${CARD} p-5 flex flex-col gap-4`}>
-            <div className="flex flex-col gap-2">
-              <h2 className={LABEL}>Come compari</h2>
-              <Selettore etichetta="Come compari" voci={[['nome', 'Nome'], ['iniziali', 'Iniziali']]}
-                valore={scelta.mostra} onScegli={scegliMostra} piccolo />
-            </div>
-            <button type="button" onClick={scelta.fuori ? rientra : esci}
-              className={`min-h-[44px] rounded-2xl text-[14px] font-bold ${VETRO}
-                          ${scelta.fuori ? 'text-white' : 'text-gray-300 hover:text-white'}`}>
-              {scelta.fuori ? 'Rientra in classifica' : 'Esci dalla classifica'}
-            </button>
-          </section>
+        )}
+        </div>
         )}
 
-        {eAdmin(role) && (
-          <Link to="/challenge/staff"
-            className="self-center inline-flex items-center gap-2 min-h-[40px] px-4 rounded-full text-[14px] font-bold text-gray-300 hover:text-white">
-            <ShieldAlert size={16} aria-hidden="true" />Tempi da controllare
-          </Link>
-        )}
       </div>
       )}
 
       <FoglioFaiChallenge aperto={foglio} onChiudi={() => setFoglio(false)} onPartito={partito}
         scelta={scelta} onScelta={(nuova) => setScelta(s => ({ ...s, ...nuova }))}
-        onSenzaProfilo={() => { setFoglio(false); setSenzaProfilo(true) }} />
+        onSenzaProfilo={() => { setFoglio(false); setSenzaProfilo(true) }}
+        // Un admin, da «Fai la challenge», può farla partire per un ospite
+        // (committente, 15/12/2026): si passa da un foglio all'altro.
+        onPerOspite={conduce ? () => { setFoglio(false); setFoglioOspite(true) } : null} />
 
       <FoglioPerOspite aperto={foglioOspite} onChiudi={() => setFoglioOspite(false)} onPartito={partitoPerOspite}
         puoScegliereAtleta={eStaff(role)} eAdmin={eAdmin(role)} />
+
+      <FoglioComeCompari aperto={foglioCompari} scelta={scelta} profilo={mioNome || null} inClassifica={mia?.nome || null}
+        onChiudi={() => setFoglioCompari(false)} onMostra={scegliMostra}
+        // La conferma è un altro dialogo: il foglio si chiude prima.
+        onEsci={() => { setFoglioCompari(false); esci() }} onRientra={rientra} />
 
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </div>

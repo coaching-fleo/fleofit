@@ -22,6 +22,7 @@ vi.mock('../../lib/challengeDb', () => ({
   iniziaPer: vi.fn((...a) => d.iniziaPer(...a)),
   idRisultatoDellaRiga: vi.fn(() => Promise.resolve('r-mario')),
   nascondi: vi.fn(() => Promise.resolve()),
+  leggiMioNome: vi.fn(() => Promise.resolve(d.mioNome ?? null)),
 }))
 vi.mock('../../components/challenge/ScegliAtleta', () => ({
   default: ({ onScelto }) => <button type="button" onClick={() => onScelto({ id: 'a1', name: 'Anna', surname: 'Rossi' })}>Atleta finto</button>,
@@ -61,6 +62,7 @@ beforeEach(() => {
     donna: { disponibile: true, righe: [riga(1, 'Giulia V.')] },
   }
   d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false }
+  d.mioNome = null
   d.erroreClassifica = null
   d.inizia = () => Promise.resolve({ workoutId: 'w9', athleteWorkoutId: 'aw9' })
   d.riprova = () => Promise.resolve(0)
@@ -147,7 +149,7 @@ describe('La classifica', () => {
   it('Globale: tutti, l\'ospite col segno «Ospite» e niente lista degli ospiti sopra', async () => {
     monta()
     const c = await classifica()
-    expect(screen.getByRole('radio', { name: 'Globale' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('switch', { name: 'Solo ospiti' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.queryByRole('region', { name: 'Ospiti ufficiali' })).toBeNull()
     const rigaLuca = within(c).getByText('Luca B.').closest('li')
     expect(within(rigaLuca).getByText('Ospite')).toBeInTheDocument()
@@ -157,10 +159,11 @@ describe('La classifica', () => {
   it('Solo ospiti: solo gli ospiti, rinumerati da 1, senza la classifica globale', async () => {
     monta()
     await classifica()
-    await userEvent.click(screen.getByRole('radio', { name: 'Solo ospiti' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Solo ospiti' }))
     const ospiti = screen.getByRole('region', { name: 'Ospiti ufficiali' })
     const rigaLuca = within(ospiti).getByText('Luca B.').closest('li')
-    expect(within(rigaLuca).getByText('1')).toBeInTheDocument()
+    // Primo sul podio (classifica a podio, 15/12/2026): il posto lo dice il testo per VoiceOver.
+    expect(within(rigaLuca).getByText('1° posto')).toBeInTheDocument()
     expect(within(ospiti).queryByText('Mario R.')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Classifica' })).toBeNull()
   })
@@ -169,7 +172,7 @@ describe('La classifica', () => {
     d.classifica.uomo = { disponibile: true, righe: [riga(1, 'Mario R.')] }
     monta()
     await classifica()
-    await userEvent.click(screen.getByRole('radio', { name: 'Solo ospiti' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Solo ospiti' }))
     expect(screen.getByText('Nessun ospite ufficiale ancora.')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Ospiti ufficiali' })).toBeNull()
   })
@@ -344,9 +347,54 @@ describe('Fai la challenge', () => {
 })
 
 describe('Come compari e uscita dalla classifica', () => {
+  // Dal 15/12/2026 è un foglio che si apre dall'icona in testata.
+  const apriCompari = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Come compari' }))
+    return screen.findByRole('dialog', { name: 'Come compari' })
+  }
+
+  it('in fondo alla classifica non c\'è più: si apre dalla testata', async () => {
+    monta()
+    await classifica()
+    expect(screen.queryByRole('radiogroup', { name: 'Come compari' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Esci dalla classifica' })).toBeNull()
+    await apriCompari()
+    expect(screen.getByRole('radiogroup', { name: 'Come compari' })).toBeInTheDocument()
+  })
+
+  it('l\'anteprima mostra la propria riga com\'è in classifica', async () => {
+    d.classifica.uomo.righe[0].mio = true
+    monta()
+    await classifica()
+    const foglio = await apriCompari()
+    expect(within(foglio).getByText('Il nome che tutti vedono in classifica')).toBeInTheDocument()
+    expect(within(foglio).getByText(d.classifica.uomo.righe[0].nome)).toBeInTheDocument()
+  })
+
+  it('senza un tempo l\'anteprima c\'è lo stesso, dal profilo, e cambia subito con Iniziali', async () => {
+    d.mioNome = { nome: 'Edoardo', cognome: 'Esposito', nomeClassifica: null }
+    monta()
+    await classifica()
+    const foglio = await apriCompari()
+    expect(await within(foglio).findByText('Edoardo Esposito')).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('radio', { name: 'Iniziali' }))
+    expect(await within(foglio).findByText('E. E.')).toBeInTheDocument()
+  })
+
+  it('col nome scelto dallo staff l\'anteprima mostra quello, e Nome/Iniziali non c\'è', async () => {
+    d.mioNome = { nome: 'Edoardo', cognome: 'Esposito', nomeClassifica: 'SESPO' }
+    monta()
+    await classifica()
+    const foglio = await apriCompari()
+    expect(await within(foglio).findByText('SESPO')).toBeInTheDocument()
+    expect(within(foglio).getByText('Il nome che lo staff ha scelto per te')).toBeInTheDocument()
+    expect(within(foglio).queryByRole('radiogroup', { name: 'Come compari' })).toBeNull()
+  })
+
   it('Iniziali salva la scelta', async () => {
     monta()
     await classifica()
+    await apriCompari()
     const scelta = screen.getByRole('radiogroup', { name: 'Come compari' })
     await userEvent.click(within(scelta).getByRole('radio', { name: 'Iniziali' }))
     expect(salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'iniziali', fuori: false })
@@ -356,11 +404,13 @@ describe('Come compari e uscita dalla classifica', () => {
   it('«Esci dalla classifica» chiede conferma, poi diventa «Rientra in classifica»', async () => {
     monta()
     await classifica()
+    await apriCompari()
     await userEvent.click(screen.getByRole('button', { name: 'Esci dalla classifica' }))
     const conferma = await screen.findByRole('dialog', { name: 'Esci dalla classifica?' })
     expect(salvaMiaScelta).not.toHaveBeenCalled()
     await userEvent.click(within(conferma).getByRole('button', { name: 'Esci' }))
     expect(salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'nome', fuori: true })
+    await apriCompari()
     await userEvent.click(await screen.findByRole('button', { name: 'Rientra in classifica' }))
     expect(salvaMiaScelta).toHaveBeenLastCalledWith({ mostra: 'nome', fuori: false })
   })
@@ -372,7 +422,7 @@ describe('Rete giù sulla propria scelta', () => {
     localStorage.setItem('pushfit_challenge_sesso_u1', JSON.stringify('uomo'))
     monta()
     await classifica()
-    expect(screen.queryByRole('radiogroup', { name: 'Come compari' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Come compari' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
     await userEvent.click(await bottoneFai())
     const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
@@ -422,11 +472,90 @@ describe('Nascondere un tempo dalla classifica', () => {
   })
 })
 
+describe('ricerca in classifica (15/12/2026)', () => {
+  it('la lente apre il campo; un nome mostra solo chi lo porta, con la sua posizione vera', async () => {
+    d.classifica.uomo = { disponibile: true, righe: Array.from({ length: 60 }, (_, i) => riga(i + 1, i === 54 ? 'Nicolò Esposito' : `Atleta ${i + 1}`)) }
+    monta()
+    await classifica()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Cerca in classifica' }))
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Cerca un nome in classifica' }), 'nicolo')
+    const risultati = screen.getByRole('region', { name: 'Risultati della ricerca' })
+    const trovata = within(risultati).getByText('Nicolò Esposito').closest('li')
+    expect(within(trovata).getByText('55')).toBeInTheDocument()
+    expect(within(risultati).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('1 persona trovata')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Podio' })).toBeNull()
+  })
+
+  it('nessuno trovato lo dice; la X chiude e torna il podio', async () => {
+    monta()
+    await classifica()
+    await userEvent.click(screen.getByRole('button', { name: 'Cerca in classifica' }))
+    await userEvent.type(await screen.findByRole('searchbox'), 'zzz')
+    // Cambiando sesso i risultati entrano di lato; chiudendo, il podio dal basso.
+    await userEvent.click(screen.getByRole('radio', { name: 'Donne' }))
+    expect(await screen.findByText('Nessuno con questo nome in questa classifica')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi la ricerca' }))
+    // Il podio torna subito (ed entra dal basso); il campo si richiude e poi sparisce.
+    expect(screen.getByRole('list', { name: 'Podio' }).closest('.classifica-cambia')).toHaveClass('classifica-da-basso')
+    await waitFor(() => expect(document.querySelector('input[type="search"]')).toBeNull())
+  })
+})
+
+describe('classifica a podio (15/12/2026)', () => {
+  it('cambiando sesso la classifica nuova entra di lato, «Solo ospiti» dal basso; la prima volta no', async () => {
+    monta()
+    const c = await classifica()
+    expect(c.closest('.classifica-cambia')).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Donne' }))
+    expect((await classifica()).closest('.classifica-cambia')).toHaveClass('classifica-da-destra')
+    await userEvent.click(screen.getByRole('switch', { name: 'Solo ospiti' }))
+    expect(screen.getByRole('switch', { name: 'Solo ospiti' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('i primi tre sul podio (1-2-3 nel DOM), dal quarto in giù nella lista', async () => {
+    d.classifica.uomo = { disponibile: true, righe: [1, 2, 3, 4, 5].map(n => riga(n, `Atleta ${n}`)) }
+    monta()
+    const c = await classifica()
+    const podio = within(c).getByRole('list', { name: 'Podio' })
+    const sulPodio = within(podio).getAllByRole('listitem')
+    expect(sulPodio.map(li => li.textContent.includes('Atleta ') && li.querySelector('.truncate').textContent)).toEqual(['Atleta 1', 'Atleta 2', 'Atleta 3'])
+    expect(within(podio).queryByText('Atleta 4')).toBeNull()
+    expect(within(c).getByText('Atleta 4').closest('li')).toHaveTextContent('4')
+    // L'avatar è la sigla del nome.
+    expect(within(sulPodio[0]).getByText('A1')).toBeInTheDocument()
+  })
+
+  it('con un tempo solo il primo sta nella colonna di mezzo', async () => {
+    d.classifica.uomo = { disponibile: true, righe: [riga(1, 'Mario R.')] }
+    monta()
+    const c = await classifica()
+    expect(within(c).getByText('Mario R.').closest('li')).toHaveClass('col-start-2')
+  })
+
+  it('con due soli tempi il podio ha due gradini e la lista non c\'è', async () => {
+    d.classifica.uomo = { disponibile: true, righe: [riga(1, 'Mario R.'), riga(2, 'Luca B.')] }
+    monta()
+    const c = await classifica()
+    expect(within(within(c).getByRole('list', { name: 'Podio' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(c).getAllByRole('list')).toHaveLength(1)
+  })
+})
+
 describe('Fai partire per un ospite', () => {
   const VOCE = { name: 'Fai partire per un ospite' }
+  // Dal 15/12/2026 il tasto non è più in classifica (il committente: «è
+  // ridondante»): c'è solo dentro «Fai la challenge».
+  const apriFoglioOspite = async () => {
+    await userEvent.click(await bottoneFai())
+    const fai = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    await userEvent.click(within(fai).getByRole('button', VOCE))
+    return screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
+  }
 
-  it('un atleta qualunque non vede il tasto', async () => {
-    monta()
+  it('in classifica il tasto non c\'è più, neanche per un admin', async () => {
+    monta('admin')
     await classifica()
     expect(screen.queryByRole('button', VOCE)).toBeNull()
   })
@@ -442,10 +571,8 @@ describe('Fai partire per un ospite', () => {
   })
 
   it('un admin lo vede, con la lista degli atleti', async () => {
-    monta('admin')
-    await classifica()
-    await userEvent.click(screen.getByRole('button', VOCE))
-    const foglioAdmin = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
+    monta('admin', APERTURA)
+    const foglioAdmin = await apriFoglioOspite()
     expect(within(foglioAdmin).getByText('Oppure scegli un atleta')).toBeInTheDocument()
   })
 
@@ -457,24 +584,20 @@ describe('Fai partire per un ospite', () => {
   })
 
   it('nome nuovo: iniziaPer e si apre la scheda con ?challenge=1', async () => {
-    monta('admin')
-    await classifica()
-    await userEvent.click(screen.getByRole('button', VOCE))
-    const foglio = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
-    await userEvent.type(within(foglio).getByRole('textbox', { name: 'Nome e cognome' }), 'Mario Rossi')
+    monta('admin', APERTURA)
+    const foglio = await apriFoglioOspite()
+    await userEvent.type(within(foglio).getByRole('textbox', { name: 'Nome in classifica' }), 'Mario Rossi')
     await userEvent.click(within(foglio).getByRole('button', { name: 'Fai partire' }))
     expect(iniziaPer).toHaveBeenCalledWith({ sesso: 'uomo', utenteId: null, nome: 'Mario Rossi', ospite: true })
     expect(await screen.findByText('Sei su /workout/w9?challenge=1')).toBeInTheDocument()
   })
 
   it('da admin con un atleta scelto: il nome si svuota e iniziaPer porta utenteId', async () => {
-    monta('admin')
-    await classifica()
-    await userEvent.click(screen.getByRole('button', VOCE))
-    const foglio = await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })
-    await userEvent.type(within(foglio).getByRole('textbox', { name: 'Nome e cognome' }), 'Mario')
+    monta('admin', APERTURA)
+    const foglio = await apriFoglioOspite()
+    await userEvent.type(within(foglio).getByRole('textbox', { name: 'Nome in classifica' }), 'Mario')
     await userEvent.click(within(foglio).getByRole('button', { name: 'Atleta finto' }))
-    expect(within(foglio).getByRole('textbox', { name: 'Nome e cognome' })).toHaveValue('')
+    expect(within(foglio).getByRole('textbox', { name: 'Nome in classifica' })).toHaveValue('')
     await userEvent.click(within(foglio).getByRole('button', { name: 'Fai partire' }))
     expect(iniziaPer).toHaveBeenCalledWith({ sesso: 'uomo', utenteId: 'a1', nome: null, ospite: true })
   })
@@ -487,5 +610,35 @@ describe('Fai partire per un ospite', () => {
     await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
     expect(iniziaChallenge).toHaveBeenCalled()
     expect(iniziaPer).not.toHaveBeenCalled()
+  })
+
+  // Da «Fai la challenge» un admin può farla partire per un ospite
+  // (committente, 15/12/2026): un foglio lascia il posto all'altro.
+  it('da admin, dentro «Fai la challenge» c’è «Fai partire per un ospite»', async () => {
+    monta('admin', APERTURA)
+    await userEvent.click(await bottoneFai())
+    const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    await userEvent.click(within(foglio).getByRole('button', VOCE))
+    expect(await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Fai la challenge' })).toBeNull()
+  })
+
+  it.each([['athlete'], ['coach']])('%s: dentro «Fai la challenge» il tasto per l’ospite non c’è', async (ruolo) => {
+    monta(ruolo, APERTURA)
+    await userEvent.click(await bottoneFai())
+    const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    expect(within(foglio).queryByRole('button', VOCE)).toBeNull()
+  })
+
+  it('admin senza profilo atleta: all’apertura resta «Fai partire per un ospite»', async () => {
+    d.inizia = () => Promise.resolve({ errore: 'senza_profilo_atleta' })
+    monta('admin', APERTURA)
+    await userEvent.click(await bottoneFai())
+    const foglio = await screen.findByRole('dialog', { name: 'Fai la challenge' })
+    await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Accetto e inizia' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Fai la challenge' })).toBeNull())
+    await userEvent.click(screen.getByRole('button', VOCE))
+    expect(await screen.findByRole('dialog', { name: 'Fai partire per un ospite' })).toBeInTheDocument()
   })
 })

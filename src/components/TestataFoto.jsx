@@ -31,7 +31,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import { BRAND, conVelo } from '../lib/colori'
-import { modoFoto, larghezzaAncorata } from '../lib/testataFoto'
+import { modoFoto, larghezzaAncorata, fotoGrande } from '../lib/testataFoto'
 
 const iniziali = (nome = '') => nome.trim().split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
@@ -41,6 +41,7 @@ export default function TestataFoto({
   sopraSinistra, sopraDestra, etichetta, titolo, sotto, azione, senzaFoto,
   margineAlto = '0px',
 }) {
+  foto = fotoGrande(foto)
   const [rotta, setRotta] = useState(false)
   const [caricata, setCaricata] = useState(false)
   const [naturale, setNaturale] = useState(null) // { w, h } della foto

@@ -13,6 +13,8 @@
 // Se la persona sceglie Iniziali, la scelta si salva PRIMA di creare il
 // tentativo. Se la sua scelta non si è potuta leggere (`scelta` null, rete giù)
 // il selettore non c'è: riscriverla alla cieca la rimetterebbe in classifica.
+// Per un admin (`onPerOspite`), sotto «Inizia» c'è anche «Fai partire per un
+// ospite» (committente, 15/12/2026): chiude questo foglio e apre FoglioPerOspite.
 
 import { useState } from 'react'
 import { useAuth } from '../../App'
@@ -23,7 +25,7 @@ import { STAZIONI_CHALLENGE } from '../../lib/challenge'
 import { iniziaChallenge, salvaMiaScelta } from '../../lib/challengeDb'
 import { ricordaSesso, sessoRicordato } from '../../lib/challengeSesso'
 import { vibraErrore, vibraScelta, vibraSuccesso } from '../../lib/aptica'
-import { BOTTONE_BRAND, LABEL } from '../../lib/stiliCard'
+import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL } from '../../lib/stiliCard'
 
 // '500m' → '500 m'; 50 ripetizioni con 20 kg → '50 · 20 kg'.
 const quanto = (s) => (s.metri
@@ -42,13 +44,15 @@ const ERRORE_RETE = 'Non sono riuscito a farla partire. Controlla la connessione
  * `onSenzaProfilo()`: chi chiama non ha la riga in `athletes` (un coach senza
  * profilo atleta): la sezione resta con la sola classifica.
  * `onPartito(athleteWorkoutId, workoutId)`: il tentativo c'è, si apre la scheda.
+ * `onPerOspite()`: solo per chi può far partire una prova per un ospite (un
+ * admin); senza, il tasto non c'è.
  */
-export default function FoglioFaiChallenge({ aperto, onChiudi, onPartito, scelta = null, onScelta, onSenzaProfilo }) {
+export default function FoglioFaiChallenge({ aperto, onChiudi, onPartito, scelta = null, onScelta, onSenzaProfilo, onPerOspite = null }) {
   if (!aperto) return null
-  return <Foglio onChiudi={onChiudi} onPartito={onPartito} scelta={scelta} onScelta={onScelta} onSenzaProfilo={onSenzaProfilo} />
+  return <Foglio onChiudi={onChiudi} onPartito={onPartito} scelta={scelta} onScelta={onScelta} onSenzaProfilo={onSenzaProfilo} onPerOspite={onPerOspite} />
 }
 
-function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
+function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo, onPerOspite }) {
   const uid = useAuth()?.user?.id
   const [primaVolta] = useState(() => sessoRicordato(uid) === null)
   const [sesso, setSesso] = useState(() => sessoRicordato(uid))
@@ -137,6 +141,13 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
           <span className={partendo ? 'opacity-0' : ''}>{primaVolta ? 'Accetto e inizia' : 'Inizia'}</span>
           {partendo && <span className="absolute inset-0 flex items-center justify-center"><Puntini /></span>}
         </button>
+
+        {onPerOspite && (
+          <button type="button" onClick={() => { vibraScelta(); onPerOspite() }} disabled={partendo}
+            className={`${BOTTONE_QUIETO} w-full disabled:opacity-40`}>
+            Fai partire per un ospite
+          </button>
+        )}
       </div>
     </CorniceFoglio>
   )

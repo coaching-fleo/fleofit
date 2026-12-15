@@ -22,6 +22,8 @@ vi.mock('../../lib/challengeDb', () => ({
   togliManuale: vi.fn(() => Promise.resolve()),
   leggiEliminabili: vi.fn(() => Promise.resolve(d.eliminabili)),
   eliminaTempo: vi.fn(() => Promise.resolve(d.elimina)),
+  leggiNomiClassifica: vi.fn(() => Promise.resolve(d.nomi)),
+  salvaNomeClassifica: vi.fn(() => (d.erroreNome ? Promise.reject(d.erroreNome) : Promise.resolve())),
 }))
 
 const errori = vi.hoisted(() => [])
@@ -60,6 +62,11 @@ beforeEach(() => {
   d.eliminabili = { disponibile: true, ids: new Set() }
   d.elimina = { ok: true }
   d.errore = null
+  d.nomi = { disponibile: true, persone: [
+    { utenteId: 'e1', nome: 'Edoardo Esposito', nomeClassifica: null },
+    { utenteId: 'm1', nome: 'Matteo Peschi', nomeClassifica: 'IlFulmine' },
+  ] }
+  d.erroreNome = null
   errori.length = 0
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -176,7 +183,7 @@ describe('Tempo a mano', () => {
 
   it('4:41.20 → aggiungiManuale con 281200', async () => {
     const f = await apri()
-    await userEvent.type(within(f).getByLabelText('Nome'), 'Giulia Ospite')
+    await userEvent.type(within(f).getByLabelText('Nome in classifica'), 'Giulia Ospite')
     await userEvent.click(within(f).getByRole('radio', { name: 'Donna' }))
     await userEvent.type(within(f).getByLabelText('Tempo'), '4:41.2')
     await userEvent.click(within(f).getByRole('button', { name: 'Aggiungi' }))
@@ -186,7 +193,7 @@ describe('Tempo a mano', () => {
 
   it('parziali facoltativi: si mandano come millisecondi', async () => {
     const f = await apri()
-    await userEvent.type(within(f).getByLabelText('Nome'), 'Giulia')
+    await userEvent.type(within(f).getByLabelText('Nome in classifica'), 'Giulia')
     await userEvent.type(within(f).getByLabelText('Tempo'), '4:41')
     await userEvent.type(within(f).getByLabelText('Parziali (facoltativi, uno per stazione)'), '1:10, 2:00.5, abc')
     expect(within(f).getByRole('button', { name: 'Aggiungi' })).toBeDisabled()
@@ -199,7 +206,7 @@ describe('Tempo a mano', () => {
 
   it('tempo illeggibile: il bottone resta spento', async () => {
     const f = await apri()
-    await userEvent.type(within(f).getByLabelText('Nome'), 'Giulia')
+    await userEvent.type(within(f).getByLabelText('Nome in classifica'), 'Giulia')
     await userEvent.type(within(f).getByLabelText('Tempo'), '4:75')
     expect(within(f).getByRole('button', { name: 'Aggiungi' })).toBeDisabled()
     expect(db.aggiungiManuale).not.toHaveBeenCalled()
@@ -298,7 +305,8 @@ describe('Ospiti senza account', () => {
     const f = await screen.findByRole('dialog', { name: 'Collega a un profilo' })
     await userEvent.click(within(f).getByRole('button', { name: 'Scegli Anna Verdi' }))
     const c = await screen.findByRole('dialog', { name: 'Collegare il tempo?' })
-    expect(within(c).getByText('Il tempo di Gianni Al Volo passa a Anna Verdi. Non si torna indietro da qui.')).toBeInTheDocument()
+    // Dice anche che il nome scritto resta quello in classifica (challenge_nome_2026-12-15.sql).
+    expect(within(c).getByText(/Il tempo di Gianni Al Volo passa a Anna Verdi\. In classifica si vedrà «Gianni Al Volo»/)).toBeInTheDocument()
     expect(db.collegaRisultato).not.toHaveBeenCalled()
     const letture = db.leggiSenzaAccount.mock.calls.length
     await userEvent.click(within(c).getByRole('button', { name: 'Collega' }))
@@ -330,5 +338,62 @@ describe('Nascosti', () => {
     expect(db.nascondi).toHaveBeenCalledWith('n1', false)
     expect(within(sezione).getByRole('button', { name: 'Nascondi il tempo di Paolo Neri' })).toBeInTheDocument()
     d.nascosti = []
+  })
+})
+
+// Il nome d'arte in classifica (committente, 15/12/2026): «SESPO» per Edoardo
+// Esposito, scritto dall'admin dall'app (challenge_nome_2026-12-15.sql).
+describe('Nomi in classifica', () => {
+  const sezione = () => screen.findByRole('region', { name: 'Nomi in classifica' })
+
+  it('elenca chi ha l\'account: il nome scelto sopra, il profilo sotto', async () => {
+    monta()
+    const r = await sezione()
+    expect(within(r).getByText('IlFulmine')).toBeInTheDocument()
+    expect(within(r).getByText('Matteo Peschi')).toBeInTheDocument()
+    expect(within(r).getByText('Edoardo Esposito')).toBeInTheDocument()
+    expect(within(r).getByText('Nome del profilo')).toBeInTheDocument()
+  })
+
+  it('«Scegli» per Edoardo: scrive SESPO e salvaNomeClassifica lo salva', async () => {
+    monta()
+    const r = await sezione()
+    await userEvent.click(within(r).getByRole('button', { name: 'Nome in classifica di Edoardo Esposito' }))
+    const f = await screen.findByRole('dialog', { name: 'Nome in classifica' })
+    expect(within(f).getByRole('button', { name: 'Salva' })).toBeDisabled()
+    await userEvent.type(within(f).getByLabelText('Come compare'), 'SESPO')
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
+    expect(db.salvaNomeClassifica).toHaveBeenCalledWith('e1', 'SESPO')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nome in classifica' })).toBeNull())
+    expect(within(r).getByText('SESPO')).toBeInTheDocument()
+  })
+
+  it('«Usa il nome del profilo» toglie il nome scelto', async () => {
+    monta()
+    const r = await sezione()
+    await userEvent.click(within(r).getByRole('button', { name: 'Nome in classifica di Matteo Peschi' }))
+    const f = await screen.findByRole('dialog', { name: 'Nome in classifica' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Usa il nome del profilo' }))
+    expect(db.salvaNomeClassifica).toHaveBeenCalledWith('m1', '')
+    await waitFor(() => expect(within(r).queryByText('IlFulmine')).toBeNull())
+  })
+
+  it('errore di salvataggio: avviso calmo, il foglio resta aperto', async () => {
+    d.erroreNome = new Error('rete')
+    monta()
+    const r = await sezione()
+    await userEvent.click(within(r).getByRole('button', { name: 'Nome in classifica di Edoardo Esposito' }))
+    const f = await screen.findByRole('dialog', { name: 'Nome in classifica' })
+    await userEvent.type(within(f).getByLabelText('Come compare'), 'SESPO')
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
+    expect(await within(f).findByRole('alert')).toHaveTextContent('Non sono riuscito a salvarlo')
+  })
+
+  it('senza la migrazione la sezione non c\'è', async () => {
+    d.nomi = { disponibile: false, persone: [] }
+    monta()
+    await screen.findByRole('region', { name: 'Da controllare' })
+    await waitFor(() => expect(db.leggiNomiClassifica).toHaveBeenCalled())
+    expect(screen.queryByRole('region', { name: 'Nomi in classifica' })).toBeNull()
   })
 })

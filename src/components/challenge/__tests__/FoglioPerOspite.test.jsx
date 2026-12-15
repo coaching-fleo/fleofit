@@ -20,7 +20,7 @@ const monta = (props = {}) => {
   montaPagina(<FoglioPerOspite aperto onChiudi={() => {}} onPartito={onPartito} puoScegliereAtleta eAdmin {...props} />)
   return onPartito
 }
-const nome = () => screen.getByRole('textbox', { name: 'Nome e cognome' })
+const nome = () => screen.getByRole('textbox', { name: 'Nome in classifica' })
 
 beforeEach(() => {
   localStorage.clear()

@@ -159,6 +159,47 @@ export function iniziali(nome, cognome) {
   return lettere.length ? lettere.join(' ') : '—'
 }
 
+// La sigla dell'avatar in classifica, dal nome che la classifica mostra
+// (15/12/2026): «Mario Rossi» → «MR», «M. R.» → «MR», «SESPO» → «SE»,
+// «Giulia (ospite)» → «GO»; vuoto o «—» → «?». Al massimo due lettere.
+export function siglaClassifica(nome) {
+  const parole = String(nome ?? '').split(/[\s.()]+/).map((p) => p.replace(/[^\p{L}\p{N}]/gu, '')).filter(Boolean)
+  if (parole.length === 0) return '?'
+  const lettere = parole.length === 1 ? Array.from(parole[0]).slice(0, 2) : parole.slice(0, 2).map((p) => Array.from(p)[0])
+  return lettere.join('').toUpperCase()
+}
+
+// La ricerca in classifica (committente, 15/12/2026): le righe il cui nome
+// contiene il testo, senza badare a maiuscole e accenti («nicolo» trova
+// «Nicolò»); ogni parola cercata deve esserci («mario ro» trova «Mario Rossi»).
+// Le righe restano com'erano, posizione compresa. Testo vuoto = nessun filtro.
+const pulisci = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export function cercaInClassifica(righe, testo) {
+  const parole = pulisci(testo).split(/\s+/).filter(Boolean)
+  if (parole.length === 0) return righe
+  return righe.filter((r) => { const n = pulisci(r.nome); return parole.every((p) => n.includes(p)) })
+}
+
+// L'anteprima del foglio «Come compari» (FoglioComeCompari).
+/**
+ * Cosa mostra l'anteprima, come la scrive `challenge_classifica`: il nome
+ * scelto dallo staff vince su tutto; se no nome e cognome, o le iniziali.
+ * `profilo`: { nome, cognome, nomeClassifica } o null (non letto): allora la
+ * propria riga in classifica (`inClassifica`), se c'è.
+ */
+export function anteprimaCompari(scelta, profilo, inClassifica) {
+  if (scelta.fuori) return { titolo: 'Non sei in classifica', sotto: 'Nessuno vede i tuoi tempi', sigla: '—' }
+  if (profilo?.nomeClassifica) {
+    return { titolo: profilo.nomeClassifica, sotto: 'Il nome che lo staff ha scelto per te', sigla: siglaClassifica(profilo.nomeClassifica), scelto: true }
+  }
+  const completo = profilo ? `${profilo.nome} ${profilo.cognome}`.trim() : ''
+  const titolo = completo
+    ? (scelta.mostra === 'iniziali' ? iniziali(profilo.nome, profilo.cognome) : completo)
+    : inClassifica
+  if (!titolo) return null
+  return { titolo, sotto: 'Il nome che tutti vedono in classifica', sigla: siglaClassifica(titolo) }
+}
+
 // ── Il cronometro ──────────────────────────────────────────────────────────
 // `ora` la passa sempre il chiamante (Date.now()): qui dentro non c'è nessun orologio.
 const N_STAZIONI = 4

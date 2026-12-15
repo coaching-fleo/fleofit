@@ -8,7 +8,7 @@ import { beepURI, audioBeep } from '../lib/beepWav'
 import { traccia } from '../lib/avvioStatistiche'
 import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { useImbuto, useFoglioSubito, percentualeTimer } from '../useImbuto'
-import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse, UserPlus, Plus, ChevronRight } from 'lucide-react'
+import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse, UserPlus, Plus, ChevronRight, RefreshCw } from 'lucide-react'
 import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
@@ -1139,6 +1139,13 @@ const gruppoUsato = useRef(false)
         updated_at: new Date().toISOString()
       }).eq('code', codice)
       if (error) return { errore: 'Collegamento non riuscito. Riprova.' }
+
+      // «Ricollega TV» dal timer con un codice nuovo (la TV si è riaccesa e
+      // non ricordava il suo): la TV vecchia si libera. Il timer non si ferma.
+      if (connectedTvCode && connectedTvCode !== codice) {
+        supabase.from('tv_sessions').update({ workout_id: null, athlete_id: null, updated_at: new Date().toISOString() })
+          .eq('code', connectedTvCode).then(() => {}, () => {})
+      }
 
       setTvQui({ workoutId: id, codice })
       ricordaTV(id, codice)
@@ -3179,6 +3186,7 @@ const gruppoUsato = useRef(false)
             setTimerMinimized(false);
           }}
           tvCode={connectedTvCode}
+          onRicollegaTV={apriFoglioTV}
           persone={personeTV}
           onPersone={cambiaPersoneTV}
           eserciziPerPersone={eserciziPerPersone}
@@ -3264,7 +3272,7 @@ const SCHEMES = {
   custom: { bg: 'bg-[#0B0B0B]', text: 'text-custom', sub: 'text-custom/80', card: 'bg-[#1e1e1e] border-custom/20 text-custom', cardLabel: 'text-custom/60', icon: 'text-gray-400', btnBg: 'bg-custom text-white' }
 }
 
-function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eserciziPerPersone = null, isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
+function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], onPersone, eserciziPerPersone = null, isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(sequence[0]?.duration || 0);
   // «Indietro» che ricomincia il passo in corso: indice e passo non cambiano,
@@ -3274,6 +3282,9 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
   // (richiesta del committente, 26/11/2026). Va alla TV nel `timer_state`.
   const [workoutSullaTV, setWorkoutSullaTV] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  // Il timer è partito almeno una volta: prima «Workout sulla TV» non ha senso
+  // (sulla TV c'è già il workout in attesa del via; committente, 15/12/2026).
+  const timerPartito = isRunning || currentIdx > 0 || timeLeft !== (sequence[0]?.duration || 0);
   const [isMuted, setIsMuted] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isOpening, setIsOpening] = useState(true);
@@ -3299,6 +3310,8 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
   const tvChannelRef = useRef(null);
   const tvJoinedRef = useRef(false);
   const [tvJoined, setTvJoined] = useState(false);
+  // Quante volte la TV ha chiesto lo stato del timer (riaccesa): rimanda il `timer_state`.
+  const [tvRichiesta, setTvRichiesta] = useState(0);
   const [personeAperto, setPersoneAperto] = useState(false);
   // La persona da aprire subito nel foglio (appena aggiunta col tasto «Aggiungi»).
   const [personaDaAprire, setPersonaDaAprire] = useState(null);
@@ -3328,6 +3341,11 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
     if (tvCode) {
       const channel = supabase.channel(`tv_${tvCode}`, {
         config: { broadcast: { ack: false } }
+      });
+      // La TV riaccesa (corrente saltata) chiede lo stato: glielo si rimanda,
+      // anche a timer in pausa (src/lib/codiceTVSalvato.js).
+      channel.on('broadcast', { event: 'tv_pronta' }, () => {
+        setTvRichiesta((n) => n + 1);
       });
       channel.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
@@ -3425,7 +3443,7 @@ function WorkoutTimer({ sequence, onClose, tvCode, persone = [], onPersone, eser
         payload: { currentIdx, timeLeft, isRunning, step: sequence[currentIdx] }
       }).catch(()=>{});
     }
-  }, [currentIdx, timeLeft, isRunning, sequence, tvJoined, athleteWorkoutId, persone, workoutSullaTV]);
+  }, [currentIdx, timeLeft, isRunning, sequence, tvJoined, athleteWorkoutId, persone, workoutSullaTV, tvRichiesta]);
 
   // La Live Activity (blocco schermo e Dynamic Island, solo iPhone, se l'atleta
   // l'ha attivata). Parte al primo «Avvia» e si aggiorna solo quando cambia il
@@ -3738,10 +3756,16 @@ return createPortal(
           </div>
         </div>
 
+        {/* Un tocco ricollega la TV senza chiudere il timer (15/12/2026): se salta
+            la corrente e la TV torna con un codice nuovo, si scrive o si inquadra
+            quello, e la TV riprende dal punto in cui si è. */}
         {tvCode && (
-          <div className="absolute top-10 left-1/2 -translate-x-1/2 bg-blue-500 text-white px-4 py-1.5 rounded-full font-bold text-xs shadow-xl animate-pulse flex items-center gap-2 pointer-events-none">
-            <MonitorUp size={14} /> Telecomando TV Attivo
-          </div>
+          <button type="button" aria-label={`TV ${tvCode} collegata. Ricollega la TV`}
+            onClick={onRicollegaTV}
+            onTouchStart={e => e.stopPropagation()}
+            className="absolute top-10 left-1/2 -translate-x-1/2 z-10 bg-blue-500 text-white px-4 py-1.5 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform">
+            <MonitorUp size={14} /> TV {tvCode} <span className="opacity-60">·</span> <RefreshCw size={12} /> Ricollega
+          </button>
         )}
 
         <div className={`flex-1 min-h-0 flex flex-col items-center justify-between text-center w-full max-w-md mx-auto overflow-y-auto ${tvCode ? 'px-6 py-3' : 'p-6'}`}>
@@ -3775,7 +3799,7 @@ return createPortal(
             no la riga «Next» finiva sotto il tasto. */}
         {tvCode && (
           <TastiTelecomando tema={currentStep?.theme || 'base'} currentTheme={currentTheme}
-            workoutSullaTV={workoutSullaTV} setWorkoutSullaTV={setWorkoutSullaTV}
+            workoutSullaTV={workoutSullaTV} setWorkoutSullaTV={setWorkoutSullaTV} timerPartito={timerPartito}
             persone={persone} eserciziPerPersone={eserciziPerPersone} onPersone={onPersone}
             onApri={(id) => { setPersonaDaAprire(id ?? null); setPersoneAperto(true) }} />
         )}
@@ -3882,7 +3906,7 @@ function CerchioPersona({ p, bordo }) {
 }
 
 /** I tasti del telecomando TV sopra i comandi del timer: persone e workout intero. */
-function TastiTelecomando({ tema, currentTheme, workoutSullaTV, setWorkoutSullaTV, persone, eserciziPerPersone, onPersone, onApri }) {
+function TastiTelecomando({ tema, currentTheme, workoutSullaTV, setWorkoutSullaTV, timerPartito, persone, eserciziPerPersone, onPersone, onApri }) {
   // Pieno al contrario del fondo: nero sulle fasi chiare, bianco su tutte le altre.
   const chiaro = tema === 'prep' || tema === 'done'
   const pieno = chiaro ? 'bg-black text-white' : 'bg-white text-black'
@@ -3934,11 +3958,12 @@ function TastiTelecomando({ tema, currentTheme, workoutSullaTV, setWorkoutSullaT
           )}
         </div>
       ))}
-      {/* Il workout intero sulla TV: il timer qui non si ferma. */}
-      <button aria-pressed={workoutSullaTV} onClick={() => setWorkoutSullaTV(v => !v)}
+      {/* Il workout intero sulla TV: il timer qui non si ferma. Solo a timer partito
+          (o già acceso, per poterlo spegnere). */}
+      {(timerPartito || workoutSullaTV) && <button aria-pressed={workoutSullaTV} onClick={() => setWorkoutSullaTV(v => !v)}
         className={`h-9 px-5 rounded-full flex items-center gap-2.5 backdrop-blur-md font-bold text-[13px] ${workoutSullaTV ? 'bg-white text-black shadow-lg' : currentTheme.card}`}>
         {workoutSullaTV ? <><Timer size={18} /> Torna al timer sulla TV</> : <><ClipboardList size={18} /> Workout sulla TV</>}
-      </button>
+      </button>}
     </div>
   )
 }

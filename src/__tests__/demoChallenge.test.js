@@ -63,7 +63,10 @@ describe('rpcChallenge (demo)', () => {
     expect(d.workouts[0].sections.per.fatta).toBe(true)
     expect(rpcChallenge(d, 'challenge_salva_per', { p_workout: w.workout_id, p_tempo_ms: 1, p_parziali: [] }, UTENTE)[0]).toMatchObject({ risultato_id: r.risultato_id, nuovo: false })
     rpcChallenge(d, 'challenge_collega', { p_risultato: r.risultato_id, p_utente: 'a1' }, UTENTE)
-    expect(d.challenge_risultati[0]).toMatchObject({ utente_id: 'a1', nome_libero: null })
+    // Il nome scritto resta e diventa il nome in classifica (challenge_nome_2026-12-15.sql).
+    expect(d.challenge_risultati[0]).toMatchObject({ utente_id: 'a1', nome_libero: 'Mario' })
+    expect(d.challenge_persone.find((p) => p.utente_id === 'a1')).toMatchObject({ nome_classifica: 'Mario' })
+    expect(rpcChallenge(d, 'challenge_classifica', { p_sesso: 'uomo' }, UTENTE)[0]).toMatchObject({ nome: 'Mario' })
     expect(d.athlete_workouts[0]).toMatchObject({ athlete_id: 'a1', status: 'completed' })
     expect(() => rpcChallenge(d, 'challenge_collega', { p_risultato: r.risultato_id, p_utente: 'a1' }, UTENTE)).toThrow('già collegato')
   })

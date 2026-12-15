@@ -39,8 +39,11 @@ const FASCIA = 'rounded-2xl border border-brand/40 bg-brand/[.07] px-4 py-2.5 fl
  * battere), anche vuota o non ancora letta. `mia`: la propria riga, se c'è:
  * prende il posto del tempo da battere. `puoFare` false (nessun profilo atleta):
  * resta solo «Guarda la classifica completa».
+ * `onPerOspite`: un admin senza profilo atleta non fa la challenge per sé, ma
+ * la fa partire per un ospite (committente, 15/12/2026). Con il profilo il tasto
+ * sta dentro il foglio «Fai la challenge».
  */
-export default function IntroChallenge({ righe = [], mia = null, puoFare = true, onFai, onClassifica }) {
+export default function IntroChallenge({ righe = [], mia = null, puoFare = true, onFai, onClassifica, onPerOspite = null }) {
   const record = righe[0]
   return (
     <div className="flex-1 flex flex-col gap-3.5">
@@ -93,6 +96,9 @@ export default function IntroChallenge({ righe = [], mia = null, puoFare = true,
       {/* In fondo allo schermo, sopra la tab bar: mai da cercare scorrendo. */}
       <div className="mt-auto pt-1 flex flex-col gap-2.5">
         {puoFare && <button type="button" onClick={onFai} className={`${BOTTONE_BRAND} w-full`}>Fai la challenge</button>}
+        {!puoFare && onPerOspite && (
+          <button type="button" onClick={onPerOspite} className={`${BOTTONE_BRAND} w-full`}>Fai partire per un ospite</button>
+        )}
         <button type="button" onClick={onClassifica} className={`${BOTTONE_QUIETO} w-full`}>Guarda la classifica completa</button>
       </div>
     </div>

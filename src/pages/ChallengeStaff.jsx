@@ -7,7 +7,9 @@
 // fatti con un account admin, le prove, anche con Elimina),
 // «Ospiti ufficiali» (chi è ospite, e chi segnare fra chi ha già un tempo) e
 // «Ospiti senza account» (i tempi a mano o al volo: si tolgono, solo quelli a mano,
-// o si collegano a un profilo). Un non admin torna
+// o si collegano a un profilo; il nome scritto resta quello in classifica) e
+// «Nomi in classifica» (il nome d'arte di chi ha l'account, come «SESPO» per
+// Edoardo Esposito: si scrive, si cambia, si toglie; 15/12/2026). Un non admin torna
 // a /challenge. Errori di rete = avviso calmo con «Riprova», mai alert().
 // Si carica in modo pigro (App.jsx).
 
@@ -20,9 +22,10 @@ import LogoChallenge from '../components/LogoChallenge'
 import { CustomConfirm } from '../components/CustomModals'
 import FoglioTempoManuale from '../components/challenge/FoglioTempoManuale'
 import FoglioCollega from '../components/challenge/FoglioCollega'
+import FoglioNomeClassifica from '../components/challenge/FoglioNomeClassifica'
 import {
-  aggiungiManuale, collegaRisultato, eliminaTempo, leggiConduttori, leggiEliminabili, leggiOspiti,
-  leggiNascosti, leggiSenzaAccount, leggiSospetti, nascondi, segnaConduce, segnaOspite, togliManuale,
+  aggiungiManuale, collegaRisultato, eliminaTempo, leggiConduttori, leggiEliminabili, leggiNomiClassifica, leggiOspiti,
+  leggiNascosti, leggiSenzaAccount, leggiSospetti, nascondi, salvaNomeClassifica, segnaConduce, segnaOspite, togliManuale,
 } from '../lib/challengeDb'
 import { formatTempoChallenge } from '../lib/challenge'
 import { eAdmin } from '../lib/ruoli'
@@ -68,6 +71,9 @@ export default function ChallengeStaff() {
   // I tempi nascosti, anche quelli nascosti dalla classifica (15/12/2026): qui si rimettono.
   const [nascosti, setNascosti] = useState()
   const [conduttori, setConduttori] = useState()
+  // { dati: { disponibile, persone } } — senza la colonna la sezione non c'è.
+  const [nomi, setNomi] = useState()
+  const [nomeAperto, setNomeAperto] = useState(null) // la persona col foglio del nome aperto
   // Gli id che si possono eliminare (challenge_eliminabili). Senza la funzione,
   // o se la lettura fallisce, l'insieme è vuoto: il tasto Elimina non compare.
   const [eliminabili, setEliminabili] = useState(() => new Set())
@@ -87,6 +93,7 @@ export default function ChallengeStaff() {
     leggi(leggiOspiti(), setOspiti, 'Gli ospiti')
     leggi(leggiSenzaAccount(), setSenza, 'Gli ospiti senza account')
     leggi(leggiNascosti(), setNascosti, 'I tempi nascosti')
+    leggi(leggiNomiClassifica(), setNomi, 'I nomi in classifica')
     leggiConduttori()
       .then(r => { if (vivo) setConduttori({ dati: r.conduttori, disponibile: r.disponibile }) })
       .catch(e => { console.warn('Chi conduce della challenge non letto:', e); if (vivo) setConduttori({ errore: true }) })
@@ -100,7 +107,7 @@ export default function ChallengeStaff() {
 
   if (!admin) return <Navigate to="/challenge" replace />
 
-  const ricarica = () => { setSospetti(undefined); setOspiti(undefined); setSenza(undefined); setNascosti(undefined); setConduttori(undefined); setGiri(g => g + 1) }
+  const ricarica = () => { setSospetti(undefined); setOspiti(undefined); setSenza(undefined); setNascosti(undefined); setConduttori(undefined); setNomi(undefined); setGiri(g => g + 1) }
 
   // Il cambio si vede subito e, se la scrittura fallisce, torna com'era.
   const cambiaNascosto = async (id, nascosto) => {
@@ -192,7 +199,9 @@ export default function ChallengeStaff() {
     setErroreCollega(null)
     setConferma({
       title: 'Collegare il tempo?',
-      message: `Il tempo di ${riga.nome} passa a ${nomeAtleta(atleta)}. Non si torna indietro da qui.`,
+      // Il nome scritto resta il nome in classifica (challenge_nome_2026-12-15.sql),
+      // se la persona non ne ha già uno: si cambia da «Nomi in classifica».
+      message: `Il tempo di ${riga.nome} passa a ${nomeAtleta(atleta)}. In classifica si vedrà «${riga.nome}», se non ha già un altro nome: lo cambi da «Nomi in classifica». Il collegamento non si annulla da qui.`,
       confirmLabel: 'Collega',
       onConfirm: async () => {
         let esito
@@ -206,6 +215,13 @@ export default function ChallengeStaff() {
         ricarica()
       },
     })
+  }
+
+  const salvaNome = async (valore) => {
+    const persona = nomeAperto
+    await salvaNomeClassifica(persona.utenteId, valore)
+    setNomi(s => (s?.dati ? { dati: { ...s.dati, persone: s.dati.persone.map(x => (x.utenteId === persona.utenteId ? { ...x, nomeClassifica: valore || null } : x)) } } : s))
+    setNomeAperto(null)
   }
 
   // Senza la migrazione della prova condotta (colonna `conduce` assente) i tasti
@@ -381,8 +397,31 @@ export default function ChallengeStaff() {
             </ul>
           )}
         </Sezione>
+
+        {(nomi?.errore || nomi?.dati?.disponibile) && <Sezione titolo="Nomi in classifica">
+          {nomi?.errore && <Errore testo="Non riesco a caricare i nomi in classifica." onRiprova={ricarica} />}
+          {nomi?.dati?.disponibile && (nomi.dati.persone.length === 0
+            ? <p className="px-1 text-sm text-gray-400">Nessuno con l'account ha ancora un tempo.</p>
+            : (
+              <ul className="flex flex-col gap-2">
+                {nomi.dati.persone.map(x => (
+                  <li key={x.utenteId} className={`${RIGA} p-4 flex items-center gap-3`}>
+                    <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                      <span className="truncate text-[15px] font-bold text-white">{x.nomeClassifica || x.nome}</span>
+                      <span className={`${META} truncate`}>{x.nomeClassifica ? x.nome : 'Nome del profilo'}</span>
+                    </div>
+                    <button type="button" aria-label={`Nome in classifica di ${x.nome}`}
+                      onClick={() => { vibraScelta(); setNomeAperto(x) }} className={BOTTONE_PICCOLO}>
+                      {x.nomeClassifica ? 'Cambia' : 'Scegli'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
+        </Sezione>}
       </div>
 
+      <FoglioNomeClassifica persona={nomeAperto} onChiudi={() => setNomeAperto(null)} onSalva={salvaNome} />
       <FoglioTempoManuale aperto={foglio} onChiudi={() => setFoglio(false)} onAggiungi={aggiungi} />
       <FoglioCollega aperto={!!collega} sottotitolo={collega ? `Il tempo di ${collega.nome}` : undefined}
         errore={erroreCollega} onScelto={scegliPerCollegare} onChiudi={() => setCollega(null)} />

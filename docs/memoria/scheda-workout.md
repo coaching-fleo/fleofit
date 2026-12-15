@@ -1226,3 +1226,11 @@ Spec `docs/superpowers/specs/2026-12-14-assegna-piu-date-design.md`, piano `docs
   (`righePerAtleta`), **una notifica per workout** sulla sua prima data (`daNotificare` raggruppa per atleta e
   workout: due workout restano due notifiche, come prima). La scelta dei giorni è un componente solo per i due fogli:
   `src/components/SceltaDate.jsx`.
+
+## TV riaccesa dopo un salto di corrente (15/12/2026)
+
+Richiesta del committente: se salta la corrente, la TV deve tornare al workout senza chiudere il timer sul telefono.
+
+- **La TV ricorda il suo codice** (`src/lib/codiceTVSalvato.js`, chiave `pushfit_tv_codice` nel browser della TV, 6 ore). Riaccesa, riusa lo stesso codice, rilegge `workout_id` dalla riga di `tv_sessions` (l'upsert scrive solo `code` e `updated_at`) e manda `tv_pronta` sul canale. Il telefono (`WorkoutTimer`, `useCanaleTV` della challenge) risponde con il `timer_state`, anche a timer in pausa. Chiusa di proposito, la pagina dimentica il codice.
+- **Piano B, «Ricollega» nel timer**: la pillola blu in alto («TV 1234 · Ricollega») apre `FoglioCollegaTV` sopra il timer. Con un codice nuovo `collegaTV` libera la riga della TV vecchia e il timer non si ferma. Serve quando il browser della TV cancella i dati allo spegnimento (anonima, alcune Smart TV, indirizzo diverso). Test: `WorkoutDetailTV.test.jsx`, «Ricollega» dal timer.
+- Il rinvio a `tv_pronta` e il «Ricollega» arrivano sui telefoni solo con l'app nuova; la memoria del codice sta nel sito della TV.

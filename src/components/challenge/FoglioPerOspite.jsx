@@ -97,9 +97,12 @@ function Foglio({ onChiudi, onPartito, puoScegliereAtleta, eAdmin }) {
         </div>
 
         <div className="flex flex-col gap-2">
-          <h3 className={`${LABEL} px-1`}>Nome e cognome</h3>
-          <input type="text" aria-label="Nome e cognome" value={nome} maxLength={60}
-            onChange={e => scriviNome(e.target.value)} placeholder="Come compare in classifica"
+          {/* «Nome in classifica» (committente, 15/12/2026): anche un nickname.
+              Collegato poi al profilo, resta questo il nome in classifica
+              (challenge_nome_2026-12-15.sql, `challenge_persone.nome_classifica`). */}
+          <h3 className={`${LABEL} px-1`}>Nome in classifica</h3>
+          <input type="text" aria-label="Nome in classifica" value={nome} maxLength={60}
+            onChange={e => scriviNome(e.target.value)} placeholder="Nome e cognome, o un nickname"
             className="w-full bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-[15px] font-semibold text-white
                        placeholder:text-gray-500 focus:outline-none focus:border-brand/60 transition" />
         </div>

@@ -38,7 +38,7 @@ const tv = await vi.hoisted(async () => {
   // `cancello`: una promise che trattiene le risposte di `tv_sessions`, per
   // tenere un collegamento «in corso» mentre arriva un secondo evento.
   const stato = { aggiornamenti: [], cancello: null }
-  const SESSIONI = [{ code: '4321', workout_id: null, athlete_id: null }]
+  const SESSIONI = [{ code: '4321', workout_id: null, athlete_id: null }, { code: '5678', workout_id: null, athlete_id: null }]
   const catena = () => {
     const q = { update: null, codice: null, singolo: false }
     const proxy = new Proxy({}, {
@@ -641,5 +641,27 @@ describe('il bottone TV della testata', () => {
     await waitFor(() => expect(tv.stato.aggiornamenti).toEqual([expect.objectContaining({ code: '4321', workout_id: null })]))
     expect(await screen.findByRole('button', { name: /Trasmetti in TV/ })).toBeInTheDocument()
     expect(tvCollegata('w1')).toBeNull()
+  })
+})
+
+// Segnalato dal committente il 15/12/2026: salta la corrente, la TV torna con
+// un codice nuovo, e per ricollegarla non si deve chiudere il timer.
+describe('«Ricollega» dal timer', () => {
+  it('collega la TV nuova a timer aperto e libera quella vecchia', async () => {
+    const foglio = await apriFoglioTV()
+    await userEvent.type(campoCodice(foglio), '4321')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument())
+
+    await userEvent.click(await screen.findByRole('button', { name: /TV 4321 collegata\. Ricollega/ }))
+    const nuovo = screen.getByRole('dialog', { name: /Trasmetti in TV/i })
+    await userEvent.type(campoCodice(nuovo), '5678')
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument())
+    expect(tvCollegata('w1')).toBe('5678')
+    await waitFor(() => expect(tv.stato.aggiornamenti).toContainEqual(expect.objectContaining({ code: '4321', workout_id: null })))
+    expect(tv.stato.aggiornamenti).toContainEqual(expect.objectContaining({ code: '5678', workout_id: 'w1' }))
+    // Il timer è rimasto aperto, e la pillola dice la TV nuova.
+    expect(screen.getAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
+    expect(screen.getByRole('button', { name: /TV 5678 collegata/ })).toBeInTheDocument()
   })
 })
