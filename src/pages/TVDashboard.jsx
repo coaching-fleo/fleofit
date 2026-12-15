@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react'
-import { supabase } from '../supabaseClient'
+import { clientTV } from '../supabaseClient'
+// Mai `supabase` (quello con la sessione del browser): vedi clientTV.
+const db = () => clientTV()
 import { beepURI, audioBeep } from '../lib/beepWav'
 import { Capacitor } from '@capacitor/core'
 import { KeepAwake } from '@capacitor-community/keep-awake'
@@ -259,14 +261,14 @@ export default function TVDashboard() {
       codice = newCode
       setCode(newCode)
 
-      const { error: insertErr } = await supabase.from('tv_sessions').upsert({
+      const { error: insertErr } = await db().from('tv_sessions').upsert({
         code: newCode,
         updated_at: new Date().toISOString()
       }, { onConflict: 'code' })
 
       // Chiusa mentre la riga si scriveva: la si toglie, e niente canale.
       if (spenta) {
-        if (!insertErr) supabase.from('tv_sessions').delete().eq('code', newCode).then()
+        if (!insertErr) db().from('tv_sessions').delete().eq('code', newCode).then()
         return
       }
 
@@ -276,7 +278,7 @@ export default function TVDashboard() {
       }
 
       // Resta in ascolto degli aggiornamenti in "Tempo Reale" via Supabase
-      channel = supabase.channel(`tv_${newCode}`, {
+      channel = db().channel(`tv_${newCode}`, {
         config: { broadcast: { ack: false } }
       })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_sessions', filter: `code=eq.${newCode}` }, async (payload) => {
@@ -291,7 +293,7 @@ export default function TVDashboard() {
           const newWorkoutId = payload.new?.workout_id
           if (newWorkoutId) {
             setStatus('loading')
-            const { data: wData } = await supabase.from('workouts').select('*').eq('id', newWorkoutId).maybeSingle()
+            const { data: wData } = await db().from('workouts').select('*').eq('id', newWorkoutId).maybeSingle()
             if (wData) {
               setWorkout(wData)
               setStatus('active')
@@ -322,8 +324,8 @@ export default function TVDashboard() {
     return () => {
       spenta = true
       if (channel) {
-        supabase.removeChannel(channel)
-        supabase.from('tv_sessions').delete().eq('code', codice).then()
+        db().removeChannel(channel)
+        db().from('tv_sessions').delete().eq('code', codice).then()
       }
       window.removeEventListener('resize', updateScale);
       if (inner) resizeObserver.unobserve(inner);

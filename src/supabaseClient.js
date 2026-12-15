@@ -35,3 +35,18 @@ export function clientVerifica() {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'pushfit-verifica' },
   })
 }
+
+// 🔴 La TV (`/tv`) legge con un client A PARTE, senza la sessione del browser
+// (15/12/2026). Aperta in un browser dove qualcuno ha fatto l'accesso, leggeva
+// il workout con QUELL'account: la RLS non le dava una prova condotta o la
+// scheda di un altro, e la TV diceva «Workout non trovato». Anonima, vale la
+// policy «workouts lettura TV» (multi_coach_2026-10-15.sql): il workout in onda
+// su una sua sessione. Uno solo per pagina, creato al primo uso.
+let tv = null
+export function clientTV() {
+  if (import.meta.env.VITE_DEMO === '1') return supabase
+  tv ??= createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'pushfit-tv' },
+  })
+  return tv
+}

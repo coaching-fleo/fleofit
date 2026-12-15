@@ -8,7 +8,7 @@ import { render, waitFor, act } from '@testing-library/react'
 // `null`: la cancellazione non partiva mai, e le righe restavano nel database.
 
 const db = await vi.hoisted(async () => {
-  const stato = { upsert: [], cancellati: [], canali: [], cancello: null }
+  const stato = { upsert: [], cancellati: [], canali: [], cancello: null, conSessione: 0 }
   const catena = () => {
     const q = { op: null, riga: null, codice: null }
     const proxy = new Proxy({}, {
@@ -36,8 +36,11 @@ const db = await vi.hoisted(async () => {
   return { stato, catena, canale }
 })
 
+// `clientTV()` è il client SENZA la sessione del browser. `supabase` (quello con la
+// sessione) qui si rompe se la TV lo tocca: lo conta `db.stato.conSessione`.
 vi.mock('../../supabaseClient', () => ({
-  supabase: { from: () => db.catena(), channel: (n) => db.canale(n), removeChannel: () => {} },
+  clientTV: () => ({ from: () => db.catena(), channel: (n) => db.canale(n), removeChannel: () => {} }),
+  supabase: new Proxy({}, { get: () => { db.stato.conSessione += 1; return () => { throw new Error('la TV ha usato il client con la sessione') } } }),
 }))
 vi.mock('qrcode', () => ({ default: { toDataURL: () => Promise.resolve('data:image/png;base64,xx') } }))
 
@@ -53,6 +56,20 @@ beforeEach(() => {
   db.stato.cancellati.length = 0
   db.stato.canali.length = 0
   db.stato.cancello = null
+  db.stato.conSessione = 0
+})
+
+// 🔴 15/12/2026: la TV aperta in un browser dove qualcuno ha fatto l'accesso
+// leggeva il workout con QUELL'account, e la RLS non glielo dava (una prova
+// condotta, la scheda di un altro): «Workout non trovato». La TV legge sempre
+// come anonima (policy «workouts lettura TV»), con il suo client.
+describe('TV: mai con la sessione del browser', () => {
+  it('scrive la riga e apre il canale col client della TV, non con quello della sessione', async () => {
+    const { unmount } = render(<TVDashboard />)
+    await waitFor(() => expect(db.stato.canali).toHaveLength(1))
+    unmount()
+    expect(db.stato.conSessione).toBe(0)
+  })
 })
 
 describe('TV: la sessione si cancella alla chiusura', () => {

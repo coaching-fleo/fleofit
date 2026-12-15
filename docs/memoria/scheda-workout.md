@@ -829,6 +829,16 @@ La TV (`/tv`) mostra, sotto le quattro cifre, un QR con `fleofit://tv/<codice>` 
   30/10: meta-data `barcode_ui`, foglio chiuso durante il collegamento, QR sfocato e senza margine, link
   della fotocamera di sistema, timer aperto su workout senza timer guidato, vibrazione nativa doppia.)
 
+## 9-tv-anonima. «Workout non trovato» sulla TV aperta in un browser con un account (15/12/2026)
+- La TV (`TVDashboard.jsx`) usava il client `supabase`, cioè quello con la sessione del browser. Aperta in un browser
+  dove qualcuno aveva fatto l'accesso, leggeva il workout con **quell'account**: la RLS non le dava una prova condotta
+  o la scheda di un altro, e la TV diceva «Workout non trovato». Senza account funzionava (policy «workouts lettura TV»
+  per `anon`, `multi_coach_2026-10-15.sql`).
+- 🔴 Ora la TV legge **solo** con `clientTV()` di `src/supabaseClient.js`: senza sessione, creato al primo uso, uno
+  per pagina (come `clientVerifica`). In `TVDashboard.jsx` passa da `db()`; mai `supabase`. Lo controlla
+  `TVDashboardSessione.test.jsx`, che rompe il client con la sessione se la TV lo tocca. Nella demo `clientTV()` è il
+  finto Supabase di sempre (lì il difetto non si vede: non ci sono regole di accesso).
+
 ## 9-tv-riapertura. La TV risultava collegata alla riapertura dell'app (04/11/2026)
 Segnalato dal committente: chiusa e riaperta l'app, la scheda diceva ancora «Scollega TV».
 Causa: il codice stava in localStorage (`fleofit_tv_code`) e la scheda lo rileggeva alla

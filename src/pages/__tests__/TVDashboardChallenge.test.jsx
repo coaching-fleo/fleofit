@@ -41,8 +41,9 @@ const db = await vi.hoisted(async () => {
   return { stato, catena, canale }
 })
 
+// La TV legge con `clientTV()` (senza la sessione del browser, 15/12/2026).
 vi.mock('../../supabaseClient', () => ({
-  supabase: { from: (t) => db.catena(t), channel: () => db.canale(), removeChannel: () => {} },
+  clientTV: () => ({ from: (t) => db.catena(t), channel: () => db.canale(), removeChannel: () => {} }),
 }))
 vi.mock('qrcode', () => ({ default: { toDataURL: () => Promise.resolve('data:image/png;base64,xx') } }))
 
