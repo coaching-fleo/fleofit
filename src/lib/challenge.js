@@ -9,13 +9,13 @@
 export const STAZIONI_CHALLENGE = {
   uomo: [
     { nome: 'SkiErg', metri: '500m' },
-    { nome: 'Lunges', reps: '50' },
+    { nome: 'Lunges', reps: '50', kg: '20' },
     { nome: 'Rowing', metri: '500m' },
     { nome: 'Wall Balls', reps: '50', kg: '6' },
   ],
   donna: [
     { nome: 'SkiErg', metri: '500m' },
-    { nome: 'Lunges', reps: '50' },
+    { nome: 'Lunges', reps: '50', kg: '10' },
     { nome: 'Rowing', metri: '500m' },
     { nome: 'Wall Balls', reps: '50', kg: '4' },
   ],

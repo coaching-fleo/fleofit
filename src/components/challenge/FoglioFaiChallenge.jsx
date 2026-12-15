@@ -112,7 +112,7 @@ function Foglio({ onChiudi, onPartito, scelta, onScelta, onSenzaProfilo }) {
           </ol>
         ) : (
           <p className="px-1 text-[13.5px] text-gray-400 leading-relaxed">
-            Scegli la categoria: il peso della wall ball cambia.
+            Scegli la categoria: i pesi di lunges e wall ball cambiano.
           </p>
         )}
 

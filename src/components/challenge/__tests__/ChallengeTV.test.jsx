@@ -22,7 +22,7 @@ describe('la challenge sulla TV', () => {
     for (const nome of ['SkiErg', 'Lunges', 'Rowing', 'Wall Balls']) {
       expect(screen.getByText(nome)).toBeInTheDocument()
     }
-    expect(screen.queryByText(/10 kg/)).toBeNull()
+    expect(screen.getByText('50 · 10 kg')).toBeInTheDocument()
     expect(screen.getByText('50 · 4 kg')).toBeInTheDocument()
     expect(screen.getByText(/Avvia dal telefono/)).toBeInTheDocument()
   })

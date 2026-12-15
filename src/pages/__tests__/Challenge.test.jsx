@@ -73,6 +73,7 @@ describe('L\'apertura', () => {
     const stazioni = await screen.findByRole('list', { name: 'Le stazioni' })
     for (const nome of ['SkiErg', 'Lunges', 'Rowing', 'Wall Balls']) expect(within(stazioni).getByText(nome)).toBeInTheDocument()
     expect(within(stazioni).getByText('6 kg U · 4 kg D')).toBeInTheDocument()
+    expect(within(stazioni).getByText('20 kg U · 10 kg D')).toBeInTheDocument()
     expect(await screen.findByText('Il tempo da battere')).toBeInTheDocument()
     expect(screen.getByText('Mario R.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Fai la challenge' })).toBeInTheDocument()
@@ -243,16 +244,16 @@ describe('Fai la challenge', () => {
     expect(within(foglio).getByRole('button', { name: 'Accetto e inizia' })).toBeInTheDocument()
   })
 
-  it('Lunges a corpo libero; wall ball Donna 4 kg, Uomo 6 kg', async () => {
+  it('Donna: lunges 10 kg e wall ball 4 kg; Uomo: 20 kg e 6 kg', async () => {
     const foglio = await apri()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Donna' }))
     const stazioni = within(foglio).getByRole('list', { name: 'Le stazioni' })
-    expect(within(stazioni).getByText('50')).toBeInTheDocument()
+    expect(within(stazioni).getByText('50 · 10 kg')).toBeInTheDocument()
     expect(within(stazioni).getByText('50 · 4 kg')).toBeInTheDocument()
     expect(within(stazioni).getAllByText('500 m')).toHaveLength(2)
-    expect(within(stazioni).queryByText(/6 kg|10 kg|20 kg/)).toBeNull()
+    expect(within(stazioni).queryByText(/20 kg|6 kg/)).toBeNull()
     await userEvent.click(within(foglio).getByRole('radio', { name: 'Uomo' }))
-    expect(within(stazioni).getByText('50')).toBeInTheDocument()
+    expect(within(stazioni).getByText('50 · 20 kg')).toBeInTheDocument()
     expect(within(stazioni).getByText('50 · 6 kg')).toBeInTheDocument()
   })
 
