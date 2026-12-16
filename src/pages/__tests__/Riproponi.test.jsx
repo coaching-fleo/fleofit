@@ -1,0 +1,372 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
+import { addDays, format, startOfWeek } from 'date-fns'
+import { AuthContext } from '../../App'
+import SoloSeAccesa from '../../components/SoloSeAccesa'
+import { DEPOSITO_RIPROPOSTA, nuovaBozza } from '../../lib/riproposta'
+import { giorniVuoti } from '../../lib/scheletri'
+
+// Perché questi test esistono
+// ────────────────────────────
+// «Riproponi» è il cuore degli scheletri: il coach sceglie per chi, da quando
+// e per quante settimane, vede il mese e lo corregge, e SOLO con «Assegna» i
+// workout arrivano agli atleti. Le cose che non devono sfuggire: prima di
+// «Assegna» non parte niente verso il database né verso le notifiche; il conto
+// è voci × persone; dopo, un workout per persona per seduta e UNA notifica per
+// atleta; una bozza vecchia si può solo ricominciare; uno scheletro cancellato
+// non impedisce di assegnare la bozza che c'è già; riprovando dopo un errore
+// non si duplica niente (si rilegge la bozza dal dispositivo).
+
+const db = await vi.hoisted(async () => ({
+  scheletri: [], athletes: [], gruppi: [], esistenti: [],
+  ins: { workouts: [], athlete_workouts: [] },
+  cadeAssegnazione: 0, // quante insert su athlete_workouts falliscono, dalla prima
+  invoke: null,
+}))
+
+// Un finto client che filtra davvero (eq, in, is, gte, lte): la pagina legge
+// atleti, gruppi e workout già assegnati, e `assegnaRiproposta` scrive.
+vi.mock('../../supabaseClient', () => {
+  const tabella = (t) => {
+    if (t === 'athletes') return db.athletes
+    if (t === 'gruppi_atleti') return db.gruppi
+    if (t === 'athlete_workouts') return db.esistenti
+    return []
+  }
+  const from = (t) => {
+    const filtri = []
+    let singolo = false
+    const lettura = {
+      select: () => lettura,
+      eq: (c, v) => { filtri.push(r => r[c] === v); return lettura },
+      in: (c, vs) => { filtri.push(r => vs.includes(r[c])); return lettura },
+      is: (c, v) => { filtri.push(r => (r[c] ?? null) === v); return lettura },
+      gte: (c, v) => { filtri.push(r => r[c] >= v); return lettura },
+      lte: (c, v) => { filtri.push(r => r[c] <= v); return lettura },
+      order: () => lettura,
+      limit: () => lettura,
+      single: () => { singolo = true; return lettura },
+      maybeSingle: () => { singolo = true; return lettura },
+      then: (ok, ko) => {
+        const righe = tabella(t).filter(r => filtri.every(f => f(r)))
+        return Promise.resolve({ data: singolo ? (righe[0] ?? null) : righe, error: null }).then(ok, ko)
+      },
+      insert: (riga) => {
+        const cade = t === 'athlete_workouts' && db.cadeAssegnazione > 0
+        if (cade) db.cadeAssegnazione--
+        else db.ins[t]?.push(riga)
+        const id = `${t}-${db.ins[t]?.length}`
+        return { select: () => ({ single: () => Promise.resolve(cade
+          ? { data: null, error: { message: 'rete assente' } }
+          : { data: { id }, error: null }) }) }
+      },
+      delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
+    }
+    return lettura
+  }
+  return {
+    supabase: {
+      from: vi.fn(from),
+      functions: { invoke: vi.fn((...a) => (db.invoke ? db.invoke(...a) : Promise.resolve({ data: null, error: null }))) },
+    },
+  }
+})
+vi.mock('../../lib/scheletriDb', () => ({
+  leggiScheletro: vi.fn(async (id) => {
+    const r = db.scheletri.find(s => s.id === id)
+    if (!r) throw Object.assign(new Error('nessuna riga'), { code: 'PGRST116' })
+    return r
+  }),
+}))
+vi.mock('../../lib/modelliBloccoDb', () => ({ elencoModelli: vi.fn(async () => []) }))
+vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
+
+const { supabase } = await import('../../supabaseClient')
+const alert = await import('../../lib/alert')
+const Riproponi = (await import('../Riproponi')).default
+
+const FMT = 'yyyy-MM-dd'
+const lunediDa = (settimane) => format(addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), 7 * settimane), FMT)
+
+const passo = (duration) => ({ type: 'run', duration, pace: 'Z2', paceMin: 'Z2', paceMax: '-', intensity: '4', notes: '' })
+const seduta = (nome, duration) => ({ nome, sections: { category: 'Running', intensity: '4', steps: [passo(duration)] }, coachNotes: '' })
+/** Tre sedute: lunedì, mercoledì, sabato. */
+const treSedute = () => {
+  const g = giorniVuoti()
+  g[0].sedute.push(seduta('Facile', '40 min'))
+  g[2].sedute.push(seduta('Ripetute', '8x400'))
+  g[5].sedute.push(seduta('Lungo', '16 km'))
+  return { id: 'sk-3', coach: 'c1', nome: 'Base tre', giorni: g }
+}
+
+function Posizione() {
+  const l = useLocation()
+  return <p data-testid="posizione">{l.pathname + l.search}</p>
+}
+/** Il builder finto: torna indietro come quello vero (navigate(-1)). */
+function BuilderFinto() {
+  const navigate = useNavigate()
+  const l = useLocation()
+  return <div><p data-testid="posizione">{l.pathname + l.search}</p><button type="button" onClick={() => navigate(-1)}>Fatto</button></div>
+}
+
+const monta = (percorso = '/scheletri/sk-3/riproponi', role = 'coach') => render(
+  <MemoryRouter initialEntries={['/scheletri', percorso]} initialIndex={1}>
+    <AuthContext.Provider value={{ user: { id: 'c1' }, role }}>
+      <Routes>
+        <Route path="/scheletri/:id/riproponi" element={<SoloSeAccesa nome="scheletri"><Riproponi /></SoloSeAccesa>} />
+        <Route path="/create" element={<BuilderFinto />} />
+        <Route path="/" element={<p>home</p>} />
+        <Route path="*" element={<Posizione />} />
+      </Routes>
+    </AuthContext.Provider>
+  </MemoryRouter>,
+)
+
+const sedute = () => screen.queryAllByTestId('seduta-mese')
+
+/** Gruppo «Team Sabato», 2 settimane: fino al mese. */
+async function finoAlMese({ chi = 'Team Sabato', settimane = 2 } = {}) {
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(`^${chi}`) }))
+  await userEvent.click(screen.getByRole('button', { name: 'Avanti' }))
+  for (let n = 4; n > settimane; n--) await userEvent.click(screen.getByRole('button', { name: 'Meno settimane' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Prepara il mese' }))
+  await screen.findByRole('button', { name: /^Assegna/ })
+}
+
+beforeEach(() => {
+  db.scheletri = [treSedute()]
+  db.athletes = [
+    { id: 'a1', name: 'Marco', surname: 'Rossi', notes: '', deleted_at: null },
+    { id: 'a2', name: 'Sara', surname: 'Bianchi', notes: '', deleted_at: null },
+    { id: 'a3', name: 'Luca', surname: 'Verdi', notes: '', deleted_at: null },
+  ]
+  db.gruppi = [
+    { id: 'g1', nome: 'Team Sabato', atleti: ['a1', 'a2'] },
+    { id: 'g0', nome: 'Nessuno', atleti: [] },
+  ]
+  db.esistenti = []
+  db.ins = { workouts: [], athlete_workouts: [] }
+  db.cadeAssegnazione = 0
+  db.invoke = null
+  globalThis.localStorage.clear()
+  vi.clearAllMocks()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+describe('Riproponi', () => {
+  it('con la funzione spenta non c\'è: si torna alla Home', async () => {
+    globalThis.funzioniSpente = ['scheletri']
+    monta()
+    expect(await screen.findByText('home')).toBeInTheDocument()
+  })
+
+  it('l\'atleta torna alla Home', async () => {
+    monta('/scheletri/sk-3/riproponi', 'athlete')
+    expect(await screen.findByText('home')).toBeInTheDocument()
+  })
+
+  it('gruppo di 2 per 2 settimane, scheletro da 3 sedute: il mese ha 6 sedute e il conto è 12 a 2 persone; niente parte prima di «Assegna»', async () => {
+    monta()
+    await finoAlMese()
+    expect(sedute()).toHaveLength(6)
+    expect(screen.getByText('12 workout a 2 persone')).toBeInTheDocument()
+    // La bozza sta sul dispositivo, e niente è stato scritto né notificato.
+    expect(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci).toHaveLength(6)
+    expect(db.ins.workouts).toHaveLength(0)
+    expect(db.ins.athlete_workouts).toHaveLength(0)
+    expect(supabase.functions.invoke).not.toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+    expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+    expect(db.ins.athlete_workouts).toHaveLength(12)
+    expect(new Set(db.ins.athlete_workouts.map(r => r.athlete_id))).toEqual(new Set(['a1', 'a2']))
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(2)
+    // Tutto andato: la bozza non c'è più, e si torna agli scheletri.
+    expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Torna agli scheletri' }))
+    expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+  })
+
+  it('una persona sola: il conto dice il suo nome', async () => {
+    monta()
+    await finoAlMese({ chi: 'Luca Verdi', settimane: 1 })
+    expect(sedute()).toHaveLength(3)
+    expect(screen.getByText('3 workout a Luca Verdi')).toBeInTheDocument()
+  })
+
+  it('un gruppo senza nessuno: «Assegna» spento, con la riga che lo dice', async () => {
+    monta()
+    await finoAlMese({ chi: 'Nessuno' })
+    expect(screen.getByRole('button', { name: /^Assegna/ })).toBeDisabled()
+    expect(screen.getByText('Nel gruppo non c\'è nessuno.')).toBeInTheDocument()
+  })
+
+  it('gli avvisi: chi ha già un workout in un giorno del mese', async () => {
+    db.esistenti = [{ athlete_id: 'a2', completed_date: lunediDa(1) }, { athlete_id: 'a3', completed_date: lunediDa(1) }]
+    monta()
+    await finoAlMese()
+    expect(await screen.findByText(/Sara Bianchi ha già un workout, si aggiunge\./)).toBeInTheDocument()
+    // Luca non è nel gruppo: niente avviso per lui.
+    expect(screen.queryByText(/Luca Verdi ha già/)).toBeNull()
+  })
+
+  it('la settimana di partenza non va prima di quella in corso; le settimane vanno da 1 a 12', async () => {
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: /^Team Sabato/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Avanti' }))
+    expect(screen.getByText('la settimana prossima')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Settimana precedente' }))
+    expect(screen.getByText('questa settimana')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settimana precedente' })).toBeDisabled()
+    for (let i = 0; i < 3; i++) await userEvent.click(screen.getByRole('button', { name: 'Meno settimane' }))
+    expect(screen.getByText('1 settimana')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Meno settimane' })).toBeDisabled()
+    for (let i = 0; i < 11; i++) await userEvent.click(screen.getByRole('button', { name: 'Più settimane' }))
+    expect(screen.getByText('12 settimane')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Più settimane' })).toBeDisabled()
+  })
+
+  it('tocco su una seduta: il builder in Ritocca su quella voce; al ritorno il mese è lì, senza domande', async () => {
+    monta()
+    await finoAlMese()
+    await userEvent.click(sedute()[1])
+    expect(screen.getByTestId('posizione')).toHaveTextContent('/create?riproposta=sk-3&voce=1')
+    // Il builder cambia la voce nel dispositivo, poi torna indietro.
+    const b = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    b.voci[1] = { ...b.voci[1], nome: 'Ripetute ritoccate' }
+    DEPOSITO_RIPROPOSTA.salva('sk-3', b)
+    await userEvent.click(screen.getByRole('button', { name: 'Fatto' }))
+    expect(await screen.findByText('Ripetute ritoccate')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
+  })
+
+  it('⋯ su una seduta → Togli: la seduta sparisce e la bozza cambia `creata`', async () => {
+    monta()
+    await finoAlMese()
+    const prima = DEPOSITO_RIPROPOSTA.leggi('sk-3').creata
+    await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per Ripetute/ })[0])
+    const menu = await screen.findByRole('dialog', { name: 'Ripetute' })
+    await userEvent.click(within(menu).getByRole('button', { name: 'Togli' }))
+    await waitFor(() => expect(sedute()).toHaveLength(5))
+    const dopo = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    expect(dopo.voci).toHaveLength(5)
+    expect(dopo.creata).not.toBe(prima)
+    expect(screen.getByText('10 workout a 2 persone')).toBeInTheDocument()
+  })
+
+  it('giorno vuoto → Aggiungi seduta: la voce va IN CODA e si apre il builder su di lei', async () => {
+    monta()
+    await finoAlMese()
+    const martedi = format(addDays(new Date(`${lunediDa(1)}T12:00:00`), 1), FMT)
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^Aggiungi seduta, mar ${Number(martedi.slice(8))} `) }))
+    const foglio = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
+    await userEvent.click(within(foglio).getByRole('button', { name: /^Gym/ }))
+    const b = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    expect(b.voci).toHaveLength(7)
+    expect(b.voci[6]).toMatchObject({ data: martedi, giorno: 1, settimana: 0 })
+    expect(b.voci[6].sections.category).toBe('Gym')
+    expect(screen.getByTestId('posizione')).toHaveTextContent('/create?riproposta=sk-3&voce=6')
+  })
+
+  it('una seduta aggiunta e lasciata vuota blocca «Assegna»', async () => {
+    monta()
+    await finoAlMese()
+    const b = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    b.voci.push({ ...b.voci[0], seduta: 1, nome: '', sections: { category: 'Running', intensity: '5', steps: [] } })
+    DEPOSITO_RIPROPOSTA.salva('sk-3', b)
+    // si rientra dal builder
+    await userEvent.click(sedute()[0])
+    await userEvent.click(screen.getByRole('button', { name: 'Fatto' }))
+    expect(await screen.findByText('Da completare')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+    expect(alert.mostraErrore).toHaveBeenCalledWith('Completa o togli le sedute vuote.')
+    expect(db.ins.workouts).toHaveLength(0)
+  })
+
+  it('un errore a metà: l\'elenco degli errori e «Riprova», che non duplica le andate', async () => {
+    db.cadeAssegnazione = 2
+    monta()
+    await finoAlMese({ chi: 'Luca Verdi', settimane: 2 })
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+    expect(await screen.findByRole('button', { name: 'Riprova' })).toBeInTheDocument()
+    expect(screen.getAllByText(/rete assente/).length).toBeGreaterThan(0)
+    expect(db.ins.athlete_workouts).toHaveLength(4)
+    await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    expect(await screen.findByText('Assegnati 6 workout a Luca Verdi.')).toBeInTheDocument()
+    expect(db.ins.athlete_workouts).toHaveLength(6)
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(1)
+  })
+
+  describe('con una bozza già sul dispositivo', () => {
+    const bozza = (lunedi, extra = {}) => ({
+      ...nuovaBozza({ scheletro: treSedute(), perChi: { tipo: 'gruppo', id: 'g1', nome: 'Team Sabato' }, lunedi, settimane: 2 }),
+      ...extra,
+    })
+
+    it('«Continua la bozza» apre il mese; «Ricomincia» la cancella e riparte da «Per chi»', async () => {
+      DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
+      const { unmount } = monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
+      expect(sedute()).toHaveLength(6)
+      unmount()
+
+      monta()
+      const ricomincia = await screen.findByRole('button', { name: 'Ricomincia' })
+      await waitFor(() => expect(ricomincia).toBeEnabled()) // serve lo scheletro per rifare il mese
+      await userEvent.click(ricomincia)
+      expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).toBeNull()
+      expect(await screen.findByRole('button', { name: /^Team Sabato/ })).toBeInTheDocument()
+    })
+
+    it('una bozza di una settimana già passata offre solo «Ricomincia»', async () => {
+      DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(-2)))
+      monta()
+      expect(await screen.findByRole('button', { name: 'Ricomincia' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
+    })
+
+    it('scheletro cancellato e bozza presente: la riga che lo dice e «Assegna» attivo', async () => {
+      db.scheletri = []
+      DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
+      monta()
+      expect(await screen.findByText('Lo scheletro non c\'è più: puoi ancora assegnare questa bozza.')).toBeInTheDocument()
+      expect(sedute()).toHaveLength(6)
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Assegna/ })).toBeEnabled())
+      expect(screen.getByText('12 workout a 2 persone')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+      expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+    })
+
+    it('scheletro cancellato e nessuna bozza: lo dice e torna agli scheletri', async () => {
+      db.scheletri = []
+      monta()
+      await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo scheletro non c\'è più.'))
+      expect(await screen.findByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+    })
+
+    it('la X esce e tiene la bozza; «Annulla» chiede e la cancella', async () => {
+      DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
+      const { unmount } = monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
+      expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+      expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).not.toBeNull()
+      unmount()
+
+      monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Annulla la riproposta' }))
+      const conferma = await screen.findByRole('dialog', { name: 'Annullare la riproposta?' })
+      await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
+      expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).not.toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Annulla la riproposta' }))
+      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Annullare la riproposta?' })).getByRole('button', { name: 'Cancella la bozza' }))
+      expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).toBeNull()
+      expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+    })
+  })
+})

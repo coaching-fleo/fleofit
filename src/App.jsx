@@ -70,6 +70,7 @@ const NuovoMessaggio = lazy(() => import('./pages/NuovoMessaggio'))
 const Modelli = lazy(() => import('./pages/Modelli'))
 const Scheletri = lazy(() => import('./pages/Scheletri'))
 const ScheletroModifica = lazy(() => import('./pages/ScheletroModifica'))
+const Riproponi = lazy(() => import('./pages/Riproponi'))
 const Scarpe = lazy(() => import('./pages/Scarpe'))
 const Extra = lazy(() => import('./pages/Extra'))
 const Libreria = lazy(() => import('./pages/Libreria'))
@@ -1103,10 +1104,11 @@ function App() {
             {/* Solo staff: la pagina rimanda l'atleta alla Home da sé, come /analisi. */}
             <Route path="/modelli" element={<Modelli />} />
             {/* Gli scheletri (16/12/2026): interruttore `scheletri`; solo staff (le pagine
-                rimandano l'atleta alla Home da sé). `/scheletri/nuovo` (la guida) e
-                `/scheletri/:id/riproponi` arrivano dopo: un segmento fisso vince su `:id`,
-                e la pagina di modifica non prende mai `nuovo` per un id. */}
+                rimandano l'atleta alla Home da sé). `/scheletri/nuovo` (la guida) arriva
+                dopo: un segmento fisso vince su `:id`, e la pagina di modifica non prende
+                mai `nuovo` per un id. `/scheletri/:id/riproponi`: il mese da assegnare. */}
             <Route path="/scheletri" element={<SoloSeAccesa nome="scheletri"><Scheletri /></SoloSeAccesa>} />
+            <Route path="/scheletri/:id/riproponi" element={<SoloSeAccesa nome="scheletri"><Riproponi /></SoloSeAccesa>} />
             <Route path="/scheletri/:id" element={<SoloSeAccesa nome="scheletri"><ScheletroModifica /></SoloSeAccesa>} />
             {/* Le Scarpe hanno l'interruttore (funzioni_app): spente, il link porta alla Home. */}
             {/* La sezione Extra: si rimanda da sola alla Home se nessun extra è acceso. */}

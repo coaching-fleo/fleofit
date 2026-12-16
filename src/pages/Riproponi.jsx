@@ -1,0 +1,421 @@
+// Riproponi.jsx — riproporre uno scheletro (16/12/2026, spec 2026-12-16-scheletri §2.3 e §3).
+//
+// Quattro passi: «Per chi» (un gruppo OPPURE una persona) → «Da quando» (la
+// settimana di partenza, mai prima di quella in corso, e quante settimane, 1-12,
+// proposta 4) → «Il mese» (tutte le sedute con le date vere, correggibile) →
+// «Assegna». 🔴 NIENTE arriva agli atleti prima di «Assegna»: il mese è una
+// BOZZA sul dispositivo (`DEPOSITO_RIPROPOSTA`, `pushfit_bozza_scheletro_<id>`).
+//
+// · Riaprendo con una bozza: «Continua la bozza» o «Ricomincia»; scaduta (la
+//   prima settimana è passata) solo «Ricomincia».
+// · Il builder ritocca una casella (`/create?riproposta=<id>&voce=<i>`) e torna
+//   qui con `navigate(-1)`: la pagina si rimonta e RILEGGE la bozza dal
+//   dispositivo. La voce della cronologia porta `state.mese`, così al ritorno il
+//   mese si mostra senza chiedere di nuovo «Continua la bozza».
+// · «Aggiungi seduta» mette la voce IN CODA (`aggiungiVoce`); «Togli» rifà le
+//   voci e cambia `creata` (`togliVoce`): un builder aperto altrove se ne accorge.
+// · La X esce e TIENE la bozza; «Annulla» la cancella, dopo una conferma.
+// · Scheletro cancellato: con una bozza la si assegna lo stesso (è una copia),
+//   senza: «Questo scheletro non c'è più» e si torna alla lista.
+// · «Assegna» legge il gruppo ADESSO (`assegnaRiproposta`); dopo un errore la
+//   bozza si rilegge dal dispositivo prima di riprovare (mai la copia di React).
+// Solo staff: un atleta torna alla Home. Interruttore `scheletri` (App.jsx).
+
+import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { addDays, format, parseISO, startOfWeek } from 'date-fns'
+import { TriangleAlert, X } from 'lucide-react'
+import { useAuth } from '../App'
+import { supabase } from '../supabaseClient'
+import MeseRiproposta from '../components/scheletri/MeseRiproposta'
+import {
+  PassoPerChi, PassoDaQuando, AvvisoBozzaRiproposta, MenuSedutaMese, EsitoRiproposta,
+} from '../components/scheletri/RiproponiUI'
+import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
+import { CustomConfirm } from '../components/CustomModals'
+import {
+  DEPOSITO_RIPROPOSTA, SETTIMANE_PROPOSTE, SETTIMANE_MAX, nuovaBozza, bozzaScaduta, lunediValido,
+  avvisiOccupati, contoAssegna, aggiungiVoce, togliVoce, chiaveVoce, intervalloSettimana, titoloVoce,
+} from '../lib/riproposta'
+import { assegnaRiproposta } from '../lib/assegnaRiproposta'
+import { sedutaVuota, sedutaDaCompletare } from '../lib/scheletri'
+import { leggiScheletro } from '../lib/scheletriDb'
+import { elencoGruppi } from '../lib/gruppiAtletiDb'
+import { pezziDaAllenamentoTipo } from '../lib/allenamentiTipo'
+import { escludiDallaRubrica } from '../lib/constants'
+import { etichettaGiorno as nomeGiorno } from '../lib/dateAssegnazione'
+import { mostraErrore } from '../lib/alert'
+import { vibraSuccesso } from '../lib/aptica'
+import { BOTTONE_BRAND, BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
+import { eDesktop, useSchermoLargo } from '../useDesktop'
+import { useIndietro } from '../useIndietro'
+
+const FMT = 'yyyy-MM-dd'
+const SCHELETRO_SPARITO = 'Questo scheletro non c\'è più.'
+const BOZZA_ORFANA = 'Lo scheletro non c\'è più: puoi ancora assegnare questa bozza.'
+const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
+/** Dove vanno i pezzi di un allenamento tipo, per categoria (come in ScheletroModifica). */
+const CHIAVE_PEZZI = { Hyrox: 'blocks', Running: 'steps', Gym: 'gym' }
+
+const nomeAtleta = (a) => [a.name, a.surname].filter(Boolean).join(' ').trim() || 'Atleta'
+const maiuscola = (t) => t.charAt(0).toUpperCase() + t.slice(1)
+
+export default function Riproponi() {
+  const { id } = useParams()
+  const { role } = useAuth() || {}
+  if (role === 'athlete') return <Navigate to="/" replace />
+  return <RiproponiScheletro key={id} id={id} />
+}
+
+function RiproponiScheletro({ id }) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const { role } = useAuth() || {}
+  const desktop = eDesktop(useSchermoLargo(), role)
+  const indietro = useIndietro('/scheletri')
+  const [oggi] = useState(() => new Date())
+
+  // La bozza si legge SEMPRE dal dispositivo: dopo il builder la pagina si rimonta.
+  const leggiBozza = () => {
+    const b = DEPOSITO_RIPROPOSTA.leggi(id)
+    return b?.scheletroId === id && Array.isArray(b.voci) ? b : null
+  }
+  const [bozza, setBozza] = useState(leggiBozza)
+  const [passo, setPasso] = useState(() => {
+    if (!bozza) return 'perChi'
+    return location.state?.mese === true && !bozzaScaduta(bozza, oggi) ? 'mese' : 'avviso'
+  })
+  // `undefined` = in lettura; poi lo scheletro, o 'sparito' / 'errore'.
+  const [scheletro, setScheletro] = useState(undefined)
+  const [rubrica, setRubrica] = useState({ caricata: false, errore: false, gruppiErrore: false, gruppi: [], persone: [], attivi: new Map() })
+  const [perChi, setPerChi] = useState(() => bozza?.perChi || null)
+  const primoLunedi = startOfWeek(oggi, { weekStartsOn: 1 })
+  const [scarto, setScarto] = useState(1)
+  const [settimane, setSettimane] = useState(SETTIMANE_PROPOSTE)
+  const [occupate, setOccupate] = useState([])
+  const [giornoNuovo, setGiornoNuovo] = useState(null)
+  const [menu, setMenu] = useState(null)
+  const [conferma, setConferma] = useState(null)
+  const [assegnando, setAssegnando] = useState(false)
+  const [errori, setErrori] = useState(null)
+  const [esito, setEsito] = useState(null)
+
+  const sparito = scheletro === 'sparito'
+  const scaduta = bozza ? bozzaScaduta(bozza, oggi) : false
+  // Scheletro sparito con una bozza buona: niente domanda, il mese e basta.
+  const vista = passo === 'avviso' && sparito && bozza && !scaduta ? 'mese' : passo
+
+  useEffect(() => {
+    let vivo = true
+    leggiScheletro(id)
+      .then(s => { if (vivo) setScheletro(s) })
+      .catch(e => {
+        if (!vivo) return
+        console.warn('Scheletro non letto:', e)
+        setScheletro(e?.code === 'PGRST116' ? 'sparito' : 'errore')
+      })
+    return () => { vivo = false }
+  }, [id])
+
+  // Senza scheletro: con una bozza buona si va avanti con quella (il mese si mostra
+  // senza chiedere: «Ricomincia» non si può), se no si torna alla lista.
+  useEffect(() => {
+    if (scheletro !== 'sparito' && scheletro !== 'errore') return
+    const b = leggiBozza()
+    if (b && !bozzaScaduta(b, oggi)) return
+    if (b && sparito) DEPOSITO_RIPROPOSTA.cancella(id)
+    mostraErrore(sparito ? SCHELETRO_SPARITO : 'Non riesco ad aprire lo scheletro. Controlla la connessione e riprova.')
+    navigate('/scheletri', { replace: true })
+  }, [scheletro]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Atleti e gruppi del coach, una volta: per scegliere, e per il conto di «Assegna».
+  useEffect(() => {
+    let vivo = true
+    Promise.all([
+      // Gruppi non letti (rete): si sceglie fra le persone, e un gruppo già scelto non si conta.
+      elencoGruppi().catch(e => { console.warn('Gruppi non caricati:', e); return { disponibile: false, gruppi: [], errore: true } }),
+      Promise.resolve(supabase.from('athletes').select('id, name, surname, notes').is('deleted_at', null).order('name')),
+    ])
+      .then(([g, { data, error }]) => {
+        if (!vivo) return
+        if (error) throw error
+        const righe = (data || []).filter(a => a?.id)
+        const attivi = new Map(righe.map(a => [a.id, nomeAtleta(a)]))
+        const gruppi = (g.gruppi || []).map(x => ({
+          ...x, presenti: (Array.isArray(x.atleti) ? x.atleti : []).filter(a => attivi.has(a)).length,
+        }))
+        const persone = escludiDallaRubrica(righe).map(a => ({ id: a.id, nome: nomeAtleta(a) }))
+        setRubrica({ caricata: true, errore: false, gruppiErrore: !!g.errore, gruppi, persone, attivi })
+      })
+      .catch(e => {
+        console.warn('Atleti non caricati:', e)
+        if (vivo) setRubrica({ caricata: true, errore: true, gruppiErrore: true, gruppi: [], persone: [], attivi: new Map() })
+      })
+    return () => { vivo = false }
+  }, [])
+
+  // Chi riceve, oggi (il conto). `null` = non si sa (rubrica non letta): decide «Assegna».
+  const chi = bozza?.perChi || perChi
+  const persone = useMemo(() => {
+    if (!chi || !rubrica.caricata || rubrica.errore) return null
+    if (chi.tipo === 'gruppo') {
+      if (rubrica.gruppiErrore) return null
+      const g = rubrica.gruppi.find(x => x.id === chi.id)
+      return (g?.atleti || []).filter(a => rubrica.attivi.has(a)).map(a => ({ id: a, nome: rubrica.attivi.get(a) }))
+    }
+    return rubrica.attivi.has(chi.id) ? [{ id: chi.id, nome: rubrica.attivi.get(chi.id) }] : []
+  }, [chi, rubrica])
+
+  // I workout che le persone hanno già nei giorni del mese: una lettura, quando il mese c'è.
+  const chiaveOccupate = vista === 'mese' && bozza && persone?.length
+    ? `${persone.map(p => p.id).join(',')}|${bozza.lunedi}|${bozza.settimane}` : null
+  useEffect(() => {
+    if (!chiaveOccupate) return undefined
+    const [ids, lunedi, quante] = chiaveOccupate.split('|')
+    const da = lunedi
+    const a = format(addDays(parseISO(lunedi), 7 * Number(quante) - 1), FMT)
+    let vivo = true
+    Promise.resolve(supabase.from('athlete_workouts').select('athlete_id, completed_date')
+      .in('athlete_id', ids.split(',')).gte('completed_date', da).lte('completed_date', a))
+      .then(({ data, error }) => { if (vivo && !error) setOccupate(data || []) })
+      .catch(e => console.warn('Workout già assegnati non letti:', e))
+    return () => { vivo = false }
+  }, [chiaveOccupate])
+
+  // Le righe create da questa stessa bozza (un «Assegna» andato a metà) non sono un avviso.
+  const giaNostre = useMemo(
+    () => new Set((bozza?.fatte || []).map(k => k.split('|').slice(0, 2).join('|'))),
+    [bozza])
+  const occupateVere = useMemo(
+    () => occupate.filter(r => !giaNostre.has(`${r.athlete_id}|${r.completed_date}`)),
+    [occupate, giaNostre])
+  const avvisi = useMemo(() => {
+    if (!bozza) return []
+    const nomi = new Map((persone || []).map(p => [p.id, p.nome]))
+    return avvisiOccupati(bozza.voci, occupateVere, nomi)
+  }, [bozza, occupateVere, persone])
+  const giorniOccupati = useMemo(() => {
+    const ids = new Set((persone || []).map(p => p.id))
+    return new Set(occupateVere.filter(r => ids.has(r.athlete_id)).map(r => r.completed_date))
+  }, [occupateVere, persone])
+
+  // --- azioni ---------------------------------------------------------------
+
+  const aggiorna = (b) => { DEPOSITO_RIPROPOSTA.salva(id, b); setBozza(b) }
+
+  const lunediScelto = format(addDays(primoLunedi, 7 * scarto), FMT)
+  const preparaMese = () => {
+    if (!scheletro || typeof scheletro !== 'object' || !perChi || !lunediValido(lunediScelto, oggi)) return
+    const nuova = nuovaBozza({ scheletro, perChi, lunedi: lunediScelto, settimane })
+    aggiorna(nuova)
+    setErrori(null)
+    setPasso('mese')
+  }
+
+  const ricomincia = () => {
+    DEPOSITO_RIPROPOSTA.cancella(id)
+    setBozza(null)
+    setErrori(null)
+    setOccupate([])
+    setPasso('perChi')
+  }
+
+  const apriVoce = (indice) => {
+    // Al ritorno dal builder la pagina riapre il mese: lo dice questa voce della
+    // cronologia. ⚠️ Non sulla prima voce (`key === 'default'`): il replace le darebbe
+    // una chiave e `useIndietro` uscirebbe dall'app invece di tornare agli scheletri.
+    if (location.key !== 'default') {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...(location.state || {}), mese: true } })
+    }
+    navigate(`/create?riproposta=${encodeURIComponent(id)}&voce=${indice}`)
+  }
+
+  const aggiungi = (seduta) => {
+    const data = giornoNuovo
+    setGiornoNuovo(null)
+    if (!data || !bozza) return
+    const nuova = aggiungiVoce(bozza, data, seduta.sections.category, seduta)
+    if (nuova === bozza) return
+    aggiorna(nuova)
+    apriVoce(nuova.voci.length - 1)
+  }
+  const daTipo = (modello) => {
+    const chiave = CHIAVE_PEZZI[modello.categoria]
+    if (!chiave) { setGiornoNuovo(null); return }
+    const s = sedutaVuota(modello.categoria)
+    aggiungi({ ...s, nome: modello.nome || '', sections: { ...s.sections, [chiave]: pezziDaAllenamentoTipo(modello) } })
+  }
+
+  const dopoMenu = (scelta) => {
+    const m = menu
+    setMenu(null)
+    if (!m || !scelta) return
+    if (scelta === 'ritocca') apriVoce(m.indice)
+    if (scelta === 'togli') {
+      const attuale = leggiBozza() || bozza
+      aggiorna(togliVoce(attuale, chiaveVoce(m.voce)))
+    }
+  }
+
+  const annulla = () => {
+    let deciso = false
+    setConferma({
+      title: 'Annullare la riproposta?',
+      message: 'Il mese preparato si perde. Agli atleti non arriva niente.',
+      confirmLabel: 'Cancella la bozza',
+      onConfirm: () => { if (deciso) return; deciso = true; DEPOSITO_RIPROPOSTA.cancella(id); indietro() },
+    })
+  }
+
+  const assegna = async () => {
+    if (assegnando || !bozza) return
+    if (bozza.voci.some(sedutaDaCompletare)) { mostraErrore(SEDUTE_VUOTE); return }
+    // Mai la copia di React: dopo un tentativo andato a metà il segno di cosa è già
+    // stato creato sta nel dispositivo.
+    const attuale = leggiBozza() || bozza
+    setAssegnando(true)
+    setErrori(null)
+    let r
+    try {
+      r = await assegnaRiproposta(supabase, attuale)
+    } catch (e) {
+      r = { creati: 0, errori: [e?.message || 'errore'], persone: [] }
+    }
+    setAssegnando(false)
+    if (r.errori.length === 0) {
+      vibraSuccesso()
+      const totale = (attuale.fatte || []).length + r.creati
+      const a = r.persone.length === 1 ? r.persone[0].nome : `${r.persone.length} persone`
+      setEsito(`Assegnati ${totale} workout a ${a}.`)
+      setBozza(null)
+      setPasso('esito')
+      return
+    }
+    setBozza(leggiBozza() || attuale)
+    setErrori({ creati: r.creati, errori: r.errori })
+  }
+
+  // --- disegno --------------------------------------------------------------
+
+  const nomeScheletro = (typeof scheletro === 'object' && scheletro?.nome) || bozza?.nomeScheletro || ''
+  const pronto = passo === 'esito' || bozza || (scheletro && typeof scheletro === 'object')
+  if (!pronto) return null
+
+  const voci = bozza?.voci || []
+  const gruppoVuoto = chi?.tipo === 'gruppo' && persone?.length === 0
+  const personaSparita = chi?.tipo === 'persona' && persone?.length === 0
+  const spento = assegnando || voci.length === 0 || gruppoVuoto || personaSparita
+  const conto = persone?.length ? contoAssegna(voci, persone) : `${voci.length} workout`
+
+  let corpo = null
+  if (vista === 'esito') {
+    corpo = <EsitoRiproposta testo={esito} onFine={() => navigate('/scheletri')} />
+  } else if (vista === 'avviso' && bozza) {
+    corpo = (
+      <AvvisoBozzaRiproposta bozza={bozza} scaduta={scaduta} puoiRicominciare={!!scheletro && typeof scheletro === 'object'}
+        onContinua={() => setPasso('mese')} onRicomincia={ricomincia} />
+    )
+  } else if (vista === 'perChi') {
+    corpo = (
+      <PassoPerChi gruppi={rubrica.gruppi} persone={rubrica.persone} caricata={rubrica.caricata} errore={rubrica.errore}
+        scelto={perChi} onScegli={setPerChi} onAvanti={() => perChi && setPasso('daQuando')} />
+    )
+  } else if (vista === 'daQuando' && perChi) {
+    corpo = (
+      <PassoDaQuando perChi={perChi} lunedi={lunediScelto} scarto={scarto} settimane={settimane}
+        onScarto={v => setScarto(Math.min(Math.max(v, 0), SETTIMANE_MAX - 1))}
+        onSettimane={v => setSettimane(Math.min(Math.max(v, 1), SETTIMANE_MAX))}
+        onIndietro={() => setPasso('perChi')} onPrepara={preparaMese}
+        pronto={!!scheletro && typeof scheletro === 'object'} />
+    )
+  } else if (vista === 'mese' && bozza) {
+    corpo = (
+      <div className="flex flex-col gap-3">
+        <p className="text-[13.5px] font-semibold text-gray-300">
+          Per <span className="text-white font-extrabold">{bozza.perChi?.nome}</span>
+          {` · ${bozza.settimane === 1 ? '1 settimana' : `${bozza.settimane} settimane`} dal ${intervalloSettimana(bozza.lunedi)}`}
+        </p>
+        {sparito && (
+          <p role="status" className="flex items-start gap-2 rounded-2xl bg-orange-500/10 border border-orange-500/25 px-3.5 py-2.5 text-[13px] text-orange-300 leading-snug">
+            <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span>{BOZZA_ORFANA}</span>
+          </p>
+        )}
+        {avvisi.length > 0 && (
+          <ul aria-label="Giorni già occupati" className="flex flex-col gap-1 rounded-2xl bg-orange-500/[.06] border border-orange-500/20 px-3.5 py-2.5">
+            {avvisi.map(a => (
+              <li key={a} className="flex items-start gap-2 text-[12.5px] text-orange-300 leading-snug">
+                <span aria-hidden="true" className="mt-[5px] w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />{a}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <MeseRiproposta voci={voci} lunedi={bozza.lunedi} settimane={bozza.settimane} desktop={desktop}
+          occupate={giorniOccupati} onApri={apriVoce}
+          onMenu={(indice) => setMenu({ indice, voce: voci[indice] })}
+          onAggiungi={(data) => setGiornoNuovo(data)} />
+
+        {errori && (
+          <section role="alert" className="rounded-2xl bg-red-500/[.06] border border-red-500/25 px-3.5 py-3">
+            <p className="text-[13.5px] font-bold text-red-300">
+              {errori.creati > 0 ? `${errori.creati} assegnati, ma non tutto è andato:` : 'Non è stato assegnato niente:'}
+            </p>
+            <ul className="mt-1.5 flex flex-col gap-1">
+              {errori.errori.map((e, i) => <li key={i} className="text-[12.5px] text-gray-200 leading-snug">{e}</li>)}
+            </ul>
+            <p className="mt-1.5 text-[12.5px] text-gray-400">Il resto è in bozza: riprovando non si rifà quello già assegnato.</p>
+          </section>
+        )}
+
+        <div className="flex flex-col gap-2 pt-1">
+          {gruppoVuoto && <p className="text-center text-[13px] font-semibold text-gray-400">Nel gruppo non c'è nessuno.</p>}
+          {personaSparita && <p className="text-center text-[13px] font-semibold text-gray-400">Questa persona non c'è più.</p>}
+          {voci.length === 0 && <p className="text-center text-[13px] font-semibold text-gray-400">Niente da assegnare.</p>}
+          <button type="button" onClick={assegna} disabled={spento}
+            className={`${BOTTONE_BRAND} w-full disabled:opacity-40 flex flex-col items-center justify-center py-2`}>
+            <span>{assegnando ? 'Assegno…' : errori ? 'Riprova' : 'Assegna'}</span>
+            {!errori && !assegnando && <span className="text-[12.5px] font-bold opacity-75">{conto}</span>}
+          </button>
+          <button type="button" onClick={annulla} disabled={assegnando} aria-label="Annulla la riproposta"
+            className={`${BOTTONE_QUIETO} w-full`}>
+            Annulla
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const giornoTitolo = giornoNuovo ? maiuscola(nomeGiorno(giornoNuovo)) : ''
+
+  return (
+    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
+      {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
+      <div className={`sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur ${desktop ? 'max-w-5xl' : 'max-w-2xl'} md:mx-auto`}>
+        <div className="flex items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <h1 className="text-[26px] font-black tracking-tight truncate">Riproponi</h1>
+            {nomeScheletro && <p className="text-[13px] font-semibold text-muted truncate">{nomeScheletro}</p>}
+          </div>
+          <button type="button" aria-label="Chiudi" onClick={indietro} disabled={assegnando}
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 disabled:opacity-40 ${VETRO}`}>
+            <X size={19} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div key={vista} className={`cascata ${desktop && vista === 'mese' ? 'max-w-5xl' : 'max-w-2xl'} mx-auto mt-2`}>
+        {corpo}
+      </div>
+
+      {giornoNuovo && (
+        <FoglioCategoriaSeduta giorno={giornoTitolo}
+          onScegli={(c) => aggiungi(sedutaVuota(c))} onScegliTipo={daTipo} onChiudi={() => setGiornoNuovo(null)} />
+      )}
+      {menu && (
+        <MenuSedutaMese titolo={titoloVoce(menu.voce)} giorno={maiuscola(nomeGiorno(menu.voce.data))} onChiudi={dopoMenu} />
+      )}
+      {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
+    </div>
+  )
+}

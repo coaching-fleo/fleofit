@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   meseDaScheletro, chiaveVoce, primoLunediPossibile, lunediValido, nuovaBozza, bozzaScaduta,
-  DEPOSITO_RIPROPOSTA, avvisiOccupati, contoAssegna, segno,
+  DEPOSITO_RIPROPOSTA, avvisiOccupati, contoAssegna, segno, aggiungiVoce, togliVoce,
+  intervalloSettimana, titoloVoce,
 } from '../riproposta'
-import { giorniVuoti } from '../scheletri'
+import { giorniVuoti, MAX_SEDUTE_GIORNO } from '../scheletri'
 
 const seduta = (nome) => ({ nome, sections: { category: 'Hyrox', blocks: [{ type: 'WarmUp', params: {}, exercises: [] }] }, coachNotes: '' })
 const sette = () => { const g = giorniVuoti(); g.forEach((x, i) => x.sedute.push(seduta(`S${i}`))); return g }
@@ -36,6 +37,12 @@ describe('meseDaScheletro', () => {
     const v = meseDaScheletro(scheletro(), '2026-12-21', 2)
     expect(v[0].sections.blocks[0].id).not.toBe(v[7].sections.blocks[0].id)
   })
+  it('id sempre nuovi, anche se lo scheletro ne porta di suoi', () => {
+    const g = giorniVuoti()
+    g[0].sedute.push({ nome: 'Con id', sections: { category: 'Hyrox', blocks: [{ id: 42, type: 'WarmUp', params: {}, exercises: [] }] }, coachNotes: '' })
+    const v = meseDaScheletro(scheletro(g), '2026-12-21', 1)
+    expect(v[0].sections.blocks[0].id).not.toBe(42)
+  })
   it('chiaveVoce', () => {
     expect(chiaveVoce({ data: '2026-12-21', seduta: 1 })).toBe('2026-12-21|1')
   })
@@ -65,6 +72,15 @@ describe('bozza', () => {
     expect(bozzaScaduta(b, new Date(2026, 11, 27))).toBe(false)
     expect(bozzaScaduta(b, new Date(2026, 11, 28))).toBe(true)
   })
+  it('creata è sempre il momento vero, non l\'«oggi» passato', () => {
+    const b = nuovaBozza({ scheletro: scheletro(), perChi, lunedi: '2026-12-21', settimane: 1, oggi: new Date(2020, 5, 15, 12) })
+    expect(b.creata.startsWith('2020')).toBe(false)
+  })
+  it('una bozza con il lunedì rovinato o assente è scaduta, senza errori', () => {
+    expect(bozzaScaduta({ lunedi: 'boh' }, new Date(2026, 11, 16))).toBe(true)
+    expect(bozzaScaduta({}, new Date(2026, 11, 16))).toBe(true)
+    expect(bozzaScaduta(null, new Date(2026, 11, 16))).toBe(true)
+  })
   beforeEach(() => globalThis.localStorage.clear())
   it('deposito', () => {
     expect(DEPOSITO_RIPROPOSTA.leggi('sk1')).toBeNull()
@@ -83,12 +99,77 @@ describe('testi', () => {
     const ass = [{ athlete_id: 'a', completed_date: '2026-12-21' }, { athlete_id: 'b', completed_date: '2026-12-30' }]
     expect(avvisiOccupati(voci, ass, nomi)).toEqual(['Lun 21 dic: Marco ha già un workout, si aggiunge.'])
   })
-  it('contoAssegna', () => {
-    const v = Array.from({ length: 24 }, () => ({}))
-    expect(contoAssegna(v, Array.from({ length: 10 }, () => ({ nome: 'x' })))).toBe('24 workout a 10 persone')
-    expect(contoAssegna(v.slice(0, 6), [{ nome: 'Marco' }])).toBe('6 workout a Marco')
+  it('contoAssegna: il conto è voci × persone', () => {
+    const v = Array.from({ length: 6 }, () => ({}))
+    expect(contoAssegna(v, Array.from({ length: 4 }, () => ({ nome: 'x' })))).toBe('24 workout a 4 persone')
+    expect(contoAssegna(v, [{ nome: 'Marco' }])).toBe('6 workout a Marco')
+    expect(contoAssegna(v, [])).toBe('Nessuno a cui assegnare')
   })
   it('segno', () => {
     expect(segno({ invio: 'i', data: 'd', seduta: 1, gruppo: 'g' })).toEqual({ invio: 'i', giorno: 'd', seduta: 1, gruppo: 'g' })
+  })
+})
+
+describe('aggiungiVoce e togliVoce', () => {
+  const base = () => nuovaBozza({ scheletro: scheletro(), perChi: { tipo: 'persona', id: 'p', nome: 'Pia' }, lunedi: '2026-12-21', settimane: 2 })
+
+  it('aggiunge IN CODA, con settimana, giorno e una seduta nuova di quel giorno', () => {
+    const b = base()
+    const prima = b.voci.map(v => v.data)
+    const nuova = aggiungiVoce(b, '2026-12-29', 'Running')
+    expect(nuova.voci.slice(0, b.voci.length).map(v => v.data)).toEqual(prima)
+    const v = nuova.voci.at(-1)
+    expect(v).toMatchObject({ data: '2026-12-29', settimana: 1, giorno: 1, seduta: 1, nome: '' })
+    expect(v.sections.category).toBe('Running')
+    expect(nuova.creata).toBe(b.creata)
+  })
+
+  it('una seduta già pronta (da un allenamento tipo) entra com\'è', () => {
+    const nuova = aggiungiVoce(base(), '2026-12-22', 'Gym', { nome: 'Forza', sections: { category: 'Gym', gym: [{ fase: 'principale' }] }, coachNotes: 'x' })
+    expect(nuova.voci.at(-1)).toMatchObject({ nome: 'Forza', coachNotes: 'x', giorno: 1, settimana: 0 })
+  })
+
+  it('al massimo tre sedute in un giorno: oltre, la bozza resta com\'è', () => {
+    let b = base()
+    b = aggiungiVoce(b, '2026-12-21', 'Hyrox')
+    b = aggiungiVoce(b, '2026-12-21', 'Hyrox')
+    expect(b.voci.filter(v => v.data === '2026-12-21')).toHaveLength(MAX_SEDUTE_GIORNO)
+    expect(aggiungiVoce(b, '2026-12-21', 'Hyrox')).toBe(b)
+  })
+
+  it('una data fuori dal mese non si aggiunge', () => {
+    const b = base()
+    expect(aggiungiVoce(b, '2026-12-20', 'Hyrox')).toBe(b)
+    expect(aggiungiVoce(b, '2027-01-04', 'Hyrox')).toBe(b)
+  })
+
+  it('togliVoce toglie per chiave, cambia creata e non rinumera le altre', () => {
+    let b = aggiungiVoce(base(), '2026-12-21', 'Hyrox') // seduta 1 del 21
+    b = { ...b, creata: 'vecchia' }
+    const via = togliVoce(b, '2026-12-21|0')
+    expect(via.voci).toHaveLength(b.voci.length - 1)
+    expect(via.voci.some(v => v.data === '2026-12-21' && v.seduta === 0)).toBe(false)
+    expect(via.voci.find(v => v.data === '2026-12-21')).toMatchObject({ seduta: 1 })
+    expect(via.creata).not.toBe('vecchia')
+    // e una seduta aggiunta dopo non riusa una chiave che c'è già
+    const ancora = aggiungiVoce(via, '2026-12-21', 'Gym')
+    expect(ancora.voci.filter(v => v.data === '2026-12-21').map(v => v.seduta)).toEqual([1, 2])
+  })
+
+  it('togliVoce su una chiave che non c\'è: la bozza resta com\'è', () => {
+    const b = base()
+    expect(togliVoce(b, '2030-01-01|0')).toBe(b)
+  })
+})
+
+describe('etichette del mese', () => {
+  it('intervalloSettimana, anche a cavallo dell\'anno; vuoto se la data è rovinata', () => {
+    expect(intervalloSettimana('2026-12-21')).toBe('21 – 27 dic')
+    expect(intervalloSettimana('2026-12-28')).toBe('28 dic – 3 gen')
+    expect(intervalloSettimana('boh')).toBe('')
+  })
+  it('titoloVoce: il nome, o la categoria', () => {
+    expect(titoloVoce({ nome: ' Lungo ', sections: { category: 'Running' } })).toBe('Lungo')
+    expect(titoloVoce({ nome: '', sections: { category: 'Running' } })).toBe('Corsa')
   })
 })
