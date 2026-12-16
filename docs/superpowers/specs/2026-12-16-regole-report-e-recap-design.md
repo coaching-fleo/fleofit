@@ -90,12 +90,18 @@ Un admin che apre il report di un atleta seguito da un altro coach usa **le prop
   valori iniziali.
 - Analisi: la fascia ACWR usa `regole.acwrBasso`/`acwrAlto`.
 - UI: `FoglioRegoleReport.jsx`, nello stile del modal dei feedback degli atleti (regola
-  globale del committente). Bottone «Regole» nella card delle indicazioni; riga «Regole del
-  report» in Impostazioni (solo staff). Ogni regola: frase + stepper con i limiti +
+  globale del committente). Bottone «Regole» nella card delle indicazioni del report atleta e
+  nella testata del report squadra (telefono e desktop). **Non** in Impostazioni: il
+  committente le vuole dentro la scheda report (16/12/2026). Ogni regola: frase + stepper con i limiti +
   interruttore dove spegnibile. In fondo «Ripristina i valori iniziali» e «Salva».
   Senza tabella (lettura 42P01) il foglio dice che le regole non si possono ancora salvare.
 - Testi del report: le frasi che citano le soglie («Oltre il 15%…») usano i valori del coach.
 - Demo: tabella in memoria con una riga per il coach della demo.
+
+## Report nella Libreria
+
+Richiesta del committente (16/12/2026): «Report» è una voce fissa della Libreria del coach,
+dopo Modelli (`src/pages/Libreria.jsx`).
 
 ## Recap (già nella copia di prova)
 
