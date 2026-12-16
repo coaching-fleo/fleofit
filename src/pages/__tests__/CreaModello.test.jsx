@@ -307,6 +307,7 @@ describe('il builder in modalità allenamento tipo', () => {
     expect(document.querySelector('[data-riepilogo]')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aggiungi blocco' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Salva il blocco come modello' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Salva come allenamento tipo' })).toBeNull()
     expect(screen.queryByText('Genera con IA')).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento tipo' }))

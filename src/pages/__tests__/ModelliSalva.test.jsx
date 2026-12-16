@@ -175,3 +175,45 @@ describe('«Salva come modello» dai blocchi del workout', () => {
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(1)
   })
 })
+
+describe('«Salva come allenamento tipo» da un workout', () => {
+  const FASE2 = { id: 0.22, type: 'cooldown', duration: '10 min', pace: 'Z1', intensity: '3', notes: '' }
+  const VOCE = { name: 'Salva come allenamento tipo' }
+
+  it('Corsa con due fasi: il foglio propone il nome, salva i due pezzi e il workout non cambia', async () => {
+    await conBozza({ category: 'Running', runningSteps: [FASE, FASE2] })
+    await userEvent.click(screen.getByRole('button', VOCE))
+    const f = await screen.findByRole('dialog', { name: 'Salva come allenamento tipo' })
+    expect(within(f).getByLabelText("Nome dell'allenamento tipo").value.length).toBeGreaterThan(0)
+
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva allenamento tipo' }))
+    await waitFor(() => expect(inseriti).toHaveLength(1))
+    expect(inseriti[0]).toMatchObject({ coach: 'u1', categoria: 'Running', contenuto: { tipo: 'allenamento' } })
+    expect(inseriti[0].contenuto.pezzi).toHaveLength(2)
+    expect(haId(inseriti[0].contenuto)).toBe(false)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Salva come allenamento tipo' })).toBeNull())
+    expect(alert.mostraSuccesso).toHaveBeenCalledWith('Lo trovi in «Aggiungi» e in Modelli.', 'Allenamento tipo salvato')
+    // Il workout resta com'è: le due fasi sono ancora lì.
+    expect(screen.getAllByLabelText('Duplica la fase')).toHaveLength(2)
+  })
+
+  it('senza rete: errore e foglio aperto', async () => {
+    erroreInsert = { message: 'offline' }
+    await conBozza({ category: 'Running', runningSteps: [FASE] })
+    await userEvent.click(screen.getByRole('button', VOCE))
+    const f = await screen.findByRole('dialog', { name: 'Salva come allenamento tipo' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva allenamento tipo' }))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(MESSAGGIO_SENZA_RETE))
+    expect(screen.getByRole('dialog', { name: 'Salva come allenamento tipo' })).toBeTruthy()
+  })
+
+  it('senza pezzi la voce non c\'è', async () => {
+    await conBozza({ category: 'Running', runningSteps: [] })
+    expect(screen.queryByRole('button', VOCE)).toBeNull()
+  })
+
+  it('in Custom la voce non c\'è', async () => {
+    await conBozza({ category: 'Custom', coachNotes: 'Libero' })
+    expect(screen.queryByRole('button', VOCE)).toBeNull()
+  })
+})

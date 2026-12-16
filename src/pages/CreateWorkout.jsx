@@ -59,7 +59,7 @@ import { useAuth } from '../App'
 import { useIaAbilitata, FoglioIaBloccata } from '../useIaAbilitata'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import CreaWorkoutDesktop from '../components/CreaWorkoutDesktop'
-import { FoglioSalvaModello } from '../components/FoglioModello'
+import { FoglioSalvaModello, FoglioSalvaAllenamentoTipo } from '../components/FoglioModello'
 import { SezioneModelli, CampoNomeModello } from '../components/ModelliUI'
 import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
 import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
@@ -3147,6 +3147,7 @@ function Costruttore() {
 
   // Gym: i gruppi della scheda da palestra (`sections.gym`, src/lib/gym.js)
   const [gymGroups, setGymGroups] = useState(ritoccoIniziale?.gymGroups ?? [])
+  const [tipoDaSalvare, setTipoDaSalvare] = useState(false) // il foglio «Salva come allenamento tipo»
   const [daSalvare, setDaSalvare] = useState(null) // { categoria, blocco } per «Salva come modello»
 
   // Note + pause
@@ -3168,7 +3169,7 @@ function Costruttore() {
 
   const navigate = useNavigate()
   // «Ritocca» torna alla scheda dell'atleta, che riapre il foglio della settimana.
-  const indietro = useIndietro(modello ? (searchParams.get('tipo') === 'allenamento' ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? `/athletes/${encodeURIComponent(ritocco)}` : '/')
+  const indietro = useIndietro(modello ? (tipoAllenamento ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? `/athletes/${encodeURIComponent(ritocco)}` : '/')
 
   // Modalità modello: il nome (vuoto = quello proposto dal blocco, come il nome
   // generato del workout) e com'era il modello all'apertura, per sapere se
@@ -4150,6 +4151,10 @@ function Costruttore() {
 
   const azioniSalva = (
     <>
+      {haContenuto && CATEGORIE_MODELLI.includes(category) && !modello && (
+        <BottoneQuadrato etichetta="Salva come allenamento tipo" icona={BookmarkPlus}
+          onClick={() => setTipoDaSalvare(true)} />
+      )}
       {editId && (
         <BottoneQuadrato
           etichetta="Salva come nuovo allenamento"
@@ -4772,6 +4777,11 @@ function Costruttore() {
         document.body
       )}
       
+      {tipoDaSalvare && (
+        <FoglioSalvaAllenamentoTipo categoria={category}
+          pezzi={category === 'Hyrox' ? blocks : category === 'Running' ? runningSteps : gymGroups}
+          onChiudi={() => setTipoDaSalvare(false)} />
+      )}
       {daSalvare && (
         <FoglioSalvaModello categoria={daSalvare.categoria} blocco={daSalvare.blocco} onChiudi={() => setDaSalvare(null)} />
       )}
