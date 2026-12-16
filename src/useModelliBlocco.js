@@ -8,19 +8,20 @@ import { elencoModelli } from './lib/modelliBloccoDb'
 // categoria non si mostra, nemmeno per un attimo, la lista di quella di prima.
 const VUOTO = { modelli: [], caricato: false, errore: false }
 
-export function useModelliBlocco(categoria) {
+export function useModelliBlocco(categoria, tipo = 'blocco') {
+  const chiave = `${categoria}|${tipo}`
   const [stato, setStato] = useState({ ...VUOTO, per: null })
 
   useEffect(() => {
     if (categoria === null) return undefined
     let vivo = true
-    elencoModelli(categoria)
-      .then(modelli => { if (vivo) setStato({ modelli, caricato: true, errore: false, per: categoria }) })
-      .catch(() => { if (vivo) setStato({ modelli: [], caricato: true, errore: true, per: categoria }) })
+    elencoModelli(categoria, { tipo })
+      .then(modelli => { if (vivo) setStato({ modelli, caricato: true, errore: false, per: chiave }) })
+      .catch(() => { if (vivo) setStato({ modelli: [], caricato: true, errore: true, per: chiave }) })
     return () => { vivo = false }
-  }, [categoria])
+  }, [categoria, tipo, chiave])
 
-  if (categoria === null || stato.per !== categoria) return VUOTO
+  if (categoria === null || stato.per !== chiave) return VUOTO
   const { modelli, caricato, errore } = stato
   return { modelli, caricato, errore }
 }

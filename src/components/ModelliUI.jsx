@@ -54,20 +54,22 @@ export function CardModello({ modello, onClick, menu, conData = false }) {
  * ha caricato, se la lettura fallisce o se non ci sono modelli: è un foglio che
  * serve ad altro, e lì uno stato vuoto o un errore sarebbero rumore.
  */
-export function SezioneModelli({ categoria, onScegli }) {
-  const { modelli, caricato, errore } = useModelliBlocco(categoria)
+export function SezioneModelli({ categoria, onScegli, tipo = 'blocco' }) {
+  const { modelli, caricato, errore } = useModelliBlocco(categoria, tipo)
   if (!caricato || errore || modelli.length === 0) return null
+  const tipi = tipo === 'allenamento'
+  const titolo = tipi ? 'Allenamenti tipo' : 'I miei modelli'
 
   return (
-    <section className="flex flex-col gap-2" aria-label="I miei modelli">
-      <p className={`${LABEL} px-1`}>I miei modelli</p>
+    <section className="flex flex-col gap-2" aria-label={titolo}>
+      <p className={`${LABEL} px-1`}>{titolo}</p>
       {modelli.map(m => (
         <CardModello key={m.id} modello={m} onClick={() => onScegli(m)} />
       ))}
       {/* data-tiene-bozza: il builder non chiede conferma, la bozza conserva il workout. */}
-      <Link to={`/modelli?categoria=${categoria}`} data-tiene-bozza
+      <Link to={tipi ? `/modelli?tipo=allenamento&categoria=${categoria}` : `/modelli?categoria=${categoria}`} data-tiene-bozza
         className="self-start min-h-9 px-1 flex items-center gap-1 text-[12.5px] font-bold text-muted hover:text-white">
-        Gestisci i modelli <ChevronRight size={14} aria-hidden="true" />
+        {tipi ? 'Gestisci' : 'Gestisci i modelli'} <ChevronRight size={14} aria-hidden="true" />
       </Link>
     </section>
   )

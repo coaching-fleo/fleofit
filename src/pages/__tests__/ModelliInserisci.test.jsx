@@ -159,6 +159,18 @@ describe('«I miei modelli» nel foglio delle fasi di corsa', () => {
     expect(screen.getAllByRole('button', { name: 'Salva la fase come modello' })).toHaveLength(2)
   })
 
+  it('non mescola gli allenamenti tipo ai Blocchi', async () => {
+    modelli = [...modelli, MOD('tipo1', 'Running', 'Lungo domenicale', {
+      tipo: 'allenamento', pezzi: [{ type: 'run', duration: '10 km', pace: 'Z2', intensity: '5' }],
+    })]
+    await conBozza({ category: 'Running', runningSteps: [{ id: 0.21, type: 'run', duration: '5 km', pace: 'Z2', intensity: '5' }] })
+    await userEvent.click(screen.getByRole('button', { name: /Aggiungi fase/ }))
+    const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
+    const sezione = await within(foglio).findByRole('region', { name: 'I miei modelli' })
+    expect(within(sezione).getByText('Ripetute 400')).toBeInTheDocument()
+    expect(within(sezione).queryByText('Lungo domenicale')).toBeNull()
+  })
+
   it('in modifica di una fase non mostra i modelli', async () => {
     await conBozza({ category: 'Running', runningSteps: [{ id: 0.21, type: 'run', duration: '5 km', pace: 'Z2', intensity: '5' }] })
     await userEvent.click(screen.getByText('5 km'))

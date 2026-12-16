@@ -43,6 +43,21 @@ describe('elencoModelli', () => {
   })
 })
 
+describe('elencoModelli per tipo', () => {
+  const corsa = { id: 'blocco', categoria: 'Running', nome: 'Blocco', contenuto: { type: 'run' }, creato_at: '2026-10-01T10:00:00Z', modificato_at: null }
+  const tipo = { id: 'tipo', categoria: 'Running', nome: 'Tipo', contenuto: { tipo: 'allenamento', pezzi: [{ type: 'run' }] }, creato_at: '2026-10-02T10:00:00Z', modificato_at: null }
+
+  it('di default restituisce solo i Blocchi', async () => {
+    ctrl.righe = [corsa, tipo]
+    expect((await elencoModelli('Running')).map(m => m.id)).toEqual(['blocco'])
+  })
+
+  it('con tipo allenamento restituisce solo gli allenamenti tipo', async () => {
+    ctrl.righe = [corsa, tipo]
+    expect((await elencoModelli('Running', { tipo: 'allenamento' })).map(m => m.id)).toEqual(['tipo'])
+  })
+})
+
 describe('salvaModello', () => {
   it('manda coach, categoria, nome trimmato e contenuto', async () => {
     ctrl.righe = [gym('x')]
