@@ -80,10 +80,29 @@ function Settimana({ id }) {
     return () => { vivo = false }
   }, [bozza, id, navigate])
 
+  // Una bozza ripresa senza impronta di partenza (di prima, o scritta da altri):
+  // si prende quella dello scheletro salvato. Finché non arriva, non è «modificata».
+  const senzaOriginale = !!bozza && !bozza.originale
+  useEffect(() => {
+    if (!senzaOriginale) return undefined
+    let vivo = true
+    leggiScheletro(id)
+      .then((s) => {
+        if (!vivo) return
+        const originale = improntaScheletro(s.nome, vociDaGiorni(s.giorni))
+        const attuale = DEPOSITO_SCHELETRO.leggi(id) || bozza
+        const conOriginale = { ...attuale, originale }
+        DEPOSITO_SCHELETRO.salva(id, conOriginale)
+        setBozza(conOriginale)
+      })
+      .catch(e => console.warn('Impronta dello scheletro non letta:', e))
+    return () => { vivo = false }
+  }, [senzaOriginale, id]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!bozza) return null
 
   const aggiorna = (b) => { DEPOSITO_SCHELETRO.salva(id, b); setBozza(b) }
-  const modificata = bozza.originale !== improntaScheletro(bozza.nome, bozza.voci)
+  const modificata = !!bozza.originale && bozza.originale !== improntaScheletro(bozza.nome, bozza.voci)
   const apriVoce = (indice) => navigate(`/create?bozza_scheletro=${encodeURIComponent(id)}&voce=${indice}`)
 
   const aggiungi = (seduta) => {
@@ -96,7 +115,8 @@ function Settimana({ id }) {
   }
   const daTipo = (modello) => {
     const chiave = CHIAVE_PEZZI[modello.categoria]
-    if (!chiave) return
+    // Una categoria che le sedute non conoscono: si chiude il foglio, senza aggiungere.
+    if (!chiave) { setGiornoNuovo(null); return }
     const seduta = sedutaVuota(modello.categoria)
     aggiungi({ ...seduta, nome: modello.nome || '', sections: { ...seduta.sections, [chiave]: pezziDaAllenamentoTipo(modello) } })
   }
@@ -122,7 +142,6 @@ function Settimana({ id }) {
       title: 'Uscire senza salvare?',
       message: 'Le modifiche a questa settimana si perdono.',
       confirmLabel: 'Esci',
-      cancelLabel: 'Resta',
       onConfirm: () => { if (deciso) return; deciso = true; DEPOSITO_SCHELETRO.cancella(id); indietro() },
     })
   }

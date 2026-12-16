@@ -5,7 +5,8 @@ import { Routes, Route, useLocation } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
 import SoloSeAccesa from '../../components/SoloSeAccesa'
 import { semi } from '../../demoSemi'
-import { DEPOSITO_SCHELETRO, sedutaVuota, vociDaGiorni, giorniVuoti } from '../../lib/scheletri'
+import { DEPOSITO_SCHELETRO, sedutaVuota, vociDaGiorni, giorniVuoti, improntaScheletro } from '../../lib/scheletri'
+import { DEPOSITO_RIPROPOSTA } from '../../lib/riproposta'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -123,6 +124,18 @@ describe('la lista degli scheletri', () => {
     await waitFor(() => expect(righe()).toEqual(['Ibrido 5 giorni']))
     expect(scheletriDb.eliminaScheletro).toHaveBeenCalledTimes(1)
     expect(scheletriDb.eliminaScheletro).toHaveBeenCalledWith('sk-1')
+  })
+
+  it('eliminare cancella la settimana lasciata in modifica, non la bozza della riproposta', async () => {
+    DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa 6 giorni', creata: 'c1', voci: [] })
+    DEPOSITO_SCHELETRO.salva('sk-2', { id: 'sk-2', nome: 'Ibrido 5 giorni', creata: 'c1', voci: [] })
+    DEPOSITO_RIPROPOSTA.salva('sk-1', { creata: 'c1', voci: [] })
+    monta()
+    await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare lo scheletro?' })).getByRole('button', { name: 'Elimina' }))
+    await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('sk-1')).toBeNull())
+    expect(DEPOSITO_SCHELETRO.leggi('sk-2')).not.toBeNull()
+    expect(DEPOSITO_RIPROPOSTA.leggi('sk-1')).not.toBeNull()
   })
 
   it('se eliminare fallisce la riga torna al suo posto', async () => {
@@ -256,9 +269,12 @@ describe('la settimana in modifica', () => {
   })
 
   it('riprende la bozza dello stesso scheletro, senza rileggerlo', async () => {
-    DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa ritoccata', creata: 'c1', voci: vociDaGiorni(db.righe[0].giorni) })
+    const voci = vociDaGiorni(db.righe[0].giorni)
+    DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa ritoccata', creata: 'c1', voci,
+      originale: improntaScheletro('Corsa 6 giorni', voci) })
     monta('/scheletri/sk-1')
     expect(await screen.findByRole('heading', { name: 'Corsa ritoccata' })).toBeInTheDocument()
+    expect(screen.getByText('Modifiche non salvate')).toBeInTheDocument()
     expect(scheletriDb.leggiScheletro).not.toHaveBeenCalled()
   })
 
@@ -314,12 +330,52 @@ describe('la settimana in modifica', () => {
     expect(screen.getByText('Modifiche non salvate')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
     const conferma = await screen.findByRole('dialog', { name: 'Uscire senza salvare?' })
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Resta' }))
+    // «Annulla», non un'altra parola: è quella che il tasto indietro di Android cerca.
+    await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
     expect(DEPOSITO_SCHELETRO.leggi('sk-1').nome).toBe('Corsa 6 giorni bis')
     await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Uscire senza salvare?' })).getByRole('button', { name: 'Esci' }))
     expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
     expect(DEPOSITO_SCHELETRO.leggi('sk-1')).toBeNull()
+  })
+
+  it('una seduta salvata dal builder senza cambiarla non è una modifica', async () => {
+    const { unmount } = monta('/scheletri/sk-1')
+    await screen.findByLabelText('Nome dello scheletro')
+    // Quello che il builder scrive salvando una voce com'era: id ovunque, la
+    // durata stimata, le chiavi delle sections in un altro ordine.
+    const bozza = DEPOSITO_SCHELETRO.leggi('sk-1')
+    const v = bozza.voci[1]
+    const { category, intensity, steps } = v.sections
+    const salvata = { ...v, sections: { intensity, category, steps: steps.map((st, i) => ({ id: i + 0.5, ...st })), durataStimata: 45 } }
+    DEPOSITO_SCHELETRO.salva('sk-1', { ...bozza, voci: bozza.voci.map((x, i) => (i === 1 ? salvata : x)) })
+    unmount()
+    monta('/scheletri/sk-1')
+    await screen.findByLabelText('Nome dello scheletro')
+    expect(screen.queryByText('Modifiche non salvate')).toBeNull()
+  })
+
+  it('una bozza ripresa senza impronta prende quella dello scheletro salvato', async () => {
+    DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa 6 giorni', creata: 'c1', voci: vociDaGiorni(db.righe[0].giorni) })
+    monta('/scheletri/sk-1')
+    await screen.findByLabelText('Nome dello scheletro')
+    await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('sk-1').originale)
+      .toBe(improntaScheletro('Corsa 6 giorni', vociDaGiorni(db.righe[0].giorni))))
+    expect(screen.queryByText('Modifiche non salvate')).toBeNull()
+    expect(DEPOSITO_SCHELETRO.leggi('sk-1').creata).toBe('c1')
+  })
+
+  it('un allenamento tipo di una categoria sconosciuta chiude il foglio e non aggiunge niente', async () => {
+    db.tipi = [{ id: 't9', categoria: 'Pilates', nome: 'Strano', contenuto: { tipo: 'allenamento', pezzi: [{ type: 'X' }] } }]
+    monta('/scheletri/sk-1')
+    const venerdi = await screen.findByRole('region', { name: 'Venerdì' })
+    await userEvent.click(within(venerdi).getByRole('button', { name: /Aggiungi seduta/ }))
+    const foglio = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
+    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento tipo/ }))
+    await userEvent.click(await within(foglio).findByText('Strano'))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Aggiungi seduta' })).toBeNull())
+    expect(DEPOSITO_SCHELETRO.leggi('sk-1').voci).toHaveLength(7)
+    expect(screen.getByRole('region', { name: 'Venerdì' })).toBeInTheDocument()
   })
 
   it('uscire senza aver cambiato niente non chiede e cancella la bozza', async () => {

@@ -134,12 +134,24 @@ export function sostanzaSeduta(seduta) {
 }
 
 /**
- * L'impronta di ciò che si salverebbe (nome e giorni senza id): la settimana in
+ * L'impronta di ciò che si salverebbe (nome e giorni, senza ciò che il builder
+ * aggiunge da sé): la settimana in
  * modifica la tiene in `bozza.originale` all'apertura, e la confronta per sapere
  * se ci sono modifiche non salvate.
  */
 export const improntaScheletro = (nome, voci) =>
-  JSON.stringify({ nome: String(nome ?? '').trim(), giorni: senzaId(giorniDaVoci(voci)) })
+  JSON.stringify(ordinato({ nome: String(nome ?? '').trim(), giorni: ripulisci(giorniDaVoci(voci), CHIAVI_DEL_BUILDER) }))
+
+// Quello che il builder aggiunge salvando una seduta anche senza cambiarla: gli
+// `id` e la durata stimata. L'ordine delle chiavi non conta (`ordinato`).
+const CHIAVI_DEL_BUILDER = ['id', 'durataStimata']
+
+/** Una copia con le chiavi di ogni oggetto in ordine alfabetico, per confrontare due JSON. */
+const ordinato = (v) => {
+  if (Array.isArray(v)) return v.map(ordinato)
+  if (!v || typeof v !== 'object') return v
+  return Object.fromEntries(Object.keys(v).sort().map(k => [k, ordinato(v[k])]))
+}
 
 /** Nel giorno `giorno` c'è posto per un'altra seduta (3 al giorno, 15 a settimana). */
 export function puoiAggiungere(voci, giorno) {
