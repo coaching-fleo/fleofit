@@ -565,6 +565,35 @@ const modelli_blocco = () => [
         { name: 'Rematore con bilanciere', reps: '10', kg: '50 kg', notes: '' },
       ] },
     creato_at: fa(9), modificato_at: null },
+  // «Allenamenti tipo» (16/12/2026): più fasi insieme, stessa tabella, `tipo: 'allenamento'`.
+  { id: 'mt-1', coach: COACH, categoria: 'Running', nome: 'Progressivo 10 km',
+    contenuto: { tipo: 'allenamento', pezzi: [
+      { type: 'warmup', duration: '2 km', pace: 'Z2', paceMin: 'Z2', paceMax: '-', intensity: '4', notes: '' },
+      { type: 'run', duration: '3 km', pace: 'Z3', paceMin: 'Z3', paceMax: '-', intensity: '6', notes: '' },
+      { type: 'run', duration: '3 km', pace: 'Z4', paceMin: 'Z4', paceMax: '-', intensity: '7', notes: '' },
+      { type: 'run', duration: '1 km', pace: 'Z5', paceMin: 'Z5', paceMax: '-', intensity: '9', notes: '' },
+      { type: 'cooldown', duration: '1 km', pace: 'Z1', paceMin: 'Z1', paceMax: '-', intensity: '3', notes: '' },
+    ] },
+    creato_at: fa(8), modificato_at: null },
+  { id: 'mt-2', coach: COACH, categoria: 'Hyrox', nome: 'Riscaldamento + EMOM 10′ + Cash Out',
+    contenuto: { tipo: 'allenamento', pezzi: [
+      { type: 'WarmUp', params: { duration: '8:00' }, notes: '', exercises: [] },
+      { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, notes: '',
+        exercises: [{ name: 'Wall Balls', reps: '12', meters: '-', kg: '9', intensity: '7', notes: '' }] },
+      { type: 'Cash Out', params: { rounds: '1' }, notes: '',
+        exercises: [{ name: 'SkiErg', reps: '-', meters: '500m', intensity: '8', notes: '' }] },
+    ] },
+    creato_at: fa(7), modificato_at: null },
+  { id: 'mt-3', coach: COACH, categoria: 'Gym', nome: 'Giorno gambe',
+    contenuto: { tipo: 'allenamento', pezzi: [
+      { fase: 'riscaldamento', serie: '2', recupero: '0:45', note: '',
+        esercizi: [{ name: 'Squat a corpo libero', reps: '15', kg: '', notes: '' }] },
+      { fase: 'principale', serie: '4', recupero: '2:00', note: '',
+        esercizi: [{ name: 'Squat con bilanciere', reps: '8', kg: '80 kg', rir: '2', notes: '' }] },
+      { fase: 'defaticamento', serie: '1', recupero: '', note: '',
+        esercizi: [{ name: 'Stretching quadricipiti', durata: '1:00', notes: '' }] },
+    ] },
+    creato_at: fa(6), modificato_at: null },
 ]
 
 /** Chi è staff (D1 dello spec multi-coach) e il coach finto dell'ambiente di prova. */

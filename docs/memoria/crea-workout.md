@@ -1738,6 +1738,49 @@ Android su menu e fogli nuovi.
 
 
 
+## Allenamenti tipo (16/12/2026)
+
+Il coach salva un modello con **più fasi** (Hyrox, Corsa, Gym), accanto ai Blocchi di un pezzo
+solo. Spec: `docs/superpowers/specs/2026-12-16-allenamenti-tipo-design.md`, piano:
+`docs/superpowers/plans/2026-12-16-allenamenti-tipo.md`.
+
+### Perché è fatto così
+- **Stessa tabella `modelli_blocco`, nessuna migrazione**: la riga ha
+  `contenuto = { tipo: 'allenamento', pezzi: [...] }` (1-40 pezzi, senza `id`; Gym TIENE la `fase`).
+  Il tipo si distingue nel client (`eAllenamentoTipo`); le app vecchie non li vedono.
+- **I Blocchi non si mescolano agli Allenamenti tipo**: `elencoModelli(categoria, { tipo })`,
+  `useModelliBlocco` e `SezioneModelli` filtrano per tipo. «I miei modelli» e la scheda «Blocchi»
+  di `/modelli` mostrano solo Blocchi, anche se `modelloValido` accetta le due forme.
+- **Il builder in modalità modello fa da editor** (`/create?modello=<id>`, `tipo=allenamento`):
+  l'aggiunta resta accesa. I fogli «Blocchi» (I miei modelli) restano **spenti** lì dentro: un
+  allenamento tipo non contiene altri modelli.
+- **«Salva come allenamento tipo»** nel builder del workout (`FoglioSalvaAllenamentoTipo`), con
+  il nome proposto da `nomePropostoTipo`; il bottone compare solo se la categoria in uso ha pezzi.
+
+### Dove sta ogni pezzo
+- `src/lib/allenamentiTipo.js` — `contenutoDaWorkout`, `pezziDaAllenamentoTipo` (id nuovi a ogni
+  livello, nessun riferimento in comune: usato due volte nello stesso workout i pezzi sono
+  indipendenti), `nomePropostoTipo`, `unisciPezzi` (`'coda'` o `'sostituisci'`). Le costanti e
+  `pezziValidi`/`anteprimaTipo` stanno in `modelliBlocco.js` (import circolare evitato).
+- `/modelli`: selettore «Blocchi» | «Allenamenti tipo», bottone «Nuovo allenamento tipo» e voce di
+  menu «Usa in un workout nuovo» (`/create?da_tipo=<id>`).
+- Fogli Aggiungi: sezione «Allenamenti tipo» e `FoglioUsaTipo` («Aggiungi in coda» · «Sostituisci
+  tutto» · «Annulla»).
+
+### Le trappole
+- 🔴 **«Sostituisci tutto» in Gym** toglie i gruppi di tutte e tre le fasi e usa le fasi del
+  modello, non quella del picker.
+- 🔴 **`?da_tipo=` e la bozza**: se c'è una bozza del workout, «Bozza Trovata» viene **prima**.
+  «Ripristina» riprende la bozza e ignora `da_tipo`; «No» carica l'allenamento tipo. Un id che non
+  c'è (cancellato, di un altro coach) dà un avviso e il builder vuoto normale, mai una schermata bianca.
+- 🔴 **Un allenamento tipo aperto in modifica e salvato resta un allenamento tipo**, non diventa un
+  Blocco col primo pezzo.
+- 🔴 **`CustomConfirm`**: `onCancel` può scattare dopo `onConfirm` (chiusura del foglio). Chi lo usa
+  per un'azione con effetti si protegge con un flag `deciso` (visto nella conferma di
+  eliminazione dell'allenamento tipo).
+- Minori noti: `bloccoScelto` (statistiche) scatta anche su «Annulla» di `FoglioUsaTipo`; le uscite
+  con `data-tiene-bozza` e `da_tipo` non tengono il workout.
+
 ## I giri del For Time (28/10/2026)
 
 Richiesta del committente: «il for time è praticamente un timecap però io voglio

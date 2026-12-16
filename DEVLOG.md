@@ -80,6 +80,11 @@ Le modifiche fatte dopo la versione **1.2.0**, in vendita sullo Store: build `1.
 - Ogni coach vede solo i suoi modelli. Servono la connessione per salvarli.
 - Chi ha ancora la 1.2.2 non vede i modelli; i workout fatti con un modello si leggono uguale ovunque.
 
+## Allenamenti tipo (prossima versione)
+- Accanto ai Blocchi, il coach salva un **allenamento tipo**: più fasi insieme (un progressivo di corsa, riscaldamento + EMOM + Cash Out, un giorno gambe) per Hyrox, Corsa e Gym. Si salva dal workout con **«Salva come allenamento tipo»** o si crea dalla pagina Modelli (selettore «Blocchi» | «Allenamenti tipo»).
+- Nei fogli **«Aggiungi»** compare **«Allenamenti tipo»**: si sceglie se **aggiungerlo in coda** o **sostituire tutto**. Dalla pagina Modelli, **«Usa in un workout nuovo»** apre il builder già compilato.
+- Chi ha una versione vecchia dell'app non vede gli allenamenti tipo (e nemmeno li confonde con i Blocchi); i workout fatti con un allenamento tipo si leggono uguale ovunque. Servono la connessione per salvarli.
+
 ## PDF delle schede col nome del coach (prossima versione, dopo la 1.2.4)
 - Il PDF della scheda porta in testa **il nome del coach che ha creato il workout** («FLEOFIT - Coach …») e non più «Coach Federico Leo» per tutti.
 - Il coach scrive una volta, in Impostazioni → Solo coach → **«PDF delle schede»**, il nome da mostrare e le sue **note aggiuntive** (fino a 600 caratteri): compaiono in fondo a tutti i suoi PDF, prima del glossario.

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import sorgente from '../../pages/CreateWorkout.jsx?raw'
 import { semi } from '../../demoSemi'
+import { contenutoDaWorkout, nomePropostoTipo } from '../allenamentiTipo'
 import {
   CATEGORIE_MODELLI, MAX_NOME, contenutoDaBlocco, bloccoDaModello, nomeProposto,
   anteprimaModello, modelloValido, nomeValido,
@@ -142,9 +143,9 @@ describe('modelloValido', () => {
     expect(modelloValido({ categoria: 'Hyrox', contenuto: null })).toBe(false)
     expect(modelloValido(null)).toBe(false)
   })
-  it('accetta i sei modelli dei semi di prova', () => {
+  it('accetta i nove modelli dei semi di prova (sei Blocchi e tre Allenamenti tipo)', () => {
     const m = semi().modelli_blocco
-    expect(m).toHaveLength(6)
+    expect(m).toHaveLength(9)
     for (const x of m) expect(modelloValido(x)).toBe(true)
   })
 })
@@ -165,6 +166,20 @@ describe('regola delle categorie', () => {
     expect(categorie).toEqual(expect.arrayContaining(['Hyrox', 'Running', 'Custom']))
     for (const c of categorie.filter(c => c !== 'Custom')) {
       expect(CATEGORIE_MODELLI, 'una categoria con blocchi ha i modelli (spec modelli di blocco, decisione 3)').toContain(c)
+    }
+  })
+
+  it('ogni categoria con modelli ha anche gli allenamenti tipo', () => {
+    // Una sola lista per Blocchi e Allenamenti tipo: una categoria in CATEGORIE_MODELLI
+    // deve poter contenere un allenamento tipo valido e dare un nome proposto.
+    const pezzo = { Hyrox: { type: 'WarmUp', params: { duration: '5:00' }, notes: '', exercises: [] },
+      Running: { type: 'warmup', duration: '10 min', pace: 'Z2', intensity: '4', notes: '' },
+      Gym: { fase: 'principale', serie: '3', recupero: '1:00', note: '', esercizi: [{ name: 'Squat', reps: '8' }] } }
+    for (const c of CATEGORIE_MODELLI) {
+      expect(pezzo[c], `manca un pezzo di prova per ${c}`).toBeTruthy()
+      const contenuto = contenutoDaWorkout(c, [pezzo[c]])
+      expect(modelloValido({ id: 'x', categoria: c, nome: 'Prova', contenuto }), c).toBe(true)
+      expect(nomePropostoTipo(c, [pezzo[c]]), c).not.toBe('')
     }
   })
 })

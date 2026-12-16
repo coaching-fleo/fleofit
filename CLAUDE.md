@@ -218,11 +218,12 @@
    cambia, tenendo posizione e numeri finché hanno senso. Serve soprattutto dopo «Genera con
    IA». Oggi: «Cambia esercizio» (Hyrox e Gym), «Cambia tipo di blocco» (`cambiaTipoBlocco.js`),
    tipo di fase della corsa, «Fase» Gym (`spostaInFase`) — `docs/memoria/crea-workout.md`.
-5-quater. 📐 **OGNI CATEGORIA CON BLOCCHI HA I MODELLI** (decisione del committente, 16/10/2026):
+5-quater. 📐 **OGNI CATEGORIA CON BLOCCHI HA I MODELLI, Blocchi E Allenamenti tipo** (decisione del committente, 16/10/2026; Allenamenti tipo 16/12/2026):
    Hyrox, Corsa, Gym **e quelle che verranno** (Custom no: non ha blocchi). Chi aggiunge una
    categoria con blocchi la mette in `CATEGORIE_MODELLI` di `src/lib/modelliBlocco.js` e le dà
    «Salva come modello», «I miei modelli» nel foglio di aggiunta e la modalità modello del
-   builder, nello stesso lavoro. Un test (`modelliBlocco.test.js`) fallisce finché manca.
+   builder, **più «Salva come allenamento tipo», «Allenamenti tipo» nel foglio di aggiunta e
+   `?da_tipo=`** (`src/lib/allenamentiTipo.js`), nello stesso lavoro. Un test (`modelliBlocco.test.js`) fallisce finché manca.
    ⚠️ Servirebbe anche cambiare il `check` della colonna `categoria`: una migrazione, quindi un sì.
 6. Prima di modificare un file grande (`WorkoutDetail.jsx` 2.938 righe, `AthleteDetail.jsx` 2.553,
    `CreateWorkout.jsx` 2.348, `Home.jsx` 2.010 — contate il 26/08/2026) leggere le sezioni
