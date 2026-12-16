@@ -26,7 +26,7 @@ import {
   DEPOSITO_SCHELETRO, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, erroreScheletro, giorniDaVoci, vociDaGiorni,
   sedutaVuota, sedutaDaCompletare, puoiAggiungere, conSedutaAggiunta, senzaSeduta, improntaScheletro,
 } from '../lib/scheletri'
-import { pezziDaAllenamentoTipo } from '../lib/allenamentiTipo'
+import { sedutaDaAllenamentoTipo } from '../lib/allenamentiTipo'
 import { leggiScheletro, aggiornaScheletro } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
 import { vibraSuccesso } from '../lib/aptica'
@@ -36,9 +36,6 @@ import { useIndietro } from '../useIndietro'
 
 const SCHELETRO_SPARITO = 'Questo scheletro non c\'è più.'
 const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
-
-/** Dove vanno i pezzi di un allenamento tipo, per categoria. */
-const CHIAVE_PEZZI = { Hyrox: 'blocks', Running: 'steps', Gym: 'gym' }
 
 export default function ScheletroModifica() {
   const { id } = useParams()
@@ -114,11 +111,10 @@ function Settimana({ id }) {
     apriVoce(indice)
   }
   const daTipo = (modello) => {
-    const chiave = CHIAVE_PEZZI[modello.categoria]
+    const seduta = sedutaDaAllenamentoTipo(modello)
     // Una categoria che le sedute non conoscono: si chiude il foglio, senza aggiungere.
-    if (!chiave) { setGiornoNuovo(null); return }
-    const seduta = sedutaVuota(modello.categoria)
-    aggiungi({ ...seduta, nome: modello.nome || '', sections: { ...seduta.sections, [chiave]: pezziDaAllenamentoTipo(modello) } })
+    if (!seduta) { setGiornoNuovo(null); return }
+    aggiungi(seduta)
   }
 
   const togli = (indice) => {

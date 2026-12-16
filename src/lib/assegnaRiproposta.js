@@ -7,7 +7,8 @@ import { traccia } from './avvioStatistiche'
 // workout (stessa via di «Duplica settimana»), segna ogni coppia riuscita nella bozza e,
 // alla fine, manda UNA notifica per atleta. Spec: 2026-12-16-scheletri-design, §3.
 
-const nomeAtleta = (a) => [a.name, a.surname].filter(Boolean).join(' ').trim() || 'Atleta'
+/** «Nome Cognome» di una riga di `athletes`, o «Atleta». */
+export const nomeAtleta = (a) => [a?.name, a?.surname].filter(Boolean).join(' ').trim() || 'Atleta'
 
 /**
  * Le persone a cui assegnare, lette ADESSO: il gruppo può essere cambiato dopo la bozza.

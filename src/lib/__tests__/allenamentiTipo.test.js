@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   TIPO_ALLENAMENTO, MAX_PEZZI, eAllenamentoTipo, pezziValidi, contenutoDaWorkout,
-  pezziDaAllenamentoTipo, nomePropostoTipo, anteprimaTipo, unisciPezzi,
+  pezziDaAllenamentoTipo, nomePropostoTipo, anteprimaTipo, unisciPezzi, sedutaDaAllenamentoTipo,
 } from '../allenamentiTipo'
 import { modelloValido, anteprimaModello, MAX_NOME } from '../modelliBlocco'
 
@@ -148,5 +148,27 @@ describe('unisciPezzi', () => {
   it('coda e sostituisci', () => {
     expect(unisciPezzi(['a'], ['b'], 'coda')).toEqual(['a', 'b'])
     expect(unisciPezzi(['a'], ['b'], 'sostituisci')).toEqual(['b'])
+  })
+})
+
+describe('sedutaDaAllenamentoTipo', () => {
+  it('una seduta dello scheletro: nome del modello, i pezzi al loro posto, id nuovi', () => {
+    const m = { ...modelloCorsa(), nome: 'Progressivo' }
+    const s = sedutaDaAllenamentoTipo(m)
+    expect(s).toMatchObject({ nome: 'Progressivo', coachNotes: '', sections: { category: 'Running', intensity: '5' } })
+    expect(s.sections.steps).toHaveLength(m.contenuto.pezzi.length)
+    expect(idDi(s.sections.steps).length).toBeGreaterThan(0)
+    expect(s.sections.blocks).toBeUndefined()
+  })
+  it('Gym nei gruppi, Hyrox nei blocchi; senza nome = nome vuoto', () => {
+    expect(sedutaDaAllenamentoTipo({ categoria: 'Gym', contenuto: contenutoDaWorkout('Gym', gym()) }).sections.gym).toHaveLength(2)
+    const h = sedutaDaAllenamentoTipo({ categoria: 'Hyrox', contenuto: contenutoDaWorkout('Hyrox', hyrox(2)) })
+    expect(h.sections.blocks).toHaveLength(2)
+    expect(h.nome).toBe('')
+  })
+  it('una categoria che le sedute non conoscono, o un Blocco di un pezzo solo: null', () => {
+    expect(sedutaDaAllenamentoTipo({ categoria: 'Custom', contenuto: contenutoDaWorkout('Custom', gym()) })).toBeNull()
+    expect(sedutaDaAllenamentoTipo({ categoria: 'Hyrox', contenuto: { type: 'EMOM', exercises: [] } })).toBeNull()
+    expect(sedutaDaAllenamentoTipo(null)).toBeNull()
   })
 })

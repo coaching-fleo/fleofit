@@ -10,6 +10,7 @@ import {
   TIPO_ALLENAMENTO, MAX_PEZZI, eAllenamentoTipo, pezziValidi, anteprimaTipo,
   ripulisci, conIdNuovi, testoCorsa, testoHyrox, tronca,
 } from './modelliBlocco'
+import { sedutaVuota } from './scheletri'
 
 export { TIPO_ALLENAMENTO, MAX_PEZZI, eAllenamentoTipo, pezziValidi, anteprimaTipo }
 
@@ -53,3 +54,20 @@ export const nomePropostoTipo = (categoria, pezzi) => {
 /** Aggiunge in coda ai pezzi che ci sono, oppure li sostituisce tutti. */
 export const unisciPezzi = (esistenti, nuovi, modo) =>
   modo === 'sostituisci' ? [...nuovi] : [...(esistenti || []), ...nuovi]
+
+/** Dove vanno i pezzi di un allenamento tipo in una seduta, per categoria. */
+const CHIAVE_PEZZI = { Hyrox: 'blocks', Running: 'steps', Gym: 'gym' }
+
+/**
+ * Una seduta di scheletro (`{ nome, sections, coachNotes }`) che parte da un
+ * allenamento tipo: le sections minime della categoria con i pezzi (id nuovi)
+ * al loro posto. Una categoria senza pezzi, o un modello che non è un
+ * allenamento tipo → null. La usano la settimana dello scheletro, il mese
+ * della riproposta e la guida.
+ */
+export const sedutaDaAllenamentoTipo = (modello) => {
+  const chiave = CHIAVE_PEZZI[modello?.categoria]
+  if (!chiave || !eAllenamentoTipo(modello)) return null
+  const base = sedutaVuota(modello.categoria)
+  return { ...base, nome: modello.nome || '', sections: { ...base.sections, [chiave]: pezziDaAllenamentoTipo(modello) } }
+}

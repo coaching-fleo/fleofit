@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import { addDays, format, startOfWeek } from 'date-fns'
@@ -24,6 +24,9 @@ const db = await vi.hoisted(async () => ({
   ins: { workouts: [], athlete_workouts: [] },
   cadeAssegnazione: 0, // quante insert su athlete_workouts falliscono, dalla prima
   invoke: null,
+  cancello: null, // una Promise: le insert aspettano che si apra (un «Assegna» in corso)
+  gruppiErrore: false, // la lettura dei gruppi cade (rete)
+  attesaScheletro: null, // una Promise: lo scheletro arriva quando si apre
 }))
 
 // Un finto client che filtra davvero (eq, in, is, gte, lte): la pagina legge
@@ -50,6 +53,7 @@ vi.mock('../../supabaseClient', () => {
       single: () => { singolo = true; return lettura },
       maybeSingle: () => { singolo = true; return lettura },
       then: (ok, ko) => {
+        if (t === 'gruppi_atleti' && db.gruppiErrore) return Promise.resolve({ data: null, error: { message: 'rete assente' } }).then(ok, ko)
         const righe = tabella(t).filter(r => filtri.every(f => f(r)))
         return Promise.resolve({ data: singolo ? (righe[0] ?? null) : righe, error: null }).then(ok, ko)
       },
@@ -58,9 +62,9 @@ vi.mock('../../supabaseClient', () => {
         if (cade) db.cadeAssegnazione--
         else db.ins[t]?.push(riga)
         const id = `${t}-${db.ins[t]?.length}`
-        return { select: () => ({ single: () => Promise.resolve(cade
+        return { select: () => ({ single: () => Promise.resolve(db.cancello).then(() => (cade
           ? { data: null, error: { message: 'rete assente' } }
-          : { data: { id }, error: null }) }) }
+          : { data: { id }, error: null })) }) }
       },
       delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
     }
@@ -75,6 +79,7 @@ vi.mock('../../supabaseClient', () => {
 })
 vi.mock('../../lib/scheletriDb', () => ({
   leggiScheletro: vi.fn(async (id) => {
+    await db.attesaScheletro
     const r = db.scheletri.find(s => s.id === id)
     if (!r) throw Object.assign(new Error('nessuna riga'), { code: 'PGRST116' })
     return r
@@ -151,6 +156,9 @@ beforeEach(() => {
   db.ins = { workouts: [], athlete_workouts: [] }
   db.cadeAssegnazione = 0
   db.invoke = null
+  db.cancello = null
+  db.gruppiErrore = false
+  db.attesaScheletro = null
   globalThis.localStorage.clear()
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -301,6 +309,36 @@ describe('Riproponi', () => {
     expect(supabase.functions.invoke).toHaveBeenCalledTimes(1)
   })
 
+  it('mentre «Assegna» lavora il mese non si tocca: niente builder, niente menu, niente aggiungi', async () => {
+    let apri
+    db.cancello = new Promise(r => { apri = r })
+    monta()
+    await finoAlMese()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+    expect(await screen.findByRole('button', { name: 'Assegno…' })).toBeDisabled()
+    expect(screen.getByTestId('mese-riproposta')).toHaveAttribute('aria-disabled', 'true')
+    const prima = JSON.stringify(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci)
+    await userEvent.click(sedute()[0])
+    await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per / })[0])
+    await userEvent.click(screen.getAllByRole('button', { name: /^Aggiungi seduta, / })[0])
+    expect(screen.queryByTestId('posizione')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(JSON.stringify(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci)).toBe(prima)
+    apri()
+    expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+  })
+
+  it('un doppio tocco su «Assegna» assegna una volta sola', async () => {
+    monta()
+    await finoAlMese()
+    const bottone = screen.getByRole('button', { name: /^Assegna/ })
+    // Due tocchi nello stesso giro: il secondo arriva prima che React spenga il bottone.
+    act(() => { bottone.click(); bottone.click() })
+    expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+    expect(db.ins.athlete_workouts).toHaveLength(12)
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(2)
+  })
+
   describe('con una bozza già sul dispositivo', () => {
     const bozza = (lunedi, extra = {}) => ({
       ...nuovaBozza({ scheletro: treSedute(), perChi: { tipo: 'gruppo', id: 'g1', nome: 'Team Sabato' }, lunedi, settimane: 2 }),
@@ -319,6 +357,29 @@ describe('Riproponi', () => {
       await waitFor(() => expect(ricomincia).toBeEnabled()) // serve lo scheletro per rifare il mese
       await userEvent.click(ricomincia)
       expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).toBeNull()
+      expect(await screen.findByRole('button', { name: /^Team Sabato/ })).toBeInTheDocument()
+    })
+
+    it('gruppi non caricati: «Assegna» spento finché non si sa chi c\'è, e «riprova» li rilegge', async () => {
+      db.gruppiErrore = true
+      DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
+      monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
+      const riprova = await screen.findByRole('button', { name: 'Gruppo non caricato: riprova' })
+      expect(screen.getByRole('button', { name: /^Assegna/ })).toBeDisabled()
+      expect(screen.queryByText(/^6 workout/)).toBeNull()
+      db.gruppiErrore = false
+      await userEvent.click(riprova)
+      expect(await screen.findByText('12 workout a 2 persone')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Assegna/ })).toBeEnabled()
+    })
+
+    it('mentre lo scheletro arriva c\'è una riga, non uno schermo vuoto', async () => {
+      let arriva
+      db.attesaScheletro = new Promise(r => { arriva = r })
+      monta()
+      expect(await screen.findByText('Carico lo scheletro…')).toBeInTheDocument()
+      arriva()
       expect(await screen.findByRole('button', { name: /^Team Sabato/ })).toBeInTheDocument()
     })
 
