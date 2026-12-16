@@ -42,8 +42,8 @@ const fasciaSettimane = (n) => (n <= 1 ? '1' : n <= 4 ? '2-4' : '5+')
  * si salva dopo OGNI riuscita, così un arresto a metà non perde niente. L'`invio` (il
  * segno che lega le copie di un gruppo) nasce al primo tentativo, entra nella bozza prima
  * del primo workout e si riusa nei tentativi successivi.
- * Notifica per le persone con workout creati in QUESTO giro: se si riprova dopo un errore,
- * chi era già stato avvisato può riceverne un'altra per la parte mancante.
+ * Notifica solo chi, in QUESTO giro, ha avuto il primo workout: chi aveva già coppie in
+ * `fatte` è stato avvisato prima, e riprovando non riceve una seconda push.
  */
 export async function assegnaRiproposta(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, invio } = {}) {
   let persone
@@ -60,6 +60,8 @@ export async function assegnaRiproposta(supabase, bozza, { deposito = DEPOSITO_R
 
   const gruppo = bozza.perChi.tipo === 'gruppo'
   const fatte = new Set(corrente.fatte)
+  // Chi ha già almeno una coppia fatta è già stato avvisato in un giro precedente.
+  const giaAvvisati = new Set([...fatte].map(k => k.split('|')[0]))
   const titoliUsati = {}
   const righe = []
   const errori = []
@@ -87,12 +89,13 @@ export async function assegnaRiproposta(supabase, bozza, { deposito = DEPOSITO_R
 
   if (errori.length === 0) deposito.cancella(bozza.scheletroId)
 
-  for (const id of primaPerAtleta(righe)) {
+  const nuove = righe.filter(r => !giaAvvisati.has(r.athlete_id))
+  for (const id of primaPerAtleta(nuove)) {
     Promise.resolve(supabase.functions.invoke('send-reminders', {
       body: { mode: 'immediate', record_id: id },
     })).catch(console.error)
   }
-  if (righe.length) segnalaMomentoNotifiche('coach')
+  if (nuove.length) segnalaMomentoNotifiche('coach')
 
   if (errori.length === 0) {
     traccia('scheletro_assegnato', {

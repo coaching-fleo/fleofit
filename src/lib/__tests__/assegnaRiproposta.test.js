@@ -135,6 +135,37 @@ describe('assegnaRiproposta', () => {
   })
 })
 
+describe('assegnaRiproposta: una sola notifica per atleta fra i tentativi', () => {
+  beforeEach(() => { localStorage.clear(); vi.restoreAllMocks() })
+  const ricevitori = (f) => f.supabase.functions.invoke.mock.calls
+    .map(c => f.ins.athlete_workouts[Number(c[1].body.record_id.split('-')[1]) - 1].athlete_id)
+
+  it('A finito e B fallito: A avvisata; al secondo giro solo B', async () => {
+    const bozza = bozzaDi({ tipo: 'gruppo', id: 'g', nome: 'T' }, [voce(0), voce(1)])
+    DEPOSITO_RIPROPOSTA.salva('s1', bozza)
+    const a = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')], cadeAlWorkout: [2, 3] })
+    const r1 = await assegnaRiproposta(a.supabase, bozza, { invio: 'I' })
+    expect(r1.errori).toHaveLength(2)
+    expect(ricevitori(a)).toEqual(['a'])
+    const b = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')] })
+    const r2 = await assegnaRiproposta(b.supabase, DEPOSITO_RIPROPOSTA.leggi('s1'))
+    expect(r2.errori).toEqual([])
+    expect(ricevitori(b)).toEqual(['b'])
+  })
+
+  it('B già avvisato per una parte: il secondo giro non avvisa nessuno', async () => {
+    const bozza = bozzaDi({ tipo: 'gruppo', id: 'g', nome: 'T' }, [voce(0), voce(1)])
+    DEPOSITO_RIPROPOSTA.salva('s1', bozza)
+    const a = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')], cadeAlWorkout: [3] })
+    await assegnaRiproposta(a.supabase, bozza, { invio: 'I' })
+    expect(ricevitori(a).sort()).toEqual(['a', 'b'])
+    const b = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')] })
+    const r2 = await assegnaRiproposta(b.supabase, DEPOSITO_RIPROPOSTA.leggi('s1'))
+    expect(r2.creati).toBe(1)
+    expect(b.supabase.functions.invoke).not.toHaveBeenCalled()
+  })
+})
+
 describe('atletiDi', () => {
   it('persona: lei stessa', async () => {
     expect(await atletiDi(finto().supabase, { tipo: 'persona', id: 'p', nome: 'Pia' })).toEqual([{ id: 'p', nome: 'Pia' }])
