@@ -510,13 +510,45 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     expect(fasiCorsa()).toHaveLength(0)
   })
 
-  it('con una bozza a metà non la propone: si parte dall\'allenamento tipo', async () => {
-    localStorage.setItem('pushfit_workout_draft', JSON.stringify({
-      sourceId: null, modo: 'nuovo', title: 'A metà', date: '2026-10-26', workoutIntensity: '7',
-      category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT], runningSteps: [], gymGroups: [], coachNotes: '',
-    }))
+  // Una bozza a metà di un altro workout non si perde in silenzio: si chiede
+  // prima, come aprendo /create. Saltare la domanda la faceva cancellare dalla
+  // prima modifica, da «Sì, esci» o dal salvataggio.
+  const BOZZA_A_META = {
+    sourceId: null, modo: 'nuovo', title: 'A metà', date: '2026-10-26', workoutIntensity: '7',
+    category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT], runningSteps: [], gymGroups: [], coachNotes: '',
+  }
+  const bozzaSalvata = () => JSON.parse(localStorage.getItem('pushfit_workout_draft'))
+
+  it('con una bozza a metà la propone prima', async () => {
+    localStorage.setItem('pushfit_workout_draft', JSON.stringify(BOZZA_A_META))
     montaDaTipo('tipo-run')
+    expect(await screen.findByRole('dialog', { name: 'Bozza Trovata' })).toBeInTheDocument()
+    await dopoIlCaricamento()
+    expect(fasiCorsa()).toHaveLength(0)
+  })
+
+  it('«Conferma»: torna la bozza, l\'allenamento tipo non entra e la bozza resta', async () => {
+    localStorage.setItem('pushfit_workout_draft', JSON.stringify(BOZZA_A_META))
+    montaDaTipo('tipo-run')
+    const d = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Conferma' }))
+    await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(1))
+    expect(document.querySelector('[data-blocco-id]').getAttribute('data-blocco-id')).toBe(String(EMOM_NEL_WORKOUT.id))
+    await dopoIlCaricamento()
+    // Nessuna fase di corsa: l'unica riga trascinabile è il blocco della bozza.
+    expect(screen.queryAllByRole('button', { name: 'Salva la fase come modello' })).toHaveLength(0)
+    expect(screen.queryByText('8 km')).toBeNull()
+    expect(bozzaSalvata()).toMatchObject({ title: 'A metà', category: 'Hyrox', runningSteps: [] })
+    expect(bozzaSalvata().blocks.map(b => b.id)).toEqual([EMOM_NEL_WORKOUT.id])
+  })
+
+  it('«Annulla»: si parte dall\'allenamento tipo', async () => {
+    localStorage.setItem('pushfit_workout_draft', JSON.stringify(BOZZA_A_META))
+    montaDaTipo('tipo-run')
+    const d = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Annulla' }))
     await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
-    expect(screen.queryByRole('dialog', { name: 'Bozza Trovata' })).toBeNull()
+    expect(fasiCorsa()[0]).toHaveTextContent('8 km')
+    expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(0)
   })
 })

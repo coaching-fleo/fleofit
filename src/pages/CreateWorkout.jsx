@@ -3026,6 +3026,8 @@ function Costruttore() {
   // builder aspetta (`tipoInArrivo`), come un modello da modificare.
   const daTipo = !sourceId && !awId && !modello && !ritocco ? searchParams.get('da_tipo') : null
   const [tipoInArrivo, setTipoInArrivo] = useState(!!daTipo)
+  // Si legge solo dopo la domanda sulla bozza (o subito, se non ce n'è).
+  const [leggiTipo, setLeggiTipo] = useState(false)
   // Solo un intero non negativo scritto davvero: `Number('')` e `Number(null)`
   // fanno 0, e un link senza `voce` avrebbe aperto (e riscritto) la prima voce.
   const voceScritta = searchParams.get('voce') ?? ''
@@ -3403,10 +3405,13 @@ function Costruttore() {
       }
       return
     }
-    // «Usa in un workout nuovo»: il coach ha scelto di partire da un
-    // allenamento tipo, quindi niente «Bozza Trovata». Una bozza a metà resta
-    // dov'è finché lui non cambia qualcosa qui (vedi `caricato`).
-    if (daTipo) return
+    // «Usa in un workout nuovo» (`?da_tipo=`): una bozza a metà si propone
+    // PRIMA, come sempre. «Conferma» la ripristina e l'allenamento tipo non si
+    // legge; «Annulla» la scarta e si parte dall'allenamento tipo. Senza bozza
+    // si parte subito dall'allenamento tipo. Saltare la domanda perdeva la
+    // bozza in silenzio: la prima modifica, «Sì, esci» o il salvataggio la
+    // cancellavano.
+    const avvia = () => (daTipo ? setLeggiTipo(true) : fetchWorkoutToEdit())
     const fetchWorkoutToEdit = async () => {
       if (!sourceId) return
       const { data, error } = await supabase.from('workouts').select('*').eq('id', sourceId).single()
@@ -3498,10 +3503,17 @@ function Costruttore() {
         // tutti gli atleti a cui era assegnato. Una bozza senza modo è di
         // prima della correzione: non si sa da dove viene, e si scarta.
         if ((draft.sourceId || null) === (sourceId || null) && draft.modo === modoBozza) {
+          // ⚠️ «Conferma» chiama `onConfirm` e POI anche `onCancel` (l'onClose
+          // di CustomConfirm qui sotto ripassa da `onCancel`): senza questa
+          // guardia il ripristino cancellerebbe la bozza e, con `da_tipo`,
+          // metterebbe comunque l'allenamento tipo.
+          let deciso = false
           setConfirmInfo({
             title: 'Bozza Trovata',
             message: 'Hai un allenamento non salvato! Vuoi ripristinarlo da dove eri rimasto?',
             onConfirm: () => {
+              deciso = true
+              setTipoInArrivo(false)
               setTitle(draft.title || '')
               setDate(draft.date || format(new Date(), 'yyyy-MM-dd'))
               setWorkoutIntensity(draft.workoutIntensity || '5')
@@ -3518,9 +3530,11 @@ function Costruttore() {
               setConfirmInfo(null)
             },
             onCancel: () => {
+              if (deciso) return
+              deciso = true
               localStorage.removeItem('pushfit_workout_draft')
               setConfirmInfo(null)
-              fetchWorkoutToEdit()
+              avvia()
             }
           })
           return
@@ -3531,7 +3545,7 @@ function Costruttore() {
         localStorage.removeItem('pushfit_workout_draft')
       }
     }
-    fetchWorkoutToEdit()
+    avvia()
   }, [sourceId, duplicateId])
 
   // Modalità modello: una categoria che non ha modelli, o un id che non c'è
@@ -3580,7 +3594,7 @@ function Costruttore() {
   // categoria. Un id che non c'è più (cancellato, di un altro coach, o un
   // Blocco) lo dice e lascia il builder vuoto di sempre: niente schermata bianca.
   useEffect(() => {
-    if (!daTipo) return undefined
+    if (!daTipo || !leggiTipo) return undefined
     let vivo = true
     leggiModello(daTipo)
       .then(m => {
@@ -3610,7 +3624,7 @@ function Costruttore() {
         setCaricato(true)
       })
     return () => { vivo = false }
-  }, [daTipo, apriSolo])
+  }, [daTipo, leggiTipo, apriSolo])
 
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
