@@ -15,6 +15,7 @@
 import { sottotitoloBlocco, parametriBlocco } from './rigaBlocco'
 import { serieDi, quantoEsercizio } from './gym'
 import { nomeFase } from './riscaldamentoCorsa'
+import { durataBlocco, minutiStimati } from './stimaWorkout'
 
 /** Gli `id` di CATEGORIE (CreateWorkout.jsx) che hanno blocchi, mai le etichette. */
 export const CATEGORIE_MODELLI = ['Hyrox', 'Running', 'Gym']
@@ -27,7 +28,7 @@ const copia = (o) => JSON.parse(JSON.stringify(o))
 const nuovoId = () => Math.random()
 
 /** Una copia senza `id` a nessun livello (e, se serve, senza `fase`). */
-const ripulisci = (v, togli) => {
+export const ripulisci = (v, togli) => {
   if (Array.isArray(v)) return v.map(x => ripulisci(x, togli))
   if (v && typeof v === 'object') {
     const fuori = {}
@@ -54,7 +55,7 @@ export const contenutoDaBlocco = (categoria, blocco) => {
 }
 
 /** Dà un id nuovo alla radice e a ogni oggetto dentro un array (esercizi, dettaglio). */
-const conIdNuovi = (v, radice = false) => {
+export const conIdNuovi = (v, radice = false) => {
   if (Array.isArray(v)) return v.map(x => conIdNuovi(x, true))
   if (v && typeof v === 'object') {
     const fuori = {}
@@ -82,14 +83,14 @@ export const nomeValido = (nome) => {
   return n.length >= 1 && n.length <= MAX_NOME
 }
 
-const tronca = (s) => (s.length > MAX_NOME ? `${s.slice(0, MAX_NOME - 1).trimEnd()}…` : s)
+export const tronca = (s) => (s.length > MAX_NOME ? `${s.slice(0, MAX_NOME - 1).trimEnd()}…` : s)
 
 const pieno = (v) => v != null && v !== '' && v !== '-'
 
 const fase = (durata, passo) => [durata, pieno(passo) && passo !== 'Libero' ? passo : ''].filter(pieno).join(' · ')
 
 
-const testoCorsa = (step) => {
+export const testoCorsa = (step) => {
   if (step.type === 'repeat') {
     const rec = fase(step.recDuration, null)
     return `${nomeFase(step)} ${step.rounds || 1} × ${step.runDuration || ''}`.trim() + (rec ? ` · rec ${rec}` : '')
@@ -97,13 +98,13 @@ const testoCorsa = (step) => {
   return [nomeFase(step) || 'Fase', fase(step.duration, step.pace)].filter(Boolean).join(' ')
 }
 
-const testoGym = (gruppo) => {
+export const testoGym = (gruppo) => {
   const nomi = (gruppo.esercizi || []).map(e => e.name).filter(Boolean).join(' + ')
   const quanto = quantoEsercizio(gruppo.esercizi?.[0])
   return `${nomi} ${serieDi(gruppo)} × ${quanto}`.trim()
 }
 
-const testoHyrox = (blocco, conEsercizi) => {
+export const testoHyrox = (blocco, conEsercizi) => {
   const parti = [blocco.type, parametriBlocco(blocco)].filter(pieno).join(' ')
   if (!conEsercizi) return parti
   const nomi = (blocco.exercises || []).map(e => e.name).filter(Boolean)
@@ -119,20 +120,71 @@ export const nomeProposto = (categoria, blocco) => {
   return tronca(testoHyrox(blocco, true))
 }
 
+// --- Allenamenti tipo (più fasi in una riga) ---------------------------------
+// Vivono qui, e non in allenamentiTipo.js, perché `modelloValido` e
+// `anteprimaModello` ne hanno bisogno: allenamentiTipo.js importa da questo
+// file, e un import nell'altro verso sarebbe circolare. allenamentiTipo.js li
+// rimette in vista (re-export).
+
+/** Il marcatore di `contenuto.tipo` di un allenamento tipo. */
+export const TIPO_ALLENAMENTO = 'allenamento'
+
+/** Quante fasi al massimo in un allenamento tipo. */
+export const MAX_PEZZI = 40
+
+/** Il modello è un allenamento tipo (più pezzi), non un Blocco. */
+export const eAllenamentoTipo = (modello) => {
+  const c = modello?.contenuto
+  return !!c && typeof c === 'object' && !Array.isArray(c)
+    && c.tipo === TIPO_ALLENAMENTO && Array.isArray(c.pezzi)
+}
+
+/** Un pezzo ha la forma di un Blocco della sua categoria (la regola di sempre). */
+const pezzoValido = (categoria, c) => {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return false
+  if (categoria === 'Gym') return Array.isArray(c.esercizi)
+  return typeof c.type === 'string' && c.type !== ''
+}
+
+/** Da 1 a MAX_PEZZI pezzi, ognuno valido per la categoria. */
+export const pezziValidi = (categoria, pezzi) =>
+  CATEGORIE_MODELLI.includes(categoria)
+  && Array.isArray(pezzi) && pezzi.length >= 1 && pezzi.length <= MAX_PEZZI
+  && pezzi.every(p => pezzoValido(categoria, p))
+
+const plurale = (n, uno, molti) => `${n} ${n === 1 ? uno : molti}`
+
+/** La riga sotto il nome di un allenamento tipo nella lista. */
+export const anteprimaTipo = (modello) => {
+  const pezzi = modello?.contenuto?.pezzi
+  if (!Array.isArray(pezzi)) return ''
+  if (modello.categoria === 'Running') return plurale(pezzi.length, 'fase', 'fasi')
+  if (modello.categoria === 'Gym') {
+    const n = pezzi.reduce((t, g) => t + (g?.esercizi?.length || 0), 0)
+    return plurale(n, 'esercizio', 'esercizi')
+  }
+  const min = minutiStimati(pezzi.reduce((t, b) => t + (durataBlocco(b) || 0), 0))
+  return `${plurale(pezzi.length, 'blocco', 'blocchi')}${min > 0 ? ` · ~${min}′` : ''}`
+}
+
 /** La riga sotto il nome del modello nella lista. */
 export const anteprimaModello = (modello) => {
   const c = modello?.contenuto
   if (!c) return ''
+  if (eAllenamentoTipo(modello)) return anteprimaTipo(modello)
   if (modello.categoria === 'Running') return testoCorsa(c)
   if (modello.categoria === 'Gym') return testoGym(c)
   return [c.type, sottotitoloBlocco(c)].filter(pieno).join(' · ')
 }
 
-/** Un modello letto dal database è usabile solo se ha la forma della sua categoria. */
+/**
+ * Un modello letto dal database è usabile solo se ha la forma della sua
+ * categoria: un Blocco, oppure un allenamento tipo con pezzi validi.
+ */
 export const modelloValido = (modello) => {
   const c = modello?.contenuto
   if (!modello || !CATEGORIE_MODELLI.includes(modello.categoria)) return false
   if (!c || typeof c !== 'object' || Array.isArray(c)) return false
-  if (modello.categoria === 'Gym') return Array.isArray(c.esercizi)
-  return typeof c.type === 'string' && c.type !== ''
+  if (eAllenamentoTipo(modello)) return pezziValidi(modello.categoria, c.pezzi)
+  return pezzoValido(modello.categoria, c)
 }
