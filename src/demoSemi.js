@@ -41,7 +41,7 @@ import { challengeSemi } from './demoChallenge'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 43   // 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 44   // 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -534,6 +534,46 @@ const gruppi_atleti = () => [
   { id: 'ga-2', coach: COACH, nome: 'Doppie Milano', atleti: ['at-sara', 'at-elena'], creato_at: fa(5), modificato_at: null },
 ]
 
+// «Scheletri» (16/12/2026): le settimane tipo del coach. Sette giorni, indice 0 = lunedì;
+// ogni seduta ha `sections` nel formato di un workout (CLAUDE.md §5) senza `id` interni.
+const passoSk = (type, duration, pace, intensity) => ({ type, duration, pace, paceMin: pace, paceMax: '-', intensity, notes: '' })
+const sedutaCorsa = (nome, intensity, steps) => ({ nome, sections: { category: 'Running', intensity, steps }, coachNotes: '' })
+const scheletri = () => [
+  { id: 'sk-1', coach: COACH, nome: 'Corsa 6 giorni', creato_at: fa(7), modificato_at: fa(7), giorni: [
+    { sedute: [sedutaCorsa('Facile', '4', [passoSk('run', '40 min', 'Z2', '4')])] },
+    { sedute: [sedutaCorsa('Ripetute 400', '8', [passoSk('warmup', '15 min', 'Z2', '4'),
+      { type: 'repeat', rounds: '8', runDuration: '400m', runPace: 'Z4', runIntensity: '8', recDuration: '1 min', recPace: 'Camminata', recIntensity: '3', notes: '' },
+      passoSk('cooldown', '10 min', 'Z1', '3')])] },
+    { sedute: [sedutaCorsa('Facile', '4', [passoSk('run', '45 min', 'Z2', '4')]),
+      sedutaCorsa('Allunghi', '6', [passoSk('run', '20 min', 'Libero', '5')])] },
+    { sedute: [sedutaCorsa('Soglia', '7', [passoSk('warmup', '15 min', 'Z2', '4'), passoSk('run', '25 min', 'Z3', '7'), passoSk('cooldown', '10 min', 'Z1', '3')])] },
+    { sedute: [] },
+    { sedute: [sedutaCorsa('Rigenerante', '3', [passoSk('run', '30 min', 'Z1', '3')])] },
+    { sedute: [sedutaCorsa('Lungo', '6', [passoSk('run', '16 km', 'Z2', '5')])] },
+  ] },
+  { id: 'sk-2', coach: COACH, nome: 'Ibrido 5 giorni', creato_at: fa(4), modificato_at: fa(4), giorni: [
+    { sedute: [sedutaCorsa('Facile', '4', [passoSk('run', '40 min', 'Z2', '4')])] },
+    { sedute: [{ nome: 'EMOM e Wall Balls', coachNotes: '', sections: { category: 'Hyrox', intensity: '8', blocks: [
+      { type: 'WarmUp', params: { duration: '8:00' }, notes: '', exercises: [] },
+      { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, notes: '',
+        exercises: [{ name: 'Wall Balls', reps: '12', meters: '-', kg: '9', intensity: '7', notes: '' }] },
+    ] } }] },
+    { sedute: [] },
+    { sedute: [{ nome: 'Forza gambe', coachNotes: '', sections: { category: 'Gym', intensity: '7', gym: [
+      { fase: 'principale', serie: '4', recupero: '2:00', note: '',
+        esercizi: [{ name: 'Squat con bilanciere', reps: '8', kg: '80 kg', rir: '2', notes: '' }] },
+    ] } }] },
+    { sedute: [sedutaCorsa('Ripetute 1 km', '8', [passoSk('warmup', '15 min', 'Z2', '4'),
+      { type: 'repeat', rounds: '5', runDuration: '1 km', runPace: 'Z4', runIntensity: '8', recDuration: '2 min', recPace: 'Camminata', recIntensity: '3', notes: '' },
+      passoSk('cooldown', '10 min', 'Z1', '3')])] },
+    { sedute: [{ nome: 'Simulazione Hyrox', coachNotes: '', sections: { category: 'Hyrox', intensity: '9', blocks: [
+      { type: 'For Time', params: { timecap: '40:00' }, notes: '',
+        exercises: [{ name: 'Wall Balls', reps: '30', meters: '-', kg: '9', intensity: '8', notes: '' }, { name: 'Burpees', reps: '20', meters: '-', kg: '', intensity: '8', notes: '' }] },
+    ] } }] },
+    { sedute: [] },
+  ] },
+]
+
 // «Modelli di blocco» del coach: UN blocco, UNA fase o UN gruppo (CLAUDE.md §5),
 // senza nessun `id` interno e i gruppi Gym senza `fase`.
 const modelli_blocco = () => [
@@ -846,6 +886,7 @@ export function semi() {
     messaggi_coach: messaggi_coach(),
     modelli_blocco: modelli_blocco(),
     gruppi_atleti: gruppi_atleti(),
+    scheletri: scheletri(),
     // Template del PDF (pdf_coach): i workout finti non hanno `creato_da`, quindi il PDF
     // usa la riga di chi esporta.
     pdf_coach: [
@@ -861,7 +902,7 @@ export function semi() {
     // Il centro è SEMPRE spento anche qui (decisione del committente, 14/12/2026: spento in
     // produzione, se ne riparlerà): per riaccenderlo in demo basta rimetterlo nella lista.
     funzioni_app: [
-      ...['scarpe', 'team', 'corsa_garmin', 'medaglie', 'prepara_workout', 'registrazione_aperta', 'challenge'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
+      ...['scarpe', 'team', 'corsa_garmin', 'medaglie', 'prepara_workout', 'registrazione_aperta', 'challenge', 'scheletri'].map((nome) => ({ nome, stato: import.meta.env.VITE_DEMO_SPENTE ? 'spenta' : 'tutti', aggiornato_at: fa(1) })),
       { nome: 'centro', stato: 'spenta', aggiornato_at: fa(1) },
     ],
     centri: centro.centri,
