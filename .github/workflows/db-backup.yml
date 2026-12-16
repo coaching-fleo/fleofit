@@ -90,7 +90,10 @@ jobs:
       # CHALLENGE, le scelte nome/iniziali e ospite, i tempi (challenge_2026-12-14.sql).
       # Chiave di challenge_persone: utente_id. Finché la migrazione non è
       # applicata il job le salta con un avviso.
-      TABLES: 'athletes workouts athlete_workouts personal_records invitation_codes notifications come_stai messaggi_coach note_estratte:athlete_workout_id staff:email coach_atleti:athlete_id.asc,coach_id modelli_blocco garmin_attivita:garmin_id garmin_giornate:athlete_id.asc,giorno apple_attivita:apple_id apple_giornate:athlete_id.asc,giorno garmin_invii:athlete_workout_id scarpe_catalogo scarpe_atleta scarpe_uso:athlete_workout_id funzioni_app:nome team team_membri:team_id.asc,atleta_id team_sfide team_risultati:sfida_id.asc,atleta_id pdf_coach:coach_id gruppi_atleti cestino_workout centri centro_membri:centro_id.asc,utente_id centro_classi centro_lezioni centro_prenotazioni:lezione_id.asc,atleta_id centro_inviti:codice centro_chiusure challenge challenge_persone:utente_id challenge_risultati'
+      # scheletri (16/12/2026): le settimane tipo del coach, chiave id
+      # (scheletri_2026-12-16.sql). Finché la migrazione non è applicata il job la
+      # salta con un avviso.
+      TABLES: 'athletes workouts athlete_workouts personal_records invitation_codes notifications come_stai messaggi_coach note_estratte:athlete_workout_id staff:email coach_atleti:athlete_id.asc,coach_id modelli_blocco garmin_attivita:garmin_id garmin_giornate:athlete_id.asc,giorno apple_attivita:apple_id apple_giornate:athlete_id.asc,giorno garmin_invii:athlete_workout_id scarpe_catalogo scarpe_atleta scarpe_uso:athlete_workout_id funzioni_app:nome team team_membri:team_id.asc,atleta_id team_sfide team_risultati:sfida_id.asc,atleta_id pdf_coach:coach_id gruppi_atleti cestino_workout centri centro_membri:centro_id.asc,utente_id centro_classi centro_lezioni centro_prenotazioni:lezione_id.asc,atleta_id centro_inviti:codice centro_chiusure challenge challenge_persone:utente_id challenge_risultati scheletri'
 
       # Tabelle che non devono MAI essere vuote o mancanti:
       # se lo sono, il backup viene considerato non valido e il job fallisce.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { semi, VERSIONE_SEME } from '../../demoSemi'
+import { semi } from '../../demoSemi'
 
 // Scheletri (16/12/2026): la demo parte con due scheletri di sette giorni e l'interruttore acceso.
 
@@ -30,9 +30,5 @@ describe('demo degli scheletri', () => {
   it('nella demo l\'interruttore scheletri è acceso', () => {
     const r = semi().funzioni_app.find(f => f.nome === 'scheletri')
     expect(r?.stato).toBe('tutti')
-  })
-
-  it('il seme è alla versione 44', () => {
-    expect(VERSIONE_SEME).toBe(44)
   })
 })

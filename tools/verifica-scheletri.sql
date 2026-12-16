@@ -41,6 +41,8 @@ end $$;
 do $$
 declare
   a_id uuid; a_email text;     -- il coach A
+  ad_id uuid; ad_email text;   -- un admin (se esiste)
+  d_id uuid;                   -- demo@fleofit.it
   b_id uuid; b_email text;     -- un altro membro dello staff
   t_id uuid; t_email text;     -- un atleta (non staff)
   s uuid;
@@ -58,6 +60,11 @@ begin
     from public.athletes a join auth.users u on u.id = a.id
    where a.deleted_at is null and not exists (select 1 from public.staff x where x.email = lower(u.email)) limit 1;
   if t_id is null then raise exception 'Dati mancanti: serve un atleta'; end if;
+
+  select u.id, s2.email into ad_id, ad_email
+    from public.staff s2 join auth.users u on lower(u.email) = s2.email
+   where s2.ruolo = 'admin' and s2.email <> 'demo@fleofit.it' and u.id <> a_id limit 1;
+  select id into d_id from auth.users where lower(email) = 'demo@fleofit.it';
 
   -- 0. l'interruttore c'è e parte in stato admin
   if not exists (select 1 from public.funzioni_app where nome = 'scheletri') then
@@ -115,6 +122,63 @@ begin
     raise exception 'SENTINELLA';
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
   end;
+
+  -- 5. il coach proprietario modifica e cancella il suo scheletro
+  begin
+    perform pg_temp.come(a_id, a_email);
+    insert into public.scheletri (nome, giorni) values ('verifica 5', sette) returning id into s;
+    execute format('update public.scheletri set nome = ''verifica 5b'' where id = %L', s);
+    if pg_temp.conta(format('select 1 from public.scheletri where id = %L and nome = ''verifica 5b''', s)) <> 1 then
+      raise exception 'FALLITO: 5. il coach non riesce a modificare il suo scheletro';
+    end if;
+    execute format('delete from public.scheletri where id = %L', s);
+    if pg_temp.conta(format('select 1 from public.scheletri where id = %L', s)) <> 0 then
+      raise exception 'FALLITO: 5-bis. il coach non riesce a cancellare il suo scheletro';
+    end if;
+    raise exception 'SENTINELLA';
+  exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+  end;
+
+  -- 6. l'atleta non modifica né cancella: zero righe toccate
+  declare n int;
+  begin
+    insert into public.scheletri (coach, nome, giorni) values (a_id, 'verifica 6', sette) returning id into s;
+    perform pg_temp.come(t_id, t_email);
+    execute format('update public.scheletri set nome = ''x'' where id = %L', s);
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception 'FALLITO: 6. l''atleta ha modificato uno scheletro'; end if;
+    execute format('delete from public.scheletri where id = %L', s);
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception 'FALLITO: 6-bis. l''atleta ha cancellato uno scheletro'; end if;
+    raise exception 'SENTINELLA';
+  exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+  end;
+
+  -- 7. un admin vede solo i suoi scheletri, non quelli di A
+  if ad_id is not null then
+    begin
+      insert into public.scheletri (coach, nome, giorni) values (a_id, 'verifica 7', sette) returning id into s;
+      perform pg_temp.come(ad_id, ad_email);
+      if pg_temp.conta(format('select 1 from public.scheletri where id = %L', s)) <> 0 then
+        raise exception 'FALLITO: 7. un admin vede lo scheletro di un altro coach';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+  end if;
+
+  -- 8. demo@fleofit.it (staff, il revisore Apple) scrive il suo scheletro
+  if d_id is not null then
+    begin
+      perform pg_temp.come(d_id, 'demo@fleofit.it');
+      insert into public.scheletri (nome, giorni) values ('verifica 8', sette);
+      if pg_temp.conta('select 1 from public.scheletri') < 1 then
+        raise exception 'FALLITO: 8. il demo non rilegge il suo scheletro';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+  end if;
 
   raise notice 'TUTTI I CONTROLLI DEGLI SCHELETRI SONO PASSATI';
 end $$;
