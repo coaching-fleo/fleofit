@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte } from '../ripetute'
+import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte, durataLeggibile } from '../ripetute'
 import { durataWorkout } from '../statistiche'
 import { riepilogoCorsa } from '../rigaArchivio'
 import { preparaFasiIA } from '../blocchiIA'
@@ -83,5 +83,21 @@ describe("le ripetute generate dall'IA", () => {
     const [f] = preparaFasiIA([{ type: 'repeat', rounds: '8', runDuration: '400m', recDuration: '1 min' }])
     expect(f.parti).toBeUndefined()
     expect(partiRipetuta(f).map(p => p.duration)).toEqual(['400m', '1 min'])
+  })
+})
+
+describe('durataLeggibile (16/12/2026)', () => {
+  it('un recupero in secondi oltre il minuto si legge 1′30″', () => {
+    expect(durataLeggibile('90 sec')).toBe('1′30″')
+    expect(durataLeggibile('150 sec')).toBe('2′30″')
+    expect(durataLeggibile('120 sec')).toBe('2 min')
+  })
+  it('il resto non cambia', () => {
+    for (const v of ['45 sec', '10 min', '400m', '1.5 km', '', undefined]) expect(durataLeggibile(v)).toBe(v)
+  })
+  it('«90 sec» conta come un minuto e mezzo nelle stime', () => {
+    const step = { type: 'repeat', rounds: '2', parti: [
+      { tipo: 'run', duration: '2 min' }, { tipo: 'recover', duration: '90 sec' }] }
+    expect(durataWorkout({ category: 'Running', steps: [step] })).toBe(7)
   })
 })

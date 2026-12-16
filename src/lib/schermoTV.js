@@ -14,7 +14,7 @@ import { haIncremento, testoAumento, giriForTime } from './incremento'
 import { durataBlocco, mmss, BLOCCHI_DI_LAVORO } from './stimaWorkout'
 import { nomeRiga, specificheRiga } from './tempoCheResta'
 import { blockHint } from './blockHints'
-import { partiRipetuta, etichettaParte } from './ripetute'
+import { partiRipetuta, etichettaParte, durataLeggibile } from './ripetute'
 import { nomeFase as nomeFaseCorsa } from './riscaldamentoCorsa'
 import { gruppiInOrdine, tipoGruppo, NOME_TIPO_GRUPPO, serieDi, riassuntoEsercizio, FASI_GYM, faseDi } from './gym'
 import { pausePrima } from './timerSequence'
@@ -132,10 +132,10 @@ const voceCorsa = (step, k) => {
     lavoro: step.type === 'run' || ripetuta,
     righe: ripetuta
       ? partiRipetuta(step).map(p => ({
-          id: p.id, numero: null, nome: `${etichettaParte(p)} ${p.duration || ''}`.trim(),
+          id: p.id, numero: null, nome: `${etichettaParte(p)} ${durataLeggibile(p.duration) || ''}`.trim(),
           specifiche: pieno(p.pace) ? `@${p.pace}` : '', intensita: pieno(p.intensity) ? p.intensity : null,
         }))
-      : [{ id: 'unico', numero: null, nome: step.duration || '', specifiche: pieno(step.pace) ? `@${step.pace}` : '', intensita: pieno(step.intensity) ? step.intensity : null }],
+      : [{ id: 'unico', numero: null, nome: durataLeggibile(step.duration) || '', specifiche: pieno(step.pace) ? `@${step.pace}` : '', intensita: pieno(step.intensity) ? step.intensity : null }],
     nota: pieno(step.notes) ? step.notes : null,
   }
 }

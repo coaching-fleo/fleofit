@@ -12,6 +12,21 @@
 
 export const MAX_PARTI = 6
 
+/**
+ * Una durata di corsa come la si legge: «90 sec» → «1′30″», «150 sec» →
+ * «2′30″». Tutto il resto («10 min», «45 sec», «400m») resta com'è.
+ * Il dato salvato NON cambia (16/12/2026): «90 sec» è la forma che tutti i
+ * lettori capiscono, questa è solo la faccia che mostra.
+ */
+export const durataLeggibile = (v) => {
+  const m = String(v ?? '').trim().match(/^(\d+)\s*sec$/i)
+  if (!m) return v
+  const s = parseInt(m[1], 10)
+  if (s < 60) return v
+  const resto = s % 60
+  return resto ? `${Math.floor(s / 60)}′${String(resto).padStart(2, '0')}″` : `${s / 60} min`
+}
+
 const testo = (v) => (v === null || v === undefined ? '' : String(v))
 
 /** Una parte nella forma salvata, con i campi che mancano vuoti. */

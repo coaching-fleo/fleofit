@@ -123,7 +123,7 @@ import {
 // dello step 2 del builder: il coach deve ritrovare in lettura ciò che ha
 // visto in scrittura, e due copie divergerebbero al primo ritocco.
 import { RiepilogoWorkout, BarraAzioni, CtaPrimaria, BottoneQuadrato } from '../components/CreaWorkoutUI'
-import { partiRipetuta, etichettaParte } from '../lib/ripetute'
+import { partiRipetuta, etichettaParte, durataLeggibile } from '../lib/ripetute'
 import { nomeFase, modoRiscaldamento } from '../lib/riscaldamentoCorsa'
 import { filtraPerNome, primaIo } from '../lib/rigaAtleta'
 import FoglioAssegnati from '../components/FoglioAssegnati'
@@ -1338,7 +1338,7 @@ const gruppoUsato = useRef(false)
            doc.setTextColor(200, 200, 200)
            partiRipetuta(step).forEach((parte) => {
              let cx = 30
-             const riga = `  ${etichettaParte(parte)}: ${parte.duration} ${parte.pace ? '@' + parte.pace : ''}`
+             const riga = `  ${etichettaParte(parte)}: ${durataLeggibile(parte.duration)} ${parte.pace ? '@' + parte.pace : ''}`
              doc.text(riga, cx, y)
              cx += doc.getTextWidth(riga)
              if (parte.intensity) {
@@ -1364,7 +1364,7 @@ const gruppoUsato = useRef(false)
         } else {
            doc.setTextColor(200, 200, 200)
            let cx = 30
-           let r1 = `  ${step.duration || ''} ${step.pace ? '@'+step.pace : ''}`
+           let r1 = `  ${durataLeggibile(step.duration) || ''} ${step.pace ? '@'+step.pace : ''}`
            doc.text(r1, cx, y)
            cx += doc.getTextWidth(r1)
            
@@ -2832,13 +2832,13 @@ const gruppoUsato = useRef(false)
               }) : (s?.steps || s?.main?.steps || []).map((step, i) => {
                 let title = '';
                 let desc = '';
-                if (step.type === 'warmup') { title = `${{ bike: 'WARM UP BIKE', prerun: 'WARM UP PRE-RUN' }[modoRiscaldamento(step)] || 'WARM UP'} ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
-                else if (step.type === 'run') { title = `RUN ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
-                else if (step.type === 'recover') { title = `RECOVERY ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
-                else if (step.type === 'cooldown') { title = `COOL DOWN ${step.duration ? '• ' + step.duration : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
+                if (step.type === 'warmup') { title = `${{ bike: 'WARM UP BIKE', prerun: 'WARM UP PRE-RUN' }[modoRiscaldamento(step)] || 'WARM UP'} ${step.duration ? '• ' + durataLeggibile(step.duration) : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
+                else if (step.type === 'run') { title = `RUN ${step.duration ? '• ' + durataLeggibile(step.duration) : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
+                else if (step.type === 'recover') { title = `RECOVERY ${step.duration ? '• ' + durataLeggibile(step.duration) : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
+                else if (step.type === 'cooldown') { title = `COOL DOWN ${step.duration ? '• ' + durataLeggibile(step.duration) : ''}`; desc = step.pace ? `@ ${step.pace}` : ''; }
                 else if (step.type === 'repeat') { 
                   title = `REPEAT • ${step.rounds}x`; 
-                  desc = partiRipetuta(step).map(p => p.duration).join(' + '); 
+                  desc = partiRipetuta(step).map(p => durataLeggibile(p.duration)).join(' + '); 
                 }
 
                 return (
@@ -2848,7 +2848,7 @@ const gruppoUsato = useRef(false)
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                            {partiRipetuta(step).map(p => (
                              <div key={p.id} style={{ display: 'flex', flexDirection: 'column' }}>
-                               <span style={{ fontSize: '17px', fontWeight: 700, color: p.tipo === 'recover' ? '#ccc' : '#fff' }}>{p.tipo === 'recover' ? 'Recover' : 'Run'}: {p.duration}</span>
+                               <span style={{ fontSize: '17px', fontWeight: 700, color: p.tipo === 'recover' ? '#ccc' : '#fff' }}>{p.tipo === 'recover' ? 'Recover' : 'Run'}: {durataLeggibile(p.duration)}</span>
                                {p.pace && <span style={{ fontSize: '15px', fontWeight: 600, color: '#888' }}>@ {p.pace}</span>}
                              </div>
                            ))}
@@ -3875,7 +3875,7 @@ function RunningList({ steps }) {
             <div className="text-sm flex flex-col gap-1 mt-1">
               {partiRipetuta(step).map(p => (
                 <div key={p.id} className="flex items-center justify-between pr-2">
-                  <div><span className="text-gray-400">{etichettaParte(p)}:</span> <span className="text-white">{p.duration}</span> {p.pace && <span className="text-muted text-xs">@{p.pace}</span>}</div>
+                  <div><span className="text-gray-400">{etichettaParte(p)}:</span> <span className="text-white">{durataLeggibile(p.duration)}</span> {p.pace && <span className="text-muted text-xs">@{p.pace}</span>}</div>
                   {p.intensity && <div className="flex items-center gap-1"><span className={`text-xs font-bold ${getIntensityColor(p.intensity)}`}>{p.intensity}/10</span><BicepsFlexed size={12} className={getIntensityColor(p.intensity)} /></div>}
                 </div>
               ))}
@@ -3884,7 +3884,7 @@ function RunningList({ steps }) {
           ) : (
             <div className="text-sm flex items-center justify-between pr-2">
               <div>
-                {step.duration && <span className="font-semibold text-white">{step.duration}</span>}
+                {step.duration && <span className="font-semibold text-white">{durataLeggibile(step.duration)}</span>}
                 {step.pace && <span className="ml-2 text-gray-400">@{step.pace}</span>}
                 {step.notes && <p className="text-muted text-xs mt-1">{step.notes}</p>}
               </div>

@@ -1630,6 +1630,28 @@ ripetuta era per forza tratto veloce + recupero; e la pausa da fermi non esistev
 - **IA**: `regole.ts` chiede `parti` in più dei campi di prima (le app vecchie restano
   servite), `preparaFasiIA` le usa se ci sono. ✅ `ai-workout` pubblicata il 26/10/2026 (versione 31).
 
+### Recuperi a minuti e secondi (16/12/2026)
+Richiesta del committente: un recupero di 1′30″ fra le ripetute si poteva fare solo con due
+tratti di recupero, perché la durata di corsa andava a minuti interi sia sul righello sia
+scrivendola.
+- **Righello** (`DURATA_CORSA` in `scaleMisura.js`): fra 1′ e 5′ va di **15″** (1′15″, 1′30″…),
+  poi a minuti come prima.
+- **«Scrivi»**: un numero solo resta minuti («8» → 8′); con un separatore sono minuti e secondi
+  («1,30», «1.30», «1:30», «1'30"» → 1′30″); una cifra sola dopo la virgola è un decimale di
+  minuto («1,5» → 1′30″); con la «s» sono secondi («90s»). La tastiera è quella **con la
+  virgola** (`tastiera: 'durata'`): quella solo numeri di iOS non ce l'ha.
+- 🔴 **Si salva in secondi, «90 sec»** (`durataCorsaDaSecondi`), mai «1:30»: `parseDuration`,
+  `parseTime`, `durataGarmin`, `kmScarpe` e le app vecchie capiscono già «N sec», mentre
+  `eTempoCorsa` delle app sugli Store prenderebbe «1:30» per una distanza (quella di oggi
+  ora riconosce anche m:ss, per i «7:30» di «Da un testo scritto»).
+- **Si legge 1′30″** grazie a `durataLeggibile` di `ripetute.js`: riga del builder, scheda,
+  PDF, storia, TV, anteprima in AthleteDetail e `anteprimaSeduta`. Il dato non cambia.
+- `testoDaValore` riapre «90 sec» come «1,30» e «30 sec» come «0,30»: prima un «30» nudo
+  tornava indietro come 30 minuti.
+- Test: in `scaleMisura.test.js` «i recuperi a minuti e secondi nella corsa», in
+  `ripetute.test.js` «durataLeggibile» (mutazioni prese). ⚠️ Non provato sul telefono: la
+  tastiera con la virgola va vista su iPhone e Android.
+
 ## Modelli di blocco (16/10/2026)
 
 Il coach salva **un** blocco Hyrox, **una** fase Corsa o **un** gruppo Gym come modello e lo

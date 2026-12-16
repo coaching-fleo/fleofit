@@ -103,10 +103,28 @@ const VELOCITA = intervallo(5, 25, 0.5)
 
 // La durata di una fase di corsa si scrive «30 sec» o «45 min»: è il formato
 // che le fasi hanno sempre avuto, e `parseDuration` lo legge.
+//
+// Fra uno e cinque minuti va di quindici secondi (16/12/2026, richiesta del
+// committente: un recupero di 1′30″ fra le ripetute non si poteva mettere, se
+// non con due tratti di recupero). Un tempo che non è un minuto tondo si salva
+// in secondi, «90 sec»: è la forma che TUTTI i lettori capiscono già —
+// `parseDuration`, `durataGarmin`, `eTempoCorsa` del builder e le app vecchie
+// sugli Store. «1:30» no: il builder di prima lo prenderebbe per una distanza.
+export const durataCorsaDaSecondi = (s) => (s % 60 === 0 ? `${s / 60} min` : `${s} sec`)
+
+/** «1′30″», «45″», «12′»: come si legge una durata di corsa. */
+export const etichettaDurataCorsa = (s) => {
+  if (s < 60) return `${s}″`
+  const resto = s % 60
+  return resto ? `${Math.floor(s / 60)}′${String(resto).padStart(2, '0')}″` : `${s / 60}′`
+}
+
 const DURATA_CORSA = [
-  ...intervallo(5, 55, 5).map(s => voce(`${s} sec`, `${s}″`, s % 15 === 0 ? `${s}″` : null)),
-  ...intervallo(1, 180, 1).map(m => voce(`${m} min`, `${m}′`, m === 1 || m % 5 === 0 ? `${m}′` : null)),
-]
+  ...intervallo(5, 55, 5),
+  ...intervallo(60, 285, 15),
+  ...intervallo(5, 180, 1).map(m => m * 60),
+].map(s => voce(durataCorsaDaSecondi(s), etichettaDurataCorsa(s),
+  s < 60 ? (s % 15 === 0 ? `${s}″` : null) : s % 60 === 0 && (s === 60 || (s / 60) % 5 === 0) ? `${s / 60}′` : null))
 
 // La distanza di una fase: metri fino al chilometro, poi chilometri. «1 km» e
 // non «1000m» perché è la voce che la lista di prima usava per il chilometro.
@@ -143,7 +161,7 @@ export const SCALE = {
   passoErgo: { voci: PASSO_ERGO, unita: '/500m', tastiera: 'tempo', partenza: '2:00 /500m' },
   cadenza: { voci: CADENZA, unita: 'RPM', tastiera: 'numeric', partenza: '60 RPM' },
   velocita: { voci: VELOCITA, unita: 'km/h', tastiera: 'decimal', partenza: '10.0 km/h' },
-  durataCorsa: { voci: DURATA_CORSA, unita: '', tastiera: 'numeric', partenza: '10 min' },
+  durataCorsa: { voci: DURATA_CORSA, unita: '', tastiera: 'durata', partenza: '10 min' },
   distanzaCorsa: { voci: DISTANZA_CORSA, unita: '', tastiera: 'decimal', partenza: '1 km' },
   altezzaBox: { voci: ALTEZZA_BOX, unita: 'cm', tastiera: 'numeric', partenza: '60 cm' },
 }
@@ -253,7 +271,20 @@ export const valoreDaTesto = (nome, testo, attuale = null) => {
     }
     case 'durataCorsa': {
       // Scritto a mano, un numero solo sono minuti: nessuno programma «8 sec».
-      const n = numeroDaTesto(testo)
+      // Con un separatore sono minuti e secondi: «1,30», «1.30», «1:30»,
+      // «1'30"» → 1′30″ (16/12/2026). Con la «s» in fondo sono secondi: «90s».
+      const t = String(testo).trim().toLowerCase().replace(/\s+/g, '')
+      let m = t.match(/^(\d+)(?:s|sec|″|")$/)
+      if (m) return parseInt(m[1], 10) > 0 ? durataCorsaDaSecondi(parseInt(m[1], 10)) : null
+      m = t.match(/^(\d+)[:.,'′](\d{1,2})(?:″|")?$/)
+      if (m) {
+        // Una cifra sola dopo la virgola è un decimale di minuto, come si dice
+        // a voce: «1,5» è un minuto e mezzo. Due cifre sono i secondi.
+        const sec = m[2].length === 1 ? parseInt(m[2], 10) * 6 : parseInt(m[2], 10)
+        const tot = parseInt(m[1], 10) * 60 + sec
+        return sec < 60 && tot > 0 ? durataCorsaDaSecondi(tot) : null
+      }
+      const n = numeroDaTesto(t.replace(/['′]$/, ''))
       return n && Number.isInteger(n) ? `${n} min` : null
     }
     case 'distanzaCorsa': {
@@ -316,6 +347,10 @@ export const valoreDaTesto = (nome, testo, attuale = null) => {
 export const testoDaValore = (valore) => {
   const s = String(valore ?? '').trim()
   if (!s || s === '-' || s === 'Max') return ''
+  // «90 sec» si riapre come «1,30» e «30 sec» come «0,30»: un «90» nudo
+  // tornerebbe indietro come 90 minuti.
+  const sec = s.match(/^(\d+)\s*sec$/i)
+  if (sec) { const n = parseInt(sec[1], 10); return `${Math.floor(n / 60)},${String(n % 60).padStart(2, '0')}` }
   return s.replace(/^2x/, '').replace(/\s*(kg|km\/h|rpm|\/km|\/500m|min|sec|km|cm|cal|m)$/i, '').replace('.', ',')
 }
 
@@ -330,7 +365,8 @@ export const etichettaDi = (scala, valore) => {
   const s = String(valore ?? '').trim()
   if (!s || s === '-') return '—'
   if (/^2x/i.test(s)) return s.replace(/^2x/i, '2×').replace(/\s*kg$/i, '').replace('.', ',')
-  if (/\d+\s*sec$/i.test(s)) return s.replace(/\s*sec$/i, '″')
+  const sec = s.match(/^(\d+)\s*sec$/i)
+  if (sec) return etichettaDurataCorsa(parseInt(sec[1], 10))
   if (/\d+\s*min$/i.test(s)) return s.replace(/\s*min$/i, '′')
   return s.replace(/\s*(kg|km\/h|rpm|\/km|\/500m|km|cm|cal|m)$/i, '').replace('.', ',')
 }

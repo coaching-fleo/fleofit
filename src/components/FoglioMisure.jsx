@@ -52,6 +52,7 @@ const riassuntoDi = (vista) => {
 
 const AIUTO_TASTIERA = {
   tempo: 'Scrivi 130 per 1:30',
+  durata: 'Minuti, o 1,30 per 1′30″',
 }
 
 // ── Le schede delle misure ────────────────────────────────────────────────
@@ -117,7 +118,8 @@ function NumeroGrande({ vista, valore, onChange, attivo = true, onTocca, piccolo
     const v = valoreDaTesto(vista.scala, t, valore)
     if (v) { onChange(v); setTesto(null); setErrore(null); return }
     if (chiudiComunque) { setTesto(null); setErrore(null); return }
-    setErrore(scala?.tastiera === 'tempo' ? 'Scrivi un tempo, per esempio 130 per 1:30' : 'Scrivi solo il numero')
+    setErrore(scala?.tastiera === 'tempo' ? 'Scrivi un tempo, per esempio 130 per 1:30'
+      : scala?.tastiera === 'durata' ? 'Scrivi i minuti, o 1,30 per 1′30″' : 'Scrivi solo il numero')
   }
 
   const dimensione = piccolo ? 'text-[46px]' : 'text-[64px]'
@@ -131,7 +133,9 @@ function NumeroGrande({ vista, valore, onChange, attivo = true, onTocca, piccolo
           <input
             autoFocus
             aria-label={`Scrivi ${vista.etichetta}`}
-            inputMode={scala?.tastiera === 'decimal' ? 'decimal' : 'numeric'}
+            // La durata di corsa vuole la virgola («1,30»): la tastiera solo
+            // numeri di iOS non ce l'ha.
+            inputMode={scala?.tastiera === 'decimal' || scala?.tastiera === 'durata' ? 'decimal' : 'numeric'}
             enterKeyHint="done"
             value={testo}
             // Il valore di prima è selezionato: quello che si scrive lo SOSTITUISCE.

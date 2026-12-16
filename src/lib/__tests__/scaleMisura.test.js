@@ -277,3 +277,47 @@ describe('le calorie degli ergometri (14/12/2026)', () => {
     expect(durataEsercizio({ name: 'Rowing', meters: '20 cal' })).toBe(80)
   })
 })
+
+describe('i recuperi a minuti e secondi nella corsa (16/12/2026)', () => {
+  // Richiesta del committente: «1′30″» di recupero fra le ripetute non si
+  // poteva mettere se non con due tratti di recupero, né col righello né
+  // scrivendolo. Si salva in secondi, «90 sec», che tutti i lettori capiscono.
+  it('il righello ha 1′30″ e lo salva come «90 sec»', () => {
+    const voce = SCALE.durataCorsa.voci.find(v => v.valore === '90 sec')
+    expect(voce?.etichetta).toBe('1′30″')
+    expect(eVoce(SCALE.durataCorsa, '1 min')).toBe(true)
+    expect(eVoce(SCALE.durataCorsa, '4 min')).toBe(true)
+    expect(eVoce(SCALE.durataCorsa, '285 sec')).toBe(true)
+    expect(eVoce(SCALE.durataCorsa, '60 sec')).toBe(false)   // un minuto tondo resta «1 min»
+  })
+
+  it('il righello non ha doppioni e cresce sempre', () => {
+    const g = SCALE.durataCorsa.voci.map(v => grandezza(v.valore))
+    for (let i = 1; i < g.length; i++) expect(g[i]).toBeGreaterThan(g[i - 1])
+  })
+
+  it('scritto a mano, con un separatore sono minuti e secondi', () => {
+    for (const t of ['1,30', '1.30', '1:30', "1'30", '1′30″', '1,30"', '90s', '90 sec'])
+      expect(valoreDaTesto('durataCorsa', t), t).toBe('90 sec')
+    expect(valoreDaTesto('durataCorsa', '1,5')).toBe('90 sec')    // un minuto e mezzo, come a voce
+    expect(valoreDaTesto('durataCorsa', '2,5')).toBe('150 sec')
+    expect(valoreDaTesto('durataCorsa', '2,00')).toBe('2 min')
+    expect(valoreDaTesto('durataCorsa', '0,45')).toBe('45 sec')
+    expect(valoreDaTesto('durataCorsa', '8')).toBe('8 min')        // un numero solo resta minuti
+    expect(valoreDaTesto('durataCorsa', '1,75')).toBeNull()
+    expect(valoreDaTesto('durataCorsa', '0,00')).toBeNull()
+  })
+
+  it('si riapre come lo si è scritto, e torna uguale', () => {
+    expect(testoDaValore('90 sec')).toBe('1,30')
+    expect(testoDaValore('30 sec')).toBe('0,30')
+    for (const v of ['90 sec', '30 sec', '75 sec', '3 min'])
+      expect(valoreDaTesto('durataCorsa', testoDaValore(v))).toBe(v)
+  })
+
+  it('il numero grande dice 1′30″ anche per un tempo scritto a mano', () => {
+    expect(etichettaDi(SCALE.durataCorsa, '90 sec')).toBe('1′30″')
+    expect(etichettaDi(SCALE.durataCorsa, '400 sec')).toBe('6′40″')
+    expect(etichettaDi(SCALE.durataCorsa, '45 sec')).toBe('45″')
+  })
+})

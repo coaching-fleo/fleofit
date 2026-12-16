@@ -50,7 +50,7 @@ import { TIPI_CON_INCREMENTO, haIncremento, attivaIncremento, disattivaIncrement
 import { parseDuration, getNormalizedBlocks } from '../lib/timerSequence'
 import { riepilogoGym } from '../lib/gym'
 import { durataStimataReale } from '../lib/statistiche'
-import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte, MAX_PARTI } from '../lib/ripetute'
+import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte, MAX_PARTI, durataLeggibile } from '../lib/ripetute'
 import { MODI_RISCALDAMENTO, modoRiscaldamento, conModo, nomeFase, ZONE_BIKE, eAllunghi } from '../lib/riscaldamentoCorsa'
 import { FoglioMisure, FoglioParametri } from '../components/FoglioMisure'
 import { SCALE, grandezza, testoMisura } from '../lib/scaleMisura'
@@ -2381,8 +2381,8 @@ const ALLUNGHI_TIPICI = { volte: '6', parti: () => [
   { id: Math.random(), tipo: 'recover', duration: '1 min', paceMin: 'Camminata', paceMax: '-', intensity: '2' },
 ] }
 
-/** Una durata di corsa è un tempo («10 min», «30 sec») o una distanza («400m», «5 km»)? */
-const eTempoCorsa = (v) => /\b(min|sec)$/.test(String(v ?? ''))
+/** Una durata di corsa è un tempo («10 min», «30 sec», «7:30») o una distanza («400m», «5 km»)? */
+const eTempoCorsa = (v) => /\b(min|sec)$|^\d+:\d{2}$/.test(String(v ?? '').trim())
 
 /** «3:50 /km» è un ritmo; «Z2», «Libero», «Camminata» sono una zona. */
 const eRitmoCorsa = (v) => String(v ?? '').includes('/km')
@@ -2819,7 +2819,7 @@ export const RunningStepRow = memo(function RunningStepRow({ step, index, total,
             {partiRipetuta(step).map(p => (
               <div key={p.id}>
                 <span className={`${p.tipo === 'recover' ? 'text-muted' : 'text-gray-300'} font-medium`}>{etichettaParte(p)}:</span>{' '}
-                <span className={p.tipo === 'recover' ? 'text-gray-400' : 'text-white'}>{p.duration}</span>
+                <span className={p.tipo === 'recover' ? 'text-gray-400' : 'text-white'}>{durataLeggibile(p.duration)}</span>
                 {p.pace && <span className="text-muted text-xs ml-1">@{p.pace}</span>}
               </div>
             ))}
@@ -2832,7 +2832,7 @@ export const RunningStepRow = memo(function RunningStepRow({ step, index, total,
           </div>
         ) : (
           <div className="text-sm mt-1 text-gray-300">
-            {step.duration && <span className="font-semibold text-white">{step.duration}</span>}
+            {step.duration && <span className="font-semibold text-white">{durataLeggibile(step.duration)}</span>}
             {step.pace && <span className="ml-2 text-muted">@{step.pace}</span>}
             {step.notes && <p className="text-muted text-xs mt-0.5">{step.notes}</p>}
           </div>

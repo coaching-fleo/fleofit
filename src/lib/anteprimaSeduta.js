@@ -12,7 +12,7 @@
 import { getNormalizedBlocks } from './timerSequence'
 import { sottotitoloBlocco } from './rigaBlocco'
 import { gruppiInOrdine, serieDi } from './gym'
-import { partiRipetuta } from './ripetute'
+import { partiRipetuta, durataLeggibile } from './ripetute'
 import { modoRiscaldamento, MODI_RISCALDAMENTO } from './riscaldamentoCorsa'
 import { durataStimataReale } from './statistiche'
 
@@ -44,14 +44,14 @@ function righeHyrox(sections) {
 function righeCorsa(steps = []) {
   return steps.filter(Boolean).map(s => {
     if (s.type === 'repeat') {
-      const parti = partiRipetuta(s).map(p => [p.duration, p.pace].filter(pieno).join(' ')).filter(Boolean)
+      const parti = partiRipetuta(s).map(p => [durataLeggibile(p.duration), p.pace].filter(pieno).join(' ')).filter(Boolean)
       return { titolo: `${parseInt(s.rounds, 10) || 1} × ripetute`, sotto: parti.join(' + '), esercizi: '' }
     }
     // Il nome resta «Riscaldamento»: SedutaUI ci riconosce i passaggi leggeri.
     // Bike e Pre-run vanno in testa al dettaglio (07/12/2026).
     const modo = modoRiscaldamento(s)
     const nomeModo = modo === 'corsa' ? '' : MODI_RISCALDAMENTO.find(m => m.id === modo).nome
-    return { titolo: NOMI_TRATTO[s.type] || 'Corsa', sotto: unisci(nomeModo, s.duration, s.pace), esercizi: '' }
+    return { titolo: NOMI_TRATTO[s.type] || 'Corsa', sotto: unisci(nomeModo, durataLeggibile(s.duration), s.pace), esercizi: '' }
   })
 }
 
