@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -13,6 +13,9 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 let modelli = []
 let modelliInErrore = false
+// Una promessa che tiene in sospeso la lettura di UN modello (`?da_tipo=`):
+// serve a guardare la schermata mentre l'allenamento tipo non è arrivato.
+let letturaSospesa = null
 
 const MOD = (id, categoria, nome, contenuto) => ({
   id, coach: 'u1', categoria, nome, contenuto, creato_at: `2026-10-2${id.length}T10:00:00Z`, modificato_at: null,
@@ -35,7 +38,8 @@ vi.mock('../../supabaseClient', () => {
     const c = {
       select: () => c,
       eq: (col, v) => { if (col === 'categoria') categoria = v; if (col === 'id') id = v; return c },
-      maybeSingle: () => Promise.resolve({ data: modelli.find(m => m.id === id) ?? null, error: null }),
+      maybeSingle: () => (letturaSospesa ?? Promise.resolve())
+        .then(() => ({ data: modelli.find(m => m.id === id) ?? null, error: null })),
       then: (ok, ko) => Promise.resolve(modelliInErrore
         ? { data: null, error: { message: 'rete assente' } }
         : { data: modelli.filter(m => !categoria || m.categoria === categoria), error: null }).then(ok, ko),
@@ -52,8 +56,13 @@ vi.mock('../../supabaseClient', () => {
 })
 
 vi.mock('../../lib/alert', async (originale) => ({ ...(await originale()), mostraErrore: vi.fn() }))
+// Statistiche d'uso: si guarda cosa il builder dice, non cosa PostHog manda.
+vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 
 const alert = await import('../../lib/alert')
+const { traccia } = await import('../../lib/avvioStatistiche')
+/** `foglio_chiuso_subito` del foglio «Aggiungi» (blocchi Hyrox e fasi di corsa). */
+const chiusiSubito = () => traccia.mock.calls.filter(c => c[0] === 'foglio_chiuso_subito' && c[1]?.foglio === 'aggiungi_blocco')
 const { AuthContext } = await import('../../App')
 const CreateWorkout = (await import('../CreateWorkout')).default
 
@@ -97,6 +106,8 @@ const dopoIlCaricamento = () => new Promise(r => setTimeout(r, 30))
 beforeEach(() => {
   modelli = [HYROX_A, HYROX_B, CORSA, GYM, ROTTO]
   modelliInErrore = false
+  letturaSospesa = null
+  traccia.mockClear()
   localStorage.clear()
 })
 
@@ -379,6 +390,52 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: SCELTA })).toBeNull())
       expect(fasiCorsa()).toHaveLength(1)
     })
+
+    // Statistiche d'uso: il foglio «Aggiungi» conta come usato solo quando i
+    // pezzi entrano davvero. Prima il tocco sull'allenamento tipo lo segnava
+    // subito, e un «Annulla» nel foglio di scelta sembrava una scelta fatta.
+    describe('le statistiche del foglio «Aggiungi»', () => {
+      it('«Annulla»: il foglio conta come chiuso senza sceglierci niente', async () => {
+        await conBozza({ category: 'Running', runningSteps: [FASE_5KM] })
+        await usaProgressivo()
+        expect(chiusiSubito()).toHaveLength(0)
+        const scelta = await screen.findByRole('dialog', { name: SCELTA })
+        await userEvent.click(within(scelta).getByRole('button', { name: 'Annulla' }))
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: SCELTA })).toBeNull())
+        expect(chiusiSubito()).toHaveLength(1)
+      })
+
+      it('«Aggiungi in coda»: una scelta fatta, nessun foglio chiuso a vuoto', async () => {
+        await conBozza({ category: 'Running', runningSteps: [FASE_5KM] })
+        await usaProgressivo()
+        const scelta = await screen.findByRole('dialog', { name: SCELTA })
+        await userEvent.click(within(scelta).getByRole('button', { name: 'Aggiungi in coda' }))
+        await waitFor(() => expect(fasiCorsa()).toHaveLength(3))
+        expect(chiusiSubito()).toHaveLength(0)
+      })
+
+      it('Hyrox, «Annulla» dopo il foglio dei blocchi: conta come chiuso a vuoto', async () => {
+        await conBozza({ category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT] })
+        await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
+        const sezione = await screen.findByRole('region', { name: 'Allenamenti tipo' })
+        await userEvent.click(within(sezione).getByText('Seduta stazioni'))
+        const scelta = await screen.findByRole('dialog', { name: SCELTA })
+        expect(chiusiSubito()).toHaveLength(0)
+        await userEvent.click(within(scelta).getByRole('button', { name: 'Annulla' }))
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: SCELTA })).toBeNull())
+        expect(chiusiSubito()).toHaveLength(1)
+      })
+
+      it('Hyrox, «Sostituisci tutto»: nessun foglio chiuso a vuoto', async () => {
+        await conBozza({ category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT] })
+        await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
+        const sezione = await screen.findByRole('region', { name: 'Allenamenti tipo' })
+        await userEvent.click(within(sezione).getByText('Seduta stazioni'))
+        await userEvent.click(within(await screen.findByRole('dialog', { name: SCELTA })).getByRole('button', { name: 'Sostituisci tutto' }))
+        await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(2))
+        expect(chiusiSubito()).toHaveLength(0)
+      })
+    })
   })
 
   it('usato due volte: quattro fasi, ciascuna con un id suo', async () => {
@@ -401,6 +458,12 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
     await userEvent.click(within(sezione).getByText('Seduta stazioni'))
     await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(2))
     expect(screen.queryByText('Aggiungi Blocco')).toBeNull()
+    // Nessun foglio dei numeri (9-blocco-confermato): il dialogo porta il nome
+    // del tipo di blocco e il bottone di conferma «Aggiungi blocco».
+    await dopoIlCaricamento()
+    expect(screen.queryByRole('dialog', { name: 'WarmUp' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'AMRAP' })).toBeNull()
+    expect(screen.queryAllByRole('dialog').filter(d => within(d).queryByRole('button', { name: 'Aggiungi blocco' }))).toHaveLength(0)
     const [primo, secondo] = document.querySelectorAll('[data-blocco-id]')
     expect(within(primo).getByText('Cambia tipo di blocco')).toBeInTheDocument()
     expect(within(secondo).queryByText('Cambia tipo di blocco')).toBeNull()
@@ -550,5 +613,85 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
     expect(fasiCorsa()[0]).toHaveTextContent('8 km')
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(0)
+  })
+
+  // Un workout aperto da un allenamento tipo è un lavoro da tenere, come uno
+  // nuovo con dei contenuti: le uscite con `data-tiene-bozza` («Gestisci i
+  // modelli», l'icona Modelli) escono senza chiedere, quindi la bozza deve
+  // esserci già. Prima non c'era, e il workout appena aperto si perdeva.
+  it('senza bozza: appena arrivato, la bozza tiene i pezzi dell\'allenamento tipo', async () => {
+    montaDaTipo('tipo-run')
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+    await waitFor(() => expect(bozzaSalvata()).not.toBeNull())
+    expect(bozzaSalvata()).toMatchObject({ sourceId: null, modo: 'nuovo', category: 'Running' })
+    expect(bozzaSalvata().runningSteps.map(s => s.duration)).toEqual(['8 km', '2 km'])
+  })
+
+  it('l\'icona «Modelli» esce senza chiedere e il workout resta nella bozza', async () => {
+    render(
+      <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
+        <MemoryRouter initialEntries={['/create?da_tipo=tipo-run']}>
+          <Routes>
+            <Route path="/create" element={<CreateWorkout />} />
+            <Route path="/modelli" element={<p>pagina dei modelli</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    )
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+    await userEvent.click(screen.getByRole('button', { name: 'Modelli' }))
+    expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
+    expect(bozzaSalvata().runningSteps).toHaveLength(2)
+  })
+
+  it('un id che non c\'è: nessuna bozza scritta', async () => {
+    montaDaTipo('nonesiste')
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
+    await dopoIlCaricamento()
+    expect(bozzaSalvata()).toBeNull()
+  })
+
+  // Sul desktop la colonna delle impostazioni (categoria Hyrox, «Salva
+  // workout») si vedeva per un attimo prima che l'allenamento tipo arrivasse.
+  describe('sul desktop', () => {
+    const vera = window.matchMedia
+    beforeEach(() => {
+      window.matchMedia = (q) => ({
+        matches: true, media: q, onchange: null,
+        addEventListener: () => {}, removeEventListener: () => {},
+        addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+      })
+      document.documentElement.classList.add('desktop')
+    })
+    afterEach(() => {
+      window.matchMedia = vera
+      document.documentElement.classList.remove('desktop')
+    })
+
+    it('finché l\'allenamento tipo non arriva c\'è solo il segnaposto, poi la colonna', async () => {
+      let arriva
+      letturaSospesa = new Promise(r => { arriva = r })
+      montaDaTipo('tipo-run')
+      expect(await screen.findByLabelText('Carico il modello')).toBeInTheDocument()
+      await dopoIlCaricamento()
+      expect(screen.queryByRole('complementary', { name: 'Impostazioni del workout' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Salva workout/ })).toBeNull()
+      arriva()
+      expect(await screen.findByRole('complementary', { name: 'Impostazioni del workout' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Corsa', pressed: true })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Carico il modello')).toBeNull()
+    })
+
+    it('se la lettura fallisce: avviso e il builder di sempre, con la colonna', async () => {
+      let fallisce
+      letturaSospesa = new Promise((_, ko) => { fallisce = ko })
+      montaDaTipo('tipo-run')
+      expect(await screen.findByLabelText('Carico il modello')).toBeInTheDocument()
+      fallisce(new Error('rete assente'))
+      await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Non riesco a caricare l\'allenamento tipo. Controlla la connessione e riprova.'))
+      expect(await screen.findByRole('complementary', { name: 'Impostazioni del workout' })).toBeInTheDocument()
+      expect(screen.queryByLabelText('Carico il modello')).toBeNull()
+    })
   })
 })

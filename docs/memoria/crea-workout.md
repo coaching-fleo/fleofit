@@ -1778,8 +1778,14 @@ solo. Spec: `docs/superpowers/specs/2026-12-16-allenamenti-tipo-design.md`, pian
 - 🔴 **`CustomConfirm`**: `onCancel` può scattare dopo `onConfirm` (chiusura del foglio). Chi lo usa
   per un'azione con effetti si protegge con un flag `deciso` (visto in «Bozza Trovata» di
   `CreateWorkout`).
-- Minori noti: `bloccoScelto` (statistiche) scatta anche su «Annulla» di `FoglioUsaTipo`; le uscite
-  con `data-tiene-bozza` e `da_tipo` non tengono il workout.
+- **Ritocchi del 16/12/2026** (i «minori noti» della prima versione, corretti): `bloccoScelto`
+  (statistiche) scatta solo quando i pezzi entrano (`inserisciTipo`), e il foglio «Aggiungi» resta
+  aperto per le statistiche finché `FoglioUsaTipo` è su (`tipoDaUsare.dalFoglio`): «Annulla» lì conta
+  come foglio chiuso a vuoto, «Aggiungi in coda»/«Sostituisci tutto» no. Con `?da_tipo=` la bozza si
+  scrive appena arrivano i pezzi (`bozzaDiPartenza.current = ''`), così le uscite con `data-tiene-bozza`
+  tengono il workout. Sul desktop, finché un modello o un allenamento tipo non arriva, la colonna di
+  `CreaWorkoutDesktop` non c'è (`colonnaDesktop` e `DueColonne` guardano `inAttesaModello`): solo il
+  segnaposto. Test in `ModelliInserisci.test.jsx`, ognuno visto fallire rompendo il codice.
 
 ⏳ **Da provare sul telefono** (iPhone e Android): salvataggio da un workout, i fogli Aggiungi con la
 sezione «Allenamenti tipo», `FoglioUsaTipo`, la pagina `/modelli`, il tasto indietro di Android sui

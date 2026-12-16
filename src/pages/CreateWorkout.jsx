@@ -3050,8 +3050,8 @@ function Costruttore() {
   const modoBozza = editId ? 'modifica' : duplicateId ? 'copia' : 'nuovo'
   // Il workout è arrivato (o non c'era niente da caricare): da qui in poi un
   // cambiamento è del coach, non del caricamento.
-  // Con `da_tipo` il riferimento della bozza è il workout con i pezzi dentro:
-  // aprirlo e uscire senza toccare niente non lascia una bozza.
+  // Con `da_tipo` si aspetta l'allenamento tipo, e i suoi pezzi contano come
+  // aggiunti dal coach: la bozza li tiene subito (vedi la lettura di `da_tipo`).
   const [caricato, setCaricato] = useState(!sourceId && !daTipo)
   const bozzaDiPartenza = useRef(null)
   const defaultDate = searchParams.get('date')
@@ -3613,6 +3613,15 @@ function Costruttore() {
           bloccoDaMostrare.current = pezzi[0].id
         }
         if (origineWorkout.current === 'zero') origineWorkout.current = 'modello'
+        // Un workout aperto da un allenamento tipo è un lavoro da tenere, come
+        // uno nuovo con dei pezzi aggiunti a mano: la bozza si scrive subito
+        // (riferimento vuoto, come una bozza ripristinata). Le uscite con
+        // `data-tiene-bozza` («Gestisci i modelli», l'icona Modelli) escono
+        // senza chiedere perché «la bozza conserva il workout»: senza questa
+        // riga non lo conservava, e il workout appena aperto si perdeva.
+        // Una bozza che c'era non si tocca: qui si arriva solo dopo «Bozza
+        // Trovata» → «Annulla», o senza bozza.
+        bozzaDiPartenza.current = ''
       })
       .catch(e => {
         console.warn('Allenamento tipo non caricato:', e)
@@ -3896,24 +3905,36 @@ function Costruttore() {
   // TUTTE le fasi e ogni pezzo va nella fase del modello, non in quella da cui
   // si è aperto il picker. Si apre e si mostra il primo pezzo nuovo; nessuno
   // chiede i numeri (9-blocco-confermato): li hanno già.
+  // `tipoDaUsare` = { tipo, dalFoglio }: `dalFoglio` se viene dal foglio dei
+  // blocchi Hyrox o delle fasi di corsa, i due che le statistiche contano.
   const [tipoDaUsare, setTipoDaUsare] = useState(null)
+  // Fogli chiusi entro 2 s senza sceglierci niente. Il foglio delle fasi di corsa
+  // conta solo in aggiunta: aperto su una fase esistente è una modifica.
+  // ⚠️ Un allenamento tipo toccato in un workout con dei contenuti chiude il
+  // foglio e apre FoglioUsaTipo: per le statistiche è lo stesso foglio, che
+  // resta «aperto» finché lì non si sceglie. Senza, il foglio risultava chiuso
+  // a vuoto prima ancora di «Aggiungi in coda».
+  const bloccoScelto = useFoglioSubito('aggiungi_blocco',
+    blockPickerOpen || (runningPickerOpen && !editingStep) || !!tipoDaUsare?.dalFoglio)
   const inserisciTipo = (m, modo) => {
     const nuovi = pezziDaAllenamentoTipo(m)
     const imposta = { Hyrox: setBlocks, Running: setRunningSteps, Gym: setGymGroups }[m.categoria]
     if (!nuovi.length || !imposta) return
+    // Statistiche d'uso: il foglio «Aggiungi» ha fatto la sua cosa solo ora,
+    // quando i pezzi entrano. Segnarlo al tocco contava come scelta anche un
+    // «Annulla» in FoglioUsaTipo. (Fuori da una sessione del foglio, per
+    // esempio da Gym, non fa niente: l'apertura del foglio lo azzera.)
+    bloccoScelto()
     imposta(prev => unisciPezzi(prev, nuovi, modo))
     apriSolo([nuovi[0].id])
     bloccoDaMostrare.current = nuovi[0].id
     segnaOrigine('modello')
     vibraScelta()
   }
-  const usaAllenamentoTipo = (m) => {
+  const usaAllenamentoTipo = (m, dalFoglio = false) => {
     if (pezziCategoria.length === 0) inserisciTipo(m, 'coda')
-    else setTipoDaUsare(m)
+    else setTipoDaUsare({ tipo: m, dalFoglio })
   }
-  // Fogli chiusi entro 2 s senza sceglierci niente. Il foglio delle fasi di corsa
-  // conta solo in aggiunta: aperto su una fase esistente è una modifica.
-  const bloccoScelto = useFoglioSubito('aggiungi_blocco', blockPickerOpen || (runningPickerOpen && !editingStep))
   const iaUsata = useFoglioSubito('crea_workout_ia', aiModalOpen && Boolean(iaCategoria))
 
   /** Quello che l'IA ha scritto, aggiunto in coda o al posto di quello che c'era. */
@@ -4298,7 +4319,10 @@ function Costruttore() {
     }
   }
 
-  const colonnaDesktop = desktop && (
+  // Finché un modello o un allenamento tipo non è arrivato la colonna non c'è:
+  // mostrava per un attimo la categoria Hyrox e «Salva workout» (come
+  // `inAttesaModello` fa sul telefono, resta solo il segnaposto).
+  const colonnaDesktop = desktop && !inAttesaModello && (
     <CreaWorkoutDesktop
       categorie={CATEGORIE} categoria={category} onCategoria={setCategory}
       nome={title} onNome={setTitle}
@@ -4447,7 +4471,7 @@ function Costruttore() {
         </div>
       )}
 
-      <DueColonne attive={desktop && passo === 2} colonna={colonnaDesktop}>
+      <DueColonne attive={desktop && passo === 2 && !inAttesaModello} colonna={colonnaDesktop}>
       {/* ── STEP 2: IL BUILDER CON IL RIEPILOGO ──────────────────── */}
       {passo === 2 && !inAttesaModello && category === 'Hyrox' && (
         <div className="flex flex-col gap-3.5 passo-entra">
@@ -4519,7 +4543,7 @@ function Costruttore() {
           onAdd={(type) => { bloccoScelto(); pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
           // Un blocco da modello ha già i suoi numeri: entra senza FoglioParametri.
           onModello={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)) }}
-          onTipo={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); usaAllenamentoTipo(m) }}
+          onTipo={modello ? undefined : (m) => { setBlockPickerOpen(false); usaAllenamentoTipo(m, true) }}
         />
       )}
 
@@ -4738,7 +4762,7 @@ function Costruttore() {
         <RunningStepPicker
           initialStep={editingStep}
           onModello={editingStep || modello ? undefined : (m) => { bloccoScelto(); segnaOrigine('modello'); setRunningSteps(prev => [...prev, bloccoDaModello(m)]) }}
-          onTipo={editingStep || modello ? undefined : (m) => { bloccoScelto(); usaAllenamentoTipo(m) }}
+          onTipo={editingStep || modello ? undefined : (m) => usaAllenamentoTipo(m, true)}
           onAdd={step => {
             bloccoScelto()
             if (editingStep) {
@@ -4883,8 +4907,8 @@ function Costruttore() {
           onChiudi={() => setTipoDaSalvare(false)} />
       )}
       {tipoDaUsare && (
-        <FoglioUsaTipo nome={tipoDaUsare.nome}
-          onScegli={(modo) => { inserisciTipo(tipoDaUsare, modo); setTipoDaUsare(null) }}
+        <FoglioUsaTipo nome={tipoDaUsare.tipo.nome}
+          onScegli={(modo) => { inserisciTipo(tipoDaUsare.tipo, modo); setTipoDaUsare(null) }}
           onChiudi={() => setTipoDaUsare(null)} />
       )}
       {daSalvare && (
