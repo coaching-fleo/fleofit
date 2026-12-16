@@ -32,3 +32,78 @@ describe('demo degli scheletri', () => {
     expect(r?.stato).toBe('tutti')
   })
 })
+
+// ---- Formato (Task 2) ----
+import sorgente from '../../pages/CreateWorkout.jsx?raw'
+import {
+  MAX_NOME_SCHELETRO, MAX_SEDUTE_GIORNO, MAX_SEDUTE_SETTIMANA, CATEGORIE_SCHELETRO,
+  giorniVuoti, sedutaVuota, erroreScheletro, disciplineDi, riassunto,
+  senzaId, conIdNuovi, vociDaGiorni, giorniDaVoci,
+} from '../scheletri'
+
+const S = (categoria, nome = 'x') => ({ ...sedutaVuota(categoria), nome })
+const conSedute = (...perGiorno) => {
+  const g = giorniVuoti()
+  perGiorno.forEach((s, i) => { g[i] = { sedute: s } })
+  return g
+}
+
+describe('formato scheletro', () => {
+  it('costanti e giorni vuoti', () => {
+    expect([MAX_NOME_SCHELETRO, MAX_SEDUTE_GIORNO, MAX_SEDUTE_SETTIMANA]).toEqual([60, 3, 15])
+    const g = giorniVuoti()
+    expect(g).toHaveLength(7)
+    expect(g.every(x => Array.isArray(x.sedute) && x.sedute.length === 0)).toBe(true)
+    expect(giorniVuoti()[0]).not.toBe(g[0])
+  })
+
+  it('sedutaVuota ha sections minime per categoria', () => {
+    expect(sedutaVuota('Hyrox').sections).toMatchObject({ category: 'Hyrox', blocks: [] })
+    expect(sedutaVuota('Running').sections).toMatchObject({ category: 'Running', steps: [] })
+    expect(sedutaVuota('Gym').sections).toMatchObject({ category: 'Gym', gym: [] })
+    expect(sedutaVuota('Custom').sections.category).toBe('Custom')
+    expect(sedutaVuota('Custom')).toMatchObject({ nome: '', coachNotes: '' })
+  })
+
+  it('erroreScheletro: i cinque testi esatti e null se valido', () => {
+    const ok = conSedute([S('Gym')])
+    expect(erroreScheletro({ nome: '  ', giorni: ok })).toBe('Dai un nome allo scheletro.')
+    expect(erroreScheletro({ nome: 'x'.repeat(61), giorni: ok })).toBe('Il nome può avere al massimo 60 caratteri.')
+    expect(erroreScheletro({ nome: 'A', giorni: conSedute([S('Gym'), S('Gym'), S('Gym'), S('Gym')]) })).toBe('Al massimo 3 sedute in un giorno.')
+    const tre = () => [S('Gym'), S('Gym'), S('Gym')]
+    expect(erroreScheletro({ nome: 'A', giorni: conSedute(tre(), tre(), tre(), tre(), tre(), [S('Gym')]) })).toBe('Al massimo 15 sedute in una settimana.')
+    expect(erroreScheletro({ nome: 'A', giorni: giorniVuoti() })).toBe('Aggiungi almeno una seduta.')
+    expect(erroreScheletro({ nome: 'x'.repeat(60), giorni: ok })).toBe(null)
+  })
+
+  it('disciplineDi e riassunto', () => {
+    const g = conSedute([S('Gym'), S('Hyrox')], [S('Running')], [S('Gym')])
+    expect(disciplineDi(g)).toEqual(['Hyrox', 'Running', 'Gym'])
+    expect(riassunto(g)).toBe('3 giorni · 4 sedute')
+    expect(riassunto(conSedute([S('Gym')]))).toBe('1 giorno · 1 seduta')
+  })
+
+  it('senzaId toglie ogni id, conIdNuovi li rimette', () => {
+    const sec = { category: 'Hyrox', blocks: [{ id: 1, exercises: [{ id: 2, name: 'a' }] }] }
+    const pulita = senzaId(sec)
+    expect(JSON.stringify(pulita)).not.toContain('"id"')
+    const nuova = conIdNuovi(pulita)
+    expect(nuova.blocks[0].id).toBeTypeOf('number')
+    expect(nuova.blocks[0].exercises[0].id).toBeTypeOf('number')
+  })
+
+  it('voci e giorni: andata e ritorno identica', () => {
+    const g = conSedute([S('Gym', 'a'), S('Hyrox', 'b')], [], [S('Running', 'c')])
+    const voci = vociDaGiorni(g)
+    expect(voci.map(v => v.data)).toEqual(['g0-0', 'g0-1', 'g2-0'])
+    expect(giorniDaVoci(voci)).toEqual(g)
+  })
+
+  it('ogni categoria del builder è in CATEGORIE_SCHELETRO', () => {
+    const blocco = sorgente.match(/const CATEGORIE = \[([\s\S]*?)\n\]/)[1]
+    const categorie = [...blocco.matchAll(/id:\s*'([^']+)'/g)].map(m => m[1])
+    for (const c of categorie.filter(c => c !== 'Event')) {
+      expect(CATEGORIE_SCHELETRO, 'una categoria nuova entra negli scheletri').toContain(c)
+    }
+  })
+})
