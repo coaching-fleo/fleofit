@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo, lazy, Suspense } from 'react'
+import { segnoDi, conSegno } from '../lib/segnoScheletro'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
@@ -3097,6 +3098,9 @@ function Costruttore() {
   const [semeNome, setSemeNome] = useState(() => nuovoSeme())
   const [nomeFissato, setNomeFissato] = useState(ritoccoIniziale?.nomeFissato ?? null)
   const nomeDiPartenza = useRef(null)
+  // Il segno dello scheletro del workout in modifica (`segnoScheletro.js`): lo tiene
+  // chi sovrascrive, non chi salva una copia.
+  const segnoDiPartenza = useRef(null)
   const [date, setDate] = useState(voceDiPartenza?.data || defaultDate || format(new Date(), 'yyyy-MM-dd'))
   const [workoutIntensity, setWorkoutIntensity] = useState(ritoccoIniziale?.workoutIntensity ?? '5')
   const [category, setCategory] = useState(ritoccoIniziale?.category
@@ -3425,6 +3429,7 @@ function Costruttore() {
       // «(Copia)» (richiesta del committente, 26/10/2026).
       const { nome } = separaCodice(data.title)
       const sezioni = data.sections || {}
+      segnoDiPartenza.current = editId ? segnoDi(sezioni) : null
       const candidati = candidatiNome({
         category: sezioni.category || (sezioni.steps ? 'Running' : 'Hyrox'),
         blocks: sezioni.blocks || [], steps: sezioni.steps || [], gym: sezioni.gym || [],
@@ -4147,6 +4152,9 @@ function Costruttore() {
     // Hyrox e Gym e l'abbinamento delle attività Garmin la legge da qui.
     const durataStimata = durataStimataReale(sections)
     if (durataStimata != null) sections.durataStimata = durataStimata
+    // Sovrascrivendo è ancora la stessa copia dello scheletro: il segno resta.
+    // «Salva come nuovo» e la creazione non lo portano.
+    if (!saveAsNew && editId && segnoDiPartenza.current) Object.assign(sections, conSegno({}, segnoDiPartenza.current))
 
     // «Salva come nuovo» da una modifica: la copia non porta le note scritte
     // per l'originale, se il coach non le ha toccate. In Custom sì, sono il

@@ -56,6 +56,13 @@ describe('copiaVoci', () => {
     expect(b.map(x => x.data)).toEqual(['2026-12-14', '2026-12-16', '2026-12-20'])
     expect(b.map(x => x.giorno)).toEqual([0, 2, 6])
   })
+  it('la copia non porta il segno dello scheletro', () => {
+    const r = sara()
+    r[0].workouts.sections = { ...r[0].workouts.sections, scheletro: { invio: 'i1', giorno: '2026-11-23', seduta: 0, gruppo: 'g' } }
+    const b = copiaVoci(vociSettimana(r, lunedi, oggi))
+    expect('scheletro' in b[0].sections).toBe(false)
+    expect(b[0].sections.category).toBe('Running')
+  })
   it('toglie il codice dal titolo', () => {
     expect(copiaVoci(voci()).map(x => x.nome)).toEqual(['Lungo', 'Ripetute', 'Fartlek'])
   })

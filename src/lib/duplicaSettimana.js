@@ -3,6 +3,7 @@ import { rpeDichiarato, testoNota } from './rpe'
 import { gradimentoDi } from './gradimento'
 import { separaCodice } from './codiceWorkout'
 import { ETICHETTA_AUTOMATICA } from './workoutTitle'
+import { senzaSegno } from './segnoScheletro'
 
 // «Duplica settimana con IA»: leggere la settimana di un atleta e copiarla
 // sulla successiva. Solo logica pura, nessun accesso a Supabase.
@@ -110,7 +111,7 @@ export function copiaVoci(voci, settimane = 1) {
       giorno: v.giorno,
       data: format(addDays(parseISO(v.data), 7 * settimane), FORMATO),
       nome: èTitoloAutomatico(nome) ? '' : nome,
-      sections: conIdNuovi(v.sections),
+      sections: conIdNuovi(senzaSegno(v.sections)),
       coachNotes: v.sections?.category === 'Custom' ? (v.coachNotes || '') : '',
     }
   })

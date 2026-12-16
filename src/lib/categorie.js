@@ -9,6 +9,7 @@
 // fossero composte a runtime (`text-${x}`).
 
 import { CalendarDays, Dumbbell, Timer, Flame, BicepsFlexed } from 'lucide-react'
+import { segnoDi } from './segnoScheletro'
 
 export const CORSIA = {
   Hyrox: { etichetta: 'Hyrox', txt: 'text-brand', bg: 'bg-brand', dot: 'bg-brand', bordo: 'hover:border-brand', testoSuBg: 'text-black', icona: Flame },
@@ -50,12 +51,13 @@ export const parolaPezzi = (categoria, n) => {
 
 /**
  * I workout che l'archivio del COACH non mostra: le gare e gli allenamenti
- * liberi/autonomi (quelli che l'atleta si scrive da sé, o i Custom). Lo stesso
+ * liberi/autonomi (quelli che l'atleta si scrive da sé, o i Custom) e le copie
+ * degli scheletri (portano il segno di `segnoScheletro.js`). Lo stesso
  * filtro vale per la scelta del workout da mandare in TV (CollegaTV), così le
  * due liste del coach non divergono.
  */
 export const fuoriDallArchivioCoach = (sections) => {
   const s = sections || {}
   const cat = s.category
-  return cat === 'Event' || !!s.isEvent || cat === 'Custom' || cat === 'Autonomo' || !!s.isAutonomous
+  return cat === 'Event' || !!s.isEvent || cat === 'Custom' || cat === 'Autonomo' || !!s.isAutonomous || !!segnoDi(s)
 }

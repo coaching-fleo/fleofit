@@ -1,0 +1,31 @@
+// Il segno degli scheletri: ogni workout creato da «Assegna» porta in
+// `sections.scheletro` { invio, giorno, seduta, gruppo }. Serve a riconoscere le
+// copie dello stesso invio (le sorelle di un gruppo) e a tenerle fuori
+// dall'archivio del coach. Qui si legge e si scrive quella chiave, e solo qui
+// (la scrive all'origine `segno` di riproposta.js).
+
+/** Il segno di un workout, o null se non è una copia di uno scheletro. */
+export function segnoDi(sections) {
+  const s = sections?.scheletro
+  if (!s || typeof s !== 'object' || s.invio == null) return null
+  return s
+}
+
+/** Le `sections` senza il segno: per una copia che non è più una copia dell'invio. */
+export function senzaSegno(sections) {
+  if (!sections || typeof sections !== 'object' || !('scheletro' in sections)) return sections
+  const { scheletro: _tolto, ...resto } = sections
+  return resto
+}
+
+/** Le `sections` con il segno dato; senza segno restano com'erano, senza chiave. */
+export function conSegno(sections, segno) {
+  return segno ? { ...senzaSegno(sections), scheletro: segno } : senzaSegno(sections)
+}
+
+/** Due workout dello stesso invio, giorno e seduta (il gruppo li ha uguali per costruzione). */
+export function sonoSorelle(a, b) {
+  const x = segnoDi(a?.sections ?? a)
+  const y = segnoDi(b?.sections ?? b)
+  return !!x && !!y && x.invio === y.invio && x.giorno === y.giorno && x.seduta === y.seduta
+}
