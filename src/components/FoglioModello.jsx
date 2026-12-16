@@ -5,7 +5,7 @@ import { BOLLA_MODALE, BOTTONE_QUIETO, CARTA_MODALE, LABEL, TESTO_MODALE, TITOLO
 import { CtaPrimaria } from './CreaWorkoutUI'
 import { chiudiTastieraSuInvio } from '../useTastiera'
 import { contenutoDaBlocco, nomeProposto, nomeValido, MAX_NOME } from '../lib/modelliBlocco'
-import { contenutoDaWorkout, nomePropostoTipo } from '../lib/allenamentiTipo'
+import { contenutoDaWorkout, nomePropostoTipo, MAX_PEZZI } from '../lib/allenamentiTipo'
 import { salvaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
 import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
@@ -95,6 +95,11 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
 
   const salva = async () => {
     if (!nomeValido(nome) || salvando) return
+    // Oltre il limite la riga non si rileggerebbe (`modelloValido`): sparirebbe.
+    if (pezzi.length > MAX_PEZZI) {
+      mostraErrore(`Un allenamento tipo arriva al massimo a ${MAX_PEZZI} ${categoria === 'Gym' ? 'gruppi' : categoria === 'Running' ? 'fasi' : 'blocchi'}.`)
+      return
+    }
     setSalvando(true)
     try {
       if (!user?.id) throw new Error('Nessun utente')

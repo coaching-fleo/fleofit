@@ -207,6 +207,17 @@ describe('«Salva come allenamento tipo» da un workout', () => {
     expect(screen.getByRole('dialog', { name: 'Salva come allenamento tipo' })).toBeTruthy()
   })
 
+  it('oltre 40 fasi: errore e nessun salvataggio', async () => {
+    const fasi = Array.from({ length: 41 }, (_, i) => ({ ...FASE, id: 0.5 + i / 1000 }))
+    await conBozza({ category: 'Running', runningSteps: fasi })
+    await userEvent.click(screen.getByRole('button', VOCE))
+    const f = await screen.findByRole('dialog', { name: 'Salva come allenamento tipo' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva allenamento tipo' }))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(expect.stringContaining('40')))
+    expect(inseriti).toHaveLength(0)
+    expect(alert.mostraSuccesso).not.toHaveBeenCalled()
+  })
+
   it('senza pezzi la voce non c\'è', async () => {
     await conBozza({ category: 'Running', runningSteps: [] })
     expect(screen.queryByRole('button', VOCE)).toBeNull()

@@ -1771,15 +1771,19 @@ solo. Spec: `docs/superpowers/specs/2026-12-16-allenamenti-tipo-design.md`, pian
 - 🔴 **«Sostituisci tutto» in Gym** toglie i gruppi di tutte e tre le fasi e usa le fasi del
   modello, non quella del picker.
 - 🔴 **`?da_tipo=` e la bozza**: se c'è una bozza del workout, «Bozza Trovata» viene **prima**.
-  «Ripristina» riprende la bozza e ignora `da_tipo`; «No» carica l'allenamento tipo. Un id che non
+  «Conferma» riprende la bozza e ignora `da_tipo`; «Annulla» carica l'allenamento tipo. Un id che non
   c'è (cancellato, di un altro coach) dà un avviso e il builder vuoto normale, mai una schermata bianca.
 - 🔴 **Un allenamento tipo aperto in modifica e salvato resta un allenamento tipo**, non diventa un
   Blocco col primo pezzo.
 - 🔴 **`CustomConfirm`**: `onCancel` può scattare dopo `onConfirm` (chiusura del foglio). Chi lo usa
-  per un'azione con effetti si protegge con un flag `deciso` (visto nella conferma di
-  eliminazione dell'allenamento tipo).
+  per un'azione con effetti si protegge con un flag `deciso` (visto in «Bozza Trovata» di
+  `CreateWorkout`).
 - Minori noti: `bloccoScelto` (statistiche) scatta anche su «Annulla» di `FoglioUsaTipo`; le uscite
   con `data-tiene-bozza` e `da_tipo` non tengono il workout.
+
+⏳ **Da provare sul telefono** (iPhone e Android): salvataggio da un workout, i fogli Aggiungi con la
+sezione «Allenamenti tipo», `FoglioUsaTipo`, la pagina `/modelli`, il tasto indietro di Android sui
+fogli nuovi.
 
 ## I giri del For Time (28/10/2026)
 

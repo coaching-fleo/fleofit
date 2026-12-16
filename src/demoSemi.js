@@ -41,7 +41,7 @@ import { challengeSemi } from './demoChallenge'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 42   // 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 43   // 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -568,11 +568,8 @@ const modelli_blocco = () => [
   // «Allenamenti tipo» (16/12/2026): più fasi insieme, stessa tabella, `tipo: 'allenamento'`.
   { id: 'mt-1', coach: COACH, categoria: 'Running', nome: 'Progressivo 10 km',
     contenuto: { tipo: 'allenamento', pezzi: [
-      { type: 'warmup', duration: '2 km', pace: 'Z2', paceMin: 'Z2', paceMax: '-', intensity: '4', notes: '' },
-      { type: 'run', duration: '3 km', pace: 'Z3', paceMin: 'Z3', paceMax: '-', intensity: '6', notes: '' },
-      { type: 'run', duration: '3 km', pace: 'Z4', paceMin: 'Z4', paceMax: '-', intensity: '7', notes: '' },
-      { type: 'run', duration: '1 km', pace: 'Z5', paceMin: 'Z5', paceMax: '-', intensity: '9', notes: '' },
-      { type: 'cooldown', duration: '1 km', pace: 'Z1', paceMin: 'Z1', paceMax: '-', intensity: '3', notes: '' },
+      { type: 'run', duration: '8 km', pace: 'Libero', paceMin: 'Libero', paceMax: '-', intensity: '4', notes: '' },
+      { type: 'run', duration: '2 km', pace: 'Z3 - Z4', paceMin: 'Z3', paceMax: 'Z4', intensity: '7', notes: '' },
     ] },
     creato_at: fa(8), modificato_at: null },
   { id: 'mt-2', coach: COACH, categoria: 'Hyrox', nome: 'Riscaldamento + EMOM 10′ + Cash Out',

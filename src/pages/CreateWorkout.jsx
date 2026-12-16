@@ -2967,7 +2967,7 @@ export default function CreateWorkout() {
   // nella pratica, ma va deciso: vedi `Costruttore`).
   const ritoccoSettimana = searchParams.get('bozza_settimana')
   const ritoccoWorkout = ritoccoSettimana ? null : searchParams.get('bozza_workout')
-  return <Costruttore key={searchParams.get('modello') ? `modello-${searchParams.get('modello')}`
+  return <Costruttore key={searchParams.get('modello') ? `modello-${searchParams.get('modello')}-${searchParams.get('tipo') || ''}`
     : ritoccoSettimana ? `ritocco-${ritoccoSettimana}-${searchParams.get('voce')}`
     : ritoccoWorkout ? `ritocco-workout-${ritoccoWorkout}-${searchParams.get('voce')}`
     : searchParams.get('da_tipo') ? `da-tipo-${searchParams.get('da_tipo')}` : 'workout'} />
