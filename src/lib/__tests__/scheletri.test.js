@@ -135,3 +135,68 @@ describe('DEPOSITO_SCHELETRO', () => {
     expect(GIORNI_SCHELETRO).toHaveLength(7)
   })
 })
+
+// ---- La settimana in modifica (Task 7) ----
+import {
+  sedutaDaCompletare, sostanzaSeduta, puoiAggiungere, conSedutaAggiunta, senzaSeduta,
+} from '../scheletri'
+
+describe('la settimana dello scheletro in modifica', () => {
+  it('una seduta appena aggiunta è da completare, per ogni categoria', () => {
+    for (const c of CATEGORIE_SCHELETRO) expect(sedutaDaCompletare(sedutaVuota(c))).toBe(true)
+    expect(sedutaDaCompletare({ nome: '', sections: { category: 'Hyrox', blocks: [{ type: 'EMOM' }] }, coachNotes: '' })).toBe(false)
+    expect(sedutaDaCompletare({ nome: '', sections: { category: 'Running', steps: [{ type: 'run' }] }, coachNotes: '' })).toBe(false)
+    expect(sedutaDaCompletare({ nome: '', sections: { category: 'Gym', gym: [{ esercizi: [] }] }, coachNotes: '' })).toBe(false)
+    expect(sedutaDaCompletare({ nome: '', sections: { category: 'Custom' }, coachNotes: '  ' })).toBe(true)
+    expect(sedutaDaCompletare({ nome: '', sections: { category: 'Custom' }, coachNotes: '10 km facili' })).toBe(false)
+  })
+
+  it('la riga di sostanza: la parte centrale della corsa, il testo del Custom, niente se vuota', () => {
+    const corsa = { nome: 'Ripetute', coachNotes: '', sections: { category: 'Running', steps: [
+      { type: 'warmup', duration: '15 min', pace: 'Z2' },
+      { type: 'repeat', rounds: '8', runDuration: '400m', recDuration: '1 min' },
+      { type: 'cooldown', duration: '10 min', pace: 'Z1' },
+    ] } }
+    expect(sostanzaSeduta(corsa)).toBe('Ripetute 8 × 400m · rec 1 min')
+    expect(sostanzaSeduta({ nome: '', sections: { category: 'Custom' }, coachNotes: 'Bici facile\n60 minuti' })).toBe('Bici facile')
+    expect(sostanzaSeduta({ nome: '', sections: { category: 'Gym', gym: [
+      { fase: 'riscaldamento', serie: '2', esercizi: [{ name: 'Corda', reps: '50' }] },
+      { fase: 'principale', serie: '4', esercizi: [{ name: 'Squat con bilanciere', reps: '8' }] },
+    ] }, coachNotes: '' })).toBe('Squat con bilanciere 4 × 8')
+    expect(sostanzaSeduta({ nome: '', sections: { category: 'Hyrox', blocks: [
+      { type: 'WarmUp', params: { duration: '8:00' }, exercises: [] },
+      { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, exercises: [{ name: 'Wall Balls' }] },
+    ] }, coachNotes: '' })).toMatch(/^EMOM/)
+    for (const c of CATEGORIE_SCHELETRO) expect(sostanzaSeduta(sedutaVuota(c))).toBe('')
+  })
+
+  it('si aggiunge fino a 3 sedute in un giorno e 15 in settimana', () => {
+    const voci = (perGiorno) => vociDaGiorni(conSedute(...perGiorno.map(n => Array.from({ length: n }, () => S('Running')))))
+    expect(puoiAggiungere(voci([2]), 0)).toBe(true)
+    expect(puoiAggiungere(voci([3]), 0)).toBe(false)
+    expect(puoiAggiungere(voci([3]), 1)).toBe(true)
+    expect(puoiAggiungere(voci([3, 3, 3, 3, 3]), 5)).toBe(false)
+    expect(puoiAggiungere(voci([3, 3, 3, 3, 2]), 5)).toBe(true)
+  })
+
+  it('aggiungere mette la voce IN CODA (nessuna voce cambia posto) e dice il suo indice', () => {
+    const bozza = { id: 'sk1', nome: 'X', creata: 'c1', voci: vociDaGiorni(conSedute([S('Running', 'a')], [S('Gym', 'b')])) }
+    const { bozza: nuova, indice } = conSedutaAggiunta(bozza, 0, sedutaVuota('Hyrox'))
+    expect(indice).toBe(2)
+    expect(nuova.voci.slice(0, 2)).toEqual(bozza.voci)
+    expect(nuova.voci[2]).toMatchObject({ data: 'g0-1', sections: { category: 'Hyrox', blocks: [] } })
+    expect(nuova.creata).toBe('c1')
+    expect(bozza.voci).toHaveLength(2)
+    expect(giorniDaVoci(nuova.voci)[0].sedute.map(s => s.nome)).toEqual(['a', ''])
+  })
+
+  it('togliere rifà le voci in ordine e cambia `creata` (un builder aperto se ne accorge)', () => {
+    const bozza = { id: 'sk1', nome: 'X', creata: 'c1', passo: 3,
+      voci: vociDaGiorni(conSedute([S('Running', 'a'), S('Running', 'b')], [S('Gym', 'c')])) }
+    const nuova = senzaSeduta(bozza, 0, 'c2')
+    expect(nuova.voci.map(v => [v.data, v.nome])).toEqual([['g0-0', 'b'], ['g1-0', 'c']])
+    expect(nuova.creata).toBe('c2')
+    expect(nuova.passo).toBe(3)
+    expect(bozza.voci).toHaveLength(3)
+  })
+})

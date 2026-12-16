@@ -93,12 +93,12 @@ function Crea() {
 
 /**
  * La voce Libreria del coach (12/11/2026): apre il MENÙ /libreria e resta accesa
- * dentro le sue voci — Archivio, Modelli, ogni extra acceso. Niente pallino:
+ * dentro le sue voci — Archivio, Modelli, Scheletri, ogni extra acceso. Niente pallino:
  * il coach vede le novità nella Libreria stessa.
  */
 function VoceLibreria() {
   const extra = useExtra()
-  const anche = ['/archive', '/modelli', ...(extra || []).map(e => e.rotta)]
+  const anche = ['/archive', '/modelli', '/scheletri', ...(extra || []).map(e => e.rotta)]
   return <Voce a="/libreria" icona={Library} anche={anche}>Libreria</Voce>
 }
 

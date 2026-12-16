@@ -1,0 +1,95 @@
+// SettimanaScheletro.jsx — la settimana di uno scheletro (Scheletri, 16/12/2026).
+//
+// Sette righe, da lunedì: ogni seduta col colore della sua categoria (la
+// corsia, src/lib/categorie.js) e una riga di sostanza (`sostanzaSeduta`),
+// «Riposo» sui giorni vuoti. In modifica le sedute si aprono nel builder, si
+// tolgono, e ogni giorno ha «Aggiungi seduta», spento oltre i limiti (3 al
+// giorno, 15 a settimana). Senza `modifica` è solo da leggere (la guida, Task 9).
+//
+// Solo presentazione: le voci sono quelle della bozza (`vociDaGiorni`), e
+// `onApri`/`onTogli` ricevono l'INDICE della voce nella bozza, che è quello che
+// il builder vuole (`/create?bozza_scheletro=<id>&voce=<indice>`).
+
+import { Plus, X } from 'lucide-react'
+import { corsia, categoriaDi } from '../../lib/categorie'
+import {
+  GIORNI_SCHELETRO, ETICHETTE_CATEGORIA, giornoDiVoce, puoiAggiungere, sedutaDaCompletare, sostanzaSeduta,
+} from '../../lib/scheletri'
+
+/** Il nome di una seduta: il suo, o quello della categoria se non ne ha. */
+const titoloSeduta = (voce) => (voce.nome || '').trim() || ETICHETTE_CATEGORIA[categoriaDi(voce.sections)] || 'Seduta'
+
+function Seduta({ voce, indice, giorno, modifica, onApri, onTogli }) {
+  const cat = categoriaDi(voce.sections)
+  const tono = corsia(cat)
+  const titolo = titoloSeduta(voce)
+  const daCompletare = sedutaDaCompletare(voce)
+  const sostanza = sostanzaSeduta(voce)
+  const corpo = (
+    <>
+      <span className="block text-[14.5px] font-extrabold text-white truncate">{titolo}</span>
+      {daCompletare
+        ? <span className="block text-[12px] font-bold text-brand truncate mt-0.5">Da completare</span>
+        : <span className="block text-[12px] font-medium text-muted truncate mt-0.5">{sostanza || ETICHETTE_CATEGORIA[cat]}</span>}
+    </>
+  )
+  return (
+    <div className={`relative overflow-hidden rounded-[16px] border bg-white/[.035] flex items-center transition ${
+      daCompletare ? 'border-dashed border-brand/40' : `border-white/[.07] ${modifica ? tono.bordo : ''}`}`}>
+      <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-[3px] ${tono.bg}`} />
+      {modifica ? (
+        <button type="button" onClick={() => onApri(indice)} className="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2.5 text-left">
+          {corpo}
+        </button>
+      ) : (
+        <div className="flex-1 min-w-0 min-h-14 pl-4 pr-3 py-2.5">{corpo}</div>
+      )}
+      {modifica && (
+        <button type="button" aria-label={`Togli ${titolo}, ${giorno.toLowerCase()}`} onClick={() => onTogli(indice)}
+          className="shrink-0 w-11 h-11 mr-1 rounded-full flex items-center justify-center text-muted hover:text-white">
+          <X size={17} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
+export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTogli, modifica = false }) {
+  // Le voci col loro indice nella bozza, giorno per giorno, nell'ordine della bozza.
+  const perGiorno = GIORNI_SCHELETRO.map(() => [])
+  voci.forEach((v, i) => {
+    const g = giornoDiVoce(v.data)
+    if (g != null) perGiorno[g].push({ voce: v, indice: i })
+  })
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      {GIORNI_SCHELETRO.map((giorno, g) => {
+        const sedute = perGiorno[g]
+        const posto = puoiAggiungere(voci, g)
+        return (
+          <section key={giorno} aria-label={giorno}
+            className="rounded-[20px] bg-white/[.02] border border-white/[.05] p-3 flex flex-col gap-2">
+            <h3 className="px-1 text-[12px] font-black uppercase tracking-[.1em] text-gray-400">{giorno}</h3>
+            {sedute.length === 0 && (
+              <p className="px-1 text-[13.5px] font-semibold text-[#5b6070]">Riposo</p>
+            )}
+            {sedute.map(({ voce, indice }) => (
+              <Seduta key={`${voce.data}-${indice}`} voce={voce} indice={indice} giorno={giorno}
+                modifica={modifica} onApri={onApri} onTogli={onTogli} />
+            ))}
+            {modifica && (
+              <button type="button" disabled={!posto} onClick={() => onAggiungi(g)}
+                aria-label={`Aggiungi seduta a ${giorno.toLowerCase()}`}
+                className="self-start min-h-10 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-bold
+                           text-gray-300 bg-white/[.05] border border-white/[.08] hover:text-white hover:border-white/20 transition
+                           disabled:opacity-35 disabled:pointer-events-none">
+                <Plus size={15} aria-hidden="true" />Aggiungi seduta
+              </button>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}

@@ -71,9 +71,9 @@ describe('Navbar ed Extra', () => {
     expect(screen.queryByText('Archivio')).toBeNull()
     expect(screen.queryByRole('link', { name: /novità/ })).toBeNull()
   })
-  it('coach: «Libreria» resta accesa dentro le sue voci (archivio, modelli, un extra)', () => {
+  it('coach: «Libreria» resta accesa dentro le sue voci (archivio, modelli, scheletri, un extra)', () => {
     dati.extra = [{ id: 'scarpe', rotta: '/scarpe' }]
-    for (const percorso of ['/archive', '/modelli', '/scarpe/modello/3']) {
+    for (const percorso of ['/archive', '/modelli', '/scarpe/modello/3', '/scheletri', '/scheletri/sk-1']) {
       const { unmount } = montaPagina(<Navbar />, { role: 'coach', percorso })
       expect(screen.getByRole('link', { name: 'Libreria' })).toHaveClass('text-brand')
       unmount()

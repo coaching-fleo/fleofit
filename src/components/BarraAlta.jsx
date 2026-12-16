@@ -5,6 +5,7 @@ import { ChevronDown, Plus, Search } from 'lucide-react'
 import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useMieiCentri } from '../useMieiCentri'
+import { useFunzione } from '../useFunzione'
 import Logo from './Logo'
 import { leggiJson } from '../lib/offlineQueue'
 import { chiaveVisuale } from '../lib/visualeHome'
@@ -118,6 +119,9 @@ export default function BarraAlta() {
   // Il Centro (piano 2): sul desktop la Libreria non c'è, la voce sta qui.
   // Un centro solo = il suo nome; più = «Centri», alla scelta.
   const centri = useMieiCentri()
+  // Gli Scheletri (16/12/2026): sul telefono stanno nella Libreria, qui accanto a
+  // Modelli, con il loro interruttore. Voce poco usata: sotto i 1024px va in «Altro».
+  const scheletri = useFunzione('scheletri')
 
   useEffect(() => {
     const suTasto = (e) => {
@@ -152,7 +156,8 @@ export default function BarraAlta() {
   const tutte = [
     VOCI[0],
     ...box,
-    ...VOCI.slice(1),
+    ...VOCI.slice(1).flatMap(v => (v.a === '/modelli' && scheletri
+      ? [v, { a: '/scheletri', etichetta: 'Scheletri', altro: true }] : [v])),
     ...(extra?.length > 0 ? [{ a: '/extra', etichetta: 'Extra', altro: true }] : []),
   ]
   // Con le tre parti del box in più la fila non ci sta: le voci meno usate vanno in «Altro» anche a schermo largo.

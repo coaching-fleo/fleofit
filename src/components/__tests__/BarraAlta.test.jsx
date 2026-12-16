@@ -64,4 +64,16 @@ describe('BarraAlta ed Extra', () => {
     montaPagina(<BarraAlta />, { role: 'coach' })
     expect(screen.queryByRole('link', { name: /Centr/ })).toBeNull()
   })
+
+  // Scheletri (16/12/2026): sul desktop la Libreria non c'è, la voce sta qui.
+  it('scheletri accesi: la voce «Scheletri»', async () => {
+    montaPagina(<BarraAlta />, { role: 'coach' })
+    expect(await screen.findByRole('link', { name: 'Scheletri' })).toHaveAttribute('href', '/scheletri')
+  })
+  it('scheletri spenti: niente voce', async () => {
+    globalThis.funzioniSpente = ['scheletri']
+    montaPagina(<BarraAlta />, { role: 'coach' })
+    await new Promise(r => setTimeout(r, 30))
+    expect(screen.queryByRole('link', { name: 'Scheletri' })).toBeNull()
+  })
 })

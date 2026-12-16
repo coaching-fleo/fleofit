@@ -3,7 +3,7 @@
 //   giorni = sette `{ sedute: [{ nome, sections, coachNotes }] }`, indice 0 = lunedì;
 //   `sections` è quello di workouts.sections (CLAUDE.md §5), salvato SENZA id.
 
-import { ripulisci, conIdNuovi as conIdNuoviModelli } from './modelliBlocco'
+import { ripulisci, conIdNuovi as conIdNuoviModelli, testoCorsa, testoGym, testoHyrox } from './modelliBlocco'
 import { leggiJson, scriviJson } from './offlineQueue'
 
 export const MAX_NOME_SCHELETRO = 60
@@ -12,6 +12,9 @@ export const MAX_SEDUTE_SETTIMANA = 15
 
 /** Le categorie del builder (Evento escluso). Un test fallisce se ne arriva una nuova. */
 export const CATEGORIE_SCHELETRO = ['Hyrox', 'Running', 'Gym', 'Custom']
+
+/** Come si chiamano nelle schermate: le stesse parole del builder. */
+export const ETICHETTE_CATEGORIA = { Hyrox: 'Hyrox', Running: 'Corsa', Gym: 'Gym', Custom: 'Custom' }
 
 export const giorniVuoti = () => Array.from({ length: 7 }, () => ({ sedute: [] }))
 
@@ -90,4 +93,79 @@ export const DEPOSITO_SCHELETRO = {
   cancella: (id) => {
     try { globalThis.localStorage?.removeItem(chiaveInModifica(id)) } catch { /* niente da fare */ }
   },
+}
+
+// --- La settimana in modifica (Task 7) ---------------------------------------
+
+const categoriaSeduta = (s) => s?.category || (s?.steps ? 'Running' : 'Hyrox')
+
+/**
+ * Una seduta senza contenuto: aggiunta con `sedutaVuota` e mai scritta nel
+ * builder. Hyrox, Corsa e Gym senza blocchi, fasi o gruppi; Custom senza testo.
+ * Non si salva: la settimana la mostra «Da completare».
+ */
+export function sedutaDaCompletare(seduta) {
+  const s = seduta?.sections || {}
+  const cat = categoriaSeduta(s)
+  if (cat === 'Custom') return !String(seduta?.coachNotes ?? '').trim()
+  if (cat === 'Running') return !(s.steps || []).length
+  if (cat === 'Gym') return !(s.gym || []).length
+  return !(s.blocks || []).length
+}
+
+/**
+ * La riga di sostanza di una seduta: la parte centrale, senza riscaldamento e
+ * defaticamento (se c'è altro). Corsa e Gym con i testi dei Modelli, Hyrox col
+ * tipo del blocco, Custom con la prima riga del testo. Vuota = ''.
+ */
+export function sostanzaSeduta(seduta) {
+  const s = seduta?.sections || {}
+  const cat = categoriaSeduta(s)
+  const centrali = (pezzi, fuori) => {
+    const dentro = pezzi.filter(fuori)
+    return dentro.length ? dentro : pezzi
+  }
+  if (cat === 'Custom') return String(seduta?.coachNotes ?? '').trim().split('\n')[0].trim()
+  if (cat === 'Running') {
+    return centrali(s.steps || [], p => p?.type !== 'warmup' && p?.type !== 'cooldown').map(testoCorsa).join(' + ')
+  }
+  if (cat === 'Gym') return centrali(s.gym || [], g => g?.fase === 'principale').map(testoGym).join(' + ')
+  return centrali(s.blocks || [], b => b?.type !== 'WarmUp').map(b => testoHyrox(b, false)).join(' + ')
+}
+
+/**
+ * L'impronta di ciò che si salverebbe (nome e giorni senza id): la settimana in
+ * modifica la tiene in `bozza.originale` all'apertura, e la confronta per sapere
+ * se ci sono modifiche non salvate.
+ */
+export const improntaScheletro = (nome, voci) =>
+  JSON.stringify({ nome: String(nome ?? '').trim(), giorni: senzaId(giorniDaVoci(voci)) })
+
+/** Nel giorno `giorno` c'è posto per un'altra seduta (3 al giorno, 15 a settimana). */
+export function puoiAggiungere(voci, giorno) {
+  const tutte = voci || []
+  if (tutte.length >= MAX_SEDUTE_SETTIMANA) return false
+  return tutte.filter(v => giornoDiVoce(v.data) === giorno).length < MAX_SEDUTE_GIORNO
+}
+
+/**
+ * La bozza con una seduta in più nel giorno `giorno`, IN CODA alle voci:
+ * nessuna voce cambia indice, così un builder aperto su un'altra resta giusto.
+ * Torna anche l'indice della nuova, da aprire nel builder.
+ */
+export function conSedutaAggiunta(bozza, giorno, seduta) {
+  const voci = bozza?.voci || []
+  const n = voci.filter(v => giornoDiVoce(v.data) === giorno).length
+  const voce = { data: `g${giorno}-${n}`, nome: seduta.nome, sections: seduta.sections, coachNotes: seduta.coachNotes ?? '' }
+  return { bozza: { ...bozza, voci: [...voci, voce] }, indice: voci.length }
+}
+
+/**
+ * La bozza senza la voce `indice`: le voci si rifanno da capo (giorno per
+ * giorno, rinumerate) e `creata` cambia, così un builder aperto su questa bozza
+ * vede che non è più quella e non scrive sulla voce sbagliata.
+ */
+export function senzaSeduta(bozza, indice, creata = new Date().toISOString()) {
+  const restano = (bozza?.voci || []).filter((_, i) => i !== indice)
+  return { ...bozza, creata, voci: vociDaGiorni(giorniDaVoci(restano)) }
 }

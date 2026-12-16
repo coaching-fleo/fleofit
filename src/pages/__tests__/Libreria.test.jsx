@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route } from 'react-router-dom'
 import { Footprints } from 'lucide-react'
@@ -22,6 +22,10 @@ vi.mock('../../useAvvisiExtra', () => ({
   useAvvisiExtra: () => ({ primo: null, altri: 0, aperti: dati.aperti, chiudi: () => {} }),
 }))
 
+const sk = await vi.hoisted(async () => ({ risposta: { disponibile: true, scheletri: [] } }))
+vi.mock('../../lib/scheletriDb', () => ({ elencoScheletri: vi.fn(() => Promise.resolve(sk.risposta)) }))
+const { elencoScheletri } = await import('../../lib/scheletriDb')
+
 const centri = await vi.hoisted(async () => ({ miei: null }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => centri.miei }))
 
@@ -36,6 +40,7 @@ const monta = (role = 'coach') => montaPagina(
     <Route path="/cestino" element={<p>pagina cestino</p>} />
     <Route path="/centro" element={<p>pagina centri</p>} />
     <Route path="/centro/:id" element={<p>pagina centro</p>} />
+    <Route path="/scheletri" element={<p>pagina scheletri</p>} />
     <Route path="/" element={<p>home</p>} />
   </Routes>,
   { role, percorso: '/libreria', rotta: '*' },
@@ -47,6 +52,9 @@ describe('Libreria', () => {
     dati.extra = [scarpe]; dati.aperti = new Set(); dati.riga = null
     cestino.risposta = { disponibile: false, righe: [] }
     centri.miei = null
+    // Gli scheletri hanno i loro test in fondo: qui l'interruttore è spento.
+    globalThis.funzioniSpente = ['scheletri']
+    sk.risposta = { disponibile: true, scheletri: [] }
   })
 
   it('il menù: Archivio, Modelli, poi gli extra accesi', () => {
@@ -129,5 +137,38 @@ describe('Libreria', () => {
     centri.miei = []
     monta()
     expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+  })
+
+  // Scheletri (16/12/2026): una voce dopo Modelli, solo con l'interruttore acceso.
+  describe('Scheletri', () => {
+    beforeEach(() => { globalThis.funzioniSpente = [] })
+
+    it('acceso: la voce dopo Modelli, con quanti scheletri ci sono, e porta alla lista', async () => {
+      sk.risposta = { disponibile: true, scheletri: [{ id: 's1' }, { id: 's2' }, { id: 's3' }] }
+      monta()
+      expect(await screen.findByText('3 scheletri')).toBeInTheDocument()
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scheletri', 'Scarpe da corsa'])
+      await userEvent.click(screen.getByText('Scheletri'))
+      expect(screen.getByText('pagina scheletri')).toBeInTheDocument()
+    })
+    it('nessuno scheletro: «Le tue settimane tipo»', async () => {
+      monta()
+      expect(await screen.findByText('Le tue settimane tipo')).toBeInTheDocument()
+    })
+    it('spento: niente voce', async () => {
+      globalThis.funzioniSpente = ['scheletri']
+      monta()
+      // L'interruttore si legge in modo asincrono: qualche giro perché arrivi.
+      await new Promise(r => setTimeout(r, 30))
+      expect(elencoScheletri).not.toHaveBeenCalled()
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+    })
+    it('senza la tabella: niente voce', async () => {
+      sk.risposta = { disponibile: false, scheletri: [] }
+      monta()
+      await waitFor(() => expect(elencoScheletri).toHaveBeenCalled())
+      await new Promise(r => setTimeout(r, 0))
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+    })
   })
 })
