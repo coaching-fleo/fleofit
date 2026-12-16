@@ -13,9 +13,11 @@ const bozzaDi = (perChi, voci, extra = {}) => ({
 })
 
 // Finto client: gruppi_atleti, athletes, e insert su workouts/athlete_workouts (una può cadere per indice).
-function finto({ gruppo = [], athletes = [], cadeAlWorkout = [] } = {}) {
+function finto({ gruppo = [], athletes = [], cadeAlWorkout = [], cadeAssegnazione = [], cadeDelete = false } = {}) {
   const ins = { workouts: [], athlete_workouts: [] }
+  const cancellati = []
   let nW = 0
+  let nA = 0
   const lettura = (righe) => {
     const p = { eq: () => p, in: () => p, is: () => p, single: () => p, maybeSingle: () => p,
       then: (ok, ko) => Promise.resolve({ data: righe, error: null }).then(ok, ko) }
@@ -30,17 +32,18 @@ function finto({ gruppo = [], athletes = [], cadeAlWorkout = [] } = {}) {
       },
       insert: vi.fn((riga) => {
         const i = t === 'workouts' ? nW++ : -1
-        const cade = t === 'workouts' && cadeAlWorkout.includes(i)
+        const j = t === 'athlete_workouts' ? nA++ : -1
+        const cade = (t === 'workouts' && cadeAlWorkout.includes(i)) || (t === 'athlete_workouts' && cadeAssegnazione.includes(j))
         if (!cade) ins[t].push(riga)
         return { select: () => ({ single: () => Promise.resolve(cade
           ? { data: null, error: { message: 'rete assente' } }
           : { data: { id: `${t}-${ins[t].length}` }, error: null }) }) }
       }),
-      delete: () => ({ eq: () => Promise.resolve({ error: null }) }),
+      delete: () => ({ eq: (c, id) => { cancellati.push(id); return Promise.resolve({ error: cadeDelete ? { message: 'rete assente' } : null }) } }),
     })),
     functions: { invoke: vi.fn(() => Promise.resolve({ data: null, error: null })) },
   }
-  return { supabase, ins }
+  return { supabase, ins, cancellati }
 }
 
 const atleta = (id, extra = {}) => ({ id, name: id.toUpperCase(), surname: 'X', deleted_at: null, ...extra })
@@ -63,6 +66,7 @@ describe('assegnaRiproposta', () => {
       const riga = f.ins.athlete_workouts[Number(id.split('-')[1]) - 1]
       expect(riga.completed_date).toBe('2026-12-14')
     }
+    expect(new Set(ids.map(id => f.ins.athlete_workouts[Number(id.split('-')[1]) - 1].athlete_id)).size).toBe(2)
     expect(new Set(f.ins.athlete_workouts.slice(0, 6).map(x => x.athlete_id))).toEqual(new Set(['a', 'b']))
     for (const w of f.ins.workouts) {
       expect(w.sections.scheletro).toMatchObject({ invio: 'INV-1', gruppo: true })
@@ -101,11 +105,13 @@ describe('assegnaRiproposta', () => {
   it('l\'invio è nella bozza salvata PRIMA di creare il primo workout', async () => {
     DEPOSITO_RIPROPOSTA.salva('s1', bozzaDi({ tipo: 'persona', id: 'p', nome: 'P' }, [voce(0)]))
     const f = finto()
-    let vistoPrima = null
-    const insert = f.supabase.from('workouts').insert
-    f.supabase.from.mockImplementationOnce(() => ({ insert: () => { vistoPrima = DEPOSITO_RIPROPOSTA.leggi('s1')?.invio; return { select: () => ({ single: () => Promise.resolve({ data: null, error: { message: 'x' } }) }) } } }))
+    let vistoPrima = 'mai'
+    const da = f.supabase.from.getMockImplementation()
+    f.supabase.from.mockImplementation((t) => {
+      if (t === 'workouts' && vistoPrima === 'mai') vistoPrima = DEPOSITO_RIPROPOSTA.leggi('s1')?.invio
+      return da(t)
+    })
     await assegnaRiproposta(f.supabase, DEPOSITO_RIPROPOSTA.leggi('s1'), { invio: 'PRIMA' })
-    expect(insert).toBeDefined()
     expect(vistoPrima).toBe('PRIMA')
   })
 
@@ -163,6 +169,94 @@ describe('assegnaRiproposta: una sola notifica per atleta fra i tentativi', () =
     const r2 = await assegnaRiproposta(b.supabase, DEPOSITO_RIPROPOSTA.leggi('s1'))
     expect(r2.creati).toBe(1)
     expect(b.supabase.functions.invoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('assegnaRiproposta: push, orfani, spazio', () => {
+  beforeEach(() => { localStorage.clear(); vi.restoreAllMocks() })
+  const due = [voce(0), voce(1)]
+  const gr = { tipo: 'gruppo', id: 'g', nome: 'T' }
+
+  it('workout e push cadono al primo giro: al secondo si avvisano entrambi, una volta', async () => {
+    const bozza = bozzaDi(gr, due)
+    DEPOSITO_RIPROPOSTA.salva('s1', bozza)
+    const a = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')], cadeAlWorkout: [2, 3] })
+    a.supabase.functions.invoke.mockResolvedValue({ data: null, error: { message: 'rete assente' } })
+    const r1 = await assegnaRiproposta(a.supabase, bozza, { invio: 'I' })
+    expect(r1.errori).toHaveLength(2)
+    const salvata = DEPOSITO_RIPROPOSTA.leggi('s1')
+    expect(salvata.avvisati).toEqual([])
+    expect(Object.keys(salvata.primaRiga)).toEqual(['a'])
+    const b = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')] })
+    const r2 = await assegnaRiproposta(b.supabase, salvata)
+    expect(r2.errori).toEqual([])
+    const ric = b.supabase.functions.invoke.mock.calls.map(c => c[1].body.record_id)
+    expect(ric).toHaveLength(2)
+    expect(ric).toContain(salvata.primaRiga.a.id)
+  })
+
+  it('push di A fallita, B ok, workout tutti fatti: nessun errore e bozza cancellata', async () => {
+    DEPOSITO_RIPROPOSTA.salva('s1', bozzaDi(gr, due))
+    const f = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')] })
+    let n = 0
+    f.supabase.functions.invoke.mockImplementation(() => (n++ === 0
+      ? Promise.reject(new Error('rete'))
+      : Promise.resolve({ data: null, error: null })))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const r = await assegnaRiproposta(f.supabase, DEPOSITO_RIPROPOSTA.leggi('s1'), { invio: 'I' })
+    expect(r.errori).toEqual([])
+    expect(r.creati).toBe(4)
+    expect(DEPOSITO_RIPROPOSTA.leggi('s1')).toBeNull()
+  })
+
+  it('workout orfano che non si riesce a togliere: si segna e il giro dopo si toglie per primo', async () => {
+    const bozza = bozzaDi({ tipo: 'persona', id: 'p', nome: 'P' }, [voce(0)])
+    DEPOSITO_RIPROPOSTA.salva('s1', bozza)
+    const a = finto({ cadeAssegnazione: [0], cadeDelete: true })
+    const r1 = await assegnaRiproposta(a.supabase, bozza, { invio: 'I' })
+    expect(r1.errori).toHaveLength(1)
+    const salvata = DEPOSITO_RIPROPOSTA.leggi('s1')
+    expect(salvata.orfani).toEqual(['workouts-1'])
+    const b = finto()
+    const r2 = await assegnaRiproposta(b.supabase, salvata)
+    expect(b.cancellati).toEqual(['workouts-1'])
+    expect(r2.errori).toEqual([])
+    expect(DEPOSITO_RIPROPOSTA.leggi('s1')).toBeNull()
+  })
+
+  it('se la bozza non si salva (spazio pieno) il giro si ferma prima di creare altro', async () => {
+    const f = finto()
+    const deposito = { salva: vi.fn(() => false), cancella: vi.fn(), leggi: vi.fn() }
+    const r = await assegnaRiproposta(f.supabase, bozzaDi({ tipo: 'persona', id: 'p', nome: 'P' }, due), { deposito, invio: 'I' })
+    expect(r.errori[0]).toMatch(/Spazio del telefono pieno/)
+    expect(f.ins.workouts).toHaveLength(0)
+  })
+
+  it('senza crypto.randomUUID si fa un v4 da getRandomValues', async () => {
+    const orig = globalThis.crypto.randomUUID
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+    try {
+      const f = finto()
+      await assegnaRiproposta(f.supabase, bozzaDi({ tipo: 'persona', id: 'p', nome: 'P' }, [voce(0)]))
+      expect(f.ins.workouts[0].sections.scheletro.invio).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    } finally {
+      Object.defineProperty(globalThis.crypto, 'randomUUID', { value: orig, configurable: true })
+    }
+  })
+
+  it('con errori non si traccia', async () => {
+    const t = vi.spyOn(statistiche, 'traccia').mockImplementation(() => {})
+    const f = finto({ cadeAlWorkout: [0] })
+    await assegnaRiproposta(f.supabase, bozzaDi({ tipo: 'persona', id: 'p', nome: 'P' }, [voce(0)]), { invio: 'I' })
+    expect(t).not.toHaveBeenCalled()
+  })
+
+  it('persona cancellata: errore e niente creato', async () => {
+    const f = finto({ athletes: [atleta('p', { deleted_at: 1765000000000 })] })
+    const r = await assegnaRiproposta(f.supabase, bozzaDi({ tipo: 'persona', id: 'p', nome: 'P' }, [voce(0)]), { invio: 'I' })
+    expect(r.creati).toBe(0)
+    expect(r.errori).toHaveLength(1)
+    expect(f.ins.workouts).toHaveLength(0)
   })
 })
 

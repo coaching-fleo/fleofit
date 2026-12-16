@@ -29,9 +29,20 @@ export const DEPOSITO_SETTIMANA = { leggi: leggiBozza, salva: salvaBozza, cancel
  * l'assegnazione fallisce il workout orfano si toglie (va nel cestino). Nessuna notifica:
  * la manda chi chiama, una per atleta. `titoliUsati` (data -> titoli già presi) lo tiene
  * chi chiama per tutta la tornata; `sectionsExtra` si unisce alle `sections` (lo scheletro
- * di provenienza). Torna `{ awId, data }` o `{ errore }`; non lancia mai.
+ * di provenienza). Torna `{ awId, data }` o `{ errore }` (con `orfano`: l'id del workout che non si è potuto togliere); non lancia mai.
  */
 export async function creaWorkoutAssegnato(supabase, { atletaId, voce, titoliUsati = {}, sectionsExtra = {} }) {
+  let workoutId = null
+  // Toglie il workout rimasto senza assegnazione. Se non ci riesce lo dice: va ritentato.
+  const togliOrfano = async (errore) => {
+    try {
+      const { error } = await supabase.from('workouts').delete().eq('id', workoutId)
+      if (error) return { errore, orfano: workoutId }
+    } catch {
+      return { errore, orfano: workoutId }
+    }
+    return { errore }
+  }
   try {
     const sections = { ...voce.sections, ...sectionsExtra }
     const durata = durataStimataReale(sections)
@@ -53,17 +64,16 @@ export async function creaWorkoutAssegnato(supabase, { atletaId, voce, titoliUsa
     const { data: w, error } = await supabase.from('workouts')
       .insert({ title, date: voce.data, sections, coach_notes: voce.coachNotes || '' }).select().single()
     if (error || !w) return { errore: error?.message || 'workout non creato' }
+    workoutId = w.id
 
     const { data: aw, error: awError } = await supabase.from('athlete_workouts')
       .insert({ athlete_id: atletaId, workout_id: w.id, completed_date: voce.data, status: 'pending' })
       .select('id').single()
-    if (awError || !aw) {
-      await supabase.from('workouts').delete().eq('id', w.id)
-      return { errore: awError?.message || 'assegnazione non creata' }
-    }
+    if (awError || !aw) return await togliOrfano(awError?.message || 'assegnazione non creata')
     return { awId: aw.id, data: voce.data }
   } catch (e) {
-    return { errore: e?.message || 'errore' }
+    const errore = e?.message || 'errore'
+    return workoutId != null ? await togliOrfano(errore) : { errore }
   }
 }
 
@@ -85,7 +95,7 @@ export async function assegnaSettimana(supabase, athleteId, voci, deposito = DEP
   for (const v of voci) {
     const r = await creaWorkoutAssegnato(supabase, { atletaId: athleteId, voce: v, titoliUsati })
     if (r.errore) {
-      errori.push(`${v.nome || v.data}: ${r.errore}`)
+      errori.push(`${v.nome || v.data}: ${r.errore}${r.orfano != null ? ' (un workout senza assegnazione non si è potuto togliere)' : ''}`)
       rimaste.push(v)
       continue
     }

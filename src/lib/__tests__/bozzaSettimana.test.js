@@ -81,6 +81,13 @@ describe('assegnaSettimana', () => {
     expect(cancellati).toEqual([{ tabella: 'workouts', id: 'workouts-1' }])
     expect(supabase.functions.invoke).not.toHaveBeenCalled()
   })
+  it('workout orfano che non si cancella: l\'errore lo dice', async () => {
+    const { supabase } = finto({ fallisceAssegnazione: [0] })
+    const da = supabase.from.getMockImplementation()
+    supabase.from.mockImplementation((t) => ({ ...da(t), delete: () => ({ eq: () => Promise.resolve({ error: { message: 'rete' } }) }) }))
+    const r = await assegnaSettimana(supabase, 'a1', [voce(0)])
+    expect(r.errori[0]).toMatch(/senza assegnazione non si è potuto togliere/)
+  })
   it('ritentare dopo un fallimento parziale rimanda solo la voce fallita', async () => {
     const v = [voce(0), voce(1), voce(2)]
     salvaBozza('a1', { daLunedi: '2026-12-14', voci: v, fatte: ['x'], scartate: [], troncate: 1 })
