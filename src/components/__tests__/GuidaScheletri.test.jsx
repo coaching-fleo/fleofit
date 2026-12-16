@@ -1,0 +1,231 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Routes, Route, useLocation } from 'react-router-dom'
+import { montaPagina } from '../../test/montaPagina'
+import { DEPOSITO_SCHELETRO } from '../../lib/scheletri'
+import { guidaVista, segnaGuidaVista } from '../../lib/guidaScheletri'
+
+// Perché questi test esistono
+// ────────────────────────────
+// La guida è il primo scheletro del coach: quattro schermate, una cosa per
+// volta. Le cose che non devono sfuggire: non si va avanti senza nome né
+// senza giorni; i giorni non scelti sono riposo; tornando dal builder si
+// riapre sulla settimana; una seduta vuota non passa; «Lo faccio dopo» e
+// «Assegna ora» salvano UNO scheletro di sette giorni; «Salta per ora» non
+// scrive niente ma non la fa ripartire. E da sola si apre solo a chi serve.
+
+const db = await vi.hoisted(async () => ({ righe: [], disponibile: true, errore: null, salvati: [], centri: [] }))
+vi.mock('../../lib/scheletriDb', () => ({
+  elencoScheletri: vi.fn(async () => ({ disponibile: db.disponibile, scheletri: db.disponibile ? [...db.righe] : [] })),
+  salvaScheletro: vi.fn(async ({ coach, nome, giorni }) => {
+    if (db.errore) throw db.errore
+    const riga = { id: `sk-${db.salvati.length + 1}`, coach, nome, giorni }
+    db.salvati.push(riga)
+    return riga
+  }),
+}))
+vi.mock('../../lib/modelliBloccoDb', () => ({ elencoModelli: vi.fn(async () => []) }))
+vi.mock('../../lib/centroDb', () => ({ leggiMieiCentri: vi.fn(async () => ({ centri: db.centri })) }))
+vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
+
+const scheletriDb = await import('../../lib/scheletriDb')
+const { default: GuidaScheletriPagina, GuidaSeServe } = await import('../scheletri/GuidaScheletri')
+
+function Posizione() {
+  const l = useLocation()
+  return <p data-testid="posizione">{l.pathname + l.search}</p>
+}
+
+const monta = (percorso = '/scheletri/nuovo', role = 'coach') => montaPagina(
+  <Routes>
+    <Route path="/scheletri/nuovo" element={<GuidaScheletriPagina />} />
+    <Route path="/" element={<><p>home</p><GuidaSeServe /></>} />
+    <Route path="*" element={<Posizione />} />
+  </Routes>,
+  { role, percorso, rotta: '*' },
+)
+
+const avanti = () => screen.getByRole('button', { name: 'Avanti' })
+const corsa = { type: 'run', duration: '30 min', pace: 'Z2' }
+const sedutaPiena = (data) => ({ data, nome: 'Lento', sections: { intensity: '5', category: 'Running', steps: [corsa] }, coachNotes: '' })
+const bozzaAlPasso = (passo, extra = {}) => DEPOSITO_SCHELETRO.salva('nuovo', {
+  id: 'nuovo', nome: 'Corsa 3 giorni', creata: '2026-12-16T10:00:00.000Z',
+  voci: [sedutaPiena('g0-0')], discipline: ['Running'], giorniScelti: [0, 2, 4], passo, ...extra,
+})
+
+beforeEach(() => {
+  db.righe = []
+  db.disponibile = true
+  db.errore = null
+  db.salvati = []
+  db.centri = []
+  globalThis.localStorage.clear()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+describe('la guida, schermata per schermata', () => {
+  it('«Avanti» è spento senza nome, e senza giorni', async () => {
+    monta()
+    expect(await screen.findByRole('heading', { name: 'Come lo chiami?' })).toBeInTheDocument()
+    expect(avanti()).toBeDisabled()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Nome dello scheletro' }), 'Corsa 3 giorni')
+    await userEvent.click(screen.getByRole('button', { name: 'Corsa' }))
+    expect(screen.getByRole('button', { name: 'Corsa' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(avanti())
+
+    expect(await screen.findByRole('heading', { name: 'Quali giorni ti alleni?' })).toBeInTheDocument()
+    expect(avanti()).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Lunedì' }))
+    expect(avanti()).toBeEnabled()
+    // Tutto sta nella bozza: tornando dal builder la guida sa dov'era.
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).toMatchObject({
+      id: 'nuovo', nome: 'Corsa 3 giorni', discipline: ['Running'], giorniScelti: [0], passo: 2, voci: [],
+    })
+  })
+
+  it('ai giorni non scelti la settimana dice «Riposo», e lì non si aggiunge', async () => {
+    monta()
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome dello scheletro' }), 'Tre giorni')
+    await userEvent.click(avanti())
+    for (const g of ['Lunedì', 'Mercoledì', 'Venerdì']) await userEvent.click(await screen.findByRole('button', { name: g }))
+    await userEvent.click(avanti())
+
+    expect(await screen.findByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
+    const martedi = screen.getByRole('region', { name: 'Martedì' })
+    expect(martedi).toHaveTextContent('Riposo')
+    expect(within(martedi).queryByRole('button', { name: /Aggiungi seduta/ })).toBeNull()
+    const lunedi = screen.getByRole('region', { name: 'Lunedì' })
+    expect(lunedi).not.toHaveTextContent('Riposo')
+    expect(within(lunedi).getByRole('button', { name: /Aggiungi seduta/ })).toBeInTheDocument()
+  })
+
+  it('«Aggiungi seduta» propone le discipline scelte e apre il builder sulla bozza «nuovo»', async () => {
+    bozzaAlPasso(3, { voci: [], discipline: ['Gym'] })
+    monta()
+    const venerdi = await screen.findByRole('region', { name: 'Venerdì' })
+    await userEvent.click(within(venerdi).getByRole('button', { name: /Aggiungi seduta/ }))
+    const foglio = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
+    const categorie = within(foglio).getAllByRole('button').filter(b => b.hasAttribute('data-proposta'))
+    expect(categorie.map(b => b.textContent)).toEqual([expect.stringContaining('Gym')])
+    await userEvent.click(within(foglio).getByRole('button', { name: /Gym/ }))
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/create?bozza_scheletro=nuovo&voce=0'))
+    const bozza = DEPOSITO_SCHELETRO.leggi('nuovo')
+    expect(bozza.voci[0]).toMatchObject({ data: 'g4-0', sections: { category: 'Gym', gym: [] } })
+    expect(bozza.passo).toBe(3)
+  })
+
+  it('tornando dal builder (bozza al passo 3) si riapre sulla settimana', async () => {
+    bozzaAlPasso(3)
+    monta()
+    expect(await screen.findByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Lunedì' })).toHaveTextContent('Lento')
+  })
+
+  it('una seduta vuota non lascia andare avanti', async () => {
+    bozzaAlPasso(3, { voci: [sedutaPiena('g0-0'), { data: 'g2-0', nome: '', sections: { intensity: '5', category: 'Running', steps: [] }, coachNotes: '' }] })
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Avanti' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Completa o togli le sedute vuote.')
+    expect(screen.getByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
+  })
+
+  it('«Lo faccio dopo» salva lo scheletro con sette giorni e va alla Home', async () => {
+    bozzaAlPasso(3)
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Avanti' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Lo faccio dopo' }))
+    await waitFor(() => expect(screen.getByText('home')).toBeInTheDocument())
+    expect(scheletriDb.salvaScheletro).toHaveBeenCalledTimes(1)
+    const arg = scheletriDb.salvaScheletro.mock.calls[0][0]
+    expect(arg.coach).toBe('u1')
+    expect(arg.nome).toBe('Corsa 3 giorni')
+    expect(arg.giorni).toHaveLength(7)
+    expect(arg.giorni[0].sedute).toHaveLength(1)
+    expect(arg.giorni[1].sedute).toHaveLength(0)
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).toBeNull()
+  })
+
+  it('«Assegna ora» salva e porta alla riproposta dello scheletro nuovo', async () => {
+    bozzaAlPasso(4)
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Assegna ora' }))
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/scheletri/sk-1/riproponi'))
+    expect(scheletriDb.salvaScheletro).toHaveBeenCalledTimes(1)
+  })
+
+  it('il salvataggio che non va resta sul riepilogo, con la bozza', async () => {
+    db.errore = new Error('rete')
+    bozzaAlPasso(4)
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Lo faccio dopo' }))
+    await waitFor(() => expect(scheletriDb.salvaScheletro).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Assegna ora' })).toBeEnabled()
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).not.toBeNull()
+  })
+
+  it('«Salta per ora» non scrive niente, toglie la bozza e segna la guida vista', async () => {
+    monta()
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome dello scheletro' }), 'Prova')
+    await userEvent.click(screen.getByRole('button', { name: 'Salta per ora' }))
+    await waitFor(() => expect(screen.getByText('home')).toBeInTheDocument())
+    expect(scheletriDb.salvaScheletro).not.toHaveBeenCalled()
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).toBeNull()
+    expect(guidaVista('u1')).toBe(true)
+  })
+
+  it('con sedute già scritte, «Salta per ora» chiede prima', async () => {
+    bozzaAlPasso(3)
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Salta per ora' }))
+    const conferma = await screen.findByRole('dialog', { name: 'Lasciare la guida?' })
+    await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).not.toBeNull()
+    expect(screen.getByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
+  })
+
+  it('aprirla la segna vista: un\'uscita a metà non la fa ripartire da sola', async () => {
+    monta()
+    await screen.findByRole('heading', { name: 'Come lo chiami?' })
+    expect(guidaVista('u1')).toBe(true)
+  })
+})
+
+describe('la guida che si apre da sola', () => {
+  it('un coach senza scheletri, sulla Home, ci arriva', async () => {
+    monta('/')
+    expect(await screen.findByRole('heading', { name: 'Come lo chiami?' })).toBeInTheDocument()
+  })
+
+  it('con uno scheletro no, e nemmeno se l\'ha già vista', async () => {
+    db.righe = [{ id: 'sk-9', nome: 'Già fatto', giorni: [] }]
+    monta('/')
+    await waitFor(() => expect(scheletriDb.elencoScheletri).toHaveBeenCalled())
+    expect(screen.getByText('home')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Come lo chiami?' })).toBeNull()
+  })
+
+  it('già vista: non legge nemmeno gli scheletri', async () => {
+    segnaGuidaVista('u1')
+    monta('/')
+    expect(await screen.findByText('home')).toBeInTheDocument()
+    expect(scheletriDb.elencoScheletri).not.toHaveBeenCalled()
+  })
+
+  it('il titolare di un centro no', async () => {
+    db.centri = [{ id: 'c1', nome: 'Box', ruolo: 'titolare' }]
+    monta('/')
+    await waitFor(() => expect(scheletriDb.elencoScheletri).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByRole('heading', { name: 'Come lo chiami?' })).toBeNull()
+    expect(guidaVista('u1')).toBe(false)
+  })
+
+  it('con la funzione spenta no', async () => {
+    globalThis.funzioniSpente = ['scheletri']
+    monta('/')
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.getByText('home')).toBeInTheDocument()
+    expect(scheletriDb.elencoScheletri).not.toHaveBeenCalled()
+  })
+})

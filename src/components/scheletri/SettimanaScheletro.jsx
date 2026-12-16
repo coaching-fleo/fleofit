@@ -5,6 +5,9 @@
 // «Riposo» sui giorni vuoti. In modifica le sedute si aprono nel builder, si
 // tolgono, e ogni giorno ha «Aggiungi seduta», spento oltre i limiti (3 al
 // giorno, 15 a settimana). Senza `modifica` è solo da leggere (la guida, Task 9).
+// `giorni` (la guida): i giorni di allenamento scelti, 0 = lunedì. Gli altri,
+// se vuoti, sono «Riposo» e non hanno «Aggiungi seduta»; un giorno scelto e
+// ancora vuoto non dice «Riposo». Senza `giorni` ogni giorno è aperto.
 //
 // Solo presentazione: le voci sono quelle della bozza (`vociDaGiorni`), e
 // `onApri`/`onTogli` ricevono l'INDICE della voce nella bozza, che è quello che
@@ -54,7 +57,7 @@ function Seduta({ voce, indice, giorno, modifica, onApri, onTogli }) {
   )
 }
 
-export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTogli, modifica = false }) {
+export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTogli, modifica = false, giorni = null }) {
   // Le voci col loro indice nella bozza, giorno per giorno, nell'ordine della bozza.
   const perGiorno = GIORNI_SCHELETRO.map(() => [])
   voci.forEach((v, i) => {
@@ -67,18 +70,20 @@ export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTo
       {GIORNI_SCHELETRO.map((giorno, g) => {
         const sedute = perGiorno[g]
         const posto = puoiAggiungere(voci, g)
+        // Un giorno con sedute resta aperto anche se non è più fra quelli scelti.
+        const aperto = !giorni || giorni.includes(g) || sedute.length > 0
         return (
           <section key={giorno} aria-label={giorno}
             className="rounded-[20px] bg-white/[.02] border border-white/[.05] p-3 flex flex-col gap-2">
             <h3 className="px-1 text-[12px] font-black uppercase tracking-[.1em] text-gray-400">{giorno}</h3>
-            {sedute.length === 0 && (
+            {sedute.length === 0 && (!giorni || !aperto) && (
               <p className="px-1 text-[13.5px] font-semibold text-[#5b6070]">Riposo</p>
             )}
             {sedute.map(({ voce, indice }) => (
               <Seduta key={`${voce.data}-${indice}`} voce={voce} indice={indice} giorno={giorno}
                 modifica={modifica} onApri={onApri} onTogli={onTogli} />
             ))}
-            {modifica && (
+            {modifica && aperto && (
               <button type="button" disabled={!posto} onClick={() => onAggiungi(g)}
                 aria-label={`Aggiungi seduta a ${giorno.toLowerCase()}`}
                 className="self-start min-h-10 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-bold

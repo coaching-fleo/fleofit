@@ -189,20 +189,29 @@ function ListaTipi({ onScegliTipo, onIndietro }) {
  * «Aggiungi seduta»: la categoria della seduta nuova, oppure un allenamento
  * tipo salvato da cui partire. La scelta arriva subito (`onScegli(categoria)`,
  * `onScegliTipo(modello)`): chi apre il foglio porta il coach nel builder.
+ * `proposte` (la guida): le discipline scelte dal coach, che vengono prima e
+ * si dicono «Proposta». Le altre restano, sotto: non sono vincoli.
  */
-export function FoglioCategoriaSeduta({ giorno, onScegli, onScegliTipo, onChiudi }) {
+export function FoglioCategoriaSeduta({ giorno, onScegli, onScegliTipo, onChiudi, proposte = [] }) {
   const [daTipo, setDaTipo] = useState(false)
+  const ordine = [...CATEGORIE_SCHELETRO.filter(c => proposte.includes(c)), ...CATEGORIE_SCHELETRO.filter(c => !proposte.includes(c))]
   return (
     <CorniceFoglio titolo="Aggiungi seduta" sottotitolo={giorno} onChiudi={onChiudi}>
       {daTipo ? (
         <ListaTipi onScegliTipo={onScegliTipo} onIndietro={() => setDaTipo(false)} />
       ) : (
         <div className="flex flex-col gap-2.5">
-          {CATEGORIE_SCHELETRO.map(c => (
-            <button key={c} type="button" onClick={() => { vibraScelta(); onScegli(c) }}
-              className="relative overflow-hidden text-left w-full rounded-2xl bg-white/[.05] border border-white/[.08] pl-5 pr-4 py-3.5 hover:border-white/25 active:scale-[.98] transition">
+          {ordine.map(c => (
+            <button key={c} type="button" onClick={() => { vibraScelta(); onScegli(c) }} data-proposta={proposte.includes(c) || undefined}
+              className={`relative overflow-hidden text-left w-full rounded-2xl bg-white/[.05] border pl-5 pr-4 py-3.5 hover:border-white/25 active:scale-[.98] transition ${
+                proposte.includes(c) ? 'border-white/20' : 'border-white/[.08]'}`}>
               <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-[3px] ${BARRA[c]}`} />
-              <span className="block text-[16px] font-black text-white">{ETICHETTE_CATEGORIA[c]}</span>
+              <span className="flex items-center gap-2">
+                <span className="text-[16px] font-black text-white">{ETICHETTE_CATEGORIA[c]}</span>
+                {proposte.includes(c) && (
+                  <span className="text-[10.5px] font-bold uppercase tracking-[.08em] text-gray-300 bg-white/[.08] rounded-full px-2 py-0.5">Proposta</span>
+                )}
+              </span>
               <span className="block mt-0.5 text-[12.5px] font-semibold text-gray-400">{COSA[c]}</span>
             </button>
           ))}

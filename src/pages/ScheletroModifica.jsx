@@ -12,8 +12,8 @@
 // capo, e cambia `creata` così un builder aperto altrove se ne accorge.
 // Una seduta aggiunta e mai scritta è «Da completare» e blocca «Salva».
 //
-// `/scheletri/nuovo` non è uno scheletro: è la guida (Task 9). Finché quella
-// rotta non c'è, qui si torna alla lista invece di cercare uno scheletro «nuovo».
+// `/scheletri/nuovo` non arriva qui: è la guida (GuidaScheletri.jsx), una rotta
+// fissa dichiarata prima di `/scheletri/:id`.
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft } from 'lucide-react'
@@ -41,7 +41,7 @@ export default function ScheletroModifica() {
   const { id } = useParams()
   const { role } = useAuth() || {}
   if (role === 'athlete') return <Navigate to="/" replace />
-  if (!id || id === 'nuovo') return <Navigate to="/scheletri" replace />
+  if (!id) return <Navigate to="/scheletri" replace />
   return <Settimana key={id} id={id} />
 }
 

@@ -388,9 +388,9 @@ describe('la settimana in modifica', () => {
     expect(DEPOSITO_SCHELETRO.leggi('sk-1')).toBeNull()
   })
 
-  it('/scheletri/nuovo non è uno scheletro da modificare', async () => {
-    monta('/scheletri/nuovo')
-    expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
+  it('/scheletri/nuovo è la guida, non uno scheletro da modificare', async () => {
+    monta('/scheletri/nuovo', 'coach', { conGuida: true })
+    expect(await screen.findByText('la guida')).toBeInTheDocument()
     expect(scheletriDb.leggiScheletro).not.toHaveBeenCalled()
   })
 })
