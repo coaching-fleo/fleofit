@@ -20,7 +20,7 @@ import { generaTitolo, titoliDelGiorno } from '../lib/workoutTitle'
 import { codiceWorkout, separaCodice, unisciCodice } from '../lib/codiceWorkout'
 import { candidatiNome, nuovoSeme, scegliNome, nomeLibero, eNomeGenerato, nomiGiaUsati } from '../lib/nomeCasuale'
 import { HYROX_EXERCISES, STAZIONI_HYROX, IN_CIMA_HYROX, FAMIGLIE_HYROX, misuraEsercizio, isErgo, isSled, isCarry, isHybrid, isDistance, isTimed, conBox, ALTEZZE_BOX, testoBox, campiPerEsercizio } from '../lib/esercizi'
-import { mostraErrore } from '../lib/alert'
+import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { assegna as assegnaLezioni, leggiCentro } from '../lib/centroDb'
 import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { TYPE_COLORS } from '../lib/blockColors'
@@ -71,6 +71,8 @@ import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
 import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO } from '../lib/scheletri'
 import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../lib/riproposta'
 import { segnoDi, conSegno } from '../lib/segnoScheletro'
+import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
+import FoglioPerChi from '../components/scheletri/FoglioPerChi'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
@@ -3230,6 +3232,9 @@ function Costruttore() {
   // nuovo» le lascia sull'originale (12/10/2026), salvo che il coach le abbia
   // riscritte qui dentro — quelle sono della copia.
   const [noteDiPartenza, setNoteDiPartenza] = useState('')
+  // «Solo per <nome>» o «Per tutto il gruppo» (Scheletri §2.4): dopo «Sovrascrivi»
+  // riuscito su una copia di un gruppo. { nome, daAggiornare, fatte, contenuto, dest }
+  const [perChi, setPerChi] = useState(null)
 
   const navigate = useNavigate()
   // «Ritocca» torna alla pagina da cui è partito (la scheda dell'atleta, la
@@ -4197,9 +4202,17 @@ function Costruttore() {
     // «Salva come nuovo» e la creazione non lo portano.
     // Il segno si legge dal database adesso, non al caricamento: una bozza
     // ripristinata non passa dal caricamento, e il segno andrebbe perso.
+    // Se la rilettura fallisce non si salva: sovrascrivere senza segno farebbe
+    // uscire in silenzio la copia dal suo gruppo.
+    let segno = null
     if (!saveAsNew && editId) {
-      const { data: attuale } = await supabase.from('workouts').select('sections').eq('id', editId).single()
-      const segno = segnoDi(attuale?.sections)
+      const { data: attuale, error: erroreSegno } = await supabase.from('workouts').select('sections').eq('id', editId).single()
+      if (erroreSegno) {
+        setSaving(false)
+        setAlertInfo({ title: 'Errore', message: `Workout non salvato: ${erroreSegno.message}`, type: 'error' })
+        return
+      }
+      segno = segnoDi(attuale?.sections)
       if (segno) Object.assign(sections, conSegno({}, segno))
     }
 
@@ -4291,7 +4304,46 @@ function Costruttore() {
     const conAtleta = athleteId && !(saveAsNew && editId)
     // Tornando dalla modifica di UNA data (`aw_id`) si riapre quella (14/12/2026).
     const conAw = conAtleta && awId && !saveAsNew
-    navigate(`/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : ''}`, { replace: true })
+    const dest = `/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : ''}`
+    // Sovrascritta la copia di un gruppo: prima di uscire, a chi vale la modifica.
+    if (!saveAsNew && editId && segno?.gruppo) {
+      const foglio = await leggiPerChi(segno)
+      if (foglio) {
+        setPerChi({ ...foglio, dest, contenuto: { title: payload.title, sections, coach_notes: payload.coach_notes } })
+        return
+      }
+    }
+    navigate(dest, { replace: true })
+  }
+
+  /**
+   * Il foglio «Solo per <nome> / Per tutto il gruppo» si apre solo se il workout
+   * ha UNA assegnazione (assegnato anche ad altri dalla scheda vale la finestra
+   * di salvataggio di sempre) e ci sono sorelle da aggiornare. Una lettura
+   * fallita non lo apre: la sovrascrittura è fatta e resta.
+   */
+  const leggiPerChi = async (segno) => {
+    try {
+      const { data: righe, error } = await supabase.from('athlete_workouts')
+        .select('id, athletes(name)').eq('workout_id', editId)
+      if (error) throw new Error(error.message)
+      if (righe?.length !== 1) return null
+      const { daAggiornare, fatte } = await trovaSorelle(supabase, editId, segno)
+      if (!daAggiornare.length) return null
+      return { nome: righe[0].athletes?.name?.trim() || 'questo atleta', daAggiornare, fatte }
+    } catch (e) {
+      console.warn('Sorelle del gruppo non lette:', e)
+      return null
+    }
+  }
+
+  /** «Per tutto il gruppo»: le sorelle non completate prendono il contenuto nuovo. Nessuna notifica. */
+  const aggiornaGruppo = async () => {
+    const { aggiornati, errori } = await aggiornaSorelle(supabase, perChi.daAggiornare, perChi.contenuto)
+    navigate(perChi.dest, { replace: true })
+    const testo = testoEsito(aggiornati, perChi.fatte, errori.length)
+    if (errori.length) mostraErrore(testo, 'Non tutti aggiornati')
+    else mostraSuccesso(testo)
   }
 
   /** Un blocco nuovo del tipo scelto: dal foglio «Aggiungi blocco» o, sul desktop, dalla colonna. */
@@ -4958,6 +5010,10 @@ function Costruttore() {
         document.body
       )}
       
+      {perChi && (
+        <FoglioPerChi nome={perChi.nome} quanti={perChi.daAggiornare.length} fatte={perChi.fatte.length}
+          onSolo={() => navigate(perChi.dest, { replace: true })} onGruppo={aggiornaGruppo} />
+      )}
       {tipoDaSalvare && (
         <FoglioSalvaAllenamentoTipo categoria={category} pezzi={pezziCategoria}
           onChiudi={() => setTipoDaSalvare(false)} />

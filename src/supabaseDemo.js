@@ -166,6 +166,12 @@ function colonnaJson(c) {
   }
 }
 
+/** Come leggere una colonna in un filtro: per nome, o lungo un percorso jsonb. */
+function valoreDi(c) {
+  const json = colonnaJson(c)
+  return json ? json.leggi : (r) => r[c]
+}
+
 function proietta(riga, tabella, selezione) {
   if (!riga) return riga
   const { colonne, relazioni } = selezione
@@ -313,8 +319,10 @@ function query(tabella) {
     upsert(v, opts) { azione = 'upsert'; dati = v; conflitto = opts?.onConflict || null; return q },
     delete() { azione = 'delete'; return q },
 
-    eq(c, v) { if (c === 'id') perId = true; filtri.push(r => String(r[c]) === String(v)); return q },
-    neq(c, v) { filtri.push(r => String(r[c]) !== String(v)); return q },
+    // Anche su un percorso jsonb, come PostgREST: `.eq('sections->scheletro->>invio', x)`
+    // (le sorelle di un workout di scheletro, src/lib/sorelle.js).
+    eq(c, v) { if (c === 'id') perId = true; const val = valoreDi(c); filtri.push(r => String(val(r)) === String(v)); return q },
+    neq(c, v) { const val = valoreDi(c); filtri.push(r => String(val(r)) !== String(v)); return q },
     gt(c, v) { filtri.push(r => r[c] != null && r[c] > v); return q },
     gte(c, v) { filtri.push(r => r[c] != null && r[c] >= v); return q },
     lt(c, v) { filtri.push(r => r[c] != null && r[c] < v); return q },
