@@ -35,10 +35,12 @@ export default function Modelli() {
   const [params, setParams] = useSearchParams()
   const richiesta = params.get('categoria')
   const categoria = CATEGORIE_MODELLI.includes(richiesta) ? richiesta : 'Hyrox'
+  const tipo = params.get('tipo') === 'allenamento' ? 'allenamento' : 'blocco'
+  const tipi = tipo === 'allenamento'
 
   // La lista è legata alla categoria per cui è stata letta: cambiando scheda
   // non si vede, nemmeno per un attimo, la lista di quella di prima.
-  const [lista, setLista] = useState({ categoria: null, modelli: [], errore: false })
+  const [lista, setLista] = useState({ chiave: null, modelli: [], errore: false })
   const [menu, setMenu] = useState(null)
   const [rinomina, setRinomina] = useState(null)
   const [conferma, setConferma] = useState(null)
@@ -46,24 +48,32 @@ export default function Modelli() {
   useEffect(() => {
     if (role === 'athlete') return undefined
     let vivo = true
-    elencoModelli(categoria)
-      .then(modelli => { if (vivo) setLista({ categoria, modelli, errore: false }) })
-      .catch(e => { console.warn('Modelli non caricati:', e); if (vivo) setLista({ categoria, modelli: [], errore: true }) })
+    const chiave = `${categoria}|${tipo}`
+    elencoModelli(categoria, { tipo })
+      .then(modelli => { if (vivo) setLista({ chiave, modelli, errore: false }) })
+      .catch(e => { console.warn('Modelli non caricati:', e); if (vivo) setLista({ chiave, modelli: [], errore: true }) })
     return () => { vivo = false }
-  }, [categoria, role])
+  }, [categoria, tipo, role])
 
   if (role === 'athlete') return <Navigate to="/" replace />
 
-  const caricata = lista.categoria === categoria
+  const caricata = lista.chiave === `${categoria}|${tipo}`
   const modelli = caricata ? lista.modelli : []
   const nomeScheda = SCHEDE[categoria].etichetta
+  // Nel testo dello stato vuoto la corsa si scrive minuscola.
+  const nomeInTesto = categoria === 'Running' ? 'corsa' : nomeScheda
 
   const scegliScheda = (c) => {
     if (c === categoria) return
     vibraScelta()
-    setParams({ categoria: c }, { replace: true })
+    setParams(tipi ? { tipo: 'allenamento', categoria: c } : { categoria: c }, { replace: true })
   }
-  const nuovo = () => navigate(`/create?modello=nuovo&categoria=${categoria}`)
+  const scegliTipo = (t) => {
+    if (t === tipo) return
+    vibraScelta()
+    setParams(t === 'allenamento' ? { tipo: 'allenamento', categoria } : { categoria }, { replace: true })
+  }
+  const nuovo = () => navigate(`/create?modello=nuovo&categoria=${categoria}${tipi ? '&tipo=allenamento' : ''}`)
   const apri = (m) => navigate(`/create?modello=${m.id}`)
 
   /** Sostituisce un modello nella lista, o lo rimette dov'era (rollback). */
@@ -103,10 +113,13 @@ export default function Modelli() {
     setMenu(null)
     if (!m) return
     if (scelta === 'modifica') apri(m)
+    if (scelta === 'usa') navigate(`/create?da_tipo=${m.id}`)
     if (scelta === 'rinomina') setRinomina(m)
     if (scelta === 'elimina') setConferma({
       title: 'Eliminare il modello?',
-      message: 'Il modello sparisce. I workout in cui l\'hai già usato non cambiano.',
+      message: tipi
+        ? 'L\'allenamento tipo sparisce. I workout in cui l\'hai già usato non cambiano.'
+        : 'Il modello sparisce. I workout in cui l\'hai già usato non cambiano.',
       confirmLabel: 'Elimina',
       onConfirm: () => elimina(m),
     })
@@ -130,6 +143,18 @@ export default function Modelli() {
           </button>
         </div>
 
+        <div className="relative flex bg-[#111] p-1.5 rounded-2xl border border-[#333] mb-2" role="tablist" aria-label="Tipo di modello">
+          <div aria-hidden="true"
+            className={`absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-0.75rem)/2)] bg-[#2a2a2a] rounded-xl shadow-md transition-transform duration-300 ease-out ${tipi ? 'translate-x-full' : 'translate-x-0'}`} />
+          {[['blocco', 'Blocchi'], ['allenamento', 'Allenamenti tipo']].map(([t, etichetta]) => (
+            <button key={t} type="button" role="tab" aria-selected={t === tipo} onClick={() => scegliTipo(t)}
+              className={`relative z-10 flex-1 py-2.5 rounded-xl text-[13px] font-bold transition-colors duration-300 ${
+                t === tipo ? 'text-white' : 'text-muted hover:text-gray-300'}`}>
+              {etichetta}
+            </button>
+          ))}
+        </div>
+
         <div className="relative flex bg-[#111] p-1.5 rounded-2xl border border-[#333]" role="tablist" aria-label="Categoria">
           <div aria-hidden="true"
             className={`absolute top-1.5 bottom-1.5 left-1.5 w-[calc((100%-0.75rem)/3)] bg-[#2a2a2a] rounded-xl shadow-md transition-transform duration-300 ease-out ${SPOSTA[indice]}`} />
@@ -144,7 +169,7 @@ export default function Modelli() {
       </div>
 
       {caricata && (
-        <div key={categoria} className="cascata max-w-2xl mx-auto flex flex-col gap-2.5 mt-2">
+        <div key={`${categoria}|${tipo}`} className="cascata max-w-2xl mx-auto flex flex-col gap-2.5 mt-2">
           {lista.errore ? (
             <p role="alert" className="text-sm text-red-500">Non riesco a caricare i modelli.</p>
           ) : modelli.length === 0 ? (
@@ -153,11 +178,13 @@ export default function Modelli() {
                 <LayoutTemplate size={24} aria-hidden="true" />
               </span>
               <p className="text-[14px] text-gray-400 leading-relaxed max-w-xs">
-                Nessun modello {nomeScheda}. Salvane uno da un blocco di un workout, o creane uno qui.
+                {tipi
+                  ? `Nessun allenamento tipo di ${nomeInTesto}. Creane uno con le sue fasi, o salvalo da un workout.`
+                  : `Nessun modello ${nomeScheda}. Salvane uno da un blocco di un workout, o creane uno qui.`}
               </p>
               <button type="button" onClick={nuovo}
                 className="min-h-11 px-5 rounded-xl bg-brand text-black text-[14px] font-extrabold hover:brightness-110 transition inline-flex items-center gap-1.5">
-                <Plus size={17} aria-hidden="true" />Nuovo modello
+                <Plus size={17} aria-hidden="true" />{tipi ? 'Nuovo allenamento tipo' : 'Nuovo modello'}
               </button>
             </div>
           ) : modelli.map(m => (
@@ -172,7 +199,7 @@ export default function Modelli() {
         </div>
       )}
 
-      {menu && <MenuModello modello={menu} onChiudi={dopoMenu} />}
+      {menu && <MenuModello modello={menu} conUsa={tipi} onChiudi={dopoMenu} />}
       {rinomina && (
         <FoglioRinomina modello={rinomina} onChiudi={() => setRinomina(null)} onSalva={(nome) => salvaNome(rinomina, nome)} />
       )}

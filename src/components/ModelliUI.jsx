@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Pencil, TextCursorInput, Trash2 } from 'lucide-react'
+import { ChevronRight, FilePlus2, Pencil, TextCursorInput, Trash2 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CARD, LABEL } from '../lib/stiliCard'
@@ -76,13 +76,13 @@ export function SezioneModelli({ categoria, onScegli, tipo = 'blocco' }) {
 }
 
 /**
- * Il menu di un modello nella pagina /modelli: Modifica · Rinomina · Elimina.
+ * Il menu di un modello nella pagina /modelli: [Usa in un workout nuovo, solo per gli allenamenti tipo] · Modifica · Rinomina · Elimina.
  * `onChiudi(scelta)` arriva a uscita FINITA, come nel menu dei messaggi: un
  * foglio aperto mentre questo sta ancora uscendo resterebbe con lo
  * scorrimento bloccato.
  * ⚠️ X «Chiudi» e «Annulla»: il tasto indietro di Android li trova.
  */
-export function MenuModello({ modello, onChiudi }) {
+export function MenuModello({ modello, onChiudi, conUsa = false }) {
   const scelta = useRef(null)
   const sheet = useBottomSheet(() => onChiudi(scelta.current))
   const scegli = (s) => { scelta.current = s; sheet.chiudi() }
@@ -90,6 +90,11 @@ export function MenuModello({ modello, onChiudi }) {
   return (
     <Foglio titolo={modello.nome} {...sheet}>
       <div className="flex flex-col gap-2">
+        {conUsa && (
+          <button type="button" onClick={() => scegli('usa')} className={`${voce} text-white`}>
+            <FilePlus2 size={18} aria-hidden="true" />Usa in un workout nuovo
+          </button>
+        )}
         <button type="button" onClick={() => scegli('modifica')} className={`${voce} text-white`}>
           <Pencil size={18} aria-hidden="true" />Modifica
         </button>

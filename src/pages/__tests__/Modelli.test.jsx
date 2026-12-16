@@ -22,6 +22,11 @@ const MODELLI = [
     contenuto: { type: 'WarmUp', params: { duration: '8:00' }, exercises: [] } },
   { id: 'g1', coach: 'u1', categoria: 'Gym', nome: 'Panca 4×8', creato_at: '2026-10-05T10:00:00Z', modificato_at: null,
     contenuto: { serie: '4', recupero: '2:00', esercizi: [{ name: 'Panca piana con bilanciere', reps: '8' }] } },
+  { id: 't1', coach: 'u1', categoria: 'Hyrox', nome: 'Giornata mista', creato_at: '2026-11-01T10:00:00Z', modificato_at: null,
+    contenuto: { tipo: 'allenamento', pezzi: [
+      { type: 'WarmUp', params: { duration: '8:00' }, exercises: [] },
+      { type: 'AMRAP', params: { duration: '8:00' }, exercises: [{ name: 'Burpees', reps: '10' }] },
+    ] } },
 ]
 // `modelli_blocco` si legge con `await` dopo `.eq('categoria', …)`; update e
 // delete passano da `.eq('id', …)` e finiscono in `.single()` o in `await`.
@@ -184,5 +189,51 @@ describe('la pagina Modelli', () => {
     // E torna al suo posto: dopo «AMRAP ritoccato», come prima.
     expect(nomiCard()).toEqual(['AMRAP ritoccato', 'EMOM vecchio'])
   })
-})
 
+  describe('Allenamenti tipo', () => {
+    it('ha il selettore Blocchi | Allenamenti tipo, e ogni scheda mostra solo i suoi', async () => {
+      monta()
+      expect(screen.getByRole('tab', { name: 'Blocchi' })).toHaveAttribute('aria-selected', 'true')
+      await waitFor(() => expect(nomiCard()).not.toContain('Giornata mista'))
+      await userEvent.click(screen.getByRole('tab', { name: 'Allenamenti tipo' }))
+      expect(screen.getByRole('tab', { name: 'Allenamenti tipo' })).toHaveAttribute('aria-selected', 'true')
+      await waitFor(() => expect(nomiCard()).toEqual(['Giornata mista']))
+    })
+
+    it('?tipo=allenamento apre sulla scheda degli allenamenti tipo e cambiando categoria resta lì', async () => {
+      monta({ percorso: '/modelli?tipo=allenamento&categoria=Hyrox' })
+      await waitFor(() => expect(nomiCard()).toEqual(['Giornata mista']))
+      await userEvent.click(screen.getByRole('tab', { name: 'Corsa' }))
+      expect(await screen.findByText('Nessun allenamento tipo di corsa. Creane uno con le sue fasi, o salvalo da un workout.')).toBeInTheDocument()
+    })
+
+    it('lo stato vuoto ha «Nuovo allenamento tipo» che apre il builder', async () => {
+      monta({ percorso: '/modelli?tipo=allenamento&categoria=Running' })
+      await screen.findByText(/Nessun allenamento tipo di corsa/)
+      await userEvent.click(screen.getByRole('button', { name: 'Nuovo allenamento tipo' }))
+      expect(screen.getByTestId('posizione')).toHaveTextContent('/create?modello=nuovo&categoria=Running&tipo=allenamento')
+    })
+
+    it('il menu ha «Usa in un workout nuovo» solo sugli allenamenti tipo', async () => {
+      monta({ percorso: '/modelli?tipo=allenamento' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Azioni per Giornata mista' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Usa in un workout nuovo' }))
+      await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/create?da_tipo=t1'))
+    })
+
+    it('il menu di un Blocco non ha «Usa in un workout nuovo»', async () => {
+      monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
+      await screen.findByRole('button', { name: 'Rinomina' })
+      expect(screen.queryByRole('button', { name: 'Usa in un workout nuovo' })).toBeNull()
+    })
+
+    it('«Elimina» di un allenamento tipo usa il testo suo', async () => {
+      monta({ percorso: '/modelli?tipo=allenamento' })
+      await userEvent.click(await screen.findByRole('button', { name: 'Azioni per Giornata mista' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
+      const conferma = await screen.findByRole('dialog', { name: 'Eliminare il modello?' })
+      expect(conferma).toHaveTextContent("L'allenamento tipo sparisce. I workout in cui l'hai già usato non cambiano.")
+    })
+  })
+})
