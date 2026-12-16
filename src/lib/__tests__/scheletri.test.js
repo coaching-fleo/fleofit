@@ -107,3 +107,31 @@ describe('formato scheletro', () => {
     }
   })
 })
+
+// ---- Il deposito della bozza in modifica (Task 6) ----
+import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO } from '../scheletri'
+
+describe('DEPOSITO_SCHELETRO', () => {
+  it('legge, salva e cancella sotto pushfit_scheletro_in_modifica_<id>', () => {
+    globalThis.localStorage.clear()
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).toBeNull()
+    const bozza = { id: null, nome: 'Corsa', creata: '2026-12-16T10:00:00.000Z', voci: [], passo: 3 }
+    DEPOSITO_SCHELETRO.salva('nuovo', bozza)
+    expect(JSON.parse(globalThis.localStorage.getItem('pushfit_scheletro_in_modifica_nuovo'))).toEqual(bozza)
+    DEPOSITO_SCHELETRO.salva('sk1', { ...bozza, id: 'sk1' })
+    expect(DEPOSITO_SCHELETRO.leggi('sk1').id).toBe('sk1')
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).toEqual(bozza)
+    DEPOSITO_SCHELETRO.cancella('nuovo')
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo')).toBeNull()
+    expect(DEPOSITO_SCHELETRO.leggi('sk1')).not.toBeNull()
+  })
+
+  it('il giorno di una voce dello scheletro, dal suo «g<giorno>-<n>»', () => {
+    expect(giornoDiVoce('g0-1')).toBe(0)
+    expect(giornoDiVoce('g6-0')).toBe(6)
+    expect(giornoDiVoce('2026-12-28')).toBeNull()
+    expect(giornoDiVoce(undefined)).toBeNull()
+    expect(GIORNI_SCHELETRO[giornoDiVoce('g0-1')]).toBe('Lunedì')
+    expect(GIORNI_SCHELETRO).toHaveLength(7)
+  })
+})

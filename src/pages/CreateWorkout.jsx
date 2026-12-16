@@ -68,6 +68,8 @@ import FoglioUsaTipo from '../components/FoglioUsaTipo'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
 import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
+import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO } from '../lib/scheletri'
+import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../lib/riproposta'
 import { segnoDi, conSegno } from '../lib/segnoScheletro'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
@@ -2964,14 +2966,49 @@ const INDIETRO = Symbol('indietro')
  */
 export default function CreateWorkout() {
   const [searchParams] = useSearchParams()
-  // Se arrivano tutti e due i parametri vince `bozza_settimana` (non succede
-  // nella pratica, ma va deciso: vedi `Costruttore`).
-  const ritoccoSettimana = searchParams.get('bozza_settimana')
-  const ritoccoWorkout = ritoccoSettimana ? null : searchParams.get('bozza_workout')
+  // Se arrivano più parametri di Ritocca vince il primo di `modoRitocco` (non
+  // succede nella pratica, ma va deciso: vedi `Costruttore`).
+  const r = modoRitocco(searchParams)
   return <Costruttore key={searchParams.get('modello') ? `modello-${searchParams.get('modello')}-${searchParams.get('tipo') || ''}`
-    : ritoccoSettimana ? `ritocco-${ritoccoSettimana}-${searchParams.get('voce')}`
-    : ritoccoWorkout ? `ritocco-workout-${ritoccoWorkout}-${searchParams.get('voce')}`
+    : r ? `ritocco-${r.modo}-${r.id}-${searchParams.get('voce')}`
     : searchParams.get('da_tipo') ? `da-tipo-${searchParams.get('da_tipo')}` : 'workout'} />
+}
+
+/**
+ * Quale «Ritocca» chiede l'indirizzo, e la sua bozza: `{ modo, id }` o `null`.
+ * Precedenza: `bozza_settimana` > `bozza_workout` > `bozza_scheletro` > `riproposta`.
+ * Con `modello` non c'è Ritocca.
+ */
+function modoRitocco(searchParams) {
+  if (searchParams.get('modello')) return null
+  for (const modo of ['bozza_settimana', 'bozza_workout', 'bozza_scheletro', 'riproposta']) {
+    const id = searchParams.get(modo)
+    if (id) return { modo, id }
+  }
+  return null
+}
+
+/**
+ * Dove sta la bozza di ogni Ritocca, da cosa si riconosce che è ancora quella
+ * aperta (il lunedì per la settimana, il momento di creazione per le altre), e
+ * dove si torna quando dietro non c'è una pagina dell'app.
+ */
+const RITOCCHI = {
+  bozza_settimana: { deposito: DEPOSITO_SETTIMANA, chiaveDi: b => b?.daLunedi, ripiego: id => `/athletes/${encodeURIComponent(id)}` },
+  bozza_workout: { deposito: DEPOSITO_WORKOUT, chiaveDi: b => b?.creata, ripiego: id => `/athletes/${encodeURIComponent(id)}` },
+  bozza_scheletro: { deposito: DEPOSITO_SCHELETRO, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}` },
+  riproposta: { deposito: DEPOSITO_RIPROPOSTA, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}/riproponi` },
+}
+
+/** La riga sotto la testata in Ritocca. */
+function testoRitocco(modo, voce) {
+  if (modo === 'bozza_settimana') return 'Stai ritoccando la bozza della settimana'
+  if (modo === 'bozza_workout') return 'Stai ritoccando la bozza dei workout'
+  if (modo === 'bozza_scheletro') return 'Stai scrivendo una seduta dello scheletro'
+  const d = parseISO(voce?.data || '')
+  const giorno = isValid(d) ? format(d, 'EEEE d', { locale: it }) : ''
+  const settimana = Number.isInteger(voce?.settimana) ? `la settimana ${voce.settimana + 1}` : 'il mese'
+  return `Stai ritoccando ${settimana}${giorno ? ` · ${giorno}` : ''}`
 }
 
 function Costruttore() {
@@ -3009,17 +3046,16 @@ function Costruttore() {
   // assegnazione, e la bozza del builder (`pushfit_workout_draft`) non si
   // legge, non si scrive e non si cancella, come nella modalità modello.
   // Dall'08/12/2026 la Ritocca vale anche per la bozza di «Prepara workout»
-  // (`bozza_workout`, `src/lib/bozzaWorkout.js`). Se arrivano tutti e due i
-  // parametri vince `bozza_settimana`. `ritocco` resta l'id dell'atleta (vero =
-  // «siamo in Ritocca»); il deposito dice DOVE sta la bozza.
-  const ritoccoSettimana = !modello ? searchParams.get('bozza_settimana') : null
-  const ritoccoWorkout = !modello && !ritoccoSettimana ? searchParams.get('bozza_workout') : null
-  const ritocco = ritoccoSettimana || ritoccoWorkout
-  const deposito = ritoccoSettimana ? DEPOSITO_SETTIMANA : DEPOSITO_WORKOUT
-  // Da cosa si riconosce che la bozza è ancora quella aperta: il lunedì per la
-  // settimana, il momento di creazione per la bozza workout.
-  const chiaveDi = (b) => (ritoccoSettimana ? b?.daLunedi : b?.creata) ?? null
-  const depositoRitocco = { deposito, athleteId: ritocco, chiaveDi }
+  // (`bozza_workout`, `src/lib/bozzaWorkout.js`), e dal 16/12/2026 per una
+  // seduta dello scheletro in modifica (`bozza_scheletro`, id o `nuovo`) e per
+  // una casella del mese della riproposta (`riproposta`, l'id dello scheletro):
+  // `modoRitocco` e `RITOCCHI`. `ritocco` è l'id della bozza (vero = «siamo in
+  // Ritocca»); il deposito dice DOVE sta la bozza.
+  const modoR = modoRitocco(searchParams)
+  const ritocco = modoR?.id ?? null
+  const regoleRitocco = modoR ? RITOCCHI[modoR.modo] : null
+  const chiaveDi = (b) => regoleRitocco?.chiaveDi(b) ?? null
+  const depositoRitocco = { deposito: regoleRitocco?.deposito ?? DEPOSITO_WORKOUT, chiaveDi }
   // «Usa in un workout nuovo» (Allenamenti tipo, 16/12/2026): da /modelli,
   // `?da_tipo=<id>` apre un workout NUOVO che parte con i pezzi di un
   // allenamento tipo. Con una modifica, una copia, un'assegnazione, un modello
@@ -3099,6 +3135,9 @@ function Costruttore() {
   const [nomeFissato, setNomeFissato] = useState(ritoccoIniziale?.nomeFissato ?? null)
   const nomeDiPartenza = useRef(null)
   const [date, setDate] = useState(voceDiPartenza?.data || defaultDate || format(new Date(), 'yyyy-MM-dd'))
+  // Una seduta dello scheletro non ha una data ma un giorno della settimana
+  // (`data` = «g<giorno>-<n>»): è quello che si mostra al posto della data.
+  const giornoScheletro = modoR?.modo === 'bozza_scheletro' ? (GIORNI_SCHELETRO[giornoDiVoce(date)] ?? null) : null
   const [workoutIntensity, setWorkoutIntensity] = useState(ritoccoIniziale?.workoutIntensity ?? '5')
   const [category, setCategory] = useState(ritoccoIniziale?.category
     ?? (modello === 'nuovo' && CATEGORIE_MODELLI.includes(categoriaModello) ? categoriaModello : 'Hyrox'))
@@ -3190,8 +3229,9 @@ function Costruttore() {
   const [noteDiPartenza, setNoteDiPartenza] = useState('')
 
   const navigate = useNavigate()
-  // «Ritocca» torna alla scheda dell'atleta, che riapre il foglio della settimana.
-  const indietro = useIndietro(modello ? (tipoAllenamento ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? `/athletes/${encodeURIComponent(ritocco)}` : '/')
+  // «Ritocca» torna alla pagina da cui è partito (la scheda dell'atleta, la
+  // settimana dello scheletro, il mese della riproposta): `RITOCCHI[…].ripiego`.
+  const indietro = useIndietro(modello ? (tipoAllenamento ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? regoleRitocco.ripiego(ritocco) : '/')
 
   // Modalità modello: il nome (vuoto = quello proposto dal blocco, come il nome
   // generato del workout) e com'era il modello all'apertura, per sapere se
@@ -4039,9 +4079,9 @@ function Costruttore() {
     [riepilogo.carico, sedutePassate, category])
 
   const sottotitoloWorkout = useMemo(() => {
-    const d = date && isValid(parseISO(date)) ? format(parseISO(date), 'EEE d MMM', { locale: it }) : ''
+    const d = date && isValid(parseISO(date)) ? format(parseISO(date), 'EEE d MMM', { locale: it }) : giornoScheletro
     return [d, categoriaCorrente(category).nome].filter(Boolean).join(' · ')
-  }, [date, category])
+  }, [date, category, giornoScheletro])
 
 
   const handleSave = async () => {
@@ -4082,7 +4122,9 @@ function Costruttore() {
     // La bozza si rilegge qui, ma l'indice viene dall'apertura: se nel frattempo
     // è stata rifatta (un'altra settimana) o le voci si sono spostate, in quella
     // posizione c'è un altro allenamento, e riscriverlo lo perderebbe.
-    if (chiaveDi(bozza) !== chiaveConfronto || bozza.voci[indiceVoce].data !== voceDiPartenza?.data) {
+    // Con più sedute nello stesso giorno la data non basta: conta anche quale
+    // seduta (`chiaveVoce`, data e numero; senza `seduta` resta la sola data).
+    if (chiaveDi(bozza) !== chiaveConfronto || chiaveVoce(bozza.voci[indiceVoce]) !== chiaveVoce(voceDiPartenza || {})) {
       mostraErrore(BOZZA_CAMBIATA)
       setSaved(true)
       indietro()
@@ -4340,7 +4382,7 @@ function Costruttore() {
       segnapostoNome={nomeAutomatico || 'Facoltativo · lo scelgo dai blocchi'}
       onAltroNome={conNomeCasuale && nomeCasuale && !title.trim()
         ? () => { vibraScelta(); setNomeFissato(null); setSemeNome(x => x + 1) } : null}
-      data={date} onData={ritocco ? null : setDate}
+      data={date} onData={ritocco ? null : setDate} testoData={giornoScheletro}
       riepilogo={category === 'Hyrox' ? <RiepilogoWorkout {...riepilogo} collocazione={collocazione} />
         : category === 'Gym' ? riepilogoGymCard : null}
       intensita={<CardIntensita valore={workoutIntensity} onChange={setWorkoutIntensity} classeColore={COLORE_INTENSITA[category]} />}
@@ -4400,7 +4442,7 @@ function Costruttore() {
       )}
       {ritocco && (
         <p data-ritocco className="-mt-1 text-[13px] font-bold text-brand">
-          {ritoccoSettimana ? 'Stai ritoccando la bozza della settimana' : 'Stai ritoccando la bozza dei workout'}
+          {testoRitocco(modoR.modo, voceDiPartenza)}
         </p>
       )}
 
@@ -4422,7 +4464,7 @@ function Costruttore() {
           })()}
           <button type="button" onClick={() => setFoglioNomeData(true)}
             className={`h-[30px] px-[11px] rounded-full ${VETRO} inline-flex items-center gap-1.5 text-[12.5px] font-bold text-gray-300 active:scale-95 transition`}>
-            <CalendarDays size={14} aria-hidden="true" /> {etichettaData(date)}
+            <CalendarDays size={14} aria-hidden="true" /> {giornoScheletro ?? etichettaData(date)}
           </button>
         </div>
       )}
@@ -4432,7 +4474,7 @@ function Costruttore() {
           segnaposto={nomeAutomatico || (category === 'Gym' ? 'Facoltativo · lo scelgo dagli esercizi' : 'Facoltativo · lo scelgo dai blocchi')}
           onAltroNome={conNomeCasuale && nomeCasuale && !title.trim() ? () => { setNomeFissato(null); setSemeNome(s => s + 1) } : null}
           // «Ritocca»: la data resta quella della voce, qui non si cambia.
-          data={date} onData={ritocco ? null : setDate}
+          data={date} onData={ritocco ? null : setDate} testoData={giornoScheletro}
           onChiudi={() => setFoglioNomeData(false)}
         />
       )}

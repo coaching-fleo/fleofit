@@ -4,6 +4,7 @@
 //   `sections` è quello di workouts.sections (CLAUDE.md §5), salvato SENZA id.
 
 import { ripulisci, conIdNuovi as conIdNuoviModelli } from './modelliBlocco'
+import { leggiJson, scriviJson } from './offlineQueue'
 
 export const MAX_NOME_SCHELETRO = 60
 export const MAX_SEDUTE_GIORNO = 3
@@ -57,13 +58,36 @@ export const vociDaGiorni = (giorni) =>
     data: `g${i}-${n}`, nome: s.nome, sections: s.sections, coachNotes: s.coachNotes ?? '',
   })))
 
+const GIORNO_VOCE = /^g([0-6])-\d+$/
+
+/** Il giorno (0 = lunedì) di una voce dello scheletro, o `null` se `data` non è «g<giorno>-<n>». */
+export const giornoDiVoce = (data) => {
+  const m = GIORNO_VOCE.exec(data || '')
+  return m ? Number(m[1]) : null
+}
+
+export const GIORNI_SCHELETRO = ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica']
+
 /** Il contrario di vociDaGiorni. */
 export function giorniDaVoci(voci) {
   const giorni = giorniVuoti()
   for (const v of voci || []) {
-    const m = /^g([0-6])-\d+$/.exec(v.data || '')
-    if (!m) continue
-    giorni[Number(m[1])].sedute.push({ nome: v.nome, sections: v.sections, coachNotes: v.coachNotes ?? '' })
+    const g = giornoDiVoce(v.data)
+    if (g == null) continue
+    giorni[g].sedute.push({ nome: v.nome, sections: v.sections, coachNotes: v.coachNotes ?? '' })
   }
   return giorni
+}
+
+// Lo scheletro in modifica: una bozza sul dispositivo `{ id, nome, creata, voci }` (più quello
+// che la guida ci aggiunge), finché il coach non lo salva. Il builder ne ritocca una voce
+// (`/create?bozza_scheletro=<id|nuovo>&voce=<i>`) e riscrive tutto il resto com'era.
+const chiaveInModifica = (id) => `pushfit_scheletro_in_modifica_${id || 'nuovo'}`
+
+export const DEPOSITO_SCHELETRO = {
+  leggi: (id) => leggiJson(chiaveInModifica(id), null),
+  salva: (id, bozza) => scriviJson(chiaveInModifica(id), bozza),
+  cancella: (id) => {
+    try { globalThis.localStorage?.removeItem(chiaveInModifica(id)) } catch { /* niente da fare */ }
+  },
 }
