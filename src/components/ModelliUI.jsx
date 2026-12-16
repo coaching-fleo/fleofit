@@ -116,16 +116,16 @@ export function MenuModello({ modello, onChiudi, conUsa = false }) {
  * Il nome del modello in cima al builder in modalità modello. Finché il coach
  * non lo scrive mostra quello proposto dal blocco (chi lo usa decide quale).
  */
-export function CampoNomeModello({ valore, onChange }) {
+export function CampoNomeModello({ valore, onChange, etichetta = 'Nome del modello', segnaposto = 'Scegli prima il blocco' }) {
   return (
     <label className={`${CARD} px-4 py-3.5 flex flex-col gap-1.5`}>
-      <span className={LABEL}>Nome del modello</span>
+      <span className={LABEL}>{etichetta}</span>
       <input
-        aria-label="Nome del modello"
+        aria-label={etichetta}
         enterKeyHint="done"
         onKeyDown={chiudiTastieraSuInvio}
         maxLength={MAX_NOME}
-        placeholder="Scegli prima il blocco"
+        placeholder={segnaposto}
         value={valore}
         onChange={e => onChange(e.target.value)}
         className="w-full bg-transparent text-[15.5px] font-bold text-white placeholder-[#5b6070] focus:outline-none"

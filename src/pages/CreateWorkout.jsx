@@ -63,6 +63,7 @@ import { FoglioSalvaModello } from '../components/FoglioModello'
 import { SezioneModelli, CampoNomeModello } from '../components/ModelliUI'
 import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
 import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
+import { eAllenamentoTipo, pezziDaAllenamentoTipo, contenutoDaWorkout, nomePropostoTipo, MAX_PEZZI } from '../lib/allenamentiTipo'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
 import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
@@ -2982,6 +2983,14 @@ function Costruttore() {
   // non si cancella: aprire un modello non deve toccare un workout a metà.
   const modello = searchParams.get('modello')
   const categoriaModello = searchParams.get('categoria')
+  // «Allenamenti tipo» (16/12/2026): la stessa modalità, ma per una seduta
+  // intera — più blocchi, fasi o gruppi, con l'aggiunta accesa. Un modello nuovo
+  // lo dice l'indirizzo (`tipo=allenamento`), uno da modificare il suo contenuto
+  // (`tipoLetto`, scritto quando arriva). `unPezzo` = un Blocco: il builder per
+  // un pezzo solo, come prima.
+  const [tipoLetto, setTipoLetto] = useState(false)
+  const tipoAllenamento = (modello === 'nuovo' && searchParams.get('tipo') === 'allenamento') || tipoLetto
+  const unPezzo = !!modello && !tipoAllenamento
   // «Ritocca» (Duplica settimana con IA, 06/12/2026): il builder su UNA voce
   // della bozza della settimana (`src/lib/bozzaSettimana.js`), che sta solo sul
   // dispositivo finché il coach non la assegna. Qui il salvataggio riscrive
@@ -3050,7 +3059,8 @@ function Costruttore() {
   // Hyrox, e si poteva chiedere all'IA un workout della categoria sbagliata,
   // sprecando crediti. Modifica e duplica la categoria ce l'hanno già.
   const { role, user: utente } = useAuth() || {}
-  // Un modello è un blocco solo: anche sul desktop basta la colonna del telefono.
+  // Un modello (Blocco o allenamento tipo) non ha data né atleti: anche sul
+  // desktop basta la colonna del telefono.
   const schermoLargo = useSchermoLargo()
   const desktop = !modello && eDesktop(schermoLargo, role)
   const passo = desktop && sourceId ? 2 : step
@@ -3158,7 +3168,7 @@ function Costruttore() {
 
   const navigate = useNavigate()
   // «Ritocca» torna alla scheda dell'atleta, che riapre il foglio della settimana.
-  const indietro = useIndietro(modello ? '/modelli' : ritocco ? `/athletes/${encodeURIComponent(ritocco)}` : '/')
+  const indietro = useIndietro(modello ? (searchParams.get('tipo') === 'allenamento' ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? `/athletes/${encodeURIComponent(ritocco)}` : '/')
 
   // Modalità modello: il nome (vuoto = quello proposto dal blocco, come il nome
   // generato del workout) e com'era il modello all'apertura, per sapere se
@@ -3517,15 +3527,19 @@ function Costruttore() {
           navigate('/modelli', { replace: true })
           return
         }
-        const blocco = bloccoDaModello(m)
-        const b = m.categoria === 'Hyrox' ? [blocco] : []
-        const r = m.categoria === 'Running' ? [blocco] : []
-        const g = m.categoria === 'Gym' ? [blocco] : []
+        // Un allenamento tipo porta tutti i suoi pezzi (id nuovi ovunque); un
+        // Blocco uno solo. Si apre solo il primo blocco Hyrox.
+        const tipo = eAllenamentoTipo(m)
+        const pezzi = tipo ? pezziDaAllenamentoTipo(m) : [bloccoDaModello(m)]
+        const b = m.categoria === 'Hyrox' ? pezzi : []
+        const r = m.categoria === 'Running' ? pezzi : []
+        const g = m.categoria === 'Gym' ? pezzi : []
+        setTipoLetto(tipo)
         setCategory(m.categoria)
         setBlocks(b)
         setRunningSteps(r)
         setGymGroups(g)
-        if (b.length) apriSolo([blocco.id])
+        if (b.length) apriSolo([b[0].id])
         setNomeModello(m.nome)
         setModelloDiPartenza(JSON.stringify({ n: m.nome, b, r, g }))
       })
@@ -3545,13 +3559,16 @@ function Costruttore() {
   const [alertInfo, setAlertInfo] = useState(null)
   const [confirmInfo, setConfirmInfo] = useState(null)
 
-  // Modalità modello: il blocco unico, il nome che verrà salvato (scritto dal
-  // coach, o proposto dal blocco finché non lo scrive) e se c'è da perdere qualcosa.
-  const bloccoModello = !modello ? null
-    : category === 'Hyrox' ? blocks[0] : category === 'Running' ? runningSteps[0] : gymGroups[0]
-  const nomeDelModello = nomeModello ?? (bloccoModello ? nomeProposto(category, bloccoModello) : '')
+  // Modalità modello: il blocco unico (o, in un allenamento tipo, tutti i
+  // pezzi della categoria), il nome che verrà salvato (scritto dal coach, o
+  // proposto dal contenuto finché non lo scrive) e se c'è da perdere qualcosa.
+  const pezziModello = !modello ? []
+    : category === 'Hyrox' ? blocks : category === 'Running' ? runningSteps : gymGroups
+  const bloccoModello = unPezzo ? pezziModello[0] : null
+  const nomeDelModello = nomeModello ?? (tipoAllenamento ? nomePropostoTipo(category, pezziModello)
+    : bloccoModello ? nomeProposto(category, bloccoModello) : '')
   const modelloCambiato = modello && (modelloDiPartenza === null
-    ? !!bloccoModello || nomeModello !== null
+    ? pezziModello.length > 0 || nomeModello !== null
     : JSON.stringify({ n: nomeModello, b: blocks, r: runningSteps, g: gymGroups }) !== modelloDiPartenza)
 
   // Un modello da leggere (non `nuovo`) che non è ancora arrivato: fino ad allora
@@ -4151,11 +4168,16 @@ function Costruttore() {
   useEffect(() => { salvaRef.current = handleSave })
 
   const salvaQuestoModello = async () => {
-    if (!bloccoModello || !nomeValido(nomeDelModello) || salvandoModello) return
+    if (!pezziModello.length || !nomeValido(nomeDelModello) || salvandoModello) return
+    // Oltre il limite la riga non si rileggerebbe (`modelloValido`): sparirebbe.
+    if (tipoAllenamento && pezziModello.length > MAX_PEZZI) {
+      mostraErrore(`Un allenamento tipo arriva al massimo a ${MAX_PEZZI} ${category === 'Gym' ? 'gruppi' : category === 'Running' ? 'fasi' : 'blocchi'}.`)
+      return
+    }
     setSalvandoModello(true)
     try {
       if (!utente?.id) throw new Error('Nessun utente')
-      const contenuto = contenutoDaBlocco(category, bloccoModello)
+      const contenuto = tipoAllenamento ? contenutoDaWorkout(category, pezziModello) : contenutoDaBlocco(category, bloccoModello)
       if (modello === 'nuovo') {
         await salvaModello({ coach: utente.id, categoria: category, nome: nomeDelModello, contenuto })
       } else {
@@ -4164,7 +4186,7 @@ function Costruttore() {
       traccia('modello_salvato', { categoria: category })
       vibraSuccesso()
       setSaved(true)
-      navigate(`/modelli?categoria=${category}`, { replace: true })
+      navigate(`/modelli?${tipoAllenamento ? 'tipo=allenamento&' : ''}categoria=${category}`, { replace: true })
     } catch (e) {
       console.warn('Modello non salvato:', e)
       mostraErrore(MESSAGGIO_SENZA_RETE)
@@ -4222,7 +4244,7 @@ function Costruttore() {
       <TestataCrea
         passo={step}
         onIndietro={passo === 1 && daBarra && !sourceId ? null : handleBack}
-        titolo={modello ? (modello === 'nuovo' ? 'Nuovo modello' : 'Modifica modello') : passo === 2 ? nomeMostrato : null}
+        titolo={modello ? `${modello === 'nuovo' ? 'Nuovo' : 'Modifica'} ${tipoAllenamento ? 'allenamento tipo' : 'modello'}` : passo === 2 ? nomeMostrato : null}
         codice={passo === 2 && !modello ? codice : null}
         // Sul telefono data e categoria le dicono le pillole sotto la testata.
         sottotitolo={modello ? categoriaCorrente(category).nome : passo === 2 && desktop ? sottotitoloWorkout : null}
@@ -4276,7 +4298,10 @@ function Costruttore() {
         />
       )}
 
-      {modello && !inAttesaModello && <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello} />}
+      {modello && !inAttesaModello && (tipoAllenamento
+        ? <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello}
+            etichetta="Nome dell'allenamento tipo" segnaposto={category === 'Hyrox' ? 'Aggiungi prima i blocchi' : category === 'Running' ? 'Aggiungi prima le fasi' : 'Aggiungi prima gli esercizi'} />
+        : <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello} />)}
       {inAttesaModello && <div className={`${CARD} h-40 animate-pulse`} aria-label="Carico il modello" />}
 
       {/* ── STEP 1: LA CATEGORIA COME DOMANDA ────────────────────── */}
@@ -4327,7 +4352,9 @@ function Costruttore() {
               dura la seduta. La barra sotto i tre numeri dice COME la durata è
               distribuita — un riscaldamento che si mangia metà seduta si vede a
               occhio, senza leggere un solo tempo. */}
-          {!desktop && !modello && <RiepilogoWorkout {...riepilogo} collocazione={collocazione} />}
+          {/* Un allenamento tipo tiene la durata stimata (è lo scheletro di una
+              seduta), ma non il confronto con le sedute passate: non sta in una settimana. */}
+          {!desktop && !unPezzo && <RiepilogoWorkout {...riepilogo} collocazione={modello ? null : collocazione} />}
 
           {!desktop && !modello && <CardIntensita
             valore={workoutIntensity}
@@ -4356,7 +4383,7 @@ function Costruttore() {
                 onDragStartIndex={bloccoDragStart}
                 onDragEnterIndex={bloccoDragEnter}
                 onDragEndIndex={bloccoDragEnd}
-                onDuplicate={modello ? null : bloccoDuplicate}
+                onDuplicate={unPezzo ? null : bloccoDuplicate}
                 onDuplicateExerciseRequest={bloccoDuplicaEsercizio}
                 onSalvaModello={modello ? null : bloccoSalvaModello}
                 touchHandlers={getBlockTouchHandlers}
@@ -4365,8 +4392,8 @@ function Costruttore() {
             ))}
           </div>
 
-          {/* Un modello è un blocco solo: messo quello, non se ne aggiungono altri. */}
-          {!modello ? (
+          {/* Un Blocco è un blocco solo: messo quello, non se ne aggiungono altri. */}
+          {!unPezzo ? (
             <BottoneGhost onClick={() => setBlockPickerOpen(true)}>Aggiungi blocco</BottoneGhost>
           ) : blocks.length === 0 && (
             <BottoneGhost onClick={() => setBlockPickerOpen(true)}>Scegli il blocco</BottoneGhost>
@@ -4474,8 +4501,8 @@ function Costruttore() {
 
           <div className={`${CARD} px-4 py-[15px] flex flex-col gap-3`}>
             <div className="flex items-center justify-between">
-              <span className={LABEL}>{modello ? 'La fase' : 'Fasi dell\'allenamento'}</span>
-              {!modello && <button aria-label="Aggiungi una fase di corsa" type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }}
+              <span className={LABEL}>{unPezzo ? 'La fase' : 'Fasi dell\'allenamento'}</span>
+              {!unPezzo && <button aria-label="Aggiungi una fase di corsa" type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }}
                 className="text-running hover:brightness-125 transition p-1 -m-1">
                 <Plus size={18} />
               </button>}
@@ -4485,7 +4512,7 @@ function Costruttore() {
               <button type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }}
                 className="min-h-12 rounded-[14px] border border-dashed border-running/40 text-running text-[13.5px] font-extrabold
                            flex items-center justify-center gap-2 hover:bg-running/10 transition">
-                <Plus size={16} aria-hidden="true" /> {modello ? 'Scegli la fase' : 'Aggiungi la prima fase'}
+                <Plus size={16} aria-hidden="true" /> {unPezzo ? 'Scegli la fase' : 'Aggiungi la prima fase'}
               </button>
             ) : (
               <div className="flex flex-col gap-2" data-drag-container>
@@ -4502,12 +4529,12 @@ function Costruttore() {
                     onDragEnterIndex={faseDragEnter}
                     onDragEndIndex={faseDragEnd}
                     onEdit={faseEdit}
-                    onDuplicate={modello ? null : faseDuplicate}
+                    onDuplicate={unPezzo ? null : faseDuplicate}
                     onSalvaModello={modello ? null : faseSalvaModello}
                     touchHandlers={getStepTouchHandlers}
                   />
                 ))}
-                {!modello && <button type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }}
+                {!unPezzo && <button type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }}
                   className="min-h-11 rounded-[14px] border border-dashed border-running/40 text-running text-[13.5px] font-extrabold
                              flex items-center justify-center gap-2 hover:bg-running/10 transition mt-1">
                   <Plus size={16} aria-hidden="true" /> Aggiungi fase
@@ -4529,7 +4556,7 @@ function Costruttore() {
       {/* ── STEP 2: LA SCHEDA DA PALESTRA (13/10/2026) ─────────────── */}
       {passo === 2 && !inAttesaModello && category === 'Gym' && (
         <div className="flex flex-col gap-3.5 passo-entra">
-          {!desktop && !modello && riepilogoGymCard}
+          {!desktop && !unPezzo && riepilogoGymCard}
 
           {!desktop && !modello && <CardIntensita
             valore={workoutIntensity}
@@ -4542,7 +4569,8 @@ function Costruttore() {
           {!modello && fasciaIA}
 
           <Suspense fallback={<div className={`${CARD} h-40 animate-pulse`} />}>
-            <CreaGym gruppi={gymGroups} setGruppi={setGymGroups} modello={!!modello} onDaModello={() => segnaOrigine('modello')} />
+            <CreaGym gruppi={gymGroups} setGruppi={setGymGroups} modello={unPezzo} tipoAllenamento={tipoAllenamento}
+              onDaModello={() => segnaOrigine('modello')} />
           </Suspense>
 
           {!modello && <NoteCoach
@@ -4591,8 +4619,8 @@ function Costruttore() {
       <BarraAzioni ancorata={false}>
         {/* Al passo 1 niente: la card è il bottone (26/11/2026). */}
         {passo === 1 ? null : inAttesaModello ? null : modello ? (
-          <CtaPrimaria onClick={salvaQuestoModello} disabled={!bloccoModello || !nomeValido(nomeDelModello)} attesa={salvandoModello}>
-            Salva modello
+          <CtaPrimaria onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello)} attesa={salvandoModello}>
+            {tipoAllenamento ? 'Salva allenamento tipo' : 'Salva modello'}
           </CtaPrimaria>
         ) : (
           azioniSalva

@@ -56,8 +56,12 @@ const copiaGruppo = (g) => ({
  * @param {object} p
  * @param {object[]} p.gruppi     `sections.gym`
  * @param {Function} p.setGruppi  il setState di React (accetta anche una funzione)
+ * @param {boolean} [p.modello]   un Blocco: un gruppo solo
+ * @param {boolean} [p.tipoAllenamento] un allenamento tipo: le tre fasi e
+ *   l'aggiunta come in un workout, ma niente «Salva come modello» e niente
+ *   Blocchi da inserire (come ogni modello)
  */
-export default function CreaGym({ gruppi, setGruppi, modello = false, onDaModello }) {
+export default function CreaGym({ gruppi, setGruppi, modello = false, tipoAllenamento = false, onDaModello }) {
   // Dove aggiunge il picker: in una fase (un gruppo per esercizio) o dentro
   // una superserie esistente.
   const [picker, setPicker] = useState(null)
@@ -183,7 +187,7 @@ export default function CreaGym({ gruppi, setGruppi, modello = false, onDaModell
                 onSu={() => sposta(g.id, -1)}
                 onGiu={() => sposta(g.id, 1)}
                 onDuplica={modello ? null : () => duplica(g.id)}
-                onSalvaModello={modello ? null : () => setDaSalvare(g)}
+                onSalvaModello={modello || tipoAllenamento ? null : () => setDaSalvare(g)}
                 onElimina={() => elimina(g.id)}
                 onUnisci={() => { vibraScelta(); unisci(g.id) }}
                 // Scollegare farebbe due gruppi: un modello ne ha uno.
@@ -206,7 +210,7 @@ export default function CreaGym({ gruppi, setGruppi, modello = false, onDaModell
       {picker && (
         <PickerGym titolo={picker.titolo} onAggiungi={aggiungi} onChiudi={() => setPicker(null)}
           // Solo aggiungendo a una fase: dentro una superserie un gruppo intero non entra.
-          onModello={picker.fase && !modello ? (m) => { onDaModello?.(); setGruppi(prev => [...prev, bloccoDaModello(m, { fase: picker.fase })]) } : undefined} />
+          onModello={picker.fase && !modello && !tipoAllenamento ? (m) => { onDaModello?.(); setGruppi(prev => [...prev, bloccoDaModello(m, { fase: picker.fase })]) } : undefined} />
       )}
 
       {gruppoInEditor && esercizioInEditor && (
