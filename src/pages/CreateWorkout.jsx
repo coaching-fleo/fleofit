@@ -4319,9 +4319,10 @@ function Costruttore() {
     }
   }
 
-  // Finché un modello o un allenamento tipo non è arrivato la colonna non c'è:
-  // mostrava per un attimo la categoria Hyrox e «Salva workout» (come
-  // `inAttesaModello` fa sul telefono, resta solo il segnaposto).
+  // Con `?da_tipo=`, finché l'allenamento tipo non è arrivato la colonna non
+  // c'è: mostrava per un attimo la categoria Hyrox e «Salva workout» (come
+  // `inAttesaModello` fa sul telefono, resta solo il segnaposto). La modalità
+  // modello non c'entra: lì `desktop` è sempre falso.
   const colonnaDesktop = desktop && !inAttesaModello && (
     <CreaWorkoutDesktop
       categorie={CATEGORIE} categoria={category} onCategoria={setCategory}

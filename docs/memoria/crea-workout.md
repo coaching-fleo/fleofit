@@ -1783,9 +1783,9 @@ solo. Spec: `docs/superpowers/specs/2026-12-16-allenamenti-tipo-design.md`, pian
   aperto per le statistiche finché `FoglioUsaTipo` è su (`tipoDaUsare.dalFoglio`): «Annulla» lì conta
   come foglio chiuso a vuoto, «Aggiungi in coda»/«Sostituisci tutto» no. Con `?da_tipo=` la bozza si
   scrive appena arrivano i pezzi (`bozzaDiPartenza.current = ''`), così le uscite con `data-tiene-bozza`
-  tengono il workout. Sul desktop, finché un modello o un allenamento tipo non arriva, la colonna di
+  tengono il workout. Sul desktop, con `?da_tipo=`, finché l'allenamento tipo non arriva la colonna di
   `CreaWorkoutDesktop` non c'è (`colonnaDesktop` e `DueColonne` guardano `inAttesaModello`): solo il
-  segnaposto. Test in `ModelliInserisci.test.jsx`, ognuno visto fallire rompendo il codice.
+  segnaposto. La modalità modello non c'entra: lì `desktop` è sempre falso. Test in `ModelliInserisci.test.jsx`, ognuno visto fallire rompendo il codice.
 
 ⏳ **Da provare sul telefono** (iPhone e Android): salvataggio da un workout, i fogli Aggiungi con la
 sezione «Allenamenti tipo», `FoglioUsaTipo`, la pagina `/modelli`, il tasto indietro di Android sui

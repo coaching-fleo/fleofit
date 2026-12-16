@@ -613,6 +613,10 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
     expect(fasiCorsa()[0]).toHaveTextContent('8 km')
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(0)
+    // La bozza scartata lascia il posto al workout dell'allenamento tipo.
+    await waitFor(() => expect(bozzaSalvata()?.runningSteps).toHaveLength(2))
+    expect(bozzaSalvata()).toMatchObject({ title: '', category: 'Running', blocks: [] })
+    expect(bozzaSalvata().runningSteps.map(s => s.duration)).toEqual(['8 km', '2 km'])
   })
 
   // Un workout aperto da un allenamento tipo è un lavoro da tenere, come uno
