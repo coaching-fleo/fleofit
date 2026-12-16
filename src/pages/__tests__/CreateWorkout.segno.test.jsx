@@ -27,6 +27,8 @@ const stato = await vi.hoisted(async () => ({
   erroreSegno: null,
   // Le liste: (tabella, filtri) → righe. I filtri sono [metodo, colonna, valore].
   righe: () => [],
+  // Gli id dei workout il cui update non tocca nessuna riga (la RLS, o un errore).
+  updateVuoti: [],
 }))
 
 vi.mock('../../supabaseClient', () => {
@@ -52,9 +54,13 @@ vi.mock('../../supabaseClient', () => {
       insert: (r) => { ultima = 'insert'; stato.scritture.push({ tabella, metodo: 'insert', r }); return c },
       update: (r) => { ultima = 'update'; stato.scritture.push({ tabella, metodo: 'update', r, filtri }); return c },
       delete: () => c,
-      then: (ok, ko) => Promise.resolve({
-        data: ultima ? null : stato.righe(tabella, filtri), error: null,
-      }).then(ok, ko),
+      then: (ok, ko) => {
+        if (ultima === 'update') {
+          const id = filtri.find(([m, col]) => m === 'eq' && col === 'id')?.[2]
+          return Promise.resolve({ data: stato.updateVuoti.includes(id) ? [] : [{ id }], error: null }).then(ok, ko)
+        }
+        return Promise.resolve({ data: ultima ? null : stato.righe(tabella, filtri), error: null }).then(ok, ko)
+      },
     }
     return c
   }
@@ -98,6 +104,7 @@ beforeEach(() => {
   stato.workout = null
   stato.erroreSegno = null
   stato.righe = () => []
+  stato.updateVuoti = []
   localStorage.clear()
 })
 
@@ -156,11 +163,11 @@ describe('la rilettura del segno prima di sovrascrivere', () => {
 const PER_CHI = 'A chi vale la modifica?'
 const segnoSorella = (id) => ({ ...SEGNO, marca: id })
 const sorelle = [
-  { id: 'w2', sections: { category: 'Hyrox', scheletro: segnoSorella('w2') } },
-  { id: 'w3', sections: { category: 'Hyrox', scheletro: segnoSorella('w3') } },
-  { id: 'w4', sections: { category: 'Hyrox', scheletro: segnoSorella('w4') } },
+  { id: 'w2', title: 'Sorella w2', sections: { category: 'Hyrox', scheletro: segnoSorella('w2') } },
+  { id: 'w3', title: 'Sorella w3', sections: { category: 'Hyrox', scheletro: segnoSorella('w3') } },
+  { id: 'w4', title: 'Sorella w4', sections: { category: 'Hyrox', scheletro: segnoSorella('w4') } },
 ]
-const conGruppo = ({ assegnazioni = 1, sorelleRotte = false } = {}) => (tabella, filtri) => {
+const conGruppo = ({ assegnazioni = 1, sorelleRotte = false, completateDopo = [], rilettaRotta = false } = {}) => (tabella, filtri) => {
   const f = Object.fromEntries(filtri.map(([m, c, v]) => [`${m}:${c}`, v]))
   if (tabella === 'athlete_workouts' && f['eq:workout_id'] === 'w1') {
     return [{ id: 'aw1', athlete_id: 'a-marco', athletes: { name: 'Marco' } },
@@ -170,12 +177,17 @@ const conGruppo = ({ assegnazioni = 1, sorelleRotte = false } = {}) => (tabella,
     if (sorelleRotte) throw new Error('rete assente')
     return sorelle
   }
+  // La rilettura delle completate, al tocco su «Per tutto il gruppo».
+  if (tabella === 'athlete_workouts' && f['eq:status'] === 'completed') {
+    if (rilettaRotta) throw new Error('rete assente')
+    return completateDopo.map(id => ({ workout_id: id }))
+  }
   if (tabella === 'athlete_workouts' && f['in:workout_id']) {
     return [
       { workout_id: 'w2', status: 'pending', athletes: { name: 'Giulia' } },
       { workout_id: 'w3', status: 'completed', athletes: { name: 'Paolo' } },
       { workout_id: 'w4', status: 'pending', athletes: { name: 'Anna' } },
-    ]
+    ].filter(r => f['in:workout_id'].includes(r.workout_id) && (!f['eq:status'] || r.status === f['eq:status']))
   }
   return []
 }
@@ -225,6 +237,50 @@ describe('«Solo per Marco» o «Per tutto il gruppo»', () => {
     expect(stato.scritture.some(s => s.tabella.startsWith('fn:'))).toBe(false)
     expect(alert.mostraSuccesso).toHaveBeenCalledWith(
       "Aggiornati 2 workout. Paolo l'aveva già fatto: il suo resta com'era.")
+  })
+
+  it('se una non si aggiorna il messaggio lo dice', async () => {
+    stato.righe = conGruppo()
+    stato.updateVuoti = ['w4']
+    await sovrascrivi()
+    await userEvent.click(await screen.findByRole('button', { name: 'Per tutto il gruppo' }))
+    await screen.findByText('altrove')
+    expect(alert.mostraSuccesso).not.toHaveBeenCalled()
+    expect(alert.mostraErrore).toHaveBeenCalledWith(
+      "Aggiornato 1 workout. Paolo l'aveva già fatto: il suo resta com'era. 1 non si è aggiornato: riprova dal suo workout.",
+      'Non tutti aggiornati')
+  })
+
+  it('chi ha finito mentre il foglio era aperto non si tocca, e il messaggio lo dice', async () => {
+    stato.righe = conGruppo({ completateDopo: ['w4'] })
+    await sovrascrivi()
+    await userEvent.click(await screen.findByRole('button', { name: 'Per tutto il gruppo' }))
+    await screen.findByText('altrove')
+    expect(aggiornamentiSorelle().map(s => s.filtri.find(([, c]) => c === 'id')[2])).toEqual(['w2'])
+    expect(alert.mostraSuccesso).toHaveBeenCalledWith(
+      "Aggiornato 1 workout. Paolo e Anna l'avevano già fatto: i loro restano com'erano.")
+  })
+
+  it('se la rilettura delle completate fallisce non si scrive niente e si dice', async () => {
+    stato.righe = conGruppo({ rilettaRotta: true })
+    await sovrascrivi()
+    await userEvent.click(await screen.findByRole('button', { name: 'Per tutto il gruppo' }))
+    await screen.findByText('altrove')
+    expect(aggiornamentiSorelle()).toHaveLength(0)
+    expect(alert.mostraErrore).toHaveBeenCalledWith('Il workout di Marco è salvato, quelli del gruppo no: rete assente')
+  })
+
+  it('con un nome generato le sorelle tengono il loro', async () => {
+    stato.righe = conGruppo()
+    await apriSalvataggio()
+    await userEvent.clear(screen.getByLabelText('Nome al salvataggio'))
+    await userEvent.click(screen.getByRole('button', { name: 'Sovrascrivi esistente' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Per tutto il gruppo' }))
+    await screen.findByText('altrove')
+    const per = Object.fromEntries(aggiornamentiSorelle().map(s => [s.filtri.find(([, c]) => c === 'id')[2], s.r]))
+    expect(per.w2.title.startsWith('Sorella w2')).toBe(true)
+    expect(per.w4.title.startsWith('Sorella w4')).toBe(true)
+    expect(scrittureSu('workouts', 'update')[0].r.title.startsWith('Sorella')).toBe(false)
   })
 
   it('con «gruppo» spento nessun foglio', async () => {

@@ -4309,7 +4309,11 @@ function Costruttore() {
     if (!saveAsNew && editId && segno?.gruppo) {
       const foglio = await leggiPerChi(segno)
       if (foglio) {
-        setPerChi({ ...foglio, dest, contenuto: { title: payload.title, sections, coach_notes: payload.coach_notes } })
+        // Un nome generato (dai blocchi o dalla data) non si copia: ogni sorella
+        // tiene il suo, col codice nuovo. Un nome scritto dal coach sì.
+        setPerChi({ ...foglio, dest, contenuto: {
+          title: payload.title, sections, coach_notes: payload.coach_notes, nomeGenerato: !scritto, codice,
+        } })
         return
       }
     }
@@ -4339,9 +4343,18 @@ function Costruttore() {
 
   /** «Per tutto il gruppo»: le sorelle non completate prendono il contenuto nuovo. Nessuna notifica. */
   const aggiornaGruppo = async () => {
-    const { aggiornati, errori } = await aggiornaSorelle(supabase, perChi.daAggiornare, perChi.contenuto)
+    let esito
+    try {
+      esito = await aggiornaSorelle(supabase, perChi.daAggiornare, perChi.contenuto)
+    } catch (e) {
+      // La rilettura delle completate non è riuscita: niente è stato scritto.
+      navigate(perChi.dest, { replace: true })
+      mostraErrore(`Il workout di ${perChi.nome} è salvato, quelli del gruppo no: ${e.message}`)
+      return
+    }
+    const { aggiornati, errori, fatte } = esito
     navigate(perChi.dest, { replace: true })
-    const testo = testoEsito(aggiornati, perChi.fatte, errori.length)
+    const testo = testoEsito(aggiornati, [...perChi.fatte, ...fatte], errori.length)
     if (errori.length) mostraErrore(testo, 'Non tutti aggiornati')
     else mostraSuccesso(testo)
   }

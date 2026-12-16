@@ -5,17 +5,20 @@
 // Le completate non si toccano mai: restano com'erano, e il messaggio lo dice.
 
 import { conSegno, senzaSegno } from './segnoScheletro'
+import { separaCodice, unisciCodice } from './codiceWorkout'
 
 const chiave = (k) => `sections->scheletro->>${k}`
 
 /**
  * Le copie dello stesso invio, giorno e seduta, meno `workoutId`.
- * `daAggiornare`: `{ workoutId, nome, segno }` (il segno della sorella, che tiene
- * il suo); `fatte`: `{ nome }` di chi l'ha già completato. Una lettura fallita lancia.
+ * `daAggiornare`: `{ workoutId, nome, segno, titolo }` (segno e titolo della
+ * sorella, che tiene il suo segno e, con un nome generato, il suo nome);
+ * `fatte`: `{ nome }` di chi l'ha già completato. Una copia senza assegnazione
+ * (l'atleta tolto) non è di nessuno e si salta. Una lettura fallita lancia.
  */
 export async function trovaSorelle(supabase, workoutId, segno) {
   const { data: workouts, error } = await supabase.from('workouts')
-    .select('id, sections')
+    .select('id, title, sections')
     .eq(chiave('invio'), String(segno.invio))
     .eq(chiave('giorno'), String(segno.giorno))
     .eq(chiave('seduta'), String(segno.seduta))
@@ -34,9 +37,10 @@ export async function trovaSorelle(supabase, workoutId, segno) {
   const fatte = []
   for (const w of workouts) {
     const sue = (righe || []).filter(r => r.workout_id === w.id)
+    if (!sue.length) continue
     const nome = sue.map(r => r.athletes?.name?.trim()).find(Boolean) || 'Un atleta'
     if (sue.some(r => r.status === 'completed')) fatte.push({ nome })
-    else daAggiornare.push({ workoutId: w.id, nome, segno: w.sections?.scheletro ?? null })
+    else daAggiornare.push({ workoutId: w.id, nome, segno: w.sections?.scheletro ?? null, titolo: w.title ?? '' })
   }
   return { daAggiornare, fatte }
 }
@@ -44,21 +48,39 @@ export async function trovaSorelle(supabase, workoutId, segno) {
 /**
  * Scrive titolo, `sections` (con il segno della sorella) e note su ogni sorella.
  * La data no: ognuna ha già il suo giorno. Un errore su una non ferma le altre.
+ *
+ * Prima rilegge quali sono state completate nel frattempo (il foglio può restare
+ * aperto a lungo): quelle non si toccano e tornano in `fatte`. Se la rilettura
+ * fallisce lancia senza scrivere niente: meglio niente che alla cieca.
+ * Con `nomeGenerato` il nome dell'atleta che si sovrascrive è generato dai blocchi:
+ * ogni sorella tiene il suo, con il `codice` nuovo in coda. Un nome scritto si copia.
+ * Un update che non tocca righe (la RLS lo nasconde senza errore) conta come errore.
  */
-export async function aggiornaSorelle(supabase, sorelle, { title, sections, coach_notes }) {
+export async function aggiornaSorelle(supabase, sorelle, { title, sections, coach_notes, nomeGenerato = false, codice = '' }) {
+  const { data: completate, error } = await supabase.from('athlete_workouts')
+    .select('workout_id')
+    .in('workout_id', sorelle.map(s => s.workoutId))
+    .eq('status', 'completed')
+  if (error) throw new Error(error.message)
+  const nelFrattempo = new Set((completate || []).map(r => r.workout_id))
+  const fatte = sorelle.filter(s => nelFrattempo.has(s.workoutId)).map(({ nome }) => ({ nome }))
+  const daScrivere = sorelle.filter(s => !nelFrattempo.has(s.workoutId))
+
   const base = senzaSegno(sections)
-  const esiti = await Promise.all(sorelle.map(async (s) => {
+  const esiti = await Promise.all(daScrivere.map(async (s) => {
+    const titolo = nomeGenerato && s.titolo ? unisciCodice(separaCodice(s.titolo).nome, codice) : title
     try {
-      const { error } = await supabase.from('workouts')
-        .update({ title, sections: conSegno(base, s.segno), coach_notes })
+      const { data, error: errUpd } = await supabase.from('workouts')
+        .update({ title: titolo, sections: conSegno(base, s.segno), coach_notes })
         .eq('id', s.workoutId)
-      return !error
+        .select('id')
+      return !errUpd && Array.isArray(data) && data.length > 0
     } catch {
       return false
     }
   }))
-  const errori = sorelle.filter((_, i) => !esiti[i]).map(({ workoutId, nome }) => ({ workoutId, nome }))
-  return { aggiornati: sorelle.length - errori.length, errori }
+  const errori = daScrivere.filter((_, i) => !esiti[i]).map(({ workoutId, nome }) => ({ workoutId, nome }))
+  return { aggiornati: daScrivere.length - errori.length, errori, fatte }
 }
 
 const elenco = (nomi) => (nomi.length < 2 ? nomi.join('') : `${nomi.slice(0, -1).join(', ')} e ${nomi[nomi.length - 1]}`)
