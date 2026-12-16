@@ -93,4 +93,21 @@ describe('il segno dello scheletro nel builder', () => {
     expect(ins).toHaveLength(1)
     expect('scheletro' in ins[0].r.sections).toBe(false)
   })
+
+  it('«Sovrascrivi» dopo aver ripristinato la bozza tiene il segno', async () => {
+    localStorage.setItem('pushfit_workout_draft', JSON.stringify({
+      sourceId: 'w1', modo: 'modifica', title: 'Titolo della bozza', date: '2026-12-21', workoutIntensity: '7',
+      category: 'Hyrox', coachNotes: '', runningSteps: [], gymGroups: [],
+      blocks: [{ id: 0.11, type: 'EMOM', params: { interval: '1:00', rounds: '12' }, exercises: [
+        { id: 0.12, name: 'Burpees', reps: '15', kg: '6', intensity: '8' },
+      ] }],
+    }))
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
+    await screen.findByText('Titolo della bozza')
+    await userEvent.click(screen.getByRole('button', { name: /Salva workout/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sovrascrivi esistente' }))
+    await screen.findByText('altrove')
+    expect(scrittureSu('workouts', 'update')[0].r.sections.scheletro).toEqual(SEGNO)
+  })
 })
