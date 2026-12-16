@@ -1,5 +1,4 @@
 import { creaWorkoutAssegnato } from './bozzaSettimana'
-import { primaPerAtleta } from './dateAssegnazione'
 import { DEPOSITO_RIPROPOSTA, chiaveVoce, segno } from './riproposta'
 import { segnalaMomentoNotifiche } from './permessoNotifiche'
 import { traccia } from './avvioStatistiche'

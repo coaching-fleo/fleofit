@@ -88,6 +88,15 @@ describe('assegnaSettimana', () => {
     const r = await assegnaSettimana(supabase, 'a1', [voce(0)])
     expect(r.errori[0]).toMatch(/senza assegnazione non si è potuto togliere/)
   })
+  it('l\'insert dell\'assegnazione che lancia: il workout creato si cancella lo stesso', async () => {
+    const { supabase, cancellati } = finto()
+    const da = supabase.from.getMockImplementation()
+    supabase.from.mockImplementation((t) => (t === 'athlete_workouts'
+      ? { insert: () => { throw new Error('rete') } } : da(t)))
+    const r = await assegnaSettimana(supabase, 'a1', [voce(0)])
+    expect(r.errori).toHaveLength(1)
+    expect(cancellati).toEqual([{ tabella: 'workouts', id: 'workouts-1' }])
+  })
   it('ritentare dopo un fallimento parziale rimanda solo la voce fallita', async () => {
     const v = [voce(0), voce(1), voce(2)]
     salvaBozza('a1', { daLunedi: '2026-12-14', voci: v, fatte: ['x'], scartate: [], troncate: 1 })
