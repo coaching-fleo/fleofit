@@ -51,7 +51,7 @@ const { DEPOSITO_RIPROPOSTA } = await import('../../lib/riproposta')
 const { salvaBozzaWorkout, leggiBozzaWorkout } = await import('../../lib/bozzaWorkout')
 
 const SK = 'sk-1'
-const BOZZA_CAMBIATA = 'La bozza è cambiata: riapri dalla scheda dell\'atleta.'
+const MESE_CAMBIATO = 'Il mese è cambiato nel frattempo: riapri la seduta dal mese.'
 
 function Posizione() {
   const l = useLocation()
@@ -180,6 +180,18 @@ describe('una seduta dello scheletro nel builder', () => {
     expect(DEPOSITO_SCHELETRO.leggi(SK)).toEqual(BOZZA_SK)
   })
 
+  it('la bozza dello scheletro rifatta mentre il builder è aperto: rifiuta col testo dello scheletro', async () => {
+    monta(`bozza_scheletro=${SK}&voce=1`)
+    await screen.findByText('400m')
+    await userEvent.type(screen.getByLabelText('Note coach'), ' e corsetta')
+    const rifatta = { ...structuredClone(BOZZA_SK), creata: '2026-12-16T11:00:00.000Z' }
+    DEPOSITO_SCHELETRO.salva(SK, rifatta)
+    await salva()
+    expect(alert.mostraErrore).toHaveBeenCalledWith('La settimana dello scheletro è cambiata nel frattempo: riapri la seduta da lì.')
+    expect(DEPOSITO_SCHELETRO.leggi(SK)).toEqual(rifatta)
+    expect(stato.scritture).toEqual([])
+  })
+
   it('una voce che non c\'è più: avvisa e torna alla settimana dello scheletro', async () => {
     monta(`bozza_scheletro=${SK}&voce=9`, null)
     expect(await screen.findByTestId('posizione')).toHaveTextContent(`/scheletri/${SK}`)
@@ -232,7 +244,7 @@ describe('una casella del mese della riproposta', () => {
     const rifatta = { ...structuredClone(BOZZA_MESE), creata: '2026-12-16T11:00:00.000Z' }
     DEPOSITO_RIPROPOSTA.salva(SK, rifatta)
     await salva()
-    expect(alert.mostraErrore).toHaveBeenCalledWith(BOZZA_CAMBIATA)
+    expect(alert.mostraErrore).toHaveBeenCalledWith(MESE_CAMBIATO)
     expect(DEPOSITO_RIPROPOSTA.leggi(SK)).toEqual(rifatta)
     expect(stato.scritture).toEqual([])
   })
@@ -245,7 +257,7 @@ describe('una casella del mese della riproposta', () => {
     ;[scambiata.voci[2], scambiata.voci[3]] = [scambiata.voci[3], scambiata.voci[2]]
     DEPOSITO_RIPROPOSTA.salva(SK, scambiata)
     await salva()
-    expect(alert.mostraErrore).toHaveBeenCalledWith(BOZZA_CAMBIATA)
+    expect(alert.mostraErrore).toHaveBeenCalledWith(MESE_CAMBIATO)
     expect(DEPOSITO_RIPROPOSTA.leggi(SK)).toEqual(scambiata)
   })
 

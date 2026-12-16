@@ -2990,14 +2990,17 @@ function modoRitocco(searchParams) {
 
 /**
  * Dove sta la bozza di ogni Ritocca, da cosa si riconosce che è ancora quella
- * aperta (il lunedì per la settimana, il momento di creazione per le altre), e
- * dove si torna quando dietro non c'è una pagina dell'app.
+ * aperta (il lunedì per la settimana, il momento di creazione per le altre),
+ * dove si torna quando dietro non c'è una pagina dell'app, e cosa si dice se la
+ * bozza è cambiata mentre il builder era aperto.
  */
 const RITOCCHI = {
-  bozza_settimana: { deposito: DEPOSITO_SETTIMANA, chiaveDi: b => b?.daLunedi, ripiego: id => `/athletes/${encodeURIComponent(id)}` },
-  bozza_workout: { deposito: DEPOSITO_WORKOUT, chiaveDi: b => b?.creata, ripiego: id => `/athletes/${encodeURIComponent(id)}` },
-  bozza_scheletro: { deposito: DEPOSITO_SCHELETRO, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}` },
-  riproposta: { deposito: DEPOSITO_RIPROPOSTA, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}/riproponi` },
+  bozza_settimana: { deposito: DEPOSITO_SETTIMANA, chiaveDi: b => b?.daLunedi, ripiego: id => `/athletes/${encodeURIComponent(id)}`, cambiata: BOZZA_CAMBIATA },
+  bozza_workout: { deposito: DEPOSITO_WORKOUT, chiaveDi: b => b?.creata, ripiego: id => `/athletes/${encodeURIComponent(id)}`, cambiata: BOZZA_CAMBIATA },
+  bozza_scheletro: { deposito: DEPOSITO_SCHELETRO, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}`,
+    cambiata: 'La settimana dello scheletro è cambiata nel frattempo: riapri la seduta da lì.' },
+  riproposta: { deposito: DEPOSITO_RIPROPOSTA, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}/riproponi`,
+    cambiata: 'Il mese è cambiato nel frattempo: riapri la seduta dal mese.' },
 }
 
 /** La riga sotto la testata in Ritocca. */
@@ -4125,7 +4128,7 @@ function Costruttore() {
     // Con più sedute nello stesso giorno la data non basta: conta anche quale
     // seduta (`chiaveVoce`, data e numero; senza `seduta` resta la sola data).
     if (chiaveDi(bozza) !== chiaveConfronto || chiaveVoce(bozza.voci[indiceVoce]) !== chiaveVoce(voceDiPartenza || {})) {
-      mostraErrore(BOZZA_CAMBIATA)
+      mostraErrore(regoleRitocco.cambiata)
       setSaved(true)
       indietro()
       return
