@@ -212,6 +212,13 @@ describe('«Salva come allenamento tipo» da un workout', () => {
     expect(screen.queryByRole('button', VOCE)).toBeNull()
   })
 
+  it('con i soli pezzi di un\'altra categoria la voce non c\'è', async () => {
+    // Tornati alle categorie i blocchi Hyrox restano nello stato, ma un
+    // workout di corsa non li salva: la voce salverebbe un allenamento vuoto.
+    await conBozza({ category: 'Running', runningSteps: [], blocks: [{ id: 0.9, type: 'AMRAP', params: { duration: '8:00' }, exercises: [] }] })
+    expect(screen.queryByRole('button', VOCE)).toBeNull()
+  })
+
   it('in Custom la voce non c\'è', async () => {
     await conBozza({ category: 'Custom', coachNotes: 'Libero' })
     expect(screen.queryByRole('button', VOCE)).toBeNull()

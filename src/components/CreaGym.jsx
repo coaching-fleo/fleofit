@@ -60,8 +60,11 @@ const copiaGruppo = (g) => ({
  * @param {boolean} [p.tipoAllenamento] un allenamento tipo: le tre fasi e
  *   l'aggiunta come in un workout, ma niente «Salva come modello» e niente
  *   Blocchi da inserire (come ogni modello)
+ * @param {Function} [p.onTipo]  un allenamento tipo toccato nel picker di una
+ *   fase: lo inserisce il builder (`usaAllenamentoTipo` di CreateWorkout), che
+ *   decide coda o sostituzione e usa le fasi del modello
  */
-export default function CreaGym({ gruppi, setGruppi, modello = false, tipoAllenamento = false, onDaModello }) {
+export default function CreaGym({ gruppi, setGruppi, modello = false, tipoAllenamento = false, onDaModello, onTipo }) {
   // Dove aggiunge il picker: in una fase (un gruppo per esercizio) o dentro
   // una superserie esistente.
   const [picker, setPicker] = useState(null)
@@ -210,7 +213,8 @@ export default function CreaGym({ gruppi, setGruppi, modello = false, tipoAllena
       {picker && (
         <PickerGym titolo={picker.titolo} onAggiungi={aggiungi} onChiudi={() => setPicker(null)}
           // Solo aggiungendo a una fase: dentro una superserie un gruppo intero non entra.
-          onModello={picker.fase && !modello && !tipoAllenamento ? (m) => { onDaModello?.(); setGruppi(prev => [...prev, bloccoDaModello(m, { fase: picker.fase })]) } : undefined} />
+          onModello={picker.fase && !modello && !tipoAllenamento ? (m) => { onDaModello?.(); setGruppi(prev => [...prev, bloccoDaModello(m, { fase: picker.fase })]) } : undefined}
+          onTipo={picker.fase && !modello && !tipoAllenamento && onTipo ? onTipo : undefined} />
       )}
 
       {gruppoInEditor && esercizioInEditor && (
@@ -409,7 +413,7 @@ const BOTTONE_FATTO = 'w-full min-h-[52px] rounded-2xl bg-gym text-black text-[1
  * Un nome che non c'è si aggiunge com'è scritto: diventa un esercizio custom.
  * Con `unico` (il «Cambia» del foglio) il primo tocco sceglie e chiude.
  */
-export function PickerGym({ titolo, onAggiungi, onChiudi, unico = false, onModello }) {
+export function PickerGym({ titolo, onAggiungi, onChiudi, unico = false, onModello, onTipo }) {
   const [testo, setTesto] = useState('')
   const [muscolo, setMuscolo] = useState(null)
   const [scelti, setScelti] = useState([])
@@ -464,10 +468,13 @@ export function PickerGym({ titolo, onAggiungi, onChiudi, unico = false, onModel
         </div>
       </div>
 
-      {/* I modelli solo a ricerca ferma: chi cerca un esercizio vuole quello. */}
-      {onModello && !unico && !scritto && !muscolo && (
-        <div className="mb-3">
-          <SezioneModelli categoria="Gym" onScegli={(m) => { vibraScelta(); onModello(m); chiusura?.() }} />
+      {/* I modelli solo a ricerca ferma: chi cerca un esercizio vuole quello.
+          Sotto i Blocchi gli Allenamenti tipo; la vibrazione di questi la dà
+          il builder quando i gruppi entrano (dopo la scelta coda/sostituisci). */}
+      {(onModello || onTipo) && !unico && !scritto && !muscolo && (
+        <div className="mb-3 flex flex-col gap-5 empty:hidden">
+          {onModello && <SezioneModelli categoria="Gym" onScegli={(m) => { vibraScelta(); onModello(m); chiusura?.() }} />}
+          {onTipo && <SezioneModelli categoria="Gym" tipo="allenamento" onScegli={(m) => { onTipo(m); chiusura?.() }} />}
         </div>
       )}
 

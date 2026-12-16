@@ -63,7 +63,8 @@ import { FoglioSalvaModello, FoglioSalvaAllenamentoTipo } from '../components/Fo
 import { SezioneModelli, CampoNomeModello } from '../components/ModelliUI'
 import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
 import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
-import { eAllenamentoTipo, pezziDaAllenamentoTipo, contenutoDaWorkout, nomePropostoTipo, MAX_PEZZI } from '../lib/allenamentiTipo'
+import { eAllenamentoTipo, pezziDaAllenamentoTipo, contenutoDaWorkout, nomePropostoTipo, unisciPezzi, MAX_PEZZI } from '../lib/allenamentiTipo'
+import FoglioUsaTipo from '../components/FoglioUsaTipo'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
 import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
@@ -257,7 +258,7 @@ const moveElement = (list, from, to) => {
 
 // Con `blocco` è il «Cambia tipo di blocco»: il tipo attuale è segnato
 // (src/lib/cambiaTipoBlocco.js).
-function BlockPickerModal({ onAdd, onClose, blocco, onModello }) {
+function BlockPickerModal({ onAdd, onClose, blocco, onModello, onTipo }) {
     const blockTypes = ['WarmUp', 'Cash In', 'ON/OFF', 'EMOM', 'AMRAP', 'For Time', 'Interval', 'Rest', 'Cash Out']
   useChiudiConEsc(onClose)
 
@@ -287,9 +288,14 @@ function BlockPickerModal({ onAdd, onClose, blocco, onModello }) {
             In WarmUp e Rest gli esercizi diventano il testo del blocco, una riga ciascuno.
           </p>
         )}
-        {/* Solo in aggiunta: nel «Cambia tipo di blocco» un modello non c'entra. */}
-        {!blocco && onModello && (
-          <div className="mt-5"><SezioneModelli categoria="Hyrox" onScegli={onModello} /></div>
+        {/* Solo in aggiunta: nel «Cambia tipo di blocco» un modello non c'entra.
+            Sotto i Blocchi gli Allenamenti tipo; `empty:hidden` toglie il margine
+            quando nessuna delle due sezioni ha qualcosa da mostrare. */}
+        {!blocco && (onModello || onTipo) && (
+          <div className="mt-5 flex flex-col gap-5 empty:hidden">
+            {onModello && <SezioneModelli categoria="Hyrox" onScegli={onModello} />}
+            {onTipo && <SezioneModelli categoria="Hyrox" tipo="allenamento" onScegli={onTipo} />}
+          </div>
         )}
       </div>
     </div>,
@@ -2471,7 +2477,7 @@ function IntensitaCorsa({ valore, onChange }) {
  * una finestrella con sei rotelle. Stessa testata, stesso foglio misure,
  * stessa conferma fissa in basso — in azzurro, il colore della corsa.
  */
-function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
+function RunningStepPicker({ onAdd, onClose, initialStep, onModello, onTipo }) {
   useChiudiConEsc(onClose)
   const parseMin = (p) => p ? (p.includes(' - ') ? p.split(' - ')[0] + (p.includes('/km') ? ' /km' : '') : p) : 'Libero'
   const parseMax = (p) => p ? (p.includes(' - ') ? p.split(' - ')[1] : '-') : '-'
@@ -2615,6 +2621,9 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello }) {
         {/* Solo in aggiunta: in modifica si cambia la fase che c'è. */}
         {!initialStep && onModello && (
           <SezioneModelli categoria="Running" onScegli={(m) => { onModello(m); onClose() }} />
+        )}
+        {!initialStep && onTipo && (
+          <SezioneModelli categoria="Running" tipo="allenamento" onScegli={(m) => { onTipo(m); onClose() }} />
         )}
         {/* Che fase è: cinque voci da vedere tutte insieme. Su una fase già
             messa lo si dice: è da qui che si cambia, senza rifarla. */}
@@ -2960,7 +2969,8 @@ export default function CreateWorkout() {
   const ritoccoWorkout = ritoccoSettimana ? null : searchParams.get('bozza_workout')
   return <Costruttore key={searchParams.get('modello') ? `modello-${searchParams.get('modello')}`
     : ritoccoSettimana ? `ritocco-${ritoccoSettimana}-${searchParams.get('voce')}`
-    : ritoccoWorkout ? `ritocco-workout-${ritoccoWorkout}-${searchParams.get('voce')}` : 'workout'} />
+    : ritoccoWorkout ? `ritocco-workout-${ritoccoWorkout}-${searchParams.get('voce')}`
+    : searchParams.get('da_tipo') ? `da-tipo-${searchParams.get('da_tipo')}` : 'workout'} />
 }
 
 function Costruttore() {
@@ -3009,6 +3019,13 @@ function Costruttore() {
   // settimana, il momento di creazione per la bozza workout.
   const chiaveDi = (b) => (ritoccoSettimana ? b?.daLunedi : b?.creata) ?? null
   const depositoRitocco = { deposito, athleteId: ritocco, chiaveDi }
+  // «Usa in un workout nuovo» (Allenamenti tipo, 16/12/2026): da /modelli,
+  // `?da_tipo=<id>` apre un workout NUOVO che parte con i pezzi di un
+  // allenamento tipo. Con una modifica, una copia, un'assegnazione, un modello
+  // o una Ritocca il parametro si ignora. Finché il modello non arriva il
+  // builder aspetta (`tipoInArrivo`), come un modello da modificare.
+  const daTipo = !sourceId && !awId && !modello && !ritocco ? searchParams.get('da_tipo') : null
+  const [tipoInArrivo, setTipoInArrivo] = useState(!!daTipo)
   // Solo un intero non negativo scritto davvero: `Number('')` e `Number(null)`
   // fanno 0, e un link senza `voce` avrebbe aperto (e riscritto) la prima voce.
   const voceScritta = searchParams.get('voce') ?? ''
@@ -3031,7 +3048,9 @@ function Costruttore() {
   const modoBozza = editId ? 'modifica' : duplicateId ? 'copia' : 'nuovo'
   // Il workout è arrivato (o non c'era niente da caricare): da qui in poi un
   // cambiamento è del coach, non del caricamento.
-  const [caricato, setCaricato] = useState(!sourceId)
+  // Con `da_tipo` il riferimento della bozza è il workout con i pezzi dentro:
+  // aprirlo e uscire senza toccare niente non lascia una bozza.
+  const [caricato, setCaricato] = useState(!sourceId && !daTipo)
   const bozzaDiPartenza = useRef(null)
   const defaultDate = searchParams.get('date')
   // Aperto da una lezione del centro (piano 2 del Centro, Task 6): il workout
@@ -3050,7 +3069,7 @@ function Costruttore() {
     return () => { vivo = false }
   }, [centroId])
 
-  const [step, setStep] = useState(modello || ritocco ? 2 : 1) // 1=tipo, 2=build
+  const [step, setStep] = useState(modello || ritocco || daTipo ? 2 : 1) // 1=tipo, 2=build
   // Il foglio «Nome e data» del passo 2 (telefono).
   const [foglioNomeData, setFoglioNomeData] = useState(false)
   // Sul desktop nome e data stanno nella colonna di sinistra, accanto ai blocchi
@@ -3384,6 +3403,10 @@ function Costruttore() {
       }
       return
     }
+    // «Usa in un workout nuovo»: il coach ha scelto di partire da un
+    // allenamento tipo, quindi niente «Bozza Trovata». Una bozza a metà resta
+    // dov'è finché lui non cambia qualcosa qui (vedi `caricato`).
+    if (daTipo) return
     const fetchWorkoutToEdit = async () => {
       if (!sourceId) return
       const { data, error } = await supabase.from('workouts').select('*').eq('id', sourceId).single()
@@ -3553,6 +3576,42 @@ function Costruttore() {
     return () => { vivo = false }
   }, [modello, categoriaModello, navigate, apriSolo])
 
+  // `?da_tipo=`: i pezzi dell'allenamento tipo, con id nuovi, nella sua
+  // categoria. Un id che non c'è più (cancellato, di un altro coach, o un
+  // Blocco) lo dice e lascia il builder vuoto di sempre: niente schermata bianca.
+  useEffect(() => {
+    if (!daTipo) return undefined
+    let vivo = true
+    leggiModello(daTipo)
+      .then(m => {
+        if (!vivo) return
+        if (!eAllenamentoTipo(m)) {
+          mostraErrore('Questo allenamento tipo non c\'è più.')
+          return
+        }
+        const pezzi = pezziDaAllenamentoTipo(m)
+        setCategory(m.categoria)
+        if (m.categoria === 'Hyrox') setBlocks(pezzi)
+        else if (m.categoria === 'Running') setRunningSteps(pezzi)
+        else setGymGroups(pezzi)
+        if (pezzi.length) {
+          apriSolo([pezzi[0].id])
+          bloccoDaMostrare.current = pezzi[0].id
+        }
+        if (origineWorkout.current === 'zero') origineWorkout.current = 'modello'
+      })
+      .catch(e => {
+        console.warn('Allenamento tipo non caricato:', e)
+        if (vivo) mostraErrore('Non riesco a caricare l\'allenamento tipo. Controlla la connessione e riprova.')
+      })
+      .finally(() => {
+        if (!vivo) return
+        setTipoInArrivo(false)
+        setCaricato(true)
+      })
+    return () => { vivo = false }
+  }, [daTipo, apriSolo])
+
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [showExitConfirm, setShowExitConfirm] = useState(false)
@@ -3574,7 +3633,7 @@ function Costruttore() {
 
   // Un modello da leggere (non `nuovo`) che non è ancora arrivato: fino ad allora
   // la categoria non si sa, e un builder vuoto da riempire sarebbe una bugia.
-  const inAttesaModello = !!modello && modello !== 'nuovo' && modelloDiPartenza === null
+  const inAttesaModello = (!!modello && modello !== 'nuovo' && modelloDiPartenza === null) || tipoInArrivo
 
   // «Ritocca»: la voce ha sempre un contenuto, quindi conta solo se è cambiata
   // da come è arrivata (altrimenti uscire chiederebbe sempre «Sei sicuro?»).
@@ -3812,6 +3871,32 @@ function Costruttore() {
   const haContenuto = blocks.length + runningSteps.length + gymGroups.length > 0
     || (category === 'Custom' && coachNotes.trim() !== '')
   useEffect(() => { if (haContenuto) imbutoCrea.passo('primo_blocco') }, [haContenuto, imbutoCrea])
+  // I pezzi della categoria aperta, cioè quelli che il workout salverà: tornato
+  // alle categorie, lo stato tiene anche i pezzi delle altre, ma non contano.
+  const pezziCategoria = category === 'Hyrox' ? blocks : category === 'Running' ? runningSteps
+    : category === 'Gym' ? gymGroups : []
+
+  // «Allenamenti tipo» (16/12/2026) dai fogli «Aggiungi». Con il workout vuoto
+  // i pezzi entrano e basta; con dei pezzi si chiede «Aggiungi in coda» o
+  // «Sostituisci tutto» (FoglioUsaTipo). In Gym si sostituiscono i gruppi di
+  // TUTTE le fasi e ogni pezzo va nella fase del modello, non in quella da cui
+  // si è aperto il picker. Si apre e si mostra il primo pezzo nuovo; nessuno
+  // chiede i numeri (9-blocco-confermato): li hanno già.
+  const [tipoDaUsare, setTipoDaUsare] = useState(null)
+  const inserisciTipo = (m, modo) => {
+    const nuovi = pezziDaAllenamentoTipo(m)
+    const imposta = { Hyrox: setBlocks, Running: setRunningSteps, Gym: setGymGroups }[m.categoria]
+    if (!nuovi.length || !imposta) return
+    imposta(prev => unisciPezzi(prev, nuovi, modo))
+    apriSolo([nuovi[0].id])
+    bloccoDaMostrare.current = nuovi[0].id
+    segnaOrigine('modello')
+    vibraScelta()
+  }
+  const usaAllenamentoTipo = (m) => {
+    if (pezziCategoria.length === 0) inserisciTipo(m, 'coda')
+    else setTipoDaUsare(m)
+  }
   // Fogli chiusi entro 2 s senza sceglierci niente. Il foglio delle fasi di corsa
   // conta solo in aggiunta: aperto su una fase esistente è una modifica.
   const bloccoScelto = useFoglioSubito('aggiungi_blocco', blockPickerOpen || (runningPickerOpen && !editingStep))
@@ -4151,7 +4236,7 @@ function Costruttore() {
 
   const azioniSalva = (
     <>
-      {haContenuto && CATEGORIE_MODELLI.includes(category) && !modello && (
+      {pezziCategoria.length > 0 && CATEGORIE_MODELLI.includes(category) && !modello && (
         <BottoneQuadrato etichetta="Salva come allenamento tipo" icona={BookmarkPlus}
           onClick={() => setTipoDaSalvare(true)} />
       )}
@@ -4420,6 +4505,7 @@ function Costruttore() {
           onAdd={(type) => { bloccoScelto(); pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
           // Un blocco da modello ha già i suoi numeri: entra senza FoglioParametri.
           onModello={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)) }}
+          onTipo={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); usaAllenamentoTipo(m) }}
         />
       )}
 
@@ -4575,7 +4661,7 @@ function Costruttore() {
 
           <Suspense fallback={<div className={`${CARD} h-40 animate-pulse`} />}>
             <CreaGym gruppi={gymGroups} setGruppi={setGymGroups} modello={unPezzo} tipoAllenamento={tipoAllenamento}
-              onDaModello={() => segnaOrigine('modello')} />
+              onDaModello={() => segnaOrigine('modello')} onTipo={modello ? undefined : usaAllenamentoTipo} />
           </Suspense>
 
           {!modello && <NoteCoach
@@ -4638,6 +4724,7 @@ function Costruttore() {
         <RunningStepPicker
           initialStep={editingStep}
           onModello={editingStep || modello ? undefined : (m) => { bloccoScelto(); segnaOrigine('modello'); setRunningSteps(prev => [...prev, bloccoDaModello(m)]) }}
+          onTipo={editingStep || modello ? undefined : (m) => { bloccoScelto(); usaAllenamentoTipo(m) }}
           onAdd={step => {
             bloccoScelto()
             if (editingStep) {
@@ -4778,9 +4865,13 @@ function Costruttore() {
       )}
       
       {tipoDaSalvare && (
-        <FoglioSalvaAllenamentoTipo categoria={category}
-          pezzi={category === 'Hyrox' ? blocks : category === 'Running' ? runningSteps : gymGroups}
+        <FoglioSalvaAllenamentoTipo categoria={category} pezzi={pezziCategoria}
           onChiudi={() => setTipoDaSalvare(false)} />
+      )}
+      {tipoDaUsare && (
+        <FoglioUsaTipo nome={tipoDaUsare.nome}
+          onScegli={(modo) => { inserisciTipo(tipoDaUsare, modo); setTipoDaUsare(null) }}
+          onChiudi={() => setTipoDaUsare(null)} />
       )}
       {daSalvare && (
         <FoglioSalvaModello categoria={daSalvare.categoria} blocco={daSalvare.blocco} onChiudi={() => setDaSalvare(null)} />

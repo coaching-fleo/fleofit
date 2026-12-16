@@ -27,12 +27,15 @@ vi.mock('../../supabaseClient', () => {
     single: () => Promise.resolve({ data: null, error: null }),
     maybeSingle: () => Promise.resolve({ data: null, error: null }),
   }
-  // `modelli_blocco` si legge con `await` dopo `.eq('categoria', …)`.
+  // `modelli_blocco` si legge con `await` dopo `.eq('categoria', …)`, o uno
+  // solo con `.eq('id', …).maybeSingle()` (`/create?da_tipo=`).
   const catenaModelli = () => {
     let categoria = null
+    let id = null
     const c = {
       select: () => c,
-      eq: (col, v) => { if (col === 'categoria') categoria = v; return c },
+      eq: (col, v) => { if (col === 'categoria') categoria = v; if (col === 'id') id = v; return c },
+      maybeSingle: () => Promise.resolve({ data: modelli.find(m => m.id === id) ?? null, error: null }),
       then: (ok, ko) => Promise.resolve(modelliInErrore
         ? { data: null, error: { message: 'rete assente' } }
         : { data: modelli.filter(m => !categoria || m.categoria === categoria), error: null }).then(ok, ko),
@@ -48,6 +51,9 @@ vi.mock('../../supabaseClient', () => {
   }
 })
 
+vi.mock('../../lib/alert', async (originale) => ({ ...(await originale()), mostraErrore: vi.fn() }))
+
+const alert = await import('../../lib/alert')
 const { AuthContext } = await import('../../App')
 const CreateWorkout = (await import('../CreateWorkout')).default
 
@@ -267,3 +273,250 @@ describe('andare ai modelli dal builder', () => {
   })
 })
 
+
+// ── «Allenamenti tipo» nei fogli di aggiunta (16/12/2026) ──────────────────
+// Un allenamento tipo porta più pezzi in un tocco: in un workout vuoto entrano
+// e basta, in uno con dei contenuti si chiede «Aggiungi in coda» o
+// «Sostituisci tutto». Tre cose si romperebbero in silenzio: due inserimenti
+// dello stesso modello con gli stessi id (pezzi legati fra loro); in Gym i
+// gruppi messi nella fase da cui si è aperto il picker invece che nella loro;
+// e un `?da_tipo=` che non c'è più, con una schermata vuota senza un perché.
+
+const PROGRESSIVO = MOD('tipo-run', 'Running', 'Progressivo 10 km', {
+  tipo: 'allenamento',
+  pezzi: [
+    { type: 'run', duration: '8 km', pace: 'Z2', intensity: '5' },
+    { type: 'run', duration: '2 km', pace: 'Z4', intensity: '7' },
+  ],
+})
+const GAMBE = MOD('tipo-gym', 'Gym', 'Gambe complete', {
+  tipo: 'allenamento',
+  pezzi: [
+    { fase: 'riscaldamento', serie: '2', recupero: '1:00', note: '', esercizi: [{ name: 'Squat a corpo libero', reps: '15' }] },
+    { fase: 'principale', serie: '4', recupero: '2:00', note: '', esercizi: [{ name: 'Stacco rumeno', reps: '8', kg: '60 kg' }] },
+  ],
+})
+const STAZIONI = MOD('tipo-hy', 'Hyrox', 'Seduta stazioni', {
+  tipo: 'allenamento',
+  pezzi: [
+    { type: 'WarmUp', params: { duration: '5:00' }, notes: 'Corsa leggera', exercises: [] },
+    { type: 'AMRAP', params: { duration: '12:00' }, notes: '', exercises: [{ name: 'Burpees', reps: '10' }] },
+  ],
+})
+const FASE_5KM = { id: 0.21, type: 'run', duration: '5 km', pace: 'Z2', intensity: '5' }
+const SCELTA = "Usa l'allenamento tipo"
+
+/** Le fasi di corsa nel workout, nell'ordine in cui si vedono. */
+const fasiCorsa = () => [...document.querySelectorAll('[data-drag-item]')]
+
+/** Apre «Nuova fase» e tocca l'allenamento tipo «Progressivo 10 km». */
+async function usaProgressivo() {
+  await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
+  const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
+  const sezione = await within(foglio).findByRole('region', { name: 'Allenamenti tipo' })
+  await userEvent.click(within(sezione).getByText('Progressivo 10 km'))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuova fase' })).toBeNull())
+}
+
+describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
+  beforeEach(() => {
+    modelli = [HYROX_A, CORSA, GYM, PROGRESSIVO, GAMBE, STAZIONI]
+    alert.mostraErrore.mockClear()
+  })
+
+  it('in un workout di corsa vuoto le fasi entrano senza chiedere niente', async () => {
+    await conBozza({ category: 'Running' })
+    await usaProgressivo()
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+    expect(screen.queryByRole('dialog', { name: SCELTA })).toBeNull()
+    expect(fasiCorsa()[0]).toHaveTextContent('8 km')
+    expect(fasiCorsa()[1]).toHaveTextContent('2 km')
+  })
+
+  it('la sezione «Allenamenti tipo» sta sotto i Blocchi e non li mescola', async () => {
+    await conBozza({ category: 'Running' })
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
+    const tipi = await within(foglio).findByRole('region', { name: 'Allenamenti tipo' })
+    const blocchi = within(foglio).getByRole('region', { name: 'I miei modelli' })
+    expect(within(tipi).queryByText('Ripetute 400')).toBeNull()
+    expect(within(blocchi).queryByText('Progressivo 10 km')).toBeNull()
+    // Sotto: nel documento la sezione dei Blocchi viene prima.
+    expect(blocchi.compareDocumentPosition(tipi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  describe('in un workout con una fase chiede cosa fare', () => {
+    it('«Aggiungi in coda»: tre fasi, la prima è quella di prima', async () => {
+      await conBozza({ category: 'Running', runningSteps: [FASE_5KM] })
+      await usaProgressivo()
+      const scelta = await screen.findByRole('dialog', { name: SCELTA })
+      expect(within(scelta).getByRole('button', { name: 'Sostituisci tutto' })).toBeInTheDocument()
+      expect(within(scelta).getByRole('button', { name: 'Annulla' })).toBeInTheDocument()
+      await userEvent.click(within(scelta).getByRole('button', { name: 'Aggiungi in coda' }))
+      await waitFor(() => expect(fasiCorsa()).toHaveLength(3))
+      expect(fasiCorsa()[0]).toHaveTextContent('5 km')
+      expect(fasiCorsa()[1]).toHaveTextContent('8 km')
+      expect(screen.queryByRole('dialog', { name: SCELTA })).toBeNull()
+    })
+
+    it('«Sostituisci tutto»: restano le due fasi del modello, titolo compreso', async () => {
+      await conBozza({ category: 'Running', runningSteps: [FASE_5KM] })
+      await usaProgressivo()
+      const scelta = await screen.findByRole('dialog', { name: SCELTA })
+      await userEvent.click(within(scelta).getByRole('button', { name: 'Sostituisci tutto' }))
+      await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+      expect(screen.queryByText('5 km')).toBeNull()
+      // Il titolo del workout non si tocca: lo dice la bozza riscritta.
+      await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).runningSteps).toHaveLength(2))
+      expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).title).toBe('Prova')
+    })
+
+    it('«Annulla»: la fase di prima, sola', async () => {
+      await conBozza({ category: 'Running', runningSteps: [FASE_5KM] })
+      await usaProgressivo()
+      const scelta = await screen.findByRole('dialog', { name: SCELTA })
+      await userEvent.click(within(scelta).getByRole('button', { name: 'Annulla' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: SCELTA })).toBeNull())
+      expect(fasiCorsa()).toHaveLength(1)
+    })
+  })
+
+  it('usato due volte: quattro fasi, ciascuna con un id suo', async () => {
+    await conBozza({ category: 'Running' })
+    await usaProgressivo()
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+    await usaProgressivo()
+    await userEvent.click(within(await screen.findByRole('dialog', { name: SCELTA })).getByRole('button', { name: 'Aggiungi in coda' }))
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(4))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).runningSteps).toHaveLength(4))
+    const ids = JSON.parse(localStorage.getItem('pushfit_workout_draft')).runningSteps.map(s => s.id)
+    expect(ids.every(id => typeof id === 'number')).toBe(true)
+    expect(new Set(ids).size).toBe(4)
+  })
+
+  it('Hyrox vuoto: i blocchi entrano, si apre il primo', async () => {
+    await conBozza({ category: 'Hyrox' })
+    await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
+    const sezione = await screen.findByRole('region', { name: 'Allenamenti tipo' })
+    await userEvent.click(within(sezione).getByText('Seduta stazioni'))
+    await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(2))
+    expect(screen.queryByText('Aggiungi Blocco')).toBeNull()
+    const [primo, secondo] = document.querySelectorAll('[data-blocco-id]')
+    expect(within(primo).getByText('Cambia tipo di blocco')).toBeInTheDocument()
+    expect(within(secondo).queryByText('Cambia tipo di blocco')).toBeNull()
+  })
+
+  it('Gym, «Sostituisci tutto»: via i gruppi di tutte le fasi, quelli del modello nella loro', async () => {
+    await conBozza({
+      category: 'Gym',
+      gymGroups: [{ id: 0.51, fase: 'principale', serie: '3', recupero: '1:30', note: '', esercizi: [{ id: 0.52, name: 'Trazioni', reps: '8' }] }],
+    })
+    // Aperto dal defaticamento: i gruppi del modello NON vanno lì.
+    await userEvent.click(await screen.findByRole('button', { name: 'Aggiungi al defaticamento' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Aggiungi al defaticamento' })
+    const sezione = await within(foglio).findByRole('region', { name: 'Allenamenti tipo' })
+    await userEvent.click(within(sezione).getByText('Gambe complete'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: SCELTA })).getByRole('button', { name: 'Sostituisci tutto' }))
+
+    await waitFor(() => expect(document.querySelectorAll('[data-gruppo-gym]')).toHaveLength(2))
+    expect(screen.queryByText(/Trazioni/)).toBeNull()
+    const nella = (fase) => document.querySelectorAll(`[data-fase-gym="${fase}"] [data-gruppo-gym]`)
+    expect(nella('riscaldamento')).toHaveLength(1)
+    expect(nella('riscaldamento')[0]).toHaveTextContent('Squat a corpo libero')
+    expect(nella('principale')).toHaveLength(1)
+    expect(nella('principale')[0]).toHaveTextContent('Stacco rumeno')
+    expect(nella('defaticamento')).toHaveLength(0)
+  })
+
+  describe('dove la sezione non c\'è', () => {
+    it('nel «Cambia tipo di blocco»', async () => {
+      await conBozza({ category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT] })
+      await userEvent.click(document.querySelector('[data-blocco-id] [data-tipo-blocco]'))
+      await userEvent.click(screen.getByText('Cambia tipo di blocco'))
+      expect(await screen.findByText('Cambia tipo di blocco', { selector: 'h3' })).toBeInTheDocument()
+      await dopoIlCaricamento()
+      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+    })
+
+    it('nella modifica di una fase', async () => {
+      await conBozza({ category: 'Running', runningSteps: [FASE_5KM] })
+      await userEvent.click(screen.getByText('5 km'))
+      await screen.findByRole('dialog', { name: 'Modifica fase' })
+      await dopoIlCaricamento()
+      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+    })
+
+    it('dentro una superserie', async () => {
+      await conBozza({
+        category: 'Gym',
+        gymGroups: [{ id: 0.41, fase: 'principale', serie: '3', recupero: '1:30', note: '',
+          esercizi: [{ id: 0.42, name: 'Trazioni', reps: '8' }, { id: 0.43, name: 'Dip', reps: '10' }] }],
+      })
+      await userEvent.click(await screen.findByRole('button', { name: /Aggiungi un esercizio qui/ }))
+      await screen.findByRole('dialog', { name: /Aggiungi alla/ })
+      await dopoIlCaricamento()
+      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+    })
+
+    it('nel builder di un allenamento tipo', async () => {
+      render(
+        <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
+          <MemoryRouter initialEntries={['/create?modello=nuovo&categoria=Running&tipo=allenamento']}>
+            <Routes><Route path="/create" element={<CreateWorkout />} /></Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      )
+      await userEvent.click(await screen.findByRole('button', { name: 'Aggiungi una fase di corsa' }))
+      await screen.findByRole('dialog', { name: 'Nuova fase' })
+      await dopoIlCaricamento()
+      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+    })
+  })
+})
+
+describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
+  const montaDaTipo = (id) => render(
+    <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
+      <MemoryRouter initialEntries={[`/create?da_tipo=${id}`]}>
+        <Routes><Route path="/create" element={<CreateWorkout />} /></Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>
+  )
+
+  beforeEach(() => {
+    modelli = [CORSA, PROGRESSIVO]
+    alert.mostraErrore.mockClear()
+  })
+
+  it('un id valido: il builder di corsa con le due fasi dentro', async () => {
+    montaDaTipo('tipo-run')
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+    expect(screen.getByRole('button', { name: 'Cambia categoria: Corsa' })).toBeInTheDocument()
+    expect(fasiCorsa()[0]).toHaveTextContent('8 km')
+    expect(alert.mostraErrore).not.toHaveBeenCalled()
+  })
+
+  it('un id che non c\'è: avviso e builder vuoto, nessuna schermata bianca', async () => {
+    montaDaTipo('nonesiste')
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento tipo non c\'è più.'))
+    expect(await screen.findByRole('button', { name: /Aggiungi blocco/i })).toBeInTheDocument()
+    expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(0)
+    expect(fasiCorsa()).toHaveLength(0)
+  })
+
+  it('un Blocco (non un allenamento tipo) conta come assente', async () => {
+    montaDaTipo('ccc')
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento tipo non c\'è più.'))
+    expect(fasiCorsa()).toHaveLength(0)
+  })
+
+  it('con una bozza a metà non la propone: si parte dall\'allenamento tipo', async () => {
+    localStorage.setItem('pushfit_workout_draft', JSON.stringify({
+      sourceId: null, modo: 'nuovo', title: 'A metà', date: '2026-10-26', workoutIntensity: '7',
+      category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT], runningSteps: [], gymGroups: [], coachNotes: '',
+    }))
+    montaDaTipo('tipo-run')
+    await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+    expect(screen.queryByRole('dialog', { name: 'Bozza Trovata' })).toBeNull()
+  })
+})
