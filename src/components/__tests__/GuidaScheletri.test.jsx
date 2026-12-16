@@ -15,7 +15,7 @@ import { guidaVista, segnaGuidaVista } from '../../lib/guidaScheletri'
 // «Assegna ora» salvano UNO scheletro di sette giorni; «Salta per ora» non
 // scrive niente ma non la fa ripartire. E da sola si apre solo a chi serve.
 
-const db = await vi.hoisted(async () => ({ righe: [], disponibile: true, errore: null, salvati: [], centri: [] }))
+const db = await vi.hoisted(async () => ({ righe: [], disponibile: true, errore: null, salvati: [], centri: [], centriErrore: null }))
 vi.mock('../../lib/scheletriDb', () => ({
   elencoScheletri: vi.fn(async () => ({ disponibile: db.disponibile, scheletri: db.disponibile ? [...db.righe] : [] })),
   salvaScheletro: vi.fn(async ({ coach, nome, giorni }) => {
@@ -26,11 +26,18 @@ vi.mock('../../lib/scheletriDb', () => ({
   }),
 }))
 vi.mock('../../lib/modelliBloccoDb', () => ({ elencoModelli: vi.fn(async () => []) }))
-vi.mock('../../lib/centroDb', () => ({ leggiMieiCentri: vi.fn(async () => ({ centri: db.centri })) }))
+vi.mock('../../lib/centroDb', () => ({
+  leggiMieiCentri: vi.fn(async () => {
+    if (db.centriErrore) throw db.centriErrore
+    return { disponibile: true, centri: db.centri }
+  }),
+}))
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
 
 const scheletriDb = await import('../../lib/scheletriDb')
-const { default: GuidaScheletriPagina, GuidaSeServe } = await import('../scheletri/GuidaScheletri')
+const alert = await import('../../lib/alert')
+const { gestisciIndietro } = await import('../../lib/indietroAndroid')
+const { default: GuidaScheletriPagina } = await import('../scheletri/GuidaScheletri')
 
 function Posizione() {
   const l = useLocation()
@@ -40,7 +47,8 @@ function Posizione() {
 const monta = (percorso = '/scheletri/nuovo', role = 'coach') => montaPagina(
   <Routes>
     <Route path="/scheletri/nuovo" element={<GuidaScheletriPagina />} />
-    <Route path="/" element={<><p>home</p><GuidaSeServe /></>} />
+    <Route path="/" element={<><p>home</p><GuidaScheletriPagina automatica /></>} />
+    <Route path="/calendar" element={<><p>calendario</p><GuidaScheletriPagina automatica /></>} />
     <Route path="*" element={<Posizione />} />
   </Routes>,
   { role, percorso, rotta: '*' },
@@ -60,6 +68,7 @@ beforeEach(() => {
   db.errore = null
   db.salvati = []
   db.centri = []
+  db.centriErrore = null
   globalThis.localStorage.clear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -162,9 +171,11 @@ describe('la guida, schermata per schermata', () => {
     await waitFor(() => expect(scheletriDb.salvaScheletro).toHaveBeenCalled())
     expect(screen.getByRole('button', { name: 'Assegna ora' })).toBeEnabled()
     expect(DEPOSITO_SCHELETRO.leggi('nuovo')).not.toBeNull()
+    expect(alert.mostraErrore).toHaveBeenCalledWith('Non sono riuscito a salvare lo scheletro. Controlla la connessione e riprova.')
   })
 
   it('«Salta per ora» non scrive niente, toglie la bozza e segna la guida vista', async () => {
+    expect(guidaVista('u1')).toBe(false)
     monta()
     await userEvent.type(await screen.findByRole('textbox', { name: 'Nome dello scheletro' }), 'Prova')
     await userEvent.click(screen.getByRole('button', { name: 'Salta per ora' }))
@@ -182,6 +193,27 @@ describe('la guida, schermata per schermata', () => {
     await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
     expect(DEPOSITO_SCHELETRO.leggi('nuovo')).not.toBeNull()
     expect(screen.getByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
+  })
+
+  it('il tasto indietro di Android sulla settimana torna ai giorni, non toglie una seduta', async () => {
+    bozzaAlPasso(3)
+    monta()
+    const titolo = await screen.findByRole('heading', { name: 'Riempi ogni giorno' })
+    // La guida è un portale fuori da #root: il tasto indietro cerca lì come chiudersi.
+    const radice = document.createElement('div')
+    radice.id = 'root'
+    document.body.appendChild(radice)
+    document.elementFromPoint = () => titolo.closest('.fixed')
+    try {
+      const esito = gestisciIndietro({ puoTornare: true, torna: vi.fn(), esci: vi.fn() })
+      expect(esito).toBe('modale')
+    } finally {
+      delete document.elementFromPoint
+      radice.remove()
+    }
+    expect(await screen.findByRole('heading', { name: 'Quali giorni ti alleni?' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Togliere la seduta?' })).toBeNull()
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo').voci).toHaveLength(1)
   })
 
   it('aprirla la segna vista: un\'uscita a metà non la fa ripartire da sola', async () => {
@@ -219,6 +251,23 @@ describe('la guida che si apre da sola', () => {
     await new Promise(r => setTimeout(r, 20))
     expect(screen.queryByRole('heading', { name: 'Come lo chiami?' })).toBeNull()
     expect(guidaVista('u1')).toBe(false)
+  })
+
+  it('se i centri non si leggono, nel dubbio no (e non si segna)', async () => {
+    db.centriErrore = new Error('rete')
+    monta('/')
+    await waitFor(() => expect(scheletriDb.elencoScheletri).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.queryByRole('heading', { name: 'Come lo chiami?' })).toBeNull()
+    expect(guidaVista('u1')).toBe(false)
+  })
+
+  it('aperta su un\'altra pagina (un deep link) non la porta via', async () => {
+    monta('/calendar')
+    await waitFor(() => expect(scheletriDb.elencoScheletri).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 20))
+    expect(screen.getByText('calendario')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Come lo chiami?' })).toBeNull()
   })
 
   it('con la funzione spenta no', async () => {

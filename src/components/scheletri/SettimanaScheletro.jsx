@@ -51,6 +51,10 @@ function Seduta({ voce, indice, giorno, modifica, onApri, onTogli }) {
         <button type="button" aria-label={`Togli ${titolo}, ${giorno.toLowerCase()}`} onClick={() => onTogli(indice)}
           className="shrink-0 w-11 h-11 mr-1 rounded-full flex items-center justify-center text-muted hover:text-white">
           <X size={17} aria-hidden="true" />
+          {/* Un testo (nascosto): senza, il tasto indietro di Android scambia
+              questa X per la chiusura della guida e toglie la seduta
+              (indietroAndroid.js cerca i bottoni con la sola icona X). */}
+          <span className="sr-only">Togli</span>
         </button>
       )}
     </div>

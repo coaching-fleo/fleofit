@@ -6,18 +6,13 @@
  * La memoria sta sul dispositivo, una chiave per account, come «Collega il tuo
  * orologio». Si segna appena la guida si apre: un'uscita a metà non la fa
  * ripartire da sola (la bozza resta, e `/scheletri/nuovo` la riprende).
- * Questo file è piccolo apposta: App.jsx lo importa nel chunk d'ingresso per
- * decidere se caricare il resto.
+ * ⚠️ App.jsx NON importa questo file: all'avvio serve solo `guidaVista`, che
+ * sta in guidaVista.js (il chunk d'ingresso è a pochi KB dal limite dei 700).
  */
-import { leggiJson, scriviJson } from './offlineQueue'
+import { scriviJson } from './offlineQueue'
+import { CHIAVE_GUIDA, guidaVista } from './guidaVista'
 
-export const CHIAVE_GUIDA = 'pushfit_scheletro_guida_'
-
-/** Già vista su questo dispositivo? Senza uid: sì, non si apre niente. */
-export function guidaVista(uid, storage = globalThis.localStorage) {
-  if (!uid) return true
-  return leggiJson(CHIAVE_GUIDA + uid, false, storage) === true
-}
+export { CHIAVE_GUIDA, guidaVista }
 
 export function segnaGuidaVista(uid, storage = globalThis.localStorage) {
   if (!uid) return

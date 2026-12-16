@@ -31,10 +31,7 @@ import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
 // «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
 // (src/components/CollegaOrologio.jsx). Porta useDispositivi e i fogli.
 const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
-import { guidaVista } from './lib/guidaScheletri'
-// La guida degli scheletri che si apre da sola: pigra, montata solo per lo
-// staff che non l'ha ancora vista (src/components/scheletri/GuidaScheletri.jsx).
-const GuidaSeServe = lazy(() => import('./components/scheletri/GuidaScheletri').then(m => ({ default: m.GuidaSeServe })))
+import { guidaVista } from './lib/guidaVista'
 import { serveConsenso, datiConsenso } from './lib/consenso'
 import { mostraBenvenuto, segnaBenvenutoVisto, benvenutoVisto } from './lib/benvenuto'
 import HomeOCentro from './components/HomeOCentro'
@@ -74,6 +71,9 @@ const NuovoMessaggio = lazy(() => import('./pages/NuovoMessaggio'))
 const Modelli = lazy(() => import('./pages/Modelli'))
 const Scheletri = lazy(() => import('./pages/Scheletri'))
 const ScheletroModifica = lazy(() => import('./pages/ScheletroModifica'))
+// La guida degli scheletri: UN lazy per la rotta `/scheletri/nuovo` e per
+// l'apertura da sola (`<GuidaScheletri automatica />`, montata solo per lo staff
+// che non l'ha ancora vista: src/components/scheletri/GuidaScheletri.jsx).
 const GuidaScheletri = lazy(() => import('./components/scheletri/GuidaScheletri'))
 const Riproponi = lazy(() => import('./pages/Riproponi'))
 const Scarpe = lazy(() => import('./pages/Scarpe'))
@@ -169,13 +169,13 @@ function OrologioSeServe({ user, role }) {
 // dispositivo, come «Collega il tuo orologio»: la chiave si legge UNA volta.
 // Solo staff con la funzione `scheletri` accesa; se in questo avvio c'è la
 // schermata dell'orologio, la guida aspetta il prossimo (mai una sopra l'altra).
-// Il resto (scheletri, centro) lo decide `GuidaSeServe`.
+// Il resto (scheletri, centro) lo decide `GuidaSeServe`, dentro il chunk pigro.
 function GuidaScheletriSeServe({ user, role }) {
   const accesa = useFunzione('scheletri')
   const [serve] = useState(() => eStaff(role) && !guidaVista(user?.id)
     && !(Capacitor.isNativePlatform() && !orologioGiaVisto(user?.id)))
   if (!serve || accesa !== true) return null
-  return <Suspense fallback={null}><GuidaSeServe /></Suspense>
+  return <Suspense fallback={null}><GuidaScheletri automatica /></Suspense>
 }
 
 // Il foglio «Vuoi farti seguire da …?» per il codice di un coach tenuto dal

@@ -27,7 +27,6 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
 import { useAuth } from '../../App'
 import { useFunzione } from '../../useFunzione'
-import { useMieiCentri } from '../../useMieiCentri'
 import { useIndietro } from '../../useIndietro'
 import SettimanaScheletro from './SettimanaScheletro'
 import { FoglioCategoriaSeduta } from './ScheletriUI'
@@ -179,7 +178,7 @@ export function GuidaScheletri({ onFine }) {
       onFine?.(s.id)
     } catch (e) {
       console.warn('Scheletro non salvato:', e)
-      mostraErrore(e?.message && !e?.code ? e.message : 'Non sono riuscito a salvarlo. Controlla la connessione e riprova.')
+      mostraErrore('Non sono riuscito a salvare lo scheletro. Controlla la connessione e riprova.')
       setSalvando(false)
     }
   }
@@ -297,10 +296,15 @@ export function GuidaScheletri({ onFine }) {
   )
 }
 
-/** La rotta `/scheletri/nuovo`: la guida, aperta a mano (Libreria) o da sola. */
-export default function GuidaScheletriPagina() {
+/**
+ * La rotta `/scheletri/nuovo`: la guida, aperta a mano (Libreria) o da sola.
+ * Con `automatica` è invece `GuidaSeServe`: così App.jsx ha un solo lazy() per
+ * questo file.
+ */
+export default function GuidaScheletriPagina({ automatica = false }) {
   const { role } = useAuth() || {}
   const indietro = useIndietro('/')
+  if (automatica) return <GuidaSeServe />
   if (role === 'athlete') return <Navigate to="/" replace />
   return <GuidaScheletri onFine={(id) => { if (!id) indietro() }} />
 }
@@ -320,7 +324,7 @@ export function GuidaSeServe() {
   const [vista] = useState(() => guidaVista(uid))
   const staff = role === 'coach' || role === 'admin'
   const attivo = staff && !vista && accesa === true
-  const centri = useMieiCentri({ attivo })
+  const [centri, setCentri] = useState(null)
   const [haScheletri, setHaScheletri] = useState(null)
   const partita = useRef(false)
 
@@ -330,6 +334,14 @@ export function GuidaSeServe() {
     elencoScheletri()
       .then(({ disponibile, scheletri }) => { if (vivo) setHaScheletri(disponibile ? scheletri.length > 0 : null) })
       .catch(e => console.warn('Scheletri non letti per la guida:', e))
+    // I centri si leggono qui e non con useMieiCentri: quello rende [] anche
+    // quando la lettura fallisce, e un titolare non deve mai vedersela aprire.
+    // Lettura fallita = `centri` resta null = non si apre. Senza le tabelle
+    // del centro (`disponibile: false`) nessuno è titolare.
+    import('../../lib/centroDb')
+      .then(m => m.leggiMieiCentri())
+      .then(({ centri: c }) => { if (vivo) setCentri(c || []) })
+      .catch(e => console.warn('Centri non letti per la guida:', e))
     return () => { vivo = false }
   }, [attivo])
 
