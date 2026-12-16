@@ -42,15 +42,15 @@ describe('bozza', () => {
 
 describe('assegnaSettimana', () => {
   beforeEach(() => localStorage.clear())
-  it('tre voci: tre workouts, tre assegnazioni, tre notifiche', async () => {
+  it('tre voci: tre workouts, tre assegnazioni, UNA notifica (la prima data)', async () => {
     const { supabase, inserimenti } = finto()
     const r = await assegnaSettimana(supabase, 'a1', [voce(0), voce(2), voce(4)])
     expect(r).toEqual({ creati: 3, errori: [], rimaste: [] })
     expect(inserimenti.workouts).toHaveLength(3)
     expect(inserimenti.athlete_workouts).toHaveLength(3)
     expect(inserimenti.athlete_workouts[0]).toMatchObject({ athlete_id: 'a1', status: 'pending', completed_date: '2026-12-14' })
-    expect(supabase.functions.invoke).toHaveBeenCalledTimes(3)
-    expect(supabase.functions.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'immediate', record_id: expect.any(String) } })
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(1)
+    expect(supabase.functions.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'immediate', record_id: 'athlete_workouts-1' } })
     expect(inserimenti.workouts[0].title).toMatch(/^Forza/)
     expect(inserimenti.workouts[0].sections.durataStimata).toBeDefined()
   })
@@ -60,7 +60,7 @@ describe('assegnaSettimana', () => {
     expect(r.creati).toBe(2)
     expect(r.errori).toHaveLength(1)
     expect(inserimenti.athlete_workouts).toHaveLength(2)
-    expect(supabase.functions.invoke).toHaveBeenCalledTimes(2)
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(1)
   })
   it('la bozza si cancella solo se non ci sono errori', async () => {
     salvaBozza('a1', { daLunedi: 'x', voci: [voce(0)], fatte: [], scartate: [] })

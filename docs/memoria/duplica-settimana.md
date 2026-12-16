@@ -232,3 +232,7 @@ Niente in `index`: il foglio (con le mosse e il builder dell'IA) è un chunk pig
   giorni giusti, l'intensità su, la slitta del mercoledì diventata burpees; una mossa
   impossibile compare fra le scartate col motivo; «Annulla» non lascia niente sul server.
   Anche a larghezza desktop (il foglio è `laterale`).
+
+## Una notifica per atleta (16/12/2026, Scheletri)
+
+`assegnaSettimana` non manda più una push per workout: ne manda una sola, sulla riga con la data più vecchia (`primaPerAtleta` di `dateAssegnazione.js`). La creazione di un workout sta in `creaWorkoutAssegnato` (`bozzaSettimana.js`), condivisa con `assegnaRiproposta.js`.

@@ -24,6 +24,7 @@ export const EVENTI = {
   workout_creato: { proprieta: { categoria: CATEGORIE, da: ['zero', 'ia', 'modello', 'testo_scritto', 'duplica'] } },
   ia_generata: { proprieta: { categoria: CATEGORIE, esito: ESITO } },
   workout_assegnato: { proprieta: { quanti_atleti: ['1', '2-5', '6+'], con_gruppo: SI_NO } },
+  scheletro_assegnato: { proprieta: { persone: ['1', '2-5', '6+'], settimane: ['1', '2-4', '5+'] } },
   timer_avviato: { proprieta: { categoria: CATEGORIE } },
   workout_completato: { proprieta: { categoria: CATEGORIE, con_rpe: SI_NO, con_nota_vocale: SI_NO } },
   pdf_esportato: { proprieta: {} },
