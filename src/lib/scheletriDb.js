@@ -5,7 +5,7 @@
 //   · nessun trigger su `modificato_at`: lo scrive questo file.
 
 import { supabase } from '../supabaseClient'
-import { erroreScheletro, senzaId, MAX_NOME_SCHELETRO } from './scheletri'
+import { erroreScheletro, erroreNomeScheletro, senzaId, MAX_NOME_SCHELETRO } from './scheletri'
 
 const TABELLA = 'scheletri'
 
@@ -43,6 +43,20 @@ export async function aggiornaScheletro(id, { nome, giorni }) {
   const p = preparati({ nome, giorni })
   const { data, error } = await supabase.from(TABELLA)
     .update({ ...p, modificato_at: new Date().toISOString() })
+    .eq('id', id).select().single()
+  if (error) throw error
+  return data
+}
+
+/**
+ * Solo il nome (e `modificato_at`): la lista ha i `giorni` letti all'apertura, e
+ * riscriverli cancellerebbe un salvataggio fatto intanto da un altro dispositivo.
+ */
+export async function rinominaScheletro(id, nome) {
+  const errore = erroreNomeScheletro(nome)
+  if (errore) throw new Error(errore)
+  const { data, error } = await supabase.from(TABELLA)
+    .update({ nome: String(nome).trim(), modificato_at: new Date().toISOString() })
     .eq('id', id).select().single()
   if (error) throw error
   return data

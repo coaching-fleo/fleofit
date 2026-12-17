@@ -29,10 +29,17 @@ export function sedutaVuota(categoria) {
 
 const tutte = (giorni) => (giorni || []).flatMap(g => g?.sedute || [])
 
-export function erroreScheletro({ nome, giorni }) {
+/** Il problema del solo nome, o null: per rinominare senza toccare i giorni. */
+export function erroreNomeScheletro(nome) {
   const n = String(nome ?? '').trim()
   if (!n) return 'Dai un nome allo scheletro.'
   if (n.length > MAX_NOME_SCHELETRO) return `Il nome può avere al massimo ${MAX_NOME_SCHELETRO} caratteri.`
+  return null
+}
+
+export function erroreScheletro({ nome, giorni }) {
+  const erroreNome = erroreNomeScheletro(nome)
+  if (erroreNome) return erroreNome
   if ((giorni || []).some(g => (g?.sedute || []).length > MAX_SEDUTE_GIORNO)) return `Al massimo ${MAX_SEDUTE_GIORNO} sedute in un giorno.`
   const tot = tutte(giorni).length
   if (tot > MAX_SEDUTE_SETTIMANA) return `Al massimo ${MAX_SEDUTE_SETTIMANA} sedute in una settimana.`

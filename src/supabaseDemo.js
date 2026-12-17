@@ -328,7 +328,9 @@ function query(tabella) {
     lt(c, v) { filtri.push(r => r[c] != null && r[c] < v); return q },
     lte(c, v) { filtri.push(r => r[c] != null && r[c] <= v); return q },
     in(c, vals) { const s = new Set((vals || []).map(String)); filtri.push(r => s.has(String(r[c]))); return q },
-    is(c, v) { filtri.push(r => (v === null ? r[c] == null : r[c] === v)); return q },
+    // Anche `is` lungo un percorso jsonb: `.is('sections->scheletro->>invio', null)`,
+    // i workout senza il segno degli scheletri (archivio del coach, CollegaTV).
+    is(c, v) { const val = valoreDi(c); filtri.push(r => (v === null ? val(r) == null : val(r) === v)); return q },
     // `.not(colonna, operatore, valore)`: il contrario di un filtro, come in
     // supabase-js (`not('utente_id', 'is', null)` in «Ospiti ufficiali»). Si
     // applica il filtro vero su una query a parte e se ne prende l'opposto.

@@ -70,6 +70,11 @@ begin
   if not exists (select 1 from public.funzioni_app where nome = 'scheletri') then
     raise exception 'FALLITO: 0. manca la riga scheletri di funzioni_app';
   end if;
+  -- (Da rilanciare DOPO aver acceso gli scheletri a `tutti`? Questo caso allora si
+  -- ferma: è voluto, la verifica è quella della migrazione appena applicata.)
+  if not exists (select 1 from public.funzioni_app where nome = 'scheletri' and stato = 'admin') then
+    raise exception 'FALLITO: 0. la riga scheletri di funzioni_app non è in stato admin';
+  end if;
 
   -- 1. il coach scrive e rilegge il suo scheletro
   begin

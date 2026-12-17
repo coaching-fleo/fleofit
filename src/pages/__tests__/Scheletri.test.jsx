@@ -32,6 +32,13 @@ vi.mock('../../lib/scheletriDb', () => ({
     Object.assign(r, { nome, giorni })
     return r
   }),
+  rinominaScheletro: vi.fn(async (id, nome) => {
+    if (db.errore) throw db.errore
+    const r = db.righe.find(s => s.id === id)
+    if (!r) throw Object.assign(new Error('nessuna riga'), { code: 'PGRST116' })
+    Object.assign(r, { nome })
+    return r
+  }),
   eliminaScheletro: vi.fn(async (id) => { db.righe = db.righe.filter(s => s.id !== id) }),
   duplicaScheletro: vi.fn(async (s, coach) => {
     const copia = { ...s, id: `${s.id}-copia`, coach, nome: `${s.nome} (copia)` }
@@ -176,7 +183,10 @@ describe('la lista degli scheletri', () => {
     await userEvent.type(campo, 'Corsa base')
     await userEvent.click(within(foglio).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(righe()).toContain('Corsa base'))
-    expect(scheletriDb.aggiornaScheletro).toHaveBeenCalledWith('sk-1', expect.objectContaining({ nome: 'Corsa base' }))
+    // Solo il nome: i `giorni` della lista sono quelli letti all'apertura, e
+    // riscriverli cancellerebbe un salvataggio fatto intanto altrove.
+    expect(scheletriDb.rinominaScheletro).toHaveBeenCalledWith('sk-1', 'Corsa base')
+    expect(scheletriDb.aggiornaScheletro).not.toHaveBeenCalled()
   })
 
   it('rinominare dalla lista vale anche per la settimana lasciata in modifica, senza segnarla modificata', async () => {

@@ -120,7 +120,19 @@ export const DEPOSITO_RIPROPOSTA = {
 
 const maiuscola = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
-/** Un avviso per ogni (giorno, persona) in cui c'è già un workout. */
+// «A», «A e B», «A, B e C», «A, B e altri 6»: i nomi di un giorno in una frase.
+function chiElenco(nomi) {
+  if (nomi.length === 1) return nomi[0]
+  if (nomi.length <= 3) return `${nomi.slice(0, -1).join(', ')} e ${nomi.at(-1)}`
+  return `${nomi[0]}, ${nomi[1]} e altri ${nomi.length - 2}`
+}
+
+/**
+ * Un avviso per ogni GIORNO del mese in cui qualcuno di chi riceve (`nomi`, id → nome,
+ * nel suo ordine) ha già un workout: «Lun 21 dic: Andrea Conti, Alessio Galli e altri 6
+ * hanno già un workout, si aggiunge.». Una riga per persona per giorno, con un gruppo di
+ * dieci, erano decine di righe.
+ */
 export function avvisiOccupati(voci, assegnazioni, nomi) {
   const date = [...new Set((voci || []).map(v => v.data))].sort()
   const avvisi = []
@@ -128,13 +140,22 @@ export function avvisiOccupati(voci, assegnazioni, nomi) {
     const gia = new Set(
       (assegnazioni || []).filter(a => a.completed_date === data).map(a => a.athlete_id),
     )
-    for (const id of gia) {
-      const nome = nomi?.get(id)
-      if (!nome) continue
-      avvisi.push(`${maiuscola(etichettaGiorno(data))}: ${nome} ha già un workout, si aggiunge.`)
-    }
+    const chi = [...(nomi || new Map())].filter(([id, nome]) => gia.has(id) && nome).map(([, nome]) => nome)
+    if (chi.length === 0) continue
+    const verbo = chi.length === 1 ? 'ha' : 'hanno'
+    avvisi.push(`${maiuscola(etichettaGiorno(data))}: ${chiElenco(chi)} ${verbo} già un workout, si aggiunge.`)
   }
   return avvisi
+}
+
+/** Quanti giorni di avvisi si vedono prima di «Mostra tutti». */
+export const MAX_AVVISI = 5
+
+/** Le righe degli avvisi da mostrare e quante restano nascoste (0 = nessun «Mostra tutti»). */
+export function avvisiVisibili(avvisi, tutti) {
+  const righe = avvisi || []
+  if (tutti || righe.length <= MAX_AVVISI) return { righe, nascoste: 0 }
+  return { righe: righe.slice(0, MAX_AVVISI), nascoste: righe.length - MAX_AVVISI }
 }
 
 /** Il conto sotto «Assegna»: un workout per seduta per persona («24 workout a 4 persone»). */

@@ -19,6 +19,8 @@
 //   senza: «Questo scheletro non c'è più» e si torna alla lista.
 // · «Assegna» legge il gruppo ADESSO (`assegnaRiproposta`); dopo un errore la
 //   bozza si rilegge dal dispositivo prima di riprovare (mai la copia di React).
+//   Un giro per scheletro alla volta (`assegnazioneInCorso`): chi esce mentre
+//   lavora e torna trova «Assegno…» e il mese fermo, e poi l'esito di quel giro.
 // Solo staff: un atleta torna alla Home. Interruttore `scheletri` (App.jsx).
 
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -30,7 +32,7 @@ import { useAuth } from '../App'
 import { supabase } from '../supabaseClient'
 import MeseRiproposta from '../components/scheletri/MeseRiproposta'
 import {
-  PassoPerChi, PassoDaQuando, AvvisoBozzaRiproposta, MenuSedutaMese, EsitoRiproposta,
+  PassoPerChi, PassoDaQuando, AvvisoBozzaRiproposta, AvvisiOccupati, MenuSedutaMese, EsitoRiproposta,
 } from '../components/scheletri/RiproponiUI'
 import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
 import { CustomConfirm } from '../components/CustomModals'
@@ -38,7 +40,7 @@ import {
   DEPOSITO_RIPROPOSTA, SETTIMANE_PROPOSTE, SETTIMANE_MAX, nuovaBozza, bozzaScaduta, lunediValido,
   avvisiOccupati, contoAssegna, aggiungiVoce, togliVoce, chiaveVoce, intervalloSettimana, titoloVoce,
 } from '../lib/riproposta'
-import { assegnaRiproposta, nomeAtleta } from '../lib/assegnaRiproposta'
+import { assegnaRiproposta, assegnazioneInCorso, nomeAtleta } from '../lib/assegnaRiproposta'
 import { sedutaVuota, sedutaDaCompletare } from '../lib/scheletri'
 import { leggiScheletro } from '../lib/scheletriDb'
 import { elencoGruppi } from '../lib/gruppiAtletiDb'
@@ -79,8 +81,12 @@ function RiproponiScheletro({ id }) {
     return b?.scheletroId === id && Array.isArray(b.voci) ? b : null
   }
   const [bozza, setBozza] = useState(leggiBozza)
+  // Un «Assegna» partito da questa pagina prima che il coach uscisse e tornasse: ci si
+  // attacca a quello (il lucchetto è in `assegnaRiproposta.js`), mai un secondo giro.
+  const [giroAperto] = useState(() => assegnazioneInCorso(id))
   const [passo, setPasso] = useState(() => {
     if (!bozza) return 'perChi'
+    if (giroAperto) return 'mese'
     return location.state?.mese === true && !bozzaScaduta(bozza, oggi) ? 'mese' : 'avviso'
   })
   // `undefined` = in lettura; poi lo scheletro, o 'sparito' / 'errore'.
@@ -94,12 +100,15 @@ function RiproponiScheletro({ id }) {
   const [giornoNuovo, setGiornoNuovo] = useState(null)
   const [menu, setMenu] = useState(null)
   const [conferma, setConferma] = useState(null)
-  const [assegnando, setAssegnando] = useState(false)
+  const [assegnando, setAssegnando] = useState(!!giroAperto)
   const [errori, setErrori] = useState(null)
   const [esito, setEsito] = useState(null)
   // «Assegna» in corso, letto SUBITO (lo stato di React arriva un giro dopo): un
   // doppio tocco non parte due volte, e il mese non si tocca finché lavora.
-  const inviando = useRef(false)
+  const inviando = useRef(!!giroAperto)
+  // Il giro finisce anche a pagina chiusa: allora niente vibrazione né stato.
+  const montato = useRef(true)
+  useEffect(() => { montato.current = true; return () => { montato.current = false } }, [])
   const [giroRubrica, setGiroRubrica] = useState(0)
 
   const sparito = scheletro === 'sparito'
@@ -276,6 +285,31 @@ function RiproponiScheletro({ id }) {
     })
   }
 
+  // L'esito di un giro, partito qui o prima di uscire e tornare (`attuale` = la bozza
+  // da cui è partito, se la si conosce).
+  const concludi = (r, attuale) => {
+    if (!montato.current) return
+    inviando.current = false
+    setAssegnando(false)
+    if (r.errori.length === 0) {
+      vibraSuccesso()
+      const totale = r.totale ?? ((attuale?.fatte || []).length + r.creati)
+      const a = r.persone.length === 1 ? r.persone[0].nome : `${r.persone.length} persone`
+      setEsito(`Assegnati ${totale} workout a ${a}.`)
+      setBozza(null)
+      setPasso('esito')
+      return
+    }
+    setBozza(b => leggiBozza() || attuale || b)
+    setErrori({ creati: r.creati, errori: r.errori })
+  }
+  const fallito = (e) => ({ creati: 0, errori: [e?.message || 'errore'], persone: [] })
+
+  useEffect(() => {
+    if (!giroAperto) return
+    giroAperto.then(r => concludi(r, null), e => concludi(fallito(e), null))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   const assegna = async () => {
     if (inviando.current || !bozza) return
     if (bozza.voci.some(sedutaDaCompletare)) { mostraErrore(SEDUTE_VUOTE); return }
@@ -289,21 +323,9 @@ function RiproponiScheletro({ id }) {
     try {
       r = await assegnaRiproposta(supabase, attuale)
     } catch (e) {
-      r = { creati: 0, errori: [e?.message || 'errore'], persone: [] }
+      r = fallito(e)
     }
-    inviando.current = false
-    setAssegnando(false)
-    if (r.errori.length === 0) {
-      vibraSuccesso()
-      const totale = (attuale.fatte || []).length + r.creati
-      const a = r.persone.length === 1 ? r.persone[0].nome : `${r.persone.length} persone`
-      setEsito(`Assegnati ${totale} workout a ${a}.`)
-      setBozza(null)
-      setPasso('esito')
-      return
-    }
-    setBozza(leggiBozza() || attuale)
-    setErrori({ creati: r.creati, errori: r.errori })
+    concludi(r, attuale)
   }
 
   // --- disegno --------------------------------------------------------------
@@ -359,15 +381,7 @@ function RiproponiScheletro({ id }) {
             <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span>{BOZZA_ORFANA}</span>
           </p>
         )}
-        {avvisi.length > 0 && (
-          <ul aria-label="Giorni già occupati" className="flex flex-col gap-1 rounded-2xl bg-orange-500/[.06] border border-orange-500/20 px-3.5 py-2.5">
-            {avvisi.map(a => (
-              <li key={a} className="flex items-start gap-2 text-[12.5px] text-orange-300 leading-snug">
-                <span aria-hidden="true" className="mt-[5px] w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />{a}
-              </li>
-            ))}
-          </ul>
-        )}
+        <AvvisiOccupati avvisi={avvisi} />
 
         {/* Mentre «Assegna» lavora il mese è fermo: la bozza la sta scrivendo lui, e una
             modifica qui verrebbe sovrascritta in silenzio dal suo salvataggio dopo. */}

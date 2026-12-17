@@ -9,6 +9,7 @@ import { useAuth } from '../App'
 import { sceltaTV } from '../lib/sceltaTV'
 import { separaCodice } from '../lib/codiceWorkout'
 import { categoriaDi, corsia, fuoriDallArchivioCoach } from '../lib/categorie'
+import { senzaCopie } from '../lib/segnoScheletro'
 import { coloreCategoria } from '../lib/colori'
 
 // `/collega-tv/:codice` — ci arriva il link del QR della TV inquadrato con la
@@ -51,8 +52,8 @@ async function leggiWorkout({ isAtleta, userId, oggi }) {
           .lte('completed_date', oggi)
           .order('completed_date', { ascending: false })
           .limit(100)
-      : supabase.from('workouts')
-          .select('id, title, date, sections')
+      : senzaCopie(supabase.from('workouts')
+          .select('id, title, date, sections'))
           .gte('date', inizio)
           .lte('date', oggi)
           .order('date', { ascending: false })

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
@@ -7,6 +7,7 @@ import { AuthContext } from '../../App'
 import SoloSeAccesa from '../../components/SoloSeAccesa'
 import { DEPOSITO_RIPROPOSTA, nuovaBozza } from '../../lib/riproposta'
 import { giorniVuoti } from '../../lib/scheletri'
+import { assegnazioneInCorso } from '../../lib/assegnaRiproposta'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -159,10 +160,18 @@ beforeEach(() => {
   db.cancello = null
   db.gruppiErrore = false
   db.attesaScheletro = null
+  db.apri = null
   globalThis.localStorage.clear()
   vi.clearAllMocks()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+// Il lucchetto di «Assegna» vive nel modulo: un test che si ferma con un giro
+// ancora aperto non deve lasciarlo chiuso al test dopo.
+afterEach(async () => {
+  db.apri?.()
+  await assegnazioneInCorso('sk-3')
 })
 
 describe('Riproponi', () => {
@@ -220,6 +229,21 @@ describe('Riproponi', () => {
     expect(await screen.findByText(/Sara Bianchi ha già un workout, si aggiunge\./)).toBeInTheDocument()
     // Luca non è nel gruppo: niente avviso per lui.
     expect(screen.queryByText(/Luca Verdi ha già/)).toBeNull()
+  })
+
+  it('gli avvisi: una riga per giorno, al massimo cinque, poi «Mostra tutti»', async () => {
+    const giorno = (n) => format(addDays(new Date(`${lunediDa(1)}T12:00:00`), n), FMT)
+    // Le sei sedute del mese (lun, mer, sab per due settimane), tutte già occupate per Marco e Sara.
+    const date = [0, 2, 5, 7, 9, 12].map(giorno)
+    db.esistenti = date.flatMap(d => [{ athlete_id: 'a1', completed_date: d }, { athlete_id: 'a2', completed_date: d }])
+    monta()
+    await finoAlMese()
+    const lista = await screen.findByRole('list', { name: 'Giorni già occupati' })
+    await waitFor(() => expect(within(lista).getAllByRole('listitem')).toHaveLength(5))
+    expect(within(lista).getAllByRole('listitem')[0]).toHaveTextContent(/: Marco Rossi e Sara Bianchi hanno già un workout, si aggiunge\./)
+    await userEvent.click(screen.getByRole('button', { name: 'Mostra tutti (6)' }))
+    expect(within(lista).getAllByRole('listitem')).toHaveLength(6)
+    expect(screen.queryByRole('button', { name: /^Mostra tutti/ })).toBeNull()
   })
 
   it('la settimana di partenza non va prima di quella in corso; le settimane vanno da 1 a 12', async () => {
@@ -326,6 +350,29 @@ describe('Riproponi', () => {
     expect(JSON.stringify(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci)).toBe(prima)
     apri()
     expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+  })
+
+  // Il coach esce mentre «Assegna» lavora (tasto indietro, barra in basso) e torna:
+  // la pagina nuova si attacca al giro in corso invece di proporne un altro, e il
+  // secondo «Assegna» che prima creava i duplicati non c'è.
+  it('uscendo e tornando mentre «Assegna» lavora: «Assegno…», il mese fermo, poi l\'esito; niente doppioni', async () => {
+    let apri
+    db.cancello = new Promise(r => { apri = r; db.apri = r })
+    const { unmount } = monta()
+    await finoAlMese()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+    expect(await screen.findByRole('button', { name: 'Assegno…' })).toBeDisabled()
+    unmount()
+
+    monta()
+    expect(await screen.findByRole('button', { name: 'Assegno…' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
+    expect(screen.getByTestId('mese-riproposta')).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByRole('button', { name: 'Annulla la riproposta' })).toBeDisabled()
+    apri()
+    expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+    expect(db.ins.athlete_workouts).toHaveLength(12)
+    expect(supabase.functions.invoke).toHaveBeenCalledTimes(2)
   })
 
   it('un doppio tocco su «Assegna» assegna una volta sola', async () => {

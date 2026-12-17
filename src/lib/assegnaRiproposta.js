@@ -56,6 +56,30 @@ const uuid = () => {
 
 const SPAZIO_PIENO = 'Spazio del telefono pieno: non posso tenere il segno di cosa è già stato assegnato.'
 
+// Il lucchetto: un giro alla volta per scheletro. Sta nel MODULO, non nella pagina: il
+// coach può uscire mentre «Assegna» lavora (tasto indietro, barra in basso) e tornare
+// con «Continua la bozza»; la pagina nuova ha un ref nuovo, e un secondo «Assegna»
+// sulla stessa bozza creerebbe i workout due volte.
+const inCorso = new Map()
+
+/** La promessa del giro in corso per questo scheletro, o null se non ce n'è. */
+export const assegnazioneInCorso = (scheletroId) => inCorso.get(scheletroId) || null
+
+/**
+ * «Assegna»: se per lo stesso scheletro un giro sta già lavorando torna QUELLA
+ * promessa (niente seconda scrittura), se no ne parte uno. Il risultato è quello di
+ * `assegnaUnGiro`.
+ */
+export function assegnaRiproposta(supabase, bozza, opzioni) {
+  const chiave = bozza?.scheletroId
+  const gia = inCorso.get(chiave)
+  if (gia) return gia
+  const giro = assegnaUnGiro(supabase, bozza, opzioni)
+    .finally(() => { if (inCorso.get(chiave) === giro) inCorso.delete(chiave) })
+  inCorso.set(chiave, giro)
+  return giro
+}
+
 /**
  * Crea i workout della bozza per tutte le persone. Un errore su una coppia non ferma le
  * altre: finisce in `errori`. La bozza tiene il segno di tutto, salvato dopo OGNI passo:
@@ -68,8 +92,9 @@ const SPAZIO_PIENO = 'Spazio del telefono pieno: non posso tenere il segno di co
  * persa per la rete si ritenta al giro dopo, una già arrivata non si manda due volte.
  * La push è «al meglio»: se i workout ci sono tutti la bozza si cancella lo stesso.
  * Se la bozza non si riesce a salvare (spazio pieno) il giro si ferma subito.
+ * `totale` = le coppie assegnate in tutti i giri di questa bozza (per la frase finale).
  */
-export async function assegnaRiproposta(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, invio } = {}) {
+async function assegnaUnGiro(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, invio } = {}) {
   let persone
   try {
     persone = await atletiDi(supabase, bozza.perChi)
@@ -172,5 +197,5 @@ export async function assegnaRiproposta(supabase, bozza, { deposito = DEPOSITO_R
       persone: fasciaPersone(persone.length), settimane: fasciaSettimane(bozza.settimane || 1),
     })
   }
-  return { creati, errori, persone }
+  return { creati, errori, persone, totale: corrente.fatte.length }
 }

@@ -77,6 +77,28 @@ describe('Archivio — intestazione', () => {
   })
 })
 
+describe('Archivio — le copie degli scheletri', () => {
+  // Una lettura senza limite si ferma comunque a 1000 righe (PostgREST): con
+  // le copie filtrate solo qui, un invio da 280 copie toglieva dall'archivio
+  // altrettanti workout normali. Il server le toglie prima del tetto.
+  it('il coach chiede al server solo i workout senza il segno', async () => {
+    dati.workouts = [HYROX(1, 'Full Body', '2026-08-22')]
+    montaCoach()
+    await screen.findByText('Full Body')
+    expect(finto.chiamateA('workouts', 'is').map(c => c.args)).toEqual([['sections->scheletro->>invio', null]])
+  })
+
+  it('e se una copia arriva lo stesso, non la mostra', async () => {
+    dati.workouts = [
+      HYROX(1, 'Full Body', '2026-08-22'),
+      wk(2, 'Copia di Andrea', '2026-08-21', { category: 'Hyrox', blocks: [EMOM], scheletro: { invio: 'i1', giorno: 0, seduta: 0, gruppo: [] } }),
+    ]
+    montaCoach()
+    await screen.findByText('Full Body')
+    expect(screen.queryByText('Copia di Andrea')).not.toBeInTheDocument()
+  })
+})
+
 describe('Archivio — i gruppi per mese', () => {
   // 🔴 La query torna per `created_at`. Con quell'ordine le date non sono
   // monotone e lo stesso mese ricompare in punti diversi dello scroll.

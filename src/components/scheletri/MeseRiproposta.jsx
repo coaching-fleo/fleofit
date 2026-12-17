@@ -53,7 +53,8 @@ function Seduta({ voce, indice, data, compatta, onApri, onMenu }) {
     <div className={`relative overflow-hidden rounded-[14px] border bg-white/[.035] flex items-center ${
       daCompletare ? 'border-dashed border-brand/40' : `border-white/[.07] ${tono.bordo}`}`}>
       <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-[3px] ${tono.bg}`} />
-      <button type="button" data-testid="seduta-mese" onClick={() => onApri(indice)}
+      {/* `title`: nella griglia del desktop il titolo si tronca; il nome accessibile resta il testo. */}
+      <button type="button" data-testid="seduta-mese" title={titolo} onClick={() => onApri(indice)}
         className={`flex-1 min-w-0 text-left ${compatta ? 'pl-2.5 pr-1 py-1.5' : 'min-h-12 pl-3.5 pr-1 py-2'}`}>
         <span className={`block font-extrabold text-white truncate ${compatta ? 'text-[12.5px]' : 'text-[14px]'}`}>{titolo}</span>
         {daCompletare

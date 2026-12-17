@@ -6,6 +6,7 @@ import { useIndietro } from '../useIndietro'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
 import { categoriaDi, fuoriDallArchivioCoach } from '../lib/categorie'
+import { senzaCopie } from '../lib/segnoScheletro'
 import { voce } from '../lib/cascata'
 import {
   metaWorkout, testoCercabile, raggruppaPerMese, conteggiPerCorsia,
@@ -137,9 +138,9 @@ export default function WorkoutsArchive({ storico = false }) {
          setWorkouts(mapped)
       }
     } else {
-      const { data, error } = await supabase
+      const { data, error } = await senzaCopie(supabase
         .from('workouts')
-        .select('id, title, date, created_at, sections, athlete_workouts(id)')
+        .select('id, title, date, created_at, sections, athlete_workouts(id)'))
         .order('created_at', { ascending: false })
       if (!error) {
         const filtered = (data || []).filter(w => !fuoriDallArchivioCoach(w.sections))

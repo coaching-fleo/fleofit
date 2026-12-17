@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   meseDaScheletro, chiaveVoce, primoLunediPossibile, lunediValido, nuovaBozza, bozzaScaduta,
-  DEPOSITO_RIPROPOSTA, avvisiOccupati, contoAssegna, segno, aggiungiVoce, togliVoce,
+  DEPOSITO_RIPROPOSTA, avvisiOccupati, avvisiVisibili, MAX_AVVISI, contoAssegna, segno, aggiungiVoce, togliVoce,
   intervalloSettimana, titoloVoce,
 } from '../riproposta'
 import { giorniVuoti, MAX_SEDUTE_GIORNO } from '../scheletri'
@@ -98,6 +98,51 @@ describe('testi', () => {
     const nomi = new Map([['a', 'Marco'], ['b', 'Sara']])
     const ass = [{ athlete_id: 'a', completed_date: '2026-12-21' }, { athlete_id: 'b', completed_date: '2026-12-30' }]
     expect(avvisiOccupati(voci, ass, nomi)).toEqual(['Lun 21 dic: Marco ha già un workout, si aggiunge.'])
+  })
+  // Con un gruppo di dieci, una riga per persona per giorno erano decine di
+  // righe: una riga per giorno, con i nomi raccolti.
+  describe('avvisiOccupati: una riga per giorno', () => {
+    const tanti = ['Andrea Conti', 'Alessio Galli', 'Bea Neri', 'Carlo Pini', 'Dario Rota', 'Elisa Sala', 'Franco Tosi', 'Gina Ugo']
+    const nomi = new Map(tanti.map((n, i) => [`p${i}`, n]))
+    const occupati = (data, quanti) => tanti.slice(0, quanti).map((_, i) => ({ athlete_id: `p${i}`, completed_date: data }))
+
+    it('due persone: «A e B hanno»', () => {
+      expect(avvisiOccupati([{ data: '2026-12-21' }], occupati('2026-12-21', 2), nomi))
+        .toEqual(['Lun 21 dic: Andrea Conti e Alessio Galli hanno già un workout, si aggiunge.'])
+    })
+    it('tre persone: tutti e tre per nome', () => {
+      expect(avvisiOccupati([{ data: '2026-12-21' }], occupati('2026-12-21', 3), nomi))
+        .toEqual(['Lun 21 dic: Andrea Conti, Alessio Galli e Bea Neri hanno già un workout, si aggiunge.'])
+    })
+    it('otto persone: due nomi e «altri 6»', () => {
+      expect(avvisiOccupati([{ data: '2026-12-21' }], occupati('2026-12-21', 8), nomi))
+        .toEqual(['Lun 21 dic: Andrea Conti, Alessio Galli e altri 6 hanno già un workout, si aggiunge.'])
+    })
+    it('i nomi nell\'ordine di chi riceve, una persona contata una volta anche con due workout', () => {
+      const ass = [
+        { athlete_id: 'p1', completed_date: '2026-12-21' },
+        { athlete_id: 'p0', completed_date: '2026-12-21' },
+        { athlete_id: 'p0', completed_date: '2026-12-21' },
+        { athlete_id: 'x', completed_date: '2026-12-21' }, // non riceve: non conta
+      ]
+      expect(avvisiOccupati([{ data: '2026-12-21' }], ass, nomi))
+        .toEqual(['Lun 21 dic: Andrea Conti e Alessio Galli hanno già un workout, si aggiunge.'])
+    })
+    it('un giorno per riga, in ordine di data', () => {
+      const ass = [...occupati('2026-12-23', 1), ...occupati('2026-12-21', 2)]
+      expect(avvisiOccupati([{ data: '2026-12-23' }, { data: '2026-12-21' }], ass, nomi)).toEqual([
+        'Lun 21 dic: Andrea Conti e Alessio Galli hanno già un workout, si aggiunge.',
+        'Mer 23 dic: Andrea Conti ha già un workout, si aggiunge.',
+      ])
+    })
+  })
+  it('avvisiVisibili: al massimo MAX_AVVISI righe, tutte quando si chiede', () => {
+    const righe = Array.from({ length: 8 }, (_, i) => `r${i}`)
+    expect(MAX_AVVISI).toBe(5)
+    expect(avvisiVisibili(righe, false)).toEqual({ righe: righe.slice(0, 5), nascoste: 3 })
+    expect(avvisiVisibili(righe, true)).toEqual({ righe, nascoste: 0 })
+    expect(avvisiVisibili(righe.slice(0, 5), false)).toEqual({ righe: righe.slice(0, 5), nascoste: 0 })
+    expect(avvisiVisibili([], false)).toEqual({ righe: [], nascoste: 0 })
   })
   it('contoAssegna: il conto è voci × persone', () => {
     const v = Array.from({ length: 6 }, () => ({}))

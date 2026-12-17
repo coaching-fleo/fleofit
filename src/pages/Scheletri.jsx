@@ -14,7 +14,7 @@ import { useAuth } from '../App'
 import { RigaScheletro, MenuScheletro, FoglioRinominaScheletro } from '../components/scheletri/ScheletriUI'
 import { CustomConfirm } from '../components/CustomModals'
 import { DEPOSITO_SCHELETRO, improntaScheletro, vociDaGiorni } from '../lib/scheletri'
-import { elencoScheletri, aggiornaScheletro, eliminaScheletro, duplicaScheletro } from '../lib/scheletriDb'
+import { elencoScheletri, rinominaScheletro, eliminaScheletro, duplicaScheletro } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { VETRO } from '../lib/stiliCard'
@@ -52,7 +52,8 @@ export default function Scheletri() {
   const salvaNome = async (s, nome) => {
     conScheletri(ss => ss.map(x => (x.id === s.id ? { ...x, nome } : x)).sort(perNome))
     try {
-      await aggiornaScheletro(s.id, { nome, giorni: s.giorni })
+      // Solo il nome: i `giorni` di questa lista possono essere vecchi (rinominaScheletro).
+      await rinominaScheletro(s.id, nome)
       // Una settimana lasciata in modifica prende il nome nuovo: salvandola
       // dopo, non rimetterebbe quello vecchio.
       // Anche la sua impronta di partenza: il nome è già salvato, non è una modifica.

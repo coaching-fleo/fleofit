@@ -146,6 +146,10 @@ telefono: la guida (si apre da sola, «Salta», Android indietro), il mese, «As
 parte su `admin`: accenderlo per tutti solo dopo le prove. 💡 Minori rimandati (elenco in `scheletri.md`, «Rimandati»):
 casi in più in `verifica-scheletri.sql`, `modificato_at` senza trigger, testo della push per più settimane,
 sovrascrittura fra pagina e builder da due dispositivi, margine dell'avvio (4,3 KB dai 700).
+💡 **Calendario del coach affollato dalle copie**: un invio a un gruppo di 10 mette 10 voci uguali nello stesso
+giorno del mese del coach, e la lettura del mese non ha `range` (si ferma a 1000 righe di PostgREST). **Perché**:
+con gli scheletri un coach arriva a centinaia di workout al mese. Da raggruppare per `invio`/giorno/seduta del
+segno (`segnoScheletro.js`), una voce con «a 10 persone»; da decidere col committente come si apre.
 
 ## ⏳ Cestino dei workout — applicare la migrazione (serve il sì) (19/11/2026)
 Codice, test e migrazione pronti (`docs/memoria/cestino.md`). Restano: (1) il **sì** del

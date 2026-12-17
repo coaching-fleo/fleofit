@@ -27,11 +27,11 @@ non c'entra). Senza la tabella l'app nasconde tutto. Nel backup notturno (`db-ba
 | Pezzo | File |
 |---|---|
 | Formato, validazione, sedute vuote, righe di sostanza, deposito della bozza (`DEPOSITO_SCHELETRO`, chiave `pushfit_scheletro_in_modifica_<id>`) | `src/lib/scheletri.js` |
-| Lettura e scrittura della tabella (crea, aggiorna, duplica, elimina, elenco) | `src/lib/scheletriDb.js` |
+| Lettura e scrittura della tabella (crea, aggiorna, rinomina, duplica, elimina, elenco) | `src/lib/scheletriDb.js` |
 | Il mese della riproposta, limiti, bozza (`pushfit_bozza_scheletro_<id>`), avvisi, conto, `segno` | `src/lib/riproposta.js` |
-| «Assegna»: crea i workout, riprende a metà, una notifica per atleta | `src/lib/assegnaRiproposta.js` (usa `creaWorkoutAssegnato` di `bozzaSettimana.js`) |
-| Date dell'assegnazione, `primaPerAtleta` | `src/lib/dateAssegnazione.js` |
-| Il segno `sections.scheletro` | `src/lib/segnoScheletro.js` |
+| «Assegna»: crea i workout, riprende a metà, una notifica per atleta, un giro alla volta (`assegnazioneInCorso`) | `src/lib/assegnaRiproposta.js` (usa `creaWorkoutAssegnato` di `bozzaSettimana.js`) |
+| Date dell'assegnazione, `primaPerAtleta` (condiviso con «Duplica settimana», `duplica-settimana.md`) | `src/lib/dateAssegnazione.js` |
+| Il segno `sections.scheletro`, e `senzaCopie` (il filtro sul server) | `src/lib/segnoScheletro.js` |
 | «Per tutto il gruppo»: trova e aggiorna le sorelle | `src/lib/sorelle.js`, `components/scheletri/FoglioPerChi.jsx` |
 | Parte guidata: regole di apertura e chiave `pushfit_scheletro_guida_<uid>` | `src/lib/guidaScheletri.js`, `src/lib/guidaVista.js`, `components/scheletri/GuidaScheletri.jsx` |
 | Pagine: lista, scheletro in modifica, riproponi | `src/pages/Scheletri.jsx`, `ScheletroModifica.jsx`, `Riproponi.jsx` |
@@ -49,10 +49,32 @@ Rotte, tutte dentro `SoloSeAccesa nome="scheletri"`: `/scheletri`, `/scheletri/n
 Ogni workout creato da «Assegna» porta `sections.scheletro = { invio, giorno, seduta, gruppo }`.
 Nessuna colonna nuova su `workouts`. Serve a riconoscere le **sorelle** (stesso invio, giorno e
 seduta) e a tenere le copie **fuori dall'archivio del coach** (`fuoriDallArchivioCoach` in
-`categorie.js`, che vale anche per «Collega TV»). Chi lo toglie e chi lo rimette:
+`categorie.js`, che vale anche per «Collega TV»).
 
-- `copiaVoci` lo **toglie**: una copia fatta da un workout (duplica, ritocca, bozze) non è più
-  della stessa famiglia;
+🔴 **Il filtro va anche sul server** (17/12/2026): l'archivio legge i workout senza limite, cioè
+fino alle 1000 righe di PostgREST, e «Collega TV» con `.limit(100)`. Filtrate solo sul telefono, le
+280 copie di un invio occupavano le righe e i workout normali sparivano. Ora le due letture passano
+da `senzaCopie` (`.is('sections->scheletro->>invio', null)`: NULL se manca `sections`, manca la
+chiave, il segno è `null` o non ha `invio`, le stesse righe per cui `segnoDi` torna null; con `->`
+al posto di `->>` un `"scheletro": null` sarebbe un jsonb `null`, non un NULL, e la riga si
+perderebbe). `fuoriDallArchivioCoach` resta sul telefono come riserva. Il client della demo capisce
+`.is()` lungo un percorso jsonb come `eq`/`neq`. Chi aggiunge un'altra lista del coach con un tetto
+che usa `fuoriDallArchivioCoach` deve usare anche `senzaCopie`.
+
+⚠️ **Il filtro non dipende dall'interruttore**: una copia col segno resta fuori dall'archivio del
+coach anche con `scheletri` spento o dopo il rollback (`…_indietro.sql` toglie la tabella, non i
+segni sui workout). L'atleta le vede sempre: sono workout suoi.
+
+🔴 **Prima di accendere `tutti`: un `app:main`.** Serve per tre motivi: il backup notturno salva
+`scheletri` solo dopo; il sito (archivio del coach) filtra le copie solo col codice nuovo; i builder
+vecchi di `main` (sito) **perdono il segno** quando modificano una copia, che allora torna
+nell'archivio e non è più una sorella.
+
+Chi lo toglie e chi lo rimette:
+
+- `copiaVoci` lo **toglie**, ma vale solo per «Duplica settimana»: una copia della settimana non è
+  più della stessa famiglia. Il «Duplica» del builder non lo porta per un'altra via: `performSave`
+  ricostruisce `sections` da capo, e il segno lo rimette solo Sovrascrivi (sotto);
 - il builder, con **Sovrascrivi**, lo **rimette**: rilegge `sections` dal database subito prima di
   scrivere (non da uno stato in memoria, perché con la bozza ripristinata «Bozza trovata» non si
   passa dal caricamento) e usa `conSegno`; **Salva come nuovo** non lo porta;
@@ -79,6 +101,22 @@ bozza si cancella lo stesso: la push è best-effort, l'atleta i workout li vede.
   (`assegnaSettimana` lo dice solo in `errori`).
 - Mentre «Assegna» gira il mese è fermo (non si modifica), altrimenti i salvataggi del deposito
   sovrascrivono le correzioni.
+- 🔴 **Un giro alla volta per scheletro** (17/12/2026): 280 workout sono una quarantina di secondi, e il
+  coach può uscire (tasto indietro, barra in basso) e tornare con «Continua la bozza». Il ref della
+  pagina contro il doppio tocco non basta (la pagina nuova ne ha uno nuovo): il lucchetto sta nel
+  modulo, `Map<scheletroId, Promise>` in `assegnaRiproposta.js`. Una seconda chiamata mentre la prima
+  lavora torna **la stessa promessa**, senza scrivere niente. `assegnazioneInCorso(id)` la dà a
+  `Riproponi`, che montandosi va dritta al mese con «Assegno…», il mese fermo, e poi mostra l'esito
+  di quel giro (`totale` nel risultato: le coppie assegnate in tutti i giri della bozza). Vale per
+  una sola app aperta: due telefoni restano due giri (li separa solo `fatte` della bozza, che è del
+  dispositivo).
+- Rinominare dalla lista scrive **solo il nome** (`rinominaScheletro`, valida solo il nome): i `giorni`
+  della lista sono quelli letti all'apertura e riscriverli annullava un salvataggio fatto intanto da un
+  altro dispositivo.
+- Gli avvisi «ha già un workout» sono **una riga per giorno** («Lun 21 dic: Andrea Conti, Alessio Galli
+  e altri 6 hanno già un workout, si aggiunge.»), al massimo cinque e poi «Mostra tutti (N)»
+  (`avvisiOccupati`, `avvisiVisibili`, `AvvisiOccupati` in `RiproponiUI`). Nella griglia del desktop il
+  titolo troncato di una seduta è intero nel `title`.
 - Scheletro cancellato con una bozza buona: la pagina lo dice («Lo scheletro non c'è più: puoi
   ancora assegnare questa bozza.») e assegna lo stesso (la bozza è una copia).
 
@@ -126,7 +164,7 @@ dove tornare quando dietro non c'è una pagina (`/scheletri/<id>`, `/scheletri/n
   esattamente «Annulla»/«Chiudi»/«Indietro»/«No».
 - «Salta per ora»: segna vista, cancella la bozza, nessuna scrittura; se ci sono sedute scritte
   chiede prima («Lasciare la guida?», flag `deciso`).
-- Sta nel chunk d'ingresso solo `guidaScheletri.js`; la guida è pigra. Avvio all'ultima misura
+- Sta nel chunk d'ingresso solo `guidaVista.js` (letto da `App.jsx`); `guidaScheletri.js` e la guida sono pigri. Avvio all'ultima misura
   **695,7 KB** (limite 700).
 
 ## «Solo per Marco» / «Per tutto il gruppo»
@@ -157,8 +195,9 @@ Gruppo di 10 atleti, «Corsa 6 giorni», 4 settimane dal 21 dicembre, un ritocco
 «Assegna»: **280 workout a 10 persone** (28 a testa, un solo `invio`, tutti col segno) in **42 secondi** dalla lista
 (il limite era 2 minuti). Esattamente **10 notifiche**, tutte dopo «Assegna», nessuna prima. «Per tutto il gruppo» con
 una copia già fatta: aggiornati 8 workout, la copia fatta intatta, date invariate, nessuna notifica. Resoconto in
-`.superpowers/sdd/2026-12-16-scheletri/task-11-demo.md`. Osservazioni: gli avvisi «ha già un workout» sono una riga per
-persona e giorno (13 con 10 persone, lunghi) e nella griglia desktop stretta i titoli si troncano.
+`.superpowers/sdd/2026-12-16-scheletri/task-11-demo.md`. Osservazioni: gli avvisi «ha già un workout» erano una riga per
+persona e giorno (13 con 10 persone, lunghi) e nella griglia desktop stretta i titoli si troncano: tutti e due sistemati
+il 17/12/2026 (una riga per giorno, il titolo intero nel `title`).
 
 ## Controlli finali
 
@@ -171,16 +210,19 @@ Vedi in fondo a questo file (numeri di test, build, lint del 16/12/2026).
 - `modificato_at` non ha un trigger: lo scrive il client (`aggiornaScheletro`).
 - `erroreScheletro` non pretende `giorni.length === 7` (lo fa il `check` del database).
 - `aggiornaScheletro` su una riga sparita dà un `PGRST116` grezzo: la pagina potrebbe dirlo meglio.
-- `meseDaScheletro` si fida di sections senza id: usare `conIdNuovi(senzaId(...))` sempre.
 - `Riproponi`: `inviando` non si azzera in `try/finally` se `leggiBozza` lancia; manca un test del
   `replace` di «Torna agli scheletri».
 - `riproposta.js` importa `categorie.js` (lucide) solo per `titoloVoce`.
 - `assegnaRiproposta`: `salva()` dopo `avvisati` non controllato (rarissimo push doppio);
   `assegnaSettimana` lascia un orfano al riprovo (solo segnalato).
 - Il testo della push per più settimane è quello del primo workout (prodotto da decidere).
-- `ScheletroModifica`: scrittura da due schede/dispositivi (la pagina e il builder) può sovrascriversi;
-  rinominare manda lo snapshot dei `giorni` della lista e può annullare un salvataggio di un altro
-  dispositivo.
+- `ScheletroModifica`: scrittura da due schede/dispositivi (la pagina e il builder) può sovrascriversi.
+- **Calendario del coach**: il mese mostra una voce per ogni copia (un invio a 10 persone = 10 voci uguali
+  nello stesso giorno), e la sua lettura dei workout non ha `range`, quindi si ferma alle 1000 righe di
+  PostgREST. Da raggruppare per `invio`/giorno/seduta (BACKLOG, voce degli Scheletri).
+- `nomiGiaUsati` (`nomeCasuale.js`) legge i titoli di tutti i workout senza `range`: oltre le 1000 righe
+  (con le copie ci si arriva prima) i nomi più vecchi non contano e un nome casuale si può ripetere. Solo
+  un fastidio: il salvataggio non si ferma.
 - `GuidaScheletri`: se `CollegaOrologio` non segna mai «visto» (nativo) la guida non si apre finché
   non si torna a `/` in un avvio senza quella schermata; «Lasciare la guida?» con sole sedute vuote.
 - Test con attese a tempo in `BarraAlta` e Libreria («spento»); `CreaWorkoutBuilder` e
@@ -195,6 +237,4 @@ Vedi in fondo a questo file (numeri di test, build, lint del 16/12/2026).
   timeout): è la macchina sotto carico (media di carico 14–27), non il codice nuovo. Nella sessione dei task passava 97/97.
 - `npm run build`: passa (`sorvegliaAvvio` e `sorveglia-demo` non hanno protestato). L'ultima misura dell'avvio, del
   Task 9, era **695,7 KB** (limite 700): margine di 4 KB, il prossimo pezzo nel chunk d'ingresso può sforare.
-- `eslint` sui file cambiati dal branch: `CreateWorkout.jsx` 22 problemi (come su f3bc78e), nessun problema nuovo tranne
-  uno in `segnoScheletro.js`: `_tolto` inutilizzato in `senzaSegno` (da sistemare con un commento `eslint-disable` o
-  togliendo la chiave in altro modo).
+- `eslint` sui file cambiati dal branch: `CreateWorkout.jsx` 22 problemi (come su f3bc78e), nessun problema nuovo.

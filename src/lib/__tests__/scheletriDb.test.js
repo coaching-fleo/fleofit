@@ -9,7 +9,7 @@ const finto = await vi.hoisted(async () => {
 let f
 vi.mock('../../supabaseClient', () => ({ get supabase() { return f.supabase } }))
 
-const { elencoScheletri, leggiScheletro, salvaScheletro, aggiornaScheletro, eliminaScheletro, duplicaScheletro } =
+const { elencoScheletri, leggiScheletro, salvaScheletro, aggiornaScheletro, rinominaScheletro, eliminaScheletro, duplicaScheletro } =
   await import('../scheletriDb')
 
 const monta = (codice) => { f = finto.crea(() => ({ scheletri: ctrl.righe }), { erroreSu: () => ctrl.guasti, codiceErrore: codice }) }
@@ -53,6 +53,24 @@ describe('scheletriDb', () => {
     expect(JSON.stringify(c.args[0].giorni)).not.toContain('"id"')
     expect(c.args[0].modificato_at).toBeTypeOf('string')
     await expect(aggiornaScheletro('9', { nome: '', giorni: giorniConId() })).rejects.toThrow()
+  })
+
+  // Rinominare dalla lista non deve riscrivere i `giorni` con la copia che la
+  // lista ha letto all'apertura: cancellerebbe un salvataggio fatto intanto da
+  // un altro dispositivo. Si scrive solo il nome.
+  it('rinomina scrive solo nome e modificato_at', async () => {
+    await rinominaScheletro('9', ' Nuovo ')
+    const [c] = f.chiamateA('scheletri', 'update')
+    expect(Object.keys(c.args[0]).sort()).toEqual(['modificato_at', 'nome'])
+    expect(c.args[0].nome).toBe('Nuovo')
+    expect(c.args[0].modificato_at).toBeTypeOf('string')
+    expect(f.chiamateA('scheletri', 'eq').map(x => x.args)).toEqual([['id', '9']])
+  })
+
+  it('rinomina valida solo il nome: vuoto o troppo lungo lancia senza scrivere', async () => {
+    await expect(rinominaScheletro('9', '  ')).rejects.toThrow('Dai un nome allo scheletro.')
+    await expect(rinominaScheletro('9', 'x'.repeat(61))).rejects.toThrow('al massimo 60')
+    expect(f.chiamateA('scheletri', 'update')).toHaveLength(0)
   })
 
   it('leggi ed elimina', async () => {

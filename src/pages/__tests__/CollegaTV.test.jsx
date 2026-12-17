@@ -125,6 +125,26 @@ describe('CollegaTV — admin e coach', () => {
     expect(screen.queryByText('Corsetta al parco')).not.toBeInTheDocument()
   })
 
+  // Le copie degli scheletri (centinaia per un invio) si tolgono già sul
+  // server: filtrate solo qui, riempirebbero le 100 righe del limite e i
+  // workout normali dei sette giorni non arriverebbero mai.
+  it('chiede al server solo i workout senza il segno degli scheletri', async () => {
+    dati.workouts = [workout('w1', 'Sled', OGGI)]
+    monta('/collega-tv/1234', { role: 'admin', user: ADMIN })
+    await screen.findByRole('button', { name: /Sled/ })
+    expect(finto.chiamateA('workouts', 'is').map(c => c.args)).toEqual([['sections->scheletro->>invio', null]])
+  })
+
+  it('e se una copia arriva lo stesso, non la propone', async () => {
+    dati.workouts = [
+      workout('w1', 'Sled', OGGI),
+      { id: 'w4', title: 'Copia di Andrea', date: OGGI, sections: { category: 'Hyrox', scheletro: { invio: 'i1', giorno: 0, seduta: 0, gruppo: [] } } },
+    ]
+    monta('/collega-tv/1234', { role: 'admin', user: ADMIN })
+    expect(await screen.findByRole('button', { name: /Sled/ })).toBeInTheDocument()
+    expect(screen.queryByText('Copia di Andrea')).not.toBeInTheDocument()
+  })
+
   it('«Cerca nell\'archivio» apre l\'archivio in modalità scelta', async () => {
     dati.workouts = [workout('w1', 'Sled', OGGI)]
     monta('/collega-tv/1234', { role: 'admin', user: ADMIN })

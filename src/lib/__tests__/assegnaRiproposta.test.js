@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { assegnaRiproposta, atletiDi } from '../assegnaRiproposta'
+import { assegnaRiproposta, assegnazioneInCorso, atletiDi } from '../assegnaRiproposta'
 import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../riproposta'
 import * as statistiche from '../avvioStatistiche'
 
@@ -257,6 +257,58 @@ describe('assegnaRiproposta: push, orfani, spazio', () => {
     expect(r.creati).toBe(0)
     expect(r.errori).toHaveLength(1)
     expect(f.ins.workouts).toHaveLength(0)
+  })
+})
+
+// Un «Assegna» dura (280 workout: una quarantina di secondi). Il coach può uscire
+// dalla pagina e tornarci: la pagina nuova non sa niente di quella vecchia, e un
+// secondo «Assegna» sulla stessa bozza rifarebbe tutto. Il lucchetto sta qui, nel
+// modulo, che resta vivo fra un montaggio e l'altro.
+describe('assegnaRiproposta: un solo giro per scheletro', () => {
+  beforeEach(() => { localStorage.clear(); vi.restoreAllMocks() })
+
+  it('due chiamate insieme sullo stesso scheletro: la stessa promessa, i workout una volta', async () => {
+    const f = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')] })
+    const bozza = bozzaDi({ tipo: 'gruppo', id: 'g1', nome: 'Team' }, [voce(0), voce(1)])
+    DEPOSITO_RIPROPOSTA.salva('s1', bozza)
+    const p1 = assegnaRiproposta(f.supabase, bozza, { invio: 'INV-1' })
+    const p2 = assegnaRiproposta(f.supabase, DEPOSITO_RIPROPOSTA.leggi('s1'), { invio: 'INV-2' })
+    expect(p2).toBe(p1)
+    const [r1, r2] = await Promise.all([p1, p2])
+    expect(r2).toBe(r1)
+    expect(f.ins.workouts).toHaveLength(4)
+    expect(f.ins.athlete_workouts).toHaveLength(4)
+    expect(f.supabase.functions.invoke).toHaveBeenCalledTimes(2)
+  })
+
+  it('assegnazioneInCorso: la promessa mentre lavora, null prima e dopo', async () => {
+    const f = finto()
+    const bozza = bozzaDi({ tipo: 'persona', id: 'p1', nome: 'Pia' }, [voce(0)])
+    expect(assegnazioneInCorso('s1')).toBeNull()
+    const p = assegnaRiproposta(f.supabase, bozza, { invio: 'I' })
+    expect(assegnazioneInCorso('s1')).toBe(p)
+    expect(assegnazioneInCorso('altro')).toBeNull()
+    await p
+    expect(assegnazioneInCorso('s1')).toBeNull()
+  })
+
+  it('finito un giro, il successivo parte davvero (il lucchetto non resta chiuso)', async () => {
+    const f = finto()
+    const bozza = bozzaDi({ tipo: 'persona', id: 'p1', nome: 'Pia' }, [voce(0)])
+    await assegnaRiproposta(f.supabase, bozza, { invio: 'I' })
+    const p = assegnaRiproposta(f.supabase, bozzaDi({ tipo: 'persona', id: 'p1', nome: 'Pia' }, [voce(1)]), { invio: 'J' })
+    await p
+    expect(f.ins.workouts).toHaveLength(2)
+  })
+
+  it('il risultato dice il totale assegnato, anche quello di un giro prima', async () => {
+    const f = finto({ gruppo: ['a', 'b'], athletes: [atleta('a'), atleta('b')] })
+    const bozza = bozzaDi({ tipo: 'gruppo', id: 'g1', nome: 'T' }, [voce(0), voce(1)], {
+      invio: 'INV', fatte: [`a|${chiaveVoce(voce(0))}`],
+    })
+    const r = await assegnaRiproposta(f.supabase, bozza)
+    expect(r.creati).toBe(3)
+    expect(r.totale).toBe(4)
   })
 })
 

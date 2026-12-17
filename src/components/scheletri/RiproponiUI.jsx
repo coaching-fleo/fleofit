@@ -1,7 +1,8 @@
 // RiproponiUI.jsx — i pezzi di «Riproponi» (Scheletri, 16/12/2026, spec §2.3).
 //
 // Solo presentazione: i passi «Per chi» e «Da quando», l'avviso della bozza
-// già sul dispositivo, il menu ⋯ di una seduta del mese e l'esito. Le scelte
+// già sul dispositivo, gli avvisi dei giorni occupati, il menu ⋯ di una seduta
+// del mese e l'esito. Le scelte
 // le fa la pagina (`src/pages/Riproponi.jsx`). Il foglio sta su CorniceFoglio,
 // lo stile del foglio dei feedback (regola del committente).
 
@@ -11,7 +12,7 @@ import { it } from 'date-fns/locale'
 import { Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, TriangleAlert, Users } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../../lib/stiliCard'
-import { SETTIMANE_MAX, intervalloSettimana } from '../../lib/riproposta'
+import { SETTIMANE_MAX, avvisiVisibili, intervalloSettimana } from '../../lib/riproposta'
 import { vibraScelta } from '../../lib/aptica'
 
 const VOCE = 'w-full min-h-[52px] flex items-center gap-3 px-4 rounded-2xl border text-left transition'
@@ -160,6 +161,30 @@ export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onCont
  * Il menu ⋯ di una seduta del mese: Ritocca · Togli · Annulla. `onChiudi(scelta)`
  * arriva a uscita FINITA (null = chiuso senza scegliere), come il menu degli scheletri.
  */
+/** I giorni in cui qualcuno ha già un workout: al massimo MAX_AVVISI righe, poi «Mostra tutti». */
+export function AvvisiOccupati({ avvisi }) {
+  const [tutti, setTutti] = useState(false)
+  if (!avvisi?.length) return null
+  const { righe, nascoste } = avvisiVisibili(avvisi, tutti)
+  return (
+    <div className="rounded-2xl bg-orange-500/[.06] border border-orange-500/20 px-3.5 py-2.5">
+      <ul aria-label="Giorni già occupati" className="flex flex-col gap-1">
+        {righe.map(a => (
+          <li key={a} className="flex items-start gap-2 text-[12.5px] text-orange-300 leading-snug">
+            <span aria-hidden="true" className="mt-[5px] w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />{a}
+          </li>
+        ))}
+      </ul>
+      {nascoste > 0 && (
+        <button type="button" onClick={() => setTutti(true)}
+          className="mt-1 min-h-10 text-[12.5px] font-bold text-orange-200 hover:text-white">
+          {`Mostra tutti (${avvisi.length})`}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function MenuSedutaMese({ titolo, giorno, onChiudi }) {
   const scelta = useRef(null)
   return (

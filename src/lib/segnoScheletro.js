@@ -11,6 +11,17 @@ export function segnoDi(sections) {
   return s
 }
 
+/**
+ * Una lettura di `workouts` che lascia fuori le copie degli scheletri già sul
+ * server: `sections->scheletro->>invio` è NULL quando manca `sections`, manca
+ * la chiave, il segno è `null` o non ha `invio` (le stesse righe per cui
+ * `segnoDi` torna null). Serve dove la lettura ha un tetto (`.limit()`, o le
+ * 1000 righe di PostgREST): filtrate solo sul telefono, le copie di un invio
+ * occuperebbero le righe e i workout normali non arriverebbero. Il filtro sul
+ * telefono (`fuoriDallArchivioCoach`) resta come riserva.
+ */
+export const senzaCopie = (query) => query.is('sections->scheletro->>invio', null)
+
 /** Le `sections` senza il segno: per una copia che non è più una copia dell'invio. */
 export function senzaSegno(sections) {
   if (!sections || typeof sections !== 'object' || !('scheletro' in sections)) return sections
