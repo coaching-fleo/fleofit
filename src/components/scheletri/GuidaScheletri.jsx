@@ -34,10 +34,9 @@ import { CustomConfirm } from '../CustomModals'
 import { TastoIndietro, Errore, SECONDARIO } from '../onboarding/pezzi'
 import {
   CATEGORIE_SCHELETRO, ETICHETTE_CATEGORIA, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, DEPOSITO_SCHELETRO,
-  erroreScheletro, giorniDaVoci, giornoDiVoce, sedutaVuota, sedutaDaCompletare, puoiAggiungere,
+  erroreScheletro, giorniDaVoci, giornoDiVoce, sedutaDaCompletare, puoiAggiungere,
   conSedutaAggiunta, senzaSeduta, riassunto,
 } from '../../lib/scheletri'
-import { sedutaDaAllenamentoTipo } from '../../lib/allenamentiTipo'
 import { elencoScheletri, salvaScheletro } from '../../lib/scheletriDb'
 import { deveAprirsi, guidaVista, iscrittoComeCentro, segnaGuidaVista } from '../../lib/guidaScheletri'
 import { leggiJson } from '../../lib/offlineQueue'
@@ -287,8 +286,7 @@ export function GuidaScheletri({ onFine }) {
 
       {giornoNuovo != null && (
         <FoglioCategoriaSeduta giorno={GIORNI_SCHELETRO[giornoNuovo]} proposte={bozza.discipline}
-          onScegli={(c) => aggiungi(sedutaVuota(c))} onScegliTipo={(m) => aggiungi(sedutaDaAllenamentoTipo(m))}
-          onChiudi={() => setGiornoNuovo(null)} />
+          onSeduta={aggiungi} onChiudi={() => setGiornoNuovo(null)} />
       )}
       <CustomConfirm info={conferma} onClose={() => setConferma(null)} />
     </div>,

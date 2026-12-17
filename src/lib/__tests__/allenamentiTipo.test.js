@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   TIPO_ALLENAMENTO, MAX_PEZZI, eAllenamentoTipo, pezziValidi, contenutoDaWorkout,
-  pezziDaAllenamentoTipo, nomePropostoTipo, anteprimaTipo, unisciPezzi, sedutaDaAllenamentoTipo,
+  pezziDaAllenamentoTipo, nomePropostoTipo, anteprimaTipo, unisciPezzi, sedutaDaAllenamentoTipo, sedutaDaWorkout,
 } from '../allenamentiTipo'
 import { modelloValido, anteprimaModello, MAX_NOME } from '../modelliBlocco'
 
@@ -170,5 +170,68 @@ describe('sedutaDaAllenamentoTipo', () => {
     expect(sedutaDaAllenamentoTipo({ categoria: 'Custom', contenuto: contenutoDaWorkout('Custom', gym()) })).toBeNull()
     expect(sedutaDaAllenamentoTipo({ categoria: 'Hyrox', contenuto: { type: 'EMOM', exercises: [] } })).toBeNull()
     expect(sedutaDaAllenamentoTipo(null)).toBeNull()
+  })
+})
+
+describe('sedutaDaWorkout', () => {
+  const workout = (sections, extra = {}) => ({
+    id: 'w1', title: 'Soglia lunga · RIP 40′ @7', coach_notes: 'Tieni il passo', sections, ...extra,
+  })
+  const corsaConSegno = () => ({
+    category: 'Running', intensity: '7',
+    steps: [
+      { id: 0.1, type: 'warmup', duration: '10 min', pace: 'Z2' },
+      { id: 0.2, type: 'repeat', rounds: '3', parti: [{ id: 0.21, tipo: 'run', duration: '10 min', pace: 'Z3' }] },
+    ],
+    scheletro: { invio: 'i1', giorno: 1, seduta: 0, gruppo: ['a1'] },
+  })
+
+  it('nome senza codice, note del coach, categoria e pezzi copiati', () => {
+    const s = sedutaDaWorkout(workout(corsaConSegno()))
+    expect(s.nome).toBe('Soglia lunga')
+    expect(s.coachNotes).toBe('Tieni il passo')
+    expect(s.sections).toMatchObject({ category: 'Running', intensity: '7' })
+    expect(s.sections.steps.map(p => p.type)).toEqual(['warmup', 'repeat'])
+    expect(s.sections.steps[1].parti[0].duration).toBe('10 min')
+  })
+
+  it('toglie il segno dello scheletro', () => {
+    const s = sedutaDaWorkout(workout(corsaConSegno()))
+    expect('scheletro' in s.sections).toBe(false)
+  })
+
+  it('id nuovi ovunque, e l\'originale non cambia', () => {
+    const w = workout(corsaConSegno())
+    const s = sedutaDaWorkout(w)
+    const vecchi = new Set(idDi(w.sections))
+    const nuovi = idDi(s.sections)
+    expect(nuovi.length).toBeGreaterThanOrEqual(2)
+    expect(nuovi.some(id => vecchi.has(id))).toBe(false)
+    expect(w.sections.steps[0].id).toBe(0.1)
+    expect(w.sections.scheletro).toBeTruthy()
+  })
+
+  it('un titolo senza codice resta com\'è; senza titolo né note = vuoti', () => {
+    expect(sedutaDaWorkout(workout({ category: 'Hyrox', blocks: hyrox(1) }, { title: 'Sled day' })).nome).toBe('Sled day')
+    const s = sedutaDaWorkout({ sections: { category: 'Gym', gym: gym() } })
+    expect(s).toMatchObject({ nome: '', coachNotes: '' })
+    expect(s.sections.gym).toHaveLength(2)
+  })
+
+  it('un Hyrox del formato vecchio diventa a blocchi', () => {
+    const s = sedutaDaWorkout(workout({ warmup: { duration: '5:00' }, main: { type: 'AMRAP', params: { duration: '12:00' }, exercises: [{ id: 1, name: 'Burpees', reps: '10' }] } }))
+    expect(s.sections.category).toBe('Hyrox')
+    expect(s.sections.blocks.map(b => b.type)).toEqual(['WarmUp', 'AMRAP'])
+    expect(s.sections.main).toBeUndefined()
+    expect(s.sections.warmup).toBeUndefined()
+  })
+
+  it('gare, prove della challenge, sections mancanti: null', () => {
+    expect(sedutaDaWorkout(workout({ category: 'Event', isEvent: true, isAutonomous: true }))).toBeNull()
+    expect(sedutaDaWorkout(workout({ category: 'Hyrox', isEvent: true }))).toBeNull()
+    expect(sedutaDaWorkout(workout({ category: 'Hyrox', challenge: 'c1', blocks: hyrox(1) }))).toBeNull()
+    expect(sedutaDaWorkout(workout(null))).toBeNull()
+    expect(sedutaDaWorkout(workout([]))).toBeNull()
+    expect(sedutaDaWorkout(null)).toBeNull()
   })
 })

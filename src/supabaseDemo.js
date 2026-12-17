@@ -204,11 +204,25 @@ const confronta = (a, b) => {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
+const likeInRegex = (motivo) => {
+  let fuori = ''
+  const p = String(motivo)
+  for (let i = 0; i < p.length; i++) {
+    const ch = p[i]
+    if (ch === '\\' && i + 1 < p.length) fuori += p[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    else if (ch === '%') fuori += '.*'
+    else if (ch === '_') fuori += '.'
+    else fuori += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+  return fuori
+}
+
 function query(tabella) {
   const filtri = []
   let selezione = leggiSelezione('*')
   let ordinamenti = []
   let limite = null
+  let inizio = 0
   let forma = 'lista'        // lista | singolo | forse
   let azione = 'select'
   let dati = null
@@ -304,7 +318,7 @@ function query(tabella) {
     for (const o of [...ordinamenti].reverse()) {
       righe = righe.sort((a, b) => (o.crescente ? 1 : -1) * confronta(a[o.colonna], b[o.colonna]))
     }
-    if (limite != null) righe = righe.slice(0, limite)
+    if (limite != null || inizio) righe = righe.slice(inizio, limite != null ? inizio + limite : undefined)
     return righe
   }
 
@@ -345,7 +359,13 @@ function query(tabella) {
       return q
     },
     _filtri() { return filtri },
-    like(c, p) { const re = new RegExp(String(p).replace(/%/g, '.*'), 'i'); filtri.push(r => re.test(String(r[c] ?? ''))); return q },
+    // Il motivo di LIKE: `%` e `_` jolly, `\x` = x per sé; il resto letterale
+    // (un «(» cercato dal coach non è un'espressione regolare).
+    like(c, p) {
+      const re = new RegExp(`^${likeInRegex(p)}$`, 'i')
+      filtri.push(r => re.test(String(r[c] ?? '')))
+      return q
+    },
     ilike(c, p) { return q.like(c, p) },
     // `.or('creato_da.eq.x,centro_id.eq.y')`: solo `eq` e `is.null`, quelli che l'app usa.
     or(espr) {
@@ -360,7 +380,7 @@ function query(tabella) {
 
     order(c, opts) { ordinamenti.push({ colonna: c, crescente: opts?.ascending !== false }); return q },
     limit(n) { limite = n; return q },
-    range(da, a) { limite = a - da + 1; return q },
+    range(da, a) { inizio = da; limite = a - da + 1; return q },
     single() { forma = 'singolo'; return q },
     maybeSingle() { forma = 'forse'; return q },
 

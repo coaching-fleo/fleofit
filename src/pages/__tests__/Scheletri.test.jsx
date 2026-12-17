@@ -17,7 +17,7 @@ import { DEPOSITO_RIPROPOSTA } from '../../lib/riproposta'
 // builder su quell'indice; oltre i limiti non si aggiunge; una seduta vuota
 // non si salva; uno scheletro sparito lo dice e torna alla lista.
 
-const db = await vi.hoisted(async () => ({ righe: [], disponibile: true, errore: null, tipi: [] }))
+const db = await vi.hoisted(async () => ({ righe: [], disponibile: true, errore: null, tipi: [], archivio: [] }))
 vi.mock('../../lib/scheletriDb', () => ({
   elencoScheletri: vi.fn(async () => ({ disponibile: db.disponibile, scheletri: db.disponibile ? [...db.righe] : [] })),
   leggiScheletro: vi.fn(async (id) => {
@@ -48,6 +48,10 @@ vi.mock('../../lib/scheletriDb', () => ({
 }))
 vi.mock('../../lib/modelliBloccoDb', () => ({
   elencoModelli: vi.fn(async () => db.tipi),
+}))
+vi.mock('../../lib/sceltaArchivio', () => ({
+  PAGINA_ARCHIVIO: 50,
+  leggiArchivioCoach: vi.fn(async () => ({ workouts: [...db.archivio], altri: false })),
 }))
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
 
@@ -84,6 +88,7 @@ beforeEach(() => {
   db.disponibile = true
   db.errore = null
   db.tipi = []
+  db.archivio = []
   globalThis.localStorage.clear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -249,6 +254,25 @@ describe('la settimana in modifica', () => {
     expect(voce.nome).toBe('Progressivo')
     expect(voce.sections.category).toBe('Running')
     expect(voce.sections.steps.map(s => s.type)).toEqual(['warmup', 'run'])
+  })
+
+  it('«Dall\'archivio» fa la seduta da un workout già fatto: nome senza codice, note, niente segno', async () => {
+    db.archivio = [{ id: 'w9', title: 'Soglia lunga · CL 45′ @5', date: '2026-12-10', created_at: '2026-12-10T10:00:00Z',
+      coach_notes: 'Passo costante', sections: { category: 'Running', intensity: '6',
+        steps: [{ id: 0.1, type: 'run', duration: '45 min', pace: 'Z3' }],
+        scheletro: { invio: 'i1', giorno: 0, seduta: 0, gruppo: ['a1'] } } }]
+    monta('/scheletri/sk-1')
+    const venerdi = await screen.findByRole('region', { name: 'Venerdì' })
+    await userEvent.click(within(venerdi).getByRole('button', { name: /Aggiungi seduta/ }))
+    const foglio = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
+    await userEvent.click(within(foglio).getByRole('button', { name: /Dall'archivio/ }))
+    await userEvent.click(await within(foglio).findByText('Soglia lunga · CL 45′ @5'))
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/create?bozza_scheletro=sk-1&voce=7'))
+    const voce = DEPOSITO_SCHELETRO.leggi('sk-1').voci[7]
+    expect(voce).toMatchObject({ data: 'g4-0', nome: 'Soglia lunga', coachNotes: 'Passo costante' })
+    expect(voce.sections.category).toBe('Running')
+    expect(voce.sections.steps.map(p => p.duration)).toEqual(['45 min'])
+    expect(voce.sections.scheletro).toBeUndefined()
   })
 
   it('la quarta seduta di un giorno non si aggiunge', async () => {

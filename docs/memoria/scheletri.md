@@ -37,6 +37,7 @@ non c'entra). Senza la tabella l'app nasconde tutto. Nel backup notturno (`db-ba
 | Pagine: lista, scheletro in modifica, riproponi | `src/pages/Scheletri.jsx`, `ScheletroModifica.jsx`, `Riproponi.jsx` |
 | Pezzi grafici | `src/components/scheletri/` (`SettimanaScheletro`, `ScheletriUI`, `MeseRiproposta`, `RiproponiUI`) |
 | Una sola seduta da un allenamento tipo | `sedutaDaAllenamentoTipo` in `src/lib/allenamentiTipo.js` |
+| Una sola seduta da un workout dell'archivio («Dall'archivio») | `sedutaDaWorkout` in `src/lib/allenamentiTipo.js`, la lettura in `src/lib/sceltaArchivio.js` |
 | Ritocca del builder | tabella `RITOCCHI` e `modoRitocco` in `src/pages/CreateWorkout.jsx` |
 
 Rotte, tutte dentro `SoloSeAccesa nome="scheletri"`: `/scheletri`, `/scheletri/nuovo` (la guida),
@@ -139,6 +140,24 @@ dove tornare quando dietro non c'è una pagina (`/scheletri/<id>`, `/scheletri/n
 - La stessa voce si riconosce con `chiaveVoce` (data + seduta).
 - Una seduta «Da completare» (`sedutaVuota` mai salvata) blocca «Salva» e «Assegna» con «Completa o
   togli le sedute vuote.»
+
+## «Aggiungi seduta»: categoria, allenamento tipo, archivio (17/12/2026)
+
+Richiesta del committente provando la guida: riempiendo un giorno vuole poter **scegliere un workout già
+creato**, non solo crearne uno nuovo, e «dall'archivio». Il foglio `FoglioCategoriaSeduta` (`ScheletriUI.jsx`)
+è **uno solo** per la guida, la settimana in modifica e il mese della riproposta, e dal 17/12/2026 **fa da sé
+la seduta** e la consegna con `onSeduta(seduta)` (categoria → `sedutaVuota`, allenamento tipo →
+`sedutaDaAllenamentoTipo`, archivio → `sedutaDaWorkout`); chi lo apre passa solo il suo `aggiungi`, che tiene
+i limiti (3 al giorno, 15 a settimana; oltre, «Aggiungi seduta» è spento). Una seduta null chiude il foglio
+senza aggiungere. «Dall'archivio» segue le regole dell'archivio del coach (`leggiArchivioCoach`:
+`senzaCopie` sul server, `fuoriDallArchivioCoach` sul telefono, quindi niente gare, allenamenti liberi e
+Custom), più le prove della challenge (`sections.challenge`: copiate, ogni workout assegnato diventerebbe una
+prova), dal più recente, **a pagine da 50** con «Mostra altri», ricerca **nel titolo sul server** (`ilike`, i
+`%`/`_` del coach valgono per sé). La seduta: il nome senza il codice (`separaCodice`), `coach_notes`,
+`sections` con id nuovi e **senza il segno**; un Hyrox del formato vecchio diventa a blocchi. Il campo di
+ricerca non prende il fuoco da solo (la tastiera copriva la lista). Il client della demo ora rispetta
+l'inizio di `.range()` (prima ripartiva sempre dalla prima riga) e legge `like`/`ilike` come LIKE, non come
+espressione regolare (`src/__tests__/demoRange.test.js`).
 
 ## La parte guidata
 

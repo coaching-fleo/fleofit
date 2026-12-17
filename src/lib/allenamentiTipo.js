@@ -10,7 +10,11 @@ import {
   TIPO_ALLENAMENTO, MAX_PEZZI, eAllenamentoTipo, pezziValidi, anteprimaTipo,
   ripulisci, conIdNuovi, testoCorsa, testoHyrox, tronca,
 } from './modelliBlocco'
-import { sedutaVuota } from './scheletri'
+import { CATEGORIE_SCHELETRO, sedutaVuota, senzaId, conIdNuovi as conIdNuoviSections } from './scheletri'
+import { senzaSegno } from './segnoScheletro'
+import { separaCodice } from './codiceWorkout'
+import { categoriaDi } from './categorie'
+import { getNormalizedBlocks } from './timerSequence'
 
 export { TIPO_ALLENAMENTO, MAX_PEZZI, eAllenamentoTipo, pezziValidi, anteprimaTipo }
 
@@ -70,4 +74,32 @@ export const sedutaDaAllenamentoTipo = (modello) => {
   if (!chiave || !eAllenamentoTipo(modello)) return null
   const base = sedutaVuota(modello.categoria)
   return { ...base, nome: modello.nome || '', sections: { ...base.sections, [chiave]: pezziDaAllenamentoTipo(modello) } }
+}
+
+// Le chiavi del formato vecchio di Hyrox (CLAUDE.md §5): `getNormalizedBlocks` le fa blocchi.
+const CHIAVI_VECCHIE = ['warmup', 'cashIn', 'main', 'cashOut']
+
+/**
+ * Una seduta di scheletro (`{ nome, sections, coachNotes }`) che parte da un
+ * workout già fatto dal coach («Dall'archivio»): il nome senza il codice in
+ * coda, le note del coach, le `sections` copiate con id nuovi a ogni livello e
+ * SENZA il segno dello scheletro (una seduta non è una copia di un invio). Un
+ * Hyrox del formato vecchio diventa a blocchi. Una gara, una prova della
+ * challenge o una riga senza `sections` → null.
+ */
+export const sedutaDaWorkout = (workout) => {
+  const s = workout?.sections
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null
+  const categoria = categoriaDi(s)
+  if (!CATEGORIE_SCHELETRO.includes(categoria) || s.isEvent || s.challenge) return null
+  const base = { ...senzaSegno(s), category: categoria }
+  if (categoria === 'Hyrox' && !Array.isArray(base.blocks)) {
+    base.blocks = getNormalizedBlocks({ sections: s })
+    for (const k of CHIAVI_VECCHIE) delete base[k]
+  }
+  return {
+    nome: separaCodice(workout.title).nome,
+    sections: conIdNuoviSections(senzaId(base)),
+    coachNotes: workout.coach_notes ?? '',
+  }
 }

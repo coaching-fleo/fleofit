@@ -24,9 +24,8 @@ import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
 import { CustomConfirm } from '../components/CustomModals'
 import {
   DEPOSITO_SCHELETRO, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, erroreScheletro, giorniDaVoci, vociDaGiorni,
-  sedutaVuota, sedutaDaCompletare, puoiAggiungere, conSedutaAggiunta, senzaSeduta, improntaScheletro,
+  sedutaDaCompletare, puoiAggiungere, conSedutaAggiunta, senzaSeduta, improntaScheletro,
 } from '../lib/scheletri'
-import { sedutaDaAllenamentoTipo } from '../lib/allenamentiTipo'
 import { leggiScheletro, aggiornaScheletro } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
 import { vibraSuccesso } from '../lib/aptica'
@@ -109,12 +108,6 @@ function Settimana({ id }) {
     const { bozza: nuova, indice } = conSedutaAggiunta(bozza, giorno, seduta)
     aggiorna(nuova)
     apriVoce(indice)
-  }
-  const daTipo = (modello) => {
-    const seduta = sedutaDaAllenamentoTipo(modello)
-    // Una categoria che le sedute non conoscono: si chiude il foglio, senza aggiungere.
-    if (!seduta) { setGiornoNuovo(null); return }
-    aggiungi(seduta)
   }
 
   const togli = (indice) => {
@@ -202,7 +195,7 @@ function Settimana({ id }) {
 
       {giornoNuovo != null && (
         <FoglioCategoriaSeduta giorno={GIORNI_SCHELETRO[giornoNuovo]}
-          onScegli={(c) => aggiungi(sedutaVuota(c))} onScegliTipo={daTipo} onChiudi={() => setGiornoNuovo(null)} />
+          onSeduta={aggiungi} onChiudi={() => setGiornoNuovo(null)} />
       )}
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </div>

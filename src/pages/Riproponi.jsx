@@ -41,10 +41,9 @@ import {
   avvisiOccupati, contoAssegna, aggiungiVoce, togliVoce, chiaveVoce, intervalloSettimana, titoloVoce,
 } from '../lib/riproposta'
 import { assegnaRiproposta, assegnazioneInCorso, nomeAtleta } from '../lib/assegnaRiproposta'
-import { sedutaVuota, sedutaDaCompletare } from '../lib/scheletri'
+import { sedutaDaCompletare } from '../lib/scheletri'
 import { leggiScheletro } from '../lib/scheletriDb'
 import { elencoGruppi } from '../lib/gruppiAtletiDb'
-import { sedutaDaAllenamentoTipo } from '../lib/allenamentiTipo'
 import { escludiDallaRubrica } from '../lib/constants'
 import { etichettaGiorno as nomeGiorno } from '../lib/dateAssegnazione'
 import { mostraErrore } from '../lib/alert'
@@ -257,12 +256,6 @@ function RiproponiScheletro({ id }) {
     aggiorna(nuova)
     apriVoce(nuova.voci.length - 1)
   }
-  const daTipo = (modello) => {
-    const seduta = sedutaDaAllenamentoTipo(modello)
-    // Una categoria che le sedute non conoscono: si chiude il foglio, senza aggiungere.
-    if (!seduta) { setGiornoNuovo(null); return }
-    aggiungi(seduta)
-  }
 
   const dopoMenu = (scelta) => {
     const m = menu
@@ -454,7 +447,7 @@ function RiproponiScheletro({ id }) {
 
       {giornoNuovo && (
         <FoglioCategoriaSeduta giorno={giornoTitolo}
-          onScegli={(c) => aggiungi(sedutaVuota(c))} onScegliTipo={daTipo} onChiudi={() => setGiornoNuovo(null)} />
+          onSeduta={aggiungi} onChiudi={() => setGiornoNuovo(null)} />
       )}
       {menu && (
         <MenuSedutaMese titolo={titoloVoce(menu.voce)} giorno={maiuscola(nomeGiorno(menu.voce.data))} onChiudi={dopoMenu} />
