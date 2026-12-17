@@ -2197,3 +2197,10 @@ riesce a mettere; righello anche sotto 100; se scrivo 60 mi mette km e non metri
 Test: `scaleMisura.test.js` (5 nuovi, visti fallire col codice di prima), `blocchiIA.test.js` (4), in
 `CreaWorkoutBuilder.test.jsx` «le fasi di corsa» (2 nuovi, visti fallire togliendo il nome).
 ⚠️ Il righello è un gesto: va riprovato sul telefono.
+
+## Ritocca: due modi in più, Scheletri (16/12/2026)
+
+Oltre a `?bozza_settimana=` e `?bozza_workout=` il builder ritocca `?bozza_scheletro=<id|nuovo>&voce=<i>`
+(una seduta dello scheletro) e `?riproposta=<id>&voce=<i>` (una seduta del mese). Tabella `RITOCCHI`
+e `modoRitocco` in `CreateWorkout.jsx`; storia, trappole (`creata` nuova, `BOZZA_CAMBIATA`) e il segno
+`sections.scheletro` che «Sovrascrivi» rimette: `docs/memoria/scheletri.md`.

@@ -137,6 +137,16 @@ Arriva con la 1.2.5. Prove del committente, su iPhone e Android:
 4. «Non ora» → non ricompare per 3 giorni; tasto indietro di Android = «Non ora».
 Testi da confermare. Dettagli in `docs/memoria/impostazioni.md`.
 
+## ⏳ Scheletri — applicare la migrazione e provare sul telefono (16/12/2026)
+Codice, test e migrazione pronti sul branch `scheletri` (non unito ad `app`; `docs/memoria/scheletri.md`).
+Restano: (1) controllare l'URL del progetto (`riyqtcssllupakjtoehj`) e applicare a mano
+`supabase/schema/scheletri_2026-12-16.sql`; (2) `tools/verifica-scheletri.sql` nel SQL editor; (3) prove sul
+telefono: la guida (si apre da sola, «Salta», Android indietro), il mese, «Assegna», «Per tutto il gruppo»;
+(4) unire il branch ad `app` e un `app:main` perché il backup notturno salvi `scheletri`; (5) l'interruttore
+parte su `admin`: accenderlo per tutti solo dopo le prove. 💡 Minori rimandati (elenco in `scheletri.md`, «Rimandati»):
+casi in più in `verifica-scheletri.sql`, `modificato_at` senza trigger, testo della push per più settimane,
+sovrascrittura fra pagina e builder da due dispositivi, margine dell'avvio (4,3 KB dai 700).
+
 ## ⏳ Cestino dei workout — applicare la migrazione (serve il sì) (19/11/2026)
 Codice, test e migrazione pronti (`docs/memoria/cestino.md`). Restano: (1) il **sì** del
 committente e l'applicazione di `supabase/schema/cestino_workout_2026-11-19.sql`; (2)
