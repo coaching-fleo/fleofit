@@ -157,10 +157,6 @@ export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onCont
   )
 }
 
-/**
- * Il menu ⋯ di una seduta del mese: Ritocca · Togli · Annulla. `onChiudi(scelta)`
- * arriva a uscita FINITA (null = chiuso senza scegliere), come il menu degli scheletri.
- */
 /** I giorni in cui qualcuno ha già un workout: al massimo MAX_AVVISI righe, poi «Mostra tutti». */
 export function AvvisiOccupati({ avvisi }) {
   const [tutti, setTutti] = useState(false)
@@ -185,6 +181,10 @@ export function AvvisiOccupati({ avvisi }) {
   )
 }
 
+/**
+ * Il menu ⋯ di una seduta del mese: Ritocca · Togli · Annulla. `onChiudi(scelta)`
+ * arriva a uscita FINITA (null = chiuso senza scegliere), come il menu degli scheletri.
+ */
 export function MenuSedutaMese({ titolo, giorno, onChiudi }) {
   const scelta = useRef(null)
   return (
