@@ -14,7 +14,8 @@ export function segnoDi(sections) {
 /** Le `sections` senza il segno: per una copia che non è più una copia dell'invio. */
 export function senzaSegno(sections) {
   if (!sections || typeof sections !== 'object' || !('scheletro' in sections)) return sections
-  const { scheletro: _tolto, ...resto } = sections
+  const resto = { ...sections }
+  delete resto.scheletro
   return resto
 }
 
