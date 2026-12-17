@@ -219,7 +219,7 @@ export function GuidaScheletri({ onFine }) {
               {passo === 1 && (
                 <div className="flex flex-col gap-5">
                   <div className="flex flex-col gap-2">
-                    <input aria-label="Nome dello scheletro" autoFocus={!bozza.nome} maxLength={MAX_NOME_SCHELETRO}
+                    <input aria-label="Nome dello scheletro" maxLength={MAX_NOME_SCHELETRO}
                       placeholder={TESTI.esempio} value={bozza.nome} enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
                       onChange={(e) => aggiorna({ ...bozza, nome: e.target.value })} className={CAMPO} />
                     <p className="text-muted text-xs tabular-nums self-end pr-1">{bozza.nome.length}/{MAX_NOME_SCHELETRO}</p>
