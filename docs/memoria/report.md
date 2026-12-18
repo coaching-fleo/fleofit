@@ -179,7 +179,7 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
   valori iniziali uguali a quelli di prima), lettura e scrittura in `regoleReportDb.js`,
   hook `src/useRegoleReport.js` (copia sul dispositivo `pushfit_regole_report_<uid>`).
 - Stanno nella tabella `regole_coach` (trentunesima eccezione, ✅ **applicata a mano il
-  18/12/2026**; permessi e limiti si verificano con `tools/verifica-regole.sql`; `supabase/schema/regole_coach_2026-12-16.sql` e `…_indietro.sql`). Senza la
+  18/12/2026**; ✅ `tools/verifica-regole.sql` passata il 18/12/2026; `supabase/schema/regole_coach_2026-12-16.sql` e `…_indietro.sql`). Senza la
   tabella (`manca`) l'app usa i valori iniziali e il foglio lo dice; non salva niente
   sul server. Nel backup notturno (`regole_coach:coach`).
 - Il foglio `FoglioRegoleReport` si apre **solo dal report**: il tondo «Regole» nel

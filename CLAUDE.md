@@ -187,7 +187,7 @@
    scritto al volo e lo copia lì, `challenge_classifica` lo mostra prima di nome e cognome o iniziali. ⚠️ **Non solo additiva**
    (`supabase/schema/challenge_nome_2026-12-15.sql`, `…_indietro.sql`, `tools/verifica-challenge.sql` casi 26 e 28 riscritti e caso 37,
    `docs/memoria/challenge.md`).
-   ✅ **Trentunesima eccezione** (16/12/2026, sì esplicito in sessione, «Nel database» e «Sì, approvo»; ✅ **applicata a mano dal committente il 18/12/2026**, la REST la legge; verifica dei permessi in `tools/verifica-regole.sql`): la tabella
+   ✅ **Trentunesima eccezione** (16/12/2026, sì esplicito in sessione, «Nel database» e «Sì, approvo»; ✅ **applicata a mano dal committente il 18/12/2026**, la REST la legge; ✅ `tools/verifica-regole.sql` passata il 18/12/2026): la tabella
    `regole_coach` — le soglie del report decise dal coach, una riga per coach, policy unica come `modelli_blocco`. Additiva
    (`supabase/schema/regole_coach_2026-12-16.sql`, `…_indietro.sql`, `docs/memoria/report.md`, «9-regole-e-periodo»). Senza la tabella l'app usa i valori iniziali.
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
