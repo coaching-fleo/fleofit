@@ -39,11 +39,11 @@ describe('RiepilogoCoachUI', () => {
     expect(screen.getByText(/3 atleti stanno male/)).toBeInTheDocument()
   })
 
-  it('Analisi solo dove è chiesta', () => {
+  it('Andamento solo dove è chiesto', () => {
     const { rerender } = render(<Destinazioni onReport={vi.fn()} />)
-    expect(screen.queryByText('Analisi')).not.toBeInTheDocument()
+    expect(screen.queryByText('Andamento')).not.toBeInTheDocument()
     rerender(<Destinazioni analisi onReport={vi.fn()} onAnalisi={vi.fn()} />)
-    expect(screen.getByText('Analisi')).toBeInTheDocument()
+    expect(screen.getByText('Andamento')).toBeInTheDocument()
   })
 
   it('a inizio giornata la card gialla non scrive «0 di 12» né «0%»', () => {

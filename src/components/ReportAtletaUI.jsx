@@ -12,11 +12,12 @@
 // verificare non si discute, si subisce, e la prima volta che sbaglia si smette
 // di leggerla.
 
-import { ChevronLeft, ChevronRight, User, Mic, Plus, ClipboardList,
-         CheckCircle2, CircleSlash, CalendarClock, Dumbbell } from 'lucide-react'
-import { CARD, LABEL, RIGA, CARTA_RIGA_BASE, VETRO, TONO_VERDETTO, META } from '../lib/stiliCard'
+import { ChevronLeft, ChevronRight, User, Mic, Plus,
+         CheckCircle2, CircleSlash, CalendarClock, Dumbbell, SlidersHorizontal,
+         TrendingDown, TrendingUp, Repeat, Feather, Flame, Minus, RotateCcw, MessageSquareText, BellRing, CalendarPlus } from 'lucide-react'
+import { CARD, LABEL, RIGA, CARTA_RIGA_BASE, VETRO, META } from '../lib/stiliCard'
 import { corsia, parolaPezzi } from '../lib/categorie'
-import { decimale, oreMinuti, VERDETTI } from '../lib/reportSettimanale'
+import { decimale, oreMinuti } from '../lib/reportSettimanale'
 
 // ── Pezzi minuti, non esportati ───────────────────────────────────────────
 
@@ -45,6 +46,7 @@ const conSegno = (n) => `${n > 0 ? '+' : ''}${decimale(n)}`
 
 export function TestataReportAtleta({
   nome, foto, etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva,
+  lungo = null, sceltaPeriodo = null,
 }) {
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
@@ -56,7 +58,7 @@ export function TestataReportAtleta({
         </button>
         <Volto foto={foto} />
         <h1 className="flex-1 min-w-0 text-[19px] font-black tracking-[-.03em] text-white leading-tight truncate">{nome}</h1>
-        <div className="shrink-0 flex items-center gap-1.5">
+        {!lungo && <div className="shrink-0 flex items-center gap-1.5">
           <button onClick={onPrecedente} aria-label="Settimana precedente"
             className={`w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-white`}>
             <ChevronLeft size={18} aria-hidden="true" />
@@ -66,14 +68,15 @@ export function TestataReportAtleta({
                         disabled:opacity-30 disabled:pointer-events-none`}>
             <ChevronRight size={18} aria-hidden="true" />
           </button>
-        </div>
+        </div>}
       </div>
       {/* ⚠️ Su una riga sua e a tutta larghezza, come nel report squadra: in
           mezzo ai bottoni tondi «31 ago – 6 set» finiva troncato, e spariva
           proprio la data che dice quale settimana si sta guardando. */}
       <p className={`mt-2 ${META} truncate`}>
-        Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}
+        {lungo ? `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
       </p>
+      {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
     </div>
   )
 }
@@ -87,61 +90,67 @@ export function TestataReportAtleta({
  * rende la proposta **rifiutabile**. Senza, resta un oracolo — e un oracolo si
  * segue finché non sbaglia, poi non lo si legge più.
  */
-export function ProposteSettimana({ voci = [], settimana, verdetto }) {
+const COLORE_TONO = { allarme: '249 115 22', buono: '34 197 94', attenzione: '241 197 23', neutro: '241 197 23' }
+const ICONA_PROPOSTA = {
+  scarica: TrendingDown, carica: TrendingUp, ripeti: Repeat, piuLeggero: Feather, piuDuro: Flame,
+  meno: Minus, trascurati: RotateCcw, rpe: MessageSquareText, fermo: BellRing, vuota: CalendarPlus,
+}
+const toneDi = (t) => (COLORE_TONO[t] ? t : 'neutro')
+
+/**
+ * «Prossima settimana» (17/12/2026, scelta C del committente, asciugata): ogni
+ * indicazione è un'icona e una frase corta. Su = aggiungi, giù = togli, giro =
+ * ripeti, nel colore del tono. Sotto ogni frase, sempre in vista, il perché
+ * (i numeri da cui esce): il committente vuole vedere tutto subito.
+ * Le Regole sono il bottone tondo nell'angolo.
+ */
+export function ProposteSettimana({ voci = [], onRegole }) {
+  const [prima, ...altre] = voci
+  if (!prima) return null
+  const t = toneDi(prima.tono)
+  const IconaPrima = ICONA_PROPOSTA[prima.chiave] || Repeat
   return (
-    <div className="relative overflow-hidden rounded-[26px] p-5 mt-4 border border-brand/20
-                    bg-gradient-to-br from-[#232019] via-[#1b1b1d] to-[#161618]
-                    shadow-[0_24px_48px_-20px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.07)]">
-      {/* ⚠️ `alone` e non `blur-2xl`: sotto un'animazione di opacità la sfocatura
-          cambia colore nell'istante in cui l'animazione finisce — WebKit la rende
-          sul layer GPU e la ridipinge dalla CPU quando il layer viene liberato
-          (misurato sul simulatore, src/index.css). */}
-      <div aria-hidden="true" style={{ '--alone-rgb': '241 197 23', '--alone-alfa': .16 }}
-        className="alone -top-[208px] -right-[176px] h-[416px] w-[416px]" />
-      <div aria-hidden="true" className="pointer-events-none absolute top-0 right-0 p-[18px] opacity-[.08] -rotate-12">
-        <ClipboardList size={92} className="text-brand" />
-      </div>
-
-      <div className="relative flex flex-col gap-4">
-        {/* ⚠️ L'etichetta prende una riga TUTTA SUA, e la pillola scende
-            accanto al numero: affiancate, su 375px, «Come programmare la
-            prossima» andava a capo dentro una colonna larga duecento pixel e
-            spezzava il titolo della card in due righe storte. */}
-        <div>
-          <p className={LABEL}>Come programmare la prossima</p>
-          <div className="flex items-center justify-between gap-3 mt-2">
-            <h2 className="min-w-0 text-[26px] font-black leading-[1.05] tracking-[-.03em] text-white truncate">
-              {voci.length} {voci.length === 1 ? 'indicazione' : 'indicazioni'}
-            </h2>
-            {verdetto && (
-              <span className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full border text-[10.5px] font-black
-                                uppercase tracking-[.06em] ${TONO_VERDETTO[VERDETTI[verdetto].tono]}`}>
-                {VERDETTI[verdetto].etichetta}
-              </span>
-            )}
-          </div>
-          <p className="mt-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-[#5b6070]">
-            dalla settimana {settimana}
-          </p>
+    <section aria-label="La prossima settimana"
+      className="relative overflow-hidden rounded-[22px] mt-4 p-3.5 border border-brand/20
+                 bg-gradient-to-br from-[#232019] via-[#1b1b1d] to-[#161618]
+                 shadow-[0_20px_40px_-20px_rgba(0,0,0,.9),inset_0_1px_0_rgba(255,255,255,.07)]">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="shrink-0 w-10 h-10 rounded-[14px] flex items-center justify-center border"
+          style={{ background: `rgb(${COLORE_TONO[t]} / .14)`, borderColor: `rgb(${COLORE_TONO[t]} / .35)`, color: `rgb(${COLORE_TONO[t]})` }}>
+          <IconaPrima size={19} strokeWidth={2.5} />
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-[10.5px] font-black uppercase tracking-[.1em] text-[#7a7f8c]">Prossima settimana</p>
+          <h2 className="text-[16px] font-extrabold leading-tight tracking-[-.015em] text-white">{prima.titolo}</h2>
         </div>
-
-        <ol className="flex flex-col gap-2.5">
-          {voci.map((v, i) => (
-            <li key={v.chiave} className="rounded-2xl px-3.5 py-3 bg-black/[.42] border border-white/[.07] flex gap-3">
-              <span aria-hidden="true"
-                className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center
-                            text-[11px] font-black ${TONO_VERDETTO[v.tono]}`}>
-                {i + 1}
-              </span>
-              <span className="min-w-0">
-                <span className="block text-[14.5px] font-extrabold tracking-[-.01em] text-white leading-snug">{v.titolo}</span>
-                <span className="block mt-1 text-[12.5px] font-medium text-muted leading-snug">{v.motivo}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
+        {onRegole && (
+          <button type="button" onClick={onRegole} aria-label="Regole del report"
+            className={`shrink-0 w-8 h-8 rounded-full ${VETRO} flex items-center justify-center text-gray-300 hover:text-white`}>
+            <SlidersHorizontal size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
-    </div>
+      <p className="mt-1.5 pl-[52px] text-[12px] font-medium leading-snug text-muted">{prima.motivo}</p>
+
+      {altre.length > 0 && (
+        <ul className="mt-3 pt-2.5 border-t border-white/[.07] flex flex-col gap-2 pl-[52px]">
+          {altre.map((v, i) => {
+            const I = ICONA_PROPOSTA[v.chiave] || Repeat
+            return (
+              <li key={v.chiave + i}>
+                <span className="flex items-start gap-2 min-w-0">
+                  <I size={14} strokeWidth={2.5} aria-hidden="true" className="shrink-0 mt-[2px]"
+                    style={{ color: `rgb(${COLORE_TONO[toneDi(v.tono)]})` }} />
+                  <span className="min-w-0 text-[13px] font-bold leading-snug text-white">{v.titolo}</span>
+                </span>
+                <span className="block mt-0.5 pl-[22px] text-[12px] font-medium leading-snug text-muted">{v.motivo}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+    </section>
   )
 }
 

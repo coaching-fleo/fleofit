@@ -31,6 +31,7 @@
 //    tornano `null` quando i dati sotto non bastano, ed è il chiamante a
 //    scrivere «—». È la stessa lezione di `rpeAtteso` e di `rpeDichiarato`.
 
+import { REGOLE_PREDEFINITE, attiva } from './regoleReport'
 import { format, startOfWeek, endOfWeek, addWeeks, getISOWeek, parseISO,
          differenceInCalendarDays, startOfDay, isValid } from 'date-fns'
 import { it } from 'date-fns/locale'
@@ -322,7 +323,8 @@ const conSegno = (n) => `${n > 0 ? '+' : ''}${decimale(n)}`
  * (regola 1). Legarla alla frazione piena accenderebbe l'allarme su tutta la
  * squadra ogni lunedì.
  */
-export function verdettoAtleta(m) {
+export function verdettoAtleta(m, regole = REGOLE_PREDEFINITE) {
+  const acceso = (k) => attiva(regole, k)
   if (m.fermo) {
     const g = m.fermo.oltre ? null : m.fermo.giorni
     return {
@@ -333,14 +335,14 @@ export function verdettoAtleta(m) {
     }
   }
 
-  if (m.acwr != null && m.acwr > ACWR_ALTO) {
+  if (acceso('scarica') && m.acwr != null && m.acwr > regole.acwrAlto) {
     return {
       verdetto: 'scarica',
       motivo: `Carico ${conSegno(Math.round((m.acwr - 1) * 100))}% sulla media di ${SETTIMANE_CRONICO} settimane`,
     }
   }
 
-  if (m.scartoRpe != null && m.scartoRpe >= SCARTO_RPE) {
+  if (acceso('piuLeggero') && m.scartoRpe != null && m.scartoRpe >= regole.scartoRpe) {
     return {
       verdetto: 'scarica',
       motivo: `Sforzo percepito ${conSegno(m.scartoRpe)} rispetto a quello che avevi previsto`,
@@ -356,18 +358,18 @@ export function verdettoAtleta(m) {
       : { verdetto: 'vuoto', motivo: 'Nessun allenamento assegnato in questa settimana' }
   }
 
-  if (m.assegnati >= 2 && m.percentuale < ADERENZA_BASSA) {
+  if (acceso('meno') && m.assegnati >= 2 && m.percentuale < regole.aderenzaBassa) {
     return {
       verdetto: 'aderenza',
       motivo: `${m.completati} di ${m.assegnati} allenamenti chiusi`,
     }
   }
 
-  if (m.percentuale >= ADERENZA_ALTA) {
-    if (m.acwr != null && m.acwr < ACWR_BASSO) {
+  if (m.percentuale >= regole.aderenzaAlta) {
+    if (acceso('carica') && m.acwr != null && m.acwr < regole.acwrBasso) {
       return { verdetto: 'carica', motivo: `Settimana seguita con carico sotto la sua media` }
     }
-    if (m.scartoRpe != null && m.scartoRpe <= -SCARTO_RPE) {
+    if (acceso('piuDuro') && m.scartoRpe != null && m.scartoRpe <= -regole.scartoRpe) {
       return { verdetto: 'carica', motivo: `Sforzo percepito ${conSegno(m.scartoRpe)} rispetto al previsto` }
     }
   }
@@ -468,7 +470,7 @@ const scartoPercentuale = (corrente, precedente) =>
  * @param oggi          iniettabile, così i test non dipendono dal calendario
  * @param scarto        0 = questa settimana, −1 = la scorsa
  */
-export function reportSettimanale(atleti = [], assegnazioni = [], { oggi = new Date(), scarto = 0 } = {}) {
+export function reportSettimanale(atleti = [], assegnazioni = [], { oggi = new Date(), scarto = 0, regole = REGOLE_PREDEFINITE } = {}) {
   const settimana = settimanaReport(oggi, scarto)
   const seguiti = atletiSeguiti(atleti).filter(a => a?.id)
   const fermi = atleti.filter(a => a?.id && inPausa(a))
@@ -527,7 +529,7 @@ export function reportSettimanale(atleti = [], assegnazioni = [], { oggi = new D
       fermo: (fermo.oltre || fermo.giorni >= GIORNI_FERMO) ? fermo : null,
     }
 
-    const { verdetto, motivo } = verdettoAtleta(misure)
+    const { verdetto, motivo } = verdettoAtleta(misure, regole)
 
     const prossime = sue.filter(r => r.completed_date >= prossimaDa && r.completed_date <= prossimaA)
     if (prossime.length > 0) copertiProssima.push(atleta.id)

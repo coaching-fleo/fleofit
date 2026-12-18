@@ -1483,7 +1483,7 @@ setNotifications(prev => {
             scaduti={scadutiCoach}
             squadra={squadra}
             onCrea={creaPer}
-            onAnalisi={() => navigate('/analisi')}
+            onAnalisi={() => navigate('/report?periodo=8')}
             onReport={() => navigate('/report')}
             live={liveVisibili}
             notificheDaLeggere={unreadCount}

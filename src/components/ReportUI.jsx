@@ -11,7 +11,7 @@
 // seconda cornice arancione la trasformerebbe in atmosfera invece che in
 // allarme. Le pillole di verdetto sulle righe sono piccole di proposito.
 
-import { ChevronLeft, ChevronRight, User, Mic, Plus, AlertTriangle,
+import { ChevronLeft, ChevronRight, User, Mic, Plus, AlertTriangle, SlidersHorizontal,
          CheckCircle2, Inbox, Pause } from 'lucide-react'
 import { CARD, LABEL, RIGA, CARTA_RIGA_BASE, VETRO, TONO_VERDETTO, META } from '../lib/stiliCard'
 import { corsia } from '../lib/categorie'
@@ -79,7 +79,32 @@ function Tacche({ completati, assegnati, massimo = 7 }) {
  * ⚠️ «Successiva» si spegne sul futuro invece di sparire: un comando che
  * compare e scompare sposta l'altro di mezza riga a ogni tocco.
  */
-export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva }) {
+/**
+ * Lo zoom nel tempo (17/12/2026): la settimana, o le ultime 4–26 settimane coi
+ * grafici che erano di Analisi. Stesso segmentato su telefono e desktop.
+ */
+export function SceltaPeriodo({ periodo, periodi, onCambia, className = '' }) {
+  return (
+    <div role="group" aria-label="Periodo" className={`flex bg-[#111] p-1 rounded-2xl border border-[#333] ${className}`}>
+      {periodi.map(p => {
+        const acceso = p === periodo
+        const settimana = typeof p !== 'number'
+        return (
+          <button key={p} type="button" aria-pressed={acceso} onClick={() => { if (!acceso) { vibraScelta(); onCambia(p) } }}
+            aria-label={settimana ? 'Settimana' : `Ultime ${p} settimane`}
+            className={`h-8 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap
+              ${settimana ? 'px-3' : 'flex-1 px-2'}
+              ${acceso ? 'bg-[#2a2a2a] text-white' : 'text-gray-400 hover:text-white'}`}>
+            {settimana ? 'Settimana' : `${p} sett`}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva, onRegole,
+  lungo = null, sceltaPeriodo = null }) {
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
@@ -90,6 +115,13 @@ export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro,
         </button>
         <h1 className="flex-1 min-w-0 text-2xl font-black tracking-[-.03em] text-white leading-none">Report</h1>
         <div className="shrink-0 flex items-center gap-1.5">
+          {onRegole && !lungo && (
+            <button onClick={onRegole} aria-label="Regole del report"
+              className={`w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-white mr-1`}>
+              <SlidersHorizontal size={17} aria-hidden="true" />
+            </button>
+          )}
+          {!lungo && (<>
           <button onClick={onPrecedente} aria-label="Settimana precedente"
             className={`w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-white`}>
             <ChevronLeft size={18} aria-hidden="true" />
@@ -99,6 +131,7 @@ export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro,
                         disabled:opacity-30 disabled:pointer-events-none`}>
             <ChevronRight size={18} aria-hidden="true" />
           </button>
+          </>)}
         </div>
       </div>
       {/* ⚠️ La riga della settimana sta SOTTO e prende tutta la larghezza: in
@@ -107,8 +140,9 @@ export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro,
           data, che è l'unica cosa che dice quale settimana si sta guardando.
           Trovato guardando la pagina a 375px, non leggendo il codice. */}
       <p className={`mt-2 ${META} truncate`}>
-        Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}
+        {lungo ? `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
       </p>
+      {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
     </div>
   )
 }

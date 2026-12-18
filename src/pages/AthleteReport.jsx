@@ -13,22 +13,33 @@
 // Il calcolo sta in `src/lib/reportAtleta.js`, il disegno in
 // `src/components/ReportAtletaUI.jsx`, e qui restano la rete e le destinazioni.
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import { traccia } from '../lib/avvioStatistiche'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { format, startOfDay } from 'date-fns'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
+import { useRegoleReport } from '../useRegoleReport'
+import { FoglioRegoleReport } from '../components/FoglioRegoleReport'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { TestataReportDesktop } from '../components/ReportDesktop'
 import { FINESTRA_STORICO } from '../lib/statisticheCoach'
 import { settimanaReport, SETTIMANE_CRONICO } from '../lib/reportSettimanale'
-import { reportAtleta, MOVIMENTI_IN_PAGINA, GIORNI_TRASCURATO } from '../lib/reportAtleta'
+import { reportAtleta, MOVIMENTI_IN_PAGINA } from '../lib/reportAtleta'
 import { nomeAtleta } from '../lib/rigaAtleta'
 import { IntestazioneSezione } from '../components/ArchivioUI'
 import { VuotoReport } from '../components/ReportUI'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
+import { leggiAttivitaPeriodo } from '../lib/attivitaGarmin'
+import { leggiGiornate, GIORNI_RIFERIMENTO } from '../lib/recuperoGarmin'
+import { vociRecap } from '../lib/recapOrologio'
+import { RecapOrologio } from '../components/RecapOrologioUI'
+import { leggiDettagliCorsa } from '../lib/attivitaGarmin'
+import { SceltaPeriodo } from '../components/ReportUI'
+import { PERIODI_REPORT, SETTIMANA, leggiPeriodo, percorsoReport } from '../lib/periodoReport'
+// I grafici del periodo lungo (quello che era Analisi): pigri, la settimana non li paga.
+const AnalisiPeriodo = lazy(() => import('../components/AnalisiPeriodo'))
 import {
   TestataReportAtleta, ProposteSettimana, NumeriAtleta, AndamentoSettimane,
   Diario, Movimenti, BarraAtleta, VuotoDiario, ScheletroAtleta,
@@ -38,6 +49,10 @@ const iso = (d) => format(d, 'yyyy-MM-dd')
 
 export default function AthleteReport() {
   const { id } = useParams()
+  // Lo zoom nel tempo: `?periodo=8` mostra le sue ultime 8 settimane (era Analisi).
+  const [parametri] = useSearchParams()
+  const periodo = leggiPeriodo(parametri)
+  const lungo = periodo === SETTIMANA ? null : periodo
   const [atleta, setAtleta] = useState(null)
   const [righe, setRighe] = useState([])
   const [caricato, setCaricato] = useState(false)
@@ -45,9 +60,13 @@ export default function AthleteReport() {
   const [caricatoIl, setCaricatoIl] = useState(() => Date.now())
   const [scarto, setScarto] = useState(0)
   const [movimentiEspansi, setMovimentiEspansi] = useState(false)
+  const [attivita, setAttivita] = useState([])
+  const [giornate, setGiornate] = useState([])
   const navigate = useNavigate()
   const indietro = useIndietro('/report')
   const { role } = useAuth()
+  const { regole, manca, salva: salvaRegole } = useRegoleReport()
+  const [regoleAperte, setRegoleAperte] = useState(false)
   const desktop = eDesktop(useSchermoLargo(), role)
 
   useEffect(() => {
@@ -74,6 +93,12 @@ export default function AthleteReport() {
       // e un ordine di grandezza di righe in meno.
       const da = iso(new Date(startOfDay(settimana.inizio).getTime() - FINESTRA_STORICO * 86400000))
       const a = iso(new Date(startOfDay(settimana.fine).getTime() + 7 * 86400000))
+
+      // Il recap: le attività dell'orologio della settimana e le giornate, con
+      // i 28 giorni prima per il riferimento personale del recupero.
+      const daGiornate = iso(new Date(startOfDay(settimana.inizio).getTime() - GIORNI_RIFERIMENTO * 86400000))
+      leggiAttivitaPeriodo(supabase, id, settimana.da, settimana.a).then(r => { if (vivo) setAttivita(r) })
+      leggiGiornate(supabase, id, daGiornate, settimana.a).then(r => { if (vivo) setGiornate(r) }).catch(() => {})
 
       const [atletaRes, assRes] = await Promise.all([
         supabase.from('athletes').select('id, name, surname, photo_url, notes').eq('id', id).maybeSingle(),
@@ -107,7 +132,7 @@ export default function AthleteReport() {
   // L'istante si fissa quando i dati arrivano, non durante il render: da qui
   // dipendono la settimana, il fermo e ogni finestra della pagina.
   const oggi = useMemo(() => new Date(caricatoIl), [caricatoIl])
-  const report = useMemo(() => reportAtleta(righe, { oggi, scarto }), [righe, oggi, scarto])
+  const report = useMemo(() => reportAtleta(righe, { oggi, scarto, regole }), [righe, oggi, scarto, regole])
 
   const apriSeduta = useCallback((s) => {
     // Il formato del deep link ai workout, lo stesso di `notifications.route`.
@@ -136,14 +161,20 @@ export default function AthleteReport() {
   // L'eroe è la PROPOSTA, non il numero: la domanda per cui si apre questa
   // pagina è cosa fargli fare, e i numeri servono a verificarla.
   const pProposte = (
-    <ProposteSettimana voci={report.proposte.voci} settimana={settimana.etichetta}
-      verdetto={report.verdetto} />
+    <ProposteSettimana voci={report.proposte.voci} onRegole={() => setRegoleAperte(true)} />
   )
   const pNumeri = (
     <NumeriAtleta misure={misure} carico={carico}
       corrente={settimana.corrente} trascorsi={settimana.trascorsi} />
   )
   const pAndamento = <AndamentoSettimane settimane={report.settimane} />
+  const voci = vociRecap(sessioni, attivita, settimana)
+  const pRecap = (
+    <RecapOrologio key={settimana.da} voci={voci} settimana={settimana} giornate={giornate}
+      saltate={sessioni.filter(s => s.stato === 'saltato').length}
+      leggiDettagli={(a) => leggiDettagliCorsa(supabase, a)}
+      onApri={(v) => apriSeduta({ id: v.assegnazioneId, workoutId: v.workoutId })} />
+  )
   const pDiario = (
     <>
       <IntestazioneSezione etichetta="Seduta per seduta"
@@ -155,7 +186,7 @@ export default function AthleteReport() {
   )
   const pMovimenti = movimenti.length > 0 && (
     <Movimenti righe={movimenti} mostrati={MOVIMENTI_IN_PAGINA} espanso={movimentiEspansi}
-      onEspandi={() => setMovimentiEspansi(true)} soglia={GIORNI_TRASCURATO}
+      onEspandi={() => setMovimentiEspansi(true)} soglia={regole.giorniTrascurato}
       corseEscluse={report.corseEscluse} />
   )
   const pNota = (
@@ -164,6 +195,16 @@ export default function AthleteReport() {
       ultimi {FINESTRA_STORICO} giorni; il carico è minuti × RPE dichiarato e il moltiplicatore
       confronta la settimana con la media delle ultime {SETTIMANE_CRONICO}.
     </p>
+  )
+
+  const cambiaPeriodo = (p) => navigate(percorsoReport({ atletaId: id, periodo: p, categoria: p === SETTIMANA ? null : parametri.get('categoria') }))
+  const pScelta = <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo} />
+  const pPeriodo = lungo && (
+    <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo atletaId={id} /></Suspense>
+  )
+
+  const pFoglioRegole = regoleAperte && (
+    <FoglioRegoleReport regole={regole} manca={manca} onSalva={salvaRegole} onChiudi={() => setRegoleAperte(false)} />
   )
 
   if (desktop) {
@@ -180,8 +221,10 @@ export default function AthleteReport() {
           onSuccessiva={() => cambiaSettimana(1)}
           onScheda={() => navigate(`/athletes/${id}`)}
           onCrea={() => navigate('/create')}
+          onRegole={() => setRegoleAperte(true)}
+          lungo={lungo} sceltaPeriodo={pScelta}
         />
-        {stato ? <div className="cascata max-w-2xl">{stato}</div> : (
+        {lungo ? <div className="cascata">{pPeriodo}</div> : stato ? <div className="cascata max-w-2xl">{stato}</div> : (
           <div data-disposizione="desktop" className="cascata grid grid-cols-12 gap-x-6 items-start">
             <div className="col-span-7 flex flex-col">
               {pProposte}
@@ -190,11 +233,13 @@ export default function AthleteReport() {
               {pMovimenti}
             </div>
             <div className="col-span-5 flex flex-col">
+              {pRecap}
               {pDiario}
               {pNota}
             </div>
           </div>
         )}
+        {pFoglioRegole}
       </div>
     )
   }
@@ -211,16 +256,18 @@ export default function AthleteReport() {
         onIndietro={indietro}
         onPrecedente={() => cambiaSettimana(-1)}
         onSuccessiva={() => cambiaSettimana(1)}
+        lungo={lungo} sceltaPeriodo={pScelta}
       />
 
       {/* ⚠️ Come nel report della squadra: `TestataReportAtleta` è `sticky` e
           non entra. Vedi WeeklyReport.jsx per il perché dell'involucro. */}
       <div className="cascata">
-      {stato || (
+      {pPeriodo || stato || (
         <>
           {pProposte}
           {pNumeri}
           {pAndamento}
+          {pRecap}
           {pDiario}
           {pMovimenti}
           {pNota}
@@ -228,6 +275,7 @@ export default function AthleteReport() {
         </>
       )}
       </div>
+      {pFoglioRegole}
     </div>
   )
 }

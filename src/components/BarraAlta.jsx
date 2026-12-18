@@ -20,7 +20,7 @@ import { chiaveVisuale } from '../lib/visualeHome'
 //
 // Sotto i 1024px (l'iPhone Duo aperto: 951pt meno gli 84 della fotocamera, dal
 // 10/12/2026) tutto si stringe con `max-lg:` — pillole e bottoni (il logo no) — e le
-// voci meno usate (Analisi, Messaggi, Extra) vanno nel menu «Altro» (il box no: sta dopo Home):
+// voci meno usate (Messaggi, Extra; Analisi dal 17/12/2026 sta dentro il Report) vanno nel menu «Altro» (il box no: sta dopo Home):
 // tutte in fila non ci stavano, e le ultime finivano fuori senza che si vedesse.
 // Sul web sotto i 1024 la barra non c'è, quindi questo vale solo per l'app.
 //
@@ -35,7 +35,6 @@ const VOCI = [
   { a: '/athletes', etichetta: 'Atleti' },
   { a: '/modelli', etichetta: 'Modelli' },
   { a: '/report', etichetta: 'Report' },
-  { a: '/analisi', etichetta: 'Analisi', altro: true },
   { a: '/archive', etichetta: 'Archivio' },
   { a: '/messaggi', etichetta: 'Messaggi', altro: true },
 ]

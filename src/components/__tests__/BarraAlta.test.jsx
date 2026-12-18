@@ -64,4 +64,10 @@ describe('BarraAlta ed Extra', () => {
     montaPagina(<BarraAlta />, { role: 'coach' })
     expect(screen.queryByRole('link', { name: /Centr/ })).toBeNull()
   })
+
+  it('niente più «Analisi»: sta dentro il Report (17/12/2026)', () => {
+    montaPagina(<BarraAlta />, { role: 'coach' })
+    expect(screen.queryByRole('link', { name: 'Analisi' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Report' })).toBeInTheDocument()
+  })
 })

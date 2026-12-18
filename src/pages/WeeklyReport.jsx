@@ -16,13 +16,15 @@
 // `src/lib/reportSettimanale.js`, il disegno in `src/components/ReportUI.jsx`,
 // e qui restano la rete e le destinazioni.
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import { traccia } from '../lib/avvioStatistiche'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { format, startOfDay } from 'date-fns'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
+import { useRegoleReport } from '../useRegoleReport'
+import { FoglioRegoleReport } from '../components/FoglioRegoleReport'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { TestataReportDesktop } from '../components/ReportDesktop'
 import { escludiDallaRubrica } from '../lib/constants'
@@ -36,7 +38,11 @@ import {
   TestataReport, EroeSettimana, BentoSettimana, FasciaAzioni, NessunaAzione,
   RigaReport, NotaCarico, MixCorsie, SezioneProgramma, FeedbackReport,
   SezionePausa, VuotoReport, ScheletroReport,
+  SceltaPeriodo,
 } from '../components/ReportUI'
+import { PERIODI_REPORT, SETTIMANA, leggiPeriodo, percorsoReport } from '../lib/periodoReport'
+// I grafici del periodo lungo (quello che era Analisi): pigri, la settimana non li paga.
+const AnalisiPeriodo = lazy(() => import('../components/AnalisiPeriodo'))
 
 const iso = (d) => format(d, 'yyyy-MM-dd')
 
@@ -51,7 +57,14 @@ export default function WeeklyReport() {
   const [feedbackEspanso, setFeedbackEspanso] = useState(false)
   const navigate = useNavigate()
   const indietro = useIndietro('/')
+  // Lo zoom nel tempo: `?periodo=8` mostra le ultime 8 settimane (era Analisi).
+  const [parametri] = useSearchParams()
+  const periodo = leggiPeriodo(parametri)
+  const lungo = periodo === SETTIMANA ? null : periodo
+  const cambiaPeriodo = (p) => navigate(percorsoReport({ periodo: p, categoria: p === SETTIMANA ? null : parametri.get('categoria') }))
   const { role, user } = useAuth()
+  const { regole, manca, salva: salvaRegole } = useRegoleReport()
+  const [regoleAperte, setRegoleAperte] = useState(false)
   // Sul desktop (solo coach) la stessa pagina va su due colonne: i pezzi sono
   // gli stessi del telefono, cambia solo come sono disposti.
   const desktop = eDesktop(useSchermoLargo(), role)
@@ -121,8 +134,8 @@ export default function WeeklyReport() {
   const oggi = useMemo(() => new Date(caricatoIl), [caricatoIl])
 
   const report = useMemo(
-    () => reportSettimanale(atleti, assegnazioni, { oggi, scarto }),
-    [atleti, assegnazioni, oggi, scarto]
+    () => reportSettimanale(atleti, assegnazioni, { oggi, scarto, regole }),
+    [atleti, assegnazioni, oggi, scarto, regole]
   )
 
   /**
@@ -230,6 +243,15 @@ export default function WeeklyReport() {
       dettaglio="Il report nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare. 🏃" />
   ) : null
 
+  const pScelta = <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo} />
+  const pPeriodo = lungo && (
+    <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo /></Suspense>
+  )
+
+  const pFoglioRegole = regoleAperte && (
+    <FoglioRegoleReport regole={regole} manca={manca} onSalva={salvaRegole} onChiudi={() => setRegoleAperte(false)} />
+  )
+
   if (desktop) {
     return (
       <div className="px-8 max-w-[1280px] desktop-largo mx-auto pb-[var(--fondo-pagina)]">
@@ -239,8 +261,11 @@ export default function WeeklyReport() {
           avanti={scarto < 0}
           onPrecedente={() => cambiaSettimana(-1)}
           onSuccessiva={() => cambiaSettimana(1)}
+          onRegole={() => setRegoleAperte(true)}
+          lungo={lungo} sceltaPeriodo={pScelta}
         />
-        {stato ? <div className="cascata max-w-2xl">{stato}</div> : (
+        {pFoglioRegole}
+        {lungo ? <div className="cascata">{pPeriodo}</div> : stato ? <div className="cascata max-w-2xl">{stato}</div> : (
           <div data-disposizione="desktop" className="cascata grid grid-cols-12 gap-x-6 items-start">
             <div className="col-span-7 flex flex-col">
               {pEroe}
@@ -270,7 +295,10 @@ export default function WeeklyReport() {
         onIndietro={indietro}
         onPrecedente={() => cambiaSettimana(-1)}
         onSuccessiva={() => cambiaSettimana(1)}
+        onRegole={() => setRegoleAperte(true)}
+        lungo={lungo} sceltaPeriodo={pScelta}
       />
+      {pFoglioRegole}
 
       {/* ⚠️ L'involucro esiste perché `TestataReport` è `sticky`: è la cornice
           della pagina, non il contenuto, e non deve entrare (stessa regola di
@@ -278,7 +306,7 @@ export default function WeeklyReport() {
           fra i figli. Un div nudo non cambia il layout: la radice non è flex,
           quindi i margini dei figli attraversano l'involucro come prima. */}
       <div className="cascata">
-      {stato || (
+      {pPeriodo || stato || (
         <>
           {pEroe}
           {pBento}

@@ -68,8 +68,8 @@ function Sonda() {
   return <p>rotta:{l.pathname}{l.search}</p>
 }
 
-const monta = (role = 'admin') => render(
-  <MemoryRouter initialEntries={['/report']}>
+const monta = (role = 'admin', percorso = '/report') => render(
+  <MemoryRouter initialEntries={[percorso]}>
     <AuthContext.Provider value={{ user: UTENTE, role }}>
       <Sonda />
       <Routes><Route path="/report" element={<WeeklyReport />} /></Routes>
@@ -382,5 +382,34 @@ describe('Report — versione desktop', () => {
     const { container } = monta()
     expect(await screen.findByRole('button', { name: 'Torna indietro' })).toBeInTheDocument()
     expect(container.querySelector('[data-disposizione="desktop"]')).toBeNull()
+  })
+})
+
+// ── Lo zoom nel tempo (17/12/2026: Analisi sta dentro il Report) ─────────
+
+describe('Report — il periodo', () => {
+  it('«8» mostra le ultime 8 settimane coi grafici, senza le frecce della settimana', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    dati.assegnazioni = [fatto('a1', '2026-08-25')]
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Ultime 8 settimane' }))
+    await waitFor(() => expect(rotta()).toBe('/report?periodo=8'))
+    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
+  })
+
+  it('tornando a «Settimana» tornano le frecce e sparisce il periodo dall\'URL', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    monta('admin', '/report?periodo=8')
+    await screen.findByRole('heading', { name: 'Aderenza per settimana' })
+    await userEvent.click(screen.getByRole('button', { name: 'Settimana' }))
+    await waitFor(() => expect(rotta()).toBe('/report'))
+    expect(await screen.findByRole('button', { name: 'Settimana precedente' })).toBeInTheDocument()
+  })
+
+  it('un periodo che non esiste apre la settimana', async () => {
+    monta('admin', '/report?periodo=7')
+    expect(await screen.findByRole('button', { name: 'Settimana precedente' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settimana' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
