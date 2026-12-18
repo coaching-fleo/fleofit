@@ -561,7 +561,8 @@ Design: `docs/superpowers/specs/2026-11-16-link-invito-design.md`.
   centro; l'IA dei coach nuovi resta spenta finché un admin non li abilita. Spec
   `docs/superpowers/specs/2026-12-09-registrazione-aperta-design.md`, piano
   `docs/superpowers/plans/2026-12-09-registrazione-aperta.md`.
-- ⛔ **Migrazione scritta, NON applicata**: `supabase/schema/registrazione_aperta_2026-12-09.sql`.
+- ✅ **Migrazione APPLICATA** (trovata in produzione il 18/12/2026 con le letture della sezione 0: colonna `staff.abilitato_il`, le otto funzioni, policy nuove; con ogni probabilità il 10/12/2026, quando `verifica-registrazione.sql` è stata corretta «per la produzione»). Al 18/12/2026 `registrazione_aperta` è già **`tutti`**, le Edge Function `mio-coach` e `richiesta-staff` sono pubblicate, `coach_non_abilitati` = 0. ✅ `tools/verifica-registrazione.sql` e `tools/verifica-centro.sql` passate in produzione il 18/12/2026. `centro` resta `spenta`. ⚠️ `riscatta_codice_invito` e `codice_invito_valido` in produzione **ci sono** (lettura D). File: `supabase/schema/registrazione_aperta_2026-12-09.sql`.
+- (Testo di prima: ⛔ Migrazione scritta, NON applicata.)
   Serve il sì esplicito (CLAUDE.md §0, 0-bis) ed è **non solo additiva**: ridefinisce
   `centro_crea`, `elenco_staff` e le policy di `athletes`, `pdf_coach`,
   `scarpe_catalogo`, vocali e foto del catalogo su `storage.objects`; toglie al client l'UPDATE di `staff`.
@@ -712,7 +713,8 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
   dei semi hanno `abilitato_il` pieno. ⚠️ Niente RLS nella demo: serve a vedere i flussi.
   Test: `src/__tests__/demoRegistrazione.test.js`.
 - ✅ **Lista d'uscita per il committente** (nell'ordine):
-  0. **Passo a sé, in qualunque momento** (anche prima o senza la migrazione, solo dati di `staff`,
+  0. ✅ **FATTO** (controllato il 18/12/2026 con una lettura: `admin@pushfit.it` admin, `demo@fleofit.it` coach in `staff`, Marco, Giulia e Luca Prova confermati e collegati al demo). Restano da controllare le note di revisione su App Store Connect (punto c).
+     **Passo a sé, in qualunque momento** (anche prima o senza la migrazione, solo dati di `staff`,
      `athletes` e `coach_atleti`): il demo diventa coach e c'è l'admin nuovo.
      🔴 **OBBLIGATORIO prima del passo 5**: finché `tools/admin-pushfit.sql` non è eseguito il demo è
      ancora **admin** in `staff`, e con `registrazione_aperta` a `tutti` l'account del revisore Apple
@@ -728,9 +730,11 @@ del demo, che è un coach). Dettagli in `messaggi.md`.
      ⚠️ Le app già sugli Store hanno ancora il demo in `ADMIN_EMAILS`: conta solo quando `staff` non
      risponde (la riserva di `leggiRuolo`), o nelle app di prima del 16/10/2026 che decidono
      l'interfaccia da quell'elenco. Il database lo tratta da coach comunque (le policy leggono `staff`).
-  1. `tools/conta-atleti-liberi.sql` (sola lettura): atteso 0; se no, lo si dice al committente (gli
+  1. ✅ **FATTO il 18/12/2026**: 3 liberi — uno eliminato (Silvio Berlusconi, prova) e Matteo Peschi e Giovanni Fois, che il committente conosce e che **restano senza coach** (deciso: i loro avvisi non andranno più agli admin).
+     `tools/conta-atleti-liberi.sql` (sola lettura): atteso 0; se no, lo si dice al committente (gli
      avvisi di quegli atleti non arriveranno più agli admin);
-  2. **salvare** l'output della sezione 0 della migrazione (`pg_policies`, `storage.buckets`, ecc.),
+  2. ✅ **GIÀ APPLICATA** (vedi in testa a «Registrazione aperta — la migrazione»); l'output della sezione 0 è stato salvato dal committente il 18/12/2026.
+     **salvare** l'output della sezione 0 della migrazione (`pg_policies`, `storage.buckets`, ecc.),
      **poi** applicare `supabase/schema/registrazione_aperta_2026-12-09.sql` a mano (URL di produzione
      `riyqtcssllupakjtoehj` controllato, dopo il backup), **poi** `tools/verifica-registrazione.sql` e
      `tools/verifica-centro.sql`;

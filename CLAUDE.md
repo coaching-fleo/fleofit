@@ -36,8 +36,7 @@
   niente «Hyrox», marchio registrato). Vale anche per il Play Store.
   ✅ **Dal 10/12/2026 `demo@fleofit.it` NON è più admin**: è un **coach** (l'account del revisore Apple)
   con tre atleti di prova; l'admin nuovo è `admin@pushfit.it` (`tools/admin-pushfit.sql`,
-  `tools/atleti-demo.sql`, da eseguire a mano). Finché lo script non gira resta il rischio accettato il
-  26/10 (il demo admin aggiunge e toglie coach, sposta atleti). Note di revisione da aggiornare:
+  `tools/atleti-demo.sql`): ✅ **eseguiti**, controllati con una lettura il 18/12/2026. Note di revisione da aggiornare:
   `docs/memoria/app-store.md`, in testa.
   ⚠️ Prima di archiviare si controlla lo stato della versione su App Store Connect
   (`docs/memoria/app-store.md`). 🔒 Privacy (27/10/2026): policy nuova pubblicata a
@@ -137,7 +136,7 @@
    a mano dal committente il 09/12/2026**): `centro_crea` non esclude più `demo@fleofit.it` — anche il demo crea i centri, rischio accettato
    (dal 10/12/2026 il demo è un coach, e `centro_crea` vuole un admin: non li crea più).
    Solo la funzione, nessuna tabella (`supabase/schema/centro_demo_2026-12-09.sql`, `docs/memoria/centro.md`).
-   ⏳ **Ventunesima eccezione** (09/12/2026, sì esplicito in sessione; ⏳ **scritta, da applicare a mano**): la **registrazione
+   ✅ **Ventunesima eccezione** (09/12/2026, sì esplicito in sessione; ✅ **applicata**, trovata in produzione il 18/12/2026, con `registrazione_aperta` già a `tutti`): la **registrazione
    aperta** (atleta, coach o centro si iscrivono da soli). ⚠️ **Non solo additiva**: colonna `staff.abilitato_il`,
    funzioni nuove (`iscrivimi_staff`, `collega_coach`, `codice_invito_coach`, `abilita_coach`, `atleta_libero`…), e riscrive
    le policy di `athletes`, `pdf_coach`, `scarpe_catalogo`, `storage.objects` e `funzioni_app` (lettura

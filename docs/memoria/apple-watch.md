@@ -76,6 +76,8 @@
 - **Interruttore `funzioni_app.apple_watch`**: `admin` durante le prove **e durante la revisione
   App Store** (il revisore `demo@fleofit.it` è admin: la funzione gli resta visibile), `tutti` dopo
   l'approvazione. ⚠️ Mai `spenta` durante la revisione: il revisore non la vedrebbe.
+  🔴 **Dal 10/12/2026 il revisore è un COACH**: in revisione l'interruttore deve stare a **`tutti`**, non `admin`
+  (con `admin` non la vedrebbe). Al 18/12/2026 è `tutti`.
 - **Il completamento è condiviso con Garmin**: il prefisso del log è passato da
   `garmin-webhook:` a **`garmin_attivita:`**. Chi cerca nei log deve saperlo.
 - **Disconnessione solo locale**: spegnere Apple Watch in Impostazioni ferma la lettura, **non

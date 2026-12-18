@@ -4,6 +4,19 @@
 > «§9-…» puntano a sezioni che ora stanno in altri file di questa cartella:
 > si trovano con `grep -rn '^## 9-<nome>' docs/memoria`. L'indice è in `CLAUDE.md`.
 
+## 1.2.9 inviata in revisione (18/12/2026)
+
+- **1.2.9 (1)** caricata e inviata in revisione il 18/12/2026, codice da `7d87bd5c` (`npm run ios` delle 14:47);
+  versione portata a 1.2.9 in `project.pbxproj` e `versionName` Android.
+- Controlli pre-archive di CLAUDE.md §9 passati. Etichette privacy di Sentry già presenti (dalla 1.2.8);
+  HealthKit e Associated Domains spuntati su Identifiers.
+- Note di revisione aggiornate: registrazione **aperta** (era già a `tutti` in produzione), demo = coach con
+  tre atleti, novità 1.2.9 (Modelli, report del coach, Il tuo anno, TV a blocchi, ritocchi del builder).
+  Challenge e Settimane restano su `admin`: il revisore non le vede.
+- Rilascio automatico dopo l'approvazione. Poi: `minima` in `public/versione.json`, conteggio di chi è su
+  ≤1.2.6, e solo alla fine il CAPTCHA in Supabase (`accesso.md`).
+- Classificazione per età (posizione e incontri) ancora da aggiornare entro il 15/01/2027.
+
 ## 1.2.8 approvata (registrato il 14/12/2026)
 
 - ✅ **La 1.2.8 (build 2) è approvata**: il committente l'ha comunicato il 14/12/2026 e quel
