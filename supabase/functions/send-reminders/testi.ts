@@ -99,6 +99,28 @@ export function testoSpostatoDalCoach({ workoutTitle, completedDate }: { workout
 }
 
 /**
+ * «Modalità programmazione» (18/12/2026, `riepilogo: true`): una notifica sola
+ * per atleta, qualunque sia il numero di allenamenti spostati. Con uno solo
+ * resta il testo di sempre, che dice quale e quando.
+ */
+export function testoProgrammaAggiornato({ quanti }: { quanti: number }): TestoNotifica {
+  return {
+    title: '📅 Programma aggiornato',
+    bodyMsg: `Il coach ha spostato ${quanti} allenamenti: dai un'occhiata al calendario`,
+  }
+}
+
+/** Le righe raggruppate per atleta, nell'ordine in cui arrivano. */
+export function perAtleta<T extends { athlete_id: string }>(righe: T[]): T[][] {
+  const gruppi = new Map<string, T[]>()
+  for (const r of righe) {
+    if (!gruppi.has(r.athlete_id)) gruppi.set(r.athlete_id, [])
+    gruppi.get(r.athlete_id)!.push(r)
+  }
+  return [...gruppi.values()]
+}
+
+/**
  * Chi avvisare fra le assegnazioni spostate: mai chi l'ha già svolto (è una
  * correzione, non un avviso); un coach solo i suoi atleti, un admin (o il
  * servizio) tutti, nessun altro nessuno.

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { format } from 'date-fns'
 import {
   puoSpostare, giorniProposti, nomeGiorno, dataBreve, eNelPassato, spostaAssegnazione, avvisaCoachSpostamento,
-  chiSiSposta, spostaPerTutti, daAvvisare, avvisaAtletiSpostamento, spostaDalCoach,
+  chiSiSposta, spostaPerTutti, daAvvisare, avvisaAtletiSpostamento, spostaDalCoach, avvisaProgrammazione,
 } from '../spostaAllenamento'
 
 // L'atleta sposta da solo un allenamento. Si sposta l'ASSEGNAZIONE, mai il
@@ -155,6 +155,21 @@ describe('avvisaAtletiSpostamento', () => {
   it('senza assegnazioni non chiama niente', async () => {
     const invoke = vi.fn(() => Promise.resolve({}))
     await avvisaAtletiSpostamento({ functions: { invoke } }, { awIds: [], data: '2026-10-29' })
+    expect(invoke).not.toHaveBeenCalled()
+  })
+})
+
+describe('avvisaProgrammazione', () => {
+  it('chiede al server una notifica riassuntiva, senza data dal client', async () => {
+    const invoke = vi.fn(() => Promise.resolve({}))
+    await avvisaProgrammazione({ functions: { invoke } }, ['a', 'b', 'c'])
+    expect(invoke).toHaveBeenCalledWith('send-reminders', {
+      body: { mode: 'athlete_moved', record_ids: ['a', 'b', 'c'], riepilogo: true },
+    })
+  })
+  it('senza assegnazioni non chiama niente', async () => {
+    const invoke = vi.fn(() => Promise.resolve({}))
+    await avvisaProgrammazione({ functions: { invoke } }, [])
     expect(invoke).not.toHaveBeenCalled()
   })
 })

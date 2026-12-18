@@ -17,6 +17,7 @@ import { useFunzione } from '../useFunzione'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
+import ProgrammaMese from '../components/ProgrammaMese'
 import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
@@ -258,6 +259,22 @@ export default function AthleteDetail() {
   // Il giorno da cui parte la finestra Assegna: quello scelto nel calendario,
   // altrimenti oggi (null).
   const [dataAssegnazione, setDataAssegnazione] = useState(null)
+  // Il «+» di un giorno nella programmazione completa (`/athletes/:id/programma`)
+  // torna qui con `{ assegnaData }`: si apre «Assegna» su quel giorno, una volta.
+  const assegnaChiesta = location.state?.assegnaData
+  const [assegnaVista, setAssegnaVista] = useState(null)
+  if (assegnaChiesta && assegnaChiesta !== assegnaVista) {
+    setAssegnaVista(assegnaChiesta)
+    setDataAssegnazione(assegnaChiesta)
+    setAssignModalOpen(true)
+  }
+  useEffect(() => {
+    if (!assegnaChiesta) return
+    const resto = { ...location.state }
+    delete resto.assegnaData
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: Object.keys(resto).length ? resto : null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo quando arriva una richiesta nuova
+  }, [assegnaChiesta])
   const [prModalOpen, setPrModalOpen] = useState(false)
   const [editingPr, setEditingPr] = useState(null)
   const [alertInfo, setAlertInfo] = useState(null)
@@ -463,7 +480,7 @@ export default function AthleteDetail() {
       (profiloAtleta
         ? supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections)`).eq('athlete_id', id).is('lezione_id', null)
         // `coach_notes`: «Duplica settimana» copia anche la descrizione di un workout libero.
-        : supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, workouts (id, title, sections, coach_notes)`).eq('athlete_id', id)
+        : supabase.from('athlete_workouts').select(`id, completed_date, notes, voice_note_url, status, lezione_id, workouts (id, title, sections, coach_notes)`).eq('athlete_id', id)
       ).order('completed_date', { ascending: false }),
       supabase.from('personal_records').select('*').eq('athlete_id', id).order('date', { ascending: false })
     ])
@@ -1159,6 +1176,17 @@ export default function AthleteDetail() {
       onApri={(ch) => navigate(percorsoSeduta(ch.workoutId, { atletaId: id, awId: ch.id }))}
       onProgramma={(cella) => { setDataAssegnazione(cella.data); setAssignModalOpen(true) }} />
   )
+  // Sotto il calendario (telefono): il programma completo, con la modalità programmazione.
+  const pVediDettaglio = role !== 'athlete' && !isOwnProfile && (
+    <button type="button" onClick={() => navigate(`/athletes/${id}/programma`)}
+      className="w-full rounded-2xl border border-[#2a2a2a] bg-[#1e1e1e] hover:border-brand/50 px-4 py-3.5 flex items-center justify-between text-left transition-colors">
+      <span>
+        <span className="block text-[14.5px] font-black text-white">Programmazione completa</span>
+        <span className="block text-[12px] text-gray-400">Le prossime settimane: con la modalità programmazione le sposti e le cambi</span>
+      </span>
+      <ChevronRight size={18} className="text-gray-400 shrink-0" aria-hidden="true" />
+    </button>
+  )
   // L'obiettivo: la prima cosa sotto la foto, col numero più grande della pagina.
   const pObiettivo = nextEvent && (
     <CardObiettivo
@@ -1269,6 +1297,7 @@ export default function AthleteDetail() {
       <TitoloSezione titolo="Prossimi allenamenti" dettaglio={prossimiInLista.length || null} />
       {pProssimi}
       {pCalendario}
+      {pCalendario && pVediDettaglio}
     </section>
   )
   // Il resto (25/11/2026): scarpe, team, gruppi e coach in un gruppo solo,
@@ -1484,12 +1513,29 @@ export default function AthleteDetail() {
       {desktop ? (
         <>
           {pIdentita}
+          {/* Il coach sul computer (18/12/2026): la settimana modificabile in cima, a tutta
+              larghezza, con la modalità programmazione; recupero e prossimi più in basso. */}
+          {role !== 'athlete' && !isOwnProfile && (
+            <ProgrammaMese id={id} nome={athlete?.name} desktop incorporato settimane={1} assegnazioni={workouts}
+              onAggiungi={(data) => { setDataAssegnazione(data); setAssignModalOpen(true) }}
+              onCambiato={() => fetchAthleteData(true)} />
+          )}
           <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-6 items-start">
             <div className="flex flex-col gap-7 min-w-0">
-              {pDati}
-              {pPiano}
+              <section className="flex flex-col gap-3" aria-label="Dati">
+                <TitoloSezione titolo={isOwnProfile ? 'Come stai andando' : 'Come sta andando'} dettaglio={`${GIORNI_ADERENZA} giorni`} />
+                {pAndamento}
+                {vaiAlReport && <BottoneReport onClick={vaiAlReport} />}
+              </section>
               {pNote}
               {pStoricoRecord}
+              {prossimiInLista.length > 0 && (
+                <section className="flex flex-col gap-3" aria-label="In programma">
+                  <TitoloSezione titolo="Prossimi allenamenti" dettaglio={prossimiInLista.length} />
+                  {pProssimi}
+                </section>
+              )}
+              {pRecupero}
             </div>
             <div className="flex flex-col gap-7 min-w-0">
               {pObiettivo}
@@ -1518,6 +1564,7 @@ export default function AthleteDetail() {
           {pTestataCompatta}
           {pSettimana}
           {pCalendarioCompleto}
+          {pVediDettaglio}
           {pRiquadri}
           {pRecupero}
           {pPiano}

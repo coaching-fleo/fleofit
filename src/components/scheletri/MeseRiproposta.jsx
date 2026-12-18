@@ -21,7 +21,8 @@
 import { useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronRight, Lock, MoreHorizontal, Plus } from 'lucide-react'
+import { vibraPresa } from '../../lib/aptica'
 import { corsia, categoriaDi } from '../../lib/categorie'
 import { ETICHETTE_CATEGORIA, MAX_SEDUTE_GIORNO, sedutaDaCompletare, sostanzaSeduta } from '../../lib/scheletri'
 import { chiaveVoce, intervalloSettimana, titoloVoce } from '../../lib/riproposta'
@@ -34,7 +35,6 @@ const INTESTAZIONE = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom']
 const TINTA = {
   Hyrox: 'bg-brand/[.09]', Running: 'bg-running/[.12]', Gym: 'bg-gym/[.10]', Custom: 'bg-custom/[.10]', Event: 'bg-white/[.06]',
 }
-const TIPO_TRASCINA = 'application/x-pushfit-seduta'
 
 const durata = (minuti) => {
   const t = oreMinuti(minuti)
@@ -67,26 +67,34 @@ function Totale({ minuti }) {
   return <p className="text-[12.5px] font-semibold text-gray-400">Totale: <span className="text-white font-extrabold">{durata(minuti)}</span></p>
 }
 
-function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu }) {
+function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu, onPresa }) {
+  // Nel programma dell'atleta (`voce.reale`, ProgrammaMese) alcune sedute non si spostano: lo si dice.
+  // `perche`: il motivo per cui ora non si sposta; `fisso`: non si sposterà mai (fatto, gara) → lucchetto.
+  const bloccata = voce.reale && !!voce.perche
+  const perche = voce.perche
+  const fisso = voce.reale && voce.fisso
   const cat = categoriaDi(voce.sections)
   const tono = corsia(cat)
   const titolo = titoloVoce(voce)
-  const daCompletare = sedutaDaCompletare(voce)
+  const daCompletare = !voce.reale && sedutaDaCompletare(voce)
   const minuti = strutturaWorkout(voce)?.minuti
   // La sostanza dice già la durata («Corsa 40 min · Z2»): i minuti stimati solo dove manca.
   const sostanza = sostanzaSeduta(voce)
-  const sotto = sostanza || `${minuti != null ? `${durata(minuti)} · ` : ''}${ETICHETTE_CATEGORIA[cat]}`
+  const sotto = sostanza || `${minuti != null ? `${durata(minuti)} · ` : ''}${ETICHETTE_CATEGORIA[cat] || (cat === 'Event' ? 'Gara' : '')}`
   return (
-    <div draggable={trascinabile || undefined}
-      onDragStart={trascinabile ? (e) => { e.dataTransfer.setData(TIPO_TRASCINA, chiaveVoce(voce)); e.dataTransfer.effectAllowed = 'move' } : undefined}
-      className={`relative overflow-hidden rounded-xl border flex items-start ${TINTA[cat] || TINTA.Hyrox} ${
-        daCompletare ? 'border-dashed border-brand/40' : `border-white/[.06] ${tono.bordo}`} ${trascinabile ? 'cursor-grab active:cursor-grabbing' : ''}`}>
+    <div onPointerDown={(trascinabile || bloccata) && onPresa ? (e) => onPresa(e, chiaveVoce(voce), bloccata ? perche : null) : undefined}
+      style={trascinabile || bloccata ? { touchAction: 'pan-y', WebkitTouchCallout: 'none' } : undefined}
+      className={`relative overflow-hidden rounded-xl border flex items-start select-none ${TINTA[cat] || TINTA.Hyrox} ${
+        daCompletare ? 'border-dashed border-brand/40' : `border-white/[.06] ${tono.bordo}`} ${trascinabile ? 'cursor-grab active:cursor-grabbing' : ''} ${fisso ? 'opacity-70' : ''}`}>
       <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-1 ${tono.bg}`} />
       {/* `title`: il titolo intero anche dove si tronca; il nome accessibile resta il testo. */}
-      <button type="button" data-testid="seduta-mese" title={titolo} onClick={() => onApri(indice)}
+      {fisso && desktop && <Lock size={12} aria-label={perche} className="absolute right-2 bottom-2 text-gray-500" />}
+      <button type="button" data-testid="seduta-mese" title={fisso ? `${titolo} · ${perche}` : titolo} onClick={() => onApri(indice)}
         className={`flex-1 min-w-0 text-left pl-3.5 pr-1 ${desktop ? 'py-2' : 'py-2.5'}`}>
         <span className={`block font-extrabold text-white leading-snug line-clamp-2 break-words ${desktop ? 'text-[13px]' : 'text-[14.5px]'}`}>{titolo}</span>
-        {daCompletare
+        {voce.fatto
+          ? <span className="block mt-0.5 text-[12px] font-bold text-green-500 truncate">Fatto</span>
+          : daCompletare
           ? <span className="block mt-0.5 text-[12px] font-bold text-brand truncate">Da completare</span>
           : <span className="block mt-0.5 text-[12px] font-medium text-gray-300 line-clamp-2 break-words">
               {sotto}
@@ -137,10 +145,94 @@ function GiaInCalendario({ data, desktop, onOccupato }) {
   )
 }
 
+/**
+ * Trascinamento col puntatore (18/12/2026), per mouse e dito, al posto del drag
+ * nativo dell'HTML: lo stesso codice serve anche il dito, che il drag nativo non ha.
+ *  · mouse: parte dopo 6px di movimento; un clic resta un clic;
+ *  · dito: parte tenendo premuto 350 ms (prima, muovere = scorrere la pagina);
+ *  · con tutti e due, vicino ai bordi la pagina scorre da sola, per arrivare alle altre settimane.
+ */
+function creaPresa({ onSposta, onBloccata, setSopra }) {
+  return (e, chiave, perche) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const tocco = e.pointerType !== 'mouse'
+    const el = e.currentTarget
+    const x0 = e.clientX, y0 = e.clientY
+    let x = x0, y = y0, ghost = null, dx = 0, dy = 0, bersaglio = null, timer = null, giro = null, finito = false
+    const fermaScorrere = (ev) => { if (ghost && ev.cancelable) ev.preventDefault() }
+    const cerca = () => {
+      const g = document.elementFromPoint(x, y)?.closest('[data-giorno]')
+      bersaglio = g && g.dataset.pieno !== '1' ? g.dataset.giorno : null
+      setSopra(bersaglio)
+    }
+    const posa = () => { if (ghost) ghost.style.translate = `${x - dx}px ${y - dy}px` }
+    const scorri = () => {
+      if (!ghost) return
+      // Vicino ai bordi la pagina scorre, più veloce quanto più ci si avvicina
+      // (fino a ~30px per fotogramma). In fondo tiene conto della tab bar.
+      const alto = 140, basso = window.innerHeight - (tocco ? 200 : 140)
+      const v = y < alto ? -Math.min(30, 4 + (alto - y) / 4)
+        : y > basso ? Math.min(30, 4 + (y - basso) / 4) : 0
+      if (v) { window.scrollBy(0, v); cerca() }
+      giro = requestAnimationFrame(scorri)
+    }
+    const avvia = () => {
+      if (perche) { fine(); onBloccata?.(perche); return }
+      const r = el.getBoundingClientRect()
+      dx = x0 - r.left; dy = y0 - r.top
+      ghost = el.cloneNode(true)
+      Object.assign(ghost.style, { position: 'fixed', left: '0', top: '0', width: `${r.width}px`, zIndex: '200', pointerEvents: 'none',
+        opacity: '.95', boxShadow: '0 18px 40px rgba(0,0,0,.55)', transform: tocco ? 'scale(1.04)' : 'none', transition: 'none' })
+      document.body.appendChild(ghost)
+      el.style.opacity = '.3'
+      document.body.style.cursor = 'grabbing'
+      if (tocco) vibraPresa()
+      posa(); cerca()
+      giro = requestAnimationFrame(scorri)
+    }
+    const muovi = (ev) => {
+      x = ev.clientX; y = ev.clientY
+      if (!ghost) {
+        const d = Math.hypot(x - x0, y - y0)
+        if (tocco) { if (d > 8) fine(); return }   // si stava scorrendo
+        if (d < 6) return
+        avvia()
+        if (!ghost) return
+      }
+      posa(); cerca()
+    }
+    function fine() {
+      if (finito) return
+      finito = true
+      clearTimeout(timer); cancelAnimationFrame(giro)
+      window.removeEventListener('pointermove', muovi)
+      window.removeEventListener('pointerup', lascia)
+      window.removeEventListener('pointercancel', fine)
+      window.removeEventListener('touchmove', fermaScorrere)
+      document.body.style.cursor = ''
+      el.style.opacity = ''
+      if (ghost) {
+        ghost.remove()
+        // Il clic che segue il rilascio non deve aprire l'allenamento.
+        const blocca = (c) => { c.stopPropagation(); c.preventDefault() }
+        window.addEventListener('click', blocca, { capture: true, once: true })
+        setTimeout(() => window.removeEventListener('click', blocca, true), 400)
+      }
+      setSopra(null)
+    }
+    const lascia = () => { const d = ghost && bersaglio; fine(); if (d) onSposta?.(chiave, d) }
+    window.addEventListener('pointermove', muovi)
+    window.addEventListener('pointerup', lascia)
+    window.addEventListener('pointercancel', fine)
+    window.addEventListener('touchmove', fermaScorrere, { passive: false })
+    if (tocco) timer = setTimeout(avvia, 350)
+  }
+}
+
 /** Desktop: una riga per settimana, sette colonne; le sedute si trascinano. */
-function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare }) {
+function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare, onBloccata }) {
   const [sopra, setSopra] = useState(null)
-  const accetta = (e) => [...(e.dataTransfer?.types || [])].includes(TIPO_TRASCINA)
+  const onPresa = creaPresa({ onSposta, onBloccata, setSopra })
   return (
     <div className="flex flex-col gap-3">
       <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] gap-2 px-2">
@@ -158,14 +250,7 @@ function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, 
           {s.giorni.map(({ data, sedute }) => {
             const pieno = sedute.length >= MAX_SEDUTE_GIORNO
             return (
-              <div key={data} data-giorno={data}
-                onDragOver={(e) => { if (!pieno && accetta(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (sopra !== data) setSopra(data) } }}
-                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSopra(x => (x === data ? null : x)) }}
-                onDrop={(e) => {
-                  const chiave = e.dataTransfer.getData(TIPO_TRASCINA)
-                  setSopra(null)
-                  if (chiave && !pieno) { e.preventDefault(); onSposta?.(chiave, data) }
-                }}
+              <div key={data} data-giorno={data} data-pieno={pieno ? '1' : undefined}
                 className={`min-h-[132px] rounded-xl p-1.5 flex flex-col gap-1.5 border transition-colors ${
                   sopra === data ? 'border-brand/60 bg-brand/[.06]' : 'border-white/[.04] bg-black/20'}`}>
                 <p className="px-1 flex items-center gap-1.5 text-[12px] font-bold text-gray-400">
@@ -174,7 +259,7 @@ function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, 
                 {occupate.has(data) && onOccupato && <GiaInCalendario data={data} desktop onOccupato={onOccupato} />}
                 {sedute.map(({ voce, indice }) => (
                   <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} desktop
-                    trascinabile={!!onSposta && puoSpostare(voce)} onApri={onApri} onMenu={onMenu} />
+                    trascinabile={!!onSposta && puoSpostare(voce)} onApri={onApri} onMenu={onMenu} onPresa={onSposta ? onPresa : undefined} />
                 ))}
                 {!pieno && <Aggiungi data={data} desktop onAggiungi={onAggiungi} />}
               </div>
@@ -187,7 +272,12 @@ function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, 
 }
 
 /** Telefono: le settimane una sotto l'altra, i giorni in righe (la reference del committente). */
-function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi }) {
+function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta: onSpostaTutti, puoSpostare, onBloccata, trascinaTelefono }) {
+  // Sul telefono si trascina solo dove lo si chiede (il programma dell'atleta);
+  // le Settimane dei Modelli restano col loro ⋯ → Sposta.
+  const onSposta = trascinaTelefono ? onSpostaTutti : undefined
+  const [sopra, setSopra] = useState(null)
+  const onPresa = creaPresa({ onSposta, onBloccata, setSopra })
   return (
     <div className="flex flex-col gap-4">
       {settimane.map((s, i) => (
@@ -201,7 +291,8 @@ function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi }) 
             <Totale minuti={s.totale} />
           </header>
           {s.giorni.map(({ data, sedute }) => (
-            <div key={data} className="flex gap-3 border-t border-white/[.06] px-3 py-2.5">
+            <div key={data} data-giorno={data} data-pieno={sedute.length >= MAX_SEDUTE_GIORNO ? '1' : undefined}
+              className={`flex gap-3 border-t border-white/[.06] px-3 py-2.5 transition-colors ${sopra === data ? 'bg-brand/[.10] shadow-[inset_3px_0_0_#f1c517]' : ''}`}>
               <div className="w-11 shrink-0 pt-1 flex flex-col items-center">
                 <span className="text-[11px] font-bold uppercase tracking-[.06em] text-gray-400">{format(parseISO(data), 'EEE', { locale: it })}</span>
                 <span className="flex items-center gap-1 text-[18px] font-black text-white leading-tight">
@@ -219,7 +310,8 @@ function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi }) 
               ) : (<>
                 <div className="flex-1 min-w-0 flex flex-col gap-2">
                   {sedute.map(({ voce, indice }) => (
-                    <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} onApri={onApri} onMenu={onMenu} />
+                    <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} onApri={onApri} onMenu={onMenu}
+                      trascinabile={!!onSposta && puoSpostare(voce)} onPresa={onSposta ? onPresa : undefined} />
                   ))}
                 </div>
                 {sedute.length < MAX_SEDUTE_GIORNO && <div className="self-center"><Aggiungi data={data} piccolo onAggiungi={onAggiungi} /></div>}
@@ -235,9 +327,9 @@ function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi }) 
 }
 
 export default function MeseRiproposta({
-  voci = [], lunedi, settimane = 1, desktop = false, occupate = new Set(), onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare = () => true,
+  voci = [], lunedi, settimane = 1, desktop = false, occupate = new Set(), onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare = () => true, onBloccata, trascinaTelefono = false,
 }) {
   const righe = settimaneDi(voci, lunedi, settimane)
   const props = { settimane: righe, occupate, onOccupato, onApri, onMenu, onAggiungi }
-  return desktop ? <Griglia {...props} onSposta={onSposta} puoSpostare={puoSpostare} /> : <Lista {...props} />
+  return desktop ? <Griglia {...props} onSposta={onSposta} puoSpostare={puoSpostare} onBloccata={onBloccata} /> : <Lista {...props} onSposta={onSposta} puoSpostare={puoSpostare} onBloccata={onBloccata} trascinaTelefono={trascinaTelefono} />
 }

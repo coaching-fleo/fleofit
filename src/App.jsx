@@ -47,6 +47,7 @@ const Conferma = lazy(() => import('./pages/Conferma'))
 const CreateWorkout = lazy(() => import('./pages/CreateWorkout'))
 const Athletes = lazy(() => import('./pages/Athletes'))
 const AthleteDetail = lazy(() => import('./pages/AthleteDetail'))
+const ProgrammaAtleta = lazy(() => import('./pages/ProgrammaAtleta'))
 const WorkoutDetail = lazy(() => import('./pages/WorkoutDetail'))
 
 // 🔴 Una scheda per WORKOUT, non una per rotta. React Router riusa lo stesso
@@ -1103,6 +1104,7 @@ function App() {
             <Route path="/create" element={<CreateWorkout />} />
             <Route path="/athletes" element={<Athletes />} />
             <Route path="/athletes/:id" element={<AthleteDetail />} />
+            <Route path="/athletes/:id/programma" element={<ProgrammaAtleta />} />
             {/* Le sotto-pagine del profilo dell'atleta (02/12/2026): andamento, prossimi, record.
                 Una rotta sola col segmento facoltativo: passando dal profilo a una sotto-pagina
                 la pagina NON si rimonta, e i dati non si ricaricano. */}

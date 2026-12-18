@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
 import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nienteRipiegoAdmin, nomeCompleto, nomeDi, primoCoachDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
-import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_REGISTRATO_VECCHIO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
+import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_REGISTRATO_VECCHIO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, testoProgrammaAggiornato, perAtleta, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
@@ -841,13 +841,21 @@ serve(async (req) => {
         ruoloStaff: chiamante.ruoloStaff ?? null, servizio: chiamante.servizio, mieiAtleti,
       });
 
+      // `riepilogo` (modalità programmazione, 18/12/2026): una notifica per ATLETA,
+      // non per allenamento. Con un allenamento solo resta il testo di sempre.
+      const invii = body.riepilogo === true
+        ? perAtleta(daAvvisare).map(g => ({ r: g[0], quanti: g.length }))
+        : daAvvisare.map(r => ({ r, quanti: 1 }));
+
       let inviate = 0;
-      for (const r of daAvvisare) {
-        const { title, bodyMsg } = testoSpostatoDalCoach({
-          workoutTitle: (r.workouts as any)?.title || 'Il tuo allenamento',
-          completedDate: String((r as any).completed_date || ''),
-        });
-        const route = `/workout/${r.workout_id}?athlete_id=${r.athlete_id}`;
+      for (const { r, quanti } of invii) {
+        const { title, bodyMsg } = quanti > 1
+          ? testoProgrammaAggiornato({ quanti })
+          : testoSpostatoDalCoach({
+            workoutTitle: (r.workouts as any)?.title || 'Il tuo allenamento',
+            completedDate: String((r as any).completed_date || ''),
+          });
+        const route = quanti > 1 ? '/calendar' : `/workout/${r.workout_id}?athlete_id=${r.athlete_id}`;
         const { data: dbNotifs, error: dbErr } = await supabase.from('notifications')
           .insert({ user_id: r.athlete_id, title, message: bodyMsg, route }).select();
         if (dbErr) console.error('Errore DB (athlete_moved):', dbErr);

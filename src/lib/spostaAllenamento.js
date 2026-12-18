@@ -146,6 +146,20 @@ export function avvisaAtletiSpostamento(supabase, { awIds, data }) {
 }
 
 /**
+ * La «Modalità programmazione» (18/12/2026): il coach ha spostato più allenamenti
+ * e conferma. `riepilogo: true` chiede al server UNA notifica per atleta
+ * («Programma aggiornato: 3 allenamenti spostati») invece di una per allenamento.
+ * Un server che non conosce ancora `riepilogo` lo ignora e ne manda una per
+ * allenamento, come prima: si peggiora il numero, mai il funzionamento.
+ */
+export function avvisaProgrammazione(supabase, awIds) {
+  if (!awIds?.length) return Promise.resolve()
+  return supabase.functions.invoke('send-reminders', {
+    body: { mode: 'athlete_moved', record_ids: awIds, riepilogo: true },
+  }).catch(console.error)
+}
+
+/**
  * Lo spostamento del coach, uguale dalla scheda workout e dalla scheda atleta:
  * `solo` scrive solo l'assegnazione `aw` (mai `workouts.date`); `tutti` sposta
  * la seduta del giorno di `aw` (o di `dataWorkout` senza atleta) e tocca

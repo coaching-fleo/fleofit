@@ -512,6 +512,8 @@ Spec: `docs/superpowers/specs/2026-11-26-coach-sposta-data-design.md`.
   ✅ **Pubblicata il 26/11/2026** (versione 78, dal commit `c4d1dcb`). Verificato: con la chiave anonima
   `athlete_moved` risponde 403. Se la push non parte, lo spostamento resta fatto lo stesso.
 - Garmin: i trigger degli invii reagiscono già a ogni modifica di assegnazione e workout.
+- 18/12/2026: `athlete_moved` accetta anche `riepilogo: true` (una notifica per atleta), usato dalla
+  modalità programmazione: `scheda-atleta.md`, «9-modalita-programmazione».
 - Test: `spostaAllenamento.test.js`, `FoglioSposta.test.jsx`, `WorkoutDetailSposta.test.jsx`,
   `AthleteDetailSposta.test.jsx`, `CalendarioAtleta.test.jsx`, `testiNotifiche.test.js`.
 

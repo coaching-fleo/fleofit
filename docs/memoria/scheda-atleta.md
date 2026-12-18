@@ -494,3 +494,50 @@ con «+» = da programmare (apre «Assegna Workout» su quel giorno) — e la ri
 - Sul desktop il bottone «Crea workout» sulla foto è diventato «Chiedi all'IA», per lo stesso motivo.
 - `?duplica=<lunedì>` sull'indirizzo della scheda apre il foglio «Duplica settimana» su quella
   settimana e si toglie subito dall'indirizzo (stato seguito durante il render, non in un effetto).
+
+## 9-modalita-programmazione — Il programma dell'atleta e la modalità programmazione (18/12/2026)
+Richiesta del committente: «quando il coach modifica gli allenamenti, magari l'ordine del calendario,
+poi deve dare conferma, così evitiamo di mandare tante notifiche all'atleta». Proposte provate in
+`../fleofit-app-prove-programmazione` (porta 5224), poi portate qui il 18/12/2026.
+- **Dove**: sul computer la scheda atleta del coach apre con **«Questa settimana»** (il mese in stile
+  Runna di Modelli · Settimane, `MeseRiproposta`, una settimana) a tutta larghezza; sotto la riga
+  **«Programmazione completa»** porta a `/athletes/:id/programma` (`ProgrammaAtleta.jsx`), il calendario
+  **all'infinito**: in fondo si caricano 4 settimane quando ci si arriva, in cima «Settimane precedenti».
+  Sotto la settimana, a sinistra: «Come sta andando», note, storico, «Prossimi allenamenti», **Recupero
+  per ultimo** (decisione del committente). Il vecchio calendario a quadretti sul computer non c'è più.
+  Sul telefono la scheda resta com'era, con la riga «Programmazione completa» sotto il calendario.
+- **Il cuore è `components/ProgrammaMese.jsx`**, usato dalla scheda (`incorporato`, `assegnazioni` della
+  pagina, `onCambiato` → `fetchAthleteData(true)`) e dalla pagina dedicata (legge da sé).
+- 🔴 **Si sposta SOLO a modalità accesa** (richiesta esplicita). Spenta, chi prova a trascinare legge
+  «Attiva la modalità programmazione per spostarlo». Non si spostano mai: già fatti, gare, allenamenti
+  liberi (`isAutonomous`: hanno il loro «Modifica»), lezioni del centro (`lezione_id`) — lucchetto e
+  motivo. ⚠️ Diverso da «Sposta» della scheda (§9-sposta-coach), che sposta anche fatti e gare: qui no,
+  il committente l'ha visto e accettato.
+- **Ogni spostamento si salva subito** (`spostaAssegnazione`, ottimistico con ritorno indietro se fallisce):
+  l'atleta vede la data nuova in app ma **non riceve notifiche**. «Conferma» → **una** notifica
+  (`avvisaProgrammazione`, `athlete_moved` con `riepilogo: true`), mai per le date già passate
+  (`daAvvisare`). «Annulla» riscrive le date di prima, nessuna notifica. 🔴 **Uscendo dalla pagina con
+  modifiche in sospeso la notifica parte da sola**: le date sono già cambiate, l'atleta non deve scoprirlo
+  per caso. L'anteprima del riepilogo usa le stesse parole del server (`testoAnteprima`).
+- **Server**: `riepilogo: true` raggruppa per atleta (`perAtleta`); con più allenamenti «Programma
+  aggiornato» (`testoProgrammaAggiornato`, route `/calendar`), con uno solo il testo di sempre. Un
+  `send-reminders` non ancora ripubblicato ignora `riepilogo` e ne manda una per allenamento: peggiora il
+  numero, non il funzionamento. ✅ `send-reminders` **ripubblicata dal committente il 18/12/2026**.
+- **Interruttore**: sul computer in testata («Modalità programmazione»); sul **telefono è una pillola fissa
+  in basso**, sopra la tab bar, perché alla ventesima settimana non si deve tornare in cima (richiesta).
+  Con le modifiche la pillola **si allunga** verso sinistra (`max-width` animata) con «N modifiche ·
+  Annulla · Conferma»; l'interruttore resta fermo. ⚠️ Il committente ha rifiutato lo scambio a dissolvenza
+  di due contenuti («fa un'animazione strana»): si allunga e basta. Su 375px non c'è posto per l'icona in
+  «Conferma» né per «in sospeso».
+- **Trascinamento col puntatore** (`creaPresa` di `MeseRiproposta`), non il drag nativo HTML: mouse dopo
+  6px; **dito con pressione lunga 350 ms** (prima, muovere = scorrere), vibrazione `vibraPresa`; vicino
+  ai bordi la pagina **scorre da sola**, più veloce più ci si avvicina (anche col mouse). Scheda presa
+  **dritta, senza inclinazione** (richiesta). Il clic dopo il rilascio non apre l'allenamento. Sul
+  telefono si trascina solo con `trascinaTelefono` (le Settimane dei Modelli restano col ⋯ → Sposta).
+  Prima del 18/12 la griglia dei Modelli usava il drag nativo: ora usa lo stesso puntatore.
+- Rifiutati: interruttore in cima alla scheda atleta; avviso «tante modifiche in poco tempo» (inutile
+  dopo «solo a modalità accesa»); riga grande della modalità in cima sul telefono.
+- Test: `MeseRiproposta.test.jsx` (mouse, clic, bloccate, dito, scorrere), `spostaAllenamento.test.js`
+  (`avvisaProgrammazione`), `testiNotifiche.test.js` (`testoProgrammaAggiornato`, `perAtleta`).
+  ⚠️ Nessun test di pagina per `ProgrammaMese`: provato nel browser (demo) su computer e telefono.
+  Sul telefono vero restano da provare vibrazione, blocco dello scorrimento e scorrimento automatico.

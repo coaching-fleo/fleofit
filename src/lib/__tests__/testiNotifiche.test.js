@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, dataSpostamento, idsSpostamento } from '../../../supabase/functions/send-reminders/testi.ts'
+import { testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, daAvvisareSpostamento, dataSpostamento, idsSpostamento, testoProgrammaAggiornato, perAtleta } from '../../../supabase/functions/send-reminders/testi.ts'
 
 describe('testoNotificaCoach', () => {
   const base = { athleteName: 'Sara', workoutTitle: 'Sled' }
@@ -93,5 +93,18 @@ describe('daAvvisareSpostamento', () => {
   it('il servizio come l\'admin, nessun ruolo nessuno', () => {
     expect(daAvvisareSpostamento(righe, { ruoloStaff: null, servizio: true, mieiAtleti: [] })).toHaveLength(2)
     expect(daAvvisareSpostamento(righe, { ruoloStaff: null, mieiAtleti: ['x'] })).toEqual([])
+  })
+})
+
+// Modalità programmazione (18/12/2026): una notifica per atleta.
+describe('testoProgrammaAggiornato e perAtleta', () => {
+  it('dice quanti allenamenti sono stati spostati', () => {
+    const t = testoProgrammaAggiornato({ quanti: 3 })
+    expect(t.title).toContain('Programma aggiornato')
+    expect(t.bodyMsg).toContain('3 allenamenti')
+  })
+  it('raggruppa le righe per atleta, nell\'ordine', () => {
+    const g = perAtleta([{ id: 1, athlete_id: 'a' }, { id: 2, athlete_id: 'b' }, { id: 3, athlete_id: 'a' }])
+    expect(g.map(x => x.map(r => r.id))).toEqual([[1, 3], [2]])
   })
 })

@@ -181,8 +181,8 @@ Richieste del committente, nell'ordine in cui sono arrivate:
     durata stimata); giorni in righe, sedute come card tinte del colore della categoria, «+» a destra,
     «Riposo» nei giorni vuoti;
   - PC: griglia con la prima colonna stretta («Sett. 1», date, totale), card più grandi con il titolo
-    su due righe, pagina fino a 1400px; le sedute **si trascinano** fra i giorni (HTML5 drag and drop,
-    tipo `application/x-pushfit-seduta`);
+    su due righe, pagina fino a 1400px; le sedute **si trascinano** fra i giorni (dal 18/12/2026 col
+    puntatore, `creaPresa`, non più col drag nativo HTML: `scheda-atleta.md`, «9-modalita-programmazione»);
   - telefono e PC: «⋯» → «Sposta in un altro giorno» (`FoglioSpostaSeduta`). Non si sposta su un
     giorno pieno (3 sedute) né una seduta già assegnata da un «Assegna» andato a metà (`voceFatta`):
     verrebbe assegnata due volte (`spostaVoce` di `riproposta.js`).
