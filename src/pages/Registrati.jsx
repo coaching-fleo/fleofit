@@ -35,6 +35,7 @@ import { codiceDiQuestaSessione } from '../lib/codiceInvito'
 import { mostraAlert } from '../lib/alert'
 import { eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import { traccia } from '../lib/avvioStatistiche'
+import { useSopraLaTastiera, chiudiTastiera, tieniIlFuoco } from '../useTastiera'
 import {
   accediConApple, accediConGoogle, accediConEmail, creaAccount, mandaRecuperoPassword, nonConfermata,
 } from '../lib/accessoAzioni'
@@ -181,6 +182,8 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
   const [mailInviata, setMailInviata] = useState(false)
   const navigate = useNavigate()
   const campoPassword = useRef(null)
+  // I campi e «Accedi» salgono sopra la tastiera (18/12/2026, segnalato dal committente).
+  const { ref: sopraTastiera, aperta: tastieraAperta, stile: stileTastiera, fondo: fondoTastiera } = useSopraLaTastiera()
   const apple = suIPhone()
   // Il codice di un coach o di un centro arrivato in QUESTA sessione (link
   // d'invito, verificato dal login): viaggia col ritorno di Google e della mail,
@@ -215,6 +218,7 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
   const conGoogle = () => prova('google', () => accediConGoogle(supabase, { codiceInvito: codiceInvito() }))
 
   const conEmail = () => {
+    chiudiTastiera()
     if (!emailValida(email)) return setErrore(TESTI.errori.email)
     if (password.length < 6) return setErrore(TESTI.errori.password)
     return prova('email', async () => {
@@ -245,7 +249,8 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
   const occupato = !!invio
 
   return (
-    <div className={`min-h-[100dvh] w-full max-w-md mx-auto flex flex-col px-4 ${largo ? 'justify-center py-12' : 'pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]'}`}>
+    <div className={`min-h-[100dvh] w-full max-w-md mx-auto flex flex-col px-4 ${largo ? 'justify-center py-12' : 'pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]'}`}
+      style={fondoTastiera ? { paddingBottom: fondoTastiera } : undefined}>
       {/* Il captcha (Turnstile): invisibile, lo chiedono le chiamate di accessoAzioni. */}
       <Verifica />
       <header className={`flex items-center h-11 ${largo ? 'mb-4' : ''}`}>
@@ -293,14 +298,19 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
           <label className="block">
             <span className={ETICHETTA}>{T.email}</span>
             <input type="email" autoComplete="email" inputMode="email" autoCapitalize="none" enterKeyHint="next" value={email}
-              onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') campoPassword.current?.focus() }}
+              onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                // Invio sull'email: se la password c'è già si entra, se no si passa a lei.
+                if (password) conEmail(); else campoPassword.current?.focus()
+              }}
               placeholder="nome@esempio.it" aria-label={T.email} className={CAMPO} />
           </label>
           <label className="block">
             <span className={ETICHETTA}>{T.password}</span>
             <span className="relative block">
               <input ref={campoPassword} type={vedi ? 'text' : 'password'} autoComplete={nuovo ? 'new-password' : 'current-password'} enterKeyHint="done" value={password}
-                onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') conEmail() }}
+                onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); conEmail() } }}
                 aria-label={T.password} className={`${CAMPO} pr-12`} />
               <button type="button" onClick={() => setVedi(v => !v)} aria-label={vedi ? T.nascondi : T.mostra}
                 className="absolute right-1 top-1 w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 hover:text-white">
@@ -316,9 +326,12 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
           </div>
         </div>
 
-        <div className={`${largo ? 'mt-6' : 'mt-auto'} pt-6 flex flex-col gap-2`}>
+        {/* A tastiera aperta il bottone sta subito sotto i campi, non in fondo:
+            in fondo finirebbe sotto la tastiera. */}
+        <div ref={sopraTastiera} style={stileTastiera}
+          className={`${largo || tastieraAperta ? 'mt-6' : 'mt-auto'} pt-6 flex flex-col gap-2`}>
           <Errore>{errore}</Errore>
-          <button type="button" onClick={conEmail} disabled={occupato} className={CTA}>
+          <button type="button" onMouseDown={tieniIlFuoco} onClick={conEmail} disabled={occupato} className={CTA}>
             {invio === 'email' ? <Puntini /> : mailInviata ? T.confermato : nuovo ? T.crea : T.entra}
           </button>
         </div>

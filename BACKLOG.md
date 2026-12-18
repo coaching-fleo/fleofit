@@ -218,7 +218,8 @@ provate dal committente con l'atleta di prova: `docs/memoria/garmin.md`.
    La policy va su `main` (`app:main`, solo su richiesta) prima di aprire a tutti.
 3. ⌚ **Hyrox all'orologio: ripreso il 10/12/2026**, codice scritto (Training API, «cronometro guidato»):
    da pubblicare `garmin-training`, secret `GARMIN_HYROX_PROVA`, prova sull'orologio, poi `garmin_hyrox` a
-   `tutti` (`docs/memoria/garmin.md`, «Fase 3-bis»). ⏸️ **Il Gym all'orologio resta IN PAUSA** (decisione
+   `tutti` (`docs/memoria/garmin.md`, «Fase 3-bis»). ⏳ 16/12/2026: deciso per tutti, script
+   `tools/garmin-hyrox-interruttore.sql` da eseguire a mano. ⏸️ **Il Gym all'orologio resta IN PAUSA** (decisione
    del 29/10/2026): va pensato come tradurre le serie nei passi di Garmin; si riprende con
    brainstorming → spec → piano.
 4. 🏃 **La corsa nel dettaglio (01/12/2026)** — codice scritto, spento (`funzioni_app.corsa_garmin`

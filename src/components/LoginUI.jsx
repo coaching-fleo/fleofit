@@ -6,6 +6,7 @@ import { useBottomSheet } from '../useBottomSheet'
 import { useSchermoLargo } from '../useDesktop'
 import { NOME_APP } from '../lib/marchio'
 import Logo from './Logo'
+import { useSopraLaTastiera, useTastieraCheCopre, tieniIlFuoco } from '../useTastiera'
 
 /**
  * I pezzi visivi dell'accesso (artboard `Login.dc.html`, opzione 1b).
@@ -39,6 +40,9 @@ export function Guscio({ tinta = 'ambra', children }) {
   // telefono. Qui il ruolo non si conosce ancora, quindi conta solo lo
   // schermo. Sul telefono e nelle app native resta tutto com'era.
   const largo = useSchermoLargo()
+  // Android: la tastiera copre il fondo senza accorciare la pagina; il padding
+  // dà lo spazio per far salire campi e bottone sopra di lei (useSopraLaTastiera).
+  const copre = useTastieraCheCopre()
   if (largo) {
     return (
       <div className="min-h-screen flex bg-[#0B0B0B]">
@@ -64,7 +68,7 @@ export function Guscio({ tinta = 'ambra', children }) {
   return (
     <div
       className="min-h-screen flex flex-col px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[calc(1.5rem+env(safe-area-inset-bottom))] page-transition"
-      style={{ background: alone }}
+      style={copre ? { background: alone, paddingBottom: copre } : { background: alone }}
     >
       {children}
     </div>
@@ -362,9 +366,13 @@ export function CardProfilo({ email, password, onPassword, chiediPassword, onInv
 
 /** La CTA piena, unica superficie gialla della schermata. */
 export function CtaGialla({ etichetta, onClick, disabled }) {
+  // A tastiera aperta il bottone sale sopra di lei, e un tocco solo basta:
+  // `tieniIlFuoco` non lascia che il primo tocco serva solo a chiuderla.
+  const { ref: sopraTastiera, stile: stileTastiera } = useSopraLaTastiera()
   return (
     <button
-      type="button" onClick={onClick} disabled={disabled}
+      ref={sopraTastiera} style={stileTastiera}
+      type="button" onMouseDown={tieniIlFuoco} onClick={onClick} disabled={disabled}
       className="w-full bg-brand rounded-2xl p-4 flex items-center justify-center gap-2.5 text-black font-extrabold text-[16.5px] tracking-[-.01em] shadow-[0_10px_15px_-3px_rgba(241,197,23,.2)] hover:brightness-110 transition disabled:opacity-50"
     >
       {etichetta}

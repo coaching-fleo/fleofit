@@ -60,7 +60,7 @@ import { suonaSopraLaMusica, ripristinaSessioneAudio } from '../lib/sessioneAudi
 import { liveActivityDaChiedere, liveActivityAttiva, salvaPreferenzaLiveActivity, statoLiveActivity, programmaLiveActivity, avviaLiveActivity, aggiornaLiveActivity, chiudiLiveActivity } from '../lib/liveActivity'
 import FoglioLiveActivity from '../components/FoglioLiveActivity'
 import FoglioPersoneTV from '../components/FoglioPersoneTV'
-import { bloccoPerPersone, bloccoAScaglioni, personeRicordate, ricordaPersone, aggiungiPersona, MAX_PERSONE } from '../lib/personeTV'
+import { bloccoPerPersone, bloccoAScaglioni, blocchiATurni, beepDegliAltri, personeRicordate, ricordaPersone, nuovaPersona, MAX_PERSONE } from '../lib/personeTV'
 import { tvCollegata, tvRicordata, ricordaTV, dimenticaTV } from '../lib/codiceTV'
 import { BRAND, RUNNING, GYM, coloreCategoria, conVelo } from '../lib/colori'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
@@ -485,12 +485,24 @@ const gruppoUsato = useRef(false)
   const personeTV = personeRicordate(id)
   const cambiaPersoneTV = useCallback((p) => { ricordaPersone(id, p); ridisegnaPersone(n => n + 1) }, [id])
   // Gli esercizi del foglio «Chi parte da dove»: quelli dell'EMOM o ON/OFF più lungo.
+  // E i blocchi a turni (16/12/2026): con due o più si sceglie anche il blocco,
+  // e il foglio c'è anche senza EMOM/ON-OFF (due AMRAP).
   const eserciziPerPersone = useMemo(() => {
     if (!workout) return null
     const blocchi = getNormalizedBlocks(workout)
     const b = bloccoPerPersone(blocchi)
-    return b ? { nomi: b.exercises.map(e => e.name), piuBlocchi: blocchi.filter(bloccoAScaglioni).length > 1 } : null
+    const turni = blocchiATurni(blocchi)
+    if (!b && turni.length < 2) return null
+    return {
+      nomi: b ? b.exercises.map(e => e.name) : [],
+      // Con più EMOM/ON-OFF la partenza vale per tutti: niente «nell'EMOM».
+      tipo: b && blocchi.filter(bloccoAScaglioni).length === 1 ? b.type : '',
+      piuBlocchi: blocchi.filter(bloccoAScaglioni).length > 1,
+      blocchi: turni.length >= 2 ? turni.map(k => ({ numero: k + 1, tipo: blocchi[k].type, durata: mmss(durataBlocco(blocchi[k])) })) : [],
+    }
   }, [workout])
+  // I blocchi per i beep dei turni di blocco (`beepDegliAltri`).
+  const blocchiTimer = useMemo(() => (workout ? getNormalizedBlocks(workout) : []), [workout])
   // La domanda sulla Live Activity: una volta sola, all'apertura del timer o del telecomando.
   const [domandaLiveActivity, setDomandaLiveActivity] = useState(false)
 
@@ -3190,6 +3202,7 @@ const gruppoUsato = useRef(false)
           persone={personeTV}
           onPersone={cambiaPersoneTV}
           eserciziPerPersone={eserciziPerPersone}
+          blocchi={blocchiTimer}
           isMinimized={timerMinimized}
           onMinimize={() => setTimerMinimized(true)}
           onMaximize={() => setTimerMinimized(false)}
@@ -3272,7 +3285,7 @@ const SCHEMES = {
   custom: { bg: 'bg-[#0B0B0B]', text: 'text-custom', sub: 'text-custom/80', card: 'bg-[#1e1e1e] border-custom/20 text-custom', cardLabel: 'text-custom/60', icon: 'text-gray-400', btnBg: 'bg-custom text-white' }
 }
 
-function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], onPersone, eserciziPerPersone = null, isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
+function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(sequence[0]?.duration || 0);
   // «Indietro» che ricomincia il passo in corso: indice e passo non cambiano,
@@ -3292,6 +3305,9 @@ function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], 
   // Rispecchia timeLeft senza entrare nelle dipendenze dell'effetto del timer.
   const timeLeftRef = useRef(0);
   useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
+  // Per i beep dei turni di blocco: letti dal tick senza farlo ripartire.
+  const turniRef = useRef({ persone, blocchi });
+  useEffect(() => { turniRef.current = { persone, blocchi }; }, [persone, blocchi]);
   // Statistiche d'uso, imbuto `timer` (spec §5.2): avviato (il timer si apre) →
   // finito (arrivato a `done`) · oppure chiuso_a_meta con la percentuale fatta, a
   // decine. Non si chiude andando in background: il timer continua (useImbuto.js).
@@ -3635,6 +3651,12 @@ function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], 
           } else if (restante === 0) {
             const nextStep = sequence[currentIdx + 1];
             playBeep(1200, 'sine', nextStep?.type === 'done' ? 1.5 : 1.0, true);
+          } else {
+            // I cambi di chi fa un altro blocco nel turno (16/12/2026): il minuto
+            // dell'EMOM mentre il timer fa l'AMRAP (src/lib/personeTV.js).
+            const altri = beepDegliAltri({ blocks: turniRef.current.blocchi, sequenza: sequence, persone: turniRef.current.persone, stepId: sequence[currentIdx]?.id, restante });
+            if (altri === 'corto') playBeep(600, 'sine', 0.2, false);
+            else if (altri === 'lungo') playBeep(1200, 'sine', 1.0, true);
           }
         }
         setTimeLeft(restante);
@@ -3804,7 +3826,7 @@ return createPortal(
             onApri={(id) => { setPersonaDaAprire(id ?? null); setPersoneAperto(true) }} />
         )}
         {personeAperto && (
-          <FoglioPersoneTV persone={persone} esercizi={eserciziPerPersone.nomi} piuBlocchi={eserciziPerPersone.piuBlocchi}
+          <FoglioPersoneTV persone={persone} esercizi={eserciziPerPersone.nomi} tipoEsercizi={eserciziPerPersone.tipo} blocchi={eserciziPerPersone.blocchi} piuBlocchi={eserciziPerPersone.piuBlocchi}
             apriId={personaDaAprire} onCambia={onPersone} onChiudi={() => setPersoneAperto(false)} />
         )}
 
@@ -3918,9 +3940,7 @@ function TastiTelecomando({ tema, currentTheme, workoutSullaTV, setWorkoutSullaT
   const aggiungi = () => {
     if (piene) return
     vibraScelta()
-    const libero = eserciziPerPersone.nomi.findIndex((_, i) => !persone.some(p => p.partenza === i + 1))
-    const nuove = aggiungiPersona(persone)
-    const nuova = { ...nuove[nuove.length - 1], partenza: libero >= 0 ? libero + 1 : 1 }
+    const nuova = nuovaPersona(persone, { esercizi: eserciziPerPersone.nomi.length, blocchi: eserciziPerPersone.blocchi.length })
     onPersone([...persone, nuova])
     onApri(nuova.id)
   }

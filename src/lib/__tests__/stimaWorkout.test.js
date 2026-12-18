@@ -100,15 +100,23 @@ describe('la durata di un blocco', () => {
     expect(durataBlocco(b)).toBe(60)
   })
 
-  it('tempo limite del Cash: SkiErg e Row da 1000 m sono 5′ ciascuno, con un leggero eccesso', () => {
-    const ski = { name: 'SkiErg', meters: '1000m' }
-    const row = { name: 'Rowing', meters: '1000m' }
-    // 10′ di lavoro + 15″ di cambio, +15% = 11′47″ → 12′.
-    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [ski, row] })).toBe(12 * 60)
-    // Il contenuto conta: con un solo ergometro il tempo scende.
-    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [ski] })).toBe(6 * 60)
+  it('tempo limite del Cash: il ritmo degli ergometri segue l\'intensità, tranquillo = 2:20/500 m', () => {
+    // Il workout del 15/12/2026: SkiErg e Row da 1500 m a 3/10. Andando piano
+    // il committente li ha fatti a 2:20/500 m: 14′ di lavoro + 1′ di pausa
+    // fra i due = 15′. Prima ne dichiarava 18.
+    const ski = { name: 'SkiErg', meters: '1500m', intensity: '3' }
+    const row = { name: 'Rowing', meters: '1500m', intensity: '3' }
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [ski, row] })).toBe(15 * 60)
+    // Senza intensità il Cash vale «leggero», come a 3/10.
+    const senza = [{ name: 'SkiErg', meters: '1500m' }, { name: 'Rowing', meters: '1500m' }]
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: senza })).toBe(15 * 60)
+    // Più forte, più veloce: a 8/10 il passo è 1:55/500 m → 11′30″ + 1′ = 13′.
+    const forte = senza.map(ex => ({ ...ex, intensity: '8' }))
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: forte })).toBe(13 * 60)
+    // Un solo ergometro: niente pausa di cambio. 1000 m a 2:20 = 4′40″ → 5′.
+    expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [{ name: 'SkiErg', meters: '1000m' }] })).toBe(5 * 60)
     expect(tempoLimiteCash({ type: 'Cash Out', params: {}, exercises: [] })).toBe(0)
-    // Lo sled: in gara 50 m sono 3′, qui 4′ e col margine 5′.
+    // Lo sled resta largo apposta: in gara 50 m sono 3′, qui 5′.
     expect(tempoLimiteCash({ type: 'Cash In', params: {}, exercises: [{ name: 'Sled Push', meters: '50m' }] })).toBe(5 * 60)
   })
 

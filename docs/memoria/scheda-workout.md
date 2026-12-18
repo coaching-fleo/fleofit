@@ -624,6 +624,48 @@ calcola l'app).
   pillole dei nomi, al lavoro, «in arrivo» e sulle righe senza nessuno. Test
   `EsercizioTV.test.jsx` (visto fallire senza la correzione). Provato nell'ambiente di prova.
 
+## 9-tv-turni. Da che blocco parte ogni persona (16/12/2026)
+Richiesta del committente: due blocchi in fila (due AMRAP), un gruppo fa il primo e l'altro il
+secondo nello stesso tempo, poi si scambiano. Spec e piano:
+`docs/superpowers/specs/2026-12-16-tv-turni-di-blocco-design.md`.
+- **Blocchi a turni** (`bloccoATurni`/`blocchiATurni` di `personeTV.js`): AMRAP, EMOM, ON/OFF, e
+  Interval/For Time solo col time cap. Riscaldamento, Rest, Cash In/Out restano di tutti.
+- **Telefono**: con almeno due blocchi a turni la scheda della persona ha **«Con quale blocco
+  inizia»** sopra la partenza: le voci si chiamano col TIPO («AMRAP», «EMOM»; «1° AMRAP» e «2° AMRAP»
+  se il tipo si ripete), sotto durata e «n° 3 sulla TV». La partenza si intitola «Nell'EMOM parte
+  da» (solo «Parte da» se gli EMOM/ON-OFF sono più d'uno). Nell'elenco: «Inizia con l'AMRAP ·
+  nell'EMOM da SkiErg», «Inizia con l'EMOM, da SkiErg». 🔴 Mai «Blocco 3» da solo: il committente
+  l'ha scartato (16/12/2026), non si capisce se è l'AMRAP o l'EMOM. Il tasto «Persone sulla TV»
+  compare anche con due AMRAP senza EMOM/ON-OFF (allora niente «Parte da»). Una persona nuova
+  prende il blocco dell'ultima e il primo esercizio libero **fra quelle del suo blocco**
+  (`nuovaPersona`, usata dal foglio e dal tasto «Aggiungi»).
+- **Viaggio**: `blocco` (base 1) in ogni persona del `timer_state`. Senza = 1: app e TV vecchie come
+  prima. Nessuna tabella.
+- **Rotazione**: il turno è il blocco a turni che il timer sta facendo; chi parte dal blocco s fa
+  il (turno + s − 1) mod N (`bloccoDiTurno`). Ruotano TUTTI i blocchi a turni del workout.
+- **TV** (`statoTurni` di `schermoTV.js`, `CartaTurnoTV`): nel turno, al posto del carosello, le
+  carte dei blocchi a turni affiancate, tutte accese, coi nomi in testa; timer «Turno 1 di 2» /
+  «Ognuno al suo blocco». Nella preparazione, nella pausa o nel Rest che precedono un turno, le
+  stesse carte con le pillole tratteggiate e «Poi ognuno al suo blocco». Con tutti sul blocco 1
+  `statoTurni` è null e la TV è quella di sempre.
+- **Durate diverse** (scelta B del committente): il turno dura quanto il blocco del timer. Chi fa
+  un blocco più corto vede «Ancora 3:00» e poi «Finito · aspetta il cambio»; chi fa un blocco più
+  lungo in un turno corto si ferma al cambio, e la carta lo dice («Questo turno: 8:00»).
+- Un EMOM/ON-OFF fatto nel turno di un altro blocco accende la riga dal **tempo passato nel turno**
+  (si cammina sui suoi step della sequenza).
+- **Beep dei cambi degli altri** (richiesta del committente, 16/12/2026): `beepDegliAltri` di
+  `personeTV.js` suona, su telefono E TV, i cambi dei blocchi che un gruppo fa fuori dal timer (il
+  minuto dell'EMOM nel turno dell'AMRAP, ON/OFF, la fine di un blocco più corto): tre corti e il
+  lungo, come il timer. Solo blocchi dove c'è qualcuno; mai doppi con quelli del timer né sulla
+  fine del turno. ⚠️ Nel turno dell'EMOM il suo beep del minuto lo sente anche chi fa l'AMRAP.
+- Cambiando blocco, se l'esercizio di partenza è già preso nel gruppo nuovo la persona passa al
+  primo libero (`FoglioPersoneTV`, `cambiaBlocco`).
+- Provato nell'ambiente di prova (TV in una scheda, `timer_state` mandati a mano e il foglio vero
+  sul telefono collegato): due AMRAP 12/8 con Rest, AMRAP + EMOM. Pagina di prova con telefono e TV
+  affiancati: `npm run demo`, poi `/tools/demo-tv-turni/index.html` (i beep dell'EMOM nel turno
+  dell'AMRAP sentiti sulla TV al minuto giusto). **Non provato su una TV vera.**
+- Arriva: TV e sito con `app:main`; il foglio sul telefono con il prossimo aggiornamento Store.
+
 ## 9-sposta. «Sposta a un altro giorno» dal menu (26/10/2026)
 L'atleta sposta la sua assegnazione da qui (voce del menu ⋯, solo da fare e non gara) o dal
 calendario: stesso foglio `FoglioSposta`, stessa logica. `spostaQui` aggiorna `workout.date` sul

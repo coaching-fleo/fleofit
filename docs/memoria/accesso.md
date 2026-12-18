@@ -910,3 +910,11 @@ La seconda metà della proposta approvata: la porta d'ingresso quando `registraz
 - Spento: come prima, percorso col codice. I test del percorso col codice (`LoginInvito`, `LoginCaptcha`,
   `LoginStatistiche`) girano a interruttore spento; quelli nuovi in `LoginSenzaCodice.test.jsx`.
 - ⚠️ Nelle app già sugli Store (fino alla 1.2.8) resta il percorso vecchio: arriva con il prossimo aggiornamento.
+
+## 9-tastiera-accesso. I campi sopra la tastiera (18/12/2026)
+
+Segnalato dal committente: all'accesso la tastiera copriva i campi, e «Accedi» andava toccato due volte (il primo tocco chiudeva solo la tastiera).
+- `useSopraLaTastiera` (`src/useTastiera.js`): il pezzo con il bottone sale sopra la tastiera quando lei arriva. Su iOS si riprova anche al `resize`, perché la webview si accorcia DOPO `keyboardDidShow`; su Android `scrollMarginBottom` e il padding del contenitore valgono quanto la tastiera copre (`useTastieraCheCopre`). La usano `CtaGialla` (Login) e il bottone di `Registrati`, che a tastiera aperta sta subito sotto i campi invece che in fondo (`mt-auto`).
+- `tieniIlFuoco` (sul `mousedown` del bottone) e `chiudiTastiera` (nell'azione): un tocco solo preme il bottone e chiude la tastiera.
+- Invio: sulla password entra; sull'email entra se la password c'è già, se no passa alla password (Login e Registrati).
+- Test: `src/__tests__/useSopraLaTastiera.test.jsx`. ⚠️ Non provato sul telefono.

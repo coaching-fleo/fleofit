@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { buildTimerSequence, pausePrima } from '../timerSequence'
 import {
-  giriTV, giroInCorso, vociLocandina, doveSiamo, tappeCarosello, tappaCorrente, nomeFase, statoCarosello,
+  giriTV, giroInCorso, vociLocandina, doveSiamo, tappeCarosello, tappaCorrente, nomeFase, statoCarosello, statoTurni,
 } from '../schermoTV'
 
 const ex = (name, extra = {}) => ({ id: name, name, reps: '10', ...extra })
@@ -182,5 +182,63 @@ describe('nel tempo che resta sulla TV', () => {
     const { righeBlocco } = await import('../schermoTV')
     expect(righeBlocco({ type: 'ON/OFF', exercises: [conPoi] })[0].nome).toBe('20 Burpees + Max Wall Balls')
     expect(righeBlocco({ type: 'AMRAP', exercises: [conPoi] })[0].nome).toBe('Burpees')
+  })
+})
+
+describe('i turni di blocco (16/12/2026)', () => {
+  const am = (id, d) => ({ id, type: 'AMRAP', params: { duration: d }, exercises: [ex('Burpees'), ex('Row')] })
+  const A = { id: 1, nome: 'A', colore: '#38bdf8', partenza: 1, blocco: 1 }
+  const B = { id: 2, nome: 'B', colore: '#f472b6', partenza: 1, blocco: 2 }
+  const prepara = (blocks) => {
+    const sequenza = buildTimerSequence({ sections: { category: 'Hyrox', blocks } })
+    return (id, timeLeft, persone = [A, B]) => {
+      const step = sequenza.find(p => p.id === id)
+      return statoTurni({ blocks, sequenza, step, timeLeft: timeLeft ?? step?.duration, persone })
+    }
+  }
+  const chi = (s) => s.carte.map(c => `${c.k}:${c.chi.map(p => p.nome).join('')}`)
+
+  it('tutti sul primo blocco: niente turni, la TV resta quella di oggi', () => {
+    const stato = prepara([am('a', '12:00'), am('b', '12:00')])
+    expect(stato('blk-0', 600, [A, { ...B, blocco: 1 }])).toBe(null)
+    expect(stato('blk-0', 600, [A, { ...B, blocco: undefined }])).toBe(null)
+  })
+
+  it('due AMRAP: nel primo turno A sul primo e B sul secondo, nel secondo si scambiano', () => {
+    const stato = prepara([am('a', '12:00'), { id: 'r', type: 'Rest', params: { duration: '2:00' } }, am('b', '12:00')])
+    const primo = stato('blk-0', 600)
+    expect(primo).toMatchObject({ turno: 0, quanti: 2, inArrivo: false })
+    expect(chi(primo)).toEqual(['0:A', '2:B'])
+    const secondo = stato('blk-2', 600)
+    expect(secondo.turno).toBe(1)
+    expect(chi(secondo)).toEqual(['0:B', '2:A'])
+    // Nel Rest fra i due si vede già dove andrà ognuno.
+    const rest = stato('blk-1', 60)
+    expect(rest.inArrivo).toBe(true)
+    expect(chi(rest)).toEqual(['0:B', '2:A'])
+    // Nella preparazione, dove si parte.
+    expect(chi(stato('prep', 5))).toEqual(['0:A', '2:B'])
+    expect(stato('prep', 5).inArrivo).toBe(true)
+  })
+
+  it('durate diverse: il blocco corto finisce prima, quello lungo si taglia al cambio', () => {
+    const stato = prepara([am('a', '12:00'), am('b', '8:00')])
+    const cinque = stato('blk-0', 7 * 60)
+    expect(cinque.carte[1]).toMatchObject({ k: 1, resta: 180, finito: false, taglio: null })
+    expect(cinque.carte[0]).toMatchObject({ resta: null, finito: false, taglio: null })
+    expect(stato('blk-0', 3 * 60).carte[1]).toMatchObject({ resta: 0, finito: true })
+    expect(stato('blk-1', 300).carte[0]).toMatchObject({ taglio: 480, finito: false })
+  })
+
+  it('un EMOM fatto nel turno di un AMRAP segue il tempo del turno', () => {
+    const emom = { id: 'e', type: 'EMOM', params: { interval: '1:00', rounds: '4' }, exercises: [ex('E1'), ex('E2'), ex('E3'), ex('E4')] }
+    const stato = prepara([am('a', '4:00'), emom])
+    const s = stato('blk-0', 90)
+    const carta = s.carte[1]
+    expect(carta.chi.map(p => p.nome)).toEqual(['B'])
+    expect(carta.righe.map(r => r.map(p => p.nome).join(''))).toEqual(['', '', 'B', ''])
+    expect(carta.righeInArrivo).toBe(false)
+    // L'AMRAP non ha righe per persona: chi ci sta è in testa alla carta.
+    expect(s.carte[0].righe).toBe(null)
   })
 })

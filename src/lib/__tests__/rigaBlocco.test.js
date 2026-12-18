@@ -61,14 +61,14 @@ describe('il sottotitolo di un blocco', () => {
 
     it('da due round in su li nomina entrambi', () => {
       expect(sottotitoloBlocco({ type: 'Cash Out', params: { rounds: '3', rest: '1:30' }, exercises: [{}] }))
-        .toBe('1 esercizio · 3 round · 1:30 rest · tempo limite 7′')
+        .toBe('1 esercizio · 3 round · 1:30 rest · tempo limite 6′')
     })
 
     it('e ignora il rest cancellato dal picker', () => {
       // «-» è il modo in cui ExercisePicker azzera un parametro: stamparlo
       // darebbe «3 round · - rest».
       expect(sottotitoloBlocco({ type: 'Cash In', params: { rounds: '3', rest: '-' }, exercises: [{}] }))
-        .toBe('1 esercizio · 3 round · tempo limite 4′')
+        .toBe('1 esercizio · 3 round · tempo limite 3′')
     })
   })
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Keyboard } from '@capacitor/keyboard'
 
@@ -136,3 +136,76 @@ export function useTastieraIOS() {
 
   return altezza
 }
+
+/** Quanto spazio lasciare fra ciò che si mostra e il bordo della tastiera. */
+const ARIA_SOPRA_TASTIERA = 12
+
+/**
+ * Porta un pezzo di pagina SOPRA la tastiera quando sale: nato il 18/12/2026 per
+ * l'accesso (segnalato dal committente: «la tastiera non alza tutto ma copre i
+ * campi»). Si attacca `ref` al pezzo che deve restare in vista — sotto i campi,
+ * di solito il bottone che li manda — e `stile` allo stesso elemento.
+ *
+ * - su iOS la webview si accorcia (`resize: 'native'`), ma DOPO `keyboardDidShow`:
+ *   per questo si riprova anche al `resize` della finestra, finché è aperta;
+ * - su Android la webview non si accorcia e la tastiera copre il fondo
+ *   (`useTastieraCheCopre`): `stile` dà al pezzo un `scrollMarginBottom` alto
+ *   quanto la parte coperta, e `fondo` è il padding da dare al contenitore perché
+ *   ci sia abbastanza pagina da far salire.
+ * `aperta` serve a chi, a tastiera aperta, vuole stringere la pagina (un bottone
+ * ancorato in fondo con `mt-auto` va messo subito sotto i campi).
+ *
+ * ⚠️ Sul web non fa niente: là la tastiera non esiste come evento.
+ */
+export function useSopraLaTastiera() {
+  const ref = useRef(null)
+  const aperta = useTastieraAperta()
+  const copre = useTastieraCheCopre()
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    let su = false
+    let timer
+    const mostra = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (su) ref.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' })
+      }, 80)
+    }
+    const handles = []
+    const registra = (evento, fn) => {
+      const r = Keyboard.addListener(evento, fn)
+      Promise.resolve(r).then(h => h && handles.push(h)).catch(() => {})
+    }
+    registra('keyboardWillShow', () => { su = true })
+    registra('keyboardDidShow', () => { su = true; mostra() })
+    registra('keyboardWillHide', () => { su = false; clearTimeout(timer) })
+    window.addEventListener('resize', mostra)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('resize', mostra)
+      handles.forEach(h => h.remove && h.remove())
+    }
+  }, [])
+
+  return {
+    ref,
+    aperta: aperta || copre > 0,
+    stile: { scrollMarginBottom: copre + ARIA_SOPRA_TASTIERA },
+    fondo: copre,
+  }
+}
+
+/** Chiude la tastiera: chi la ha aperta perde il fuoco. */
+export function chiudiTastiera() {
+  const attivo = typeof document !== 'undefined' ? document.activeElement : null
+  if (attivo && attivo !== document.body && typeof attivo.blur === 'function') attivo.blur()
+}
+
+/**
+ * Per il bottone che manda un modulo mentre la tastiera è aperta: senza, il primo
+ * tocco toglieva il fuoco al campo, la tastiera scendeva, la pagina si
+ * riallungava e il tocco non arrivava al bottone — serviva toccarlo due volte.
+ * Si tiene il fuoco dov'è (niente salto) e il bottone chiude la tastiera da sé.
+ */
+export const tieniIlFuoco = (e) => e.preventDefault()

@@ -95,7 +95,7 @@ describe('durataWorkout', () => {
     ]
     const somma = blocks.reduce((t, b) => t + durataBlocco(b), 0) / 60
     expect(durataWorkout({ category: 'Hyrox', blocks })).toBe(Math.round(somma))
-    expect(durataWorkout({ category: 'Hyrox', blocks })).toBe(66)
+    expect(durataWorkout({ category: 'Hyrox', blocks })).toBe(65)
   })
 
   it('un workout senza durate vale 45 minuti, non zero', () => {

@@ -650,6 +650,9 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
 3. Assegnargli un Hyrox con un blocco per tipo, guardarlo sull'orologio (sport, testi, tempi, gruppi) e
    annotare qui i ⚠️ risolti.
 4. Quando va: riga `garmin_hyrox` a `tutti` in `funzioni_app` (anche il testo del foglio cambia).
+   ⏳ **16/12/2026: il committente chiede di accenderlo per tutti.** Script pronto,
+   `tools/garmin-hyrox-interruttore.sql` (insert con `on conflict`: la riga prima non c'era), **da eseguire a mano**.
+   Serve `garmin-training` già pubblicato con il codice del 10-11/12, se no la riga non fa niente.
 
 ## Fase 2 · Recupero
 > Scritta il 29/10/2026. Piano: `docs/superpowers/plans/2026-10-29-garmin-fase-2-recupero.md`,

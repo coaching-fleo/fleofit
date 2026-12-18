@@ -23,6 +23,7 @@ import {
 import { NOME_APP } from '../lib/marchio'
 import { useFunzione } from '../useFunzione'
 import Verifica from '../components/Verifica'
+import { chiudiTastiera } from '../useTastiera'
 import { traccia, togliAttesaGoogle, consumaRitornoGoogle } from '../lib/avvioStatistiche'
 import { eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import {
@@ -96,6 +97,7 @@ export default function Login() {
   const aperta = useFunzione('registrazione_aperta') === true
   const [senzaCodice, setSenzaCodice] = useState(false)
   const campoCodice = useRef(null)
+  const campoPassword = useRef(null)
 
   // Chi è, e come rientra: lo sa `ProtectedRoute` quando ci manda qui, e lo
   // sappiamo noi quando l'email l'ha appena scritta l'utente. Se non lo sa
@@ -370,6 +372,7 @@ export default function Login() {
    * dirci chi sei prima che si arrivi a chiederlo.
    */
   const entraConEmail = async () => {
+    chiudiTastiera()
     togliSegnoGoogle()
     if (!email || (!recuperoPassword && !password)) {
       setAlertInfo({ title: 'Errore', message: 'Compila tutti i campi richiesti.', type: 'error' })
@@ -417,6 +420,7 @@ export default function Login() {
 
   /** Passo 2, percorso email: il codice è valido, manca solo la password. */
   const creaProfilo = async () => {
+    chiudiTastiera()
     togliSegnoGoogle()
     // Senza codice solo se l'interruttore è acceso e l'utente l'ha scelto: il
     // codice eventualmente rimasto sul dispositivo non c'entra più.
@@ -480,6 +484,7 @@ export default function Login() {
   }
 
   const aggiornaPassword = async () => {
+    chiudiTastiera()
     if (!password || password.length < 6) {
       return setAlertInfo({ title: 'Errore', message: 'La password deve avere almeno 6 caratteri.', type: 'error' })
     }
@@ -589,14 +594,20 @@ export default function Login() {
             : 'Se non hai ancora un profilo te ne accorgi qui: al passo 2 ti chiediamo il codice del tuo coach.'}
       </p>
 
-      <div className="flex flex-col gap-2.5" onKeyDown={(e) => { if (e.key === 'Enter') entraConEmail() }}>
+      <div className="flex flex-col gap-2.5" onKeyDown={(e) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        // Invio sull'email con la password ancora vuota: si passa alla password.
+        if (!recuperoPassword && !password && e.target !== campoPassword.current) campoPassword.current?.focus()
+        else entraConEmail()
+      }}>
         <CampoTesto
           icona={<Mail size={18} />} type="email" inputMode="email" autoCapitalize="none" autoCorrect="off"
           aria-label="Email" placeholder="La tua email" value={email} onChange={(e) => setEmail(e.target.value)}
         />
         {!recuperoPassword && (
           <CampoTesto
-            icona={<Lock size={18} />} type="password" autoComplete="current-password"
+            ref={campoPassword} icona={<Lock size={18} />} type="password" autoComplete="current-password"
             aria-label="Password" placeholder="La tua password" value={password} onChange={(e) => setPassword(e.target.value)}
           />
         )}
