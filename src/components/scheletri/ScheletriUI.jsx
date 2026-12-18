@@ -7,11 +7,11 @@
 // committente). Solo presentazione: chi li usa decide cosa fa ogni scelta.
 
 import { useEffect, useRef, useState } from 'react'
-import { Archive, CalendarPlus, ChevronLeft, Copy, LayoutTemplate, Pencil, TextCursorInput, Trash2 } from 'lucide-react'
+import { Archive, CalendarPlus, CalendarRange, ChevronLeft, Copy, LayoutTemplate, Pencil, TextCursorInput, Trash2 } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
 import { CardModello } from '../ModelliUI'
 import { CampoRicerca, RigaWorkout } from '../ArchivioUI'
-import { corsia, categoriaDi } from '../../lib/categorie'
+import { categoriaDi } from '../../lib/categorie'
 import {
   CATEGORIE_SCHELETRO, ETICHETTE_CATEGORIA, MAX_NOME_SCHELETRO, disciplineDi, riassunto, sedutaVuota,
 } from '../../lib/scheletri'
@@ -19,47 +19,73 @@ import { sedutaDaAllenamentoTipo, sedutaDaWorkout } from '../../lib/allenamentiT
 import { leggiArchivioCoach } from '../../lib/sceltaArchivio'
 import { metaWorkout } from '../../lib/rigaArchivio'
 import { elencoModelli } from '../../lib/modelliBloccoDb'
+import { elencoScheletri } from '../../lib/scheletriDb'
 import { chiudiTastieraSuInvio } from '../../useTastiera'
 import { LABEL } from '../../lib/stiliCard'
+import { strutturaSettimana, oreMinuti } from '../../lib/strutturaAllenamento'
+import { misureCard } from '../../lib/misureCard'
+import { format, parseISO } from 'date-fns'
+import { it } from 'date-fns/locale'
 import { vibraScelta } from '../../lib/aptica'
 
 const INIZIALI = ['L', 'M', 'M', 'G', 'V', 'S', 'D']
 
-/** La settimana a pallini: un pallino per seduta, col colore della categoria. */
-function MiniSettimana({ giorni }) {
-  return (
-    <span aria-hidden="true" className="shrink-0 flex gap-1.5">
-      {(giorni || []).map((g, i) => (
-        <span key={i} className="w-3 flex flex-col items-center gap-1">
-          <span className="text-[9.5px] font-black text-[#5b6070] leading-none">{INIZIALI[i]}</span>
-          <span className="flex flex-col items-center gap-[3px]">
-            {(g?.sedute || []).length === 0
-              ? <span className="w-2 h-2 rounded-full bg-white/[.08]" />
-              : g.sedute.map((s, n) => <span key={n} className={`w-2 h-2 rounded-full ${corsia(categoriaDi(s?.sections)).dot}`} />)}
-          </span>
-        </span>
-      ))}
-    </span>
-  )
-}
+/** I colori delle sedute nella striscia: classi per intero (Tailwind le cerca nel testo). */
+const COLORE_SEDUTA = { Hyrox: 'bg-brand', Running: 'bg-running', Gym: 'bg-gym', Custom: 'bg-custom' }
+const TESTO_DISCIPLINA = { Hyrox: 'text-brand', Running: 'text-[#3db6e3]', Gym: 'text-gym', Custom: 'text-custom' }
 
-/** Uno scheletro nella lista: nome, giorni e sedute, discipline, la settimana a pallini. */
-export function RigaScheletro({ scheletro, onClick, menu }) {
-  const discipline = disciplineDi(scheletro.giorni).map(c => ETICHETTE_CATEGORIA[c])
+/**
+ * Una settimana nella lista di Modelli (18/12/2026, lo stile della card degli
+ * Allenamenti): il nome e il tempo totale in grande, una striscia di sette
+ * giorni dove ogni seduta è un tratto del colore della sua categoria, lungo
+ * quanto dura, e il riposo resta grigio; sotto le iniziali dei giorni. In fondo
+ * le discipline, la data e il menu (fuori dal bottone: niente bottoni annidati).
+ */
+export function RigaScheletro({ scheletro, onClick, menu, compatta = false }) {
+  const k = misureCard(compatta)
+  const discipline = disciplineDi(scheletro.giorni)
+  const s = strutturaSettimana(scheletro.giorni)
+  const tempo = oreMinuti(s.minuti)
+  const quando = scheletro.modificato_at ?? scheletro.creato_at
   return (
     <div data-testid="riga-scheletro"
-      className="relative overflow-hidden rounded-[18px] border border-white/[.07] bg-white/[.035] flex items-center transition hover:border-white/20">
-      <button type="button" onClick={onClick} className="flex-1 min-w-0 pl-4 pr-2 py-3 text-left flex items-center gap-3">
-        <span className="flex-1 min-w-0">
-          <span data-nome className="block text-[15px] font-extrabold text-white truncate">{scheletro.nome}</span>
-          <span className="block text-[12.5px] font-medium text-muted truncate mt-0.5">{riassunto(scheletro.giorni)}</span>
-          {discipline.length > 0 && (
-            <span className="block text-[11.5px] font-bold text-[#5b6070] truncate mt-1">{discipline.join(' · ')}</span>
+      className={`${k.raggio} border border-[#2a2a2a] bg-[#1e1e1e] shadow-[0_10px_24px_-16px_rgba(0,0,0,.9)] hover:border-white/15 transition`}>
+      <button type="button" onClick={onClick} className={`block w-full text-left ${k.dentro} active:scale-[.995] transition`}>
+        <span className="flex items-baseline gap-2.5">
+          <span data-nome className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{scheletro.nome}</span>
+          {tempo && (
+            <span className={`shrink-0 ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
+              {tempo.valore}{tempo.unita && <span className={`${k.unita} text-muted ml-px`}>{tempo.unita}</span>}
+            </span>
           )}
         </span>
-        <MiniSettimana giorni={scheletro.giorni} />
+        <span aria-hidden="true" className={`grid grid-cols-7 gap-[3px] ${k.giorni}`}>
+          {s.giorni.map((g, i) => (
+            <span key={i} className="flex flex-col gap-1.5">
+              <span className={`flex gap-[2px] ${compatta ? 'h-1.5' : 'h-2'}`}>
+                {g.sedute.length === 0
+                  ? <span className="flex-1 rounded-[3px] bg-white/[.07]" />
+                  : g.sedute.map((x, n) => (
+                    <span key={n} className={`rounded-[3px] ${COLORE_SEDUTA[x.categoria] || COLORE_SEDUTA.Hyrox}`} style={{ flex: x.peso }} />
+                  ))}
+              </span>
+              <span className={`text-center ${k.iniziali} leading-none ${g.sedute.length ? 'text-gray-300' : 'text-[#5b6070]'}`}>{INIZIALI[i]}</span>
+            </span>
+          ))}
+        </span>
+        <span className={`block ${k.pezzi} text-muted truncate`}>{riassunto(scheletro.giorni)}</span>
       </button>
-      {menu}
+      <div className={`flex items-center gap-3 ${compatta ? 'mx-3' : 'mx-3.5'} ${k.piede} border-t border-white/[.06] text-[#6b7080]`}>
+        <span className="flex-1 min-w-0 flex items-center gap-3 overflow-hidden whitespace-nowrap">
+          {discipline.map(c => (
+            <span key={c} className={`inline-flex items-center gap-1.5 ${k.corsia} ${TESTO_DISCIPLINA[c]}`}>
+              <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${COLORE_SEDUTA[c]}`} />{ETICHETTE_CATEGORIA[c]}
+            </span>
+          ))}
+        </span>
+        {quando && <span className="shrink-0">{format(parseISO(quando), 'd MMM', { locale: it })}</span>}
+        <span className="-mr-2 -my-1">{menu}</span>
+      </div>
     </div>
   )
 }
@@ -80,7 +106,7 @@ export function MenuScheletro({ scheletro, onChiudi }) {
         return (
           <div className="flex flex-col gap-2">
             <button type="button" onClick={() => scegli('riproponi')} className={`${VOCE_MENU} text-brand`}>
-              <CalendarPlus size={18} aria-hidden="true" />Riproponi
+              <CalendarPlus size={18} aria-hidden="true" />Assegna
             </button>
             <button type="button" onClick={() => scegli('modifica')} className={`${VOCE_MENU} text-white`}>
               <Pencil size={18} aria-hidden="true" />Modifica
@@ -119,7 +145,7 @@ function CorpoRinomina({ scheletro, onSalva, chiudi, setSalvando, salvando }) {
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-1.5">
         <span className={LABEL}>Nome</span>
-        <input aria-label="Nome dello scheletro" enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
+        <input aria-label="Nome della settimana" enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
           maxLength={MAX_NOME_SCHELETRO} value={nome} onChange={e => setNome(e.target.value)}
           className="w-full bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-[15px] font-bold text-white
                      placeholder-[#5b6070] focus:outline-none focus:border-brand" />
@@ -139,13 +165,13 @@ function CorpoRinomina({ scheletro, onSalva, chiudi, setSalvando, salvando }) {
 }
 
 /**
- * «Rinomina lo scheletro»: solo il nome. Il salvataggio lo fa chi lo apre
+ * «Rinomina la settimana»: solo il nome. Il salvataggio lo fa chi lo apre
  * (`onSalva(nome)`, true se è riuscito): finché non riesce il foglio resta aperto.
  */
 export function FoglioRinominaScheletro({ scheletro, onSalva, onChiudi }) {
   const [salvando, setSalvando] = useState(false)
   return (
-    <CorniceFoglio titolo="Rinomina lo scheletro" bloccata={salvando} onChiudi={onChiudi}>
+    <CorniceFoglio titolo="Rinomina la settimana" bloccata={salvando} onChiudi={onChiudi}>
       {(chiudi) => (
         <CorpoRinomina scheletro={scheletro} onSalva={onSalva} chiudi={chiudi} salvando={salvando} setSalvando={setSalvando} />
       )}
@@ -176,13 +202,66 @@ function ListaTipi({ onScegliTipo, onIndietro }) {
     <div className="flex flex-col gap-2">
       <TornaCategorie onClick={onIndietro} />
       {!stato.caricato ? (
-        <p className="px-1 text-[13.5px] text-gray-400">Carico gli allenamenti tipo…</p>
+        <p className="px-1 text-[13.5px] text-gray-400">Carico gli allenamenti salvati…</p>
       ) : stato.errore ? (
-        <p role="alert" className="px-1 text-[13.5px] text-red-500">Non riesco a caricare gli allenamenti tipo.</p>
+        <p role="alert" className="px-1 text-[13.5px] text-red-500">Non riesco a caricare gli allenamenti salvati.</p>
       ) : stato.tipi.length === 0 ? (
-        <p className="px-1 text-[13.5px] text-gray-400 leading-relaxed">Non hai ancora allenamenti tipo. Li salvi da un workout, o li crei in Modelli.</p>
+        <p className="px-1 text-[13.5px] text-gray-400 leading-relaxed">Non hai ancora allenamenti salvati. Li salvi da un workout, o li crei in Modelli.</p>
       ) : stato.tipi.map(m => (
         <CardModello key={m.id} modello={m} onClick={() => { vibraScelta(); onScegliTipo(m) }} />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * «Parti da una settimana salvata» (18/12/2026): un bottone SOPRA la settimana,
+ * non una voce di «Aggiungi seduta» — quel foglio è di un giorno, e una
+ * settimana intera non sta in un giorno (il committente). Il foglio consegna la
+ * scelta a uscita FINITA (`onChiudi(scheletro | null)`), come `MenuScheletro`:
+ * la conferma che può seguire non deve aprirsi mentre il foglio esce.
+ */
+export function BottoneDaSettimana({ onClick }) {
+  return (
+    <button type="button" onClick={() => { vibraScelta(); onClick() }} className={DA_ALTRO}>
+      <CalendarRange size={18} aria-hidden="true" className="text-gray-400" />Parti da una settimana salvata
+    </button>
+  )
+}
+
+export function FoglioSettimanaSalvata({ escludi = null, onChiudi }) {
+  const scelta = useRef(null)
+  return (
+    <CorniceFoglio titolo="Da una settimana salvata" sottotitolo="Le sue sedute vanno ai loro giorni." onChiudi={() => onChiudi(scelta.current)}>
+      {(chiudi) => <ListaSettimaneSalvate escludi={escludi} onScegli={(s) => { scelta.current = s; chiudi() }} />}
+    </CorniceFoglio>
+  )
+}
+
+/**
+ * Le settimane salvate, per partire da una settimana intera.
+ * `escludi`: la settimana che si sta modificando, che copiata su sé stessa non
+ * direbbe niente.
+ */
+function ListaSettimaneSalvate({ escludi, onScegli }) {
+  const [stato, setStato] = useState({ caricato: false, settimane: [], errore: false })
+  useEffect(() => {
+    let vivo = true
+    elencoScheletri()
+      .then(({ scheletri }) => { if (vivo) setStato({ caricato: true, settimane: (scheletri || []).filter(s => s.id !== escludi), errore: false }) })
+      .catch(e => { console.warn('Settimane non caricate:', e); if (vivo) setStato({ caricato: true, settimane: [], errore: true }) })
+    return () => { vivo = false }
+  }, [escludi])
+  return (
+    <div className="flex flex-col gap-2">
+      {!stato.caricato ? (
+        <p className="px-1 text-[13.5px] text-gray-400">Carico le settimane salvate…</p>
+      ) : stato.errore ? (
+        <p role="alert" className="px-1 text-[13.5px] text-red-500">Non riesco a caricare le settimane salvate.</p>
+      ) : stato.settimane.length === 0 ? (
+        <p className="px-1 text-[13.5px] text-gray-400 leading-relaxed">Non hai altre settimane salvate. Le trovi in Modelli → Settimane.</p>
+      ) : stato.settimane.map(s => (
+        <RigaScheletro key={s.id} scheletro={s} onClick={() => { vibraScelta(); onScegli(s) }} />
       ))}
     </div>
   )
@@ -318,7 +397,7 @@ export function FoglioCategoriaSeduta({ giorno, onSeduta, onChiudi, proposte = [
             </button>
           ))}
           <button type="button" onClick={() => { vibraScelta(); setVista('tipo') }} className={DA_ALTRO}>
-            <LayoutTemplate size={18} aria-hidden="true" className="text-gray-400" />Da un allenamento tipo
+            <LayoutTemplate size={18} aria-hidden="true" className="text-gray-400" />Da un allenamento salvato
           </button>
           <button type="button" onClick={() => { vibraScelta(); setVista('archivio') }} className={DA_ALTRO}>
             <Archive size={18} aria-hidden="true" className="text-gray-400" />Dall'archivio

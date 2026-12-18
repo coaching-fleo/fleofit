@@ -17,6 +17,9 @@ import { ChevronLeft, ChevronRight, Search, Users, Check, X, MonitorUp } from 'l
 import { CARTA_RIGA, VETRO } from '../lib/stiliCard'
 import { corsia } from '../lib/categorie'
 import { vibraScelta } from '../lib/aptica'
+import { strutturaWorkout } from '../lib/strutturaAllenamento'
+import { misureCard } from '../lib/misureCard'
+import { giornoBreve } from '../lib/rigaArchivio'
 
 // ── Modalità scelta per la TV ──────────────────────────────────────────────
 
@@ -131,13 +134,15 @@ export function CampoRicerca({
  * riga; quando ne arriveranno altre, la fila guadagna una riga invece di
  * nasconderle.
  */
-export function FiltriCorsia({ corsie, attiva, totale, onCambia, onTutti, tuttiAttivo = attiva === null }) {
+// `etichette` (Modelli, 18/12/2026): i nomi da usare al posto di quelli dell'archivio
+// («Corsa» invece di «Running», come nel builder).
+export function FiltriCorsia({ corsie, attiva, totale, onCambia, onTutti, tuttiAttivo = attiva === null, etichette = {} }) {
   return (
-    <div role="group" aria-label="Filtra per categoria" className="flex flex-wrap gap-2 mt-3">
+    <div role="group" aria-label="Filtra per categoria" className="flex flex-wrap gap-1.5 mt-3">
       <ChipCorsia etichetta="Tutti" conteggio={totale} attivo={tuttiAttivo}
         onClick={() => (onTutti ? onTutti() : onCambia(null))} />
       {corsie.map(({ categoria, n }) => (
-        <ChipCorsia key={categoria} etichetta={corsia(categoria).etichetta} conteggio={n}
+        <ChipCorsia key={categoria} etichetta={etichette[categoria] || corsia(categoria).etichetta} conteggio={n}
           punto={corsia(categoria).dot} attivo={attiva === categoria}
           onClick={() => onCambia(attiva === categoria ? null : categoria)} />
       ))}
@@ -150,7 +155,7 @@ export function FiltriCorsia({ corsie, attiva, totale, onCambia, onTutti, tuttiA
  *
  * La storia, perché non si ripeta: prima dietro un'icona con un foglio (due
  * tocchi di troppo), poi in coda alla fila delle corsie (bisognava scorrere
- * per vederli). Ora sono una griglia a colonne uguali larga quanto lo
+ * per vederli). Ora sono una riga sola larga quanto lo
  * schermo: tutti visibili, mai da scorrere, e separati dalle corsie perché
  * rispondono a un'altra domanda — le corsie si escludono fra loro, i tipi si
  * SOMMANO (più tipi valgono in OR, src/lib/rigaArchivio.js).
@@ -162,16 +167,23 @@ export function FiltriCorsia({ corsie, attiva, totale, onCambia, onTutti, tuttiA
 export function FiltriTipo({ tipi, scelti, onCambia }) {
   return (
     <div role="group" aria-label="Filtra per tipo di blocco"
-      className="grid gap-1.5 mt-2"
-      style={{ gridTemplateColumns: `repeat(${tipi.length}, minmax(0, 1fr))` }}>
+      // Una riga, larga quanto lo schermo: ogni chip parte dalla sua parola e
+      // si allarga a riempire (18/12/2026). Con colonne uguali «For Time», la
+      // parola più lunga, usciva tagliata in «For Ti…».
+      className="flex flex-wrap gap-1 mt-1.5">
       {tipi.map(({ tipo, n }) => {
         const attivo = scelti.includes(tipo)
+        // Nessun workout con questo tipo: c'è, ma spento (premuto svuoterebbe la pagina).
+        const vuoto = n === 0 && !attivo
         return (
           <button key={tipo} onClick={() => { vibraScelta(); onCambia(tipo) }} aria-pressed={attivo}
-            aria-label={`${tipo}, ${n} workout`}
-            className={`min-w-0 px-1 py-1.5 rounded-full text-[12.5px] truncate transition ${attivo
-              ? 'bg-brand text-black font-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
-              : 'bg-white/[.03] border border-white/[.07] text-gray-300 font-bold hover:bg-white/[.07]'}`}>
+            disabled={vuoto}
+            aria-label={vuoto ? `${tipo}, nessun workout` : `${tipo}, ${n} workout`}
+            className={`flex-auto max-w-[5.5rem] px-[5px] py-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition ${attivo
+              ? 'bg-brand border-brand text-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
+              : vuoto
+                ? 'bg-transparent border-white/[.06] text-[#4f5462] cursor-default'
+                : 'bg-white/[.05] border-white/[.09] text-gray-200 hover:bg-white/[.08]'}`}>
             {tipo}
           </button>
         )
@@ -191,7 +203,7 @@ export function FiltriTipo({ tipi, scelti, onCambia }) {
  */
 export function FiltriEsercizio({ esercizi, scelte, onCambia }) {
   return (
-    <div role="group" aria-label="Filtra per esercizio" className="flex flex-wrap gap-1.5 mt-2">
+    <div role="group" aria-label="Filtra per esercizio" className="flex flex-wrap gap-1.5 mt-1.5">
       {esercizi.map(({ id, etichetta, n }) => {
         const stato = scelte[id]
         return (
@@ -199,11 +211,11 @@ export function FiltriEsercizio({ esercizi, scelte, onCambia }) {
             aria-pressed={stato ? 'true' : 'false'}
             aria-label={stato === 'con' ? `Solo con ${etichetta}`
               : stato === 'senza' ? `Solo senza ${etichetta}` : `${etichetta}, ${n} workout`}
-            className={`shrink-0 px-3.5 py-1.5 rounded-full text-[12.5px] transition ${stato === 'con'
-              ? 'bg-brand text-black font-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
+            className={`shrink-0 px-3.5 py-1.5 rounded-full border text-[13px] font-extrabold transition ${stato === 'con'
+              ? 'bg-brand border-brand text-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
               : stato === 'senza'
-                ? 'bg-red-500/15 border border-red-500/40 text-red-400 font-black'
-                : 'bg-white/[.03] border border-white/[.07] text-gray-300 font-bold hover:bg-white/[.07]'}`}>
+                ? 'bg-red-500/15 border-red-500/40 text-red-400'
+                : 'bg-white/[.05] border-white/[.09] text-gray-200 hover:bg-white/[.08]'}`}>
             {etichetta}
           </button>
         )
@@ -212,16 +224,20 @@ export function FiltriEsercizio({ esercizi, scelte, onCambia }) {
   )
 }
 
+// ⚠️ Acceso o spento il chip ha la STESSA larghezza (18/12/2026): stesso peso del
+// carattere, bordo anche da acceso (del colore del fondo) e il pallino che resta.
+// Prima l'acceso era più largo, e in una fila che ci stava giusta toccare un chip
+// mandava a capo l'ultimo e lo riportava su al tocco seguente.
 function ChipCorsia({ etichetta, conteggio, punto, attivo, onClick }) {
   return (
     <button onClick={() => { vibraScelta(); onClick() }} aria-pressed={attivo}
-      className={`shrink-0 inline-flex items-center gap-1.5 pl-3 pr-3 py-1.5 rounded-full
-                  text-[13px] transition ${attivo
-        ? 'bg-brand text-black font-black tracking-[-.01em] shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
-        : 'bg-white/[.05] border border-white/[.09] text-gray-200 font-bold hover:bg-white/[.08]'}`}>
-      {punto && !attivo && <span className={`w-1.5 h-1.5 rounded-full ${punto}`} />}
+      className={`shrink-0 inline-flex items-center gap-1 px-[9px] py-1.5 rounded-full border
+                  text-[13px] font-extrabold transition ${attivo
+        ? 'bg-brand border-brand text-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
+        : 'bg-white/[.05] border-white/[.09] text-gray-200 hover:bg-white/[.08]'}`}>
+      {punto && <span className={`w-1.5 h-1.5 rounded-full ${attivo ? 'bg-black/50' : punto}`} />}
       {etichetta}
-      <span className={attivo ? 'font-extrabold opacity-60' : 'text-muted font-bold'}>{conteggio}</span>
+      <span className={attivo ? 'opacity-60' : 'text-muted'}>{conteggio}</span>
     </button>
   )
 }
@@ -309,6 +325,84 @@ export function RigaWorkout({ categoria, titolo, meta, assegnati, completato, pi
           </span>
         )}
         <ChevronRight size={16} className="text-[#4f5462]" aria-hidden="true" />
+      </span>
+    </button>
+  )
+}
+
+/** I colori della barra: pieno il lavoro, attenuato il contorno (classi per intero). */
+const BARRA_PIENA = { Hyrox: 'bg-brand', Running: 'bg-running', Gym: 'bg-gym' }
+const BARRA_TENUE = { Hyrox: 'bg-brand/45', Running: 'bg-running/45', Gym: 'bg-gym/45' }
+
+/**
+ * Un workout dell'archivio (18/12/2026, lo stile delle card di Modelli): il
+ * titolo, la durata stimata in grande, la barra divisa nei suoi blocchi lunghi
+ * quanto durano e i loro nomi sotto. In fondo categoria e giorno, e a destra
+ * quanti atleti l'hanno ricevuto (coach) o la spunta di completato (atleta).
+ * Custom e gare non hanno blocchi: niente barra, sotto il titolo la riga di sempre.
+ */
+export function CardWorkout({ workout, categoria, titolo, meta, assegnati, completato, pillola, onApri, voce, compatta = false }) {
+  const c = corsia(categoria)
+  // Sul desktop la griglia ne mostra molte insieme: a misura di telefono erano
+  // troppo grandi e troppo nere (18/12/2026). `compatta` scala tutto, non cambia niente.
+  const k = misureCard(compatta)
+  const s = strutturaWorkout(workout)
+  const giorno = giornoBreve(workout?.date)
+  return (
+    <button onClick={onApri} style={voce} data-testid="card-workout"
+      className={`w-full text-left ${k.card} border border-[#2a2a2a] bg-[#1e1e1e]
+                  shadow-[0_10px_24px_-16px_rgba(0,0,0,.9)] hover:border-white/15 active:scale-[.995] transition${voce ? ' cascata-voce' : ''}`}>
+      <span className="flex items-baseline gap-2.5">
+        <span className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{titolo}</span>
+        {s?.minuti != null && (
+          <span className={`shrink-0 ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
+            {s.minuti}<span className={`${k.unita} text-muted ml-px`}>min</span>
+          </span>
+        )}
+      </span>
+      {s ? (
+        <>
+          <span aria-hidden="true" className={`flex gap-[3px] ${k.barra}`}>
+            {s.pezzi.map((p, i) => (
+              <span key={i} className={`rounded-[3px] ${(p.leggero ? BARRA_TENUE : BARRA_PIENA)[categoria]}`} style={{ flex: p.peso }} />
+            ))}
+          </span>
+          <span className={`block ${k.pezzi} text-muted truncate`}>
+            {s.pezzi.map((p, i) => (
+              <span key={i}>
+                {i > 0 && <span className="mx-1.5 text-[#5b6070]">·</span>}
+                <span className={i === 0 ? `text-gray-300 ${k.primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti}′` : p.nome}</span>
+              </span>
+            ))}
+          </span>
+        </>
+      ) : meta && (
+        <span className={`block mt-1 ${k.pezzi} text-muted truncate`}>{meta}</span>
+      )}
+      <span className={`flex items-center gap-2 ${k.piede} border-t border-white/[.06] text-[#6b7080]`}>
+        <span className={`inline-flex items-center gap-1.5 ${k.corsia} ${c.txt}`}>
+          <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />{c.etichetta}
+        </span>
+        {giorno && <span>· {giorno}</span>}
+        <span className="flex-1" />
+        {pillola && (
+          <span className="max-w-[9rem] truncate px-2 py-0.5 rounded-full bg-white/[.06] border border-white/[.1] text-xs font-bold text-gray-300">
+            {pillola}
+          </span>
+        )}
+        {assegnati !== undefined && (
+          <span className="flex items-center gap-1 text-gray-200" title={`Assegnato a ${assegnati} ${assegnati === 1 ? 'atleta' : 'atleti'}`}>
+            <Users size={13} className="text-[#5b6070]" aria-hidden="true" />
+            <span className={`${k.numero} tracking-[-.02em]`}>{assegnati}</span>
+            <span className="sr-only">assegnato a {assegnati} {assegnati === 1 ? 'atleta' : 'atleti'}</span>
+          </span>
+        )}
+        {completato && (
+          <span className="w-[22px] h-[22px] rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center text-green-500">
+            <Check size={13} strokeWidth={3} aria-hidden="true" />
+            <span className="sr-only">completato</span>
+          </span>
+        )}
       </span>
     </button>
   )

@@ -78,7 +78,7 @@ describe('la guida, schermata per schermata', () => {
     monta()
     expect(await screen.findByRole('heading', { name: 'Come lo chiami?' })).toBeInTheDocument()
     expect(avanti()).toBeDisabled()
-    await userEvent.type(screen.getByRole('textbox', { name: 'Nome dello scheletro' }), 'Corsa 3 giorni')
+    await userEvent.type(screen.getByRole('textbox', { name: 'Nome della settimana' }), 'Corsa 3 giorni')
     await userEvent.click(screen.getByRole('button', { name: 'Corsa' }))
     expect(screen.getByRole('button', { name: 'Corsa' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(avanti())
@@ -95,7 +95,7 @@ describe('la guida, schermata per schermata', () => {
 
   it('ai giorni non scelti la settimana dice «Riposo», e lì non si aggiunge', async () => {
     monta()
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome dello scheletro' }), 'Tre giorni')
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome della settimana' }), 'Tre giorni')
     await userEvent.click(avanti())
     for (const g of ['Lunedì', 'Mercoledì', 'Venerdì']) await userEvent.click(await screen.findByRole('button', { name: g }))
     await userEvent.click(avanti())
@@ -124,11 +124,83 @@ describe('la guida, schermata per schermata', () => {
     expect(bozza.passo).toBe(3)
   })
 
+  // «Parti da una settimana salvata» (18/12/2026): un bottone sopra la
+  // settimana, NON una voce del foglio di un giorno; riempie tutti i giorni.
+  it('«Parti da una settimana salvata» copia le sue sedute; con sedute già messe chiede prima', async () => {
+    db.righe = [{ id: 'sk-9', nome: 'Base corsa', giorni: [
+      { sedute: [] }, { sedute: [{ nome: 'Ripetute', sections: { intensity: '7', category: 'Running', steps: [corsa] } }] },
+      { sedute: [] }, { sedute: [{ nome: 'Lungo', sections: { intensity: '5', category: 'Running', steps: [corsa] } }] },
+      { sedute: [] }, { sedute: [] }, { sedute: [] },
+    ] }]
+    bozzaAlPasso(3, { giorniScelti: [0, 1, 3, 4] })
+    monta()
+    await screen.findByRole('region', { name: 'Venerdì' })
+    // Il foglio di un giorno non ce l'ha.
+    await userEvent.click(within(screen.getByRole('region', { name: 'Venerdì' })).getByRole('button', { name: /Aggiungi seduta/ }))
+    const delGiorno = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
+    expect(within(delGiorno).queryByRole('button', { name: /settimana salvata/ })).toBeNull()
+    await userEvent.click(within(delGiorno).getByRole('button', { name: 'Chiudi' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Aggiungi seduta' })).toBeNull())
+    await userEvent.click(screen.getByRole('button', { name: /Parti da una settimana salvata/ }))
+    const foglio = await screen.findByRole('dialog', { name: 'Da una settimana salvata' })
+    await userEvent.click(await within(foglio).findByText('Base corsa'))
+    // C'era già «Lento» il lunedì: si chiede.
+    await userEvent.click(await screen.findByRole('button', { name: 'Sostituisci' }))
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Martedì' })).toHaveTextContent('Ripetute'))
+    expect(screen.getByRole('region', { name: 'Giovedì' })).toHaveTextContent('Lungo')
+    expect(screen.getByRole('region', { name: 'Lunedì' })).not.toHaveTextContent('Lento')
+    const bozza = DEPOSITO_SCHELETRO.leggi('nuovo')
+    expect(bozza.voci.map(v => v.data)).toEqual(['g1-0', 'g3-0'])
+    expect(bozza.giorniScelti).toEqual([1, 3])
+    expect(bozza.nome).toBe('Corsa 3 giorni')
+  })
+
   it('tornando dal builder (bozza al passo 3) si riapre sulla settimana', async () => {
     bozzaAlPasso(3)
     monta()
     expect(await screen.findByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Lunedì' })).toHaveTextContent('Lento')
+  })
+
+  it('una settimana salvata con più giorni di quelli scelti: prima avvisa, e dice quali', async () => {
+    const lento = { nome: 'Lento', sections: { intensity: '5', category: 'Running', steps: [corsa] } }
+    db.righe = [{ id: 'sk-6', nome: 'Sei giorni', giorni: [
+      { sedute: [lento] }, { sedute: [lento] }, { sedute: [lento] }, { sedute: [lento] }, { sedute: [lento] }, { sedute: [lento] }, { sedute: [] },
+    ] }]
+    bozzaAlPasso(3, { voci: [], giorniScelti: [0, 3] })
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: /Parti da una settimana salvata/ }))
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Da una settimana salvata' })).findByText('Sei giorni'))
+    expect(await screen.findByText('Ci sono giorni in più')).toBeInTheDocument()
+    expect(screen.getByText(/Hai scelto 2 giorni di allenamento, «Sei giorni» ne ha 6: si aggiungono martedì, mercoledì, venerdì, sabato\./)).toBeInTheDocument()
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo').voci).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Carica lo stesso' }))
+    await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('nuovo').voci).toHaveLength(6))
+    expect(DEPOSITO_SCHELETRO.leggi('nuovo').giorniScelti).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('stessi giorni di quelli scelti e settimana vuota: carica senza chiedere', async () => {
+    db.righe = [{ id: 'sk-2', nome: 'Due giorni', giorni: [
+      { sedute: [{ nome: 'A', sections: { intensity: '5', category: 'Running', steps: [corsa] } }] }, { sedute: [] }, { sedute: [] },
+      { sedute: [{ nome: 'B', sections: { intensity: '5', category: 'Running', steps: [corsa] } }] }, { sedute: [] }, { sedute: [] }, { sedute: [] },
+    ] }]
+    bozzaAlPasso(3, { voci: [], giorniScelti: [0, 3] })
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: /Parti da una settimana salvata/ }))
+    await userEvent.click(await within(await screen.findByRole('dialog', { name: 'Da una settimana salvata' })).findByText('Due giorni'))
+    await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('nuovo').voci).toHaveLength(2))
+    expect(screen.queryByText('Ci sono giorni in più')).toBeNull()
+  })
+
+  it('«Avanti» in fondo alla settimana apre il riepilogo dall\'alto', async () => {
+    const scorri = vi.spyOn(window.HTMLElement.prototype, 'scrollTo')
+    bozzaAlPasso(3, { voci: [sedutaPiena('g0-0')], giorniScelti: [0] })
+    monta()
+    await screen.findByRole('heading', { name: 'Riempi ogni giorno' })
+    scorri.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: 'Avanti' }))
+    expect(await screen.findByRole('button', { name: 'Lo faccio dopo' })).toBeInTheDocument()
+    expect(scorri).toHaveBeenCalledWith({ top: 0 })
   })
 
   it('una seduta vuota non lascia andare avanti', async () => {
@@ -171,13 +243,13 @@ describe('la guida, schermata per schermata', () => {
     await waitFor(() => expect(scheletriDb.salvaScheletro).toHaveBeenCalled())
     expect(screen.getByRole('button', { name: 'Assegna ora' })).toBeEnabled()
     expect(DEPOSITO_SCHELETRO.leggi('nuovo')).not.toBeNull()
-    expect(alert.mostraErrore).toHaveBeenCalledWith('Non sono riuscito a salvare lo scheletro. Controlla la connessione e riprova.')
+    expect(alert.mostraErrore).toHaveBeenCalledWith('Non sono riuscito a salvare la settimana. Controlla la connessione e riprova.')
   })
 
   it('«Salta per ora» non scrive niente, toglie la bozza e segna la guida vista', async () => {
     expect(guidaVista('u1')).toBe(false)
     monta()
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome dello scheletro' }), 'Prova')
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Nome della settimana' }), 'Prova')
     await userEvent.click(screen.getByRole('button', { name: 'Salta per ora' }))
     await waitFor(() => expect(screen.getByText('home')).toBeInTheDocument())
     expect(scheletriDb.salvaScheletro).not.toHaveBeenCalled()

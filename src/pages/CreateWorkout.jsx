@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo, lazy, Suspense
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike } from 'lucide-react'
+import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike, Users } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { traccia } from '../lib/avvioStatistiche'
 import { useImbuto, useFoglioSubito } from '../useImbuto'
@@ -61,7 +61,7 @@ import { useSchermoLargo, eDesktop } from '../useDesktop'
 import CreaWorkoutDesktop from '../components/CreaWorkoutDesktop'
 import { FoglioSalvaModello, FoglioSalvaAllenamentoTipo } from '../components/FoglioModello'
 import { SezioneModelli, CampoNomeModello } from '../components/ModelliUI'
-import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
+import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, salvaSezione, SEZIONE, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
 import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
 import { eAllenamentoTipo, pezziDaAllenamentoTipo, contenutoDaWorkout, nomePropostoTipo, unisciPezzi, MAX_PEZZI } from '../lib/allenamentiTipo'
 import FoglioUsaTipo from '../components/FoglioUsaTipo'
@@ -2186,7 +2186,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
             {onDuplicate && <button aria-label="Duplica il blocco" type="button" onClick={() => onDuplicate(block.id)} className="text-[#5b6070] hover:text-brand transition p-1" title="Duplica">
               <Copy size={15}/>
             </button>}
-            {onSalvaModello && <button aria-label="Salva il blocco come modello" type="button" onClick={() => onSalvaModello(block)} className="text-[#5b6070] hover:text-brand transition p-1" title="Salva come modello">
+            {onSalvaModello && <button aria-label="Salva blocco" type="button" onClick={() => onSalvaModello(block)} className="text-[#5b6070] hover:text-brand transition p-1" title="Salva come modello">
               <BookmarkPlus size={15}/>
             </button>}
             <button aria-label="Sposta il blocco su" type="button" onClick={() => onMoveUp(block.id)} disabled={index===0} className="text-[#5b6070] hover:text-white disabled:opacity-25 p-1"><ChevronUp size={15}/></button>
@@ -2857,7 +2857,7 @@ export const RunningStepRow = memo(function RunningStepRow({ step, index, total,
         {onDuplicate && <button aria-label="Duplica la fase" type="button" onClick={() => onDuplicate(step)} className="text-muted hover:text-running transition shrink-0 p-2" title="Duplica fase">
           <Copy size={15} />
         </button>}
-        {onSalvaModello && <button aria-label="Salva la fase come modello" type="button" onClick={() => onSalvaModello(step)} className="text-muted hover:text-running transition shrink-0 p-2" title="Salva come modello">
+        {onSalvaModello && <button aria-label="Salva fase" type="button" onClick={() => onSalvaModello(step)} className="text-muted hover:text-running transition shrink-0 p-2" title="Salva come modello">
           <BookmarkPlus size={15} />
         </button>}
         <button aria-label="Elimina la fase" type="button" onClick={() => onRemove(step.id)} className="text-gray-700 hover:text-red-400 transition shrink-0 p-2">
@@ -3000,7 +3000,7 @@ const RITOCCHI = {
   bozza_settimana: { deposito: DEPOSITO_SETTIMANA, chiaveDi: b => b?.daLunedi, ripiego: id => `/athletes/${encodeURIComponent(id)}`, cambiata: BOZZA_CAMBIATA },
   bozza_workout: { deposito: DEPOSITO_WORKOUT, chiaveDi: b => b?.creata, ripiego: id => `/athletes/${encodeURIComponent(id)}`, cambiata: BOZZA_CAMBIATA },
   bozza_scheletro: { deposito: DEPOSITO_SCHELETRO, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}`,
-    cambiata: 'La settimana dello scheletro è cambiata nel frattempo: riapri la seduta da lì.' },
+    cambiata: 'La settimana è cambiata nel frattempo: riapri la seduta da lì.' },
   riproposta: { deposito: DEPOSITO_RIPROPOSTA, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}/riproponi`,
     cambiata: 'Il mese è cambiato nel frattempo: riapri la seduta dal mese.' },
 }
@@ -3009,7 +3009,7 @@ const RITOCCHI = {
 function testoRitocco(modo, voce) {
   if (modo === 'bozza_settimana') return 'Stai ritoccando la bozza della settimana'
   if (modo === 'bozza_workout') return 'Stai ritoccando la bozza dei workout'
-  if (modo === 'bozza_scheletro') return 'Stai scrivendo una seduta dello scheletro'
+  if (modo === 'bozza_scheletro') return 'Stai scrivendo una seduta della settimana'
   const d = parseISO(voce?.data || '')
   const giorno = isValid(d) ? format(d, 'EEEE d', { locale: it }) : ''
   const settimana = Number.isInteger(voce?.settimana) ? `la settimana ${voce.settimana + 1}` : 'il mese'
@@ -3068,6 +3068,8 @@ function Costruttore() {
   // builder aspetta (`tipoInArrivo`), come un modello da modificare.
   const daTipo = !sourceId && !awId && !modello && !ritocco ? searchParams.get('da_tipo') : null
   const [tipoInArrivo, setTipoInArrivo] = useState(!!daTipo)
+  // Da «Assegna» di un allenamento salvato: dopo il salvataggio si sceglie a chi.
+  const versoAssegna = !!daTipo && !athleteId && searchParams.get('assegna') === '1'
   // Si legge solo dopo la domanda sulla bozza (o subito, se non ce n'è).
   const [leggiTipo, setLeggiTipo] = useState(false)
   // Solo un intero non negativo scritto davvero: `Number('')` e `Number(null)`
@@ -3649,7 +3651,7 @@ function Costruttore() {
       .then(m => {
         if (!vivo) return
         if (!eAllenamentoTipo(m)) {
-          mostraErrore('Questo allenamento tipo non c\'è più.')
+          mostraErrore('Questo allenamento non c\'è più.')
           return
         }
         const pezzi = pezziDaAllenamentoTipo(m)
@@ -3674,7 +3676,7 @@ function Costruttore() {
       })
       .catch(e => {
         console.warn('Allenamento tipo non caricato:', e)
-        if (vivo) mostraErrore('Non riesco a caricare l\'allenamento tipo. Controlla la connessione e riprova.')
+        if (vivo) mostraErrore('Non riesco a caricare l\'allenamento. Controlla la connessione e riprova.')
       })
       .finally(() => {
         if (!vivo) return
@@ -4304,7 +4306,10 @@ function Costruttore() {
     const conAtleta = athleteId && !(saveAsNew && editId)
     // Tornando dalla modifica di UNA data (`aw_id`) si riapre quella (14/12/2026).
     const conAw = conAtleta && awId && !saveAsNew
-    const dest = `/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : ''}`
+    // «Assegna» da un allenamento salvato (`&assegna=1`, 18/12/2026): la scheda
+    // apre subito il foglio degli atleti.
+    const poiAssegna = !conAtleta && versoAssegna
+    const dest = `/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : poiAssegna ? '?assegna=1' : ''}`
     // Sovrascritta la copia di un gruppo: prima di uscire, a chi vale la modifica.
     if (!saveAsNew && editId && segno?.gruppo) {
       const foglio = await leggiPerChi(segno)
@@ -4392,7 +4397,7 @@ function Costruttore() {
   const azioniSalva = (
     <>
       {pezziCategoria.length > 0 && CATEGORIE_MODELLI.includes(category) && !modello && (
-        <BottoneQuadrato etichetta="Salva come allenamento tipo" icona={BookmarkPlus}
+        <BottoneQuadrato etichetta="Salva allenamento" icona={BookmarkPlus}
           onClick={() => setTipoDaSalvare(true)} />
       )}
       {editId && (
@@ -4406,7 +4411,7 @@ function Costruttore() {
           L'etichetta «Salvo…» resta nel DOM anche se trasparente — è il
           nome accessibile del bottone mentre è una pillola. */}
       <CtaPrimaria onClick={handleSave} disabled={saving} attesa={saving} icona={Save}>
-        {saving ? 'Salvo…' : saved ? 'Salvato!' : 'Salva workout'}
+        {saving ? 'Salvo…' : saved ? 'Salvato!' : versoAssegna ? 'Salva e assegna' : 'Salva workout'}
       </CtaPrimaria>
     </>
   )
@@ -4416,7 +4421,7 @@ function Costruttore() {
     if (!pezziModello.length || !nomeValido(nomeDelModello) || salvandoModello) return
     // Oltre il limite la riga non si rileggerebbe (`modelloValido`): sparirebbe.
     if (tipoAllenamento && pezziModello.length > MAX_PEZZI) {
-      mostraErrore(`Un allenamento tipo arriva al massimo a ${MAX_PEZZI} ${category === 'Gym' ? 'gruppi' : category === 'Running' ? 'fasi' : 'blocchi'}.`)
+      mostraErrore(`Un allenamento arriva al massimo a ${MAX_PEZZI} ${category === 'Gym' ? 'gruppi' : category === 'Running' ? 'fasi' : 'blocchi'}.`)
       return
     }
     setSalvandoModello(true)
@@ -4437,6 +4442,28 @@ function Costruttore() {
       mostraErrore(MESSAGGIO_SENZA_RETE)
       setSalvandoModello(false)
     }
+  }
+
+  // «Assegna» (18/12/2026): un allenamento salvato si assegna facendone un
+  // workout nuovo (`?da_tipo=`), che salvato apre il foglio degli atleti. Con
+  // modifiche non salvate prima si salva il modello: `da_tipo` legge quello salvato.
+  const assegnabile = !!tipoAllenamento && !!modello && modello !== 'nuovo'
+  const assegnaQuestoModello = async () => {
+    if (!assegnabile || salvandoModello) return
+    if (modelloCambiato) {
+      if (!pezziModello.length || !nomeValido(nomeDelModello)) return
+      setSalvandoModello(true)
+      try {
+        await aggiornaModello(modello, { nome: nomeDelModello, contenuto: contenutoDaWorkout(category, pezziModello) })
+      } catch (e) {
+        console.warn('Modello non salvato:', e)
+        mostraErrore(MESSAGGIO_SENZA_RETE)
+        setSalvandoModello(false)
+        return
+      }
+    }
+    vibraScelta()
+    navigate(`/create?da_tipo=${encodeURIComponent(modello)}&assegna=1`, { replace: true })
   }
 
   // Con `?da_tipo=`, finché l'allenamento tipo non è arrivato la colonna non
@@ -4493,7 +4520,7 @@ function Costruttore() {
       <TestataCrea
         passo={step}
         onIndietro={passo === 1 && daBarra && !sourceId ? null : handleBack}
-        titolo={modello ? `${modello === 'nuovo' ? 'Nuovo' : 'Modifica'} ${tipoAllenamento ? 'allenamento tipo' : 'modello'}` : passo === 2 ? nomeMostrato : null}
+        titolo={modello ? (tipoAllenamento ? `${modello === 'nuovo' ? 'Nuovo' : 'Modifica'} allenamento` : `${modello === 'nuovo' ? `Nuov${(SEZIONE[category] || SEZIONE.Hyrox).o}` : 'Modifica'} ${(SEZIONE[category] || SEZIONE.Hyrox).nome}`) : passo === 2 ? nomeMostrato : null}
         codice={passo === 2 && !modello ? codice : null}
         // Sul telefono data e categoria le dicono le pillole sotto la testata.
         sottotitolo={modello ? categoriaCorrente(category).nome : passo === 2 && desktop ? sottotitoloWorkout : null}
@@ -4549,7 +4576,7 @@ function Costruttore() {
 
       {modello && !inAttesaModello && (tipoAllenamento
         ? <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello}
-            etichetta="Nome dell'allenamento tipo" segnaposto={category === 'Hyrox' ? 'Aggiungi prima i blocchi' : category === 'Running' ? 'Aggiungi prima le fasi' : 'Aggiungi prima gli esercizi'} />
+            etichetta="Nome dell'allenamento" segnaposto={category === 'Hyrox' ? 'Aggiungi prima i blocchi' : category === 'Running' ? 'Aggiungi prima le fasi' : 'Aggiungi prima gli esercizi'} />
         : <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello} />)}
       {inAttesaModello && <div className={`${CARD} h-40 animate-pulse`} aria-label="Carico il modello" />}
 
@@ -4864,15 +4891,31 @@ function Costruttore() {
           contenuto è corto, e da lì in poi la si raggiunge scorrendo. In un
           builder l'azione è la conclusione del lavoro, non la ragione per cui
           si è aperta la pagina — vedi la nota su `ancorata` in CreaWorkoutUI. */}
+      {/* ⚠️ Nella seduta dello scheletro (18/12/2026) la tab bar non c'è (Navbar.jsx)
+          e la barra è ANCORATA al fondo: il coach è lì solo per scrivere quella
+          seduta e salvarla, e la barra in flusso finiva a metà sotto la tab bar.
+          Al passo 1 resta in flusso, per la nota del 22/09 su `ancorata`. */}
       {!desktop && (<>
       <div className="mt-auto" />
-      <BarraAzioni ancorata={false}>
+      {/* Anche su un allenamento salvato aperto (18/12/2026): lì «Assegna» è il
+          motivo per cui lo si apre, e deve stare in vista senza scorrere. */}
+      <BarraAzioni ancorata={(modoR?.modo === 'bozza_scheletro' || assegnabile) && passo !== 1}>
         {/* Al passo 1 niente: la card è il bottone (26/11/2026). */}
-        {passo === 1 ? null : inAttesaModello ? null : modello ? (
-          <CtaPrimaria onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello)} attesa={salvandoModello}>
-            {tipoAllenamento ? 'Salva allenamento tipo' : 'Salva modello'}
+        {/* Un allenamento salvato (18/12/2026): «Salva» sempre visibile accanto ad
+            «Assegna» (il committente). Toccato, «Assegna» salva prima: «Salva e assegna». */}
+        {passo === 1 ? null : inAttesaModello ? null : modello ? (assegnabile ? (<>
+          <button type="button" onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello) || salvandoModello}
+            className={`min-h-[52px] shrink-0 px-5 rounded-2xl ${VETRO} text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 hover:border-white/25 transition active:scale-[.97] disabled:opacity-40`}>
+            <Save size={18} aria-hidden="true" />Salva
+          </button>
+          <CtaPrimaria onClick={assegnaQuestoModello} icona={Users} disabled={salvandoModello || (modelloCambiato && (!pezziModello.length || !nomeValido(nomeDelModello)))}>
+            {modelloCambiato ? 'Salva e assegna' : 'Assegna'}
           </CtaPrimaria>
-        ) : (
+        </>) : (
+          <CtaPrimaria onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello)} attesa={salvandoModello}>
+            {tipoAllenamento ? 'Salva allenamento' : salvaSezione(category)}
+          </CtaPrimaria>
+        )) : (
           azioniSalva
         )}
       </BarraAzioni>

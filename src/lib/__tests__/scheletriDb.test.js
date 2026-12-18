@@ -35,7 +35,7 @@ describe('scheletriDb', () => {
   })
 
   it('nome vuoto: lancia senza chiamare insert', async () => {
-    await expect(salvaScheletro({ coach: 'c1', nome: ' ', giorni: giorniConId() })).rejects.toThrow('Dai un nome allo scheletro.')
+    await expect(salvaScheletro({ coach: 'c1', nome: ' ', giorni: giorniConId() })).rejects.toThrow('Dai un nome alla settimana.')
     expect(f.chiamateA('scheletri', 'insert')).toHaveLength(0)
   })
 
@@ -68,7 +68,7 @@ describe('scheletriDb', () => {
   })
 
   it('rinomina valida solo il nome: vuoto o troppo lungo lancia senza scrivere', async () => {
-    await expect(rinominaScheletro('9', '  ')).rejects.toThrow('Dai un nome allo scheletro.')
+    await expect(rinominaScheletro('9', '  ')).rejects.toThrow('Dai un nome alla settimana.')
     await expect(rinominaScheletro('9', 'x'.repeat(61))).rejects.toThrow('al massimo 60')
     expect(f.chiamateA('scheletri', 'update')).toHaveLength(0)
   })

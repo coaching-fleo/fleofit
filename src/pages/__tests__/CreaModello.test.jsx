@@ -129,17 +129,17 @@ describe('il builder in modalità modello', () => {
     expect(screen.queryByText('Note coach')).toBeNull()
     expect(screen.queryByText('Intensità dichiarata')).toBeNull()
     expect(screen.queryByRole('button', { name: /Costruisci l'allenamento/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Salva modello' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ })).toBeDisabled()
 
     await scegliBlocco('EMOM')
     expect(screen.queryByRole('button', { name: 'Scegli il blocco' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Aggiungi blocco/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Duplica il blocco' })).toBeNull()
 
-    const campo = screen.getByLabelText('Nome del modello')
+    const campo = screen.getByLabelText('Nome')
     const proposto = campo.value
     expect(proposto).toMatch(/^EMOM/)
-    await userEvent.click(screen.getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ }))
     await waitFor(() => expect(scritture('insert')).toHaveLength(1))
     expect(scritture('insert')[0].args[0]).toMatchObject({ coach: 'u1', categoria: 'Hyrox', nome: proposto, contenuto: { type: 'EMOM' } })
     expect(scritture('update')).toHaveLength(0)
@@ -157,19 +157,19 @@ describe('il builder in modalità modello', () => {
     expect(screen.queryByRole('dialog', { name: 'Bozza Trovata' })).toBeNull()
     await scegliBlocco('EMOM')
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(bozza)
-    await userEvent.click(screen.getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ }))
     await screen.findByTestId('posizione')
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(bozza)
   })
 
   it('un modello esistente si apre con la sua fase e il suo nome, e si aggiorna', async () => {
     monta('/create?modello=m1')
-    expect(await screen.findByLabelText('Nome del modello')).toHaveValue('Ripetute del martedì')
+    expect(await screen.findByLabelText('Nome')).toHaveValue('Ripetute del martedì')
     expect(screen.getByText('5 km')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Aggiungi fase/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Aggiungi una fase di corsa' })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ }))
     await waitFor(() => expect(scritture('update')).toHaveLength(1))
     expect(scritture('update')[0].args[0]).toMatchObject({ nome: 'Ripetute del martedì', contenuto: { type: 'run', duration: '5 km' } })
     expect(scritture('update')[0].args[0].contenuto.id).toBeUndefined()
@@ -180,12 +180,12 @@ describe('il builder in modalità modello', () => {
   it('se il salvataggio non riesce si resta e lo dice', async () => {
     stato.erroreScrittura = true
     monta('/create?modello=m1')
-    await screen.findByLabelText('Nome del modello')
-    await userEvent.click(screen.getByRole('button', { name: 'Salva modello' }))
+    await screen.findByLabelText('Nome')
+    await userEvent.click(screen.getByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(MESSAGGIO_SENZA_RETE))
     expect(screen.queryByTestId('posizione')).toBeNull()
     // Si può riprovare: il bottone non resta in attesa.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Salva modello' })).not.toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ })).not.toBeDisabled())
   })
 
   it('un modello Gym nuovo: «Scegli gli esercizi» crea un gruppo solo', async () => {
@@ -198,7 +198,7 @@ describe('il builder in modalità modello', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-gruppo-gym]')).toHaveLength(1))
     expect(screen.queryByRole('button', { name: 'Scegli gli esercizi' })).toBeNull()
     // Un gruppo con tutti e due: il nome proposto li nomina insieme (una superserie).
-    expect(screen.getByLabelText('Nome del modello').value).toMatch(/^Panca piana con bilanciere \+ Trazioni alla sbarra/)
+    expect(screen.getByLabelText('Nome').value).toMatch(/^Panca piana con bilanciere \+ Trazioni alla sbarra/)
   })
 
   it('un modello che non c\'è più: avviso e ritorno ai modelli', async () => {
@@ -229,11 +229,11 @@ describe('il builder in modalità modello', () => {
         </MemoryRouter>
       </AuthContext.Provider>
     )
-    await screen.findByLabelText('Nome del modello')
+    await screen.findByLabelText('Nome')
     await userEvent.click(screen.getByRole('link', { name: 'Workout' }))
     // Il builder dei workout, da capo: propone la bozza, e del modello non resta niente.
     expect(await screen.findByRole('dialog', { name: 'Bozza Trovata' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Nome del modello')).toBeNull()
+    expect(screen.queryByLabelText('Nome')).toBeNull()
     expect(screen.queryByText('5 km')).toBeNull()
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(bozza)
   })
@@ -242,13 +242,13 @@ describe('il builder in modalità modello', () => {
     let sblocca
     stato.letturaSospesa = new Promise(r => { sblocca = r })
     monta('/create?modello=m1')
-    await screen.findByText('Modifica modello')
+    await screen.findByText(/^Modifica (blocco|fase|gruppo)$/)
     // Prima mostrava il builder Hyrox vuoto: «Scegli il blocco», per un modello di corsa.
     expect(screen.queryByRole('button', { name: 'Scegli il blocco' })).toBeNull()
-    expect(screen.queryByLabelText('Nome del modello')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Salva modello' })).toBeNull()
+    expect(screen.queryByLabelText('Nome')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ })).toBeNull()
     sblocca()
-    expect(await screen.findByLabelText('Nome del modello')).toHaveValue('Ripetute del martedì')
+    expect(await screen.findByLabelText('Nome')).toHaveValue('Ripetute del martedì')
   })
 })
 
@@ -266,26 +266,26 @@ async function aggiungiFase(bottone, distanza) {
 describe('il builder in modalità allenamento tipo', () => {
   it('uno di corsa nuovo: più fasi, niente del workout, salva l\'allenamento tipo e torna alla sua lista', async () => {
     monta('/create?modello=nuovo&categoria=Running&tipo=allenamento')
-    expect(await screen.findByText('Nuovo allenamento tipo')).toBeInTheDocument()
+    expect(await screen.findByText('Nuovo allenamento')).toBeInTheDocument()
     expect(screen.queryByText('Genera con IA')).toBeNull()
     expect(screen.queryByText(/Da un'immagine/)).toBeNull()
     expect(screen.queryByText('Note coach')).toBeNull()
     expect(screen.queryByRole('button', { name: /Salva workout/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Cambia categoria/ })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Salva allenamento tipo' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Salva allenamento' })).toBeDisabled()
 
     await aggiungiFase(screen.getByRole('button', { name: /Aggiungi la prima fase/ }), '400 m')
     // Messa la prima, l'aggiunta resta: un allenamento tipo ha più fasi.
     await aggiungiFase(screen.getByRole('button', { name: /^Aggiungi fase$/ }), '5 km')
     expect(screen.getByText('400m')).toBeInTheDocument()
     expect(screen.getByText('5 km')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Salva la fase come modello' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Salva fase' })).toBeNull()
     expect(screen.getAllByRole('button', { name: /Duplica/ }).length).toBeGreaterThan(0)
 
-    const campo = screen.getByLabelText('Nome dell\'allenamento tipo')
+    const campo = screen.getByLabelText('Nome dell\'allenamento')
     const proposto = campo.value
     expect(proposto).toContain(' + ')
-    await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento tipo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento' }))
     await waitFor(() => expect(scritture('insert')).toHaveLength(1))
     const riga = scritture('insert')[0].args[0]
     expect(riga).toMatchObject({ coach: 'u1', categoria: 'Running', nome: proposto, contenuto: { tipo: 'allenamento' } })
@@ -298,26 +298,53 @@ describe('il builder in modalità allenamento tipo', () => {
 
   it('uno esistente si apre con tutti i suoi blocchi e, salvato, resta un allenamento tipo', async () => {
     monta('/create?modello=t1')
-    expect(await screen.findByLabelText('Nome dell\'allenamento tipo')).toHaveValue('Sabato lungo')
-    expect(screen.getByText('Modifica allenamento tipo')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Nome dell\'allenamento')).toHaveValue('Sabato lungo')
+    expect(screen.getByText('Modifica allenamento')).toBeInTheDocument()
     expect(screen.getAllByText('WarmUp').length).toBeGreaterThan(0)
     expect(screen.getAllByText('EMOM').length).toBeGreaterThan(0)
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(2)
     // La durata stimata resta; l'aggiunta e Duplica pure; «Salva come modello» no.
     expect(document.querySelector('[data-riepilogo]')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Aggiungi blocco' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Salva il blocco come modello' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Salva come allenamento tipo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Salva blocco' })).toBeNull()
     expect(screen.queryByText('Genera con IA')).toBeNull()
+    // Un allenamento salvato (18/12/2026): «Salva» sempre accanto ad «Assegna».
+    expect(screen.getByRole('button', { name: 'Assegna' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salva allenamento' })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento tipo' }))
+    await userEvent.type(screen.getByLabelText('Nome dell\'allenamento'), ' 2')
+    expect(screen.getByRole('button', { name: 'Salva e assegna' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(scritture('update')).toHaveLength(1))
     const dati = scritture('update')[0].args[0]
-    expect(dati).toMatchObject({ nome: 'Sabato lungo', contenuto: { tipo: 'allenamento' } })
+    expect(dati).toMatchObject({ nome: 'Sabato lungo 2', contenuto: { tipo: 'allenamento' } })
     expect(dati.contenuto.pezzi.map(p => p.type)).toEqual(['WarmUp', 'EMOM'])
     expect(dati.contenuto.type).toBeUndefined()
     expect(scritture('insert')).toHaveLength(0)
     expect(await screen.findByTestId('posizione')).toHaveTextContent('/modelli?tipo=allenamento&categoria=Hyrox')
+  })
+
+  it('«Assegna» porta al workout nuovo da questo allenamento; toccato, «Salva e assegna» salva prima', async () => {
+    // Qui la posizione si legge accanto al builder: `da_tipo` resta su /create.
+    const monta = (percorso) => render(
+      <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
+        <MemoryRouter initialEntries={[percorso]}>
+          <Routes><Route path="/create" element={<><CreateWorkout /><Posizione /></>} /></Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    )
+    const { unmount } = monta('/create?modello=t1')
+    await userEvent.click(await screen.findByRole('button', { name: 'Assegna' }))
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/create?da_tipo=t1&assegna=1'))
+    expect(scritture('update')).toHaveLength(0)
+    unmount()
+
+    monta('/create?modello=t1')
+    await userEvent.type(await screen.findByLabelText('Nome dell\'allenamento'), ' 2')
+    await userEvent.click(screen.getByRole('button', { name: 'Salva e assegna' }))
+    await waitFor(() => expect(scritture('update')).toHaveLength(1))
+    expect(scritture('update')[0].args[0]).toMatchObject({ nome: 'Sabato lungo 2' })
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/create?da_tipo=t1&assegna=1'))
   })
 
   it('Gym nuovo: le tre fasi, ognuna con la sua aggiunta', async () => {
@@ -333,12 +360,12 @@ describe('il builder in modalità allenamento tipo', () => {
 
   it('Gym esistente: tiene le fasi dei gruppi e le salva', async () => {
     monta('/create?modello=t2')
-    expect(await screen.findByLabelText('Nome dell\'allenamento tipo')).toHaveValue('Spinta')
+    expect(await screen.findByLabelText('Nome dell\'allenamento')).toHaveValue('Spinta')
     expect(within(screen.getByRole('region', { name: 'Riscaldamento' })).getByText('Push up')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Parte principale' })).getByText('Panca piana con bilanciere')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Salva come modello' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Salva (blocco|fase|gruppo)$/ })).toBeNull()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento tipo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(scritture('update')).toHaveLength(1))
     const { contenuto } = scritture('update')[0].args[0]
     expect(contenuto.tipo).toBe('allenamento')
@@ -356,7 +383,7 @@ describe('il builder in modalità allenamento tipo', () => {
     expect(screen.queryByRole('dialog', { name: 'Bozza Trovata' })).toBeNull()
     await aggiungiFase(await screen.findByRole('button', { name: /Aggiungi la prima fase/ }), '400 m')
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(bozza)
-    await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento tipo' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva allenamento' }))
     await screen.findByTestId('posizione')
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(bozza)
   })

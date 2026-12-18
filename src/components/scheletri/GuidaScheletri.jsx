@@ -1,4 +1,4 @@
-// GuidaScheletri.jsx — «Il tuo primo scheletro» (16/12/2026, spec
+// GuidaScheletri.jsx — «La tua prima settimana» (16/12/2026, spec
 // 2026-12-16-scheletri §2.1, decisioni 5, 10 e 11).
 //
 // Quattro schermate, una cosa per volta, come l'iscrizione guidata
@@ -29,13 +29,13 @@ import { useAuth } from '../../App'
 import { useFunzione } from '../../useFunzione'
 import { useIndietro } from '../../useIndietro'
 import SettimanaScheletro from './SettimanaScheletro'
-import { FoglioCategoriaSeduta } from './ScheletriUI'
+import { FoglioCategoriaSeduta, BottoneDaSettimana, FoglioSettimanaSalvata } from './ScheletriUI'
 import { CustomConfirm } from '../CustomModals'
 import { TastoIndietro, Errore, SECONDARIO } from '../onboarding/pezzi'
 import {
   CATEGORIE_SCHELETRO, ETICHETTE_CATEGORIA, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, DEPOSITO_SCHELETRO,
   erroreScheletro, giorniDaVoci, giornoDiVoce, sedutaDaCompletare, puoiAggiungere,
-  conSedutaAggiunta, senzaSeduta, riassunto,
+  conSedutaAggiunta, senzaSeduta, riassunto, conSettimanaCopiata,
 } from '../../lib/scheletri'
 import { elencoScheletri, salvaScheletro } from '../../lib/scheletriDb'
 import { deveAprirsi, guidaVista, iscrittoComeCentro, segnaGuidaVista } from '../../lib/guidaScheletri'
@@ -50,10 +50,10 @@ const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
 
 // ── TUTTI I TESTI, in un posto solo ─────────────────────────────────────────
 const TESTI = {
-  1: { sopra: 'Il tuo primo scheletro', titolo: 'Come lo chiami?', sotto: 'Una settimana tipo, scritta una volta: poi la riproponi a chi vuoi, per quante settimane vuoi.' },
-  2: { sopra: 'Il tuo primo scheletro', titolo: 'Quali giorni ti alleni?', sotto: 'Gli altri giorni sono riposo.' },
-  3: { sopra: 'Il tuo primo scheletro', titolo: 'Riempi ogni giorno', sotto: '«Aggiungi seduta» apre il builder di sempre: la seduta resta nello scheletro, non arriva a nessuno.' },
-  4: { sopra: 'Fatto', titolo: 'Ecco la tua settimana', sotto: 'Assegnala adesso, o ritrovala quando vuoi in Libreria → Scheletri.' },
+  1: { sopra: 'La tua prima settimana', titolo: 'Come lo chiami?', sotto: 'Una settimana scritta una volta: poi la riproponi a chi vuoi, per quante settimane vuoi.' },
+  2: { sopra: 'La tua prima settimana', titolo: 'Quali giorni ti alleni?', sotto: 'Gli altri giorni sono riposo.' },
+  3: { sopra: 'La tua prima settimana', titolo: 'Riempi ogni giorno', sotto: '«Aggiungi seduta» apre il builder di sempre: la seduta resta nella settimana, non arriva a nessuno.' },
+  4: { sopra: 'Fatto', titolo: 'Ecco la tua settimana', sotto: 'Assegnala adesso, o ritrovala quando vuoi in Modelli → Settimane.' },
   esempio: 'es. Corsa 6 giorni',
   discipline: 'Discipline',
   aiutoDiscipline: 'Facoltative: servono solo a proporti la categoria delle sedute.',
@@ -103,14 +103,20 @@ export function GuidaScheletri({ onFine }) {
   const [dir, setDir] = useState('avanti')
   const [errore, setErrore] = useState(null)
   const [giornoNuovo, setGiornoNuovo] = useState(null)
+  const [daSettimana, setDaSettimana] = useState(false)
   const [conferma, setConferma] = useState(null)
   const [salvando, setSalvando] = useState(false)
+  // Lo strato scorre da sé: cambiando schermata si riparte dall'alto, se no
+  // dopo «Avanti» in fondo alla settimana il riepilogo si apriva già in fondo
+  // (il committente, 18/12/2026).
+  const strato = useRef(null)
 
   // Vista appena aperta: un'uscita a metà non la fa ripartire da sola.
   useEffect(() => { segnaGuidaVista(user?.id) }, [user?.id])
 
   const aggiorna = (b) => { DEPOSITO_SCHELETRO.salva(ID, b); setBozza(b) }
   const { passo } = bozza
+  useEffect(() => { strato.current?.scrollTo?.({ top: 0 }) }, [passo])
   const vai = (n) => { setErrore(null); setDir(n < passo ? 'indietro' : 'avanti'); aggiorna({ ...bozza, passo: n }) }
 
   const salta = () => {
@@ -123,7 +129,7 @@ export function GuidaScheletri({ onFine }) {
     let deciso = false
     setConferma({
       title: 'Lasciare la guida?',
-      message: 'Le sedute che hai scritto si perdono. La guida la ritrovi in Libreria → Scheletri.',
+      message: 'Le sedute che hai scritto si perdono. La guida la ritrovi in Modelli → Settimane.',
       confirmLabel: 'Lascia',
       onConfirm: () => { if (deciso) return; deciso = true; via() },
     })
@@ -152,6 +158,33 @@ export function GuidaScheletri({ onFine }) {
     aggiorna(nuova)
     apriVoce(indice)
   }
+  // «Da una settimana salvata»: tutte le sue sedute, ognuna al suo giorno. Se
+  // la settimana ne ha già, prima si chiede: le sostituisce.
+  const copiaSettimana = (scheletro) => {
+    setDaSettimana(false)
+    if (!scheletro) return
+    const via = () => { vibraSuccesso(); aggiorna({ ...conSettimanaCopiata(bozza, scheletro.giorni), passo: 3 }) }
+    // Più giorni di quelli scelti al passo 2 (18/12/2026, il committente): si
+    // avvisa prima, dicendo quali giorni si aggiungono.
+    const conSedute = (scheletro.giorni || []).map((g, i) => (g?.sedute?.length ? i : null)).filter(i => i != null)
+    const inPiu = conSedute.filter(i => !bozza.giorniScelti.includes(i))
+    const sostituisce = bozza.voci.length > 0
+    if (!inPiu.length && !sostituisce) return via()
+    const righe = []
+    if (inPiu.length) {
+      const nGiorni = (n) => (n === 1 ? '1 giorno' : `${n} giorni`)
+      righe.push(`Hai scelto ${nGiorni(bozza.giorniScelti.length)} di allenamento, «${scheletro.nome}» ne ha ${conSedute.length}: `
+        + `si aggiung${inPiu.length === 1 ? 'e' : 'ono'} ${inPiu.map(i => GIORNI_SCHELETRO[i].toLowerCase()).join(', ')}.`)
+    }
+    if (sostituisce) righe.push('Le sedute che hai già messo lasciano il posto alle sue.')
+    let deciso = false
+    setConferma({
+      title: inPiu.length ? 'Ci sono giorni in più' : 'Sostituire la settimana?',
+      message: righe.join(' '),
+      confirmLabel: inPiu.length ? 'Carica lo stesso' : 'Sostituisci',
+      onConfirm: () => { if (deciso) return; deciso = true; via() },
+    })
+  }
   const togli = (indice) => {
     const voce = bozza.voci[indice]
     if (!voce) return
@@ -177,7 +210,7 @@ export function GuidaScheletri({ onFine }) {
       onFine?.(s.id)
     } catch (e) {
       console.warn('Scheletro non salvato:', e)
-      mostraErrore('Non sono riuscito a salvare lo scheletro. Controlla la connessione e riprova.')
+      mostraErrore('Non sono riuscito a salvare la settimana. Controlla la connessione e riprova.')
       setSalvando(false)
     }
   }
@@ -188,7 +221,7 @@ export function GuidaScheletri({ onFine }) {
   const sotto = passo === 4 ? `${riassunto(giorniDaVoci(bozza.voci))}. ${T.sotto}` : T.sotto
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] bg-[#0B0B0B] overflow-y-auto overscroll-contain">
+    <div ref={strato} className="fixed inset-0 z-[90] bg-[#0B0B0B] overflow-y-auto overscroll-contain">
       <div className="min-h-[100dvh] flex flex-col px-4 pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="w-full max-w-md mx-auto flex flex-col flex-1 min-h-0">
           <header className="flex items-center h-11">
@@ -218,7 +251,7 @@ export function GuidaScheletri({ onFine }) {
               {passo === 1 && (
                 <div className="flex flex-col gap-5">
                   <div className="flex flex-col gap-2">
-                    <input aria-label="Nome dello scheletro" maxLength={MAX_NOME_SCHELETRO}
+                    <input aria-label="Nome della settimana" maxLength={MAX_NOME_SCHELETRO}
                       placeholder={TESTI.esempio} value={bozza.nome} enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
                       onChange={(e) => aggiorna({ ...bozza, nome: e.target.value })} className={CAMPO} />
                     <p className="text-muted text-xs tabular-nums self-end pr-1">{bozza.nome.length}/{MAX_NOME_SCHELETRO}</p>
@@ -256,8 +289,11 @@ export function GuidaScheletri({ onFine }) {
               )}
 
               {passo === 3 && (
-                <SettimanaScheletro voci={bozza.voci} modifica giorni={giorniAperti(bozza)}
-                  onApri={apriVoce} onTogli={togli} onAggiungi={(g) => setGiornoNuovo(g)} />
+                <div className="flex flex-col gap-4">
+                  <BottoneDaSettimana onClick={() => setDaSettimana(true)} />
+                  <SettimanaScheletro voci={bozza.voci} modifica giorni={giorniAperti(bozza)}
+                    onApri={apriVoce} onTogli={togli} onAggiungi={(g) => setGiornoNuovo(g)} />
+                </div>
               )}
 
               {passo === 4 && <SettimanaScheletro voci={bozza.voci} />}
@@ -288,6 +324,7 @@ export function GuidaScheletri({ onFine }) {
         <FoglioCategoriaSeduta giorno={GIORNI_SCHELETRO[giornoNuovo]} proposte={bozza.discipline}
           onSeduta={aggiungi} onChiudi={() => setGiornoNuovo(null)} />
       )}
+      {daSettimana && <FoglioSettimanaSalvata onChiudi={copiaSettimana} />}
       <CustomConfirm info={conferma} onClose={() => setConferma(null)} />
     </div>,
     document.body,

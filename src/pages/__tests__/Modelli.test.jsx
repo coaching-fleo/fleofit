@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -12,7 +12,7 @@ import { AuthContext } from '../../App'
 // c'è ancora (o di averlo rinominato). E la scheda aperta sta nell'URL, perché
 // tornando dal builder si deve ritrovare la stessa.
 
-const stato = await vi.hoisted(async () => ({ inErrore: false, chiamate: [], cancellazioneSospesa: null }))
+const stato = await vi.hoisted(async () => ({ inErrore: false, chiamate: [], cancellazioneSospesa: null, largo: false }))
 const MODELLI = [
   { id: 'h1', coach: 'u1', categoria: 'Hyrox', nome: 'EMOM vecchio', creato_at: '2026-10-01T10:00:00Z', modificato_at: null,
     contenuto: { type: 'EMOM', params: { interval: '1:00', rounds: '10' }, exercises: [{ name: 'Wall Balls', reps: '15' }] } },
@@ -61,6 +61,14 @@ vi.mock('../../supabaseClient', () => {
 })
 const chiamateA = (metodo) => stato.chiamate.filter(c => c.metodo === metodo)
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn() }))
+// Il desktop (18/12/2026): lo schermo largo lo decide il test.
+vi.mock('../../useDesktop', async (orig) => ({ ...(await orig()), useSchermoLargo: () => stato.largo }))
+// La scheda «Settimane» (18/12/2026) legge gli scheletri da qui.
+vi.mock('../../lib/scheletriDb', () => ({
+  elencoScheletri: vi.fn(async () => ({ disponibile: true, scheletri: [
+    { id: 'sk-1', nome: 'Corsa 6 giorni', giorni: Array.from({ length: 7 }, () => ({ sedute: [] })) },
+  ] })),
+}))
 
 const alert = await import('../../lib/alert')
 const Modelli = (await import('../Modelli')).default
@@ -70,7 +78,8 @@ function Posizione() {
   return <p data-testid="posizione">{l.pathname + l.search}</p>
 }
 
-const monta = ({ percorso = '/modelli', role = 'admin' } = {}) => render(
+// Di solito si parte dentro le Sezioni, filtrate su Hyrox: l'entrata ha i suoi test.
+const monta = ({ percorso = '/modelli?tipo=sezione&categoria=Hyrox', role = 'admin' } = {}) => render(
   <MemoryRouter initialEntries={[percorso]}>
     <AuthContext.Provider value={{ user: { id: 'u1', email: 'coach@fleofit.it' }, role }}>
       <Routes>
@@ -84,6 +93,7 @@ const monta = ({ percorso = '/modelli', role = 'admin' } = {}) => render(
 const nomiCard = () => screen.getAllByTestId('card-modello').map(c => c.querySelector('[data-nome]').textContent)
 
 beforeEach(() => {
+  stato.largo = false
   stato.inErrore = false
   stato.chiamate.length = 0
   stato.cancellazioneSospesa = null
@@ -92,28 +102,66 @@ beforeEach(() => {
 })
 
 describe('la pagina Modelli', () => {
-  it('ha le schede Hyrox, Corsa e Gym, e i modelli Hyrox dal più recente', async () => {
-    monta()
-    expect(screen.getByRole('tab', { name: 'Hyrox' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByRole('tab', { name: 'Corsa' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Gym' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getAllByTestId('card-modello')).toHaveLength(3))
-    expect(nomiCard()).toEqual(['AMRAP ritoccato', 'Riscaldamento', 'EMOM vecchio'])
-
-    await userEvent.click(screen.getByRole('tab', { name: 'Gym' }))
-    await waitFor(() => expect(nomiCard()).toEqual(['Panca 4×8']))
+  it('entrando: tre card con la loro descrizione, nessuna lista', async () => {
+    monta({ percorso: '/modelli' })
+    expect(screen.getByRole('heading', { name: 'Modelli' })).toBeInTheDocument()
+    for (const nome of ['Allenamenti', 'Settimane', 'Sezioni']) {
+      expect(await screen.findByRole('button', { name: new RegExp(`^${nome}[A-Z]`) })).toBeInTheDocument()
+    }
+    expect(screen.getByText('Blocchi, fasi e gruppi da inserire nei tuoi workout.')).toBeInTheDocument()
+    expect(screen.queryByTestId('card-modello')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Nuovo' })).toBeNull()
   })
 
-  it('?categoria=Gym apre sulla scheda Gym', async () => {
+  it('la card Sezioni apre tutte le sezioni dal più recente, e indietro torna alle card', async () => {
+    monta({ percorso: '/modelli' })
+    await userEvent.click(screen.getByRole('button', { name: /^Sezioni[A-Z]/ }))
+    expect(screen.getByRole('heading', { name: 'Sezioni' })).toBeInTheDocument()
+    await waitFor(() => expect(nomiCard()).toEqual(['AMRAP ritoccato', 'Riscaldamento', 'Panca 4×8', 'EMOM vecchio']))
+    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
+    expect(screen.getByRole('heading', { name: 'Modelli' })).toBeInTheDocument()
+  })
+
+  it('le pillole filtrano per categoria, con quante ce ne sono; «Tutti» toglie il filtro', async () => {
+    monta({ percorso: '/modelli?tipo=sezione' })
+    await waitFor(() => expect(nomiCard()).toHaveLength(4))
+    const pillole = screen.getByRole('group', { name: 'Filtra per categoria' })
+    expect(within(pillole).getByRole('button', { name: /Tutti/ })).toHaveTextContent('Tutti4')
+    expect(within(pillole).queryByRole('button', { name: /Corsa/ })).toBeNull()
+    await userEvent.click(within(pillole).getByRole('button', { name: /Gym/ }))
+    await waitFor(() => expect(nomiCard()).toEqual(['Panca 4×8']))
+    await userEvent.click(within(pillole).getByRole('button', { name: /Tutti/ }))
+    await waitFor(() => expect(nomiCard()).toHaveLength(4))
+  })
+
+  it('la ricerca cerca nel nome, senza maiuscole; senza risultati lo dice', async () => {
+    monta({ percorso: '/modelli?tipo=sezione' })
+    await waitFor(() => expect(nomiCard()).toHaveLength(4))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca per nome' }), 'emom')
+    expect(nomiCard()).toEqual(['EMOM vecchio'])
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Cerca per nome' }), 'xyz')
+    expect(screen.getByText('Nessun risultato per «emomxyz».')).toBeInTheDocument()
+  })
+
+  it('un vecchio ?categoria=Gym apre le Sezioni filtrate su Gym', async () => {
     monta({ percorso: '/modelli?categoria=Gym' })
-    expect(screen.getByRole('tab', { name: 'Gym' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('heading', { name: 'Sezioni' })).toBeInTheDocument()
     await waitFor(() => expect(nomiCard()).toEqual(['Panca 4×8']))
   })
 
-  it('una scheda vuota lo dice, e «Nuovo modello» apre il builder su quella categoria', async () => {
-    monta({ percorso: '/modelli?categoria=Running' })
-    expect(await screen.findByText('Nessun modello Corsa. Salvane uno da un blocco di un workout, o creane uno qui.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Nuovo modello' }))
+  it('una categoria vuota lo dice, e «Nuova fase» apre il builder su quella categoria', async () => {
+    monta({ percorso: '/modelli?tipo=sezione&categoria=Running' })
+    expect(await screen.findByText('Nessuna fase di corsa. Salvane una da un workout, o creane una qui.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Nuova fase' }))
+    expect(screen.getByTestId('posizione')).toHaveTextContent('/create?modello=nuovo&categoria=Running')
+  })
+
+  it('«Nuovo» con «Tutti» chiede prima la categoria', async () => {
+    monta({ percorso: '/modelli?tipo=sezione' })
+    await waitFor(() => expect(nomiCard()).toHaveLength(4))
+    await userEvent.click(screen.getByRole('button', { name: 'Nuovo' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Nuova sezione' })
+    await userEvent.click(within(foglio).getByRole('button', { name: /^Corsa/ }))
     expect(screen.getByTestId('posizione')).toHaveTextContent('/create?modello=nuovo&categoria=Running')
   })
 
@@ -127,7 +175,7 @@ describe('la pagina Modelli', () => {
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Rinomina' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Rinomina il modello' })
+    const foglio = await screen.findByRole('dialog', { name: 'Rinomina' })
     const campo = within(foglio).getByLabelText('Nome del modello')
     expect(campo).toHaveValue('EMOM vecchio')
 
@@ -136,7 +184,7 @@ describe('la pagina Modelli', () => {
 
     await userEvent.type(campo, 'EMOM gambe')
     await userEvent.click(within(foglio).getByRole('button', { name: 'Salva' }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rinomina il modello' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Rinomina' })).toBeNull())
     expect(chiamateA('update')[0].args[0]).toMatchObject({ nome: 'EMOM gambe' })
     expect(screen.getByText('EMOM gambe')).toBeInTheDocument()
     expect(screen.queryByText('EMOM vecchio')).toBeNull()
@@ -146,8 +194,8 @@ describe('la pagina Modelli', () => {
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Eliminare il modello?' })
-    expect(conferma).toHaveTextContent('Il modello sparisce. I workout in cui l\'hai già usato non cambiano.')
+    const conferma = await screen.findByRole('dialog', { name: 'Eliminare il blocco?' })
+    expect(conferma).toHaveTextContent('Sparisce dai modelli. I workout in cui l\'hai già usato non cambiano.')
     await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(screen.queryByText('EMOM vecchio')).toBeNull())
     expect(chiamateA('delete')).toHaveLength(1)
@@ -157,7 +205,7 @@ describe('la pagina Modelli', () => {
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Eliminare il modello?' })
+    const conferma = await screen.findByRole('dialog', { name: 'Eliminare il blocco?' })
     stato.inErrore = true
     await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
@@ -176,7 +224,7 @@ describe('la pagina Modelli', () => {
     const elimina = async (nome) => {
       await userEvent.click(await screen.findByRole('button', { name: `Azioni per ${nome}` }))
       await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-      const conferma = await screen.findByRole('dialog', { name: 'Eliminare il modello?' })
+      const conferma = await screen.findByRole('dialog', { name: 'Eliminare il blocco?' })
       await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
       await waitFor(() => expect(screen.queryByText(nome)).toBeNull())
     }
@@ -190,27 +238,18 @@ describe('la pagina Modelli', () => {
     expect(nomiCard()).toEqual(['AMRAP ritoccato', 'EMOM vecchio'])
   })
 
-  describe('Allenamenti tipo', () => {
-    it('ha il selettore Blocchi | Allenamenti tipo, e ogni scheda mostra solo i suoi', async () => {
-      monta()
-      expect(screen.getByRole('tab', { name: 'Blocchi' })).toHaveAttribute('aria-selected', 'true')
-      await waitFor(() => expect(nomiCard()).not.toContain('Giornata mista'))
-      await userEvent.click(screen.getByRole('tab', { name: 'Allenamenti tipo' }))
-      expect(screen.getByRole('tab', { name: 'Allenamenti tipo' })).toHaveAttribute('aria-selected', 'true')
+  describe('Allenamenti', () => {
+    it('la card Allenamenti mostra solo gli allenamenti, non le sezioni', async () => {
+      monta({ percorso: '/modelli' })
+      await userEvent.click(screen.getByRole('button', { name: /^Allenamenti[A-Z]/ }))
+      expect(screen.getByRole('heading', { name: 'Allenamenti' })).toBeInTheDocument()
       await waitFor(() => expect(nomiCard()).toEqual(['Giornata mista']))
     })
 
-    it('?tipo=allenamento apre sulla scheda degli allenamenti tipo e cambiando categoria resta lì', async () => {
-      monta({ percorso: '/modelli?tipo=allenamento&categoria=Hyrox' })
-      await waitFor(() => expect(nomiCard()).toEqual(['Giornata mista']))
-      await userEvent.click(screen.getByRole('tab', { name: 'Corsa' }))
-      expect(await screen.findByText('Nessun allenamento tipo di corsa. Creane uno con le sue fasi, o salvalo da un workout.')).toBeInTheDocument()
-    })
-
-    it('lo stato vuoto ha «Nuovo allenamento tipo» che apre il builder', async () => {
+    it('lo stato vuoto ha «Nuovo allenamento» che apre il builder', async () => {
       monta({ percorso: '/modelli?tipo=allenamento&categoria=Running' })
-      await screen.findByText(/Nessun allenamento tipo di corsa/)
-      await userEvent.click(screen.getByRole('button', { name: 'Nuovo allenamento tipo' }))
+      await screen.findByText(/Nessun allenamento di corsa/)
+      await userEvent.click(screen.getByRole('button', { name: 'Nuovo allenamento' }))
       expect(screen.getByTestId('posizione')).toHaveTextContent('/create?modello=nuovo&categoria=Running&tipo=allenamento')
     })
 
@@ -232,8 +271,67 @@ describe('la pagina Modelli', () => {
       monta({ percorso: '/modelli?tipo=allenamento' })
       await userEvent.click(await screen.findByRole('button', { name: 'Azioni per Giornata mista' }))
       await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-      const conferma = await screen.findByRole('dialog', { name: 'Eliminare il modello?' })
-      expect(conferma).toHaveTextContent("L'allenamento tipo sparisce. I workout in cui l'hai già usato non cambiano.")
+      const conferma = await screen.findByRole('dialog', { name: 'Eliminare l\'allenamento?' })
+      expect(conferma).toHaveTextContent("L'allenamento sparisce dai modelli. I workout in cui l'hai già usato non cambiano.")
     })
+  })
+
+  // Un nome solo, «Modelli» (18/12/2026): le settimane (erano gli Scheletri)
+  // sono la terza scheda, e solo con l'interruttore `scheletri` acceso.
+  describe('Settimane', () => {
+    afterEach(() => { globalThis.funzioniSpente = [] })
+
+    it('acceso: la card apre la lista delle settimane, con ricerca e pillole', async () => {
+      globalThis.funzioniSpente = []
+      monta({ percorso: '/modelli' })
+      await userEvent.click(await screen.findByRole('button', { name: /^Settimane[A-Z]/ }))
+      expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
+      expect(screen.getByRole('searchbox', { name: 'Cerca per nome' })).toBeInTheDocument()
+      expect(screen.getByRole('group', { name: 'Filtra per categoria' })).toBeInTheDocument()
+    })
+    it('«Nuovo» nelle Settimane apre la guida', async () => {
+      globalThis.funzioniSpente = []
+      monta({ percorso: '/modelli?tipo=settimana' })
+      await screen.findByText('Corsa 6 giorni')
+      await userEvent.click(screen.getByRole('button', { name: 'Nuovo' }))
+      expect(screen.getByTestId('posizione')).toHaveTextContent('/scheletri/nuovo')
+    })
+    it('spento: niente card Settimane, e ?tipo=settimana resta sull\'entrata', async () => {
+      globalThis.funzioniSpente = ['scheletri']
+      monta({ percorso: '/modelli?tipo=settimana' })
+      await new Promise(r => setTimeout(r, 30))
+      expect(screen.queryByRole('button', { name: /^Settimane[A-Z]/ })).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Modelli' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Sezioni[A-Z]/ })).toBeInTheDocument()
+    })
+  })
+})
+
+// Sul desktop (proposta A, 18/12/2026) niente entrata con le tre card: a
+// sinistra «Modelli» e i tipi come menu, con quanti sono; a destra la griglia.
+describe('Modelli — desktop', () => {
+  it('apre sugli Allenamenti, senza freccia, coi tipi a lato e i loro conteggi', async () => {
+    stato.largo = true
+    monta({ percorso: '/modelli' })
+    expect(await screen.findByRole('heading', { name: 'Allenamenti', level: 2 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Torna indietro' })).toBeNull()
+    const tipi = screen.getByRole('navigation', { name: 'Tipi di modello' })
+    expect(within(tipi).getByRole('button', { name: /^Allenamenti/ })).toHaveAttribute('aria-current', 'page')
+    // Un allenamento (t1) e quattro sezioni nei dati finti.
+    await waitFor(() => expect(within(tipi).getByRole('button', { name: /^Sezioni/ })).toHaveTextContent('Sezioni4'))
+    expect(await screen.findByText('Giornata mista')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nuovo allenamento' })).toBeInTheDocument()
+  })
+
+  it('dal menu a lato si passa alle Sezioni, con le pillole nella colonna', async () => {
+    stato.largo = true
+    monta({ percorso: '/modelli' })
+    const tipi = await screen.findByRole('navigation', { name: 'Tipi di modello' })
+    await userEvent.click(within(tipi).getByRole('button', { name: /^Sezioni/ }))
+    expect(await screen.findByRole('heading', { name: 'Sezioni', level: 2 })).toBeInTheDocument()
+    expect(await screen.findByText('EMOM vecchio')).toBeInTheDocument()
+    const colonna = screen.getByRole('complementary', { name: 'Modelli' })
+    expect(within(colonna).getByRole('group', { name: 'Filtra per categoria' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Nuova sezione' })).toBeInTheDocument()
   })
 })

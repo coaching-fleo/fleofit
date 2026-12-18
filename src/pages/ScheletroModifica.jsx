@@ -16,42 +16,44 @@
 // fissa dichiarata prima di `/scheletri/:id`.
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, Save } from 'lucide-react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import SettimanaScheletro from '../components/scheletri/SettimanaScheletro'
-import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
+import { FoglioCategoriaSeduta, BottoneDaSettimana, FoglioSettimanaSalvata } from '../components/scheletri/ScheletriUI'
 import { CustomConfirm } from '../components/CustomModals'
+import { BarraAzioni, CtaPrimaria } from '../components/CreaWorkoutUI'
 import {
-  DEPOSITO_SCHELETRO, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, erroreScheletro, giorniDaVoci, vociDaGiorni,
-  sedutaDaCompletare, puoiAggiungere, conSedutaAggiunta, senzaSeduta, improntaScheletro,
+  DEPOSITO_SCHELETRO, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, erroreScheletro, giorniDaVoci, vociDaGiorni, conSettimanaCopiata,
+  sedutaDaCompletare, puoiAggiungere, conSedutaAggiunta, senzaSeduta, improntaScheletro, ROTTA_SETTIMANE,
 } from '../lib/scheletri'
 import { leggiScheletro, aggiornaScheletro } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
-import { vibraSuccesso } from '../lib/aptica'
+import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { chiudiTastieraSuInvio } from '../useTastiera'
 import { useIndietro } from '../useIndietro'
 
-const SCHELETRO_SPARITO = 'Questo scheletro non c\'è più.'
+const SCHELETRO_SPARITO = 'Questa settimana non c\'è più.'
 const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
 
 export default function ScheletroModifica() {
   const { id } = useParams()
   const { role } = useAuth() || {}
   if (role === 'athlete') return <Navigate to="/" replace />
-  if (!id) return <Navigate to="/scheletri" replace />
+  if (!id) return <Navigate to={ROTTA_SETTIMANE} replace />
   return <Settimana key={id} id={id} />
 }
 
 function Settimana({ id }) {
   const navigate = useNavigate()
-  const indietro = useIndietro('/scheletri')
+  const indietro = useIndietro(ROTTA_SETTIMANE)
   const [bozza, setBozza] = useState(() => {
     const b = DEPOSITO_SCHELETRO.leggi(id)
     return b?.id === id && Array.isArray(b.voci) ? b : null
   })
   const [giornoNuovo, setGiornoNuovo] = useState(null)
+  const [daSettimana, setDaSettimana] = useState(false)
   const [conferma, setConferma] = useState(null)
   const [salvando, setSalvando] = useState(false)
 
@@ -70,8 +72,8 @@ function Settimana({ id }) {
       .catch((e) => {
         if (!vivo) return
         console.warn('Scheletro non letto:', e)
-        mostraErrore(e?.code === 'PGRST116' ? SCHELETRO_SPARITO : 'Non riesco ad aprire lo scheletro. Controlla la connessione e riprova.')
-        navigate('/scheletri', { replace: true })
+        mostraErrore(e?.code === 'PGRST116' ? SCHELETRO_SPARITO : 'Non riesco ad aprire la settimana. Controlla la connessione e riprova.')
+        navigate(ROTTA_SETTIMANE, { replace: true })
       })
     return () => { vivo = false }
   }, [bozza, id, navigate])
@@ -101,6 +103,20 @@ function Settimana({ id }) {
   const modificata = !!bozza.originale && bozza.originale !== improntaScheletro(bozza.nome, bozza.voci)
   const apriVoce = (indice) => navigate(`/create?bozza_scheletro=${encodeURIComponent(id)}&voce=${indice}`)
 
+  // «Da una settimana salvata»: le sue sedute prendono il posto di queste.
+  const copiaSettimana = (scheletro) => {
+    setDaSettimana(false)
+    if (!scheletro) return
+    const via = () => aggiorna(conSettimanaCopiata(bozza, scheletro.giorni))
+    if (!bozza.voci.length) return via()
+    let deciso = false
+    setConferma({
+      title: 'Sostituire la settimana?',
+      message: `Le sedute di questa settimana lasciano il posto a quelle di «${scheletro.nome}». Finché non salvi, la settimana resta com'era.`,
+      confirmLabel: 'Sostituisci',
+      onConfirm: () => { if (deciso) return; deciso = true; via() },
+    })
+  }
   const aggiungi = (seduta) => {
     const giorno = giornoNuovo
     setGiornoNuovo(null)
@@ -118,7 +134,7 @@ function Settimana({ id }) {
     let deciso = false
     setConferma({
       title: 'Togliere la seduta?',
-      message: 'La togli da questa settimana. Finché non salvi, lo scheletro resta com\'era.',
+      message: 'La togli da questa settimana. Finché non salvi, la settimana resta com\'era.',
       confirmLabel: 'Togli',
       onConfirm: () => { if (deciso) return; deciso = true; via() },
     })
@@ -135,7 +151,9 @@ function Settimana({ id }) {
     })
   }
 
-  const salva = async () => {
+  // `poi` (18/12/2026): «Salva e assegna» va alla riproposta invece di tornare indietro.
+  const riproponi = () => navigate(`/scheletri/${encodeURIComponent(id)}/riproponi`)
+  const salva = async (poi = indietro) => {
     if (salvando) return
     if (bozza.voci.some(sedutaDaCompletare)) { mostraErrore(SEDUTE_VUOTE); return }
     const giorni = giorniDaVoci(bozza.voci)
@@ -146,13 +164,13 @@ function Settimana({ id }) {
       await aggiornaScheletro(id, { nome: bozza.nome, giorni })
       DEPOSITO_SCHELETRO.cancella(id)
       vibraSuccesso()
-      indietro()
+      poi()
     } catch (e) {
       console.warn('Scheletro non salvato:', e)
       if (e?.code === 'PGRST116') {
         DEPOSITO_SCHELETRO.cancella(id)
         mostraErrore(SCHELETRO_SPARITO)
-        navigate('/scheletri', { replace: true })
+        navigate(ROTTA_SETTIMANE, { replace: true })
         return
       }
       mostraErrore('Non sono riuscito a salvarlo. Controlla la connessione e riprova.')
@@ -168,35 +186,45 @@ function Settimana({ id }) {
             className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
             <ChevronLeft size={19} />
           </button>
-          <h1 className="flex-1 min-w-0 text-[26px] font-black tracking-tight truncate">{bozza.nome || 'Scheletro'}</h1>
+          <h1 className="flex-1 min-w-0 text-[26px] font-black tracking-tight truncate">{bozza.nome || 'Settimana'}</h1>
         </div>
       </div>
 
       <div className="cascata max-w-2xl mx-auto flex flex-col gap-3 mt-2">
         <label className={`${CARD} px-4 py-3.5 flex flex-col gap-1.5`}>
-          <span className={LABEL}>Nome dello scheletro</span>
-          <input aria-label="Nome dello scheletro" enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
+          <span className={LABEL}>Nome della settimana</span>
+          <input aria-label="Nome della settimana" enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
             maxLength={MAX_NOME_SCHELETRO} value={bozza.nome} placeholder="Corsa 6 giorni"
             onChange={e => aggiorna({ ...bozza, nome: e.target.value })}
             className="w-full bg-transparent text-[15.5px] font-bold text-white placeholder-[#5b6070] focus:outline-none" />
         </label>
 
+        <BottoneDaSettimana onClick={() => setDaSettimana(true)} />
         <SettimanaScheletro voci={bozza.voci} modifica onApri={apriVoce} onTogli={togli}
           onAggiungi={(g) => setGiornoNuovo(g)} />
 
-        <div className="flex flex-col gap-2 pt-1">
-          {modificata && <p className="text-center text-[12.5px] font-semibold text-gray-400">Modifiche non salvate</p>}
-          <button type="button" onClick={salva} disabled={salvando}
-            className="w-full min-h-[52px] rounded-2xl bg-brand text-black text-[16px] font-black hover:brightness-110 transition disabled:opacity-50">
-            Salva
+        {modificata && <p className="text-center text-[12.5px] font-semibold text-gray-400">Modifiche non salvate</p>}
+        {/* La barra delle azioni del builder, ancorata sopra la tab bar (18/12/2026):
+            una settimana è lunga, e «Salva» e «Assegna» devono stare in vista. «Salva»
+            c'è sempre (il committente); toccata la settimana (o senza impronta, non si
+            sa com'era) «Assegna» salva prima: «Salva e assegna». */}
+        <BarraAzioni>
+          <button type="button" onClick={() => salva()} disabled={salvando} className={`min-h-[52px] shrink-0 px-5 rounded-2xl ${VETRO} text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 hover:border-white/25 transition active:scale-[.97] disabled:opacity-40`}>
+            <Save size={18} aria-hidden="true" />Salva
           </button>
-        </div>
+          {modificata || !bozza.originale ? (
+            <CtaPrimaria onClick={() => salva(riproponi)} disabled={salvando} icona={CalendarPlus}>Salva e assegna</CtaPrimaria>
+          ) : (
+            <CtaPrimaria onClick={() => { vibraScelta(); riproponi() }} disabled={salvando} icona={CalendarPlus}>Assegna</CtaPrimaria>
+          )}
+        </BarraAzioni>
       </div>
 
       {giornoNuovo != null && (
         <FoglioCategoriaSeduta giorno={GIORNI_SCHELETRO[giornoNuovo]}
           onSeduta={aggiungi} onChiudi={() => setGiornoNuovo(null)} />
       )}
+      {daSettimana && <FoglioSettimanaSalvata escludi={id} onChiudi={copiaSettimana} />}
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </div>
   )

@@ -1,4 +1,7 @@
-// Scheletri.jsx — la lista «Scheletri» (16/12/2026, spec 2026-12-16-scheletri §2.2):
+// Scheletri.jsx — la lista delle settimane (16/12/2026, spec 2026-12-16-scheletri §2.2).
+// Dal 18/12/2026 (un nome solo, «Modelli»: docs/superpowers/plans/2026-12-18-nomi-modelli.md)
+// la lista sta nella scheda «Settimane» di Modelli (`ListaSettimane`), e `/scheletri`
+// rimanda lì.
 // le settimane tipo del coach. Una riga per scheletro (nome, giorni e sedute,
 // discipline, la settimana a pallini); il tocco apre la settimana in modifica
 // (`/scheletri/:id`), il menu ⋯ ha Riproponi, Modifica, Duplica, Rinomina ed
@@ -8,24 +11,36 @@
 // sta dentro `SoloSeAccesa` (App.jsx). Tabella assente: si torna alla Libreria.
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CalendarRange, ChevronLeft, MoreHorizontal, Plus } from 'lucide-react'
+import { CalendarRange, MoreHorizontal, Plus } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App'
 import { RigaScheletro, MenuScheletro, FoglioRinominaScheletro } from '../components/scheletri/ScheletriUI'
 import { CustomConfirm } from '../components/CustomModals'
-import { DEPOSITO_SCHELETRO, improntaScheletro, vociDaGiorni } from '../lib/scheletri'
+import { DEPOSITO_SCHELETRO, ROTTA_SETTIMANE, CATEGORIE_SCHELETRO, disciplineDi, improntaScheletro, vociDaGiorni } from '../lib/scheletri'
+import { nomeCombacia } from '../lib/cercaNome'
+import { GRIGLIA_DESKTOP } from '../lib/misureCard'
 import { elencoScheletri, rinominaScheletro, eliminaScheletro, duplicaScheletro } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
-import { VETRO } from '../lib/stiliCard'
-import { useIndietro } from '../useIndietro'
 
 const perNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'it', { sensitivity: 'base' })
 
+/** `/scheletri`: le settimane stanno in Modelli. */
 export default function Scheletri() {
+  return <Navigate to={ROTTA_SETTIMANE} replace />
+}
+
+/** La scheda «Settimane» di Modelli: la lista, il menu ⋯ e i suoi fogli. */
+/**
+ * La lista delle settimane, dentro Modelli. `cerca` e `filtro` (una categoria o
+ * null) la riducono; `filtri(corsie, totale)` disegna ricerca e pillole sopra la lista,
+ * con le categorie che le settimane contengono davvero.
+ */
+export function ListaSettimane({ cerca = '', filtro = null, filtri = null, desktop = false, suCorsie = null }) {
+  // Desktop: la lista sta nella colonna di destra di Modelli, larga quanto lei.
+  const largo = desktop ? '' : 'max-w-2xl'
   const { role, user } = useAuth() || {}
   const navigate = useNavigate()
-  const indietro = useIndietro('/libreria')
   // `caricata`: la prima lettura è finita; `disponibile: false` = tabella assente.
   const [lista, setLista] = useState({ caricata: false, disponibile: true, scheletri: [], errore: false })
   const [menu, setMenu] = useState(null)
@@ -41,10 +56,23 @@ export default function Scheletri() {
     return () => { vivo = false }
   }, [role])
 
-  if (role === 'athlete') return <Navigate to="/" replace />
-  if (lista.caricata && !lista.disponibile) return <Navigate to="/libreria" replace />
+  const tutti = lista.scheletri
+  const corsie = CATEGORIE_SCHELETRO
+    .map(categoria => ({ categoria, n: tutti.filter(s => disciplineDi(s.giorni).includes(categoria)).length }))
+    .filter(c => c.n > 0 || c.categoria === filtro)
+  // Desktop: le pillole le disegna la colonna a sinistra di Modelli, non questa
+  // lista. Gliele si passa quando cambiano (la chiave evita un giro a vuoto).
+  const chiaveCorsie = lista.caricata && !lista.errore ? `${tutti.length}|${corsie.map(c => `${c.categoria}:${c.n}`).join(',')}` : ''
+  useEffect(() => {
+    if (!suCorsie) return
+    suCorsie(chiaveCorsie ? { corsie, totale: tutti.length } : { corsie: [], totale: null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `corsie` e `tutti` sono dentro la chiave
+  }, [chiaveCorsie, suCorsie])
 
-  const { scheletri } = lista
+  if (role === 'athlete') return <Navigate to="/" replace />
+  if (lista.caricata && !lista.disponibile) return <Navigate to="/modelli" replace />
+
+  const scheletri = tutti.filter(s => (!filtro || disciplineDi(s.giorni).includes(filtro)) && nomeCombacia(s.nome, cerca))
   const conScheletri = (fn) => setLista(l => ({ ...l, scheletri: fn(l.scheletri) }))
   const nuovo = () => { vibraScelta(); navigate('/scheletri/nuovo') }
   const apri = (s) => navigate(`/scheletri/${encodeURIComponent(s.id)}`)
@@ -64,7 +92,7 @@ export default function Scheletri() {
     } catch (e) {
       console.warn('Scheletro non rinominato:', e)
       conScheletri(ss => ss.map(x => (x.id === s.id ? s : x)).sort(perNome))
-      mostraErrore(e?.code === 'PGRST116' ? 'Questo scheletro non c\'è più.'
+      mostraErrore(e?.code === 'PGRST116' ? 'Questa settimana non c\'è più.'
         : 'Non sono riuscito a rinominarlo. Controlla la connessione e riprova.')
       return false
     }
@@ -72,7 +100,7 @@ export default function Scheletri() {
 
   const elimina = async (s) => {
     // Il rollback rimette SOLO questa riga, al suo posto.
-    const posto = Math.max(scheletri.findIndex(x => x.id === s.id), 0)
+    const posto = Math.max(tutti.findIndex(x => x.id === s.id), 0)
     conScheletri(ss => ss.filter(x => x.id !== s.id))
     try {
       await eliminaScheletro(s.id)
@@ -110,8 +138,8 @@ export default function Scheletri() {
       // la cancellazione parte una volta sola.
       let deciso = false
       setConferma({
-        title: 'Eliminare lo scheletro?',
-        message: 'Lo scheletro sparisce. I workout che hai già assegnato con lui non cambiano.',
+        title: 'Eliminare la settimana?',
+        message: 'La settimana sparisce. I workout che hai già assegnato con lei non cambiano.',
         confirmLabel: 'Elimina',
         onConfirm: () => { if (deciso) return; deciso = true; elimina(s) },
       })
@@ -119,45 +147,37 @@ export default function Scheletri() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
-      {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
-      <div className="sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur max-w-2xl md:mx-auto">
-        <div className="flex items-center gap-3">
-          <button type="button" aria-label="Torna indietro" onClick={indietro}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
-            <ChevronLeft size={19} />
-          </button>
-          <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">Scheletri</h1>
-          <button type="button" onClick={nuovo} aria-label="Nuovo scheletro"
-            className="shrink-0 min-h-[40px] inline-flex items-center gap-1 rounded-full bg-brand text-black px-4 text-[14px] font-extrabold hover:brightness-110 transition">
-            <Plus size={17} aria-hidden="true" />Nuovo
-          </button>
-        </div>
-      </div>
-
+    <>
+      {lista.caricata && filtri && !lista.errore && tutti.length > 0 && (
+        <div className="max-w-2xl mx-auto -mt-1 mb-1">{filtri(corsie, tutti.length)}</div>
+      )}
       {lista.caricata && (
-        <div className="cascata max-w-2xl mx-auto flex flex-col gap-2.5 mt-2">
+        <div key={filtro || 'tutti'} className={`cascata ${largo} ${desktop ? '' : 'mx-auto mt-2'} ${desktop && !lista.errore && scheletri.length > 0 ? GRIGLIA_DESKTOP : 'flex flex-col gap-2.5'}`}>
           {lista.errore ? (
-            <p role="alert" className="text-sm text-red-500">Non riesco a caricare gli scheletri.</p>
+            <p role="alert" className="text-sm text-red-500">Non riesco a caricare le settimane.</p>
+          ) : tutti.length > 0 && scheletri.length === 0 ? (
+            <p className="rounded-3xl border border-dashed border-[#333] px-6 py-10 text-center text-[14px] text-gray-400">
+              {cerca.trim() ? `Nessun risultato per «${cerca.trim()}».` : 'Nessuna settimana con questa categoria.'}
+            </p>
           ) : scheletri.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[#333] px-6 py-10 flex flex-col items-center gap-4 text-center">
               <span className="w-14 h-14 rounded-full bg-[#1e1e1e] flex items-center justify-center text-gray-500">
                 <CalendarRange size={24} aria-hidden="true" />
               </span>
               <p className="text-[14px] text-gray-400 leading-relaxed max-w-xs">
-                Una settimana tipo, scritta una volta: la riproponi a un atleta o a un gruppo per quante settimane vuoi.
+                Una settimana scritta una volta: la riproponi a un atleta o a un gruppo per quante settimane vuoi.
               </p>
               <button type="button" onClick={nuovo}
                 className="min-h-11 px-5 rounded-xl bg-brand text-black text-[14px] font-extrabold hover:brightness-110 transition inline-flex items-center gap-1.5">
-                <Plus size={17} aria-hidden="true" />Crea il tuo primo scheletro
+                <Plus size={17} aria-hidden="true" />Crea la tua prima settimana
               </button>
             </div>
           ) : scheletri.map(s => (
-            <RigaScheletro key={s.id} scheletro={s} onClick={() => apri(s)}
+            <RigaScheletro key={s.id} scheletro={s} onClick={() => apri(s)} compatta={desktop}
               menu={(
                 <button type="button" aria-label={`Azioni per ${s.nome}`} onClick={() => { vibraScelta(); setMenu(s) }}
-                  className="shrink-0 w-11 h-11 mr-1.5 rounded-full flex items-center justify-center text-muted hover:text-white">
-                  <MoreHorizontal size={19} aria-hidden="true" />
+                  className={`shrink-0 ${desktop ? 'w-8 h-8' : 'w-11 h-11 mr-1.5'} rounded-full flex items-center justify-center text-muted hover:text-white`}>
+                  <MoreHorizontal size={desktop ? 17 : 19} aria-hidden="true" />
                 </button>
               )} />
           ))}
@@ -169,6 +189,6 @@ export default function Scheletri() {
         <FoglioRinominaScheletro scheletro={rinomina} onChiudi={() => setRinomina(null)} onSalva={(nome) => salvaNome(rinomina, nome)} />
       )}
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
-    </div>
+    </>
   )
 }

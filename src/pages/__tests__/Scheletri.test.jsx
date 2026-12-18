@@ -59,6 +59,7 @@ const scheletriDb = await import('../../lib/scheletriDb')
 const alert = await import('../../lib/alert')
 const Scheletri = (await import('../Scheletri')).default
 const ScheletroModifica = (await import('../ScheletroModifica')).default
+const Modelli = (await import('../Modelli')).default
 
 function Posizione() {
   const l = useLocation()
@@ -71,6 +72,8 @@ const monta = (percorso = '/scheletri', role = 'coach', { conGuida = false } = {
     {conGuida && <Route path="/scheletri/nuovo" element={<p>la guida</p>} />}
     <Route path="/scheletri" element={<SoloSeAccesa nome="scheletri"><Scheletri /></SoloSeAccesa>} />
     <Route path="/scheletri/:id" element={<SoloSeAccesa nome="scheletri"><ScheletroModifica /></SoloSeAccesa>} />
+    {/* Dal 18/12/2026 `/scheletri` rimanda alla scheda «Settimane» di Modelli. */}
+    <Route path="/modelli" element={<Modelli />} />
     <Route path="/" element={<p>home</p>} />
     <Route path="*" element={<Posizione />} />
   </Routes>,
@@ -108,7 +111,8 @@ describe('la lista degli scheletri', () => {
     const corsa = screen.getAllByTestId('riga-scheletro')[0]
     expect(corsa).toHaveTextContent('6 giorni · 7 sedute')
     expect(corsa).toHaveTextContent('Corsa')
-    expect(screen.getAllByTestId('riga-scheletro')[1]).toHaveTextContent('Hyrox · Corsa · Gym')
+    // Dal 18/12/2026 le discipline sono etichette separate in fondo alla card.
+    expect(screen.getAllByTestId('riga-scheletro')[1]).toHaveTextContent(/HyroxCorsaGym/)
   })
 
   it('l\'atleta non ha gli scheletri: torna alla Home', async () => {
@@ -119,20 +123,20 @@ describe('la lista degli scheletri', () => {
   it('nessuno scheletro: lo stato vuoto porta alla guida', async () => {
     db.righe = []
     monta('/scheletri', 'coach', { conGuida: true })
-    await userEvent.click(await screen.findByRole('button', { name: 'Crea il tuo primo scheletro' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Crea la tua prima settimana' }))
     expect(screen.getByText('la guida')).toBeInTheDocument()
   })
 
   it('«Elimina» chiede conferma e toglie la riga; «Annulla» no', async () => {
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Eliminare lo scheletro?' })
+    const conferma = await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })
     await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
     expect(scheletriDb.eliminaScheletro).not.toHaveBeenCalled()
     expect(righe()).toContain('Corsa 6 giorni')
 
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare lo scheletro?' })).getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(righe()).toEqual(['Ibrido 5 giorni']))
     expect(scheletriDb.eliminaScheletro).toHaveBeenCalledTimes(1)
     expect(scheletriDb.eliminaScheletro).toHaveBeenCalledWith('sk-1')
@@ -144,7 +148,7 @@ describe('la lista degli scheletri', () => {
     DEPOSITO_RIPROPOSTA.salva('sk-1', { creata: 'c1', voci: [] })
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare lo scheletro?' })).getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('sk-1')).toBeNull())
     expect(DEPOSITO_SCHELETRO.leggi('sk-2')).not.toBeNull()
     expect(DEPOSITO_RIPROPOSTA.leggi('sk-1')).not.toBeNull()
@@ -154,14 +158,14 @@ describe('la lista degli scheletri', () => {
     scheletriDb.eliminaScheletro.mockRejectedValueOnce(new Error('rete assente'))
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare lo scheletro?' })).getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
     expect(righe()).toEqual(['Corsa 6 giorni', 'Ibrido 5 giorni'])
   })
 
   it('«Riproponi» porta alla riproposta', async () => {
     monta()
-    await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Riproponi' }))
+    await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Assegna' }))
     await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/scheletri/sk-1/riproponi'))
   })
   it('«Modifica» apre la settimana', async () => {
@@ -180,8 +184,8 @@ describe('la lista degli scheletri', () => {
   it('«Rinomina» salva il nome nuovo; vuoto non si salva', async () => {
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Rinomina' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Rinomina lo scheletro' })
-    const campo = within(foglio).getByLabelText('Nome dello scheletro')
+    const foglio = await screen.findByRole('dialog', { name: 'Rinomina la settimana' })
+    const campo = within(foglio).getByLabelText('Nome della settimana')
     expect(campo).toHaveValue('Corsa 6 giorni')
     await userEvent.clear(campo)
     expect(within(foglio).getByRole('button', { name: 'Salva' })).toBeDisabled()
@@ -198,9 +202,9 @@ describe('la lista degli scheletri', () => {
     DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa 6 giorni', creata: 'c1', voci: vociDaGiorni(db.righe[0].giorni) })
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Rinomina' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Rinomina lo scheletro' })
-    await userEvent.clear(within(foglio).getByLabelText('Nome dello scheletro'))
-    await userEvent.type(within(foglio).getByLabelText('Nome dello scheletro'), 'Corsa base')
+    const foglio = await screen.findByRole('dialog', { name: 'Rinomina la settimana' })
+    await userEvent.clear(within(foglio).getByLabelText('Nome della settimana'))
+    await userEvent.type(within(foglio).getByLabelText('Nome della settimana'), 'Corsa base')
     await userEvent.click(within(foglio).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('sk-1').nome).toBe('Corsa base'))
     await userEvent.click(screen.getByText('Corsa base'))
@@ -239,7 +243,7 @@ describe('la settimana in modifica', () => {
     expect(typeof bozza.creata).toBe('string')
   })
 
-  it('«Da un allenamento tipo» mette i suoi pezzi nella seduta', async () => {
+  it('«Da un allenamento salvato» mette i suoi pezzi nella seduta', async () => {
     db.tipi = [{ id: 't1', categoria: 'Running', nome: 'Progressivo', contenuto: { tipo: 'allenamento', pezzi: [
       { type: 'warmup', duration: '10 min', pace: 'Z2' }, { type: 'run', duration: '30 min', pace: 'Z3' },
     ] } }]
@@ -247,7 +251,7 @@ describe('la settimana in modifica', () => {
     const venerdi = await screen.findByRole('region', { name: 'Venerdì' })
     await userEvent.click(within(venerdi).getByRole('button', { name: /Aggiungi seduta/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
-    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento tipo/ }))
+    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento salvato/ }))
     await userEvent.click(await within(foglio).findByText('Progressivo'))
     await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/create?bozza_scheletro=sk-1&voce=7'))
     const voce = DEPOSITO_SCHELETRO.leggi('sk-1').voci[7]
@@ -327,7 +331,7 @@ describe('la settimana in modifica', () => {
 
   it('«Salva» scrive lo scheletro, cancella la bozza e torna alla lista', async () => {
     monta('/scheletri/sk-1')
-    const nome = await screen.findByLabelText('Nome dello scheletro')
+    const nome = await screen.findByLabelText('Nome della settimana')
     await userEvent.clear(nome)
     await userEvent.type(nome, 'Corsa nuova')
     await userEvent.click(screen.getByRole('button', { name: 'Salva' }))
@@ -341,24 +345,46 @@ describe('la settimana in modifica', () => {
     expect(righe()).toEqual(['Corsa nuova', 'Ibrido 5 giorni'])
   })
 
+  // «Assegna» (18/12/2026): aperta e non toccata, la settimana si assegna;
+  // toccata, «Salva e assegna» salva e va alla riproposta.
+  it('senza modifiche «Assegna» va alla riproposta; con modifiche «Salva e assegna» salva e ci va', async () => {
+    const { unmount } = monta('/scheletri/sk-1')
+    const nome = await screen.findByLabelText('Nome della settimana')
+    // «Salva» c'è sempre, accanto ad «Assegna».
+    expect(screen.getByRole('button', { name: 'Salva' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Assegna' }))
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/scheletri/sk-1/riproponi'))
+    expect(scheletriDb.aggiornaScheletro).not.toHaveBeenCalled()
+    unmount()
+
+    monta('/scheletri/sk-1')
+    await userEvent.type(await screen.findByLabelText('Nome della settimana'), ' bis')
+    expect(screen.queryByRole('button', { name: 'Assegna' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Salva e assegna/ }))
+    await waitFor(() => expect(scheletriDb.aggiornaScheletro).toHaveBeenCalledTimes(1))
+    expect(scheletriDb.aggiornaScheletro.mock.calls[0][1].nome).toBe('Corsa 6 giorni bis')
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/scheletri/sk-1/riproponi'))
+    void nome
+  })
+
   it('uno scheletro che non c\'è più lo dice e torna alla lista', async () => {
     DEPOSITO_SCHELETRO.salva('sk-9', { id: 'sk-9', nome: 'Sparito', creata: 'c1',
       voci: [{ data: 'g0-0', nome: 'A', sections: { category: 'Custom' }, coachNotes: 'x' }] })
     monta('/scheletri/sk-9')
     await userEvent.click(await screen.findByRole('button', { name: 'Salva' }))
-    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo scheletro non c\'è più.'))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questa settimana non c\'è più.'))
     expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
   })
 
   it('aperto da un link che non c\'è più: lo dice e torna alla lista', async () => {
     monta('/scheletri/sk-9')
-    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo scheletro non c\'è più.'))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questa settimana non c\'è più.'))
     expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
   })
 
   it('uscire senza modifiche cancella la bozza; con modifiche chiede prima', async () => {
     monta('/scheletri/sk-1')
-    const nome = await screen.findByLabelText('Nome dello scheletro')
+    const nome = await screen.findByLabelText('Nome della settimana')
     expect(screen.queryByText('Modifiche non salvate')).toBeNull()
     await userEvent.type(nome, ' bis')
     expect(screen.getByText('Modifiche non salvate')).toBeInTheDocument()
@@ -375,7 +401,7 @@ describe('la settimana in modifica', () => {
 
   it('una seduta salvata dal builder senza cambiarla non è una modifica', async () => {
     const { unmount } = monta('/scheletri/sk-1')
-    await screen.findByLabelText('Nome dello scheletro')
+    await screen.findByLabelText('Nome della settimana')
     // Quello che il builder scrive salvando una voce com'era: id ovunque, la
     // durata stimata, le chiavi delle sections in un altro ordine.
     const bozza = DEPOSITO_SCHELETRO.leggi('sk-1')
@@ -385,14 +411,14 @@ describe('la settimana in modifica', () => {
     DEPOSITO_SCHELETRO.salva('sk-1', { ...bozza, voci: bozza.voci.map((x, i) => (i === 1 ? salvata : x)) })
     unmount()
     monta('/scheletri/sk-1')
-    await screen.findByLabelText('Nome dello scheletro')
+    await screen.findByLabelText('Nome della settimana')
     expect(screen.queryByText('Modifiche non salvate')).toBeNull()
   })
 
   it('una bozza ripresa senza impronta prende quella dello scheletro salvato', async () => {
     DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa 6 giorni', creata: 'c1', voci: vociDaGiorni(db.righe[0].giorni) })
     monta('/scheletri/sk-1')
-    await screen.findByLabelText('Nome dello scheletro')
+    await screen.findByLabelText('Nome della settimana')
     await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('sk-1').originale)
       .toBe(improntaScheletro('Corsa 6 giorni', vociDaGiorni(db.righe[0].giorni))))
     expect(screen.queryByText('Modifiche non salvate')).toBeNull()
@@ -405,7 +431,7 @@ describe('la settimana in modifica', () => {
     const venerdi = await screen.findByRole('region', { name: 'Venerdì' })
     await userEvent.click(within(venerdi).getByRole('button', { name: /Aggiungi seduta/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Aggiungi seduta' })
-    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento tipo/ }))
+    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento salvato/ }))
     await userEvent.click(await within(foglio).findByText('Strano'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Aggiungi seduta' })).toBeNull())
     expect(DEPOSITO_SCHELETRO.leggi('sk-1').voci).toHaveLength(7)
@@ -414,7 +440,7 @@ describe('la settimana in modifica', () => {
 
   it('uscire senza aver cambiato niente non chiede e cancella la bozza', async () => {
     monta('/scheletri/sk-1')
-    await screen.findByLabelText('Nome dello scheletro')
+    await screen.findByLabelText('Nome della settimana')
     expect(DEPOSITO_SCHELETRO.leggi('sk-1')).not.toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
     expect(await screen.findByText('Ibrido 5 giorni')).toBeInTheDocument()

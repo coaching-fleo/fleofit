@@ -67,7 +67,7 @@ describe('formato scheletro', () => {
 
   it('erroreScheletro: i cinque testi esatti e null se valido', () => {
     const ok = conSedute([S('Gym')])
-    expect(erroreScheletro({ nome: '  ', giorni: ok })).toBe('Dai un nome allo scheletro.')
+    expect(erroreScheletro({ nome: '  ', giorni: ok })).toBe('Dai un nome alla settimana.')
     expect(erroreScheletro({ nome: 'x'.repeat(61), giorni: ok })).toBe('Il nome può avere al massimo 60 caratteri.')
     expect(erroreScheletro({ nome: 'A', giorni: conSedute([S('Gym'), S('Gym'), S('Gym'), S('Gym')]) })).toBe('Al massimo 3 sedute in un giorno.')
     const tre = () => [S('Gym'), S('Gym'), S('Gym')]
@@ -138,7 +138,7 @@ describe('DEPOSITO_SCHELETRO', () => {
 
 // ---- La settimana in modifica (Task 7) ----
 import {
-  sedutaDaCompletare, sostanzaSeduta, puoiAggiungere, conSedutaAggiunta, senzaSeduta,
+  sedutaDaCompletare, sostanzaSeduta, puoiAggiungere, conSedutaAggiunta, senzaSeduta, conSettimanaCopiata,
 } from '../scheletri'
 
 describe('la settimana dello scheletro in modifica', () => {
@@ -198,5 +198,22 @@ describe('la settimana dello scheletro in modifica', () => {
     expect(nuova.creata).toBe('c2')
     expect(nuova.passo).toBe(3)
     expect(bozza.voci).toHaveLength(3)
+  })
+
+  // «Da una settimana salvata» (18/12/2026).
+  it('copiare una settimana mette le sue sedute ai loro giorni, al posto di quelle di prima', () => {
+    const bozza = { id: 'nuovo', nome: 'Mia', creata: 'c1', passo: 3, discipline: ['Gym'], giorniScelti: [0, 1],
+      voci: vociDaGiorni(conSedute([S('Gym', 'vecchia')])) }
+    const altra = conSedute([], [S('Running', 'a'), S('Running', 'b')], [], [S('Gym', 'c')])
+    const nuova = conSettimanaCopiata(bozza, altra, 'c2')
+    expect(nuova.voci.map(v => [v.data, v.nome])).toEqual([['g1-0', 'a'], ['g1-1', 'b'], ['g3-0', 'c']])
+    expect(nuova.giorniScelti).toEqual([1, 3])
+    expect(nuova).toMatchObject({ nome: 'Mia', discipline: ['Gym'], passo: 3, creata: 'c2' })
+  })
+
+  it('in modifica (niente giorni scelti) i giorni scelti non compaiono', () => {
+    const nuova = conSettimanaCopiata({ id: 'sk1', nome: 'X', voci: [] }, conSedute([S('Hyrox', 'h')]), 'c2')
+    expect(nuova.voci).toHaveLength(1)
+    expect(nuova).not.toHaveProperty('giorniScelti')
   })
 })

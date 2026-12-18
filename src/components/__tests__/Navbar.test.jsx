@@ -81,6 +81,21 @@ describe('Navbar ed Extra', () => {
     montaPagina(<Navbar />, { role: 'coach', percorso: '/calendar' })
     expect(screen.getByRole('link', { name: 'Libreria' })).not.toHaveClass('text-brand')
   })
+  // Il builder di una seduta dello scheletro (18/12/2026): la barra copriva
+  // «Salva workout» e invitava a uscire perdendo la seduta. Lì non c'è, e la
+  // pagina non le riserva spazio (classe `senza-navbar` su <html>).
+  it('🔴 coach nel builder di una seduta dello scheletro: niente barra, niente spazio per lei', () => {
+    const { unmount } = montaPagina(<Navbar />, { role: 'coach', percorso: '/create?bozza_scheletro=sk-1&voce=2', rotta: '/create' })
+    expect(screen.queryByRole('navigation', { name: 'Navigazione principale' })).toBeNull()
+    expect(document.documentElement).toHaveClass('senza-navbar')
+    unmount()
+    expect(document.documentElement).not.toHaveClass('senza-navbar')
+  })
+  it('coach nel builder normale: la barra c\'è', () => {
+    montaPagina(<Navbar />, { role: 'coach', percorso: '/create', rotta: '/create' })
+    expect(screen.getByRole('navigation', { name: 'Navigazione principale' })).toBeInTheDocument()
+    expect(document.documentElement).not.toHaveClass('senza-navbar')
+  })
   it('coach: la barra non legge gli avvisi (non li mostra)', () => {
     dati.extra = [{ id: 'scarpe' }]
     montaPagina(<Navbar />, { role: 'coach' })

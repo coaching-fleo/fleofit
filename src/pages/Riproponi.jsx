@@ -27,34 +27,34 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
-import { TriangleAlert, X } from 'lucide-react'
+import { ChevronLeft, TriangleAlert } from 'lucide-react'
 import { useAuth } from '../App'
 import { supabase } from '../supabaseClient'
 import MeseRiproposta from '../components/scheletri/MeseRiproposta'
 import {
-  PassoPerChi, PassoDaQuando, AvvisoBozzaRiproposta, AvvisiOccupati, MenuSedutaMese, EsitoRiproposta,
+  PassoPerChi, PassoDaQuando, AvvisoBozzaRiproposta, AvvisiOccupati, MenuSedutaMese, EsitoRiproposta, FoglioSpostaSeduta, FoglioGiornoOccupato,
 } from '../components/scheletri/RiproponiUI'
 import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
 import { CustomConfirm } from '../components/CustomModals'
 import {
   DEPOSITO_RIPROPOSTA, SETTIMANE_PROPOSTE, SETTIMANE_MAX, nuovaBozza, bozzaScaduta, lunediValido,
-  avvisiOccupati, contoAssegna, aggiungiVoce, togliVoce, chiaveVoce, intervalloSettimana, titoloVoce,
+  avvisiOccupatiDettagli, contoAssegna, aggiungiVoce, togliVoce, spostaVoce, voceFatta, chiaveVoce, intervalloSettimana, titoloVoce,
 } from '../lib/riproposta'
 import { assegnaRiproposta, assegnazioneInCorso, nomeAtleta } from '../lib/assegnaRiproposta'
-import { sedutaDaCompletare } from '../lib/scheletri'
+import { sedutaDaCompletare, ROTTA_SETTIMANE, MAX_SEDUTE_GIORNO } from '../lib/scheletri'
 import { leggiScheletro } from '../lib/scheletriDb'
 import { elencoGruppi } from '../lib/gruppiAtletiDb'
 import { escludiDallaRubrica } from '../lib/constants'
 import { etichettaGiorno as nomeGiorno } from '../lib/dateAssegnazione'
 import { mostraErrore } from '../lib/alert'
-import { vibraSuccesso } from '../lib/aptica'
+import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
 import { eDesktop, useSchermoLargo } from '../useDesktop'
 import { useIndietro } from '../useIndietro'
 
 const FMT = 'yyyy-MM-dd'
-const SCHELETRO_SPARITO = 'Questo scheletro non c\'è più.'
-const BOZZA_ORFANA = 'Lo scheletro non c\'è più: puoi ancora assegnare questa bozza.'
+const SCHELETRO_SPARITO = 'Questa settimana non c\'è più.'
+const BOZZA_ORFANA = 'La settimana non c\'è più: puoi ancora assegnare questa bozza.'
 const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
 
 const maiuscola = (t) => t.charAt(0).toUpperCase() + t.slice(1)
@@ -71,7 +71,7 @@ function RiproponiScheletro({ id }) {
   const location = useLocation()
   const { role } = useAuth() || {}
   const desktop = eDesktop(useSchermoLargo(), role)
-  const indietro = useIndietro('/scheletri')
+  const indietro = useIndietro(ROTTA_SETTIMANE)
   const [oggi] = useState(() => new Date())
 
   // La bozza si legge SEMPRE dal dispositivo: dopo il builder la pagina si rimonta.
@@ -98,6 +98,8 @@ function RiproponiScheletro({ id }) {
   const [occupate, setOccupate] = useState([])
   const [giornoNuovo, setGiornoNuovo] = useState(null)
   const [menu, setMenu] = useState(null)
+  const [spostaAperto, setSposta] = useState(null)
+  const [giornoAperto, setGiornoAperto] = useState(null)
   const [conferma, setConferma] = useState(null)
   const [assegnando, setAssegnando] = useState(!!giroAperto)
   const [errori, setErrori] = useState(null)
@@ -134,8 +136,8 @@ function RiproponiScheletro({ id }) {
     const b = leggiBozza()
     if (b && !bozzaScaduta(b, oggi)) return
     if (b && sparito) DEPOSITO_RIPROPOSTA.cancella(id)
-    mostraErrore(sparito ? SCHELETRO_SPARITO : 'Non riesco ad aprire lo scheletro. Controlla la connessione e riprova.')
-    navigate('/scheletri', { replace: true })
+    mostraErrore(sparito ? SCHELETRO_SPARITO : 'Non riesco ad aprire la settimana. Controlla la connessione e riprova.')
+    navigate(ROTTA_SETTIMANE, { replace: true })
   }, [scheletro]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Atleti e gruppi del coach, una volta: per scegliere, e per il conto di «Assegna».
@@ -191,7 +193,7 @@ function RiproponiScheletro({ id }) {
     const da = lunedi
     const a = format(addDays(parseISO(lunedi), 7 * Number(quante) - 1), FMT)
     let vivo = true
-    Promise.resolve(supabase.from('athlete_workouts').select('athlete_id, completed_date')
+    Promise.resolve(supabase.from('athlete_workouts').select('athlete_id, completed_date, workout_id, workouts(title, sections)')
       .in('athlete_id', ids.split(',')).gte('completed_date', da).lte('completed_date', a))
       .then(({ data, error }) => { if (vivo && !error) setOccupate(data || []) })
       .catch(e => console.warn('Workout già assegnati non letti:', e))
@@ -208,7 +210,8 @@ function RiproponiScheletro({ id }) {
   const avvisi = useMemo(() => {
     if (!bozza) return []
     const nomi = new Map((persone || []).map(p => [p.id, p.nome]))
-    return avvisiOccupati(bozza.voci, occupateVere, nomi)
+    const giorni = Array.from({ length: 7 * bozza.settimane }, (_, i) => format(addDays(parseISO(bozza.lunedi), i), FMT))
+    return avvisiOccupatiDettagli(bozza.voci, occupateVere, nomi, { giorni })
   }, [bozza, occupateVere, persone])
   const giorniOccupati = useMemo(() => {
     const ids = new Set((persone || []).map(p => p.id))
@@ -234,6 +237,20 @@ function RiproponiScheletro({ id }) {
     setErrori(null)
     setOccupate([])
     setPasso('perChi')
+  }
+
+  // Al ritorno da un'altra pagina si riapre il mese (vedi `apriVoce`).
+  const ricordaMese = () => {
+    if (location.key !== 'default') {
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...(location.state || {}), mese: true } })
+    }
+  }
+  // «Ha già un workout» (18/12/2026): dal foglio del giorno si apre quel workout.
+  const dopoGiorno = (riga) => {
+    setGiornoAperto(null)
+    if (!riga?.workout_id || inviando.current) return
+    ricordaMese()
+    navigate(`/workout/${riga.workout_id}?athlete_id=${riga.athlete_id}`)
   }
 
   const apriVoce = (indice) => {
@@ -262,10 +279,27 @@ function RiproponiScheletro({ id }) {
     setMenu(null)
     if (!m || !scelta) return
     if (scelta === 'ritocca') apriVoce(m.indice)
+    if (scelta === 'sposta') setSposta(m.voce)
     if (scelta === 'togli') {
       const attuale = leggiBozza() || bozza
       aggiorna(togliVoce(attuale, chiaveVoce(m.voce)))
     }
+  }
+
+  // Spostare una seduta (18/12/2026): trascinata sul desktop, dal menu sul telefono.
+  // Si parte sempre dalla bozza del dispositivo, come «Togli».
+  const sposta = (chiave, data) => {
+    if (inviando.current) return
+    const attuale = leggiBozza() || bozza
+    const nuova = spostaVoce(attuale, chiave, data)
+    if (nuova === attuale) return
+    vibraSuccesso()
+    aggiorna(nuova)
+  }
+  const dopoSposta = (data) => {
+    const v = spostaAperto
+    setSposta(null)
+    if (v && data) sposta(chiaveVoce(v), data)
   }
 
   const annulla = () => {
@@ -328,7 +362,7 @@ function RiproponiScheletro({ id }) {
   if (!pronto) {
     return (
       <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)]">
-        <p role="status" className="max-w-2xl mx-auto mt-16 text-center text-[13.5px] font-semibold text-gray-400">Carico lo scheletro…</p>
+        <p role="status" className="max-w-2xl mx-auto mt-16 text-center text-[13.5px] font-semibold text-gray-400">Carico la settimana…</p>
       </div>
     )
   }
@@ -343,7 +377,7 @@ function RiproponiScheletro({ id }) {
 
   let corpo = null
   if (vista === 'esito') {
-    corpo = <EsitoRiproposta testo={esito} onFine={() => navigate('/scheletri', { replace: true })} />
+    corpo = <EsitoRiproposta testo={esito} onFine={() => navigate(ROTTA_SETTIMANE, { replace: true })} />
   } else if (vista === 'avviso' && bozza) {
     corpo = (
       <AvvisoBozzaRiproposta bozza={bozza} scaduta={scaduta} puoiRicominciare={!!scheletro && typeof scheletro === 'object'}
@@ -374,7 +408,7 @@ function RiproponiScheletro({ id }) {
             <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" /><span>{BOZZA_ORFANA}</span>
           </p>
         )}
-        <AvvisiOccupati avvisi={avvisi} />
+        <AvvisiOccupati avvisi={avvisi} onApri={setGiornoAperto} />
 
         {/* Mentre «Assegna» lavora il mese è fermo: la bozza la sta scrivendo lui, e una
             modifica qui verrebbe sovrascritta in silenzio dal suo salvataggio dopo. */}
@@ -382,6 +416,12 @@ function RiproponiScheletro({ id }) {
           className={assegnando ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
           <MeseRiproposta voci={voci} lunedi={bozza.lunedi} settimane={bozza.settimane} desktop={desktop}
             occupate={giorniOccupati} onApri={apriVoce}
+            onOccupato={(data) => {
+              const nomi = new Map((persone || []).map(p => [p.id, p.nome]))
+              const a = avvisiOccupatiDettagli([{ data }], occupateVere, nomi)[0]
+              if (a) { vibraScelta(); setGiornoAperto(a) }
+            }}
+            onSposta={sposta} puoSpostare={(v) => !voceFatta(bozza, v)}
             onMenu={(indice) => { if (!fermo()) setMenu({ indice, voce: voci[indice] }) }}
             onAggiungi={(data) => { if (!fermo()) setGiornoNuovo(data) }} />
         </div>
@@ -424,24 +464,27 @@ function RiproponiScheletro({ id }) {
   }
 
   const giornoTitolo = giornoNuovo ? maiuscola(nomeGiorno(giornoNuovo)) : ''
+  // La freccia (18/12/2026, al posto della X: il committente non trovava come
+  // tornare indietro): da «Da quando» torna a «Per chi», altrove esce e tiene la bozza.
+  const tornaIndietro = () => (vista === 'daQuando' ? setPasso('perChi') : indietro())
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
-      <div className={`sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur ${desktop ? 'max-w-5xl' : 'max-w-2xl'} md:mx-auto`}>
+      <div className={`sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur ${desktop && vista === 'mese' ? 'max-w-[1400px]' : desktop ? 'max-w-5xl' : 'max-w-2xl'} md:mx-auto`}>
         <div className="flex items-center gap-3">
+          <button type="button" aria-label="Indietro" onClick={tornaIndietro} disabled={assegnando}
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 disabled:opacity-40 ${VETRO}`}>
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-[26px] font-black tracking-tight truncate">Riproponi</h1>
+            <h1 className="text-[26px] font-black tracking-tight truncate">Assegna</h1>
             {nomeScheletro && <p className="text-[13px] font-semibold text-muted truncate">{nomeScheletro}</p>}
           </div>
-          <button type="button" aria-label="Chiudi" onClick={indietro} disabled={assegnando}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 disabled:opacity-40 ${VETRO}`}>
-            <X size={19} aria-hidden="true" />
-          </button>
         </div>
       </div>
 
-      <div key={vista} className={`cascata ${desktop && vista === 'mese' ? 'max-w-5xl' : 'max-w-2xl'} mx-auto mt-2`}>
+      <div key={vista} className={`cascata ${desktop && vista === 'mese' ? 'max-w-[1400px]' : 'max-w-2xl'} mx-auto mt-2`}>
         {corpo}
       </div>
 
@@ -450,7 +493,15 @@ function RiproponiScheletro({ id }) {
           onSeduta={aggiungi} onChiudi={() => setGiornoNuovo(null)} />
       )}
       {menu && (
-        <MenuSedutaMese titolo={titoloVoce(menu.voce)} giorno={maiuscola(nomeGiorno(menu.voce.data))} onChiudi={dopoMenu} />
+        <MenuSedutaMese titolo={titoloVoce(menu.voce)} giorno={maiuscola(nomeGiorno(menu.voce.data))} onChiudi={dopoMenu}
+          conSposta={!voceFatta(bozza, menu.voce)} />
+      )}
+      {giornoAperto && <FoglioGiornoOccupato avviso={giornoAperto} onChiudi={dopoGiorno} />}
+      {spostaAperto && bozza && (
+        <FoglioSpostaSeduta titolo={titoloVoce(spostaAperto)} lunedi={bozza.lunedi} settimane={bozza.settimane}
+          attuale={spostaAperto.data} onChiudi={dopoSposta}
+          pieni={new Set(Object.entries(voci.reduce((m, v) => ({ ...m, [v.data]: (m[v.data] || 0) + 1 }), {}))
+            .filter(([, n]) => n >= MAX_SEDUTE_GIORNO).map(([d]) => d))} />
       )}
       {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </div>

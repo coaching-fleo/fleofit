@@ -15,6 +15,35 @@ veri e completi (distanze, ripetute, ritmi). Poi la ripropone a una persona o a 
 i workout arrivano agli atleti. Niente IA, niente scheletri pronti. Dopo il feedback il coach
 cambia i workout degli atleti, non lo scheletro.
 
+## Un nome solo: «Modelli» (18/12/2026)
+
+Decisione del committente: «modello», «allenamento tipo» e «scheletro» erano tre nomi per cose
+simili, e confondevano. Ora c'è **una** voce in Libreria, **Modelli**, con tre schede:
+
+| Scheda | Cosa contiene | Bottone che salva |
+|---|---|---|
+| **Sezioni** | un blocco Hyrox, una fase Corsa, un gruppo Gym (`modelli_blocco`, `tipo` blocco) | «Salva blocco» / «Salva fase» / «Salva gruppo» (`salvaSezione` di `modelliBlocco.js`) |
+| **Allenamenti** | un workout intero (`modelli_blocco`, `tipo` allenamento) | «Salva allenamento» |
+| **Settimane** | gli scheletri (`scheletri`), solo con l'interruttore `scheletri` acceso | «Nuovo» apre la guida (`/scheletri/nuovo`) |
+
+- Nell'interfaccia «scheletro» diventa **settimana**, «allenamento tipo» diventa **allenamento**.
+  «Parti» è stato scartato dal committente, «Salvati» pure: resta «Modelli».
+- **Solo testi e una scheda**: tabelle, rotte (`/scheletri/:id`, `/riproponi/:id`, `?bozza_scheletro=`),
+  chiavi del dispositivo e nomi nel codice restano «scheletro» apposta.
+- `/scheletri` rimanda a `/modelli?tipo=settimana` (`ROTTA_SETTIMANE` di `scheletri.js`); la lista è
+  `ListaSettimane` di `Scheletri.jsx`, montata dentro `Modelli.jsx`. Libreria e `BarraAlta` non
+  hanno più la voce «Scheletri»; la riga Modelli dice «Sezioni, allenamenti e settimane».
+- Nel builder di una seduta della settimana la **navbar è nascosta** (`html.senza-navbar`, `Navbar.jsx`):
+  copriva «Salva workout». La barra delle azioni resta ancorata in fondo.
+- Nei fogli di salvataggio il bottone giallo dice solo **«Salva»**: «Salva come allenamento tipo» usciva dal bottone.
+- Piano: `docs/superpowers/plans/2026-12-18-nomi-modelli.md`.
+- 🔁 **Lo stesso giorno, l'entrata** (richiesta del committente: «troppo caotica»): `/modelli` mostra solo
+  **tre card grandi** come le categorie di Crea workout (`CardCategoria`), nell'ordine Allenamenti · Settimane ·
+  Sezioni, ognuna con una riga che dice cos'è. Dentro: **ricerca per nome** (`CampoRicerca`, `cercaNome.js`) e
+  **pillole** per categoria (`FiltriCorsia` dell'Archivio, con «Corsa» al posto di «Running»; «Tutti» conta le
+  cose, non le pillole: una settimana mista sta in più pillole). Sezioni e Allenamenti leggono tutte le categorie
+  in una volta (`elencoModelli(null, …)`); «Nuovo» con «Tutti» chiede la categoria in un foglio.
+
 ## Stato
 
 ⏳ **Trentunesima eccezione** (§0-bis di CLAUDE.md): scritta, **da applicare a mano**. Branch
@@ -257,3 +286,11 @@ Vedi in fondo a questo file (numeri di test, build, lint del 16/12/2026).
 - `npm run build`: passa (`sorvegliaAvvio` e `sorveglia-demo` non hanno protestato). L'ultima misura dell'avvio, del
   Task 9, era **695,7 KB** (limite 700): margine di 4 KB, il prossimo pezzo nel chunk d'ingresso può sforare.
 - `eslint` sui file cambiati dal branch: `CreateWorkout.jsx` 22 problemi (come su f3bc78e), nessun problema nuovo.
+
+**Desktop e card (18/12/2026).** Sul desktop Modelli non ha l'entrata con le tre card: a sinistra «Modelli», i tre
+tipi come menu con quanti sono, sotto ricerca e categorie; a destra la griglia del tipo scelto con «Nuovo …» in testa
+(proposta A delle tre in `tools/proposte-modelli/desktop.html`, scelta del committente; lo stesso schema dell'Archivio).
+Si apre sugli Allenamenti; il tipo si cambia con `replace`. Le pillole delle settimane le calcola `ListaSettimane` e le
+passa su con `suCorsie`. Le card di Archivio e Modelli sono le stesse sul telefono e sul desktop, dove sono
+`compatta` (misure in `src/lib/misureCard.js`): l'Archivio desktop aveva una sua scheda, ed è rimasta indietro
+quando quella del telefono è cambiata. Nell'Archivio i cinque tipi di blocco ci sono sempre, quelli assenti spenti.

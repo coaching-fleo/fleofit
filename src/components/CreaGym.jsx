@@ -290,7 +290,7 @@ function CardGruppo({ gruppo, etichette, primo, ultimo, onApri, onApriGruppo, on
       <Azione etichetta="Sposta su" onClick={onSu} disabled={primo}><ChevronUp size={15} /></Azione>
       <Azione etichetta="Sposta giù" onClick={onGiu} disabled={ultimo}><ChevronDown size={15} /></Azione>
       {onDuplica && <Azione etichetta="Duplica" onClick={onDuplica}><Copy size={15} /></Azione>}
-      {onSalvaModello && <Azione etichetta="Salva come modello" onClick={onSalvaModello}><BookmarkPlus size={15} /></Azione>}
+      {onSalvaModello && <Azione etichetta="Salva gruppo" onClick={onSalvaModello}><BookmarkPlus size={15} /></Azione>}
       <Azione etichetta="Elimina" onClick={onElimina} pericolo><Trash2 size={15} /></Azione>
     </div>
   )

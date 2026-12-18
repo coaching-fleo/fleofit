@@ -1,5 +1,5 @@
 /**
- * La guida degli scheletri («Il tuo primo scheletro», 16/12/2026):
+ * La guida degli scheletri («La tua prima settimana», 16/12/2026):
  * QUANDO si apre da sola. Spec: docs/superpowers/specs/2026-12-16-scheletri-design.md §2.1
  * e decisione 10 (anche ai coach che ci sono già, una volta).
  *

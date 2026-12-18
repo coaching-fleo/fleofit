@@ -9,10 +9,13 @@
 import { useMemo, useRef, useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, TriangleAlert, Users } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../../lib/stiliCard'
 import { SETTIMANE_MAX, avvisiVisibili, intervalloSettimana } from '../../lib/riproposta'
+import { corsia, categoriaDi } from '../../lib/categorie'
+import { separaCodice } from '../../lib/codiceWorkout'
+import { etichettaGiorno } from '../../lib/dateAssegnazione'
 import { vibraScelta } from '../../lib/aptica'
 
 const VOCE = 'w-full min-h-[52px] flex items-center gap-3 px-4 rounded-2xl border text-left transition'
@@ -75,7 +78,13 @@ export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegl
             titolo={p.nome} />
         ))}
       </section>
-      <button type="button" onClick={onAvanti} disabled={!scelto} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}>Avanti</button>
+      {/* «Avanti» resta sempre in vista, sopra la tab bar: con tanti atleti non si
+          scorre fino in fondo per trovarlo (il committente, 18/12/2026). */}
+      <div data-testid="barra-avanti"
+        className="sticky bottom-[var(--altezza-navbar)] z-10 -mx-4 px-4 pt-6 pb-2 bg-gradient-to-t from-[#0B0B0B] from-70% to-transparent">
+        {scelto && <p className="mb-2 text-center text-[13px] font-semibold text-gray-300 truncate">Per <span className="text-white font-extrabold">{scelto.nome}</span></p>}
+        <button type="button" onClick={onAvanti} disabled={!scelto} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}>Avanti</button>
+      </div>
     </div>
   )
 }
@@ -143,8 +152,8 @@ export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onCont
         <TriangleAlert size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
         <span>
           {scaduta
-            ? 'C\'è una bozza di questo scheletro, ma la sua prima settimana è già passata: non si può più assegnare.'
-            : `C'è una bozza di questo scheletro${bozza?.perChi?.nome ? ` per ${bozza.perChi.nome}` : ''}, ${settimana}.`}
+            ? 'C\'è una bozza di questa settimana, ma la sua prima settimana è già passata: non si può più assegnare.'
+            : `C'è una bozza di questa settimana${bozza?.perChi?.nome ? ` per ${bozza.perChi.nome}` : ''}, ${settimana}.`}
           {parziale && ' Una parte è già stata assegnata: ricominciando, quei workout restano.'}
         </span>
       </p>
@@ -157,17 +166,40 @@ export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onCont
   )
 }
 
-/** I giorni in cui qualcuno ha già un workout: al massimo MAX_AVVISI righe, poi «Mostra tutti». */
-export function AvvisiOccupati({ avvisi }) {
+/**
+ * I giorni in cui qualcuno ha già un workout. Un avviso per giorno (`avvisiOccupatiDettagli`),
+ * che si tocca e mostra quali workout ci sono già. Con un giorno solo si vede la sua riga; con
+ * più giorni (18/12/2026) una riga sola, «3 giorni hanno già dei workout», che si apre: un
+ * gruppo grande non deve spingere il mese in fondo alla pagina. Aperta, al massimo
+ * MAX_AVVISI righe, poi «Mostra tutti». Gli stessi giorni hanno il pallino nel calendario.
+ */
+export function AvvisiOccupati({ avvisi, onApri }) {
+  const [aperti, setAperti] = useState(false)
   const [tutti, setTutti] = useState(false)
   if (!avvisi?.length) return null
   const { righe, nascoste } = avvisiVisibili(avvisi, tutti)
+  const riassunto = avvisi.length > 1
   return (
     <div className="rounded-2xl bg-orange-500/[.06] border border-orange-500/20 px-3.5 py-2.5">
-      <ul aria-label="Giorni già occupati" className="flex flex-col gap-1">
+      {riassunto && (
+        <button type="button" aria-expanded={aperti} onClick={() => { vibraScelta(); setAperti(a => !a) }}
+          className="w-full min-h-10 flex items-center gap-2 text-left text-[13px] font-semibold text-orange-300 hover:text-orange-200">
+          <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />
+          <span className="flex-1">{`${avvisi.length} giorni hanno già dei workout`}</span>
+          <span className="font-bold underline underline-offset-2 whitespace-nowrap">{aperti ? 'Chiudi' : 'Vedi'}</span>
+          <ChevronRight size={15} className={`shrink-0 transition-transform ${aperti ? 'rotate-90' : ''}`} aria-hidden="true" />
+        </button>
+      )}
+      {(!riassunto || aperti) && (<>
+      <ul aria-label="Giorni già occupati" className={`flex flex-col gap-1 ${riassunto ? 'mt-1 pt-1.5 border-t border-orange-500/15' : ''}`}>
         {righe.map(a => (
-          <li key={a} className="flex items-start gap-2 text-[12.5px] text-orange-300 leading-snug">
-            <span aria-hidden="true" className="mt-[5px] w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />{a}
+          <li key={a.data}>
+            <button type="button" onClick={() => { vibraScelta(); onApri?.(a) }}
+              className="w-full min-h-10 flex items-start gap-2 text-left text-[12.5px] text-orange-300 leading-snug hover:text-orange-200">
+              <span aria-hidden="true" className="mt-[5px] w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />
+              <span className="flex-1">{a.testo} <span className="font-bold underline underline-offset-2 whitespace-nowrap">Vedi</span></span>
+              <ChevronRight size={15} className="shrink-0 mt-[1px]" aria-hidden="true" />
+            </button>
           </li>
         ))}
       </ul>
@@ -177,6 +209,7 @@ export function AvvisiOccupati({ avvisi }) {
           {`Mostra tutti (${avvisi.length})`}
         </button>
       )}
+      </>)}
     </div>
   )
 }
@@ -185,7 +218,7 @@ export function AvvisiOccupati({ avvisi }) {
  * Il menu ⋯ di una seduta del mese: Ritocca · Togli · Annulla. `onChiudi(scelta)`
  * arriva a uscita FINITA (null = chiuso senza scegliere), come il menu degli scheletri.
  */
-export function MenuSedutaMese({ titolo, giorno, onChiudi }) {
+export function MenuSedutaMese({ titolo, giorno, onChiudi, conSposta = false }) {
   const scelta = useRef(null)
   return (
     <CorniceFoglio titolo={titolo} sottotitolo={giorno} onChiudi={() => onChiudi(scelta.current)}>
@@ -196,6 +229,11 @@ export function MenuSedutaMese({ titolo, giorno, onChiudi }) {
             <button type="button" onClick={() => scegli('ritocca')} className={`${VOCE} bg-white/[.05] border-white/[.08] text-[15px] font-bold text-white hover:border-white/20`}>
               <Pencil size={18} aria-hidden="true" />Ritocca
             </button>
+            {conSposta && (
+              <button type="button" onClick={() => scegli('sposta')} className={`${VOCE} bg-white/[.05] border-white/[.08] text-[15px] font-bold text-white hover:border-white/20`}>
+                <ArrowRightLeft size={18} aria-hidden="true" />Sposta in un altro giorno
+              </button>
+            )}
             <button type="button" onClick={() => scegli('togli')} className={`${VOCE} bg-white/[.05] border-white/[.08] text-[15px] font-bold text-red-500 hover:border-white/20`}>
               <Trash2 size={18} aria-hidden="true" />Togli
             </button>
@@ -209,6 +247,81 @@ export function MenuSedutaMese({ titolo, giorno, onChiudi }) {
   )
 }
 
+/**
+ * «Sposta in un altro giorno» (18/12/2026): i giorni del mese, settimana per
+ * settimana. Spenti il giorno della seduta e quelli già pieni (`pieni`). La
+ * scelta si consegna a uscita finita (`onChiudi(data | null)`).
+ */
+export function FoglioSpostaSeduta({ titolo, lunedi, settimane, attuale, pieni, onChiudi }) {
+  const scelta = useRef(null)
+  const inizio = parseISO(lunedi)
+  return (
+    <CorniceFoglio titolo="Sposta in un altro giorno" sottotitolo={titolo} onChiudi={() => onChiudi(scelta.current)}>
+      {(chiudi) => (
+        <div className="flex flex-col gap-4">
+          {Array.from({ length: settimane }, (_, s) => (
+            <section key={s} aria-label={`Settimana ${s + 1}`} className="flex flex-col gap-2">
+              <p className={LABEL}>Sett. {s + 1} · {intervalloSettimana(format(addDays(inizio, 7 * s), 'yyyy-MM-dd'))}</p>
+              <div className="grid grid-cols-7 gap-1.5">
+                {Array.from({ length: 7 }, (_, g) => {
+                  const giorno = addDays(inizio, 7 * s + g)
+                  const data = format(giorno, 'yyyy-MM-dd')
+                  const spento = data === attuale || pieni.has(data)
+                  return (
+                    <button key={data} type="button" disabled={spento}
+                      aria-label={format(giorno, 'EEEE d MMMM', { locale: it })}
+                      onClick={() => { vibraScelta(); scelta.current = data; chiudi() }}
+                      className={`min-h-[52px] rounded-xl border flex flex-col items-center justify-center transition ${
+                        data === attuale ? 'border-brand/50 bg-brand/[.08] text-brand' : 'border-white/[.08] bg-white/[.04] text-white hover:border-white/25'} disabled:opacity-40`}>
+                      <span className="text-[10.5px] font-bold uppercase">{format(giorno, 'EEEEEE', { locale: it })}</span>
+                      <span className="text-[16px] font-black leading-tight">{format(giorno, 'd')}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+    </CorniceFoglio>
+  )
+}
+
+/**
+ * I workout che le persone hanno già in un giorno (18/12/2026): chi, quale, di che
+ * categoria. Toccando una riga si apre quel workout (`onChiudi(riga)`, a uscita finita).
+ */
+export function FoglioGiornoOccupato({ avviso, onChiudi }) {
+  const scelta = useRef(null)
+  const giorno = etichettaGiorno(avviso.data)
+  return (
+    <CorniceFoglio titolo={`${giorno.charAt(0).toUpperCase()}${giorno.slice(1)}`} sottotitolo="Workout già in calendario" onChiudi={() => onChiudi(scelta.current)}>
+      {(chiudi) => (
+        <ul className="flex flex-col gap-2">
+          {avviso.righe.map((r, i) => {
+            const cat = categoriaDi(r.workouts?.sections)
+            const tono = corsia(cat)
+            const titolo = separaCodice(r.workouts?.title || '').nome || r.workouts?.title || 'Workout'
+            return (
+              <li key={`${r.athlete_id}|${r.workout_id}|${i}`}>
+                <button type="button" disabled={!r.workout_id} onClick={() => { vibraScelta(); scelta.current = r; chiudi() }}
+                  className={`${VOCE} bg-white/[.05] border-white/[.08] hover:border-white/20 disabled:opacity-60`}>
+                  <span aria-hidden="true" className={`w-1 self-stretch my-2.5 rounded-full ${tono.bg}`} />
+                  <span className="flex-1 min-w-0 py-2.5">
+                    <span className="block text-[12px] font-bold text-gray-400 truncate">{r.nome}</span>
+                    <span className="block text-[15px] font-extrabold text-white leading-snug line-clamp-2">{titolo}</span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-gray-500" aria-hidden="true" />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </CorniceFoglio>
+  )
+}
+
 /** Fatto: quanti workout e a chi, e la strada per tornare agli scheletri. */
 export function EsitoRiproposta({ testo, onFine }) {
   return (
@@ -218,7 +331,7 @@ export function EsitoRiproposta({ testo, onFine }) {
       </span>
       <p role="status" className="text-[17px] font-black text-white">{testo}</p>
       <p className="text-[13px] text-gray-400 max-w-xs">Li trovano nel loro calendario.</p>
-      <button type="button" onClick={onFine} className={`${BOTTONE_QUIETO} w-full max-w-[280px]`}>Torna agli scheletri</button>
+      <button type="button" onClick={onFine} className={`${BOTTONE_QUIETO} w-full max-w-[280px]`}>Torna alle settimane</button>
     </div>
   )
 }

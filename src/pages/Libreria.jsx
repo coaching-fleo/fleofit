@@ -1,6 +1,6 @@
 // La Libreria del coach (12/11/2026, richiesta del committente): la voce della
 // barra apre un MENÙ, non l'archivio. Voci fisse Archivio e Modelli, gli
-// Scheletri con il loro interruttore (16/12/2026), poi il
+// (le settimane, dal 18/12/2026, stanno dentro Modelli), poi il
 // Cestino se la sua tabella c'è (19/11/2026, docs/memoria/cestino.md), poi un
 // extra per ogni interruttore acceso (registro src/lib/extra.js, docs/memoria/extra.md).
 // Un extra nuovo compare qui da solo, senza toccare questa pagina.
@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Building2, CalendarRange, FolderArchive, LayoutTemplate, Trash2 } from 'lucide-react'
+import { Building2, FolderArchive, LayoutTemplate, Trash2 } from 'lucide-react'
 import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useAvvisiExtra } from '../useAvvisiExtra'
@@ -18,7 +18,6 @@ import { useFunzione } from '../useFunzione'
 import { CARD } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
 import { elencoCestino } from '../lib/cestinoDb'
-import { elencoScheletri } from '../lib/scheletriDb'
 
 const CESTINO = { id: 'cestino', nome: 'Cestino', icona: Trash2, rotta: '/cestino' }
 // Il Centro (05/12/2026): solo a chi è titolare o coach di un centro, con
@@ -33,15 +32,14 @@ const voceCentro = (centri) => {
     dettaglio: uno ? 'Classi e lezioni del centro' : `${centri.length} centri`,
   }]
 }
-// Gli Scheletri (16/12/2026): le settimane tipo del coach, dietro l'interruttore
-// `scheletri`. La riga dice quanti sono; tabella assente = niente voce.
-const quantiScheletri = (n) => (n === 0 ? 'Le tue settimane tipo' : n === 1 ? '1 scheletro' : `${n} scheletri`)
 const quantiNelCestino = (n) => (n === 0 ? 'Vuoto' : n === 1 ? '1 workout' : `${n} workout`)
 
 const FISSE = [
   { id: 'archivio', nome: 'Archivio', icona: FolderArchive, rotta: '/archive', dettaglio: 'Tutti i tuoi workout' },
-  { id: 'modelli', nome: 'Modelli', icona: LayoutTemplate, rotta: '/modelli', dettaglio: 'Blocchi, fasi e gruppi salvati' },
+  { id: 'modelli', nome: 'Modelli', icona: LayoutTemplate, rotta: '/modelli', dettaglio: 'Sezioni e allenamenti salvati' },
 ]
+// Dal 18/12/2026 le settimane (erano gli Scheletri, voce a sé) stanno in Modelli.
+const DETTAGLIO_CON_SETTIMANE = 'Sezioni, allenamenti e settimane'
 
 export default function Libreria() {
   const { user, role } = useAuth() || {}
@@ -55,10 +53,7 @@ export default function Libreria() {
   // Quanti workout nel cestino; null = tabella assente o non ancora letta,
   // e la voce non si mostra. Chiesto dopo il montaggio: non ritarda il disegno.
   const [nelCestino, setNelCestino] = useState(null)
-  const scheletriAccesi = useFunzione('scheletri')
-  // Quanti scheletri; null = tabella assente o non ancora letta, e la voce non
-  // si mostra (come il Cestino): niente voce che compare e poi sparisce.
-  const [scheletri, setScheletri] = useState(null)
+  const settimaneAccese = useFunzione('scheletri') === true
 
   useEffect(() => {
     if (role === 'athlete') return undefined
@@ -68,15 +63,6 @@ export default function Libreria() {
       .catch(e => console.warn('Cestino non letto:', e))
     return () => { vivo = false }
   }, [role])
-
-  useEffect(() => {
-    if (role === 'athlete' || !scheletriAccesi) return undefined
-    let vivo = true
-    elencoScheletri()
-      .then(({ disponibile, scheletri: s }) => { if (vivo) setScheletri(disponibile ? s.length : null) })
-      .catch(e => console.warn('Scheletri non letti:', e))
-    return () => { vivo = false }
-  }, [role, scheletriAccesi])
 
   useEffect(() => {
     if (!extra?.length) return undefined
@@ -94,10 +80,8 @@ export default function Libreria() {
 
   const apri = (rotta) => { vibraScelta(); navigate(rotta) }
   const voci = [
-    ...FISSE.map(f => ({ ...f, pallino: false })),
-    ...(scheletriAccesi && scheletri !== null
-      ? [{ id: 'scheletri', nome: 'Scheletri', icona: CalendarRange, rotta: '/scheletri', dettaglio: quantiScheletri(scheletri), pallino: false }]
-      : []),
+    ...FISSE.map(f => ({ ...f, pallino: false,
+      ...(f.id === 'modelli' && settimaneAccese ? { dettaglio: DETTAGLIO_CON_SETTIMANE } : {}) })),
     ...voceCentro(centri),
     ...(nelCestino == null ? [] : [{ ...CESTINO, dettaglio: quantiNelCestino(nelCestino), pallino: false }]),
     ...(extra || []).map(e => ({

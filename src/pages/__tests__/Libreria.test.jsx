@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route } from 'react-router-dom'
 import { Footprints } from 'lucide-react'
@@ -140,34 +140,22 @@ describe('Libreria', () => {
   })
 
   // Scheletri (16/12/2026): una voce dopo Modelli, solo con l'interruttore acceso.
-  describe('Scheletri', () => {
+  // Dal 18/12/2026 le settimane (erano gli Scheletri) stanno dentro Modelli:
+  // nessuna voce a sé, la riga di Modelli lo dice.
+  describe('Settimane dentro Modelli', () => {
     beforeEach(() => { globalThis.funzioniSpente = [] })
 
-    it('acceso: la voce dopo Modelli, con quanti scheletri ci sono, e porta alla lista', async () => {
-      sk.risposta = { disponibile: true, scheletri: [{ id: 's1' }, { id: 's2' }, { id: 's3' }] }
+    it('acceso: niente voce Scheletri, Modelli dice «Sezioni, allenamenti e settimane»', async () => {
       monta()
-      expect(await screen.findByText('3 scheletri')).toBeInTheDocument()
-      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scheletri', 'Scarpe da corsa'])
-      await userEvent.click(screen.getByText('Scheletri'))
-      expect(screen.getByText('pagina scheletri')).toBeInTheDocument()
+      expect(await screen.findByText('Sezioni, allenamenti e settimane')).toBeInTheDocument()
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+      expect(elencoScheletri).not.toHaveBeenCalled()
     })
-    it('nessuno scheletro: «Le tue settimane tipo»', async () => {
-      monta()
-      expect(await screen.findByText('Le tue settimane tipo')).toBeInTheDocument()
-    })
-    it('spento: niente voce', async () => {
+    it('spento: Modelli dice solo «Sezioni e allenamenti salvati»', async () => {
       globalThis.funzioniSpente = ['scheletri']
       monta()
-      // L'interruttore si legge in modo asincrono: qualche giro perché arrivi.
       await new Promise(r => setTimeout(r, 30))
-      expect(elencoScheletri).not.toHaveBeenCalled()
-      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
-    })
-    it('senza la tabella: niente voce', async () => {
-      sk.risposta = { disponibile: false, scheletri: [] }
-      monta()
-      await waitFor(() => expect(elencoScheletri).toHaveBeenCalled())
-      await new Promise(r => setTimeout(r, 0))
+      expect(screen.getByText('Sezioni e allenamenti salvati')).toBeInTheDocument()
       expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
     })
   })

@@ -87,6 +87,16 @@ html.desktop {
   --fondo-pagina: 3rem;
 }
 
+/* Il builder di una seduta dello scheletro (18/12/2026): la tab bar non c'è
+   (Navbar.jsx mette la classe), quindi niente spazio per lei. `--spazio-sotto-barra`
+   tiene la barra ancorata di `BarraAzioni` sopra l'indicatore Home, che prima
+   copriva la navbar. */
+html.senza-navbar {
+  --altezza-navbar: 0px;
+  --fondo-pagina: calc(env(safe-area-inset-bottom) + 1rem);
+  --spazio-sotto-barra: env(safe-area-inset-bottom);
+}
+
 /* Sul desktop un foglio che sale dal fondo largo quanto lo schermo è una
    striscia di 1440px: diventa una finestra di 640px, staccata dal bordo.
    Vale per tutti i fogli costruiti come `fixed … justify-end` con il figlio

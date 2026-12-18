@@ -108,6 +108,32 @@ export function togliVoce(bozza, chiave) {
   return { ...bozza, creata: new Date().toISOString(), voci: restano }
 }
 
+/**
+ * La bozza con la voce `chiave` spostata al giorno `data` (18/12/2026: trascinata
+ * sul desktop, «Sposta» dal menu sul telefono). Va in coda alle sedute di quel
+ * giorno. Resta com'è (stessa bozza) se il giorno è fuori dal mese, è pieno, è lo
+ * stesso, o se la voce è già stata assegnata a qualcuno (`fatte`): spostarla la
+ * farebbe assegnare una seconda volta. `creata` cambia, come in `togliVoce`.
+ */
+export function spostaVoce(bozza, chiave, data) {
+  const voci = bozza?.voci || []
+  const voce = voci.find(v => chiaveVoce(v) === chiave)
+  if (!voce || voce.data === data) return bozza
+  if ((bozza.fatte || []).some(k => k.endsWith(`|${chiave}`))) return bozza
+  const giorni = differenceInCalendarDays(parseISO(data || ''), parseISO(bozza?.lunedi || ''))
+  if (!Number.isInteger(giorni) || giorni < 0 || giorni >= 7 * (bozza?.settimane || 0)) return bozza
+  const delGiorno = voci.filter(v => v.data === data)
+  if (delGiorno.length >= MAX_SEDUTE_GIORNO) return bozza
+  const spostata = {
+    ...voce, data, settimana: Math.floor(giorni / 7), giorno: giorni % 7,
+    seduta: delGiorno.reduce((m, v) => Math.max(m, v.seduta + 1), 0),
+  }
+  return { ...bozza, creata: new Date().toISOString(), voci: voci.map(v => (v === voce ? spostata : v)) }
+}
+
+/** Una voce già assegnata a qualcuno (dopo un «Assegna» andato a metà) non si sposta. */
+export const voceFatta = (bozza, voce) => (bozza?.fatte || []).some(k => k.endsWith(`|${chiaveVoce(voce)}`))
+
 const chiave = (scheletroId) => `pushfit_bozza_scheletro_${scheletroId}`
 
 export const DEPOSITO_RIPROPOSTA = {
@@ -134,16 +160,30 @@ function chiElenco(nomi) {
  * dieci, erano decine di righe.
  */
 export function avvisiOccupati(voci, assegnazioni, nomi) {
-  const date = [...new Set((voci || []).map(v => v.data))].sort()
+  return avvisiOccupatiDettagli(voci, assegnazioni, nomi).map(a => a.testo)
+}
+
+/**
+ * Come `avvisiOccupati`, con il giorno e le righe di chi è già occupato (18/12/2026):
+ * l'avviso si tocca e mostra QUALI workout ci sono già (il committente).
+ * `{ data, testo, righe: [assegnazione + nome] }`, una per giorno, in ordine di data.
+ */
+export function avvisiOccupatiDettagli(voci, assegnazioni, nomi, { giorni } = {}) {
+  // `giorni`: tutti i giorni del mese, anche quelli senza sedute (lì non «si aggiunge»
+  // niente, ma il coach vede che c'è già qualcosa: utile per spostarci una seduta).
+  const conSedute = new Set((voci || []).map(v => v.data))
+  const date = [...new Set([...conSedute, ...(giorni || [])])].sort()
+  const mappa = nomi || new Map()
   const avvisi = []
   for (const data of date) {
-    const gia = new Set(
-      (assegnazioni || []).filter(a => a.completed_date === data).map(a => a.athlete_id),
-    )
-    const chi = [...(nomi || new Map())].filter(([id, nome]) => gia.has(id) && nome).map(([, nome]) => nome)
+    const righe = (assegnazioni || [])
+      .filter(a => a.completed_date === data && mappa.get(a.athlete_id))
+      .map(a => ({ ...a, nome: mappa.get(a.athlete_id) }))
+    const chi = [...mappa].filter(([id, nome]) => nome && righe.some(r => r.athlete_id === id)).map(([, nome]) => nome)
     if (chi.length === 0) continue
     const verbo = chi.length === 1 ? 'ha' : 'hanno'
-    avvisi.push(`${maiuscola(etichettaGiorno(data))}: ${chiElenco(chi)} ${verbo} già un workout, si aggiunge.`)
+    const coda = conSedute.has(data) ? ', si aggiunge.' : '.'
+    avvisi.push({ data, righe, testo: `${maiuscola(etichettaGiorno(data))}: ${chiElenco(chi)} ${verbo} già un workout${coda}` })
   }
   return avvisi
 }

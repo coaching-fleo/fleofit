@@ -115,12 +115,12 @@ describe('«I miei modelli» nel foglio dei blocchi Hyrox', () => {
   it('mostra solo i modelli Hyrox validi', async () => {
     await conBozza({ category: 'Hyrox' })
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
-    expect(await screen.findByText('I miei modelli')).toBeInTheDocument()
+    expect(await screen.findByText('Blocchi salvati')).toBeInTheDocument()
     expect(screen.getByText('EMOM gambe')).toBeInTheDocument()
     expect(screen.getByText('AMRAP corto')).toBeInTheDocument()
     expect(screen.queryByText('Ripetute 400')).toBeNull()
     expect(screen.queryByText('Senza tipo')).toBeNull()
-    expect(screen.getByRole('link', { name: /Gestisci i modelli/ })).toHaveAttribute('href', '/modelli?categoria=Hyrox')
+    expect(screen.getByRole('link', { name: /Gestisci in Modelli/ })).toHaveAttribute('href', '/modelli?categoria=Hyrox')
   })
 
   it('toccarne uno aggiunge il blocco in fondo, aperto, con id nuovi e senza chiedere i numeri', async () => {
@@ -146,7 +146,7 @@ describe('«I miei modelli» nel foglio dei blocchi Hyrox', () => {
     await userEvent.click(screen.getByText('Cambia tipo di blocco'))
     expect(await screen.findByText('Cambia tipo di blocco', { selector: 'h3' })).toBeInTheDocument()
     await dopoIlCaricamento()
-    expect(screen.queryByText('I miei modelli')).toBeNull()
+    expect(screen.queryByText('Blocchi salvati')).toBeNull()
   })
 
   it('senza modelli il foglio è quello di sempre', async () => {
@@ -154,7 +154,7 @@ describe('«I miei modelli» nel foglio dei blocchi Hyrox', () => {
     await conBozza({ category: 'Hyrox' })
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
     await dopoIlCaricamento()
-    expect(screen.queryByText('I miei modelli')).toBeNull()
+    expect(screen.queryByText('Blocchi salvati')).toBeNull()
   })
 
   it('con la lettura in errore il foglio è quello di sempre', async () => {
@@ -162,7 +162,7 @@ describe('«I miei modelli» nel foglio dei blocchi Hyrox', () => {
     await conBozza({ category: 'Hyrox' })
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
     await dopoIlCaricamento()
-    expect(screen.queryByText('I miei modelli')).toBeNull()
+    expect(screen.queryByText('Blocchi salvati')).toBeNull()
   })
 })
 
@@ -173,7 +173,7 @@ describe('«I miei modelli» nel foglio delle fasi di corsa', () => {
     const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
     await userEvent.click(await within(foglio).findByText('Ripetute 400'))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuova fase' })).toBeNull())
-    expect(screen.getAllByRole('button', { name: 'Salva la fase come modello' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: 'Salva fase' })).toHaveLength(2)
   })
 
   it('non mescola gli allenamenti tipo ai Blocchi', async () => {
@@ -183,7 +183,7 @@ describe('«I miei modelli» nel foglio delle fasi di corsa', () => {
     await conBozza({ category: 'Running', runningSteps: [{ id: 0.21, type: 'run', duration: '5 km', pace: 'Z2', intensity: '5' }] })
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi fase/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
-    const sezione = await within(foglio).findByRole('region', { name: 'I miei modelli' })
+    const sezione = await within(foglio).findByRole('region', { name: 'Fasi salvate' })
     expect(within(sezione).getByText('Ripetute 400')).toBeInTheDocument()
     expect(within(sezione).queryByText('Lungo domenicale')).toBeNull()
   })
@@ -193,7 +193,7 @@ describe('«I miei modelli» nel foglio delle fasi di corsa', () => {
     await userEvent.click(screen.getByText('5 km'))
     const foglio = await screen.findByRole('dialog', { name: 'Modifica fase' })
     await dopoIlCaricamento()
-    expect(within(foglio).queryByText('I miei modelli')).toBeNull()
+    expect(within(foglio).queryByText('Fasi salvate')).toBeNull()
   })
 })
 
@@ -221,7 +221,7 @@ describe('«I miei modelli» nel foglio degli esercizi Gym', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Aggiungi un esercizio qui/ }))
     const foglio = await screen.findByRole('dialog', { name: /Aggiungi alla/ })
     await dopoIlCaricamento()
-    expect(within(foglio).queryByText('I miei modelli')).toBeNull()
+    expect(within(foglio).queryByText('Gruppi salvati')).toBeNull()
   })
 })
 
@@ -267,10 +267,10 @@ describe('andare ai modelli dal builder', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Conferma' }))
   }
 
-  it('«Gestisci i modelli» esce senza chiedere e la bozza resta', async () => {
+  it('«Gestisci in Modelli» esce senza chiedere e la bozza resta', async () => {
     await conBozzaRipresa()
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
-    await userEvent.click(await screen.findByRole('link', { name: /Gestisci i modelli/ }))
+    await userEvent.click(await screen.findByRole('link', { name: /Gestisci in Modelli/ }))
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
     expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).blocks).toHaveLength(1)
@@ -315,7 +315,7 @@ const STAZIONI = MOD('tipo-hy', 'Hyrox', 'Seduta stazioni', {
   ],
 })
 const FASE_5KM = { id: 0.21, type: 'run', duration: '5 km', pace: 'Z2', intensity: '5' }
-const SCELTA = "Usa l'allenamento tipo"
+const SCELTA = "Usa l'allenamento"
 
 /** Le fasi di corsa nel workout, nell'ordine in cui si vedono. */
 const fasiCorsa = () => [...document.querySelectorAll('[data-drag-item]')]
@@ -324,7 +324,7 @@ const fasiCorsa = () => [...document.querySelectorAll('[data-drag-item]')]
 async function usaProgressivo() {
   await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
   const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
-  const sezione = await within(foglio).findByRole('region', { name: 'Allenamenti tipo' })
+  const sezione = await within(foglio).findByRole('region', { name: 'Allenamenti salvati' })
   await userEvent.click(within(sezione).getByText('Progressivo 10 km'))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nuova fase' })).toBeNull())
 }
@@ -348,8 +348,8 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
     await conBozza({ category: 'Running' })
     await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
     const foglio = await screen.findByRole('dialog', { name: 'Nuova fase' })
-    const tipi = await within(foglio).findByRole('region', { name: 'Allenamenti tipo' })
-    const blocchi = within(foglio).getByRole('region', { name: 'I miei modelli' })
+    const tipi = await within(foglio).findByRole('region', { name: 'Allenamenti salvati' })
+    const blocchi = within(foglio).getByRole('region', { name: 'Fasi salvate' })
     expect(within(tipi).queryByText('Ripetute 400')).toBeNull()
     expect(within(blocchi).queryByText('Progressivo 10 km')).toBeNull()
     // Sotto: nel documento la sezione dei Blocchi viene prima.
@@ -417,7 +417,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       it('Hyrox, «Annulla» dopo il foglio dei blocchi: conta come chiuso a vuoto', async () => {
         await conBozza({ category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT] })
         await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
-        const sezione = await screen.findByRole('region', { name: 'Allenamenti tipo' })
+        const sezione = await screen.findByRole('region', { name: 'Allenamenti salvati' })
         await userEvent.click(within(sezione).getByText('Seduta stazioni'))
         const scelta = await screen.findByRole('dialog', { name: SCELTA })
         expect(chiusiSubito()).toHaveLength(0)
@@ -429,7 +429,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       it('Hyrox, «Sostituisci tutto»: nessun foglio chiuso a vuoto', async () => {
         await conBozza({ category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT] })
         await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
-        const sezione = await screen.findByRole('region', { name: 'Allenamenti tipo' })
+        const sezione = await screen.findByRole('region', { name: 'Allenamenti salvati' })
         await userEvent.click(within(sezione).getByText('Seduta stazioni'))
         await userEvent.click(within(await screen.findByRole('dialog', { name: SCELTA })).getByRole('button', { name: 'Sostituisci tutto' }))
         await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(2))
@@ -454,7 +454,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
   it('Hyrox vuoto: i blocchi entrano, si apre il primo', async () => {
     await conBozza({ category: 'Hyrox' })
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
-    const sezione = await screen.findByRole('region', { name: 'Allenamenti tipo' })
+    const sezione = await screen.findByRole('region', { name: 'Allenamenti salvati' })
     await userEvent.click(within(sezione).getByText('Seduta stazioni'))
     await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(2))
     expect(screen.queryByText('Aggiungi Blocco')).toBeNull()
@@ -477,7 +477,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
     // Aperto dal defaticamento: i gruppi del modello NON vanno lì.
     await userEvent.click(await screen.findByRole('button', { name: 'Aggiungi al defaticamento' }))
     const foglio = await screen.findByRole('dialog', { name: 'Aggiungi al defaticamento' })
-    const sezione = await within(foglio).findByRole('region', { name: 'Allenamenti tipo' })
+    const sezione = await within(foglio).findByRole('region', { name: 'Allenamenti salvati' })
     await userEvent.click(within(sezione).getByText('Gambe complete'))
     await userEvent.click(within(await screen.findByRole('dialog', { name: SCELTA })).getByRole('button', { name: 'Sostituisci tutto' }))
 
@@ -498,7 +498,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       await userEvent.click(screen.getByText('Cambia tipo di blocco'))
       expect(await screen.findByText('Cambia tipo di blocco', { selector: 'h3' })).toBeInTheDocument()
       await dopoIlCaricamento()
-      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Allenamenti salvati' })).toBeNull()
     })
 
     it('nella modifica di una fase', async () => {
@@ -506,7 +506,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       await userEvent.click(screen.getByText('5 km'))
       await screen.findByRole('dialog', { name: 'Modifica fase' })
       await dopoIlCaricamento()
-      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Allenamenti salvati' })).toBeNull()
     })
 
     it('dentro una superserie', async () => {
@@ -518,7 +518,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       await userEvent.click(await screen.findByRole('button', { name: /Aggiungi un esercizio qui/ }))
       await screen.findByRole('dialog', { name: /Aggiungi alla/ })
       await dopoIlCaricamento()
-      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Allenamenti salvati' })).toBeNull()
     })
 
     it('nel builder di un allenamento tipo', async () => {
@@ -532,7 +532,7 @@ describe('«Allenamenti tipo» nei fogli di aggiunta', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Aggiungi una fase di corsa' }))
       await screen.findByRole('dialog', { name: 'Nuova fase' })
       await dopoIlCaricamento()
-      expect(screen.queryByRole('region', { name: 'Allenamenti tipo' })).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Allenamenti salvati' })).toBeNull()
     })
   })
 })
@@ -561,7 +561,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
 
   it('un id che non c\'è: avviso e builder vuoto, nessuna schermata bianca', async () => {
     montaDaTipo('nonesiste')
-    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento tipo non c\'è più.'))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento non c\'è più.'))
     expect(await screen.findByRole('button', { name: /Aggiungi blocco/i })).toBeInTheDocument()
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(0)
     expect(fasiCorsa()).toHaveLength(0)
@@ -569,7 +569,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
 
   it('un Blocco (non un allenamento tipo) conta come assente', async () => {
     montaDaTipo('ccc')
-    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento tipo non c\'è più.'))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo allenamento non c\'è più.'))
     expect(fasiCorsa()).toHaveLength(0)
   })
 
@@ -599,7 +599,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     expect(document.querySelector('[data-blocco-id]').getAttribute('data-blocco-id')).toBe(String(EMOM_NEL_WORKOUT.id))
     await dopoIlCaricamento()
     // Nessuna fase di corsa: l'unica riga trascinabile è il blocco della bozza.
-    expect(screen.queryAllByRole('button', { name: 'Salva la fase come modello' })).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: 'Salva fase' })).toHaveLength(0)
     expect(screen.queryByText('8 km')).toBeNull()
     expect(bozzaSalvata()).toMatchObject({ title: 'A metà', category: 'Hyrox', runningSteps: [] })
     expect(bozzaSalvata().blocks.map(b => b.id)).toEqual([EMOM_NEL_WORKOUT.id])
@@ -693,7 +693,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
       montaDaTipo('tipo-run')
       expect(await screen.findByLabelText('Carico il modello')).toBeInTheDocument()
       fallisce(new Error('rete assente'))
-      await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Non riesco a caricare l\'allenamento tipo. Controlla la connessione e riprova.'))
+      await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Non riesco a caricare l\'allenamento. Controlla la connessione e riprova.'))
       expect(await screen.findByRole('complementary', { name: 'Impostazioni del workout' })).toBeInTheDocument()
       expect(screen.queryByLabelText('Carico il modello')).toBeNull()
     })

@@ -16,7 +16,7 @@ import {
 } from '../lib/rigaArchivio'
 import {
   TestataArchivio, CampoRicerca, FiltriCorsia, IntestazioneSezione,
-  RigaWorkout, ScheletroArchivio, VuotoArchivio, FiltriTipo, FiltriEsercizio, StrisciaTV,
+  CardWorkout, ScheletroArchivio, VuotoArchivio, FiltriTipo, FiltriEsercizio, StrisciaTV,
 } from '../components/ArchivioUI'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { useCentroAtleta } from '../useCentroAtleta'
@@ -214,11 +214,11 @@ export default function WorkoutsArchive({ storico = false }) {
             {striscia}
             <CampoRicerca valore={searchTerm} onCambia={setSearchTerm} />
             {corsie.length > 1 && (
-              <FiltriCorsia corsie={corsie} attiva={corsiaAttiva} totale={workouts.length}
+              <FiltriCorsia corsie={corsie} attiva={corsiaAttiva} totale={workouts.length} etichette={{ Running: 'Corsa' }}
                 onCambia={setCorsiaAttiva} tuttiAttivo={corsiaAttiva === null && tipiScelti.length === 0 && !conEsercizi}
                 onTutti={() => { setCorsiaAttiva(null); setTipiScelti([]); setEserciziScelti({}) }} />
             )}
-            {tipi.length > 0 && <FiltriTipo tipi={tipi} scelti={tipiScelti} onCambia={cambiaTipo} />}
+            {tipi.some(t => t.n > 0) && <FiltriTipo tipi={tipi} scelti={tipiScelti} onCambia={cambiaTipo} />}
             {esercizi.length > 0 && (
               <FiltriEsercizio esercizi={esercizi} scelte={eserciziScelti} onCambia={cambiaEsercizio} />
             )}
@@ -229,6 +229,8 @@ export default function WorkoutsArchive({ storico = false }) {
             )}
           </>}
           schede={(w) => ({
+            workout: w,
+            pillola: pillolaCentro(w),
             categoria: categoriaDi(w.sections),
             titolo: w.title || 'Senza titolo',
             meta: metaWorkout(w),
@@ -256,11 +258,11 @@ export default function WorkoutsArchive({ storico = false }) {
         {striscia}
         <CampoRicerca valore={searchTerm} onCambia={setSearchTerm} />
         {corsie.length > 1 && (
-          <FiltriCorsia corsie={corsie} attiva={corsiaAttiva} totale={workouts.length}
+          <FiltriCorsia corsie={corsie} attiva={corsiaAttiva} totale={workouts.length} etichette={{ Running: 'Corsa' }}
             onCambia={setCorsiaAttiva} tuttiAttivo={corsiaAttiva === null && tipiScelti.length === 0 && !conEsercizi}
             onTutti={() => { setCorsiaAttiva(null); setTipiScelti([]); setEserciziScelti({}) }} />
         )}
-        {tipi.length > 0 && <FiltriTipo tipi={tipi} scelti={tipiScelti} onCambia={cambiaTipo} />}
+        {tipi.some(t => t.n > 0) && <FiltriTipo tipi={tipi} scelti={tipiScelti} onCambia={cambiaTipo} />}
         {esercizi.length > 0 && (
           <FiltriEsercizio esercizi={esercizi} scelte={eserciziScelti} onCambia={cambiaEsercizio} />
         )}
@@ -282,10 +284,11 @@ export default function WorkoutsArchive({ storico = false }) {
           <div key={gruppo.chiave}>
             <IntestazioneSezione etichetta={gruppo.etichetta} conteggio={gruppo.workouts.length}
               voce={ripresa ? undefined : voce(n++)} />
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               {gruppo.workouts.map(w => (
-                <RigaWorkout
+                <CardWorkout
                   key={w.aw_id || w.id}
+                  workout={w}
                   categoria={categoriaDi(w.sections)}
                   titolo={w.title || 'Senza titolo'}
                   meta={metaWorkout(w)}

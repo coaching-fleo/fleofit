@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   meseDaScheletro, chiaveVoce, primoLunediPossibile, lunediValido, nuovaBozza, bozzaScaduta,
-  DEPOSITO_RIPROPOSTA, avvisiOccupati, avvisiVisibili, MAX_AVVISI, contoAssegna, segno, aggiungiVoce, togliVoce,
+  DEPOSITO_RIPROPOSTA, avvisiOccupati, avvisiVisibili, MAX_AVVISI, contoAssegna, segno, aggiungiVoce, togliVoce, spostaVoce, voceFatta, avvisiOccupatiDettagli,
   intervalloSettimana, titoloVoce,
 } from '../riproposta'
 import { giorniVuoti, MAX_SEDUTE_GIORNO } from '../scheletri'
@@ -204,6 +204,50 @@ describe('aggiungiVoce e togliVoce', () => {
   it('togliVoce su una chiave che non c\'è: la bozza resta com\'è', () => {
     const b = base()
     expect(togliVoce(b, '2030-01-01|0')).toBe(b)
+  })
+})
+
+describe('avvisiOccupatiDettagli con tutti i giorni (18/12/2026)', () => {
+  it('conta anche i giorni senza sedute, senza «si aggiunge»', () => {
+    const nomi = new Map([['a1', 'Marco']])
+    const ass = [{ athlete_id: 'a1', completed_date: '2026-12-21' }, { athlete_id: 'a1', completed_date: '2026-12-23' }]
+    const r = avvisiOccupatiDettagli([{ data: '2026-12-21' }], ass, nomi, { giorni: ['2026-12-21', '2026-12-22', '2026-12-23'] })
+    expect(r.map(a => a.testo)).toEqual(['Lun 21 dic: Marco ha già un workout, si aggiunge.', 'Mer 23 dic: Marco ha già un workout.'])
+    expect(r[1].righe).toHaveLength(1)
+  })
+})
+
+describe('spostaVoce (18/12/2026)', () => {
+  const base = () => nuovaBozza({ scheletro: scheletro(), perChi: { tipo: 'persona', id: 'p', nome: 'Pia' }, lunedi: '2026-12-21', settimane: 2 })
+
+  it('sposta al giorno nuovo, in coda alle sue sedute, con settimana e giorno giusti; cambia creata', () => {
+    let b = { ...aggiungiVoce(base(), '2026-12-29', 'Gym'), creata: 'vecchia' }
+    const chiave = '2026-12-21|0'
+    const nome = b.voci.find(v => `${v.data}|${v.seduta}` === chiave).nome
+    const n = b.voci.length
+    const dopo = spostaVoce(b, chiave, '2026-12-29')
+    expect(dopo.voci).toHaveLength(n)
+    const spostata = dopo.voci.find(v => v.nome === nome && v.data === '2026-12-29')
+    expect(spostata).toMatchObject({ settimana: 1, giorno: 1 })
+    expect(spostata.seduta).toBeGreaterThan(0)
+    expect(dopo.voci.some(v => v.data === '2026-12-21' && v.seduta === 0)).toBe(false)
+    expect(dopo.creata).not.toBe('vecchia')
+  })
+
+  it('non si sposta: stesso giorno, fuori dal mese, giorno pieno, chiave che non c\'è', () => {
+    let b = base()
+    expect(spostaVoce(b, '2026-12-21|0', '2026-12-21')).toBe(b)
+    expect(spostaVoce(b, '2026-12-21|0', '2027-01-04')).toBe(b)
+    expect(spostaVoce(b, '2030-01-01|0', '2026-12-22')).toBe(b)
+    b = aggiungiVoce(aggiungiVoce(aggiungiVoce(b, '2026-12-23', 'Gym'), '2026-12-23', 'Gym'), '2026-12-23', 'Gym')
+    expect(spostaVoce(b, '2026-12-21|0', '2026-12-23')).toBe(b)
+  })
+
+  it('una voce già assegnata a qualcuno non si sposta', () => {
+    const b = { ...base(), fatte: ['p|2026-12-21|0'] }
+    const v = b.voci.find(x => x.data === '2026-12-21' && x.seduta === 0)
+    expect(voceFatta(b, v)).toBe(true)
+    expect(spostaVoce(b, '2026-12-21|0', '2026-12-22')).toBe(b)
   })
 })
 

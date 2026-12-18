@@ -66,9 +66,12 @@ describe('BarraAlta ed Extra', () => {
   })
 
   // Scheletri (16/12/2026): sul desktop la Libreria non c'è, la voce sta qui.
-  it('scheletri accesi: la voce «Scheletri»', async () => {
+  // Dal 18/12/2026 le settimane stanno dentro Modelli: nessuna voce a sé.
+  it('scheletri accesi: niente voce «Scheletri», c\'è Modelli', async () => {
     montaPagina(<BarraAlta />, { role: 'coach' })
-    expect(await screen.findByRole('link', { name: 'Scheletri' })).toHaveAttribute('href', '/scheletri')
+    expect(await screen.findByRole('link', { name: 'Modelli' })).toHaveAttribute('href', '/modelli')
+    await new Promise(r => setTimeout(r, 30))
+    expect(screen.queryByRole('link', { name: 'Scheletri' })).toBeNull()
   })
   it('scheletri spenti: niente voce', async () => {
     globalThis.funzioniSpente = ['scheletri']

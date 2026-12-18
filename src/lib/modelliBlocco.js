@@ -18,6 +18,20 @@ import { nomeFase } from './riscaldamentoCorsa'
 import { durataBlocco, minutiStimati } from './stimaWorkout'
 
 /** Gli `id` di CATEGORIE (CreateWorkout.jsx) che hanno blocchi, mai le etichette. */
+/**
+ * Come si chiama una sezione salvata in ogni categoria (18/12/2026, un nome solo
+ * «Modelli»: docs/superpowers/plans/2026-12-18-nomi-modelli.md). Nei testi non si
+ * scrive mai «modello di blocco»: si scrive blocco, fase o gruppo.
+ */
+export const SEZIONE = {
+  Hyrox: { nome: 'blocco', articolo: 'il blocco', nessun: '', o: 'o' },
+  Running: { nome: 'fase', articolo: 'la fase', nessun: 'a', o: 'a' },
+  Gym: { nome: 'gruppo', articolo: 'il gruppo', nessun: '', o: 'o' },
+}
+const sezioneDi = (categoria) => SEZIONE[categoria] || SEZIONE.Hyrox
+/** «Salva blocco», «Salva fase», «Salva gruppo». */
+export const salvaSezione = (categoria) => `Salva ${sezioneDi(categoria).nome}`
+
 export const CATEGORIE_MODELLI = ['Hyrox', 'Running', 'Gym']
 
 /** Lunghezza massima del nome: la stessa del `check` SQL. */

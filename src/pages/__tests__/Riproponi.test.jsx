@@ -204,8 +204,8 @@ describe('Riproponi', () => {
     expect(supabase.functions.invoke).toHaveBeenCalledTimes(2)
     // Tutto andato: la bozza non c'è più, e si torna agli scheletri.
     expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Torna agli scheletri' }))
-    expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+    await userEvent.click(screen.getByRole('button', { name: 'Torna alle settimane' }))
+    expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/modelli\?tipo=settimana$/)
   })
 
   it('una persona sola: il conto dice il suo nome', async () => {
@@ -231,6 +231,29 @@ describe('Riproponi', () => {
     expect(screen.queryByText(/Luca Verdi ha già/)).toBeNull()
   })
 
+  it('l\'avviso si tocca: il foglio mostra quale workout c\'è già e lo apre', async () => {
+    db.esistenti = [{ athlete_id: 'a2', completed_date: lunediDa(1), workout_id: 'w-77',
+      workouts: { title: 'Soglia lunga · R 40′ @7', sections: { category: 'Running', steps: [] } } }]
+    monta()
+    await finoAlMese()
+    await userEvent.click(await screen.findByRole('button', { name: /Sara Bianchi ha già un workout/ }))
+    const foglio = await screen.findByRole('dialog', { name: /^Lun / })
+    expect(within(foglio).getByText('Sara Bianchi')).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('button', { name: /Soglia lunga/ }))
+    expect(await screen.findByTestId('posizione')).toHaveTextContent('/workout/w-77?athlete_id=a2')
+  })
+
+  it('il pallino nel calendario si tocca: stesso foglio del giorno', async () => {
+    db.esistenti = [{ athlete_id: 'a1', completed_date: lunediDa(1), workout_id: 'w-9',
+      workouts: { title: 'Wall balls', sections: { category: 'Hyrox' } } }]
+    monta()
+    await finoAlMese()
+    await userEvent.click(await screen.findByRole('button', { name: /^Workout già in calendario, lun / }))
+    const foglio = await screen.findByRole('dialog', { name: /^Lun / })
+    expect(within(foglio).getByText('Marco Rossi')).toBeInTheDocument()
+    expect(within(foglio).getByRole('button', { name: /Wall balls/ })).toBeInTheDocument()
+  })
+
   it('gli avvisi: una riga per giorno, al massimo cinque, poi «Mostra tutti»', async () => {
     const giorno = (n) => format(addDays(new Date(`${lunediDa(1)}T12:00:00`), n), FMT)
     // Le sei sedute del mese (lun, mer, sab per due settimane), tutte già occupate per Marco e Sara.
@@ -238,12 +261,29 @@ describe('Riproponi', () => {
     db.esistenti = date.flatMap(d => [{ athlete_id: 'a1', completed_date: d }, { athlete_id: 'a2', completed_date: d }])
     monta()
     await finoAlMese()
+    // Più giorni: prima una riga sola, che si apre.
+    const riassunto = await screen.findByRole('button', { name: /^6 giorni hanno già dei workout/ })
+    expect(screen.queryByRole('list', { name: 'Giorni già occupati' })).toBeNull()
+    await userEvent.click(riassunto)
     const lista = await screen.findByRole('list', { name: 'Giorni già occupati' })
     await waitFor(() => expect(within(lista).getAllByRole('listitem')).toHaveLength(5))
     expect(within(lista).getAllByRole('listitem')[0]).toHaveTextContent(/: Marco Rossi e Sara Bianchi hanno già un workout, si aggiunge\./)
     await userEvent.click(screen.getByRole('button', { name: 'Mostra tutti (6)' }))
     expect(within(lista).getAllByRole('listitem')).toHaveLength(6)
     expect(screen.queryByRole('button', { name: /^Mostra tutti/ })).toBeNull()
+  })
+
+  it('«Avanti» sta nella barra fissa con il nome scelto; la freccia da «Da quando» torna a «Per chi»', async () => {
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: /^Team Sabato/ }))
+    const barra = screen.getByTestId('barra-avanti')
+    expect(barra.className).toMatch(/\bsticky\b/)
+    expect(barra).toHaveTextContent('Per Team Sabato')
+    expect(within(barra).getByRole('button', { name: 'Avanti' })).toBeEnabled()
+    await userEvent.click(within(barra).getByRole('button', { name: 'Avanti' }))
+    expect(screen.getByText('la settimana prossima')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Indietro' }))
+    expect(await screen.findByRole('button', { name: /^Team Sabato/ })).toBeInTheDocument()
   })
 
   it('la settimana di partenza non va prima di quella in corso; le settimane vanno da 1 a 12', async () => {
@@ -274,6 +314,25 @@ describe('Riproponi', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fatto' }))
     expect(await screen.findByText('Ripetute ritoccate')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
+  })
+
+  it('⋯ su una seduta → «Sposta in un altro giorno»: la seduta va al giorno scelto', async () => {
+    monta()
+    await finoAlMese()
+    const prima = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    const voce = prima.voci.find(v => /Ripetute/.test(v.nome))
+    await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per Ripetute/ })[0])
+    const menu = await screen.findByRole('dialog', { name: 'Ripetute' })
+    await userEvent.click(within(menu).getByRole('button', { name: 'Sposta in un altro giorno' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Sposta in un altro giorno' })
+    const giorni = within(foglio).getAllByRole('button').filter(b => !b.disabled && b.getAttribute('aria-label') && b.getAttribute('aria-label') !== 'Chiudi')
+    const scelto = giorni[0]
+    await userEvent.click(scelto)
+    await waitFor(() => expect(DEPOSITO_RIPROPOSTA.leggi('sk-3').creata).not.toBe(prima.creata))
+    const dopo = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    expect(dopo.voci).toHaveLength(prima.voci.length)
+    expect(dopo.voci.some(v => v.data === voce.data && v.seduta === voce.seduta)).toBe(false)
+    expect(dopo.voci.filter(v => v.nome === voce.nome).map(v => v.data)).not.toContain(voce.data)
   })
 
   it('⋯ su una seduta → Togli: la seduta sparisce e la bozza cambia `creata`', async () => {
@@ -425,7 +484,7 @@ describe('Riproponi', () => {
       let arriva
       db.attesaScheletro = new Promise(r => { arriva = r })
       monta()
-      expect(await screen.findByText('Carico lo scheletro…')).toBeInTheDocument()
+      expect(await screen.findByText('Carico la settimana…')).toBeInTheDocument()
       arriva()
       expect(await screen.findByRole('button', { name: /^Team Sabato/ })).toBeInTheDocument()
     })
@@ -441,7 +500,7 @@ describe('Riproponi', () => {
       db.scheletri = []
       DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
       monta()
-      expect(await screen.findByText('Lo scheletro non c\'è più: puoi ancora assegnare questa bozza.')).toBeInTheDocument()
+      expect(await screen.findByText('La settimana non c\'è più: puoi ancora assegnare questa bozza.')).toBeInTheDocument()
       expect(sedute()).toHaveLength(6)
       await waitFor(() => expect(screen.getByRole('button', { name: /^Assegna/ })).toBeEnabled())
       expect(screen.getByText('12 workout a 2 persone')).toBeInTheDocument()
@@ -452,15 +511,15 @@ describe('Riproponi', () => {
     it('scheletro cancellato e nessuna bozza: lo dice e torna agli scheletri', async () => {
       db.scheletri = []
       monta()
-      await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questo scheletro non c\'è più.'))
-      expect(await screen.findByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+      await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith('Questa settimana non c\'è più.'))
+      expect(await screen.findByTestId('posizione')).toHaveTextContent(/^\/modelli\?tipo=settimana$/)
     })
 
-    it('la X esce e tiene la bozza; «Annulla» chiede e la cancella', async () => {
+    it('la freccia esce e tiene la bozza; «Annulla» chiede e la cancella', async () => {
       DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
       const { unmount } = monta()
       await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Indietro' }))
       expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
       expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).not.toBeNull()
       unmount()

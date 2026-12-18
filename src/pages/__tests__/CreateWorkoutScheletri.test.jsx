@@ -121,7 +121,7 @@ describe('una seduta dello scheletro nel builder', () => {
   it('cambiata la distanza, la bozza ha la voce 1 nuova e il resto identico', async () => {
     localStorage.setItem('pushfit_workout_draft', BOZZA_BUILDER)
     monta(`bozza_scheletro=${SK}&voce=1`)
-    expect(await screen.findByText('Stai scrivendo una seduta dello scheletro')).toBeInTheDocument()
+    expect(await screen.findByText('Stai scrivendo una seduta della settimana')).toBeInTheDocument()
     expect(screen.queryByText('Bozza Trovata')).toBeNull()
 
     await userEvent.click(screen.getByText('400m'))
@@ -187,7 +187,7 @@ describe('una seduta dello scheletro nel builder', () => {
     const rifatta = { ...structuredClone(BOZZA_SK), creata: '2026-12-16T11:00:00.000Z' }
     DEPOSITO_SCHELETRO.salva(SK, rifatta)
     await salva()
-    expect(alert.mostraErrore).toHaveBeenCalledWith('La settimana dello scheletro è cambiata nel frattempo: riapri la seduta da lì.')
+    expect(alert.mostraErrore).toHaveBeenCalledWith('La settimana è cambiata nel frattempo: riapri la seduta da lì.')
     expect(DEPOSITO_SCHELETRO.leggi(SK)).toEqual(rifatta)
     expect(stato.scritture).toEqual([])
   })
@@ -275,7 +275,7 @@ describe('precedenza dei parametri', () => {
     expect(await screen.findByText('Stai ritoccando la bozza dei workout')).toBeInTheDocument()
     unmount()
     monta(`riproposta=${SK}&bozza_scheletro=${SK}&voce=0`)
-    expect(await screen.findByText('Stai scrivendo una seduta dello scheletro')).toBeInTheDocument()
+    expect(await screen.findByText('Stai scrivendo una seduta della settimana')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('10 km')).toBeInTheDocument())
     expect(leggiBozzaWorkout('at-1').voci[0]).toEqual(HYROX)
   })

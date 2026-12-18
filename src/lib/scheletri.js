@@ -6,6 +6,10 @@
 import { ripulisci, conIdNuovi as conIdNuoviModelli, testoCorsa, testoGym, testoHyrox } from './modelliBlocco'
 import { leggiJson, scriviJson } from './offlineQueue'
 
+// Dal 18/12/2026 le settimane stanno in Modelli, scheda «Settimane»: `/scheletri`
+// rimanda qui, e gli «indietro» di modifica, guida e riproposta tornano qui.
+export const ROTTA_SETTIMANE = '/modelli?tipo=settimana'
+
 export const MAX_NOME_SCHELETRO = 60
 export const MAX_SEDUTE_GIORNO = 3
 export const MAX_SEDUTE_SETTIMANA = 15
@@ -32,7 +36,7 @@ const tutte = (giorni) => (giorni || []).flatMap(g => g?.sedute || [])
 /** Il problema del solo nome, o null: per rinominare senza toccare i giorni. */
 export function erroreNomeScheletro(nome) {
   const n = String(nome ?? '').trim()
-  if (!n) return 'Dai un nome allo scheletro.'
+  if (!n) return 'Dai un nome alla settimana.'
   if (n.length > MAX_NOME_SCHELETRO) return `Il nome può avere al massimo ${MAX_NOME_SCHELETRO} caratteri.`
   return null
 }
@@ -184,6 +188,22 @@ export function conSedutaAggiunta(bozza, giorno, seduta) {
  * giorno, rinumerate) e `creata` cambia, così un builder aperto su questa bozza
  * vede che non è più quella e non scrive sulla voce sbagliata.
  */
+/**
+ * La bozza con le sedute di un'altra settimana salvata (18/12/2026, «Da una
+ * settimana salvata» in «Aggiungi seduta»): le voci di prima lasciano il posto
+ * a quelle, giorno per giorno, e `creata` cambia come in `senzaSeduta`. Nella
+ * guida i giorni scelti diventano quelli che hanno una seduta. Nome, discipline
+ * e il resto della bozza restano.
+ */
+export function conSettimanaCopiata(bozza, giorni, creata = new Date().toISOString()) {
+  const voci = vociDaGiorni(giorni)
+  const nuova = { ...bozza, creata, voci }
+  if (Array.isArray(bozza?.giorniScelti)) {
+    nuova.giorniScelti = [...new Set(voci.map(v => giornoDiVoce(v.data)))].sort((x, y) => x - y)
+  }
+  return nuova
+}
+
 export function senzaSeduta(bozza, indice, creata = new Date().toISOString()) {
   const restano = (bozza?.voci || []).filter((_, i) => i !== indice)
   return { ...bozza, creata, voci: vociDaGiorni(giorniDaVoci(restano)) }
