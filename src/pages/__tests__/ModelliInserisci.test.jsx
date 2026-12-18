@@ -271,7 +271,7 @@ describe('andare ai modelli dal builder', () => {
   it('«Gestisci in Modelli» esce senza chiedere e la bozza resta', async () => {
     await conBozzaRipresa()
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
-    await userEvent.click(await screen.findByRole('link', { name: /Gestisci in Modelli/ }))
+    await userEvent.click((await screen.findAllByRole('link', { name: /Gestisci in Modelli/ }))[0])
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
     expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).blocks).toHaveLength(1)
@@ -625,7 +625,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     expect(bozzaSalvata().runningSteps.map(s => s.duration)).toEqual(['8 km', '2 km'])
   })
 
-  it('«Gestisci i modelli» esce senza chiedere e il workout resta nella bozza', async () => {
+  it('«Gestisci in Modelli» esce senza chiedere e il workout resta nella bozza', async () => {
     render(
       <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
         <MemoryRouter initialEntries={['/create?da_tipo=tipo-run']}>
@@ -638,7 +638,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     )
     await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
     await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
-    await userEvent.click(await screen.findByRole('link', { name: /Gestisci i modelli/ }))
+    await userEvent.click((await screen.findAllByRole('link', { name: /Gestisci in Modelli/ }))[0])
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
     expect(bozzaSalvata().runningSteps).toHaveLength(2)

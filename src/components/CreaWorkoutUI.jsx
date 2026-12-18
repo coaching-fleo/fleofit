@@ -64,8 +64,8 @@ export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, on
       ) : <div className="flex-1" />}
 
       {/* L'icona «Modelli» qui in alto è stata tolta il 18/12/2026 (decisione
-          del committente): ai modelli si arriva da Libreria e da «Gestisci i
-          modelli» nel foglio di aggiunta. */}
+          del committente): ai modelli si arriva da Libreria e da «Gestisci in
+          Modelli» nel foglio di aggiunta. */}
       {/* Il builder in modalità modello non ha passi. */}
       {!senzaPassi && <div className="flex items-center gap-[7px] shrink-0" aria-label={`Passo ${passo} di 2`}>
         <span aria-hidden="true" className="w-[22px] h-[5px] rounded-full bg-brand" />

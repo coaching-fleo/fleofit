@@ -3672,7 +3672,7 @@ function Costruttore() {
         // Un workout aperto da un allenamento tipo è un lavoro da tenere, come
         // uno nuovo con dei pezzi aggiunti a mano: la bozza si scrive subito
         // (riferimento vuoto, come una bozza ripristinata). Le uscite con
-        // `data-tiene-bozza` («Gestisci i modelli») escono
+        // `data-tiene-bozza` («Gestisci in Modelli») escono
         // senza chiedere perché «la bozza conserva il workout»: senza questa
         // riga non lo conservava, e il workout appena aperto si perdeva.
         // Una bozza che c'era non si tocca: qui si arriva solo dopo «Bozza
@@ -3828,8 +3828,8 @@ function Costruttore() {
     const handleLinkClick = (e) => {
       if (hasUnsavedChanges && !saved) {
         const link = e.target.closest('a')
-        // `data-tiene-bozza`: un'uscita che la bozza conserva già («Gestisci i
-        // modelli»), come l'icona Modelli della testata. Niente «Sei sicuro?»,
+        // `data-tiene-bozza`: un'uscita che la bozza conserva già («Gestisci in
+        // Modelli» nel foglio di aggiunta). Niente «Sei sicuro?»,
         // che confermando cancellerebbe proprio quella bozza.
         if (link && !link.hasAttribute('data-tiene-bozza') && link.host === window.location.host && link.pathname !== window.location.pathname) {
           e.preventDefault()
