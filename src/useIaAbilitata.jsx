@@ -97,15 +97,15 @@ export function useIaAbilitata() {
 // importarlo da lì farebbe un chunk in più, e `index` è a zero margine.
 export const TESTO_IA_BLOCCATA = "L'IA si attiva quando il tuo profilo è abilitato. Ti scriviamo noi."
 
-export function FoglioIaBloccata({ onChiudi, laterale = false }) {
+export function FoglioIaBloccata({ onChiudi, laterale = false, titolo = 'IA non ancora attiva', testo = TESTO_IA_BLOCCATA }) {
   return (
-    <CorniceFoglio titolo="IA non ancora attiva" laterale={laterale} z="z-[150]" onChiudi={onChiudi}>
+    <CorniceFoglio titolo={titolo} laterale={laterale} z="z-[150]" onChiudi={onChiudi}>
       {(chiudi) => (
         <div className="flex flex-col gap-4">
           <span aria-hidden="true" className="w-11 h-11 rounded-[14px] bg-ia/15 text-ia flex items-center justify-center">
             <Lock size={21} />
           </span>
-          <p className="text-[15px] text-gray-300">{TESTO_IA_BLOCCATA}</p>
+          <p className="text-[15px] text-gray-300">{testo}</p>
           <button type="button" onClick={chiudi}
             className="w-full rounded-2xl p-3.5 font-extrabold text-[15px] bg-brand text-black hover:brightness-110 transition">
             Ho capito
@@ -114,4 +114,27 @@ export function FoglioIaBloccata({ onChiudi, laterale = false }) {
       )}
     </CorniceFoglio>
   )
+}
+
+// ── L'avviso all'avvio (18/12/2026, richiesta del committente) ───────────────
+// Il coach che si è iscritto da solo entra subito da coach, ma con l'IA spenta
+// finché un admin non lo abilita: glielo si dice appena apre la Home, una volta
+// per utente su questo dispositivo (`pushfit_avviso_ia_<uid>`). Si segna solo
+// quando l'ha visto: se la lettura dice «abilitato» non si scrive niente.
+export const TESTO_AVVISO_IA = "Le funzioni con l'IA si attivano dopo che lo staff ha verificato il tuo profilo da coach: ti avviseremo noi. Nel frattempo puoi usare tutto il resto dell'app."
+
+export const chiaveAvvisoIa = (uid) => `pushfit_avviso_ia_${uid}`
+
+export function AvvisoIaNonAbilitata() {
+  const { user, role } = useAuth() || {}
+  const { abilitata } = useIaAbilitata()
+  const uid = user?.id
+  const [chiuso, setChiuso] = useState(false)
+  const visto = uid ? localStorage.getItem(chiaveAvvisoIa(uid)) === '1' : true
+  if (role !== 'coach' || abilitata !== false || visto || chiuso) return null
+  const chiudi = () => {
+    try { localStorage.setItem(chiaveAvvisoIa(uid), '1') } catch { /* memoria piena: si richiederà */ }
+    setChiuso(true)
+  }
+  return <FoglioIaBloccata titolo="IA non ancora attiva" testo={TESTO_AVVISO_IA} onChiudi={chiudi} />
 }

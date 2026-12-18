@@ -3621,7 +3621,7 @@ function Costruttore() {
         // Un workout aperto da un allenamento tipo è un lavoro da tenere, come
         // uno nuovo con dei pezzi aggiunti a mano: la bozza si scrive subito
         // (riferimento vuoto, come una bozza ripristinata). Le uscite con
-        // `data-tiene-bozza` («Gestisci i modelli», l'icona Modelli) escono
+        // `data-tiene-bozza` («Gestisci i modelli») escono
         // senza chiedere perché «la bozza conserva il workout»: senza questa
         // riga non lo conservava, e il workout appena aperto si perdeva.
         // Una bozza che c'era non si tocca: qui si arriva solo dopo «Bozza
@@ -4383,8 +4383,6 @@ function Costruttore() {
         // Sul telefono data e categoria le dicono le pillole sotto la testata.
         sottotitolo={modello ? categoriaCorrente(category).nome : passo === 2 && desktop ? sottotitoloWorkout : null}
         onTitolo={passo === 2 && !desktop && !modello ? () => setFoglioNomeData(true) : null}
-        // «Ritocca» non esce verso i modelli: si perderebbe la strada per la scheda.
-        onModelli={modello || ritocco ? null : () => navigate('/modelli')}
         // Sul desktop il passo 1 non c'è: i pallini «1 / 2» non dicevano niente.
         senzaPassi={!!modello || desktop}
       />

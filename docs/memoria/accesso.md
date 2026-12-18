@@ -918,3 +918,11 @@ Segnalato dal committente: all'accesso la tastiera copriva i campi, e «Accedi»
 - `tieniIlFuoco` (sul `mousedown` del bottone) e `chiudiTastiera` (nell'azione): un tocco solo preme il bottone e chiude la tastiera.
 - Invio: sulla password entra; sull'email entra se la password c'è già, se no passa alla password (Login e Registrati).
 - Test: `src/__tests__/useSopraLaTastiera.test.jsx`. ⚠️ Non provato sul telefono.
+
+## 9-avviso-ia. «IA non ancora attiva» al coach non abilitato (18/12/2026)
+
+Richiesta del committente: il coach iscritto da solo entra subito da coach (la riga `staff` la scrive `iscrivimi_staff`), ma l'IA resta spenta finché un admin non accende «IA abilitata» (`staff.abilitato_il`). Prima lo vedeva solo da un lucchetto.
+- **Avviso all'avvio**: `AvvisoIaNonAbilitata` in `src/useIaAbilitata.jsx` (stesso chunk del foglio, pigro dalla Home, montato con `role === 'coach'`). Foglio `FoglioIaBloccata` con titolo «IA non ancora attiva» e `TESTO_AVVISO_IA` (testo riscritto il 18/12/2026: il primo, «Occhio: l'IA è disattivata…», il committente l'ha bocciato come goffo). Una volta per utente su questo dispositivo, segno `pushfit_avviso_ia_<uid>` scritto alla chiusura; con il coach abilitato non scrive niente.
+- **Scritta sui punti IA**: card «Genera con IA» del builder → «Si attiva quando lo staff avrà verificato il tuo profilo»; tasto quadrato della scheda atleta → lucchetto + «Non attiva»; bottone desktop → «IA non ancora attiva»; voci del menu → «… con IA · non ancora attiva».
+- **Demo**: `VITE_DEMO_RUOLO=coach-nuovo` entra come `coach.nuovo@fleofit.it` (configurazione `demo-coach-nuovo` di `.claude/launch.json`, porta 5223).
+- Test: `useIaAbilitata.test.jsx` (avviso, visti fallire), `CreateWorkoutIaBloccata`, `AthleteDetailIaLucchetto`. Visto in localhost; non provato sul telefono.

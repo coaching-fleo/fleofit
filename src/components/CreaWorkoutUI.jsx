@@ -14,7 +14,7 @@
 // esporta anche una costante perde il Fast Refresh per intero
 // (react-refresh/only-export-components, CLAUDE.md §9-octies punto 3).
 
-import { ChevronLeft, Copy, Wand2, Plus, Clock, ChevronRight, LayoutTemplate, Pencil, Lock } from 'lucide-react'
+import { ChevronLeft, Copy, Wand2, Plus, Clock, ChevronRight, Pencil, Lock } from 'lucide-react'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { useTastieraAperta, chiudiTastieraSuInvio } from '../useTastiera'
 import { vibraScelta } from '../lib/aptica'
@@ -32,7 +32,7 @@ import { useNumeroCheSale } from '../useNumeroCheSale'
 // si legge come «butto via tutto». E senza `onIndietro` non c'è affatto: è il
 // caso del builder aperto dalla tab bar, che è una destinazione come
 // Calendario e Atleti — e quelle non hanno un indietro.
-export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, onTitolo, onModelli, senzaPassi = false }) {
+export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, onTitolo, senzaPassi = false }) {
   return (
     <div className="flex items-center gap-3 min-h-10">
       {onIndietro && (
@@ -63,15 +63,9 @@ export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, on
         </button>
       ) : <div className="flex-1" />}
 
-      {/* «Modelli di blocco»: la pagina dove si gestiscono (/modelli). */}
-      {onModelli && (
-        <button type="button" aria-label="Modelli" title="Modelli" onClick={onModelli}
-          className={`w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200
-                      hover:text-white hover:border-white/25 transition shrink-0`}>
-          <LayoutTemplate size={18} aria-hidden="true" />
-        </button>
-      )}
-
+      {/* L'icona «Modelli» qui in alto è stata tolta il 18/12/2026 (decisione
+          del committente): ai modelli si arriva da Libreria e da «Gestisci i
+          modelli» nel foglio di aggiunta. */}
       {/* Il builder in modalità modello non ha passi. */}
       {!senzaPassi && <div className="flex items-center gap-[7px] shrink-0" aria-label={`Passo ${passo} di 2`}>
         <span aria-hidden="true" className="w-[22px] h-[5px] rounded-full bg-brand" />
@@ -326,8 +320,9 @@ export function CardIA({ onClick, sottotitolo, bloccata = false }) {
       <span className="relative flex-1 min-w-0">
         <span className="block text-[15.5px] font-extrabold tracking-[-.015em] text-white">Genera con IA</span>
         <span className="block mt-[3px] text-[12.5px] font-medium text-[#c4a6e8]">
-          {/* Con l'allenamento già scritto — a mano o dall'IA — il foglio lo modifica. */}
-          {sottotitolo}
+          {/* Con l'allenamento già scritto — a mano o dall'IA — il foglio lo modifica.
+              Bloccata (coach non ancora abilitato, 18/12/2026): lo dice qui, non solo il lucchetto. */}
+          {bloccata ? 'Si attiva quando lo staff avrà verificato il tuo profilo' : sottotitolo}
         </span>
       </span>
       {bloccata

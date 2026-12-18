@@ -923,13 +923,13 @@ export default function AthleteDetail() {
     // «Duplica settimana con IA» (07/12/2026): prima stava nel vecchio calendario
     // apribile, tolto; ora parte dalla settimana in corso. Stessa condizione del foglio.
     eStaff(role) && !isOwnProfile && {
-      etichetta: 'Duplica settimana con IA', icona: iaIcona,
+      etichetta: iaAbilitata === false ? 'Duplica settimana con IA · non ancora attiva' : 'Duplica settimana con IA', icona: iaIcona,
       onClick: () => setDuplica({ lunedi: startOfWeek(new Date(), { weekStartsOn: 1 }) }),
     },
     // «Prepara workout con IA» (08/12/2026): dalla frase del coach ai workout. Stessa
     // condizione, più l'interruttore.
     preparaAcceso && eStaff(role) && !isOwnProfile && {
-      etichetta: 'Prepara workout con IA', icona: iaIcona,
+      etichetta: iaAbilitata === false ? 'Prepara workout con IA · non ancora attiva' : 'Prepara workout con IA', icona: iaIcona,
       onClick: () => setPrepara({ frase: '' }),
     },
     { etichetta: 'Modifica scheda', icona: Edit, onClick: () => setShowEditModal(true) },
@@ -955,7 +955,7 @@ export default function AthleteDetail() {
         </button>
       )}
       <button type="button" onClick={() => setIaAperta(true)} className={`${VETRO_FOTO} !border-ia/40`}>
-        {iaAbilitata === false ? <Lock size={17} className="text-ia" aria-hidden="true" /> : <Sparkles size={17} className="text-ia" aria-hidden="true" />}Chiedi all'IA
+        {iaAbilitata === false ? <Lock size={17} className="text-ia" aria-hidden="true" /> : <Sparkles size={17} className="text-ia" aria-hidden="true" />}{iaAbilitata === false ? 'IA non ancora attiva' : "Chiedi all'IA"}
       </button>
       <button type="button" onClick={() => setAssignModalOpen(true)}
         className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110 shadow-lg shadow-brand/20">
@@ -2834,10 +2834,13 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
  */
 function BottoneIA({ onClick, bloccata = false }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Chiedi all'IA" title="Chiedi all'IA"
-      className="shrink-0 w-[52px] h-[52px] rounded-2xl bg-ia/[.14] border border-ia/45 text-ia flex items-center justify-center
+    <button type="button" onClick={onClick} aria-label={bloccata ? 'IA non ancora attiva' : "Chiedi all'IA"} title={bloccata ? 'IA non ancora attiva' : "Chiedi all'IA"}
+      className="shrink-0 w-[52px] h-[52px] rounded-2xl bg-ia/[.14] border border-ia/45 text-ia flex flex-col items-center justify-center gap-0.5
                  shadow-[0_10px_22px_-10px_rgba(168,85,247,.7)] hover:bg-ia/[.22] transition active:scale-[.97]">
-      {bloccata ? <Lock size={21} aria-hidden="true" /> : <Sparkles size={21} aria-hidden="true" />}
+      {/* Bloccata (18/12/2026): sotto il lucchetto la parola, il simbolo da solo non bastava. */}
+      {bloccata
+        ? <><Lock size={17} aria-hidden="true" /><span aria-hidden="true" className="text-[9px] font-extrabold leading-none uppercase tracking-wide">Non attiva</span></>
+        : <Sparkles size={21} aria-hidden="true" />}
     </button>
   )
 }

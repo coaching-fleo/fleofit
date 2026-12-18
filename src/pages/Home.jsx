@@ -101,6 +101,8 @@ const TastoBox = lazy(() => import('../components/centro/TastoBox'))
 // «Il tuo allenamento» (18/11/2026): pigra perché la vede solo il coach e porta
 // `codiceWorkout` (stima, archivio…), che in testa finiva in `index` (+8 kB
 // all'avvio anche per l'atleta). Test: HomeChunk.test.jsx.
+// L'avviso «IA disattivata» del coach non ancora abilitato (18/12/2026): pigro, sta col foglio.
+const AvvisoIaNonAbilitata = lazy(() => import('../useIaAbilitata').then(m => ({ default: m.AvvisoIaNonAbilitata })))
 const CartaMioAllenamento = lazy(() => import('../components/CartaMioAllenamento'))
 import { scegliMioAllenamento } from '../lib/mioAllenamento'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
@@ -1974,6 +1976,7 @@ setNotifications(prev => {
       )}
 
       {/* Fuori dai rami della Home: preso il turno dell'apertura, deve poter salire sempre. */}
+      {role === 'coach' && <Suspense fallback={null}><AvvisoIaNonAbilitata /></Suspense>}
       {medaglieNuove && <Suspense fallback={null}><FoglioNuovaMedaglia nuove={medaglieNuove} onChiudi={chiudiMedaglieNuove} /></Suspense>}
 
       {eventoModalOpen && createPortal(

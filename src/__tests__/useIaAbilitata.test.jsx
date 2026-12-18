@@ -44,3 +44,38 @@ describe('useIaAbilitata', () => {
     expect(leggi).not.toHaveBeenCalled()
   })
 })
+
+// L'avviso all'avvio (18/12/2026): solo al coach non abilitato, una volta per
+// utente su questo dispositivo. Mai all'admin, mai al coach abilitato.
+describe('AvvisoIaNonAbilitata', async () => {
+  const { render, screen, fireEvent } = await import('@testing-library/react')
+  const { AvvisoIaNonAbilitata, chiaveAvvisoIa } = await import('../useIaAbilitata')
+  const monta = (user, role) => render(<AuthContext.Provider value={{ user, role }}><AvvisoIaNonAbilitata /></AuthContext.Provider>)
+  beforeEach(() => { localStorage.clear() })
+
+  it('coach non abilitato: compare, e chiuso non torna', async () => {
+    leggi.mockResolvedValue({ data: { abilitato_il: null }, error: null })
+    const u = { id: 'u1', email: 'c@x.it' }
+    const { unmount } = monta(u, 'coach')
+    expect(await screen.findByText('IA non ancora attiva')).toBeTruthy()
+    expect(screen.getByText(/dopo che lo staff ha verificato il tuo profilo da coach/)).toBeTruthy()
+    fireEvent.click(screen.getByText('Ho capito'))
+    await waitFor(() => expect(localStorage.getItem(chiaveAvvisoIa('u1'))).toBe('1'))
+    unmount()
+    monta(u, 'coach')
+    await waitFor(() => expect(leggi).toHaveBeenCalled())
+    expect(screen.queryByText('IA non ancora attiva')).toBeNull()
+  })
+  it('coach abilitato: niente avviso, niente segno', async () => {
+    leggi.mockResolvedValue({ data: { abilitato_il: '2026-12-09' }, error: null })
+    monta({ id: 'u2', email: 'd@x.it' }, 'coach')
+    await waitFor(() => expect(leggi).toHaveBeenCalled())
+    await new Promise(r => setTimeout(r, 0))
+    expect(screen.queryByText('IA non ancora attiva')).toBeNull()
+    expect(localStorage.getItem(chiaveAvvisoIa('u2'))).toBeNull()
+  })
+  it('admin: niente avviso', () => {
+    monta({ id: 'u3', email: 'a@x.it' }, 'admin')
+    expect(screen.queryByText('IA non ancora attiva')).toBeNull()
+  })
+})

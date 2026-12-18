@@ -44,6 +44,7 @@ describe('CreateWorkout con l\'IA non abilitata', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Hyrox/ }))
     const card = (await screen.findByText('Genera con IA')).closest('button')
     expect(card.querySelector('[aria-label="IA non ancora attiva"]')).not.toBeNull()
+    expect(card.textContent).toContain('Si attiva quando lo staff avrà verificato il tuo profilo')
     await userEvent.click(card)
     expect(await screen.findByText(/L'IA si attiva quando il tuo profilo è abilitato/)).toBeTruthy()
     expect(screen.queryByRole('dialog', { name: 'Genera con IA' })).toBeNull()

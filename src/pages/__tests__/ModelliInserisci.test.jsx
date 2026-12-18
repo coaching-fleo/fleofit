@@ -225,8 +225,9 @@ describe('«I miei modelli» nel foglio degli esercizi Gym', () => {
   })
 })
 
-describe('l\'icona «Modelli» nella testata del builder', () => {
-  it('porta alla pagina dei modelli', async () => {
+describe('la testata del builder', () => {
+  // L'icona «Modelli» in alto è stata tolta il 18/12/2026: non deve tornare.
+  it('non ha più l\'icona «Modelli»', async () => {
     render(
       <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
         <MemoryRouter initialEntries={['/create']}>
@@ -237,8 +238,8 @@ describe('l\'icona «Modelli» nella testata del builder', () => {
         </MemoryRouter>
       </AuthContext.Provider>
     )
-    await userEvent.click(await screen.findByRole('button', { name: 'Modelli' }))
-    expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
+    await screen.findByRole('button', { name: /Hyrox/ })
+    expect(screen.queryByRole('button', { name: 'Modelli' })).toBeNull()
   })
 })
 
@@ -273,13 +274,6 @@ describe('andare ai modelli dal builder', () => {
     await userEvent.click(await screen.findByRole('link', { name: /Gestisci i modelli/ }))
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
-    expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).blocks).toHaveLength(1)
-  })
-
-  it('l\'icona «Modelli» fa lo stesso', async () => {
-    await conBozzaRipresa()
-    await userEvent.click(screen.getByRole('button', { name: 'Modelli' }))
-    expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).blocks).toHaveLength(1)
   })
 })
@@ -631,7 +625,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     expect(bozzaSalvata().runningSteps.map(s => s.duration)).toEqual(['8 km', '2 km'])
   })
 
-  it('l\'icona «Modelli» esce senza chiedere e il workout resta nella bozza', async () => {
+  it('«Gestisci i modelli» esce senza chiedere e il workout resta nella bozza', async () => {
     render(
       <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
         <MemoryRouter initialEntries={['/create?da_tipo=tipo-run']}>
@@ -643,7 +637,8 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
       </AuthContext.Provider>
     )
     await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
-    await userEvent.click(screen.getByRole('button', { name: 'Modelli' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
+    await userEvent.click(await screen.findByRole('link', { name: /Gestisci i modelli/ }))
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
     expect(bozzaSalvata().runningSteps).toHaveLength(2)

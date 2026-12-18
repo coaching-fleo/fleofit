@@ -761,6 +761,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_aggiornamento` (l'ultimo `versione.json` buono letto dal sito: serve senza rete) e `pushfit_aggiornamento_visto` (la versione consigliata per cui il banner è stato chiuso), `src/lib/aggiornamento.js`,
   `pushfit_statistiche_secco` (solo sviluppo: `'1'` stampa in console gli eventi delle statistiche d'uso già filtrati, senza caricare PostHog; in produzione non fa niente, `docs/memoria/statistiche-uso.md`),
   `pushfit_benvenuto_visto` (true: il benvenuto della prima apertura è già passato su questo telefono — «Iniziamo», o una sessione; solo app nativa, `src/lib/benvenuto.js`),
+  `pushfit_avviso_ia_<uid>` (1: l'avviso «IA non ancora attiva» del coach non abilitato è già stato chiuso su questo dispositivo, `src/useIaAbilitata.jsx`),
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),

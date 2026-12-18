@@ -28,12 +28,14 @@ describe('scheda atleta con l\'IA non abilitata', () => {
     for (const nome of [/Duplica settimana con IA/, /Prepara workout con IA/]) {
       const voce = await screen.findByRole('menuitem', { name: nome })
       expect(voce.querySelector('svg.lucide-lock')).not.toBeNull()
+      expect(voce.textContent).toMatch(/non ancora attiva/)
     }
   })
-  it('il tasto «Chiedi all\'IA» ha il lucchetto', async () => {
+  it('il tasto dell\'IA ha il lucchetto e dice «Non attiva»', async () => {
     montaPagina(<AthleteDetail />, { role: 'coach', user: { id: 'coach', email: 'c@f.it' }, percorso: '/athletes/a1', rotta: '/athletes/:id' })
-    const tasto = await screen.findByRole('button', { name: "Chiedi all'IA" })
+    const tasto = await screen.findByRole('button', { name: 'IA non ancora attiva' })
     expect(tasto.querySelector('svg.lucide-lock')).not.toBeNull()
+    expect(tasto.textContent).toContain('Non attiva')
   })
   it('«Dalle note» dice perché l\'analisi non parte', () => {
     render(<DalleNoteUI nome="Sara" workouts={[]} estratti={[]} stato="non_abilitata" testoBloccata={TESTO_IA_BLOCCATA} />)

@@ -397,6 +397,10 @@ function query(tabella) {
 // `VITE_DEMO_RUOLO=coach` (npm run demo:coach) entra come il coach finto di
 // demoSemi.js (ruolo `coach` in `staff`): l'interfaccia senza le voci da admin.
 const COME_COACH = import.meta.env.VITE_DEMO_RUOLO === 'coach'
+// `VITE_DEMO_RUOLO=coach-nuovo` (18/12/2026): il coach iscritto da solo, ancora NON abilitato
+// all'IA (`abilitato_il` vuoto nei semi): serve a vedere l'avviso «IA disattivata» e i lucchetti.
+const COME_NUOVO = import.meta.env.VITE_DEMO_RUOLO === 'coach-nuovo'
+const COACH_SESSIONE = COME_NUOVO ? COACH_NUOVO : COACH_DEMO
 // `VITE_DEMO_FUORI=1`: nessuna sessione, si parte dalla pagina d'accesso. La
 // password giusta è «giusta123»; `sara@esempio.it` è un'email già registrata.
 const FUORI = import.meta.env.VITE_DEMO_FUORI === '1'
@@ -414,9 +418,9 @@ const LIBERO = import.meta.env.VITE_DEMO_ATLETA === 'at-libero'
 // usano e restano. La guardia è `sorveglia-demo` di vite.config.ts.
 const isoGiorniFa = (giorni) => new Date(Date.now() - giorni * 86400000).toISOString()
 const UTENTE = {
-  id: import.meta.env.VITE_DEMO_ATLETA || (COME_COACH ? COACH_DEMO.id : STAFF_ADMIN_ID),
-  email: LIBERO ? 'lia@esempio.invalid' : COME_COACH ? COACH_DEMO.email : 'coaching@federicoleo.it',
-  user_metadata: { first_name: LIBERO ? 'Lia' : COME_COACH ? 'Coach' : 'Federico',
+  id: import.meta.env.VITE_DEMO_ATLETA || (COME_COACH || COME_NUOVO ? COACH_SESSIONE.id : STAFF_ADMIN_ID),
+  email: LIBERO ? 'lia@esempio.invalid' : COME_COACH || COME_NUOVO ? COACH_SESSIONE.email : 'coaching@federicoleo.it',
+  user_metadata: { first_name: LIBERO ? 'Lia' : COME_NUOVO ? 'Nuovo' : COME_COACH ? 'Coach' : 'Federico',
     // L'atleta libero dei semi (VITE_DEMO_ATLETA=at-libero): iscritto da solo, nessun coach.
     ...(LIBERO ? { iscrizione: 'libera' } : {}) },
   // Iscritto da 20 giorni: serve alla regola «dalla tua iscrizione» della
