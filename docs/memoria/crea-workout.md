@@ -1654,6 +1654,11 @@ scrivendola.
 
 ## Modelli di blocco (16/10/2026)
 
+> 🏷️ **Dal 18/12/2026 i nomi sono cambiati**: in Modelli le schede sono **Sezioni · Allenamenti ·
+> Settimane**, i bottoni «Salva blocco / fase / gruppo» e «Salva allenamento», le sezioni del foglio
+> di aggiunta «Blocchi salvati» / «Fasi salvate» / «Gruppi salvati» / «Allenamenti salvati».
+> Il database e il codice non cambiano. Perché e dove: `scheletri.md`, «Un nome solo».
+
 Il coach salva **un** blocco Hyrox, **una** fase Corsa o **un** gruppo Gym come modello e lo
 rimette in un altro workout con un tocco. Spec: `docs/superpowers/specs/2026-10-16-modelli-blocco-design.md`,
 piano: `docs/superpowers/plans/2026-10-16-modelli-blocco.md`. Costruito il 26/10/2026.
@@ -2197,6 +2202,13 @@ riesce a mettere; righello anche sotto 100; se scrivo 60 mi mette km e non metri
 Test: `scaleMisura.test.js` (5 nuovi, visti fallire col codice di prima), `blocchiIA.test.js` (4), in
 `CreaWorkoutBuilder.test.jsx` «le fasi di corsa» (2 nuovi, visti fallire togliendo il nome).
 ⚠️ Il righello è un gesto: va riprovato sul telefono.
+
+## Ritocca: due modi in più, Scheletri (16/12/2026)
+
+Oltre a `?bozza_settimana=` e `?bozza_workout=` il builder ritocca `?bozza_scheletro=<id|nuovo>&voce=<i>`
+(una seduta dello scheletro) e `?riproposta=<id>&voce=<i>` (una seduta del mese). Tabella `RITOCCHI`
+e `modoRitocco` in `CreateWorkout.jsx`; storia, trappole (`creata` nuova, `BOZZA_CAMBIATA`) e il segno
+`sections.scheletro` che «Sovrascrivi» rimette: `docs/memoria/scheletri.md`.
 
 ## La sfumatura «c'è altro sotto» nei fogli (16/12/2026)
 

@@ -53,7 +53,7 @@ function useAltezzaDisponibile() {
 export default function CreaWorkoutDesktop({
   categorie, categoria, onCategoria,
   nome, onNome, segnapostoNome, onAltroNome,
-  data, onData,
+  data, onData, testoData,
   riepilogo, intensita,
   azioni,
 }) {
@@ -98,10 +98,11 @@ export default function CreaWorkoutDesktop({
         <div className="flex flex-col gap-1.5">
           <span className={ETICHETTA}>Data</span>
           <span className="h-11 px-3.5 rounded-xl bg-[#111] border border-[#333] flex items-center">
-            {/* Senza `onData` la data è fissa («Ritocca» della bozza della settimana). */}
+            {/* Senza `onData` la data è fissa («Ritocca» della bozza della settimana);
+                `testoData` sostituisce una data che non c'è (seduta di uno scheletro). */}
             {onData
               ? <CustomDatePicker date={data} onChange={onData} placeholder="Scegli la data" className="text-sm font-bold" />
-              : <span data-data-fissa className="text-sm font-bold text-gray-300">{etichettaData(data)}</span>}
+              : <span data-data-fissa className="text-sm font-bold text-gray-300">{testoData ?? etichettaData(data)}</span>}
           </span>
         </div>
       </section>

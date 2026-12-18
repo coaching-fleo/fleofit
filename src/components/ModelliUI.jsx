@@ -8,10 +8,15 @@ import { chiudiTastieraSuInvio } from '../useTastiera'
 import { useBottomSheet } from '../useBottomSheet'
 import { Foglio } from './FoglioMessaggio'
 import { anteprimaModello, MAX_NOME } from '../lib/modelliBlocco'
+import { strutturaAllenamento, strutturaSezione } from '../lib/strutturaAllenamento'
+import { misureCard } from '../lib/misureCard'
 import { useModelliBlocco } from '../useModelliBlocco'
 
 // «Modelli di blocco»: le card dei modelli, nei fogli «Aggiungi» del builder e
 // nella pagina /modelli. Solo presentazione: chi le usa decide cosa fa il tocco.
+
+/** Il titolo delle sezioni salvate nel foglio «Aggiungi», nella lingua della categoria. */
+const TITOLO_SEZIONI = { Hyrox: 'Blocchi salvati', Running: 'Fasi salvate', Gym: 'Gruppi salvati' }
 
 /** Il colore della categoria, con le classi scritte per intero (Tailwind le cerca nel testo). */
 const TONO = {
@@ -25,6 +30,75 @@ const dataModello = (m) => {
   const quando = m.modificato_at ?? m.creato_at
   if (!quando) return null
   return `${m.modificato_at ? 'Modificato' : 'Salvato'} il ${format(parseISO(quando), 'd MMM yyyy', { locale: it })}`
+}
+
+/** Colori della card di un allenamento: pieno per il lavoro, attenuato per il contorno. */
+const TONO_ALLENAMENTO = {
+  Hyrox: { pieno: 'bg-brand', leggero: 'bg-brand/45', testo: 'text-brand', punto: 'bg-brand', etichetta: 'Hyrox' },
+  Running: { pieno: 'bg-running', leggero: 'bg-running/45', testo: 'text-[#3db6e3]', punto: 'bg-running', etichetta: 'Corsa' },
+  Gym: { pieno: 'bg-gym', leggero: 'bg-gym/45', testo: 'text-gym', punto: 'bg-gym', etichetta: 'Gym' },
+}
+
+/**
+ * La card «con la struttura» di Modelli (proposta B, 18/12/2026): il nome, la
+ * durata stimata in grande, una barra divisa in tratti lunghi quanto pesano
+ * (pieni il lavoro, attenuati il contorno) e una riga sotto. In fondo la
+ * categoria, la data e il menu (fuori dal bottone: niente bottoni annidati).
+ * La usano gli Allenamenti e le Sezioni; le Settimane hanno la loro striscia.
+ */
+function CardStruttura({ modello, minuti, tratti, riga, onClick, menu, compatta = false }) {
+  const k = misureCard(compatta)
+  const tono = TONO_ALLENAMENTO[modello.categoria] || TONO_ALLENAMENTO.Hyrox
+  const quando = modello.modificato_at ?? modello.creato_at
+  return (
+    <div data-testid="card-modello"
+      className={`${k.raggio} border border-[#2a2a2a] bg-[#1e1e1e] shadow-[0_10px_24px_-16px_rgba(0,0,0,.9)] hover:border-white/15 transition`}>
+      <button type="button" onClick={onClick} className={`block w-full text-left ${k.dentro} active:scale-[.995] transition`}>
+        <span className="flex items-baseline gap-2.5">
+          <span data-nome className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{modello.nome}</span>
+          {minuti != null && (
+            <span className={`shrink-0 ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
+              {minuti}<span className={`${k.unita} text-muted ml-px`}>min</span>
+            </span>
+          )}
+        </span>
+        {tratti?.length > 0 && (
+          <span aria-hidden="true" className={`flex gap-[3px] ${k.barra}`}>
+            {tratti.map((t, i) => (
+              <span key={i} className={`rounded-[3px] ${t.leggero ? tono.leggero : tono.pieno}`} style={{ flex: t.peso }} />
+            ))}
+          </span>
+        )}
+        {riga && <span className={`block ${k.pezzi} text-muted truncate`}>{riga}</span>}
+      </button>
+      <div className={`flex items-center gap-2 ${compatta ? 'mx-3' : 'mx-3.5'} ${k.piede} border-t border-white/[.06] text-[#6b7080]`}>
+        <span className={`inline-flex items-center gap-1.5 ${k.corsia} ${tono.testo}`}>
+          <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full ${tono.punto}`} />{tono.etichetta}
+        </span>
+        <span className="flex-1" />
+        {quando && <span>{format(parseISO(quando), 'd MMM', { locale: it })}</span>}
+        <span className="-mr-2 -my-1">{menu}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Un allenamento salvato: i suoi pezzi nella barra, con i nomi e i minuti sotto. */
+export function CardAllenamento({ modello, onClick, menu, compatta = false }) {
+  const s = strutturaAllenamento(modello)
+  const riga = s?.pezzi.length > 0 && s.pezzi.map((p, i) => (
+    <span key={i}>
+      {i > 0 && <span className="mx-1.5 text-[#5b6070]">·</span>}
+      <span className={i === 0 ? `text-gray-300 ${misureCard(compatta).primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti}′` : p.nome}</span>
+    </span>
+  ))
+  return <CardStruttura modello={modello} minuti={s?.minuti} tratti={s?.pezzi} riga={riga} onClick={onClick} menu={menu} compatta={compatta} />
+}
+
+/** Una sezione salvata: com'è fatta dentro nella barra, l'anteprima di sempre sotto. */
+export function CardSezione({ modello, onClick, menu, compatta = false }) {
+  const s = strutturaSezione(modello)
+  return <CardStruttura modello={modello} minuti={s?.minuti} tratti={s?.tratti} riga={s?.riga} onClick={onClick} menu={menu} compatta={compatta} />
 }
 
 /**
@@ -58,7 +132,8 @@ export function SezioneModelli({ categoria, onScegli, tipo = 'blocco' }) {
   const { modelli, caricato, errore } = useModelliBlocco(categoria, tipo)
   if (!caricato || errore || modelli.length === 0) return null
   const tipi = tipo === 'allenamento'
-  const titolo = tipi ? 'Allenamenti tipo' : 'I miei modelli'
+  // Dal 18/12/2026 niente «I miei modelli» né «Allenamenti tipo»: si dice cosa sono.
+  const titolo = tipi ? 'Allenamenti salvati' : TITOLO_SEZIONI[categoria] || TITOLO_SEZIONI.Hyrox
 
   return (
     <section className="flex flex-col gap-2" aria-label={titolo}>
@@ -69,7 +144,7 @@ export function SezioneModelli({ categoria, onScegli, tipo = 'blocco' }) {
       {/* data-tiene-bozza: il builder non chiede conferma, la bozza conserva il workout. */}
       <Link to={tipi ? `/modelli?tipo=allenamento&categoria=${categoria}` : `/modelli?categoria=${categoria}`} data-tiene-bozza
         className="self-start min-h-9 px-1 flex items-center gap-1 text-[12.5px] font-bold text-muted hover:text-white">
-        {tipi ? 'Gestisci' : 'Gestisci i modelli'} <ChevronRight size={14} aria-hidden="true" />
+        Gestisci in Modelli <ChevronRight size={14} aria-hidden="true" />
       </Link>
     </section>
   )
@@ -116,7 +191,7 @@ export function MenuModello({ modello, onChiudi, conUsa = false }) {
  * Il nome del modello in cima al builder in modalità modello. Finché il coach
  * non lo scrive mostra quello proposto dal blocco (chi lo usa decide quale).
  */
-export function CampoNomeModello({ valore, onChange, etichetta = 'Nome del modello', segnaposto = 'Scegli prima il blocco' }) {
+export function CampoNomeModello({ valore, onChange, etichetta = 'Nome', segnaposto = 'Scegli prima il blocco' }) {
   return (
     <label className={`${CARD} px-4 py-3.5 flex flex-col gap-1.5`}>
       <span className={LABEL}>{etichetta}</span>

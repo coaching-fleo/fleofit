@@ -5,45 +5,12 @@
 // Dati, filtri e azioni li prepara WorkoutsArchive.jsx; qui c'è solo il disegno.
 // Si carica pigra: il telefono non la scarica mai.
 
-import { Users, Check, ChevronLeft } from 'lucide-react'
-import { corsia } from '../lib/categorie'
-import { separaCodice } from '../lib/codiceWorkout'
+import { ChevronLeft } from 'lucide-react'
+import { CardWorkout } from './ArchivioUI'
 
-function Scheda({ categoria, titolo, meta, assegnati, completato, onApri }) {
-  const c = corsia(categoria)
-  const { nome, codice } = separaCodice(titolo)
-  return (
-    <button type="button" onClick={onApri}
-      className="text-left rounded-[20px] bg-[#1e1e1e] border border-[#2a2a2a] p-4 flex flex-col gap-3 min-h-[132px]
-                 transition hover:border-[#444] hover:-translate-y-px">
-      <span className="flex items-center justify-between gap-2">
-        <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${c.txt}`}>
-          <span aria-hidden="true" className={`w-2 h-2 rounded-full ${c.dot}`} />{c.etichetta}
-        </span>
-        {codice && (
-          <span className="text-[11px] font-extrabold text-brand bg-brand/10 border border-brand/30 rounded-full px-2 py-0.5 tabular-nums truncate max-w-[60%]">
-            {codice}
-          </span>
-        )}
-      </span>
-      <span className="text-[15px] font-extrabold text-white leading-snug line-clamp-2">{nome || 'Senza titolo'}</span>
-      <span className="mt-auto flex items-center justify-between gap-2 text-[12.5px] text-gray-400">
-        <span className="truncate">{meta}</span>
-        {assegnati !== undefined && (
-          <span className="shrink-0 inline-flex items-center gap-1 text-gray-200" title={`Assegnato a ${assegnati} ${assegnati === 1 ? 'atleta' : 'atleti'}`}>
-            <Users size={13} className="text-gray-500" aria-hidden="true" />
-            <span className="font-black">{assegnati}</span>
-          </span>
-        )}
-        {completato && (
-          <span className="shrink-0 w-[22px] h-[22px] rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center text-green-500">
-            <Check size={13} strokeWidth={3} aria-label="completato" />
-          </span>
-        )}
-      </span>
-    </button>
-  )
-}
+// ⚠️ La scheda è la STESSA del telefono, `CardWorkout` (18/12/2026). Prima qui
+// c'era una copia sua, e quando la card del telefono è cambiata il desktop è
+// rimasto com'era: due disegni per la stessa cosa.
 
 export default function ArchivioDesktop({ dettaglio, onIndietro, filtri, loading, gruppi, vuoto, schede }) {
   return (
@@ -65,8 +32,8 @@ export default function ArchivioDesktop({ dettaglio, onIndietro, filtri, loading
 
       <div className="flex-1 min-w-0 flex flex-col gap-8">
         {loading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
-            {Array.from({ length: 9 }, (_, i) => <div key={i} className="h-[132px] rounded-[20px] bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />)}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3">
+            {Array.from({ length: 9 }, (_, i) => <div key={i} className="h-[104px] rounded-2xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />)}
           </div>
         ) : gruppi.length === 0 ? vuoto : gruppi.map(g => (
           <section key={g.chiave} aria-label={g.etichetta}>
@@ -74,8 +41,8 @@ export default function ArchivioDesktop({ dettaglio, onIndietro, filtri, loading
               <h2 className="text-lg font-extrabold text-white first-letter:uppercase">{g.etichetta}</h2>
               <span className="text-sm text-gray-400">{g.workouts.length}</span>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
-              {g.workouts.map(w => <Scheda key={w.aw_id || w.id} {...schede(w)} />)}
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3 items-start">
+              {g.workouts.map(w => <CardWorkout key={w.aw_id || w.id} {...schede(w)} compatta />)}
             </div>
           </section>
         ))}

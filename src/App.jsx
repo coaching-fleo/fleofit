@@ -31,6 +31,7 @@ import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
 // «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
 // (src/components/CollegaOrologio.jsx). Porta useDispositivi e i fogli.
 const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
+import { guidaVista } from './lib/guidaVista'
 import { serveConsenso, datiConsenso } from './lib/consenso'
 import { mostraBenvenuto, segnaBenvenutoVisto, benvenutoVisto } from './lib/benvenuto'
 import HomeOCentro from './components/HomeOCentro'
@@ -68,6 +69,13 @@ const Settings = lazy(() => import('./pages/Settings'))
 const Messaggi = lazy(() => import('./pages/Messaggi'))
 const NuovoMessaggio = lazy(() => import('./pages/NuovoMessaggio'))
 const Modelli = lazy(() => import('./pages/Modelli'))
+const Scheletri = lazy(() => import('./pages/Scheletri'))
+const ScheletroModifica = lazy(() => import('./pages/ScheletroModifica'))
+// La guida degli scheletri: UN lazy per la rotta `/scheletri/nuovo` e per
+// l'apertura da sola (`<GuidaScheletri automatica />`, montata solo per lo staff
+// che non l'ha ancora vista: src/components/scheletri/GuidaScheletri.jsx).
+const GuidaScheletri = lazy(() => import('./components/scheletri/GuidaScheletri'))
+const Riproponi = lazy(() => import('./pages/Riproponi'))
 const Scarpe = lazy(() => import('./pages/Scarpe'))
 const Extra = lazy(() => import('./pages/Extra'))
 const Libreria = lazy(() => import('./pages/Libreria'))
@@ -155,6 +163,19 @@ function OrologioSeServe({ user, role }) {
       <CollegaOrologio user={user} role={role} />
     </Suspense>
   )
+}
+
+// La guida degli scheletri (16/12/2026), una volta per account su questo
+// dispositivo, come «Collega il tuo orologio»: la chiave si legge UNA volta.
+// Solo staff con la funzione `scheletri` accesa; se in questo avvio c'è la
+// schermata dell'orologio, la guida aspetta il prossimo (mai una sopra l'altra).
+// Il resto (scheletri, centro) lo decide `GuidaSeServe`, dentro il chunk pigro.
+function GuidaScheletriSeServe({ user, role }) {
+  const accesa = useFunzione('scheletri')
+  const [serve] = useState(() => eStaff(role) && !guidaVista(user?.id)
+    && !(Capacitor.isNativePlatform() && !orologioGiaVisto(user?.id)))
+  if (!serve || accesa !== true) return null
+  return <Suspense fallback={null}><GuidaScheletri automatica /></Suspense>
 }
 
 // Il foglio «Vuoi farti seguire da …?» per il codice di un coach tenuto dal
@@ -685,6 +706,7 @@ function ProtectedRoute() {
       {/* Una volta per account su questo telefono, sopra la Home: invita a
           collegare Garmin e Apple Watch (src/components/CollegaOrologio.jsx). */}
       <OrologioSeServe key={session.user.id} user={session.user} role={role} />
+      <GuidaScheletriSeServe key={`guida-${session.user.id}`} user={session.user} role={role} />
       <CollegaCoachSeServe role={role} />
       {/* Lo spazio per la tab bar viene da --altezza-navbar (src/index.css),
           non da un `pb-16` scritto qui: la barra è alta quanto è alta, e
@@ -1100,6 +1122,14 @@ function App() {
             <Route path="/messaggi/nuovo" element={<NuovoMessaggio />} />
             {/* Solo staff: la pagina rimanda l'atleta alla Home da sé, come /analisi. */}
             <Route path="/modelli" element={<Modelli />} />
+            {/* Gli scheletri (16/12/2026): interruttore `scheletri`; solo staff (le pagine
+                rimandano l'atleta alla Home da sé). `/scheletri/nuovo` è la guida: sta
+                prima di `/scheletri/:id` (e un segmento fisso vince comunque su `:id`).
+                `/scheletri/:id/riproponi`: il mese da assegnare. */}
+            <Route path="/scheletri" element={<SoloSeAccesa nome="scheletri"><Scheletri /></SoloSeAccesa>} />
+            <Route path="/scheletri/nuovo" element={<SoloSeAccesa nome="scheletri"><GuidaScheletri /></SoloSeAccesa>} />
+            <Route path="/scheletri/:id/riproponi" element={<SoloSeAccesa nome="scheletri"><Riproponi /></SoloSeAccesa>} />
+            <Route path="/scheletri/:id" element={<SoloSeAccesa nome="scheletri"><ScheletroModifica /></SoloSeAccesa>} />
             {/* Le Scarpe hanno l'interruttore (funzioni_app): spente, il link porta alla Home. */}
             {/* La sezione Extra: si rimanda da sola alla Home se nessun extra è acceso. */}
             <Route path="/extra" element={<Extra />} />

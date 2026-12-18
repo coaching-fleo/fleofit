@@ -882,6 +882,19 @@ const gruppoUsato = useRef(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chiedeRpe, loading, athleteWorkoutId, garminLetto, corsaDecisa])
 
+  // `?assegna=1` (18/12/2026): arrivati da «Assegna» di un allenamento salvato
+  // (Modelli), il foglio degli atleti si apre da solo, una volta.
+  const chiedeAssegna = searchParams.get('assegna') === '1'
+  const assegnaDaLinkFatto = useRef(false)
+  const apriAssegnaRef = useRef(null)
+  useEffect(() => {
+    if (!chiedeAssegna || loading || assegnaDaLinkFatto.current) return
+    assegnaDaLinkFatto.current = true
+    if (role !== 'athlete') setTimeout(() => apriAssegnaRef.current?.(), 0)
+    setSearchParams(p => { const n = new URLSearchParams(p); n.delete('assegna'); return n }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chiedeAssegna, loading])
+
   const annullaRpe = () => {
     setShowRpeModal(false)
     if (rpeDaLink.current) {
@@ -1966,6 +1979,9 @@ const gruppoUsato = useRef(false)
   }
 
   const apriAssegna = () => { gruppoUsato.current = false; imbutoAssegna.passo('foglio_aperto'); setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setAssignDates([format(new Date(), 'yyyy-MM-dd')]); setCercaAtleta(''); caricaGruppi() }
+  // L'effetto di `?assegna=1` sta prima dei return di caricamento e non vede `apriAssegna`: gliela passa questo ref.
+  // eslint-disable-next-line react-hooks/refs
+  apriAssegnaRef.current = puoAssegnareQuesto ? apriAssegna : null
 
   const comandoTv = connectedTvCode ? 'telecomando' : 'timer'
   const IconaTimer = timerOpen && !timerMinimized ? ChevronDown

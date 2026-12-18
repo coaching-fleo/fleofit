@@ -4,7 +4,7 @@ import { BookmarkPlus, X } from 'lucide-react'
 import { BOLLA_MODALE, BOTTONE_QUIETO, CARTA_MODALE, LABEL, TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA } from '../lib/stiliCard'
 import { CtaPrimaria } from './CreaWorkoutUI'
 import { chiudiTastieraSuInvio } from '../useTastiera'
-import { contenutoDaBlocco, nomeProposto, nomeValido, MAX_NOME } from '../lib/modelliBlocco'
+import { contenutoDaBlocco, nomeProposto, nomeValido, salvaSezione, MAX_NOME } from '../lib/modelliBlocco'
 import { contenutoDaWorkout, nomePropostoTipo, MAX_PEZZI } from '../lib/allenamentiTipo'
 import { salvaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
 import { mostraErrore, mostraSuccesso } from '../lib/alert'
@@ -13,7 +13,7 @@ import { useAuth } from '../App'
 import { traccia } from '../lib/avvioStatistiche'
 
 /**
- * «Salva come modello»: il coach dà un nome a un blocco Hyrox, a una fase
+ * «Salva blocco / fase / gruppo» (era «Salva come modello» fino al 18/12/2026): il coach dà un nome a un blocco Hyrox, a una fase
  * Corsa o a un gruppo Gym e lo mette in `modelli_blocco`, per reinserirlo in
  * un altro workout. Lo aprono i blocchi del builder (CreateWorkout e CreaGym).
  *
@@ -38,7 +38,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
       await salvaModello({ coach: user.id, categoria, nome, contenuto: contenutoDaBlocco(categoria, blocco) })
       traccia('modello_salvato', { categoria })
       vibraSuccesso()
-      mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', 'Modello salvato')
+      mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', categoria === 'Running' ? 'Fase salvata' : categoria === 'Gym' ? 'Gruppo salvato' : 'Blocco salvato')
       onChiudi()
     } catch {
       vibraErrore()
@@ -49,20 +49,20 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
 
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[110] flex items-center justify-center p-4 velo-in" onClick={onChiudi}>
-      <div role="dialog" aria-modal="true" aria-label="Salva come modello"
+      <div role="dialog" aria-modal="true" aria-label={salvaSezione(categoria)}
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
           className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
           <X size={18} />
         </button>
         <div className={`${BOLLA_MODALE} ${TONO_BOLLA.avviso}`}><BookmarkPlus size={26} aria-hidden="true" /></div>
-        <h2 className={TITOLO_MODALE}>Salva come modello</h2>
-        <p className={TESTO_MODALE}>Lo ritrovi quando aggiungi un blocco a un altro workout.</p>
+        <h2 className={TITOLO_MODALE}>{salvaSezione(categoria)}</h2>
+        <p className={TESTO_MODALE}>{categoria === 'Running' ? 'La ritrovi' : 'Lo ritrovi'} in Modelli, e quando aggiungi {categoria === 'Running' ? 'una fase' : categoria === 'Gym' ? 'un gruppo' : 'un blocco'} a un altro workout.</p>
 
         <label className="flex flex-col gap-1.5 text-left">
           <span className={LABEL}>Nome</span>
           <input
-            aria-label="Nome del modello"
+            aria-label="Nome"
             enterKeyHint="done"
             onKeyDown={chiudiTastieraSuInvio}
             maxLength={MAX_NOME}
@@ -73,9 +73,10 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
           />
         </label>
 
+        {/* «Salva» e basta (18/12/2026): il titolo del foglio dice già cosa. */}
         <div className="flex gap-3 mt-2">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva modello</CtaPrimaria>
+          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva</CtaPrimaria>
         </div>
       </div>
     </div>,
@@ -84,7 +85,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
 }
 
 /**
- * «Salva come allenamento tipo»: come `FoglioSalvaModello`, ma per tutto il
+ * «Salva allenamento» (era «Salva come allenamento tipo» fino al 18/12/2026): come `FoglioSalvaModello`, ma per tutto il
  * workout (tutti i blocchi, le fasi o i gruppi della categoria). Il workout
  * non cambia: si salva una copia senza `id` (`contenutoDaWorkout`).
  */
@@ -97,7 +98,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
     if (!nomeValido(nome) || salvando) return
     // Oltre il limite la riga non si rileggerebbe (`modelloValido`): sparirebbe.
     if (pezzi.length > MAX_PEZZI) {
-      mostraErrore(`Un allenamento tipo arriva al massimo a ${MAX_PEZZI} ${categoria === 'Gym' ? 'gruppi' : categoria === 'Running' ? 'fasi' : 'blocchi'}.`)
+      mostraErrore(`Un allenamento arriva al massimo a ${MAX_PEZZI} ${categoria === 'Gym' ? 'gruppi' : categoria === 'Running' ? 'fasi' : 'blocchi'}.`)
       return
     }
     setSalvando(true)
@@ -106,7 +107,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
       await salvaModello({ coach: user.id, categoria, nome, contenuto: contenutoDaWorkout(categoria, pezzi) })
       traccia('modello_salvato', { categoria })
       vibraSuccesso()
-      mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', 'Allenamento tipo salvato')
+      mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', 'Allenamento salvato')
       onChiudi()
     } catch {
       vibraErrore()
@@ -117,20 +118,20 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
 
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[110] flex items-center justify-center p-4 velo-in" onClick={onChiudi}>
-      <div role="dialog" aria-modal="true" aria-label="Salva come allenamento tipo"
+      <div role="dialog" aria-modal="true" aria-label="Salva allenamento"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
           className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
           <X size={18} />
         </button>
         <div className={`${BOLLA_MODALE} ${TONO_BOLLA.avviso}`}><BookmarkPlus size={26} aria-hidden="true" /></div>
-        <h2 className={TITOLO_MODALE}>Salva come allenamento tipo</h2>
-        <p className={TESTO_MODALE}>Lo riusi per cominciare un altro workout con tutte le sue fasi.</p>
+        <h2 className={TITOLO_MODALE}>Salva allenamento</h2>
+        <p className={TESTO_MODALE}>Lo ritrovi in Modelli, e quando cominci un altro workout.</p>
 
         <label className="flex flex-col gap-1.5 text-left">
           <span className={LABEL}>Nome</span>
           <input
-            aria-label="Nome dell'allenamento tipo"
+            aria-label="Nome dell'allenamento"
             enterKeyHint="done"
             onKeyDown={chiudiTastieraSuInvio}
             maxLength={MAX_NOME}
@@ -141,9 +142,11 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
           />
         </label>
 
+        {/* «Salva» e basta (18/12/2026): «Salva allenamento tipo» in mezza riga
+            usciva dal bottone sul telefono, e il titolo del foglio lo dice già. */}
         <div className="flex gap-3 mt-2">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva allenamento tipo</CtaPrimaria>
+          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva</CtaPrimaria>
         </div>
       </div>
     </div>,
@@ -168,13 +171,13 @@ export function FoglioRinomina({ modello, onChiudi, onSalva }) {
   }
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[110] flex items-center justify-center p-4 velo-in" onClick={onChiudi}>
-      <div role="dialog" aria-modal="true" aria-label="Rinomina il modello"
+      <div role="dialog" aria-modal="true" aria-label="Rinomina"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
           className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
           <X size={18} />
         </button>
-        <h2 className={TITOLO_MODALE}>Rinomina il modello</h2>
+        <h2 className={TITOLO_MODALE}>Rinomina</h2>
         <label className="flex flex-col gap-1.5 text-left">
           <span className={LABEL}>Nome</span>
           <input

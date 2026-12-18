@@ -49,6 +49,11 @@ const HYROX = (id, title, date, assegnati) =>
 const CORSA = (id, title, date, assegnati) =>
   wk(id, title, date, { category: 'Running', steps: [{ type: 'run', duration: '18 km' }] }, assegnati)
 
+// Il chip di una corsia, dentro il suo gruppo: dal 18/12/2026 anche la card
+// dice la categoria, e «Running» da solo troverebbe pure lei.
+const chipCorsia = async (nome) =>
+  within(await screen.findByRole('group', { name: 'Filtra per categoria' })).getByRole('button', { name: nome })
+
 beforeEach(() => {
   finto.chiamate.length = 0
   dati.workouts = []
@@ -74,6 +79,28 @@ describe('Archivio — intestazione', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.queryByText(/FLEO/)).not.toBeInTheDocument()
     expect(screen.queryByText('Tutti i tuoi allenamenti creati')).not.toBeInTheDocument()
+  })
+})
+
+describe('Archivio — le copie degli scheletri', () => {
+  // Una lettura senza limite si ferma comunque a 1000 righe (PostgREST): con
+  // le copie filtrate solo qui, un invio da 280 copie toglieva dall'archivio
+  // altrettanti workout normali. Il server le toglie prima del tetto.
+  it('il coach chiede al server solo i workout senza il segno', async () => {
+    dati.workouts = [HYROX(1, 'Full Body', '2026-08-22')]
+    montaCoach()
+    await screen.findByText('Full Body')
+    expect(finto.chiamateA('workouts', 'is').map(c => c.args)).toEqual([['sections->scheletro->>invio', null]])
+  })
+
+  it('e se una copia arriva lo stesso, non la mostra', async () => {
+    dati.workouts = [
+      HYROX(1, 'Full Body', '2026-08-22'),
+      wk(2, 'Copia di Andrea', '2026-08-21', { category: 'Hyrox', blocks: [EMOM], scheletro: { invio: 'i1', giorno: 0, seduta: 0, gruppo: [] } }),
+    ]
+    montaCoach()
+    await screen.findByText('Full Body')
+    expect(screen.queryByText('Copia di Andrea')).not.toBeInTheDocument()
   })
 })
 
@@ -103,10 +130,15 @@ describe('Archivio — i gruppi per mese', () => {
 })
 
 describe('Archivio — la riga', () => {
-  it('dice giorno, blocchi e durata stimata sotto il titolo', async () => {
+  // Dal 18/12/2026 la card ha la barra dei blocchi: i blocchi coi loro minuti
+  // sotto il titolo, la durata in grande, il giorno in fondo vicino alla corsia.
+  it('dice i blocchi coi minuti, la durata stimata e il giorno', async () => {
     dati.workouts = [HYROX(1, 'Full Body', '2026-08-22')]
     montaCoach()
-    expect(await screen.findByText('Sab 22 · 1 blocco · 20′')).toBeInTheDocument()
+    const card = (await screen.findByText('Full Body')).closest('[data-testid="card-workout"]')
+    expect(card).toHaveTextContent('EMOM 20′')
+    expect(card).toHaveTextContent('20min')
+    expect(card).toHaveTextContent('· Sab 22')
   })
 
   // ⚠️ La data lunga («sabato 22 agosto 2026») era la stringa più larga della
@@ -146,7 +178,7 @@ describe('Archivio — i filtri di corsia', () => {
     const filtri = await screen.findByRole('group', { name: /filtra per categoria/i })
     const nomi = within(filtri).getAllByRole('button').map(b => b.textContent)
     expect(nomi.some(n => n.includes('Hyrox'))).toBe(true)
-    expect(nomi.some(n => n.includes('Running'))).toBe(true)
+    expect(nomi.some(n => n.includes('Corsa'))).toBe(true)
     // Le due corsie che la query del coach non fa MAI arrivare.
     expect(nomi.some(n => n.includes('Libero'))).toBe(false)
     expect(nomi.some(n => n.includes('Gara'))).toBe(false)
@@ -155,7 +187,7 @@ describe('Archivio — i filtri di corsia', () => {
   it('un chip riduce la lista con un tocco', async () => {
     dati.workouts = [HYROX(1, 'Full Body', '2026-08-22'), CORSA(2, 'Long Run', '2026-08-20')]
     montaCoach()
-    await userEvent.click(await screen.findByRole('button', { name: /Running/ }))
+    await userEvent.click(await chipCorsia(/^Corsa/))
     expect(screen.getByText('Long Run')).toBeInTheDocument()
     expect(screen.queryByText('Full Body')).not.toBeInTheDocument()
   })
@@ -163,7 +195,7 @@ describe('Archivio — i filtri di corsia', () => {
   it('ripremuto, lo stesso chip toglie il filtro', async () => {
     dati.workouts = [HYROX(1, 'Full Body', '2026-08-22'), CORSA(2, 'Long Run', '2026-08-20')]
     montaCoach()
-    const chip = await screen.findByRole('button', { name: /Running/ })
+    const chip = await chipCorsia(/^Corsa/)
     await userEvent.click(chip)
     await userEvent.click(chip)
     expect(screen.getByText('Full Body')).toBeInTheDocument()
@@ -172,7 +204,7 @@ describe('Archivio — i filtri di corsia', () => {
   it('sotto filtro l\'intestazione dice quanti se ne stanno vedendo', async () => {
     dati.workouts = [HYROX(1, 'Full Body', '2026-08-22'), CORSA(2, 'Long Run', '2026-08-20')]
     montaCoach()
-    await userEvent.click(await screen.findByRole('button', { name: /Running/ }))
+    await userEvent.click(await chipCorsia(/^Corsa/))
     expect(screen.getByText('1 di 2 workout')).toBeInTheDocument()
   })
 
@@ -421,13 +453,17 @@ describe('Archivio — filtri per tipo di blocco', () => {
   }
   const gruppoTipi = () => screen.getByRole('group', { name: 'Filtra per tipo di blocco' })
 
-  it('offre solo i tipi che ci sono, mai Cash In, e filtra con un tocco', async () => {
+  // Dal 18/12/2026 i cinque tipi ci sono sempre: quelli che nessun workout ha
+  // restano spenti, perché premuti svuoterebbero la pagina.
+  it('offre sempre i cinque tipi (gli assenti spenti), mai Cash In, e filtra con un tocco', async () => {
     conBlocchi()
     montaCoach()
     await screen.findByText('Minuto per minuto')
-    expect(within(gruppoTipi()).getByRole('button', { name: /EMOM/ })).toBeInTheDocument()
+    const nomi = within(gruppoTipi()).getAllByRole('button').map(b => b.textContent)
+    expect(nomi).toEqual(['ON/OFF', 'EMOM', 'AMRAP', 'For Time', 'Interval'])
+    expect(within(gruppoTipi()).getByRole('button', { name: /EMOM/ })).toBeEnabled()
     expect(within(gruppoTipi()).queryByRole('button', { name: /Cash In/ })).toBeNull()
-    expect(within(gruppoTipi()).queryByRole('button', { name: /ON\/OFF/ })).toBeNull()
+    expect(within(gruppoTipi()).getByRole('button', { name: 'ON/OFF, nessun workout' })).toBeDisabled()
 
     // Una riga sua, non in coda alle corsie, e nessuna delle due scorre: un
     // filtro fuori schermo è un filtro che non c'è.

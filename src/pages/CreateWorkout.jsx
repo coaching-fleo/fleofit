@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo, lazy, Suspense
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike } from 'lucide-react'
+import { Plus, Trash2, Save, X, ChevronRight, Timer, Dumbbell, ChevronUp, ChevronDown, AlertTriangle, BicepsFlexed, Copy, ChevronLeft, Wand2, Mic, Square, FileText, ArrowRight, Undo2, CalendarDays, ScanText, Repeat2, Repeat, TrendingUp, Minus, BookmarkPlus, Search, Route, Bike, Users } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { traccia } from '../lib/avvioStatistiche'
 import { useImbuto, useFoglioSubito } from '../useImbuto'
@@ -20,7 +20,7 @@ import { generaTitolo, titoliDelGiorno } from '../lib/workoutTitle'
 import { codiceWorkout, separaCodice, unisciCodice } from '../lib/codiceWorkout'
 import { candidatiNome, nuovoSeme, scegliNome, nomeLibero, eNomeGenerato, nomiGiaUsati } from '../lib/nomeCasuale'
 import { HYROX_EXERCISES, STAZIONI_HYROX, IN_CIMA_HYROX, FAMIGLIE_HYROX, misuraEsercizio, isErgo, isSled, isCarry, isHybrid, isDistance, isTimed, conBox, ALTEZZE_BOX, testoBox, campiPerEsercizio } from '../lib/esercizi'
-import { mostraErrore } from '../lib/alert'
+import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { assegna as assegnaLezioni, leggiCentro } from '../lib/centroDb'
 import { battito, vibraPresa, vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { TYPE_COLORS } from '../lib/blockColors'
@@ -62,13 +62,18 @@ import { useSchermoLargo, eDesktop } from '../useDesktop'
 import CreaWorkoutDesktop from '../components/CreaWorkoutDesktop'
 import { FoglioSalvaModello, FoglioSalvaAllenamentoTipo } from '../components/FoglioModello'
 import { SezioneModelli, CampoNomeModello } from '../components/ModelliUI'
-import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
+import { bloccoDaModello, contenutoDaBlocco, nomeProposto, nomeValido, salvaSezione, SEZIONE, CATEGORIE_MODELLI } from '../lib/modelliBlocco'
 import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } from '../lib/modelliBloccoDb'
 import { eAllenamentoTipo, pezziDaAllenamentoTipo, contenutoDaWorkout, nomePropostoTipo, unisciPezzi, MAX_PEZZI } from '../lib/allenamentiTipo'
 import FoglioUsaTipo from '../components/FoglioUsaTipo'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
 import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
+import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO } from '../lib/scheletri'
+import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../lib/riproposta'
+import { segnoDi, conSegno } from '../lib/segnoScheletro'
+import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
+import FoglioPerChi from '../components/scheletri/FoglioPerChi'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
@@ -2185,7 +2190,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
             {onDuplicate && <button aria-label="Duplica il blocco" type="button" onClick={() => onDuplicate(block.id)} className="text-[#5b6070] hover:text-brand transition p-1" title="Duplica">
               <Copy size={15}/>
             </button>}
-            {onSalvaModello && <button aria-label="Salva il blocco come modello" type="button" onClick={() => onSalvaModello(block)} className="text-[#5b6070] hover:text-brand transition p-1" title="Salva come modello">
+            {onSalvaModello && <button aria-label="Salva blocco" type="button" onClick={() => onSalvaModello(block)} className="text-[#5b6070] hover:text-brand transition p-1" title="Salva come modello">
               <BookmarkPlus size={15}/>
             </button>}
             <button aria-label="Sposta il blocco su" type="button" onClick={() => onMoveUp(block.id)} disabled={index===0} className="text-[#5b6070] hover:text-white disabled:opacity-25 p-1"><ChevronUp size={15}/></button>
@@ -2857,7 +2862,7 @@ export const RunningStepRow = memo(function RunningStepRow({ step, index, total,
         {onDuplicate && <button aria-label="Duplica la fase" type="button" onClick={() => onDuplicate(step)} className="text-muted hover:text-running transition shrink-0 p-2" title="Duplica fase">
           <Copy size={15} />
         </button>}
-        {onSalvaModello && <button aria-label="Salva la fase come modello" type="button" onClick={() => onSalvaModello(step)} className="text-muted hover:text-running transition shrink-0 p-2" title="Salva come modello">
+        {onSalvaModello && <button aria-label="Salva fase" type="button" onClick={() => onSalvaModello(step)} className="text-muted hover:text-running transition shrink-0 p-2" title="Salva come modello">
           <BookmarkPlus size={15} />
         </button>}
         <button aria-label="Elimina la fase" type="button" onClick={() => onRemove(step.id)} className="text-gray-700 hover:text-red-400 transition shrink-0 p-2">
@@ -2968,14 +2973,52 @@ const INDIETRO = Symbol('indietro')
  */
 export default function CreateWorkout() {
   const [searchParams] = useSearchParams()
-  // Se arrivano tutti e due i parametri vince `bozza_settimana` (non succede
-  // nella pratica, ma va deciso: vedi `Costruttore`).
-  const ritoccoSettimana = searchParams.get('bozza_settimana')
-  const ritoccoWorkout = ritoccoSettimana ? null : searchParams.get('bozza_workout')
+  // Se arrivano più parametri di Ritocca vince il primo di `modoRitocco` (non
+  // succede nella pratica, ma va deciso: vedi `Costruttore`).
+  const r = modoRitocco(searchParams)
   return <Costruttore key={searchParams.get('modello') ? `modello-${searchParams.get('modello')}-${searchParams.get('tipo') || ''}`
-    : ritoccoSettimana ? `ritocco-${ritoccoSettimana}-${searchParams.get('voce')}`
-    : ritoccoWorkout ? `ritocco-workout-${ritoccoWorkout}-${searchParams.get('voce')}`
+    : r ? `ritocco-${r.modo}-${r.id}-${searchParams.get('voce')}`
     : searchParams.get('da_tipo') ? `da-tipo-${searchParams.get('da_tipo')}` : 'workout'} />
+}
+
+/**
+ * Quale «Ritocca» chiede l'indirizzo, e la sua bozza: `{ modo, id }` o `null`.
+ * Precedenza: `bozza_settimana` > `bozza_workout` > `bozza_scheletro` > `riproposta`.
+ * Con `modello` non c'è Ritocca.
+ */
+function modoRitocco(searchParams) {
+  if (searchParams.get('modello')) return null
+  for (const modo of ['bozza_settimana', 'bozza_workout', 'bozza_scheletro', 'riproposta']) {
+    const id = searchParams.get(modo)
+    if (id) return { modo, id }
+  }
+  return null
+}
+
+/**
+ * Dove sta la bozza di ogni Ritocca, da cosa si riconosce che è ancora quella
+ * aperta (il lunedì per la settimana, il momento di creazione per le altre),
+ * dove si torna quando dietro non c'è una pagina dell'app, e cosa si dice se la
+ * bozza è cambiata mentre il builder era aperto.
+ */
+const RITOCCHI = {
+  bozza_settimana: { deposito: DEPOSITO_SETTIMANA, chiaveDi: b => b?.daLunedi, ripiego: id => `/athletes/${encodeURIComponent(id)}`, cambiata: BOZZA_CAMBIATA },
+  bozza_workout: { deposito: DEPOSITO_WORKOUT, chiaveDi: b => b?.creata, ripiego: id => `/athletes/${encodeURIComponent(id)}`, cambiata: BOZZA_CAMBIATA },
+  bozza_scheletro: { deposito: DEPOSITO_SCHELETRO, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}`,
+    cambiata: 'La settimana è cambiata nel frattempo: riapri la seduta da lì.' },
+  riproposta: { deposito: DEPOSITO_RIPROPOSTA, chiaveDi: b => b?.creata, ripiego: id => `/scheletri/${encodeURIComponent(id)}/riproponi`,
+    cambiata: 'Il mese è cambiato nel frattempo: riapri la seduta dal mese.' },
+}
+
+/** La riga sotto la testata in Ritocca. */
+function testoRitocco(modo, voce) {
+  if (modo === 'bozza_settimana') return 'Stai ritoccando la bozza della settimana'
+  if (modo === 'bozza_workout') return 'Stai ritoccando la bozza dei workout'
+  if (modo === 'bozza_scheletro') return 'Stai scrivendo una seduta della settimana'
+  const d = parseISO(voce?.data || '')
+  const giorno = isValid(d) ? format(d, 'EEEE d', { locale: it }) : ''
+  const settimana = Number.isInteger(voce?.settimana) ? `la settimana ${voce.settimana + 1}` : 'il mese'
+  return `Stai ritoccando ${settimana}${giorno ? ` · ${giorno}` : ''}`
 }
 
 function Costruttore() {
@@ -3013,17 +3056,16 @@ function Costruttore() {
   // assegnazione, e la bozza del builder (`pushfit_workout_draft`) non si
   // legge, non si scrive e non si cancella, come nella modalità modello.
   // Dall'08/12/2026 la Ritocca vale anche per la bozza di «Prepara workout»
-  // (`bozza_workout`, `src/lib/bozzaWorkout.js`). Se arrivano tutti e due i
-  // parametri vince `bozza_settimana`. `ritocco` resta l'id dell'atleta (vero =
-  // «siamo in Ritocca»); il deposito dice DOVE sta la bozza.
-  const ritoccoSettimana = !modello ? searchParams.get('bozza_settimana') : null
-  const ritoccoWorkout = !modello && !ritoccoSettimana ? searchParams.get('bozza_workout') : null
-  const ritocco = ritoccoSettimana || ritoccoWorkout
-  const deposito = ritoccoSettimana ? DEPOSITO_SETTIMANA : DEPOSITO_WORKOUT
-  // Da cosa si riconosce che la bozza è ancora quella aperta: il lunedì per la
-  // settimana, il momento di creazione per la bozza workout.
-  const chiaveDi = (b) => (ritoccoSettimana ? b?.daLunedi : b?.creata) ?? null
-  const depositoRitocco = { deposito, athleteId: ritocco, chiaveDi }
+  // (`bozza_workout`, `src/lib/bozzaWorkout.js`), e dal 16/12/2026 per una
+  // seduta dello scheletro in modifica (`bozza_scheletro`, id o `nuovo`) e per
+  // una casella del mese della riproposta (`riproposta`, l'id dello scheletro):
+  // `modoRitocco` e `RITOCCHI`. `ritocco` è l'id della bozza (vero = «siamo in
+  // Ritocca»); il deposito dice DOVE sta la bozza.
+  const modoR = modoRitocco(searchParams)
+  const ritocco = modoR?.id ?? null
+  const regoleRitocco = modoR ? RITOCCHI[modoR.modo] : null
+  const chiaveDi = (b) => regoleRitocco?.chiaveDi(b) ?? null
+  const depositoRitocco = { deposito: regoleRitocco?.deposito ?? DEPOSITO_WORKOUT, chiaveDi }
   // «Usa in un workout nuovo» (Allenamenti tipo, 16/12/2026): da /modelli,
   // `?da_tipo=<id>` apre un workout NUOVO che parte con i pezzi di un
   // allenamento tipo. Con una modifica, una copia, un'assegnazione, un modello
@@ -3031,6 +3073,8 @@ function Costruttore() {
   // builder aspetta (`tipoInArrivo`), come un modello da modificare.
   const daTipo = !sourceId && !awId && !modello && !ritocco ? searchParams.get('da_tipo') : null
   const [tipoInArrivo, setTipoInArrivo] = useState(!!daTipo)
+  // Da «Assegna» di un allenamento salvato: dopo il salvataggio si sceglie a chi.
+  const versoAssegna = !!daTipo && !athleteId && searchParams.get('assegna') === '1'
   // Si legge solo dopo la domanda sulla bozza (o subito, se non ce n'è).
   const [leggiTipo, setLeggiTipo] = useState(false)
   // Solo un intero non negativo scritto davvero: `Number('')` e `Number(null)`
@@ -3103,6 +3147,9 @@ function Costruttore() {
   const [nomeFissato, setNomeFissato] = useState(ritoccoIniziale?.nomeFissato ?? null)
   const nomeDiPartenza = useRef(null)
   const [date, setDate] = useState(voceDiPartenza?.data || defaultDate || format(new Date(), 'yyyy-MM-dd'))
+  // Una seduta dello scheletro non ha una data ma un giorno della settimana
+  // (`data` = «g<giorno>-<n>»): è quello che si mostra al posto della data.
+  const giornoScheletro = modoR?.modo === 'bozza_scheletro' ? (GIORNI_SCHELETRO[giornoDiVoce(date)] ?? null) : null
   const [workoutIntensity, setWorkoutIntensity] = useState(ritoccoIniziale?.workoutIntensity ?? '5')
   const [category, setCategory] = useState(ritoccoIniziale?.category
     ?? (modello === 'nuovo' && CATEGORIE_MODELLI.includes(categoriaModello) ? categoriaModello : 'Hyrox'))
@@ -3192,10 +3239,14 @@ function Costruttore() {
   // nuovo» le lascia sull'originale (12/10/2026), salvo che il coach le abbia
   // riscritte qui dentro — quelle sono della copia.
   const [noteDiPartenza, setNoteDiPartenza] = useState('')
+  // «Solo per <nome>» o «Per tutto il gruppo» (Scheletri §2.4): dopo «Sovrascrivi»
+  // riuscito su una copia di un gruppo. { nome, daAggiornare, fatte, contenuto, dest }
+  const [perChi, setPerChi] = useState(null)
 
   const navigate = useNavigate()
-  // «Ritocca» torna alla scheda dell'atleta, che riapre il foglio della settimana.
-  const indietro = useIndietro(modello ? (tipoAllenamento ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? `/athletes/${encodeURIComponent(ritocco)}` : '/')
+  // «Ritocca» torna alla pagina da cui è partito (la scheda dell'atleta, la
+  // settimana dello scheletro, il mese della riproposta): `RITOCCHI[…].ripiego`.
+  const indietro = useIndietro(modello ? (tipoAllenamento ? '/modelli?tipo=allenamento' : '/modelli') : ritocco ? regoleRitocco.ripiego(ritocco) : '/')
 
   // Modalità modello: il nome (vuoto = quello proposto dal blocco, come il nome
   // generato del workout) e com'era il modello all'apertura, per sapere se
@@ -3605,7 +3656,7 @@ function Costruttore() {
       .then(m => {
         if (!vivo) return
         if (!eAllenamentoTipo(m)) {
-          mostraErrore('Questo allenamento tipo non c\'è più.')
+          mostraErrore('Questo allenamento non c\'è più.')
           return
         }
         const pezzi = pezziDaAllenamentoTipo(m)
@@ -3630,7 +3681,7 @@ function Costruttore() {
       })
       .catch(e => {
         console.warn('Allenamento tipo non caricato:', e)
-        if (vivo) mostraErrore('Non riesco a caricare l\'allenamento tipo. Controlla la connessione e riprova.')
+        if (vivo) mostraErrore('Non riesco a caricare l\'allenamento. Controlla la connessione e riprova.')
       })
       .finally(() => {
         if (!vivo) return
@@ -4043,9 +4094,9 @@ function Costruttore() {
     [riepilogo.carico, sedutePassate, category])
 
   const sottotitoloWorkout = useMemo(() => {
-    const d = date && isValid(parseISO(date)) ? format(parseISO(date), 'EEE d MMM', { locale: it }) : ''
+    const d = date && isValid(parseISO(date)) ? format(parseISO(date), 'EEE d MMM', { locale: it }) : giornoScheletro
     return [d, categoriaCorrente(category).nome].filter(Boolean).join(' · ')
-  }, [date, category])
+  }, [date, category, giornoScheletro])
 
 
   const handleSave = async () => {
@@ -4086,8 +4137,10 @@ function Costruttore() {
     // La bozza si rilegge qui, ma l'indice viene dall'apertura: se nel frattempo
     // è stata rifatta (un'altra settimana) o le voci si sono spostate, in quella
     // posizione c'è un altro allenamento, e riscriverlo lo perderebbe.
-    if (chiaveDi(bozza) !== chiaveConfronto || bozza.voci[indiceVoce].data !== voceDiPartenza?.data) {
-      mostraErrore(BOZZA_CAMBIATA)
+    // Con più sedute nello stesso giorno la data non basta: conta anche quale
+    // seduta (`chiaveVoce`, data e numero; senza `seduta` resta la sola data).
+    if (chiaveDi(bozza) !== chiaveConfronto || chiaveVoce(bozza.voci[indiceVoce]) !== chiaveVoce(voceDiPartenza || {})) {
+      mostraErrore(regoleRitocco.cambiata)
       setSaved(true)
       indietro()
       return
@@ -4152,6 +4205,23 @@ function Costruttore() {
     // Hyrox e Gym e l'abbinamento delle attività Garmin la legge da qui.
     const durataStimata = durataStimataReale(sections)
     if (durataStimata != null) sections.durataStimata = durataStimata
+    // Sovrascrivendo è ancora la stessa copia dello scheletro: il segno resta.
+    // «Salva come nuovo» e la creazione non lo portano.
+    // Il segno si legge dal database adesso, non al caricamento: una bozza
+    // ripristinata non passa dal caricamento, e il segno andrebbe perso.
+    // Se la rilettura fallisce non si salva: sovrascrivere senza segno farebbe
+    // uscire in silenzio la copia dal suo gruppo.
+    let segno = null
+    if (!saveAsNew && editId) {
+      const { data: attuale, error: erroreSegno } = await supabase.from('workouts').select('sections').eq('id', editId).single()
+      if (erroreSegno) {
+        setSaving(false)
+        setAlertInfo({ title: 'Errore', message: `Workout non salvato: ${erroreSegno.message}`, type: 'error' })
+        return
+      }
+      segno = segnoDi(attuale?.sections)
+      if (segno) Object.assign(sections, conSegno({}, segno))
+    }
 
     // «Salva come nuovo» da una modifica: la copia non porta le note scritte
     // per l'originale, se il coach non le ha toccate. In Custom sì, sono il
@@ -4241,7 +4311,62 @@ function Costruttore() {
     const conAtleta = athleteId && !(saveAsNew && editId)
     // Tornando dalla modifica di UNA data (`aw_id`) si riapre quella (14/12/2026).
     const conAw = conAtleta && awId && !saveAsNew
-    navigate(`/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : ''}`, { replace: true })
+    // «Assegna» da un allenamento salvato (`&assegna=1`, 18/12/2026): la scheda
+    // apre subito il foglio degli atleti.
+    const poiAssegna = !conAtleta && versoAssegna
+    const dest = `/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : poiAssegna ? '?assegna=1' : ''}`
+    // Sovrascritta la copia di un gruppo: prima di uscire, a chi vale la modifica.
+    if (!saveAsNew && editId && segno?.gruppo) {
+      const foglio = await leggiPerChi(segno)
+      if (foglio) {
+        // Un nome generato (dai blocchi o dalla data) non si copia: ogni sorella
+        // tiene il suo, col codice nuovo. Un nome scritto dal coach sì.
+        setPerChi({ ...foglio, dest, contenuto: {
+          title: payload.title, sections, coach_notes: payload.coach_notes, nomeGenerato: !scritto, codice,
+        } })
+        return
+      }
+    }
+    navigate(dest, { replace: true })
+  }
+
+  /**
+   * Il foglio «Solo per <nome> / Per tutto il gruppo» si apre solo se il workout
+   * ha UNA assegnazione (assegnato anche ad altri dalla scheda vale la finestra
+   * di salvataggio di sempre) e ci sono sorelle da aggiornare. Una lettura
+   * fallita non lo apre: la sovrascrittura è fatta e resta.
+   */
+  const leggiPerChi = async (segno) => {
+    try {
+      const { data: righe, error } = await supabase.from('athlete_workouts')
+        .select('id, athletes(name)').eq('workout_id', editId)
+      if (error) throw new Error(error.message)
+      if (righe?.length !== 1) return null
+      const { daAggiornare, fatte } = await trovaSorelle(supabase, editId, segno)
+      if (!daAggiornare.length) return null
+      return { nome: righe[0].athletes?.name?.trim() || 'questo atleta', daAggiornare, fatte }
+    } catch (e) {
+      console.warn('Sorelle del gruppo non lette:', e)
+      return null
+    }
+  }
+
+  /** «Per tutto il gruppo»: le sorelle non completate prendono il contenuto nuovo. Nessuna notifica. */
+  const aggiornaGruppo = async () => {
+    let esito
+    try {
+      esito = await aggiornaSorelle(supabase, perChi.daAggiornare, perChi.contenuto)
+    } catch (e) {
+      // La rilettura delle completate non è riuscita: niente è stato scritto.
+      navigate(perChi.dest, { replace: true })
+      mostraErrore(`Il workout di ${perChi.nome} è salvato, quelli del gruppo no: ${e.message}`)
+      return
+    }
+    const { aggiornati, errori, fatte } = esito
+    navigate(perChi.dest, { replace: true })
+    const testo = testoEsito(aggiornati, [...perChi.fatte, ...fatte], errori.length)
+    if (errori.length) mostraErrore(testo, 'Non tutti aggiornati')
+    else mostraSuccesso(testo)
   }
 
   /** Un blocco nuovo del tipo scelto: dal foglio «Aggiungi blocco» o, sul desktop, dalla colonna. */
@@ -4277,7 +4402,7 @@ function Costruttore() {
   const azioniSalva = (
     <>
       {pezziCategoria.length > 0 && CATEGORIE_MODELLI.includes(category) && !modello && (
-        <BottoneQuadrato etichetta="Salva come allenamento tipo" icona={BookmarkPlus}
+        <BottoneQuadrato etichetta="Salva allenamento" icona={BookmarkPlus}
           onClick={() => setTipoDaSalvare(true)} />
       )}
       {editId && (
@@ -4291,7 +4416,7 @@ function Costruttore() {
           L'etichetta «Salvo…» resta nel DOM anche se trasparente — è il
           nome accessibile del bottone mentre è una pillola. */}
       <CtaPrimaria onClick={handleSave} disabled={saving} attesa={saving} icona={Save}>
-        {saving ? 'Salvo…' : saved ? 'Salvato!' : 'Salva workout'}
+        {saving ? 'Salvo…' : saved ? 'Salvato!' : versoAssegna ? 'Salva e assegna' : 'Salva workout'}
       </CtaPrimaria>
     </>
   )
@@ -4301,7 +4426,7 @@ function Costruttore() {
     if (!pezziModello.length || !nomeValido(nomeDelModello) || salvandoModello) return
     // Oltre il limite la riga non si rileggerebbe (`modelloValido`): sparirebbe.
     if (tipoAllenamento && pezziModello.length > MAX_PEZZI) {
-      mostraErrore(`Un allenamento tipo arriva al massimo a ${MAX_PEZZI} ${category === 'Gym' ? 'gruppi' : category === 'Running' ? 'fasi' : 'blocchi'}.`)
+      mostraErrore(`Un allenamento arriva al massimo a ${MAX_PEZZI} ${category === 'Gym' ? 'gruppi' : category === 'Running' ? 'fasi' : 'blocchi'}.`)
       return
     }
     setSalvandoModello(true)
@@ -4324,6 +4449,28 @@ function Costruttore() {
     }
   }
 
+  // «Assegna» (18/12/2026): un allenamento salvato si assegna facendone un
+  // workout nuovo (`?da_tipo=`), che salvato apre il foglio degli atleti. Con
+  // modifiche non salvate prima si salva il modello: `da_tipo` legge quello salvato.
+  const assegnabile = !!tipoAllenamento && !!modello && modello !== 'nuovo'
+  const assegnaQuestoModello = async () => {
+    if (!assegnabile || salvandoModello) return
+    if (modelloCambiato) {
+      if (!pezziModello.length || !nomeValido(nomeDelModello)) return
+      setSalvandoModello(true)
+      try {
+        await aggiornaModello(modello, { nome: nomeDelModello, contenuto: contenutoDaWorkout(category, pezziModello) })
+      } catch (e) {
+        console.warn('Modello non salvato:', e)
+        mostraErrore(MESSAGGIO_SENZA_RETE)
+        setSalvandoModello(false)
+        return
+      }
+    }
+    vibraScelta()
+    navigate(`/create?da_tipo=${encodeURIComponent(modello)}&assegna=1`, { replace: true })
+  }
+
   // Con `?da_tipo=`, finché l'allenamento tipo non è arrivato la colonna non
   // c'è: mostrava per un attimo la categoria Hyrox e «Salva workout» (come
   // `inAttesaModello` fa sul telefono, resta solo il segnaposto). La modalità
@@ -4335,7 +4482,7 @@ function Costruttore() {
       segnapostoNome={nomeAutomatico || 'Facoltativo · lo scelgo dai blocchi'}
       onAltroNome={conNomeCasuale && nomeCasuale && !title.trim()
         ? () => { vibraScelta(); setNomeFissato(null); setSemeNome(x => x + 1) } : null}
-      data={date} onData={ritocco ? null : setDate}
+      data={date} onData={ritocco ? null : setDate} testoData={giornoScheletro}
       riepilogo={category === 'Hyrox' ? <RiepilogoWorkout {...riepilogo} collocazione={collocazione} />
         : category === 'Gym' ? riepilogoGymCard : null}
       intensita={<CardIntensita valore={workoutIntensity} onChange={setWorkoutIntensity} classeColore={COLORE_INTENSITA[category]} />}
@@ -4378,7 +4525,7 @@ function Costruttore() {
       <TestataCrea
         passo={step}
         onIndietro={passo === 1 && daBarra && !sourceId ? null : handleBack}
-        titolo={modello ? `${modello === 'nuovo' ? 'Nuovo' : 'Modifica'} ${tipoAllenamento ? 'allenamento tipo' : 'modello'}` : passo === 2 ? nomeMostrato : null}
+        titolo={modello ? (tipoAllenamento ? `${modello === 'nuovo' ? 'Nuovo' : 'Modifica'} allenamento` : `${modello === 'nuovo' ? `Nuov${(SEZIONE[category] || SEZIONE.Hyrox).o}` : 'Modifica'} ${(SEZIONE[category] || SEZIONE.Hyrox).nome}`) : passo === 2 ? nomeMostrato : null}
         codice={passo === 2 && !modello ? codice : null}
         // Sul telefono data e categoria le dicono le pillole sotto la testata.
         sottotitolo={modello ? categoriaCorrente(category).nome : passo === 2 && desktop ? sottotitoloWorkout : null}
@@ -4393,7 +4540,7 @@ function Costruttore() {
       )}
       {ritocco && (
         <p data-ritocco className="-mt-1 text-[13px] font-bold text-brand">
-          {ritoccoSettimana ? 'Stai ritoccando la bozza della settimana' : 'Stai ritoccando la bozza dei workout'}
+          {testoRitocco(modoR.modo, voceDiPartenza)}
         </p>
       )}
 
@@ -4415,7 +4562,7 @@ function Costruttore() {
           })()}
           <button type="button" onClick={() => setFoglioNomeData(true)}
             className={`h-[30px] px-[11px] rounded-full ${VETRO} inline-flex items-center gap-1.5 text-[12.5px] font-bold text-gray-300 active:scale-95 transition`}>
-            <CalendarDays size={14} aria-hidden="true" /> {etichettaData(date)}
+            <CalendarDays size={14} aria-hidden="true" /> {giornoScheletro ?? etichettaData(date)}
           </button>
         </div>
       )}
@@ -4425,14 +4572,14 @@ function Costruttore() {
           segnaposto={nomeAutomatico || (category === 'Gym' ? 'Facoltativo · lo scelgo dagli esercizi' : 'Facoltativo · lo scelgo dai blocchi')}
           onAltroNome={conNomeCasuale && nomeCasuale && !title.trim() ? () => { setNomeFissato(null); setSemeNome(s => s + 1) } : null}
           // «Ritocca»: la data resta quella della voce, qui non si cambia.
-          data={date} onData={ritocco ? null : setDate}
+          data={date} onData={ritocco ? null : setDate} testoData={giornoScheletro}
           onChiudi={() => setFoglioNomeData(false)}
         />
       )}
 
       {modello && !inAttesaModello && (tipoAllenamento
         ? <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello}
-            etichetta="Nome dell'allenamento tipo" segnaposto={category === 'Hyrox' ? 'Aggiungi prima i blocchi' : category === 'Running' ? 'Aggiungi prima le fasi' : 'Aggiungi prima gli esercizi'} />
+            etichetta="Nome dell'allenamento" segnaposto={category === 'Hyrox' ? 'Aggiungi prima i blocchi' : category === 'Running' ? 'Aggiungi prima le fasi' : 'Aggiungi prima gli esercizi'} />
         : <CampoNomeModello valore={nomeDelModello} onChange={setNomeModello} />)}
       {inAttesaModello && <div className={`${CARD} h-40 animate-pulse`} aria-label="Carico il modello" />}
 
@@ -4747,15 +4894,31 @@ function Costruttore() {
           contenuto è corto, e da lì in poi la si raggiunge scorrendo. In un
           builder l'azione è la conclusione del lavoro, non la ragione per cui
           si è aperta la pagina — vedi la nota su `ancorata` in CreaWorkoutUI. */}
+      {/* ⚠️ Nella seduta dello scheletro (18/12/2026) la tab bar non c'è (Navbar.jsx)
+          e la barra è ANCORATA al fondo: il coach è lì solo per scrivere quella
+          seduta e salvarla, e la barra in flusso finiva a metà sotto la tab bar.
+          Al passo 1 resta in flusso, per la nota del 22/09 su `ancorata`. */}
       {!desktop && (<>
       <div className="mt-auto" />
-      <BarraAzioni ancorata={false}>
+      {/* Anche su un allenamento salvato aperto (18/12/2026): lì «Assegna» è il
+          motivo per cui lo si apre, e deve stare in vista senza scorrere. */}
+      <BarraAzioni ancorata={(modoR?.modo === 'bozza_scheletro' || assegnabile) && passo !== 1}>
         {/* Al passo 1 niente: la card è il bottone (26/11/2026). */}
-        {passo === 1 ? null : inAttesaModello ? null : modello ? (
-          <CtaPrimaria onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello)} attesa={salvandoModello}>
-            {tipoAllenamento ? 'Salva allenamento tipo' : 'Salva modello'}
+        {/* Un allenamento salvato (18/12/2026): «Salva» sempre visibile accanto ad
+            «Assegna» (il committente). Toccato, «Assegna» salva prima: «Salva e assegna». */}
+        {passo === 1 ? null : inAttesaModello ? null : modello ? (assegnabile ? (<>
+          <button type="button" onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello) || salvandoModello}
+            className={`min-h-[52px] shrink-0 px-5 rounded-2xl ${VETRO} text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 hover:border-white/25 transition active:scale-[.97] disabled:opacity-40`}>
+            <Save size={18} aria-hidden="true" />Salva
+          </button>
+          <CtaPrimaria onClick={assegnaQuestoModello} icona={Users} disabled={salvandoModello || (modelloCambiato && (!pezziModello.length || !nomeValido(nomeDelModello)))}>
+            {modelloCambiato ? 'Salva e assegna' : 'Assegna'}
           </CtaPrimaria>
-        ) : (
+        </>) : (
+          <CtaPrimaria onClick={salvaQuestoModello} disabled={!pezziModello.length || !nomeValido(nomeDelModello)} attesa={salvandoModello}>
+            {tipoAllenamento ? 'Salva allenamento' : salvaSezione(category)}
+          </CtaPrimaria>
+        )) : (
           azioniSalva
         )}
       </BarraAzioni>
@@ -4906,6 +5069,10 @@ function Costruttore() {
         document.body
       )}
       
+      {perChi && (
+        <FoglioPerChi nome={perChi.nome} quanti={perChi.daAggiornare.length} fatte={perChi.fatte.length}
+          onSolo={() => navigate(perChi.dest, { replace: true })} onGruppo={aggiornaGruppo} />
+      )}
       {tipoDaSalvare && (
         <FoglioSalvaAllenamentoTipo categoria={category} pezzi={pezziCategoria}
           onChiudi={() => setTipoDaSalvare(false)} />

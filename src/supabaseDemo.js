@@ -166,6 +166,12 @@ function colonnaJson(c) {
   }
 }
 
+/** Come leggere una colonna in un filtro: per nome, o lungo un percorso jsonb. */
+function valoreDi(c) {
+  const json = colonnaJson(c)
+  return json ? json.leggi : (r) => r[c]
+}
+
 function proietta(riga, tabella, selezione) {
   if (!riga) return riga
   const { colonne, relazioni } = selezione
@@ -198,11 +204,25 @@ const confronta = (a, b) => {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
+const likeInRegex = (motivo) => {
+  let fuori = ''
+  const p = String(motivo)
+  for (let i = 0; i < p.length; i++) {
+    const ch = p[i]
+    if (ch === '\\' && i + 1 < p.length) fuori += p[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    else if (ch === '%') fuori += '.*'
+    else if (ch === '_') fuori += '.'
+    else fuori += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+  return fuori
+}
+
 function query(tabella) {
   const filtri = []
   let selezione = leggiSelezione('*')
   let ordinamenti = []
   let limite = null
+  let inizio = 0
   let forma = 'lista'        // lista | singolo | forse
   let azione = 'select'
   let dati = null
@@ -223,7 +243,7 @@ function query(tabella) {
       // I default delle colonne, come li applicherebbe Postgres: la riga passata vince.
       const predefiniti = tabella === 'messaggi_coach'
         ? { creato_at: new Date().toISOString(), fissato: false, modificato_at: null }
-        : tabella === 'modelli_blocco' || tabella === 'gruppi_atleti'
+        : tabella === 'modelli_blocco' || tabella === 'gruppi_atleti' || tabella === 'scheletri'
           ? { creato_at: new Date().toISOString(), modificato_at: null }
           : tabella === 'pdf_coach'
             ? { aggiornato_at: new Date().toISOString() }
@@ -298,7 +318,7 @@ function query(tabella) {
     for (const o of [...ordinamenti].reverse()) {
       righe = righe.sort((a, b) => (o.crescente ? 1 : -1) * confronta(a[o.colonna], b[o.colonna]))
     }
-    if (limite != null) righe = righe.slice(0, limite)
+    if (limite != null || inizio) righe = righe.slice(inizio, limite != null ? inizio + limite : undefined)
     return righe
   }
 
@@ -313,14 +333,18 @@ function query(tabella) {
     upsert(v, opts) { azione = 'upsert'; dati = v; conflitto = opts?.onConflict || null; return q },
     delete() { azione = 'delete'; return q },
 
-    eq(c, v) { if (c === 'id') perId = true; filtri.push(r => String(r[c]) === String(v)); return q },
-    neq(c, v) { filtri.push(r => String(r[c]) !== String(v)); return q },
+    // Anche su un percorso jsonb, come PostgREST: `.eq('sections->scheletro->>invio', x)`
+    // (le sorelle di un workout di scheletro, src/lib/sorelle.js).
+    eq(c, v) { if (c === 'id') perId = true; const val = valoreDi(c); filtri.push(r => String(val(r)) === String(v)); return q },
+    neq(c, v) { const val = valoreDi(c); filtri.push(r => String(val(r)) !== String(v)); return q },
     gt(c, v) { filtri.push(r => r[c] != null && r[c] > v); return q },
     gte(c, v) { filtri.push(r => r[c] != null && r[c] >= v); return q },
     lt(c, v) { filtri.push(r => r[c] != null && r[c] < v); return q },
     lte(c, v) { filtri.push(r => r[c] != null && r[c] <= v); return q },
     in(c, vals) { const s = new Set((vals || []).map(String)); filtri.push(r => s.has(String(r[c]))); return q },
-    is(c, v) { filtri.push(r => (v === null ? r[c] == null : r[c] === v)); return q },
+    // Anche `is` lungo un percorso jsonb: `.is('sections->scheletro->>invio', null)`,
+    // i workout senza il segno degli scheletri (archivio del coach, CollegaTV).
+    is(c, v) { const val = valoreDi(c); filtri.push(r => (v === null ? val(r) == null : val(r) === v)); return q },
     // `.not(colonna, operatore, valore)`: il contrario di un filtro, come in
     // supabase-js (`not('utente_id', 'is', null)` in «Ospiti ufficiali»). Si
     // applica il filtro vero su una query a parte e se ne prende l'opposto.
@@ -335,7 +359,13 @@ function query(tabella) {
       return q
     },
     _filtri() { return filtri },
-    like(c, p) { const re = new RegExp(String(p).replace(/%/g, '.*'), 'i'); filtri.push(r => re.test(String(r[c] ?? ''))); return q },
+    // Il motivo di LIKE: `%` e `_` jolly, `\x` = x per sé; il resto letterale
+    // (un «(» cercato dal coach non è un'espressione regolare).
+    like(c, p) {
+      const re = new RegExp(`^${likeInRegex(p)}$`, 'i')
+      filtri.push(r => re.test(String(r[c] ?? '')))
+      return q
+    },
     ilike(c, p) { return q.like(c, p) },
     // `.or('creato_da.eq.x,centro_id.eq.y')`: solo `eq` e `is.null`, quelli che l'app usa.
     or(espr) {
@@ -350,7 +380,7 @@ function query(tabella) {
 
     order(c, opts) { ordinamenti.push({ colonna: c, crescente: opts?.ascending !== false }); return q },
     limit(n) { limite = n; return q },
-    range(da, a) { limite = a - da + 1; return q },
+    range(da, a) { inizio = da; limite = a - da + 1; return q },
     single() { forma = 'singolo'; return q },
     maybeSingle() { forma = 'forse'; return q },
 

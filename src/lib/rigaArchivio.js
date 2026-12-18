@@ -280,16 +280,18 @@ export const tipiBlocco = (workout) =>
   new Set(getNormalizedBlocks(workout || {}).map(b => b?.type).filter(Boolean))
 
 /**
- * Quanti workout contengono ciascun tipo filtrabile. Come i chip di corsia, i
- * tipi si DERIVANO dai dati: un tipo che nessun workout contiene non compare,
- * perché premuto svuoterebbe la pagina.
+ * Quanti workout contengono ciascun tipo filtrabile: SEMPRE tutti e cinque,
+ * nell'ordine fisso (18/12/2026, richiesta del committente: «voglio vederlo
+ * completo»). Prima un tipo che nessun workout conteneva spariva, e la riga
+ * mostrava due chip su cinque. Ora c'è con `n: 0`, e il chip lo mostra spento:
+ * premuto svuoterebbe la pagina.
  */
 export const conteggiPerTipo = (workouts = []) => {
   const conteggi = new Map()
   for (const w of workouts) {
     for (const t of tipiBlocco(w)) conteggi.set(t, (conteggi.get(t) || 0) + 1)
   }
-  return TIPI_FILTRABILI.filter(t => conteggi.has(t)).map(t => ({ tipo: t, n: conteggi.get(t) }))
+  return TIPI_FILTRABILI.map(t => ({ tipo: t, n: conteggi.get(t) || 0 }))
 }
 
 /**

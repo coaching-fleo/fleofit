@@ -21,7 +21,7 @@ import { CtaPrimaria } from './CreaWorkoutUI'
 export default function FoglioUsaTipo({ nome, onScegli, onChiudi }) {
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[110] flex items-center justify-center p-4 velo-in" onClick={onChiudi}>
-      <div role="dialog" aria-modal="true" aria-label="Usa l'allenamento tipo"
+      <div role="dialog" aria-modal="true" aria-label="Usa l'allenamento"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
           className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">

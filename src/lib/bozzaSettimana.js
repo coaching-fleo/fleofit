@@ -3,6 +3,7 @@ import { codiceWorkout, unisciCodice } from './codiceWorkout'
 import { durataStimataReale } from './statistiche'
 import { generaTitolo, titoliDelGiorno } from './workoutTitle'
 import { segnalaMomentoNotifiche } from './permessoNotifiche'
+import { primaPerAtleta } from './dateAssegnazione'
 
 // «Duplica settimana con IA»: la bozza della settimana nuova, tenuta sul
 // dispositivo finché il coach non la assegna, e l'assegnazione vera e propria.
@@ -23,64 +24,91 @@ export function cancellaBozza(athleteId) {
 export const DEPOSITO_SETTIMANA = { leggi: leggiBozza, salva: salvaBozza, cancella: cancellaBozza }
 
 /**
+ * Crea UN workout e lo assegna a UN atleta, come fa il builder: titolo (con codice, o
+ * generato dalla data), durata stimata, insert in `workouts` e `athlete_workouts`; se
+ * l'assegnazione fallisce il workout orfano si toglie (va nel cestino). Nessuna notifica:
+ * la manda chi chiama, una per atleta. `titoliUsati` (data -> titoli già presi) lo tiene
+ * chi chiama per tutta la tornata; `sectionsExtra` si unisce alle `sections` (lo scheletro
+ * di provenienza). Torna `{ awId, data }` o `{ errore }` (con `orfano`: l'id del workout che non si è potuto togliere); non lancia mai.
+ */
+export async function creaWorkoutAssegnato(supabase, { atletaId, voce, titoliUsati = {}, sectionsExtra = {} }) {
+  let workoutId = null
+  // Toglie il workout rimasto senza assegnazione. Se non ci riesce lo dice: va ritentato.
+  const togliOrfano = async (errore) => {
+    try {
+      const { error } = await supabase.from('workouts').delete().eq('id', workoutId)
+      if (error) return { errore, orfano: workoutId }
+    } catch {
+      return { errore, orfano: workoutId }
+    }
+    return { errore }
+  }
+  try {
+    const sections = { ...voce.sections, ...sectionsExtra }
+    const durata = durataStimataReale(sections)
+    if (durata != null) sections.durataStimata = durata
+
+    let title
+    const nome = (voce.nome || '').trim()
+    if (nome) {
+      title = unisciCodice(nome, codiceWorkout({
+        category: sections.category, blocks: sections.blocks, steps: sections.steps,
+        gym: sections.gym, intensity: sections.intensity,
+      }))
+    } else {
+      if (!titoliUsati[voce.data]) titoliUsati[voce.data] = await titoliDelGiorno(supabase, voce.data)
+      title = generaTitolo(voce.data, titoliUsati[voce.data])
+      titoliUsati[voce.data].push(title)
+    }
+
+    const { data: w, error } = await supabase.from('workouts')
+      .insert({ title, date: voce.data, sections, coach_notes: voce.coachNotes || '' }).select().single()
+    if (error || !w) return { errore: error?.message || 'workout non creato' }
+    workoutId = w.id
+
+    const { data: aw, error: awError } = await supabase.from('athlete_workouts')
+      .insert({ athlete_id: atletaId, workout_id: w.id, completed_date: voce.data, status: 'pending' })
+      .select('id').single()
+    if (awError || !aw) return await togliOrfano(awError?.message || 'assegnazione non creata')
+    return { awId: aw.id, data: voce.data }
+  } catch (e) {
+    const errore = e?.message || 'errore'
+    return workoutId != null ? await togliOrfano(errore) : { errore }
+  }
+}
+
+/**
  * Crea i workout della bozza e li assegna all'atleta, uno per voce, come fa il
  * builder. Un errore su una voce non ferma le altre: finisce in `errori`.
  * La bozza si cancella se è andato tutto bene, altrimenti tiene solo le voci rimaste.
  * `deposito` dice dove sta la bozza ({ leggi, salva, cancella }): di default quella
  * della settimana, «Prepara workout» passa la sua (08/12/2026).
+ * Notifica UNA volta sola (16/12/2026): tre workout nuovi non sono tre push.
  */
 export async function assegnaSettimana(supabase, athleteId, voci, deposito = DEPOSITO_SETTIMANA) {
   let creati = 0
   const errori = []
   const rimaste = []
   const titoliUsati = {} // data → titoli già presi in questa tornata
-  let notificato = false
+  const righe = []
 
   for (const v of voci) {
-    const etichetta = `${v.nome || v.data}`
-    try {
-      const sections = { ...v.sections }
-      const durata = durataStimataReale(sections)
-      if (durata != null) sections.durataStimata = durata
-
-      let title
-      const nome = (v.nome || '').trim()
-      if (nome) {
-        title = unisciCodice(nome, codiceWorkout({
-          category: sections.category, blocks: sections.blocks, steps: sections.steps,
-          gym: sections.gym, intensity: sections.intensity,
-        }))
-      } else {
-        if (!titoliUsati[v.data]) titoliUsati[v.data] = await titoliDelGiorno(supabase, v.data)
-        title = generaTitolo(v.data, titoliUsati[v.data])
-        titoliUsati[v.data].push(title)
-      }
-
-      const { data: w, error } = await supabase.from('workouts')
-        .insert({ title, date: v.data, sections, coach_notes: v.coachNotes || '' }).select().single()
-      if (error || !w) { errori.push(`${etichetta}: ${error?.message || 'workout non creato'}`); rimaste.push(v); continue }
-
-      const { data: aw, error: awError } = await supabase.from('athlete_workouts')
-        .insert({ athlete_id: athleteId, workout_id: w.id, completed_date: v.data, status: 'pending' })
-        .select('id').single()
-      if (awError || !aw) {
-        // Il workout senza assegnazione resta orfano: si toglie (va nel cestino).
-        await supabase.from('workouts').delete().eq('id', w.id)
-        errori.push(`${etichetta}: ${awError?.message || 'assegnazione non creata'}`)
-        rimaste.push(v)
-        continue
-      }
-
-      creati++
-      Promise.resolve(supabase.functions.invoke('send-reminders', {
-        body: { mode: 'immediate', record_id: aw.id },
-      })).catch(console.error)
-      if (!notificato) { notificato = true; segnalaMomentoNotifiche('coach') }
-    } catch (e) {
-      errori.push(`${etichetta}: ${e?.message || 'errore'}`)
+    const r = await creaWorkoutAssegnato(supabase, { atletaId: athleteId, voce: v, titoliUsati })
+    if (r.errore) {
+      errori.push(`${v.nome || v.data}: ${r.errore}${r.orfano != null ? ' (un workout senza assegnazione non si è potuto togliere)' : ''}`)
       rimaste.push(v)
+      continue
     }
+    creati++
+    righe.push({ id: r.awId, athlete_id: athleteId, completed_date: r.data })
   }
+
+  for (const id of primaPerAtleta(righe)) {
+    Promise.resolve(supabase.functions.invoke('send-reminders', {
+      body: { mode: 'immediate', record_id: id },
+    })).catch(console.error)
+  }
+  if (righe.length) segnalaMomentoNotifiche('coach')
 
   if (errori.length === 0) {
     deposito.cancella(athleteId)

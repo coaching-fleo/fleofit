@@ -138,7 +138,7 @@ describe('modello_salvato', () => {
   it('dopo il salvataggio del modello, con la sua categoria e niente altro', async () => {
     monta('/create?modello=nuovo&categoria=Hyrox')
     await scegliBlocco('EMOM')
-    await userEvent.click(screen.getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     await waitFor(() => expect(chiamate('modello_salvato')).toHaveLength(1))
     expect(chiamate('modello_salvato')[0][1]).toEqual({ categoria: 'Hyrox' })
   })

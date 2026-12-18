@@ -49,3 +49,15 @@ describe('dalla scheda atleta: più workout per una persona', () => {
     expect(daNotificare(righe).sort()).toEqual(['2', '4'])
   })
 })
+
+describe('primaPerAtleta', () => {
+  it('una riga per atleta, la data più vecchia', async () => {
+    const { primaPerAtleta } = await import('../dateAssegnazione')
+    expect(primaPerAtleta([
+      { id: 'x1', athlete_id: 'a', completed_date: '2026-12-20' },
+      { id: 'x2', athlete_id: 'a', completed_date: '2026-12-14' },
+      { id: 'x3', athlete_id: 'b', completed_date: '2026-12-15' },
+    ])).toEqual(['x2', 'x3'])
+    expect(primaPerAtleta([])).toEqual([])
+  })
+})

@@ -22,6 +22,10 @@ vi.mock('../../useAvvisiExtra', () => ({
   useAvvisiExtra: () => ({ primo: null, altri: 0, aperti: dati.aperti, chiudi: () => {} }),
 }))
 
+const sk = await vi.hoisted(async () => ({ risposta: { disponibile: true, scheletri: [] } }))
+vi.mock('../../lib/scheletriDb', () => ({ elencoScheletri: vi.fn(() => Promise.resolve(sk.risposta)) }))
+const { elencoScheletri } = await import('../../lib/scheletriDb')
+
 const centri = await vi.hoisted(async () => ({ miei: null }))
 vi.mock('../../useMieiCentri', () => ({ useMieiCentri: () => centri.miei }))
 
@@ -36,6 +40,7 @@ const monta = (role = 'coach') => montaPagina(
     <Route path="/cestino" element={<p>pagina cestino</p>} />
     <Route path="/centro" element={<p>pagina centri</p>} />
     <Route path="/centro/:id" element={<p>pagina centro</p>} />
+    <Route path="/scheletri" element={<p>pagina scheletri</p>} />
     <Route path="/" element={<p>home</p>} />
   </Routes>,
   { role, percorso: '/libreria', rotta: '*' },
@@ -47,6 +52,9 @@ describe('Libreria', () => {
     dati.extra = [scarpe]; dati.aperti = new Set(); dati.riga = null
     cestino.risposta = { disponibile: false, righe: [] }
     centri.miei = null
+    // Gli scheletri hanno i loro test in fondo: qui l'interruttore è spento.
+    globalThis.funzioniSpente = ['scheletri']
+    sk.risposta = { disponibile: true, scheletri: [] }
   })
 
   it('il menù: Archivio, Modelli, poi gli extra accesi', () => {
@@ -129,5 +137,26 @@ describe('Libreria', () => {
     centri.miei = []
     monta()
     expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
+  })
+
+  // Scheletri (16/12/2026): una voce dopo Modelli, solo con l'interruttore acceso.
+  // Dal 18/12/2026 le settimane (erano gli Scheletri) stanno dentro Modelli:
+  // nessuna voce a sé, la riga di Modelli lo dice.
+  describe('Settimane dentro Modelli', () => {
+    beforeEach(() => { globalThis.funzioniSpente = [] })
+
+    it('acceso: niente voce Scheletri, Modelli dice «Sezioni, allenamenti e settimane»', async () => {
+      monta()
+      expect(await screen.findByText('Sezioni, allenamenti e settimane')).toBeInTheDocument()
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
+      expect(elencoScheletri).not.toHaveBeenCalled()
+    })
+    it('spento: Modelli dice solo «Sezioni e allenamenti salvati»', async () => {
+      globalThis.funzioniSpente = ['scheletri']
+      monta()
+      await new Promise(r => setTimeout(r, 30))
+      expect(screen.getByText('Sezioni e allenamenti salvati')).toBeInTheDocument()
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
+    })
   })
 })

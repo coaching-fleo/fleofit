@@ -65,6 +65,20 @@ describe('BarraAlta ed Extra', () => {
     expect(screen.queryByRole('link', { name: /Centr/ })).toBeNull()
   })
 
+  // Scheletri (16/12/2026): sul desktop la Libreria non c'è, la voce sta qui.
+  // Dal 18/12/2026 le settimane stanno dentro Modelli: nessuna voce a sé.
+  it('scheletri accesi: niente voce «Scheletri», c\'è Modelli', async () => {
+    montaPagina(<BarraAlta />, { role: 'coach' })
+    expect(await screen.findByRole('link', { name: 'Modelli' })).toHaveAttribute('href', '/modelli')
+    await new Promise(r => setTimeout(r, 30))
+    expect(screen.queryByRole('link', { name: 'Scheletri' })).toBeNull()
+  })
+  it('scheletri spenti: niente voce', async () => {
+    globalThis.funzioniSpente = ['scheletri']
+    montaPagina(<BarraAlta />, { role: 'coach' })
+    await new Promise(r => setTimeout(r, 30))
+    expect(screen.queryByRole('link', { name: 'Scheletri' })).toBeNull()
+  })
   it('niente più «Analisi»: sta dentro il Report (17/12/2026)', () => {
     montaPagina(<BarraAlta />, { role: 'coach' })
     expect(screen.queryByRole('link', { name: 'Analisi' })).toBeNull()

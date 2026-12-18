@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Home, Calendar, Users, User, Library, History, Plus, Building2 } from 'lucide-react'
 import { useAuth } from '../App'
@@ -93,13 +94,18 @@ function Crea() {
 
 /**
  * La voce Libreria del coach (12/11/2026): apre il MENÙ /libreria e resta accesa
- * dentro le sue voci — Archivio, Modelli, ogni extra acceso. Niente pallino:
+ * dentro le sue voci — Archivio, Modelli, Scheletri, ogni extra acceso. Niente pallino:
  * il coach vede le novità nella Libreria stessa.
  */
 function VoceLibreria() {
   const extra = useExtra()
-  const anche = ['/archive', '/modelli', ...(extra || []).map(e => e.rotta)]
+  const anche = ['/archive', '/modelli', '/scheletri', ...(extra || []).map(e => e.rotta)]
   return <Voce a="/libreria" icona={Library} anche={anche}>Libreria</Voce>
+}
+
+/** Le pagine dove la tab bar non c'è: oggi solo il builder di una seduta dello scheletro. */
+function navbarNascosta(pathname, search) {
+  return pathname === '/create' && new URLSearchParams(search).has('bozza_scheletro')
 }
 
 export default function Navbar() {
@@ -114,7 +120,20 @@ export default function Navbar() {
   const centro = useCentroAtleta()
   const soloCentro = role === 'athlete' && centro?.tipo === 'solo-centro'
 
-  if (tastieraAperta) return null
+  // Il builder di una seduta dello scheletro (18/12/2026, chiesto dal committente):
+  // niente barra. Copriva «Salva workout», che lì sta in fondo, e invitava a
+  // uscire perdendo la seduta: si esce solo con l'indietro della testata.
+  // La classe su <html> azzera `--altezza-navbar` (src/index.css), così né il
+  // layout né la pagina le riservano spazio e `BarraAzioni` ancorata va al fondo.
+  const { pathname, search } = useLocation()
+  const nascosta = navbarNascosta(pathname, search)
+  useEffect(() => {
+    if (!nascosta) return
+    document.documentElement.classList.add('senza-navbar')
+    return () => document.documentElement.classList.remove('senza-navbar')
+  }, [nascosta])
+
+  if (tastieraAperta || nascosta) return null
 
   return (
     // ⚠️ `pointer-events-none` sul contenitore e `auto` sulla capsula: il

@@ -20,7 +20,7 @@ import { RigaCampo } from './CreaWorkoutUI'
 import CustomDatePicker from './CustomDatePicker'
 import { etichettaData } from '../lib/etichettaData'
 
-export default function FoglioNomeData({ nome, onNome, segnaposto, onAltroNome, data, onData, onChiudi }) {
+export default function FoglioNomeData({ nome, onNome, segnaposto, onAltroNome, data, onData, testoData, onChiudi }) {
   const sheet = useBottomSheet(onChiudi)
 
   return (
@@ -52,7 +52,8 @@ export default function FoglioNomeData({ nome, onNome, segnaposto, onAltroNome, 
           </div>
         </RigaCampo>
         {/* Senza `onData` la data si legge e basta: «Ritocca» della bozza
-            della settimana tiene il giorno della voce. */}
+            della settimana tiene il giorno della voce. `testoData` la
+            sostituisce dove non c'è una data vera (la seduta di uno scheletro). */}
         <RigaCampo etichetta="Data">
           {onData ? (
             <CustomDatePicker
@@ -62,7 +63,7 @@ export default function FoglioNomeData({ nome, onNome, segnaposto, onAltroNome, 
               className="text-[15.5px] font-bold"
             />
           ) : (
-            <p data-data-fissa className="text-[15.5px] font-bold text-gray-300">{etichettaData(data)}</p>
+            <p data-data-fissa className="text-[15.5px] font-bold text-gray-300">{testoData ?? etichettaData(data)}</p>
           )}
         </RigaCampo>
         {/* ⚠️ `onMouseDown` annullato, come in BarraAzioni: con la tastiera

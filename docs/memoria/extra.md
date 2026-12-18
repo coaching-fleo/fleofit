@@ -13,6 +13,11 @@ Le funzioni «extra» (le Scarpe; più avanti palestre, biglietti) hanno **un in
   accesa dentro le sue pagine (`/archive`, `/modelli`, le rotte degli extra). L'archivio, il catalogo
   scarpe e i Modelli, aperti senza storia, tornano alla Libreria. L'atleta che apre `/libreria` torna alla Home;
 - **desktop**: la voce «Extra» nella barra laterale (`/extra`); lì la voce dell'archivio resta «Archivio».
+- **Scheletri** (16/12/2026, spec `2026-12-16-scheletri-design.md` §2.2): voce della Libreria dopo Modelli,
+  icona `CalendarRange`, riga «Le tue settimane tipo» o «3 scheletri»; c'è solo con l'interruttore `scheletri`
+  acceso e la tabella presente (si mostra dopo la lettura, come il Cestino). Sul desktop sta in `BarraAlta`
+  accanto a Modelli (in «Altro» sotto i 1024px). Rotte `/scheletri` e `/scheletri/:id` dentro `SoloSeAccesa`;
+  la Libreria della barra resta accesa anche lì.
 Spariti: «Catalogo scarpe» in Impostazioni, la voce «Scarpe» della barra laterale, `BannerScarpe`.
 
 ## Aggiungere un extra

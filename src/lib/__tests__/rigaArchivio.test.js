@@ -230,14 +230,18 @@ describe('filtro per tipo di blocco', () => {
     expect([...tipiBlocco(legacy)]).not.toContain('EMOM')
   })
 
-  it('conta i workout, non i blocchi, e lascia fuori cornice e tipi assenti', () => {
+  it('conta i workout, non i blocchi, lascia fuori la cornice e dà zero ai tipi assenti', () => {
     const lista = [
       hyrox([b('WarmUp'), b('Cash In'), b('EMOM'), b('EMOM'), b('Rest'), b('Cash Out')]),
       hyrox([b('EMOM'), b('AMRAP')]),
       corsa([{ type: 'run', duration: '5 km' }]),
     ]
     // Due EMOM nello stesso workout sono UN workout con un EMOM.
-    expect(conteggiPerTipo(lista)).toEqual([{ tipo: 'EMOM', n: 2 }, { tipo: 'AMRAP', n: 1 }])
+    // Sempre tutti e cinque, nell'ordine fisso: i tipi assenti con n 0 (18/12/2026).
+    expect(conteggiPerTipo(lista)).toEqual([
+      { tipo: 'ON/OFF', n: 0 }, { tipo: 'EMOM', n: 2 }, { tipo: 'AMRAP', n: 1 },
+      { tipo: 'For Time', n: 0 }, { tipo: 'Interval', n: 0 },
+    ])
   })
 
   it('più tipi scelti valgono in OR, e nessuno scelto non filtra', () => {

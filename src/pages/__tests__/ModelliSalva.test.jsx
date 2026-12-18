@@ -70,7 +70,7 @@ async function conBozza(bozza) {
   await userEvent.click(within(bozzaTrovata).getByRole('button', { name: 'Conferma' }))
 }
 
-const foglio = () => screen.findByRole('dialog', { name: 'Salva come modello' })
+const foglio = () => screen.findByRole('dialog', { name: /^Salva (blocco|fase|gruppo)$/ })
 
 /** Vero se da qualche parte, a qualunque livello, c'è una chiave `id`. */
 const haId = (v) => Array.isArray(v) ? v.some(haId)
@@ -89,26 +89,26 @@ beforeEach(() => {
 describe('«Salva come modello» dai blocchi del workout', () => {
   it('un blocco Hyrox: il foglio propone il nome e salva senza id', async () => {
     await conBozza({ category: 'Hyrox', blocks: [EMOM] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     const f = await foglio()
-    expect(within(f).getByLabelText('Nome del modello')).toHaveValue(nomeProposto('Hyrox', EMOM))
+    expect(within(f).getByLabelText('Nome')).toHaveValue(nomeProposto('Hyrox', EMOM))
 
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(inseriti).toHaveLength(1))
     expect(inseriti[0]).toMatchObject({ coach: 'u1', categoria: 'Hyrox', nome: nomeProposto('Hyrox', EMOM) })
     expect(inseriti[0].contenuto).toMatchObject({ type: 'EMOM', exercises: [{ name: 'Wall Balls' }] })
     expect(haId(inseriti[0].contenuto)).toBe(false)
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Salva come modello' })).toBeNull())
-    expect(alert.mostraSuccesso).toHaveBeenCalledWith('Lo trovi in «Aggiungi» e in Modelli.', 'Modello salvato')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Salva (blocco|fase|gruppo)$/ })).toBeNull())
+    expect(alert.mostraSuccesso).toHaveBeenCalledWith('Lo trovi in «Aggiungi» e in Modelli.', 'Blocco salvato')
   })
 
   it('una fase di corsa', async () => {
     await conBozza({ category: 'Running', runningSteps: [FASE] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva la fase come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva fase' }))
     const f = await foglio()
-    expect(within(f).getByLabelText('Nome del modello')).toHaveValue(nomeProposto('Running', FASE))
+    expect(within(f).getByLabelText('Nome')).toHaveValue(nomeProposto('Running', FASE))
 
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(inseriti).toHaveLength(1))
     expect(inseriti[0]).toMatchObject({ categoria: 'Running', contenuto: { type: 'run', duration: '5 km' } })
     expect(haId(inseriti[0].contenuto)).toBe(false)
@@ -116,11 +116,11 @@ describe('«Salva come modello» dai blocchi del workout', () => {
 
   it('un gruppo Gym', async () => {
     await conBozza({ category: 'Gym', gymGroups: [GRUPPO] })
-    await userEvent.click(await screen.findByRole('button', { name: 'Salva come modello' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Salva gruppo' }))
     const f = await foglio()
-    expect(within(f).getByLabelText('Nome del modello')).toHaveValue(nomeProposto('Gym', GRUPPO))
+    expect(within(f).getByLabelText('Nome')).toHaveValue(nomeProposto('Gym', GRUPPO))
 
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(inseriti).toHaveLength(1))
     expect(inseriti[0]).toMatchObject({ categoria: 'Gym', contenuto: { serie: '4', esercizi: [{ name: 'Panca piana con bilanciere' }] } })
     expect(haId(inseriti[0].contenuto)).toBe(false)
@@ -129,9 +129,9 @@ describe('«Salva come modello» dai blocchi del workout', () => {
 
   it('statistiche: salvato il modello dice modello_salvato con la categoria, senza il nome', async () => {
     await conBozza({ category: 'Hyrox', blocks: [EMOM] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     const f = await foglio()
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     // Gli altri eventi del builder (l'imbuto `crea_workout`) qui non c'entrano.
     const senzaImbuto = () => traccia.mock.calls.filter(([nome]) => nome !== 'crea_workout')
     await waitFor(() => expect(senzaImbuto()).toEqual([['modello_salvato', { categoria: 'Hyrox' }]]))
@@ -140,37 +140,37 @@ describe('«Salva come modello» dai blocchi del workout', () => {
   it('statistiche: se il salvataggio non riesce NON conta', async () => {
     erroreInsert = { message: 'Failed to fetch' }
     await conBozza({ category: 'Hyrox', blocks: [EMOM] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     const f = await foglio()
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
     expect(traccia.mock.calls.filter(([nome]) => nome !== 'crea_workout')).toEqual([])
   })
 
   it('senza nome il bottone è spento', async () => {
     await conBozza({ category: 'Hyrox', blocks: [EMOM] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     const f = await foglio()
-    await userEvent.clear(within(f).getByLabelText('Nome del modello'))
-    expect(within(f).getByRole('button', { name: 'Salva modello' })).toBeDisabled()
+    await userEvent.clear(within(f).getByLabelText('Nome'))
+    expect(within(f).getByRole('button', { name: 'Salva' })).toBeDisabled()
   })
 
   it('se il salvataggio non riesce il foglio resta aperto e lo dice', async () => {
     erroreInsert = { message: 'Failed to fetch' }
     await conBozza({ category: 'Hyrox', blocks: [EMOM] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     const f = await foglio()
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(MESSAGGIO_SENZA_RETE))
-    expect(screen.getByRole('dialog', { name: 'Salva come modello' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: /^Salva (blocco|fase|gruppo)$/ })).toBeInTheDocument()
     expect(alert.mostraSuccesso).not.toHaveBeenCalled()
   })
 
   it('salvare non cambia il blocco nel workout', async () => {
     await conBozza({ category: 'Hyrox', blocks: [EMOM] })
-    await userEvent.click(screen.getByRole('button', { name: 'Salva il blocco come modello' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Salva blocco' }))
     const f = await foglio()
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva modello' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(inseriti).toHaveLength(1))
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(1)
   })
@@ -178,21 +178,21 @@ describe('«Salva come modello» dai blocchi del workout', () => {
 
 describe('«Salva come allenamento tipo» da un workout', () => {
   const FASE2 = { id: 0.22, type: 'cooldown', duration: '10 min', pace: 'Z1', intensity: '3', notes: '' }
-  const VOCE = { name: 'Salva come allenamento tipo' }
+  const VOCE = { name: 'Salva allenamento' }
 
   it('Corsa con due fasi: il foglio propone il nome, salva i due pezzi e il workout non cambia', async () => {
     await conBozza({ category: 'Running', runningSteps: [FASE, FASE2] })
     await userEvent.click(screen.getByRole('button', VOCE))
-    const f = await screen.findByRole('dialog', { name: 'Salva come allenamento tipo' })
-    expect(within(f).getByLabelText("Nome dell'allenamento tipo").value.length).toBeGreaterThan(0)
+    const f = await screen.findByRole('dialog', { name: 'Salva allenamento' })
+    expect(within(f).getByLabelText("Nome dell'allenamento").value.length).toBeGreaterThan(0)
 
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva allenamento tipo' }))
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(inseriti).toHaveLength(1))
     expect(inseriti[0]).toMatchObject({ coach: 'u1', categoria: 'Running', contenuto: { tipo: 'allenamento' } })
     expect(inseriti[0].contenuto.pezzi).toHaveLength(2)
     expect(haId(inseriti[0].contenuto)).toBe(false)
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Salva come allenamento tipo' })).toBeNull())
-    expect(alert.mostraSuccesso).toHaveBeenCalledWith('Lo trovi in «Aggiungi» e in Modelli.', 'Allenamento tipo salvato')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Salva allenamento' })).toBeNull())
+    expect(alert.mostraSuccesso).toHaveBeenCalledWith('Lo trovi in «Aggiungi» e in Modelli.', 'Allenamento salvato')
     // Il workout resta com'è: le due fasi sono ancora lì.
     expect(screen.getAllByLabelText('Duplica la fase')).toHaveLength(2)
   })
@@ -201,18 +201,18 @@ describe('«Salva come allenamento tipo» da un workout', () => {
     erroreInsert = { message: 'offline' }
     await conBozza({ category: 'Running', runningSteps: [FASE] })
     await userEvent.click(screen.getByRole('button', VOCE))
-    const f = await screen.findByRole('dialog', { name: 'Salva come allenamento tipo' })
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva allenamento tipo' }))
+    const f = await screen.findByRole('dialog', { name: 'Salva allenamento' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(MESSAGGIO_SENZA_RETE))
-    expect(screen.getByRole('dialog', { name: 'Salva come allenamento tipo' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Salva allenamento' })).toBeTruthy()
   })
 
   it('oltre 40 fasi: errore e nessun salvataggio', async () => {
     const fasi = Array.from({ length: 41 }, (_, i) => ({ ...FASE, id: 0.5 + i / 1000 }))
     await conBozza({ category: 'Running', runningSteps: fasi })
     await userEvent.click(screen.getByRole('button', VOCE))
-    const f = await screen.findByRole('dialog', { name: 'Salva come allenamento tipo' })
-    await userEvent.click(within(f).getByRole('button', { name: 'Salva allenamento tipo' }))
+    const f = await screen.findByRole('dialog', { name: 'Salva allenamento' })
+    await userEvent.click(within(f).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(expect.stringContaining('40')))
     expect(inseriti).toHaveLength(0)
     expect(alert.mostraSuccesso).not.toHaveBeenCalled()

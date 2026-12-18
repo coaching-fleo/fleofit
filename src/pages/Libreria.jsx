@@ -1,5 +1,6 @@
 // La Libreria del coach (12/11/2026, richiesta del committente): la voce della
-// barra apre un MENÙ, non l'archivio. Voci fisse Archivio e Modelli, poi il
+// barra apre un MENÙ, non l'archivio. Voci fisse Archivio e Modelli, gli
+// (le settimane, dal 18/12/2026, stanno dentro Modelli), poi il
 // Cestino se la sua tabella c'è (19/11/2026, docs/memoria/cestino.md), poi un
 // extra per ogni interruttore acceso (registro src/lib/extra.js, docs/memoria/extra.md).
 // Un extra nuovo compare qui da solo, senza toccare questa pagina.
@@ -13,6 +14,7 @@ import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useAvvisiExtra } from '../useAvvisiExtra'
 import { useMieiCentri } from '../useMieiCentri'
+import { useFunzione } from '../useFunzione'
 import { CARD } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
 import { elencoCestino } from '../lib/cestinoDb'
@@ -34,10 +36,12 @@ const quantiNelCestino = (n) => (n === 0 ? 'Vuoto' : n === 1 ? '1 workout' : `${
 
 const FISSE = [
   { id: 'archivio', nome: 'Archivio', icona: FolderArchive, rotta: '/archive', dettaglio: 'Tutti i tuoi workout' },
-  { id: 'modelli', nome: 'Modelli', icona: LayoutTemplate, rotta: '/modelli', dettaglio: 'Blocchi, fasi e gruppi salvati' },
+  { id: 'modelli', nome: 'Modelli', icona: LayoutTemplate, rotta: '/modelli', dettaglio: 'Sezioni e allenamenti salvati' },
   // Il report settimanale (16/12/2026, il committente): sul telefono non aveva una voce in barra.
   { id: 'report', nome: 'Report', icona: BarChart3, rotta: '/report', dettaglio: 'La settimana della squadra' },
 ]
+// Dal 18/12/2026 le settimane (erano gli Scheletri, voce a sé) stanno in Modelli.
+const DETTAGLIO_CON_SETTIMANE = 'Sezioni, allenamenti e settimane'
 
 export default function Libreria() {
   const { user, role } = useAuth() || {}
@@ -51,6 +55,7 @@ export default function Libreria() {
   // Quanti workout nel cestino; null = tabella assente o non ancora letta,
   // e la voce non si mostra. Chiesto dopo il montaggio: non ritarda il disegno.
   const [nelCestino, setNelCestino] = useState(null)
+  const settimaneAccese = useFunzione('scheletri') === true
 
   useEffect(() => {
     if (role === 'athlete') return undefined
@@ -77,7 +82,8 @@ export default function Libreria() {
 
   const apri = (rotta) => { vibraScelta(); navigate(rotta) }
   const voci = [
-    ...FISSE.map(f => ({ ...f, pallino: false })),
+    ...FISSE.map(f => ({ ...f, pallino: false,
+      ...(f.id === 'modelli' && settimaneAccese ? { dettaglio: DETTAGLIO_CON_SETTIMANE } : {}) })),
     ...voceCentro(centri),
     ...(nelCestino == null ? [] : [{ ...CESTINO, dettaglio: quantiNelCestino(nelCestino), pallino: false }]),
     ...(extra || []).map(e => ({

@@ -151,6 +151,7 @@ export default function BarraAlta() {
   const tutte = [
     VOCI[0],
     ...box,
+    // Le settimane (erano gli Scheletri, voce a sé fino al 18/12/2026) stanno dentro Modelli.
     ...VOCI.slice(1),
     ...(extra?.length > 0 ? [{ a: '/extra', etichetta: 'Extra', altro: true }] : []),
   ]

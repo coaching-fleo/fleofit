@@ -47,6 +47,19 @@ export function daNotificare(righe) {
   return [...prima.values()].map(r => r.id)
 }
 
+/**
+ * Una notifica per atleta (16/12/2026, Scheletri): l'id della riga con la data più
+ * vecchia di ciascuno. Più workout nuovi nello stesso giro non sono più push.
+ */
+export function primaPerAtleta(righe) {
+  const prima = new Map()
+  for (const r of righe || []) {
+    const attuale = prima.get(r.athlete_id)
+    if (!attuale || r.completed_date < attuale.completed_date) prima.set(r.athlete_id, r)
+  }
+  return [...prima.values()].map(r => r.id)
+}
+
 /** «ven 4 set»: il giorno nelle pillole e davanti agli avvisi quando le date sono più d'una. */
 export function etichettaGiorno(d) {
   return isValid(parseISO(d)) ? format(parseISO(d), 'EEE d MMM', { locale: it }) : d

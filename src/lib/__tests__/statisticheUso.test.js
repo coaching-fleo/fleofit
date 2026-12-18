@@ -103,6 +103,7 @@ describe('modelloRotta', () => {
     expect(modelloRotta('/team/1/sfida/2')).toBe('/team/:id/sfida/:sfidaId')
     expect(modelloRotta('/')).toBe('/')
     expect(modelloRotta('/profile')).toBe('/profile/:sezione?')
+    expect(modelloRotta('/scheletri/sk-1/riproponi')).toBe('/scheletri/:id/riproponi')
   })
   it('una rotta sconosciuta è «altro»', () => expect(modelloRotta('/boh')).toBe('altro'))
 })
