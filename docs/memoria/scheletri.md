@@ -46,8 +46,11 @@ simili, e confondevano. Ora c'è **una** voce in Libreria, **Modelli**, con tre 
 
 ## Stato
 
-⏳ **Trentunesima eccezione** (§0-bis di CLAUDE.md): scritta, **da applicare a mano**. Branch
-`scheletri` (da `app` f3bc78e), non ancora unito. Tabella `scheletri` + riga `scheletri` di
+✅ **Trentaduesima eccezione** (§0-bis di CLAUDE.md; era la trentunesima, rinumerata all'unione perché
+`regole_coach` l'aveva presa prima). ✅ **C'è nel database** al controllo del 18/12/2026 (6 colonne, RLS
+attiva, policy «scheletri del coach», indice, interruttore su `admin`, 0 righe): rilanciare la migrazione
+dà `42P07 relation "scheletri" already exists` e, essendo fra `begin`/`commit`, non tocca niente.
+Branch `scheletri` unito ad `app` il 18/12/2026. Tabella `scheletri` + riga `scheletri` di
 `funzioni_app`, che parte su **`admin`** (la provano prima gli admin; con `registrazione_aperta`
 non c'entra). Senza la tabella l'app nasconde tutto. Nel backup notturno (`db-backup.yml`).
 

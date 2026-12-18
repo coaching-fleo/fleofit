@@ -190,7 +190,7 @@
    ✅ **Trentunesima eccezione** (16/12/2026, sì esplicito in sessione, «Nel database» e «Sì, approvo»; ✅ **applicata a mano dal committente il 18/12/2026**, la REST la legge; ✅ `tools/verifica-regole.sql` passata il 18/12/2026): la tabella
    `regole_coach` — le soglie del report decise dal coach, una riga per coach, policy unica come `modelli_blocco`. Additiva
    (`supabase/schema/regole_coach_2026-12-16.sql`, `…_indietro.sql`, `docs/memoria/report.md`, «9-regole-e-periodo»). Senza la tabella l'app usa i valori iniziali.
-   ⏳ **Trentaduesima eccezione** (16/12/2026, sì esplicito in sessione; ⏳ **scritta, da applicare a mano**, branch `scheletri`, non ancora unito): la tabella
+   ✅ **Trentaduesima eccezione** (16/12/2026, sì esplicito in sessione; ✅ **c'è nel database** al controllo del 18/12/2026: tabella, RLS, policy, indice, interruttore su `admin`; unita ad `app` il 18/12/2026): la tabella
    `scheletri` (le settimane tipo del coach, sette giorni in jsonb) e la riga `scheletri` di `funzioni_app` (parte su `admin`). Additiva
    (`supabase/schema/scheletri_2026-12-16.sql`, `…_indietro.sql`, `tools/verifica-scheletri.sql`, `docs/memoria/scheletri.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
