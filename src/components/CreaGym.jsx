@@ -33,6 +33,7 @@ import { chiudiTastieraSuInvio } from '../useTastiera'
 import { FoglioMisure } from './FoglioMisure'
 import { FoglioSalvaModello } from './FoglioModello'
 import { SezioneModelli } from './ModelliUI'
+import SfumaturaSotto from './SfumaturaSotto'
 import { bloccoDaModello } from '../lib/modelliBlocco'
 import { MUSCOLI, cercaEserciziGym, voceGym } from '../lib/eserciziGym'
 import {
@@ -391,7 +392,10 @@ function Foglio({ titolo, sottotitolo, onChiudi, children, alto = false, piede, 
             </button>
           </div>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-3 hide-scrollbar">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-3 hide-scrollbar">
+          {children}
+          <SfumaturaSotto fondo="#141416" className="-mx-4" />
+        </div>
         {piede && (
           <div className="shrink-0 px-4 pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-white/[.06]">
             {piede(chiudi)}

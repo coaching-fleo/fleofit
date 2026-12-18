@@ -56,7 +56,7 @@ import { MenuScheda } from '../components/WorkoutDetailUI'
 import { NOME_APP } from '../lib/marchio'
 import { BarraAzioni, CtaPrimaria } from '../components/CreaWorkoutUI'
 import {
-  TestataCompatta, RiquadriAtleta,
+  TestataCompatta, RiquadriAtleta, BottoneReport,
   TestataAtleta, IconaSocial, CardAnalisi, CardObiettivo, TitoloSezione, RigaProssimo, SUPERFICIE, GRUPPO_RIGHE,
   RigaApribile, RigaAzione, PillolaPausa, PillolaTest, RigaCoach, RigaScarpeCoach, RigaTeamCoach, RigaGruppiCoach,
 } from '../components/SchedaAtletaUI'
@@ -1068,6 +1068,8 @@ export default function AthleteDetail() {
       {pausaAtleta.testo && <p className="text-sm text-muted whitespace-pre-wrap text-pretty">{pausaAtleta.testo}</p>}
     </>
   )
+  // Il report dell'atleta (/report/:id): solo il coach, mai sul proprio profilo.
+  const vaiAlReport = role !== 'athlete' && !isOwnProfile ? () => navigate(`/report/${id}`) : null
   const pRiquadri = (
     <RiquadriAtleta
       aderenza={andamento.aderenza}
@@ -1087,7 +1089,8 @@ export default function AthleteDetail() {
       // Con Garmin le risposte stanno già nella tessera del Recupero: qui sarebbero un doppione.
       comeStai={riepilogo?.comeStai ? null : comeStaiOggi}
       frase={andamento.frase.testo}
-      dettaglio={andamento.frase.dettaglio} />
+      dettaglio={andamento.frase.dettaglio}
+      onReport={vaiAlReport} />
   )
   // La sezione «Recupero» sta subito sotto i dati, sempre (telefono e desktop).
   const pRecupero = riepilogo && (
@@ -1098,6 +1101,7 @@ export default function AthleteDetail() {
       <section className="flex flex-col gap-3" aria-label="Dati">
         <TitoloSezione titolo={isOwnProfile ? 'Come stai andando' : 'Come sta andando'} dettaglio={`${GIORNI_ADERENZA} giorni`} />
         {pAndamento}
+        {vaiAlReport && <BottoneReport onClick={vaiAlReport} />}
       </section>
       {pRecupero}
     </>

@@ -63,8 +63,8 @@ function Sonda() {
   return <p>rotta:{l.pathname}{l.search}</p>
 }
 
-const monta = (role = 'admin') => render(
-  <MemoryRouter initialEntries={['/report/a1']}>
+const monta = (role = 'admin', percorso = '/report/a1') => render(
+  <MemoryRouter initialEntries={[percorso]}>
     <AuthContext.Provider value={{ user: UTENTE, role }}>
       <Sonda />
       <Routes><Route path="/report/:id" element={<AthleteReport />} /></Routes>
@@ -114,7 +114,7 @@ describe('Report atleta — solo il coach', () => {
     dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
     monta()
     expect(await screen.findByRole('heading', { name: 'Marco Bianchi' })).toBeInTheDocument()
-    expect(screen.getByText('Come programmare la prossima')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'La prossima settimana' })).toBeInTheDocument()
   })
 
   it('legge solo le assegnazioni di quell\'atleta', async () => {
@@ -140,10 +140,10 @@ describe('Report atleta — cosa fargli fare', () => {
     ]
     monta()
 
-    const voce = await screen.findByText(/Togli circa il \d+% di volume/)
-    const riga = voce.closest('li')
-    expect(riga.textContent).toMatch(/× la sua media di 4 settimane/)
-    expect(riga.textContent).toMatch(/punti contro/)
+    await screen.findByText(/Togli circa il \d+% di volume/)
+    const blocco = screen.getByRole('region', { name: 'La prossima settimana' })
+    expect(blocco.textContent).toMatch(/× la sua media di 4 settimane/)
+    expect(blocco.textContent).toMatch(/punti contro/)
   })
 
   // 🔴 Senza abbastanza sedute misurate il rapporto è rumore: la pagina non
@@ -152,7 +152,7 @@ describe('Report atleta — cosa fargli fare', () => {
     dati.assegnazioni = [fatto(giorniFa(2), { rpe: 9, minuti: 90 })]
     monta()
 
-    await screen.findByText('Come programmare la prossima')
+    await screen.findByRole('region', { name: 'La prossima settimana' })
     expect(screen.queryByText(/Togli circa/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Puoi aggiungere/)).not.toBeInTheDocument()
   })
@@ -295,7 +295,7 @@ describe('Report atleta — la settimana e i guasti', () => {
     monta()
 
     expect(await screen.findByText('Non sono riuscito a leggere la settimana')).toBeInTheDocument()
-    expect(screen.queryByText('Come programmare la prossima')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'La prossima settimana' })).not.toBeInTheDocument()
     expect(errori).toHaveBeenCalled()
     errori.mockRestore()
   })
@@ -308,7 +308,7 @@ describe('Report atleta — la settimana e i guasti', () => {
 describe('La cascata sul report del singolo', () => {
   it('la testata appiccicata resta fuori dalla cascata', async () => {
     monta()
-    await screen.findByText('Come programmare la prossima')
+    await screen.findByRole('region', { name: 'La prossima settimana' })
     const testata = document.querySelector('.sticky')
     expect(testata).not.toBeNull()
     expect(testata.closest('.cascata')).toBeNull()
@@ -320,7 +320,7 @@ describe('La cascata sul report del singolo', () => {
 
   it("l'eroe non usa una sfocatura", async () => {
     monta()
-    await screen.findByText('Come programmare la prossima')
+    await screen.findByRole('region', { name: 'La prossima settimana' })
     const sfocati = [...document.querySelectorAll('.cascata *')]
       .filter((el) => [...el.classList].some((c) => c.startsWith('blur-')))
     expect(sfocati).toHaveLength(0)
@@ -352,5 +352,47 @@ describe('Report atleta — versione desktop', () => {
     const { container } = monta()
     expect(await screen.findByRole('button', { name: 'Torna al report della squadra' })).toBeInTheDocument()
     expect(container.querySelector('[data-disposizione="desktop"]')).toBeNull()
+  })
+})
+
+// ── Lo zoom nel tempo (17/12/2026) ────────────────────────────────────────
+
+describe('Report atleta — il periodo', () => {
+  it('su 8 settimane: i grafici del solo atleta, niente «Prossima settimana»', async () => {
+    dati.assegnazioni = [fatto(giorniFa(3))]
+    monta('admin', '/report/a1?periodo=8')
+    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ultime 8 settimane' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('region', { name: 'La prossima settimana' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
+  })
+})
+
+// ── Il recap dall'orologio ────────────────────────────────────────────────
+
+describe('Report atleta — recap', () => {
+  // Revisione 16/12: una lettura dell'orologio fallita si presentava come
+  // «nessun dato dall'orologio», cioè una settimana senza orologio.
+  it('lettura dell\'orologio fallita: lo dice, non «nessun dato»', async () => {
+    dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
+    dati.guasti = ['garmin_attivita']
+    monta()
+    expect(await screen.findByText(/Non sono riuscito a leggere i dati dell'orologio/)).toBeInTheDocument()
+    expect(screen.queryByText(/Nessun dato dall'orologio/)).toBeNull()
+  })
+
+  it('legge l\'orologio anche 14 giorni attorno alla settimana', async () => {
+    dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
+    monta()
+    await waitFor(() => expect(finto.chiamateA('garmin_attivita', 'gte')).toHaveLength(1))
+    // Settimana lun 31 ago – dom 6 set: si legge dal 17 agosto al 20 settembre.
+    expect(finto.chiamateA('garmin_attivita', 'gte')[0].args).toEqual(['giorno', '2026-08-17'])
+    expect(finto.chiamateA('garmin_attivita', 'lte')[0].args).toEqual(['giorno', '2026-09-20'])
+  })
+
+  it('senza orologio e senza guasti: «nessun dato dall\'orologio»', async () => {
+    dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
+    monta()
+    expect(await screen.findByText(/Nessun dato dall'orologio/)).toBeInTheDocument()
   })
 })

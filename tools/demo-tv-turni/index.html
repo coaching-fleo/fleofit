@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Prova · turni di blocco sulla TV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; color: #ddd; font-family: Inter, system-ui, sans-serif; }
+  .riga { display: flex; gap: 28px; align-items: flex-start; justify-content: center; padding: 24px; box-sizing: border-box; height: 100%; }
+  .telefono { width: 390px; height: 844px; border-radius: 48px; border: 10px solid #222; overflow: hidden; flex-shrink: 0; background: #000; }
+  .telefono iframe { width: 100%; height: 100%; border: 0; }
+  .destra { flex: 1; max-width: 1280px; display: flex; flex-direction: column; gap: 16px; }
+  .tv { aspect-ratio: 16 / 9; width: 100%; border: 10px solid #1a1a1a; border-radius: 14px; overflow: hidden; background: #000; }
+  .tv iframe { width: 100%; height: 100%; border: 0; }
+  .note { font-size: 14px; line-height: 1.55; color: #9ca3af; }
+  .note b { color: #f1c517; }
+  .note ol { margin: 6px 0 0; padding-left: 20px; }
+  .etichetta { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #6b7280; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div class="riga">
+  <div>
+    <div class="etichetta">Telefono del coach</div>
+    <div class="telefono"><iframe id="telefono" title="Telefono"></iframe></div>
+  </div>
+  <div class="destra">
+    <div>
+      <div class="etichetta">TV · <span id="codice">in attesa del codice…</span></div>
+      <div class="tv"><iframe id="tv" title="TV"></iframe></div>
+    </div>
+    <div class="note">
+      Workout di prova: <b>AMRAP 3:00</b> · Rest 0:30 · <b>EMOM 1:00 × 4</b> (4 esercizi). Durate corte per vedere subito il cambio.
+      <ol>
+        <li>Clicca una volta sulla TV per attivare l'audio (sulla TV vera è «OK» sul telecomando).</li>
+        <li>Sul telefono tocca <b>Aggiungi persone</b>: 2 persone che iniziano con l'AMRAP.</li>
+        <li>Aggiungi altre 2 persone e scegli <b>Inizia con l'EMOM</b>: ognuna parte da un esercizio diverso.</li>
+        <li>Avvia il timer. Nel primo turno il timer fa l'AMRAP, ma <b>a ogni minuto suona il beep dell'EMOM</b> (3 corti e uno lungo), e sulla TV i nomi passano all'esercizio dopo. L'EMOM qui ha solo 3:00: «Questo turno: 3:00».</li>
+        <li>Nel Rest si vede dove andrà ognuno. Nel secondo turno si scambiano: il timer fa l'EMOM, e chi fa l'AMRAP finisce a 3:00 e sente il beep della fine, poi «Finito · aspetta il cambio».</li>
+      </ol>
+      Per ricominciare da capo ricarica questa pagina.
+    </div>
+  </div>
+</div>
+<script>
+  // Il workout di prova nei dati finti, poi il telefono collegato alla TV col suo codice.
+  const CHIAVE = 'pushfit_demo_db'
+  const ex = (name, reps, extra = {}) => ({ id: Math.random(), name, reps, ...extra })
+  const WORKOUT = {
+    id: 'w-turni', title: 'AMRAP + EMOM a turni · PROVA', date: new Date().toISOString().slice(0, 10), coach_notes: '',
+    sections: { category: 'Hyrox', intensity: '7', blocks: [
+      { id: 1, type: 'AMRAP', params: { duration: '3:00' }, exercises: [ex('Burpees', '10'), ex('Wall Balls', '20', { kg: '6' }), ex('Row', '-', { meters: '250m' })] },
+      { id: 2, type: 'Rest', params: { duration: '0:30' }, exercises: [] },
+      { id: 3, type: 'EMOM', params: { interval: '1:00', rounds: '4' }, exercises: [ex('SkiErg', '-', { meters: '200m' }), ex('Burpees', '12'), ex('Wall Balls', '15', { kg: '6' }), ex('Walking Lunges', '16')] },
+    ] },
+  }
+  // Una TV nuova a ogni ricarica: niente codice di prima da riusare.
+  localStorage.removeItem('pushfit_tv_codice')
+  const inizio = Date.now()
+  document.getElementById('tv').src = '/tv'
+  const aspetta = setInterval(() => {
+    const salvato = JSON.parse(localStorage.getItem('pushfit_tv_codice') || 'null')
+    if (!salvato || salvato.il < inizio) return
+    const db = JSON.parse(localStorage.getItem(CHIAVE) || 'null')
+    if (!db?.tv_sessions?.some(r => r.code === salvato.codice)) return
+    clearInterval(aspetta)
+    db.workouts = (db.workouts || []).filter(w => w.id !== WORKOUT.id)
+    db.workouts.push(WORKOUT)
+    localStorage.setItem(CHIAVE, JSON.stringify(db))
+    document.getElementById('codice').textContent = `codice ${salvato.codice}`
+    document.getElementById('telefono').src = `/workout/${WORKOUT.id}?tv=${salvato.codice}`
+  }, 300)
+</script>
+</body>
+</html>

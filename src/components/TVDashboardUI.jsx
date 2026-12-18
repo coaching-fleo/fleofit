@@ -574,12 +574,68 @@ function CartaTV({ tappa, voce, stato, piede, classeIntensita, notaLibera, titol
   )
 }
 
+const mmssTV = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
+
+/**
+ * Una carta dei turni di blocco (16/12/2026): tutte accese, una accanto
+ * all'altra, con in testa chi la sta facendo. `carta` arriva da `statoTurni`
+ * (src/lib/schermoTV.js): chi, chi su quale riga, finito, secondi propri, taglio.
+ */
+function CartaTurnoTV({ voce, carta, inArrivo, larghezza, classeIntensita }) {
+  const verde = carta.finito || carta.riposo
+  const vuota = carta.chi.length === 0
+  const chip = carta.finito ? { testo: 'Finito · aspetta il cambio', verde: true }
+    : carta.riposo ? { testo: 'Riposo', verde: true }
+    : carta.resta != null && !inArrivo ? { testo: `Ancora ${mmssTV(carta.resta)}`, verde: false }
+    : carta.taglio != null ? { testo: `Questo turno: ${mmssTV(carta.taglio)}`, verde: false }
+    : null
+  return (
+    <div className="shrink-0 h-full flex flex-col transition-opacity duration-500" style={{ width: larghezza, opacity: vuota ? 0.45 : 1 }}>
+      <div className="flex-1 min-h-0 rounded-[36px] px-[40px] pt-[32px] pb-[36px] flex flex-col relative overflow-hidden"
+        style={{
+          background: verde ? 'linear-gradient(170deg,#1a2620,#141a16 60%,#161618)' : 'linear-gradient(170deg,#26241b,#18170f 60%,#161618)',
+          boxShadow: `0 50px 80px -40px rgba(0,0,0,.9), inset 0 3px 0 ${verde ? VERDE : BRAND}`,
+        }}>
+        <div className="flex items-center gap-[22px] shrink-0 min-w-0">
+          <span className="text-[96px] font-extralight leading-[.8] tracking-[-.04em] tabular-nums" style={{ color: verde ? VERDE : BRAND }}>
+            {voce.numero}
+          </span>
+          {/* Chi fa questo blocco adesso (o lo farà, tratteggiato). */}
+          <div className="flex-1 min-w-0 overflow-hidden text-[44px]">
+            <PilloleChi chi={carta.chi} inArrivo={inArrivo} />
+          </div>
+          {voce.durata && !chip && <span className="shrink-0 text-[32px] font-semibold text-gray-400 tabular-nums">{voce.durata}</span>}
+        </div>
+        <div className="mt-[22px] flex items-center gap-[20px] shrink-0 min-w-0">
+          <h2 className="text-[52px] font-bold tracking-[-.025em] leading-none truncate">{voce.titolo}</h2>
+          {chip && (
+            <span className="ml-auto shrink-0 inline-flex items-center gap-[10px] text-[28px] font-semibold px-[20px] py-[7px] rounded-full tabular-nums"
+              style={chip.verde ? { color: VERDE, background: 'rgba(74,222,128,.14)' } : { color: BRAND, background: 'rgba(241,197,23,.12)' }}>
+              {chip.testo}
+            </span>
+          )}
+        </div>
+        {voce.hint && <p className="mt-[10px] text-[26px] text-gray-400 shrink-0 truncate">{voce.hint}</p>}
+        <ul data-adatta="carta" className="flex-1 min-h-0 mt-[14px] -mx-[20px] overflow-hidden flex flex-col gap-[.12em] text-[40px] [&>li:first-child]:mt-auto">
+          {voce.righe.map((r, i) => (
+            <RigaCartaTV key={r.id} riga={r} classeIntensita={classeIntensita}
+              chi={carta.righe?.[i] || null} inArrivo={carta.righeInArrivo}
+              spenta={carta.finito} />
+          ))}
+        </ul>
+      </div>
+    </div>
+  )
+}
+
 /**
  * Lo schermo col timer partito: testata, timer e carosello. `carte` sono le
  * tappe di `statoCarosello` già accoppiate alle loro voci e ai loro piedi.
+ * `turni` (16/12/2026): con i turni di blocco, al posto del carosello le carte
+ * del turno affiancate — `{ inArrivo, carte: [{ chiave, voce, carta }] }`.
  */
 export function InCorsoTV({
-  visibile, titolo, audioAttivo, timer, carte, corrente, classeIntensita, notaLibera, refCarosello,
+  visibile, titolo, audioAttivo, timer, carte, corrente, classeIntensita, notaLibera, refCarosello, turni = null,
 }) {
   const passo = LARGHEZZA_CARTA - SOVRAPPOSIZIONE
   return (
@@ -589,6 +645,15 @@ export function InCorsoTV({
       <TestataInCorso titolo={titolo} audioAttivo={audioAttivo} />
       <TimerInCorso {...timer} />
       <div ref={refCarosello} className="tv-pezzo absolute left-0 right-0 top-[394px] h-[630px]" style={{ '--i': 2 }}>
+        {turni ? (
+          <div className="absolute left-[72px] right-[72px] top-0 h-full flex justify-center gap-[32px]">
+            {turni.carte.map(c => (
+              <CartaTurnoTV key={c.chiave} voce={c.voce} carta={c.carta} inArrivo={turni.inArrivo}
+                larghezza={Math.min(LARGHEZZA_CARTA, (1776 - 32 * (turni.carte.length - 1)) / turni.carte.length)}
+                classeIntensita={classeIntensita} />
+            ))}
+          </div>
+        ) : (
         <div className="absolute left-0 top-0 h-full flex transition-transform duration-[900ms] ease-out"
           style={{ transform: `translateX(${960 - corrente * passo - LARGHEZZA_CARTA / 2}px)` }}>
           {carte.map(c => (
@@ -596,6 +661,7 @@ export function InCorsoTV({
               classeIntensita={classeIntensita} notaLibera={notaLibera} titoloWorkout={titolo} />
           ))}
         </div>
+        )}
       </div>
       <div aria-hidden="true" className="tv-pezzo absolute left-0 right-0 bottom-[22px] flex justify-center gap-[14px]" style={{ '--i': 3 }}>
         {carte.filter(c => c.tappa.tipo !== 'fine').map((c, j) => {

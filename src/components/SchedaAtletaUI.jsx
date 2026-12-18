@@ -11,7 +11,7 @@
 // con quanto carico, era nella terza tab, dietro due tocchi e quattro grafici
 // che non si parlavano. Ora è la prima cosa in pagina, e le tab non ci sono più.
 
-import { CalendarClock, Camera, CheckCircle2, Circle, ChevronDown, ChevronLeft, ChevronRight, Footprints, Layers, MessageSquareText, Mic, MoreHorizontal, Trash2, UserCog, UsersRound } from 'lucide-react'
+import { ChartNoAxesColumn, CalendarClock, Camera, CheckCircle2, Circle, ChevronDown, ChevronLeft, ChevronRight, Footprints, Layers, MessageSquareText, Mic, MoreHorizontal, Trash2, UserCog, UsersRound } from 'lucide-react'
 import { ETICHETTA_NUMERO } from './SedutaUI'
 import TestataFoto from './TestataFoto'
 import { BOTTONE_SU_FOTO, PILLOLA_SU_FOTO } from '../lib/testataFoto'
@@ -283,7 +283,7 @@ export function CardAnalisi({ aderenza, volume, sforzo, settimane, delta, frase,
 // Un riquadro che non ha dati non c'è, e la griglia si richiude.
 const TESSERA = `${SUPERFICIE} p-4 min-w-0`
 
-export function RiquadriAtleta({ aderenza, sforzo, carico, volume, obiettivo, comeStai, frase, dettaglio }) {
+export function RiquadriAtleta({ aderenza, sforzo, carico, volume, obiettivo, comeStai, frase, dettaglio, onReport }) {
   const nessuno = aderenza.assegnati === 0
   const massimo = Math.max(...carico.settimane.map(s => s.load), 1)
   const suGiu = carico.delta == null ? null : carico.delta >= 0
@@ -365,7 +365,28 @@ export function RiquadriAtleta({ aderenza, sforzo, carico, volume, obiettivo, co
       <p className="px-1 text-[14px] leading-[1.45] text-gray-200 text-pretty">
         {frase}{dettaglio && <span className="text-muted"> {dettaglio}</span>}
       </p>
+      {onReport && <BottoneReport onClick={onReport} />}
     </section>
+  )
+}
+
+/**
+ * Sotto «Come sta andando»: il report settimanale di questo atleta
+ * (/report/:id). Solo il coach: chi lo monta lo passa solo a lui.
+ */
+export function BottoneReport({ onClick }) {
+  return (
+    <button type="button" onClick={onClick}
+      className={`${SUPERFICIE} w-full px-4 py-3.5 flex items-center gap-3 text-left transition active:scale-[.99] hover:border-white/20`}>
+      <span aria-hidden="true" className="shrink-0 w-9 h-9 rounded-full bg-brand/10 border border-brand/30 text-brand flex items-center justify-center">
+        <ChartNoAxesColumn size={17} />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14.5px] font-extrabold text-white">Report</span>
+        <span className="block text-[12px] font-bold text-muted truncate">La sua settimana e cosa fare dopo</span>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-gray-500" />
+    </button>
   )
 }
 

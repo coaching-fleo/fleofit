@@ -165,3 +165,70 @@ desktop» in `ReportSettimanale.test.jsx` e `ReportAtleta.test.jsx` controllano 
 Colonna della tabella, grafico settimanale e colonna del CSV, dalle risposte di «Come stai
 oggi» (`come_stai`, vedi `scheda-workout.md` §9-come-stai). Non dipende dal filtro di
 categoria: è com'era l'atleta, non la seduta. Senza tabella la lettura torna `[]` e tutto è «—».
+
+## 9-regole-e-periodo. Regole del coach, recap dall'orologio, Analisi dentro il Report (16–18/12/2026)
+
+Spec: `docs/superpowers/specs/2026-12-16-regole-report-e-recap-design.md` e
+`docs/superpowers/specs/2026-12-17-report-e-analisi-insieme-design.md`. Provato prima
+nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
+
+### Le regole del report le decide il coach
+- Le soglie del blocco «Prossima settimana» (ACWR alto/basso, aumento massimo, aderenza
+  alta/bassa, scarto RPE, giorni per «trascurato») e le indicazioni spente sono **del
+  coach**, non costanti. Logica in `src/lib/regoleReport.js` (`normalizzaRegole`,
+  valori iniziali uguali a quelli di prima), lettura e scrittura in `regoleReportDb.js`,
+  hook `src/useRegoleReport.js` (copia sul dispositivo `pushfit_regole_report_<uid>`).
+- Stanno nella tabella `regole_coach` (trentunesima eccezione, ✅ **applicata a mano il
+  18/12/2026**; ✅ `tools/verifica-regole.sql` passata il 18/12/2026; `supabase/schema/regole_coach_2026-12-16.sql` e `…_indietro.sql`). Senza la
+  tabella (`manca`) l'app usa i valori iniziali e il foglio lo dice; non salva niente
+  sul server. Nel backup notturno (`regole_coach:coach`).
+- Il foglio `FoglioRegoleReport` si apre **solo dal report**: il tondo «Regole» nel
+  blocco e nella testata (telefono e desktop). Decisione del committente: non in
+  Impostazioni. Blocca lo scorrimento sotto (`useScorrimentoBloccato`).
+- `reportSettimanale.js` e `reportAtleta.js` prendono `regole`. Se il coach ha spento
+  l'indicazione che sarebbe scattata, compare una card neutra «Nessuna indicazione
+  accesa», mai un complimento al posto dell'avviso.
+- Il blocco «Prossima settimana» (`ProposteSettimana`) è la versione C compatta scelta
+  dal committente: gradiente giallo, icona nel colore del tono, motivo **sempre
+  visibile** (niente «Perché?»: «meglio che si veda tutto subito»), le altre indicazioni
+  sotto un filo.
+
+### Il recap dall'orologio
+- `src/lib/recapOrologio.js` + `RecapOrologioUI`: nel report atleta, recap di Garmin e
+  Apple Watch per settimana, giorni scelti o allenamenti scelti. Un'attività abbinata a
+  un workout (`athlete_workout_id`) non è mai «fuori programma»; il passo esce solo dalle
+  corse con una durata; totale a zero = «—».
+- In modalità Allenamenti c'è una card per allenamento con **tutti** i numeri (richiesta:
+  «non voglio solo media»), cadenza compresa, e «Grafico, giri e parziali» che carica
+  pigro `components/corsa/DettagliCorsa.jsx` (estratto da `FoglioCorsaGarmin`).
+
+### Analisi sta dentro il Report: lo zoom nel tempo (17/12/2026)
+- In testata al report c'è `SceltaPeriodo` (`ReportUI.jsx`): **Settimana · 4 · 8 · 12 ·
+  26 sett**. Il periodo sta nell'URL: `/report?periodo=8`, `/report/:id?periodo=8`,
+  più `&categoria=`. Percorsi solo con `src/lib/periodoReport.js` (`percorsoReport`).
+- Su un periodo lungo spariscono frecce, Regole e «Prossima settimana» (parlano di una
+  settimana), e al posto della settimana c'è `components/AnalisiPeriodo.jsx`, **pigro**:
+  i grafici che erano della pagina Analisi. Funziona anche **sul telefono** (prima
+  Analisi era solo desktop): riquadri in colonna, mappa che scorre di lato, tabella che
+  diventa `ListaAnalisi`; CSV e Stampa solo desktop.
+- Toccare un atleta apre `/report/<id>?periodo=<stesso>`. Nel report di un atleta la
+  casella «Atleti attivi» non c'è (direbbe «1 su 1»).
+- `/analisi` resta solo come rimando (`percorsoDaAnalisi`), per segnalibri e app già
+  sugli Store. «Analisi» è uscita dalla barra in alto; il riquadro della Home si chiama
+  «Andamento» e apre `/report?periodo=8`.
+- Altri accessi al report: la voce **Report** in Libreria e il bottone **Report** nella
+  scheda atleta, sotto «Come sta andando» (`BottoneReport` in `SchedaAtletaUI`).
+
+### I tre minori della revisione, corretti il 18/12/2026
+- **Regole non lette**: `useRegoleReport` dà `lettura` ('ok' dal database o dalla copia
+  sul dispositivo, 'in_corso', 'fallita'). Con 'fallita' il foglio non mostra Salva e
+  lo dice; mentre legge, Salva è spento. Il foglio ha `key={lettura}`: se le regole
+  arrivano a foglio aperto, riparte da quelle vere. Prima partiva dai valori iniziali
+  e Salva li scriveva sopra quelli veri.
+- **Orologio non letto**: `leggiAttivitaPeriodoEsito` dà anche `guasto` (una lettura
+  fallita, non la tabella che non c'è ancora). Il recap lo dice in arancio invece di
+  «Nessun dato dall'orologio».
+- **Seduta fatta in un altro giorno**: resta nella settimana in cui era programmata
+  (come aderenza e carico), ma il recap legge l'orologio anche 14 giorni prima e dopo
+  (`finestraAttivita`), così la sua attività abbinata c'è; la card dice «fatto <giorno>»
+  (`fattoIl`). Le attività libere restano solo quelle dentro la settimana.

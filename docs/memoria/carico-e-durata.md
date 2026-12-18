@@ -256,3 +256,23 @@ arrotonda al minuto sopra, poi si aggiunge il rest fra i giri:
 SkiErg + Row 1000 m = **12′**. È un'indicazione, non un cronometro.
 La scheda lo scrive anche nel sottotitolo: «2 esercizi · tempo limite 12′».
 Il forfait di 15′ del For Time vecchio (a round) resta com'era.
+
+### Ritaratura del 16/12/2026: l'intensità e la pausa al posto del +15%
+
+Il committente ha mostrato un Cash In vero (SkiErg + Row da 1500 m, 3/10) che
+dichiarava **18′**: troppo. Andando piano li ha fatti a **2:20/500 m** su
+entrambi, e ha chiesto che il tempo dipenda dall'intensità, tenendo conto che il
+Cash In è sempre leggero e che serve margine per la pausa fra un esercizio e
+l'altro. Ora:
+- i passi di `SECONDI_100M_CASH` valgono a **3/10** (`INTENSITA_CASH_BASE`):
+  ergo e corsa 28″ ogni 100 m (2:20/500 m), bike 14″;
+- ergo, corsa e bike seguono l'intensità dell'esercizio (`fattoreIntensitaCash`,
+  un secondo ogni 100 m per punto: 1/10 → 2:30, 8/10 → 1:55, 10/10 → 1:45);
+  senza intensità vale 3/10;
+- il `MARGINE_CASH` (+15%) è **tolto**: il margine è la pausa di cambio, salita
+  da 15″ a **60″** (`SECONDI_CAMBIO_CASH`), poi l'arrotondamento al minuto sopra;
+- lo sled resta largo: 50 m = 5′ scritti direttamente (`sled: 600`), senza intensità.
+
+Quel Cash In ora vale **15′** (14′ di lavoro + 1′ di pausa); a 8/10 13′.
+Il titolo salvato di un workout vecchio porta la durata di prima finché non
+viene riaperto e salvato.

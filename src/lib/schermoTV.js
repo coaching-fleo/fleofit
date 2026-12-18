@@ -19,7 +19,7 @@ import { nomeFase as nomeFaseCorsa } from './riscaldamentoCorsa'
 import { gruppiInOrdine, tipoGruppo, NOME_TIPO_GRUPPO, serieDi, riassuntoEsercizio, FASI_GYM, faseDi } from './gym'
 import { pausePrima } from './timerSequence'
 import { esercizioInCorso, esercizioInArrivo } from './esercizioInCorso'
-import { bloccoAScaglioni, personePerEsercizio } from './personeTV'
+import { bloccoAScaglioni, personePerEsercizio, blocchiATurni, bloccoDiTurno, conTurni, stepDelBlocco } from './personeTV'
 
 import { BRAND, RUNNING, CUSTOM } from './colori'
 
@@ -309,4 +309,90 @@ export const statoCarosello = ({ blocks = [], sequenza = [], step = null, person
   })
 
   return { tappe, corrente: t, dove, carte, inGruppo: bloccoPersone >= 0 && bloccoPersone === attivo }
+}
+
+// ── I turni di blocco (16/12/2026) ───────────────────────────────────────
+
+const durataStep = (steps) => steps.reduce((t, s) => t + (s.duration || 0), 0)
+
+/**
+ * Lo schermo dei turni: più gruppi su blocchi diversi nello stesso tempo, che
+ * poi si scambiano (src/lib/personeTV.js, `conTurni`). `null` quando non ci
+ * sono turni o il timer non è in un turno né nell'attesa subito prima (la
+ * preparazione, la pausa, un Rest): allora la TV mostra il carosello di sempre.
+ *
+ * Il turno è il blocco a turni che il timer sta facendo, e dura quanto lui.
+ * Per un blocco che il timer NON sta facendo si cammina sui suoi step fino al
+ * tempo passato nel turno: così un EMOM fatto nel turno di un AMRAP accende
+ * il minuto giusto. Per ogni carta (un blocco a turni, nell'ordine del workout):
+ * - `chi`: le persone che lo fanno in questo turno;
+ * - `righe`: in EMOM e ON/OFF, chi sta su quale esercizio (se no `null`);
+ *   `righeInArrivo` quando dicono dove si andrà (riposo, attesa);
+ * - `riposo`: la carta è nell'OFF del suo ON/OFF;
+ * - `resta` / `finito`: il blocco è più corto del turno, i suoi secondi e la fine;
+ * - `taglio`: il blocco è più lungo del turno, i secondi che ha questa volta.
+ */
+export const statoTurni = ({ blocks = [], sequenza = [], step = null, timeLeft = null, persone = null }) => {
+  if (!conTurni(persone, blocks)) return null
+  const turni = blocchiATurni(blocks)
+  const quanti = turni.length
+  const dove = doveSiamo(step?.id)
+  if (!dove) return null
+
+  let k = null
+  let inArrivo = false
+  if (dove.tipo === 'blocco' && turni.includes(dove.k)) k = dove.k
+  else if ((dove.tipo === 'pausa' || dove.tipo === 'via') && turni.includes(dove.k)) { k = dove.k; inArrivo = true }
+  else if (dove.tipo === 'prep' && turni.includes(0)) { k = 0; inArrivo = true }
+  else if (dove.tipo === 'blocco' && blocks[dove.k]?.type === 'Rest' && turni.includes(dove.k + 1)) { k = dove.k + 1; inArrivo = true }
+  if (k == null) return null
+
+  const turno = turni.indexOf(k)
+  const mieiStep = stepDelBlocco(sequenza, k)
+  const durataTurno = durataStep(mieiStep)
+  let tempo = 0
+  if (!inArrivo) {
+    const i = mieiStep.findIndex(s => s.id === step.id)
+    tempo = durataStep(mieiStep.slice(0, Math.max(0, i)))
+      + Math.max(0, (step.duration || 0) - (Number.isFinite(timeLeft) ? timeLeft : step.duration || 0))
+  }
+
+  const carte = turni.map((kb, q) => {
+    const b = blocks[kb]
+    const chi = persone.filter(p => bloccoDiTurno(p, turno, quanti) === q)
+    const suoiStep = kb === k ? mieiStep : stepDelBlocco(sequenza, kb)
+    const durata = durataStep(suoiStep)
+    const carta = {
+      k: kb, chi, righe: null, righeInArrivo: inArrivo, riposo: false,
+      resta: null, finito: false, taglio: durata > durataTurno ? durataTurno : null,
+    }
+    if (!inArrivo && durata < durataTurno) {
+      carta.resta = Math.max(0, durata - tempo)
+      carta.finito = tempo >= durata
+    }
+    if (!bloccoAScaglioni(b) || carta.finito) return carta
+
+    const n = b.exercises.length
+    if (inArrivo) {
+      carta.righe = personePerEsercizio(0, n, chi)
+      return carta
+    }
+    // Lo step in cui sta questo blocco al tempo del turno.
+    let qui = kb === k ? step : null
+    if (!qui) {
+      let fatto = 0
+      qui = suoiStep.find(s => (fatto += s.duration || 0) > tempo) || null
+    }
+    if (!qui) return carta
+    carta.riposo = qui.type === 'rest'
+    const corrente = esercizioInCorso(b, kb, qui.id)
+    const pos = corrente ?? esercizioInArrivo(b, kb, qui.id)
+    if (pos != null) {
+      carta.righe = personePerEsercizio(pos, n, chi)
+      carta.righeInArrivo = corrente == null
+    }
+    return carta
+  })
+
+  return { turno, quanti, inArrivo, riposo: step?.type === 'rest', carte }
 }

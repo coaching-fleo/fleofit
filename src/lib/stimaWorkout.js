@@ -52,30 +52,38 @@ export const MINUTI_GIRO_FOR_TIME = 15
 /**
  * Cash In e Cash Out: il TEMPO LIMITE si calcola dagli esercizi (02/12/2026,
  * richiesta del committente). Prima era un forfait di 5 minuti a giro,
- * qualunque cosa contenesse: SkiErg + Row da 1000 m dichiaravano 5 minuti
- * invece di 10.
+ * qualunque cosa contenesse.
  *
- * Il metro di riferimento l'ha dato il committente: **SkiErg e Row da 1000 m
- * sono 5 minuti ciascuno**, cioè 30″ ogni 100 m. Sul totale si lascia un
- * leggero eccesso (`MARGINE_CASH`) e si arrotonda al minuto pieno sopra: è
- * un'indicazione di quanto ci vuole, non un cronometro di gara.
+ * 🔴 Ritarato il 16/12/2026 su un workout vero: SkiErg + Row da 1500 m a 3/10
+ * dichiaravano 18′. Andando piano il committente li ha fatti a **2:20/500 m**
+ * (14′ di lavoro): il Cash In è sempre leggero. I passi qui sotto sono quelli
+ * a intensità 3 (`INTENSITA_CASH_BASE`); ergometri, corsa e bike accelerano
+ * con l'intensità dell'esercizio (`fattoreIntensitaCash`). Il margine non è
+ * più un +15% su tutto: è la pausa fra un esercizio e l'altro
+ * (`SECONDI_CAMBIO_CASH`), poi si arrotonda al minuto sopra.
  */
 export const SECONDI_100M_CASH = {
-  ergo: 30,     // SkiErg, Row, tapis: 1000 m = 5:00
-  run: 30,      // 1 km di corsa = 5:00
-  bike: 15,     // Assault/Echo Bike: 1000 m = 2:30
-  // 50 m di sled = 4′: in gara sono 3′ (il committente, 02/12/2026), e qui
-  // si lascia molto più tempo apposta. Con il margine, 50 m danno 5′.
-  sled: 480,
+  ergo: 28,     // SkiErg, Row, tapis: 2:20/500 m a 3/10
+  run: 28,      // corsa allo stesso passo tranquillo
+  bike: 14,     // Assault/Echo Bike: il doppio dei metri nello stesso tempo
+  // 50 m di sled = 5′: in gara sono 3′ (il committente, 02/12/2026), e qui
+  // si lascia molto più tempo apposta. Non segue l'intensità.
+  sled: 600,
   altro: 60,    // carry, lunges, burpees broad jump, bear crawl…
 }
+/** L'intensità a cui valgono i passi di `SECONDI_100M_CASH`, e quella di chi non la scrive. */
+export const INTENSITA_CASH_BASE = 3
 /**
- * L'eccesso sul tempo limite del Cash In/Out: +15% sul lavoro, più una pausa
- * fra un esercizio e l'altro (02/12/2026, il committente: «stare con un pelo
- * di eccesso, magari uno fa un po' più di pausa tra una cosa e l'altra»).
+ * Quanto più veloce (o lento) va un ergometro rispetto a 3/10: un secondo ogni
+ * 100 m per punto di intensità. 1/10 → 2:30/500 m, 8/10 → 1:55, 10/10 → 1:45.
  */
-export const MARGINE_CASH = 1.15
-export const SECONDI_CAMBIO_CASH = 15
+export const fattoreIntensitaCash = (intensita) => {
+  const n = parseInt(intensita, 10)
+  const i = Number.isFinite(n) ? Math.min(Math.max(n, 1), 10) : INTENSITA_CASH_BASE
+  return (31 - i) / (31 - INTENSITA_CASH_BASE)
+}
+/** La pausa fra un esercizio e l'altro del Cash In/Out: il margine del committente. */
+export const SECONDI_CAMBIO_CASH = 60
 
 const BIKE = ['Assault Bike', 'Echo Bike']
 const ERGO_LENTI = ['SkiErg', 'Rowing', 'TrueForm Runner', 'Curve Treadmill']
@@ -87,18 +95,18 @@ export const durataEsercizioCash = (ex) => {
   const metri = metriDi(ex.meters)
   if (metri === null) return durataEsercizio(ex)
   const nome = ex.name || ''
-  const passo = BIKE.includes(nome) ? SECONDI_100M_CASH.bike
-    : ERGO_LENTI.includes(nome) ? SECONDI_100M_CASH.ergo
-      : nome === 'Run' || nome === 'Shuttle Run' ? SECONDI_100M_CASH.run
+  const fattore = fattoreIntensitaCash(ex.intensity)
+  const passo = BIKE.includes(nome) ? SECONDI_100M_CASH.bike * fattore
+    : ERGO_LENTI.includes(nome) ? SECONDI_100M_CASH.ergo * fattore
+      : nome === 'Run' || nome === 'Shuttle Run' ? SECONDI_100M_CASH.run * fattore
         : isSled(nome) ? SECONDI_100M_CASH.sled
-          : isCarry(nome) ? SECONDI_100M_CASH.altro
-            : SECONDI_100M_CASH.altro
+          : SECONDI_100M_CASH.altro
   return Math.round((metri / 100) * passo)
 }
 
 /**
- * Il tempo limite di un Cash In/Out, in secondi: esercizi × giri, più il
- * margine, arrotondato al minuto sopra, più il rest fra i giri. `0` su un
+ * Il tempo limite di un Cash In/Out, in secondi: esercizi e pause di cambio ×
+ * giri, arrotondato al minuto sopra, più il rest fra i giri. `0` su un
  * blocco vuoto, che non è stimabile.
  */
 export const tempoLimiteCash = (block) => {
@@ -107,10 +115,10 @@ export const tempoLimiteCash = (block) => {
   const giri = giriBlocco(block)
   const cambi = (esercizi.length - 1) * SECONDI_CAMBIO_CASH
   const lavoro = (esercizi.reduce((t, ex) => t + durataEsercizioCash(ex), 0) + cambi) * giri
-  const conMargine = Math.ceil((lavoro * MARGINE_CASH) / 60) * 60
+  const arrotondato = Math.ceil(lavoro / 60) * 60
   // Il rest esiste solo FRA i round, quindi se ne contano round − 1.
   const rest = giri > 1 ? parseDuration(block.params?.rest) * (giri - 1) : 0
-  return conMargine + rest
+  return arrotondato + rest
 }
 
 /** I blocchi che portano il lavoro centrale — quelli che meritano il tratto pieno. */

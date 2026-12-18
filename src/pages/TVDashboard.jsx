@@ -8,13 +8,13 @@ import { KeepAwake } from '@capacitor-community/keep-awake'
 import { coloreCategoria, BRAND } from '../lib/colori'
 import { mmss, riepilogoWorkout } from '../lib/stimaWorkout'
 import { minutiGym } from '../lib/gym'
-import { bloccoAScaglioni } from '../lib/personeTV'
+import { bloccoAScaglioni, beepDegliAltri } from '../lib/personeTV'
 import QRCode from 'qrcode'
 import { contenutoQR } from '../lib/codiceTV'
 import { leggiCodiceTV, ricordaCodiceTV, dimenticaCodiceTV } from '../lib/codiceTVSalvato'
 import { buildTimerSequence, getNormalizedBlocks, haTimerGuidato } from '../lib/timerSequence'
 import { statoTV, beepTV } from '../lib/avanzaTimer'
-import { vociLocandina, voceBlocco, statoCarosello, nomeFase, ACCENTO_TEMA } from '../lib/schermoTV'
+import { vociLocandina, voceBlocco, statoCarosello, statoTurni, nomeFase, ACCENTO_TEMA } from '../lib/schermoTV'
 import useAdattaTesto from '../useAdattaTesto'
 import { eChallenge, beepChallengeTV } from '../lib/challenge'
 import {
@@ -179,6 +179,8 @@ export default function TVDashboard() {
     () => (workout ? buildTimerSequence(workout, { pause: pauseDalTelefono, via: viaDalTelefono }) : []),
     [workout, pauseDalTelefono, viaDalTelefono],
   )
+  // I blocchi, per i beep dei turni di blocco (src/lib/personeTV.js, `beepDegliAltri`).
+  const blocchiDelWorkout = useMemo(() => (workout ? getNormalizedBlocks(workout) : []), [workout])
   const [adesso, setAdesso] = useState(() => Date.now())
   useEffect(() => {
     if (!timerState?.isRunning) return
@@ -192,13 +194,19 @@ export default function TVDashboard() {
 
   useEffect(() => {
     if (audioUnlocked) {
-      const beep = beepTV(prevTimerStateRef.current, statoMostrato);
+      const prima = prevTimerStateRef.current
+      // Nei turni di blocco (16/12/2026) suonano anche i cambi di chi fa un
+      // altro blocco: il minuto dell'EMOM mentre il timer fa l'AMRAP.
+      const beep = beepTV(prima, statoMostrato) || (prima && statoMostrato?.isRunning
+        && prima.currentIdx === statoMostrato.currentIdx && prima.timeLeft - statoMostrato.timeLeft === 1
+        ? beepDegliAltri({ blocks: blocchiDelWorkout, sequenza, persone: statoMostrato.persone, stepId: statoMostrato.step?.id, restante: statoMostrato.timeLeft })
+        : null);
       if (beep === 'corto') playBeep(600, 0.2);
       else if (beep === 'lungo') playBeep(1200, 1.0);
       else if (beep === 'finale') playBeep(1200, 1.5);
     }
     prevTimerStateRef.current = statoMostrato;
-  }, [statoMostrato, audioUnlocked, playBeep]);
+  }, [statoMostrato, audioUnlocked, playBeep, sequenza, blocchiDelWorkout]);
 
   // La PUSHFIT CHALLENGE ha un suo stato (il campo `challenge` del timer_state),
   // che il beep qui sopra non vede: gli stessi tre beep del telefono, dalla
@@ -410,9 +418,17 @@ export default function TVDashboard() {
     ? statoCarosello({ blocks: schermo.blocks, sequenza, step: passo, persone })
     : null), [schermo, avviato, sequenza, passo, persone])
 
-  const chiavePersone = persone ? persone.map(p => `${p.nome}${p.partenza}`).join() : ''
+  // I turni di blocco (16/12/2026): più gruppi su blocchi diversi nello stesso
+  // tempo. Il tempo che resta serve a sapere dove sta chi fa un altro blocco.
+  const tempoCheResta = lastTimerState?.timeLeft
+  const turni = useMemo(() => (schermo && avviato
+    ? statoTurni({ blocks: schermo.blocks, sequenza, step: passo, timeLeft: tempoCheResta, persone })
+    : null), [schermo, avviato, sequenza, passo, tempoCheResta, persone])
+
+  const chiavePersone = persone ? persone.map(p => `${p.nome}${p.partenza}${p.blocco ?? ''}`).join() : ''
+  const chiaveTurni = turni ? `${turni.turno}${turni.inArrivo}${turni.carte.map(c => `${c.finito}${c.resta != null}${c.taglio != null}${c.riposo}`).join()}` : ''
   const refLista = useAdattaTesto([schermo, avviato, mostraWorkout])
-  const refCarosello = useAdattaTesto([schermo, avviato, chiavePersone, carosello?.corrente, passo?.type, passo?.id === 'prep'])
+  const refCarosello = useAdattaTesto([schermo, avviato, chiavePersone, chiaveTurni, carosello?.corrente, passo?.type, passo?.id === 'prep'])
 
   const renderContent = () => {
     if (error) {
@@ -454,9 +470,13 @@ export default function TVDashboard() {
     // Con più persone il compito del timer («Wall Balls») vale per una sola:
     // nel blocco a scaglioni il timer rimanda ai colori delle righe.
     const inGruppo = !!carosello?.inGruppo
-    const accento = ACCENTO_TEMA[passo?.theme] || BRAND
-    const fase = [nomeFase(passo), /^Round/.test(passo?.subtitle || '') || passo?.blocco != null ? passo.subtitle : '']
-      .filter(Boolean).join(' · ')
+    // Nel turno ognuno fa il suo blocco: il riposo dell'ON/OFF vale per un gruppo
+    // solo, quindi niente verde in alto (lo dice la sua carta).
+    const nelTurno = !!turni && !turni.inArrivo
+    const accento = nelTurno ? BRAND : ACCENTO_TEMA[passo?.theme] || BRAND
+    const fase = nelTurno ? `Turno ${turni.turno + 1} di ${turni.quanti}`
+      : [nomeFase(passo), /^Round/.test(passo?.subtitle || '') || passo?.blocco != null ? passo.subtitle : '']
+        .filter(Boolean).join(' · ')
 
     // Il piede della carta di pausa: chi parte da dove, o come aggiungere le persone.
     const piedePausa = (b) => !bloccoAScaglioni(b)
@@ -482,7 +502,7 @@ export default function TVDashboard() {
           inCorso={mostraWorkout ? {
             fase: fase || nomeFase(passo),
             colore: accento,
-            tempo: fine || !lastTimerState ? null : formatT(lastTimerState.timeLeft),
+            tempo: fine || !lastTimerState || passo?.pausa ? null : formatT(lastTimerState.timeLeft),
             inPausa: !!lastTimerState && !lastTimerState.isRunning && !fine,
             // Il blocco in corso (o quello che viene, nella pausa): solo Hyrox ha
             // una carta per blocco nello stesso ordine.
@@ -510,13 +530,19 @@ export default function TVDashboard() {
             timer={{
               fase,
               colore: accento,
-              compito: inGruppo ? (passo?.type === 'rest' ? 'Riposo · poi al tuo colore' : 'Ognuno al suo colore') : passo?.task,
-              poi: inGruppo ? null : passo?.nextTask,
-              tempo: fine || !lastTimerState ? null : formatT(lastTimerState.timeLeft),
+              compito: turni ? (turni.inArrivo ? 'Poi ognuno al suo blocco' : 'Ognuno al suo blocco')
+                : inGruppo ? (passo?.type === 'rest' ? 'Riposo · poi al tuo colore' : 'Ognuno al suo colore') : passo?.task,
+              poi: turni || inGruppo ? null : passo?.nextTask,
+              // La pausa fra i blocchi (16/12/2026): niente cronometro che sale, solo il blocco che viene.
+              tempo: fine || !lastTimerState || passo?.pausa ? null : formatT(lastTimerState.timeLeft),
               inPausa: !!lastTimerState && !lastTimerState.isRunning && !fine,
               avanzamento,
-              coloreCifre: passo?.theme === 'rest' ? ACCENTO_TEMA.rest : '#ffffff',
+              coloreCifre: passo?.theme === 'rest' && !nelTurno ? ACCENTO_TEMA.rest : '#ffffff',
             }}
+            turni={turni ? {
+              inArrivo: turni.inArrivo,
+              carte: turni.carte.map(c => ({ chiave: `turno-${c.k}`, voce: schermo.vociBlocchi[c.k], carta: c })),
+            } : null}
             carte={carte}
             corrente={carosello?.corrente ?? 0}
             classeIntensita={getIntensityColor}

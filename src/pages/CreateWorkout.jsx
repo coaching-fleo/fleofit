@@ -53,6 +53,7 @@ import { durataStimataReale } from '../lib/statistiche'
 import { partiRipetuta, campiVecchiRipetuta, intensitaRipetuta, etichettaParte, MAX_PARTI, durataLeggibile } from '../lib/ripetute'
 import { MODI_RISCALDAMENTO, modoRiscaldamento, conModo, nomeFase, ZONE_BIKE, eAllunghi } from '../lib/riscaldamentoCorsa'
 import { FoglioMisure, FoglioParametri } from '../components/FoglioMisure'
+import SfumaturaSotto from '../components/SfumaturaSotto'
 import { SCALE, grandezza, testoMisura } from '../lib/scaleMisura'
 import { fotoDisponibile } from '../lib/lettoreTesto'
 import { useAuth } from '../App'
@@ -302,6 +303,7 @@ function BlockPickerModal({ onAdd, onClose, blocco, onModello, onTipo }) {
             {onTipo && <SezioneModelli categoria="Hyrox" tipo="allenamento" onScegli={onTipo} />}
           </div>
         )}
+        <SfumaturaSotto fondo="#171719" className="-mx-5" />
       </div>
     </div>,
     document.body
@@ -1057,6 +1059,7 @@ function AiGenerationModal({ onClose, onGenerate, categoria = 'Hyrox', attuali =
             </button>
           </div>
         )}
+        <SfumaturaSotto fondo="#141416" className="-mx-4" />
       </div>
       </BorderBeam>
     </div>,
@@ -1840,6 +1843,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
 
             </div>
           )}
+          <SfumaturaSotto className="-mx-4 -mt-3" />
       </div>
 
       {/* Piede fisso: la conferma resta raggiungibile anche con la tastiera aperta */}
@@ -2742,6 +2746,7 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello, onTipo }) {
             onChange={setNotes}
           />
         </div>
+        <SfumaturaSotto className="-mx-4 -mt-4" />
       </div>
 
       {/* Piede fisso, come nella scelta dell'esercizio: la conferma resta

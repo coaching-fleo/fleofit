@@ -60,17 +60,17 @@ describe('Libreria', () => {
   it('il menù: Archivio, Modelli, poi gli extra accesi', () => {
     monta()
     expect(screen.getByRole('heading', { name: 'Libreria' })).toBeInTheDocument()
-    expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
   })
   it('tutti gli extra spenti: restano Archivio e Modelli', () => {
     dati.extra = []
     monta()
-    expect(voci()).toEqual(['Archivio', 'Modelli'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report'])
   })
   it('mentre si leggono gli interruttori: le voci fisse ci sono già', () => {
     dati.extra = null
     monta()
-    expect(voci()).toEqual(['Archivio', 'Modelli'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report'])
   })
   it('ogni voce apre la sua pagina', async () => {
     monta()
@@ -102,7 +102,7 @@ describe('Libreria', () => {
     cestino.risposta = { disponibile: true, righe: [{ id: 'c1' }, { id: 'c2' }] }
     monta()
     expect(await screen.findByText('2 workout')).toBeInTheDocument()
-    expect(voci()).toEqual(['Archivio', 'Modelli', 'Cestino', 'Scarpe da corsa'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Cestino', 'Scarpe da corsa'])
     await userEvent.click(screen.getByText('Cestino'))
     expect(screen.getByText('pagina cestino')).toBeInTheDocument()
   })
@@ -114,7 +114,7 @@ describe('Libreria', () => {
   it('senza la tabella del cestino la voce non c\'è', async () => {
     monta()
     await new Promise(r => setTimeout(r, 0))
-    expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
   })
 
   it('il centro di chi ci lavora: dopo Modelli, prima del Cestino, col suo nome', async () => {
@@ -122,7 +122,7 @@ describe('Libreria', () => {
     cestino.risposta = { disponibile: true, righe: [] }
     monta()
     await screen.findByText('Vuoto')
-    expect(voci()).toEqual(['Archivio', 'Modelli', 'CrossFit Torino', 'Cestino', 'Scarpe da corsa'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'CrossFit Torino', 'Cestino', 'Scarpe da corsa'])
     expect(screen.getByText('Classi e lezioni del centro')).toBeInTheDocument()
     await userEvent.click(screen.getByText('CrossFit Torino'))
     expect(screen.getByText('pagina centro')).toBeInTheDocument()
@@ -136,7 +136,7 @@ describe('Libreria', () => {
   it('nessun centro, o non ancora letto: niente voce', () => {
     centri.miei = []
     monta()
-    expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
   })
 
   // Scheletri (16/12/2026): una voce dopo Modelli, solo con l'interruttore acceso.
@@ -148,7 +148,7 @@ describe('Libreria', () => {
     it('acceso: niente voce Scheletri, Modelli dice «Sezioni, allenamenti e settimane»', async () => {
       monta()
       expect(await screen.findByText('Sezioni, allenamenti e settimane')).toBeInTheDocument()
-      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
       expect(elencoScheletri).not.toHaveBeenCalled()
     })
     it('spento: Modelli dice solo «Sezioni e allenamenti salvati»', async () => {
@@ -156,7 +156,7 @@ describe('Libreria', () => {
       monta()
       await new Promise(r => setTimeout(r, 30))
       expect(screen.getByText('Sezioni e allenamenti salvati')).toBeInTheDocument()
-      expect(voci()).toEqual(['Archivio', 'Modelli', 'Scarpe da corsa'])
+      expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
     })
   })
 })

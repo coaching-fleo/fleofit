@@ -20,6 +20,7 @@
 // carico, una seduta senza RPE non ha uno sforzo, e una proposta senza un
 // numero dietro non si scrive.
 
+import { REGOLE_PREDEFINITE, attiva } from './regoleReport'
 import { format, parseISO, differenceInCalendarDays, getISOWeek } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { durataWorkout, rpeAtteso, numeroBlocchi } from './statistiche'
@@ -31,8 +32,7 @@ import { giriBlocco, metriDi } from './stimaWorkout'
 import { GIORNI_FERMO } from './statisticheCoach'
 import {
   settimanaReport, caricoDi, rapportoCarico, scartoRpeDi, verdettoAtleta, parteTrascorsa,
-  SETTIMANE_CRONICO, ACWR_ALTO, ACWR_BASSO, SCARTO_RPE,
-  ADERENZA_BASSA, ADERENZA_ALTA, decimale,
+  SETTIMANE_CRONICO, decimale,
 } from './reportSettimanale'
 
 /** Quante settimane mostra il grafico di confronto: quella scelta più le quattro prima. */
@@ -245,10 +245,10 @@ export function settimaneConfronto(righe = [], settimana, oggi = new Date()) {
  * inventata è la cosa peggiore che questa pagina possa stampare, perché è
  * esattamente ciò su cui il coach agirebbe.
  */
-export function correzioneVolume(acwr) {
+export function correzioneVolume(acwr, regole = REGOLE_PREDEFINITE) {
   if (acwr == null || acwr <= 0) return null
-  if (acwr > ACWR_ALTO) return -Math.round((1 - 1 / acwr) * 100)
-  if (acwr < ACWR_BASSO) return Math.min(AUMENTO_MASSIMO, Math.round((1 / acwr - 1) * 100))
+  if (acwr > regole.acwrAlto) return -Math.round((1 - 1 / acwr) * 100)
+  if (acwr < regole.acwrBasso) return Math.min(regole.aumentoMassimo, Math.round((1 / acwr - 1) * 100))
   return 0
 }
 
@@ -263,8 +263,9 @@ const conSegno = (n) => `${n > 0 ? '+' : ''}${decimale(n)}`
  * sbaglia si smette di leggerlo. Per la stessa ragione una proposta senza
  * numero non si scrive affatto: dove il dato manca, la voce sparisce.
  */
-export function proposteDi({ misure, carico, movimenti = [], settimana, prossimaVuota, senzaProgramma }) {
+export function proposteDi({ misure, carico, movimenti = [], settimana, prossimaVuota, senzaProgramma, regole = REGOLE_PREDEFINITE }) {
   const voci = []
+  const acceso = (k) => attiva(regole, k)
 
   if (misure.fermo) {
     voci.push({
@@ -286,8 +287,8 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
     })
   }
 
-  const correzione = correzioneVolume(misure.acwr)
-  if (correzione != null && correzione < 0) {
+  const correzione = correzioneVolume(misure.acwr, regole)
+  if (acceso('scarica') && correzione != null && correzione < 0) {
     voci.push({
       chiave: 'scarica',
       titolo: `Togli circa il ${Math.abs(correzione)}% di volume`,
@@ -295,17 +296,17 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
         + `(${carico.punti} punti contro ${Math.round(carico.punti / misure.acwr)}).`,
       tono: 'allarme',
     })
-  } else if (correzione != null && correzione > 0 && misure.percentuale >= ADERENZA_ALTA) {
+  } else if (acceso('carica') && correzione != null && correzione > 0 && misure.percentuale >= regole.aderenzaAlta) {
     voci.push({
       chiave: 'carica',
       titolo: `Puoi aggiungere fino al ${correzione}% di volume`,
       motivo: `Il carico è a ${decimale(misure.acwr)}× la sua media e la settimana l'ha seguita `
-        + `(${misure.percentuale}%). Oltre il ${AUMENTO_MASSIMO}% in una settimana non si sale comunque.`,
+        + `(${misure.percentuale}%). Oltre il ${regole.aumentoMassimo}% in una settimana non si sale comunque.`,
       tono: 'buono',
     })
   }
 
-  if (misure.scartoRpe != null && misure.scartoRpe >= SCARTO_RPE) {
+  if (acceso('piuLeggero') && misure.scartoRpe != null && misure.scartoRpe >= regole.scartoRpe) {
     voci.push({
       chiave: 'piuLeggero',
       titolo: 'Scrivilo più leggero di quanto pensi',
@@ -313,7 +314,7 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
         + `su ${misure.sessioniScarto} sedute.`,
       tono: 'attenzione',
     })
-  } else if (misure.scartoRpe != null && misure.scartoRpe <= -SCARTO_RPE) {
+  } else if (acceso('piuDuro') && misure.scartoRpe != null && misure.scartoRpe <= -regole.scartoRpe) {
     voci.push({
       chiave: 'piuDuro',
       titolo: 'Puoi alzare l\'intensità',
@@ -323,7 +324,7 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
     })
   }
 
-  if (misure.assegnati >= 2 && misure.percentuale < ADERENZA_BASSA) {
+  if (acceso('meno') && misure.assegnati >= 2 && misure.percentuale < regole.aderenzaBassa) {
     voci.push({
       chiave: 'meno',
       titolo: 'Assegna meno sedute',
@@ -333,8 +334,8 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
     })
   }
 
-  const trascurati = movimentiTrascurati(movimenti).slice(0, 3)
-  if (trascurati.length > 0) {
+  const trascurati = movimentiTrascurati(movimenti, regole.giorniTrascurato).slice(0, 3)
+  if (acceso('trascurati') && trascurati.length > 0) {
     const nomi = trascurati.map(m => m.nome)
     voci.push({
       chiave: 'trascurati',
@@ -346,12 +347,26 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
 
   // Senza RPE non esiste il carico, quindi non esiste nessuna delle proposte
   // sopra: è la prima cosa da rimettere a posto, non un dettaglio.
-  if (carico.sessioni > 0 && carico.senzaRpe / carico.sessioni > QUOTA_SENZA_RPE) {
+  if (acceso('rpe') && carico.sessioni > 0 && carico.senzaRpe / carico.sessioni > QUOTA_SENZA_RPE) {
     voci.push({
       chiave: 'rpe',
       titolo: 'Chiedigli di segnare l\'RPE',
       motivo: `${carico.senzaRpe} sedute su ${carico.sessioni} chiuse senza: senza quel numero il carico `
         + 'non si può misurare, e questa pagina non ha di che ragionare.',
+      tono: 'attenzione',
+    })
+  }
+
+  // Una regola SPENTA dal coach che sarebbe scattata: niente lodi alla
+  // settimana, si dice solo che non c'è un'indicazione accesa.
+  const spentaScattata = (!acceso('scarica') && correzione != null && correzione < 0)
+    || (!acceso('piuLeggero') && misure.scartoRpe != null && misure.scartoRpe >= regole.scartoRpe)
+    || (!acceso('meno') && misure.assegnati >= 2 && misure.percentuale < regole.aderenzaBassa)
+  if (voci.length === 0 && spentaScattata) {
+    voci.push({
+      chiave: 'ripeti',
+      titolo: 'Nessuna indicazione accesa',
+      motivo: 'Scatterebbe una delle indicazioni che hai spento nelle tue regole: guarda i numeri qui sotto.',
       tono: 'attenzione',
     })
   }
@@ -377,7 +392,7 @@ export function proposteDi({ misure, carico, movimenti = [], settimana, prossima
  * @param oggi    iniettabile, così i test non dipendono dal calendario
  * @param scarto  0 = questa settimana, −1 = la scorsa
  */
-export function reportAtleta(righe = [], { oggi = new Date(), scarto = 0 } = {}) {
+export function reportAtleta(righe = [], { oggi = new Date(), scarto = 0, regole = REGOLE_PREDEFINITE } = {}) {
   const settimana = settimanaReport(oggi, scarto)
   const sue = righe.filter(r => r?.completed_date)
 
@@ -415,7 +430,7 @@ export function reportAtleta(righe = [], { oggi = new Date(), scarto = 0 } = {})
     sessioniScarto: scartoRpe.sessioni,
     fermo,
   }
-  const { verdetto, motivo } = verdettoAtleta(misure)
+  const { verdetto, motivo } = verdettoAtleta(misure, regole)
 
   const prossimaDa = format(new Date(settimana.fine.getTime() + 86400000), 'yyyy-MM-dd')
   const prossimaA = format(new Date(settimana.fine.getTime() + 7 * 86400000), 'yyyy-MM-dd')
@@ -439,7 +454,7 @@ export function reportAtleta(righe = [], { oggi = new Date(), scarto = 0 } = {})
     settimane,
     sessioni: sessioniDi(sue, settimana),
     movimenti,
-    trascurati: movimentiTrascurati(movimenti),
+    trascurati: movimentiTrascurati(movimenti, regole.giorniTrascurato),
     // ⚠️ Quante sedute di corsa il conteggio dei movimenti ha dovuto saltare:
     // le fasi di corsa non hanno movimenti nominati, e un elenco che tace su
     // tre sedute su cinque si legge come «ha fatto poco».
@@ -457,6 +472,8 @@ export function reportAtleta(righe = [], { oggi = new Date(), scarto = 0 } = {})
       settimana,
       prossimaVuota: prossima.length === 0 && prossimaA >= format(oggi, 'yyyy-MM-dd'),
       senzaProgramma: format(parseISO(prossimaDa), 'd MMM', { locale: it }),
+      regole,
     }),
+    regole,
   }
 }

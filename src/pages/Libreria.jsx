@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { Building2, FolderArchive, LayoutTemplate, Trash2 } from 'lucide-react'
+import { BarChart3, Building2, FolderArchive, LayoutTemplate, Trash2 } from 'lucide-react'
 import { useAuth } from '../App'
 import { useExtra } from '../useExtra'
 import { useAvvisiExtra } from '../useAvvisiExtra'
@@ -37,6 +37,8 @@ const quantiNelCestino = (n) => (n === 0 ? 'Vuoto' : n === 1 ? '1 workout' : `${
 const FISSE = [
   { id: 'archivio', nome: 'Archivio', icona: FolderArchive, rotta: '/archive', dettaglio: 'Tutti i tuoi workout' },
   { id: 'modelli', nome: 'Modelli', icona: LayoutTemplate, rotta: '/modelli', dettaglio: 'Sezioni e allenamenti salvati' },
+  // Il report settimanale (16/12/2026, il committente): sul telefono non aveva una voce in barra.
+  { id: 'report', nome: 'Report', icona: BarChart3, rotta: '/report', dettaglio: 'La settimana della squadra' },
 ]
 // Dal 18/12/2026 le settimane (erano gli Scheletri, voce a sé) stanno in Modelli.
 const DETTAGLIO_CON_SETTIMANE = 'Sezioni, allenamenti e settimane'

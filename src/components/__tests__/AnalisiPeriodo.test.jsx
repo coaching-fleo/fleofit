@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, useParams } from 'react-router-dom'
 import { AuthContext } from '../../App'
 import { UTENTE } from '../../test/montaPagina'
 import { traccia } from '../../lib/avvioStatistiche'
@@ -14,7 +14,8 @@ import { COACHING_ID } from '../../lib/constants'
 //    mostrerebbe un'aderenza più bassa del vero (Review Focus 1 del piano);
 //  · la lettura fallita, che non deve sembrare una squadra ferma;
 //  · il filtro sull'atleta, che vive nell'URL per poter tornare indietro;
-//  · la guardia del desktop: sul telefono la pagina non esiste.
+//  · dal 17/12/2026 Analisi sta DENTRO il Report (`?periodo=`): il vecchio
+//    indirizzo rimanda lì, e sul telefono la tabella diventa una lista.
 
 const dati = await vi.hoisted(async () => ({ atleti: [], assegnazioni: [], guasti: [], pagina: 0, comeStai: [], paginaCS: 0 }))
 const finto = await vi.hoisted(async () => {
@@ -35,7 +36,13 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 // Statistiche d'uso: `traccia` finta.
 vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 
-const Analisi = (await import('../Analisi')).default
+const Analisi = (await import('../../pages/Analisi')).default
+const AnalisiPeriodo = (await import('../AnalisiPeriodo')).default
+
+function DiUnAtleta() {
+  const { id } = useParams()
+  return <AnalisiPeriodo atletaId={id} />
+}
 
 // Mercoledì 14 ottobre 2026.
 const OGGI = new Date('2026-10-14T10:00:00')
@@ -54,13 +61,14 @@ function Sonda() {
 }
 const rotta = () => screen.getByText(/^rotta:/).textContent.replace('rotta:', '')
 
-const monta = (percorso = '/analisi') => render(
+const monta = (percorso = '/report?periodo=8') => render(
   <MemoryRouter initialEntries={[percorso]}>
     <AuthContext.Provider value={{ user: UTENTE, role: 'admin' }}>
       <Sonda />
       <Routes>
         <Route path="/analisi" element={<Analisi />} />
-        <Route path="/report" element={<p>pagina report</p>} />
+        <Route path="/report" element={<AnalisiPeriodo />} />
+        <Route path="/report/:id" element={<DiUnAtleta />} />
       </Routes>
     </AuthContext.Provider>
   </MemoryRouter>
@@ -86,7 +94,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('Analisi — statistiche d\'uso', () => {
-  it('aprirla dice report_aperto «analisi», una volta sola anche cambiando periodo', async () => {
+  it('aprire un periodo lungo dice report_aperto «analisi», una volta sola', async () => {
     monta()
     await screen.findByRole('row', { name: /Anna/ })
     expect(traccia.mock.calls).toEqual([['report_aperto', { tipo: 'analisi' }]])
@@ -113,13 +121,21 @@ describe('Analisi', () => {
     expect(container.querySelector('svg[role="img"]')).toBeNull()
   })
 
-  it('un clic su un atleta filtra la pagina e lo scrive nell\'URL', async () => {
+  it('un clic su un atleta apre il suo report con lo stesso periodo', async () => {
     dati.assegnazioni = [fatto('a1', '2026-10-05'), fatto('a2', '2026-10-06')]
-    monta()
+    monta('/report?periodo=12')
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await user.click(await screen.findByRole('row', { name: /Bruno/ }))
-    await waitFor(() => expect(rotta()).toMatch(/atleta=a2/))
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/Bruno/)
+    await waitFor(() => expect(rotta()).toBe('/report/a2?periodo=12'))
+  })
+
+  it('nel report di un atleta ci sono solo i suoi numeri', async () => {
+    dati.assegnazioni = [fatto('a1', '2026-10-05'), fatto('a2', '2026-10-06')]
+    monta('/report/a1?periodo=8')
+    expect(await screen.findByRole('row', { name: /Anna/ })).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Bruno/ })).toBeNull()
+    // «Atleti attivi 1 su 1» non dice niente su un atleta solo.
+    expect(screen.queryByText('Atleti attivi')).toBeNull()
   })
 
   it('lo storico di un esercizio compare solo con un atleta scelto', async () => {
@@ -132,7 +148,7 @@ describe('Analisi', () => {
     unmount()
 
     dati.pagina = 0
-    monta('/analisi?atleta=a1')
+    monta('/report/a1?periodo=8')
     expect(await screen.findByRole('heading', { name: 'Storico di un esercizio' })).toBeInTheDocument()
     expect(await screen.findByText(/9 kg · 20 rip\./)).toBeInTheDocument()
   })
@@ -187,10 +203,19 @@ describe('Analisi', () => {
     expect(finto.chiamateA('come_stai', 'range')).toHaveLength(2)
   })
 
-  it('fuori dal desktop porta al report', async () => {
+  it('il vecchio indirizzo /analisi porta al report, con atleta, periodo e categoria', async () => {
+    monta('/analisi?atleta=a1&periodo=12&categoria=Running')
+    await waitFor(() => expect(rotta()).toBe('/report/a1?periodo=12&categoria=Running'))
+    dati.pagina = 0
+  })
+
+  it('sul telefono: niente Esporta e la tabella è una lista', async () => {
     schermo(false)
+    dati.assegnazioni = [fatto('a1', '2026-10-05')]
     monta()
-    await waitFor(() => expect(rotta()).toBe('/report'))
-    expect(finto.chiamateA('athlete_workouts')).toHaveLength(0)
+    const lista = await screen.findByRole('list', { name: 'Atleti' })
+    expect(within(lista).getByRole('button', { name: /Anna Rossi/ })).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Esporta CSV/ })).toBeNull()
   })
 })

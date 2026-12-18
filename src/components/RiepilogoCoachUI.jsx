@@ -391,12 +391,12 @@ function Destinazione({ icona: Icona, tono, titolo, sotto, onClick }) {
   )
 }
 
-/** In fondo: Report sempre, Analisi solo sul desktop (sul telefono rimanda al Report). */
+/** In fondo: Report sempre; sul desktop anche l'andamento lungo, che è il Report su 8 settimane (17/12/2026). */
 export function Destinazioni({ analisi = false, onReport, onAnalisi }) {
   return (
     <div className={analisi ? 'grid grid-cols-2 gap-2.5' : 'flex flex-col gap-2'}>
-      {analisi && <Destinazione icona={ChartNoAxesColumn} tono="bg-white/[.06] text-brand" titolo="Analisi"
-        sotto="Come sta andando, settimana per settimana" onClick={onAnalisi} />}
+      {analisi && <Destinazione icona={ChartNoAxesColumn} tono="bg-white/[.06] text-brand" titolo="Andamento"
+        sotto="Le ultime 8 settimane, nel Report" onClick={onAnalisi} />}
       <Destinazione icona={BookOpen} tono="bg-white/[.06] text-sky-300" titolo="Report settimanale"
         sotto="Aderenza, carico e chi richiede un'azione" onClick={onReport} />
     </div>

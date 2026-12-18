@@ -230,7 +230,18 @@ function rigaDelPeriodo(r) {
  * foglio (`leggiDettagliCorsa`).
  */
 export async function leggiAttivitaPeriodo(supabase, athleteId, da, a) {
-  if (!supabase || !athleteId) return []
+  return (await leggiAttivitaPeriodoEsito(supabase, athleteId, da, a)).righe
+}
+
+/**
+ * Come `leggiAttivitaPeriodo`, più `guasto`: true se una lettura è FALLITA
+ * (rete, permessi), non se una tabella non esiste ancora. Serve a chi deve
+ * dire «non sono riuscito a leggere» invece di «nessun dato» (il recap del
+ * report, revisione del 16/12/2026).
+ */
+export async function leggiAttivitaPeriodoEsito(supabase, athleteId, da, a) {
+  if (!supabase || !athleteId) return { righe: [], guasto: false }
+  let guasto = false
   // Le due tabelle insieme, ognuna con il suo errore: la tabella Apple può non
   // esserci ancora (42P01/PGRST205), e allora restano le Garmin.
   const leggi = async (tabella, selezione) => {
@@ -240,8 +251,13 @@ export async function leggiAttivitaPeriodo(supabase, athleteId, da, a) {
         .eq('athlete_id', athleteId)
         .gte('giorno', da)
         .lte('giorno', a)
-      return error ? [] : (data || [])
+      if (error) {
+        if (error.code !== '42P01' && error.code !== 'PGRST205') guasto = true
+        return []
+      }
+      return data || []
     } catch {
+      guasto = true
       return []
     }
   }
@@ -249,7 +265,7 @@ export async function leggiAttivitaPeriodo(supabase, athleteId, da, a) {
     leggi('garmin_attivita', SELEZIONE_PERIODO),
     leggi('apple_attivita', SELEZIONE_PERIODO_APPLE),
   ])
-  return [...garmin, ...apple.filter(r => !r.doppione)].map(rigaDelPeriodo)
+  return { righe: [...garmin, ...apple.filter(r => !r.doppione)].map(rigaDelPeriodo), guasto }
 }
 
 const COLONNE_ASSEGNAZIONE = 'tipo, durata_s, distanza_m, dati, athlete_workout_id, abbinamento, ricevuto_at'

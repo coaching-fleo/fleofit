@@ -41,7 +41,7 @@ import { challengeSemi } from './demoChallenge'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 44   // 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 46   // 46: scheletri e prova recap e regole, uniti (18/12/2026); 45: prova recap e regole; 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -767,6 +767,21 @@ const garmin_attivita = (aws) => {
   const sabato = sabatoLibero(aws)
   const base = { athlete_id: 'at-sara', creato_at: new Date().toISOString() }
   const { ripetute, libera } = demoCorsa
+  // PROVA RECAP (16/12/2026): una settimana intera di Sara dall'orologio, INVENTATA.
+  const trova = (w, data) => aws.find(a => a.athlete_id === 'at-sara' && a.workout_id === w && a.completed_date === data)
+  const dati = (x) => ({ dispositivo: 'Forerunner 265', manuale: false, ...x })
+  const prova = [
+    // settimana scorsa: lun forte, mar corsa, mer forte (SENZA orologio), ven forte, dom corsa libera
+    [nellaSettimana(-1, 0), 'w-forte', 'HYROX', 3780, null, dati({ fc_media: 156, fc_max: 181, calorie: 720 })],
+    // (la corsa del martedì ce l'ha già l'Apple Watch: apple_attivita più sotto)
+    [nellaSettimana(-1, 4), 'w-forte', 'HYROX', 4260, null, dati({ fc_media: 161, fc_max: 186, calorie: 810 })],
+    [nellaSettimana(-1, 6), null, 'RUNNING', 3780, 12100, dati({ fc_media: 143, fc_max: 158, velocita_media_ms: 12100 / 3780, cadenza_media: 170, dislivello_m: 120, calorie: 690 })],
+    // questa settimana: lun forte
+    [nellaSettimana(0, 0), 'w-forte', 'HYROX', 3960, null, dati({ fc_media: 158, fc_max: 183, calorie: 760 })],
+  ].map(([g, w, tipo, durata_s, distanza_m, d], i) => ({
+    ...base, id: `ga-p${i}`, garmin_id: `demo-p${i}`, giorno: g, inizio: `${g}T17:30:00Z`, tipo, durata_s, distanza_m,
+    dati: d, athlete_workout_id: w ? (trova(w, g)?.id ?? null) : null, abbinamento: w ? 'auto' : null,
+  }))
   return [
     { ...base, id: 'ga-1', garmin_id: 'demo-1', giorno: giorno(-1), inizio: `${giorno(-1)}T07:10:00Z`,
       tipo: 'RUNNING', durata_s: ripetute.durata_s, distanza_m: ripetute.distanza_m,
@@ -776,6 +791,7 @@ const garmin_attivita = (aws) => {
       tipo: 'RUNNING', durata_s: libera.durata_s, distanza_m: libera.distanza_m,
       dati: datiCorsa(libera, { calorie: 380 }),
       athlete_workout_id: null, abbinamento: null },
+    ...prova,
   ]
 }
 
@@ -889,6 +905,8 @@ export function semi() {
     scheletri: scheletri(),
     // Template del PDF (pdf_coach): i workout finti non hanno `creato_da`, quindi il PDF
     // usa la riga di chi esporta.
+    // Le regole del report (prova 16/12/2026): vuota, il coach parte dai valori iniziali.
+    regole_coach: [],
     pdf_coach: [
       { coach_id: COACH, nome_firma: 'Federico Leo', note_finali: 'Per dubbi scrivimi su WhatsApp.\nRicordati di mandarmi l\'RPE dopo la seduta.', aggiornato_at: fa(3) },
       { coach_id: COACH_DEMO.id, nome_firma: 'Coach Demo', note_finali: null, aggiornato_at: fa(3) },

@@ -2209,3 +2209,31 @@ Oltre a `?bozza_settimana=` e `?bozza_workout=` il builder ritocca `?bozza_schel
 (una seduta dello scheletro) e `?riproposta=<id>&voce=<i>` (una seduta del mese). Tabella `RITOCCHI`
 e `modoRitocco` in `CreateWorkout.jsx`; storia, trappole (`creata` nuova, `BOZZA_CAMBIATA`) e il segno
 `sections.scheletro` che «Sovrascrivi» rimette: `docs/memoria/scheletri.md`.
+
+## La sfumatura «c'è altro sotto» nei fogli (16/12/2026)
+
+Sui telefoni bassi (iPhone SE, mini, Android piccoli) i fogli del builder sembravano finiti dove
+continuavano: le barre di scorrimento sono nascoste in tutta l'app, e il pulsante fisso in fondo
+con la sua riga sembra la fine della pagina. In «Nuova fase» il righello del passo arrivava al
+pulsante, e intensità e note restavano sotto senza che niente lo dicesse.
+
+Ora l'ultimo figlio di ogni contenitore che scorre è `SfumaturaSotto`: `sticky` in fondo, alta
+zero, un gradiente verso il colore del fondo che si accende solo se mancano più di 12px alla fine
+(`altroSotto` di `src/lib/altroSotto.js`, con test). In fondo si spegne; se tutto ci sta non
+compare mai. Dove: Nuova fase, scelta dell'esercizio, i fogli Gym (cornice `Foglio` di
+`CreaGym`), «Aggiungi Blocco», «Genera con IA».
+
+- Scelta del committente fra tre varianti provate in localhost su una copia: **solo sfumatura**.
+  Scartata la pillola «Altro sotto» con la freccia che scorreva giù al tocco; scartato
+  compattare i fogli (ogni telefono è diverso, e con le ripetute il foglio cresce comunque).
+  Progetto: `docs/superpowers/specs/2026-12-16-sfumatura-altro-sotto-design.md`.
+- ⚠️ `className` serve a uscire dal padding (`-mx-4`, `-mx-5` nella card dei blocchi) e ad
+  annullare il `gap` della colonna flex (`-mt-3`, `-mt-4`): senza, il foglio prende spazio in più
+  in fondo.
+- ⚠️ `fondo` è il colore vero dello sfondo, in esadecimale a 6 cifre (ci si attacca l'alfa):
+  `#0B0B0B` fogli a pagina intera, `#141416` fogli dal basso, `#171719` la card dei blocchi.
+- Si osservano il contenitore e i suoi figli **diretti** (ResizeObserver) più l'arrivo di figli
+  nuovi (MutationObserver senza `subtree`). Con `subtree` ogni ridisegno del righello svegliava
+  l'osservatore per niente.
+- In jsdom non c'è layout: la sfumatura resta spenta nei test delle pagine, e la regola si prova
+  solo in `altroSotto.test.js`. Va guardata sul telefono.
