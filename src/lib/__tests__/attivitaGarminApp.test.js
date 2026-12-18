@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   righeDaGarmin, nomeTipoAttivita, TIPI_ATTIVITA, durataGarmin, minutiVeri,
-  annullaAbbinamento, abbinaA, vociLibere, candidatiAbbina, dispositivoGarmin, fonteGarmin, leggiAttivitaPeriodo,
+  annullaAbbinamento, abbinaA, vociLibere, candidatiAbbina, dispositivoGarmin, fonteGarmin, leggiAttivitaPeriodo, leggiAttivitaPeriodoEsito,
   suTapisRoulant, leggiDettagliCorsa,
   fonteAttivita, idAttivita, fonteVisibile, leggiAttivitaAssegnazione,
 } from '../attivitaGarmin'
@@ -260,6 +260,16 @@ describe('leggiAttivitaPeriodo', () => {
     const f = fintoSupabase({}, { erroreSu: ['garmin_attivita'] })
     expect(await leggiAttivitaPeriodo(f.supabase, 'at1', '2026-10-01', '2026-10-31')).toEqual([])
     expect(await leggiAttivitaPeriodo(null, 'at1', '2026-10-01', '2026-10-31')).toEqual([])
+  })
+  // Revisione 16/12: il recap diceva «nessun dato dall'orologio» anche quando
+  // la lettura era fallita. Il guasto si distingue dalla tabella che non c'è.
+  it('con l\'esito: una lettura fallita è un guasto, la tabella che non c\'è no', async () => {
+    const rotta = fintoSupabase({}, { erroreSu: ['garmin_attivita'] })
+    expect(await leggiAttivitaPeriodoEsito(rotta.supabase, 'at1', '2026-10-01', '2026-10-31')).toEqual({ righe: [], guasto: true })
+    const senzaApple = fintoSupabase({ garmin_attivita: [{ garmin_id: 'g1' }] }, { erroreSu: ['apple_attivita'], codiceErrore: 'PGRST205' })
+    const esito = await leggiAttivitaPeriodoEsito(senzaApple.supabase, 'at1', '2026-10-01', '2026-10-31')
+    expect(esito.guasto).toBe(false)
+    expect(esito.righe).toHaveLength(1)
   })
 })
 

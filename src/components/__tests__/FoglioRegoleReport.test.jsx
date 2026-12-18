@@ -55,4 +55,17 @@ describe('FoglioRegoleReport', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(onChiudi).not.toHaveBeenCalled()
   })
+
+  // Revisione 16/12: con la lettura fallita e nessuna copia sul telefono il
+  // foglio partiva dai valori iniziali, e Salva li scriveva sopra quelli veri.
+  it('regole non lette: niente Salva, e lo dice', () => {
+    apri({ lettura: 'fallita' })
+    expect(screen.queryByRole('button', { name: 'Salva' })).toBeNull()
+    expect(screen.getByText(/Non sono riuscito a leggere le tue regole/)).toBeTruthy()
+  })
+
+  it('mentre le legge: Salva spento', () => {
+    apri({ lettura: 'in_corso' })
+    expect(screen.getByRole('button', { name: /Leggo le regole/ }).disabled).toBe(true)
+  })
 })

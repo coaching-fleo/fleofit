@@ -31,9 +31,9 @@ import { nomeAtleta } from '../lib/rigaAtleta'
 import { IntestazioneSezione } from '../components/ArchivioUI'
 import { VuotoReport } from '../components/ReportUI'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
-import { leggiAttivitaPeriodo } from '../lib/attivitaGarmin'
+import { leggiAttivitaPeriodoEsito } from '../lib/attivitaGarmin'
 import { leggiGiornate, GIORNI_RIFERIMENTO } from '../lib/recuperoGarmin'
-import { vociRecap } from '../lib/recapOrologio'
+import { vociRecap, finestraAttivita } from '../lib/recapOrologio'
 import { RecapOrologio } from '../components/RecapOrologioUI'
 import { leggiDettagliCorsa } from '../lib/attivitaGarmin'
 import { SceltaPeriodo } from '../components/ReportUI'
@@ -61,11 +61,13 @@ export default function AthleteReport() {
   const [scarto, setScarto] = useState(0)
   const [movimentiEspansi, setMovimentiEspansi] = useState(false)
   const [attivita, setAttivita] = useState([])
+  const [orologioGuasto, setOrologioGuasto] = useState(false)
   const [giornate, setGiornate] = useState([])
   const navigate = useNavigate()
   const indietro = useIndietro('/report')
   const { role } = useAuth()
-  const { regole, manca, salva: salvaRegole } = useRegoleReport()
+  // `key={lettura}` sul foglio: se le regole arrivano a foglio aperto, riparte da quelle vere.
+  const { regole, manca, lettura, salva: salvaRegole } = useRegoleReport()
   const [regoleAperte, setRegoleAperte] = useState(false)
   const desktop = eDesktop(useSchermoLargo(), role)
 
@@ -97,7 +99,8 @@ export default function AthleteReport() {
       // Il recap: le attività dell'orologio della settimana e le giornate, con
       // i 28 giorni prima per il riferimento personale del recupero.
       const daGiornate = iso(new Date(startOfDay(settimana.inizio).getTime() - GIORNI_RIFERIMENTO * 86400000))
-      leggiAttivitaPeriodo(supabase, id, settimana.da, settimana.a).then(r => { if (vivo) setAttivita(r) })
+      const fin = finestraAttivita(settimana)
+      leggiAttivitaPeriodoEsito(supabase, id, fin.da, fin.a).then(r => { if (vivo) { setAttivita(r.righe); setOrologioGuasto(r.guasto) } })
       leggiGiornate(supabase, id, daGiornate, settimana.a).then(r => { if (vivo) setGiornate(r) }).catch(() => {})
 
       const [atletaRes, assRes] = await Promise.all([
@@ -170,7 +173,7 @@ export default function AthleteReport() {
   const pAndamento = <AndamentoSettimane settimane={report.settimane} />
   const voci = vociRecap(sessioni, attivita, settimana)
   const pRecap = (
-    <RecapOrologio key={settimana.da} voci={voci} settimana={settimana} giornate={giornate}
+    <RecapOrologio key={settimana.da} voci={voci} settimana={settimana} giornate={giornate} guasto={orologioGuasto}
       saltate={sessioni.filter(s => s.stato === 'saltato').length}
       leggiDettagli={(a) => leggiDettagliCorsa(supabase, a)}
       onApri={(v) => apriSeduta({ id: v.assegnazioneId, workoutId: v.workoutId })} />
@@ -204,7 +207,7 @@ export default function AthleteReport() {
   )
 
   const pFoglioRegole = regoleAperte && (
-    <FoglioRegoleReport regole={regole} manca={manca} onSalva={salvaRegole} onChiudi={() => setRegoleAperte(false)} />
+    <FoglioRegoleReport key={lettura} regole={regole} manca={manca} lettura={lettura} onSalva={salvaRegole} onChiudi={() => setRegoleAperte(false)} />
   )
 
   if (desktop) {

@@ -219,9 +219,16 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
 - Altri accessi al report: la voce **Report** in Libreria e il bottone **Report** nella
   scheda atleta, sotto «Come sta andando» (`BottoneReport` in `SchedaAtletaUI`).
 
-### Lasciato da fare (minori della revisione)
-- Un workout fatto in un'altra settimana da quella in cui era programmato non compare
-  nel recap di nessuna delle due.
-- Se la lettura delle regole fallisce e non c'è copia sul dispositivo, il foglio parte
-  dai valori iniziali e salvando li scriverebbe sopra quelli veri.
-- Una lettura dell'orologio fallita dice «nessun dato» invece di dire che è fallita.
+### I tre minori della revisione, corretti il 18/12/2026
+- **Regole non lette**: `useRegoleReport` dà `lettura` ('ok' dal database o dalla copia
+  sul dispositivo, 'in_corso', 'fallita'). Con 'fallita' il foglio non mostra Salva e
+  lo dice; mentre legge, Salva è spento. Il foglio ha `key={lettura}`: se le regole
+  arrivano a foglio aperto, riparte da quelle vere. Prima partiva dai valori iniziali
+  e Salva li scriveva sopra quelli veri.
+- **Orologio non letto**: `leggiAttivitaPeriodoEsito` dà anche `guasto` (una lettura
+  fallita, non la tabella che non c'è ancora). Il recap lo dice in arancio invece di
+  «Nessun dato dall'orologio».
+- **Seduta fatta in un altro giorno**: resta nella settimana in cui era programmata
+  (come aderenza e carico), ma il recap legge l'orologio anche 14 giorni prima e dopo
+  (`finestraAttivita`), così la sua attività abbinata c'è; la card dice «fatto <giorno>»
+  (`fattoIl`). Le attività libere restano solo quelle dentro la settimana.

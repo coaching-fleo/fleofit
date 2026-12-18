@@ -63,7 +63,8 @@ export default function WeeklyReport() {
   const lungo = periodo === SETTIMANA ? null : periodo
   const cambiaPeriodo = (p) => navigate(percorsoReport({ periodo: p, categoria: p === SETTIMANA ? null : parametri.get('categoria') }))
   const { role, user } = useAuth()
-  const { regole, manca, salva: salvaRegole } = useRegoleReport()
+  // `key={lettura}` sul foglio: se le regole arrivano a foglio aperto, riparte da quelle vere.
+  const { regole, manca, lettura, salva: salvaRegole } = useRegoleReport()
   const [regoleAperte, setRegoleAperte] = useState(false)
   // Sul desktop (solo coach) la stessa pagina va su due colonne: i pezzi sono
   // gli stessi del telefono, cambia solo come sono disposti.
@@ -249,7 +250,7 @@ export default function WeeklyReport() {
   )
 
   const pFoglioRegole = regoleAperte && (
-    <FoglioRegoleReport regole={regole} manca={manca} onSalva={salvaRegole} onChiudi={() => setRegoleAperte(false)} />
+    <FoglioRegoleReport key={lettura} regole={regole} manca={manca} lettura={lettura} onSalva={salvaRegole} onChiudi={() => setRegoleAperte(false)} />
   )
 
   if (desktop) {

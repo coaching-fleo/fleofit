@@ -223,6 +223,7 @@ function CardAllenamento({ voce, unica, leggiDettagli, onApri }) {
               {a ? <>da {fonteVisibile(a)}</> : 'senza orologio'}
               {voce.rpe != null && <> · RPE <span className="text-gray-300">{voce.rpe}</span></>}
               {voce.libera && <> · fuori programma</>}
+              {voce.fattoIlGiorno && <> · fatto <span className="text-gray-300">{voce.fattoIlGiorno}</span></>}
             </p>
           </div>
         </div>
@@ -358,7 +359,7 @@ function Risultato({ titolo, voci, giorni, accesi, giornate, giorniRecupero, mos
  * Il recap, con la sua scelta. `voci` sono già quelle della settimana
  * (`vociRecap`); `giornate` le giornate dell'orologio, riferimento compreso.
  */
-export function RecapOrologio({ voci = [], settimana, giornate = [], saltate = 0, leggiDettagli, onApri }) {
+export function RecapOrologio({ voci = [], settimana, giornate = [], saltate = 0, guasto = false, leggiDettagli, onApri }) {
   const [modo, setModo] = useState('settimana')
   const giorni = useMemo(() => giorniRecap(voci, settimana), [voci, settimana])
   const [giorniScelti, setGiorniScelti] = useState(null)
@@ -419,10 +420,16 @@ export function RecapOrologio({ voci = [], settimana, giornate = [], saltate = 0
         mostraStriscia={modo !== 'allenamenti'} perAllenamento={modo === 'allenamenti'}
         leggiDettagli={leggiDettagli} onApri={onApri} />
 
-      {modo === 'settimana' && (saltate > 0 || !conOrologio) && (
+      {/* Un guasto non è una settimana senza orologio: si dice, in ogni modo. */}
+      {guasto && (
+        <p role="status" className="mt-2 px-0.5 text-[11px] leading-relaxed text-orange-300">
+          Non sono riuscito a leggere i dati dell'orologio: per ora il tempo è quello previsto dai workout.
+        </p>
+      )}
+      {modo === 'settimana' && (saltate > 0 || (!conOrologio && !guasto)) && (
         <p className="mt-2 px-0.5 text-[11px] leading-relaxed text-[#5b6070]">
           {saltate > 0 && <>{saltate} {saltate === 1 ? 'seduta saltata non entra' : 'sedute saltate non entrano'} nel recap. </>}
-          {!conOrologio && <>Nessun dato dall'orologio: il tempo è quello previsto dai workout.</>}
+          {!conOrologio && !guasto && <>Nessun dato dall'orologio: il tempo è quello previsto dai workout.</>}
         </p>
       )}
     </section>

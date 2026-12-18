@@ -82,7 +82,7 @@ function Interruttore({ nome, acceso, onCambia }) {
   )
 }
 
-export function FoglioRegoleReport({ regole, manca, onSalva, onChiudi }) {
+export function FoglioRegoleReport({ regole, manca, lettura = 'ok', onSalva, onChiudi }) {
   // La pagina sotto non scorre mentre il foglio è aperto (anche su iOS).
   useScorrimentoBloccato()
   const [bozza, setBozza] = useState(() => normalizzaRegole(regole))
@@ -154,13 +154,18 @@ export function FoglioRegoleReport({ regole, manca, onSalva, onChiudi }) {
         {manca && (
           <p className="text-[13px] text-orange-300 text-left">Le regole non si possono ancora salvare: manca la tabella nel database.</p>
         )}
+        {lettura === 'fallita' && !manca && (
+          <p className="text-[13px] text-orange-300 text-left">
+            Non sono riuscito a leggere le tue regole. Per non sovrascriverle con i valori iniziali, si salva quando la rete torna.
+          </p>
+        )}
         {errore && <p role="alert" className="text-[13px] text-red-400 text-left">{errore}</p>}
 
         <div className="flex gap-3 mt-1">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          {!manca && (
-            <button type="button" onClick={salva} disabled={salvando} className={BOTTONE_BRAND}>
-              {salvando ? 'Salvo…' : 'Salva'}
+          {!manca && lettura !== 'fallita' && (
+            <button type="button" onClick={salva} disabled={salvando || lettura === 'in_corso'} className={BOTTONE_BRAND}>
+              {lettura === 'in_corso' ? 'Leggo le regole…' : salvando ? 'Salvo…' : 'Salva'}
             </button>
           )}
         </div>

@@ -28,6 +28,24 @@ const giornoBreve = (data) => format(parseISO(data), 'EEE d', { locale: it })
  * dell'orologio se l'ha, più le attività dell'orologio senza workout
  * («fuori programma»). Le sedute saltate o da fare non sono un recap: si contano a parte.
  */
+/**
+ * I giorni da leggere dall'orologio per il recap di `settimana`: anche 14
+ * giorni prima e dopo. Una seduta resta nella settimana in cui era
+ * programmata (come aderenza e carico), ma può essere stata fatta qualche
+ * giorno prima o dopo: senza margine la sua attività non si leggeva, e la
+ * seduta compariva senza orologio (revisione del 16/12/2026). Le attività
+ * libere restano solo quelle dentro la settimana (`vociRecap`).
+ */
+export const MARGINE_ATTIVITA = 14
+export function finestraAttivita(settimana) {
+  const sposta = (giorno, n) => {
+    const d = new Date(`${giorno}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() + n)
+    return d.toISOString().slice(0, 10)
+  }
+  return { da: sposta(settimana.da, -MARGINE_ATTIVITA), a: sposta(settimana.a, MARGINE_ATTIVITA) }
+}
+
 export function vociRecap(sessioni = [], attivita = [], settimana) {
   const fatte = sessioni.filter(s => s.stato === 'completato')
   const perAssegnazione = new Map()
@@ -40,6 +58,9 @@ export function vociRecap(sessioni = [], attivita = [], settimana) {
       chiave: `s-${s.id}`, data: s.data, giorno: s.giorno, titolo: s.titolo, categoria: s.categoria,
       previstoMin: s.minuti || null, rpe: s.dichiarato, orologio: a, libera: false,
       assegnazioneId: s.id, workoutId: s.workoutId,
+      // Il giorno in cui l'ha fatta davvero, se non è quello programmato.
+      fattoIl: a?.giorno && a.giorno !== s.data ? a.giorno : null,
+      fattoIlGiorno: a?.giorno && a.giorno !== s.data ? giornoBreve(a.giorno) : null,
     }
   })
 

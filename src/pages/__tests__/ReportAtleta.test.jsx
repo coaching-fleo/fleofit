@@ -367,3 +367,32 @@ describe('Report atleta — il periodo', () => {
     expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
   })
 })
+
+// ── Il recap dall'orologio ────────────────────────────────────────────────
+
+describe('Report atleta — recap', () => {
+  // Revisione 16/12: una lettura dell'orologio fallita si presentava come
+  // «nessun dato dall'orologio», cioè una settimana senza orologio.
+  it('lettura dell\'orologio fallita: lo dice, non «nessun dato»', async () => {
+    dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
+    dati.guasti = ['garmin_attivita']
+    monta()
+    expect(await screen.findByText(/Non sono riuscito a leggere i dati dell'orologio/)).toBeInTheDocument()
+    expect(screen.queryByText(/Nessun dato dall'orologio/)).toBeNull()
+  })
+
+  it('legge l\'orologio anche 14 giorni attorno alla settimana', async () => {
+    dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
+    monta()
+    await waitFor(() => expect(finto.chiamateA('garmin_attivita', 'gte')).toHaveLength(1))
+    // Settimana lun 31 ago – dom 6 set: si legge dal 17 agosto al 20 settembre.
+    expect(finto.chiamateA('garmin_attivita', 'gte')[0].args).toEqual(['giorno', '2026-08-17'])
+    expect(finto.chiamateA('garmin_attivita', 'lte')[0].args).toEqual(['giorno', '2026-09-20'])
+  })
+
+  it('senza orologio e senza guasti: «nessun dato dall\'orologio»', async () => {
+    dati.assegnazioni = [fatto(giorniFa(2), { rpe: 7 })]
+    monta()
+    expect(await screen.findByText(/Nessun dato dall'orologio/)).toBeInTheDocument()
+  })
+})
