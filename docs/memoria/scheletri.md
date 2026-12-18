@@ -50,6 +50,7 @@ simili, e confondevano. Ora c'è **una** voce in Libreria, **Modelli**, con tre 
 `regole_coach` l'aveva presa prima). ✅ **C'è nel database** al controllo del 18/12/2026 (6 colonne, RLS
 attiva, policy «scheletri del coach», indice, interruttore su `admin`, 0 righe): rilanciare la migrazione
 dà `42P07 relation "scheletri" already exists` e, essendo fra `begin`/`commit`, non tocca niente.
+✅ `tools/verifica-scheletri.sql` **passata** il 18/12/2026 nel SQL editor di produzione (risposta del committente: «success»).
 Branch `scheletri` unito ad `app` il 18/12/2026. Tabella `scheletri` + riga `scheletri` di
 `funzioni_app`, che parte su **`admin`** (la provano prima gli admin; con `registrazione_aperta`
 non c'entra). Senza la tabella l'app nasconde tutto. Nel backup notturno (`db-backup.yml`).
@@ -152,6 +153,48 @@ bozza si cancella lo stesso: la push è best-effort, l'atleta i workout li vede.
   titolo troncato di una seduta è intero nel `title`.
 - Scheletro cancellato con una bozza buona: la pagina lo dice («Lo scheletro non c'è più: puoi
   ancora assegnare questa bozza.») e assegna lo stesso (la bozza è una copia).
+
+## Assegnare dai Modelli e il mese stile Runna (18/12/2026)
+
+Richieste del committente, nell'ordine in cui sono arrivate:
+
+- **Partire da una settimana salvata**: bottone «Parti da una settimana salvata» **sopra** la
+  settimana (guida, passo 3, e `ScheletroModifica`), foglio `FoglioSettimanaSalvata`. Prima stava nel
+  foglio «Aggiungi seduta» di un giorno: rifiutato («non posso cliccare su lunedì e da una settimana
+  salvata, non ha senso»). Con sedute già messe chiede «Sostituire la settimana?». Nella guida, se la
+  settimana ha più giorni di quelli scelti, avvisa prima: «Ci sono giorni in più» → «Carica lo stesso»
+  (`conSettimanaCopiata` di `scheletri.js`).
+- **La guida riparte dall'alto** a ogni passo: «Avanti» dal fondo della settimana apriva il riepilogo
+  già in fondo.
+- **«Assegna» da una settimana e da un allenamento salvato**, con **«Salva» sempre accanto** (il
+  committente: «Devo anche poterlo modificare»). Senza modifiche il bottone giallo è «Assegna», con
+  modifiche «Salva e assegna». Settimana → la schermata «Assegna» (`/scheletri/<id>/riproponi`);
+  allenamento → `/create?da_tipo=<id>&assegna=1`, il builder dice «Salva e assegna» e dopo il
+  salvataggio `/workout/<id>?assegna=1` apre da solo il foglio «Assegna Workout» (`WorkoutDetail`,
+  ref `apriAssegnaRef`; nessun test di unità, provato nel browser). Barre ancorate sopra la navbar.
+- **La schermata si chiama «Assegna»** (non più «Riproponi»: «non ha senso»), anche nel menu.
+  Freccia indietro a sinistra (da «Da quando» torna a «Per chi»), «Avanti» fisso in fondo con
+  «Per <nome>» sopra: con mille atleti non si scorre fino in fondo.
+- **Il mese** (`MeseRiproposta`), sulle reference di Runna mandate dal committente:
+  - telefono: settimane **una sotto l'altra**, mai di lato («scrollare a destra e a sinistra non è
+    bello, non è funzionale»); scheda per settimana con date, «SETT. N», «Totale» (solo se c'è una
+    durata stimata); giorni in righe, sedute come card tinte del colore della categoria, «+» a destra,
+    «Riposo» nei giorni vuoti;
+  - PC: griglia con la prima colonna stretta («Sett. 1», date, totale), card più grandi con il titolo
+    su due righe, pagina fino a 1400px; le sedute **si trascinano** fra i giorni (HTML5 drag and drop,
+    tipo `application/x-pushfit-seduta`);
+  - telefono e PC: «⋯» → «Sposta in un altro giorno» (`FoglioSpostaSeduta`). Non si sposta su un
+    giorno pieno (3 sedute) né una seduta già assegnata da un «Assegna» andato a metà (`voceFatta`):
+    verrebbe assegnata due volte (`spostaVoce` di `riproposta.js`).
+- **«Ha già un workout» si vede**: il committente voleva poterlo guardare. La lettura prende anche
+  `workout_id, workouts(title, sections)`; `avvisiOccupatiDettagli` dà un avviso per giorno con le
+  righe. In cima: un giorno solo → la sua riga; più giorni → una riga sola «N giorni hanno già dei
+  workout · Vedi» che si apre. Nel mese ogni giorno occupato ha l'etichetta arancione **«Già in
+  calendario ›»** (il pallino da solo «non è intuitivo»). Tutti aprono `FoglioGiornoOccupato`: chi, quale
+  workout, colore della categoria; un tocco apre il workout. Contati anche i giorni senza sedute
+  (lì il testo non dice «si aggiunge»): prima il riassunto diceva «3 giorni» e le etichette erano 5.
+- ⚠️ Tornando dal workout aperto dal foglio si riapre il mese solo se la pagina non è la prima della
+  cronologia (`ricordaMese`, come `apriVoce`): aprendo l'indirizzo a mano esce «Continua la bozza».
 
 ## Le quattro modalità Ritocca del builder
 
