@@ -139,6 +139,11 @@ export default function Iscrizione({ user, onComplete, scegli = false }) {
           // e la mail no (il server la manda una volta sola). Se non risponde, si
           // riprova all'avvio. Una mail che non parte non blocca niente.
           localStorage.removeItem(`pushfit_richiesta_staff_${user.id}`)
+          // Coach nuovo: la chiave è ciò che dice «chi è nuovo» al tutorial.
+          if (tipo === 'coach' && esito === 'fatto') {
+            const { salvaStato } = await import('../../lib/tutorial')
+            salvaStato(user.id, { capitolo1: null, capitolo2: { tappa: null, stato: null }, cardChiusa: false })
+          }
           await inviaRichiestaStaff(supabase, user.id)
         } else {
           // Entra da atleta: per il database è un atleta libero, e la Home deve
