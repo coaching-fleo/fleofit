@@ -167,6 +167,31 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(scorri).toHaveBeenCalledTimes(1)
   })
 
+  it('un tasto nuovo nello stesso passo, sotto il bordo dentro una schermata che scorre, si porta in vista', () => {
+    const { tasto } = montaTasto('avanti')
+    tasto.scrollIntoView = vi.fn()
+    const ora = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    monta([{ ...FAI, guida: ['dopo', 'avanti'] }])
+    // Il riepilogo: una schermata fixed che scorre dentro, il suo tasto in fondo.
+    const schermata = document.createElement('div')
+    schermata.style.position = 'fixed'
+    schermata.style.overflowY = 'auto'
+    Object.defineProperty(schermata, 'scrollHeight', { value: 2000 })
+    Object.defineProperty(schermata, 'clientHeight', { value: 800 })
+    const dopo = document.createElement('button')
+    dopo.setAttribute('data-guida', 'dopo')
+    dopo.getBoundingClientRect = () => ({ ...RETTANGOLO, top: 1100, bottom: 1148, y: 1100 })
+    const scorri = vi.fn()
+    dopo.scrollIntoView = scorri
+    schermata.appendChild(dopo)
+    document.getElementById('root').appendChild(schermata)
+    tasto.remove()
+    ora.mockReturnValue(1200)
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    expect(scorri).toHaveBeenCalledTimes(1)
+    ora.mockRestore()
+  })
+
   it('se la pagina sposta il tasto sotto il bordo, la guida lo riporta in vista', () => {
     const { tasto } = montaTasto()
     const scorri = vi.fn()

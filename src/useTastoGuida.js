@@ -61,8 +61,9 @@ function fuoriBordo(r, H) {
 function inPosizioneFissa(el) {
   for (let n = el; n && n !== document.body; n = n.parentElement) {
     const stile = getComputedStyle(n)
-    if (stile.position === 'fixed' || stile.position === 'sticky') return true
+    // Prima lo scorrimento: la schermata fixed che scorre dentro è anche il suo contenitore.
     if (n !== el && /(auto|scroll)/.test(stile.overflowY) && n.scrollHeight > n.clientHeight) return false
+    if (stile.position === 'fixed' || stile.position === 'sticky') return true
   }
   return false
 }
@@ -85,8 +86,11 @@ export function useTastoGuida(guida) {
     // al massimo 3 volte per passo e non più di una ogni 700 ms.
     let spostamenti = 0
     let ultimo = 0
+    let visto = null
     const portaInVista = (el, r) => {
       const H = window.innerHeight
+      // Un tasto diverso nello stesso passo (il riepilogo dopo «Avanti») conta da capo.
+      if (el !== visto) { visto = el; spostamenti = 0 }
       if (spostamenti > 0 && (!fuoriBordo(r, H) || Date.now() - ultimo < 700 || spostamenti >= 3 || inPosizioneFissa(el))) return
       spostamenti += 1
       ultimo = Date.now()
