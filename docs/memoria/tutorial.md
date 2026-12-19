@@ -148,6 +148,37 @@ blocco e la seduta come modelli, che restano suoi.
   (un revisore aveva letto la riga vecchia): se tornasse a `admin`, le tappe C-D salterebbero.
 - **Titolari di centro** esclusi anche dal capitolo 2 automatico e dalla card, come la vecchia guida.
 
+## La prova nel browser (19-20/12/2026)
+
+Tutti e due i capitoli percorsi nel demo (`npm run demo`) sul telefono (375×812), il capitolo 1
+anche sul PC fino al builder. Corretto strada facendo:
+
+- **Il buco misurato a metà animazione**: un foglio che sale dal fondo (EMOM) lasciava il buco fuori
+  schermo. `useTastoGuida` rilegge anche a `animationend` e `transitionend`.
+- **Il tasto portato in vista**: non solo al primo ritrovamento ma anche quando la pagina lo sposta
+  sotto i bordi (il builder che scorre sul blocco nuovo), max 3 volte per tasto, una ogni 700 ms; un
+  tasto nuovo nello stesso passo conta da capo. Una schermata `fixed` che **scorre dentro** (la guida
+  delle settimane, il riepilogo) non rende fisso il suo tasto: si guarda prima lo scorrimento.
+  Con il buco ancora fuori schermo il fumetto sta in basso, intero.
+- **`velo: false`**: per i passi che fanno GUARDARE una pagina intera (fine del capitolo 1, `e-cambia`,
+  `e-fine`); il fumetto va in basso. `e-calendario` accende il calendario di Marco (`calendario-atleta`).
+- **Le fasce in alto** (`data-via-col-tutorial`, la fascia «Apri l'app» del sito) si nascondono con la
+  guida aperta: coprivano il tasto e nel buco prendevano il tocco (`html.tutorial-aperto`).
+- **«Salta» a sinistra** quando il buco cade dove sta (in alto a destra: «Nuovo» delle Settimane, il + sul PC).
+- **Gli alert** (`CustomModals`): a guida aperta le conferme positive non si mostrano (lo dice il
+  fumetto), gli errori salgono a z 210 sopra il velo. «Blocco salvato» bloccava la tappa B.
+- **I fogli Salva blocco / Salva allenamento**: `data-guida="salva-modello"` sul foglio intero, non sul
+  solo «Salva»: il fumetto copriva il nome.
+- **Settimana riaperta a metà**: `settimana-sedute` arriva una volta, al montaggio; il regista lo ricorda
+  (con la pagina) e lo riprova entrando in ogni passo, così mercoledì e venerdì già pieni avanzano.
+- **Marco senza utente**: con la sessione persa per un attimo (un ricaricamento a caldo) gli assegnati
+  finivano in `pushfit_atleta_esempio_undefined`. Ora senza uid non si legge né si scrive.
+- La demo riempie `workouts.creato_da` come il default del database (la tappa B lo controlla).
+
+Visto e lasciato così: sui `libero` lunghi (c-lunedi, c-mercoledi) il fumetto copre parte del
+foglio sotto (si scorre); in D il fumetto copre il nome della settimana e il giorno di arrivo della
+seduta spostata; la guida delle settimane ha il suo «Salta per ora» accanto al «Salta» della guida.
+
 ## Da fare / da vedere
 
 - Sul telefono (memoria «Prove sul dispositivo»): velo sopra i fogli Codici invito e «Workout
