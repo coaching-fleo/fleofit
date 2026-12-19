@@ -7,7 +7,12 @@ export const chiaveEsempio = (uid) => `pushfit_atleta_esempio_${uid}`
 
 const VUOTA = () => ({ nascosto: false, assegnati: [] })
 
+// Senza un utente non si legge né si scrive: il 19/12/2026, con la sessione
+// persa per un attimo, sedici allenamenti erano finiti in `…_undefined`.
+const senzaUtente = (uid) => uid == null || uid === '' || uid === 'undefined'
+
 export function memoriaEsempio(uid) {
+  if (senzaUtente(uid)) return VUOTA()
   const m = leggiJson(chiaveEsempio(uid), null)
   if (!m || typeof m !== 'object') return VUOTA()
   return {
@@ -17,12 +22,14 @@ export function memoriaEsempio(uid) {
 }
 
 export function nascondiEsempio(uid, nascosto) {
+  if (senzaUtente(uid)) return
   const m = memoriaEsempio(uid)
   scriviJson(chiaveEsempio(uid), { ...m, nascosto: !!nascosto })
 }
 
 /** voci: [{ titolo, sections, data: 'yyyy-MM-dd' }] */
 export function aggiungiAssegnatiEsempio(uid, voci) {
+  if (senzaUtente(uid)) return
   const m = memoriaEsempio(uid)
   const base = Date.now()
   const nuovi = (voci || []).map((v, i) => {

@@ -86,3 +86,15 @@ describe('atletaEsempio', () => {
     expect(sedutaEsempio('ripetute', 1).sections.steps.some((s) => s.type === 'repeat')).toBe(true)
   })
 })
+
+describe('la memoria di Marco senza un utente', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('non scrive niente e legge vuoto, invece di finire in «…_undefined»', async () => {
+    const { aggiungiAssegnatiEsempio, nascondiEsempio, memoriaEsempio } = await import('../atletaEsempio/memoria')
+    aggiungiAssegnatiEsempio(undefined, [{ titolo: 'Prova', sections: {}, data: '2026-12-21' }])
+    nascondiEsempio(undefined, true)
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('pushfit_atleta_esempio_'))).toEqual([])
+    expect(memoriaEsempio(undefined)).toEqual({ nascosto: false, assegnati: [] })
+  })
+})
