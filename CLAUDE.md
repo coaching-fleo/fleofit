@@ -766,6 +766,8 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_benvenuto_visto` (true: il benvenuto della prima apertura è già passato su questo telefono — «Iniziamo», o una sessione; solo app nativa, `src/lib/benvenuto.js`),
   `pushfit_avviso_ia_<uid>` (1: l'avviso «IA non ancora attiva» del coach non abilitato è già stato chiuso su questo dispositivo, `src/useIaAbilitata.jsx`),
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
+  `pushfit_atleta_esempio_<uid>` (Marco, l'atleta di esempio del coach, solo sul dispositivo: `{ nascosto, assegnati }`, `src/lib/atletaEsempio/memoria.js`),
+  `pushfit_tutorial_<uid>` (a che punto è il tutorial del coach: capitolo 1, tappa del capitolo 2, card chiusa),
   `pushfit_scheletro_guida_<uid>` (true: la guida «Il tuo primo scheletro» si è già aperta per quell'utente su questo dispositivo, e non si riapre da sola; segnata all'apertura, `src/lib/guidaScheletri.js`),
   `pushfit_scheletro_in_modifica_<id>` (la bozza di uno scheletro in modifica, `<id>` = `nuovo` per la guida, finché non si salva o si lascia: `src/lib/scheletri.js`),
   `pushfit_bozza_scheletro_<id>` (la bozza della riproposta di quello scheletro: il mese da assegnare, finché il coach non assegna o cancella; `src/lib/riproposta.js`),
