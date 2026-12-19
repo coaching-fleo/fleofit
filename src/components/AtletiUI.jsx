@@ -174,9 +174,18 @@ export function AvatarAtleta({ foto, sigla, spento = false, dimensione = 42 }) {
  * alla frazione dipingerebbe di arancione l'intera rubrica ogni lunedì, cioè
  * un allarme che si accende quando non è successo niente.
  */
-export function RigaAtleta({ nome, meta, foto, sigla, aderenza, fermo, onApri, voce, tu = false }) {
+/** La pillola di Marco, l'atleta di esempio. */
+export function PillolaEsempio() {
   return (
-    <button onClick={onApri} style={voce}
+    <span className="shrink-0 px-2 py-0.5 rounded-full bg-white/10 text-gray-300 border border-white/20 text-xs font-bold leading-none">
+      Esempio
+    </span>
+  )
+}
+
+export function RigaAtleta({ nome, meta, foto, sigla, aderenza, fermo, onApri, voce, tu = false, esempio = false }) {
+  return (
+    <button onClick={onApri} style={voce} data-guida={esempio ? 'atleta-esempio' : undefined}
       className={`${CARTA_RIGA} w-full text-left px-3.5 py-3 flex items-center gap-3
                   hover:border-white/[.14] transition${voce ? ' cascata-voce' : ''}`}>
       <AvatarAtleta foto={foto} sigla={sigla} />
@@ -184,6 +193,7 @@ export function RigaAtleta({ nome, meta, foto, sigla, aderenza, fermo, onApri, v
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="text-[14.5px] font-bold tracking-[-.01em] text-white truncate">{nome}</span>
           {tu && <PillolaTu />}
+          {esempio && <PillolaEsempio />}
         </span>
         {meta && (
           <span className="block mt-[3px] text-[12px] font-medium text-muted leading-none truncate">

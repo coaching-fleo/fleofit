@@ -9,7 +9,7 @@
 import PillolaTu from './PillolaTu'
 import { Plus, User, ChevronRight, RotateCcw, AlertTriangle, Layers } from 'lucide-react'
 import { CampoRicerca } from './ArchivioUI'
-import { FiltriStato } from './AtletiUI'
+import { FiltriStato, PillolaEsempio } from './AtletiUI'
 
 function Avatar({ foto, sigla }) {
   return (
@@ -99,6 +99,7 @@ export default function AtletiDesktop({
                 <Avatar foto={r.foto} sigla={r.sigla} />
                 <span className="text-[15px] font-bold text-white truncate group-hover:text-brand transition">{r.nome}</span>
                 {r.tu && <PillolaTu />}
+                {r.esempio && <PillolaEsempio />}
               </span>
               <span className="text-[13px] text-gray-400 truncate">{r.meta || '—'}</span>
               <Settimana {...r.aderenza} />
@@ -116,7 +117,7 @@ export default function AtletiDesktop({
               </button>
             </div>
           ) : (
-            <button key={r.id} type="button" onClick={r.onApri} aria-label={`Apri la scheda di ${r.nome}`}
+            <button key={r.id} type="button" onClick={r.onApri} data-guida={r.esempio ? 'atleta-esempio' : undefined} aria-label={`Apri la scheda di ${r.nome}`}
               className={`${griglia} w-full text-left group transition hover:bg-white/[.03]`}>
               {contenuto}
               <ChevronRight size={16} className="text-[#4f5462] group-hover:text-white" aria-hidden="true" />

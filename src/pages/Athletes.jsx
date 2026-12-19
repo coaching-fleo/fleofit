@@ -60,6 +60,9 @@ export default function Athletes() {
   const [vista, setVista] = useState(() => ripresa?.vista ?? 'attivi')
   const [search, setSearch] = useState(() => ripresa?.search ?? '')
   const [modalOpen, setModalOpen] = useState(false)
+  // Marco, l'atleta di esempio (solo sul dispositivo): sta FUORI da `athletes`, così
+  // non entra in conteggi, gruppi, ripristino né fermi. Si aggiunge solo alla lista mostrata.
+  const [marco, setMarco] = useState(null)
   const navigate = useNavigate()
   // «Team» nella testata, con l'interruttore acceso (funzioni_app).
   const teamAcceso = useFunzione('team')
@@ -87,6 +90,20 @@ export default function Athletes() {
     }
     fetchAthletes()
   }, [role, navigate])
+
+  useEffect(() => {
+    if (!user?.id || !role || role === 'athlete') return
+    let vivo = true
+    import('../lib/atletaEsempio').then(m => {
+      if (!vivo) return
+      if (m.memoriaEsempio(user.id).nascosto) { setMarco(null); return }
+      const oggiMarco = new Date()
+      const aderenza = aderenzaSettimana(m.assegnazioniEsempio(oggiMarco, user.id), { oggi: oggiMarco })
+        .get(m.ID_ESEMPIO) || NESSUNA_ADERENZA
+      setMarco({ atleta: m.atletaEsempio(), aderenza })
+    }).catch(() => {})
+    return () => { vivo = false }
+  }, [role, user?.id])
 
   const fetchAthletes = async () => {
     // Con la lista ripresa in pagina la ricarica è silenziosa: lo scheletro
@@ -163,6 +180,10 @@ export default function Athletes() {
   )
   const idFermi = useMemo(() => new Set(fermi.map(f => f.id)), [fermi])
 
+  // Marco compare solo fra gli attivi e rispetta la ricerca per nome.
+  const marcoVisibile = vista === 'attivi' && marco && filtraPerNome([marco.atleta], search).length > 0
+    ? marco : null
+
   const apriAtleta = useCallback((id) => navigate(`/athletes/${id}`), [navigate])
 
   const cambiaVista = (nuova) => { setVista(nuova); setSearch('') }
@@ -224,7 +245,13 @@ export default function Athletes() {
       onApri: () => apriAtleta(x.id), onRipristina: () => ripristina(x), tu: x.id === user?.id,
     })
     const statoVista = vista === 'pausa' ? 'pausa' : vista === 'eliminati' ? 'eliminato' : 'attivo'
-    const righe = [...lista.map(x => riga(x, statoVista)), ...sostaVisibili.map(x => riga(x, 'pausa'))]
+    const rigaMarco = marcoVisibile && {
+      id: marcoVisibile.atleta.id, nome: nomeAtleta(marcoVisibile.atleta), foto: null,
+      sigla: iniziali(marcoVisibile.atleta), meta: '', aderenza: marcoVisibile.aderenza,
+      fermo: false, ultimo: null, stato: 'attivo', esempio: true,
+      onApri: () => apriAtleta(marcoVisibile.atleta.id),
+    }
+    const righe = [...(rigaMarco ? [rigaMarco] : []), ...lista.map(x => riga(x, statoVista)), ...sostaVisibili.map(x => riga(x, 'pausa'))]
     return (
       <>
         <Suspense fallback={<div className="min-h-screen" />}>
@@ -297,11 +324,11 @@ export default function Athletes() {
             />
           )}
 
-          {athletes.length === 0 && eliminati.length === 0 ? (
+          {athletes.length === 0 && eliminati.length === 0 && !marcoVisibile ? (
             <VuotoAtleti titolo="Nessun atleta ancora"
               dettaglio="Gli atleti che aggiungi compaiono qui, con l'aderenza della loro settimana. 🏃"
               azione="Aggiungi il primo atleta" onAzione={() => setModalOpen(true)} />
-          ) : lista.length === 0 && sostaVisibili.length === 0 ? (
+          ) : lista.length === 0 && sostaVisibili.length === 0 && !marcoVisibile ? (
             <VuotoAtleti
               titolo={conRicerca ? 'Nessun atleta con questo nome' : `Nessun atleta in «${titoloSezione}»`}
               dettaglio={conRicerca ? 'Prova con il cognome, o azzera la ricerca.' : null}
@@ -309,11 +336,17 @@ export default function Athletes() {
               onAzione={() => setSearch('')} />
           ) : (
             <>
-              {lista.length > 0 && (
+              {(lista.length > 0 || marcoVisibile) && (
                 <>
                   <IntestazioneSezione etichetta={titoloSezione} conteggio={dettaglioSezione}
                     voce={v()} />
                   <div className="flex flex-col gap-2">
+                    {marcoVisibile && (
+                      <RigaAtleta nome={nomeAtleta(marcoVisibile.atleta)} meta="" foto={null}
+                        sigla={iniziali(marcoVisibile.atleta)} aderenza={marcoVisibile.aderenza}
+                        fermo={false} esempio onApri={() => apriAtleta(marcoVisibile.atleta.id)}
+                        voce={v()} />
+                    )}
                     {lista.map(x => vista === 'eliminati' ? (
                       <RigaEliminato key={x.id} nome={nomeAtleta(x)} foto={x.photo_url} sigla={iniziali(x)}
                         giorni={giorniRimastiCestino(x.deleted_at, caricatoIl)}
