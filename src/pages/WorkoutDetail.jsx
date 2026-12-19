@@ -66,6 +66,7 @@ import { BRAND, RUNNING, GYM, coloreCategoria, conVelo } from '../lib/colori'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
 import RigaScarpa from '../components/RigaScarpa'
+import { eEsempio } from '../lib/atletaEsempio/riconosci'
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useSfidaCompletamento } from '../useSfidaCompletamento'
 import FoglioSposta from '../components/FoglioSposta'
@@ -291,6 +292,9 @@ export default function WorkoutDetail() {
   // stessi pezzi del telefono, disposti diversamente.
   const desktop = eDesktop(useSchermoLargo(), role)
   const isOwnProfile = queryAthleteId === user?.id
+  // Un workout di Marco, l'atleta di esempio (src/lib/atletaEsempio): si legge dai
+  // dati locali e resta in sola lettura. Mai una chiamata al database col suo id.
+  const esempioW = eEsempio(id)
 
   const [workout, setWorkout] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -535,7 +539,7 @@ const gruppoUsato = useRef(false)
 
   // Quando entri nel workout, se c'è una notifica pendente ad esso collegata, segnala come letta
   useEffect(() => {
-    if (user?.id && id) {
+    if (user?.id && id && !esempioW) {
       const routePath = `/workout/${id}?athlete_id=${queryAthleteId || user.id}`;
       // Dal 14/12/2026 le notifiche portano anche l'assegnazione (`&aw=`): si
       // segnano lette quelle di questa data e quelle vecchie senza.
@@ -563,7 +567,7 @@ const gruppoUsato = useRef(false)
       };
       clearNotif();
     }
-  }, [id, queryAthleteId, user, athleteWorkoutId]);
+  }, [id, queryAthleteId, user, athleteWorkoutId, esempioW]);
 
   useEffect(() => {
     if (noteRef.current) {
@@ -631,7 +635,22 @@ const gruppoUsato = useRef(false)
     const status = await Network.getStatus()
     let data, awData, allAwData;
 
-    if (status.connected) {
+    if (esempioW) {
+      // Marco: tutto dai dati locali, niente cache e niente database.
+      const m = await import('../lib/atletaEsempio')
+      const trovato = m.workoutEsempio(id, new Date(), user?.id)
+      if (trovato) {
+        const { workout: w, assegnazione: a } = trovato
+        data = { id: w.id, title: w.title, sections: w.sections, date: a.completed_date, coach_notes: '' }
+        if (queryAthleteId) {
+          awData = [{
+            id: a.id, athlete_id: a.athlete_id, notes: a.notes, voice_note_url: null,
+            status: a.status, completed_date: a.completed_date, athletes: { name: 'Marco', surname: '' },
+          }]
+        }
+      }
+      allAwData = []
+    } else if (status.connected) {
       const wRes = await supabase.from('workouts').select('*').eq('id', id).single()
       data = wRes.data
       if (data) localStorage.setItem(`pushfit_cache_w_${id}`, JSON.stringify(data))
@@ -735,18 +754,18 @@ const gruppoUsato = useRef(false)
 
   useEffect(() => {
     let vivo = true
-    if (athleteWorkoutId) {
+    if (athleteWorkoutId && !esempioW) {
       leggiAttivitaGarmin(athleteWorkoutId)
         .then(attivita => { if (vivo) setGarmin({ awId: athleteWorkoutId, attivita }) })
     }
     return () => { vivo = false }
-  }, [athleteWorkoutId, leggiAttivitaGarmin])
+  }, [athleteWorkoutId, leggiAttivitaGarmin, esempioW])
 
   // «Non era questo allenamento»: l'attività si stacca (e resta libera), il
   // workout torna da fare solo se l'aveva completato Garmin.
   const chiediAnnullaGarmin = () => {
     const attivita = attivitaGarmin
-    if (!attivita) return
+    if (!attivita || esempioW) return
     const daGarmin = attivita.abbinamento === 'auto'
     const di = fonteAttivita(attivita) === 'apple' ? 'dell’Apple Watch' : 'di Garmin'
     setConfirmInfo({
@@ -780,6 +799,7 @@ const gruppoUsato = useRef(false)
   }
 
   const toggleStatus = async () => {
+    if (esempioW) return
     if (!athleteWorkoutId) return
     
     if (workoutStatus === 'completed') {
@@ -905,6 +925,7 @@ const gruppoUsato = useRef(false)
 
 
   const handleRpeSubmit = async () => {
+    if (esempioW) return
     setSavingNote(true)
     const newStatus = 'completed'
     // ⚠️ Il riquadro non mostra tempo e link della gara: si rimettono dalla nota di prima.
@@ -977,6 +998,7 @@ const gruppoUsato = useRef(false)
   }
 
   const handleAssignMultiple = async () => {
+    if (esempioW) return
     if (assignDates.length === 0) {
       setAlertInfo({ title: 'Errore', message: 'Inserisci la data di assegnazione.', type: 'error' })
       return
@@ -1018,6 +1040,7 @@ const gruppoUsato = useRef(false)
   }
 
   const handleDeleteWorkout = async () => {
+    if (esempioW) return
     setDeleting(true)
     if (role === 'athlete' && athleteWorkoutId) {
       const { error } = await supabase.from('athlete_workouts').delete().eq('id', athleteWorkoutId)
@@ -1043,6 +1066,7 @@ const gruppoUsato = useRef(false)
   }
 
   const handleRemoveAssignment = (assignmentId) => {
+    if (esempioW) return
     setConfirmInfo({
       title: 'Rimuovi Assegnazione',
       message: "Sei sicuro di voler rimuovere questo allenamento per l'atleta?",
@@ -1076,6 +1100,7 @@ const gruppoUsato = useRef(false)
   }
 
   const handleSaveAutonomous = async () => {
+    if (esempioW) return
     setSavingAutonomous(true)
     const titoloFinale = titoloOppureGenerato(
       autonomousForm.title,
@@ -1101,6 +1126,7 @@ const gruppoUsato = useRef(false)
   }
 
   const uploadVoiceNote = async (audioBlob, ext) => {
+    if (esempioW) return
     setSavingNote(true)
     const fileName = `voice_${athleteWorkoutId}_${Date.now()}.${ext}`
     const { error: uploadError } = await supabase.storage.from('voice-notes').upload(fileName, audioBlob, { contentType: audioBlob.type })
@@ -1128,6 +1154,7 @@ const gruppoUsato = useRef(false)
   }
 
   const deleteVoiceNote = async () => {
+    if (esempioW) return
     setConfirmInfo({
       title: "Elimina nota vocale",
       message: "La nota verrà nascosta dall'app, ma per sicurezza rimarrà nel database per 24 ore prima di essere eliminata definitivamente.",
@@ -1150,6 +1177,7 @@ const gruppoUsato = useRef(false)
   // Niente alert: l'errore lo mostra il foglio sotto il campo, e il successo è
   // il telecomando che si apre (lo fa chi monta il foglio).
   const collegaTV = async (codice, come = 'codice') => {
+    if (esempioW) return
     try {
       const { data, error: fetchErr } = await supabase.from('tv_sessions').select('*').eq('code', codice).single()
       if (fetchErr || !data) {
@@ -1182,6 +1210,7 @@ const gruppoUsato = useRef(false)
   }
 
   const handleDisconnectTV = async () => {
+    if (esempioW) return
     if (!connectedTvCode) return
     const { error } = await supabase.from('tv_sessions').update({ 
       workout_id: null, 
@@ -1727,7 +1756,7 @@ const gruppoUsato = useRef(false)
   const [foglioComeStai, setFoglioComeStai] = useState(null) // { poi } mentre è aperto
   const oggiStr = format(new Date(), 'yyyy-MM-dd')
   const guardaAtleta = (role === 'athlete' || isOwnProfile) && !!athleteWorkoutId
-  const chiComeStai = guardaAtleta ? user?.id : (role !== 'athlete' ? queryAthleteId : null)
+  const chiComeStai = esempioW ? null : guardaAtleta ? user?.id : (role !== 'athlete' ? queryAthleteId : null)
   const giornoComeStai = guardaAtleta ? oggiStr : workout?.date
   const chiaveComeStai = chiComeStai && giornoComeStai ? `${chiComeStai}|${giornoComeStai}` : null
   const comeStai = letturaComeStai.chiave === chiaveComeStai ? letturaComeStai.valore : undefined
@@ -1941,7 +1970,7 @@ const gruppoUsato = useRef(false)
   }) : null
   const apriStoria = () => setStoriaAperta(true)
 
-  const puoAssegnare = role !== 'athlete'
+  const puoAssegnare = role !== 'athlete' && !esempioW
   // La challenge non si assegna, non si duplica e non si modifica: arriverebbe
   // a chi non ha visto l'avviso né scelto il sesso, o perderebbe
   // `sections.challenge`. Un tentativo nasce solo da /challenge (challenge_inizia).
@@ -2080,6 +2109,7 @@ const gruppoUsato = useRef(false)
   // Sposta SOLO la propria assegnazione: `workout.date` qui è già il suo
   // `completed_date` (lo riscrive il fetch), e si aggiorna sul posto.
   const spostaQui = async (data) => {
+    if (esempioW) return false
     const { error } = await spostaAssegnazione(supabase, athleteWorkoutId, data)
     if (error) {
       setAlertInfo({ title: 'Errore', message: "Non sono riuscito a spostare l'allenamento. Controlla la connessione e riprova.", type: 'error' })
@@ -2106,6 +2136,7 @@ const gruppoUsato = useRef(false)
   const eAperta = (a) => (athleteWorkoutId ? a.id === athleteWorkoutId : !!a.athletes?.id && a.athletes.id === queryAthleteId)
   const assegnazioneAperta = assignments.find(eAperta) || null
   const confermaSpostaCoach = async (data, portata) => {
+    if (esempioW) return false
     const { error: errore, spostati } = await spostaDalCoach(supabase, {
       portata, aw: spostaCoach?.aw, assegnazioni: assignments, dataWorkout, workoutId: id, nuovaData: data,
     })
@@ -2179,6 +2210,7 @@ const gruppoUsato = useRef(false)
   }
 
   const salvaNoteAtleta = async () => {
+    if (esempioW) return
     // Su un allenamento non completato la nota NON si salva da sola: alcuni
     // atleti scrivevano com'era andata senza segnarlo come fatto, e il coach
     // si ritrovava un workout «da fare» con dentro il racconto. Si chiede
@@ -2478,7 +2510,7 @@ const gruppoUsato = useRef(false)
   const pVocale = (
     <>
       {/* SULL'OROLOGIO (Garmin): Corsa e Hyrox, con l'assegnazione di un atleta in primo piano */}
-      {(isRunning || category === 'Hyrox') && athleteWorkoutId && <RigaOrologio key={athleteWorkoutId} awId={athleteWorkoutId} />}
+      {(isRunning || category === 'Hyrox') && athleteWorkoutId && !esempioW && <RigaOrologio key={athleteWorkoutId} awId={athleteWorkoutId} />}
       {/* DA GARMIN: ogni categoria, anche Hyrox e Gym si completano dall'orologio */}
       {athleteWorkoutId && attivitaGarmin && (
         <Suspense fallback={null}>
@@ -2627,7 +2659,7 @@ const gruppoUsato = useRef(false)
   // della voce di menu, ma dove lo si trova senza cercarlo.
   const pStoria = <BottoneStoria onClick={apriStoria} />
   // La TV: nella testata sul telefono, in cima alla colonna delle azioni sul desktop.
-  const pTV = (
+  const pTV = esempioW ? null : (
     <BottoneTV collegata={!!connectedTvCode}
       onClick={connectedTvCode
         ? chiediScollegaTV
@@ -3222,7 +3254,7 @@ const gruppoUsato = useRef(false)
           isMinimized={timerMinimized}
           onMinimize={() => setTimerMinimized(true)}
           onMaximize={() => setTimerMinimized(false)}
-          athleteWorkoutId={athleteWorkoutId}
+          athleteWorkoutId={esempioW ? null : athleteWorkoutId}
           athleteName={currentAthleteName || user?.user_metadata?.first_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Atleta'}
           workoutTitle={workout.title}
           coloreCategoria={coloreCategoria(category)}

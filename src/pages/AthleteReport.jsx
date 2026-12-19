@@ -20,6 +20,7 @@ import { useIndietro } from '../useIndietro'
 import { format, startOfDay } from 'date-fns'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
+import { eEsempio } from '../lib/atletaEsempio/riconosci'
 import { useRegoleReport } from '../useRegoleReport'
 import { FoglioRegoleReport } from '../components/FoglioRegoleReport'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
@@ -65,7 +66,7 @@ export default function AthleteReport() {
   const [giornate, setGiornate] = useState([])
   const navigate = useNavigate()
   const indietro = useIndietro('/report')
-  const { role } = useAuth()
+  const { role, user } = useAuth()
   // `key={lettura}` sul foglio: se le regole arrivano a foglio aperto, riparte da quelle vere.
   const { regole, manca, lettura, salva: salvaRegole } = useRegoleReport()
   const [regoleAperte, setRegoleAperte] = useState(false)
@@ -85,6 +86,20 @@ export default function AthleteReport() {
     let vivo = true
 
     const carica = async () => {
+      // Marco, l'atleta di esempio: i dati stanno sul dispositivo, niente database.
+      if (eEsempio(id)) {
+        const m = await import('../lib/atletaEsempio')
+        if (!vivo) return
+        setAtleta(m.atletaEsempio())
+        setRighe(m.assegnazioniEsempio(new Date(), user?.id))
+        setAttivita([])
+        setGiornate([])
+        setOrologioGuasto(false)
+        setErrore(false)
+        setCaricatoIl(Date.now())
+        setCaricato(true)
+        return
+      }
       const adesso = new Date()
       const settimana = settimanaReport(adesso, scarto)
 
@@ -130,7 +145,7 @@ export default function AthleteReport() {
 
     carica()
     return () => { vivo = false }
-  }, [role, id, scarto])
+  }, [role, id, scarto, user?.id])
 
   // L'istante si fissa quando i dati arrivano, non durante il render: da qui
   // dipendono la settimana, il fermo e ogni finestra della pagina.

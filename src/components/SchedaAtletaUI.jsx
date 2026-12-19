@@ -618,3 +618,26 @@ export function RigaScarpeCoach({ scarpe }) {
     </div>
   )
 }
+
+/**
+ * Marco, l'atleta di esempio (tutorial del coach): dice cos'è e offre le due
+ * cose che si fanno solo su di lui. Solo presentazione: le azioni arrivano dalla pagina.
+ */
+export function CartaEsempio({ onGuarda, onNascondi }) {
+  return (
+    <section className={`${SUPERFICIE} p-4 flex flex-col gap-3`} aria-label="Atleta di esempio">
+      <p className="text-[13.5px] leading-[1.5] text-gray-300 text-pretty">
+        Marco è un atleta di esempio: esiste solo su questo dispositivo e serve a mostrarti come funziona PUSHFIT.
+        Gli allenamenti che vedi qui sono finti.
+      </p>
+      <button type="button" data-guida="guarda-come-atleta" onClick={onGuarda}
+        className="h-11 rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110 active:scale-[.98] transition">
+        Guarda come lo vede l'atleta
+      </button>
+      <button type="button" onClick={onNascondi}
+        className="h-10 rounded-xl text-[13px] font-bold text-gray-400 hover:text-white transition">
+        Nascondi l'atleta di esempio
+      </button>
+    </section>
+  )
+}

@@ -2,16 +2,13 @@ import { addDays, addWeeks, format, startOfWeek } from 'date-fns'
 import { formatNotesWithRpe } from '../rpe'
 import { sedutaEsempio, garaEsempio } from './contenuti'
 import { memoriaEsempio } from './memoria'
+import { ID_ESEMPIO, PREFISSO_WORKOUT } from './riconosci'
 
 export { memoriaEsempio, nascondiEsempio, aggiungiAssegnatiEsempio } from './memoria'
 
 // Marco: un atleta finto che esiste solo sul dispositivo del coach.
 // Mai nel database, mai un uuid.
-export const ID_ESEMPIO = 'esempio'
-const PREFISSO_WORKOUT = 'esempio-w-'
-
-export const eEsempio = (id) =>
-  typeof id === 'string' && (id === ID_ESEMPIO || id.startsWith(PREFISSO_WORKOUT))
+export { ID_ESEMPIO, eEsempio } from './riconosci'
 
 /** Toglie Marco da una selezione e dice se c'era. */
 export function separaEsempio(ids) {
