@@ -30,3 +30,15 @@ export function statoTutorial(uid, storage = globalThis.localStorage) {
 /** «Apri questo capitolo»: lo ascolta `TutorialSeServe` (src/components/GuideAvvio.jsx). Il resto
  * degli eventi sta in tutorialEventi.js, fuori dal chunk d'ingresso. */
 export const EVENTO_APRI = 'pushfit-tutorial-apri'
+
+// Il tutorial è aperto ora? Lo scrive il regista (Tutorial.jsx) a ogni cambio;
+// lo legge il foglio «Assegna» della scheda del workout, che durante la guida
+// mostra Marco anche se il coach l'ha nascosto (il capitolo 1 gli assegna il
+// primo workout). Nel modulo e non in localStorage: vale solo per questo avvio.
+// Sta qui, nel chunk d'ingresso, perché lo legge anche CustomModals (all'avvio):
+// in tutorialEventi.js portava quel file all'avvio, oltre i 700 KB (20/12/2026).
+let inCorso = false
+
+export function tutorialInCorso() { return inCorso }
+
+export function segnaTutorialInCorso(valore) { inCorso = !!valore }

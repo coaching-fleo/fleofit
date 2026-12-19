@@ -3,9 +3,9 @@
  * App.jsx importa quello nel chunk d'ingresso, e l'avvio è al limite dei 700 KB.
  * Questo lo importano le pagine (pigre) e il regista.
  */
-import { EVENTO_APRI } from './tutorialVisto'
+import { EVENTO_APRI, tutorialInCorso, segnaTutorialInCorso } from './tutorialVisto'
 
-export { EVENTO_APRI }
+export { EVENTO_APRI, tutorialInCorso, segnaTutorialInCorso }
 
 /** Il regista (Tutorial.jsx) li ascolta: i passi «fai» li usano in `finito`. */
 export const EVENTO_TUTORIAL = 'pushfit-tutorial'
@@ -37,13 +37,3 @@ export function segnalaTutorial(tipo, dati = {}) {
 export function apriTutorial(capitolo, { daCapo = false } = {}) {
   window.dispatchEvent(new CustomEvent(EVENTO_APRI, { detail: { capitolo, daCapo } }))
 }
-
-// Il tutorial è aperto ora? Lo scrive il regista (Tutorial.jsx) a ogni cambio;
-// lo legge il foglio «Assegna» della scheda del workout, che durante la guida
-// mostra Marco anche se il coach l'ha nascosto (il capitolo 1 gli assegna il
-// primo workout). Nel modulo e non in localStorage: vale solo per questo avvio.
-let inCorso = false
-
-export function tutorialInCorso() { return inCorso }
-
-export function segnaTutorialInCorso(valore) { inCorso = !!valore }

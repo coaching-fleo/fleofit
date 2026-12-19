@@ -3,7 +3,7 @@ import { AlertTriangle, Check } from 'lucide-react'
 import { registraAlertHost } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import { traccia } from '../lib/avvioStatistiche'
-import { tutorialInCorso } from '../lib/tutorialEventi'
+import { tutorialInCorso } from '../lib/tutorialVisto'
 import {
   BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE,
   TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
