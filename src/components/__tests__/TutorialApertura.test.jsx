@@ -297,6 +297,26 @@ describe('Il capitolo 2', () => {
     expect(await fumetto('Tappa E uno')).toBeInTheDocument()
   })
 
+  it('una settimana riaperta a metà: le sedute già messe fanno avanzare tutti i giorni pieni, non solo il primo', async () => {
+    const sedute = (giorno) => (e) => e.tipo === 'settimana-sedute' && (e.perGiorno?.[giorno] || 0) >= 1
+    ctrl.capitoli = { capitolo1, capitolo2: () => ({
+      A: [passo('a1', 'Tappa A uno')], B: [passo('b1', 'Tappa B uno')],
+      C: [
+        { id: 'lun', tipo: 'fai', guida: null, titolo: 'Lunedì di prova', testo: '', finito: sedute(0) },
+        { id: 'mer', tipo: 'fai', guida: null, titolo: 'Mercoledì di prova', testo: '', finito: sedute(2) },
+        { id: 'ven', tipo: 'fai', guida: null, titolo: 'Venerdì di prova', testo: '', finito: sedute(4) },
+      ],
+      D: [passo('d1', 'Tappa D uno')], E: [passo('e1', 'Tappa E uno')],
+    }) }
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
+    monta({ percorso: '/scheletri/nuovo' })
+    act(() => { apriTutorial('capitolo2') })
+    expect(await fumetto('Lunedì di prova')).toBeInTheDocument()
+    // La guida delle settimane, montandosi: lunedì e mercoledì pieni.
+    act(() => { segnalaTutorial('settimana-sedute', { perGiorno: [1, 0, 1, 0, 0, 0, 0] }) })
+    expect(await fumetto('Venerdì di prova')).toBeInTheDocument()
+  })
+
   it('«Salta questa tappa» del capitolo 2 passa alla tappa dopo', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     ctrl.capitoli = { capitolo2: () => ({
