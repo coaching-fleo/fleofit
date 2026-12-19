@@ -87,6 +87,8 @@ describe('La scheda di Marco', () => {
     expect(screen.queryByText(/Garmin/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Gruppi:/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Allenamento libero/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/codice invito|invita/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/messagg/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByLabelText('Altre azioni'))
     const menu = await screen.findByRole('menu')
     for (const vietata of [/Modifica scheda/, /Esporta dati/, /in pausa/, /Team e gruppi/]) {
@@ -143,6 +145,16 @@ describe('Il report di Marco', () => {
     })
     await waitFor(() => expect(screen.queryByText('Atleta non trovato')).not.toBeInTheDocument())
     expect((await screen.findAllByText(/Marco/)).length).toBeGreaterThan(0)
+    expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('con un periodo lungo non mostra il selettore né l\'analisi, e non chiama il database col suo id', async () => {
+    montaPagina(<AthleteReport />, {
+      role: 'coach', user: COACH,
+      percorso: '/report/esempio?periodo=4', rotta: '/report/:id',
+    })
+    await waitFor(() => expect(screen.queryByText('Atleta non trovato')).not.toBeInTheDocument())
+    await new Promise(r => setTimeout(r, 800))
     expect(chiamateConEsempio()).toEqual([])
   })
 })

@@ -19,6 +19,7 @@ import { RIGA } from '../lib/stiliCard'
 import { DOMANDE, fasciaComeStai, parolaRisposta, punteggio } from '../lib/comeStai'
 import { BRAND, conVelo } from '../lib/colori'
 import { testoKm } from '../lib/kmScarpe'
+import { NOME_APP } from '../lib/marchio'
 
 // ── La testata con la foto (25/11/2026) ──────────────────────────────────
 // Era una foto da 56px accanto al nome. Ora è lo stile del foglio veloce di
@@ -627,7 +628,7 @@ export function CartaEsempio({ onGuarda, onNascondi }) {
   return (
     <section className={`${SUPERFICIE} p-4 flex flex-col gap-3`} aria-label="Atleta di esempio">
       <p className="text-[13.5px] leading-[1.5] text-gray-300 text-pretty">
-        Marco è un atleta di esempio: esiste solo su questo dispositivo e serve a mostrarti come funziona PUSHFIT.
+        Marco è un atleta di esempio: esiste solo su questo dispositivo e serve a mostrarti come funziona {NOME_APP}.
         Gli allenamenti che vedi qui sono finti.
       </p>
       <button type="button" data-guida="guarda-come-atleta" onClick={onGuarda}

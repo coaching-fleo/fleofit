@@ -33,6 +33,7 @@ import Mappa from '../components/grafici/Mappa'
 import Striscia from '../components/grafici/Striscia'
 import StoricoEsercizio from '../components/StoricoEsercizio'
 import { leggiEstratti } from '../lib/noteEstratte'
+import { eEsempio } from '../lib/atletaEsempio/riconosci'
 import { csvDa, nomeFileAnalisi } from '../lib/esportaCsv'
 import { leggiComeStaiFra, comeStaiPerSettimana, mediaComeStaiPer } from '../lib/comeStai'
 import { leggiPeriodo, percorsoReport, PERIODO_ANALISI } from '../lib/periodoReport'
@@ -70,7 +71,13 @@ async function leggiAssegnazioni(da, a) {
  * sul telefono i riquadri vanno in colonna e la tabella è una lista.
  * ⚠️ Pigro: grafici e tabelle non devono pesare sul report della settimana.
  */
-export default function AnalisiPeriodo({ atletaId = null }) {
+// Seconda barriera: Marco, l'atleta di esempio, non ha dati nel database.
+export default function AnalisiPeriodo(props) {
+  if (eEsempio(props.atletaId)) return null
+  return <AnalisiPeriodoVera {...props} />
+}
+
+function AnalisiPeriodoVera({ atletaId = null }) {
   const { role, user } = useAuth()
   const { regole } = useRegoleReport()
   const ACWR_BASSO = regole.acwrBasso

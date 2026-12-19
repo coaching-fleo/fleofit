@@ -53,7 +53,8 @@ export default function AthleteReport() {
   // Lo zoom nel tempo: `?periodo=8` mostra le sue ultime 8 settimane (era Analisi).
   const [parametri] = useSearchParams()
   const periodo = leggiPeriodo(parametri)
-  const lungo = periodo === SETTIMANA ? null : periodo
+  // Marco non ha un'analisi sul periodo: solo la settimana, dai dati locali.
+  const lungo = periodo === SETTIMANA || eEsempio(id) ? null : periodo
   const [atleta, setAtleta] = useState(null)
   const [righe, setRighe] = useState([])
   const [caricato, setCaricato] = useState(false)
@@ -216,7 +217,7 @@ export default function AthleteReport() {
   )
 
   const cambiaPeriodo = (p) => navigate(percorsoReport({ atletaId: id, periodo: p, categoria: p === SETTIMANA ? null : parametri.get('categoria') }))
-  const pScelta = <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo} />
+  const pScelta = eEsempio(id) ? null : <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo} />
   const pPeriodo = lungo && (
     <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo atletaId={id} /></Suspense>
   )
