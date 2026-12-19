@@ -32,14 +32,15 @@ const GIORNI = [
 
 const gg = (d) => format(d, 'yyyy-MM-dd')
 
-// Cosa ha scritto Marco, per le sedute fatte: chiave `settimana-giorno`.
-const FATTE = {
+// Cosa ha scritto Marco, per le sedute fatte: chiave `settimana-k`, con k = posto
+// nella settimana (0 hyrox, 1 ripetute, 2 gym, 3 lunga), non il giorno.
+export const FATTE_ESEMPIO = {
   '-4-0': { rpe: 7, testo: '', gradimento: 'si' },
-  '-4-2': { rpe: 8, testo: 'Ultime due ripetute dure.', gradimento: null },
+  '-4-1': { rpe: 8, testo: 'Ultime due ripetute dure.', gradimento: null },
   '-3-0': { rpe: 7, testo: '', gradimento: null },
-  '-3-4': { rpe: 6, testo: '', gradimento: 'si' },
-  '-2-2': { rpe: 9, testo: 'Mi sono sentito stanco dal terzo giro.', gradimento: 'no' },
-  '-1-6': { rpe: 5, testo: '', gradimento: 'si' },
+  '-3-2': { rpe: 6, testo: '', gradimento: 'si' },
+  '-2-1': { rpe: 9, testo: 'Mi sono sentito stanco dal terzo giro.', gradimento: 'no' },
+  '-1-3': { rpe: 5, testo: '', gradimento: 'si' },
   '0-0': { rpe: 7, testo: '', gradimento: null },
 }
 
@@ -57,7 +58,7 @@ export function assegnazioniEsempio(oggi, uid) {
       // (saltata: resta «pending» con una data passata); oggi la seconda della settimana in corso.
       const saltata = s === -3 && k === 1
       const fatta = !saltata && (data < oggiStr || (s === 0 && k < 2 && data <= oggiStr))
-      const scritto = FATTE[`${s}-${k}`] || { rpe: 6 + ((s + 4 + k) % 3), testo: '', gradimento: null }
+      const scritto = FATTE_ESEMPIO[`${s}-${k}`] || { rpe: 6 + ((s + 4 + k) % 3), testo: '', gradimento: null }
       righe.push({
         id: `esempio-a-${s + 4}-${k}`,
         athlete_id: ID_ESEMPIO,

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   ID_ESEMPIO, eEsempio, separaEsempio, atletaEsempio, assegnazioniEsempio, workoutEsempio,
-  comeStaiEsempio, memoriaEsempio, nascondiEsempio, aggiungiAssegnatiEsempio,
+  comeStaiEsempio, FATTE_ESEMPIO, memoriaEsempio, nascondiEsempio, aggiungiAssegnatiEsempio,
 } from '../atletaEsempio'
 import { sedutaEsempio } from '../atletaEsempio/contenuti'
 import { rpeDichiarato, testoNota } from '../rpe'
@@ -32,6 +32,22 @@ describe('atletaEsempio', () => {
     expect(a.some((x) => x.status === 'completed' && gradimentoDi(x.notes))).toBe(true)
     expect(a.filter((x) => x.status === 'completed').every((x) => rpeDichiarato(x.notes) !== null)).toBe(true)
     expect(a.some((x) => x.workouts.sections.category === 'Event' && x.workouts.sections.isEvent)).toBe(true)
+  })
+  it('ogni nota scritta di Marco cade su una seduta che esiste ed è fatta, e parla della seduta giusta', () => {
+    const a = assegnazioniEsempio(oggi, 'u1')
+    Object.keys(FATTE_ESEMPIO).forEach((chiave) => {
+      const [, s, k] = chiave.match(/^(-?\d+)-(\d+)$/).map(Number)
+      expect(k).toBeGreaterThanOrEqual(0)
+      expect(k).toBeLessThanOrEqual(3)
+      const riga = a.find((x) => x.id === `esempio-a-${s + 4}-${k}`)
+      expect(riga, chiave).toBeTruthy()
+      expect(riga.status, chiave).toBe('completed')
+      expect(rpeDichiarato(riga.notes), chiave).toBe(FATTE_ESEMPIO[chiave].rpe)
+      if (/ripetut/i.test(FATTE_ESEMPIO[chiave].testo)) expect(riga.workouts.title).toMatch(/Ripetute/)
+    })
+    const stanco = a.find((x) => /terzo giro/.test(testoNota(x.notes)))
+    expect(stanco.workouts.sections.steps.some((st) => st.type === 'repeat')).toBe(true)
+    expect(a.filter((x) => gradimentoDi(x.notes) === 'si').length).toBeGreaterThanOrEqual(2)
   })
   it('nessun id è un uuid, e quelli dei workout sono di Marco', () => {
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/
