@@ -12,10 +12,14 @@
 // questa schermata, cioè chi sta seguendo il piano e chi si è fermato.
 
 import PillolaTu from './PillolaTu'
+import PillolaEsempio from './PillolaEsempio'
 import { useState } from 'react'
 import { ChevronRight, Plus, Trash2, Pause, User, RotateCcw } from 'lucide-react'
 import { CARTA_RIGA, META, VETRO } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
+
+// La pillola di Marco sta in un file suo: la usano anche i fogli di assegnazione.
+export { PillolaEsempio }
 
 // ── Testata ───────────────────────────────────────────────────────────────
 
@@ -174,15 +178,6 @@ export function AvatarAtleta({ foto, sigla, spento = false, dimensione = 42 }) {
  * alla frazione dipingerebbe di arancione l'intera rubrica ogni lunedì, cioè
  * un allarme che si accende quando non è successo niente.
  */
-/** La pillola di Marco, l'atleta di esempio. */
-export function PillolaEsempio() {
-  return (
-    <span className="shrink-0 px-2 py-0.5 rounded-full bg-white/10 text-gray-300 border border-white/20 text-xs font-bold leading-none">
-      Esempio
-    </span>
-  )
-}
-
 export function RigaAtleta({ nome, meta, foto, sigla, aderenza, fermo, onApri, voce, tu = false, esempio = false }) {
   return (
     <button onClick={onApri} style={voce} data-guida={esempio ? 'atleta-esempio' : undefined}

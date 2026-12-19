@@ -4229,6 +4229,8 @@ function Costruttore() {
     const noteCopia = saveAsNew && editId && category !== 'Custom' && coachNotes === noteDiPartenza
     const payload = { title: finalTitle, date, sections, coach_notes: noteCopia ? '' : coachNotes }
     let targetId = saveAsNew ? null : editId
+    // L'id della copia locale di Marco, se il workout è stato creato per lui.
+    let copiaEsempio = null
 
     if (targetId) {
       // 🔴 Entrando da un atleta (`aw_id`) la data in pagina è la SUA, non quella
@@ -4261,7 +4263,13 @@ function Costruttore() {
       // copia si assegna dalla sua scheda.
       // `athlete_id` assegna solo quando si crea o si duplica DA un atleta: lì
       // è l'atleta per cui si sta programmando, non uno «precedente».
-      if (athleteId && !editId) {
+      // 🔴 Marco, l'atleta di esempio, non va MAI nel database: la sua seduta
+      // resta sul dispositivo, senza notifica, e si apre la sua copia locale.
+      const m = athleteId && !editId ? await import('../lib/atletaEsempio') : null
+      if (m?.separaEsempio([athleteId]).esempio) {
+        m.aggiungiAssegnatiEsempio(utente?.id, [{ titolo: finalTitle, sections, data: date }])
+        copiaEsempio = m.memoriaEsempio(utente?.id).assegnati.at(-1)?.workouts.id || null
+      } else if (athleteId && !editId) {
         const { data: newAssignment, error: awError } = await supabase.from('athlete_workouts').insert({
           athlete_id: athleteId,
           workout_id: targetId,
@@ -4314,7 +4322,9 @@ function Costruttore() {
     // «Assegna» da un allenamento salvato (`&assegna=1`, 18/12/2026): la scheda
     // apre subito il foglio degli atleti.
     const poiAssegna = !conAtleta && versoAssegna
-    const dest = `/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : poiAssegna ? '?assegna=1' : ''}`
+    const dest = copiaEsempio
+      ? `/workout/${copiaEsempio}?athlete_id=${athleteId}`
+      : `/workout/${targetId}${conAtleta ? `?athlete_id=${athleteId}${conAw ? `&aw=${awId}` : ''}` : poiAssegna ? '?assegna=1' : ''}`
     // Sovrascritta la copia di un gruppo: prima di uscire, a chi vale la modifica.
     if (!saveAsNew && editId && segno?.gruppo) {
       const foglio = await leggiPerChi(segno)

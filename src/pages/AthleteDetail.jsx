@@ -2635,6 +2635,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
   const [assignStep, setAssignStep] = useState(1)
   const [previewWorkout, setPreviewWorkout] = useState(null)
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   useEffect(() => {
     async function fetchW() {
@@ -2652,14 +2653,22 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
   }, [])
 
   const handleAssign = async () => {
-    // Marco non riceve righe nel database (l'assegnazione locale è del tutorial).
-    if (eEsempio(athleteId)) return
     if (assignDates.length === 0) {
       setAlertInfo({ title: 'Errore', message: 'Seleziona una data per l\'assegnazione', type: 'error' })
       return
     }
     if (selectedWorkouts.length === 0) return
     setAssigning(true)
+
+    // 🔴 Marco non va MAI nel database: le sue sedute restano sul dispositivo,
+    // senza notifiche, e il foglio si chiude come sempre.
+    const { separaEsempio, aggiungiAssegnatiEsempio } = await import('../lib/atletaEsempio')
+    if (separaEsempio([athleteId]).esempio) {
+      aggiungiAssegnatiEsempio(user?.id, selectedWorkouts.flatMap(w =>
+        assignDates.map(d => ({ titolo: w.title, sections: w.sections, data: d }))))
+      onAssigned()
+      return
+    }
 
     const assignmentsToInsert = righePerAtleta(athleteId, selectedWorkouts.map(w => w.id), assignDates)
     const { data: newAssignments, error } = await supabase.from('athlete_workouts').insert(assignmentsToInsert)

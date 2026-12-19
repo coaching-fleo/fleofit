@@ -13,6 +13,7 @@ import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import PillolaTu from '../components/PillolaTu'
+import PillolaEsempio from '../components/PillolaEsempio'
 import FoglioCollegaTV from '../components/FoglioCollegaTV'
 import FoglioChiediTV from '../components/FoglioChiediTV'
 import CustomDatePicker from '../components/CustomDatePicker'
@@ -276,7 +277,9 @@ if (typeof window !== 'undefined') {
   longerBeepURI = beepURI(1200, 1500);
 }
 
-export default function WorkoutDetail() {
+// `conEsempio`: Marco, l'atleta di esempio, nel foglio «Assegna». Senza la prop
+// c'è finché il coach non l'ha nascosto; la guida passa `true` per mostrarlo comunque.
+export default function WorkoutDetail({ conEsempio } = {}) {
   const { id } = useParams()
   const navigate = useNavigate()
   const indietro = useIndietro('/')
@@ -327,6 +330,8 @@ export default function WorkoutDetail() {
     return () => { vivo = false }
   }, [role])
   const [showSuccessModal, setShowSuccessModal] = useState(false)
+  // Quante persone ha raggiunto l'ultima assegnazione (Marco compreso): lo dice la riuscita.
+  const [quantiAssegnati, setQuantiAssegnati] = useState(0)
   const [deleting, setDeleting] = useState(false)
   const [alertInfo, setAlertInfo] = useState(null)
   const [confirmInfo, setConfirmInfo] = useState(null)
@@ -374,7 +379,8 @@ const gruppoUsato = useRef(false)
     .catch(e => { console.warn('Gruppi non caricati:', e); setGruppi([]) })
   const salvaGruppo = async (nome) => {
     try {
-      await creaGruppo({ coach: user?.id, nome, atleti: selectedAthletes.map(a => a.id) }, gruppi)
+      // Marco non entra in un gruppo: vive solo sul dispositivo.
+      await creaGruppo({ coach: user?.id, nome, atleti: selectedAthletes.map(a => a.id).filter(i => !eEsempio(i)) }, gruppi)
       setNomeGruppoAperto(false)
       vibraSuccesso()
       caricaGruppi()
@@ -994,7 +1000,11 @@ const gruppoUsato = useRef(false)
     // di assegnazione non ha modo di sapere chi ha chiesto di fermarsi — e
     // non darebbe nessun errore, si limiterebbe a non dirlo mai.
     const { data } = await supabase.from('athletes').select('id, name, surname, photo_url, notes').is('deleted_at', null).order('name')
-    setAthletes(escludiDallaRubrica(data))
+    const veri = escludiDallaRubrica(data)
+    // Marco, l'atleta di esempio, in cima: esiste solo sul dispositivo.
+    const m = await import('../lib/atletaEsempio')
+    const conMarco = conEsempio ?? !m.memoriaEsempio(user?.id).nascosto
+    setAthletes(conMarco ? [m.atletaEsempio(), ...veri] : veri)
   }
 
   const handleAssignMultiple = async () => {
@@ -1006,10 +1016,20 @@ const gruppoUsato = useRef(false)
     if (selectedAthletes.length === 0) return
 
     setAssigning(true)
-    const assignmentsToInsert = righeAssegnazione(selectedAthletes.map(a => a.id), workout.id, assignDates)
-    const { data: newAssignments, error } = await supabase.from('athlete_workouts').insert(assignmentsToInsert).select('id, athlete_id, completed_date')
+    // 🔴 Marco non va MAI nel database: i veri si scrivono, lui resta sul dispositivo.
+    const { separaEsempio, aggiungiAssegnatiEsempio } = await import('../lib/atletaEsempio')
+    const { veri, esempio } = separaEsempio(selectedAthletes.map(a => a.id))
+    let newAssignments = []
+    let error = null
+    if (veri.length > 0) {
+      const assignmentsToInsert = righeAssegnazione(veri, workout.id, assignDates)
+      ;({ data: newAssignments, error } = await supabase.from('athlete_workouts').insert(assignmentsToInsert).select('id, athlete_id, completed_date'))
+    }
+    // Solo se i veri sono andati: niente mezze assegnazioni.
+    if (!error && esempio) {
+      aggiungiAssegnatiEsempio(user?.id, assignDates.map(d => ({ titolo: workout.title, sections: workout.sections, data: d })))
+    }
 
-    
     setAssigning(false)
     if (error) {
       setAlertInfo({ title: 'Errore', message: "Errore durante l'assegnazione: " + error.message, type: 'error' })
@@ -1034,6 +1054,7 @@ const gruppoUsato = useRef(false)
       setAssignDates([format(new Date(), 'yyyy-MM-dd')])
       // «Workout Assegnato!» è una modale sua, non un CustomAlert: vibra qui.
       vibraSuccesso()
+      setQuantiAssegnati(selectedAthletes.length)
       setShowSuccessModal(true)
       fetchWorkout()
     }
@@ -2951,7 +2972,9 @@ const gruppoUsato = useRef(false)
                   (() => {
                   // «Seleziona tutti» agisce sugli atleti VISIBILI: con un filtro
                   // attivo, selezionare tutti vuol dire «tutti questi».
+                  // Marco (l'atleta di esempio) sempre in cima, poi il coach stesso.
                   const visibili = primaIo(filtraPerNome(athletes, cercaAtleta), user?.id)
+                    .sort((x, y) => Number(eEsempio(y.id)) - Number(eEsempio(x.id)))
                   const tuttiVisibiliScelti = visibili.length > 0 && visibili.every(v => selectedAthletes.some(sa => sa.id === v.id))
                   return <>
                     <div className="-mt-3.5">
@@ -2963,7 +2986,7 @@ const gruppoUsato = useRef(false)
                     <div className="flex justify-between items-center mb-2 px-1 gap-3">
                       <span className="text-gray-400 text-sm">Seleziona atleti:</span>
                       <span className="flex items-center gap-4">
-                      {selectedAthletes.length >= 2 && !gruppoUguale(gruppi, selectedAthletes.map(a => a.id), athletes) && (
+                      {(() => { const ids = selectedAthletes.map(a => a.id).filter(i => !eEsempio(i)); return ids.length >= 2 && !gruppoUguale(gruppi, ids, athletes) })() && (
                         <button type="button" onClick={() => setNomeGruppoAperto(true)}
                           className="text-brand text-xs font-semibold hover:underline">
                           Salva come gruppo
@@ -3005,7 +3028,7 @@ const gruppoUsato = useRef(false)
                               }
                             </div>
                             <div className="min-w-0">
-                              <p className="flex items-center gap-1.5 text-white font-semibold"><span className="truncate">{a.name} {a.surname}</span>{a.id === user?.id && <PillolaTu />}</p>
+                              <p className="flex items-center gap-1.5 text-white font-semibold"><span className="truncate">{a.name} {a.surname}</span>{a.id === user?.id && <PillolaTu />}{eEsempio(a.id) && <PillolaEsempio />}</p>
                               <RigaAvviso avviso={previsione?.avvisi.get(a.id)} />
                             </div>
                           </div>
@@ -3182,7 +3205,9 @@ const gruppoUsato = useRef(false)
             </div>
             <h2 className={TITOLO_MODALE}>Workout Assegnato!</h2>
             <p className={TESTO_MODALE}>
-              L'allenamento è stato assegnato all'atleta con successo.
+              {quantiAssegnati > 1
+                ? `L'allenamento è stato assegnato a ${quantiAssegnati} atleti.`
+                : "L'allenamento è stato assegnato all'atleta con successo."}
             </p>
             <div className="flex gap-3 mt-2">
               <button onClick={() => setShowSuccessModal(false)} className={BOTTONE_QUIETO}>

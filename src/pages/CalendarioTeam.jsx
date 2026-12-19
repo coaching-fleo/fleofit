@@ -13,6 +13,10 @@
 // - assegnare = una riga in `athlete_workouts` (status 'pending') e la push
 //   `send-reminders` in modalità `immediate`, come AthleteDetail e WorkoutDetail;
 // - spostare = cambiare `completed_date` di una sessione non ancora fatta.
+// 🔴 Marco, l'atleta di esempio (src/lib/atletaEsempio), è la prima riga ma vive
+// solo sul dispositivo: assegnargli o copiargli una settimana scrive in locale,
+// le sue sedute non si spostano e la sua settimana non si copia agli altri
+// (i suoi workout non esistono nel database).
 //
 // 👆 Col DITO (iPhone Duo aperto, dal 10/12/2026) il trascinamento HTML5 non
 // esiste: WebKit su iPhone non lo avvia al tocco. Lì si «prende e mette»:
@@ -35,6 +39,8 @@ import { categoriaDi, corsia } from '../lib/categorie'
 import { separaCodice } from '../lib/codiceWorkout'
 import { giorniSettimana, chiave, grigliaTeam, caricoGiorni, spostamentoValido, copiaSettimana, liberoDellAtleta } from '../lib/calendarioTeam'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
+import { eEsempio } from '../lib/atletaEsempio/riconosci'
+import PillolaEsempio from '../components/PillolaEsempio'
 
 const FILTRI = [
   { valore: null, etichetta: 'Tutti' },
@@ -75,6 +81,11 @@ function useStretto() {
 }
 
 const PRESA_MS = 450
+
+/** Le sedute di Marco fra due giorni, nella forma delle righe lette dal database. */
+const seduteEsempio = (m, uid, da, a) => m.assegnazioniEsempio(new Date(), uid)
+  .filter(x => x.completed_date >= da && x.completed_date <= a)
+  .map(x => ({ ...x, workout_id: x.workouts.id }))
 
 function Volto({ foto, nome }) {
   const iniziali = (nome || '').split(/\s+/).map(p => p[0]).join('').slice(0, 2).toUpperCase()
@@ -167,7 +178,9 @@ function Chip({ chip, onApri, onTrascina, onPrendi, preso }) {
   )
 }
 
-export default function CalendarioTeam({ onVistaMese }) {
+// `conEsempio`: la riga di Marco. Senza la prop c'è finché il coach non l'ha
+// nascosto; la guida passa `true` per mostrarlo comunque.
+export default function CalendarioTeam({ onVistaMese, conEsempio }) {
   const navigate = useNavigate()
   const { user } = useAuth()
   const [riferimento, setRiferimento] = useState(() => new Date())
@@ -202,15 +215,18 @@ export default function CalendarioTeam({ onVistaMese }) {
       supabase.from('athlete_workouts')
         .select('id, athlete_id, workout_id, completed_date, status, notes, workouts(id, title, sections, coach_notes)')
         .gte('completed_date', da).lte('completed_date', a),
-    ]).then(([aRes, sRes]) => {
+      import('../lib/atletaEsempio'),
+    ]).then(([aRes, sRes, m]) => {
       if (!vivo) return
       if (aRes.error || sRes.error) setAvviso({ testo: 'Non riesco a caricare la settimana.', errore: true })
-      setAtleti(aRes.data || [])
-      setAssegnazioni(sRes.data || [])
+      const conMarco = conEsempio ?? !m.memoriaEsempio(user?.id).nascosto
+      const sue = conMarco ? seduteEsempio(m, user?.id, da, a) : []
+      setAtleti([...(conMarco ? [m.atletaEsempio()] : []), ...(aRes.data || [])])
+      setAssegnazioni([...(sRes.data || []), ...sue])
       setCaricamento(false)
     })
     return () => { vivo = false }
-  }, [da, a, giro])
+  }, [da, a, giro, conEsempio, user?.id])
 
   useEffect(() => {
     supabase.from('workouts').select('id, title, date, sections')
@@ -224,7 +240,11 @@ export default function CalendarioTeam({ onVistaMese }) {
     return () => clearTimeout(t)
   }, [avviso])
 
-  const righe = useMemo(() => grigliaTeam(atleti, assegnazioni, giorni, { filtro }), [atleti, assegnazioni, giorni, filtro])
+  // Marco in cima, gli altri nell'ordine della griglia.
+  const righe = useMemo(() => {
+    const tutte = grigliaTeam(atleti, assegnazioni, giorni, { filtro })
+    return [...tutte.filter(r => eEsempio(r.id)), ...tutte.filter(r => !eEsempio(r.id))]
+  }, [atleti, assegnazioni, giorni, filtro])
   const carico = useMemo(() => caricoGiorni(righe), [righe])
 
   const libreriaFiltrata = useMemo(() => {
@@ -245,6 +265,14 @@ export default function CalendarioTeam({ onVistaMese }) {
   const giornoLeggibile = (data) => format(new Date(`${data}T12:00:00`), 'EEE d MMMM', { locale: it })
 
   const assegna = async (workout, atletaId, data) => {
+    // 🔴 Marco non va MAI nel database: la seduta resta sul dispositivo, senza notifica.
+    const m = await import('../lib/atletaEsempio')
+    if (m.separaEsempio([atletaId]).esempio) {
+      m.aggiungiAssegnatiEsempio(user?.id, [{ titolo: workout.title, sections: workout.sections, data }])
+      setAvviso({ testo: `«${separaCodice(workout.title).nome}» assegnato a ${nomeDi(atletaId)}, ${giornoLeggibile(data)}` })
+      carica()
+      return
+    }
     const { data: nuove, error } = await supabase.from('athlete_workouts')
       .insert({ athlete_id: atletaId, workout_id: workout.id, completed_date: data, status: 'pending' })
       .select('id')
@@ -257,6 +285,10 @@ export default function CalendarioTeam({ onVistaMese }) {
   }
 
   const sposta = async (chip, data) => {
+    if (eEsempio(chip.atletaId)) {
+      setAvviso({ testo: 'Marco è un atleta di esempio: le sue sedute non si spostano.' })
+      return
+    }
     const prima = assegnazioni
     // Aggiornamento ottimistico, con ritorno indietro se il database dice no (CLAUDE.md §8).
     setAssegnazioni(lista => lista.map(x => (x.id === chip.id ? { ...x, completed_date: data } : x)))
@@ -295,9 +327,16 @@ export default function CalendarioTeam({ onVistaMese }) {
   }
 
   const eseguiCopia = async (atleta, destinazione) => {
-    setAvviso({ testo: 'Copio la settimana…' })
     const dopo = destinazione === 'dopo'
     const aAtleta = dopo ? atleta.id : destinazione
+    const m = await import('../lib/atletaEsempio')
+    if (m.separaEsempio([aAtleta]).esempio) return copiaAEsempio(m, atleta, dopo)
+    // I workout di Marco non esistono nel database: la sua settimana non va agli altri.
+    if (m.separaEsempio([atleta.id]).esempio) {
+      setAvviso({ testo: 'Le sedute di Marco sono un esempio: si copiano solo a lui.', errore: true })
+      return
+    }
+    setAvviso({ testo: 'Copio la settimana…' })
     let elenco = assegnazioni
     if (dopo) {
       // La settimana dopo non è caricata: senza le sue righe i doppioni non si
@@ -324,6 +363,40 @@ export default function CalendarioTeam({ onVistaMese }) {
     })
     setAvviso({
       testo: `${nuove.length} ${nuove.length === 1 ? 'allenamento copiato' : 'allenamenti copiati'} a ${destinatario}`
+        + (saltate > 0 ? ` · ${saltate} già ${saltate === 1 ? 'presente' : 'presenti'}` : '')
+        + (liberi > 0 ? ` · ${liberi} ${liberi === 1 ? 'allenamento libero' : 'allenamenti liberi'} dell'atleta non ${liberi === 1 ? 'copiato' : 'copiati'}` : ''),
+    })
+    carica()
+  }
+
+  /**
+   * La copia verso Marco: le sedute vanno sul dispositivo, senza notifiche.
+   * Una seduta con lo stesso titolo già lì quel giorno non si raddoppia.
+   */
+  const copiaAEsempio = (m, atleta, dopo) => {
+    const giaSue = new Set(m.assegnazioniEsempio(new Date(), user?.id)
+      .map(x => `${x.workouts?.title}|${x.completed_date}`))
+    const { nuove, liberi } = copiaSettimana(assegnazioni, {
+      daAtleta: atleta.id, aAtleta: '__esempio__', giorni: giorni.map(chiave), scartoGiorni: dopo ? 7 : 0,
+    })
+    const perId = new Map(assegnazioni.map(r => [r.workout_id || r.workouts?.id, r.workouts]))
+    let saltate = 0
+    const voci = []
+    for (const n of nuove) {
+      const w = perId.get(n.workout_id)
+      if (!w) continue
+      const k = `${w.title}|${n.completed_date}`
+      if (giaSue.has(k)) { saltate++; continue }
+      giaSue.add(k)
+      voci.push({ titolo: w.title, sections: w.sections, data: n.completed_date })
+    }
+    if (voci.length === 0) {
+      setAvviso({ testo: saltate > 0 ? 'Marco ha già tutti questi allenamenti' : 'Niente da copiare' })
+      return
+    }
+    m.aggiungiAssegnatiEsempio(user?.id, voci)
+    setAvviso({
+      testo: `${voci.length} ${voci.length === 1 ? 'allenamento copiato' : 'allenamenti copiati'} a Marco`
         + (saltate > 0 ? ` · ${saltate} già ${saltate === 1 ? 'presente' : 'presenti'}` : '')
         + (liberi > 0 ? ` · ${liberi} ${liberi === 1 ? 'allenamento libero' : 'allenamenti liberi'} dell'atleta non ${liberi === 1 ? 'copiato' : 'copiati'}` : ''),
     })
@@ -461,7 +534,10 @@ export default function CalendarioTeam({ onVistaMese }) {
                     className="flex-1 min-w-0 pl-4 py-2.5 flex items-center gap-2.5 text-left group">
                     <Volto foto={r.foto} nome={r.nome} />
                     <span className="min-w-0 flex flex-col">
-                      <span className="text-[13px] font-bold text-white truncate group-hover:text-brand transition">{r.nome}</span>
+                      <span className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[13px] font-bold text-white truncate group-hover:text-brand transition">{r.nome}</span>
+                        {eEsempio(r.id) && <PillolaEsempio />}
+                      </span>
                       {r.inPausa && <span className="text-[11px] text-gray-400">in pausa</span>}
                     </span>
                   </button>
@@ -577,7 +653,7 @@ export default function CalendarioTeam({ onVistaMese }) {
 
       {copiaDi && createPortal(
         <FoglioCopia atleta={copiaDi} quante={sedute(copiaDi.id).length}
-          altri={righe.filter(x => x.id !== copiaDi.id)}
+          altri={eEsempio(copiaDi.id) ? [] : righe.filter(x => x.id !== copiaDi.id)}
           etichettaSettimana={`${format(giorni[0], 'd MMM', { locale: it })} – ${format(giorni[6], 'd MMM', { locale: it })}`}
           etichettaDopo={`${format(addWeeks(giorni[0], 1), 'd MMM', { locale: it })} – ${format(addWeeks(giorni[6], 1), 'd MMM', { locale: it })}`}
           onCopia={(dest) => copia(copiaDi, dest)} onClose={() => setCopiaDi(null)} />,
