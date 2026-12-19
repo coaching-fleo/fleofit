@@ -22,6 +22,8 @@ export { iscrittoComeCentro }
  * @property {string} [rotta]  entrando nel passo, se la pagina è un'altra, il regista ci va
  * @property {boolean} [libero]  per i «fai» dove il coach scrive da sé (la guida delle settimane, il
  *   builder): niente velo che blocca, il tasto ha solo l'anello. Il passo finisce come gli altri «fai».
+ * @property {boolean} [velo]  `false`: nessun velo e fumetto in basso, per un passo che mostra una
+ *   pagina da guardare (la fine del capitolo 1, sulla Home di Marco).
  * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2'|'codice' }>} [bottoni]
  *   al posto di «Avanti»: il primo giallo, il secondo quieto (Tutorial.jsx dice cosa fa ogni azione)
  */

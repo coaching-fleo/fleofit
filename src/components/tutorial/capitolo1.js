@@ -96,7 +96,7 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     {
       id: 'tipo', tipo: 'fai', guida: ['parametri-blocco', 'tipo-blocco'],
       titolo: 'Scegli il tipo.',
-      testo: 'Per esempio un EMOM: poi regoli i tempi e tocchi Aggiungi blocco.',
+      testo: 'Per esempio un EMOM: poi regola i tempi e tocca Aggiungi blocco.',
       finito: evento('blocco-aggiunto'),
     },
     {
@@ -115,7 +115,7 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     {
       id: 'salva', tipo: 'fai', guida: 'salva-workout',
       titolo: 'Salva il workout.',
-      testo: 'Se non gli dai un nome, lo sceglie l\'app dai blocchi.',
+      testo: 'Il nome lo sceglie l\'app dai blocchi; se vuoi, lo cambi tu.',
       finito: evento('salvato'),
     },
     // «Assegna» → Marco → oggi.
@@ -144,7 +144,7 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       finito: rotta('/athletes/esempio/come-atleta'),
     },
     {
-      id: 'fine', tipo: 'guarda', guida: null,
+      id: 'fine', tipo: 'guarda', guida: null, velo: false,
       titolo: 'Fatto.',
       testo: 'Prossimo passo: programmare una settimana intera.',
       bottoni: [{ etichetta: 'Continua', azione: 'capitolo2' }, { etichetta: 'Più tardi', azione: 'piu_tardi' }],

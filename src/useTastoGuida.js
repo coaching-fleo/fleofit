@@ -7,8 +7,10 @@
 //
 // La posizione si rilegge a ogni scorrimento (anche dentro un contenitore: si
 // ascolta in cattura), a ogni ridimensionamento, quando la tastiera cambia la
-// `visualViewport` e quando la pagina cambia (MutationObserver sul body: il tasto
-// che arriva dopo la rete, il foglio che si apre).
+// `visualViewport`, quando la pagina cambia (MutationObserver sul body: il tasto
+// che arriva dopo la rete, il foglio che si apre) e quando finisce un'animazione o
+// una transizione: un foglio che sale dal fondo non cambia attributi mentre si
+// muove, e misurato a metà corsa lascerebbe il buco fuori schermo (19/12/2026).
 //
 // ⚠️ Un tasto nascosto (`display:none`, alto o largo zero) conta come assente; con
 // più elementi dello stesso nome vale il primo visibile.
@@ -69,6 +71,8 @@ export function useTastoGuida(guida) {
     misura()
     window.addEventListener('scroll', misura, true)
     window.addEventListener('resize', misura)
+    document.addEventListener('animationend', misura, true)
+    document.addEventListener('transitionend', misura, true)
     const vv = window.visualViewport
     vv?.addEventListener('resize', misura)
     vv?.addEventListener('scroll', misura)
@@ -80,6 +84,8 @@ export function useTastoGuida(guida) {
     return () => {
       window.removeEventListener('scroll', misura, true)
       window.removeEventListener('resize', misura)
+      document.removeEventListener('animationend', misura, true)
+      document.removeEventListener('transitionend', misura, true)
       vv?.removeEventListener('resize', misura)
       vv?.removeEventListener('scroll', misura)
       osservatore?.disconnect()

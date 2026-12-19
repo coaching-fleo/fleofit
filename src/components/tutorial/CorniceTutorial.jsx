@@ -154,6 +154,9 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const cercaTasto = !!passo && haNomi(passo.guida)
   const fai = passo?.tipo === 'fai'
   const libero = fai && passo?.libero === true
+  // `velo: false`: niente velo, fumetto in basso (la fine del capitolo 1 sta
+  // sulla Home di Marco, che il coach deve poter guardare).
+  const senzaVelo = passo?.velo === false
   const trovato = !!rett
 
   // Il tasto cercato non arriva: dopo 4 s il fumetto lo dice (solo nei «fai»:
@@ -185,7 +188,7 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
 
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
-      {!senzaTasto && !libero && pannelli(buco).map((s, i) => (
+      {!senzaTasto && !libero && !senzaVelo && pannelli(buco).map((s, i) => (
         <div key={i} data-velo="" aria-hidden="true" style={s} className={`${VELO}${blocca ? '' : ' pointer-events-none'}`} />
       ))}
       {buco && (
@@ -199,7 +202,7 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
         passo={passo}
         contatore={contatore}
         assente={assente}
-        stile={posizioneFumetto(buco, senzaTasto, misure)}
+        stile={posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure)}
         onAvanti={onAvanti}
         onSaltaTappa={onSaltaTappa}
         onBottone={onBottone}

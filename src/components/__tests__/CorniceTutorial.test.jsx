@@ -120,6 +120,24 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
   })
 
+  it('un foglio che sale dal fondo: finita l\'animazione il buco si sposta sul tasto', () => {
+    const { tasto, onClick } = montaTasto()
+    // A metà corsa il foglio è ancora sotto lo schermo.
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, top: 900, bottom: 948, y: 900 })
+    monta([FAI])
+    // Arrivato: nessun attributo cambia, finisce solo l'animazione.
+    tasto.getBoundingClientRect = () => RETTANGOLO
+    act(() => { tasto.dispatchEvent(new Event('animationend', { bubbles: true })) })
+    tocca(160, 320, tasto)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('un passo con `velo: false` non copre la pagina: si guarda e si tocca', () => {
+    monta([{ ...GUARDA, guida: null, velo: false }])
+    expect(document.querySelectorAll('[data-velo]')).toHaveLength(0)
+    expect(screen.getByText('La barra')).toBeInTheDocument()
+  })
+
   it('con due elementi dello stesso nome vale il primo che si vede', () => {
     const vuoto = montaTasto().tasto
     vuoto.getBoundingClientRect = () => ({ ...RETTANGOLO, width: 0, right: RETTANGOLO.left })
