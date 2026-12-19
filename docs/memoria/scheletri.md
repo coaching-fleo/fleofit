@@ -340,3 +340,11 @@ Si apre sugli Allenamenti; il tipo si cambia con `replace`. Le pillole delle set
 passa su con `suCorsie`. Le card di Archivio e Modelli sono le stesse sul telefono e sul desktop, dove sono
 `compatta` (misure in `src/lib/misureCard.js`): l'Archivio desktop aveva una sua scheda, ed è rimasta indietro
 quando quella del telefono è cambiata. Nell'Archivio i cinque tipi di blocco ci sono sempre, quelli assenti spenti.
+
+## Interruttore a `tutti` (19/12/2026)
+
+Il committente ha eseguito a mano `update funzioni_app set stato = 'tutti' where nome = 'scheletri';`:
+le Settimane sono aperte a tutti i coach. Scoperto provando l'iscrizione come coach: su `admin` un
+coach nuovo non vedeva né le Settimane né la guida. Da qui l'apertura automatica di «Il tuo primo
+scheletro» vale per tutti i coach senza scheletri; il tutorial del coach la sostituirà
+(`docs/superpowers/specs/2026-12-19-tutorial-coach-design.md`, capitolo 2).
