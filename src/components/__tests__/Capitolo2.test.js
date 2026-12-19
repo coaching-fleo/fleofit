@@ -126,6 +126,9 @@ describe('Capitolo 2: le tappe', () => {
     expect(workoutEsempio(SEDUTA_PER_CHI, new Date(), 'u1')).not.toBeNull()
     const fine = tappe.E.at(-1)
     expect(fine.titolo).toBe('Adesso sai programmare.')
+    // Le pagine di Marco si guardano: il calendario acceso, seduta e fine senza velo.
+    expect(tappe.E[0].guida).toBe('calendario-atleta')
+    expect(tappe.E.filter((p) => p.velo === false).map((p) => p.id)).toEqual(['e-cambia', 'e-fine'])
     expect(fine.bottoni[0]).toEqual({ etichetta: 'Manda il codice a un atleta', azione: 'codice' })
   })
 })

@@ -116,7 +116,7 @@ export default function CalendarioCompletoAtleta({ assegnazioni = [], onApri, on
     : { avviso: false, testo: 'Programmato per tutta la prossima settimana' }
 
   return (
-    <section aria-label="Calendario completo" className={`${CARD} pt-4 pb-4`}>
+    <section aria-label="Calendario completo" data-guida="calendario-atleta" className={`${CARD} pt-4 pb-4`}>
       <div className="px-4 pb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[.12em] text-gray-500">Calendario</p>

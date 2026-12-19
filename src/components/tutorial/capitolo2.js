@@ -231,12 +231,14 @@ function tappaE() {
   const seduta = `/workout/${SEDUTA_PER_CHI}?athlete_id=esempio`
   return [
     {
-      id: 'e-calendario', tipo: 'guarda', guida: null, rotta: '/athletes/esempio',
+      // Il calendario acceso, non coperto: è la cosa da guardare (19/12/2026).
+      id: 'e-calendario', tipo: 'guarda', guida: 'calendario-atleta', rotta: '/athletes/esempio',
       titolo: 'Ecco le quattro settimane.',
       testo: 'Sono nel calendario di Marco. E se una seduta va cambiata?',
     },
     {
-      id: 'e-cambia', tipo: 'guarda', guida: null, rotta: seduta,
+      // Senza velo: la seduta di Marco si vede mentre si legge.
+      id: 'e-cambia', tipo: 'guarda', guida: null, velo: false, rotta: seduta,
       titolo: 'Cambiare una seduta assegnata.',
       testo: 'Con un atleta vero la apri, tocchi Modifica, cambi l\'esercizio e salvi, come un workout qualsiasi.',
     },
@@ -246,7 +248,7 @@ function tappaE() {
       testo: 'Se hai assegnato la settimana a un gruppo, dopo il salvataggio scegli tu: così cambi un atleta senza toccare gli altri.',
     },
     {
-      id: 'e-fine', tipo: 'guarda', guida: null, rotta: '/athletes/esempio',
+      id: 'e-fine', tipo: 'guarda', guida: null, velo: false, rotta: '/athletes/esempio',
       titolo: 'Adesso sai programmare.',
       testo: 'I modelli che hai creato restano tuoi. Il primo passo vero: manda il codice a un atleta.',
       bottoni: [{ etichetta: 'Manda il codice a un atleta', azione: 'codice' }, { etichetta: 'Fatto', azione: 'avanti' }],
