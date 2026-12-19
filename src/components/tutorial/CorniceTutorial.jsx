@@ -83,6 +83,9 @@ function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }) {
   if (senzaTasto) return { ...centrato, bottom: `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)` }
   // Nessun tasto da indicare: al centro dello schermo.
   if (!buco) return { ...centrato, top: '50%', translate: '0 -50%' }
+  // Tasto ancora fuori schermo (la pagina sta scorrendo verso di lui): in basso,
+  // intero. Appoggiato al buco finiva tagliato dal bordo (19/12/2026).
+  if (buco.top >= H || buco.top + buco.height <= 0) return { ...centrato, bottom: `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)` }
   const left = Math.min(Math.max(MARGINE, buco.left + buco.width / 2 - larghezza / 2), Math.max(MARGINE, W - larghezza - MARGINE))
   const spazioSopra = buco.top
   const spazioSotto = H - (buco.top + buco.height)

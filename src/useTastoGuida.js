@@ -53,11 +53,16 @@ function fuoriBordo(r, H) {
   return r.top < BORDO_ALTO || r.bottom > H - BORDO_BASSO
 }
 
-/** Fisso o appiccicato (la barra, una testata): scorrere la pagina non lo sposta. */
+/**
+ * Fisso o appiccicato (la barra, una testata): scorrere non lo sposta. Ci si
+ * ferma al primo contenitore che scorre: una schermata intera `fixed` con lo
+ * scorrimento dentro (la guida delle settimane) non rende fisso il suo tasto.
+ */
 function inPosizioneFissa(el) {
   for (let n = el; n && n !== document.body; n = n.parentElement) {
-    const p = getComputedStyle(n).position
-    if (p === 'fixed' || p === 'sticky') return true
+    const stile = getComputedStyle(n)
+    if (stile.position === 'fixed' || stile.position === 'sticky') return true
+    if (n !== el && /(auto|scroll)/.test(stile.overflowY) && n.scrollHeight > n.clientHeight) return false
   }
   return false
 }
@@ -82,8 +87,7 @@ export function useTastoGuida(guida) {
     let ultimo = 0
     const portaInVista = (el, r) => {
       const H = window.innerHeight
-      if (spostamenti > 0 && (fuoriBordo(r, H) === false || Date.now() - ultimo < 700)) return
-      if (spostamenti >= 3 || inPosizioneFissa(el)) return
+      if (spostamenti > 0 && (!fuoriBordo(r, H) || Date.now() - ultimo < 700 || spostamenti >= 3 || inPosizioneFissa(el))) return
       spostamenti += 1
       ultimo = Date.now()
       el.scrollIntoView?.({ block: 'center', behavior: movimentoRidotto() ? 'auto' : 'smooth' })

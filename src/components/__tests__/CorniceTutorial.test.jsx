@@ -155,6 +155,18 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(document.documentElement.classList.contains('tutorial-aperto')).toBe(false)
   })
 
+  it('un tasto dentro una schermata fissa si porta in vista lo stesso, la prima volta', () => {
+    const { tasto } = montaTasto()
+    const schermata = document.createElement('div')
+    schermata.style.position = 'fixed'
+    tasto.parentElement.insertBefore(schermata, tasto)
+    schermata.appendChild(tasto)
+    const scorri = vi.fn()
+    tasto.scrollIntoView = scorri
+    monta([FAI])
+    expect(scorri).toHaveBeenCalledTimes(1)
+  })
+
   it('se la pagina sposta il tasto sotto il bordo, la guida lo riporta in vista', () => {
     const { tasto } = montaTasto()
     const scorri = vi.fn()
