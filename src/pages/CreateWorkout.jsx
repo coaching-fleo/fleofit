@@ -74,6 +74,8 @@ import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../lib/riproposta'
 import { segnoDi, conSegno } from '../lib/segnoScheletro'
 import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
 import FoglioPerChi from '../components/scheletri/FoglioPerChi'
+// Il tutorial del coach (capitolo1.js): i `data-guida` e i segnali dei passi «fai».
+import { segnalaTutorial } from '../lib/tutorialEventi'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
@@ -275,7 +277,7 @@ function BlockPickerModal({ onAdd, onClose, blocco, onModello, onTipo }) {
           <h3 className="text-white font-bold text-lg">{blocco ? 'Cambia tipo di blocco' : 'Aggiungi Blocco'}</h3>
           <button aria-label="Chiudi" onClick={onClose} className="text-muted hover:text-white"><X size={20}/></button>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3" data-guida={blocco ? undefined : 'tipo-blocco'}>
           {blockTypes.map(t => {
             const attuale = blocco?.type === t
             return (
@@ -1646,7 +1648,7 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
       {/* Sul desktop il foglio è un pannello a destra (`.pannello-desktop`, src/index.css):
           questo velo copre il builder e chiude cliccandoci. Sul telefono non c'è. */}
       <div aria-hidden="true" onClick={onClose} className="velo-pannello fixed inset-0 z-[60] bg-black/60 velo-in" />
-    <div className="pannello-desktop fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in">
+    <div className="pannello-desktop fixed inset-0 z-[60] bg-[#0B0B0B] flex flex-col sheet-in" data-guida="scegli-esercizio">
       <div className="shrink-0 flex items-center gap-2.5 px-4 pb-3 pt-[calc(var(--margine-alto)+0.75rem)] border-b border-white/[.06]">
         {selected && (
           <button type="button" aria-label="Torna alla lista degli esercizi" onClick={tornaAllaLista}
@@ -2333,7 +2335,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
                   />
                 ))}
               </div>
-              <button type="button" onClick={() => setPickerOpen(true)}
+              <button type="button" onClick={() => setPickerOpen(true)} data-guida="aggiungi-esercizio"
                 className="min-h-11 rounded-[14px] border border-dashed border-brand/[.34] text-brand text-[13.5px] font-extrabold
                            flex items-center justify-center gap-2 hover:bg-brand/10 transition">
                 <Plus size={16} aria-hidden="true" /> Esercizio
@@ -2362,6 +2364,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
                   aggiornaEsercizi(esercizi.map(e => e.id === ex.id ? ex : e))
                 } else {
                   aggiornaEsercizi([...esercizi, ex])
+                  segnalaTutorial('esercizio-aggiunto')
                 }
               }}
             />
@@ -3337,6 +3340,7 @@ function Costruttore() {
     setBlocks(prev => [...prev, nuovo])
     apriSolo([nuovo.id])
     bloccoDaMostrare.current = nuovo.id
+    segnalaTutorial('blocco-aggiunto')
   }
 
   /**
@@ -4044,12 +4048,15 @@ function Costruttore() {
   // quindi deve essere visibile quando la lista è vuota o corta. L'artboard la
   // disegnava sotto; alla prova sul dispositivo, con cinque blocchi aperti,
   // non la trovava più nessuno.
+  // Il `div` porta il nome che il tutorial del coach cerca (capitolo1.js).
   const cardIA = iaCategoria && (
-    <BorderBeam size="md" colorVariant="ocean" theme="dark" strength={0.6} staticColors>
-      <CardIA bloccata={iaAbilitata === false}
-        onClick={() => (iaAbilitata === false ? setIaBloccataAperta(true) : setAiModalOpen(true))}
-        sottotitolo={haGiaContenuto(contenutoIA) ? iaCategoria.card.modifica : iaCategoria.card.genera} />
-    </BorderBeam>
+    <div data-guida="genera-ia">
+      <BorderBeam size="md" colorVariant="ocean" theme="dark" strength={0.6} staticColors>
+        <CardIA bloccata={iaAbilitata === false}
+          onClick={() => (iaAbilitata === false ? setIaBloccataAperta(true) : setAiModalOpen(true))}
+          sottotitolo={haGiaContenuto(contenutoIA) ? iaCategoria.card.modifica : iaCategoria.card.genera} />
+      </BorderBeam>
+    </div>
   )
 
   // La stessa fascia serve a due sostituzioni: quella dell'IA (viola) e
@@ -4316,6 +4323,7 @@ function Costruttore() {
     // Si esce dal builder senza nessun messaggio: la scheda che si apre è
     // l'esito, e la vibrazione è la conferma che il salvataggio è riuscito.
     vibraSuccesso()
+    segnalaTutorial('salvato', { workoutId: targetId })
     const conAtleta = athleteId && !(saveAsNew && editId)
     // Tornando dalla modifica di UNA data (`aw_id`) si riapre quella (14/12/2026).
     const conAw = conAtleta && awId && !saveAsNew
@@ -4425,7 +4433,7 @@ function Costruttore() {
           aprono un modale, e contrarsi per 570ms vorrebbe dire ritardarlo.
           L'etichetta «Salvo…» resta nel DOM anche se trasparente — è il
           nome accessibile del bottone mentre è una pillola. */}
-      <CtaPrimaria onClick={handleSave} disabled={saving} attesa={saving} icona={Save}>
+      <CtaPrimaria onClick={handleSave} disabled={saving} attesa={saving} icona={Save} guida="salva-workout">
         {saving ? 'Salvo…' : saved ? 'Salvato!' : versoAssegna ? 'Salva e assegna' : 'Salva workout'}
       </CtaPrimaria>
     </>
@@ -4624,7 +4632,8 @@ function Costruttore() {
                 icona={ICONA_CATEGORIA[c.id]}
                 nome={c.nome}
                 descrizione={c.descrizione}
-                onClick={() => { setCategory(c.id); setStep(2) }}
+                guida={c.id === 'Hyrox' ? 'categoria-hyrox' : undefined}
+                onClick={() => { setCategory(c.id); setStep(2); segnalaTutorial('categoria-scelta', { categoria: c.id }) }}
               />
             ))}
           </div>
@@ -4683,7 +4692,8 @@ function Costruttore() {
 
           {/* Un Blocco è un blocco solo: messo quello, non se ne aggiungono altri. */}
           {!unPezzo ? (
-            <BottoneGhost onClick={() => setBlockPickerOpen(true)}>Aggiungi blocco</BottoneGhost>
+            <BottoneGhost guida="aggiungi-blocco"
+              onClick={() => { setBlockPickerOpen(true); segnalaTutorial('foglio-aperto', { foglio: 'blocco' }) }}>Aggiungi blocco</BottoneGhost>
           ) : blocks.length === 0 && (
             <BottoneGhost onClick={() => setBlockPickerOpen(true)}>Scegli il blocco</BottoneGhost>
           )}
@@ -4720,6 +4730,7 @@ function Costruttore() {
           attiva={parametroInArrivo}
           onAttiva={setParametroInArrivo}
           conferma="Aggiungi blocco"
+          guida="parametri-blocco"
           onConferma={() => { aggiungiBlocco(bloccoInArrivo); setBloccoInArrivo(null) }}
           onChiudi={() => setBloccoInArrivo(null)}
         />

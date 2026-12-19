@@ -52,7 +52,7 @@ const Etichetta = ({ attiva, children }) => (
  * mai «aperto» ma solo attraversato. Le voci della barra sono destinazioni di
  * pari grado, non passi di un cammino: si sostituiscono, come su iOS.
  */
-function Voce({ a, icona, pallino = false, anche = [], children }) {
+function Voce({ a, icona, pallino = false, anche = [], guida, children }) {
   // `anche`: le pagine dove questa voce resta accesa pur non essendo la sua
   // rotta — la Libreria del coach dentro Archivio, Modelli e gli extra.
   const { pathname } = useLocation()
@@ -61,7 +61,8 @@ function Voce({ a, icona, pallino = false, anche = [], children }) {
     // `daBarra` dice alla pagina che ci si è arrivati dalla barra, non da un
     // gesto dentro un'altra pagina: il builder lo legge per non mostrare un
     // «indietro» su una destinazione di pari grado (§9-tervicies).
-    <NavLink to={a} replace state={{ daBarra: true }}
+    // `guida`: il nome che il tutorial del coach cerca (src/components/tutorial/capitolo1.js).
+    <NavLink to={a} replace state={{ daBarra: true }} data-guida={guida}
       className={({ isActive }) => voce({ isActive: isActive || dentro })}
       aria-label={pallino ? `${children}, novità` : undefined}>
       {({ isActive }) => (
@@ -83,7 +84,7 @@ function Voce({ a, icona, pallino = false, anche = [], children }) {
  */
 function Crea() {
   return (
-    <NavLink to="/create" replace state={{ daBarra: true }} aria-label="Crea workout"
+    <NavLink to="/create" replace state={{ daBarra: true }} aria-label="Crea workout" data-guida="nav-crea"
       className="shrink-0 w-[58px] h-[58px] mx-1 rounded-full grid place-items-center text-black
                  bg-gradient-to-b from-[#f8c83a] to-brand transition-transform duration-200 active:scale-[.94]
                  shadow-[0_0_0_5px_rgba(241,197,23,.16),0_12px_22px_-6px_rgba(241,197,23,.55),inset_0_1px_0_rgba(255,255,255,.4)]">
@@ -100,7 +101,7 @@ function Crea() {
 function VoceLibreria() {
   const extra = useExtra()
   const anche = ['/archive', '/modelli', '/scheletri', ...(extra || []).map(e => e.rotta)]
-  return <Voce a="/libreria" icona={Library} anche={anche}>Libreria</Voce>
+  return <Voce a="/libreria" icona={Library} anche={anche} guida="nav-libreria">Libreria</Voce>
 }
 
 /** Le pagine dove la tab bar non c'è: oggi solo il builder di una seduta dello scheletro. */
@@ -148,7 +149,7 @@ export default function Navbar() {
                       shadow-[0_12px_30px_-8px_rgba(0,0,0,.7),inset_0_1px_0_rgba(255,255,255,.06)]">
         {/* L'atleta solo centro (piano 3, spec §6.3): la Home è il centro, e
             la barra porta solo ciò che gli serve — Centro · Storico · Profilo. */}
-        {soloCentro ? <Voce a="/" icona={Building2}>Centro</Voce> : <Voce a="/" icona={Home}>Home</Voce>}
+        {soloCentro ? <Voce a="/" icona={Building2}>Centro</Voce> : <Voce a="/" icona={Home} guida="nav-home">Home</Voce>}
 
         {soloCentro ? (<>
           <Voce a="/storico" icona={History}>Storico</Voce>
@@ -166,9 +167,9 @@ export default function Navbar() {
         </>) : (<>
           {/* Il coach (proposta A, 11/11/2026): due voci, il «+», due voci.
               Prima il builder era la voce «Workout» col manubrio. */}
-          <Voce a="/calendar" icona={Calendar}>Calendario</Voce>
+          <Voce a="/calendar" icona={Calendar} guida="nav-calendario">Calendario</Voce>
           <Crea />
-          <Voce a="/athletes" icona={Users}>Atleti</Voce>
+          <Voce a="/athletes" icona={Users} guida="nav-atleti">Atleti</Voce>
           {/* «Libreria» (12/11/2026): il menù di Archivio, Modelli e degli Extra. */}
           <VoceLibreria />
         </>)}

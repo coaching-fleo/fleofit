@@ -22,6 +22,11 @@
 // · `passo.bottoni`: azioni `avanti`, `salta` (senza conferma: è la scelta del
 //   passo stesso), `piu_tardi` (capitolo 1 fatto, la card resta), `capitolo2`
 //   (capitolo 1 fatto, si apre il 2).
+// · L'IA del coach: il capitolo 1 cambia un passo se non è ancora abilitata.
+//   Si apre subito con «accesa» (come useIaAbilitata mentre legge) e, quando
+//   `iaAbilitataOra` risponde, i passi si ricostruiscono con `{ iaAbilitata }`
+//   senza cambiare il passo in corso: quello dell'IA è a metà capitolo.
+// · `tutorialInCorso()` (tutorialEventi.js) dice alle pagine se la guida è aperta.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -31,7 +36,7 @@ import {
   avanza, capitoloDaAprire, ricomincia, salta, salvaStato, segnaFatto, sonoDiUnCentro, tappaDiPartenza,
 } from '../../lib/tutorial'
 import { statoTutorial } from '../../lib/tutorialVisto'
-import { EVENTO_STATO, EVENTO_TUTORIAL } from '../../lib/tutorialEventi'
+import { EVENTO_STATO, EVENTO_TUTORIAL, segnaTutorialInCorso } from '../../lib/tutorialEventi'
 import { vibraSuccesso } from '../../lib/aptica'
 
 // Per chi importa già il regista; il posto vero è tutorialEventi.js (statico, minuscolo).
@@ -39,6 +44,17 @@ import { vibraSuccesso } from '../../lib/aptica'
 export { apriTutorial, segnalaTutorial } from '../../lib/tutorialEventi'
 
 const TAPPE = ['A', 'B', 'C', 'D', 'E']
+
+/** L'IA è abilitata per questo coach? null = non si sa (lettura fallita): vale «accesa». */
+async function leggiIa(email, ruolo) {
+  try {
+    const { iaAbilitataOra } = await import('../../useIaAbilitata')
+    return await iaAbilitataOra({ email }, ruolo)
+  } catch (e) {
+    console.warn('IA del coach non letta per il tutorial:', e)
+    return null
+  }
+}
 
 /** I passi da mostrare, in fila, ognuno con la sua tappa (null nel capitolo 1). */
 function passiDi(capitolo, contenuto, daTappa) {
@@ -56,7 +72,7 @@ function contatoreDi(corso) {
   return { n: della.findIndex(([, i]) => i === indice) + 1, di: della.length }
 }
 
-export default function Tutorial({ uid, ruolo, orologio = false, richiesta = null, onAttivo }) {
+export default function Tutorial({ uid, email = null, ruolo, orologio = false, richiesta = null, onAttivo }) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   const [corso, setCorso] = useState(null) // { capitolo, passi, indice }
@@ -89,13 +105,24 @@ export default function Tutorial({ uid, ruolo, orologio = false, richiesta = nul
       if (capitolo === 'capitolo2') salva(avanza(stato, capitolo, passi[0].tappa))
       imposta({ capitolo, passi, indice: 0 })
       aperto = true
+      if (capitolo === 'capitolo1') {
+        // Non si aspetta: la risposta serve solo al passo dell'IA, più avanti.
+        leggiIa(email, ruolo).then((iaAbilitata) => {
+          const c = corsoRef.current
+          if (iaAbilitata == null || c?.capitolo !== 'capitolo1' || c.passi !== passi) return
+          const nuovi = passiDi(capitolo, passiDelCapitolo(uid, { iaAbilitata }), null)
+          // Il passo in corso resta lo stesso oggetto: un passo nuovo rifarebbe la sua `rotta`.
+          if (nuovi.length === passi.length) imposta({ ...c, passi: nuovi.map((p, i) => (i === c.indice ? c.passi[i] : p)) })
+        })
+      }
     } catch (e) {
       console.warn('Tutorial non aperto:', e)
     } finally {
       caricando.current = false
       if (!aperto && chiudiSeNo) imposta(null)
     }
-  }, [uid, salva, imposta])
+    // email e ruolo non cambiano durante l'avvio: non riaprono niente.
+  }, [uid, email, ruolo, salva, imposta])
 
   const chiudi = useCallback(() => imposta(null), [imposta])
 
@@ -214,6 +241,10 @@ export default function Tutorial({ uid, ruolo, orologio = false, richiesta = nul
   }, [corso, uid, ruolo, pathname, orologio, apri])
 
   useEffect(() => { onAttivo?.(!!corso) }, [corso, onAttivo])
+  useEffect(() => {
+    segnaTutorialInCorso(!!corso)
+  }, [corso])
+  useEffect(() => () => segnaTutorialInCorso(false), [])
 
   if (!corso) return null
   return (

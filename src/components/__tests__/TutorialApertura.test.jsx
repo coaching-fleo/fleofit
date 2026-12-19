@@ -10,7 +10,7 @@ import { Capacitor } from '@capacitor/core'
 // «Collega il tuo orologio». I capitoli veri li scrivono i Task 10 e 11:
 // qui ci sono due capitoli finti, caricati dallo stesso punto.
 
-const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0 }))
+const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0, ia: true, chiestaIa: [] }))
 
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../tutorial/caricaCapitolo', () => ({
@@ -31,10 +31,14 @@ vi.mock('../CollegaOrologio', async () => {
     },
   }
 })
+// L'IA del coach (il passo 9 del capitolo 1 cambia testo): la lettura vera va a Supabase.
+vi.mock('../../useIaAbilitata', () => ({
+  iaAbilitataOra: vi.fn(async (user, role) => { ctrl.chiestaIa.push([user?.email, role]); return ctrl.ia }),
+}))
 
 const GuideAvvio = (await import('../GuideAvvio')).default
 const { statoTutorial, CHIAVE_TUTORIAL } = await import('../../lib/tutorialVisto')
-const { apriTutorial, segnalaTutorial } = await import('../../lib/tutorialEventi')
+const { apriTutorial, segnalaTutorial, tutorialInCorso } = await import('../../lib/tutorialEventi')
 
 const UID = 'u1'
 const UTENTE = { id: UID, email: 'coach@prova.it', user_metadata: {} }
@@ -88,6 +92,8 @@ beforeEach(() => {
   ctrl.centri = []
   ctrl.attesaCentri = null
   ctrl.montaggiOrologio = 0
+  ctrl.ia = true
+  ctrl.chiestaIa = []
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -185,6 +191,36 @@ describe('Il capitolo 1', () => {
     await attesa()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(statoTutorial(UID)).toMatchObject({ capitolo1: 'fatto', capitolo2: { stato: null }, cardChiusa: false })
+  })
+
+  it('l\'IA non ancora abilitata: il regista la chiede e ricostruisce i passi con `iaAbilitata: false`', async () => {
+    ctrl.ia = false
+    ctrl.capitoli = {
+      capitolo1: (uid, { iaAbilitata = null } = {}) => [
+        passo('ciao', 'Benvenuto di prova'),
+        passo('ia', iaAbilitata === false ? 'IA non ancora attiva' : 'IA accesa'),
+      ],
+      capitolo2,
+    }
+    scrivi(NUOVO)
+    monta()
+    const primo = await fumetto('Benvenuto di prova')
+    await attesa()
+    expect(ctrl.chiestaIa).toEqual([['coach@prova.it', 'coach']])
+    fireEvent.click(within(primo).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('IA non ancora attiva')).toBeInTheDocument()
+  })
+
+  it('mentre è aperto si sa (tutorialInCorso), e chiuso non più', async () => {
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Benvenuto di prova')).getByRole('button', { name: 'Iniziamo' }))
+    expect(tutorialInCorso()).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Salta' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })).getByRole('button', { name: 'Salta' }))
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(tutorialInCorso()).toBe(false)
   })
 
   it('il bottone «salta» del passo chiude e segna il capitolo come saltato', async () => {

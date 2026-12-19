@@ -206,9 +206,9 @@ export function RigaVista({ icona, titolo, dettaglio, voci, attiva, onScegli, oc
  * dalla cosa che l'ha causato costringe a ricordarsi cosa si è appena premuto,
  * e su una pagina con nove comandi non è una domanda banale.
  */
-export function RigaAzione({ icona, tono = 'neutro', titolo, dettaglio, onClick, occupato = false, etichetta }) {
+export function RigaAzione({ icona, tono = 'neutro', titolo, dettaglio, onClick, occupato = false, etichetta, guida }) {
   return (
-    <button type="button" onClick={onClick} disabled={occupato} aria-label={etichetta}
+    <button type="button" onClick={onClick} disabled={occupato} aria-label={etichetta} data-guida={guida}
       className="w-full px-3.5 py-3.5 flex items-center gap-3 text-left transition
                  hover:bg-white/[.04] active:scale-[.995] disabled:opacity-50">
       <Pastiglia icona={icona} tono={tono} />

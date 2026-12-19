@@ -68,6 +68,8 @@ import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
 import RigaScarpa from '../components/RigaScarpa'
 import { eEsempio } from '../lib/atletaEsempio/riconosci'
+// Il tutorial del coach (capitolo1.js): i `data-guida` del foglio «Assegna» e i segnali dei passi «fai».
+import { segnalaTutorial, tutorialInCorso } from '../lib/tutorialEventi'
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useSfidaCompletamento } from '../useSfidaCompletamento'
 import FoglioSposta from '../components/FoglioSposta'
@@ -1001,9 +1003,10 @@ const gruppoUsato = useRef(false)
     // non darebbe nessun errore, si limiterebbe a non dirlo mai.
     const { data } = await supabase.from('athletes').select('id, name, surname, photo_url, notes').is('deleted_at', null).order('name')
     const veri = escludiDallaRubrica(data)
-    // Marco, l'atleta di esempio, in cima: esiste solo sul dispositivo.
+    // Marco, l'atleta di esempio, in cima: esiste solo sul dispositivo. Con il
+    // tutorial aperto c'è anche se nascosto: il capitolo 1 gli assegna il workout.
     const m = await import('../lib/atletaEsempio')
-    const conMarco = conEsempio ?? !m.memoriaEsempio(user?.id).nascosto
+    const conMarco = conEsempio ?? (tutorialInCorso() || !m.memoriaEsempio(user?.id).nascosto)
     setAthletes(conMarco ? [m.atletaEsempio(), ...veri] : veri)
   }
 
@@ -1029,6 +1032,7 @@ const gruppoUsato = useRef(false)
     if (!error && esempio) {
       aggiungiAssegnatiEsempio(user?.id, assignDates.map(d => ({ titolo: workout.title, sections: workout.sections, data: d })))
     }
+    if (!error) segnalaTutorial('assegnato', { esempio: !!esempio })
 
     setAssigning(false)
     if (error) {
@@ -2028,7 +2032,7 @@ const gruppoUsato = useRef(false)
     poi?.()
   }
 
-  const apriAssegna = () => { gruppoUsato.current = false; imbutoAssegna.passo('foglio_aperto'); setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setAssignDates([format(new Date(), 'yyyy-MM-dd')]); setCercaAtleta(''); caricaGruppi() }
+  const apriAssegna = () => { gruppoUsato.current = false; imbutoAssegna.passo('foglio_aperto'); setAssignModalOpen(true); setSelectedAthletes([]); setAssignStep(1); setAssignDates([format(new Date(), 'yyyy-MM-dd')]); setCercaAtleta(''); caricaGruppi(); segnalaTutorial('foglio-aperto', { foglio: 'assegna' }) }
   // L'effetto di `?assegna=1` sta prima dei return di caricamento e non vede `apriAssegna`: gliela passa questo ref.
   // eslint-disable-next-line react-hooks/refs
   apriAssegnaRef.current = puoAssegnareQuesto ? apriAssegna : null
@@ -2075,10 +2079,10 @@ const gruppoUsato = useRef(false)
   } else if (timerDisponibile) {
     azionePrimaria = <CtaPrimaria onClick={apriTimer} icona={IconaTimer}>{etichettaTimer}</CtaPrimaria>
     azioneSecondaria = puoAssegnareQuesto
-      ? <BottoneQuadrato etichetta="Assegna ad atleta" icona={Users} onClick={apriAssegna} />
+      ? <BottoneQuadrato etichetta="Assegna ad atleta" icona={Users} onClick={apriAssegna} guida="assegna" />
       : null
   } else if (puoAssegnareQuesto) {
-    azionePrimaria = <CtaPrimaria onClick={apriAssegna} icona={Users}>Assegna ad atleta</CtaPrimaria>
+    azionePrimaria = <CtaPrimaria onClick={apriAssegna} icona={Users} guida="assegna">Assegna ad atleta</CtaPrimaria>
   }
   // La challenge di un altro: niente timer, una riga che dice perché.
   if (condotta) {
@@ -3019,6 +3023,7 @@ const gruppoUsato = useRef(false)
                           }
                         }}
                           aria-label={`${a.name} ${a.surname}${testoAvviso(previsione?.avvisi.get(a.id))}`}
+                          data-guida={eEsempio(a.id) ? 'assegna-esempio' : undefined}
                           className={`flex items-center justify-between bg-[#2a2a2a] border rounded-2xl p-3 hover:border-brand transition text-left ${isSelected ? 'border-brand' : 'border-[#333]'}`}>
                           <div className="flex items-center gap-4 min-w-0">
                             <div className="w-10 h-10 rounded-full bg-[#1e1e1e] border border-[#444] flex items-center justify-center overflow-hidden shrink-0">
@@ -3042,7 +3047,7 @@ const gruppoUsato = useRef(false)
                   })()
                 )}
                 {selectedAthletes.length > 0 && (
-                  <button onClick={() => { imbutoAssegna.passo('atleti_scelti'); setAssignStep(2) }} className="w-full mt-3 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition sticky bottom-0 shadow-lg">
+                  <button data-guida="assegna-procedi" onClick={() => { imbutoAssegna.passo('atleti_scelti'); setAssignStep(2); segnalaTutorial('foglio-aperto', { foglio: 'assegna-quando' }) }} className="w-full mt-3 py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition sticky bottom-0 shadow-lg">
                     Procedi ({selectedAthletes.length})
                   </button>
                 )}
@@ -3079,7 +3084,7 @@ const gruppoUsato = useRef(false)
                   <button onClick={() => setAssignStep(1)} className="flex-1 py-3 bg-[#2a2a2a] text-white font-semibold rounded-xl hover:bg-[#333] transition disabled:opacity-50">
                     Indietro
                   </button>
-                  <button onClick={handleAssignMultiple} disabled={assigning} className="flex-1 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50">
+                  <button data-guida="assegna-oggi" onClick={handleAssignMultiple} disabled={assigning} className="flex-1 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50">
                     {assigning ? 'Assegno...' : assignDates.length > 1 ? `Conferma (${assignDates.length} date)` : 'Conferma'}
                   </button>
                 </div>

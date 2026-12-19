@@ -15,7 +15,10 @@ export const EVENTO_STATO = 'pushfit-tutorial-stato'
 /**
  * Dice al tutorial che una cosa è successa. Tipi: `rotta` (lo manda il regista
  * da solo), `foglio-aperto`, `salvato`, `assegnato`, `modello-salvato`,
- * `settimana-salvata`. Senza tutorial aperto non fa niente.
+ * `settimana-salvata`; per il capitolo 1 anche `categoria-scelta`,
+ * `blocco-aggiunto` ed `esercizio-aggiunto` (il builder). `foglio-aperto` porta
+ * `foglio`: `blocco` («Aggiungi blocco»), `assegna` e `assegna-quando` (il foglio
+ * «Assegna» e il suo secondo passo, la data). Senza tutorial aperto non fa niente.
  */
 export function segnalaTutorial(tipo, dati = {}) {
   window.dispatchEvent(new CustomEvent(EVENTO_TUTORIAL, { detail: { ...dati, tipo } }))
@@ -28,3 +31,13 @@ export function segnalaTutorial(tipo, dati = {}) {
 export function apriTutorial(capitolo, { daCapo = false } = {}) {
   window.dispatchEvent(new CustomEvent(EVENTO_APRI, { detail: { capitolo, daCapo } }))
 }
+
+// Il tutorial è aperto ora? Lo scrive il regista (Tutorial.jsx) a ogni cambio;
+// lo legge il foglio «Assegna» della scheda del workout, che durante la guida
+// mostra Marco anche se il coach l'ha nascosto (il capitolo 1 gli assegna il
+// primo workout). Nel modulo e non in localStorage: vale solo per questo avvio.
+let inCorso = false
+
+export function tutorialInCorso() { return inCorso }
+
+export function segnaTutorialInCorso(valore) { inCorso = !!valore }

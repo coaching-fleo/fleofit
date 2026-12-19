@@ -53,7 +53,7 @@ function TutorialSeServe({ user, role, orologio, onAttivo }) {
   if (!uid || !eStaff(role) || (!daFare && !richiesta)) return null
   return (
     <Suspense fallback={null}>
-      <Tutorial uid={uid} ruolo={role} orologio={orologio} richiesta={richiesta} onAttivo={onAttivo} />
+      <Tutorial uid={uid} email={user?.email} ruolo={role} orologio={orologio} richiesta={richiesta} onAttivo={onAttivo} />
     </Suspense>
   )
 }

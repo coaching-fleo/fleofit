@@ -1039,7 +1039,7 @@ export default function Settings() {
         <>
           <Sezione etichetta="Solo coach">
             {/* Per un coach la lista porta solo i suoi codici: lo decide la RLS. */}
-            <RigaAzione icona={Ticket} tono="brand" titolo="Codici invito"
+            <RigaAzione icona={Ticket} tono="brand" titolo="Codici invito" guida="codice-invito"
               dettaglio={riassuntoCodici(codici) || 'Genera e condividi gli inviti'}
               onClick={() => setFoglioCodiciAperto(true)} />
             <Separatore />

@@ -40,6 +40,7 @@ const AthleteDetail = (await import('../AthleteDetail')).default
 const CalendarioTeam = (await import('../CalendarioTeam')).default
 const CreateWorkout = (await import('../CreateWorkout')).default
 const { assegnazioniEsempio, memoriaEsempio, nascondiEsempio } = await import('../../lib/atletaEsempio')
+const { segnaTutorialInCorso, EVENTO_TUTORIAL } = await import('../../lib/tutorialEventi')
 
 const COACH = { id: 'coach1', email: 'c@f.it', user_metadata: {} }
 
@@ -143,6 +144,43 @@ describe('«Assegna» dalla scheda del workout', () => {
     nascondiEsempio(COACH.id, true)
     await apriFoglio()
     expect(screen.queryByRole('button', { name: /^Marco/ })).not.toBeInTheDocument()
+  })
+
+  it('Marco nascosto ma con il tutorial aperto: compare (il capitolo 1 gli assegna il primo workout)', async () => {
+    nascondiEsempio(COACH.id, true)
+    segnaTutorialInCorso(true)
+    try {
+      await apriFoglio()
+      const marco = await screen.findByRole('button', { name: /^Marco/ })
+      expect(marco).toHaveAttribute('data-guida', 'assegna-esempio')
+    } finally {
+      segnaTutorialInCorso(false)
+    }
+  })
+
+  it('i passi del tutorial: foglio aperto, Procedi, Conferma, assegnato', async () => {
+    const eventi = []
+    const ascolta = (e) => eventi.push(e.detail)
+    window.addEventListener(EVENTO_TUTORIAL, ascolta)
+    try {
+      await apriFoglio()
+      expect(screen.getByRole('button', { name: /^Assegna/ })).toHaveAttribute('data-guida', 'assegna')
+      await userEvent.click(await screen.findByRole('button', { name: /^Marco/ }))
+      const procedi = screen.getByRole('button', { name: /Procedi \(1\)/ })
+      expect(procedi).toHaveAttribute('data-guida', 'assegna-procedi')
+      await userEvent.click(procedi)
+      const conferma = screen.getByRole('button', { name: 'Conferma' })
+      expect(conferma).toHaveAttribute('data-guida', 'assegna-oggi')
+      await userEvent.click(conferma)
+      await screen.findByRole('dialog', { name: 'Workout Assegnato!' })
+      expect(eventi).toEqual([
+        { tipo: 'foglio-aperto', foglio: 'assegna' },
+        { tipo: 'foglio-aperto', foglio: 'assegna-quando' },
+        { tipo: 'assegnato', esempio: true },
+      ])
+    } finally {
+      window.removeEventListener(EVENTO_TUTORIAL, ascolta)
+    }
   })
 })
 

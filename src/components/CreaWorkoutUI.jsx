@@ -85,9 +85,9 @@ export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, on
 // L'icona porta già il colore della categoria, così si riconosce prima di
 // sceglierla. `aria-pressed` resta: dice quale categoria ha il workout quando
 // si torna qui dal passo 2.
-export function CardCategoria({ attiva, colore, testoSuColore = '#fff', icona: Icona, nome, descrizione, onClick }) {
+export function CardCategoria({ attiva, colore, testoSuColore = '#fff', icona: Icona, nome, descrizione, onClick, guida }) {
   return (
-    <button type="button" onClick={() => { if (!attiva) vibraScelta(); onClick() }} aria-pressed={attiva}
+    <button type="button" onClick={() => { if (!attiva) vibraScelta(); onClick() }} aria-pressed={attiva} data-guida={guida}
       className={`relative overflow-hidden rounded-[22px] px-[18px] py-[17px] flex items-center gap-3.5 text-left
                   transition active:scale-[.995] ${
         attiva
@@ -333,9 +333,9 @@ export function CardIA({ onClick, sottotitolo, bloccata = false }) {
 }
 
 /** Il gesto tranquillo sotto la card viola. */
-export function BottoneGhost({ onClick, children, icona: Icona = Plus }) {
+export function BottoneGhost({ onClick, children, icona: Icona = Plus, guida }) {
   return (
-    <button type="button" onClick={onClick}
+    <button type="button" onClick={onClick} data-guida={guida}
       className={`min-h-12 rounded-2xl ${VETRO} flex items-center justify-center gap-2.5 text-white
                   text-[14.5px] font-extrabold hover:border-white/25 transition active:scale-[.995]`}>
       <Icona size={18} aria-hidden="true" /> {children}
@@ -410,9 +410,9 @@ export function BarraAzioni({ children, ancorata = true }) {
  * 570ms, e su un gesto istantaneo sarebbe solo un ritardo. Il perché della
  * forma sta in `src/index.css`, sotto «LA CTA CHE SI CONTRAE».
  */
-export function CtaPrimaria({ onClick, disabled, children, icona: Icona, iconaCoda: IconaCoda, attesa = false }) {
+export function CtaPrimaria({ onClick, disabled, children, icona: Icona, iconaCoda: IconaCoda, attesa = false, guida }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled || attesa} aria-busy={attesa || undefined}
+    <button type="button" onClick={onClick} disabled={disabled || attesa} aria-busy={attesa || undefined} data-guida={guida}
       className={`relative flex-1 max-w-[100vw] min-h-[52px] rounded-2xl bg-brand text-black text-[16.5px] font-black tracking-[-.01em]
                  flex items-center justify-center gap-2.5 hover:brightness-110 active:scale-[.99]
                  overflow-hidden transition-[max-width,border-radius,filter] duration-[570ms] ease-[cubic-bezier(.33,1,.68,1)]
@@ -435,9 +435,9 @@ export function CtaPrimaria({ onClick, disabled, children, icona: Icona, iconaCo
   )
 }
 
-export function BottoneQuadrato({ onClick, etichetta, icona: Icona = Copy }) {
+export function BottoneQuadrato({ onClick, etichetta, icona: Icona = Copy, guida }) {
   return (
-    <button type="button" onClick={onClick} aria-label={etichetta} title={etichetta}
+    <button type="button" onClick={onClick} aria-label={etichetta} title={etichetta} data-guida={guida}
       className={`shrink-0 w-[52px] h-[52px] rounded-2xl ${VETRO} flex items-center justify-center text-white
                   hover:border-white/25 transition active:scale-[.97]`}>
       <Icona size={20} aria-hidden="true" />

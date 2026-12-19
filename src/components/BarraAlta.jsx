@@ -29,11 +29,13 @@ import { chiaveVisuale } from '../lib/visualeHome'
 
 const RicercaCoach = lazy(() => import('./RicercaCoach'))
 
+// `guida`: il nome che il tutorial del coach cerca (capitolo1.js): gli stessi
+// della tab bar del telefono. La Libreria qui non c'è: al suo posto Modelli.
 const VOCI = [
-  { a: '/', etichetta: 'Home', esatta: true },
-  { a: '/calendar', etichetta: 'Calendario' },
-  { a: '/athletes', etichetta: 'Atleti' },
-  { a: '/modelli', etichetta: 'Modelli' },
+  { a: '/', etichetta: 'Home', esatta: true, guida: 'nav-home' },
+  { a: '/calendar', etichetta: 'Calendario', guida: 'nav-calendario' },
+  { a: '/athletes', etichetta: 'Atleti', guida: 'nav-atleti' },
+  { a: '/modelli', etichetta: 'Modelli', guida: 'nav-libreria' },
   { a: '/report', etichetta: 'Report' },
   { a: '/archive', etichetta: 'Archivio' },
   { a: '/messaggi', etichetta: 'Messaggi', altro: true },
@@ -103,10 +105,10 @@ function VoceBox({ a, etichetta }) {
   return <NavLink to={a} replace state={{ daBarra: true }} aria-current={isActive ? 'page' : undefined} className={() => pillola({ isActive })}>{etichetta}</NavLink>
 }
 
-function Voce({ a, etichetta, esatta }) {
+function Voce({ a, etichetta, esatta, guida }) {
   // `replace` come nella tab bar: le voci sono destinazioni di pari grado,
   // non passi di un cammino (Navbar.jsx). `daBarra` lo legge il builder.
-  return <NavLink to={a} end={esatta} replace state={{ daBarra: true }} className={pillola}>{etichetta}</NavLink>
+  return <NavLink to={a} end={esatta} replace state={{ daBarra: true }} className={pillola} data-guida={guida}>{etichetta}</NavLink>
 }
 
 export default function BarraAlta() {
@@ -190,7 +192,7 @@ export default function BarraAlta() {
               className={`${TONDO} text-ia hover:border-ia/45`}>
               <Search size={18} aria-hidden="true" />
             </button>
-            <NavLink to="/create" replace state={{ daBarra: true }} aria-label="Crea workout" title="Crea workout"
+            <NavLink to="/create" replace state={{ daBarra: true }} aria-label="Crea workout" title="Crea workout" data-guida="nav-crea"
               className="h-11 max-lg:h-10 max-lg:w-10 shrink-0 rounded-full bg-brand text-black font-extrabold text-sm inline-flex items-center justify-center gap-1.5 w-11 xl:w-auto xl:px-4 transition hover:brightness-110">
               <Plus size={18} strokeWidth={2.6} aria-hidden="true" /><span className="hidden xl:inline">Crea workout</span>
             </NavLink>

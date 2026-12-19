@@ -349,7 +349,8 @@ export function FoglioMisure({ misure, attiva, onAttiva, accento = 'brand', senz
  * ⚠️ Anche la conferma passa dall'uscita animata: `onConferma` arriva a
  * foglio sceso, come `onChiudi`. Chiamarla subito smonterebbe il foglio a metà.
  */
-export function FoglioParametri({ titolo, sottotitolo, misure, attiva, onAttiva, onChiudi, accento = 'brand', conferma, onConferma }) {
+// `guida`: il nome che il tutorial del coach cerca (capitolo1.js), sul foglio intero.
+export function FoglioParametri({ titolo, sottotitolo, misure, attiva, onAttiva, onChiudi, accento = 'brand', conferma, onConferma, guida }) {
   const confermato = useRef(false)
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(
     () => (confermato.current ? onConferma() : onChiudi()))
@@ -358,7 +359,7 @@ export function FoglioParametri({ titolo, sottotitolo, misure, attiva, onAttiva,
   return createPortal(
     <div className="fixed inset-0 z-[70] flex flex-col justify-end">
       <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/70 ${classeVelo}`} style={stileVelo} />
-      <div role="dialog" aria-label={titolo}
+      <div role="dialog" aria-label={titolo} data-guida={guida}
         className={`pannello-destra relative bg-[#141416] border-t border-white/[.08] rounded-t-3xl px-4
                     pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}
         style={stileFoglio}>
