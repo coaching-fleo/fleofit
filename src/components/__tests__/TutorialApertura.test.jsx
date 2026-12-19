@@ -68,6 +68,7 @@ function Rotta() {
       <p data-testid="rotta">{pathname}</p>
       <button type="button" onClick={() => navigate('/athletes')}>vai agli atleti</button>
       <button type="button" onClick={() => navigate('/')}>torna a casa</button>
+      <button type="button" onClick={() => navigate('/create')}>vai al builder</button>
     </>
   )
 }
@@ -166,6 +167,32 @@ describe('Chi vede partire il tutorial da solo', () => {
 })
 
 describe('Il capitolo 1', () => {
+  // I passi 2–6 sono «guarda»: lo schermo resta toccabile, e chi tocca la voce
+  // accesa prima di «Avanti» è già sulla pagina quando parte il «fai». Senza il
+  // controllo all'ingresso il passo aspettava un cambio di pagina che non arriva.
+  it('un «fai» già fatto all\'ingresso va avanti da solo: Atleti e «+» del capitolo vero', async () => {
+    const { capitolo1: vero } = await import('../tutorial/capitolo1')
+    ctrl.capitoli = { capitolo1: vero, capitolo2 }
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Benvenuto in PUSHFIT.')).getByRole('button', { name: 'Iniziamo' }))
+    for (const titolo of ['Home', 'Calendario', 'Crea', 'Atleti']) {
+      fireEvent.click(within(await fumetto(titolo)).getByRole('button', { name: 'Avanti' }))
+    }
+    // Sull'ultima voce della barra il coach tocca già Atleti.
+    await fumetto('Libreria')
+    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    fireEvent.click(within(await fumetto('Libreria')).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Toccalo quando vuoi.')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Toccalo quando vuoi.' })).getByRole('button', { name: 'Avanti' }))
+    // Il codice porta in Impostazioni; da lì il coach apre già il builder.
+    await fumetto('Così inviti i tuoi atleti veri.')
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/settings')
+    fireEvent.click(screen.getByRole('button', { name: 'vai al builder' }))
+    fireEvent.click(within(await fumetto('Così inviti i tuoi atleti veri.')).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Scegli una disciplina.')).toBeInTheDocument()
+  })
+
   it('i bottoni del passo, l\'evento che fa avanzare il «fai», e «Continua» che apre il capitolo 2', async () => {
     scrivi(NUOVO)
     monta()

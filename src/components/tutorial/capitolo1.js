@@ -6,7 +6,10 @@
 //   quando il tocco apre un foglio e il buco deve seguirlo (il foglio dei
 //   parametri del blocco, quello dell'esercizio, «Procedi» dopo aver scelto
 //   Marco). Telefono e PC usano gli STESSI nomi: Navbar e BarraAlta non ci
-//   sono mai insieme. Sul PC «Libreria» non c'è: si accende «Modelli».
+//   sono mai insieme. Sul PC «Libreria» non c'è: si accende la pillola
+//   «Modelli» (`nav-modelli`), e il titolo del passo dice quella.
+// · `contesto.desktop`: la barra del PC; senza, lo dice la classe `desktop` su
+//   <html>, che App.jsx accende con la barra in alto.
 // · `finito(evento)`: per i «fai». Eventi da `segnalaTutorial` (tutorialEventi.js)
 //   e `{ tipo: 'rotta', pathname }` dal regista a ogni cambio di pagina.
 // · Il codice d'invito sta in Impostazioni (riga «Codici invito»), non in
@@ -24,12 +27,15 @@ const rotta = (pathname) => (e) => e.tipo === 'rotta' && e.pathname === pathname
 const foglio = (nome) => (e) => e.tipo === 'foglio-aperto' && e.foglio === nome
 const evento = (tipo) => (e) => e.tipo === tipo
 
+/** La barra in alto del PC è accesa? (App.jsx mette `desktop` su <html>.) */
+const suDesktop = () => typeof document !== 'undefined' && document.documentElement.classList.contains('desktop')
+
 /**
  * @param {string} _uid
- * @param {{ iaAbilitata?: boolean|null }} [contesto]
+ * @param {{ iaAbilitata?: boolean|null, desktop?: boolean }} [contesto]
  * @returns {import('../../lib/tutorial').Passo[]}
  */
-export function capitolo1(_uid, { iaAbilitata = null } = {}) {
+export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = {}) {
   const iaSpenta = iaAbilitata === false
   return [
     {
@@ -47,8 +53,11 @@ export function capitolo1(_uid, { iaAbilitata = null } = {}) {
       testo: 'Il tasto giallo crea un workout nuovo.' },
     { id: 'barra-atleti', tipo: 'guarda', guida: 'nav-atleti', titolo: 'Atleti',
       testo: 'I tuoi atleti, ognuno con la sua scheda.' },
-    { id: 'barra-libreria', tipo: 'guarda', guida: 'nav-libreria', titolo: 'Modelli, archivio e report',
-      testo: 'I workout già fatti, i modelli da riusare e i numeri dei tuoi atleti.' },
+    desktop
+      ? { id: 'barra-libreria', tipo: 'guarda', guida: ['nav-modelli', 'nav-libreria'], titolo: 'Modelli',
+          testo: 'Allenamenti, settimane e sezioni che salvi per riusarli. Accanto trovi Report e Archivio.' }
+      : { id: 'barra-libreria', tipo: 'guarda', guida: ['nav-modelli', 'nav-libreria'], titolo: 'Libreria',
+          testo: 'I workout che hai creato, i modelli da riusare e i numeri dei tuoi atleti.' },
     {
       id: 'atleti', tipo: 'fai', guida: 'nav-atleti',
       titolo: 'Ecco i tuoi atleti.',
@@ -63,7 +72,7 @@ export function capitolo1(_uid, { iaAbilitata = null } = {}) {
     {
       id: 'codice', tipo: 'guarda', guida: 'codice-invito', rotta: '/settings',
       titolo: 'Così inviti i tuoi atleti veri.',
-      testo: 'Da Codici invito mandi all\'atleta il codice o il link: si iscrive e lo trovi fra i tuoi.',
+      testo: 'Da Codici invito mandi all\'atleta il codice o il link: si iscrive e lo trovi fra i tuoi atleti.',
     },
     {
       id: 'crea', tipo: 'fai', guida: 'nav-crea',

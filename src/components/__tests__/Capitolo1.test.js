@@ -138,6 +138,21 @@ describe('Capitolo 1: quando un «fai» è finito', () => {
   })
 })
 
+describe('Capitolo 1: la Libreria, telefono e PC', () => {
+  const libreria = (desktop) => capitolo1('u1', { desktop }).find((p) => p.id === 'barra-libreria')
+
+  it('sul telefono si accende «Libreria», sul PC solo la pillola «Modelli»: il titolo dice quella', () => {
+    expect(libreria(false).titolo).toBe('Libreria')
+    expect(libreria(true).titolo).toBe('Modelli')
+    expect(libreria(false).guida).toEqual(expect.arrayContaining(['nav-libreria', 'nav-modelli']))
+  })
+
+  it('i testi della Libreria e del codice d\'invito', () => {
+    expect(libreria(false).testo).toBe('I workout che hai creato, i modelli da riusare e i numeri dei tuoi atleti.')
+    expect(passi.find((p) => p.id === 'codice').testo).toMatch(/fra i tuoi atleti\.$/)
+  })
+})
+
 describe('Capitolo 1: il passo dell\'IA', () => {
   const ia = (contesto) => capitolo1('u1', contesto).find((p) => p.guida === 'genera-ia')
 

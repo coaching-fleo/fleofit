@@ -197,11 +197,14 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
     ricevi({ tipo: 'rotta', rotta, pathname })
   }, [rotta, pathname, ricevi])
 
-  // Il passo con una `rotta` porta lì.
+  // Il passo con una `rotta` porta lì. Un «fai» che vale già sulla pagina di
+  // adesso va avanti da solo: chi ha toccato la voce accesa durante un «guarda»
+  // è già lì, e un cambio di pagina che non arriva lo lascerebbe fermo.
   const passoOra = corso ? corso.passi[corso.indice] : null
   useEffect(() => {
     const meta = passoOra?.rotta
-    if (meta && meta !== rotta && meta !== pathname) navigate(meta)
+    if (meta && meta !== rotta && meta !== pathname) { navigate(meta); return }
+    ricevi({ tipo: 'rotta', rotta, pathname })
     // Solo entrando nel passo: tornare indietro da soli resta permesso.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passoOra])

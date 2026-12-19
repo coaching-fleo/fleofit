@@ -30,12 +30,12 @@ import { chiaveVisuale } from '../lib/visualeHome'
 const RicercaCoach = lazy(() => import('./RicercaCoach'))
 
 // `guida`: il nome che il tutorial del coach cerca (capitolo1.js): gli stessi
-// della tab bar del telefono. La Libreria qui non c'è: al suo posto Modelli.
+// della tab bar del telefono. La Libreria qui non c'è: si accende Modelli (`nav-modelli`).
 const VOCI = [
   { a: '/', etichetta: 'Home', esatta: true, guida: 'nav-home' },
   { a: '/calendar', etichetta: 'Calendario', guida: 'nav-calendario' },
   { a: '/athletes', etichetta: 'Atleti', guida: 'nav-atleti' },
-  { a: '/modelli', etichetta: 'Modelli', guida: 'nav-libreria' },
+  { a: '/modelli', etichetta: 'Modelli', guida: 'nav-modelli' },
   { a: '/report', etichetta: 'Report' },
   { a: '/archive', etichetta: 'Archivio' },
   { a: '/messaggi', etichetta: 'Messaggi', altro: true },
