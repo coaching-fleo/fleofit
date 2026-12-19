@@ -363,6 +363,8 @@ describe('Iscrizione guidata: il salvataggio (le stesse chiamate di prima)', () 
     const ordine = stato.ordine.filter((x) => ['upsert', 'iscrivimi_staff', 'richiesta-staff', 'updateUser'].includes(x))
     expect(ordine).toEqual(['upsert', 'iscrivimi_staff', 'richiesta-staff', 'updateUser'])
     expect(registered()).toHaveLength(0)
+    // Coach nuovo: la chiave del tutorial c'è, scritta senza caricare il motore.
+    expect(JSON.parse(localStorage.getItem('pushfit_tutorial_u9'))).toEqual({ capitolo1: null, capitolo2: { tappa: null, stato: null }, cardChiusa: false })
     expect(screen.queryByRole('progressbar', { name: /quanto manca/i })).not.toBeInTheDocument()
   })
 
@@ -420,6 +422,8 @@ describe('Iscrizione guidata: il salvataggio (le stesse chiamate di prima)', () 
     await iscriviStaff(utente, 'Coach')
     await waitFor(() => expect(stato.ordine).toContain('richiesta-staff'))
     expect(localStorage.getItem('pushfit_richiesta_staff_u9')).toBeNull()
+    // Già staff: può essere un coach già iscritto, il capitolo 1 non parte.
+    expect(localStorage.getItem('pushfit_tutorial_u9')).toBeNull()
   })
 
   it('mail senza risposta: flag per utente, riprovata in silenzio al prossimo avvio finché il server risponde', async () => {

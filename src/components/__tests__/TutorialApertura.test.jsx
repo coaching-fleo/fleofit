@@ -1,0 +1,246 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, act, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { Capacitor } from '@capacitor/core'
+
+// Il regista del tutorial (Tutorial.jsx) montato da App.jsx (`GuideAvvio.jsx`):
+// chi lo vede partire da solo, chi no, la ripresa a tappa, gli eventi che
+// fanno avanzare i passi «fai», i bottoni del passo, e la convivenza con
+// «Collega il tuo orologio». I capitoli veri li scrivono i Task 10 e 11:
+// qui ci sono due capitoli finti, caricati dallo stesso punto.
+
+const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [] }))
+
+vi.mock('../../supabaseClient', () => ({ supabase: {} }))
+vi.mock('../tutorial/caricaCapitolo', () => ({
+  caricaCapitolo: vi.fn(async (nome) => ctrl.capitoli[nome] ?? null),
+}))
+vi.mock('../../lib/centroDb', () => ({
+  leggiMieiCentri: vi.fn(async () => ({ disponibile: true, centri: ctrl.centri })),
+}))
+vi.mock('../CollegaOrologio', () => ({ default: () => <p>Collega il tuo orologio</p> }))
+
+const GuideAvvio = (await import('../GuideAvvio')).default
+const { statoTutorial, CHIAVE_TUTORIAL } = await import('../../lib/tutorialVisto')
+const { apriTutorial, segnalaTutorial } = await import('../../lib/tutorialEventi')
+
+const UID = 'u1'
+const UTENTE = { id: UID, email: 'coach@prova.it', user_metadata: {} }
+const NUOVO = { capitolo1: null, capitolo2: { tappa: null, stato: null }, cardChiusa: false }
+
+const capitolo1 = () => [
+  { id: 'ciao', tipo: 'guarda', guida: null, titolo: 'Benvenuto di prova', testo: '',
+    bottoni: [{ etichetta: 'Iniziamo', azione: 'avanti' }, { etichetta: 'Lascia stare', azione: 'salta' }] },
+  { id: 'crea', tipo: 'fai', guida: null, titolo: 'Salva il workout', testo: '', finito: (e) => e.tipo === 'salvato' },
+  { id: 'fine', tipo: 'guarda', guida: null, titolo: 'Fatto di prova', testo: '',
+    bottoni: [{ etichetta: 'Continua', azione: 'capitolo2' }, { etichetta: 'Più tardi', azione: 'piu_tardi' }] },
+]
+const passo = (id, titolo, altro = {}) => ({ id, tipo: 'guarda', guida: null, titolo, testo: '', ...altro })
+const capitolo2 = () => ({
+  A: [passo('a1', 'Tappa A uno')],
+  B: [passo('b1', 'Tappa B uno', { rotta: '/create' })],
+  C: [passo('c1', 'Tappa C uno'), passo('c2', 'Tappa C due')],
+  D: [{ id: 'd1', tipo: 'fai', guida: null, titolo: 'Tappa D uno', testo: '', finito: (e) => e.tipo === 'rotta' && e.rotta === '/athletes' }],
+  E: [passo('e1', 'Tappa E uno')],
+})
+
+function Rotta() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  return (
+    <>
+      <p data-testid="rotta">{pathname}</p>
+      <button type="button" onClick={() => navigate('/athletes')}>vai agli atleti</button>
+    </>
+  )
+}
+
+function monta({ role = 'coach', percorso = '/' } = {}) {
+  return render(
+    <MemoryRouter initialEntries={[percorso]}>
+      <Routes>
+        <Route path="*" element={<><GuideAvvio user={UTENTE} role={role} /><Rotta /></>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+const scrivi = (stato) => localStorage.setItem(CHIAVE_TUTORIAL + UID, JSON.stringify(stato))
+const attesa = () => act(() => new Promise((r) => setTimeout(r, 60)))
+const fumetto = (nome) => screen.findByRole('dialog', { name: nome })
+
+beforeEach(() => {
+  localStorage.clear()
+  ctrl.capitoli = { capitolo1, capitolo2 }
+  ctrl.centri = []
+})
+afterEach(() => { vi.restoreAllMocks() })
+
+describe('Chi vede partire il tutorial da solo', () => {
+  it('coach nuovo su /: si apre il capitolo 1', async () => {
+    scrivi(NUOVO)
+    monta()
+    expect(await fumetto('Benvenuto di prova')).toBeInTheDocument()
+  })
+
+  it('la guida degli scheletri non si apre più da sola (la sostituisce il capitolo 2)', () => {
+    const app = readFileSync('src/App.jsx', 'utf8')
+    expect(app).not.toMatch(/<GuidaScheletri\s+automatica/)
+    expect(app).not.toMatch(/GuidaScheletriSeServe/)
+  })
+
+  it('nativo con «Collega il tuo orologio» da vedere: il capitolo 1 aspetta il prossimo avvio', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    scrivi(NUOVO)
+    monta()
+    expect(await screen.findByText('Collega il tuo orologio')).toBeInTheDocument()
+    await attesa()
+    expect(screen.queryByRole('dialog', { name: 'Benvenuto di prova' })).not.toBeInTheDocument()
+  })
+
+  it('con il tutorial aperto «Collega il tuo orologio» non gli sale sopra', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    monta({ role: 'admin' })
+    expect(await screen.findByText('Collega il tuo orologio')).toBeInTheDocument()
+    act(() => { apriTutorial('capitolo1', { daCapo: true }) })
+    expect(await fumetto('Benvenuto di prova')).toBeInTheDocument()
+    expect(screen.queryByText('Collega il tuo orologio')).not.toBeInTheDocument()
+  })
+
+  it('chi si è iscritto come centro non lo vede', async () => {
+    scrivi(NUOVO)
+    localStorage.setItem(`pushfit_richiesta_staff_${UID}`, JSON.stringify({ tipo: 'centro', nomeCentro: 'Box' }))
+    monta()
+    await attesa()
+    expect(screen.queryByRole('dialog', { name: 'Benvenuto di prova' })).not.toBeInTheDocument()
+  })
+
+  it('admin: nessuna apertura da solo, ma apriTutorial (Impostazioni) lo apre', async () => {
+    scrivi(NUOVO)
+    monta({ role: 'admin', percorso: '/' })
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    act(() => { apriTutorial('capitolo1', { daCapo: true }) })
+    expect(await fumetto('Benvenuto di prova')).toBeInTheDocument()
+  })
+
+  it('coach già iscritto: su / niente, su /modelli parte il capitolo 2 dalla tappa A', async () => {
+    const { unmount } = monta()
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    unmount()
+    monta({ percorso: '/modelli' })
+    expect(await fumetto('Tappa A uno')).toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'A', stato: 'in_corso' })
+  })
+
+  it('senza i file dei capitoli non si apre niente, e niente si rompe', async () => {
+    ctrl.capitoli = {}
+    scrivi(NUOVO)
+    monta()
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/')
+  })
+})
+
+describe('Il capitolo 1', () => {
+  it('i bottoni del passo, l\'evento che fa avanzare il «fai», e «Continua» che apre il capitolo 2', async () => {
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Benvenuto di prova')).getByRole('button', { name: 'Iniziamo' }))
+    expect(await fumetto('Salva il workout')).toBeInTheDocument()
+    act(() => { segnalaTutorial('foglio-aperto') })
+    expect(screen.getByRole('dialog', { name: 'Salva il workout' })).toBeInTheDocument()
+    act(() => { segnalaTutorial('salvato') })
+    const fine = await fumetto('Fatto di prova')
+    expect(within(fine).getByText('3 di 3')).toBeInTheDocument()
+    fireEvent.click(within(fine).getByRole('button', { name: 'Continua' }))
+    expect(await fumetto('Tappa A uno')).toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo1).toBe('fatto')
+    expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'A', stato: 'in_corso' })
+  })
+
+  it('«Più tardi» chiude: capitolo 1 fatto, il 2 resta da fare (la card in Home rimane)', async () => {
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Benvenuto di prova')).getByRole('button', { name: 'Iniziamo' }))
+    act(() => { segnalaTutorial('salvato') })
+    fireEvent.click(within(await fumetto('Fatto di prova')).getByRole('button', { name: 'Più tardi' }))
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(statoTutorial(UID)).toMatchObject({ capitolo1: 'fatto', capitolo2: { stato: null }, cardChiusa: false })
+  })
+
+  it('il bottone «salta» del passo chiude e segna il capitolo come saltato', async () => {
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Benvenuto di prova')).getByRole('button', { name: 'Lascia stare' }))
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo1).toBe('saltato')
+  })
+})
+
+describe('Il capitolo 2', () => {
+  it('riparte dalla tappa salvata, conta i passi della tappa e salva la tappa nuova', async () => {
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
+    monta({ percorso: '/modelli' })
+    const c1 = await fumetto('Tappa C uno')
+    expect(within(c1).getByText('1 di 2')).toBeInTheDocument()
+    fireEvent.click(within(c1).getByRole('button', { name: 'Avanti' }))
+    fireEvent.click(within(await fumetto('Tappa C due')).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Tappa D uno')).toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'D', stato: 'in_corso' })
+  })
+
+  it('un passo con `rotta` porta lì; un cambio di rotta fa avanzare il «fai» che lo aspetta', async () => {
+    monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2', { daCapo: true }) })
+    fireEvent.click(within(await fumetto('Tappa A uno')).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Tappa B uno')).toBeInTheDocument()
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/create')
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Tappa B uno' })).getByRole('button', { name: 'Avanti' }))
+    fireEvent.click(within(await fumetto('Tappa C uno')).getByRole('button', { name: 'Avanti' }))
+    fireEvent.click(within(await fumetto('Tappa C due')).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Tappa D uno')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    expect(await fumetto('Tappa E uno')).toBeInTheDocument()
+  })
+
+  it('«Salta questa tappa» del capitolo 2 passa alla tappa dopo', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ctrl.capitoli = { capitolo2: () => ({
+      A: [{ id: 'x', tipo: 'fai', guida: 'non-esiste', titolo: 'Tasto assente', testo: '', finito: () => false }, passo('a2', 'Tappa A due')],
+      B: [passo('b1', 'Tappa B uno')],
+    }) }
+    monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2', { daCapo: true }) })
+    await fumetto('Tasto assente')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(screen.getByRole('button', { name: 'Salta questa tappa' }))
+    expect(await fumetto('Tappa B uno')).toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'B', stato: 'in_corso' })
+    vi.useRealTimers()
+  })
+
+  it('l\'ultimo «Avanti» chiude il capitolo come fatto; «Salta» in alto lo segna saltato', async () => {
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'E', stato: 'in_corso' } })
+    const { unmount } = monta({ percorso: '/modelli' })
+    fireEvent.click(within(await fumetto('Tappa E uno')).getByRole('button', { name: 'Avanti' }))
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2.stato).toBe('fatto')
+    unmount()
+
+    localStorage.clear()
+    monta({ percorso: '/modelli' })
+    await fumetto('Tappa A uno')
+    fireEvent.click(screen.getByRole('button', { name: 'Salta' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })).getByRole('button', { name: 'Salta' }))
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2.stato).toBe('saltato')
+  })
+})

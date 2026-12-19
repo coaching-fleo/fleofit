@@ -8,6 +8,21 @@ import { CHIAVE_TUTORIAL } from './tutorialVisto'
 
 export { iscrittoComeCentro } from './guidaScheletri'
 
+/**
+ * Un passo del tutorial, dichiarato come dato dai capitoli (capitolo1.js, capitolo2.js).
+ * @typedef {Object} Passo
+ * @property {string} id
+ * @property {'fai'|'guarda'} tipo
+ * @property {string|string[]|null} guida  il `data-guida` del tasto (due nomi: telefono e PC); null = fumetto al centro
+ * @property {string} titolo
+ * @property {string} testo
+ * @property {(evento: { tipo: string, rotta?: string }) => boolean} [finito]  per i «fai»: la cosa è successa?
+ *   Eventi: `segnalaTutorial(tipo)` (src/lib/tutorialEventi.js) e `{ tipo: 'rotta', rotta }` a ogni cambio di pagina.
+ * @property {string} [rotta]  entrando nel passo, se la pagina è un'altra, il regista ci va
+ * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2' }>} [bottoni]
+ *   al posto di «Avanti»: il primo giallo, il secondo quieto (Tutorial.jsx dice cosa fa ogni azione)
+ */
+
 const TAPPE = ['A', 'B', 'C', 'D', 'E']
 const chiuso = s => s === 'fatto' || s === 'saltato'
 

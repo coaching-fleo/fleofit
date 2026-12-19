@@ -1,0 +1,230 @@
+// Tutorial.jsx — il regista del tutorial del coach (spec 2026-12-19-tutorial-coach).
+//
+// Pigro: lo monta `TutorialSeServe` di GuideAvvio.jsx (pigro anche lui), che legge solo
+// tutorialVisto.js. Qui si decide QUALE capitolo aprire (motore puro in
+// src/lib/tutorial.js), si caricano i suoi passi (caricaCapitolo.js), si
+// ascoltano gli eventi che fanno avanzare i passi «fai» e si salva lo stato.
+//
+// · Da solo: capitolo 1 su `/` per il coach nuovo (non se in questo avvio c'è
+//   «Collega il tuo orologio», non per chi si è iscritto come centro);
+//   capitolo 2 la prima volta su `/modelli`. Un tentativo per capitolo a montaggio.
+// · A richiesta: `apriTutorial(capitolo, { daCapo })` (Impostazioni, card in Home).
+// · Capitolo 2 a tappe: entrando in una tappa nuova la si salva (`avanza`), e
+//   chiudendo l'app a metà si riparte da lì. Il contatore conta i passi della tappa.
+// · `passo.rotta`: entrando nel passo, se la pagina è un'altra, ci si va.
+// · `passo.finito(evento)`: per i «fai». Gli eventi sono `segnalaTutorial(tipo)`
+//   (tutorialEventi.js) più `{ tipo: 'rotta', rotta }` a ogni cambio di pagina.
+// · `passo.bottoni`: azioni `avanti`, `salta` (senza conferma: è la scelta del
+//   passo stesso), `piu_tardi` (capitolo 1 fatto, la card resta), `capitolo2`
+//   (capitolo 1 fatto, si apre il 2).
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import CorniceTutorial from './CorniceTutorial'
+import { caricaCapitolo } from './caricaCapitolo'
+import {
+  avanza, capitoloDaAprire, iscrittoComeCentro, ricomincia, salta, salvaStato, segnaFatto, tappaDiPartenza,
+} from '../../lib/tutorial'
+import { statoTutorial } from '../../lib/tutorialVisto'
+import { EVENTO_STATO, EVENTO_TUTORIAL } from '../../lib/tutorialEventi'
+import { leggiJson } from '../../lib/offlineQueue'
+import { vibraSuccesso } from '../../lib/aptica'
+
+// Per chi importa già il regista; il posto vero è tutorialEventi.js (statico, minuscolo).
+// eslint-disable-next-line react-refresh/only-export-components
+export { apriTutorial, segnalaTutorial } from '../../lib/tutorialEventi'
+
+const TAPPE = ['A', 'B', 'C', 'D', 'E']
+
+/** I centri dell'utente, o null se non si sono letti (nel dubbio non si apre). */
+async function leggiCentri() {
+  try {
+    const { leggiMieiCentri } = await import('../../lib/centroDb')
+    const { centri } = await leggiMieiCentri()
+    return centri || []
+  } catch (e) {
+    console.warn('Centri non letti per il tutorial:', e)
+    return null
+  }
+}
+
+/** I passi da mostrare, in fila, ognuno con la sua tappa (null nel capitolo 1). */
+function passiDi(capitolo, contenuto, daTappa) {
+  if (capitolo === 'capitolo1') return (Array.isArray(contenuto) ? contenuto : []).map(p => ({ ...p, tappa: null }))
+  const tappe = contenuto && typeof contenuto === 'object' ? contenuto : {}
+  return TAPPE.slice(TAPPE.indexOf(daTappa)).flatMap(t => (Array.isArray(tappe[t]) ? tappe[t] : []).map(p => ({ ...p, tappa: t })))
+}
+
+/** «2 di 6»: nel capitolo 2 si contano i passi della tappa. */
+function contatoreDi(corso) {
+  const { passi, indice } = corso
+  const tappa = passi[indice].tappa
+  if (!tappa) return { n: indice + 1, di: passi.length }
+  const della = passi.map((p, i) => [p, i]).filter(([p]) => p.tappa === tappa)
+  return { n: della.findIndex(([, i]) => i === indice) + 1, di: della.length }
+}
+
+export default function Tutorial({ uid, ruolo, orologio = false, richiesta = null, onAttivo }) {
+  const { pathname, search } = useLocation()
+  const navigate = useNavigate()
+  const [corso, setCorso] = useState(null) // { capitolo, passi, indice }
+  const corsoRef = useRef(null)
+  const caricando = useRef(false)
+  const tentati = useRef(new Set())
+
+  const imposta = useCallback((nuovo) => { corsoRef.current = nuovo; setCorso(nuovo) }, [])
+
+  const salva = useCallback((stato) => {
+    salvaStato(uid, stato)
+    window.dispatchEvent(new CustomEvent(EVENTO_STATO))
+  }, [uid])
+
+  const apri = useCallback(async (capitolo, { daCapo = false } = {}) => {
+    if (capitolo !== 'capitolo1' && capitolo !== 'capitolo2') return
+    caricando.current = true
+    try {
+      const passiDelCapitolo = await caricaCapitolo(capitolo)
+      if (!passiDelCapitolo) return
+      let stato = statoTutorial(uid)
+      if (daCapo) stato = ricomincia(stato, capitolo)
+      const passi = passiDi(capitolo, passiDelCapitolo(uid), daCapo ? 'A' : tappaDiPartenza(stato))
+      if (!passi.length) return
+      if (capitolo === 'capitolo2') stato = avanza(stato, capitolo, passi[0].tappa)
+      salva(stato)
+      imposta({ capitolo, passi, indice: 0 })
+    } catch (e) {
+      console.warn('Tutorial non aperto:', e)
+    } finally {
+      caricando.current = false
+    }
+  }, [uid, salva, imposta])
+
+  const chiudi = useCallback(() => imposta(null), [imposta])
+
+  const concludi = useCallback((capitolo) => {
+    salva(segnaFatto(statoTutorial(uid), capitolo))
+    vibraSuccesso()
+  }, [uid, salva])
+
+  const passaA = useCallback((i) => {
+    const c = corsoRef.current
+    if (!c) return
+    if (i >= c.passi.length) { concludi(c.capitolo); chiudi(); return }
+    const tappa = c.passi[i].tappa
+    if (tappa && tappa !== c.passi[c.indice].tappa) salva(avanza(statoTutorial(uid), c.capitolo, tappa))
+    imposta({ ...c, indice: i })
+  }, [uid, salva, imposta, chiudi, concludi])
+
+  const avanti = useCallback(() => {
+    const c = corsoRef.current
+    if (c) passaA(c.indice + 1)
+  }, [passaA])
+
+  const saltaTutto = useCallback(() => {
+    const c = corsoRef.current
+    if (!c) return
+    salva(salta(statoTutorial(uid), c.capitolo))
+    chiudi()
+  }, [uid, salva, chiudi])
+
+  // Capitolo 2: si salta la tappa intera (le sue cose dipendono l'una
+  // dall'altra). Capitolo 1: solo il passo.
+  const saltaTappa = useCallback(() => {
+    const c = corsoRef.current
+    if (!c) return
+    const tappa = c.passi[c.indice].tappa
+    if (!tappa) { passaA(c.indice + 1); return }
+    const dopo = c.passi.findIndex((p, i) => i > c.indice && p.tappa !== tappa)
+    passaA(dopo === -1 ? c.passi.length : dopo)
+  }, [passaA])
+
+  const bottone = useCallback((azione) => {
+    const c = corsoRef.current
+    if (!c) return
+    if (azione === 'avanti') avanti()
+    else if (azione === 'salta') saltaTutto()
+    else if (azione === 'piu_tardi') { concludi(c.capitolo); chiudi() }
+    else if (azione === 'capitolo2') { concludi(c.capitolo); chiudi(); apri('capitolo2') }
+  }, [avanti, saltaTutto, concludi, chiudi, apri])
+
+  // Un evento: il «fai» in corso controlla se è la cosa che aspettava.
+  const ricevi = useCallback((evento) => {
+    const c = corsoRef.current
+    const passo = c?.passi[c.indice]
+    if (!passo || passo.tipo !== 'fai' || typeof passo.finito !== 'function') return
+    let fatto = false
+    try { fatto = !!passo.finito(evento || {}) } catch (e) { console.warn('Passo del tutorial:', e) }
+    if (fatto) passaA(c.indice + 1)
+  }, [passaA])
+
+  useEffect(() => {
+    const ascolta = (e) => ricevi(e.detail)
+    window.addEventListener(EVENTO_TUTORIAL, ascolta)
+    return () => window.removeEventListener(EVENTO_TUTORIAL, ascolta)
+  }, [ricevi])
+
+  // Ogni cambio di pagina è un evento `rotta`.
+  const rotta = pathname + search
+  const primaRotta = useRef(rotta)
+  useEffect(() => {
+    if (primaRotta.current === rotta) return
+    primaRotta.current = rotta
+    ricevi({ tipo: 'rotta', rotta, pathname })
+  }, [rotta, pathname, ricevi])
+
+  // Il passo con una `rotta` porta lì.
+  const passoOra = corso ? corso.passi[corso.indice] : null
+  useEffect(() => {
+    const meta = passoOra?.rotta
+    if (meta && meta !== rotta && meta !== pathname) navigate(meta)
+    // Solo entrando nel passo: tornare indietro da soli resta permesso.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passoOra])
+
+  // A richiesta (Impostazioni, card): vince su ciò che è aperto.
+  useEffect(() => {
+    if (!richiesta?.capitolo) return
+    tentati.current.add(richiesta.capitolo)
+    // `apri` cambia lo stato solo dopo aver caricato il capitolo (await): non in modo sincrono.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    apri(richiesta.capitolo, { daCapo: richiesta.daCapo })
+  }, [richiesta, apri])
+
+  // Da solo.
+  useEffect(() => {
+    if (corso || caricando.current) return undefined
+    const stato = statoTutorial(uid)
+    const capitolo = capitoloDaAprire({ ruolo, iscrittoComeCentro: false, stato, rotta: pathname })
+    if (!capitolo || tentati.current.has(capitolo)) return undefined
+    if (capitolo === 'capitolo1' && orologio) return undefined
+    tentati.current.add(capitolo)
+    if (capitolo === 'capitolo2') {
+      // Come sopra: lo stato cambia dopo il caricamento del capitolo.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      apri(capitolo)
+      return undefined
+    }
+    leggiCentri().then((centri) => {
+      if (centri == null || corsoRef.current) return
+      const richiestaStaff = leggiJson(`pushfit_richiesta_staff_${uid}`, null)
+      if (iscrittoComeCentro({ richiesta: richiestaStaff, centri })) return
+      apri(capitolo)
+    })
+    return undefined
+  }, [corso, uid, ruolo, pathname, orologio, apri])
+
+  useEffect(() => { onAttivo?.(!!corso) }, [corso, onAttivo])
+
+  if (!corso) return null
+  return (
+    <CorniceTutorial
+      passi={corso.passi}
+      indice={corso.indice}
+      contatore={contatoreDi(corso)}
+      onAvanti={avanti}
+      onSalta={saltaTutto}
+      onSaltaTappa={saltaTappa}
+      onBottone={bottone}
+    />
+  )
+}

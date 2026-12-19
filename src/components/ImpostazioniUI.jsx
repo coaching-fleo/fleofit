@@ -13,7 +13,7 @@
 // per prima: con quale account sei dentro, e cosa è attivo su questo telefono.
 
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, ChevronDown, User, LogOut, Plus, Copy, Link as LinkIcon, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ChevronDown, User, LogOut, Plus, Copy, Link as LinkIcon, Trash2, GraduationCap, CalendarRange, UserRound } from 'lucide-react'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { useBottomSheet } from '../useBottomSheet'
 import { vibraScelta } from '../lib/aptica'
@@ -292,6 +292,27 @@ export function Sezione({ etichetta, children }) {
       {etichetta && <EtichettaSezione>{etichetta}</EtichettaSezione>}
       <div className={`${CARD} overflow-hidden`}>{children}</div>
     </section>
+  )
+}
+
+/**
+ * «Guida dell'app» (tutorial del coach, 19/12/2026): i due capitoli si
+ * riaprono dall'inizio, e Marco, l'atleta di esempio, si mostra o si nasconde
+ * (scelta di questo dispositivo).
+ */
+export function SezioneGuida({ onCapitolo1, onCapitolo2, esempioVisibile, onCambiaEsempio }) {
+  return (
+    <Sezione etichetta="Guida dell'app">
+      <RigaAzione icona={GraduationCap} tono="brand" titolo="Il primo allenamento"
+        dettaglio="Crei e assegni un workout, un passo alla volta" onClick={onCapitolo1} />
+      <Separatore />
+      <RigaAzione icona={CalendarRange} tono="brand" titolo="Programmare con i modelli"
+        dettaglio="Sezioni, allenamenti e la tua settimana tipo" onClick={onCapitolo2} />
+      <Separatore />
+      <RigaInterruttore icona={UserRound} titolo="Atleta di esempio"
+        dettaglio={esempioVisibile ? 'Marco è nella lista dei tuoi atleti' : 'Nascosto su questo dispositivo'}
+        attivo={esempioVisibile} onCambia={onCambiaEsempio} />
+    </Sezione>
   )
 }
 

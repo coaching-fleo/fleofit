@@ -19,9 +19,15 @@
 // conferma «Continua». Uno solo alla volta. La striscia invisibile in cima
 // (`data-tutorial-alto`) c'è perché indietroAndroid guarda il punto in cima allo
 // schermo: con un velo che non prende i tocchi vedrebbe la pagina, e la
-// cambierebbe.
+// cambierebbe. ⚠️ Solo su Android: altrove non serve, e sul PC rubava i clic
+// dei primi 8 px della pagina (la barra in alto).
+//
+// IL FUMETTO SOPRA. Quando sta sopra il tasto non deve mai finire sotto la
+// pillola «Salta»: se è più alto dello spazio che c'è, si ferma sotto la
+// pillola (si misurano tutti e due dopo il disegno, prima che si veda).
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { createPortal } from 'react-dom'
 import { HelpCircle } from 'lucide-react'
 import Fumetto from './Fumetto'
@@ -60,8 +66,12 @@ function pannelli(buco) {
   ]
 }
 
-/** Il fumetto sopra o sotto il buco, dove c'è più spazio. */
-function posizioneFumetto(buco, senzaTasto) {
+/**
+ * Il fumetto sopra o sotto il buco, dove c'è più spazio. `misure`: l'altezza
+ * del fumetto e il fondo della pillola «Salta», lette dopo il disegno (0 =
+ * non ancora note: allora il fumetto sopra si appoggia al buco dal basso).
+ */
+function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }) {
   const W = window.innerWidth
   const H = window.innerHeight
   const larghezza = Math.min(LARGHEZZA, W - 2 * MARGINE)
@@ -73,9 +83,25 @@ function posizioneFumetto(buco, senzaTasto) {
   const left = Math.min(Math.max(MARGINE, buco.left + buco.width / 2 - larghezza / 2), Math.max(MARGINE, W - larghezza - MARGINE))
   const spazioSopra = buco.top
   const spazioSotto = H - (buco.top + buco.height)
-  return spazioSotto >= spazioSopra
-    ? { width: larghezza, left, top: buco.top + buco.height + MARGINE }
-    : { width: larghezza, left, bottom: H - buco.top + MARGINE }
+  if (spazioSotto >= spazioSopra) return { width: larghezza, left, top: buco.top + buco.height + MARGINE }
+  if (!misure.fumetto) return { width: larghezza, left, bottom: H - buco.top + MARGINE }
+  return { width: larghezza, left, top: Math.max(misure.salta + MARGINE, buco.top - MARGINE - misure.fumetto) }
+}
+
+/** Altezza del fumetto e fondo della pillola «Salta», riletti a ogni disegno. */
+function useMisure(rifSalta, rifRadice) {
+  const [misure, setMisure] = useState({ fumetto: 0, salta: 0 })
+  // Senza dipendenze apposta: le misure cambiano con il testo, il passo e la
+  // finestra. Si riscrive solo se sono DIVERSE (niente giri a vuoto), prima
+  // che il fumetto si veda.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const fumetto = rifRadice.current?.querySelector('[data-fumetto]')?.offsetHeight || 0
+    const salta = rifSalta.current?.getBoundingClientRect().bottom || 0
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMisure((prima) => (prima.fumetto === fumetto && prima.salta === salta ? prima : { fumetto, salta }))
+  })
+  return misure
 }
 
 /** Rilegge la finestra quando cambia misura: il fumetto si ricalcola. */
@@ -108,13 +134,17 @@ function ConfermaSalta({ onSalta, onContinua }) {
 /**
  * @param {{ passi: import('../../lib/tutorial').Passo[], indice: number,
  *   onAvanti: () => void, onSalta: () => void, onSaltaTappa: () => void,
+ *   onBottone?: (azione: string) => void,
  *   contatore?: { n: number, di: number } }} props
  */
-export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSaltaTappa, contatore }) {
+export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSaltaTappa, onBottone, contatore }) {
   const passo = passi?.[indice] ?? null
   const rett = useTastoGuida(passo?.guida ?? null)
   const [conferma, setConferma] = useState(false)
   const [assentePer, setAssentePer] = useState(null)
+  const rifSalta = useRef(null)
+  const rifRadice = useRef(null)
+  const misure = useMisure(rifSalta, rifRadice)
   useMisuraFinestra()
 
   const chiavePasso = passo ? `${indice}:${passo.id}` : null
@@ -150,25 +180,30 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const blocca = fai && !!rett
 
   return createPortal(
-    <div data-tutorial="">
+    <div data-tutorial="" ref={rifRadice}>
       {!senzaTasto && pannelli(buco).map((s, i) => (
         <div key={i} data-velo="" aria-hidden="true" style={s} className={`${VELO}${blocca ? '' : ' pointer-events-none'}`} />
       ))}
       {buco && (
         <div aria-hidden="true" style={buco} className="fixed z-[200] pointer-events-none rounded-2xl ring-2 ring-brand buco-pulsa" />
       )}
-      <div data-tutorial-alto="" aria-hidden="true" className="fixed top-0 inset-x-0 h-2 z-[200]" />
+      {Capacitor.getPlatform() === 'android' && (
+        <div data-tutorial-alto="" aria-hidden="true" className="fixed top-0 inset-x-0 h-2 z-[200]" />
+      )}
       <Fumetto
         key={chiavePasso}
         passo={passo}
         contatore={contatore}
         assente={assente}
-        stile={posizioneFumetto(buco, senzaTasto)}
+        stile={posizioneFumetto(buco, senzaTasto, misure)}
         onAvanti={onAvanti}
         onSaltaTappa={onSaltaTappa}
+        onBottone={onBottone}
       />
       <button
         type="button"
+        ref={rifSalta}
+        data-tutorial-salta=""
         data-indietro={conferma ? undefined : ''}
         onClick={() => setConferma(true)}
         style={{ top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}

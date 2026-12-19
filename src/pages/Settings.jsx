@@ -24,7 +24,7 @@ import { CHIAVE_ULTIMO_EXPORT, etichettaRuolo, riassuntoBackup, riassuntoCodici,
 import { CARD } from '../lib/stiliCard'
 import { tokenDiQuestoDispositivo, esitoNotificaTest } from '../lib/notificaTest'
 import {
-  BottoneEsci, CartaAccount, EtichettaSezione, FoglioCodici, PiediPagina, RigaAzione, RigaInterruttore,
+  BottoneEsci, CartaAccount, EtichettaSezione, FoglioCodici, PiediPagina, RigaAzione, RigaInterruttore, SezioneGuida,
   RigaPericolo, RigaPieghevole, RigaVista, Separatore, Sezione, TestataImpostazioni,
 } from '../components/ImpostazioniUI'
 import FoglioSegnalazione from '../components/FoglioSegnalazione'
@@ -53,6 +53,9 @@ import { useDispositivi } from '../useDispositivi'
 import { useMieiCentri } from '../useMieiCentri'
 import { linkInvito } from '../lib/linkInvito'
 import { NOME_APP } from '../lib/marchio'
+import { apriTutorial } from '../lib/tutorialEventi'
+// Solo la memoria di Marco (poche righe, nessun dato finto): i suoi allenamenti stanno altrove.
+import { memoriaEsempio, nascondiEsempio } from '../lib/atletaEsempio/memoria'
 import { rifiutoScelto, rifiutoDalBrowser, impostaRifiutoStatistiche } from '../lib/avvioStatistiche'
 
 export default function Settings() {
@@ -140,6 +143,13 @@ export default function Settings() {
   // che non deve collegare il proprio Garmin a un atleta per sbaglio).
   const atletaVero = role === 'athlete' && !isSimulatingAthlete
   const [passwordModalOpen, setPasswordModalOpen] = useState(false)
+  // Marco, l'atleta di esempio: visibile o nascosto su questo dispositivo.
+  const [esempioVisibile, setEsempioVisibile] = useState(() => !memoriaEsempio(user?.id).nascosto)
+  const cambiaEsempio = () => {
+    const visibile = !esempioVisibile
+    nascondiEsempio(user?.id, !visibile)
+    setEsempioVisibile(visibile)
+  }
   // Account nato da Apple o Google: niente password attuale da chiedere, e la
   // riga spiega a cosa serve sceglierne una (lib/rigaImpostazioni.js).
   const primaPassword = senzaPassword(user)
@@ -1103,6 +1113,13 @@ export default function Settings() {
       )}
     </>
   )
+  // «Guida dell'app»: tutto lo staff, admin compresi (a loro il tutorial da solo non parte).
+  const pGuida = eStaff(role) && (
+    <SezioneGuida
+      onCapitolo1={() => apriTutorial('capitolo1', { daCapo: true })}
+      onCapitolo2={() => apriTutorial('capitolo2', { daCapo: true })}
+      esempioVisibile={esempioVisibile} onCambiaEsempio={cambiaEsempio} />
+  )
   const pAiuto = (
     <>
       {/* ── Aiuto ──────────────────────────────────────────────────────────
@@ -1227,7 +1244,7 @@ export default function Settings() {
               <EtichettaSezione>Profilo</EtichettaSezione>
               {pCarta}
             </section>
-            {pAccount}{pAiuto}{pPrivacy}{pElimina}{pUscita}
+            {pAccount}{pGuida}{pAiuto}{pPrivacy}{pElimina}{pUscita}
           </div>
           <div data-colonna="destra" className="col-span-7 flex flex-col gap-3.5">
             {pCoach}
@@ -1235,7 +1252,7 @@ export default function Settings() {
         </div>
       ) : (
         <>
-          {pCarta}{pAccount}{pCoach}{pAiuto}{pPrivacy}{pElimina}{pUscita}
+          {pCarta}{pAccount}{pCoach}{pGuida}{pAiuto}{pPrivacy}{pElimina}{pUscita}
         </>
       )}
 

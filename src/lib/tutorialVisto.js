@@ -24,3 +24,7 @@ export function statoTutorial(uid, storage = globalThis.localStorage) {
     cardChiusa: grezzo.cardChiusa === true,
   }
 }
+
+/** «Apri questo capitolo»: lo ascolta `TutorialSeServe` (src/components/GuideAvvio.jsx). Il resto
+ * degli eventi sta in tutorialEventi.js, fuori dal chunk d'ingresso. */
+export const EVENTO_APRI = 'pushfit-tutorial-apri'

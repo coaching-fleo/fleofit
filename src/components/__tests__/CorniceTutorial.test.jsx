@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import CorniceTutorial from '../tutorial/CorniceTutorial'
 import { gestisciIndietro } from '../../lib/indietroAndroid'
+import { Capacitor } from '@capacitor/core'
 
 // Il rettangolo del tasto vero, come lo darebbe il browser.
 const RETTANGOLO = { top: 300, left: 100, width: 120, height: 48, right: 220, bottom: 348, x: 100, y: 300 }
@@ -163,6 +164,7 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
   })
 
   it('il tasto indietro di Android apre la conferma, e la seconda volta vale «Continua»', () => {
+    const piattaforma = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android')
     montaTasto()
     const { props } = monta([GUARDA])
     const torna = vi.fn(), esci = vi.fn()
@@ -175,6 +177,18 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
     expect(torna).not.toHaveBeenCalled()
     expect(props.onSalta).not.toHaveBeenCalled()
     delete document.elementFromPoint
+    piattaforma.mockRestore()
+  })
+
+  it('la striscia invisibile in cima c\'è solo su Android: sul web e su iPhone non ruba i clic', () => {
+    montaTasto()
+    const { unmount } = monta([GUARDA])
+    expect(document.querySelector('[data-tutorial-alto]')).toBeNull()
+    unmount()
+    const piattaforma = vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android')
+    monta([GUARDA])
+    expect(document.querySelector('[data-tutorial-alto]')).not.toBeNull()
+    piattaforma.mockRestore()
   })
 
   it('cambiando passo il fumetto mostra il nuovo', () => {
@@ -183,5 +197,53 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
     rerender(<CorniceTutorial {...props} indice={1} contatore={{ n: 3, di: 6 }} />)
     expect(screen.getByRole('dialog', { name: 'Crea il tuo primo workout.' })).toBeInTheDocument()
     expect(screen.getByText('3 di 6')).toBeInTheDocument()
+  })
+})
+
+describe('CorniceTutorial: bottoni del passo', () => {
+  const INIZIO = {
+    id: 'benvenuto', tipo: 'guarda', guida: null, titolo: 'Benvenuto', testo: 'Due minuti.',
+    bottoni: [{ etichetta: 'Iniziamo', azione: 'avanti' }, { etichetta: 'Salta', azione: 'salta' }],
+  }
+
+  it('al posto di «Avanti» ci sono i bottoni del passo: il primo giallo, il secondo quieto', () => {
+    const onBottone = vi.fn()
+    monta([INIZIO], { onBottone })
+    const fumetto = screen.getByRole('dialog', { name: 'Benvenuto' })
+    expect(within(fumetto).queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
+    const primo = within(fumetto).getByRole('button', { name: 'Iniziamo' })
+    const secondo = within(fumetto).getByRole('button', { name: 'Salta' })
+    expect(primo.className).toContain('bg-brand')
+    expect(secondo.className).not.toContain('bg-brand')
+    fireEvent.click(primo)
+    expect(onBottone).toHaveBeenLastCalledWith('avanti')
+    fireEvent.click(secondo)
+    expect(onBottone).toHaveBeenLastCalledWith('salta')
+  })
+})
+
+describe('CorniceTutorial: il fumetto sopra il tasto', () => {
+  const rettOriginale = window.HTMLElement.prototype.getBoundingClientRect
+  afterEach(() => {
+    window.HTMLElement.prototype.getBoundingClientRect = rettOriginale
+    delete window.HTMLElement.prototype.offsetHeight
+  })
+
+  it('non finisce mai sotto la pillola «Salta», anche se è più alto dello spazio sopra il tasto', () => {
+    // La pillola «Salta» in alto: 28–68 px. Il fumetto alto 700 px.
+    window.HTMLElement.prototype.getBoundingClientRect = function () {
+      if (this.hasAttribute('data-tutorial-salta')) return { top: 28, bottom: 68, left: 300, right: 380, width: 80, height: 40, x: 300, y: 28 }
+      return rettOriginale.call(this)
+    }
+    Object.defineProperty(window.HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get() { return this.hasAttribute('data-fumetto') ? 700 : 0 },
+    })
+    // Il tasto in basso: più spazio sopra che sotto, il fumetto va sopra.
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ top: 600, left: 100, width: 120, height: 48, right: 220, bottom: 648, x: 100, y: 600 })
+    monta([GUARDA])
+    const fumetto = screen.getByRole('dialog', { name: 'La barra' })
+    expect(fumetto.style.top).toBe('80px')
   })
 })

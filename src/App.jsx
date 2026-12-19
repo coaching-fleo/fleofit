@@ -27,11 +27,10 @@ const FoglioCollegaCoach = lazy(() => import('./components/FoglioCollegaCoach'))
 // risposta arrivata (versione.json, il permesso delle notifiche, il browser).
 const InvitoNotifiche = lazy(() => import('./components/InvitoNotifiche'))
 import { usaApertura } from './lib/promemoriaNotifiche'
-import { giaVista as orologioGiaVisto } from './lib/collegaOrologio'
-// «Collega il tuo orologio»: pigra, e montata solo se la chiave manca
-// (src/components/CollegaOrologio.jsx). Porta useDispositivi e i fogli.
-const CollegaOrologio = lazy(() => import('./components/CollegaOrologio'))
-import { guidaVista } from './lib/guidaVista'
+// Le guide che salgono da sole sopra la Home, una alla volta: «Collega il tuo
+// orologio» e il tutorial del coach (src/components/GuideAvvio.jsx). Pigre:
+// l'avvio è al limite dei 700 KB.
+const GuideAvvio = lazy(() => import('./components/GuideAvvio'))
 import { serveConsenso, datiConsenso } from './lib/consenso'
 import { mostraBenvenuto, segnaBenvenutoVisto, benvenutoVisto } from './lib/benvenuto'
 import HomeOCentro from './components/HomeOCentro'
@@ -78,9 +77,9 @@ const NuovoMessaggio = lazy(() => import('./pages/NuovoMessaggio'))
 const Modelli = lazy(() => import('./pages/Modelli'))
 const Scheletri = lazy(() => import('./pages/Scheletri'))
 const ScheletroModifica = lazy(() => import('./pages/ScheletroModifica'))
-// La guida degli scheletri: UN lazy per la rotta `/scheletri/nuovo` e per
-// l'apertura da sola (`<GuidaScheletri automatica />`, montata solo per lo staff
-// che non l'ha ancora vista: src/components/scheletri/GuidaScheletri.jsx).
+// La guida degli scheletri, per la rotta `/scheletri/nuovo` («Nuovo» in
+// Settimane). Dal 19/12/2026 non si apre più da sola: la sostituisce il
+// capitolo 2 del tutorial (spec 2026-12-19-tutorial-coach §3).
 const GuidaScheletri = lazy(() => import('./components/scheletri/GuidaScheletri'))
 const Riproponi = lazy(() => import('./pages/Riproponi'))
 const Scarpe = lazy(() => import('./pages/Scarpe'))
@@ -156,34 +155,6 @@ import { eNostroProtocollo } from './lib/schema'
 import { mostraLandingAllaRadice } from './lib/landingRadice'
 import { chiudiAnteprimaSeNonStaff } from './lib/anteprimaAtleta'
 import { useCalendarioTelefono } from './useCalendarioTelefono'
-
-// La chiave si legge UNA volta per utente, non a ogni render: la schermata la
-// scrive appena si chiude, e smontarla toglierebbe anche il foglio di Garmin o
-// di Apple Watch aperto da lei.
-function OrologioSeServe({ user, role }) {
-  // Solo sui telefoni (app nativa): nel browser non compare (richiesta del
-  // committente, 09/12/2026). Da lì si collega comunque dal profilo.
-  const [serve] = useState(() => Capacitor.isNativePlatform() && !orologioGiaVisto(user?.id))
-  if (!serve) return null
-  return (
-    <Suspense fallback={null}>
-      <CollegaOrologio user={user} role={role} />
-    </Suspense>
-  )
-}
-
-// La guida degli scheletri (16/12/2026), una volta per account su questo
-// dispositivo, come «Collega il tuo orologio»: la chiave si legge UNA volta.
-// Solo staff con la funzione `scheletri` accesa; se in questo avvio c'è la
-// schermata dell'orologio, la guida aspetta il prossimo (mai una sopra l'altra).
-// Il resto (scheletri, centro) lo decide `GuidaSeServe`, dentro il chunk pigro.
-function GuidaScheletriSeServe({ user, role }) {
-  const accesa = useFunzione('scheletri')
-  const [serve] = useState(() => eStaff(role) && !guidaVista(user?.id)
-    && !(Capacitor.isNativePlatform() && !orologioGiaVisto(user?.id)))
-  if (!serve || accesa !== true) return null
-  return <Suspense fallback={null}><GuidaScheletri automatica /></Suspense>
-}
 
 // Il foglio «Vuoi farti seguire da …?» per il codice di un coach tenuto dal
 // cancello (`codiceCoachInAttesa`). Solo l'atleta, solo con l'interruttore
@@ -710,10 +681,9 @@ function ProtectedRoute() {
       {/* Propone le notifiche a chi non le ha, quando la Home o un'assegnazione
           lo segnala (src/components/InvitoNotifiche.jsx). Solo nell'app nativa. */}
       <Suspense fallback={null}><InvitoNotifiche userId={session.user.id} /></Suspense>
-      {/* Una volta per account su questo telefono, sopra la Home: invita a
-          collegare Garmin e Apple Watch (src/components/CollegaOrologio.jsx). */}
-      <OrologioSeServe key={session.user.id} user={session.user} role={role} />
-      <GuidaScheletriSeServe key={`guida-${session.user.id}`} user={session.user} role={role} />
+      {/* Sopra la Home, una alla volta: «Collega il tuo orologio» (una volta
+          per account su questo telefono) e il tutorial del coach. */}
+      <Suspense fallback={null}><GuideAvvio key={session.user.id} user={session.user} role={role} /></Suspense>
       <CollegaCoachSeServe role={role} />
       {/* Lo spazio per la tab bar viene da --altezza-navbar (src/index.css),
           non da un `pb-16` scritto qui: la barra è alta quanto è alta, e

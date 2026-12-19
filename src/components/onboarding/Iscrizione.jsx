@@ -16,6 +16,7 @@ import { datiAccordo, datiTermini } from '../../lib/consenso'
 import { erroreProfilo } from '../../lib/profiloAtleta'
 import { ERRORE_TERMINI, ERRORE_ACCORDO } from '../../lib/iscrizioneGuidata'
 import { scriviJson } from '../../lib/offlineQueue'
+import { CHIAVE_TUTORIAL } from '../../lib/tutorialVisto'
 import { mostraAlert } from '../../lib/alert'
 import IscrizioneGuidata from './IscrizioneGuidata'
 import { useFunzione } from '../../useFunzione'
@@ -140,9 +141,10 @@ export default function Iscrizione({ user, onComplete, scegli = false }) {
           // riprova all'avvio. Una mail che non parte non blocca niente.
           localStorage.removeItem(`pushfit_richiesta_staff_${user.id}`)
           // Coach nuovo: la chiave è ciò che dice «chi è nuovo» al tutorial.
+          // Scritta qui, senza caricare il motore: un import() che fallisce
+          // (rete giù) non deve poter rompere l'iscrizione.
           if (tipo === 'coach' && esito === 'fatto') {
-            const { salvaStato } = await import('../../lib/tutorial')
-            salvaStato(user.id, { capitolo1: null, capitolo2: { tappa: null, stato: null }, cardChiusa: false })
+            scriviJson(CHIAVE_TUTORIAL + user.id, { capitolo1: null, capitolo2: { tappa: null, stato: null }, cardChiusa: false })
           }
           await inviaRichiestaStaff(supabase, user.id)
         } else {

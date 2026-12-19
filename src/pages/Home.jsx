@@ -91,6 +91,9 @@ import { useSchermoLargo, eDesktop } from '../useDesktop'
 // desktop e sul telefono: i conti del cruscotto pesano e l'atleta non deve
 // scaricarli (src/useCruscottoCoach.js). La Home di prima («Home classica») è
 // stata tolta il 05/12/2026: non serviva più.
+// La card del tutorial (capitolo 2): pigra, la Home sta nel chunk d'ingresso
+// e l'avvio è al limite dei 700 KB (src/components/tutorial/CartaTutorial.jsx).
+const CartaTutorial = lazy(() => import('../components/tutorial/CartaTutorial'))
 const HomeRiepilogoDesktop = lazy(() => import('../components/HomeRiepilogoDesktop'))
 const HomeRiepilogoTelefono = lazy(() => import('../components/HomeRiepilogoTelefono'))
 // La Home del centro (09/12/2026): pigra, la scarica solo chi lavora in un centro.
@@ -172,6 +175,8 @@ export default function Home() {
   const tipoCentro = useCentroAtleta()?.tipo
   // Le medaglie dell'atleta: la fila in Home e «Nuova medaglia» una volta.
   const medaglie = useMedaglie(role === 'athlete' ? user?.id : null)
+  // La card del tutorial (capitolo 2): solo coach, non admin.
+  const carta = role === 'coach' && user?.id && <Suspense fallback={null}><CartaTutorial uid={user.id} ruolo={role} /></Suspense>
   const [medaglieNuove, setMedaglieNuove] = useState(null)
   useEffect(() => {
     if (!medaglie || !user?.id) return undefined
@@ -1497,7 +1502,7 @@ setNotifications(prev => {
             onApriScaduto={apriScaduto}
             onApriSeduta={apriSeduta}
             onMessaggio={() => navigate('/messaggi')}
-            mio={mioAllenamento && <Suspense fallback={null}><CartaMioAllenamento mio={mioAllenamento} onApri={apriMioAllenamento} /></Suspense>}
+            mio={<>{carta}{mioAllenamento && <Suspense fallback={null}><CartaMioAllenamento mio={mioAllenamento} onApri={apriMioAllenamento} /></Suspense>}</>}
           />
         </Suspense>
       )}
@@ -1599,6 +1604,9 @@ setNotifications(prev => {
             questo contenitore ed è il primo elemento che si vede. Senza, la
             testata e la prima card partirebbero insieme. */
         <div style={{ '--cascata-da': 1 }} className="flex flex-col gap-3.5 mb-6 cascata">
+
+          {/* Il tutorial, capitolo 2 (19/12/2026): finché non è fatto o chiusa. */}
+          {carta}
 
           {/* Il coach si allena anche lui (18/11/2026): il suo allenamento in un tocco. */}
           {mioAllenamento && (
