@@ -4,7 +4,11 @@
 > «§9-…» puntano a sezioni che ora stanno in altri file di questa cartella:
 > si trovano con `grep -rn '^## 9-<nome>' docs/memoria`. L'indice è in `CLAUDE.md`.
 
-## 1.2.9 inviata in revisione (18/12/2026)
+## 1.2.9 approvata (registrato il 19/12/2026)
+
+- ✅ **La 1.2.9 (1) è approvata**: comunicato dal committente il 19/12/2026 (rilascio automatico dopo l'approvazione).
+
+### Invio in revisione (18/12/2026)
 
 - **1.2.9 (1)** caricata e inviata in revisione il 18/12/2026, codice da `7d87bd5c` (`npm run ios` delle 14:47);
   versione portata a 1.2.9 in `project.pbxproj` e `versionName` Android.
