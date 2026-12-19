@@ -20,7 +20,9 @@ export { iscrittoComeCentro }
  * @property {(evento: { tipo: string, rotta?: string }) => boolean} [finito]  per i «fai»: la cosa è successa?
  *   Eventi: `segnalaTutorial(tipo)` (src/lib/tutorialEventi.js) e `{ tipo: 'rotta', rotta }` a ogni cambio di pagina.
  * @property {string} [rotta]  entrando nel passo, se la pagina è un'altra, il regista ci va
- * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2' }>} [bottoni]
+ * @property {boolean} [libero]  per i «fai» dove il coach scrive da sé (la guida delle settimane, il
+ *   builder): niente velo che blocca, il tasto ha solo l'anello. Il passo finisce come gli altri «fai».
+ * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2'|'codice' }>} [bottoni]
  *   al posto di «Avanti»: il primo giallo, il secondo quieto (Tutorial.jsx dice cosa fa ogni azione)
  */
 

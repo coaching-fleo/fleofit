@@ -137,6 +137,33 @@ describe('Il workout di Marco', () => {
   })
 })
 
+describe('Il foglio «Per chi» in prova (tutorial, capitolo 2)', () => {
+  it('con `prova_per_chi=1` mostra «Solo per Marco», non scrive niente, e chiuso toglie il parametro', async () => {
+    function Ricerca() { return <p data-testid="ricerca">{useLocation().search}</p> }
+    montaPagina(<><WorkoutDetail /><Ricerca /></>, {
+      role: 'coach', user: COACH,
+      percorso: '/workout/esempio-w-5-0?athlete_id=esempio&prova_per_chi=1', rotta: '/workout/:id',
+    })
+    const foglio = await screen.findByRole('dialog', { name: 'A chi vale la modifica?' })
+    expect(foglio.querySelector('[data-guida="per-chi-foglio"]')).not.toBeNull()
+    expect(within(foglio).getByText(/solo una prova/)).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Per tutto il gruppo' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'A chi vale la modifica?' })).not.toBeInTheDocument())
+    expect(screen.getByTestId('ricerca')).toHaveTextContent(/^\?athlete_id=esempio$/)
+    expect(finto.chiamate.filter(c => ['insert', 'update', 'upsert', 'delete'].includes(c.metodo))).toEqual([])
+    expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('su un workout vero il parametro non apre niente', async () => {
+    montaPagina(<WorkoutDetail />, {
+      role: 'coach', user: COACH,
+      percorso: '/workout/w-vero?prova_per_chi=1', rotta: '/workout/:id',
+    })
+    await waitFor(() => expect(finto.chiamate.length).toBeGreaterThan(0))
+    expect(screen.queryByRole('dialog', { name: 'A chi vale la modifica?' })).not.toBeInTheDocument()
+  })
+})
+
 describe('Il report di Marco', () => {
   it('si disegna dai dati finti, senza chiamate col suo id', async () => {
     montaPagina(<AthleteReport />, {

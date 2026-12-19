@@ -89,7 +89,9 @@ export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegl
       <div data-testid="barra-avanti"
         className="sticky bottom-[var(--altezza-navbar)] z-10 -mx-4 px-4 pt-6 pb-2 bg-gradient-to-t from-[#0B0B0B] from-70% to-transparent">
         {scelto && <p className="mb-2 text-center text-[13px] font-semibold text-gray-300 truncate">Per <span className="text-white font-extrabold">{scelto.nome}</span></p>}
-        <button type="button" onClick={onAvanti} disabled={!scelto} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}>Avanti</button>
+        {/* Il segno del tutorial (capitolo2.js) solo a scelta fatta: il buco passa da Marco ad «Avanti». */}
+        <button type="button" onClick={onAvanti} disabled={!scelto} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}
+          data-guida={scelto ? 'per-chi-avanti' : undefined}>Avanti</button>
       </div>
     </div>
   )
@@ -141,7 +143,7 @@ export function PassoDaQuando({ perChi, lunedi, scarto, settimane, onScarto, onS
           <p className="text-[12px] font-semibold text-muted">fino al {fine}</p>
         </Stepper>
       </div>
-      <button type="button" onClick={onPrepara} disabled={!pronto} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}>
+      <button type="button" onClick={onPrepara} disabled={!pronto} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`} data-guida="prepara-mese">
         Prepara il mese
       </button>
     </div>
@@ -236,7 +238,7 @@ export function MenuSedutaMese({ titolo, giorno, onChiudi, conSposta = false }) 
               <Pencil size={18} aria-hidden="true" />Ritocca
             </button>
             {conSposta && (
-              <button type="button" onClick={() => scegli('sposta')} className={`${VOCE} bg-white/[.05] border-white/[.08] text-[15px] font-bold text-white hover:border-white/20`}>
+              <button type="button" onClick={() => scegli('sposta')} data-guida="sposta-giorno" className={`${VOCE} bg-white/[.05] border-white/[.08] text-[15px] font-bold text-white hover:border-white/20`}>
                 <ArrowRightLeft size={18} aria-hidden="true" />Sposta in un altro giorno
               </button>
             )}
@@ -264,7 +266,7 @@ export function FoglioSpostaSeduta({ titolo, lunedi, settimane, attuale, pieni, 
   return (
     <CorniceFoglio titolo="Sposta in un altro giorno" sottotitolo={titolo} onChiudi={() => onChiudi(scelta.current)}>
       {(chiudi) => (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4" data-guida="sposta-giorni">
           {Array.from({ length: settimane }, (_, s) => (
             <section key={s} aria-label={`Settimana ${s + 1}`} className="flex flex-col gap-2">
               <p className={LABEL}>Sett. {s + 1} · {intervalloSettimana(format(addDays(inizio, 7 * s), 'yyyy-MM-dd'))}</p>

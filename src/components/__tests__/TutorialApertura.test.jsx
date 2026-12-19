@@ -10,7 +10,7 @@ import { Capacitor } from '@capacitor/core'
 // «Collega il tuo orologio». I capitoli veri li scrivono i Task 10 e 11:
 // qui ci sono due capitoli finti, caricati dallo stesso punto.
 
-const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0, ia: true, chiestaIa: [] }))
+const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0, ia: true, chiestaIa: [], archivio: [] }))
 
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../tutorial/caricaCapitolo', () => ({
@@ -31,6 +31,8 @@ vi.mock('../CollegaOrologio', async () => {
     },
   }
 })
+// Il workout più recente del coach, per la tappa B del capitolo 2.
+vi.mock('../../lib/sceltaArchivio', () => ({ leggiArchivioCoach: vi.fn(async () => ({ workouts: ctrl.archivio, altri: false })) }))
 // L'IA del coach (il passo 9 del capitolo 1 cambia testo): la lettura vera va a Supabase.
 vi.mock('../../useIaAbilitata', () => ({
   iaAbilitataOra: vi.fn(async (user, role) => { ctrl.chiestaIa.push([user?.email, role]); return ctrl.ia }),
@@ -61,11 +63,12 @@ const capitolo2 = () => ({
 })
 
 function Rotta() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const navigate = useNavigate()
   return (
     <>
       <p data-testid="rotta">{pathname}</p>
+      <p data-testid="ricerca">{search}</p>
       <button type="button" onClick={() => navigate('/athletes')}>vai agli atleti</button>
       <button type="button" onClick={() => navigate('/')}>torna a casa</button>
       <button type="button" onClick={() => navigate('/create')}>vai al builder</button>
@@ -95,6 +98,7 @@ beforeEach(() => {
   ctrl.montaggiOrologio = 0
   ctrl.ia = true
   ctrl.chiestaIa = []
+  ctrl.archivio = []
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -300,6 +304,41 @@ describe('Il capitolo 2', () => {
     expect(await fumetto('Tappa B uno')).toBeInTheDocument()
     expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'B', stato: 'in_corso' })
     vi.useRealTimers()
+  })
+
+  it('riceve il workout Hyrox più recente del coach (tappa B), o null se non ne ha', async () => {
+    const ricevute = []
+    ctrl.capitoli = { capitolo2: (_uid, opzioni) => { ricevute.push(opzioni); return { A: [passo('a1', 'Tappa A uno')] } } }
+    ctrl.archivio = [
+      { id: 'w-corsa', sections: { category: 'Running', steps: [{}] } },
+      { id: 'w-vuoto', sections: { category: 'Hyrox', blocks: [] } },
+      { id: 'w-hyrox', sections: { category: 'Hyrox', blocks: [{ type: 'EMOM' }] } },
+    ]
+    const { unmount } = monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2', { daCapo: true }) })
+    await fumetto('Tappa A uno')
+    expect(ricevute.at(-1)).toEqual({ workoutId: 'w-hyrox' })
+    unmount()
+
+    ctrl.archivio = [{ id: 'w-corsa', sections: { category: 'Running', steps: [{}] } }]
+    monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2', { daCapo: true }) })
+    await fumetto('Tappa A uno')
+    expect(ricevute.at(-1)).toEqual({ workoutId: null })
+  })
+
+  it('«Manda il codice a un atleta» chiude il capitolo come fatto e apre i codici invito', async () => {
+    ctrl.capitoli = { capitolo2: () => ({ E: [passo('fine', 'Fine di prova', {
+      bottoni: [{ etichetta: 'Manda il codice a un atleta', azione: 'codice' }, { etichetta: 'Fatto', azione: 'avanti' }],
+    })] }) }
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'E', stato: 'in_corso' } })
+    monta({ percorso: '/modelli' })
+    fireEvent.click(within(await fumetto('Fine di prova')).getByRole('button', { name: 'Manda il codice a un atleta' }))
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2.stato).toBe('fatto')
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/settings')
+    expect(screen.getByTestId('ricerca')).toHaveTextContent('?codici=1')
   })
 
   it('l\'ultimo «Avanti» chiude il capitolo come fatto; «Salta» in alto lo segna saltato', async () => {

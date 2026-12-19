@@ -13,6 +13,9 @@
 //     resto si tocca, e la guida aspetta «Avanti».
 //   · tasto non trovato: niente velo (il coach deve poter cercare da solo), e
 //     dopo 4 s il fumetto offre «Salta questa tappa». Mai un blocco senza uscita.
+//   · passo «fai» `libero` (il coach scrive da sé: nome e giorni della settimana,
+//     una seduta nel builder): niente velo, nulla bloccato, solo l'anello sul
+//     tasto. Il velo scuro coprirebbe proprio ciò che deve scrivere.
 //
 // INDIETRO SU ANDROID. Il tasto indietro tocca il bottone con `data-indietro`
 // (src/lib/indietroAndroid.js): «Salta» in alto, che apre la conferma, e nella
@@ -150,6 +153,7 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const chiavePasso = passo ? `${indice}:${passo.id}` : null
   const cercaTasto = !!passo && haNomi(passo.guida)
   const fai = passo?.tipo === 'fai'
+  const libero = fai && passo?.libero === true
   const trovato = !!rett
 
   // Il tasto cercato non arriva: dopo 4 s il fumetto lo dice (solo nei «fai»:
@@ -177,11 +181,11 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const buco = rett ? bucoDi(rett) : null
   const senzaTasto = cercaTasto && !rett
   const assente = fai && senzaTasto && assentePer === chiavePasso
-  const blocca = fai && !!rett
+  const blocca = fai && !!rett && !libero
 
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
-      {!senzaTasto && pannelli(buco).map((s, i) => (
+      {!senzaTasto && !libero && pannelli(buco).map((s, i) => (
         <div key={i} data-velo="" aria-hidden="true" style={s} className={`${VELO}${blocca ? '' : ' pointer-events-none'}`} />
       ))}
       {buco && (

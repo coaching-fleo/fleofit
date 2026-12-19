@@ -168,7 +168,8 @@ export default function Settings() {
   }
 
   const [sviluppoAperto, setSviluppoAperto] = useState(false)
-  const [foglioCodiciAperto, setFoglioCodiciAperto] = useState(false)
+  // `?codici=1`: si apre già sui codici (la fine del capitolo 2 del tutorial, «Manda il codice a un atleta»).
+  const [foglioCodiciAperto, setFoglioCodiciAperto] = useState(() => new URLSearchParams(location.search).get('codici') === '1')
   const [foglioSegnalazioneAperto, setFoglioSegnalazioneAperto] = useState(false)
   const [foglioAvvisoAperto, setFoglioAvvisoAperto] = useState(false)
   // «PDF delle schede»: il template si legge solo quando si apre il foglio

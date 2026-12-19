@@ -74,7 +74,7 @@ import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../lib/riproposta'
 import { segnoDi, conSegno } from '../lib/segnoScheletro'
 import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
 import FoglioPerChi from '../components/scheletri/FoglioPerChi'
-// Il tutorial del coach (capitolo1.js): i `data-guida` e i segnali dei passi «fai».
+// Il tutorial del coach (capitolo1.js e capitolo2.js): i `data-guida` e i segnali dei passi «fai».
 import { segnalaTutorial } from '../lib/tutorialEventi'
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
@@ -301,7 +301,8 @@ function BlockPickerModal({ onAdd, onClose, blocco, onModello, onTipo }) {
             quando nessuna delle due sezioni ha qualcosa da mostrare. */}
         {!blocco && (onModello || onTipo) && (
           <div className="mt-5 flex flex-col gap-5 empty:hidden">
-            {onModello && <SezioneModelli categoria="Hyrox" onScegli={onModello} />}
+            {/* `miei-modelli`: il tutorial del coach (capitolo2.js) accende qui i blocchi salvati. */}
+            {onModello && <div data-guida="miei-modelli"><SezioneModelli categoria="Hyrox" onScegli={onModello} /></div>}
             {onTipo && <SezioneModelli categoria="Hyrox" tipo="allenamento" onScegli={onTipo} />}
           </div>
         )}
@@ -2192,7 +2193,7 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
             {onDuplicate && <button aria-label="Duplica il blocco" type="button" onClick={() => onDuplicate(block.id)} className="text-[#5b6070] hover:text-brand transition p-1" title="Duplica">
               <Copy size={15}/>
             </button>}
-            {onSalvaModello && <button aria-label="Salva blocco" type="button" onClick={() => onSalvaModello(block)} className="text-[#5b6070] hover:text-brand transition p-1" title="Salva come modello">
+            {onSalvaModello && <button aria-label="Salva blocco" type="button" onClick={() => onSalvaModello(block)} data-guida="salva-sezione" className="text-[#5b6070] hover:text-brand transition p-1" title="Salva come modello">
               <BookmarkPlus size={15}/>
             </button>}
             <button aria-label="Sposta il blocco su" type="button" onClick={() => onMoveUp(block.id)} disabled={index===0} className="text-[#5b6070] hover:text-white disabled:opacity-25 p-1"><ChevronUp size={15}/></button>
@@ -4420,7 +4421,7 @@ function Costruttore() {
   const azioniSalva = (
     <>
       {pezziCategoria.length > 0 && CATEGORIE_MODELLI.includes(category) && !modello && (
-        <BottoneQuadrato etichetta="Salva allenamento" icona={BookmarkPlus}
+        <BottoneQuadrato etichetta="Salva allenamento" icona={BookmarkPlus} guida="salva-allenamento"
           onClick={() => setTipoDaSalvare(true)} />
       )}
       {editId && (
@@ -4713,7 +4714,7 @@ function Costruttore() {
           onClose={() => setBlockPickerOpen(false)}
           onAdd={(type) => { bloccoScelto(); pannelloSegue(); setBlockPickerOpen(false); aggiungiTipo(type) }}
           // Un blocco da modello ha già i suoi numeri: entra senza FoglioParametri.
-          onModello={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)) }}
+          onModello={modello ? undefined : (m) => { bloccoScelto(); setBlockPickerOpen(false); segnaOrigine('modello'); aggiungiBlocco(bloccoDaModello(m)); segnalaTutorial('modello-inserito') }}
           onTipo={modello ? undefined : (m) => { setBlockPickerOpen(false); usaAllenamentoTipo(m, true) }}
         />
       )}
@@ -4932,7 +4933,7 @@ function Costruttore() {
             className={`min-h-[52px] shrink-0 px-5 rounded-2xl ${VETRO} text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 hover:border-white/25 transition active:scale-[.97] disabled:opacity-40`}>
             <Save size={18} aria-hidden="true" />Salva
           </button>
-          <CtaPrimaria onClick={assegnaQuestoModello} icona={Users} disabled={salvandoModello || (modelloCambiato && (!pezziModello.length || !nomeValido(nomeDelModello)))}>
+          <CtaPrimaria onClick={assegnaQuestoModello} icona={Users} guida="assegna-modello" disabled={salvandoModello || (modelloCambiato && (!pezziModello.length || !nomeValido(nomeDelModello)))}>
             {modelloCambiato ? 'Salva e assegna' : 'Assegna'}
           </CtaPrimaria>
         </>) : (

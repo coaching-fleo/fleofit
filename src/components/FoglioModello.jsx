@@ -11,6 +11,8 @@ import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import { useAuth } from '../App'
 import { traccia } from '../lib/avvioStatistiche'
+// Il tutorial del coach (capitolo2.js): il «Salva» dei due fogli e il segnale del passo.
+import { segnalaTutorial } from '../lib/tutorialEventi'
 
 /**
  * «Salva blocco / fase / gruppo» (era «Salva come modello» fino al 18/12/2026): il coach dà un nome a un blocco Hyrox, a una fase
@@ -37,6 +39,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
       if (!user?.id) throw new Error('Nessun utente')
       await salvaModello({ coach: user.id, categoria, nome, contenuto: contenutoDaBlocco(categoria, blocco) })
       traccia('modello_salvato', { categoria })
+      segnalaTutorial('modello-salvato', { modello: 'sezione' })
       vibraSuccesso()
       mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', categoria === 'Running' ? 'Fase salvata' : categoria === 'Gym' ? 'Gruppo salvato' : 'Blocco salvato')
       onChiudi()
@@ -76,7 +79,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
         {/* «Salva» e basta (18/12/2026): il titolo del foglio dice già cosa. */}
         <div className="flex gap-3 mt-2">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva</CtaPrimaria>
+          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando} guida="salva-modello">Salva</CtaPrimaria>
         </div>
       </div>
     </div>,
@@ -106,6 +109,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
       if (!user?.id) throw new Error('Nessun utente')
       await salvaModello({ coach: user.id, categoria, nome, contenuto: contenutoDaWorkout(categoria, pezzi) })
       traccia('modello_salvato', { categoria })
+      segnalaTutorial('modello-salvato', { modello: 'allenamento' })
       vibraSuccesso()
       mostraSuccesso('Lo trovi in «Aggiungi» e in Modelli.', 'Allenamento salvato')
       onChiudi()
@@ -146,7 +150,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
             usciva dal bottone sul telefono, e il titolo del foglio lo dice già. */}
         <div className="flex gap-3 mt-2">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva</CtaPrimaria>
+          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando} guida="salva-modello">Salva</CtaPrimaria>
         </div>
       </div>
     </div>,

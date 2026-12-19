@@ -18,7 +18,13 @@ export const EVENTO_STATO = 'pushfit-tutorial-stato'
  * `settimana-salvata`; per il capitolo 1 anche `categoria-scelta`,
  * `blocco-aggiunto` ed `esercizio-aggiunto` (il builder). `foglio-aperto` porta
  * `foglio`: `blocco` («Aggiungi blocco»), `assegna` e `assegna-quando` (il foglio
- * «Assegna» e il suo secondo passo, la data). Senza tutorial aperto non fa niente.
+ * «Assegna» e il suo secondo passo, la data). Per il capitolo 2: `modello-salvato`
+ * porta `modello` (`sezione` o `allenamento`), `modello-inserito` (un blocco salvato
+ * messo nel workout), `settimana-passo` (`passo`, la schermata della guida delle
+ * settimane), `settimana-sedute` (`perGiorno`, le sedute complete di ogni giorno),
+ * `riproponi-passo` (`passo`, la schermata di «Assegna» una settimana),
+ * `seduta-spostata`, e `assegnato` porta `esempio` (vero per Marco).
+ * Senza tutorial aperto non fa niente.
  */
 export function segnalaTutorial(tipo, dati = {}) {
   window.dispatchEvent(new CustomEvent(EVENTO_TUTORIAL, { detail: { ...dati, tipo } }))

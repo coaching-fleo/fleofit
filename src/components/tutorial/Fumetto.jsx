@@ -36,7 +36,7 @@ export default function Fumetto({ passo, contatore, assente, stile, onAvanti, on
         ? <p className="mt-1.5 text-[13.5px] leading-relaxed text-gray-400">{TESTO_ASSENTE}</p>
         : passo.testo && <p className="mt-1.5 text-[13.5px] leading-relaxed text-gray-400 whitespace-pre-line">{passo.testo}</p>}
       <div className="mt-4 flex items-center justify-between gap-3">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {bottoni ? bottoni.map((b, i) => (
             <button key={b.azione} type="button" onClick={() => onBottone?.(b.azione)} className={i === 0 ? GIALLO : QUIETO}>{b.etichetta}</button>
           )) : guarda && (

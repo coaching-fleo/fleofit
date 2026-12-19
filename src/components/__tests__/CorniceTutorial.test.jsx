@@ -122,6 +122,21 @@ describe('CorniceTutorial: passo «fai»', () => {
   })
 })
 
+describe('CorniceTutorial: passo «fai» libero', () => {
+  // Il capitolo 2: nome e giorni della settimana, una seduta nel builder. Il coach
+  // scrive da sé, e il velo scuro coprirebbe proprio quello.
+  it('niente velo e niente blocco: si tocca tutto, il tasto ha solo l\'anello, e niente «Avanti»', () => {
+    const { tasto, onClick } = montaTasto()
+    monta([{ ...FAI, libero: true }])
+    expect(document.querySelectorAll('[data-velo]')).toHaveLength(0)
+    expect(sottoIlDito(150, 50)).toBeNull()
+    tocca(160, 320, tasto)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('.buco-pulsa')).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
+  })
+})
+
 describe('CorniceTutorial: passo «guarda»', () => {
   it('il tasto sotto riceve il tocco, ma la guida aspetta «Avanti»', () => {
     const { tasto, onClick } = montaTasto()

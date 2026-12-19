@@ -46,14 +46,14 @@ const TONO_ALLENAMENTO = {
  * categoria, la data e il menu (fuori dal bottone: niente bottoni annidati).
  * La usano gli Allenamenti e le Sezioni; le Settimane hanno la loro striscia.
  */
-function CardStruttura({ modello, minuti, tratti, riga, onClick, menu, compatta = false }) {
+function CardStruttura({ modello, minuti, tratti, riga, onClick, menu, compatta = false, guida }) {
   const k = misureCard(compatta)
   const tono = TONO_ALLENAMENTO[modello.categoria] || TONO_ALLENAMENTO.Hyrox
   const quando = modello.modificato_at ?? modello.creato_at
   return (
     <div data-testid="card-modello"
       className={`${k.raggio} border border-[#2a2a2a] bg-[#1e1e1e] shadow-[0_10px_24px_-16px_rgba(0,0,0,.9)] hover:border-white/15 transition`}>
-      <button type="button" onClick={onClick} className={`block w-full text-left ${k.dentro} active:scale-[.995] transition`}>
+      <button type="button" onClick={onClick} data-guida={guida} className={`block w-full text-left ${k.dentro} active:scale-[.995] transition`}>
         <span className="flex items-baseline gap-2.5">
           <span data-nome className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{modello.nome}</span>
           {minuti != null && (
@@ -84,7 +84,8 @@ function CardStruttura({ modello, minuti, tratti, riga, onClick, menu, compatta 
 }
 
 /** Un allenamento salvato: i suoi pezzi nella barra, con i nomi e i minuti sotto. */
-export function CardAllenamento({ modello, onClick, menu, compatta = false }) {
+// `guida`: il `data-guida` del tutorial del coach (capitolo2.js), sulla card più recente.
+export function CardAllenamento({ modello, onClick, menu, compatta = false, guida }) {
   const s = strutturaAllenamento(modello)
   const riga = s?.pezzi.length > 0 && s.pezzi.map((p, i) => (
     <span key={i}>
@@ -92,7 +93,7 @@ export function CardAllenamento({ modello, onClick, menu, compatta = false }) {
       <span className={i === 0 ? `text-gray-300 ${misureCard(compatta).primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti}′` : p.nome}</span>
     </span>
   ))
-  return <CardStruttura modello={modello} minuti={s?.minuti} tratti={s?.pezzi} riga={riga} onClick={onClick} menu={menu} compatta={compatta} />
+  return <CardStruttura modello={modello} minuti={s?.minuti} tratti={s?.pezzi} riga={riga} onClick={onClick} menu={menu} compatta={compatta} guida={guida} />
 }
 
 /** Una sezione salvata: com'è fatta dentro nella barra, l'anteprima di sempre sotto. */

@@ -19,6 +19,9 @@ import {
   GIORNI_SCHELETRO, ETICHETTE_CATEGORIA, giornoDiVoce, puoiAggiungere, sedutaDaCompletare, sostanzaSeduta,
 } from '../../lib/scheletri'
 
+// Il `data-guida` di «Aggiungi seduta» nei giorni che il tutorial del coach usa (capitolo2.js, tappa C).
+const GUIDA_GIORNO = { 0: 'aggiungi-seduta-lunedi', 2: 'aggiungi-seduta-mercoledi', 4: 'aggiungi-seduta-venerdi' } // data-guida
+
 /** Il nome di una seduta: il suo, o quello della categoria se non ne ha. */
 const titoloSeduta = (voce) => (voce.nome || '').trim() || ETICHETTE_CATEGORIA[categoriaDi(voce.sections)] || 'Seduta'
 
@@ -88,7 +91,7 @@ export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTo
                 modifica={modifica} onApri={onApri} onTogli={onTogli} />
             ))}
             {modifica && aperto && (
-              <button type="button" disabled={!posto} onClick={() => onAggiungi(g)}
+              <button type="button" disabled={!posto} onClick={() => onAggiungi(g)} data-guida={GUIDA_GIORNO[g]}
                 aria-label={`Aggiungi seduta a ${giorno.toLowerCase()}`}
                 className="self-start min-h-10 px-3 rounded-full inline-flex items-center gap-1.5 text-[13px] font-bold
                            text-gray-300 bg-white/[.05] border border-white/[.08] hover:text-white hover:border-white/20 transition

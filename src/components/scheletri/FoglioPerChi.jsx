@@ -11,7 +11,9 @@
 // ⚠️ z-[110]: sopra il builder, sotto gli alert (z-[150]).
 // `esempio` (tutorial, 19/12/2026): il workout è di Marco, l'atleta di esempio. Il
 // foglio si mostra uguale, ma «Per tutto il gruppo» chiude come «Solo per»: non si
-// scrive niente, né per lui né per altri.
+// scrive niente, né per lui né per altri. Il tutorial del coach (capitolo2.js, tappa E)
+// lo mostra così da una seduta di Marco (`?prova_per_chi=1`, WorkoutDetail.jsx), con
+// `guida` sul corpo del foglio.
 
 import { useRef, useState } from 'react'
 import CorniceFoglio from '../CorniceFoglio'
@@ -26,7 +28,7 @@ const altri = (n) => (n === 1 ? "un'altra persona del gruppo ha" : `altre ${n} p
  * `fatte`: quante sono già completate (restano com'erano).
  * `onSolo()`: a foglio chiuso. `onGruppo()`: promessa, chi apre poi lo smonta.
  */
-export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false, onSolo, onGruppo }) {
+export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false, onSolo, onGruppo, guida }) {
   const [aggiorno, setAggiorno] = useState(false)
   // Il ref chiude la porta subito: due tocchi rapidi scriverebbero due volte.
   const inVolo = useRef(false)
@@ -43,7 +45,7 @@ export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false,
     <CorniceFoglio titolo="A chi vale la modifica?" sottotitolo={`Il workout di ${nome} è salvato`}
       onChiudi={onSolo} bloccata={aggiorno} z="z-[110]">
       {(chiudi) => (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4" data-guida={guida}>
           <p className="px-1 text-[14.5px] leading-snug text-gray-300">
             Lo stesso giorno {altri(quanti)} questo workout. Cambiarlo anche a loro?
             {fatte > 0 && ' Chi l\'ha già fatto resta com\'era.'}

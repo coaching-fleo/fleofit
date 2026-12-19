@@ -73,6 +73,9 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
   if (lista.caricata && !lista.disponibile) return <Navigate to="/modelli" replace />
 
   const scheletri = tutti.filter(s => (!filtro || disciplineDi(s.giorni).includes(filtro)) && nomeCombacia(s.nome, cerca))
+  // La settimana creata per ultima: il tutorial del coach (capitolo2.js) accende il
+  // suo ⋯, perché la lista va per nome e quella appena salvata può stare ovunque.
+  const ultima = tutti.reduce((u, s) => (!u || String(s.creato_at ?? '') > String(u.creato_at ?? '') ? s : u), null)
   const conScheletri = (fn) => setLista(l => ({ ...l, scheletri: fn(l.scheletri) }))
   const nuovo = () => { vibraScelta(); navigate('/scheletri/nuovo') }
   const apri = (s) => navigate(`/scheletri/${encodeURIComponent(s.id)}`)
@@ -176,6 +179,7 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
             <RigaScheletro key={s.id} scheletro={s} onClick={() => apri(s)} compatta={desktop}
               menu={(
                 <button type="button" aria-label={`Azioni per ${s.nome}`} onClick={() => { vibraScelta(); setMenu(s) }}
+                  data-guida={s.id === ultima?.id ? 'settimana-menu' : undefined}
                   className={`shrink-0 ${desktop ? 'w-8 h-8' : 'w-11 h-11 mr-1.5'} rounded-full flex items-center justify-center text-muted hover:text-white`}>
                   <MoreHorizontal size={desktop ? 17 : 19} aria-hidden="true" />
                 </button>

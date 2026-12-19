@@ -100,7 +100,8 @@ function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu, onP
               {sotto}
             </span>}
       </button>
-      <button type="button" aria-label={`Azioni per ${titolo}, ${nomeGiorno(data)}`} onClick={() => onMenu(indice)}
+      {/* `seduta-menu`, `gia-in-calendario`: il tutorial del coach (capitolo2.js) accende il primo che c'è. */}
+      <button type="button" aria-label={`Azioni per ${titolo}, ${nomeGiorno(data)}`} onClick={() => onMenu(indice)} data-guida="seduta-menu"
         className={`shrink-0 rounded-full flex items-center justify-center text-gray-400 hover:text-white ${desktop ? 'w-7 h-8 mt-0.5' : 'w-10 h-10 mt-0.5'}`}>
         <MoreHorizontal size={desktop ? 15 : 17} aria-hidden="true" />
       </button>
@@ -135,7 +136,7 @@ function Pallino({ visibile }) {
 // capisce, «Già in calendario ›» (il pallino da solo non diceva che si poteva toccare).
 function GiaInCalendario({ data, desktop, onOccupato }) {
   return (
-    <button type="button" aria-label={`Workout già in calendario, ${nomeGiorno(data)}`} onClick={() => onOccupato(data)}
+    <button type="button" aria-label={`Workout già in calendario, ${nomeGiorno(data)}`} onClick={() => onOccupato(data)} data-guida="gia-in-calendario"
       className={`self-start inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-300 font-bold hover:bg-orange-500/20 hover:text-orange-200 transition ${
         desktop ? 'min-h-7 px-2 text-[11px] w-full justify-center' : 'min-h-8 px-2.5 text-[12px]'}`}>
       <span aria-hidden="true" className="w-1.5 h-1.5 shrink-0 rounded-full bg-orange-500" />

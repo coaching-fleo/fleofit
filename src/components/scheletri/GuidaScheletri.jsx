@@ -20,6 +20,11 @@
 // «Indietro» sulle altre (src/lib/indietroAndroid.js).
 //
 // `GuidaSeServe` è la parte che la apre da sola (montata, pigra, da App.jsx).
+//
+// Il tutorial del coach (capitolo2.js, tappa C) ci passa sopra: i `data-guida` delle
+// schermate e tre segnali — `settimana-passo` (la schermata, anche al montaggio),
+// `settimana-sedute` (quante sedute COMPLETE ha ogni giorno, solo al montaggio: cioè
+// al ritorno dal builder, quando la seduta è davvero scritta) e `settimana-salvata`.
 
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -43,6 +48,7 @@ import { leggiJson } from '../../lib/offlineQueue'
 import { mostraErrore } from '../../lib/alert'
 import { vibraErrore, vibraScelta, vibraSuccesso } from '../../lib/aptica'
 import { chiudiTastieraSuInvio } from '../../useTastiera'
+import { segnalaTutorial } from '../../lib/tutorialEventi'
 
 const ID = 'nuovo'
 const PASSI = 4
@@ -117,6 +123,18 @@ export function GuidaScheletri({ onFine }) {
   const aggiorna = (b) => { DEPOSITO_SCHELETRO.salva(ID, b); setBozza(b) }
   const { passo } = bozza
   useEffect(() => { strato.current?.scrollTo?.({ top: 0 }) }, [passo])
+  useEffect(() => { segnalaTutorial('settimana-passo', { passo }) }, [passo])
+  // Al montaggio, cioè anche tornando dal builder: le sedute complete di ogni giorno.
+  useEffect(() => {
+    const perGiorno = GIORNI_SCHELETRO.map(() => 0)
+    for (const v of bozza.voci) {
+      const g = giornoDiVoce(v.data)
+      if (g != null && !sedutaDaCompletare(v)) perGiorno[g]++
+    }
+    segnalaTutorial('settimana-sedute', { perGiorno })
+    // Solo al montaggio: una seduta appena aggiunta apre il builder, e conta al ritorno.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const vai = (n) => { setErrore(null); setDir(n < passo ? 'indietro' : 'avanti'); aggiorna({ ...bozza, passo: n }) }
 
   const salta = () => {
@@ -206,6 +224,7 @@ export function GuidaScheletri({ onFine }) {
       const s = await salvaScheletro({ coach: user?.id, nome: bozza.nome, giorni: giorniDaVoci(bozza.voci) })
       DEPOSITO_SCHELETRO.cancella(ID)
       vibraSuccesso()
+      segnalaTutorial('settimana-salvata', { id: s.id })
       navigate(assegna ? `/scheletri/${encodeURIComponent(s.id)}/riproponi` : '/', { replace: true })
       onFine?.(s.id)
     } catch (e) {
@@ -249,7 +268,7 @@ export function GuidaScheletri({ onFine }) {
 
             <div className="mt-6">
               {passo === 1 && (
-                <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-5" data-guida="settimana-nome">
                   <div className="flex flex-col gap-2">
                     <input aria-label="Nome della settimana" maxLength={MAX_NOME_SCHELETRO}
                       placeholder={TESTI.esempio} value={bozza.nome} enterKeyHint="done" onKeyDown={chiudiTastieraSuInvio}
@@ -275,7 +294,7 @@ export function GuidaScheletri({ onFine }) {
               )}
 
               {passo === 2 && (
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 gap-2" data-guida="settimana-giorni">
                   {GIORNI_SCHELETRO.map((nome, g) => {
                     const scelto = bozza.giorniScelti.includes(g)
                     return (
@@ -306,13 +325,14 @@ export function GuidaScheletri({ onFine }) {
                   <button type="button" onClick={() => salva(true)} disabled={salvando} className={CTA}>
                     {salvando ? TESTI.salvataggio : TESTI.assegna}
                   </button>
-                  <button type="button" onClick={() => salva(false)} disabled={salvando}
+                  <button type="button" onClick={() => salva(false)} disabled={salvando} data-guida="salva-settimana"
                     className="w-full py-3.5 rounded-xl bg-white/[.07] border border-white/[.12] text-white font-bold text-[15px] hover:border-white/25 transition disabled:opacity-40">
                     {TESTI.dopo}
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={avanti} disabled={!puoAvanti} className={CTA}>{TESTI.avanti}</button>
+                <button type="button" onClick={avanti} disabled={!puoAvanti} className={CTA}
+                  data-guida={passo === 3 ? 'settimana-avanti' : undefined}>{TESTI.avanti}</button>
               )}
               <button type="button" onClick={salta} disabled={salvando} className={`${SECONDARIO} text-sm`}>{TESTI.salta}</button>
             </div>

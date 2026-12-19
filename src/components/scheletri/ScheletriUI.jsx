@@ -105,7 +105,7 @@ export function MenuScheletro({ scheletro, onChiudi }) {
         const scegli = (s) => { vibraScelta(); scelta.current = s; chiudi() }
         return (
           <div className="flex flex-col gap-2">
-            <button type="button" onClick={() => scegli('riproponi')} className={`${VOCE_MENU} text-brand`}>
+            <button type="button" onClick={() => scegli('riproponi')} data-guida="menu-assegna-settimana" className={`${VOCE_MENU} text-brand`}>
               <CalendarPlus size={18} aria-hidden="true" />Assegna
             </button>
             <button type="button" onClick={() => scegli('modifica')} className={`${VOCE_MENU} text-white`}>
@@ -207,8 +207,11 @@ function ListaTipi({ onScegliTipo, onIndietro }) {
         <p role="alert" className="px-1 text-[13.5px] text-red-500">Non riesco a caricare gli allenamenti salvati.</p>
       ) : stato.tipi.length === 0 ? (
         <p className="px-1 text-[13.5px] text-gray-400 leading-relaxed">Non hai ancora allenamenti salvati. Li salvi da un workout, o li crei in Modelli.</p>
-      ) : stato.tipi.map(m => (
-        <CardModello key={m.id} modello={m} onClick={() => { vibraScelta(); onScegliTipo(m) }} />
+      ) : stato.tipi.map((m, i) => (
+        // Il più recente porta il `data-guida` del tutorial del coach (capitolo2.js, tappa C).
+        <div key={m.id} data-guida={i === 0 ? 'seduta-modello' : undefined}>
+          <CardModello modello={m} onClick={() => { vibraScelta(); onScegliTipo(m) }} />
+        </div>
       ))}
     </div>
   )
@@ -223,7 +226,7 @@ function ListaTipi({ onScegliTipo, onIndietro }) {
  */
 export function BottoneDaSettimana({ onClick }) {
   return (
-    <button type="button" onClick={() => { vibraScelta(); onClick() }} className={DA_ALTRO}>
+    <button type="button" onClick={() => { vibraScelta(); onClick() }} className={DA_ALTRO} data-guida="da-settimana-salvata">
       <CalendarRange size={18} aria-hidden="true" className="text-gray-400" />Parti da una settimana salvata
     </button>
   )
@@ -381,9 +384,11 @@ export function FoglioCategoriaSeduta({ giorno, onSeduta, onChiudi, proposte = [
       ) : vista === 'archivio' ? (
         <ListaArchivio onScegliWorkout={(w) => consegna(sedutaDaWorkout(w))} onIndietro={() => setVista('categorie')} />
       ) : (
-        <div className="flex flex-col gap-2.5">
+        // I `data-guida` sono del tutorial del coach (capitolo2.js, tappa C).
+        <div className="flex flex-col gap-2.5" data-guida="seduta-scelta">
           {ordine.map(c => (
             <button key={c} type="button" onClick={() => { vibraScelta(); onSeduta(sedutaVuota(c)) }} data-proposta={proposte.includes(c) || undefined}
+              data-guida={c === 'Running' ? 'seduta-corsa' : undefined}
               className={`relative overflow-hidden text-left w-full rounded-2xl bg-white/[.05] border pl-5 pr-4 py-3.5 hover:border-white/25 active:scale-[.98] transition ${
                 proposte.includes(c) ? 'border-white/20' : 'border-white/[.08]'}`}>
               <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-[3px] ${BARRA[c]}`} />
@@ -396,7 +401,7 @@ export function FoglioCategoriaSeduta({ giorno, onSeduta, onChiudi, proposte = [
               <span className="block mt-0.5 text-[12.5px] font-semibold text-gray-400">{COSA[c]}</span>
             </button>
           ))}
-          <button type="button" onClick={() => { vibraScelta(); setVista('tipo') }} className={DA_ALTRO}>
+          <button type="button" onClick={() => { vibraScelta(); setVista('tipo') }} className={DA_ALTRO} data-guida="seduta-da-salvato">
             <LayoutTemplate size={18} aria-hidden="true" className="text-gray-400" />Da un allenamento salvato
           </button>
           <button type="button" onClick={() => { vibraScelta(); setVista('archivio') }} className={DA_ALTRO}>

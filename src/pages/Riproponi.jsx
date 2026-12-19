@@ -26,6 +26,9 @@
 //   (`conEsempio`; senza la prop c'è finché il coach non l'ha nascosto). I suoi giorni
 //   occupati si leggono dal dispositivo, e «Assegna» mette le sedute SOLO lì
 //   (`aggiungiAssegnatiEsempio`), poi apre la sua scheda. 🔴 Mai il suo id verso Supabase.
+//   Con il tutorial aperto (`tutorialInCorso`) Marco c'è anche se nascosto: la tappa D
+//   del capitolo 2 glielo assegna. Segnali del tutorial: `riproponi-passo` (la schermata),
+//   `seduta-spostata` e `assegnato`.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -56,6 +59,7 @@ import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
 import { eDesktop, useSchermoLargo } from '../useDesktop'
 import { useIndietro } from '../useIndietro'
+import { segnalaTutorial, tutorialInCorso } from '../lib/tutorialEventi'
 
 const FMT = 'yyyy-MM-dd'
 const SCHELETRO_SPARITO = 'Questa settimana non c\'è più.'
@@ -65,7 +69,7 @@ const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
 const maiuscola = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
 // `conEsempio`: Marco in «Per chi». Senza la prop c'è finché il coach non l'ha
-// nascosto; la guida passa `true` (lo mostra anche nascosto).
+// nascosto, o se il tutorial è aperto (lo mostra anche nascosto).
 export default function Riproponi({ conEsempio } = {}) {
   const { id } = useParams()
   const { role } = useAuth() || {}
@@ -125,6 +129,7 @@ function RiproponiScheletro({ id, conEsempio }) {
   const scaduta = bozza ? bozzaScaduta(bozza, oggi) : false
   // Scheletro sparito con una bozza buona: niente domanda, il mese e basta.
   const vista = passo === 'avviso' && sparito && bozza && !scaduta ? 'mese' : passo
+  useEffect(() => { segnalaTutorial('riproponi-passo', { passo: vista }) }, [vista])
 
   useEffect(() => {
     let vivo = true
@@ -157,7 +162,7 @@ function RiproponiScheletro({ id, conEsempio }) {
       elencoGruppi().catch(e => { console.warn('Gruppi non caricati:', e); return { disponibile: false, gruppi: [], errore: true } }),
       Promise.resolve(supabase.from('athletes').select('id, name, surname, notes').is('deleted_at', null).order('name')),
       // Marco sta sul dispositivo: se il modulo non arriva, semplicemente non c'è.
-      import('../lib/atletaEsempio').then(m => (conEsempio ?? !m.memoriaEsempio(user?.id).nascosto)).catch(() => false),
+      import('../lib/atletaEsempio').then(m => (conEsempio ?? (tutorialInCorso() || !m.memoriaEsempio(user?.id).nascosto))).catch(() => false),
     ])
       .then(([g, { data, error }, conMarco]) => {
         if (!vivo) return
@@ -326,6 +331,7 @@ function RiproponiScheletro({ id, conEsempio }) {
     if (nuova === attuale) return
     vibraSuccesso()
     aggiorna(nuova)
+    segnalaTutorial('seduta-spostata')
   }
   const dopoSposta = (data) => {
     const v = spostaAperto
@@ -356,6 +362,7 @@ function RiproponiScheletro({ id, conEsempio }) {
       setEsito(`Assegnati ${totale} workout a ${a}.`)
       setBozza(null)
       setPasso('esito')
+      segnalaTutorial('assegnato', { esempio: false })
       return
     }
     setBozza(b => leggiBozza() || attuale || b)
@@ -392,6 +399,7 @@ function RiproponiScheletro({ id, conEsempio }) {
       if (!montato.current) return
       inviando.current = false
       vibraSuccesso()
+      segnalaTutorial('assegnato', { esempio: true })
       navigate(`/athletes/${ID_ESEMPIO}`, { replace: true })
       return
     }
@@ -498,7 +506,7 @@ function RiproponiScheletro({ id, conEsempio }) {
           {gruppoVuoto && <p className="text-center text-[13px] font-semibold text-gray-400">Nel gruppo non c'è nessuno.</p>}
           {personaSparita && <p className="text-center text-[13px] font-semibold text-gray-400">Questa persona non c'è più.</p>}
           {voci.length === 0 && <p className="text-center text-[13px] font-semibold text-gray-400">Niente da assegnare.</p>}
-          <button type="button" onClick={assegna} disabled={spento}
+          <button type="button" onClick={assegna} disabled={spento} data-guida="assegna-mese"
             className={`${BOTTONE_BRAND} w-full disabled:opacity-40 flex flex-col items-center justify-center py-2`}>
             <span>{assegnando ? 'Assegno…' : errori ? 'Riprova' : 'Assegna'}</span>
             {!errori && !assegnando && conto && <span className="text-[12.5px] font-bold opacity-75">{conto}</span>}

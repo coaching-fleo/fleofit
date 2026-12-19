@@ -165,6 +165,40 @@ describe('«Assegna» una settimana a Marco', () => {
     expect(await screen.findByRole('button', { name: /^Marco/ })).toHaveAttribute('data-guida', 'per-chi-esempio')
   })
 
+  it('con il tutorial aperto Marco c\'è anche se nascosto (tappa D del capitolo 2)', async () => {
+    const { segnaTutorialInCorso } = await import('../../lib/tutorialEventi')
+    nascondiEsempio(COACH.id, true)
+    segnaTutorialInCorso(true)
+    try {
+      monta()
+      expect(await screen.findByRole('button', { name: /^Marco/ })).toHaveAttribute('data-guida', 'per-chi-esempio')
+    } finally {
+      segnaTutorialInCorso(false)
+    }
+  })
+
+  it('i segnali del tutorial: la schermata, lo spostamento e l\'assegnazione', async () => {
+    const { EVENTO_TUTORIAL } = await import('../../lib/tutorialEventi')
+    const eventi = []
+    const ascolta = (e) => eventi.push(e.detail)
+    window.addEventListener(EVENTO_TUTORIAL, ascolta)
+    try {
+      monta()
+      await finoAlMeseDiMarco()
+      expect(eventi.filter(e => e.tipo === 'riproponi-passo').map(e => e.passo)).toEqual(['perChi', 'daQuando', 'mese'])
+      // «Avanti» porta il segno della guida solo a scelta fatta: qui Marco è scelto.
+      await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per / })[0])
+      await userEvent.click(await screen.findByRole('button', { name: 'Sposta in un altro giorno' }))
+      const foglio = await screen.findByRole('dialog', { name: 'Sposta in un altro giorno' })
+      await userEvent.click(within(foglio).getAllByRole('button').filter(b => !b.disabled && b.getAttribute('aria-label') !== 'Chiudi')[0])
+      await waitFor(() => expect(eventi.some(e => e.tipo === 'seduta-spostata')).toBe(true))
+      await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+      await waitFor(() => expect(eventi).toContainEqual({ tipo: 'assegnato', esempio: true }))
+    } finally {
+      window.removeEventListener(EVENTO_TUTORIAL, ascolta)
+    }
+  })
+
   it('«Già in calendario» compare dove Marco ha già una seduta, letto dal dispositivo', async () => {
     monta()
     await finoAlMeseDiMarco()

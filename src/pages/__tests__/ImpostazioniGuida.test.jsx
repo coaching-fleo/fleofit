@@ -58,6 +58,16 @@ describe("Impostazioni → «Guida dell'app»", () => {
     ])
   })
 
+  it('`?codici=1` (fine del capitolo 2) apre già i codici invito; senza, restano chiusi', async () => {
+    const { unmount } = montaPagina(<Settings />, { role: 'coach', user: COACH, percorso: '/settings?codici=1', rotta: '/settings' })
+    expect(await screen.findByRole('dialog', { name: 'Codici invito' })).toBeInTheDocument()
+    unmount()
+    cleanup()
+    montaPagina(<Settings />, { role: 'coach', user: COACH, percorso: '/settings', rotta: '/settings' })
+    await sezione()
+    expect(screen.queryByRole('dialog', { name: 'Codici invito' })).not.toBeInTheDocument()
+  })
+
   it('coach: anche lui ha la sezione', async () => {
     montaPagina(<Settings />, { role: 'coach', user: COACH })
     const guida = await sezione()

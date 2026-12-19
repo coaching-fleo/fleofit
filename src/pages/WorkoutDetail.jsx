@@ -109,6 +109,8 @@ const RisultatoGara = lazy(() => import('../components/RisultatoGara'))
 // Il foglio di «Come stai oggi» si apre al massimo una volta al giorno: pigro,
 // come gli altri pezzi che la scheda non mostra all'apertura (CLAUDE.md §2).
 const FoglioComeStai = lazy(() => import('../components/FoglioComeStai'))
+// Il foglio «Solo per Marco / Per tutto il gruppo» in prova, per il tutorial del coach.
+const FoglioPerChi = lazy(() => import('../components/scheletri/FoglioPerChi'))
 // La scheda da palestra (13/10/2026): pigra, la scaricano solo i workout Gym.
 const SchedaGymUI = lazy(() => import('../components/SchedaGymUI'))
 const StatisticheGara = lazy(() => import('../components/RisultatoGara').then(m => ({ default: m.StatisticheGara })))
@@ -300,6 +302,15 @@ export default function WorkoutDetail({ conEsempio } = {}) {
   // Un workout di Marco, l'atleta di esempio (src/lib/atletaEsempio): si legge dai
   // dati locali e resta in sola lettura. Mai una chiamata al database col suo id.
   const esempioW = eEsempio(id)
+  // `?prova_per_chi=1` su una seduta di Marco: il tutorial del coach (capitolo2.js,
+  // tappa E) mostra il foglio «Solo per Marco / Per tutto il gruppo» in modalità
+  // esempio, che non scrive niente. Il builder resta fuori: salva sempre nel database.
+  const provaPerChi = esempioW && searchParams.get('prova_per_chi') === '1'
+  const chiudiProvaPerChi = () => {
+    const p = new URLSearchParams(searchParams)
+    p.delete('prova_per_chi')
+    setSearchParams(p, { replace: true })
+  }
 
   const [workout, setWorkout] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -2763,6 +2774,12 @@ const gruppoUsato = useRef(false)
       {foglioComeStai && (
         <Suspense fallback={null}>
           <FoglioComeStai onSalva={rispondiComeStai} onSalta={saltaComeStai} onChiudi={chiudiComeStai} />
+        </Suspense>
+      )}
+      {provaPerChi && (
+        <Suspense fallback={null}>
+          <FoglioPerChi esempio nome="Marco" quanti={3} guida="per-chi-foglio"
+            onSolo={chiudiProvaPerChi} onGruppo={async () => {}} />
         </Suspense>
       )}
 

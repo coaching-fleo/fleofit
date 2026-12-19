@@ -27,6 +27,11 @@
 //   `iaAbilitataOra` risponde, i passi si ricostruiscono con `{ iaAbilitata }`
 //   senza cambiare il passo in corso: quello dell'IA è a metà capitolo.
 // · `tutorialInCorso()` (tutorialEventi.js) dice alle pagine se la guida è aperta.
+// · Il capitolo 2 riceve `{ workoutId }`: il workout Hyrox più recente del coach,
+//   da cui parte la tappa B (null = se ne crea uno). Si legge solo partendo da A o
+//   B, e per poco: oltre ATTESA_WORKOUT_MS si apre lo stesso, senza.
+// · `codice` (la fine del capitolo 2): capitolo fatto, e Impostazioni con il foglio
+//   dei codici invito già aperto (`/settings?codici=1`).
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -52,6 +57,26 @@ async function leggiIa(email, ruolo) {
     return await iaAbilitataOra({ email }, ruolo)
   } catch (e) {
     console.warn('IA del coach non letta per il tutorial:', e)
+    return null
+  }
+}
+
+const ATTESA_WORKOUT_MS = 3000
+
+/**
+ * Il workout Hyrox più recente del coach, con almeno un blocco: la tappa B del
+ * capitolo 2 ci salva una sezione. null se non ce n'è o non si legge.
+ */
+async function leggiUltimoWorkout() {
+  try {
+    const { leggiArchivioCoach } = await import('../../lib/sceltaArchivio')
+    const lettura = leggiArchivioCoach().then(({ workouts }) => (workouts || []).find(w =>
+      w?.sections?.category === 'Hyrox' && Array.isArray(w.sections.blocks) && w.sections.blocks.length > 0)?.id ?? null)
+      .catch((e) => { console.warn('Workout del coach non letto per il tutorial:', e); return null })
+    const tempo = new Promise(ok => setTimeout(() => ok(null), ATTESA_WORKOUT_MS))
+    return await Promise.race([lettura, tempo])
+  } catch (e) {
+    console.warn('Workout del coach non letto per il tutorial:', e)
     return null
   }
 }
@@ -99,7 +124,12 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
       if (!passiDelCapitolo || (seAncora && !seAncora())) return
       let stato = statoTutorial(uid)
       if (daCapo && capitolo === 'capitolo2') stato = ricomincia(stato, capitolo)
-      const passi = passiDi(capitolo, passiDelCapitolo(uid), daCapo ? 'A' : tappaDiPartenza(stato))
+      const daTappa = daCapo ? 'A' : tappaDiPartenza(stato)
+      // Il capitolo 2 parte da A o da B: gli serve il workout del coach per la tappa B.
+      const opzioni = capitolo === 'capitolo2' && (daTappa === 'A' || daTappa === 'B')
+        ? { workoutId: await leggiUltimoWorkout() } : undefined
+      if (seAncora && !seAncora()) return
+      const passi = passiDi(capitolo, passiDelCapitolo(uid, opzioni), daTappa)
       if (!passi.length) return
       // Il capitolo 1 non ha avanzamento da salvare: aprirlo non scrive niente.
       if (capitolo === 'capitolo2') salva(avanza(stato, capitolo, passi[0].tappa))
@@ -170,7 +200,8 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
     else if (azione === 'salta') saltaTutto()
     else if (azione === 'piu_tardi') { concludi(c.capitolo); chiudi() }
     else if (azione === 'capitolo2') { concludi(c.capitolo); apri('capitolo2', { chiudiSeNo: true }) }
-  }, [avanti, saltaTutto, concludi, chiudi, apri])
+    else if (azione === 'codice') { concludi(c.capitolo); chiudi(); navigate('/settings?codici=1') }
+  }, [avanti, saltaTutto, concludi, chiudi, apri, navigate])
 
   // Un evento: il «fai» in corso controlla se è la cosa che aspettava.
   const ricevi = useCallback((evento) => {

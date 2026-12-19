@@ -46,6 +46,9 @@ const TIPI = [
   { id: 'sezione', nome: 'Sezioni', icona: Layers,
     descrizione: 'Blocchi, fasi e gruppi da inserire nei tuoi workout.' },
 ]
+// Il `data-guida` di ogni tipo, per la tappa A del tutorial del coach (capitolo2.js):
+// le card sul telefono e il menu a lato sul PC, mai insieme.
+const GUIDA_TIPO = { allenamento: 'modelli-allenamenti', settimana: 'modelli-settimane', sezione: 'modelli-sezioni' } // data-guida
 const TITOLO = { allenamento: 'Allenamenti', settimana: 'Settimane', sezione: 'Sezioni' }
 // Nel testo la corsa si scrive minuscola.
 const IN_TESTO = { Hyrox: 'Hyrox', Running: 'corsa', Gym: 'Gym' }
@@ -249,7 +252,7 @@ export default function Modelli() {
     <div key={`${tipo}|${filtro}`} className={`cascata ${desktop ? '' : 'max-w-2xl mx-auto mt-2'} ${desktop && !lista.errore && modelli.length > 0 ? GRIGLIA_DESKTOP : 'flex flex-col gap-2.5'}`}>
       {lista.errore ? (
         <p role="alert" className="text-sm text-red-500">Non riesco a caricare i modelli.</p>
-      ) : modelli.length === 0 ? vuoto() : modelli.map(m => {
+      ) : modelli.length === 0 ? vuoto() : modelli.map((m, i) => {
         const azioni = (
           <button type="button" aria-label={`Azioni per ${m.nome}`} onClick={() => { vibraScelta(); setMenu(m) }}
             className={`shrink-0 ${desktop ? 'w-8 h-8' : 'w-11 h-11 mr-1.5'} rounded-full flex items-center justify-center text-muted hover:text-white`}>
@@ -258,7 +261,8 @@ export default function Modelli() {
         )
         // La card con la struttura (proposta B), per gli allenamenti e per le sezioni.
         return tipi
-          ? <CardAllenamento key={m.id} modello={m} onClick={() => apri(m)} menu={azioni} compatta={desktop} />
+          ? <CardAllenamento key={m.id} modello={m} onClick={() => apri(m)} menu={azioni} compatta={desktop}
+              guida={i === 0 ? 'card-allenamento' : undefined} />
           : <CardSezione key={m.id} modello={m} onClick={() => apri(m)} menu={azioni} compatta={desktop} />
       })}
     </div>
@@ -317,7 +321,7 @@ export default function Modelli() {
               const attivo = id === tipo
               const n = quanti(id)
               return (
-                <button key={id} type="button" onClick={() => scegliTipo(id)} aria-current={attivo ? 'page' : undefined}
+                <button key={id} type="button" onClick={() => scegliTipo(id)} aria-current={attivo ? 'page' : undefined} data-guida={GUIDA_TIPO[id]}
                   className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[14px] font-semibold text-left transition ${attivo
                     ? 'bg-white/[.07] text-white' : 'text-gray-300 hover:bg-white/[.04] hover:text-white'}`}>
                   <Icona size={17} aria-hidden="true" className={attivo ? 'text-brand' : 'text-[#6b7080]'} />
@@ -339,7 +343,7 @@ export default function Modelli() {
           <div className="flex items-center gap-3 mb-4 mt-1.5">
             <h2 className="text-[18px] font-extrabold">{attuale.nome}</h2>
             <span className="min-w-0 truncate text-[13px] font-medium text-[#6b7080]">{attuale.descrizione}</span>
-            <button type="button" onClick={nuovo}
+            <button type="button" onClick={nuovo} data-guida={settimane ? 'nuova-settimana' : undefined}
               className="ml-auto shrink-0 inline-flex items-center gap-1.5 rounded-[10px] bg-brand text-black px-3.5 py-2 text-[13px] font-extrabold hover:brightness-110 transition">
               <Plus size={16} aria-hidden="true" />{etichettaNuovo}
             </button>
@@ -365,7 +369,7 @@ export default function Modelli() {
           </button>
           <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">{tipo ? TITOLO[tipo] : 'Modelli'}</h1>
           {tipo && (
-            <button type="button" onClick={nuovo} aria-label="Nuovo"
+            <button type="button" onClick={nuovo} aria-label="Nuovo" data-guida={settimane ? 'nuova-settimana' : undefined}
               className="shrink-0 min-h-[40px] inline-flex items-center gap-1 rounded-full bg-brand text-black px-4 text-[14px] font-extrabold hover:brightness-110 transition">
               <Plus size={17} aria-hidden="true" />Nuovo
             </button>
@@ -378,7 +382,7 @@ export default function Modelli() {
           <p className="text-[13.5px] font-medium text-muted mb-1">Tutto ciò che hai salvato, pronto da riusare.</p>
           {TIPI.filter(t => t.id !== 'settimana' || settimaneAccese).map(t => (
             <CardCategoria key={t.id} attiva={false} colore={BRAND} testoSuColore="#000"
-              icona={t.icona} nome={t.nome} descrizione={t.descrizione} onClick={() => apriTipo(t.id)} />
+              icona={t.icona} nome={t.nome} descrizione={t.descrizione} onClick={() => apriTipo(t.id)} guida={GUIDA_TIPO[t.id]} />
           ))}
         </div>
       )}
