@@ -10,16 +10,27 @@ import { Capacitor } from '@capacitor/core'
 // «Collega il tuo orologio». I capitoli veri li scrivono i Task 10 e 11:
 // qui ci sono due capitoli finti, caricati dallo stesso punto.
 
-const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [] }))
+const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0 }))
 
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../tutorial/caricaCapitolo', () => ({
   caricaCapitolo: vi.fn(async (nome) => ctrl.capitoli[nome] ?? null),
 }))
 vi.mock('../../lib/centroDb', () => ({
-  leggiMieiCentri: vi.fn(async () => ({ disponibile: true, centri: ctrl.centri })),
+  leggiMieiCentri: vi.fn(async () => {
+    if (ctrl.attesaCentri) await ctrl.attesaCentri
+    return { disponibile: true, centri: ctrl.centri }
+  }),
 }))
-vi.mock('../CollegaOrologio', () => ({ default: () => <p>Collega il tuo orologio</p> }))
+vi.mock('../CollegaOrologio', async () => {
+  const { useEffect } = await import('react')
+  return {
+    default: function OrologioFinto() {
+      useEffect(() => { ctrl.montaggiOrologio++ }, [])
+      return <p>Collega il tuo orologio</p>
+    },
+  }
+})
 
 const GuideAvvio = (await import('../GuideAvvio')).default
 const { statoTutorial, CHIAVE_TUTORIAL } = await import('../../lib/tutorialVisto')
@@ -52,6 +63,7 @@ function Rotta() {
     <>
       <p data-testid="rotta">{pathname}</p>
       <button type="button" onClick={() => navigate('/athletes')}>vai agli atleti</button>
+      <button type="button" onClick={() => navigate('/')}>torna a casa</button>
     </>
   )
 }
@@ -74,6 +86,8 @@ beforeEach(() => {
   localStorage.clear()
   ctrl.capitoli = { capitolo1, capitolo2 }
   ctrl.centri = []
+  ctrl.attesaCentri = null
+  ctrl.montaggiOrologio = 0
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -243,4 +257,63 @@ describe('Il capitolo 2', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(statoTutorial(UID).capitolo2.stato).toBe('saltato')
   })
+})
+
+describe('Fix round 1', () => {
+  it('titolare di un centro: il capitolo 2 non parte da solo su /modelli, ma da Impostazioni sì', async () => {
+    ctrl.centri = [{ id: 'c1', nome: 'Box', ruolo: 'titolare' }]
+    monta({ percorso: '/modelli' })
+    await attesa()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    act(() => { apriTutorial('capitolo2', { daCapo: true }) })
+    expect(await fumetto('Tappa A uno')).toBeInTheDocument()
+  })
+
+  it('chi è solo coach in un centro conta come coach: il capitolo 2 parte', async () => {
+    ctrl.centri = [{ id: 'c1', nome: 'Box', ruolo: 'coach' }]
+    monta({ percorso: '/modelli' })
+    expect(await fumetto('Tappa A uno')).toBeInTheDocument()
+  })
+
+  it('il capitolo 1 non si apre su un\'altra pagina se il coach se ne va mentre si leggono i centri; tornato su / si apre', async () => {
+    scrivi(NUOVO)
+    let sblocca
+    ctrl.attesaCentri = new Promise((r) => { sblocca = r })
+    monta()
+    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/athletes')
+    await act(async () => { sblocca(); await new Promise((r) => setTimeout(r, 30)) })
+    expect(screen.queryByRole('dialog', { name: 'Benvenuto di prova' })).not.toBeInTheDocument()
+    ctrl.attesaCentri = null
+    fireEvent.click(screen.getByRole('button', { name: 'torna a casa' }))
+    expect(await fumetto('Benvenuto di prova')).toBeInTheDocument()
+  })
+
+  it('«Continua» passa al capitolo 2 senza chiudere: «Collega il tuo orologio» non risale in mezzo', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    monta({ role: 'admin' })
+    await screen.findByText('Collega il tuo orologio')
+    expect(ctrl.montaggiOrologio).toBe(1)
+    act(() => { apriTutorial('capitolo1', { daCapo: true }) })
+    fireEvent.click(within(await fumetto('Benvenuto di prova')).getByRole('button', { name: 'Iniziamo' }))
+    act(() => { segnalaTutorial('salvato') })
+    fireEvent.click(within(await fumetto('Fatto di prova')).getByRole('button', { name: 'Continua' }))
+    expect(await fumetto('Tappa A uno')).toBeInTheDocument()
+    await attesa()
+    expect(screen.queryByText('Collega il tuo orologio')).not.toBeInTheDocument()
+    expect(ctrl.montaggiOrologio).toBe(1)
+  })
+
+  it.each([['senza chiave (coach già iscritto)', null], ['capitolo 1 già fatto', 'fatto']])(
+    'rivisto da Impostazioni e lasciato a metà (%s): al prossimo avvio non riparte da solo', async (_, prima) => {
+      if (prima) scrivi({ ...NUOVO, capitolo1: prima })
+      const { unmount } = monta({ percorso: '/settings' })
+      act(() => { apriTutorial('capitolo1', { daCapo: true }) })
+      await fumetto('Benvenuto di prova')
+      unmount() // l'app si chiude a metà
+      expect(statoTutorial(UID).capitolo1).toBe(prima ?? 'saltato')
+      monta({ percorso: '/' })
+      await attesa()
+      expect(screen.queryByRole('dialog', { name: 'Benvenuto di prova' })).not.toBeInTheDocument()
+    })
 })

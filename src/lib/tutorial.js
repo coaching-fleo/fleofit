@@ -3,10 +3,11 @@
  * Lo stato sta in `pushfit_tutorial_<uid>` (tutorialVisto.js). I passi veri
  * (tipo Passo) li dichiarano i capitoli come dati.
  */
-import { scriviJson } from './offlineQueue'
+import { leggiJson, scriviJson } from './offlineQueue'
 import { CHIAVE_TUTORIAL } from './tutorialVisto'
+import { iscrittoComeCentro } from './guidaScheletri'
 
-export { iscrittoComeCentro } from './guidaScheletri'
+export { iscrittoComeCentro }
 
 /**
  * Un passo del tutorial, dichiarato come dato dai capitoli (capitolo1.js, capitolo2.js).
@@ -26,18 +27,22 @@ export { iscrittoComeCentro } from './guidaScheletri'
 const TAPPE = ['A', 'B', 'C', 'D', 'E']
 const chiuso = s => s === 'fatto' || s === 'saltato'
 
-/** Quale capitolo si apre da solo qui? Solo per i coach, mai per gli admin. */
+/**
+ * Quale capitolo si apre da solo qui? Solo per i coach, mai per gli admin né
+ * per chi si è iscritto come centro (titolare, o la richiesta salvata): come la
+ * vecchia guida delle settimane. Da Impostazioni si aprono comunque.
+ */
 export function capitoloDaAprire({ ruolo, iscrittoComeCentro: centro, stato, rotta }) {
-  if (ruolo !== 'coach' || !stato) return null
+  if (ruolo !== 'coach' || !stato || centro) return null
   const percorso = rotta || ''
-  if (percorso === '/' && !centro && stato.capitolo1 === null) return 'capitolo1'
+  if (percorso === '/' && stato.capitolo1 === null) return 'capitolo1'
   if (percorso.startsWith('/modelli') && !chiuso(stato.capitolo2?.stato)) return 'capitolo2'
   return null
 }
 
-/** La card che invita al capitolo 2: coach, non finito né saltato, non chiusa. */
-export function mostraCard(stato, ruolo) {
-  if (ruolo !== 'coach' || !stato) return false
+/** La card che invita al capitolo 2: coach (non centro), non finito né saltato, non chiusa. */
+export function mostraCard(stato, ruolo, centro = false) {
+  if (ruolo !== 'coach' || !stato || centro) return false
   return !chiuso(stato.capitolo2?.stato) && !stato.cardChiusa
 }
 
@@ -75,4 +80,26 @@ export function tappaDiPartenza(stato) {
 export function salvaStato(uid, stato) {
   if (!uid) return false
   return scriviJson(CHIAVE_TUTORIAL + uid, stato)
+}
+
+async function leggiCentriDb() {
+  const { leggiMieiCentri } = await import('./centroDb')
+  return leggiMieiCentri()
+}
+
+/**
+ * Si è iscritto come centro? true / false, o null se i centri non si leggono
+ * (rete giù): nel dubbio il tutorial non parte da solo e la card non c'è.
+ * Chi è solo coach di un centro conta come coach.
+ */
+export async function sonoDiUnCentro(uid, leggi = leggiCentriDb) {
+  const richiesta = uid ? leggiJson(`pushfit_richiesta_staff_${uid}`, null) : null
+  if (iscrittoComeCentro({ richiesta, centri: [] })) return true
+  try {
+    const { centri } = await leggi()
+    return iscrittoComeCentro({ richiesta, centri: centri || [] })
+  } catch (e) {
+    console.warn('Centri non letti per il tutorial:', e)
+    return null
+  }
 }

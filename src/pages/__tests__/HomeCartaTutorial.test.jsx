@@ -16,7 +16,13 @@ const finto = await vi.hoisted(async () => {
   }))
 })
 
+const centri = await vi.hoisted(async () => ({ lista: [] }))
+
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+vi.mock('../../lib/centroDb', async (originale) => ({
+  ...(await originale()),
+  leggiMieiCentri: vi.fn(async () => ({ disponibile: true, centri: centri.lista })),
+}))
 vi.mock('@capacitor/network', () => ({
   Network: {
     getStatus: vi.fn(() => Promise.resolve({ connected: true })),
@@ -33,6 +39,7 @@ const registra = (e) => aperture.push(e.detail)
 beforeEach(() => {
   localStorage.clear()
   aperture.length = 0
+  centri.lista = []
   window.addEventListener(EVENTO_APRI, registra)
 })
 afterEach(() => { window.removeEventListener(EVENTO_APRI, registra) })
@@ -72,5 +79,20 @@ describe('La card del capitolo 2 in Home', () => {
     await screen.findByRole('button', { name: "Cerca con l'IA" })
     await new Promise((r) => setTimeout(r, 50))
     expect(screen.queryByText(TITOLO)).not.toBeInTheDocument()
+  })
+
+  it('titolare di un centro: nessuna card; coach semplice di un centro: la card c\'è', async () => {
+    centri.lista = [{ id: 'c1', nome: 'Box', ruolo: 'titolare' }]
+    // Chi lavora in un centro apre la Home del centro: qui ha scelto quella da coach.
+    localStorage.setItem('pushfit_visuale_u1', JSON.stringify({ visuale: 'coach', centroId: 'c1' }))
+    montaPagina(<Home />, { role: 'coach' })
+    await screen.findByRole('button', { name: "Cerca con l'IA" })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText(TITOLO)).not.toBeInTheDocument()
+    cleanup()
+    centri.lista = [{ id: 'c1', nome: 'Box', ruolo: 'coach' }]
+    localStorage.setItem('pushfit_visuale_u1', JSON.stringify({ visuale: 'coach', centroId: 'c1' }))
+    montaPagina(<Home />, { role: 'coach' })
+    expect(await screen.findByText(TITOLO)).toBeInTheDocument()
   })
 })

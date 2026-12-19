@@ -25,6 +25,10 @@ describe('capitoloDaAprire', () => {
     expect(capitoloDaAprire({ ...base, stato: salta(vecchio, 'capitolo2') })).toBe(null)
     expect(capitoloDaAprire({ ...base, ruolo: 'admin' })).toBe(null)
   })
+  it('capitolo 2 mai da solo per chi si è iscritto come centro (come la vecchia guida delle settimane)', () => {
+    const vecchio = statoTutorial('x', { getItem: () => null })
+    expect(capitoloDaAprire({ ruolo: 'coach', iscrittoComeCentro: true, stato: vecchio, rotta: '/modelli' })).toBe(null)
+  })
 })
 
 describe('stato', () => {
@@ -45,6 +49,8 @@ describe('stato', () => {
     expect(mostraCard(segnaFatto(nuovo, 'capitolo2'), 'coach')).toBe(false)
     expect(mostraCard({ ...nuovo, cardChiusa: true }, 'coach')).toBe(false)
     expect(mostraCard(nuovo, 'admin')).toBe(false)
+    // Titolare di un centro (o iscritto come centro): niente card.
+    expect(mostraCard(nuovo, 'coach', true)).toBe(false)
   })
 })
 
@@ -59,5 +65,15 @@ describe('salvataggio', () => {
   })
   it('riusa iscrittoComeCentro', () => {
     expect(iscrittoComeCentro({ richiesta: { tipo: 'centro' }, centri: [] })).toBe(true)
+  })
+  it('sonoDiUnCentro: la richiesta salvata basta; un coach semplice di un centro no; centri illeggibili = non si sa', async () => {
+    const { sonoDiUnCentro } = await import('../tutorial')
+    const leggi = (centri) => async () => ({ centri })
+    localStorage.setItem('pushfit_richiesta_staff_u1', JSON.stringify({ tipo: 'centro' }))
+    expect(await sonoDiUnCentro('u1', leggi([]))).toBe(true)
+    localStorage.clear()
+    expect(await sonoDiUnCentro('u1', leggi([{ ruolo: 'titolare' }]))).toBe(true)
+    expect(await sonoDiUnCentro('u1', leggi([{ ruolo: 'coach' }]))).toBe(false)
+    expect(await sonoDiUnCentro('u1', async () => { throw new Error('rete') })).toBe(null)
   })
 })

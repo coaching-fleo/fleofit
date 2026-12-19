@@ -5,24 +5,29 @@
 // Resta finché il capitolo 2 non è fatto o saltato, o finché il coach non la
 // chiude con la X (per sempre, su questo dispositivo: il capitolo resta in
 // Impostazioni). Si rilegge quando il tutorial salva lo stato (EVENTO_STATO).
+// Mai per chi si è iscritto come centro (`sonoDiUnCentro`): compare quando lo
+// si sa, e nel dubbio (centri non letti) non compare.
 
 import { useEffect, useState } from 'react'
 import { CalendarRange, X } from 'lucide-react'
 import { CARD } from '../../lib/stiliCard'
-import { mostraCard, salvaStato } from '../../lib/tutorial'
+import { mostraCard, salvaStato, sonoDiUnCentro } from '../../lib/tutorial'
 import { statoTutorial } from '../../lib/tutorialVisto'
 import { EVENTO_STATO, apriTutorial } from '../../lib/tutorialEventi'
 
 export default function CartaTutorial({ uid, ruolo }) {
   const [mostra, setMostra] = useState(() => mostraCard(statoTutorial(uid), ruolo))
+  const [centro, setCentro] = useState(null) // null = non ancora saputo
 
   useEffect(() => {
+    let vivo = true
+    sonoDiUnCentro(uid).then((c) => { if (vivo) setCentro(c) })
     const rileggi = () => setMostra(mostraCard(statoTutorial(uid), ruolo))
     window.addEventListener(EVENTO_STATO, rileggi)
-    return () => window.removeEventListener(EVENTO_STATO, rileggi)
+    return () => { vivo = false; window.removeEventListener(EVENTO_STATO, rileggi) }
   }, [uid, ruolo])
 
-  if (!mostra) return null
+  if (!mostra || centro !== false) return null
 
   const chiudi = () => {
     setMostra(false)

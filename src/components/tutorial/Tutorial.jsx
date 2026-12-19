@@ -6,8 +6,13 @@
 // ascoltano gli eventi che fanno avanzare i passi «fai» e si salva lo stato.
 //
 // · Da solo: capitolo 1 su `/` per il coach nuovo (non se in questo avvio c'è
-//   «Collega il tuo orologio», non per chi si è iscritto come centro);
-//   capitolo 2 la prima volta su `/modelli`. Un tentativo per capitolo a montaggio.
+//   «Collega il tuo orologio»); capitolo 2 la prima volta su `/modelli`. Mai
+//   per chi si è iscritto come centro (`sonoDiUnCentro`). Prima di aprire si
+//   ricontrolla la pagina: se nel frattempo il coach è andato altrove, si
+//   riprova quando ci torna.
+// · Il capitolo 1 rivisto da Impostazioni non tocca lo stato finché non finisce
+//   o si salta: lasciato a metà, non riparte da solo (solo l'iscrizione scrive `null`).
+// · «Continua» passa dal capitolo 1 al 2 senza chiudere la cornice in mezzo.
 // · A richiesta: `apriTutorial(capitolo, { daCapo })` (Impostazioni, card in Home).
 // · Capitolo 2 a tappe: entrando in una tappa nuova la si salva (`avanza`), e
 //   chiudendo l'app a metà si riparte da lì. Il contatore conta i passi della tappa.
@@ -23,11 +28,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import CorniceTutorial from './CorniceTutorial'
 import { caricaCapitolo } from './caricaCapitolo'
 import {
-  avanza, capitoloDaAprire, iscrittoComeCentro, ricomincia, salta, salvaStato, segnaFatto, tappaDiPartenza,
+  avanza, capitoloDaAprire, ricomincia, salta, salvaStato, segnaFatto, sonoDiUnCentro, tappaDiPartenza,
 } from '../../lib/tutorial'
 import { statoTutorial } from '../../lib/tutorialVisto'
 import { EVENTO_STATO, EVENTO_TUTORIAL } from '../../lib/tutorialEventi'
-import { leggiJson } from '../../lib/offlineQueue'
 import { vibraSuccesso } from '../../lib/aptica'
 
 // Per chi importa già il regista; il posto vero è tutorialEventi.js (statico, minuscolo).
@@ -35,18 +39,6 @@ import { vibraSuccesso } from '../../lib/aptica'
 export { apriTutorial, segnalaTutorial } from '../../lib/tutorialEventi'
 
 const TAPPE = ['A', 'B', 'C', 'D', 'E']
-
-/** I centri dell'utente, o null se non si sono letti (nel dubbio non si apre). */
-async function leggiCentri() {
-  try {
-    const { leggiMieiCentri } = await import('../../lib/centroDb')
-    const { centri } = await leggiMieiCentri()
-    return centri || []
-  } catch (e) {
-    console.warn('Centri non letti per il tutorial:', e)
-    return null
-  }
-}
 
 /** I passi da mostrare, in fila, ognuno con la sua tappa (null nel capitolo 1). */
 function passiDi(capitolo, contenuto, daTappa) {
@@ -79,23 +71,29 @@ export default function Tutorial({ uid, ruolo, orologio = false, richiesta = nul
     window.dispatchEvent(new CustomEvent(EVENTO_STATO))
   }, [uid])
 
-  const apri = useCallback(async (capitolo, { daCapo = false } = {}) => {
+  // `seAncora`: per le aperture da sole, ricontrolla dopo il caricamento che la
+  // cosa valga ancora. `chiudiSeNo`: il passaggio dal capitolo 1 al 2 tiene
+  // aperta la cornice, e la chiude solo se il 2 non si apre.
+  const apri = useCallback(async (capitolo, { daCapo = false, seAncora = null, chiudiSeNo = false } = {}) => {
     if (capitolo !== 'capitolo1' && capitolo !== 'capitolo2') return
     caricando.current = true
+    let aperto = false
     try {
       const passiDelCapitolo = await caricaCapitolo(capitolo)
-      if (!passiDelCapitolo) return
+      if (!passiDelCapitolo || (seAncora && !seAncora())) return
       let stato = statoTutorial(uid)
-      if (daCapo) stato = ricomincia(stato, capitolo)
+      if (daCapo && capitolo === 'capitolo2') stato = ricomincia(stato, capitolo)
       const passi = passiDi(capitolo, passiDelCapitolo(uid), daCapo ? 'A' : tappaDiPartenza(stato))
       if (!passi.length) return
-      if (capitolo === 'capitolo2') stato = avanza(stato, capitolo, passi[0].tappa)
-      salva(stato)
+      // Il capitolo 1 non ha avanzamento da salvare: aprirlo non scrive niente.
+      if (capitolo === 'capitolo2') salva(avanza(stato, capitolo, passi[0].tappa))
       imposta({ capitolo, passi, indice: 0 })
+      aperto = true
     } catch (e) {
       console.warn('Tutorial non aperto:', e)
     } finally {
       caricando.current = false
+      if (!aperto && chiudiSeNo) imposta(null)
     }
   }, [uid, salva, imposta])
 
@@ -144,7 +142,7 @@ export default function Tutorial({ uid, ruolo, orologio = false, richiesta = nul
     if (azione === 'avanti') avanti()
     else if (azione === 'salta') saltaTutto()
     else if (azione === 'piu_tardi') { concludi(c.capitolo); chiudi() }
-    else if (azione === 'capitolo2') { concludi(c.capitolo); chiudi(); apri('capitolo2') }
+    else if (azione === 'capitolo2') { concludi(c.capitolo); apri('capitolo2', { chiudiSeNo: true }) }
   }, [avanti, saltaTutto, concludi, chiudi, apri])
 
   // Un evento: il «fai» in corso controlla se è la cosa che aspettava.
@@ -190,27 +188,29 @@ export default function Tutorial({ uid, ruolo, orologio = false, richiesta = nul
     apri(richiesta.capitolo, { daCapo: richiesta.daCapo })
   }, [richiesta, apri])
 
-  // Da solo.
+  // Da solo. La pagina si rilegge da `rottaRef` quando le letture finiscono.
+  const rottaRef = useRef(pathname)
+  useEffect(() => { rottaRef.current = pathname }, [pathname])
   useEffect(() => {
-    if (corso || caricando.current) return undefined
-    const stato = statoTutorial(uid)
-    const capitolo = capitoloDaAprire({ ruolo, iscrittoComeCentro: false, stato, rotta: pathname })
-    if (!capitolo || tentati.current.has(capitolo)) return undefined
-    if (capitolo === 'capitolo1' && orologio) return undefined
-    tentati.current.add(capitolo)
-    if (capitolo === 'capitolo2') {
-      // Come sopra: lo stato cambia dopo il caricamento del capitolo.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      apri(capitolo)
-      return undefined
+    if (corso || caricando.current) return
+    const daAprire = () => {
+      const c = capitoloDaAprire({ ruolo, iscrittoComeCentro: false, stato: statoTutorial(uid), rotta: rottaRef.current })
+      return c === 'capitolo1' && orologio ? null : c
     }
-    leggiCentri().then((centri) => {
-      if (centri == null || corsoRef.current) return
-      const richiestaStaff = leggiJson(`pushfit_richiesta_staff_${uid}`, null)
-      if (iscrittoComeCentro({ richiesta: richiestaStaff, centri })) return
-      apri(capitolo)
+    const capitolo = daAprire()
+    if (!capitolo || tentati.current.has(capitolo)) return
+    tentati.current.add(capitolo)
+    // Ancora valido? Se no (il coach è andato altrove), si riprova quando torna.
+    const seAncora = () => {
+      if (!corsoRef.current && daAprire() === capitolo) return true
+      tentati.current.delete(capitolo)
+      return false
+    }
+    sonoDiUnCentro(uid).then((centro) => {
+      // null (centri non letti): nel dubbio non si apre, si riprova al prossimo avvio.
+      if (centro !== false) return
+      if (seAncora()) apri(capitolo, { seAncora })
     })
-    return undefined
   }, [corso, uid, ruolo, pathname, orologio, apri])
 
   useEffect(() => { onAttivo?.(!!corso) }, [corso, onAttivo])
