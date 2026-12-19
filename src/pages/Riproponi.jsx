@@ -22,6 +22,10 @@
 //   Un giro per scheletro alla volta (`assegnazioneInCorso`): chi esce mentre
 //   lavora e torna trova «Assegno…» e il mese fermo, e poi l'esito di quel giro.
 // Solo staff: un atleta torna alla Home. Interruttore `scheletri` (App.jsx).
+// · Marco, l'atleta di esempio (19/12/2026, tutorial): è la prima persona di «Per chi»
+//   (`conEsempio`; senza la prop c'è finché il coach non l'ha nascosto). I suoi giorni
+//   occupati si leggono dal dispositivo, e «Assegna» mette le sedute SOLO lì
+//   (`aggiungiAssegnatiEsempio`), poi apre la sua scheda. 🔴 Mai il suo id verso Supabase.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -45,6 +49,7 @@ import { sedutaDaCompletare, ROTTA_SETTIMANE, MAX_SEDUTE_GIORNO } from '../lib/s
 import { leggiScheletro } from '../lib/scheletriDb'
 import { elencoGruppi } from '../lib/gruppiAtletiDb'
 import { escludiDallaRubrica } from '../lib/constants'
+import { ID_ESEMPIO } from '../lib/atletaEsempio/riconosci'
 import { etichettaGiorno as nomeGiorno } from '../lib/dateAssegnazione'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
@@ -59,17 +64,21 @@ const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
 
 const maiuscola = (t) => t.charAt(0).toUpperCase() + t.slice(1)
 
-export default function Riproponi() {
+// `conEsempio`: Marco in «Per chi». Senza la prop c'è finché il coach non l'ha
+// nascosto; la guida passa `true` (lo mostra anche nascosto).
+export default function Riproponi({ conEsempio } = {}) {
   const { id } = useParams()
   const { role } = useAuth() || {}
   if (role === 'athlete') return <Navigate to="/" replace />
-  return <RiproponiScheletro key={id} id={id} />
+  return <RiproponiScheletro key={id} id={id} conEsempio={conEsempio} />
 }
 
-function RiproponiScheletro({ id }) {
+const perMarco = (chi) => !!chi && chi.tipo !== 'gruppo' && chi.id === ID_ESEMPIO
+
+function RiproponiScheletro({ id, conEsempio }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { role } = useAuth() || {}
+  const { role, user } = useAuth() || {}
   const desktop = eDesktop(useSchermoLargo(), role)
   const indietro = useIndietro(ROTTA_SETTIMANE)
   const [oggi] = useState(() => new Date())
@@ -147,16 +156,23 @@ function RiproponiScheletro({ id }) {
       // Gruppi non letti (rete): si sceglie fra le persone, e un gruppo già scelto non si conta.
       elencoGruppi().catch(e => { console.warn('Gruppi non caricati:', e); return { disponibile: false, gruppi: [], errore: true } }),
       Promise.resolve(supabase.from('athletes').select('id, name, surname, notes').is('deleted_at', null).order('name')),
+      // Marco sta sul dispositivo: se il modulo non arriva, semplicemente non c'è.
+      import('../lib/atletaEsempio').then(m => (conEsempio ?? !m.memoriaEsempio(user?.id).nascosto)).catch(() => false),
     ])
-      .then(([g, { data, error }]) => {
+      .then(([g, { data, error }, conMarco]) => {
         if (!vivo) return
-        if (error) throw error
+        const marco = conMarco ? [{ id: ID_ESEMPIO, nome: 'Marco', esempio: true }] : []
+        if (error) {
+          console.warn('Atleti non caricati:', error)
+          setRubrica({ caricata: true, errore: true, gruppiErrore: true, gruppi: [], persone: marco, attivi: new Map() })
+          return
+        }
         const righe = (data || []).filter(a => a?.id)
         const attivi = new Map(righe.map(a => [a.id, nomeAtleta(a)]))
         const gruppi = (g.gruppi || []).map(x => ({
           ...x, presenti: (Array.isArray(x.atleti) ? x.atleti : []).filter(a => attivi.has(a)).length,
         }))
-        const persone = escludiDallaRubrica(righe).map(a => ({ id: a.id, nome: nomeAtleta(a) }))
+        const persone = [...marco, ...escludiDallaRubrica(righe).map(a => ({ id: a.id, nome: nomeAtleta(a) }))]
         setRubrica({ caricata: true, errore: false, gruppiErrore: !!g.errore, gruppi, persone, attivi })
       })
       .catch(e => {
@@ -164,7 +180,7 @@ function RiproponiScheletro({ id }) {
         if (vivo) setRubrica({ caricata: true, errore: true, gruppiErrore: true, gruppi: [], persone: [], attivi: new Map() })
       })
     return () => { vivo = false }
-  }, [giroRubrica])
+  }, [giroRubrica, conEsempio, user?.id])
   const ricaricaRubrica = () => {
     setRubrica(r => ({ ...r, caricata: false }))
     setGiroRubrica(g => g + 1)
@@ -174,6 +190,8 @@ function RiproponiScheletro({ id }) {
   // Una persona è lei anche se la rubrica non si è letta (`atletiDi` fa lo stesso).
   const chi = bozza?.perChi || perChi
   const persone = useMemo(() => {
+    // Marco non sta nella rubrica del database: è lui e basta, sempre.
+    if (perMarco(chi)) return [{ id: ID_ESEMPIO, nome: 'Marco' }]
     if (!chi || !rubrica.caricata) return null
     if (chi.tipo === 'gruppo') {
       if (rubrica.errore || rubrica.gruppiErrore) return null
@@ -193,12 +211,25 @@ function RiproponiScheletro({ id }) {
     const da = lunedi
     const a = format(addDays(parseISO(lunedi), 7 * Number(quante) - 1), FMT)
     let vivo = true
+    // Marco: i suoi giorni occupati sono sul dispositivo, nessuna lettura nel database.
+    if (ids === ID_ESEMPIO) {
+      import('../lib/atletaEsempio').then(m => {
+        if (!vivo) return
+        setOccupate(m.assegnazioniEsempio(oggi, user?.id)
+          .filter(r => r.completed_date >= da && r.completed_date <= a)
+          .map(r => ({
+            athlete_id: ID_ESEMPIO, completed_date: r.completed_date, workout_id: r.workouts?.id,
+            workouts: { title: r.workouts?.title, sections: r.workouts?.sections },
+          })))
+      }).catch(e => console.warn('Sedute di Marco non lette:', e))
+      return () => { vivo = false }
+    }
     Promise.resolve(supabase.from('athlete_workouts').select('athlete_id, completed_date, workout_id, workouts(title, sections)')
       .in('athlete_id', ids.split(',')).gte('completed_date', da).lte('completed_date', a))
       .then(({ data, error }) => { if (vivo && !error) setOccupate(data || []) })
       .catch(e => console.warn('Workout già assegnati non letti:', e))
     return () => { vivo = false }
-  }, [chiaveOccupate])
+  }, [chiaveOccupate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Le righe create da questa stessa bozza (un «Assegna» andato a metà) non sono un avviso.
   const giaNostre = useMemo(
@@ -346,6 +377,24 @@ function RiproponiScheletro({ id }) {
     const attuale = leggiBozza() || bozza
     setAssegnando(true)
     setErrori(null)
+    // Marco: le sedute vanno solo sul dispositivo, poi la sua scheda col calendario.
+    // ⚠️ AthleteDetail non ha un parametro per aprire il calendario: sul telefono
+    // sta già in cima, sotto «Questa settimana».
+    if (perMarco(attuale.perChi)) {
+      try {
+        const m = await import('../lib/atletaEsempio')
+        m.aggiungiAssegnatiEsempio(user?.id, attuale.voci.map(v => ({ titolo: titoloVoce(v), sections: v.sections, data: v.data })))
+      } catch (e) {
+        concludi(fallito(e), attuale)
+        return
+      }
+      DEPOSITO_RIPROPOSTA.cancella(id)
+      if (!montato.current) return
+      inviando.current = false
+      vibraSuccesso()
+      navigate(`/athletes/${ID_ESEMPIO}`, { replace: true })
+      return
+    }
     let r
     try {
       r = await assegnaRiproposta(supabase, attuale)

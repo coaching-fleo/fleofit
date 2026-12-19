@@ -2,6 +2,7 @@ import { creaWorkoutAssegnato } from './bozzaSettimana'
 import { DEPOSITO_RIPROPOSTA, chiaveVoce, segno } from './riproposta'
 import { segnalaMomentoNotifiche } from './permessoNotifiche'
 import { traccia } from './avvioStatistiche'
+import { ID_ESEMPIO } from './atletaEsempio/riconosci'
 
 // Scheletri: «Assegna» della riproposta. Per ogni atleta e per ogni voce del mese crea il
 // workout (stessa via di «Duplica settimana»), segna ogni coppia riuscita nella bozza e,
@@ -13,9 +14,12 @@ export const nomeAtleta = (a) => [a?.name, a?.surname].filter(Boolean).join(' ')
 /**
  * Le persone a cui assegnare, lette ADESSO: il gruppo può essere cambiato dopo la bozza.
  * Chi è stato cancellato (`deleted_at`) si salta. Una persona è lei e basta.
+ * 🔴 Marco, l'atleta di esempio, non c'è MAI: vive sul dispositivo (la pagina lo
+ * assegna in locale prima di arrivare qui), e il suo id non va nemmeno in una lettura.
  */
 export async function atletiDi(supabase, perChi) {
   if (perChi.tipo !== 'gruppo') {
+    if (perChi.id === ID_ESEMPIO) return []
     const { data, error } = await supabase.from('athletes').select('id, deleted_at').eq('id', perChi.id).maybeSingle()
     if (error) throw new Error(error.message || 'atleta non letto')
     const riga = Array.isArray(data) ? data[0] : data
@@ -27,7 +31,7 @@ export async function atletiDi(supabase, perChi) {
   const { data: g, error } = await supabase.from('gruppi_atleti').select('atleti').eq('id', perChi.id).maybeSingle()
   if (error) throw new Error(error.message || 'gruppo non letto')
   const gruppo = Array.isArray(g) ? g[0] : g
-  const ids = Array.isArray(gruppo?.atleti) ? gruppo.atleti : null
+  const ids = Array.isArray(gruppo?.atleti) ? gruppo.atleti.filter(a => a !== ID_ESEMPIO) : null
   if (!ids) throw new Error('Il gruppo non c\'è più')
   if (ids.length === 0) return []
 

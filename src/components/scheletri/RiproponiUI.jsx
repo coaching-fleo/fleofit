@@ -11,6 +11,7 @@ import { addDays, format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, TriangleAlert, Users } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
+import PillolaEsempio from '../PillolaEsempio'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../../lib/stiliCard'
 import { SETTIMANE_MAX, avvisiVisibili, intervalloSettimana } from '../../lib/riproposta'
 import { corsia, categoriaDi } from '../../lib/categorie'
@@ -20,13 +21,16 @@ import { vibraScelta } from '../../lib/aptica'
 
 const VOCE = 'w-full min-h-[52px] flex items-center gap-3 px-4 rounded-2xl border text-left transition'
 
-function Scelta({ scelta, onClick, titolo, sotto, icona }) {
+function Scelta({ scelta, onClick, titolo, sotto, icona, pillola, guida }) {
   return (
-    <button type="button" aria-pressed={scelta} onClick={() => { vibraScelta(); onClick() }}
+    <button type="button" aria-pressed={scelta} onClick={() => { vibraScelta(); onClick() }} data-guida={guida}
       className={`${VOCE} py-2.5 ${scelta ? 'bg-brand/10 border-brand/60' : 'bg-white/[.035] border-white/[.07] hover:border-white/20'}`}>
       {icona}
       <span className="flex-1 min-w-0">
-        <span className="block text-[15px] font-extrabold text-white truncate">{titolo}</span>
+        <span className="flex items-center gap-2 min-w-0">
+          <span className="block text-[15px] font-extrabold text-white truncate">{titolo}</span>
+          {pillola}
+        </span>
         {sotto && <span className="block text-[12.5px] font-medium text-muted truncate mt-0.5">{sotto}</span>}
       </span>
       {scelta && <Check size={18} className="shrink-0 text-brand" aria-hidden="true" />}
@@ -39,6 +43,8 @@ const quanti = (n) => (n === 1 ? '1 persona' : `${n} persone`)
 /**
  * «Per chi»: un gruppo OPPURE una persona, una scelta sola. `gruppi` con
  * `presenti` (chi del gruppo c'è ancora), `persone` la rubrica del coach.
+ * Una persona con `esempio` è Marco, l'atleta di esempio: la pillola e il segno
+ * `data-guida="per-chi-esempio"` per il tutorial.
  */
 export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegli, onAvanti }) {
   const [cerca, setCerca] = useState('')
@@ -75,7 +81,7 @@ export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegl
         {persone.length === 0 && !errore && <p className="text-[13.5px] text-gray-400">Non hai ancora atleti.</p>}
         {filtrate.map(p => (
           <Scelta key={p.id} scelta={eScelto('persona', p.id)} onClick={() => onScegli({ tipo: 'persona', id: p.id, nome: p.nome })}
-            titolo={p.nome} />
+            titolo={p.nome} pillola={p.esempio ? <PillolaEsempio /> : null} guida={p.esempio ? 'per-chi-esempio' : undefined} />
         ))}
       </section>
       {/* «Avanti» resta sempre in vista, sopra la tab bar: con tanti atleti non si
