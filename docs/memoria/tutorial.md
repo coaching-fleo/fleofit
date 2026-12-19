@@ -84,8 +84,6 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
   `salta` (senza conferma, è la scelta del passo), `piu_tardi` (capitolo 1 fatto, la card resta),
   `capitolo2` (fatto, apre il 2 senza chiudere la cornice), `codice` (fatto, Impostazioni con il
   foglio dei codici invito già aperto, `/settings?codici=1`).
-- `togliBozza: { sourceId }`: lasciato il passo, la bozza del builder nata da quel workout
-  (`null` = nuovo) si toglie con `togliBozzaBuilder`.
 - I tasti si marcano nel codice con `data-guida="<nome>"`. `Capitolo2.test.js` controlla nel
   sorgente che i nomi usati dai passi esistano.
 - 🔴 **Un `fai` già soddisfatto all'ingresso va avanti da solo**: all'avvio di ogni passo il
@@ -101,8 +99,12 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
   dall'altra); nel capitolo 1 solo il passo.
 - Un elemento **a dimensione zero conta come assente** (un wrapper senza altezza darebbe un
   buco invisibile e il coach bloccato).
-- Il velo sta sotto le finestre vere: «Bozza Trovata» (z 150) non deve finire sotto di lui
-  (z 200); per questo la bozza si toglie all'uscita dalla tappa B e da `saltaTutto`.
+- Il velo (z 200) sta sopra le finestre vere: «Bozza Trovata» (z 150) finirebbe sotto. Per questo
+  **con la guida aperta il builder non propone, non scrive e non cancella la bozza**
+  (`bozzaInPausa` in `CreateWorkout.jsx`): la guida non lascia bozze, e una bozza vera del coach
+  resta com'era. Il prezzo: durante la guida il workout a metà non ha la bozza di riserva.
+- Se il coach chiude o cambia la guida mentre `apri` aspetta (il capitolo, o il workout del
+  capitolo 1: per esempio «Più tardi» dopo «Continua»), il capitolo non si apre (`cambiato` in `apri`).
 
 ## Il budget d'avvio
 
@@ -128,10 +130,13 @@ blocco e la seduta come modelli, che restano suoi.
 
 - **Il «fai» già soddisfatto** (Atleti, Crea): fermo per sempre. Corretto nel motore, vale per tutti i capitoli.
 - **Tappa B su un workout vero**: la prima versione apriva il primo workout del coach e lasciava una
-  bozza. Perciò solo capitolo 1 o nuovo, e la bozza si toglie.
+  bozza. Perciò solo capitolo 1 o nuovo, e con la guida aperta il builder non scrive bozze.
 - **Wrapper a altezza zero**: un contenitore senza altezza dava un buco invisibile (e un margine a
   tutti). Da qui «dimensione zero = assente».
-- **Bozza sotto il velo**: «Bozza Trovata» (z 150) finiva sotto il velo (z 200) e il coach restava bloccato.
+- **Bozza sotto il velo**: «Bozza Trovata» (z 150) finiva sotto il velo (z 200) e il coach restava
+  bloccato, anche nel capitolo 1. Con la guida aperta la bozza non si propone più.
+- **c-lunedi senza allenamenti salvati**: il buco tornava su «Da un allenamento salvato» in un giro
+  senza fine. Il passo è `libero`, e il segno passa a «Categorie».
 - **«Continua» che chiude e riapre**: rimontava `OrologioSeServe` (e chiudeva un foglio). Il passaggio
   1 → 2 non chiude la cornice (`chiudiSeNo`).
 - **Riapertura sulla pagina sbagliata** dopo `sonoDiUnCentro`: si ricontrolla la pagina (`seAncora`).

@@ -75,7 +75,17 @@ import { segnoDi, conSegno } from '../lib/segnoScheletro'
 import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
 import FoglioPerChi from '../components/scheletri/FoglioPerChi'
 // Il tutorial del coach (capitolo1.js e capitolo2.js): i `data-guida` e i segnali dei passi «fai».
-import { segnalaTutorial } from '../lib/tutorialEventi'
+import { segnalaTutorial, tutorialInCorso } from '../lib/tutorialEventi'
+
+// La bozza del builder. Con il tutorial del coach aperto non si propone, non si
+// scrive e non si cancella: «Bozza Trovata» finirebbe sotto il velo della guida
+// (trappola: niente da toccare), e una bozza vera del coach non va né toccata né
+// sostituita da quella del workout della guida (19/12/2026).
+const CHIAVE_BOZZA_WORKOUT = 'pushfit_workout_draft'
+const bozzaInPausa = () => tutorialInCorso()
+function togliBozzaWorkout() {
+  if (!bozzaInPausa()) localStorage.removeItem(CHIAVE_BOZZA_WORKOUT)
+}
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
@@ -3553,7 +3563,7 @@ function Costruttore() {
       setCaricato(true)
     }
 
-    const draftStr = localStorage.getItem('pushfit_workout_draft')
+    const draftStr = bozzaInPausa() ? null : localStorage.getItem(CHIAVE_BOZZA_WORKOUT)
     if (draftStr) {
       try {
         const draft = JSON.parse(draftStr)
@@ -3593,17 +3603,17 @@ function Costruttore() {
             onCancel: () => {
               if (deciso) return
               deciso = true
-              localStorage.removeItem('pushfit_workout_draft')
+              togliBozzaWorkout()
               setConfirmInfo(null)
               avvia()
             }
           })
           return
         } else {
-          localStorage.removeItem('pushfit_workout_draft')
+          togliBozzaWorkout()
         }
       } catch {
-        localStorage.removeItem('pushfit_workout_draft')
+        togliBozzaWorkout()
       }
     }
     avvia()
@@ -3744,16 +3754,16 @@ function Costruttore() {
     if (bozzaDiPartenza.current === null) { bozzaDiPartenza.current = firma; return }
     if (firma === bozzaDiPartenza.current) {
       // Tornato com'era aperto: non c'è più niente da ripristinare.
-      if (sourceId) localStorage.removeItem('pushfit_workout_draft')
+      if (sourceId) togliBozzaWorkout()
       return
     }
-    if (hasUnsavedChanges) {
-      scriviJson('pushfit_workout_draft', { sourceId: sourceId || null, modo: modoBozza, ...corpo })
+    if (hasUnsavedChanges && !bozzaInPausa()) {
+      scriviJson(CHIAVE_BOZZA_WORKOUT, { sourceId: sourceId || null, modo: modoBozza, ...corpo })
     }
   }, [title, date, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes, sourceId, modoBozza, hasUnsavedChanges, saved, caricato, modello, ritocco])
 
   useEffect(() => {
-    if (saved && !modello && !ritocco) localStorage.removeItem('pushfit_workout_draft')
+    if (saved && !modello && !ritocco) togliBozzaWorkout()
   }, [saved, modello, ritocco])
 
   // Il gesto del dito in corso, per il blocco del «tira giù» qui sotto. In un
@@ -3897,7 +3907,7 @@ function Costruttore() {
         setPendingPath(INDIETRO)
         setShowExitConfirm(true)
       } else {
-        if (!ritocco) localStorage.removeItem('pushfit_workout_draft')
+        if (!ritocco) togliBozzaWorkout()
         indietro()
       }
     }
@@ -5074,7 +5084,7 @@ function Costruttore() {
               </button>
               <button 
                 onClick={() => {
-                  if (!modello && !ritocco) localStorage.removeItem('pushfit_workout_draft')
+                  if (!modello && !ritocco) togliBozzaWorkout()
                   // ⚠️ `pendingPath` è o una rotta intercettata (una stringa)
                   // o la sentinella del tasto indietro, che NON è una rotta:
                   // passarla a `navigate` porterebbe su `/-1`.

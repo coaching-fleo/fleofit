@@ -10,12 +10,13 @@ import { Capacitor } from '@capacitor/core'
 // «Collega il tuo orologio». I capitoli veri li scrivono i Task 10 e 11:
 // qui ci sono due capitoli finti, caricati dallo stesso punto.
 
-const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0, ia: true, chiestaIa: [], workouts: {}, letture: [] }))
+const ctrl = await vi.hoisted(async () => ({ capitoli: {}, centri: [], attesaCentri: null, montaggiOrologio: 0, ia: true, chiestaIa: [], workouts: {}, letture: [], attesaWorkout: null }))
 
 // Solo la lettura del workout del capitolo 1 (tappa B del capitolo 2).
 vi.mock('../../supabaseClient', () => ({ supabase: {
   from: (tabella) => ({ select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => {
     ctrl.letture.push([tabella, id])
+    if (ctrl.attesaWorkout) await ctrl.attesaWorkout
     return { data: ctrl.workouts[id] ?? null, error: null }
   } }) }) }),
 } }))
@@ -104,6 +105,7 @@ beforeEach(() => {
   ctrl.chiestaIa = []
   ctrl.workouts = {}
   ctrl.letture = []
+  ctrl.attesaWorkout = null
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -353,23 +355,25 @@ describe('Il capitolo 2', () => {
     expect(ctrl.letture).toEqual([])
   })
 
-  it('lasciato un passo con `togliBozza`, la bozza del builder di quel workout se ne va (le altre restano)', async () => {
-    const conBozza = (sourceId) => ({ B: [
-      { id: 'b-apri', tipo: 'fai', guida: null, titolo: 'Apri di prova', testo: '', finito: (e) => e.tipo === 'aperto', togliBozza: { sourceId } },
-      passo('b2', 'Dopo di prova'),
-    ] })
-    for (const [sourceId, bozza, resta] of [['w-cap1', 'w-cap1', false], [null, null, false], ['w-cap1', 'w-altro', true]]) {
-      ctrl.capitoli = { capitolo2: () => conBozza(sourceId) }
-      localStorage.setItem('pushfit_workout_draft', JSON.stringify({ sourceId: bozza, modo: 'modifica', title: 'x' }))
-      scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'B', stato: 'in_corso' } })
-      const m = monta({ percorso: '/modelli' })
-      await fumetto('Apri di prova')
-      expect(localStorage.getItem('pushfit_workout_draft')).not.toBeNull()
-      act(() => { segnalaTutorial('aperto') })
-      await fumetto('Dopo di prova')
-      expect(localStorage.getItem('pushfit_workout_draft') !== null).toBe(resta)
-      m.unmount()
-    }
+  it('«Più tardi» premuto mentre si legge il workout del capitolo 1: il capitolo 2 non si apre', async () => {
+    let rispondi
+    ctrl.attesaWorkout = new Promise((ok) => { rispondi = ok })
+    ctrl.workouts = { 'w-cap1': { id: 'w-cap1', creato_da: UID, sections: { category: 'Hyrox', blocks: [{}] } } }
+    scrivi({ ...NUOVO, workoutCapitolo1: 'w-cap1' })
+    monta()
+    fireEvent.click(within(await fumetto('Benvenuto di prova')).getByRole('button', { name: 'Iniziamo' }))
+    await fumetto('Salva il workout')
+    act(() => { segnalaTutorial('salvato', { workoutId: 'w-cap1' }) })
+    const fine = await fumetto('Fatto di prova')
+    fireEvent.click(within(fine).getByRole('button', { name: 'Continua' }))
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    expect(ctrl.letture).toEqual([['workouts', 'w-cap1']])
+    // La lettura è ancora in corso: il fumetto del capitolo 1 è lì, e il coach sceglie «Più tardi».
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Fatto di prova' })).getByRole('button', { name: 'Più tardi' }))
+    await act(async () => { rispondi(); await new Promise((r) => setTimeout(r, 60)) })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo1).toBe('fatto')
+    expect(statoTutorial(UID).capitolo2.stato).not.toBe('in_corso')
   })
 
   it('«Manda il codice a un atleta» chiude il capitolo come fatto e apre i codici invito', async () => {

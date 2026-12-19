@@ -30,8 +30,8 @@
 // · Il capitolo 2 riceve `{ workoutId }`: il workout salvato nel capitolo 1 (lo
 //   ricorda l'evento `salvato` del capitolo 1), solo se esiste ancora ed è del coach
 //   (`workoutDelCapitolo1`); null = la tappa B ne comincia uno. Mai un altro workout.
-// · `passo.togliBozza`: lasciato quel passo, la bozza del builder nata da quel
-//   workout si toglie (`togliBozzaBuilder`): niente «Bozza Trovata» dopo.
+//   La lettura aspetta al massimo 3 s; se nel frattempo il coach ha chiuso o
+//   cambiato la guida (es. «Più tardi» sul «Continua» del capitolo 1), non si apre.
 // · `codice` (la fine del capitolo 2): capitolo fatto, e Impostazioni con il foglio
 //   dei codici invito già aperto (`/settings?codici=1`).
 
@@ -41,7 +41,7 @@ import CorniceTutorial from './CorniceTutorial'
 import { caricaCapitolo } from './caricaCapitolo'
 import {
   avanza, capitoloDaAprire, ricomincia, ricordaWorkoutCapitolo1, salta, salvaStato, segnaFatto, sonoDiUnCentro,
-  tappaDiPartenza, togliBozzaBuilder, workoutDelCapitolo1,
+  tappaDiPartenza, workoutDelCapitolo1,
 } from '../../lib/tutorial'
 import { statoTutorial } from '../../lib/tutorialVisto'
 import { EVENTO_STATO, EVENTO_TUTORIAL, segnaTutorialInCorso } from '../../lib/tutorialEventi'
@@ -102,16 +102,20 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
     if (capitolo !== 'capitolo1' && capitolo !== 'capitolo2') return
     caricando.current = true
     let aperto = false
+    // Mentre si carica il coach può chiudere o cambiare la guida (es. «Più tardi»
+    // mentre il «Continua» legge il workout del capitolo 1): allora non si apre niente.
+    const prima = corsoRef.current
+    const cambiato = () => corsoRef.current !== prima
     try {
       const passiDelCapitolo = await caricaCapitolo(capitolo)
-      if (!passiDelCapitolo || (seAncora && !seAncora())) return
+      if (!passiDelCapitolo || cambiato() || (seAncora && !seAncora())) return
       let stato = statoTutorial(uid)
       if (daCapo && capitolo === 'capitolo2') stato = ricomincia(stato, capitolo)
       const daTappa = daCapo ? 'A' : tappaDiPartenza(stato)
       // Il capitolo 2 parte da A o da B: gli serve il workout del capitolo 1 per la tappa B.
       const opzioni = capitolo === 'capitolo2' && (daTappa === 'A' || daTappa === 'B')
         ? { workoutId: await workoutDelCapitolo1(uid, stato.workoutCapitolo1) } : undefined
-      if (seAncora && !seAncora()) return
+      if (cambiato() || (seAncora && !seAncora())) return
       const passi = passiDi(capitolo, passiDelCapitolo(uid, opzioni), daTappa)
       if (!passi.length) return
       // Il capitolo 1 non ha avanzamento da salvare: aprirlo non scrive niente.
@@ -132,7 +136,7 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
       console.warn('Tutorial non aperto:', e)
     } finally {
       caricando.current = false
-      if (!aperto && chiudiSeNo) imposta(null)
+      if (!aperto && chiudiSeNo && !cambiato()) imposta(null)
     }
     // email e ruolo non cambiano durante l'avvio: non riaprono niente.
   }, [uid, email, ruolo, salva, imposta])
@@ -147,11 +151,9 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
   const passaA = useCallback((i) => {
     const c = corsoRef.current
     if (!c) return
-    const lasciato = c.passi[c.indice]
-    if (lasciato?.togliBozza) togliBozzaBuilder(lasciato.togliBozza.sourceId)
     if (i >= c.passi.length) { concludi(c.capitolo); chiudi(); return }
     const tappa = c.passi[i].tappa
-    if (tappa && tappa !== lasciato.tappa) salva(avanza(statoTutorial(uid), c.capitolo, tappa))
+    if (tappa && tappa !== c.passi[c.indice].tappa) salva(avanza(statoTutorial(uid), c.capitolo, tappa))
     imposta({ ...c, indice: i })
   }, [uid, salva, imposta, chiudi, concludi])
 

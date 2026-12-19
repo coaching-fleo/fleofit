@@ -143,9 +143,6 @@ describe('Capitolo 2: quando un «fai» è finito', () => {
     expect(passo('b-allenamento').finito({ tipo: 'modello-salvato', modello: 'allenamento' })).toBe(true)
     expect(passo('b-apri').finito(rotta('/create?modello=m1'))).toBe(true)
     expect(passo('b-apri').finito(rotta('/modelli?tipo=allenamento'))).toBe(false)
-    // Lasciato il builder, la bozza del workout di partenza se ne va: quello del capitolo 1, o il nuovo.
-    expect(passo('b-apri').togliBozza).toEqual({ sourceId: 'w-capitolo1' })
-    expect(passo('b-apri', senzaWorkout).togliBozza).toEqual({ sourceId: null })
   })
 
   it('C: la guida delle settimane passa di schermata, le sedute tornano dal builder, la settimana si salva', () => {

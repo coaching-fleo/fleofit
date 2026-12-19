@@ -1210,6 +1210,45 @@ describe('La modale «Bozza Trovata»', () => {
   })
 })
 
+describe('«Bozza Trovata» con il tutorial del coach aperto', () => {
+  // Il foglio (z-150) finiva sotto il velo della guida (z-200): il coach non
+  // poteva toccare niente, e la sola uscita era «Salta». Con la guida aperta la
+  // bozza non si propone, non si scrive e non si cancella: resta com'era.
+  const BOZZA = JSON.stringify({
+    sourceId: null, modo: 'nuovo', title: 'Hyrox Soglia', date: '2026-09-22', workoutIntensity: '7',
+    category: 'Hyrox', blocks: [], runningSteps: [], coachNotes: '',
+  })
+  afterEach(async () => {
+    const { segnaTutorialInCorso } = await import('../../lib/tutorialEventi')
+    segnaTutorialInCorso(false)
+  })
+
+  it('non la propone, e la bozza vera del coach resta intatta anche cambiando il workout', async () => {
+    const { segnaTutorialInCorso } = await import('../../lib/tutorialEventi')
+    localStorage.setItem('pushfit_workout_draft', BOZZA)
+    segnaTutorialInCorso(true)
+    await alPasso2('Prova della guida')
+    expect(screen.queryByRole('dialog', { name: 'Bozza Trovata' })).not.toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(localStorage.getItem('pushfit_workout_draft')).toBe(BOZZA)
+  })
+
+  it('senza tutorial tutto come prima: la propone', async () => {
+    localStorage.setItem('pushfit_workout_draft', BOZZA)
+    monta()
+    expect(await screen.findByRole('dialog', { name: 'Bozza Trovata' })).toBeInTheDocument()
+  })
+
+  it('senza bozza, con la guida aperta il workout a metà non ne scrive una', async () => {
+    const { segnaTutorialInCorso } = await import('../../lib/tutorialEventi')
+    localStorage.removeItem('pushfit_workout_draft')
+    segnaTutorialInCorso(true)
+    await alPasso2('Prova della guida')
+    await new Promise((r) => setTimeout(r, 50))
+    expect(localStorage.getItem('pushfit_workout_draft')).toBeNull()
+  })
+})
+
 describe("un blocco nuovo chiede i suoi numeri, e si conferma", () => {
   // Richiesta del committente (12/10/2026): ogni blocco, appena creato, chiede
   // tempo o round e poi si conferma con un tasto. Prima entrava nella lista

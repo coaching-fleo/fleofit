@@ -1,8 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { statoTutorial } from '../tutorialVisto'
 import {
   capitoloDaAprire, mostraCard, avanza, salta, ricomincia, segnaFatto,
-  tappaDiPartenza, salvaStato, iscrittoComeCentro,
+  tappaDiPartenza, salvaStato, iscrittoComeCentro, workoutDelCapitolo1,
 } from '../tutorial'
 
 const nuovo = { capitolo1: null, capitolo2: { tappa: null, stato: null }, cardChiusa: false }
@@ -75,5 +75,32 @@ describe('salvataggio', () => {
     expect(await sonoDiUnCentro('u1', leggi([{ ruolo: 'titolare' }]))).toBe(true)
     expect(await sonoDiUnCentro('u1', leggi([{ ruolo: 'coach' }]))).toBe(false)
     expect(await sonoDiUnCentro('u1', async () => { throw new Error('rete') })).toBe(null)
+  })
+})
+
+describe('workoutDelCapitolo1', () => {
+  const HYROX = { id: 'w1', creato_da: 'u1', sections: { category: 'Hyrox', blocks: [{}] } }
+  it('lo dà solo se è del coach ed è un Hyrox con blocchi', async () => {
+    expect(await workoutDelCapitolo1('u1', 'w1', async () => HYROX)).toBe('w1')
+    expect(await workoutDelCapitolo1('u1', 'w1', async () => ({ ...HYROX, creato_da: 'u2' }))).toBeNull()
+    expect(await workoutDelCapitolo1('u1', 'w1', async () => null)).toBeNull()
+    expect(await workoutDelCapitolo1('u1', null, async () => HYROX)).toBeNull()
+  })
+
+  it('se la lettura non risponde entro l\'attesa, null: la tappa B parte da un workout nuovo', async () => {
+    vi.useFakeTimers()
+    try {
+      const esito = workoutDelCapitolo1('u1', 'w1', () => new Promise(() => {}), 3000)
+      await vi.advanceTimersByTimeAsync(3001)
+      expect(await esito).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('un errore di lettura vale null', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(await workoutDelCapitolo1('u1', 'w1', async () => { throw new Error('rete') })).toBeNull()
+    warn.mockRestore()
   })
 })

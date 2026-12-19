@@ -22,8 +22,6 @@ export { iscrittoComeCentro }
  * @property {string} [rotta]  entrando nel passo, se la pagina è un'altra, il regista ci va
  * @property {boolean} [libero]  per i «fai» dove il coach scrive da sé (la guida delle settimane, il
  *   builder): niente velo che blocca, il tasto ha solo l'anello. Il passo finisce come gli altri «fai».
- * @property {{ sourceId: string|null }} [togliBozza]  lasciato il passo, il regista toglie la bozza del
- *   builder nata da quel workout (null = nuovo): la tappa B non salva il workout che apre.
  * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2'|'codice' }>} [bottoni]
  *   al posto di «Avanti»: il primo giallo, il secondo quieto (Tutorial.jsx dice cosa fa ogni azione)
  */
@@ -87,32 +85,29 @@ async function leggiWorkoutDb(id) {
   return data
 }
 
+export const ATTESA_WORKOUT_MS = 3000
+
 /**
  * Il workout del capitolo 1, se c'è ancora, è del coach ed è un Hyrox con dei
  * blocchi: la tappa B del capitolo 2 ne salva un blocco. null in ogni altro
- * caso (anche rete giù): la tappa ne comincia uno nuovo, mai un altro workout vero.
+ * caso (anche rete giù, o nessuna risposta entro `attesaMs`): la tappa ne
+ * comincia uno nuovo, mai un altro workout vero.
  */
-export async function workoutDelCapitolo1(uid, workoutId, leggi = leggiWorkoutDb) {
+export async function workoutDelCapitolo1(uid, workoutId, leggi = leggiWorkoutDb, attesaMs = ATTESA_WORKOUT_MS) {
   if (!uid || !workoutId) return null
+  let timer
   try {
-    const w = await leggi(workoutId)
+    const tempo = new Promise((ok) => { timer = setTimeout(() => ok(null), attesaMs) })
+    const w = await Promise.race([leggi(workoutId), tempo])
     const blocchi = w?.sections?.blocks
     if (!w || w.creato_da !== uid || w.sections?.category !== 'Hyrox' || !Array.isArray(blocchi) || !blocchi.length) return null
     return w.id
   } catch (e) {
     console.warn('Workout del capitolo 1 non letto:', e)
     return null
+  } finally {
+    clearTimeout(timer)
   }
-}
-
-/**
- * Toglie la bozza del builder (`pushfit_workout_draft`) nata da quel workout
- * (`sourceId`, null = un workout nuovo): la tappa B lo apre senza salvarlo, e
- * la bozza non deve riproporsi dopo come «Bozza Trovata».
- */
-export function togliBozzaBuilder(sourceId, storage = globalThis.localStorage) {
-  const bozza = leggiJson('pushfit_workout_draft', null, storage)
-  if (bozza && (bozza.sourceId || null) === (sourceId || null)) storage.removeItem('pushfit_workout_draft')
 }
 
 /** La tappa salvata del capitolo 2, o la prima. */

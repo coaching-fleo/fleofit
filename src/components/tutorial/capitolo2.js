@@ -9,8 +9,8 @@
 // · B, una sezione e un allenamento (fai): nel workout salvato nel capitolo 1
 //   (`opzioni.workoutId`: il regista lo ricorda e controlla che esista ancora e
 //   sia del coach), o in uno nuovo. Il workout non si salva mai: si apre solo per
-//   salvarne un blocco e la seduta come modelli, che invece restano suoi. Lasciato
-//   il builder, la sua bozza si toglie (`togliBozza`, Tutorial.jsx).
+//   salvarne un blocco e la seduta come modelli, che invece restano suoi. Con la
+//   guida aperta il builder non scrive bozze (CreateWorkout, `bozzaInPausa`).
 // · C, la settimana tipo (fai, una cosa per schermata): dentro la guida delle
 //   settimane (GuidaScheletri). I passi dove il coach scrive da sé (nome,
 //   giorni, una seduta nel builder) sono `libero`: niente velo che blocca, il
@@ -97,7 +97,7 @@ function tappaB(workoutId) {
       ...(workoutId ? { rotta: `/create?edit=${encodeURIComponent(workoutId)}` } : {}),
       titolo: 'Salva un blocco.',
       testo: workoutId
-        ? 'Ecco il workout del capitolo 1. Tocca il segnalibro su un blocco, dagli un nome che riconosci e salva.'
+        ? 'Ecco il workout che hai creato prima. Tocca il segnalibro su un blocco, dagli un nome che riconosci e salva.'
         : 'Tocca il segnalibro sul blocco, dagli un nome che riconosci e salva.',
       finito: modelloSalvato('sezione'),
     },
@@ -110,7 +110,7 @@ function tappaB(workoutId) {
     {
       id: 'b-allenamento', tipo: 'fai', guida: ['salva-modello', 'salva-allenamento'],
       titolo: 'Ora salva tutto l\'allenamento.',
-      testo: 'Il segnalibro accanto a Salva workout salva la seduta intera come allenamento: dagli un nome e salva.',
+      testo: 'Il segnalibro accanto a Salva workout mette da parte la seduta intera come allenamento. Dagli un nome e conferma.',
       finito: modelloSalvato('allenamento'),
     },
     {
@@ -118,13 +118,11 @@ function tappaB(workoutId) {
       titolo: 'Eccolo fra i tuoi allenamenti.',
       testo: 'Toccalo per aprirlo.',
       finito: (e) => e.tipo === 'rotta' && e.pathname === '/create' && /[?&]modello=/.test(e.rotta || ''),
-      // Il workout di partenza non si è salvato: la sua bozza non deve riproporsi («Bozza Trovata»).
-      togliBozza: { sourceId: workoutId || null },
     },
     {
       id: 'b-assegna', tipo: 'guarda', guida: 'assegna-modello',
       titolo: 'Da qui lo assegni senza rifarlo.',
-      testo: 'Se prima lo modifichi, il bottone diventa Salva e assegna. Il tasto Salva lì accanto salva le modifiche senza assegnare.',
+      testo: 'Se prima lo modifichi, il tasto diventa Salva e assegna. Quello lì accanto, Salva, tiene le modifiche senza assegnarlo.',
     },
   ]
 }
@@ -170,7 +168,7 @@ function tappaC() {
       id: 'c-venerdi', tipo: 'fai', libero: true,
       guida: ['salva-workout', 'seduta-scelta', 'aggiungi-seduta-venerdi'],
       titolo: 'Venerdì, due sedute.',
-      testo: 'Tocca Aggiungi seduta e salvala, poi tocca di nuovo Aggiungi seduta per la seconda. In un giorno puoi metterne fino a tre.',
+      testo: 'Tocca Aggiungi seduta, prepara la prima e salvala. Poi tocca di nuovo Aggiungi seduta per la seconda: in un giorno puoi metterne fino a tre.',
       finito: sedute(4, 2),
     },
     {
@@ -181,7 +179,7 @@ function tappaC() {
     {
       id: 'c-salva', tipo: 'fai', guida: ['salva-settimana', 'settimana-avanti'],
       titolo: 'Salva la settimana.',
-      testo: 'Tocca Avanti e guarda il riepilogo, poi Lo faccio dopo: così la ritrovi in Modelli, e la assegniamo da lì.',
+      testo: 'Tocca Avanti e guarda il riepilogo, poi tocca Lo faccio dopo: così la ritrovi in Modelli, e la assegniamo da lì.',
       finito: evento('settimana-salvata'),
     },
   ]
@@ -211,7 +209,7 @@ function tappaD() {
     {
       id: 'd-sposta', tipo: 'fai', guida: ['sposta-giorni', 'sposta-giorno', 'seduta-menu'],
       titolo: 'Il mese, prima di assegnarlo.',
-      testo: 'Qui sistemi ogni settimana: tocca ⋯ su una seduta, poi «Sposta in un altro giorno» e scegli il giorno.',
+      testo: 'Qui sistemi ogni settimana: tocca ⋯ su una seduta, poi Sposta in un altro giorno e scegli il giorno.',
       finito: evento('seduta-spostata'),
     },
     {
