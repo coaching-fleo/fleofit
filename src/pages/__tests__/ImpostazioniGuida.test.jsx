@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, within, cleanup } from '@testing-library/react'
+import { screen, within, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, useLocation } from 'react-router-dom'
 import { montaPagina, UTENTE } from '../../test/montaPagina'
 import { EVENTO_APRI } from '../../lib/tutorialEventi'
 import { memoriaEsempio, nascondiEsempio } from '../../lib/atletaEsempio'
@@ -59,8 +59,14 @@ describe("Impostazioni → «Guida dell'app»", () => {
   })
 
   it('`?codici=1` (fine del capitolo 2) apre già i codici invito; senza, restano chiusi', async () => {
-    const { unmount } = montaPagina(<Settings />, { role: 'coach', user: COACH, percorso: '/settings?codici=1', rotta: '/settings' })
+    function Ricerca() { return <p data-testid="ricerca">{useLocation().search}</p> }
+    const { unmount } = montaPagina(<><Settings /><Ricerca /></>, { role: 'coach', user: COACH, percorso: '/settings?codici=1', rotta: '/settings' })
     expect(await screen.findByRole('dialog', { name: 'Codici invito' })).toBeInTheDocument()
+    expect(screen.getByTestId('ricerca')).toHaveTextContent('?codici=1')
+    // Chiuso il foglio, il parametro se ne va: tornando qui non si riapre da solo.
+    await userEvent.click(screen.getByRole('button', { name: 'Chiudi i codici invito' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Codici invito' })).not.toBeInTheDocument(), { timeout: 3000 })
+    expect(screen.getByTestId('ricerca')).toBeEmptyDOMElement()
     unmount()
     cleanup()
     montaPagina(<Settings />, { role: 'coach', user: COACH, percorso: '/settings', rotta: '/settings' })

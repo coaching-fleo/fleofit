@@ -170,6 +170,16 @@ export default function Settings() {
   const [sviluppoAperto, setSviluppoAperto] = useState(false)
   // `?codici=1`: si apre già sui codici (la fine del capitolo 2 del tutorial, «Manda il codice a un atleta»).
   const [foglioCodiciAperto, setFoglioCodiciAperto] = useState(() => new URLSearchParams(location.search).get('codici') === '1')
+  // Chiudendo si toglie anche `?codici=1`: tornando qui il foglio non si riapre da solo.
+  const chiudiCodici = () => {
+    setFoglioCodiciAperto(false)
+    const p = new URLSearchParams(location.search)
+    if (p.has('codici')) {
+      p.delete('codici')
+      const resto = p.toString()
+      navigate(`${location.pathname}${resto ? `?${resto}` : ''}`, { replace: true })
+    }
+  }
   const [foglioSegnalazioneAperto, setFoglioSegnalazioneAperto] = useState(false)
   const [foglioAvvisoAperto, setFoglioAvvisoAperto] = useState(false)
   // «PDF delle schede»: il template si legge solo quando si apre il foglio
@@ -1275,7 +1285,7 @@ export default function Settings() {
 
       {foglioCodiciAperto && (
         <FoglioCodici
-          onChiudi={() => setFoglioCodiciAperto(false)}
+          onChiudi={chiudiCodici}
           codici={codici} caricamento={codiciInCaricamento} generando={operazione === 'codice'}
           onGenera={generaCodice}
           soloCentro={soloCentro}

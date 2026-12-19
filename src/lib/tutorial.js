@@ -22,6 +22,8 @@ export { iscrittoComeCentro }
  * @property {string} [rotta]  entrando nel passo, se la pagina è un'altra, il regista ci va
  * @property {boolean} [libero]  per i «fai» dove il coach scrive da sé (la guida delle settimane, il
  *   builder): niente velo che blocca, il tasto ha solo l'anello. Il passo finisce come gli altri «fai».
+ * @property {{ sourceId: string|null }} [togliBozza]  lasciato il passo, il regista toglie la bozza del
+ *   builder nata da quel workout (null = nuovo): la tappa B non salva il workout che apre.
  * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2'|'codice' }>} [bottoni]
  *   al posto di «Avanti»: il primo giallo, il secondo quieto (Tutorial.jsx dice cosa fa ogni azione)
  */
@@ -71,6 +73,46 @@ export function segnaFatto(stato, capitolo) {
 /** Da capo: il capitolo 1 si riapre, il 2 riparte dalla tappa A. */
 export function ricomincia(stato, capitolo) {
   return con(stato, capitolo, capitolo === 'capitolo1' ? null : { tappa: 'A', stato: 'in_corso' })
+}
+
+/** Ricorda il workout salvato nel capitolo 1 (l'evento `salvato` del passo «salva»). */
+export function ricordaWorkoutCapitolo1(stato, workoutId) {
+  return workoutId ? { ...stato, workoutCapitolo1: String(workoutId) } : stato
+}
+
+async function leggiWorkoutDb(id) {
+  const { supabase } = await import('../supabaseClient')
+  const { data, error } = await supabase.from('workouts').select('id, creato_da, sections').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+/**
+ * Il workout del capitolo 1, se c'è ancora, è del coach ed è un Hyrox con dei
+ * blocchi: la tappa B del capitolo 2 ne salva un blocco. null in ogni altro
+ * caso (anche rete giù): la tappa ne comincia uno nuovo, mai un altro workout vero.
+ */
+export async function workoutDelCapitolo1(uid, workoutId, leggi = leggiWorkoutDb) {
+  if (!uid || !workoutId) return null
+  try {
+    const w = await leggi(workoutId)
+    const blocchi = w?.sections?.blocks
+    if (!w || w.creato_da !== uid || w.sections?.category !== 'Hyrox' || !Array.isArray(blocchi) || !blocchi.length) return null
+    return w.id
+  } catch (e) {
+    console.warn('Workout del capitolo 1 non letto:', e)
+    return null
+  }
+}
+
+/**
+ * Toglie la bozza del builder (`pushfit_workout_draft`) nata da quel workout
+ * (`sourceId`, null = un workout nuovo): la tappa B lo apre senza salvarlo, e
+ * la bozza non deve riproporsi dopo come «Bozza Trovata».
+ */
+export function togliBozzaBuilder(sourceId, storage = globalThis.localStorage) {
+  const bozza = leggiJson('pushfit_workout_draft', null, storage)
+  if (bozza && (bozza.sourceId || null) === (sourceId || null)) storage.removeItem('pushfit_workout_draft')
 }
 
 /** La tappa salvata del capitolo 2, o la prima. */

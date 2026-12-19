@@ -48,7 +48,7 @@ const TIPI = [
 ]
 // Il `data-guida` di ogni tipo, per la tappa A del tutorial del coach (capitolo2.js):
 // le card sul telefono e il menu a lato sul PC, mai insieme.
-const GUIDA_TIPO = { allenamento: 'modelli-allenamenti', settimana: 'modelli-settimane', sezione: 'modelli-sezioni' } // data-guida
+const GUIDA_TIPO = { allenamento: 'modelli-allenamenti', settimana: 'modelli-settimane', sezione: 'modelli-sezioni' }
 const TITOLO = { allenamento: 'Allenamenti', settimana: 'Settimane', sezione: 'Sezioni' }
 // Nel testo la corsa si scrive minuscola.
 const IN_TESTO = { Hyrox: 'Hyrox', Running: 'corsa', Gym: 'Gym' }

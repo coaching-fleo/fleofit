@@ -6,9 +6,11 @@
 // · A, i tre modelli (guarda): Sezione, Allenamento, Settimana, dalla più
 //   piccola alla più grande. Telefono e PC hanno gli stessi nomi: sul telefono
 //   sono le tre card di /modelli, sul PC il menu a lato.
-// · B, una sezione e un allenamento (fai): nel workout più recente del coach
-//   (`opzioni.workoutId`, lo legge il regista), o in uno nuovo se non ne ha.
-//   I modelli si salvano DAVVERO: restano suoi.
+// · B, una sezione e un allenamento (fai): nel workout salvato nel capitolo 1
+//   (`opzioni.workoutId`: il regista lo ricorda e controlla che esista ancora e
+//   sia del coach), o in uno nuovo. Il workout non si salva mai: si apre solo per
+//   salvarne un blocco e la seduta come modelli, che invece restano suoi. Lasciato
+//   il builder, la sua bozza si toglie (`togliBozza`, Tutorial.jsx).
 // · C, la settimana tipo (fai, una cosa per schermata): dentro la guida delle
 //   settimane (GuidaScheletri). I passi dove il coach scrive da sé (nome,
 //   giorni, una seduta nel builder) sono `libero`: niente velo che blocca, il
@@ -58,7 +60,7 @@ function tappaA() {
     { id: 'a-allenamento', tipo: 'guarda', guida: 'modelli-allenamenti', titolo: 'Allenamento',
       testo: 'Una seduta intera, pronta da assegnare: il tuo lunedì di forza.' },
     { id: 'a-settimana', tipo: 'guarda', guida: 'modelli-settimane', titolo: 'Settimana',
-      testo: 'Sette giorni di sedute: la tua settimana base, da dare a chi vuoi per quante settimane vuoi.' },
+      testo: 'Sette giorni di sedute: la tua settimana base, da assegnare a chi vuoi e per quanto vuoi.' },
     { id: 'a-insieme', tipo: 'guarda', guida: null, titolo: 'Uno dentro l\'altro.',
       testo: 'Le sezioni compongono gli allenamenti, gli allenamenti compongono la settimana. Adesso li provi tutti e tre.' },
   ]
@@ -66,8 +68,8 @@ function tappaA() {
 
 /** Tappa B: salva una sezione e un allenamento. */
 function tappaB(workoutId) {
-  // Senza un workout Hyrox suo (capitolo 1 saltato, nessun workout) se ne fa
-  // uno: Hyrox e un blocco, come nel capitolo 1. Con un workout si apre quello.
+  // Senza il workout del capitolo 1 (saltato, eliminato, o di un altro) se ne
+  // comincia uno: Hyrox e un blocco, come nel capitolo 1. Mai un altro workout vero.
   const primaUnWorkout = workoutId ? [] : [
     {
       id: 'b-categoria', tipo: 'fai', guida: 'categoria-hyrox', rotta: '/create',
@@ -84,7 +86,7 @@ function tappaB(workoutId) {
     {
       id: 'b-tipo', tipo: 'fai', guida: ['parametri-blocco', 'tipo-blocco'],
       titolo: 'Scegli il tipo.',
-      testo: 'Poi regoli i tempi e tocchi Aggiungi blocco.',
+      testo: 'Poi regola i tempi e tocca Aggiungi blocco.',
       finito: evento('blocco-aggiunto'),
     },
   ]
@@ -95,20 +97,20 @@ function tappaB(workoutId) {
       ...(workoutId ? { rotta: `/create?edit=${encodeURIComponent(workoutId)}` } : {}),
       titolo: 'Salva un blocco.',
       testo: workoutId
-        ? 'Ecco il tuo workout. Tocca il segnalibro su un blocco, dagli un nome che riconosci e tocca Salva.'
-        : 'Tocca il segnalibro sul blocco, dagli un nome che riconosci e tocca Salva.',
+        ? 'Ecco il workout del capitolo 1. Tocca il segnalibro su un blocco, dagli un nome che riconosci e salva.'
+        : 'Tocca il segnalibro sul blocco, dagli un nome che riconosci e salva.',
       finito: modelloSalvato('sezione'),
     },
     {
       id: 'b-dai-modelli', tipo: 'fai', guida: ['miei-modelli', 'aggiungi-blocco'],
-      titolo: 'Eccolo, pronto per qualsiasi workout.',
+      titolo: 'Ora è pronto per qualsiasi workout.',
       testo: 'Tocca Aggiungi blocco: il blocco che hai salvato è lì sotto. Toccalo e lo inserisci.',
       finito: evento('modello-inserito'),
     },
     {
       id: 'b-allenamento', tipo: 'fai', guida: ['salva-modello', 'salva-allenamento'],
       titolo: 'Ora salva tutto l\'allenamento.',
-      testo: 'Il segnalibro accanto a Salva workout tiene la seduta intera: dagli un nome e tocca Salva.',
+      testo: 'Il segnalibro accanto a Salva workout salva la seduta intera come allenamento: dagli un nome e salva.',
       finito: modelloSalvato('allenamento'),
     },
     {
@@ -116,11 +118,13 @@ function tappaB(workoutId) {
       titolo: 'Eccolo fra i tuoi allenamenti.',
       testo: 'Toccalo per aprirlo.',
       finito: (e) => e.tipo === 'rotta' && e.pathname === '/create' && /[?&]modello=/.test(e.rotta || ''),
+      // Il workout di partenza non si è salvato: la sua bozza non deve riproporsi («Bozza Trovata»).
+      togliBozza: { sourceId: workoutId || null },
     },
     {
       id: 'b-assegna', tipo: 'guarda', guida: 'assegna-modello',
       titolo: 'Da qui lo assegni senza rifarlo.',
-      testo: 'Se prima lo cambi, il bottone diventa Salva e assegna. Salva, accanto, tiene le modifiche e basta.',
+      testo: 'Se prima lo modifichi, il bottone diventa Salva e assegna. Il tasto Salva lì accanto salva le modifiche senza assegnare.',
     },
   ]
 }
@@ -131,40 +135,42 @@ function tappaC() {
     {
       id: 'c-nuova', tipo: 'fai', guida: 'nuova-settimana', rotta: '/modelli?tipo=settimana',
       titolo: 'Ora la settimana tipo.',
-      testo: 'Tocca qui per crearne una: la scrivi una volta e poi la dai a chi vuoi.',
+      testo: 'Tocca qui per crearne una: la scrivi una volta e poi la assegni a chi vuoi.',
       finito: rotta('/scheletri/nuovo'),
     },
     {
       id: 'c-nome', tipo: 'fai', libero: true, guida: 'settimana-nome',
       titolo: 'Nome e discipline.',
-      testo: 'Scrivi «Settimana base» e scegli Hyrox e Corsa: un nome che riconosci fra sei mesi. Poi tocca Avanti.',
+      testo: 'Dalle un nome che riconoscerai fra sei mesi, per esempio «Settimana base», e scegli Hyrox e Corsa. Poi tocca Avanti.',
       finito: passoGuida(2),
     },
     {
       id: 'c-giorni', tipo: 'fai', libero: true, guida: 'settimana-giorni',
       titolo: 'I giorni.',
-      testo: 'Lunedì, mercoledì e venerdì. I giorni che non scegli sono di riposo. Poi tocca Avanti.',
+      testo: 'Scegli lunedì, mercoledì e venerdì: i giorni che non scegli sono di riposo. Poi tocca Avanti.',
       finito: passoGuida(3),
     },
     {
-      id: 'c-lunedi', tipo: 'fai',
+      // Libero: senza allenamenti salvati (tappa B saltata) il coach torna a
+      // «Categorie» e sceglie una disciplina, e il velo non deve chiuderlo dentro.
+      id: 'c-lunedi', tipo: 'fai', libero: true,
       guida: ['salva-workout', 'seduta-modello', 'seduta-da-salvato', 'aggiungi-seduta-lunedi'],
       titolo: 'Lunedì, da un allenamento salvato.',
-      testo: 'Aggiungi seduta, poi l\'allenamento che hai salvato prima: ecco a cosa serviva. Si apre nel builder: salvalo e torni qui.',
+      testo: 'Tocca Aggiungi seduta, poi Da un allenamento salvato e scegli quello di prima: ecco a cosa serviva. Si apre nel builder: salva e torni qui. Se non ne hai, torna a Categorie e scegli una disciplina.',
       finito: sedute(0, 1),
     },
     {
       id: 'c-mercoledi', tipo: 'fai', libero: true,
       guida: ['salva-workout', 'seduta-corsa', 'aggiungi-seduta-mercoledi'],
       titolo: 'Mercoledì, da zero.',
-      testo: 'Una seduta puoi anche scriverla qui. Aggiungi seduta, scegli Corsa e prepara qualcosa di breve, per esempio 30 minuti facili. Poi salva.',
+      testo: 'Tocca Aggiungi seduta, scegli Corsa e prepara qualcosa di breve, per esempio 30 minuti facili. Poi salva.',
       finito: sedute(2, 1),
     },
     {
       id: 'c-venerdi', tipo: 'fai', libero: true,
       guida: ['salva-workout', 'seduta-scelta', 'aggiungi-seduta-venerdi'],
       titolo: 'Venerdì, due sedute.',
-      testo: 'Aggiungi una seduta e salvala, poi tocca di nuovo Aggiungi seduta per la seconda. In un giorno ne metti fino a tre.',
+      testo: 'Tocca Aggiungi seduta e salvala, poi tocca di nuovo Aggiungi seduta per la seconda. In un giorno puoi metterne fino a tre.',
       finito: sedute(4, 2),
     },
     {
@@ -175,7 +181,7 @@ function tappaC() {
     {
       id: 'c-salva', tipo: 'fai', guida: ['salva-settimana', 'settimana-avanti'],
       titolo: 'Salva la settimana.',
-      testo: 'Tocca Avanti e guarda il riepilogo, poi Lo faccio dopo: la settimana si salva in Modelli e la assegniamo da lì.',
+      testo: 'Tocca Avanti e guarda il riepilogo, poi Lo faccio dopo: così la ritrovi in Modelli, e la assegniamo da lì.',
       finito: evento('settimana-salvata'),
     },
   ]
@@ -205,7 +211,7 @@ function tappaD() {
     {
       id: 'd-sposta', tipo: 'fai', guida: ['sposta-giorni', 'sposta-giorno', 'seduta-menu'],
       titolo: 'Il mese, prima di assegnarlo.',
-      testo: 'Prima di confermare sistemi ogni settimana: tocca ⋯ su una seduta, poi Sposta in un altro giorno e scegli il giorno.',
+      testo: 'Qui sistemi ogni settimana: tocca ⋯ su una seduta, poi «Sposta in un altro giorno» e scegli il giorno.',
       finito: evento('seduta-spostata'),
     },
     {
@@ -216,7 +222,7 @@ function tappaD() {
     {
       id: 'd-conferma', tipo: 'fai', guida: 'assegna-mese',
       titolo: 'Assegna.',
-      testo: 'Con Marco resta tutto sul tuo dispositivo: è solo una prova. A un atleta vero le sedute arrivano nel calendario.',
+      testo: 'Tocca Assegna. Con Marco resta tutto sul tuo dispositivo, è solo una prova; a un atleta vero le sedute arrivano nel calendario.',
       finito: evento('assegnato'),
     },
   ]
@@ -228,8 +234,8 @@ function tappaE() {
   return [
     {
       id: 'e-calendario', tipo: 'guarda', guida: null, rotta: '/athletes/esempio',
-      titolo: 'Le quattro settimane sono qui.',
-      testo: 'Le trovi nel calendario di Marco. E se una seduta va cambiata?',
+      titolo: 'Ecco le quattro settimane.',
+      testo: 'Sono nel calendario di Marco. E se una seduta va cambiata?',
     },
     {
       id: 'e-cambia', tipo: 'guarda', guida: null, rotta: seduta,
@@ -239,7 +245,7 @@ function tappaE() {
     {
       id: 'e-per-chi', tipo: 'guarda', guida: 'per-chi-foglio', rotta: `${seduta}&prova_per_chi=1`,
       titolo: 'Solo per lui, o per tutto il gruppo?',
-      testo: 'Se la settimana l\'hai data a un gruppo, dopo il salvataggio scegli tu: così cambi un atleta senza toccare gli altri.',
+      testo: 'Se hai assegnato la settimana a un gruppo, dopo il salvataggio scegli tu: così cambi un atleta senza toccare gli altri.',
     },
     {
       id: 'e-fine', tipo: 'guarda', guida: null, rotta: '/athletes/esempio',
@@ -252,8 +258,8 @@ function tappaE() {
 
 /**
  * @param {string} _uid
- * @param {{ workoutId?: string|null }} [opzioni]  `workoutId`: il workout Hyrox più
- *   recente del coach, da cui parte la tappa B; null = se ne crea uno.
+ * @param {{ workoutId?: string|null }} [opzioni]  `workoutId`: il workout salvato nel
+ *   capitolo 1, da cui parte la tappa B; null = se ne comincia uno.
  * @returns {Record<'A'|'B'|'C'|'D'|'E', import('../../lib/tutorial').Passo[]>}
  */
 export function capitolo2(_uid, { workoutId = null } = {}) {

@@ -10,7 +10,8 @@
 // `visualViewport` e quando la pagina cambia (MutationObserver sul body: il tasto
 // che arriva dopo la rete, il foglio che si apre).
 //
-// ⚠️ Un tasto nascosto (`display:none`, rettangolo a zero) conta come assente.
+// ⚠️ Un tasto nascosto (`display:none`, alto o largo zero) conta come assente; con
+// più elementi dello stesso nome vale il primo visibile.
 // ⚠️ L'osservatore vede anche i cambi del velo stesso: il rettangolo nuovo si
 // salva solo se è DIVERSO, se no velo e osservatore si rincorrerebbero.
 
@@ -21,11 +22,12 @@ const nomi = (guida) => (guida == null ? [] : Array.isArray(guida) ? guida : [gu
 /** Il primo tasto visibile fra i nomi dati, o null. */
 function trovaTasto(elenco) {
   for (const nome of elenco) {
-    const el = document.querySelector(`[data-guida="${nome}"]`)
-    if (!el) continue
-    const r = el.getBoundingClientRect()
-    if (r.width === 0 && r.height === 0) continue
-    return { el, r }
+    for (const el of document.querySelectorAll(`[data-guida="${nome}"]`)) {
+      const r = el.getBoundingClientRect()
+      // Alto o largo zero non si vede: un buco lì sotto un velo che blocca sarebbe una trappola.
+      if (r.width === 0 || r.height === 0) continue
+      return { el, r }
+    }
   }
   return null
 }

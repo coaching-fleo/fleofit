@@ -302,7 +302,7 @@ function BlockPickerModal({ onAdd, onClose, blocco, onModello, onTipo }) {
         {!blocco && (onModello || onTipo) && (
           <div className="mt-5 flex flex-col gap-5 empty:hidden">
             {/* `miei-modelli`: il tutorial del coach (capitolo2.js) accende qui i blocchi salvati. */}
-            {onModello && <div data-guida="miei-modelli"><SezioneModelli categoria="Hyrox" onScegli={onModello} /></div>}
+            {onModello && <SezioneModelli categoria="Hyrox" onScegli={onModello} guida="miei-modelli" />}
             {onTipo && <SezioneModelli categoria="Hyrox" tipo="allenamento" onScegli={onTipo} />}
           </div>
         )}

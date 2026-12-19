@@ -198,9 +198,12 @@ function ListaTipi({ onScegliTipo, onIndietro }) {
       .catch(e => { console.warn('Allenamenti tipo non caricati:', e); if (vivo) setStato({ caricato: true, tipi: [], errore: true }) })
     return () => { vivo = false }
   }, [])
+  // Senza allenamenti salvati il segno del tutorial (capitolo2.js, tappa C) passa a
+  // «Categorie»: il passo spiega di tornare indietro e scrivere la seduta da zero.
+  const vuota = stato.caricato && (stato.errore || stato.tipi.length === 0)
   return (
     <div className="flex flex-col gap-2">
-      <TornaCategorie onClick={onIndietro} />
+      <TornaCategorie onClick={onIndietro} guida={vuota ? 'seduta-modello' : undefined} />
       {!stato.caricato ? (
         <p className="px-1 text-[13.5px] text-gray-400">Carico gli allenamenti salvati…</p>
       ) : stato.errore ? (
@@ -271,9 +274,9 @@ function ListaSettimaneSalvate({ escludi, onScegli }) {
 }
 
 /** «Categorie»: dalla lista (allenamenti tipo, archivio) di nuovo alle categorie. */
-function TornaCategorie({ onClick }) {
+function TornaCategorie({ onClick, guida }) {
   return (
-    <button type="button" onClick={onClick}
+    <button type="button" onClick={onClick} data-guida={guida}
       className="self-start min-h-9 px-1 inline-flex items-center gap-1 text-[13px] font-bold text-muted hover:text-white">
       <ChevronLeft size={15} aria-hidden="true" />Categorie
     </button>

@@ -59,6 +59,30 @@ describe('«Aggiungi seduta»', () => {
   })
 })
 
+describe('«Da un allenamento salvato» e il tutorial (capitolo 2, tappa C)', () => {
+  it('con degli allenamenti salvati il segno sta sul più recente', async () => {
+    const { elencoModelli } = await import('../../lib/modelliBloccoDb')
+    elencoModelli.mockResolvedValueOnce([
+      { id: 'm1', nome: 'Forza lunedì', categoria: 'Hyrox', tipo: 'allenamento', contenuto: { blocks: [] } },
+    ])
+    const { foglio } = monta()
+    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento salvato/ }))
+    await within(foglio).findByText('Forza lunedì')
+    const segno = foglio.querySelector('[data-guida="seduta-modello"]')
+    expect(segno).toHaveTextContent('Forza lunedì')
+  })
+
+  it('senza allenamenti salvati il segno passa a «Categorie», che riporta alle discipline', async () => {
+    const { foglio } = monta()
+    await userEvent.click(within(foglio).getByRole('button', { name: /Da un allenamento salvato/ }))
+    await within(foglio).findByText(/Non hai ancora allenamenti salvati/)
+    const segno = foglio.querySelector('[data-guida="seduta-modello"]')
+    expect(segno).toHaveTextContent('Categorie')
+    await userEvent.click(segno)
+    expect(within(foglio).getByRole('button', { name: /Corsa/ })).toBeInTheDocument()
+  })
+})
+
 describe('«Dall\'archivio»', () => {
   it('elenca i workout dal più recente, a pagine, con «Mostra altri»', async () => {
     const { foglio } = monta()

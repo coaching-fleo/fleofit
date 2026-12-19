@@ -110,6 +110,26 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(sottoIlDito(160, 320)).toBeNull()
   })
 
+  it('un tasto alto zero (una sezione vuota) conta come assente: niente velo, e dopo 4 s si può saltare', () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, height: 0, bottom: RETTANGOLO.top })
+    monta([FAI])
+    act(() => { vi.advanceTimersByTime(4100) })
+    expect(sottoIlDito(150, 50)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
+  })
+
+  it('con due elementi dello stesso nome vale il primo che si vede', () => {
+    const vuoto = montaTasto().tasto
+    vuoto.getBoundingClientRect = () => ({ ...RETTANGOLO, width: 0, right: RETTANGOLO.left })
+    const { tasto, onClick } = montaTasto()
+    monta([FAI])
+    expect(sottoIlDito(150, 50)).not.toBeNull()
+    tocca(160, 320, tasto)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
   it('se il tasto compare dopo, il buco si accende sopra di lui', async () => {
     vi.useFakeTimers()
     monta([FAI])

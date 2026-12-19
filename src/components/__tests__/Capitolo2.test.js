@@ -32,7 +32,7 @@ describe('Capitolo 2: i tasti esistono', () => {
 
   it.each(guide)('«%s» è un data-guida (o una prop che lo diventa) nel sorgente', (nome) => {
     const re = new RegExp(`["'\`]${nome}["'\`]`)
-    const dove = testi.filter(({ testo }) => testo.split('\n').some((riga) => /guida/.test(riga) && re.test(riga)))
+    const dove = testi.filter(({ testo }) => testo.split('\n').some((riga) => /guida/i.test(riga) && re.test(riga)))
     expect(dove.map(({ f }) => f)).not.toEqual([])
   })
 
@@ -143,6 +143,9 @@ describe('Capitolo 2: quando un «fai» è finito', () => {
     expect(passo('b-allenamento').finito({ tipo: 'modello-salvato', modello: 'allenamento' })).toBe(true)
     expect(passo('b-apri').finito(rotta('/create?modello=m1'))).toBe(true)
     expect(passo('b-apri').finito(rotta('/modelli?tipo=allenamento'))).toBe(false)
+    // Lasciato il builder, la bozza del workout di partenza se ne va: quello del capitolo 1, o il nuovo.
+    expect(passo('b-apri').togliBozza).toEqual({ sourceId: 'w-capitolo1' })
+    expect(passo('b-apri', senzaWorkout).togliBozza).toEqual({ sourceId: null })
   })
 
   it('C: la guida delle settimane passa di schermata, le sedute tornano dal builder, la settimana si salva', () => {
@@ -161,7 +164,9 @@ describe('Capitolo 2: quando un «fai» è finito', () => {
   })
 
   it('C: nel builder e nei fogli il coach scrive da sé (passi liberi), il buco segue il foglio', () => {
-    for (const id of ['c-nome', 'c-giorni', 'c-mercoledi', 'c-venerdi']) expect(passo(id).libero).toBe(true)
+    // Anche il lunedì: senza allenamenti salvati il coach torna a «Categorie», e un velo lo chiuderebbe in un giro.
+    for (const id of ['c-nome', 'c-giorni', 'c-lunedi', 'c-mercoledi', 'c-venerdi']) expect(passo(id).libero).toBe(true)
+    expect(passo('c-lunedi').testo).toMatch(/Se non ne hai, torna a Categorie/)
     // Il primo nome che si vede vince: builder, poi il foglio, poi il tasto del giorno.
     expect(passo('c-lunedi').guida).toEqual(['salva-workout', 'seduta-modello', 'seduta-da-salvato', 'aggiungi-seduta-lunedi'])
   })

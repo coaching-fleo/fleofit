@@ -22,6 +22,8 @@ export function statoTutorial(uid, storage = globalThis.localStorage) {
     capitolo1: grezzo.capitolo1 ?? null,
     capitolo2: { tappa: c2.tappa ?? null, stato: c2.stato ?? null },
     cardChiusa: grezzo.cardChiusa === true,
+    // Il workout salvato nel capitolo 1: la tappa B del capitolo 2 riparte da lì.
+    workoutCapitolo1: typeof grezzo.workoutCapitolo1 === 'string' ? grezzo.workoutCapitolo1 : null,
   }
 }
 

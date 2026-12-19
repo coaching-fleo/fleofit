@@ -129,7 +129,8 @@ export function CardModello({ modello, onClick, menu, conData = false }) {
  * ha caricato, se la lettura fallisce o se non ci sono modelli: è un foglio che
  * serve ad altro, e lì uno stato vuoto o un errore sarebbero rumore.
  */
-export function SezioneModelli({ categoria, onScegli, tipo = 'blocco' }) {
+// `guida`: il `data-guida` del tutorial del coach, sulla sezione solo quando ha qualcosa da mostrare.
+export function SezioneModelli({ categoria, onScegli, tipo = 'blocco', guida }) {
   const { modelli, caricato, errore } = useModelliBlocco(categoria, tipo)
   if (!caricato || errore || modelli.length === 0) return null
   const tipi = tipo === 'allenamento'
@@ -137,7 +138,7 @@ export function SezioneModelli({ categoria, onScegli, tipo = 'blocco' }) {
   const titolo = tipi ? 'Allenamenti salvati' : TITOLO_SEZIONI[categoria] || TITOLO_SEZIONI.Hyrox
 
   return (
-    <section className="flex flex-col gap-2" aria-label={titolo}>
+    <section className="flex flex-col gap-2" aria-label={titolo} data-guida={guida}>
       <p className={`${LABEL} px-1`}>{titolo}</p>
       {modelli.map(m => (
         <CardModello key={m.id} modello={m} onClick={() => onScegli(m)} />

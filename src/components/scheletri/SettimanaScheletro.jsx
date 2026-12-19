@@ -20,7 +20,7 @@ import {
 } from '../../lib/scheletri'
 
 // Il `data-guida` di «Aggiungi seduta» nei giorni che il tutorial del coach usa (capitolo2.js, tappa C).
-const GUIDA_GIORNO = { 0: 'aggiungi-seduta-lunedi', 2: 'aggiungi-seduta-mercoledi', 4: 'aggiungi-seduta-venerdi' } // data-guida
+const GUIDA_GIORNO = { 0: 'aggiungi-seduta-lunedi', 2: 'aggiungi-seduta-mercoledi', 4: 'aggiungi-seduta-venerdi' }
 
 /** Il nome di una seduta: il suo, o quello della categoria se non ne ha. */
 const titoloSeduta = (voce) => (voce.nome || '').trim() || ETICHETTE_CATEGORIA[categoriaDi(voce.sections)] || 'Seduta'

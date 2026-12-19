@@ -121,6 +121,10 @@ describe('«I miei modelli» nel foglio dei blocchi Hyrox', () => {
     expect(screen.queryByText('Ripetute 400')).toBeNull()
     expect(screen.queryByText('Senza tipo')).toBeNull()
     expect(screen.getByRole('link', { name: /Gestisci in Modelli/ })).toHaveAttribute('href', '/modelli?categoria=Hyrox')
+    // Il segno del tutorial (capitolo 2) sta sulla sezione stessa, senza un contenitore in più.
+    const sezione = screen.getByRole('region', { name: 'Blocchi salvati' })
+    expect(sezione).toHaveAttribute('data-guida', 'miei-modelli')
+    expect(sezione.parentElement.className).toContain('empty:hidden')
   })
 
   it('toccarne uno aggiunge il blocco in fondo, aperto, con id nuovi e senza chiedere i numeri', async () => {
@@ -155,6 +159,12 @@ describe('«I miei modelli» nel foglio dei blocchi Hyrox', () => {
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
     await dopoIlCaricamento()
     expect(screen.queryByText('Blocchi salvati')).toBeNull()
+    // Niente segno del tutorial (il passo lo dà per assente e offre di saltare), e il
+    // contenitore resta vuoto: `empty:hidden` toglie il suo margine.
+    expect(document.querySelector('[data-guida="miei-modelli"]')).toBeNull()
+    const sotto = [...document.querySelectorAll('div')].find(d => d.className.includes('empty:hidden') && d.className.includes('mt-5'))
+    expect(sotto).toBeTruthy()
+    expect(sotto.childElementCount).toBe(0)
   })
 
   it('con la lettura in errore il foglio è quello di sempre', async () => {
