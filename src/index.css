@@ -720,8 +720,17 @@ input[type="date"]::-webkit-date-and-time-value {
 .classifica-da-sinistra { --da-x: -28px; }
 .classifica-da-basso    { --da-y: 14px; }
 
+/* Il buco del tutorial del coach (CorniceTutorial.jsx): il bordo giallo resta,
+   un alone gli respira attorno, piano. Spento con «riduci movimento». */
+@keyframes bucoPulsa {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(241, 197, 23, .45); }
+  50%      { box-shadow: 0 0 0 8px rgba(241, 197, 23, 0); }
+}
+.buco-pulsa { animation: bucoPulsa 1.8s ease-in-out infinite; }
+
 /* Nessuna si esegue per chi ha chiesto meno movimento. */
 @media (prefers-reduced-motion: reduce) {
+  .buco-pulsa { animation: none; }
   .cascata > .classifica-cambia, .classifica-cambia { animation: classificaCambia .25s ease both; --da-x: 0; --da-y: 0; }
   .lampo-veloce { animation: none; }
   /* La TV resta una dissolvenza: niente scala, niente salita. */

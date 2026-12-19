@@ -57,6 +57,11 @@ const usabile = (b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true'
  * @returns {boolean} se ha trovato qualcosa da toccare
  */
 function chiudiModale(portale, sopra) {
+  // 0. Il bottone che la modale indica da sé con `data-indietro`. Serve al
+  //    tutorial del coach, dove l'uscita si chiama «Salta» e poi «Continua»:
+  //    parole che qui sotto non si cercano apposta (CorniceTutorial.jsx).
+  const indicato = [...portale.querySelectorAll('[data-indietro]')].filter(usabile).pop()
+  if (indicato) { indicato.click(); return true }
   // 1. Il velo, ma solo se React gli ha dato davvero un gestore di clic.
   for (let el = sopra; el && el !== portale.parentElement; el = el.parentElement) {
     if (el.matches?.(INTERATTIVO)) break

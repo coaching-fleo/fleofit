@@ -1,0 +1,185 @@
+// CorniceTutorial.jsx — velo, buco e fumetto del tutorial del coach (spec
+// 2026-12-19-tutorial-coach §1). Solo la cornice: i capitoli (i passi, quando
+// una cosa «è successa», il salvataggio dello stato) la montano e la guidano.
+//
+// IL BUCO. Il velo sono QUATTRO pannelli attorno al tasto, non un `clip-path`:
+// un pannello prende i tocchi da sé, e nel buco non c'è niente del tutorial,
+// quindi il dito arriva al tasto vero dell'app — anche dentro un foglio, perché
+// la cornice sta a z-[200], sopra le modali (z-[150]).
+//   · passo «fai»: i pannelli bloccano, il buco è l'unico punto toccabile. La
+//     cornice NON chiama `onAvanti`: la guida va avanti quando la cosa è
+//     successa, e lo vede il capitolo.
+//   · passo «guarda»: i pannelli sono solo colore (`pointer-events-none`), il
+//     resto si tocca, e la guida aspetta «Avanti».
+//   · tasto non trovato: niente velo (il coach deve poter cercare da solo), e
+//     dopo 4 s il fumetto offre «Salta questa tappa». Mai un blocco senza uscita.
+//
+// INDIETRO SU ANDROID. Il tasto indietro tocca il bottone con `data-indietro`
+// (src/lib/indietroAndroid.js): «Salta» in alto, che apre la conferma, e nella
+// conferma «Continua». Uno solo alla volta. La striscia invisibile in cima
+// (`data-tutorial-alto`) c'è perché indietroAndroid guarda il punto in cima allo
+// schermo: con un velo che non prende i tocchi vedrebbe la pagina, e la
+// cambierebbe.
+
+import { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { HelpCircle } from 'lucide-react'
+import Fumetto from './Fumetto'
+import { useTastoGuida } from '../../useTastoGuida'
+import { vibraScelta } from '../../lib/aptica'
+import {
+  BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE,
+  TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
+} from '../../lib/stiliCard'
+
+/** Dopo quanto il fumetto ammette di non trovare il tasto. */
+export const ATTESA_TASTO_MS = 4000
+
+const AGIO = 6        // l'aria fra il tasto e il bordo del buco
+const MARGINE = 12    // fra il fumetto e il buco, e dai lati dello schermo
+const LARGHEZZA = 360
+
+const VELO = 'fixed z-[200] bg-black/85 velo-in'
+
+const haNomi = (guida) => (Array.isArray(guida) ? guida.length > 0 : guida != null)
+
+/** Il buco: il rettangolo del tasto con un po' d'aria. */
+const bucoDi = (r) => ({ top: r.top - AGIO, left: r.left - AGIO, width: r.width + 2 * AGIO, height: r.height + 2 * AGIO })
+
+/** I quattro pannelli attorno al buco (o uno solo, intero, senza buco). */
+function pannelli(buco) {
+  if (!buco) return [{ top: 0, left: 0, right: 0, bottom: 0 }]
+  const sopra = Math.max(0, buco.top)
+  const sotto = buco.top + buco.height
+  const sinistra = Math.max(0, buco.left)
+  return [
+    { top: 0, left: 0, right: 0, height: sopra },
+    { top: sotto, left: 0, right: 0, bottom: 0 },
+    { top: sopra, left: 0, width: sinistra, height: Math.max(0, sotto - sopra) },
+    { top: sopra, left: buco.left + buco.width, right: 0, height: Math.max(0, sotto - sopra) },
+  ]
+}
+
+/** Il fumetto sopra o sotto il buco, dove c'è più spazio. */
+function posizioneFumetto(buco, senzaTasto) {
+  const W = window.innerWidth
+  const H = window.innerHeight
+  const larghezza = Math.min(LARGHEZZA, W - 2 * MARGINE)
+  const centrato = { width: larghezza, left: Math.max(MARGINE, (W - larghezza) / 2) }
+  // Tasto cercato e non trovato: in basso, sopra la barra, per lasciare libera la pagina.
+  if (senzaTasto) return { ...centrato, bottom: `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)` }
+  // Nessun tasto da indicare: al centro dello schermo.
+  if (!buco) return { ...centrato, top: '50%', translate: '0 -50%' }
+  const left = Math.min(Math.max(MARGINE, buco.left + buco.width / 2 - larghezza / 2), Math.max(MARGINE, W - larghezza - MARGINE))
+  const spazioSopra = buco.top
+  const spazioSotto = H - (buco.top + buco.height)
+  return spazioSotto >= spazioSopra
+    ? { width: larghezza, left, top: buco.top + buco.height + MARGINE }
+    : { width: larghezza, left, bottom: H - buco.top + MARGINE }
+}
+
+/** Rilegge la finestra quando cambia misura: il fumetto si ricalcola. */
+function useMisuraFinestra() {
+  const [, setGiro] = useState(0)
+  useEffect(() => {
+    const ridisegna = () => setGiro((g) => g + 1)
+    window.addEventListener('resize', ridisegna)
+    return () => window.removeEventListener('resize', ridisegna)
+  }, [])
+}
+
+function ConfermaSalta({ onSalta, onContinua }) {
+  const idTitolo = useId()
+  return (
+    <div className="fixed inset-0 z-[210] bg-black/85 flex items-center justify-center p-4 velo-in">
+      <div role="dialog" aria-modal="true" aria-labelledby={idTitolo} className={CARTA_MODALE}>
+        <div className={`${BOLLA_MODALE} ${TONO_BOLLA.avviso}`}><HelpCircle size={26} aria-hidden="true" /></div>
+        <h2 id={idTitolo} className={TITOLO_MODALE}>Vuoi saltare la guida?</h2>
+        <p className={TESTO_MODALE}>La ritrovi in Impostazioni.</p>
+        <div className="flex gap-3 mt-2">
+          <button type="button" onClick={onSalta} className={BOTTONE_QUIETO}>Salta</button>
+          <button type="button" data-indietro onClick={onContinua} className={BOTTONE_BRAND}>Continua</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * @param {{ passi: import('../../lib/tutorial').Passo[], indice: number,
+ *   onAvanti: () => void, onSalta: () => void, onSaltaTappa: () => void,
+ *   contatore?: { n: number, di: number } }} props
+ */
+export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSaltaTappa, contatore }) {
+  const passo = passi?.[indice] ?? null
+  const rett = useTastoGuida(passo?.guida ?? null)
+  const [conferma, setConferma] = useState(false)
+  const [assentePer, setAssentePer] = useState(null)
+  useMisuraFinestra()
+
+  const chiavePasso = passo ? `${indice}:${passo.id}` : null
+  const cercaTasto = !!passo && haNomi(passo.guida)
+  const fai = passo?.tipo === 'fai'
+  const trovato = !!rett
+
+  // Il tasto cercato non arriva: dopo 4 s il fumetto lo dice (solo nei «fai»:
+  // nei «guarda» c'è già «Avanti»).
+  useEffect(() => {
+    if (!fai || !cercaTasto || trovato) return undefined
+    const t = setTimeout(() => setAssentePer(chiavePasso), ATTESA_TASTO_MS)
+    return () => clearTimeout(t)
+  }, [fai, cercaTasto, trovato, chiavePasso])
+
+  // Il tocco nel buco di un «fai»: lo si sente, il tasto vero fa il resto.
+  useEffect(() => {
+    if (!fai || !rett) return undefined
+    const b = bucoDi(rett)
+    const tocco = (e) => {
+      const { clientX: x, clientY: y } = e
+      if (x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height) vibraScelta()
+    }
+    document.addEventListener('pointerdown', tocco, true)
+    return () => document.removeEventListener('pointerdown', tocco, true)
+  }, [fai, rett])
+
+  if (!passo) return null
+
+  const buco = rett ? bucoDi(rett) : null
+  const senzaTasto = cercaTasto && !rett
+  const assente = fai && senzaTasto && assentePer === chiavePasso
+  const blocca = fai && !!rett
+
+  return createPortal(
+    <div data-tutorial="">
+      {!senzaTasto && pannelli(buco).map((s, i) => (
+        <div key={i} data-velo="" aria-hidden="true" style={s} className={`${VELO}${blocca ? '' : ' pointer-events-none'}`} />
+      ))}
+      {buco && (
+        <div aria-hidden="true" style={buco} className="fixed z-[200] pointer-events-none rounded-2xl ring-2 ring-brand buco-pulsa" />
+      )}
+      <div data-tutorial-alto="" aria-hidden="true" className="fixed top-0 inset-x-0 h-2 z-[200]" />
+      <Fumetto
+        key={chiavePasso}
+        passo={passo}
+        contatore={contatore}
+        assente={assente}
+        stile={posizioneFumetto(buco, senzaTasto)}
+        onAvanti={onAvanti}
+        onSaltaTappa={onSaltaTappa}
+      />
+      <button
+        type="button"
+        data-indietro={conferma ? undefined : ''}
+        onClick={() => setConferma(true)}
+        style={{ top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}
+        className="fixed z-[200] min-h-10 px-4 rounded-full bg-[#1e1e1e] border border-[#383838] text-[14px] font-bold text-white hover:border-[#444] active:scale-[.98] transition"
+      >
+        Salta
+      </button>
+      {conferma && (
+        <ConfermaSalta onSalta={() => { setConferma(false); onSalta() }} onContinua={() => setConferma(false)} />
+      )}
+    </div>,
+    document.body,
+  )
+}

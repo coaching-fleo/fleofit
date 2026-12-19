@@ -1,0 +1,187 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act, within } from '@testing-library/react'
+import CorniceTutorial from '../tutorial/CorniceTutorial'
+import { gestisciIndietro } from '../../lib/indietroAndroid'
+
+// Il rettangolo del tasto vero, come lo darebbe il browser.
+const RETTANGOLO = { top: 300, left: 100, width: 120, height: 48, right: 220, bottom: 348, x: 100, y: 300 }
+
+/** Un tasto dell'app con il suo `data-guida`, montato in #root come le pagine. */
+function montaTasto(guida = 'nav-crea', onClick = vi.fn()) {
+  const root = document.getElementById('root') || Object.assign(document.createElement('div'), { id: 'root' })
+  document.body.appendChild(root)
+  const b = document.createElement('button')
+  b.textContent = 'Crea'
+  b.setAttribute('data-guida', guida)
+  b.addEventListener('click', onClick)
+  b.getBoundingClientRect = () => RETTANGOLO
+  root.appendChild(b)
+  return { tasto: b, onClick }
+}
+
+/**
+ * jsdom non sa cosa c'è sotto un dito: qui lo si ricostruisce dai pannelli
+ * del velo (stile inline in px, con `right`/`bottom` contro la finestra).
+ * Un pannello con `pointer-events-none` non prende il tocco.
+ */
+function sottoIlDito(x, y) {
+  const W = window.innerWidth, H = window.innerHeight
+  const pannelli = [...document.querySelectorAll('[data-velo]')]
+  return pannelli.find((p) => {
+    if (p.className.includes('pointer-events-none')) return false
+    const s = p.style
+    const px = (v) => (v === '' ? null : parseFloat(v))
+    const sx = px(s.left) ?? 0, sy = px(s.top) ?? 0
+    const ex = px(s.width) != null ? sx + px(s.width) : W - (px(s.right) ?? 0)
+    const ey = px(s.height) != null ? sy + px(s.height) : H - (px(s.bottom) ?? 0)
+    return x >= sx && x < ex && y >= sy && y < ey
+  }) || null
+}
+
+/** Tocca il punto: arriva al velo se c'è, se no al tasto vero. */
+function tocca(x, y, tasto) {
+  const velo = sottoIlDito(x, y)
+  fireEvent.click(velo || tasto)
+}
+
+const FAI = { id: 'crea', tipo: 'fai', guida: 'nav-crea', titolo: 'Crea il tuo primo workout.', testo: 'Tocca il più giallo.' }
+const GUARDA = { id: 'barra', tipo: 'guarda', guida: 'nav-crea', titolo: 'La barra', testo: 'Da qui crei un allenamento.' }
+
+function monta(passi, altro = {}) {
+  const props = { passi, indice: 0, onAvanti: vi.fn(), onSalta: vi.fn(), onSaltaTappa: vi.fn(), contatore: { n: 2, di: 6 }, ...altro }
+  const r = render(<CorniceTutorial {...props} />)
+  return { ...r, props }
+}
+
+beforeEach(() => {
+  document.body.innerHTML = '<div id="root"></div>'
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('CorniceTutorial: passo «fai»', () => {
+  it('il velo prende i tocchi fuori dal buco, dentro il buco il tocco arriva al tasto vero', () => {
+    const { tasto, onClick } = montaTasto()
+    monta([FAI])
+    // Fuori dal buco: sopra, sotto, a sinistra e a destra del tasto.
+    tocca(150, 50, tasto)
+    tocca(150, 600, tasto)
+    tocca(20, 320, tasto)
+    tocca(500, 320, tasto)
+    expect(onClick).not.toHaveBeenCalled()
+    // Dentro il buco.
+    tocca(160, 320, tasto)
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('porta il tasto in vista alla prima apparizione', () => {
+    const { tasto } = montaTasto()
+    monta([FAI])
+    expect(tasto.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+  })
+
+  it('la guida non avanza da sola al tocco del buco: avanza quando la cosa è successa', () => {
+    const { tasto } = montaTasto()
+    const { props } = monta([FAI])
+    tocca(160, 320, tasto)
+    expect(props.onAvanti).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
+  })
+
+  it('con il tasto assente per 4 secondi offre «Salta questa tappa»', () => {
+    vi.useFakeTimers()
+    const { props } = monta([FAI])
+    expect(screen.queryByText('Non trovo il tasto: continua tu, ti aspetto qui')).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(3900) })
+    expect(screen.queryByRole('button', { name: 'Salta questa tappa' })).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.getByText('Non trovo il tasto: continua tu, ti aspetto qui')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salta questa tappa' }))
+    expect(props.onSaltaTappa).toHaveBeenCalledTimes(1)
+  })
+
+  it('senza il tasto non c\'è un velo che blocca: il coach può continuare da solo', () => {
+    vi.useFakeTimers()
+    monta([FAI])
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(sottoIlDito(150, 50)).toBeNull()
+    expect(sottoIlDito(160, 320)).toBeNull()
+  })
+
+  it('se il tasto compare dopo, il buco si accende sopra di lui', async () => {
+    vi.useFakeTimers()
+    monta([FAI])
+    act(() => { vi.advanceTimersByTime(4100) })
+    expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
+    await act(async () => { montaTasto() })
+    expect(screen.queryByRole('button', { name: 'Salta questa tappa' })).not.toBeInTheDocument()
+    expect(sottoIlDito(150, 50)).not.toBeNull()
+    expect(sottoIlDito(160, 320)).toBeNull()
+  })
+})
+
+describe('CorniceTutorial: passo «guarda»', () => {
+  it('il tasto sotto riceve il tocco, ma la guida aspetta «Avanti»', () => {
+    const { tasto, onClick } = montaTasto()
+    const { props } = monta([GUARDA])
+    // Il velo si vede ma non prende tocchi, né sul tasto né altrove.
+    expect(document.querySelectorAll('[data-velo]').length).toBeGreaterThan(0)
+    expect(sottoIlDito(150, 50)).toBeNull()
+    tocca(160, 320, tasto)
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(props.onAvanti).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Avanti' }))
+    expect(props.onAvanti).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CorniceTutorial: fumetto e «Salta»', () => {
+  it('il fumetto è un dialogo con il titolo come nome, e il contatore «2 di 6»', () => {
+    montaTasto()
+    monta([GUARDA])
+    const fumetto = screen.getByRole('dialog', { name: 'La barra' })
+    const idTitolo = fumetto.getAttribute('aria-labelledby')
+    expect(document.getElementById(idTitolo)).toHaveTextContent('La barra')
+    expect(within(fumetto).getByText('2 di 6')).toBeInTheDocument()
+    expect(within(fumetto).getByText('Da qui crei un allenamento.')).toBeInTheDocument()
+  })
+
+  it('«Salta» chiede conferma: «Continua» resta nella guida, «Salta» la chiude', () => {
+    montaTasto()
+    const { props } = monta([GUARDA])
+    fireEvent.click(screen.getByRole('button', { name: 'Salta' }))
+    const conferma = screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })
+    expect(within(conferma).getByText('La ritrovi in Impostazioni.')).toBeInTheDocument()
+    fireEvent.click(within(conferma).getByRole('button', { name: 'Continua' }))
+    expect(screen.queryByRole('dialog', { name: 'Vuoi saltare la guida?' })).not.toBeInTheDocument()
+    expect(props.onSalta).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Salta' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })).getByRole('button', { name: 'Salta' }))
+    expect(props.onSalta).toHaveBeenCalledTimes(1)
+  })
+
+  it('il tasto indietro di Android apre la conferma, e la seconda volta vale «Continua»', () => {
+    montaTasto()
+    const { props } = monta([GUARDA])
+    const torna = vi.fn(), esci = vi.fn()
+    // In cima allo schermo, al centro: è il punto che guarda indietroAndroid.
+    document.elementFromPoint = () => document.querySelector('[data-tutorial-alto]')
+    act(() => { gestisciIndietro({ puoTornare: true, torna, esci }) })
+    expect(screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })).toBeInTheDocument()
+    act(() => { gestisciIndietro({ puoTornare: true, torna, esci }) })
+    expect(screen.queryByRole('dialog', { name: 'Vuoi saltare la guida?' })).not.toBeInTheDocument()
+    expect(torna).not.toHaveBeenCalled()
+    expect(props.onSalta).not.toHaveBeenCalled()
+    delete document.elementFromPoint
+  })
+
+  it('cambiando passo il fumetto mostra il nuovo', () => {
+    montaTasto()
+    const { rerender, props } = monta([GUARDA, FAI])
+    rerender(<CorniceTutorial {...props} indice={1} contatore={{ n: 3, di: 6 }} />)
+    expect(screen.getByRole('dialog', { name: 'Crea il tuo primo workout.' })).toBeInTheDocument()
+    expect(screen.getByText('3 di 6')).toBeInTheDocument()
+  })
+})
