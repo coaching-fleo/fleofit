@@ -1,0 +1,151 @@
+# Tutorial del coach: la guida a tasto evidenziato e Marco
+
+> Progetto: `docs/superpowers/specs/2026-12-19-tutorial-coach-design.md` · piano:
+> `docs/superpowers/plans/2026-12-19-tutorial-coach.md`. Codice: `src/components/tutorial/`
+> (`Tutorial.jsx` il regista, `CorniceTutorial`, `Fumetto`, `CartaTutorial` la card in Home,
+> `HomeEsempio`, `capitolo1.js`, `capitolo2.js`, `caricaCapitolo.js`), `src/lib/tutorial.js`
+> (motore), `tutorialVisto.js` (stato), `tutorialEventi.js` (eventi), `src/useTastoGuida.js`,
+> `src/components/GuideAvvio.jsx`, `src/lib/atletaEsempio/`, `PillolaEsempio.jsx`.
+
+## Cos'è (19/12/2026)
+
+Una guida sull'app vera: un velo scuro con un **buco** sul tasto da toccare e un **fumetto** che
+spiega. Due capitoli: il **capitolo 1** «Il primo allenamento» (circa 2 minuti: dalla Home a un
+workout salvato e assegnato) e il **capitolo 2** «Programmare con i modelli» (circa 5 minuti, a
+tappe A-E: i tre modelli, una sezione e un allenamento salvati, la settimana tipo, assegnarla a
+Marco, cambiare una seduta assegnata). Per i coach, su telefono e PC.
+
+> ⚠️ **I contenuti dei capitoli sono segnaposto**: titoli, testi, ordine dei passi e le sedute di
+> Marco (`atletaEsempio/contenuti.js`) li decide il committente. Il meccanismo sotto no.
+
+## Chi vede cosa
+
+| Chi | Capitolo 1 | Capitolo 2 | Card in Home |
+|---|---|---|---|
+| Coach **nuovo** (iscritto da solo) | parte da solo su `/` | da solo la prima volta su `/modelli`; o dalla card | sì |
+| Coach **già iscritto** (nessuna chiave) | no (stato `saltato`) | da solo su `/modelli`; o dalla card | sì |
+| **Admin** | mai da solo, solo da Impostazioni | idem | no |
+| **Titolare di centro** (o richiesta Centro salvata) | mai da solo | mai da solo | no; da Impostazioni sì |
+| Coach di un centro | conta come coach | idem | sì |
+
+- La regola di apertura è `capitoloDaAprire` (puro, in `tutorial.js`). I centri si leggono con
+  `sonoDiUnCentro`: se non si leggono (rete giù) **nel dubbio non parte** e riprova all'avvio dopo.
+- Il capitolo 1 aspetta se nello stesso avvio c'è «Collega il tuo orologio» (`GuideAvvio`);
+  con il tutorial aperto l'orologio non sale.
+- «Guida dell'app» in Impostazioni (tutto lo staff, admin compresi) riapre i due capitoli da capo.
+  Il capitolo 1 rigiocato da un coach già iscritto non riparte da solo agli avvii dopo.
+- Lo stato sta in `pushfit_tutorial_<uid>` (solo dispositivo): `capitolo1` (`null` | `fatto` |
+  `saltato`), `capitolo2 { tappa, stato }`, `cardChiusa`, `workoutCapitolo1`. Senza chiave:
+  `statoTutorial` dà capitolo 1 `saltato` e capitolo 2 aperto. Solo l'iscrizione scrive
+  `capitolo1: null` (e solo con esito `fatto`: chi rifà l'iscrizione da coach già esistente non
+  rivede il capitolo 1).
+- Il capitolo 2 salva la tappa entrando in quella nuova: chiusa l'app a metà, riparte da lì.
+- La guida automatica «Il tuo primo scheletro» non si apre più da sola (vedi `scheletri.md`).
+
+## Marco, l'atleta di esempio
+
+- Un atleta finto, **solo sul dispositivo**: id `'esempio'`, mai un uuid, **mai una riga su
+  Supabase**. I workout hanno id `esempio-w-…`, le assegnazioni `esempio-a-…`. Il riconoscimento
+  (`riconosci.js`: `eEsempio`, `ID_ESEMPIO`) è un file minuscolo apposta, perché le pagine lo
+  importano staticamente senza portarsi dietro i dati, che stanno in `index.js` e si caricano pigri.
+- 🔴 **`separaEsempio(ids)` è la barriera**: ogni punto che prende una selezione di atleti e scrive
+  nel database (assegnazione, gruppi, notifiche) la passa da lì, e a Marco dà solo la copia in
+  `memoriaEsempio(uid).assegnati` (`aggiungiAssegnatiEsempio`). Chi aggiunge un percorso di
+  scrittura nuovo senza `separaEsempio` rischia una chiamata con un id che non è un uuid.
+  Con solo Marco selezionato non partono né le notifiche né le statistiche d'uso dell'assegnazione.
+- La memoria (`pushfit_atleta_esempio_<uid>`) tiene `assegnati` e `nascosto`. «Nascondi» sta in
+  Atleti; **in Impostazioni non si vede** (nessuna riga per lui).
+- Marco è in cima alla lista Atleti con la pillola «Esempio». La sua scheda, i report e i suoi
+  workout sono **in sola lettura** (niente «Modifica»); `/report/esempio` non mostra la squadra
+  né il periodo lungo. «Guarda come lo vede l'atleta»: `HomeEsempio`.
+- **Durante il tutorial Marco si vede anche se nascosto**: `tutorialInCorso()` (modulo, non
+  localStorage: vale solo per questo avvio) lo dicono al foglio «Assegna» e al «Per chi» delle
+  settimane. Il capitolo 1 gli assegna il primo workout.
+
+## Come si scrive un capitolo
+
+Un capitolo è un file di **dati** (`capitolo1.js`: `capitolo1(uid, { iaAbilitata }) => Passo[]`;
+`capitolo2.js`: `capitolo2(uid, { workoutId }) => { A: Passo[], …, E }`), caricato da
+`caricaCapitolo.js` con `import.meta.glob`: un capitolo assente non rompe la build, non si apre.
+Il tipo `Passo` è documentato in `tutorial.js`. Campi:
+
+- `tipo`: **`fai`** (il buco è l'unico punto toccabile, il tocco va al tasto vero; il passo
+  finisce quando **la cosa è successa**, non al tocco) o **`guarda`** (niente blocco, «Avanti»).
+  Il tipo **`libero`** (campo `libero: true` su un `fai`) è per dove il coach scrive da sé (la
+  guida delle settimane, il builder): niente velo che blocca, il tasto ha solo l'anello.
+- `guida`: il nome del `data-guida` del tasto; **un array** se ci sono due nomi (telefono e PC,
+  o schermate diverse): vince il primo che si vede (`useTastoGuida`), quindi si scrivono
+  dall'ultimo schermo al primo. `null` = fumetto al centro.
+- `finito(evento)`: per i `fai`. Gli eventi arrivano da `segnalaTutorial(tipo, dati)`
+  (`tutorialEventi.js`; senza tutorial aperto non fa niente; l'elenco dei tipi è nel suo JSDoc)
+  e da `{ tipo: 'rotta', rotta, pathname }` mandato dal regista a ogni cambio di pagina.
+- `rotta`: entrando nel passo, se la pagina è un'altra, il regista ci va.
+- `bottoni`: al posto di «Avanti»; il primo è giallo, il secondo quieto. Azioni: `avanti`,
+  `salta` (senza conferma, è la scelta del passo), `piu_tardi` (capitolo 1 fatto, la card resta),
+  `capitolo2` (fatto, apre il 2 senza chiudere la cornice), `codice` (fatto, Impostazioni con il
+  foglio dei codici invito già aperto, `/settings?codici=1`).
+- `togliBozza: { sourceId }`: lasciato il passo, la bozza del builder nata da quel workout
+  (`null` = nuovo) si toglie con `togliBozzaBuilder`.
+- I tasti si marcano nel codice con `data-guida="<nome>"`. `Capitolo2.test.js` controlla nel
+  sorgente che i nomi usati dai passi esistano.
+- 🔴 **Un `fai` già soddisfatto all'ingresso va avanti da solo**: all'avvio di ogni passo il
+  regista lo valuta contro la pagina attuale. Senza, chi è già sulla rotta di arrivo (Atleti,
+  Crea) resta fermo per un cambio di pagina che non arriva.
+
+## Le uscite: mai un blocco senza uscita
+
+- **«Salta»** c'è sempre (conferma «Vuoi saltare la guida? La ritrovi in Impostazioni.»; ha
+  `aria-label="Chiudi"` per il tasto indietro di Android).
+- **«Salta questa tappa»** compare nei `fai` se il tasto non c'è dopo **4 s** (`ATTESA_TASTO_MS`,
+  `CorniceTutorial`). Nel capitolo 2 salta la tappa intera (le sue cose dipendono l'una
+  dall'altra); nel capitolo 1 solo il passo.
+- Un elemento **a dimensione zero conta come assente** (un wrapper senza altezza darebbe un
+  buco invisibile e il coach bloccato).
+- Il velo sta sotto le finestre vere: «Bozza Trovata» (z 150) non deve finire sotto di lui
+  (z 200); per questo la bozza si toglie all'uscita dalla tappa B e da `saltaTutto`.
+
+## Il budget d'avvio
+
+L'avvio pesa **699 KB su 700** (`sorvegliaAvvio`, `docs/memoria` e CLAUDE.md §2): non c'è margine.
+- `App.jsx` monta solo `GuideAvvio`, pigro; questo importa `tutorialVisto.js` (poche righe) e
+  carica `Tutorial` solo se il coach ha un capitolo da fare o lo chiede (`apriTutorial`).
+- 🔴 **Mai importare codice del tutorial in modo statico da `App.jsx`** né da un file del chunk
+  d'ingresso: `tutorialVisto.js` (stato) e `tutorialEventi.js` (eventi, importato dalle pagine
+  pigre) sono due file separati **apposta**; motore, cornice e capitoli restano pigri.
+- Una nuova pagina che segnala un evento importa `tutorialEventi.js`, mai `Tutorial.jsx`.
+- Dopo ogni modifica si rimisura l'avvio (`npm run build`).
+
+## La tappa B e il workout del capitolo 1
+
+La tappa B del capitolo 2 (una sezione e un allenamento salvati come modelli) apre **solo**
+il workout salvato nel capitolo 1 (`workoutCapitolo1`, ricordato dall'evento `salvato`) **oppure
+uno nuovo**. Mai un altro workout vero del coach. `workoutDelCapitolo1` lo ricontrolla: esiste
+ancora, è del coach, è Hyrox con dei blocchi; la lettura ha un **limite di 3 s** e, se fallisce
+(rete giù), vale «nuovo». Il workout **non si salva mai** nella tappa: si apre per salvarne un
+blocco e la seduta come modelli, che restano suoi.
+
+## Le trappole trovate in revisione
+
+- **Il «fai» già soddisfatto** (Atleti, Crea): fermo per sempre. Corretto nel motore, vale per tutti i capitoli.
+- **Tappa B su un workout vero**: la prima versione apriva il primo workout del coach e lasciava una
+  bozza. Perciò solo capitolo 1 o nuovo, e la bozza si toglie.
+- **Wrapper a altezza zero**: un contenitore senza altezza dava un buco invisibile (e un margine a
+  tutti). Da qui «dimensione zero = assente».
+- **Bozza sotto il velo**: «Bozza Trovata» (z 150) finiva sotto il velo (z 200) e il coach restava bloccato.
+- **«Continua» che chiude e riapre**: rimontava `OrologioSeServe` (e chiudeva un foglio). Il passaggio
+  1 → 2 non chiude la cornice (`chiudiSeNo`).
+- **Riapertura sulla pagina sbagliata** dopo `sonoDiUnCentro`: si ricontrolla la pagina (`seAncora`).
+- **Capitolo 1 rigiocato** da un coach iscritto da prima non deve riaprirsi da solo agli avvii.
+- **Iscrizione**: l'import dinamico del tutorial in `Iscrizione.jsx` senza `.catch` poteva rompere
+  l'iscrizione; si usa `tutorialVisto` in modo sincrono.
+- **`/report/esempio?periodo=…`** leggeva con l'id di Marco tutta la squadra; il nome «PUSHFIT» va da `NOME_APP`.
+- **Il tutorial al posto delle settimane**: `scheletri` è a `tutti` dal 19/12/2026, non solo `admin`
+  (un revisore aveva letto la riga vecchia): se tornasse a `admin`, le tappe C-D salterebbero.
+- **Titolari di centro** esclusi anche dal capitolo 2 automatico e dalla card, come la vecchia guida.
+
+## Da fare / da vedere
+
+- Sul telefono (memoria «Prove sul dispositivo»): velo sopra i fogli Codici invito e «Workout
+  Assegnato!», blocco dello scorrimento dopo un `navigate` con dialogo aperto, tasto indietro Android.
+- Il titolo Libreria/Modelli non si aggiorna se la finestra passa i 900 px a guida aperta.
+- Il testo del `FoglioPerChi` con Marco stride dopo «Cambiarlo anche a loro?» (regola dei testi).

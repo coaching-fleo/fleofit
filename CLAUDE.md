@@ -767,7 +767,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_avviso_ia_<uid>` (1: l'avviso «IA non ancora attiva» del coach non abilitato è già stato chiuso su questo dispositivo, `src/useIaAbilitata.jsx`),
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
   `pushfit_atleta_esempio_<uid>` (Marco, l'atleta di esempio del coach, solo sul dispositivo: `{ nascosto, assegnati }`, `src/lib/atletaEsempio/memoria.js`),
-  `pushfit_tutorial_<uid>` (a che punto è il tutorial del coach: capitolo 1, tappa del capitolo 2, card chiusa),
+  `pushfit_tutorial_<uid>` (a che punto è il tutorial del coach: capitolo 1, tappa del capitolo 2, card chiusa, `workoutCapitolo1` = il workout salvato nel capitolo 1, da cui riparte la tappa B),
   `pushfit_scheletro_guida_<uid>` (true: la guida «Il tuo primo scheletro» si è già aperta per quell'utente su questo dispositivo, e non si riapre da sola; segnata all'apertura, `src/lib/guidaScheletri.js`),
   `pushfit_scheletro_in_modifica_<id>` (la bozza di uno scheletro in modifica, `<id>` = `nuovo` per la guida, finché non si salva o si lascia: `src/lib/scheletri.js`),
   `pushfit_bozza_scheletro_<id>` (la bozza della riproposta di quello scheletro: il mese da assegnare, finché il coach non assegna o cancella; `src/lib/riproposta.js`),
@@ -915,6 +915,7 @@ Poi `tools/verifica-ipa.sh` sull'`.ipa` esportato.
 | `medaglie.js`, `medaglieDati.js`, `useMedaglie.js`, `components/medaglie/`, la voce Medaglie del profilo, la fila in Home | `medaglie.md` |
 | `challenge.js`, `challengeDb.js`, `challengeSesso.js`, `Challenge.jsx`, `ChallengeStaff.jsx`, `components/challenge/`, `LogoChallenge`, `TimerChallenge`, `ChallengeTV`, `FineChallenge`, `demoChallenge.js`, `tools/logo-challenge.py`, `tools/verifica-challenge.sql`, `send-reminders/challenge.ts`, `_shared/challengeOrologio.ts`, il ramo challenge di `completaAttivita.ts` | `challenge.md` |
 | `scheletri.js`, `scheletriDb.js`, `riproposta.js`, `assegnaRiproposta.js`, `segnoScheletro.js`, `sorelle.js`, `guidaScheletri.js`, `guidaVista.js`, `Scheletri.jsx`, `ScheletroModifica.jsx`, `Riproponi.jsx` (la schermata «Assegna»), `MeseRiproposta` (il mese: lista sul telefono, colonne «Sett. N» e trascinamento sul PC), `components/scheletri/`, `Modelli.jsx`, `ModelliUI`, `strutturaAllenamento.js`, la tabella `RITOCCHI` di `CreateWorkout`, `tools/verifica-scheletri.sql` | `scheletri.md` |
+| `Tutorial.jsx`, `CorniceTutorial`, `Fumetto`, `CartaTutorial`, `HomeEsempio`, `capitolo1.js`, `capitolo2.js`, `caricaCapitolo.js`, `tutorial.js`, `tutorialVisto.js`, `tutorialEventi.js`, `useTastoGuida.js`, `GuideAvvio.jsx`, `atletaEsempio/` (Marco), `PillolaEsempio`, ogni `data-guida` | `tutorial.md` |
 | merge, `main`, Vercel | `branch.md` |
 | dove sta un file e a cosa serve | `struttura.md` |
 | le funzionalità per sommi capi | `funzionalita.md` |

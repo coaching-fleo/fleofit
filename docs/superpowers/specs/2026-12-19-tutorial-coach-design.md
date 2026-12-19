@@ -52,6 +52,9 @@ da premere, un fumetto dice cosa fa, e il coach impara facendo. Sempre saltabile
 - **Passo «guarda»**: niente blocco. Il fumetto ha «Avanti», il resto dello schermo resta
   toccabile ma la guida non si muove finché non si preme «Avanti». Si usa per le spiegazioni
   e per i tasti da conoscere ma non da premere ora (es. «Parti da una settimana salvata»).
+- **Passo «libero»** (aggiunto in corso d'opera, 19/12/2026): un «fai» dove il coach scrive da sé (la
+  guida delle settimane, il builder): niente velo che blocca, il tasto ha solo l'anello; il passo
+  finisce come gli altri «fai», quando la cosa è successa.
 
 ### 1.3 Come si trova il tasto
 Ogni tasto coinvolto riceve un attributo **`data-guida="<nome>"`** (es. `data-guida="nav-crea"`).
@@ -234,6 +237,11 @@ condivisione).
 3. **Contenuti** dei suoi allenamenti: segnaposto nel codice (`src/lib/atletaEsempio/contenuti.js`),
    li riscrive il committente.
 4. **Admin**: il tutorial non parte da solo; si riapre da Impostazioni.
+
+### Tappa B: da dove parte (19/12/2026)
+La tappa B apre **solo il workout salvato nel capitolo 1** (il suo id sta in `workoutCapitolo1` nello
+stato) **oppure un workout nuovo**; mai un altro workout vero del coach. Il workout non si salva e la
+bozza del builder si toglie all'uscita dalla tappa.
 
 ### Semplificazione della tappa E (decisa scrivendo il piano)
 Il builder salva sempre nel database: farlo girare «per finta» sulle sedute di Marco vorrebbe una

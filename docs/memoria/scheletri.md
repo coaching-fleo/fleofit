@@ -348,3 +348,5 @@ le Settimane sono aperte a tutti i coach. Scoperto provando l'iscrizione come co
 coach nuovo non vedeva né le Settimane né la guida. Da qui l'apertura automatica di «Il tuo primo
 scheletro» vale per tutti i coach senza scheletri; il tutorial del coach la sostituirà
 (`docs/superpowers/specs/2026-12-19-tutorial-coach-design.md`, capitolo 2).
+
+**Aggiornamento (19/12/2026).** La guida «Il tuo primo scheletro» **non si apre più da sola**: la sostituisce il capitolo 2 del tutorial del coach (`docs/memoria/tutorial.md`), di cui è il cuore della tappa C. «Nuovo» in Settimane la apre ancora, senza tutorial.
