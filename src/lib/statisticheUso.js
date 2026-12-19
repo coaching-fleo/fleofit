@@ -77,7 +77,7 @@ export const PROPRIETA_TECNICHE_AMMESSE = [
 // altrimenti la sua schermata compare come «altro» (lo controlla statisticheUso.test.js).
 export const MODELLI_ROTTE = [
   '/login', '/tv', '/invito/:codice', '/conferma', '/benvenuto', '/registrati', '/',
-  '/calendar', '/create', '/athletes', '/athletes/:id', '/profile/:sezione?',
+  '/calendar', '/create', '/athletes', '/athletes/:id', '/athletes/:id/programma', '/athletes/esempio/come-atleta', '/profile/:sezione?',
   '/workout/:id', '/archive', '/storico', '/collega-tv/:codice',
   '/report', '/report/:id', '/analisi', '/settings',
   '/messaggi', '/messaggi/nuovo', '/modelli', '/scheletri', '/scheletri/nuovo', '/scheletri/:id/riproponi', '/scheletri/:id', '/extra', '/libreria', '/cestino',
