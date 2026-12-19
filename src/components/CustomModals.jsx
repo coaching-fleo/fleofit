@@ -3,6 +3,7 @@ import { AlertTriangle, Check } from 'lucide-react'
 import { registraAlertHost } from '../lib/alert'
 import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import { traccia } from '../lib/avvioStatistiche'
+import { tutorialInCorso } from '../lib/tutorialEventi'
 import {
   BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE,
   TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
@@ -18,6 +19,10 @@ import {
  * sheet: il velo dell'app è uno.
  */
 const VELO = 'fixed inset-0 bg-black/85 z-[150] flex items-center justify-center p-4 velo-in'
+
+// Con la guida del coach aperta il suo velo sta a z-200: un alert a z-150 restava
+// sotto, senza un tocco possibile per chiuderlo, e la guida si fermava (19/12/2026).
+const veloDi = () => (tutorialInCorso() ? VELO.replace('z-[150]', 'z-[210]') : VELO)
 
 /**
  * Il vestito sta in `lib/stiliCard.js`, non qui: questi due componenti non
@@ -48,7 +53,7 @@ export function CustomAlert({ info, onClose }) {
   if (!info) return null
   const errore = info.type === 'error'
   return (
-    <div className={VELO}>
+    <div className={veloDi()}>
       <div role="dialog" aria-modal="true" aria-label={info.title} className={CARTA_MODALE}>
         <Bolla tono={errore ? 'errore' : 'successo'}>
           {errore ? <AlertTriangle size={26} aria-hidden="true" /> : <Check size={26} aria-hidden="true" />}
@@ -66,7 +71,7 @@ export function CustomAlert({ info, onClose }) {
 export function CustomConfirm({ info, onClose }) {
   if (!info) return null
   return (
-    <div className={VELO}>
+    <div className={veloDi()}>
       <div role="dialog" aria-modal="true" aria-label={info.title} className={CARTA_MODALE}>
         <Bolla tono="avviso"><AlertTriangle size={26} aria-hidden="true" /></Bolla>
         <h2 className={TITOLO_MODALE}>{info.title}</h2>
@@ -83,6 +88,11 @@ export function CustomConfirm({ info, onClose }) {
 /** Montato una sola volta in App.jsx: riceve gli alert da mostraAlert()/mostraErrore(). */
 export function AlertHost() {
   const [info, setInfo] = useState(null)
-  useEffect(() => registraAlertHost(setInfo), [])
+  // Durante la guida le conferme positive («Blocco salvato») le dice già il
+  // fumetto: un secondo foglio da chiudere a ogni passo stancava. Gli errori sì.
+  useEffect(() => registraAlertHost((nuovo) => {
+    if (nuovo?.type === 'success' && tutorialInCorso()) return
+    setInfo(nuovo)
+  }), [])
   return <CustomAlert info={info} onClose={() => setInfo(null)} />
 }
