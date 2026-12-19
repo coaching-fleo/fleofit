@@ -48,6 +48,12 @@ const CreateWorkout = lazy(() => import('./pages/CreateWorkout'))
 const Athletes = lazy(() => import('./pages/Athletes'))
 const AthleteDetail = lazy(() => import('./pages/AthleteDetail'))
 const ProgrammaAtleta = lazy(() => import('./pages/ProgrammaAtleta'))
+// «Così lo vede il tuo atleta»: la Home di Marco, l'atleta di esempio. Pigra, solo staff.
+const HomeEsempio = lazy(() => import('./components/tutorial/HomeEsempio'))
+function ComeAtletaEsempio() {
+  const { role } = useAuth() || {}
+  return eStaff(role) ? <HomeEsempio /> : <Navigate to="/" replace />
+}
 const WorkoutDetail = lazy(() => import('./pages/WorkoutDetail'))
 
 // 🔴 Una scheda per WORKOUT, non una per rotta. React Router riusa lo stesso
@@ -1105,6 +1111,7 @@ function App() {
             <Route path="/athletes" element={<Athletes />} />
             <Route path="/athletes/:id" element={<AthleteDetail />} />
             <Route path="/athletes/:id/programma" element={<ProgrammaAtleta />} />
+            <Route path="/athletes/esempio/come-atleta" element={<ComeAtletaEsempio />} />
             {/* Le sotto-pagine del profilo dell'atleta (02/12/2026): andamento, prossimi, record.
                 Una rotta sola col segmento facoltativo: passando dal profilo a una sotto-pagina
                 la pagina NON si rimonta, e i dati non si ricaricano. */}
