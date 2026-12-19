@@ -23,7 +23,7 @@ export function FasciaApp({ dove, onChiudi }) {
   const store = dove === 'ios' ? urlAppStore() : urlPlayStore('')
   const apri = dove === 'android' ? intentApriApp(window.location.href) : LINK_APRI_APP
   return createPortal(
-    <div role="region" aria-label={`L'app ${NOME_APP}`}
+    <div role="region" aria-label={`L'app ${NOME_APP}`} data-via-col-tutorial=""
       className="fixed inset-x-3 top-[calc(var(--margine-alto)+.5rem)] z-[190] rounded-3xl border border-white/[.08]
                  bg-gradient-to-b from-[#1b1b1e] to-[#141416] shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)]
                  p-3 pl-3 flex items-center gap-3 modal-transition">

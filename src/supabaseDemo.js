@@ -249,7 +249,11 @@ function query(tabella) {
             ? { aggiornato_at: new Date().toISOString() }
             : tabella === 'centro_chiusure'
               ? { classe_id: null, nota: null, creato_da: UTENTE.id, creato_il: new Date().toISOString() }
-              : {}
+              // `workouts.creato_da` ha `default auth.uid()` (multi_coach_2026-10-15.sql):
+              // la tappa B del tutorial lo controlla.
+              : tabella === 'workouts'
+                ? { creato_da: UTENTE.id }
+                : {}
       const nuove = (Array.isArray(dati) ? dati : [dati]).map(r => ({ id: uuid(), ...predefiniti, ...r }))
       const inserite = []
       for (const n of nuove) {

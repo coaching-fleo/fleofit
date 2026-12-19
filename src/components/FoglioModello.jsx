@@ -52,7 +52,9 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
 
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[110] flex items-center justify-center p-4 velo-in" onClick={onChiudi}>
-      <div role="dialog" aria-modal="true" aria-label={salvaSezione(categoria)}
+      {/* Il tutorial evidenzia il foglio intero (`data-guida`): nome E «Salva»;
+          sul solo bottone il fumetto copriva il nome da scrivere (19/12/2026). */}
+      <div role="dialog" aria-modal="true" aria-label={salvaSezione(categoria)} data-guida="salva-modello"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
           className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
@@ -79,7 +81,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
         {/* «Salva» e basta (18/12/2026): il titolo del foglio dice già cosa. */}
         <div className="flex gap-3 mt-2">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando} guida="salva-modello">Salva</CtaPrimaria>
+          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva</CtaPrimaria>
         </div>
       </div>
     </div>,
@@ -122,7 +124,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
 
   return createPortal(
     <div className="fixed inset-0 bg-black/85 z-[110] flex items-center justify-center p-4 velo-in" onClick={onChiudi}>
-      <div role="dialog" aria-modal="true" aria-label="Salva allenamento"
+      <div role="dialog" aria-modal="true" aria-label="Salva allenamento" data-guida="salva-modello"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
           className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
@@ -150,7 +152,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
             usciva dal bottone sul telefono, e il titolo del foglio lo dice già. */}
         <div className="flex gap-3 mt-2">
           <button type="button" onClick={onChiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando} guida="salva-modello">Salva</CtaPrimaria>
+          <CtaPrimaria onClick={salva} disabled={!nomeValido(nome)} attesa={salvando}>Salva</CtaPrimaria>
         </div>
       </div>
     </div>,

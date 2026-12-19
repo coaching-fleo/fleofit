@@ -43,6 +43,25 @@ const copia = (r) => ({
   right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top,
 })
 
+// Il bordo alto (testata, fasce) e quello basso (la barra): un tasto lì sotto
+// non si vede o si tocca male. Un elemento più alto di metà schermo (un foglio
+// intero) non si sposta.
+const BORDO_ALTO = 110
+const BORDO_BASSO = 110
+function fuoriBordo(r, H) {
+  if (r.height > H / 2) return false
+  return r.top < BORDO_ALTO || r.bottom > H - BORDO_BASSO
+}
+
+/** Fisso o appiccicato (la barra, una testata): scorrere la pagina non lo sposta. */
+function inPosizioneFissa(el) {
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    const p = getComputedStyle(n).position
+    if (p === 'fixed' || p === 'sticky') return true
+  }
+  return false
+}
+
 const movimentoRidotto = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 
 /**
@@ -56,14 +75,23 @@ export function useTastoGuida(guida) {
   useEffect(() => {
     const elenco = chiave ? chiave.split('|') : []
     if (!elenco.length) return undefined
-    let portatoInVista = false
+    // Portato in vista: al primo ritrovamento e, se poi la pagina lo sposta sotto
+    // il bordo (il builder che scorre sul blocco nuovo, 19/12/2026), di nuovo,
+    // al massimo 3 volte per passo e non più di una ogni 700 ms.
+    let spostamenti = 0
+    let ultimo = 0
+    const portaInVista = (el, r) => {
+      const H = window.innerHeight
+      if (spostamenti > 0 && (fuoriBordo(r, H) === false || Date.now() - ultimo < 700)) return
+      if (spostamenti >= 3 || inPosizioneFissa(el)) return
+      spostamenti += 1
+      ultimo = Date.now()
+      el.scrollIntoView?.({ block: 'center', behavior: movimentoRidotto() ? 'auto' : 'smooth' })
+    }
 
     const misura = () => {
       const trovato = trovaTasto(elenco)
-      if (trovato && !portatoInVista) {
-        portatoInVista = true
-        trovato.el.scrollIntoView?.({ block: 'center', behavior: movimentoRidotto() ? 'auto' : 'smooth' })
-      }
+      if (trovato) portaInVista(trovato.el, trovato.r)
       const rett = trovato ? copia(trovato.r) : null
       setStato((prima) => (prima.chiave === chiave && uguale(prima.rett, rett) ? prima : { chiave, rett }))
     }

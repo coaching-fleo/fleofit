@@ -150,6 +150,15 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const misure = useMisure(rifSalta, rifRadice)
   useMisuraFinestra()
 
+  // Con la guida aperta le fasce in alto (`data-via-col-tutorial`, la fascia
+  // «Apri l'app» del sito) si tolgono: coprivano il tasto da toccare e, nel buco,
+  // prendevano il tocco al suo posto (19/12/2026). Regola in index.css.
+  useEffect(() => {
+    const html = document.documentElement
+    html.classList.add('tutorial-aperto')
+    return () => html.classList.remove('tutorial-aperto')
+  }, [])
+
   const chiavePasso = passo ? `${indice}:${passo.id}` : null
   const cercaTasto = !!passo && haNomi(passo.guida)
   const fai = passo?.tipo === 'fai'

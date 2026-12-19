@@ -138,6 +138,33 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(screen.getByText('La barra')).toBeInTheDocument()
   })
 
+  it('con la guida aperta le fasce in alto si tolgono; chiusa, tornano', () => {
+    const { unmount } = monta([GUARDA])
+    expect(document.documentElement.classList.contains('tutorial-aperto')).toBe(true)
+    unmount()
+    expect(document.documentElement.classList.contains('tutorial-aperto')).toBe(false)
+  })
+
+  it('se la pagina sposta il tasto sotto il bordo, la guida lo riporta in vista', () => {
+    const { tasto } = montaTasto()
+    const scorri = vi.fn()
+    tasto.scrollIntoView = scorri
+    const ora = vi.spyOn(Date, 'now').mockReturnValue(1000)
+    monta([FAI])
+    expect(scorri).toHaveBeenCalledTimes(1)
+    // Il builder scorre sul blocco nuovo: il tasto finisce sotto la testata.
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, top: 20, bottom: 68, y: 20 })
+    ora.mockReturnValue(2000)
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    expect(scorri).toHaveBeenCalledTimes(2)
+    // Di nuovo in vista: non si scorre più.
+    tasto.getBoundingClientRect = () => RETTANGOLO
+    ora.mockReturnValue(3000)
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    expect(scorri).toHaveBeenCalledTimes(2)
+    ora.mockRestore()
+  })
+
   it('con due elementi dello stesso nome vale il primo che si vede', () => {
     const vuoto = montaTasto().tasto
     vuoto.getBoundingClientRect = () => ({ ...RETTANGOLO, width: 0, right: RETTANGOLO.left })
