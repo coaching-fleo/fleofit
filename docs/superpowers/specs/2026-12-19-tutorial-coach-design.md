@@ -75,7 +75,7 @@ e cambio di tastiera, e porta il tasto in vista (`scrollIntoView` morbido) prima
 ## 2. L'atleta di esempio
 
 ### 2.1 Cos'è
-- Una persona finta, **«Atleta di esempio»** (nome da confermare), sempre **in cima** alla lista
+- Una persona finta, **Marco**, sempre **in cima** alla lista
   Atleti con la pillola **«Esempio»** (grigia, non un colore di categoria).
 - Esiste **solo sul dispositivo**, per ogni coach (`uid`). Non sta in nessuna tabella: non entra in
   conteggi, report di gruppo, «Messaggio a tutti», notifiche, Gruppi, statistiche, admin.
@@ -205,7 +205,7 @@ Riga finale: **«Le sezioni compongono gli allenamenti, gli allenamenti compongo
 5. (guarda) «Già in calendario», se c'è (all'atleta di esempio lo mettiamo apposta su un giorno).
 6. «Assegna» → **in locale** → il calendario dell'atleta di esempio con le quattro settimane.
 
-**Tappa E · Cambiare una seduta assegnata** (fai)
+**Tappa E · Cambiare una seduta assegnata** (guarda: vedi §6)
 Apre una seduta dal calendario dell'atleta di esempio → cambia un esercizio → «Salva» → compare
 «Solo per <nome>» / «Per tutto il gruppo» (guarda): «Così cambi un atleta senza toccare gli altri.»
 Con l'atleta di esempio non si scrive niente: il foglio è mostrato, la scelta resta locale.
@@ -228,9 +228,15 @@ condivisione).
 - Prova nel browser con `npm run demo` (coach), telefono e desktop; poi il committente sul telefono
   (memoria «Prove sul dispositivo»).
 
-## 6. Domande ancora aperte (per il piano)
-1. **Coach già iscritti**: il capitolo 1 parte anche per loro, una volta? (Proposta: no, solo la card
-   del capitolo 2 in Home; il capitolo 1 è per chi si iscrive.)
-2. **Nome** dell'atleta di esempio (es. «Marco · Esempio»).
-3. **Contenuti** dei suoi allenamenti (§2.3), dal committente.
-4. **Admin**: il tutorial anche per loro? (Proposta: no, ma riapribile da Impostazioni.)
+## 6. Decisioni del 19/12/2026, seconda parte
+1. **Coach già iscritti**: il capitolo 1 **no**; vedono solo la card del capitolo 2 in Home.
+2. **Nome** dell'atleta di esempio: **Marco** (con la pillola «Esempio»).
+3. **Contenuti** dei suoi allenamenti: segnaposto nel codice (`src/lib/atletaEsempio/contenuti.js`),
+   li riscrive il committente.
+4. **Admin**: il tutorial non parte da solo; si riapre da Impostazioni.
+
+### Semplificazione della tappa E (decisa scrivendo il piano)
+Il builder salva sempre nel database: farlo girare «per finta» sulle sedute di Marco vorrebbe una
+seconda strada di salvataggio dentro `CreateWorkout.jsx`. La tappa E diventa **da guardare**: si apre
+una seduta di Marco, il fumetto spiega «Cambi l'esercizio e salvi», poi compare il foglio «Solo per
+Marco / Per tutto il gruppo» in modalità esempio, che non scrive niente. Da rivedere col committente.
