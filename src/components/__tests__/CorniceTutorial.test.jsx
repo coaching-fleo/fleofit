@@ -138,6 +138,16 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(screen.getByText('La barra')).toBeInTheDocument()
   })
 
+  it('un tasto in alto a destra: «Salta» si sposta a sinistra per non coprirlo', () => {
+    const { tasto } = montaTasto()
+    const W = window.innerWidth
+    tasto.getBoundingClientRect = () => ({ top: 24, bottom: 64, left: W - 120, right: W - 16, width: 104, height: 40, x: W - 120, y: 24 })
+    monta([FAI])
+    const salta = screen.getByRole('button', { name: 'Salta' })
+    expect(salta.style.left).toBe('16px')
+    expect(salta.style.right).toBe('')
+  })
+
   it('con la guida aperta le fasce in alto si tolgono; chiusa, tornano', () => {
     const { unmount } = monta([GUARDA])
     expect(document.documentElement.classList.contains('tutorial-aperto')).toBe(true)

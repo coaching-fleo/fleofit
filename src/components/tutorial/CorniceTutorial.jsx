@@ -91,6 +91,17 @@ function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }) {
   return { width: larghezza, left, top: Math.max(misure.salta + MARGINE, buco.top - MARGINE - misure.fumetto) }
 }
 
+/**
+ * Il buco cade dove sta «Salta» (in alto a destra)? Allora la pillola va a
+ * sinistra: copriva «Nuovo» delle Settimane, il tasto da toccare (19/12/2026).
+ * 100 = la pillola più un po' d'aria; 48 = la sua altezza più 8 di margine.
+ */
+function bucoSottoSalta(buco) {
+  if (!buco) return false
+  const alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--margine-alto')) || 20
+  return buco.top < alto + 48 && buco.left + buco.width > window.innerWidth - 16 - 100
+}
+
 /** Altezza del fumetto e fondo della pillola «Salta», riletti a ogni disegno. */
 function useMisure(rifSalta, rifRadice) {
   const [misure, setMisure] = useState({ fumetto: 0, salta: 0 })
@@ -222,7 +233,9 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
         data-tutorial-salta=""
         data-indietro={conferma ? undefined : ''}
         onClick={() => setConferma(true)}
-        style={{ top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}
+        style={bucoSottoSalta(buco)
+          ? { top: 'calc(var(--margine-alto, 20px) + 8px)', left: 16 }
+          : { top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}
         className="fixed z-[200] min-h-10 px-4 rounded-full bg-[#1e1e1e] border border-[#383838] text-[14px] font-bold text-white hover:border-[#444] active:scale-[.98] transition"
       >
         Salta
