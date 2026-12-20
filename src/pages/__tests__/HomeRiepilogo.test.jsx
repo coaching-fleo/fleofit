@@ -25,6 +25,9 @@ const finto = await vi.hoisted(async () => {
     notifications: [],
     come_stai: ctrl.comeStai.valore,
     note_estratte: [],
+    // Il coach di montaPagina, con l'IA abilitata: senza la riga è un coach appena
+    // iscritto e la Home apre il foglio «IA non ancora attiva», un secondo dialogo.
+    staff: [{ email: 'atleta@fleofit.it', ruolo: 'coach', abilitato_il: '2026-01-01T00:00:00Z' }],
   }))
 })
 
