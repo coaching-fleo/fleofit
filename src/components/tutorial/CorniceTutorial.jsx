@@ -19,13 +19,17 @@
 // TI SEI SPOSTATO (solo nei «fai» con un tasto da cercare, anche `libero`): il
 // fumetto diventa «Torniamo al passo.» con «Riportami lì» e «Salta questo
 // passo» — mai un blocco senza uscita. Quando:
-//   · tasto trovato e poi sparito, su un'altra pagina: subito;
+//   · tasto trovato e poi sparito, su un'altra pagina: dopo 300 ms (non subito:
+//     un passo `libero` che la guida stessa porta dalla settimana al builder,
+//     caricato pigro, non deve far lampeggiare niente);
 //   · tasto trovato e poi sparito, sulla stessa pagina: dopo 1,5 s (un foglio
 //     che si chiude e si riapre, la pagina che si ridisegna);
 //   · tasto mai trovato: dopo 4 s (la pagina lenta, il foglio che sale).
 // Il tasto che torna spegne tutto. Cosa fanno i due bottoni lo decide il
 // regista (Tutorial.jsx), che sa le pagine: la cornice gli dice solo, con
-// `onTasto`, dove il tasto si è visto la prima volta. `giro` cambia quando il
+// `onTasto`, dove il tasto si è visto la prima volta (pagina con la ricerca,
+// es. `/modelli?tipo=settimana`; il confronto qui sopra guarda solo la pagina,
+// senza ricerca). `giro` cambia quando il
 // regista rifà lo stesso passo: il fumetto e le attese ripartono da capo.
 // Un «guarda» non si perde: senza il tasto resta il fumetto, con «Avanti».
 //
@@ -58,6 +62,8 @@ import {
 export const ATTESA_TASTO_MS = 4000
 /** Dopo quanto un tasto visto e poi sparito, sulla stessa pagina, vuol dire «ti sei spostato». */
 export const ATTESA_PERSO_MS = 1500
+/** Lo stesso, ma su un'altra pagina: quasi subito, il tempo che la pagina nuova arrivi. */
+export const ATTESA_ALTROVE_MS = 300
 
 const AGIO = 6        // l'aria fra il tasto e il bordo del buco
 const MARGINE = 12    // fra il fumetto e il buco, e dai lati dello schermo
@@ -189,7 +195,7 @@ function ConfermaSalta({ onSalta, onContinua }) {
 /**
  * @param {{ passi: import('../../lib/tutorial').Passo[], indice: number, giro?: number,
  *   onAvanti: () => void, onSalta: () => void,
- *   onRiporta?: () => void, onSaltaPasso?: () => void, onTasto?: (pathname: string) => void,
+ *   onRiporta?: () => void, onSaltaPasso?: () => void, onTasto?: (pagina: string) => void,
  *   onBottone?: (azione: string) => void,
  *   contatore?: { n: number, di: number } }} props
  */
@@ -198,7 +204,7 @@ export default function CorniceTutorial({
 }) {
   const passo = passi?.[indice] ?? null
   const rett = useTastoGuida(passo?.guida ?? null)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [conferma, setConferma] = useState(false)
   // Il passo (chiave) in cui è scaduta l'attesa del tasto.
   const [persoPer, setPersoPer] = useState(null)
@@ -229,7 +235,8 @@ export default function CorniceTutorial({
   const trovato = !!rett
 
   // Il tasto c'è: l'attesa scaduta non vale più, e la prima volta si ricorda
-  // (e si dice al regista) la pagina.
+  // la pagina (per il confronto, senza ricerca) e la si dice al regista (con la
+  // ricerca: «Riportami lì» ci torna).
   useEffect(() => {
     if (!trovato || !chiavePasso) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -237,17 +244,18 @@ export default function CorniceTutorial({
     if (avvisato.current === chiavePasso) return
     avvisato.current = chiavePasso
     setVisto({ chiave: chiavePasso, pagina: pathname })
-    onTasto?.(pathname)
-  }, [trovato, chiavePasso, pathname, onTasto])
+    onTasto?.(pathname + search)
+  }, [trovato, chiavePasso, pathname, search, onTasto])
 
-  // Ti sei spostato (solo nei «fai»: nei «guarda» c'è già «Avanti»). Su
-  // un'altra pagina subito, se no dopo un'attesa: corta se il tasto si era visto.
+  // Ti sei spostato (solo nei «fai»: nei «guarda» c'è già «Avanti»). L'attesa:
+  // 300 ms su un'altra pagina, 1,5 s sulla stessa, 4 s se il tasto non si è mai visto.
   const pagina = visto?.chiave === chiavePasso ? visto.pagina : null
   const manca = fai && cercaTasto && !trovato
   const altrove = manca && pagina != null && pathname !== pagina
   useEffect(() => {
-    if (!manca || altrove) return undefined
-    const t = setTimeout(() => setPersoPer(chiavePasso), pagina != null ? ATTESA_PERSO_MS : ATTESA_TASTO_MS)
+    if (!manca) return undefined
+    const attesa = altrove ? ATTESA_ALTROVE_MS : pagina != null ? ATTESA_PERSO_MS : ATTESA_TASTO_MS
+    const t = setTimeout(() => setPersoPer(chiavePasso), attesa)
     return () => clearTimeout(t)
   }, [manca, altrove, pagina, chiavePasso])
 
@@ -267,7 +275,7 @@ export default function CorniceTutorial({
 
   const buco = rett ? bucoDi(rett) : null
   const senzaTasto = cercaTasto && !rett
-  const perso = manca && (altrove || persoPer === chiavePasso)
+  const perso = manca && persoPer === chiavePasso
   const blocca = fai && !!rett && !libero
 
   const grande = eGrande(buco)

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
-import CorniceTutorial, { posizioneFumetto, eGrande, ATTESA_PERSO_MS } from '../tutorial/CorniceTutorial'
+import CorniceTutorial, { posizioneFumetto, eGrande, ATTESA_PERSO_MS, ATTESA_ALTROVE_MS } from '../tutorial/CorniceTutorial'
 import { gestisciIndietro } from '../../lib/indietroAndroid'
 import { Capacitor } from '@capacitor/core'
 
@@ -338,13 +338,30 @@ describe('CorniceTutorial: ti sei spostato', () => {
     expect(screen.getByRole('dialog', { name: FAI.titolo })).toBeInTheDocument()
   })
 
-  it('tasto sparito su un\'altra pagina: perso subito', async () => {
+  it('tasto sparito su un\'altra pagina: perso dopo 300 ms, e la pagina passa al regista con la ricerca', async () => {
     vi.useFakeTimers()
     const { tasto } = montaTasto()
-    monta([FAI], {}, '/modelli')
+    const { props } = monta([FAI], {}, '/modelli?tipo=settimana')
+    expect(props.onTasto).toHaveBeenCalledWith('/modelli?tipo=settimana')
     await act(async () => { vai.a('/') })
     await act(async () => { tasto.remove() })
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(perso()).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(ATTESA_ALTROVE_MS - 200 + 10) })
     expect(perso()).toBeInTheDocument()
+  })
+
+  it('su un\'altra pagina, un tasto che ricompare entro 300 ms (la guida stessa cambia pagina) non fa vedere niente', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto()
+    monta([FAI], {}, '/scheletri/nuovo')
+    await act(async () => { vai.a('/create') })
+    await act(async () => { tasto.remove() })
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(perso()).not.toBeInTheDocument()
+    await act(async () => { document.getElementById('root').appendChild(tasto) })
+    act(() => { vi.advanceTimersByTime(2000) })
+    expect(perso()).not.toBeInTheDocument()
   })
 
   it('un «guarda» non si perde: senza il tasto resta il fumetto, con «Avanti»', async () => {

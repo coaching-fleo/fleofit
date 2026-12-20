@@ -44,6 +44,7 @@ vi.mock('../../useIaAbilitata', () => ({
 }))
 
 const GuideAvvio = (await import('../GuideAvvio')).default
+const { ATTESA_ALTROVE_MS } = await import('../tutorial/CorniceTutorial')
 const { statoTutorial, CHIAVE_TUTORIAL } = await import('../../lib/tutorialVisto')
 const { apriTutorial, segnalaTutorial, tutorialInCorso } = await import('../../lib/tutorialEventi')
 
@@ -67,12 +68,12 @@ const capitolo2 = () => ({
   E: [passo('e1', 'Tappa E uno')],
 })
 
-// Il nome della settimana: c'è solo nella pagina della settimana nuova, come nell'app.
-function TastoNome() {
+// Un tasto dell'app con il suo `data-guida` (e un rettangolo vero: jsdom dà zero).
+function TastoFinto({ guida }) {
   const misura = (el) => {
     if (el) el.getBoundingClientRect = () => ({ top: 300, left: 100, width: 120, height: 48, right: 220, bottom: 348, x: 100, y: 300 })
   }
-  return <input ref={misura} data-guida="settimana-nome" aria-label="Nome della settimana" />
+  return <button type="button" ref={misura} data-guida={guida}>{guida}</button>
 }
 
 function Rotta() {
@@ -80,12 +81,16 @@ function Rotta() {
   const navigate = useNavigate()
   return (
     <>
-      {pathname === '/scheletri/nuovo' && <TastoNome />}
+      {/* Il nome della settimana c'è solo nella settimana nuova, «Nuova» solo in Modelli → Settimane. */}
+      {pathname === '/scheletri/nuovo' && <TastoFinto guida="settimana-nome" />}
+      {pathname === '/modelli' && search === '?tipo=settimana' && <TastoFinto guida="settimana-nuova" />}
+      {pathname === '/' && <TastoFinto guida="tasto-casa" />}
       <p data-testid="rotta">{pathname}</p>
       <p data-testid="ricerca">{search}</p>
       <button type="button" onClick={() => navigate('/athletes')}>vai agli atleti</button>
       <button type="button" onClick={() => navigate('/')}>torna a casa</button>
       <button type="button" onClick={() => navigate('/create')}>vai al builder</button>
+      <button type="button" onClick={() => navigate('/modelli')}>vai ai modelli</button>
     </>
   )
 }
@@ -372,15 +377,95 @@ describe('Il capitolo 2', () => {
     monta({ percorso: '/scheletri/nuovo' })
     act(() => { apriTutorial('capitolo2') })
     await fumetto('Dai un nome di prova')
-    // Il coach tocca la barra e va in Home: niente attese, il fumetto lo dice subito.
+    // Il coach tocca la barra e va in Home: il fumetto lo dice quasi subito (300 ms).
     fireEvent.click(screen.getByRole('button', { name: 'torna a casa' }))
     await act(async () => {})
+    // (Dentro `act` i disegni aspettano la fine: l'attesa va in un secondo `act`.)
+    await act(() => new Promise((r) => setTimeout(r, ATTESA_ALTROVE_MS + 50)))
     expect(screen.getByTestId('rotta')).toHaveTextContent(/^\/$/)
     expect(screen.getByText('Torniamo al passo.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Riportami lì' }))
     expect(await fumetto('Dai un nome di prova')).toBeInTheDocument()
     expect(screen.getByTestId('rotta')).toHaveTextContent('/scheletri/nuovo')
     expect(screen.queryByText('Torniamo al passo.')).not.toBeInTheDocument()
+  })
+
+  it('«Riportami lì» tiene la ricerca della pagina: Modelli → Settimane, non Modelli', async () => {
+    ctrl.capitoli = { capitolo1, capitolo2: () => ({
+      A: [passo('a1', 'Tappa A uno')], B: [passo('b1', 'Tappa B uno')],
+      C: [{ id: 'c-nuova', tipo: 'fai', guida: 'settimana-nuova', rotta: '/modelli?tipo=settimana', titolo: 'Tocca Nuova di prova', testo: '', finito: () => false }],
+    }) }
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
+    monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2') })
+    await fumetto('Tocca Nuova di prova')
+    await waitFor(() => expect(screen.getByTestId('ricerca')).toHaveTextContent('?tipo=settimana'))
+    await attesa()
+    fireEvent.click(screen.getByRole('button', { name: 'torna a casa' }))
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    await waitFor(() => expect(screen.getByTestId('rotta')).toHaveTextContent('/modelli'))
+    expect(screen.getByTestId('ricerca')).toHaveTextContent('?tipo=settimana')
+    expect(await fumetto('Tocca Nuova di prova')).toBeInTheDocument()
+  })
+
+  it('«Riportami lì» quando cambia solo la ricerca (Modelli senza le Settimane): torna alla ricerca giusta', async () => {
+    ctrl.capitoli = { capitolo1, capitolo2: () => ({
+      A: [passo('a1', 'Tappa A uno')], B: [passo('b1', 'Tappa B uno')],
+      C: [{ id: 'c-nuova', tipo: 'fai', guida: 'settimana-nuova', rotta: '/modelli?tipo=settimana', titolo: 'Tocca Nuova di prova', testo: '', finito: () => false }],
+    }) }
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
+    monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2') })
+    await fumetto('Tocca Nuova di prova')
+    await waitFor(() => expect(screen.getByTestId('ricerca')).toHaveTextContent('?tipo=settimana'))
+    await attesa()
+    fireEvent.click(screen.getByRole('button', { name: 'vai ai modelli' }))
+    // Stessa pagina per il confronto (la ricerca non conta): 1,5 s.
+    const perso = await screen.findByRole('dialog', { name: 'Torniamo al passo.' }, { timeout: 3000 })
+    fireEvent.click(within(perso).getByRole('button', { name: 'Riportami lì' }))
+    await waitFor(() => expect(screen.getByTestId('ricerca')).toHaveTextContent('?tipo=settimana'))
+    expect(await fumetto('Tocca Nuova di prova')).toBeInTheDocument()
+  })
+
+  it('«Riportami lì» verso il passo prima: il passo non si chiude sulla pagina da cui si parte', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // «Apri» si fa toccando il tasto di casa, che porta al builder; «Dentro» chiede di tornare ad «Apri».
+    ctrl.capitoli = { capitolo1: () => [
+      { id: 'apri', tipo: 'fai', guida: 'tasto-casa', titolo: 'Apri di prova', testo: '', finito: (e) => e.tipo === 'rotta' && e.pathname === '/create' },
+      { id: 'dentro', tipo: 'fai', guida: 'mai-presente', titolo: 'Dentro di prova', testo: '', finito: () => false, ritorno: 'apri' },
+    ] }
+    scrivi(NUOVO)
+    monta()
+    await fumetto('Apri di prova')
+    await attesa()
+    fireEvent.click(screen.getByRole('button', { name: 'vai al builder' }))
+    await fumetto('Dentro di prova')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    await attesa()
+    // Torna in Home, sul passo «Apri»: la pagina vecchia (il builder) non lo dà per fatto.
+    expect(screen.getByTestId('rotta')).toHaveTextContent(/^\/$/)
+    expect(screen.getByRole('dialog', { name: 'Apri di prova' })).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('«Riportami lì» su un passo senza rotta e senza tasto mai visto: torna alla pagina dove il passo è cominciato', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ctrl.capitoli = { capitolo1: () => [
+      passo('p0', 'Passo zero'),
+      { id: 'p1', tipo: 'fai', guida: 'mai-presente', titolo: 'Passo uno', testo: '', finito: () => false },
+    ] }
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Passo zero')).getByRole('button', { name: 'Avanti' }))
+    await fumetto('Passo uno')
+    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/athletes')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    await waitFor(() => expect(screen.getByTestId('rotta')).toHaveTextContent(/^\/$/))
+    expect(await fumetto('Passo uno')).toBeInTheDocument()
+    vi.useRealTimers()
   })
 
   it('due «Riportami lì» di fila con il tasto ancora assente: la seconda torna al passo prima', async () => {

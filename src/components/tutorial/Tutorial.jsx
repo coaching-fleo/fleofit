@@ -36,8 +36,9 @@
 //   dei codici invito già aperto (`/settings?codici=1`).
 // · Mai bloccati: quando il coach si sposta dal passo la cornice mostra «Torniamo
 //   al passo.» (CorniceTutorial.jsx dice quando). «Riportami lì» (`riporta`) torna
-//   alla pagina dove il tasto del passo si era visto (`corso.pagine`, da `onTasto`;
-//   se no la `rotta` del passo) e rifà il passo — o il suo `ritorno`. Se lo stesso
+//   alla pagina dove il tasto del passo si era visto (`corso.pagine`, da `onTasto`,
+//   con la ricerca), se no alla `rotta` del passo, se no alla pagina dove il passo
+//   è cominciato (`corso.ingresso`), e rifà il passo — o il suo `ritorno`. Se lo stesso
 //   passo si rifà e il tasto non c'è neanche lì (`ritornato`), si torna al passo
 //   prima. «Salta questo passo» (`saltaPasso`) salta un passo, anche nel capitolo
 //   2, o fino a `saltaFinoA` quando i passi in mezzo dipendono da questo.
@@ -91,11 +92,15 @@ function contatoreDi(corso) {
 export default function Tutorial({ uid, email = null, ruolo, orologio = false, richiesta = null, onAttivo }) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
-  // { capitolo, passi, indice, pagine, giro, ritornato }: `pagine` = dove il tasto di
-  // ogni passo (per indice) si è visto la prima volta; `ritornato` = il passo appena
-  // rifatto da «Riportami lì», finché il suo tasto non si trova.
+  // { capitolo, passi, indice, pagine, ingresso, giro, ritornato }: `pagine` = dove il
+  // tasto di ogni passo (per indice) si è visto la prima volta; `ingresso` = dove ogni
+  // passo è cominciato (la prima volta); entrambe pagina + ricerca. `ritornato` = il
+  // passo appena rifatto da «Riportami lì», finché il suo tasto non si trova.
   const [corso, setCorso] = useState(null)
   const corsoRef = useRef(null)
+  // La pagina di adesso con la ricerca: per `ingresso` e per «Riportami lì».
+  const urlOra = useRef(pathname + search)
+  useEffect(() => { urlOra.current = pathname + search }, [pathname, search])
   const caricando = useRef(false)
   const tentati = useRef(new Set())
 
@@ -132,7 +137,10 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
       // Il capitolo 1 non ha avanzamento da salvare: aprirlo non scrive niente.
       if (capitolo === 'capitolo2') salva(avanza(stato, capitolo, passi[0].tappa))
       // `giro` non riparte da zero: un capitolo nuovo è sempre un giro nuovo per la cornice.
-      imposta({ capitolo, passi, indice: 0, pagine: {}, giro: (corsoRef.current?.giro ?? 0) + 1, ritornato: null })
+      imposta({
+        capitolo, passi, indice: 0, pagine: {}, ingresso: { 0: urlOra.current },
+        giro: (corsoRef.current?.giro ?? 0) + 1, ritornato: null,
+      })
       aperto = true
       if (capitolo === 'capitolo1') {
         // Non si aspetta: la risposta serve solo al passo dell'IA, più avanti.
@@ -161,13 +169,17 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
   }, [uid, salva])
 
   // Un passo nuovo azzera `ritornato`; `riporta` lo passa, con un `giro` nuovo.
+  // Si ricorda la pagina in cui il passo comincia, solo la prima volta.
   const passaA = useCallback((i, { giro, ritornato = null } = {}) => {
     const c = corsoRef.current
     if (!c) return
     if (i >= c.passi.length) { concludi(c.capitolo); chiudi(); return }
     const tappa = c.passi[i].tappa
+    // Anche tornando indietro (`riporta`) a un passo di una tappa prima: si salva quella
+    // tappa, apposta, così chiudendo l'app lì si riparte da lì.
     if (tappa && tappa !== c.passi[c.indice].tappa) salva(avanza(statoTutorial(uid), c.capitolo, tappa))
-    imposta({ ...c, indice: i, giro: giro ?? c.giro, ritornato })
+    const ingresso = c.ingresso?.[i] != null ? c.ingresso : { ...c.ingresso, [i]: urlOra.current }
+    imposta({ ...c, indice: i, ingresso, giro: giro ?? c.giro, ritornato })
   }, [uid, salva, imposta, chiudi, concludi])
 
   const avanti = useCallback(() => {
@@ -212,9 +224,11 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
   useEffect(() => { paginaOra.current = pathname }, [pathname])
 
   // «Riportami lì»: il passo `ritorno` (il più vicino prima di questo), o questo
-  // stesso; al secondo tentativo sullo stesso passo, quello prima. Prima si va
-  // alla pagina, poi si cambia il passo: l'effetto della `rotta` non naviga di
-  // nuovo (`giaPortato`, vedi sotto).
+  // stesso; al secondo tentativo sullo stesso passo, quello prima. La pagina: dove
+  // il tasto si è visto, se no la `rotta`, se no dove il passo è cominciato. Prima
+  // si va alla pagina, poi si cambia il passo (anche tornando a una tappa prima, che
+  // `passaA` salva: voluto). Se si è navigato verso un altro passo, l'effetto della
+  // `rotta` lo lascia stare (`giaPortato`, vedi sotto).
   const giaPortato = useRef(null)
   const riporta = useCallback(() => {
     const c = corsoRef.current
@@ -225,10 +239,12 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
       for (let j = c.indice - 1; j >= 0; j--) if (c.passi[j].id === passo.ritorno) { i = j; break }
     }
     if (c.ritornato === i) i = Math.max(0, i - 1)
-    const meta = c.pagine?.[i] ?? c.passi[i].rotta
-    if (meta && meta.split('?')[0] !== paginaOra.current) navigate(meta)
-    // Lo stesso passo non rientra (l'effetto non riparte): si segna solo un passo diverso.
-    if (i !== c.indice) giaPortato.current = c.passi[i]
+    const meta = c.pagine?.[i] ?? c.passi[i].rotta ?? c.ingresso?.[i]
+    if (meta && meta !== urlOra.current) {
+      navigate(meta)
+      // Lo stesso passo non rientra (l'effetto non riparte): si segna solo un passo diverso.
+      if (i !== c.indice) giaPortato.current = c.passi[i]
+    }
     passaA(i, { giro: c.giro + 1, ritornato: i })
   }, [passaA, navigate])
 
@@ -276,14 +292,18 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
   // Il passo con una `rotta` porta lì. Un «fai» che vale già sulla pagina di
   // adesso va avanti da solo: chi ha toccato la voce accesa durante un «guarda»
   // è già lì, e un cambio di pagina che non arriva lo lascerebbe fermo.
-  // Entrando da «Riportami lì» la pagina l'ha già scelta `riporta` (e la
-  // navigazione del router può arrivare un disegno dopo): qui non si naviga.
+  // Entrando da «Riportami lì» che ha navigato, la pagina l'ha già scelta `riporta`,
+  // e il router la porta un disegno dopo (in una transizione): qui `rotta` e
+  // `pathname` sono ancora quelli vecchi. Niente navigazione, e niente evento né
+  // sedute della pagina vecchia, che potrebbero dare il passo per fatto: ci pensa
+  // l'effetto qui sopra quando la pagina arriva.
   const passoOra = corso ? corso.passi[corso.indice] : null
   useEffect(() => {
     const dalRitorno = passoOra != null && giaPortato.current === passoOra
     giaPortato.current = null
+    if (dalRitorno) return
     const meta = passoOra?.rotta
-    if (!dalRitorno && meta && meta !== rotta && meta !== pathname) { navigate(meta); return }
+    if (meta && meta !== rotta && meta !== pathname) { navigate(meta); return }
     ricevi({ tipo: 'rotta', rotta, pathname })
     const sedute = ultimeSedute.current
     if (sedute && sedute.pathname === pathname && corsoRef.current?.passi[corsoRef.current.indice] === passoOra) ricevi(sedute.evento)
