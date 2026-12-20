@@ -47,7 +47,7 @@ import { useCentroAtleta } from '../useCentroAtleta'
 // il centro (piano 3). Importata in testa pesava 5 KB su `index` per tutti.
 const CardCentro = lazy(() => import('../components/centro/CardCentro'))
 import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
-import { eChallenge } from '../lib/challenge'
+import { eChallenge } from '../lib/segnoChallenge'
 import { BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaRiposoUI'
 // Il giorno 1 è PIGRO (10/12/2026): si vede una volta nella vita dell'atleta, e
@@ -68,7 +68,6 @@ import { useVisualeHome } from '../useVisualeHome'
 import { haVisteAdmin } from '../lib/vistaAdmin'
 import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGiorno,
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
-import { leggiComeStaiFra } from '../lib/comeStai'
 import { useMedaglie } from '../useMedaglie'
 import { invitoMostrato, orologioMostrato, segnaMedagliaMostrata, usaApertura } from '../lib/promemoriaNotifiche'
 import { leggiGiornateFra, segnaliTeam, oggiItalia } from '../lib/recuperoGarmin'
@@ -756,7 +755,10 @@ export default function Home() {
         const coachAStr = format(new Date(coachA), 'yyyy-MM-dd')
         const oggiCoachStr = format(new Date(), 'yyyy-MM-dd')
         promises.push(
-          leggiComeStaiFra(oggiCoachStr, oggiCoachStr).then(setComeStaiCoach),
+          // Pigro: comeStai.js non serve al primo fotogramma (avvio, 20/12/2026).
+          // Senza rete il file non arriva: come una lettura fallita, nessuna risposta.
+          import('../lib/comeStai').then(m => m.leggiComeStaiFra(oggiCoachStr, oggiCoachStr))
+            .catch(() => []).then(setComeStaiCoach),
           // Garmin · Recupero: 31 giorni (28 di riferimento + la fila). Un errore dà [].
           leggiGiornateFra(supabase, format(new Date(Date.now() - 31 * 86400000), 'yyyy-MM-dd'), oggiItalia())
             .then(setGiornateCoach).catch(() => setGiornateCoach([])),
