@@ -27,6 +27,7 @@ vi.mock('@capacitor/app', () => ({
 
 import InvitoNotifiche from '../InvitoNotifiche'
 import { segnalaMomentoNotifiche } from '../../lib/permessoNotifiche'
+import { segnaTutorialInCorso } from '../../lib/tutorialVisto'
 import { CHIAVE_PROMEMORIA_NOTIFICHE, leggiStato, _azzeraApertura, invitoMostrato, segnaOrologioMostrato, segnaMedagliaMostrata } from '../../lib/promemoriaNotifiche'
 
 const oggi = () => format(new Date(), 'yyyy-MM-dd')
@@ -161,6 +162,22 @@ describe('InvitoNotifiche', () => {
     expect(permesso.statoPermesso).not.toHaveBeenCalled()
     window.history.pushState({}, '', '/')
     await segnala('athlete')
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+  })
+
+  it('con la guida del coach aperta non compare, e il turno resta per dopo', async () => {
+    render(<InvitoNotifiche userId="u1" />)
+    segnaTutorialInCorso(true)
+    try {
+      await segnala('coach')
+      await act(async () => {})
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(permesso.statoPermesso).not.toHaveBeenCalled()
+      expect(leggiStato().rifiuti ?? 0).toBe(0)
+    } finally {
+      segnaTutorialInCorso(false)
+    }
+    await segnala('coach')
     expect(await screen.findByRole('dialog')).toBeTruthy()
   })
 

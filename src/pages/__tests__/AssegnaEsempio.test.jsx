@@ -41,6 +41,8 @@ const CalendarioTeam = (await import('../CalendarioTeam')).default
 const CreateWorkout = (await import('../CreateWorkout')).default
 const { assegnazioniEsempio, memoriaEsempio, nascondiEsempio } = await import('../../lib/atletaEsempio')
 const { segnaTutorialInCorso, EVENTO_TUTORIAL } = await import('../../lib/tutorialEventi')
+const { traccia } = await import('../../lib/avvioStatistiche')
+const { EVENTO_MOMENTO } = await import('../../lib/permessoNotifiche')
 
 const COACH = { id: 'coach1', email: 'c@f.it', user_metadata: {} }
 
@@ -77,6 +79,7 @@ beforeEach(() => {
   finto.supabase.rpc.mockClear()
   finto.supabase.functions.invoke.mockClear()
   finto.supabase.storage.from.mockClear()
+  traccia.mockClear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
@@ -130,6 +133,45 @@ describe('«Assegna» dalla scheda del workout', () => {
     expect(notifiche()).toHaveLength(0)
     expect(diMarco().map(a => [a.workouts.title, a.completed_date])).toEqual([['Hyrox Strength', '2026-09-02']])
     expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('solo Marco: niente statistiche d\'uso dell\'assegnazione né invito alle notifiche', async () => {
+    const momenti = []
+    const ascolta = (e) => momenti.push(e.detail)
+    window.addEventListener(EVENTO_MOMENTO, ascolta)
+    try {
+      await apriFoglio()
+      await userEvent.click(await screen.findByRole('button', { name: /^Marco/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Procedi \(1\)/ }))
+      traccia.mockClear()
+      await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
+      await screen.findByRole('dialog', { name: 'Workout Assegnato!' })
+      expect(momenti).toEqual([])
+      // Né `workout_assegnato`, né l'esito dell'imbuto «assegna», né (chiuso il foglio) un abbandono.
+      const nomi = traccia.mock.calls.map(([nome, p]) => `${nome}:${p?.passo ?? ''}`)
+      expect(nomi.filter(n => /workout_assegnato|^assegna:|foglio_chiuso_subito/.test(n))).toEqual([])
+    } finally {
+      window.removeEventListener(EVENTO_MOMENTO, ascolta)
+    }
+  })
+
+  it('Marco e un atleta vero: statistiche e invito alle notifiche partono come sempre', async () => {
+    const momenti = []
+    const ascolta = (e) => momenti.push(e.detail)
+    window.addEventListener(EVENTO_MOMENTO, ascolta)
+    try {
+      await apriFoglio()
+      await userEvent.click(await screen.findByRole('button', { name: /^Marco/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Anna Bianchi/ }))
+      await userEvent.click(screen.getByRole('button', { name: /Procedi \(2\)/ }))
+      ctrl.assegnazioni = [{ id: 'n1', athlete_id: 'a1', completed_date: '2026-09-02' }]
+      await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
+      await screen.findByRole('dialog', { name: 'Workout Assegnato!' })
+      expect(momenti).toEqual([{ ruolo: 'coach' }])
+      expect(traccia.mock.calls.map(([nome]) => nome)).toContain('workout_assegnato')
+    } finally {
+      window.removeEventListener(EVENTO_MOMENTO, ascolta)
+    }
   })
 
   it('Marco scelto non finisce in un gruppo salvato', async () => {

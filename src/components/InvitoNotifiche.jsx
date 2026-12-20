@@ -7,6 +7,7 @@ import {
   EVENTO_MOMENTO, statoPermesso, chiediPermesso, apriImpostazioniTelefono,
 } from '../lib/permessoNotifiche'
 import { rinfrescaTokenPush } from '../lib/pushToken'
+import { tutorialInCorso } from '../lib/tutorialVisto'
 import {
   azzera, deveChiedere, dopoMai, dopoNonOra, leggiStato, medagliaMostrata, mostraMai, orologioMostrato, scriviStato, segnaInvitoMostrato, usaApertura,
 } from '../lib/promemoriaNotifiche'
@@ -30,6 +31,10 @@ export default function InvitoNotifiche({ userId }) {
     const momento = async (e) => {
       const ruolo = e.detail?.ruolo === 'coach' ? 'coach' : 'athlete'
       if (fuoriPosto(ruolo)) return
+      // Con la guida del coach aperta il foglio finirebbe sotto il suo velo, e un
+      // tocco sul fondo varrebbe «Non ora»: si aspetta il prossimo momento, e il
+      // turno di questa apertura resta.
+      if (tutorialInCorso()) return
       // Il turno si prende PRIMA di aspettare il permesso: due momenti di fila
       // (assegnazione multipla, Home rimontata) devono dare un foglio solo.
       if (!usaApertura()) return
@@ -37,7 +42,7 @@ export default function InvitoNotifiche({ userId }) {
       if (permesso === 'attive') { azzera(); return }
       if (permesso === 'non-disponibile') return
       const stato = leggiStato()
-      if (!deveChiedere(stato, new Date()) || fuoriPosto(ruolo)) return
+      if (!deveChiedere(stato, new Date()) || fuoriPosto(ruolo) || tutorialInCorso()) return
       // Mentre si aspettava il permesso è salita «Collega il tuo orologio»:
       // mai le due insieme (src/components/CollegaOrologio.jsx).
       // Né insieme a «Nuova medaglia» (src/components/medaglie/FoglioNuovaMedaglia.jsx).

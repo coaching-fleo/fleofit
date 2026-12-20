@@ -1055,14 +1055,21 @@ const gruppoUsato = useRef(false)
           body: { mode: 'immediate', record_id: recordId }
         }).catch(console.error)
       })
-      traccia('workout_assegnato', {
-        quanti_atleti: selectedAthletes.length === 1 ? '1' : selectedAthletes.length <= 5 ? '2-5' : '6+',
-        con_gruppo: gruppoUsato.current,
-      })
+      // Solo Marco: niente statistiche d'uso né invito alle notifiche, come
+      // nella scheda atleta, nel calendario del team e in «Assegna» le settimane.
+      if (veri.length > 0) {
+        traccia('workout_assegnato', {
+          quanti_atleti: selectedAthletes.length === 1 ? '1' : selectedAthletes.length <= 5 ? '2-5' : '6+',
+          con_gruppo: gruppoUsato.current,
+        })
+        imbutoAssegna.chiudi('assegnato')
+        segnalaMomentoNotifiche('coach')
+      } else {
+        imbutoAssegna.annulla()
+      }
       gruppoUsato.current = false
-      imbutoAssegna.chiudi('assegnato')
+      // Il foglio ha fatto la sua cosa: chiuderlo ora non è un «chiuso subito».
       assegnaFatto()
-      segnalaMomentoNotifiche('coach')
       setAssignModalOpen(false)
       setSelectedAthletes([])
       setAssignStep(1)

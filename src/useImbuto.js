@@ -99,7 +99,10 @@ export function useImbuto(nome, opzioni = {}) {
       s.uscito = true
       manda(esito, o.extraUscita?.())
     }
-    return { passo, chiudi, esci }
+    // Chiude senza mandare niente: un'azione che non deve contare (assegnare
+    // solo a Marco, l'atleta di esempio). Senza, lo smontaggio manderebbe l'abbandono.
+    const annulla = () => { stato.current.aperto = false }
+    return { passo, chiudi, esci, annulla }
   }, [nome])
 
   useEffect(() => {
@@ -125,7 +128,7 @@ export function useImbuto(nome, opzioni = {}) {
     }
   }, [api, nome])
 
-  return useMemo(() => ({ passo: api.passo, chiudi: api.chiudi }), [api])
+  return useMemo(() => ({ passo: api.passo, chiudi: api.chiudi, annulla: api.annulla }), [api])
 }
 
 /**
