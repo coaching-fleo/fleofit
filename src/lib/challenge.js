@@ -56,7 +56,9 @@ export function sectionsChallenge(challengeId, sesso) {
   }
 }
 
-export { eChallenge } from './segnoChallenge'
+import { eChallenge } from './segnoChallenge'
+
+export { eChallenge }
 
 // Il workout con il tempo vero nel blocco della challenge (`fatto_ms`), come lo
 // scrive il server (challenge_tempo_2026-12-15.sql): la scheda lo usa subito
