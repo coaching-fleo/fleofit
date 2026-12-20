@@ -882,6 +882,8 @@ La TV (`/tv`) mostra, sotto le quattro cifre, un QR con `fleofit://tv/<codice>` 
   finto Supabase di sempre (lì il difetto non si vede: non ci sono regole di accesso).
 
 ## 9-tv-privata. La TV legge solo il suo workout, con un segreto (20/12/2026)
+
+✅ **Applicata il 20/12/2026** (tempo 1), dopo `app:main`: `tools/verifica-push-tv.sql` passata nella parte TV, TV provata dal telefono dal committente. Il tempo 2 resta in attesa.
 - **Perché** (controllo privacy del 19–20/12): `tv_sessions` era leggibile da chiunque, anche senza account, e
   «workouts lettura TV» dava a chi non ha account ogni workout presente in una sessione. Chi conosceva l'id di un
   workout (link, QR, notifiche) lo metteva in una sessione e lo leggeva intero, note del coach comprese. La TV

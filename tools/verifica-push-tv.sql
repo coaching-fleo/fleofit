@@ -67,9 +67,13 @@ declare
   seg constant text := 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
   j jsonb;
   n int;
+  -- La migrazione push (push_privato) arriva dopo quella della TV: finché manca
+  -- la sua funzione, le parti «push» si saltano con un avviso.
+  push_fatta constant boolean := exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                                          where s.nspname = 'public' and p.proname = 'push_registra');
 begin
   -- ── 0. le policy come sono state applicate ─────────────────────────────
-  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'push_subscriptions'
+  if push_fatta and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'push_subscriptions'
               and policyname in ('Enable all operations for authenticated users', 'Admins can view all subscriptions')) then
     raise exception 'FALLITO: 0. su push_subscriptions c''è ancora una policy aperta';
   end if;
@@ -107,45 +111,50 @@ begin
    limit 1;
   if w_altro is null then raise exception 'Dati mancanti: serve un workout che il primo atleta non può leggere'; end if;
 
+  if not push_fatta then
+    raise notice 'SALTATO: push_privato non è ancora applicata, controllo solo la TV';
+  else
   -- ── 1. push: nessuno legge i token degli altri ─────────────────────────
-  begin
-    perform pg_temp.come(a2, a2_email);
-    perform public.push_registra('verifica-token-a2-0000000000', 'capacitor_ios', 'capacitor_ios');
-    perform pg_temp.come(a1, a1_email);
-    if pg_temp.conta(format('select 1 from public.push_subscriptions where user_id <> %L', a1)) <> 0 then
-      raise exception 'FALLITO: 1. un atleta legge i token push di altri';
-    end if;
-    if pg_temp.righe(format('update public.push_subscriptions set user_id = %L where user_id = %L', a1, a2)) <> 0 then
-      raise exception 'FALLITO: 1. un atleta si è preso il token push di un altro con un update';
-    end if;
-    raise exception 'SENTINELLA';
-  exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
-  end;
-
-  -- ── 2. push: lo stesso telefono passa all'account che entra ────────────
-  begin
-    perform pg_temp.come(a1, a1_email);
-    perform public.push_registra('verifica-token-telefono-000000', 'capacitor_ios', 'capacitor_ios');
-    update public.push_subscriptions set badge_count = 7 where endpoint = 'verifica-token-telefono-000000';
-    perform pg_temp.come(a2, a2_email);
-    perform public.push_registra('verifica-token-telefono-000000', 'capacitor_ios', 'capacitor_ios');
-    reset role;
-    select count(*) into n from public.push_subscriptions
-     where endpoint = 'verifica-token-telefono-000000' and user_id = a2 and badge_count = 0;
-    if n <> 1 then raise exception 'FALLITO: 2. il token non è passato al secondo account (o il badge non è ripartito da zero)'; end if;
-    raise exception 'SENTINELLA';
-  exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
-  end;
-
-  -- ── 3. push: senza account niente ──────────────────────────────────────
-  begin
-    perform pg_temp.anonimo();
-    perform pg_temp.deve_fallire('select 1 from public.push_subscriptions', '3. chi non ha account legge push_subscriptions');
-    perform pg_temp.deve_fallire($q$select public.push_registra('verifica-token-anon-00000', 'x', 'x')$q$,
-      '3. chi non ha account registra un token');
-    raise exception 'SENTINELLA';
-  exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
-  end;
+    begin
+      perform pg_temp.come(a2, a2_email);
+      perform public.push_registra('verifica-token-a2-0000000000', 'capacitor_ios', 'capacitor_ios');
+      perform pg_temp.come(a1, a1_email);
+      if pg_temp.conta(format('select 1 from public.push_subscriptions where user_id <> %L', a1)) <> 0 then
+        raise exception 'FALLITO: 1. un atleta legge i token push di altri';
+      end if;
+      if pg_temp.righe(format('update public.push_subscriptions set user_id = %L where user_id = %L', a1, a2)) <> 0 then
+        raise exception 'FALLITO: 1. un atleta si è preso il token push di un altro con un update';
+      end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+  
+    -- ── 2. push: lo stesso telefono passa all'account che entra ────────────
+    begin
+      perform pg_temp.come(a1, a1_email);
+      perform public.push_registra('verifica-token-telefono-000000', 'capacitor_ios', 'capacitor_ios');
+      update public.push_subscriptions set badge_count = 7 where endpoint = 'verifica-token-telefono-000000';
+      perform pg_temp.come(a2, a2_email);
+      perform public.push_registra('verifica-token-telefono-000000', 'capacitor_ios', 'capacitor_ios');
+      reset role;
+      select count(*) into n from public.push_subscriptions
+       where endpoint = 'verifica-token-telefono-000000' and user_id = a2 and badge_count = 0;
+      if n <> 1 then raise exception 'FALLITO: 2. il token non è passato al secondo account (o il badge non è ripartito da zero)'; end if;
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+  
+    -- ── 3. push: senza account niente ──────────────────────────────────────
+    begin
+      perform pg_temp.anonimo();
+      perform pg_temp.deve_fallire('select 1 from public.push_subscriptions', '3. chi non ha account legge push_subscriptions');
+      perform pg_temp.deve_fallire($q$select public.push_registra('verifica-token-anon-00000', 'x', 'x')$q$,
+        '3. chi non ha account registra un token');
+      raise exception 'SENTINELLA';
+    exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
+    end;
+  
+  end if;
 
   -- ── 4. TV senza account: niente tabelle, solo le funzioni col segreto ──
   begin
@@ -206,5 +215,6 @@ begin
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
   end;
 
-  raise notice 'TUTTI I CONTROLLI DI PUSH E TV SONO PASSATI';
+  if push_fatta then raise notice 'TUTTI I CONTROLLI DI PUSH E TV SONO PASSATI';
+  else raise notice 'TUTTI I CONTROLLI DELLA TV SONO PASSATI (push da verificare dopo push_privato)'; end if;
 end $$;

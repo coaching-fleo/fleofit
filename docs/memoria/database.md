@@ -418,7 +418,7 @@ limitata al workout referenziato da una `tv_sessions` attiva.
 
 ### 🟡 `tv_sessions`: `ALL | {public} | true` — chiunque può sovrascrivere una sessione e dirottare un cast.
 > ✅ 19/12/2026 ristretta per comando (`tv_sessions_2026-12-19.sql`, applicata il 20/12). ⏳ **20/12/2026**:
-> `tv_privata_2026-12-20.sql` (tempo 1, da applicare DOPO `app:main`) toglie all'anon ogni accesso
+> `tv_privata_2026-12-20.sql` (tempo 1, ✅ applicata il 20/12/2026 dopo `app:main`, verifica passata, TV provata) toglie all'anon ogni accesso
 > diretto e «workouts lettura TV»: la TV passa da `tv_apri`/`tv_stato`/`tv_chiudi` con un segreto suo,
 > il telefono da `tv_collega`/`tv_scollega`. Dettagli in `scheda-workout.md`, «9-tv-privata».
 ### 🟡 `athlete_photos`: `ALL | {authenticated} | true` — tabella legacy non usata dal client.
