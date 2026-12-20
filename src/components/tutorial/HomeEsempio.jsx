@@ -62,6 +62,8 @@ export default function HomeEsempio() {
   }, [righe])
 
   const apri = (r) => navigate(percorsoSeduta(r.workouts.id, { atletaId: ID_ESEMPIO, awId: r.id }))
+  // L'anello passa la voce della settimana (`{ id, workoutId, … }`), non la riga.
+  const apriGiorno = (p) => navigate(percorsoSeduta(p.workoutId, { atletaId: ID_ESEMPIO, awId: p.id }))
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white">
@@ -98,7 +100,7 @@ export default function HomeEsempio() {
           </p>
         )}
 
-        {dati && <AnelloSettimana weeklyStatus={dati.settimana} onGiorno={apri} />}
+        {dati && <AnelloSettimana weeklyStatus={dati.settimana} onGiorno={apriGiorno} />}
         {dati?.evento && (
           <BannerObiettivo evento={dati.evento} giorni={dati.giorni} onOpen={() => apri(dati.evento)} />
         )}

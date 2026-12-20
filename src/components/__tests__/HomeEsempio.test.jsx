@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, render } from '@testing-library/react'
+import { screen, waitFor, render, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
@@ -60,6 +60,15 @@ describe('HomeEsempio', () => {
     await userEvent.click(eroe)
     await waitFor(() => expect(screen.getByTestId('percorso').textContent)
       .toMatch(/^\/workout\/esempio-w-.*athlete_id=esempio/))
+  })
+
+  it('il tocco su un giorno dell\'anello apre quella seduta di Marco', async () => {
+    monta()
+    const anello = (await screen.findByRole('img', { name: /allenamenti completati su/ })).closest('.flex.flex-col')
+    const punto = within(anello).getAllByRole('button', { name: /^Apri / })[0]
+    await userEvent.click(punto)
+    await waitFor(() => expect(screen.getByTestId('percorso').textContent)
+      .toMatch(/^\/workout\/esempio-w-[^?]+\?athlete_id=esempio&aw=esempio-a-/))
   })
 
   it('il segno di spunta avvisa che è un esempio e non scrive', async () => {
