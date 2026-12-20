@@ -46,9 +46,7 @@ export const ATTESA_TASTO_MS = 4000
 
 const AGIO = 6        // l'aria fra il tasto e il bordo del buco
 const MARGINE = 12    // fra il fumetto e il buco, e dai lati dello schermo
-const LARGHEZZA = 360
-
-const VELO = 'fixed z-[200] bg-black/85 velo-in'
+const LARGHEZZA = 300
 
 const haNomi = (guida) => (Array.isArray(guida) ? guida.length > 0 : guida != null)
 
@@ -69,29 +67,54 @@ function pannelli(buco) {
   ]
 }
 
+// Il velo: quanto è scuro, e quanto sono tondi gli angoli del foro. Un foro più alto
+// del 42% dello schermo è un foglio intero (il builder): niente scuro, solo il
+// contorno, e il fumetto in striscia.
+const OPACITA_VELO = '.78'
+const RAGGIO_FORO = 18
+const raggioDi = (buco) => (buco ? Math.min(RAGGIO_FORO, buco.height / 2, buco.width / 2) : 0)
+// Esportate solo per i test.
+// eslint-disable-next-line react-refresh/only-export-components
+export const eGrande = (buco, altezzaSchermo = window.innerHeight) => !!buco && buco.height > altezzaSchermo * 0.42
+
 /**
- * Il fumetto sopra o sotto il buco, dove c'è più spazio. `misure`: l'altezza
- * del fumetto e il fondo della pillola «Salta», lette dopo il disegno (0 =
- * non ancora note: allora il fumetto sopra si appoggia al buco dal basso).
+ * Dove sta il fumetto, e dove punta. `striscia`: largo quanto lo schermo, dal lato
+ * opposto al tasto (un foglio intero). Altrimenti sopra o sotto il buco, dove c'è
+ * più spazio, con la punta (`freccia`, `x` dal bordo sinistro del fumetto) verso
+ * il centro del tasto. `misure`: l'altezza del fumetto e il fondo della pillola
+ * «Salta», lette dopo il disegno (0 = non ancora note).
  */
-function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }) {
+// eslint-disable-next-line react-refresh/only-export-components
+export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }, striscia = false) {
   const W = window.innerWidth
   const H = window.innerHeight
+  const inBasso = `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)`
+  if (striscia && buco) {
+    const larghezza = Math.min(520, W - 2 * MARGINE)
+    const base = { width: larghezza, left: Math.max(MARGINE, (W - larghezza) / 2) }
+    const bucoInBasso = buco.top + buco.height / 2 > H / 2
+    if (bucoInBasso) return { stile: { ...base, top: (misure.salta || 60) + 8 }, freccia: null }
+    return { stile: { ...base, bottom: inBasso }, freccia: null }
+  }
   const larghezza = Math.min(LARGHEZZA, W - 2 * MARGINE)
   const centrato = { width: larghezza, left: Math.max(MARGINE, (W - larghezza) / 2) }
   // Tasto cercato e non trovato: in basso, sopra la barra, per lasciare libera la pagina.
-  if (senzaTasto) return { ...centrato, bottom: `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)` }
+  if (senzaTasto) return { stile: { ...centrato, bottom: inBasso }, freccia: null }
   // Nessun tasto da indicare: al centro dello schermo.
-  if (!buco) return { ...centrato, top: '50%', translate: '0 -50%' }
+  if (!buco) return { stile: { ...centrato, top: '50%', translate: '0 -50%' }, freccia: null }
   // Tasto ancora fuori schermo (la pagina sta scorrendo verso di lui): in basso,
   // intero. Appoggiato al buco finiva tagliato dal bordo (19/12/2026).
-  if (buco.top >= H || buco.top + buco.height <= 0) return { ...centrato, bottom: `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)` }
+  if (buco.top >= H || buco.top + buco.height <= 0) return { stile: { ...centrato, bottom: inBasso }, freccia: null }
   const left = Math.min(Math.max(MARGINE, buco.left + buco.width / 2 - larghezza / 2), Math.max(MARGINE, W - larghezza - MARGINE))
+  const x = Math.min(Math.max(22, buco.left + buco.width / 2 - left), larghezza - 22)
   const spazioSopra = buco.top
   const spazioSotto = H - (buco.top + buco.height)
-  if (spazioSotto >= spazioSopra) return { width: larghezza, left, top: buco.top + buco.height + MARGINE }
-  if (!misure.fumetto) return { width: larghezza, left, bottom: H - buco.top + MARGINE }
-  return { width: larghezza, left, top: Math.max(misure.salta + MARGINE, buco.top - MARGINE - misure.fumetto) }
+  const aria = MARGINE + 4
+  if (spazioSotto >= spazioSopra) return { stile: { width: larghezza, left, top: buco.top + buco.height + aria }, freccia: { lato: 'su', x } }
+  if (!misure.fumetto) return { stile: { width: larghezza, left, bottom: H - buco.top + aria }, freccia: { lato: 'giu', x } }
+  // Sopra il tasto, ma mai sotto la pillola «Salta»: se non c'è posto, la punta non c'è.
+  const top = Math.max(misure.salta + MARGINE, buco.top - aria - misure.fumetto)
+  return { stile: { width: larghezza, left, top }, freccia: top + misure.fumetto <= buco.top ? { lato: 'giu', x } : null }
 }
 
 /**
@@ -209,13 +232,32 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const assente = fai && senzaTasto && assentePer === chiavePasso
   const blocca = fai && !!rett && !libero
 
+  const grande = eGrande(buco)
+  const scuro = !senzaTasto && !libero && !senzaVelo
+  const raggio = raggioDi(buco)
+  const scorre = 'top .4s cubic-bezier(.2,.8,.2,1), left .4s cubic-bezier(.2,.8,.2,1), width .4s cubic-bezier(.2,.8,.2,1), height .4s cubic-bezier(.2,.8,.2,1), border-radius .4s, box-shadow .4s'
+  const posto = posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure, grande)
+
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
-      {!senzaTasto && !libero && !senzaVelo && pannelli(buco).map((s, i) => (
-        <div key={i} data-velo="" aria-hidden="true" style={s} className={`${VELO}${blocca ? '' : ' pointer-events-none'}`} />
+      {/* I pannelli prendono i tocchi fuori dal buco, ma sono trasparenti: lo scuro lo fa il foro. */}
+      {scuro && blocca && pannelli(buco).map((st, i) => (
+        <div key={i} data-velo="" aria-hidden="true" style={st} className="fixed z-[200]" />
       ))}
+      {scuro && !buco && (
+        <div data-faro="" aria-hidden="true" className="fixed inset-0 z-[200] pointer-events-none velo-in" style={{ background: `rgba(0,0,0,${OPACITA_VELO})` }} />
+      )}
+      {scuro && buco && (
+        <div data-faro="" aria-hidden="true" className="fixed z-[200] pointer-events-none velo-in"
+          style={{ ...buco, borderRadius: raggio, boxShadow: `0 0 0 200vmax rgba(0,0,0,${grande ? '0' : OPACITA_VELO})`, transition: scorre }} />
+      )}
+      {/* Il contorno: luce gialla piena, con il bagliore che pulsa sul `span` dentro. */}
       {buco && (
-        <div aria-hidden="true" style={buco} className="fixed z-[200] pointer-events-none rounded-2xl ring-2 ring-brand buco-pulsa" />
+        <div data-contorno="" aria-hidden="true" className="fixed z-[200] pointer-events-none"
+          style={{ ...buco, borderRadius: raggio, transition: scorre,
+            boxShadow: '0 0 0 2px #f1c517, 0 0 26px 4px rgba(241,197,23,.5), inset 0 0 16px rgba(241,197,23,.2)' }}>
+          <span className="absolute inset-0 rounded-[inherit] buco-pulsa" />
+        </div>
       )}
       {Capacitor.getPlatform() === 'android' && (
         <div data-tutorial-alto="" aria-hidden="true" className="fixed top-0 inset-x-0 h-2 z-[200]" />
@@ -225,9 +267,9 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
         passo={passo}
         contatore={contatore}
         perso={assente}
-        freccia={null}
-        striscia={false}
-        stile={posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure)}
+        freccia={posto.freccia}
+        striscia={grande}
+        stile={posto.stile}
         onAvanti={onAvanti}
         onRiporta={onSaltaTappa}
         onSaltaPasso={onSaltaTappa}
@@ -242,7 +284,7 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
         style={bucoSottoSalta(buco)
           ? { top: 'calc(var(--margine-alto, 20px) + 8px)', left: 16 }
           : { top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}
-        className="fixed z-[200] min-h-10 px-4 rounded-full bg-[#1e1e1e] border border-[#383838] text-[14px] font-bold text-white hover:border-[#444] active:scale-[.98] transition"
+        className="fixed z-[200] min-h-9 px-3.5 rounded-full bg-[#18181b]/85 backdrop-blur-xl border border-white/10 text-[13px] font-bold text-gray-300 hover:text-white active:scale-[.98] transition"
       >
         Salta
       </button>

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
-import CorniceTutorial from '../tutorial/CorniceTutorial'
+import CorniceTutorial, { posizioneFumetto, eGrande } from '../tutorial/CorniceTutorial'
 import { gestisciIndietro } from '../../lib/indietroAndroid'
 import { Capacitor } from '@capacitor/core'
 
@@ -310,7 +310,7 @@ describe('CorniceTutorial: passo «guarda»', () => {
     const { tasto, onClick } = montaTasto()
     const { props } = monta([GUARDA])
     // Il velo si vede ma non prende tocchi, né sul tasto né altrove.
-    expect(document.querySelectorAll('[data-velo]').length).toBeGreaterThan(0)
+    expect(document.querySelector('[data-faro]')).not.toBeNull()
     expect(sottoIlDito(150, 50)).toBeNull()
     tocca(160, 320, tasto)
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -428,5 +428,69 @@ describe('CorniceTutorial: il fumetto sopra il tasto', () => {
     monta([GUARDA])
     const fumetto = screen.getByRole('dialog', { name: 'La barra' })
     expect(fumetto.style.top).toBe('80px')
+  })
+})
+
+describe('CorniceTutorial: velo, foro e contorno', () => {
+  const altezzaOriginale = window.innerHeight
+  afterEach(() => { window.innerHeight = altezzaOriginale })
+
+  it('il foro è arrotondato: 18 px, ma mai più di metà del lato corto', () => {
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, width: 120, height: 40 })
+    const { unmount } = monta([FAI])
+    expect(document.querySelector('[data-faro]').style.borderRadius).toBe('18px')
+    unmount()
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, width: 30, height: 20 })
+    monta([FAI])
+    // Il foro è il tasto più 6 px per lato: 42 x 32, metà del lato corto 16.
+    expect(document.querySelector('[data-faro]').style.borderRadius).toBe('16px')
+  })
+
+  it('i pannelli bloccano ma non colorano, e il contorno ha la sua pulsazione', () => {
+    montaTasto()
+    monta([FAI])
+    const pannelli = document.querySelectorAll('[data-velo]')
+    expect(pannelli).toHaveLength(4)
+    pannelli.forEach((p) => expect(p.className).not.toContain('bg-black'))
+    expect(document.querySelector('[data-faro]').style.boxShadow).toBe('0 0 0 200vmax rgba(0,0,0,.78)')
+    expect(document.querySelector('[data-contorno] .buco-pulsa')).not.toBeNull()
+  })
+
+  it('un foglio intero non scurisce: solo contorno, e il fumetto è in striscia senza punta', () => {
+    window.innerHeight = 844
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, top: 300, height: 400, bottom: 700 })
+    monta([FAI])
+    expect(document.querySelector('[data-faro]').style.boxShadow).toBe('0 0 0 200vmax rgba(0,0,0,0)')
+    expect(document.querySelector('[data-contorno]')).not.toBeNull()
+    expect(document.querySelector('[data-punta]')).toBeNull()
+  })
+
+  it('eGrande: più alto del 42% dello schermo', () => {
+    expect(eGrande({ height: 400 }, 844)).toBe(true)
+    expect(eGrande({ height: 300 }, 844)).toBe(false)
+    expect(eGrande(null, 844)).toBe(false)
+  })
+
+  it('la striscia va dal lato opposto al foglio', () => {
+    const sotto = posizioneFumetto({ top: 420, left: 0, width: 390, height: 400 }, false, { fumetto: 0, salta: 52 }, true).stile
+    expect(sotto.top).toBeDefined()
+    expect(sotto.top).toBeLessThan(420)
+    const sopra = posizioneFumetto({ top: 60, left: 0, width: 390, height: 400 }, false, { fumetto: 0, salta: 52 }, true).stile
+    expect(sopra.bottom).toBeDefined()
+  })
+
+  it('la punta guarda il tasto', () => {
+    window.innerHeight = 844
+    const alto = posizioneFumetto({ top: 100, left: 40, width: 100, height: 40 }, false, { fumetto: 0, salta: 52 }, false)
+    expect(alto.freccia.lato).toBe('su')
+    const basso = posizioneFumetto({ top: 700, left: 40, width: 100, height: 40 }, false, { fumetto: 150, salta: 52 }, false)
+    expect(basso.freccia.lato).toBe('giu')
+    const larghezza = Math.min(300, window.innerWidth - 24)
+    for (const f of [alto.freccia, basso.freccia]) {
+      expect(f.x).toBeGreaterThanOrEqual(22)
+      expect(f.x).toBeLessThanOrEqual(larghezza - 22)
+    }
   })
 })

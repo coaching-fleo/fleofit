@@ -733,6 +733,7 @@ html.tutorial-aperto [data-via-col-tutorial] { display: none; }
 /* Nessuna si esegue per chi ha chiesto meno movimento. */
 @media (prefers-reduced-motion: reduce) {
   .buco-pulsa { animation: none; }
+  [data-faro], [data-contorno] { transition: none !important; }
   .cascata > .classifica-cambia, .classifica-cambia { animation: classificaCambia .25s ease both; --da-x: 0; --da-y: 0; }
   .lampo-veloce { animation: none; }
   /* La TV resta una dissolvenza: niente scala, niente salita. */
