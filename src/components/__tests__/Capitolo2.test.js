@@ -281,6 +281,7 @@ describe('Capitolo 2: i testi', () => {
     ['c-mercoledi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
     ['c-venerdi', 'aggiungi-seduta-venerdi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-venerdi', 'seduta-scelta', 'Da un allenamento salvato', 'src/components/scheletri/ScheletriUI.jsx'],
+    ['c-venerdi', 'seduta-modello', 'Categorie', 'src/components/scheletri/ScheletriUI.jsx'],
     ['c-venerdi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
   ])('«%s» sul tasto «%s» nomina «%s», che c\'è sullo schermo', (id, guida, etichetta, file) => {
     const p = tappe.C.find((x) => x.id === id)

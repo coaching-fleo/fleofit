@@ -26,8 +26,9 @@
 // · Fine: «Manda il codice a un atleta» apre Impostazioni → Codici invito
 //   (azione `codice` del regista).
 //
-// Più nomi in `guida`: vince il primo che si vede (useTastoGuida), quindi si
-// scrivono dall'ultimo schermo al primo — builder, foglio, tasto del giorno.
+// Più nomi in `guida`: vince il primo che si può toccare (useTastoGuida, `trovaTasto`);
+// se sono tutti coperti da un foglio, il primo coperto. Quindi si scrivono
+// dall'ultimo schermo al primo — builder, foglio, tasto del giorno.
 //
 // Mai bloccati (20/12/2026), come nel capitolo 1: `ritorno` è il passo che apre
 // la schermata del tasto, quando tornando sulla pagina non c'è più (il foglio del
@@ -182,7 +183,7 @@ function tappaC(desktop) {
         'aggiungi-seduta-lunedi': 'Tocca Aggiungi seduta sotto lunedì: useremo l\'allenamento che hai salvato prima.',
         'seduta-da-salvato': 'Tocca Da un allenamento salvato: lì trovi quello di prima.',
         // Il primo allenamento salvato, o «Categorie» se non ce ne sono.
-        'seduta-modello': 'Tocca l\'allenamento di prima. Se non ne hai, torna a Categorie e scegli una disciplina.',
+        'seduta-modello': 'Tocca l\'allenamento di prima; se non c\'è, torna a Categorie e scegli una disciplina.',
         'salva-workout': 'Quando hai finito, tocca Salva workout: torni alla settimana.',
       },
       finito: sedute(0, 1),
@@ -201,13 +202,18 @@ function tappaC(desktop) {
     },
     {
       id: 'c-venerdi', tipo: 'fai', libero: true,
-      guida: ['salva-workout', 'seduta-scelta', 'aggiungi-seduta-venerdi'],
+      // `seduta-modello`: dentro «Da un allenamento salvato» la lista delle discipline
+      // non c'è più, e il tasto del giorno è coperto dal foglio.
+      guida: ['salva-workout', 'seduta-modello', 'seduta-scelta', 'aggiungi-seduta-venerdi'],
       titolo: 'Venerdì, due sedute.',
       testo: 'Tocca Aggiungi seduta, prepara la prima e salvala. Poi tocca di nuovo Aggiungi seduta.',
       testoPer: {
         'aggiungi-seduta-venerdi': 'Tocca Aggiungi seduta sotto venerdì: le sedute sono due, una alla volta.',
         'seduta-scelta': 'Scegli una disciplina, oppure tocca Da un allenamento salvato.',
-        'salva-workout': 'Quando hai finito, tocca Salva workout: venerdì le sedute sono due.',
+        // Il primo allenamento salvato, o «Categorie» se non ce ne sono.
+        'seduta-modello': 'Tocca un allenamento salvato, o torna a Categorie e scegli una disciplina.',
+        // Vale per la prima seduta e per la seconda.
+        'salva-workout': 'Quando hai finito, tocca Salva workout. Per venerdì ne servono due.',
       },
       finito: sedute(4, 2),
     },

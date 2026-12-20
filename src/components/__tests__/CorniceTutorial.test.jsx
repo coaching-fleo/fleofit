@@ -262,11 +262,12 @@ describe('CorniceTutorial: passo «fai»', () => {
       // Nessun pannello blocca: il coach può chiudere il foglio da sé.
       expect(sottoIlDito(150, 50)).toBeNull()
       expect(sottoIlDito(160, 320)).toBeNull()
-      // Coperto non vuol dire sparito: niente «Torniamo al passo.», resta il fumetto del passo
-      // (e «Salta» in alto, sempre).
+      // Coperto non vuol dire sparito: niente «Torniamo al passo.»; il fumetto si toglie di
+      // mezzo finché il foglio è aperto, e «Salta» in alto resta.
       act(() => { vi.advanceTimersByTime(5000) })
       expect(screen.queryByRole('button', { name: 'Salta questo passo' })).not.toBeInTheDocument()
-      expect(screen.getByRole('dialog', { name: FAI.titolo })).toBeInTheDocument()
+      expect(document.querySelector('[data-fumetto]')).toBeNull()
+      expect(document.querySelector('[data-tutorial-salta]')).not.toBeNull()
       // Chiude il foglio: la pagina cambia, si rimisura, e il tasto è raggiungibile.
       await act(async () => { foglio.remove() })
       expect(sottoIlDito(150, 50)).not.toBeNull()
@@ -388,6 +389,34 @@ describe('CorniceTutorial: ti sei spostato', () => {
       expect(document.querySelector('[data-contorno]')).not.toBeNull()
       act(() => { vi.advanceTimersByTime(5000) })
       expect(perso()).not.toBeInTheDocument()
+    } finally {
+      delete document.elementsFromPoint
+    }
+  })
+
+  it('tasto coperto da un foglio: il fumetto sfuma e se ne va («Salta» resta); scoperto, torna', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto('salva-workout')
+    const foglio = document.createElement('div')
+    const fumetto = () => document.querySelector('[data-fumetto]')
+    document.elementsFromPoint = vi.fn(() => [document.querySelector('[data-tutorial]'), foglio.isConnected ? foglio : tasto, document.body].filter(Boolean))
+    try {
+      for (const tipo of ['fai', 'guarda']) {
+        const { unmount } = monta([{ ...FAI, tipo, guida: 'salva-workout', libero: tipo === 'fai' }])
+        expect(fumetto()).not.toBeNull()
+        // Il foglio del builder copre il tasto: il fumetto esce (non copre il bottone del foglio).
+        await act(async () => { document.body.appendChild(foglio) })
+        expect(fumetto().className).toContain('modal-esce')
+        act(() => { vi.advanceTimersByTime(300) })
+        expect(fumetto()).toBeNull()
+        expect(document.querySelector('[data-tutorial-salta]')).not.toBeNull()
+        // Il foglio si chiude: il fumetto torna, con il suo testo.
+        await act(async () => { foglio.remove() })
+        expect(fumetto()).not.toBeNull()
+        expect(fumetto().className).toContain('modal-transition')
+        expect(screen.getByText(FAI.testo)).toBeInTheDocument()
+        unmount()
+      }
     } finally {
       delete document.elementsFromPoint
     }

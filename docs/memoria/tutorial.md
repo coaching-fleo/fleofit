@@ -157,6 +157,9 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
   sei spostato» e «Riportami lì» riportava alla settimana, **buttando la seduta a metà**. Il prezzo: un
   foglio che si apre da solo sopra il tasto non offre «Salta questo passo» (resta «Salta» in alto).
   Test: `CorniceTutorial.test.jsx`, «un passo libero che passa al builder…».
+  Finché il tasto è coperto **il fumetto se ne va** (sfuma con `.modal-esce`, poi si smonta), in ogni
+  passo, «fai» o «guarda»; «Salta» resta, e chiuso il foglio il fumetto torna: senza anello finiva in
+  basso, sopra «Aggiungi …» della «Nuova fase» (prova nel browser, 20/12/2026).
 - **«Riportami lì»** (`riporta` in `Tutorial.jsx`): il passo di arrivo è il `ritorno` del passo
   (il più vicino prima) o il passo stesso; un **secondo** tocco sullo stesso passo (`ritornato`)
   torna un passo indietro. La pagina, a catena: dove il tasto si è visto (`corso.pagine`, **con la
@@ -181,7 +184,8 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
   testo di quel tasto; senza una voce, `testo`, che resta il ripiego quando non si trova niente.
   Oggi ce l'hanno c-lunedi, c-mercoledi e c-venerdi: il tasto del giorno («Aggiungi seduta»), il
   foglio («Da un allenamento salvato», «Corsa», la lista delle discipline, «Categorie» se non ci sono
-  allenamenti salvati) e il builder («Salva workout»). Prima dicevano «Tocca Aggiungi seduta…» anche
+  allenamenti salvati; c-venerdi cerca anche `seduta-modello`, se no dentro «Da un allenamento
+  salvato» restava solo il tasto del giorno, coperto) e il builder («Salva workout»). Prima dicevano «Tocca Aggiungi seduta…» anche
   con l'anello su «Salva workout». Il test vuole un testo per ogni nome cercato, e che nomini il tasto.
 - 🔴 **Trappola della prova nel browser**: sul dev server di `fleofit-app` i ricaricamenti a caldo
   causati dalle modifiche di **un'altra sessione** rompono la demo (`useAuth` torna null) e la prova

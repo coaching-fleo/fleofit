@@ -32,6 +32,11 @@
 // senza anello. Contarlo come sparito faceva dire «Ti sei spostato» dopo 300 ms nel
 // builder, e «Riportami lì» buttava la seduta a metà (20/12/2026). «Perso» viene solo
 // da un tasto che non c'è più nel DOM o non si vede.
+// Finché il tasto è coperto il fumetto se ne va (sfuma con `.modal-esce`, poi si
+// smonta), in ogni passo, «fai» o «guarda»: senza anello finiva in basso, proprio
+// sopra il bottone del foglio («Aggiungi …» della «Nuova fase»), e il committente
+// l'aveva detto: «nel crea workout i blocchi evidenziati bloccano la visuale».
+// «Salta» resta. Il foglio chiuso, il fumetto torna con posto e testo di sempre.
 //
 // UN TESTO PER TASTO. Un passo con più nomi in `guida` attraversa più schermate
 // (il tasto del giorno, il foglio, il builder): con `testoPer` ogni nome ha il suo
@@ -64,6 +69,7 @@ import { HelpCircle } from 'lucide-react'
 import Fumetto from './Fumetto'
 import { useTastoGuida } from '../../useTastoGuida'
 import { vibraScelta } from '../../lib/aptica'
+import { menoMovimento } from '../../useNumeroCheSale'
 import {
   BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE,
   TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
@@ -75,6 +81,8 @@ export const ATTESA_TASTO_MS = 4000
 export const ATTESA_PERSO_MS = 1500
 /** Lo stesso, ma su un'altra pagina: quasi subito, il tempo che la pagina nuova arrivi. */
 export const ATTESA_ALTROVE_MS = 300
+/** Quanto dura `.modal-esce` (src/index.css), più un margine: poi il fumetto si smonta. */
+const USCITA_FUMETTO_MS = 240
 
 const AGIO = 6        // l'aria fra il tasto e il bordo del buco
 const MARGINE = 12    // fra il fumetto e il buco, e dai lati dello schermo
@@ -271,6 +279,18 @@ export default function CorniceTutorial({
     return () => clearTimeout(t)
   }, [manca, altrove, pagina, chiavePasso])
 
+  // Tasto coperto da un foglio: il fumetto sfuma e poi si smonta (non copre il foglio).
+  const [fumettoVia, setFumettoVia] = useState(false)
+  useEffect(() => {
+    if (!coperto) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFumettoVia(false)
+      return undefined
+    }
+    const t = setTimeout(() => setFumettoVia(true), menoMovimento() ? 0 : USCITA_FUMETTO_MS)
+    return () => clearTimeout(t)
+  }, [coperto, chiavePasso])
+
   // Il tocco nel buco di un «fai»: lo si sente, il tasto vero fa il resto.
   useEffect(() => {
     if (!fai || !rett) return undefined
@@ -321,8 +341,9 @@ export default function CorniceTutorial({
       {Capacitor.getPlatform() === 'android' && (
         <div data-tutorial-alto="" aria-hidden="true" className="fixed top-0 inset-x-0 h-2 z-[200]" />
       )}
-      <Fumetto
+      {!(coperto && fumettoVia) && <Fumetto
         key={chiavePasso}
+        esce={coperto}
         passo={passo}
         contatore={contatore}
         perso={perso}
@@ -334,7 +355,7 @@ export default function CorniceTutorial({
         onRiporta={onRiporta}
         onSaltaPasso={onSaltaPasso}
         onBottone={onBottone}
-      />
+      />}
       <button
         type="button"
         ref={rifSalta}

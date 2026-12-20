@@ -10,6 +10,8 @@
 // «Riportami lì» o «Salta questo passo», mai un blocco senza uscita, e senza
 // «Tocca qui»/«Guarda» in alto (non c'è un tasto da toccare). `testo`: il testo del
 // tasto trovato (`testoPer` del passo, lo sceglie la cornice); senza, quello del passo.
+// `esce`: il tasto è coperto da un foglio, il fumetto sfuma (`.modal-esce`) prima
+// che la cornice lo smonti.
 
 import { useId } from 'react'
 import { ArrowRight, Eye, Hand } from 'lucide-react'
@@ -50,7 +52,7 @@ function Punta({ freccia }) {
 }
 
 export default function Fumetto({
-  passo, contatore, perso = false, striscia = false, freccia = null, stile, testo: testoTasto,
+  passo, contatore, perso = false, striscia = false, freccia = null, stile, testo: testoTasto, esce = false,
   onAvanti, onBottone, onRiporta, onSaltaPasso,
 }) {
   const idTitolo = useId()
@@ -66,7 +68,7 @@ export default function Fumetto({
       role="dialog"
       aria-labelledby={idTitolo}
       style={stile}
-      className={`fixed z-[200] rounded-[22px] ${VETRO} modal-transition`}
+      className={`fixed z-[200] rounded-[22px] ${VETRO} ${esce ? 'modal-esce' : 'modal-transition'}`}
     >
       {!striscia && <Punta freccia={freccia} />}
       <span aria-hidden="true" className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
