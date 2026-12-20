@@ -108,11 +108,12 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
   coach si è spostato dal passo.
 - Un elemento **a dimensione zero conta come assente** (un wrapper senza altezza darebbe un
   buco invisibile e il coach bloccato).
-- Anche un tasto **coperto** conta come assente (20/12/2026): `useTastoGuida` guarda cosa c'è sotto
-  il centro del tasto (`elementsFromPoint`, saltando i nodi del tutorial). Se è un foglio dell'app
-  (aperto da solo, o dal coach in un «guarda»), niente velo che blocca: il coach lo chiude da sé, e
-  vale la regola «perso» (sotto). Il tasto coperto si porta in vista lo stesso (può coprirlo la
-  testata). L'avviso «IA non ancora attiva» (`useIaAbilitata.jsx`) aspetta che la guida finisca
+- Un tasto **coperto** non ha buco (20/12/2026): `useTastoGuida` guarda cosa c'è sotto il centro del
+  tasto (`elementsFromPoint`, saltando i nodi del tutorial). Se è un foglio dell'app (aperto da solo,
+  dal coach in un «guarda», o dal percorso del passo), niente velo che blocca e niente anello: il
+  coach lo chiude da sé. Ma **coperto non vuol dire perso**: `useTastoGuida` torna
+  `{ rett, coperto, guida }`, e la cornice non conta un tasto coperto per la regola «perso» (sotto),
+  in nessun «fai». Il tasto coperto si porta in vista lo stesso (può coprirlo la testata). L'avviso «IA non ancora attiva» (`useIaAbilitata.jsx`) aspetta che la guida finisca
   (`pushfit-tutorial-in-corso`, mandato da `segnaTutorialInCorso` di `tutorialEventi.js`).
 - Il velo (z 200) sta sopra le finestre vere: «Bozza Trovata» (z 150) finirebbe sotto. Per questo
   **con la guida aperta il builder non propone, non scrive e non cancella la bozza**
@@ -135,9 +136,11 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
   può toccare altro); il foro lascia passare. Il **contorno** `data-contorno` è l'anello sul foro.
   Con un foro più alto del **42%** dello schermo (`eGrande`: il builder intero) niente scuro, solo il
   contorno.
-- **Il fumetto** (`Fumetto.jsx`): largo **300 px** (520 sul PC fuori dal foro), con la punta
-  (`freccia`) che guarda il foro e una **striscia** (`striscia`) per l'avanzamento al posto di
-  «4 di 21».
+- **Il fumetto** (`Fumetto.jsx`): largo **300 px** ovunque (meno, `W − 24`, su uno schermo più
+  stretto), con la punta (`freccia`) che guarda il foro. Con un foro grande (`eGrande`, più del 42%
+  dello schermo) il fumetto va in **striscia** (`striscia`): largo 520 px (o `W − 24` sul telefono),
+  dal lato opposto al foro, senza punta. L'avanzamento è la barretta `Avanzamento`, al posto di
+  «4 di 21». In alto «Tocca qui» (fai) o «Guarda»; con «perso» quella riga non c'è.
 - **Regola «perso»** (solo nei passi `fai` con una guida, anche `libero`, non finiti): se il tasto
   del passo sparisce il fumetto diventa «Torniamo al passo.» con «Riportami lì» e «Salta questo
   passo». Tre attese: **300 ms** se il tasto si è visto e la pagina è un'altra
@@ -145,6 +148,15 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
   passa per rotte pigre e farebbe lampeggiare), **1,5 s** sulla stessa pagina (`ATTESA_PERSO_MS`: un
   foglio che si chiude e riapre), **4 s** se il tasto non si è mai visto (`ATTESA_TASTO_MS`). Un
   «guarda» non si perde mai: senza il tasto resta il fumetto con «Avanti».
+- **Coperto non è perso** (revisione finale, 20/12/2026): «perso» viene solo da un tasto che non
+  c'è più nel DOM o non si vede. Un tasto che c'è ma ha un foglio sopra (`coperto`) fa aspettare la
+  guida, senza anello, in qualunque «fai». Il caso: c-lunedi, c-mercoledi e c-venerdi vedono il tasto
+  su `/scheletri/nuovo`, poi nel builder `salva-workout` (la barra in basso) finisce sotto i fogli a
+  tutto schermo del builder («Nuova fase» della corsa, il blocco Hyrox, `fixed inset-0 z-[60]`).
+  Contato come sparito, su una pagina diversa da quella salvata, dopo 300 ms il fumetto diceva «Ti
+  sei spostato» e «Riportami lì» riportava alla settimana, **buttando la seduta a metà**. Il prezzo: un
+  foglio che si apre da solo sopra il tasto non offre «Salta questo passo» (resta «Salta» in alto).
+  Test: `CorniceTutorial.test.jsx`, «un passo libero che passa al builder…».
 - **«Riportami lì»** (`riporta` in `Tutorial.jsx`): il passo di arrivo è il `ritorno` del passo
   (il più vicino prima) o il passo stesso; un **secondo** tocco sullo stesso passo (`ritornato`)
   torna un passo indietro. La pagina, a catena: dove il tasto si è visto (`corso.pagine`, **con la
@@ -161,10 +173,16 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
   proprio questo, più la query persa.
 - **«Salta questo passo»** (`saltaPasso`): va a `saltaFinoA` (il primo passo che non dipende da
   questo) o al passo dopo; vale anche nel capitolo 2. **«Salta questa tappa» non esiste più.**
-- **Testi**: al massimo **90 caratteri** e nominano il tasto («Tocca Aggiungi seduta…»); un test li
-  controlla, con poche eccezioni dichiarate. Da guardare: i `libero` c-lunedi, c-mercoledi,
-  c-venerdi dicono ancora «Tocca Aggiungi seduta…» anche dentro il foglio e il builder (stantio,
-  va detto tutto il percorso).
+- **Testi**: al massimo **90 caratteri**, senza eccezioni, e nominano il tasto che si vede
+  («Tocca Aggiungi seduta…»); i test dei capitoli li controllano, `testoPer` compreso.
+- **Un testo per tasto, `testoPer`** (revisione finale, 20/12/2026): un passo con più nomi in
+  `guida` che attraversa più schermate dichiara `testoPer: { '<data-guida>': '<testo>' }`.
+  `useTastoGuida` dice quale `data-guida` ha trovato (anche coperto), e la cornice passa al fumetto il
+  testo di quel tasto; senza una voce, `testo`, che resta il ripiego quando non si trova niente.
+  Oggi ce l'hanno c-lunedi, c-mercoledi e c-venerdi: il tasto del giorno («Aggiungi seduta»), il
+  foglio («Da un allenamento salvato», «Corsa», la lista delle discipline, «Categorie» se non ci sono
+  allenamenti salvati) e il builder («Salva workout»). Prima dicevano «Tocca Aggiungi seduta…» anche
+  con l'anello su «Salva workout». Il test vuole un testo per ogni nome cercato, e che nomini il tasto.
 - 🔴 **Trappola della prova nel browser**: sul dev server di `fleofit-app` i ricaricamenti a caldo
   causati dalle modifiche di **un'altra sessione** rompono la demo (`useAuth` torna null) e la prova
   si perde. La prova (capitolo 1 fino a Salva con due uscite di strada, capitolo 2 fino al lunedì,
