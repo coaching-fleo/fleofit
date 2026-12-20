@@ -103,15 +103,15 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
 - **«Salta»** c'è sempre (conferma «Vuoi saltare la guida? La ritrovi in Impostazioni.»). Il tasto
   indietro di Android lo trova con `data-indietro` (`indietroAndroid.js`): «Salta», e nella
   conferma «Continua», uno alla volta.
-- **«Salta questa tappa»** compare nei `fai` se il tasto non c'è dopo **4 s** (`ATTESA_TASTO_MS`,
-  `CorniceTutorial`). Nel capitolo 2 salta la tappa intera (le sue cose dipendono l'una
-  dall'altra); nel capitolo 1 solo il passo.
+- **«Salta questo passo»** (dal 20/12/2026 al posto di «Salta questa tappa», che non esiste più):
+  vedi la sezione «La grafica Faro e la regola mai bloccati». Compare con «Riportami lì» quando il
+  coach si è spostato dal passo.
 - Un elemento **a dimensione zero conta come assente** (un wrapper senza altezza darebbe un
   buco invisibile e il coach bloccato).
 - Anche un tasto **coperto** conta come assente (20/12/2026): `useTastoGuida` guarda cosa c'è sotto
   il centro del tasto (`elementsFromPoint`, saltando i nodi del tutorial). Se è un foglio dell'app
   (aperto da solo, o dal coach in un «guarda»), niente velo che blocca: il coach lo chiude da sé, e
-  dopo 4 s c'è «Salta questa tappa». Il tasto coperto si porta in vista lo stesso (può coprirlo la
+  vale la regola «perso» (sotto). Il tasto coperto si porta in vista lo stesso (può coprirlo la
   testata). L'avviso «IA non ancora attiva» (`useIaAbilitata.jsx`) aspetta che la guida finisca
   (`pushfit-tutorial-in-corso`, mandato da `segnaTutorialInCorso` di `tutorialEventi.js`).
 - Il velo (z 200) sta sopra le finestre vere: «Bozza Trovata» (z 150) finirebbe sotto. Per questo
@@ -120,6 +120,56 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
   resta com'era. Il prezzo: durante la guida il workout a metà non ha la bozza di riserva.
 - Se il coach chiude o cambia la guida mentre `apri` aspetta (il capitolo, o il workout del
   capitolo 1: per esempio «Più tardi» dopo «Continua»), il capitolo non si apre (`cambiato` in `apri`).
+
+## La grafica Faro e la regola mai bloccati (20/12/2026)
+
+Il committente ha scelto la grafica il 20/12/2026 fra tre proposte (A Faro, B Pillola, C Barra),
+viste sulla copia `../fleofit-app-prove-guida`: **«A, il Faro»**. Spec
+`docs/superpowers/specs/2026-12-20-tutorial-grafica-design.md`, piano `…/plans/2026-12-20-tutorial-grafica.md`.
+Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») non valgono più.
+
+- **Il velo con il foro** (`CorniceTutorial.jsx`): uno strato scuro `data-faro` (nero, opacità .78) con
+  il foro arrotondato sul tasto. Raggio = `min(18, metà del lato corto del foro)`; il foro ha 6 px
+  d'aria (`AGIO`) per lato, quindi un tasto 30x20 prende 16 px (la metà del foro, non del tasto).
+  Intorno al foro quattro **pannelli trasparenti** `data-velo` che prendono il tocco (il coach non
+  può toccare altro); il foro lascia passare. Il **contorno** `data-contorno` è l'anello sul foro.
+  Con un foro più alto del **42%** dello schermo (`eGrande`: il builder intero) niente scuro, solo il
+  contorno.
+- **Il fumetto** (`Fumetto.jsx`): largo **300 px** (520 sul PC fuori dal foro), con la punta
+  (`freccia`) che guarda il foro e una **striscia** (`striscia`) per l'avanzamento al posto di
+  «4 di 21».
+- **Regola «perso»** (solo nei passi `fai` con una guida, anche `libero`, non finiti): se il tasto
+  del passo sparisce il fumetto diventa «Torniamo al passo.» con «Riportami lì» e «Salta questo
+  passo». Tre attese: **300 ms** se il tasto si è visto e la pagina è un'altra
+  (`ATTESA_ALTROVE_MS`; non «subito»: un passo `libero` che la guida porta da una pagina all'altra
+  passa per rotte pigre e farebbe lampeggiare), **1,5 s** sulla stessa pagina (`ATTESA_PERSO_MS`: un
+  foglio che si chiude e riapre), **4 s** se il tasto non si è mai visto (`ATTESA_TASTO_MS`). Un
+  «guarda» non si perde mai: senza il tasto resta il fumetto con «Avanti».
+- **«Riportami lì»** (`riporta` in `Tutorial.jsx`): il passo di arrivo è il `ritorno` del passo
+  (il più vicino prima) o il passo stesso; un **secondo** tocco sullo stesso passo (`ritornato`)
+  torna un passo indietro. La pagina, a catena: dove il tasto si è visto (`corso.pagine`, **con la
+  ricerca**, es. `/modelli?tipo=settimana`) -> la `rotta` del passo -> la pagina del passo precedente
+  più vicino che ha visto un tasto -> la pagina d'ingresso (`corso.ingresso`). Il penultimo anello
+  serve a chi salta da fuori strada (da `/athletes`, con la bozza ancora nel builder): senza,
+  «Riportami lì» non si muoveva.
+- 🔴 **`giaPortato` e il ramo `dalRitorno`**: `riporta` naviga e cambia passo; la pagina nuova arriva
+  un disegno dopo, e l'effetto sul passo vedrebbe ancora `rotta`/`pathname` vecchi. Se mandasse
+  `ricevi` (o le `sedute` della pagina vecchia) potrebbe dare per fatto il passo. Perciò
+  `giaPortato` segna il passo verso cui si è navigato e il ramo `dalRitorno` esce **senza** mandare
+  `ricevi` né sedute: ci pensa l'effetto della pagina quando arriva. Si segna solo se il passo
+  cambia (lo stesso passo non rientra nell'effetto). Il primo difetto trovato in revisione era
+  proprio questo, più la query persa.
+- **«Salta questo passo»** (`saltaPasso`): va a `saltaFinoA` (il primo passo che non dipende da
+  questo) o al passo dopo; vale anche nel capitolo 2. **«Salta questa tappa» non esiste più.**
+- **Testi**: al massimo **90 caratteri** e nominano il tasto («Tocca Aggiungi seduta…»); un test li
+  controlla, con poche eccezioni dichiarate. Da guardare: i `libero` c-lunedi, c-mercoledi,
+  c-venerdi dicono ancora «Tocca Aggiungi seduta…» anche dentro il foglio e il builder (stantio,
+  va detto tutto il percorso).
+- 🔴 **Trappola della prova nel browser**: sul dev server di `fleofit-app` i ricaricamenti a caldo
+  causati dalle modifiche di **un'altra sessione** rompono la demo (`useAuth` torna null) e la prova
+  si perde. La prova (capitolo 1 fino a Salva con due uscite di strada, capitolo 2 fino al lunedì,
+  PC a 1280) è stata fatta su un worktree a parte, `../fleofit-app-verifica-guida`, porta **5226**.
+  Build ok, `sorveglia-avvio` passa, `Tutorial` pesa 19,76 KB (pigro).
 
 ## Il budget d'avvio
 
