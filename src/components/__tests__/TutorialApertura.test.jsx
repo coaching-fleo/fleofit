@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, act, fireEvent, within } from '@testing-library/react'
+import { render, screen, act, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { Capacitor } from '@capacitor/core'
@@ -137,7 +137,8 @@ describe('Chi vede partire il tutorial da solo', () => {
     expect(await screen.findByText('Collega il tuo orologio')).toBeInTheDocument()
     act(() => { apriTutorial('capitolo1', { daCapo: true }) })
     expect(await fumetto('Benvenuto di prova')).toBeInTheDocument()
-    expect(screen.queryByText('Collega il tuo orologio')).not.toBeInTheDocument()
+    // `onAttivo` arriva un disegno dopo il fumetto: si aspetta, non si guarda nello stesso istante.
+    await waitFor(() => expect(screen.queryByText('Collega il tuo orologio')).not.toBeInTheDocument())
   })
 
   it('chi si è iscritto come centro non lo vede', async () => {
