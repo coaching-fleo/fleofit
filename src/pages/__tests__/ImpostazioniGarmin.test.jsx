@@ -143,7 +143,7 @@ describe('La riga Garmin in Impostazioni', () => {
     expect(finto.supabase.functions.invoke).not.toHaveBeenCalled()
     // Dopo lo scollegamento la lettura fallisce: la riga deve restare, «Non collegato».
     ctrl.stato.valore = { error: { message: 'rete assente' } }
-    await utente.click(await screen.findByRole('button', { name: 'Sì, scollega' }))
+    await utente.click(await screen.findByRole('button', { name: 'Scollega Garmin' }))
     await waitFor(() => expect(finto.supabase.functions.invoke).toHaveBeenCalledWith('garmin-auth', {
       body: { azione: 'scollega' },
     }))

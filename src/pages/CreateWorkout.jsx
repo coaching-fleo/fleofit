@@ -76,6 +76,7 @@ import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
 import FoglioPerChi from '../components/scheletri/FoglioPerChi'
 // Il tutorial del coach (capitolo1.js e capitolo2.js): i `data-guida` e i segnali dei passi «fai».
 import { segnalaTutorial, tutorialInCorso } from '../lib/tutorialEventi'
+import { mostraAvviso } from '../lib/avviso'
 
 // La bozza del builder. Con il tutorial del coach aperto non si propone, non si
 // scrive e non si cancella: «Bozza Trovata» finirebbe sotto il velo della guida
@@ -86,6 +87,13 @@ const bozzaInPausa = () => tutorialInCorso()
 function togliBozzaWorkout() {
   if (!bozzaInPausa()) localStorage.removeItem(CHIAVE_BOZZA_WORKOUT)
 }
+// C'è una bozza scritta da questo builder (20/12/2026). Allora uscire non chiede
+// più «Uscire senza salvare?»: si esce e la bozza resta, e alla prossima apertura
+// torna «Riprendere la bozza?». Prima confermando la si cancellava, cioè si
+// buttava proprio il lavoro che la bozza era lì a proteggere. Modelli e
+// «Ritocca» non scrivono bozze: per loro la domanda resta.
+const bozzaScritta = () => !bozzaInPausa() && localStorage.getItem(CHIAVE_BOZZA_WORKOUT) != null
+const avvisaBozzaTenuta = () => mostraAvviso({ testo: 'Bozza conservata: la ritrovi alla prossima apertura' })
 
 // Il lettore dei workout scritti si scarica solo quando si apre il foglio.
 const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
@@ -3077,6 +3085,8 @@ function Costruttore() {
   // Ritocca»); il deposito dice DOVE sta la bozza.
   const modoR = modoRitocco(searchParams)
   const ritocco = modoR?.id ?? null
+  // Solo il builder normale scrive la bozza (non i modelli né «Ritocca»).
+  const tieneBozza = !modello && !ritocco
   const regoleRitocco = modoR ? RITOCCHI[modoR.modo] : null
   const chiaveDi = (b) => regoleRitocco?.chiaveDi(b) ?? null
   const depositoRitocco = { deposito: regoleRitocco?.deposito ?? DEPOSITO_WORKOUT, chiaveDi }
@@ -3580,8 +3590,10 @@ function Costruttore() {
           // metterebbe comunque l'allenamento tipo.
           let deciso = false
           setConfirmInfo({
-            title: 'Bozza Trovata',
-            message: 'Hai un allenamento non salvato! Vuoi ripristinarlo da dove eri rimasto?',
+            title: 'Riprendere la bozza?',
+            message: 'Hai un allenamento non salvato. Puoi riprenderlo da dove eri rimasto, o ricominciare da capo.',
+            confirmLabel: 'Riprendi bozza',
+            cancelLabel: 'Ricomincia',
             onConfirm: () => {
               deciso = true
               setTipoInArrivo(false)
@@ -3841,7 +3853,10 @@ function Costruttore() {
 
     // 2. Intercetta i click sui link di navigazione interna (es. bottoni della Navbar)
     const handleLinkClick = (e) => {
-      if (hasUnsavedChanges && !saved) {
+      if (hasUnsavedChanges && !saved && tieneBozza && bozzaScritta()) {
+        const link = e.target.closest('a')
+        if (link && link.host === window.location.host && link.pathname !== window.location.pathname) avvisaBozzaTenuta()
+      } else if (hasUnsavedChanges && !saved) {
         const link = e.target.closest('a')
         // `data-tiene-bozza`: un'uscita che la bozza conserva già («Gestisci in
         // Modelli» nel foglio di aggiunta). Niente «Sei sicuro?»,
@@ -3866,7 +3881,7 @@ function Costruttore() {
       document.body.style.overscrollBehavior = 'auto'
       document.documentElement.style.overscrollBehavior = 'auto'
     }
-  }, [hasUnsavedChanges, saved])
+  }, [hasUnsavedChanges, saved, tieneBozza])
 
   // Dal passo 2 alle card della categoria. Con dei blocchi (o delle fasi) già
   // composti chiede conferma: si legge come «butto via tutto», anche se lo
@@ -3879,8 +3894,9 @@ function Costruttore() {
       : category === 'Gym' ? gymGroups.length : 0
     if (composti > 0) {
       setConfirmInfo({
-        title: 'Sei sicuro?',
-        message: 'Torni alla scelta della categoria. I blocchi restano, ma se cambi categoria non verranno salvati.',
+        title: 'Cambiare categoria?',
+        message: 'Torni alla scelta della categoria. I blocchi restano, ma se ne scegli un\'altra non verranno salvati.',
+        confirmLabel: 'Cambia categoria',
         onConfirm: () => setStep(1),
       })
     } else {
@@ -3902,6 +3918,9 @@ function Costruttore() {
     // «Ritocca» esce come una modifica: la freccia non torna alle categorie.
     if (step === 2 && !sourceId && !ritocco) {
       tornaAlleCategorie()
+    } else if (hasUnsavedChanges && !saved && tieneBozza && bozzaScritta()) {
+      avvisaBozzaTenuta()
+      indietro()
     } else {
       if (hasUnsavedChanges && !saved) {
         setPendingPath(INDIETRO)
@@ -5067,13 +5086,13 @@ function Costruttore() {
           §9-duodetricies, §9-septtricies). */}
       {showExitConfirm && createPortal(
         <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div role="dialog" aria-modal="true" aria-label="Sei sicuro?" className={CARTA_MODALE}>
+          <div role="dialog" aria-modal="true" aria-label="Uscire senza salvare?" className={CARTA_MODALE}>
             <div className={`${BOLLA_MODALE} ${TONO_BOLLA.errore}`}>
               <AlertTriangle size={26} aria-hidden="true" />
             </div>
-            <h2 className={TITOLO_MODALE}>Sei sicuro?</h2>
+            <h2 className={TITOLO_MODALE}>Uscire senza salvare?</h2>
             <p className={TESTO_MODALE}>
-              Hai delle modifiche non salvate. Se esci ora, i dati andranno persi.
+              Hai delle modifiche non salvate: se esci ora, andranno perse.
             </p>
             <div className="flex gap-3 mt-2">
               <button 
@@ -5093,7 +5112,7 @@ function Costruttore() {
                 }}
                 className={BOTTONE_PERICOLO}
               >
-                Sì, esci
+                Esci senza salvare
               </button>
             </div>
           </div>

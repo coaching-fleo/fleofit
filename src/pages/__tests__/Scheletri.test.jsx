@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
 import SoloSeAccesa from '../../components/SoloSeAccesa'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 import { semi } from '../../demoSemi'
 import { DEPOSITO_SCHELETRO, sedutaVuota, vociDaGiorni, giorniVuoti, improntaScheletro } from '../../lib/scheletri'
 import { DEPOSITO_RIPROPOSTA } from '../../lib/riproposta'
@@ -321,12 +322,24 @@ describe('la settimana in modifica', () => {
     monta('/scheletri/sk-1')
     const mercoledi = await screen.findByRole('region', { name: 'Mercoledì' })
     await userEvent.click(within(mercoledi).getByRole('button', { name: 'Togli Facile, mercoledì' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Togliere la seduta?' })).getByRole('button', { name: 'Togli' }))
+    // Niente conferma (20/12/2026): si toglie subito, con l'avviso e «Annulla».
     await waitFor(() => expect(within(mercoledi).queryByText('Facile')).toBeNull())
     const bozza = DEPOSITO_SCHELETRO.leggi('sk-1')
     expect(bozza.voci).toHaveLength(6)
     expect(bozza.voci.filter(v => v.data.startsWith('g2-')).map(v => [v.data, v.nome])).toEqual([['g2-0', 'Allunghi']])
     expect(bozza.creata).not.toBe('c1')
+  })
+
+  it('«Annulla» nell avviso rimette la seduta tolta', async () => {
+    DEPOSITO_SCHELETRO.salva('sk-1', { id: 'sk-1', nome: 'Corsa 6 giorni', creata: 'c1', voci: vociDaGiorni(db.righe[0].giorni) })
+    render(<AvvisoHost />)
+    monta('/scheletri/sk-1')
+    const mercoledi = await screen.findByRole('region', { name: 'Mercoledì' })
+    await userEvent.click(within(mercoledi).getByRole('button', { name: 'Togli Facile, mercoledì' }))
+    expect(await screen.findByText('Seduta tolta')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(await within(mercoledi).findByText('Facile')).toBeInTheDocument()
+    expect(DEPOSITO_SCHELETRO.leggi('sk-1').voci).toHaveLength(7)
   })
 
   it('«Salva» scrive lo scheletro, cancella la bozza e torna alla lista', async () => {

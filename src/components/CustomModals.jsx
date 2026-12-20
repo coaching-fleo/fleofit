@@ -5,7 +5,7 @@ import { vibraErrore, vibraSuccesso } from '../lib/aptica'
 import { traccia } from '../lib/avvioStatistiche'
 import { tutorialInCorso } from '../lib/tutorialVisto'
 import {
-  BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE,
+  BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARTA_MODALE,
   TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
 } from '../lib/stiliCard'
 
@@ -68,17 +68,25 @@ export function CustomAlert({ info, onClose }) {
   )
 }
 
+// Le conferme che buttano via qualcosa sono ROSSE (review UX del 20/12/2026):
+// prima «Elimina» aveva lo stesso giallo di «Collega» o «Riprendi bozza», mentre
+// i dialoghi scritti a mano usavano già `BOTTONE_PERICOLO`. Lo dice `pericolo:
+// true`; senza, lo si capisce dall'etichetta, così nessun chiamante va toccato.
+const ETICHETTA_PERICOLO = /^(Elimina|Cancella|Rimuovi|Svuota|Annulla la)\b/
+const confermaPericolosa = (info) => info?.pericolo ?? ETICHETTA_PERICOLO.test(info?.confirmLabel || '')
+
 export function CustomConfirm({ info, onClose }) {
   if (!info) return null
+  const pericolo = confermaPericolosa(info)
   return (
     <div className={veloDi()}>
       <div role="dialog" aria-modal="true" aria-label={info.title} className={CARTA_MODALE}>
-        <Bolla tono="avviso"><AlertTriangle size={26} aria-hidden="true" /></Bolla>
+        <Bolla tono={pericolo ? 'errore' : 'avviso'}><AlertTriangle size={26} aria-hidden="true" /></Bolla>
         <h2 className={TITOLO_MODALE}>{info.title}</h2>
         <p className={`${TESTO_MODALE} whitespace-pre-wrap break-words max-h-[45dvh] overflow-y-auto`}>{info.message}</p>
         <div className="flex gap-3 mt-2">
           <button onClick={() => { if (info.onCancel) info.onCancel(); onClose(); }} className={BOTTONE_QUIETO}>{info.cancelLabel || 'Annulla'}</button>
-          <button onClick={() => { info.onConfirm(); onClose(); }} className={BOTTONE_BRAND}>{info.confirmLabel || 'Conferma'}</button>
+          <button onClick={() => { info.onConfirm(); onClose(); }} className={pericolo ? BOTTONE_PERICOLO : BOTTONE_BRAND}>{info.confirmLabel || 'Conferma'}</button>
         </div>
       </div>
     </div>

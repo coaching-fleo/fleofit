@@ -182,10 +182,39 @@ describe('scompletare un workout senza rete', () => {
     window.localStorage.setItem(chiaveCacheWorkout('u1'), 'non-è-json{{{')
     rete.connesso.valore = false
 
-    await userEvent.click(screen.getByRole('button', { name: /^Fatto$/ }))
-    // Scompletare non è più un tap singolo e silenzioso: chiede conferma,
-    // perché un tocco storto scompletava senza spiegazioni.
-    await userEvent.click(await screen.findByRole('button', { name: /Conferma|Sì|Annulla completamento/i }))
+    // Dal 20/12/2026 niente conferma: si torna da fare subito, con «Annulla».
+    // La scrittura parte allo scadere dell'avviso (5 s).
+    await userEvent.click(screen.getByRole('button', { name: /^Segna da fare$/ }))
+    expect(await screen.findByText('Allenamento rimesso da fare')).toBeInTheDocument()
+
+    await waitFor(() => expect(coda()).toHaveLength(1), { timeout: 7000 })
+    expect(coda()[0].payload.status).toBe('pending')
+  }, 10000)
+
+  it('«Annulla» lo rimette fatto e non scrive niente', async () => {
+    ctrl.stato.valore = 'completed'
+    montaPagina(<Home />)
+    await attendiCaricamento()
+    rete.connesso.valore = false
+    window.localStorage.removeItem(CHIAVE_CODA)
+
+    await userEvent.click(screen.getByRole('button', { name: /^Segna da fare$/ }))
+    expect(await screen.findByRole('button', { name: /^Completa$/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+
+    expect(await screen.findByRole('button', { name: /^Segna da fare$/ })).toBeInTheDocument()
+    expect(screen.queryByText('Allenamento rimesso da fare')).toBeNull()
+    expect(coda()).toBeNull()
+  })
+
+  it('lasciando la Home prima che l\'avviso scada, la scrittura parte lo stesso', async () => {
+    ctrl.stato.valore = 'completed'
+    const { unmount } = montaPagina(<Home />)
+    await attendiCaricamento()
+    rete.connesso.valore = false
+
+    await userEvent.click(screen.getByRole('button', { name: /^Segna da fare$/ }))
+    unmount()
 
     await waitFor(() => expect(coda()).toHaveLength(1))
     expect(coda()[0].payload.status).toBe('pending')

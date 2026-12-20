@@ -199,6 +199,23 @@ describe('Calendario — la griglia del mese', () => {
     expect(oggi).toHaveAttribute('aria-pressed', 'false')
   })
 
+  // 20/12/2026: cambiando mese il giorno scelto restava quello del mese di
+  // prima, e sotto la griglia si leggeva «Nessun allenamento» per un giorno con
+  // degli allenamenti (i dati erano già quelli del mese nuovo).
+  it('cambiando mese sceglie il primo del mese, e tornando al mese corrente oggi', async () => {
+    dati.workouts = [hyrox(1, 'Full Body', '2026-08-22'), corsa(2, 'Apertura', '2026-09-01')]
+    montaCoach()
+    expect(await screen.findByText('Full Body')).toBeInTheDocument()
+
+    await utente().click(screen.getByRole('button', { name: 'Mese successivo' }))
+    expect(await screen.findByLabelText(/^1 settembre/)).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('Apertura')).toBeInTheDocument()
+
+    await utente().click(screen.getByRole('button', { name: 'Mese precedente' }))
+    expect(await screen.findByLabelText(/^22 agosto/)).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('Full Body')).toBeInTheDocument()
+  })
+
   it('scegliere un giorno cambia la lista sotto la griglia', async () => {
     dati.workouts = [hyrox(1, 'Full Body', '2026-08-22'), corsa(2, 'Lungo', '2026-08-25')]
     montaCoach()

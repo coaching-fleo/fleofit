@@ -91,8 +91,8 @@ async function conBozza(bozza) {
       <MemoryRouter><CreateWorkout /></MemoryRouter>
     </AuthContext.Provider>
   )
-  const bozzaTrovata = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
-  await userEvent.click(within(bozzaTrovata).getByRole('button', { name: 'Conferma' }))
+  const bozzaTrovata = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
+  await userEvent.click(within(bozzaTrovata).getByRole('button', { name: 'Riprendi bozza' }))
 }
 
 const EMOM_NEL_WORKOUT = {
@@ -274,8 +274,8 @@ describe('andare ai modelli dal builder', () => {
       category: 'Hyrox', blocks: [EMOM_NEL_WORKOUT], runningSteps: [], gymGroups: [], coachNotes: '',
     }))
     montaConModelli()
-    const d = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
-    await userEvent.click(within(d).getByRole('button', { name: 'Conferma' }))
+    const d = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Riprendi bozza' }))
   }
 
   it('«Gestisci in Modelli» esce senza chiedere e la bozza resta', async () => {
@@ -283,7 +283,7 @@ describe('andare ai modelli dal builder', () => {
     await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
     await userEvent.click((await screen.findAllByRole('link', { name: /Gestisci in Modelli/ }))[0])
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Uscire senza salvare?' })).toBeNull()
     expect(JSON.parse(localStorage.getItem('pushfit_workout_draft')).blocks).toHaveLength(1)
   })
 })
@@ -589,7 +589,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
   it('con una bozza a metà la propone prima', async () => {
     localStorage.setItem('pushfit_workout_draft', JSON.stringify(BOZZA_A_META))
     montaDaTipo('tipo-run')
-    expect(await screen.findByRole('dialog', { name: 'Bozza Trovata' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })).toBeInTheDocument()
     await dopoIlCaricamento()
     expect(fasiCorsa()).toHaveLength(0)
   })
@@ -597,8 +597,8 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
   it('«Conferma»: torna la bozza, l\'allenamento tipo non entra e la bozza resta', async () => {
     localStorage.setItem('pushfit_workout_draft', JSON.stringify(BOZZA_A_META))
     montaDaTipo('tipo-run')
-    const d = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
-    await userEvent.click(within(d).getByRole('button', { name: 'Conferma' }))
+    const d = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Riprendi bozza' }))
     await waitFor(() => expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(1))
     expect(document.querySelector('[data-blocco-id]').getAttribute('data-blocco-id')).toBe(String(EMOM_NEL_WORKOUT.id))
     await dopoIlCaricamento()
@@ -612,8 +612,8 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
   it('«Annulla»: si parte dall\'allenamento tipo', async () => {
     localStorage.setItem('pushfit_workout_draft', JSON.stringify(BOZZA_A_META))
     montaDaTipo('tipo-run')
-    const d = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
-    await userEvent.click(within(d).getByRole('button', { name: 'Annulla' }))
+    const d = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
+    await userEvent.click(within(d).getByRole('button', { name: 'Ricomincia' }))
     await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
     expect(fasiCorsa()[0]).toHaveTextContent('8 km')
     expect(document.querySelectorAll('[data-blocco-id]')).toHaveLength(0)
@@ -650,7 +650,7 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Aggiungi una fase di corsa' }))
     await userEvent.click((await screen.findAllByRole('link', { name: /Gestisci in Modelli/ }))[0])
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Uscire senza salvare?' })).toBeNull()
     expect(bozzaSalvata().runningSteps).toHaveLength(2)
   })
 

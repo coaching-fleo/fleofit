@@ -115,7 +115,7 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
       setConferma({
         title: `Chiudere ${giorno}?`,
         message: 'Le lezioni di quel giorno verranno annullate.',
-        confirmLabel: 'Sì, chiudi',
+        confirmLabel: 'Chiudi il giorno',
         onConfirm: () => chiudi(classeIds),
       })
       return
@@ -128,7 +128,7 @@ export default function FoglioChiudiGiorno({ centroId, data: dataProp, classi, l
     setConferma({
       title: `Chiudere ${giorno}?`,
       message: `${quali} ${testoAvviso(prenotati)}`,
-      confirmLabel: 'Sì, chiudi',
+      confirmLabel: 'Chiudi il giorno',
       onConfirm: () => chiudi(classeIds),
     })
   }

@@ -218,7 +218,7 @@ describe('la scheda di una challenge', () => {
 // (decisione del committente, 15/12/2026): resta in classifica, e la conferma
 // lo dice, con la strada per uscirne.
 describe('eliminare il proprio tentativo', () => {
-  const dialogo = () => screen.findByRole('dialog', { name: 'Sei sicuro?' })
+  const dialogo = () => screen.findByRole('dialog', { name: 'Togliere la challenge?' })
 
   it('non fatto: l\'atleta lo elimina e va via solo la sua assegnazione', async () => {
     scheda.sections = CHALLENGE
@@ -231,7 +231,7 @@ describe('eliminare il proprio tentativo', () => {
     const d = await dialogo()
     expect(d).toHaveTextContent('sparisce dal tuo calendario')
     expect(d).not.toHaveTextContent('classifica')
-    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Togli challenge' }))
     await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'delete')).toHaveLength(1))
     expect(finto.chiamateA('athlete_workouts', 'eq').at(-1).args).toEqual(['id', 'aw1'])
     expect(finto.chiamateA('workouts', 'delete')).toHaveLength(0)
@@ -274,7 +274,7 @@ describe('eliminare il proprio tentativo', () => {
     await vociMenu()
     await userEvent.click(screen.getByRole('menuitem', { name: /Elimina/ }))
     await dialogo()
-    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Togli challenge' }))
     await waitFor(() => expect(finto.chiamateA('workouts', 'delete')).toHaveLength(1))
   })
 })

@@ -84,6 +84,43 @@ describe('la maniglia', () => {
     expect(screen.getByRole('menu').style.transform).toBe('translateY(0px)')
   })
 
+  // L'ora del gesto la dà performance.now(): qui la si fissa a mano.
+  const orologio = (t) => vi.spyOn(performance, 'now').mockReturnValue(t)
+  afterEach(() => vi.restoreAllMocks())
+
+  // 20/12/2026: uno strappo veloce chiude anche se il foglio si è mosso poco
+  // (principio 27). Prima chiudeva solo oltre i 100 px.
+  it('uno strappo veloce chiude anche sotto la soglia', async () => {
+    const { onChiudi, maniglia } = apri()
+    orologio(1000); fireEvent.touchStart(maniglia, { touches: [{ clientY: 400 }] })
+    orologio(1020); fireEvent.touchMove(maniglia, { touches: [{ clientY: 420 }] })
+    orologio(1040); fireEvent.touchMove(maniglia, { touches: [{ clientY: 440 }] })
+    orologio(1041); fireEvent.touchEnd(maniglia)
+    attendiUscita()
+    expect(onChiudi).toHaveBeenCalledTimes(1)
+  })
+
+  it('lo stesso tratto fatto piano torna su', async () => {
+    const { onChiudi, maniglia } = apri()
+    orologio(1000); fireEvent.touchStart(maniglia, { touches: [{ clientY: 400 }] })
+    orologio(1200); fireEvent.touchMove(maniglia, { touches: [{ clientY: 420 }] })
+    orologio(1400); fireEvent.touchMove(maniglia, { touches: [{ clientY: 440 }] })
+    orologio(1401); fireEvent.touchEnd(maniglia)
+    attendiUscita()
+    expect(onChiudi).not.toHaveBeenCalled()
+  })
+
+  it('esce più in fretta di come entra', async () => {
+    // Nei test il movimento è ridotto (durate a zero): qui serve quello vero.
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} })
+    const { onChiudi, maniglia } = apri()
+    fireEvent.click(maniglia)
+    // L'entrata (`sheet-in`) dura 300 ms; l'uscita 200, con la curva che accelera.
+    expect(screen.getByRole('menu').style.transition).toBe('transform 200ms cubic-bezier(.4,0,1,1)')
+    attendiUscita()
+    expect(onChiudi).toHaveBeenCalledTimes(1)
+  })
+
   it('non si lascia tirare verso l’alto', async () => {
     const { maniglia } = apri()
     tocca(maniglia, 400)

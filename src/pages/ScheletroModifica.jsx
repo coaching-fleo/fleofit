@@ -33,6 +33,7 @@ import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { chiudiTastieraSuInvio } from '../useTastiera'
 import { useIndietro } from '../useIndietro'
+import { mostraAvviso } from '../lib/avviso'
 
 const SCHELETRO_SPARITO = 'Questa settimana non c\'è più.'
 const SEDUTE_VUOTE = 'Completa o togli le sedute vuote.'
@@ -107,15 +108,13 @@ function Settimana({ id }) {
   const copiaSettimana = (scheletro) => {
     setDaSettimana(false)
     if (!scheletro) return
-    const via = () => aggiorna(conSettimanaCopiata(bozza, scheletro.giorni))
-    if (!bozza.voci.length) return via()
-    let deciso = false
-    setConferma({
-      title: 'Sostituire la settimana?',
-      message: `Le sedute di questa settimana lasciano il posto a quelle di «${scheletro.nome}». Finché non salvi, la settimana resta com'era.`,
-      confirmLabel: 'Sostituisci',
-      onConfirm: () => { if (deciso) return; deciso = true; via() },
-    })
+    // Niente «Sostituire la settimana?» (review UX del 20/12/2026): è una bozza,
+    // si fa subito e «Annulla» rimette le sedute di prima.
+    const prima = bozza
+    aggiorna(conSettimanaCopiata(bozza, scheletro.giorni))
+    if (prima.voci.length) {
+      mostraAvviso({ testo: `Sedute prese da «${scheletro.nome}»`, onAnnulla: () => aggiorna(prima) })
+    }
   }
   const aggiungi = (seduta) => {
     const giorno = giornoNuovo
@@ -129,15 +128,10 @@ function Settimana({ id }) {
   const togli = (indice) => {
     const voce = bozza.voci[indice]
     if (!voce) return
-    const via = () => aggiorna(senzaSeduta(bozza, indice))
-    if (sedutaDaCompletare(voce)) return via()
-    let deciso = false
-    setConferma({
-      title: 'Togliere la seduta?',
-      message: 'La togli da questa settimana. Finché non salvi, la settimana resta com\'era.',
-      confirmLabel: 'Togli',
-      onConfirm: () => { if (deciso) return; deciso = true; via() },
-    })
+    // Niente «Togliere la seduta?» (20/12/2026): si toglie subito, «Annulla» la rimette.
+    const prima = bozza
+    aggiorna(senzaSeduta(bozza, indice))
+    if (!sedutaDaCompletare(voce)) mostraAvviso({ testo: 'Seduta tolta', onAnnulla: () => aggiorna(prima) })
   }
 
   const esci = () => {

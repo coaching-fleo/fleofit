@@ -1,7 +1,7 @@
 import { eStaff, eAdmin } from '../lib/ruoli'
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react'
 import { useNavigate, useNavigationType } from 'react-router-dom'
-import { Settings, CheckCircle2, X, Edit, Trash2, AlertTriangle, Bell, BellRing, WifiOff, RefreshCw, Megaphone } from 'lucide-react'
+import { Settings, CheckCircle2, X, Edit, Trash2, AlertTriangle, Bell, BellRing, WifiOff, RefreshCw, Megaphone, RotateCcw } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { traccia } from '../lib/avvioStatistiche'
 import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
@@ -27,6 +27,7 @@ import { useSfidaCompletamento } from '../useSfidaCompletamento'
 const RigaNotifica = lazy(() => import('../components/RigaNotifica'))
 const SuggerimentoSwipe = lazy(() => import('../components/RigaNotifica').then(m => ({ default: m.SuggerimentoSwipe })))
 import { prendiAccenno } from '../lib/accennoNotifiche'
+import { prendiAccennoSwipe } from '../lib/accennoSwipe'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
 const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
 // Compleanno e «Il tuo <anno>» (14/12/2026): pigro, fa le sue letture da solo.
@@ -85,6 +86,8 @@ const MedaglieHome = lazy(() => import('../components/medaglie/MedaglieHome'))
 const FoglioNuovaMedaglia = lazy(() => import('../components/medaglie/FoglioNuovaMedaglia'))
 const DagliExtra = lazy(() => import('../components/DagliExtra'))
 const DatiAtleta = lazy(() => import('../components/DatiAtleta')) // Garmin o settimana, 02/12/2026
+import { AvvisoAnnulla } from '../components/AvvisoAnnulla'
+import AttesaTrio from '../components/AttesaTrio' // il suo posto mentre carica, 20/12/2026
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 // La Home coach «Riepilogo» (10/11/2026): numeri che aprono liste. Pigra, sul
 // desktop e sul telefono: i conti del cruscotto pesano e l'atleta non deve
@@ -123,6 +126,17 @@ import { percorsoSeduta } from '../lib/assegnazioneScelta'
  * 60 giorni restiamo sotto il centinaio di righe per un atleta normale.
  */
 const GIORNI_STORICO = 60
+
+// Il foglio delle notifiche sul telefono: si chiude trascinato oltre un quarto
+// della sua altezza, o con uno strappo verso il basso più veloce di 0,4 px/ms.
+// L'uscita dura 200 ms contro i 300 dell'entrata.
+const SOGLIA_NOTIFICHE = 0.25
+const VELOCITA_NOTIFICHE = 0.4
+const USCITA_NOTIFICHE_MS = 200
+
+// «Segna da fare» non chiede più conferma: l'avviso con «Annulla» resta su
+// per questo tempo, e solo allo scadere si scrive davvero (20/12/2026).
+const DA_FARE_ATTESA_MS = 5000
 
 /**
  * Le assegnazioni che il coach ha già lette.
@@ -274,7 +288,6 @@ export default function Home() {
   const [eventoModalOpen, setEventoModalOpen] = useState(false)
   const [autonomousForm, setAutonomousForm] = useState({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
   const [savingAutonomous, setSavingAutonomous] = useState(false)
-  const [workoutToRemove, setWorkoutToRemove] = useState(null)
   const [alertInfo, setAlertInfo] = useState(null)
   const [confirmInfo, setConfirmInfo] = useState(null)
   const [notifications, setNotifications] = useState([])
@@ -329,9 +342,12 @@ export default function Home() {
   const [showNotifications, setShowNotifications] = useState(false)
   const [isClosingNotifications, setIsClosingNotifications] = useState(false)
   const [isOpeningNotifications, setIsOpeningNotifications] = useState(false)
-  const [startY, setStartY] = useState(null)
-  const [currentY, setCurrentY] = useState(null)
-  
+  // Il trascinamento del foglio notifiche NON passa dallo stato (20/12/2026):
+  // con due useState a ogni touchmove si ridisegnava l'intera Home a ogni
+  // fotogramma del dito. Come lo swipe della card di oggi, si scrive sul nodo.
+  const foglioNotifiche = useRef(null)
+  const trascinoNotifiche = useRef(null)
+
   const [showRpeModal, setShowRpeModal] = useState(false)
   // «Scarpe da corsa» (spec §5): la scarpa da legare a una corsa completata.
   // Solo l'atleta, sui suoi allenamenti; il coach non ne sa niente.
@@ -339,6 +355,7 @@ export default function Home() {
   // L'assegnazione appena chiusa, per il recap in stile storie che si apre
   // subito dopo la modale RPE. `null` = nessun recap aperto.
   const [recapAw, setRecapAw] = useState(null)
+  const [workoutToRemove, setWorkoutToRemove] = useState(null)
   // Rilancia il fetch dei dati senza ricaricare l'intera app (vedi confirmRemoveWorkout)
   const [refreshTick, setRefreshTick] = useState(0)
   // Swipe verso destra sulla card di oggi per completare. È un ACCELERATORE:
@@ -946,14 +963,18 @@ setNotifications(prev => {
     }, 10) // 10ms permettono al browser di preparare l'elemento prima di scivolare
   }
 
+  // Si chiude più in fretta di come si apre (300 ms): chi chiude ha già finito.
   const closeNotifications = () => {
+    trascinoNotifiche.current = null
+    // Lo stile scritto dal dito lascia il posto alla classe di uscita, che
+    // riparte dal punto in cui il foglio è stato lasciato.
+    const el = foglioNotifiche.current
+    if (el) { el.style.transition = ''; el.style.transform = '' }
     setIsClosingNotifications(true)
     setTimeout(() => {
       setShowNotifications(false)
       setIsClosingNotifications(false)
-      setStartY(null)
-      setCurrentY(null)
-    }, 300)
+    }, USCITA_NOTIFICHE_MS)
   }
 
   // Desktop: Esc chiude il pannello delle notifiche, come ogni pannello da
@@ -967,26 +988,48 @@ setNotifications(prev => {
     // render, e l'ascolto si rifarebbe a ogni render senza cambiare niente.
   }, [desktop, showNotifications])
 
-  const handleTouchStart = (e) => setStartY(e.touches[0].clientY)
-  const handleTouchMove = (e) => {
-    if (startY === null) return
+  // Si chiude per distanza (un quarto del foglio) O per velocità (uno strappo
+  // verso il basso oltre 0,4 px/ms, misurato sugli ultimi 100 ms): uno strappo
+  // corto chiude anche se il foglio si è mosso poco.
+  const handleTouchStart = (e) => {
+    const el = foglioNotifiche.current
+    if (!el || isClosingNotifications) return
     const y = e.touches[0].clientY
-    if (y > startY) setCurrentY(y)
+    trascinoNotifiche.current = { y0: y, dy: 0, oltre: false, punti: [{ y, t: e.timeStamp }] }
+    el.style.transition = 'none'
+  }
+  const handleTouchMove = (e) => {
+    const g = trascinoNotifiche.current
+    const el = foglioNotifiche.current
+    if (!g || !el) return
+    const y = e.touches[0].clientY
+    g.dy = Math.max(0, y - g.y0)
+    el.style.transform = `translateY(${g.dy}px)`
+    g.punti.push({ y, t: e.timeStamp })
+    while (g.punti.length > 2 && e.timeStamp - g.punti[0].t > 100) g.punti.shift()
+    // Un colpetto quando si passa la soglia, nei due versi: come useBottomSheet.
+    const oltre = g.dy > el.offsetHeight * SOGLIA_NOTIFICHE
+    if (oltre !== g.oltre) { g.oltre = oltre; battito() }
   }
   const handleTouchEnd = () => {
-    if (startY !== null && currentY !== null) {
-      if (currentY - startY > 100) {
-        closeNotifications()
-      } else {
-        setStartY(null)
-        setCurrentY(null)
-      }
-    } else {
-      setStartY(null)
-      setCurrentY(null)
+    const g = trascinoNotifiche.current
+    const el = foglioNotifiche.current
+    trascinoNotifiche.current = null
+    if (!g || !el) return
+    const primo = g.punti[0], ultimo = g.punti[g.punti.length - 1]
+    const velocita = ultimo.t > primo.t ? (ultimo.y - primo.y) / (ultimo.t - primo.t) : 0
+    if (g.dy > el.offsetHeight * SOGLIA_NOTIFICHE || (velocita > VELOCITA_NOTIFICHE && g.dy > 8)) {
+      closeNotifications()
+      return
     }
+    // Sotto soglia: torna su con la curva dell'entrata, poi comanda di nuovo la classe.
+    el.style.transition = 'transform 300ms cubic-bezier(.16,1,.3,1)'
+    el.style.transform = 'translateY(0)'
+    setTimeout(() => {
+      if (trascinoNotifiche.current) return
+      el.style.transition = ''; el.style.transform = ''
+    }, 300)
   }
-  const swipeOffset = startY !== null && currentY !== null && currentY > startY ? currentY - startY : 0;
 
   let countdownDays = null
   if (nextEventHome) {
@@ -1230,13 +1273,21 @@ setNotifications(prev => {
   // irreversibile: un tocco storto lo scompletava senza chiedere niente. E il
   // ramo offline non esisteva, quindi senza rete falliva e faceva rollback senza
   // spiegazione — al contrario del completamento, che invece era già in coda.
+  //
+  // Dal 20/12/2026 niente più conferma: si torna «da fare» subito, con un
+  // avviso e «Annulla» per DA_FARE_ATTESA_MS. Il tocco storto si rimedia con un
+  // tocco, e chi lo voleva davvero non risponde a una domanda. ⚠️ La scrittura
+  // vera parte solo allo scadere dell'avviso (o se si lascia la Home): così
+  // «Annulla» non deve disfare niente sul server, scarpa compresa.
+  const statoOggi = (id, stato) => {
+    setTodayWorkouts(prev => prev.map(w => w.id === id ? { ...w, status: stato } : w))
+    setWeeklyStatus(prev => prev.map(d => d.isToday
+      ? { ...d, workouts: d.workouts.map(dw => dw.id === id ? { ...dw, status: stato } : dw) }
+      : d))
+  }
+
   const annullaCompletamento = async (workout) => {
-    const applica = (stato) => {
-      setTodayWorkouts(prev => prev.map(w => w.id === workout.id ? { ...w, status: stato } : w))
-      setWeeklyStatus(prev => prev.map(d => d.isToday
-        ? { ...d, workouts: d.workouts.map(dw => dw.id === workout.id ? { ...dw, status: stato } : dw) }
-        : d))
-    }
+    const applica = (stato) => statoOggi(workout.id, stato)
     applica('pending')
 
     const rete = await Network.getStatus()
@@ -1258,15 +1309,62 @@ setNotifications(prev => {
     scarpaCompletamento.annulla(workout.id)
   }
 
+  // L'allenamento appena rimesso «da fare», finché l'avviso con «Annulla» è su.
+  const attesaDaFare = useRef(null)
+  const [daFareInAttesa, setDaFareInAttesa] = useState(null)
+  const confermaDaFare = () => {
+    const a = attesaDaFare.current
+    if (!a) return
+    attesaDaFare.current = null
+    clearTimeout(a.timer)
+    setDaFareInAttesa(null)
+    annullaCompletamento(a.workout)
+  }
+  const annullaDaFare = () => {
+    const a = attesaDaFare.current
+    if (!a) return
+    attesaDaFare.current = null
+    clearTimeout(a.timer)
+    setDaFareInAttesa(null)
+    statoOggi(a.workout.id, a.workout.status)
+  }
+  // L'accenno dello scorrimento (src/lib/accennoSwipe.js): la prima volta che
+  // la card di oggi si può scorrere, fa da sola un mezzo passo a destra e
+  // mostra il verde. Web Animations senza `fill`: a fine corsa la card torna
+  // allo stile di prima, e lo swipe vero continua a scriverci sopra.
+  const scorrevoleOggi = role === 'athlete' && !loading
+    && todayWorkouts.some(w => w.status !== 'completed' && !eChallenge(w.workouts))
+  useEffect(() => {
+    if (!scorrevoleOggi || !user?.id || desktop) return undefined
+    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined } catch { /* si va avanti */ }
+    const t = setTimeout(() => {
+      const card = document.querySelector('[data-hero-swipe]')
+      if (!card || typeof card.animate !== 'function' || swipeRef.current) return
+      if (!prendiAccennoSwipe(user.id)) return
+      const pannello = card.parentElement?.querySelector('[data-swipe-panel]')
+      const tempi = { duration: 900, easing: 'cubic-bezier(.65,0,.35,1)' }
+      card.animate([{ transform: 'translate3d(0,0,0)' }, { transform: 'translate3d(36px,0,0)', offset: 0.4 }, { transform: 'translate3d(0,0,0)' }], tempi)
+      pannello?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], tempi)
+    }, 1200)
+    return () => clearTimeout(t)
+  }, [scorrevoleOggi, user?.id, desktop])
+
+  // Il timer e l'uscita dalla Home chiamano la versione di QUESTO render, non
+  // quella del primo (dove `user` poteva non esserci ancora).
+  const confermaDaFareRef = useRef(confermaDaFare)
+  useEffect(() => { confermaDaFareRef.current = confermaDaFare })
+  useEffect(() => () => confermaDaFareRef.current(), [])
+
   const toggleTodayWorkout = async (e, workout) => {
     e.stopPropagation()
 
     if (workout.status === 'completed') {
-      setConfirmInfo({
-        title: 'Segnarlo come da fare?',
-        message: "L'allenamento torna fra quelli da completare. L'RPE e le note che hai scritto restano salvati.",
-        onConfirm: () => annullaCompletamento(workout)
-      })
+      // Uno già in attesa si scrive adesso: l'avviso ne segue uno alla volta.
+      confermaDaFare()
+      statoOggi(workout.id, 'pending')
+      const timer = setTimeout(() => confermaDaFareRef.current(), DA_FARE_ATTESA_MS)
+      attesaDaFare.current = { workout, timer }
+      setDaFareInAttesa(workout)
       return
     }
 
@@ -1566,23 +1664,27 @@ setNotifications(prev => {
         )
       })()}
 
-      {/* OFFLINE BANNER */}
-      {isOffline && (
-        <div className="bg-orange-500/10 border border-orange-500/30 rounded-2xl p-4 mb-6 flex items-center justify-between animate-pulse">
-          <div className="flex items-center gap-3">
-            <WifiOff size={24} className="text-orange-500" />
-            <div>
-              <p className="text-orange-500 text-xs font-bold uppercase tracking-wider">Modalità Offline</p>
-              <p className="text-orange-500/80 text-[11px] font-medium leading-tight">Puoi allenarti e salvare. Sincronizzeremo tutto appena torna la linea.</p>
+      {/* OFFLINE E SINCRONIZZAZIONE (20/12/2026): una pillola ferma sopra la
+          navbar, non più due blocchi in cima. In cima comparivano e sparivano
+          spingendo giù tutta la Home, anche mentre il dito stava per toccare;
+          e l'offline pulsava per tutto il tempo senza linea. */}
+      {(isOffline || syncingQueue) && (
+        <div className="fixed inset-x-0 bottom-[calc(var(--altezza-navbar)+.5rem)] z-40 px-4 flex justify-center pointer-events-none">
+          {isOffline ? (
+            <div role="status" className="max-w-sm w-full flex items-center gap-3 rounded-2xl px-4 py-3 bg-[#2a1a0c]/95 border border-orange-500/40 backdrop-blur-xl shadow-[0_12px_32px_-12px_rgba(0,0,0,.9)]">
+              <WifiOff size={20} className="text-orange-500 shrink-0" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-orange-500 text-xs font-bold uppercase tracking-wider">Modalità Offline</p>
+                <p className="text-orange-500/80 text-[11px] font-medium leading-tight">Puoi allenarti e salvare. Sincronizzeremo tutto appena torna la linea.</p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div role="status" className="flex items-center gap-2 rounded-full px-4 py-2.5 bg-[#0f2416]/95 border border-green-500/40 backdrop-blur-xl shadow-[0_12px_32px_-12px_rgba(0,0,0,.9)]">
+              <RefreshCw size={16} className="text-green-500 animate-spin" aria-hidden="true" />
+              <p className="text-green-500 text-xs font-bold uppercase tracking-wider">Sincronizzazione in corso...</p>
+            </div>
+          )}
         </div>
-      )}
-      {syncingQueue && (
-         <div className="bg-green-500/10 border border-green-500/30 rounded-2xl p-3 mb-6 flex items-center justify-center gap-2">
-           <RefreshCw size={16} className="text-green-500 animate-spin" />
-           <p className="text-green-500 text-xs font-bold uppercase tracking-wider">Sincronizzazione in corso...</p>
-         </div>
       )}
 
       {/* ── HOME COACH ─────────────────────────────────────────────────
@@ -1741,10 +1843,10 @@ setNotifications(prev => {
                       <>
                         <button aria-label="Modifica l'allenamento libero" title="Modifica"
                           onClick={(e) => { e.stopPropagation(); openEditAutonomous(todayWorkout); }}
-                          className="p-2.5 text-gray-400 hover:text-brand transition bg-black/40 rounded-full border border-white/[.07]"><Edit size={16} /></button>
+                          className="w-11 h-11 flex items-center justify-center text-gray-400 hover:text-brand transition bg-black/40 rounded-full border border-white/[.07]"><Edit size={16} /></button>
                         <button aria-label="Elimina l'allenamento" title="Elimina"
                           onClick={(e) => { e.stopPropagation(); setWorkoutToRemove(todayWorkout.id); }}
-                          className="p-2.5 text-gray-400 hover:text-red-500 transition bg-black/40 rounded-full border border-white/[.07]"><Trash2 size={16} /></button>
+                          className="w-11 h-11 flex items-center justify-center text-gray-400 hover:text-red-500 transition bg-black/40 rounded-full border border-white/[.07]"><Trash2 size={16} /></button>
                       </>
                     ) : null}
                     swipe={scorrevole ? {
@@ -1753,6 +1855,7 @@ setNotifications(prev => {
                       onTouchEnd: () => swipeFine(todayWorkout),
                       onTouchCancel: () => swipeFine(todayWorkout),
                       style: { willChange: 'transform' },
+                      'data-hero-swipe': true,
                     } : {}}
                   />
                 </div>
@@ -1798,7 +1901,7 @@ setNotifications(prev => {
           {/* I dati dell'atleta: dal 05/12/2026 la carta «Trio» (tre anelli e una
               frase), del recupero con l'orologio, della settimana senza. Pigro:
               DatiAtleta porta recuperoGarmin e CardTrio, fuori da `index`. */}
-          <Suspense fallback={null}>
+          <Suspense fallback={<AttesaTrio />}>
             <DatiAtleta athleteId={user?.id} settimana={weeklyStatus.length > 0 ? {
               fatti: settimana.fatti, totale: settimana.assegnati, rpe: weeklyStats.avgRpe,
               serie, minuti: weeklyStats.time,
@@ -1849,7 +1952,9 @@ setNotifications(prev => {
             <ListaInArrivo
               items={prossimiWorkout}
               onOpen={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))}
-              onAggiungiLibero={role === 'athlete' ? () => setAutonomousModalOpen(true) : null}
+              // Nel giorno di riposo c'è già «Ho fatto qualcosa comunque», più su:
+              // lo stesso bottone due volte a poche righe fa chiedere quale sia diverso.
+              onAggiungiLibero={role === 'athlete' && todayWorkouts.length > 0 ? () => setAutonomousModalOpen(true) : null}
               azioniRiga={(w) => {
                 const isAuto = w.workouts?.sections?.isAutonomous === true || w.workouts?.sections?.category === 'Autonomo'
                 if (!isAuto || role !== 'athlete') return null
@@ -1857,10 +1962,10 @@ setNotifications(prev => {
                   <>
                     <button aria-label="Modifica l'allenamento libero" title="Modifica"
                       onClick={(e) => { e.stopPropagation(); openEditAutonomous(w); }}
-                      className="p-1.5 text-muted hover:text-brand transition"><Edit size={18} /></button>
+                      className="w-11 h-11 -my-2 flex items-center justify-center rounded-full text-muted hover:text-brand transition"><Edit size={18} /></button>
                     <button aria-label="Elimina l'allenamento" title="Elimina"
                       onClick={(e) => { e.stopPropagation(); setWorkoutToRemove(w.id); }}
-                      className="p-1.5 text-muted hover:text-red-500 transition"><Trash2 size={18} /></button>
+                      className="w-11 h-11 -my-2 flex items-center justify-center rounded-full text-muted hover:text-red-500 transition"><Trash2 size={18} /></button>
                   </>
                 )
               }}
@@ -1904,25 +2009,25 @@ setNotifications(prev => {
         // Sul telefono resta il foglio dal fondo di sempre.
         <div 
           className={desktop
-            ? `fixed inset-0 z-[100] flex justify-end transition-colors duration-300 ${isClosingNotifications || isOpeningNotifications ? 'bg-black/0' : 'bg-black/50'}`
-            : `fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 transition-colors duration-300 ${isClosingNotifications || isOpeningNotifications ? 'bg-black/0' : 'bg-black/85'}`}
+            ? `fixed inset-0 z-[100] flex justify-end transition-colors ${isClosingNotifications ? 'duration-200 ease-in' : 'duration-300'} ${isClosingNotifications || isOpeningNotifications ? 'bg-black/0' : 'bg-black/50'}`
+            : `fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 transition-colors ${isClosingNotifications ? 'duration-200 ease-in' : 'duration-300'} ${isClosingNotifications || isOpeningNotifications ? 'bg-black/0' : 'bg-black/85'}`}
           onClick={closeNotifications}
         >
           <div 
             role="dialog" aria-modal="true" aria-label="Notifiche"
             data-pannello={desktop ? 'destra' : 'fondo'}
             className={desktop
-              ? `bg-[#1e1e1e] w-[420px] max-w-full h-full flex flex-col border-l border-[#2a2a2a] shadow-2xl transition-transform duration-300 ease-out ${isClosingNotifications || isOpeningNotifications ? 'translate-x-full' : 'translate-x-0'}`
-              : `bg-[#1e1e1e] w-full sm:max-w-sm sm:rounded-3xl rounded-t-3xl h-[80vh] sm:h-[60vh] flex flex-col border border-[#333] shadow-2xl transition-all duration-300 ease-out ${isClosingNotifications || isOpeningNotifications ? 'translate-y-full sm:scale-95 sm:opacity-0' : (swipeOffset > 0 ? 'transition-none' : 'translate-y-0 sm:scale-100 sm:opacity-100')}`}
-            style={{ transform: !desktop && swipeOffset > 0 ? `translateY(${swipeOffset}px)` : undefined }}
+              ? `bg-[#1e1e1e] w-[420px] max-w-full h-full flex flex-col border-l border-[#2a2a2a] shadow-2xl transition-transform ${isClosingNotifications ? 'duration-200 ease-in' : 'duration-300 ease-out'} ${isClosingNotifications || isOpeningNotifications ? 'translate-x-full' : 'translate-x-0'}`
+              : `bg-[#1e1e1e] w-full sm:max-w-sm sm:rounded-3xl rounded-t-3xl h-[80vh] sm:h-[60vh] flex flex-col border border-[#333] shadow-2xl transition-all ${isClosingNotifications ? 'duration-200 ease-in' : 'duration-300 ease-out'} ${isClosingNotifications || isOpeningNotifications ? 'translate-y-full sm:scale-95 sm:opacity-0' : 'translate-y-0 sm:scale-100 sm:opacity-100'}`}
+            ref={foglioNotifiche}
             onClick={e => e.stopPropagation()}
           >
             {!desktop && (
-              <div className="w-full flex justify-center pt-3 pb-2 touch-none cursor-grab active:cursor-grabbing sm:hidden" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+              <div className="w-full flex justify-center pt-3 pb-2 touch-none cursor-grab active:cursor-grabbing sm:hidden" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd}>
                 <div className="w-12 h-1.5 bg-[#333] rounded-full"></div>
               </div>
             )}
-            <div className={`flex items-center justify-between px-5 pb-4 border-b border-[#2a2a2a] ${desktop ? 'pt-[calc(var(--margine-alto)+1.5rem)]' : 'sm:pt-5'}`}>
+            <div className={`flex items-center justify-between px-5 pb-2 border-b border-[#2a2a2a] ${desktop ? 'pt-[calc(var(--margine-alto)+1rem)]' : 'sm:pt-3'}`}>
               <div className="flex items-center gap-2">
                 <p className="text-white font-bold text-lg">Notifiche</p>
                 {unreadCount > 0 && <span className="bg-brand text-black text-xs font-bold px-2 py-0.5 rounded-full">{unreadCount} nuove</span>}
@@ -1932,13 +2037,13 @@ setNotifications(prev => {
                   <button onClick={async () => {
                     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
                     await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
-                  }} className="text-[11px] font-semibold text-brand hover:underline whitespace-nowrap">
+                  }} className="min-h-11 px-2 -mx-1 text-[12px] font-semibold text-brand hover:underline whitespace-nowrap">
                     Segna come lette
                   </button>
                 )}
-                           <div className="w-px h-4 bg-[#333] ml-1 mr-0.5"></div>
-
-                <button aria-label="Chiudi le notifiche" onClick={closeNotifications} className="text-muted hover:text-white"><X size={20} /></button>
+                <div className="w-px h-4 bg-[#333]"></div>
+                <button aria-label="Chiudi le notifiche" onClick={closeNotifications}
+                  className="w-11 h-11 -mr-3 flex items-center justify-center rounded-full text-muted hover:text-white"><X size={20} /></button>
               </div>
             </div>
             <div className="overflow-y-auto p-4 flex flex-col gap-2 flex-1 hide-scrollbar">
@@ -1959,8 +2064,9 @@ setNotifications(prev => {
                   <div className="mt-2 mb-2 flex justify-center">
                     <button onClick={() => {
                       setConfirmInfo({
-                        title: "Svuota Notifiche",
-                        message: "Vuoi eliminare definitivamente tutto lo storico delle notifiche?",
+                        title: "Svuotare le notifiche?",
+                        message: "Tutte le notifiche verranno eliminate per sempre.",
+                        confirmLabel: "Svuota notifiche",
                         onConfirm: async () => {
                           setNotifications([])
                           await supabase.from('notifications').delete().eq('user_id', user.id)
@@ -1983,6 +2089,12 @@ setNotifications(prev => {
           </div>
         </div>,
         document.body
+      )}
+
+      {/* «Segnato da fare» con «Annulla» (20/12/2026): sopra la pillola offline,
+          se c'è, per non coprirla. */}
+      {daFareInAttesa && (
+        <AvvisoAnnulla testo="Allenamento rimesso da fare" icona={RotateCcw} onAnnulla={annullaDaFare} alzato={isOffline} />
       )}
 
       {/* Fuori dai rami della Home: preso il turno dell'apertura, deve poter salire sempre. */}
@@ -2013,13 +2125,13 @@ setNotifications(prev => {
       {/* MODAL CONFERMA RIMOZIONE WORKOUT */}
       {workoutToRemove && createPortal(
         <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div role="dialog" aria-modal="true" aria-label="Sei sicuro?" className={CARTA_MODALE}>
+          <div role="dialog" aria-modal="true" aria-label="Eliminare l'allenamento?" className={CARTA_MODALE}>
             <div className={`${BOLLA_MODALE} ${TONO_BOLLA.errore}`}>
               <AlertTriangle size={26} aria-hidden="true" />
             </div>
-            <h2 className={TITOLO_MODALE}>Sei sicuro?</h2>
+            <h2 className={TITOLO_MODALE}>Eliminare l'allenamento?</h2>
             <p className={TESTO_MODALE}>
-              Questa azione eliminerà l'allenamento e non può essere annullata.
+              L'allenamento verrà tolto dal calendario. Non si può annullare.
             </p>
             <div className="flex gap-3 mt-2">
               <button 
@@ -2032,7 +2144,7 @@ setNotifications(prev => {
                 onClick={confirmRemoveWorkout}
                 className={BOTTONE_PERICOLO}
               >
-                Elimina
+                Elimina allenamento
               </button>
             </div>
           </div>

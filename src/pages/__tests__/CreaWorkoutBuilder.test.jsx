@@ -238,10 +238,10 @@ describe('il tasto indietro della testata', () => {
     await alPasso2()
     await aggiungiBlocco('AMRAP')
     await userEvent.click(screen.getByRole('button', { name: 'Torna al passo 1' }))
-    const dialogo = screen.getByRole('dialog', { name: 'Sei sicuro?' })
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiare categoria?' })
     expect(screen.queryByText(INVITO)).not.toBeInTheDocument()
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Annulla' }))
-    expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Cambiare categoria?' })).not.toBeInTheDocument()
     expect(screen.queryByText(INVITO)).not.toBeInTheDocument()
   })
 
@@ -249,7 +249,7 @@ describe('il tasto indietro della testata', () => {
     await alPasso2()
     await aggiungiBlocco('AMRAP')
     await userEvent.click(screen.getByRole('button', { name: 'Torna al passo 1' }))
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Sei sicuro?' })).getByRole('button', { name: 'Conferma' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Cambiare categoria?' })).getByRole('button', { name: 'Cambia categoria' }))
     expect(screen.getByText(INVITO)).toBeInTheDocument()
     // Ritoccare la stessa categoria riporta al builder com'era.
     await userEvent.click(screen.getByRole('button', { name: /Hyrox/ }))
@@ -1174,7 +1174,7 @@ describe('Il passo che entra', () => {
 })
 
 // ─────────────────────────────────────────────────────────────────────────
-describe('La modale «Bozza Trovata»', () => {
+describe('La modale «Riprendere la bozza?»', () => {
   // Segnalata dal committente il 22/09/2026: «non è graficamente coerente con
   // il resto dell'app e compare secca». Era l'ultimo dialogo rimasto con il
   // vocabolario di PRIMA del rework, e il suo velo arrivava a nero pieno nello
@@ -1188,7 +1188,7 @@ describe('La modale «Bozza Trovata»', () => {
   it('la carta entra e il velo sfuma CON lei', async () => {
     conBozza()
     monta()
-    const carta = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
+    const carta = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
     // 🔴 Il keyframe dev'essere uno CHE ESISTE: `animate-in fade-in zoom-in`
     // viene da tw-animate-css, che qui NON è installato e genera zero CSS.
     expect(carta).toHaveClass('modal-transition')
@@ -1201,7 +1201,7 @@ describe('La modale «Bozza Trovata»', () => {
   it('è fatta della carta sollevata condivisa, non di una copia', async () => {
     conBozza()
     monta()
-    const carta = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
+    const carta = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
     // Il confronto è con la COSTANTE, non con le classi riscritte a mano: è
     // l'unico modo perché questo dialogo non torni a divergere di un raggio
     // dalle card sopra cui si apre, e dagli altri cinque dialoghi che ora
@@ -1210,7 +1210,7 @@ describe('La modale «Bozza Trovata»', () => {
   })
 })
 
-describe('«Bozza Trovata» con il tutorial del coach aperto', () => {
+describe('«Riprendere la bozza?» con il tutorial del coach aperto', () => {
   // Il foglio (z-150) finiva sotto il velo della guida (z-200): il coach non
   // poteva toccare niente, e la sola uscita era «Salta». Con la guida aperta la
   // bozza non si propone, non si scrive e non si cancella: resta com'era.
@@ -1228,7 +1228,7 @@ describe('«Bozza Trovata» con il tutorial del coach aperto', () => {
     localStorage.setItem('pushfit_workout_draft', BOZZA)
     segnaTutorialInCorso(true)
     await alPasso2('Prova della guida')
-    expect(screen.queryByRole('dialog', { name: 'Bozza Trovata' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Riprendere la bozza?' })).not.toBeInTheDocument()
     await new Promise((r) => setTimeout(r, 50))
     expect(localStorage.getItem('pushfit_workout_draft')).toBe(BOZZA)
   })
@@ -1236,7 +1236,7 @@ describe('«Bozza Trovata» con il tutorial del coach aperto', () => {
   it('senza tutorial tutto come prima: la propone', async () => {
     localStorage.setItem('pushfit_workout_draft', BOZZA)
     monta()
-    expect(await screen.findByRole('dialog', { name: 'Bozza Trovata' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })).toBeInTheDocument()
   })
 
   it('senza bozza, con la guida aperta il workout a metà non ne scrive una', async () => {

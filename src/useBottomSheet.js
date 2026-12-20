@@ -82,13 +82,31 @@ export function useScorrimentoBloccato() {
 // trascinamento): serve a un foglio che sta salvando. `onInizioChiusura` è
 // chiamata al PRIMO tocco che chiude, prima dell'uscita: `onChiudi` arriva solo
 // a uscita finita, e chi ha un lavoro in volo deve saperlo subito.
+//
+// Il gesto, dalla review UX del 20/12/2026:
+// - **il foglio segue il dito senza passare da React**: a ogni movimento si
+//   scrive lo `style.transform` dell'elemento, niente stato per fotogramma (prima
+//   `setOffset` ridisegnava tutto il foglio a ogni movimento del dito);
+// - **chiude per distanza O per strappo**: oltre un quarto dell'altezza del
+//   foglio (al massimo `soglia`, 100 px), o lasciato andare verso il basso a più
+//   di 0,4 px/ms, misurati sugli ultimi 100 ms;
+// - **esce più in fretta di come entra**: 200 ms contro i 300 dell'entrata; dopo
+//   uno strappo, il tempo che serve a finire la corsa alla velocità del dito.
+/** Velocità del rilascio, in px/ms, oltre cui il foglio chiude anche se si è mosso poco. */
+export const VELOCITA_CHIUSURA = 0.4
+const CURVA_RITORNO = 'cubic-bezier(.16,1,.3,1)'
+const CURVA_USCITA = 'cubic-bezier(.4,0,1,1)'
+const CURVA_STRAPPO = 'cubic-bezier(.25,.8,.35,1)'
+
 export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 300, bloccato = false, onInizioChiusura } = {}) {
   // L'uscita è una transizione inline, quindi la sua durata la decide il JS:
   // una media query non può spegnere una `transition` scritta nello style.
-  const ms = menoMovimento() ? 0 : durata
+  const ridotto = menoMovimento()
+  const ms = ridotto ? 0 : durata
+  const msUscita = ridotto ? 0 : Math.round(durata * 2 / 3)
 
-  const [uscendo, setUscendo] = useState(false)
-  const [offset, setOffset] = useState(0)
+  // { ms, curva } dell'uscita in corso: dopo uno strappo è più breve.
+  const [uscendo, setUscendo] = useState(null)
   const [trascinando, setTrascinando] = useState(false)
   // ⚠️ Una volta toccato, il foglio non torna mai «in entrata». Senza questo,
   // un trascinamento annullato riportava offset a 0 e la classe `sheet-in`
@@ -97,7 +115,7 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
   const [toccato, setToccato] = useState(false)
 
   const gesto = useRef(null)
-  const offsetRef = useRef(0)
+  const foglio = useRef(null)
   const inChiusura = useRef(false)
   const orologio = useRef(null)
   const opzioni = useRef({ bloccato, onInizioChiusura })
@@ -107,14 +125,17 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
   useEffect(() => () => clearTimeout(orologio.current), [])
 
   /** Avvia l'uscita, e avvisa il chiamante solo quando è finita. Torna `true` se l'uscita è partita. */
-  const chiudi = useCallback(() => {
+  const chiudi = useCallback((uscita) => {
     if (inChiusura.current || opzioni.current.bloccato) return false
     inChiusura.current = true
     opzioni.current.onInizioChiusura?.()
-    setUscendo(true)
-    orologio.current = setTimeout(onChiudi, ms)
+    // `uscita` viene solo dal trascinamento: chi chiama `chiudi` da un bottone
+    // gli passa l'evento del click, che non è un'uscita.
+    const u = uscita?.ms != null ? uscita : { ms: msUscita, curva: CURVA_USCITA }
+    setUscendo(u)
+    orologio.current = setTimeout(onChiudi, u.ms)
     return true
-  }, [onChiudi, ms])
+  }, [onChiudi, msUscita])
 
   // Il tasto Esc chiude, come su ogni altra superficie modale.
   useEffect(() => {
@@ -123,39 +144,80 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
     return () => window.removeEventListener('keydown', suTasto)
   }, [chiudi])
 
+  /** Sposta il foglio sotto il dito, direttamente sull'elemento. */
   const muoviA = (y) => {
+    const g = gesto.current
     // Solo verso il basso: tirare in su non alza il foglio oltre il suo posto.
     const giu = Math.max(0, y)
     // Un colpetto quando il trascinamento attraversa la soglia, nei due versi:
     // il dito sa PRIMA di lasciare se il foglio si chiuderà o tornerà su. È lo
     // stesso gesto dello swipe di completamento in Home.
-    if ((offsetRef.current > soglia) !== (giu > soglia)) battito()
-    offsetRef.current = giu
-    setOffset(giu)
+    if ((g.y > g.soglia) !== (giu > g.soglia)) battito()
+    g.y = giu
+    const el = foglio.current
+    if (el) {
+      el.style.transition = 'none'
+      el.style.transform = `translateY(${giu}px)`
+    }
+  }
+
+  const tornaSu = () => {
+    const el = foglio.current
+    if (!el) return
+    el.style.transition = `transform ${ms}ms ${CURVA_RITORNO}`
+    el.style.transform = 'translateY(0px)'
   }
 
   const maniglia = {
     onTouchStart: (e) => {
       if (inChiusura.current) return
-      gesto.current = { partenza: e.touches[0].clientY }
+      // Il foglio è l'antenato che porta `sheet-in` (la `classeFoglio` che ogni
+      // foglio mette): lo si cerca al primo tocco, poi la classe se ne va.
+      foglio.current = e.currentTarget.closest?.('.sheet-in') || foglio.current
+      const altezza = foglio.current?.offsetHeight || 0
+      const t = performance.now()
+      gesto.current = {
+        partenza: e.touches[0].clientY, y: 0,
+        soglia: altezza > 0 ? Math.min(soglia, altezza * 0.25) : soglia,
+        altezza, campioni: [{ y: 0, t }],
+      }
       setToccato(true)
       setTrascinando(true)
     },
     onTouchMove: (e) => {
-      if (!gesto.current) return
-      muoviA(e.touches[0].clientY - gesto.current.partenza)
+      const g = gesto.current
+      if (!g) return
+      muoviA(e.touches[0].clientY - g.partenza)
+      const t = performance.now()
+      g.campioni.push({ y: g.y, t })
+      while (g.campioni.length > 2 && t - g.campioni[0].t > 100) g.campioni.shift()
     },
     onTouchEnd: () => {
+      const g = gesto.current
+      if (!g) return
+      gesto.current = null
+      setTrascinando(false)
+      // La velocità sugli ultimi 100 ms; sotto i 10 ms di campione non si misura.
+      const primo = g.campioni[0]
+      const ultimo = g.campioni[g.campioni.length - 1]
+      const dt = ultimo.t - primo.t
+      const v = dt >= 10 ? (ultimo.y - primo.y) / dt : 0
+      const strappo = v > VELOCITA_CHIUSURA && g.y > 8
+      if (g.y > g.soglia || strappo) {
+        // Il resto della corsa alla velocità del dito, fra 120 e 220 ms.
+        const resta = Math.max(0, (g.altezza || 400) - g.y)
+        const uscita = ridotto ? { ms: 0, curva: CURVA_STRAPPO }
+          : { ms: Math.round(Math.min(220, Math.max(120, resta / Math.max(v, 1)))), curva: CURVA_STRAPPO }
+        if (chiudi(uscita)) return
+      }
+      // Sotto soglia, o un foglio bloccato: torna su invece di restare a metà.
+      tornaSu()
+    },
+    onTouchCancel: () => {
       if (!gesto.current) return
       gesto.current = null
       setTrascinando(false)
-      // Un foglio bloccato torna su invece di restare a metà.
-      if (!(offsetRef.current > soglia && chiudi())) muoviA(0)
-    },
-    onTouchCancel: () => {
-      gesto.current = null
-      setTrascinando(false)
-      muoviA(0)
+      tornaSu()
     },
     // Un tocco sulla maniglia chiude, senza doverla trascinare: è il gesto che
     // chi non conosce il trascinamento prova per primo.
@@ -164,14 +226,17 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
 
   // Finché nessuno l'ha toccato, è il keyframe a governare il foglio. Dal primo
   // contatto in poi comanda lo stile inline — e le due cose non possono
-  // convivere (vedi la nota in testa al file).
+  // convivere (vedi la nota in testa al file). Durante il trascinamento il
+  // `transform` lo scrive il gesto sull'elemento: qui resta fermo a 0, così un
+  // render a metà gesto non lo tocca (React scrive solo le proprietà cambiate).
   const inEntrata = !toccato && !uscendo
 
   const stileFoglio = inEntrata ? undefined : {
-    transform: uscendo ? 'translateY(100%)' : `translateY(${offset}px)`,
-    transition: trascinando ? 'none' : `transform ${ms}ms cubic-bezier(.16,1,.3,1)`,
+    transform: uscendo ? 'translateY(100%)' : 'translateY(0px)',
+    transition: uscendo ? `transform ${uscendo.ms}ms ${uscendo.curva}`
+      : trascinando ? 'none' : `transform ${ms}ms ${CURVA_RITORNO}`,
   }
-  const stileVelo = uscendo ? { opacity: 0, transition: `opacity ${ms}ms ease-out` } : undefined
+  const stileVelo = uscendo ? { opacity: 0, transition: `opacity ${uscendo.ms}ms ease-out` } : undefined
 
-  return { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio: inEntrata ? 'sheet-in' : '', classeVelo: uscendo ? '' : 'velo-in', offset, uscendo, trascinando }
+  return { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio: inEntrata ? 'sheet-in' : '', classeVelo: uscendo ? '' : 'velo-in', uscendo: !!uscendo, trascinando }
 }

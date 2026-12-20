@@ -86,9 +86,9 @@ function Editor({ gruppo, gruppi, atleti, coach, onFatto, onIndietro }) {
   }
 
   const elimina = () => setConferma({
-    title: 'Elimina gruppo',
-    message: `«${gruppo.nome}» sparisce. Gli atleti e i loro allenamenti restano come sono.`,
-    confirmLabel: 'Elimina',
+    title: `Eliminare «${gruppo.nome}»?`,
+    message: 'Il gruppo sparisce. Gli atleti e i loro allenamenti restano come sono.',
+    confirmLabel: 'Elimina gruppo',
     onConfirm: async () => {
       try { await eliminaGruppo(gruppo.id); onFatto() }
       catch (err) { setErrore(err?.message || 'Gruppo non eliminato. Riprova.') }

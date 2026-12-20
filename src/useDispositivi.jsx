@@ -162,7 +162,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     setConfirmInfo({
       title: 'Scollegare Garmin?',
       message: `${NOME_APP} smetterà di ricevere i dati del tuo Garmin e cancellerà quelli già arrivati. Puoi ricollegarlo quando vuoi.`,
-      confirmLabel: 'Sì, scollega',
+      confirmLabel: 'Scollega Garmin',
       onConfirm: async () => {
         setConfirmInfo(null)
         setOccupato('garmin')
@@ -232,7 +232,7 @@ export function useDispositivi({ user, role, attivo = true, percorso, riceviEsit
     setConfirmInfo({
       title: 'Scollegare Apple Watch?',
       message: `${NOME_APP} smetterà di leggere da Salute gli allenamenti del tuo Apple Watch. Quelli già arrivati restano.`,
-      confirmLabel: 'Sì, scollega',
+      confirmLabel: 'Scollega Apple Watch',
       onConfirm: () => {
         setConfirmInfo(null)
         spegniAppleWatch(user.id)

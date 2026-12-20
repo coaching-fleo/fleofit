@@ -319,11 +319,15 @@ const CONTATORI = [
   { tipo: 'segnali', titolo: 'Da rivedere nel programma', cifra: 'text-sky-300', sotto: 'RPE o carico fuori dal previsto', tono: TONO_CONTATORE },
 ]
 
-export function ContatoriDaGuardare({ feedback = 0, fermi = 0, scaduti = 0, segnali = 0, onApri }) {
+// `senzaFeedback` (20/12/2026): dove la tessera «Feedback da leggere» di
+// CoppiaAzioni sta già sopra, la riga qui ripeterebbe lo stesso numero con lo
+// stesso nome e la stessa destinazione. Due bottoni uguali fanno chiedere quale sia diverso.
+export function ContatoriDaGuardare({ feedback = 0, fermi = 0, scaduti = 0, segnali = 0, onApri, senzaFeedback = false }) {
   const valori = { feedback, fermi, scaduti, segnali }
+  const righe = senzaFeedback ? CONTATORI.filter(c => c.tipo !== 'feedback') : CONTATORI
   return (
     <div className={`${CARTA} p-1.5 flex flex-col`}>
-      {CONTATORI.map(({ tipo, titolo, sotto, tono, cifra }) => {
+      {righe.map(({ tipo, titolo, sotto, tono, cifra }) => {
         const n = valori[tipo]
         return (
           <button key={tipo} type="button" onClick={() => onApri(tipo)} aria-label={`${titolo}: ${n || 'nessuno'}`}

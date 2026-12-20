@@ -718,7 +718,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
 - **Modali**: overlay `bg-black/85`, contenuto via `createPortal(…, document.body)`,
   z-index `[60]` builder · `[100]` Home · `[150]` alert/RPE. Animazione
   `animate-in fade-in zoom-in-[0.96] duration-300 ease-out` (o la classe `.modal-transition`).
-- **Bottom sheet**: `rounded-t-3xl`, maniglia grigia, **swipe-down > 100px per chiudere**.
+- **Bottom sheet**: `rounded-t-3xl`, maniglia grigia, **chiude trascinato oltre un quarto (max 100px) o con uno strappo**, esce più svelto di come entra (dal 20/12/2026, `movimento-e-aptica.md`).
   Il meccanismo sta in `src/useBottomSheet.js` (entrata, trascinamento, uscita, blocco dello
   scorrimento sotto) e lo usa il menu della scheda workout. ⚠️ Il centro notifiche in `Home`
   ha ancora la **propria copia**, scritta a mano: BACKLOG #33.
@@ -796,6 +796,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_bozza_scheletro_<id>` (la bozza della riproposta di quello scheletro: il mese da assegnare, finché il coach non assegna o cancella; `src/lib/riproposta.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
+  `pushfit_accenno_swipe_<uid>` (true: la card di oggi ha già fatto da sola l'accenno dello scorrimento per quell'utente su questo dispositivo, `src/lib/accennoSwipe.js`),
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),
   `pushfit_anno_visto_<uid>` (l'ultimo anno per cui quell'utente ha chiuso con la X la card «Il tuo <anno>» su questo dispositivo; la push del 31/12 la riapre lo stesso, `src/components/FestaAtleta.jsx`),
   `pushfit_bozza_settimana_<athleteId>` (la bozza di «Duplica settimana con IA» per quell'atleta, finché il coach non la assegna o la annulla: `src/lib/bozzaSettimana.js`),
@@ -814,6 +815,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `ProtectedRoute` lo scrive prima del `signOut()`, il passo 2 del login lo legge e lo
   **cancella subito** (§9-septvicies). Non è una preferenza: lasciarlo lì vorrebbe dire
   mostrare l'indirizzo di qualcun altro in testa alla schermata dell'invito.
+- **Un'azione che si può disfare non chiede «Sei sicuro?»**: si fa subito e `mostraAvviso({ testo, onAnnulla })` di `src/lib/avviso.js` offre «Annulla» (dal 20/12/2026). Le conferme che buttano via qualcosa sono rosse da sole (`CustomConfirm`, `movimento-e-aptica.md`).
 - **Mai `alert()` / `confirm()` nativi** nella UI: usare `CustomAlert` / `CustomConfirm` via
   `setAlertInfo({ title, message, type: 'error'|'success' })` / `setConfirmInfo({ title, message, onConfirm })`.
   (Restano alcune `alert()` legacy in Home e CreateWorkout — quando le tocchi, convertile.)

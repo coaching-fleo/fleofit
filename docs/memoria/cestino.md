@@ -99,3 +99,7 @@ foglio di ripristino ne mostra solo l'RPE (`rpeDichiarato` di `cestino.js`). Con
 `notes` porta solo il segno `[RPE: n/10]` in testa, o `null`: stessa forma, le app lo leggono come prima. Il ripristino non
 cambia: rimette la copia intera, note comprese. La demo fa lo stesso (`demoCestino.js`, test in `demoCestino.test.js`).
 ✅ Applicata a mano dal committente il 20/12/2026; verifica `tools/verifica-privacy-funzioni.sql` passata, caso 3.
+
+## Dalla review UX del 20/12/2026
+
+- **Lettura fallita.** `CestinoErrore` (in `CestinoUI.jsx`) al posto di «Il cestino è vuoto», con «Riprova» che rilegge. Prima errore e vuoto si vedevano insieme, e il coach poteva credere di aver perso il workout. Test: `Cestino.test.jsx`.

@@ -133,7 +133,7 @@ describe('la nota su un allenamento programmato più avanti', () => {
     const domanda = await screen.findByRole('dialog', { name: /Hai completato l.allenamento/ })
     await utente.click(within(domanda).getByRole('button', { name: /Sì, l.ho fatto/ }))
 
-    expect(await screen.findByRole('dialog', { name: 'Attenzione' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Segnarlo come fatto oggi?' })).toBeInTheDocument()
     expect(scritture()).toEqual([])
   })
 })

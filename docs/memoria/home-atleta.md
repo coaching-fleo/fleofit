@@ -411,3 +411,25 @@ Le scelte fatte portandola nell'app:
   `MINIMO_ANNO` deve coincidere fra app e server: lo controlla `annoAtleta.test.js`.
 - Spec `docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md`, piano `docs/superpowers/plans/2026-12-14-compleanno-e-anno.md`.
 
+
+## La review UX della Home (20/12/2026)
+
+Dalla review con i principi UX (`ux-principles`), corretti nella stessa sessione:
+- **Foglio delle notifiche**: il trascinamento scrive sul nodo (`foglioNotifiche`, `trascinoNotifiche`), non
+  più due `useState` a ogni movimento. Si chiude oltre un quarto dell'altezza o con uno strappo > 0,4 px/ms
+  (`SOGLIA_NOTIFICHE`, `VELOCITA_NOTIFICHE`); esce in 200 ms, entra in 300. X e «Segna come lette» a 44 px.
+- **Offline e sincronizzazione**: una pillola fissa sopra la navbar, non più due blocchi in cima che
+  spingevano giù la Home. L'offline non pulsa più.
+- **`AttesaTrio`**: la sagoma della carta Trio mentre `DatiAtleta` legge (fino a 2,5 s) e mentre il chunk
+  scarica. Prima c'era il vuoto e la carta arrivando spostava «In arrivo». Misure prese dalla demo (347 px).
+- **Bottoni a 44 px**: Modifica ed Elimina dell'allenamento libero, nella card e nelle righe di «In arrivo».
+- **«Fatto» → «Segna da fare»**: il bottone di un allenamento completato dice cosa fa, ed è neutro. Niente
+  più conferma: si torna da fare subito con l'avviso «Allenamento rimesso da fare · Annulla»
+  (`DA_FARE_ATTESA_MS`, 5 s). ⚠️ La scrittura parte allo scadere o se si lascia la Home
+  (`confermaDaFareRef`), così «Annulla» non deve disfare niente sul server, scarpa compresa.
+- **Doppioni**: nel giorno di riposo «Aggiungi allenamento libero» esce da «In arrivo» (c'è già «Ho fatto
+  qualcosa comunque»); nella Home coach «Da guardare» non ripete «Feedback da leggere»
+  (`ContatoriDaGuardare senzaFeedback`), che sta già in `CoppiaAzioni`.
+- **Accenno dello scorrimento**: la prima volta che la card di oggi si può scorrere, fa da sola un mezzo
+  passo a destra mostrando il verde (`src/lib/accennoSwipe.js`, chiave `pushfit_accenno_swipe_<uid>`).
+  Non con «riduci movimento», non sul desktop.

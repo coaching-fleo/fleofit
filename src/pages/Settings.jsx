@@ -58,6 +58,8 @@ import { apriTutorial } from '../lib/tutorialEventi'
 // Solo la memoria di Marco (poche righe, nessun dato finto): i suoi allenamenti stanno altrove.
 import { memoriaEsempio, nascondiEsempio } from '../lib/atletaEsempio/memoria'
 import { rifiutoScelto, rifiutoDalBrowser, impostaRifiutoStatistiche } from '../lib/avvioStatistiche'
+// Gli esiti si dicono con un avviso breve, non con un dialogo da chiudere (review UX del 20/12/2026).
+import { mostraAvviso } from '../lib/avviso'
 
 export default function Settings() {
   const navigate = useNavigate()
@@ -472,9 +474,9 @@ export default function Settings() {
       const centro = centroDaAprire(centri)
       if (centro) return apriCentro(centro, centri)
       setConfirmInfo({
-        title: 'Centro di prova',
-        message: `Creo il centro di prova «${NOME_CENTRO_DEMO}», con te come titolare?`,
-        confirmLabel: 'Crea',
+        title: 'Creare il centro di prova?',
+        message: `Verrà creato «${NOME_CENTRO_DEMO}», con te come titolare.`,
+        confirmLabel: 'Crea centro',
         onConfirm: async () => {
           setCambioVista(true)
           try {
@@ -503,8 +505,9 @@ export default function Settings() {
 
   const handleLogout = async () => {
     setConfirmInfo({
-      title: "Uscita",
-      message: "Sei sicuro di voler uscire dal tuo account?",
+      title: "Uscire dall'account?",
+      message: `Esci da ${user?.email || 'questo account'}. Per rientrare dovrai accedere di nuovo.`,
+      confirmLabel: "Esci",
       onConfirm: async () => {
         await supabase.auth.signOut()
         chiudiAnteprima()
@@ -535,6 +538,7 @@ export default function Settings() {
   const eliminaAccount = () => {
     setConfirmInfo({
       title: 'Eliminare il tuo account?',
+      confirmLabel: 'Elimina account',
       message: 'Il profilo e tutto il tuo storico — allenamenti, note e record — verranno eliminati definitivamente fra 7 giorni. Entro quel termine solo il coach può annullare l\'operazione.',
       onConfirm: async () => {
         setConfirmInfo(null)
@@ -562,6 +566,7 @@ export default function Settings() {
   const ritiraConsenso = () => {
     setConfirmInfo({
       title: 'Ritirare il consenso?',
+      confirmLabel: 'Ritira consenso',
       message: `Senza consenso non puoi usare ${NOME_APP}: uscirai dall'account, e al prossimo accesso ti verrà chiesto di nuovo. I tuoi dati restano finché non elimini l'account.`,
       onConfirm: async () => {
         setConfirmInfo(null)
@@ -619,7 +624,7 @@ export default function Settings() {
           if (error) setAlertInfo({ title: 'Errore DB', message: error.message, type: 'error' });
           else {
             setNotificationsEnabled(true)
-            setAlertInfo({ title: 'Successo', message: 'Notifiche push native abilitate!', type: 'success' });
+            mostraAvviso({ testo: 'Notifiche attive su questo telefono' });
           }
         });
 
@@ -678,7 +683,7 @@ export default function Settings() {
       setOperazione(null)
       if (error) throw error;
       setNotificationsEnabled(true)
-      setAlertInfo({ title: 'Successo', message: 'Notifiche push abilitate con successo su questo dispositivo!', type: 'success' });
+      mostraAvviso({ testo: 'Notifiche attive su questo dispositivo' });
     } catch (err) {
       setOperazione(null)
       setAlertInfo({ title: 'Errore', message: err.message, type: 'error' });
@@ -687,8 +692,9 @@ export default function Settings() {
 
   const handleDisableNotifications = async () => {
     setConfirmInfo({
-      title: "Disabilita Notifiche",
-      message: "Sei sicuro di voler disabilitare le notifiche su questo dispositivo?",
+      title: "Disattivare le notifiche?",
+      message: "Su questo dispositivo non riceverai più promemoria e avvisi. Puoi riattivarle da qui quando vuoi.",
+      confirmLabel: "Disattiva notifiche",
       onConfirm: async () => {
         setConfirmInfo(null)
         setOperazione('notifiche')
@@ -697,7 +703,7 @@ export default function Settings() {
              await supabase.from('push_subscriptions').delete().eq('user_id', user.id).eq('auth', 'capacitor_ios')
              await PushNotifications.removeAllListeners()
              setNotificationsEnabled(false)
-             setAlertInfo({ title: 'Successo', message: 'Notifiche native disabilitate con successo.', type: 'success' })
+             mostraAvviso({ testo: 'Notifiche disattivate su questo telefono' })
           } else {
             const registration = await navigator.serviceWorker.getRegistration()
             if (registration) {
@@ -709,7 +715,7 @@ export default function Settings() {
               }
             }
             setNotificationsEnabled(false)
-            setAlertInfo({ title: 'Successo', message: 'Notifiche disabilitate con successo.', type: 'success' })
+            mostraAvviso({ testo: 'Notifiche disattivate su questo dispositivo' })
           }
         } catch (e) {
           setAlertInfo({ title: 'Errore', message: e.message, type: 'error' })
@@ -942,6 +948,7 @@ export default function Settings() {
     }
     setConfirmInfo({
       title: 'Togliere il coach?',
+      confirmLabel: 'Togli coach',
       message: `${membro.nome || membro.email} non potrà più accedere come coach.`,
       onConfirm: async () => {
         setOccupatoCoach(true)
@@ -957,8 +964,9 @@ export default function Settings() {
 
   const eliminaCodice = (codice) => {
     setConfirmInfo({
-      title: 'Elimina codice',
-      message: 'Sei sicuro di voler eliminare definitivamente questo codice?',
+      title: 'Eliminare il codice?',
+      message: `Il codice ${codice.code} verrà eliminato e non servirà più per iscriversi.`,
+      confirmLabel: 'Elimina codice',
       onConfirm: async () => {
         setConfirmInfo(null)
         const { error } = await supabase.from('invitation_codes').delete().eq('id', codice.id)

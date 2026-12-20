@@ -47,15 +47,15 @@ const monta = (voci, indice) => render(
 async function elimina() {
   await userEvent.click(await screen.findByRole('button', { name: /Altre azioni/i }))
   await userEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Elimina/ }))
-  const conferma = screen.getByRole('dialog', { name: 'Sei sicuro?' })
-  await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
+  const conferma = screen.getByRole('dialog', { name: 'Eliminare il workout?' })
+  await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina workout' }))
   await waitFor(() => expect(finto.chiamateA('workouts', 'delete')).toHaveLength(1))
 }
 
 it('eliminata la copia, tornando all originale la conferma NON resta aperta', async () => {
   monta(['/workout/w1', '/workout/copia'], 1)
   await elimina()
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Sei sicuro?' })).not.toBeInTheDocument())
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Eliminare il workout?' })).not.toBeInTheDocument())
 })
 
 it('se la scheda era la prima pagina della sessione, eliminare porta alla Home', async () => {
@@ -69,7 +69,7 @@ async function apriConferma() {
   monta(['/workout/w1'], 0)
   await userEvent.click(await screen.findByRole('button', { name: /Altre azioni/i }))
   await userEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Elimina/ }))
-  return screen.getByRole('dialog', { name: 'Sei sicuro?' })
+  return screen.getByRole('dialog', { name: 'Eliminare il workout?' })
 }
 
 it('il workout del coach: la conferma dice che va nel cestino', async () => {

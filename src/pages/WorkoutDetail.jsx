@@ -27,7 +27,7 @@ import { salvaInGalleria } from '../lib/galleria'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { Network } from '@capacitor/network'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
-import { vibraRichiamo, vibraSuccesso, vibraScelta } from '../lib/aptica'
+import { battito, vibraRichiamo, vibraSuccesso, vibraScelta } from '../lib/aptica'
 import { GIORNI_CESTINO, finisceNelCestino } from '../lib/cestino'
 import { cestinoDisponibile } from '../lib/cestinoDb'
 
@@ -841,8 +841,9 @@ const gruppoUsato = useRef(false)
       const today = startOfDay(new Date())
       if (isBefore(today, scheduledDate)) {
         setConfirmInfo({
-          title: 'Attenzione',
-          message: 'Questo allenamento è programmato per una data futura. Vuoi davvero segnarlo come completato oggi?',
+          title: 'Segnarlo come fatto oggi?',
+          message: `È programmato per ${format(scheduledDate, 'EEEE d MMMM', { locale: it })}. Se lo segni ora, risulterà fatto oggi.`,
+          confirmLabel: 'Segna come fatto',
           onConfirm: () => { 
             setConfirmInfo(null);
             chiediPrimaDiRpe();
@@ -1111,9 +1112,11 @@ const gruppoUsato = useRef(false)
 
   const handleRemoveAssignment = (assignmentId) => {
     if (esempioW) return
+    const nomeAtleta = assignments.find(a => a.id === assignmentId)?.athletes?.name || "all'atleta"
     setConfirmInfo({
-      title: 'Rimuovi Assegnazione',
-      message: "Sei sicuro di voler rimuovere questo allenamento per l'atleta?",
+      title: `Togliere il workout a ${nomeAtleta}?`,
+      message: `Sparisce dal calendario di ${nomeAtleta}, con l'eventuale RPE e le note. Agli altri atleti resta.`,
+      confirmLabel: 'Togli workout',
       onConfirm: async () => {
         setConfirmInfo(null)
         const { error } = await supabase.from('athlete_workouts').delete().eq('id', assignmentId)
@@ -1200,8 +1203,9 @@ const gruppoUsato = useRef(false)
   const deleteVoiceNote = async () => {
     if (esempioW) return
     setConfirmInfo({
-      title: "Elimina nota vocale",
-      message: "La nota verrà nascosta dall'app, ma per sicurezza rimarrà nel database per 24 ore prima di essere eliminata definitivamente.",
+      title: "Eliminare la nota vocale?",
+      message: "La nota sparisce subito dall'app. Per sicurezza resta salvata ancora 24 ore, poi viene eliminata per sempre.",
+      confirmLabel: "Elimina nota",
       onConfirm: async () => {
         setConfirmInfo(null)
         if (voiceNoteUrl) {
@@ -3170,11 +3174,11 @@ const gruppoUsato = useRef(false)
       {/* MODAL: CONFERMA ELIMINAZIONE WORKOUT */}
       {showDeleteConfirm && createPortal(
         <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div role="dialog" aria-modal="true" aria-label="Sei sicuro?" className={CARTA_MODALE}>
+          <div role="dialog" aria-modal="true" aria-label={inChallenge ? 'Togliere la challenge?' : 'Eliminare il workout?'} className={CARTA_MODALE}>
             <div className={`${BOLLA_MODALE} ${TONO_BOLLA.errore}`}>
               <AlertTriangle size={26} aria-hidden="true" />
             </div>
-            <h2 className={TITOLO_MODALE}>Sei sicuro?</h2>
+            <h2 className={TITOLO_MODALE}>{inChallenge ? 'Togliere la challenge?' : 'Eliminare il workout?'}</h2>
             <p className={TESTO_MODALE}>
               {/* Il cestino (19/11/2026, docs/memoria/cestino.md): ci va il workout
                   del coach, non l'allenamento libero di un atleta né ciò che
@@ -3204,7 +3208,7 @@ const gruppoUsato = useRef(false)
                 disabled={deleting}
                 className={BOTTONE_PERICOLO}
               >
-                {deleting ? 'Eliminazione...' : 'Elimina'}
+                {deleting ? 'Eliminazione...' : inChallenge ? 'Togli challenge' : 'Elimina workout'}
               </button>
             </div>
             {inChallenge && completato && (
@@ -3293,6 +3297,9 @@ const gruppoUsato = useRef(false)
             setTimerOpen(false);
             setTimerMinimized(false);
           }}
+          // Solo l'atleta con un allenamento ancora da chiudere; la challenge no:
+          // è fatta solo dallo STOP del suo cronometro.
+          onCompleta={eAtleta && !completato && !inChallenge && !esempioW ? toggleStatus : null}
           tvCode={connectedTvCode}
           onRicollegaTV={apriFoglioTV}
           persone={personeTV}
@@ -3381,7 +3388,7 @@ const SCHEMES = {
   custom: { bg: 'bg-[#0B0B0B]', text: 'text-custom', sub: 'text-custom/80', card: 'bg-[#1e1e1e] border-custom/20 text-custom', cardLabel: 'text-custom/60', icon: 'text-gray-400', btnBg: 'bg-custom text-white' }
 }
 
-function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
+function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicollegaTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(sequence[0]?.duration || 0);
   // «Indietro» che ricomincia il passo in corso: indice e passo non cambiano,
@@ -3433,21 +3440,45 @@ function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], 
   const reactionTimeoutRef = useRef(null);
   const liveChannelRef = useRef(null);
 
-  // Touch Handlers per minimizzare con lo swipe
-  const [startY, setStartY] = useState(null);
-  const [currentY, setCurrentY] = useState(null);
-  const handleTouchStart = (e) => setStartY(e.touches[0].clientY);
+  // Il timer si riduce trascinandolo giù (review UX del 20/12/2026, come
+  // `useBottomSheet`): il foglio segue il dito scrivendo il suo `transform`,
+  // senza uno stato per fotogramma (prima `setCurrentY` ridisegnava a ogni
+  // movimento tutto il timer, TV e telecomando compresi); si riduce oltre i
+  // 100 px O con uno strappo verso il basso a più di 0,4 px/ms, misurato sugli
+  // ultimi 100 ms; un colpetto quando si passa la soglia.
+  const foglioTimer = useRef(null);
+  const gestoTimer = useRef(null);
+  const handleTouchStart = (e) => {
+    gestoTimer.current = { partenza: e.touches[0].clientY, y: 0, campioni: [{ y: 0, t: performance.now() }] };
+  };
   const handleTouchMove = (e) => {
-    if (startY === null) return;
-    const y = e.touches[0].clientY;
-    if (y > startY) setCurrentY(y);
+    const g = gestoTimer.current;
+    const el = foglioTimer.current;
+    if (!g || !el) return;
+    const giu = Math.max(0, e.touches[0].clientY - g.partenza);
+    if ((g.y > 100) !== (giu > 100)) battito();
+    g.y = giu;
+    el.style.transition = 'none';
+    el.style.transform = `translateY(${giu}px)`;
+    const t = performance.now();
+    g.campioni.push({ y: giu, t });
+    while (g.campioni.length > 2 && t - g.campioni[0].t > 100) g.campioni.shift();
   };
   const handleTouchEnd = () => {
-    if (startY !== null && currentY !== null && currentY - startY > 100) onMinimize();
-    setStartY(null);
-    setCurrentY(null);
+    const g = gestoTimer.current;
+    const el = foglioTimer.current;
+    gestoTimer.current = null;
+    if (!g || !el || g.y === 0) return;
+    const primo = g.campioni[0], ultimo = g.campioni[g.campioni.length - 1];
+    const dt = ultimo.t - primo.t;
+    const v = dt >= 10 ? (ultimo.y - primo.y) / dt : 0;
+    const riduci = g.y > 100 || (v > 0.4 && g.y > 8);
+    // Da qui finisce la corsa (giù) o torna su; poi lo stile torna alla classe.
+    el.style.transition = riduci ? 'transform 220ms cubic-bezier(.25,.8,.35,1)' : 'transform 300ms cubic-bezier(.16,1,.3,1)';
+    el.style.transform = riduci ? 'translateY(100%)' : 'translateY(0)';
+    setTimeout(() => { el.style.transition = ''; }, 320);
+    if (riduci) onMinimize();
   };
-  const swipeOffset = startY !== null && currentY !== null && currentY > startY ? currentY - startY : 0;
 
   useEffect(() => {
     if (tvCode) {
@@ -3777,6 +3808,11 @@ function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], 
       }
       setCurrentIdx(currentIdx + 1);
       setTimeLeft(nextStep.duration || 0);
+      // Arrivati a «Completato!» con Avanti il timer si ferma, come quando ci
+      // arriva da solo (`dopo.finito`). Prima restava acceso e «Completato!»,
+      // che per avanzaTimer conta all'insù come un cronometro, segnava 0:01,
+      // 0:02… senza un tasto pausa per fermarlo (20/12/2026).
+      if (nextStep.type === 'done') setIsRunning(false);
     }
   };
 
@@ -3792,7 +3828,15 @@ function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], 
 
   const handleClose = () => {
     setIsClosing(true);
-    setTimeout(onClose, 500); // Aspetta che finisca l'animazione
+    setTimeout(onClose, 250); // Aspetta che finisca l'uscita (250 ms, più svelta dell'entrata)
+  };
+  // Il traguardo (20/12/2026): a «Completato!» il posto del play lo prende
+  // «Segna come fatto», che chiude il timer e apre la richiesta dell'RPE.
+  // Prima a fine timer non c'era niente da toccare: si riduceva il timer, si
+  // chiudeva dalla X, e la barra in basso tornava a dire «Avvia allenamento».
+  const chiudiECompleta = () => {
+    setIsClosing(true);
+    setTimeout(() => { onClose(); onCompleta?.(); }, 250);
   };
 
   const currentStep = sequence[currentIdx];
@@ -3808,8 +3852,8 @@ function WorkoutTimer({ sequence, onClose, tvCode, onRicollegaTV, persone = [], 
 return createPortal(
   <>
     <div 
-      className={`fixed bottom-24 left-4 right-4 z-[150] bg-[#1e1e1e]/95 backdrop-blur-xl border border-[#333] rounded-3xl p-4 flex items-center justify-between shadow-2xl transition-all duration-500 ease-out ${
-        isMinimized && !isClosing ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-32 opacity-0 pointer-events-none'
+      className={`fixed bottom-24 left-4 right-4 z-[150] bg-[#1e1e1e]/95 backdrop-blur-xl border border-[#333] rounded-3xl p-4 flex items-center justify-between shadow-2xl transition-[transform,opacity] motion-reduce:transition-none ${
+        isMinimized && !isClosing ? 'duration-300 ease-out translate-y-0 opacity-100 pointer-events-auto' : 'duration-200 ease-in translate-y-32 opacity-0 pointer-events-none'
       }`}
     >
       <div className="flex-1 min-w-0 pr-4 cursor-pointer" onClick={onMaximize}>
@@ -3824,25 +3868,35 @@ return createPortal(
       </div>
       <div className="flex items-center gap-1 shrink-0">
         <button data-tocchi-ok aria-label="Passaggio precedente" onClick={handlePrev} className="p-3 text-gray-400 hover:text-white transition"><StepBack size={20}/></button>
-        <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={(e) => { e.stopPropagation(); initAudioAndPlay(); }} className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 ${currentTheme.btnBg}`}>
-          {isRunning ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-1" />}
-        </button>
+        {/* A «Completato!» niente play (farebbe contare all'insù): il traguardo, come nel timer aperto. */}
+        {isDone ? (onCompleta && (
+          <button aria-label="Segna come fatto" onClick={(e) => { e.stopPropagation(); chiudiECompleta(); }} className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 ${currentTheme.btnBg}`}>
+            <CheckCircle2 size={22} />
+          </button>
+        )) : (
+          <button aria-label={isRunning ? 'Metti in pausa il timer' : 'Avvia il timer'} onClick={(e) => { e.stopPropagation(); initAudioAndPlay(); }} className={`w-12 h-12 rounded-full flex items-center justify-center shadow-lg transition-transform active:scale-95 ${currentTheme.btnBg}`}>
+            {isRunning ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-1" />}
+          </button>
+        )}
         <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} className="p-3 text-gray-400 hover:text-white transition"><StepForward size={20}/></button>
         <div className="w-px h-8 bg-[#333] mx-1"></div>
         <button aria-label="Chiudi il timer" onClick={handleClose} className="p-3 text-red-500 hover:text-red-400 transition"><X size={20}/></button>
       </div>
     </div>
 
-    <div className={`fixed inset-0 z-[200] flex flex-col justify-end transition-all duration-500 ${!isMinimized && !isClosing ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+    <div className={`fixed inset-0 z-[200] flex flex-col justify-end ${!isMinimized && !isClosing ? 'pointer-events-auto' : 'pointer-events-none'}`}>
       <div 
-        className={`absolute inset-0 bg-black transition-opacity duration-500 ease-out ${!isMinimized && !isClosing && !isOpening ? 'opacity-60' : 'opacity-0'}`}
+        className={`absolute inset-0 bg-black transition-opacity motion-reduce:transition-none ${!isMinimized && !isClosing && !isOpening ? 'opacity-60 duration-[400ms] ease-out' : 'opacity-0 duration-[250ms] ease-in'}`}
         onClick={onMinimize} 
       />
       <div
-        className={`relative ${currentTheme.bg} flex flex-col rounded-t-3xl shadow-2xl ease-out ${swipeOffset > 0 ? 'transition-none' : 'transition-transform duration-500'}`}
+        ref={foglioTimer}
+        // Entra in 400 ms ed esce in 250 (si riduce o si chiude): uscire è più
+        // svelto di entrare. Prima 500 ms tutti e due.
+        className={`relative ${currentTheme.bg} flex flex-col rounded-t-3xl shadow-2xl transition-transform motion-reduce:transition-none ${!isMinimized && !isClosing && !isOpening ? 'duration-[400ms] ease-[cubic-bezier(.16,1,.3,1)]' : 'duration-[250ms] ease-in'}`}
         style={{  
           height: 'calc(100% - var(--margine-alto) - 10px)', 
-          transform: !isMinimized && !isClosing && !isOpening ? (swipeOffset > 0 ? `translateY(${swipeOffset}px)` : 'translateY(0)') : 'translateY(100%)'
+          transform: !isMinimized && !isClosing && !isOpening ? 'translateY(0)' : 'translateY(100%)'
         }}
       >
         <div 
@@ -3850,6 +3904,7 @@ return createPortal(
           onTouchStart={handleTouchStart} 
           onTouchMove={handleTouchMove} 
           onTouchEnd={handleTouchEnd}
+          onTouchCancel={handleTouchEnd}
         >
           <div className="w-full flex justify-center pt-5 pb-6">
             <div className="w-12 h-1.5 bg-black/20 rounded-full"></div>
@@ -3933,7 +3988,15 @@ return createPortal(
               {isRunning ? <Pause size={40} fill="currentColor" /> : <Play size={40} fill="currentColor" className="ml-2" />}
             </button>
           )}
-          <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} disabled={isDone} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepForward size={28} /></button>
+          {isDone && onCompleta && (
+            <button type="button" onClick={chiudiECompleta}
+              className={`flex-1 max-w-[260px] min-h-[72px] rounded-full font-black text-[17px] px-5 whitespace-nowrap flex items-center justify-center gap-2 shadow-2xl active:scale-[.98] transition-transform ${currentTheme.btnBg}`}>
+              <CheckCircle2 size={22} aria-hidden="true" /> Segna come fatto
+            </button>
+          )}
+          {!isDone && (
+            <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} className={`w-16 h-16 bg-black/20 rounded-full flex items-center justify-center backdrop-blur-md disabled:opacity-30 ${currentTheme.icon}`}><StepForward size={28} /></button>
+          )}
         </div>
 
       </div> {/* ← chiude: relative ${currentTheme.bg} flex flex-col rounded-t-3xl */}

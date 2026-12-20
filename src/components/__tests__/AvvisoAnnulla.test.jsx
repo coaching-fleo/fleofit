@@ -1,0 +1,49 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, act } from '@testing-library/react'
+import { AvvisoHost } from '../AvvisoAnnulla'
+import { mostraAvviso, DURATA_AVVISO } from '../../lib/avviso'
+
+// L'avviso con «Annulla» (20/12/2026): al posto di «Sei sicuro?» sulle azioni
+// che si possono disfare.
+
+beforeEach(() => vi.useFakeTimers())
+afterEach(() => vi.useRealTimers())
+
+describe('mostraAvviso', () => {
+  it('«Annulla» disfa e non compie l azione rimandata', () => {
+    render(<AvvisoHost />)
+    const onAnnulla = vi.fn(), onScade = vi.fn()
+    act(() => mostraAvviso({ testo: 'Seduta tolta', onAnnulla, onScade }))
+    expect(screen.getByText('Seduta tolta')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(onAnnulla).toHaveBeenCalledTimes(1)
+    act(() => vi.advanceTimersByTime(DURATA_AVVISO + 100))
+    expect(onScade).not.toHaveBeenCalled()
+    expect(screen.queryByText('Seduta tolta')).toBeNull()
+  })
+
+  it('lasciato scadere compie l azione e se ne va', () => {
+    render(<AvvisoHost />)
+    const onScade = vi.fn()
+    act(() => mostraAvviso({ testo: 'Fatto', onAnnulla: () => {}, onScade }))
+    act(() => vi.advanceTimersByTime(DURATA_AVVISO + 100))
+    expect(onScade).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Fatto')).toBeNull()
+  })
+
+  it('un avviso nuovo compie subito quello di prima', () => {
+    render(<AvvisoHost />)
+    const primo = vi.fn()
+    act(() => mostraAvviso({ testo: 'Uno', onAnnulla: () => {}, onScade: primo }))
+    act(() => mostraAvviso({ testo: 'Due' }))
+    expect(primo).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Due')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Annulla' })).toBeNull()
+  })
+
+  it('senza host l azione si compie subito', () => {
+    const onScade = vi.fn()
+    mostraAvviso({ testo: 'x', onScade })
+    expect(onScade).toHaveBeenCalledTimes(1)
+  })
+})

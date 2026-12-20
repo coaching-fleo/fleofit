@@ -381,7 +381,7 @@ describe('SettimanaCentro', () => {
       await userEvent.click(await within(giornoSez('ven 11 dic')).findByRole('button', { name: 'Chiudi giorno, ven 11 dic' }))
       await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
       const lettePrima = db.lette.length
-      await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+      await userEvent.click(within(screen.getByRole('dialog', { name: /^Chiudere/ })).getByRole('button', { name: 'Chiudi il giorno' }))
       expect(await screen.findByRole('alert')).toHaveTextContent('Questo giorno è già chiuso.')
       await vi.waitFor(() => expect(db.lette.length).toBeGreaterThan(lettePrima))
     })

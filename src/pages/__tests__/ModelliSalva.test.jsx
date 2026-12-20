@@ -66,8 +66,8 @@ async function conBozza(bozza) {
       <MemoryRouter><CreateWorkout /></MemoryRouter>
     </AuthContext.Provider>
   )
-  const bozzaTrovata = await screen.findByRole('dialog', { name: 'Bozza Trovata' })
-  await userEvent.click(within(bozzaTrovata).getByRole('button', { name: 'Conferma' }))
+  const bozzaTrovata = await screen.findByRole('dialog', { name: 'Riprendere la bozza?' })
+  await userEvent.click(within(bozzaTrovata).getByRole('button', { name: 'Riprendi bozza' }))
 }
 
 const foglio = () => screen.findByRole('dialog', { name: /^Salva (blocco|fase|gruppo)$/ })

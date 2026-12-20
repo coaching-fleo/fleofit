@@ -135,10 +135,10 @@ export default function FoglioSegnalazione({
 
   /** Si chiede SEMPRE (committente, 08/10/2026): confermare butta la bozza. */
   const chiediAnnulla = () => setConferma({
-    title: 'Vuoi annullare la segnalazione?',
+    title: 'Lasciare la segnalazione?',
     message: 'Quello che hai scritto andrà perso.',
-    cancelLabel: 'No',
-    confirmLabel: 'Sì, annulla',
+    cancelLabel: 'Continua a scrivere',
+    confirmLabel: 'Esci senza inviare',
     onConfirm: () => { cancellaBozza(); esci() },
   })
 

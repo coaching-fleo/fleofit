@@ -614,3 +614,7 @@ che HYROX non ha.
 - Test: `gareCorsaServer.test.js` (la lettura di `regole.ts` sulle copie in `fixtures/`),
   `gareCorsa.test.js` (copia, filtri, `sectionsEventoCorsa`), più i casi in
   `NuovoEvento.test.jsx`.
+
+## Dalla review UX del 20/12/2026
+
+- **Cambio mese.** `vaiAlMese` in `Calendar.jsx` sceglie anche il giorno: oggi se è il mese corrente, se no il primo. Prima restava il giorno del mese di prima, con i dati già del mese nuovo: sotto la griglia «Nessun allenamento» per un giorno che ne aveva, e «Aggiungi al …» puntava a un giorno fuori schermo. Test: `CalendarioMese.test.jsx`.

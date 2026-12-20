@@ -65,8 +65,7 @@ export default function FoglioAvviso({ onChiudi, onInvia }) {
   const chiediInvio = () => setConferma({
     title: 'Mandare a tutti?',
     message: `Arriva come notifica di ${NOME_APP} a tutti gli atleti e a tutti i coach. Non si può ritirare.`,
-    cancelLabel: 'No',
-    confirmLabel: 'Sì, manda',
+    confirmLabel: 'Manda a tutti',
     onConfirm: () => manda(false),
   })
 
@@ -74,7 +73,7 @@ export default function FoglioAvviso({ onChiudi, onInvia }) {
     if (!pulito || inviato) return onChiudi()
     setConferma({
       title: 'Lasciare l\'avviso?', message: 'Quello che hai scritto andrà perso.',
-      cancelLabel: 'No', confirmLabel: 'Sì, lascia', onConfirm: onChiudi,
+      cancelLabel: 'Continua a scrivere', confirmLabel: 'Esci senza inviare', onConfirm: onChiudi,
     })
   }
 

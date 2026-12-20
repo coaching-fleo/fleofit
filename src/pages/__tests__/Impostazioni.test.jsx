@@ -299,9 +299,9 @@ describe('La vista di admin@pushfit.it', () => {
     const gruppo = screen.getByRole('group', { name: 'Vista' })
     await waitFor(() => expect(within(gruppo).getByRole('button', { name: 'Centro' })).toBeEnabled())
     fireEvent.click(within(gruppo).getByRole('button', { name: 'Centro' }))
-    expect(await screen.findByText(/Creo il centro di prova «PUSHFIT Demo Box»/)).toBeInTheDocument()
+    expect(await screen.findByText(/Verrà creato «PUSHFIT Demo Box»/)).toBeInTheDocument()
     expect(finto.supabase.rpc).not.toHaveBeenCalledWith('centro_crea', expect.anything())
-    fireEvent.click(screen.getByRole('button', { name: 'Crea' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Crea centro' }))
     await waitFor(() => expect(finto.supabase.rpc).toHaveBeenCalledWith('centro_crea',
       { p_nome: 'PUSHFIT Demo Box', p_email_titolare: 'admin@pushfit.it' }))
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem(`pushfit_visuale_${ADMIN.id}`)))
@@ -359,7 +359,7 @@ describe('Elimina il mio account (5.1.1v di App Store)', () => {
     const utente = userEvent.setup()
     montaAtleta()
     await utente.click(await screen.findByText('Elimina il mio account'))
-    await utente.click(await screen.findByRole('button', { name: 'Conferma' }))
+    await utente.click(await screen.findByRole('button', { name: 'Elimina account' }))
 
     await waitFor(() => expect(finto.supabase.auth.signOut).toHaveBeenCalled())
     const scritture = finto.chiamateA('athletes', 'update')
@@ -674,7 +674,7 @@ describe('Privacy e consenso', () => {
     await utente.click(await screen.findByRole('button', { name: /Ritira il consenso/i }))
     expect(finto.supabase.auth.updateUser).not.toHaveBeenCalled()
 
-    await utente.click(await screen.findByRole('button', { name: 'Conferma' }))
+    await utente.click(await screen.findByRole('button', { name: 'Ritira consenso' }))
     await waitFor(() => expect(finto.supabase.auth.signOut).toHaveBeenCalled())
     expect(finto.supabase.auth.updateUser).toHaveBeenCalledWith({ data: { consenso: null } })
   })

@@ -2,7 +2,7 @@
 // Sola presentazione: i dati e il ripristino stanno in pages/Cestino.jsx.
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { ChevronRight, Trash2 } from 'lucide-react'
+import { ChevronRight, Trash2, WifiOff } from 'lucide-react'
 import { CARTA_RIGA, META } from '../lib/stiliCard'
 import { GIORNI_CESTINO, rigaCestino } from '../lib/cestino'
 
@@ -20,6 +20,25 @@ export function CestinoVuoto() {
       <p className="text-[13.5px] text-gray-400 leading-relaxed max-w-xs">
         I workout eliminati restano qui {GIORNI_CESTINO} giorni
       </p>
+    </div>
+  )
+}
+
+/** La lettura non è riuscita: lo dice, e si riprova da qui. Stessa cornice del vuoto. */
+export function CestinoErrore({ onRiprova }) {
+  return (
+    <div role="alert" className="rounded-3xl border border-dashed border-[#333] px-6 py-10 flex flex-col items-center gap-3 text-center">
+      <span className="w-14 h-14 rounded-full bg-[#1e1e1e] flex items-center justify-center text-gray-500">
+        <WifiOff size={24} aria-hidden="true" />
+      </span>
+      <p className="text-[15px] font-bold text-white">Non riesco a leggere il cestino</p>
+      <p className="text-[13.5px] text-gray-400 leading-relaxed max-w-xs">
+        I workout eliminati sono al sicuro: controlla la connessione e riprova.
+      </p>
+      <button type="button" onClick={onRiprova}
+        className="mt-1 min-h-11 px-5 rounded-xl bg-white/[.08] border border-white/[.12] text-white text-[14px] font-bold hover:border-white/25 transition active:scale-[.98]">
+        Riprova
+      </button>
     </div>
   )
 }

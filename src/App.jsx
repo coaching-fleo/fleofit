@@ -129,6 +129,7 @@ export const useAuth = () => useContext(AuthContext)
 // se aggiungi un indirizzo qui, aggiungilo anche lì e rideploya la function.
 export { ADMIN_EMAILS }
 import { AlertHost } from './components/CustomModals'
+import { AvvisoHost } from './components/AvvisoAnnulla'
 import { mostraErrore, mostraAlert } from './lib/alert'
 import { ADMIN_EMAILS, leggiRuolo, eStaff } from './lib/ruoli'
 import { rinfrescaTokenPush } from './lib/pushToken'
@@ -1061,6 +1062,7 @@ function App() {
       <SegnaliAttrito />
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <AlertHost />
+        <AvvisoHost />
         <Suspense fallback={null}><AvvisoAggiornamento /></Suspense>
         <Suspense fallback={null}><InvitoApp /></Suspense>
         <Suspense fallback={<div className="min-h-screen bg-[#0B0B0B]" />}>

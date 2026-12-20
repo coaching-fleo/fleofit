@@ -647,7 +647,7 @@ describe('I dialoghi centrati', () => {
     await userEvent.click(screen.getByRole('button', { name: /Altre azioni/i }))
     await userEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: /Elimina/ }))
 
-    const carta = await screen.findByRole('dialog', { name: 'Sei sicuro?' })
+    const carta = await screen.findByRole('dialog', { name: 'Eliminare il workout?' })
     // Il confronto è con la COSTANTE condivisa, non con le classi riscritte a
     // mano: è l'unico modo perché questo dialogo non torni a divergere da
     // quelli delle altre pagine (§9-undequadragies).

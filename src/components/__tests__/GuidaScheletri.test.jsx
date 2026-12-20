@@ -126,7 +126,7 @@ describe('la guida, schermata per schermata', () => {
 
   // «Parti da una settimana salvata» (18/12/2026): un bottone sopra la
   // settimana, NON una voce del foglio di un giorno; riempie tutti i giorni.
-  it('«Parti da una settimana salvata» copia le sue sedute; con sedute già messe chiede prima', async () => {
+  it('«Parti da una settimana salvata» copia le sue sedute, anche sopra quelle già messe (con «Annulla»)', async () => {
     db.righe = [{ id: 'sk-9', nome: 'Base corsa', giorni: [
       { sedute: [] }, { sedute: [{ nome: 'Ripetute', sections: { intensity: '7', category: 'Running', steps: [corsa] } }] },
       { sedute: [] }, { sedute: [{ nome: 'Lungo', sections: { intensity: '5', category: 'Running', steps: [corsa] } }] },
@@ -144,8 +144,8 @@ describe('la guida, schermata per schermata', () => {
     await userEvent.click(screen.getByRole('button', { name: /Parti da una settimana salvata/ }))
     const foglio = await screen.findByRole('dialog', { name: 'Da una settimana salvata' })
     await userEvent.click(await within(foglio).findByText('Base corsa'))
-    // C'era già «Lento» il lunedì: si chiede.
-    await userEvent.click(await screen.findByRole('button', { name: 'Sostituisci' }))
+    // C'era già «Lento» il lunedì: dal 20/12/2026 non si chiede più, si sostituisce
+    // subito e l'avviso offre «Annulla» (qui senza host: l'avviso non si vede).
     await waitFor(() => expect(screen.getByRole('region', { name: 'Martedì' })).toHaveTextContent('Ripetute'))
     expect(screen.getByRole('region', { name: 'Giovedì' })).toHaveTextContent('Lungo')
     expect(screen.getByRole('region', { name: 'Lunedì' })).not.toHaveTextContent('Lento')

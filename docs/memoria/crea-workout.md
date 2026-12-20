@@ -2237,3 +2237,7 @@ compare mai. Dove: Nuova fase, scelta dell'esercizio, i fogli Gym (cornice `Fogl
   l'osservatore per niente.
 - In jsdom non c'è layout: la sfumatura resta spenta nei test delle pagine, e la regola si prova
   solo in `altroSotto.test.js`. Va guardata sul telefono.
+
+## Dalla review UX del 20/12/2026
+
+- **Uscire con una bozza.** Se il builder normale ha già scritto la bozza (`bozzaScritta()`), la freccia e i link escono senza «Uscire senza salvare?» e la bozza resta: alla prossima apertura torna «Riprendere la bozza?». Prima confermando la si cancellava. Modelli e «Ritocca» non scrivono bozze: per loro la domanda resta. Test: `SalvataggioModifica.test.jsx`.

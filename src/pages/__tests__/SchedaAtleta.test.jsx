@@ -414,7 +414,7 @@ describe('I dialoghi centrati', () => {
     await attendi()
     await userEvent.click(screen.getAllByLabelText("Elimina l'allenamento")[0])
 
-    const carta = await screen.findByRole('dialog', { name: 'Sei sicuro?' })
+    const carta = await screen.findByRole('dialog', { name: "Eliminare l'allenamento?" })
     // Il confronto è con la COSTANTE condivisa (§9-undequadragies): sette
     // copie delle stesse classi erano il modo in cui queste modali avevano
     // già cominciato a divergere fra loro.

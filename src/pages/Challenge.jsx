@@ -36,6 +36,7 @@ import { sessoRicordato } from '../lib/challengeSesso'
 import { cercaInClassifica, formatTempoChallenge } from '../lib/challenge'
 import { eAdmin, eStaff } from '../lib/ruoli'
 import { mostraErrore } from '../lib/alert'
+import { mostraAvviso } from '../lib/avviso'
 import { vibraScelta } from '../lib/aptica'
 import { VETRO } from '../lib/stiliCard'
 import { useIndietro } from '../useIndietro'
@@ -176,12 +177,16 @@ export default function Challenge() {
     salva({ mostra: m, fuori: scelta.fuori })
   }
 
-  const esci = () => setConferma({
-    title: 'Esci dalla classifica?',
-    message: 'I tuoi tempi restano salvati, ma nessuno li vede finché non rientri.',
-    confirmLabel: 'Esci',
-    onConfirm: () => salva({ mostra: scelta.mostra, fuori: true }),
-  })
+  // Uscire si disfa con un tocco (review UX del 20/12/2026): niente «Sei sicuro?»,
+  // si esce subito e la striscia in basso offre «Annulla» per 5 secondi.
+  const esci = () => {
+    const mostra = scelta.mostra
+    salva({ mostra, fuori: true })
+    mostraAvviso({
+      testo: 'Sei fuori dalla classifica: i tuoi tempi restano salvati',
+      onAnnulla: () => salva({ mostra, fuori: false }),
+    })
+  }
   const rientra = () => salva({ mostra: scelta.mostra, fuori: false })
 
   const partito = (_athleteWorkoutId, workoutId) => {

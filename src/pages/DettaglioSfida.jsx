@@ -80,7 +80,7 @@ export default function DettaglioSfida() {
     } finally { setOccupato(false) }
   }
   const chiedichiusura = () => setConferma({
-    title: 'Chiudi sfida',
+    title: 'Chiudere la sfida?',
     message: 'Dopo la chiusura nessuno potrà più inserire o correggere il risultato.',
     confirmLabel: 'Chiudi sfida',
     onConfirm: () => fai(() => chiudiSfida(sfidaId), 'Sfida non chiusa.'),

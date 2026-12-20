@@ -117,7 +117,7 @@ describe('la nota dal profilo, su un allenamento programmato più avanti', () =>
     await scriviEConferma(utente, 'Fatto in anticipo')
     await utente.click(within(await domanda()).getByRole('button', { name: /Sì, l.ho fatto/ }))
 
-    expect(await screen.findByRole('dialog', { name: 'Attenzione' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Segnarlo come fatto oggi?' })).toBeInTheDocument()
     expect(scritture()).toEqual([])
   })
 

@@ -4,8 +4,8 @@
 // Con il Garmin collegato e dei dati: la carta Trio del recupero (05/12/2026;
 // prima era CardRecupero, che resta nella scheda atleta del coach). Senza dati, o se
 // la lettura fallisce: `altrimenti`, il riquadro della settimana che passa Home.
-// Finché la lettura è in corso non si mostra niente: mostrare la settimana e poi
-// sostituirla col Garmin farebbe saltare la pagina. Ma al massimo `attesaMs`:
+// Finché la lettura è in corso c'è la sagoma della carta (AttesaTrio): mostrare la
+// settimana e poi sostituirla col Garmin farebbe saltare la pagina. Ma al massimo `attesaMs`:
 // supabase-js non ha un tempo limite, e con la rete debole della palestra la
 // settimana (già in cache) non comparirebbe mai. Scaduto il tempo, la settimana.
 // Dati «fermi» (nessuna notte da ieri: orologio scollegato o non portato) →
@@ -21,6 +21,7 @@ import { riepilogoRecupero, GIORNI_LETTURA } from '../lib/riepilogoRecupero'
 import { leggiComeStai } from '../lib/comeStai'
 // Diretto, non pigro: è già pigro questo file intero (un solo chunk da scaricare).
 import CardTrio from './CardTrio'
+import AttesaTrio from './AttesaTrio'
 import { trioGarmin, trioSettimana, trioVuoto } from '../lib/trioDati'
 
 
@@ -55,7 +56,9 @@ export default function DatiAtleta({ athleteId, settimana = null, altrimenti = n
     () => (giornate?.length ? riepilogoRecupero(giornate, { comeStai, proprio: true }) : null),
     [giornate, comeStai])
 
-  if (giornate === undefined) return null
+  // In lettura: la sagoma della carta, non il vuoto (20/12/2026, AttesaTrio).
+  // Solo se poi una carta arriverà: senza settimana né `altrimenti`, niente.
+  if (giornate === undefined) return (settimana || altrimenti) ? <AttesaTrio /> : null
   const garmin = riepilogo && riepilogo.stato !== 'fermo' ? trioGarmin(riepilogo) : null
   // Un orologio senza nessuno dei tre numeri (Apple Watch: niente Body Battery,
   // stress né punteggio del sonno) → la settimana, non tre trattini.

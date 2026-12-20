@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { montaPagina } from '../../test/montaPagina'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 import { formatNotePausa, parseNotePausa } from '../../lib/pausa'
 
 // Perché questi test esistono
@@ -63,12 +64,28 @@ describe('Il bottone «metti in pausa»', () => {
     await attendiScheda()
     await scegliDalMenu(/Metti Andrea in pausa/)
     // Spegnere un allarme per errore non si nota: qui la conferma serve.
-    await waitFor(() => expect(screen.getByText(/Mettere in pausa\?/)).toBeInTheDocument())
-    await userEvent.click(screen.getByRole('button', { name: /Conferma/ }))
+    await waitFor(() => expect(screen.getByText(/Mettere in pausa .*\?/)).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Metti in pausa' }))
     await waitFor(() => expect(noteScritte()).toHaveLength(1))
     const scritta = parseNotePausa(noteScritte()[0].notes)
     expect(scritta.inPausa).toBe(true)
     expect(scritta.testo).toBe('Preferisce allenarsi la sera')
+  })
+
+  // 20/12/2026: dopo la pausa, al posto del dialogo «Atleta in pausa» da
+  // chiudere a mano, un avviso con «Annulla» che la toglie.
+  it('dopo la pausa l avviso offre «Annulla», che la toglie', async () => {
+    dati.atleta = { ...BASE, notes: 'Preferisce allenarsi la sera' }
+    render(<AvvisoHost />)
+    montaComeCoach()
+    await attendiScheda()
+    await scegliDalMenu(/Metti Andrea in pausa/)
+    await userEvent.click(await screen.findByRole('button', { name: 'Metti in pausa' }))
+    expect(await screen.findByText(/Andrea è in pausa/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Atleta in pausa' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    await waitFor(() => expect(noteScritte()).toHaveLength(2))
+    expect(noteScritte()[1].notes).toBe('Preferisce allenarsi la sera')
   })
 
   it('togliere la pausa non chiede conferma e ripulisce il marcatore', async () => {

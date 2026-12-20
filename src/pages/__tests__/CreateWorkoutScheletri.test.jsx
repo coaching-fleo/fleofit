@@ -122,7 +122,7 @@ describe('una seduta dello scheletro nel builder', () => {
     localStorage.setItem('pushfit_workout_draft', BOZZA_BUILDER)
     monta(`bozza_scheletro=${SK}&voce=1`)
     expect(await screen.findByText('Stai scrivendo una seduta della settimana')).toBeInTheDocument()
-    expect(screen.queryByText('Bozza Trovata')).toBeNull()
+    expect(screen.queryByText('Riprendere la bozza?')).toBeNull()
 
     await userEvent.click(screen.getByText('400m'))
     const foglio = screen.getByRole('dialog', { name: 'Modifica fase' })
@@ -155,7 +155,7 @@ describe('una seduta dello scheletro nel builder', () => {
     monta(`bozza_scheletro=${SK}&voce=2`)
     await screen.findByText('Wall Balls')
     await userEvent.click(screen.getByRole('button', { name: /^Cambia categoria/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Cambia categoria' }))
     await userEvent.click(screen.getByRole('button', { name: /Corsa/ }))
     // La corsa parte vuota, come in un workout nuovo.
     await userEvent.click(await screen.findByRole('button', { name: /Aggiungi la prima fase/ }))

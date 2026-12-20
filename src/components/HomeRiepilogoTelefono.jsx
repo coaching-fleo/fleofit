@@ -68,7 +68,7 @@ export default function HomeRiepilogoTelefono(props) {
 
     <section>
       <TitoloSezione>Da guardare</TitoloSezione>
-      <ContatoriDaGuardare feedback={feedback.length} fermi={fermi.length} scaduti={scaduti.length} segnali={r.segnali.length}
+      <ContatoriDaGuardare senzaFeedback feedback={feedback.length} fermi={fermi.length} scaduti={scaduti.length} segnali={r.segnali.length}
         onApri={(tipo) => r.apri({ tipo })} />
     </section>
 

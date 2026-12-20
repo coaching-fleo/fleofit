@@ -5,6 +5,7 @@ import { codiceDaQR } from '../lib/codiceTV'
 import { qrDisponibile, leggiQR, apriImpostazioni } from '../lib/lettoreQR'
 import { vibraSuccesso } from '../lib/aptica'
 import { NOME_APP } from '../lib/marchio'
+import { useBottomSheet } from '../useBottomSheet'
 
 // Il foglio «Trasmetti in TV» della scheda workout (30/10/2026, spec
 // docs/superpowers/specs/2026-10-30-tv-qr-design.md §1).
@@ -30,6 +31,7 @@ const MSG_QR_ESTRANEO = `Questo non è il codice della TV ${NOME_APP}`
 const MSG_SENZA_FOTOCAMERA = 'La fotocamera non si è aperta: scrivi il codice che vedi sulla TV.'
 
 export default function FoglioCollegaTV({ onCollega, onChiudi, erroreIniziale = null, sopraIlTimer = false }) {
+  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   // Se lo scanner non parte (plugin presente ma guasto) la strada del QR sparisce.
   const [conQR, setConQR] = useState(qrDisponibile)
   // Con `erroreIniziale` (il link con `?tv=` portava un codice che non va) si
@@ -97,10 +99,13 @@ export default function FoglioCollegaTV({ onCollega, onChiudi, erroreIniziale = 
 
   return createPortal(
     <div className={`fixed inset-0 ${sopraIlTimer ? 'z-[250]' : 'z-[100]'} flex flex-col justify-end`}>
-      <div className="absolute inset-0 bg-black/70 velo-in" onClick={onChiudi} />
+      <div className={`absolute inset-0 bg-black/70 ${classeVelo}`} style={stileVelo} onClick={chiudi} />
       <div role="dialog" aria-modal="true" aria-labelledby="foglio-tv-titolo"
-        className="relative bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] max-h-[85dvh] overflow-y-auto sheet-in">
-        <div className="w-10 h-1 rounded-full bg-[#383838] mx-auto mb-4" aria-hidden="true" />
+        className={`relative bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] max-h-[85dvh] overflow-y-auto ${classeFoglio}`} style={stileFoglio}>
+        {/* La maniglia trascina davvero (20/12/2026): prima era solo disegnata. */}
+        <div {...maniglia} className="-mt-3 pt-3 pb-4 -mx-5 flex justify-center cursor-grab touch-none" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-[#383838]" />
+        </div>
 
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -112,7 +117,7 @@ export default function FoglioCollegaTV({ onCollega, onChiudi, erroreIniziale = 
               {stato === 'codice' ? ' e scrivi qui il codice che vedi.' : ': compare un codice con il suo QR.'}
             </p>
           </div>
-          <button aria-label="Chiudi" onClick={onChiudi}
+          <button aria-label="Chiudi" onClick={chiudi}
             className="shrink-0 w-11 h-11 -mr-1 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white">
             <X size={20} />
           </button>

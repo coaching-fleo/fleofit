@@ -8,7 +8,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { useAuth } from '../App'
-import { CestinoVuoto, RigaCestino } from '../components/CestinoUI'
+import { CestinoErrore, CestinoVuoto, RigaCestino } from '../components/CestinoUI'
 import { elencoCestino, vociCestino, ripristinaWorkout } from '../lib/cestinoDb'
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
@@ -27,14 +27,17 @@ export default function Cestino() {
   // { riga, voci } — voci null finché cestino_voci non risponde
   const [aperta, setAperta] = useState(null)
 
+  // `tentativo` rilancia la lettura da «Riprova».
+  const [tentativo, setTentativo] = useState(0)
   useEffect(() => {
     if (role === 'athlete') return undefined
     let vivo = true
     elencoCestino()
-      .then(({ righe: r }) => { if (vivo) setRighe(r) })
+      .then(({ righe: r }) => { if (vivo) { setErrore(false); setRighe(r) } })
       .catch(e => { console.warn('Cestino non letto:', e); if (vivo) { setErrore(true); setRighe([]) } })
     return () => { vivo = false }
-  }, [role])
+  }, [role, tentativo])
+  const riprova = () => { setErrore(false); setRighe(null); setTentativo(n => n + 1) }
 
   if (role === 'athlete') return <Navigate to="/" replace />
 
@@ -89,10 +92,14 @@ export default function Cestino() {
         </div>
       ) : (
         <div className="cascata max-w-2xl mx-auto flex flex-col gap-2.5 mt-2">
-          {errore && <p role="alert" className="text-sm text-red-500">Non riesco a leggere il cestino.</p>}
-          {righe.length === 0
-            ? <CestinoVuoto />
-            : righe.map(r => <RigaCestino key={r.id} riga={r} onApri={apri} />)}
+          {/* 20/12/2026: con l'errore, MAI anche «Il cestino è vuoto». Prima le due
+              frasi stavano una sotto l'altra, e il coach poteva credere di aver
+              perso il workout; e non c'era modo di riprovare. */}
+          {errore
+            ? <CestinoErrore onRiprova={riprova} />
+            : righe.length === 0
+              ? <CestinoVuoto />
+              : righe.map(r => <RigaCestino key={r.id} riga={r} onApri={apri} />)}
         </div>
       )}
 

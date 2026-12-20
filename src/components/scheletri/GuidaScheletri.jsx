@@ -49,6 +49,7 @@ import { mostraErrore } from '../../lib/alert'
 import { vibraErrore, vibraScelta, vibraSuccesso } from '../../lib/aptica'
 import { chiudiTastieraSuInvio } from '../../useTastiera'
 import { segnalaTutorial } from '../../lib/tutorialEventi'
+import { mostraAvviso } from '../../lib/avviso'
 
 const ID = 'nuovo'
 const PASSI = 4
@@ -188,6 +189,14 @@ export function GuidaScheletri({ onFine }) {
     const inPiu = conSedute.filter(i => !bozza.giorniScelti.includes(i))
     const sostituisce = bozza.voci.length > 0
     if (!inPiu.length && !sostituisce) return via()
+    // Solo la sostituzione: subito, con «Annulla» (review UX del 20/12/2026).
+    // I giorni in più invece si dicono prima: cambiano la settimana scelta.
+    if (!inPiu.length) {
+      const prima = bozza
+      via()
+      mostraAvviso({ testo: `Sedute prese da «${scheletro.nome}»`, onAnnulla: () => aggiorna(prima) })
+      return
+    }
     const righe = []
     if (inPiu.length) {
       const nGiorni = (n) => (n === 1 ? '1 giorno' : `${n} giorni`)
@@ -206,15 +215,10 @@ export function GuidaScheletri({ onFine }) {
   const togli = (indice) => {
     const voce = bozza.voci[indice]
     if (!voce) return
-    const via = () => aggiorna(senzaSeduta(bozza, indice))
-    if (sedutaDaCompletare(voce)) return via()
-    let deciso = false
-    setConferma({
-      title: 'Togliere la seduta?',
-      message: 'La togli da questa settimana.',
-      confirmLabel: 'Togli',
-      onConfirm: () => { if (deciso) return; deciso = true; via() },
-    })
+    // Niente «Togliere la seduta?» (20/12/2026): si toglie subito, «Annulla» la rimette.
+    const prima = bozza
+    aggiorna(senzaSeduta(bozza, indice))
+    if (!sedutaDaCompletare(voce)) mostraAvviso({ testo: 'Seduta tolta', onAnnulla: () => aggiorna(prima) })
   }
 
   const salva = async (assegna) => {

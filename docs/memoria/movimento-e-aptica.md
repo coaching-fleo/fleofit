@@ -669,3 +669,13 @@ Dalla proposta A della Home coach (`tools/design-home/proposta-a.html`): Home ·
 `daBarra`) giallo pieno da 58px con l'alone, senza etichetta (`aria-label="Crea workout"`).
 Sta dentro la capsula: `--altezza-navbar` non è cambiata. La voce «Workout» col manubrio è
 sparita (e con lei il disegno `Manubrio`). La barra dell'atleta è la stessa di prima.
+
+## Dalla review UX del 20/12/2026: fogli, avviso con «Annulla», conferma rossa
+
+- **`useBottomSheet`**: il foglio segue il dito scrivendo lo `style.transform` dell'elemento (lo trova al primo tocco come antenato `.sheet-in` della maniglia), senza uno stato per fotogramma. Chiude oltre un quarto dell'altezza (al massimo 100 px) **o** con uno strappo verso il basso sopra 0,4 px/ms (`VELOCITA_CHIUSURA`, misurata sugli ultimi 100 ms con `performance.now()`). Esce in 200 ms con curva che accelera (entra in 300); dopo uno strappo, il resto della corsa fra 120 e 220 ms. ⚠️ Lo stile inline di React tiene `translateY(0px)` mentre si trascina: React scrive solo le proprietà cambiate, quindi un render a metà gesto non riporta su il foglio. Test: `src/__tests__/useBottomSheet.test.jsx`.
+- **Il timer** (`WorkoutTimer` in `WorkoutDetail.jsx`) aveva la sua copia del gesto: ora fa lo stesso (dito 1:1, strappo, `battito` alla soglia), entra in 400 ms ed esce in 250 (erano 500 e 500).
+- **`FoglioChiediTV` e `FoglioCollegaTV`** usano `useBottomSheet`: la maniglia prima era solo disegnata.
+- **`mostraAvviso`** (`src/lib/avviso.js`, host `AvvisoHost` in `App.jsx`, aspetto `AvvisoAnnulla`): la pillola in basso, 5 secondi, con «Annulla» se c'è `onAnnulla`; `onScade` per l'azione rimandata. Uno alla volta: il nuovo compie quello di prima. Senza host (nei test) `onScade` parte subito. Usato da: «Togli seduta» e «Da una settimana salvata» negli scheletri (anche nella guida; i «giorni in più» chiedono ancora), la pausa dell'atleta (la conferma prima resta, il dialogo di successo no), gli esiti delle notifiche in Impostazioni, l'uscita dal builder con la bozza. La Home ha la sua logica per «Segna da fare» ma lo stesso componente.
+- **`CustomConfirm` rossa**: `pericolo: true`, o un'etichetta che comincia con Elimina, Cancella, Rimuovi, Svuota, «Annulla la» → bolla «errore» e `BOTTONE_PERICOLO`. Test: `CustomModals.test.jsx`.
+- «Esci dalla classifica» (challenge) esce subito, con «Sei fuori dalla classifica: i tuoi tempi restano salvati» e «Annulla» che rimette dentro (`esci` di `Challenge.jsx`).
+- 🔒 **Restano con la domanda, per decisione del committente (20/12/2026)**: l'eliminazione del workout dalla scheda e quella della nota vocale. Anche se finiscono nel cestino, chi elimina potrebbe non saperlo: la conferma dice dove vanno. Non toglierle.

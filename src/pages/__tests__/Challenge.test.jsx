@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 
 // La sezione PUSHFIT CHALLENGE (Task 5): la classifica Uomini/Donne con gli
 // ospiti in cima, la propria riga, «Fai la challenge» col suo foglio, la
@@ -401,17 +402,27 @@ describe('Come compari e uscita dalla classifica', () => {
     expect(within(scelta).getByRole('radio', { name: 'Iniziali' })).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('«Esci dalla classifica» chiede conferma, poi diventa «Rientra in classifica»', async () => {
+  it('«Esci dalla classifica» esce subito, senza conferma, poi diventa «Rientra in classifica»', async () => {
     monta()
     await classifica()
     await apriCompari()
     await userEvent.click(screen.getByRole('button', { name: 'Esci dalla classifica' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Esci dalla classifica?' })
-    expect(salvaMiaScelta).not.toHaveBeenCalled()
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Esci' }))
+    expect(screen.queryByRole('dialog', { name: /Esci dalla classifica/ })).toBeNull()
     expect(salvaMiaScelta).toHaveBeenCalledWith({ mostra: 'nome', fuori: true })
     await apriCompari()
     await userEvent.click(await screen.findByRole('button', { name: 'Rientra in classifica' }))
+    expect(salvaMiaScelta).toHaveBeenLastCalledWith({ mostra: 'nome', fuori: false })
+  })
+
+  it('«Annulla» nella striscia rimette in classifica', async () => {
+    render(<AvvisoHost />)
+    monta()
+    await classifica()
+    await apriCompari()
+    await userEvent.click(screen.getByRole('button', { name: 'Esci dalla classifica' }))
+    expect(salvaMiaScelta).toHaveBeenLastCalledWith({ mostra: 'nome', fuori: true })
+    expect(await screen.findByText('Sei fuori dalla classifica: i tuoi tempi restano salvati')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
     expect(salvaMiaScelta).toHaveBeenLastCalledWith({ mostra: 'nome', fuori: false })
   })
 })

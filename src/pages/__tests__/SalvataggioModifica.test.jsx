@@ -35,6 +35,7 @@ const finto = await vi.hoisted(async () => {
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 
 const CreateWorkout = (await import('../CreateWorkout')).default
+const { AvvisoHost } = await import('../../components/AvvisoAnnulla')
 
 const apri = async (url) => {
   render(<MemoryRouter initialEntries={[url]}><CreateWorkout /></MemoryRouter>)
@@ -56,20 +57,20 @@ describe('la bozza', () => {
   it('una bozza di «Duplica» NON si propone dentro «Modifica» dello stesso workout', async () => {
     semina({ modo: 'copia' })
     await apri('/create?edit=w1')
-    expect(screen.queryByText('Bozza Trovata')).not.toBeInTheDocument()
+    expect(screen.queryByText('Riprendere la bozza?')).not.toBeInTheDocument()
     expect(bozza()).toBeNull()
   })
 
   it('una bozza di «Modifica» si propone ancora in «Modifica»', async () => {
     semina({ modo: 'modifica' })
     render(<MemoryRouter initialEntries={['/create?edit=w1']}><CreateWorkout /></MemoryRouter>)
-    expect(await screen.findByText('Bozza Trovata')).toBeInTheDocument()
+    expect(await screen.findByText('Riprendere la bozza?')).toBeInTheDocument()
   })
 
   it('una bozza di prima della correzione (senza modo) si scarta', async () => {
     semina({})
     await apri('/create?edit=w1')
-    expect(screen.queryByText('Bozza Trovata')).not.toBeInTheDocument()
+    expect(screen.queryByText('Riprendere la bozza?')).not.toBeInTheDocument()
   })
 
   it('aprire un workout senza cambiare niente non lascia una bozza', async () => {
@@ -84,6 +85,22 @@ describe('la bozza', () => {
     await userEvent.type(screen.getByLabelText('Nome del workout'), 'X')
     await waitFor(() => expect(bozza()).not.toBeNull())
     expect(JSON.parse(bozza()).modo).toBe('copia')
+  })
+
+  // 20/12/2026: «Uscire senza salvare?» confermato cancellava la bozza, cioè
+  // proprio il lavoro che era lì a proteggere. Con una bozza scritta si esce e
+  // basta: la si ritrova con «Riprendere la bozza?».
+  it('uscire con una bozza scritta non chiede niente, e la bozza resta', async () => {
+    render(<AvvisoHost />)
+    await apri('/create?edit=w1')
+    await userEvent.click(screen.getByRole('button', { name: 'Modifica nome e data' }))
+    await userEvent.type(screen.getByLabelText('Nome del workout'), 'X')
+    await waitFor(() => expect(bozza()).not.toBeNull())
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Torna al passo 1' }))
+    expect(screen.queryByRole('dialog', { name: 'Uscire senza salvare?' })).toBeNull()
+    expect(await screen.findByText(/Bozza conservata/)).toBeInTheDocument()
+    expect(JSON.parse(bozza()).title).toMatch(/X/)
   })
 })
 
@@ -200,7 +217,7 @@ describe('in modifica, nome e categoria si cambiano da dentro', () => {
   it('la pillola della categoria torna alle card, senza uscire', async () => {
     await apri('/create?edit=w1')
     await userEvent.click(screen.getByRole('button', { name: 'Cambia categoria: Hyrox' }))
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Sei sicuro?' })).getByRole('button', { name: 'Conferma' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Cambiare categoria?' })).getByRole('button', { name: 'Cambia categoria' }))
     expect(screen.getByText('Tocca per iniziare. Nome e data li cambi dopo, se servono.')).toBeInTheDocument()
   })
 })

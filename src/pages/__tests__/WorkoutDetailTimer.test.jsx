@@ -94,3 +94,35 @@ describe('la scheda di un allenamento Hyrox', () => {
     expect(await screen.findByRole('button', { name: /Avvia Allenamento/i })).toBeInTheDocument()
   })
 })
+
+// Il traguardo del timer (20/12/2026): arrivati a «Completato!» con Avanti il
+// timer si ferma (prima contava all'insù senza un tasto pausa) e il posto del
+// play lo prende «Segna come fatto», che chiude il timer e chiede l'RPE.
+describe('il timer arrivato a «Completato!»', () => {
+  it('si ferma e propone di segnare l allenamento come completato', async () => {
+    ctrl.categoria.valore = 'Hyrox'
+    // jsdom non suona: play() deve almeno rispondere con una promessa.
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(() => Promise.resolve())
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    const utente = userEvent.setup()
+    apriScheda()
+    await attendi()
+    await utente.click(await screen.findByRole('button', { name: /Avvia Allenamento/i }))
+    // Due «Avvia il timer»: la pillola ridotta e il timer aperto. Vale quello aperto, l'ultimo.
+    await screen.findAllByRole('button', { name: 'Avvia il timer' })
+    await utente.click(screen.getAllByRole('button', { name: 'Avvia il timer' }).at(-1))
+    for (let i = 0; i < 10 && screen.queryAllByRole('button', { name: 'Passaggio successivo' }).length; i++) {
+      await utente.click(screen.getAllByRole('button', { name: 'Passaggio successivo' }).at(-1))
+    }
+    expect(screen.getByRole('heading', { name: 'Completato!' })).toBeInTheDocument()
+    // Fermo: niente pausa (il timer non corre) e il tempo non sale.
+    expect(screen.queryByRole('button', { name: 'Metti in pausa il timer' })).toBeNull()
+    await new Promise(r => setTimeout(r, 1300))
+    expect(screen.getAllByText('0:00').length).toBeGreaterThan(0)
+
+    await utente.click(screen.getAllByRole('button', { name: 'Segna come fatto' }).at(-1))
+    // Prima dell'RPE può venire «Come stai oggi?»: tutte e due vogliono dire che
+    // il completamento è partito.
+    expect(await screen.findByText(/Com'è andata\?|Come stai oggi/, {}, { timeout: 3000 })).toBeInTheDocument()
+  }, 15000)
+})

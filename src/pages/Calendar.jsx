@@ -145,8 +145,17 @@ export default function Calendar() {
   const legenda = useMemo(() => vociLegenda(workouts), [workouts])
   const celle = celleSintesi(sintesi, { soloCompletati: isAtleta })
 
-  const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))
-  const nextMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))
+  // Cambiando mese cambia anche il giorno scelto (20/12/2026): oggi se è il mese
+  // corrente, se no il primo. Prima restava quello del mese di prima, ma i dati
+  // caricati sono solo del mese nuovo: sotto la griglia si leggeva «Nessun
+  // allenamento» per un giorno che ne aveva, e «Aggiungi al …» puntava a un
+  // giorno che non si vedeva più.
+  const vaiAlMese = (mese) => {
+    setCurrentMonth(mese)
+    setSelectedDay(isSameMonth(mese, new Date()) ? new Date() : startOfMonth(mese))
+  }
+  const prevMonth = () => vaiAlMese(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))
+  const nextMonth = () => vaiAlMese(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))
   const vaiAOggi = () => { const o = new Date(); setCurrentMonth(o); setSelectedDay(o) }
 
   const dataSelezionata = format(selectedDay, 'yyyy-MM-dd')

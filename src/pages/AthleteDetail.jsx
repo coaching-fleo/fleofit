@@ -84,6 +84,7 @@ import { spostaDalCoach, daAvvisare, avvisaAtletiSpostamento } from '../lib/spos
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
 import { righePerAtleta, daNotificare, etichettaGiorno } from '../lib/dateAssegnazione'
 import SceltaDate from '../components/SceltaDate'
+import { mostraAvviso } from '../lib/avviso'
 
 const getRpeColorText = (val) => {
   if (val <= 3) return 'text-green-500';
@@ -602,8 +603,9 @@ export default function AthleteDetail() {
   const deleteVoiceNote = async (athleteWorkoutId) => {
     if (esempio) return
     setConfirmInfo({
-      title: "Elimina nota vocale",
-      message: "La nota verrà nascosta dall'app, ma per sicurezza rimarrà nel database per 24 ore prima di essere eliminata definitivamente.",
+      title: "Eliminare la nota vocale?",
+      message: "La nota sparisce subito dall'app. Per sicurezza resta salvata ancora 24 ore, poi viene eliminata per sempre.",
+      confirmLabel: "Elimina nota",
       onConfirm: async () => {
         setConfirmInfo(null)
         const workout = workouts.find(w => w.id === athleteWorkoutId)
@@ -642,8 +644,9 @@ export default function AthleteDetail() {
     const today = startOfDay(new Date())
     if (isBefore(today, scheduledDate)) {
       setConfirmInfo({
-        title: 'Attenzione',
-        message: 'Questo allenamento è programmato per una data futura. Vuoi davvero segnarlo come completato oggi?',
+        title: 'Segnarlo come fatto oggi?',
+        message: `È programmato per ${format(scheduledDate, 'EEEE d MMMM', { locale: it })}. Se lo segni ora, risulterà fatto oggi.`,
+        confirmLabel: 'Segna come fatto',
         onConfirm: () => { 
           setConfirmInfo(null);
           setWorkoutToComplete(w);
@@ -722,7 +725,8 @@ export default function AthleteDetail() {
    * "completa/scompleta" un gesto confermato invece che un tap silenzioso.
    * Toglierla riaccende, e un allarme di troppo si vede da solo.
    */
-  const impostaPausa = async (attiva) => {
+  // `avviso: false` quando arriva da «Annulla»: niente secondo avviso.
+  const impostaPausa = async (attiva, { avviso = true } = {}) => {
     if (esempio) return
     // `componiNota` conserva il [TEST] dell'atleta del centro demo (src/lib/pausa.js).
     const { testo, test } = parseNotePausa(athlete.notes)
@@ -734,19 +738,22 @@ export default function AthleteDetail() {
       setAthlete(prev => ({ ...prev, notes: precedenti }))
       return setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
     }
-    setAlertInfo({
-      title: attiva ? 'Atleta in pausa' : 'Pausa terminata',
-      message: attiva
-        ? `${athlete.name} resta nella tua lista atleti, ma non comparirà più fra quelli che richiedono attenzione in Home.`
-        : `${athlete.name} torna fra gli atleti che la Home tiene d'occhio.`,
-      type: 'success',
-    })
+    // Un avviso breve con «Annulla» al posto del secondo dialogo da chiudere a
+    // mano (review UX del 20/12/2026): la conferma prima della pausa resta.
+    if (avviso) {
+      mostraAvviso({
+        testo: attiva ? `${athlete.name} è in pausa: non comparirà fra chi richiede attenzione in Home`
+          : `${athlete.name} torna fra gli atleti che la Home tiene d'occhio`,
+        onAnnulla: () => impostaPausa(!attiva, { avviso: false }),
+      })
+    }
   }
 
   const chiediPausa = () => {
     if (pausaAtleta.inPausa) return impostaPausa(false)
     setConfirmInfo({
-      title: 'Mettere in pausa?',
+      title: `Mettere in pausa ${athlete.name}?`,
+      confirmLabel: 'Metti in pausa',
       message: `${athlete.name} ${athlete.surname} resta fra i tuoi atleti e mantiene tutto lo storico, ma smetterà di comparire fra quelli che richiedono attenzione in Home. Puoi riattivarlo quando vuoi da qui.`,
       onConfirm: () => impostaPausa(true),
     })
@@ -1653,13 +1660,19 @@ export default function AthleteDetail() {
       {/* MODAL CONFERMA RIMOZIONE WORKOUT */}
       {workoutToRemove && createPortal(
         <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div role="dialog" aria-modal="true" aria-label="Sei sicuro?" className={CARTA_MODALE}>
+          <div role="dialog" aria-modal="true" aria-label="Eliminare l'allenamento?" className={CARTA_MODALE}>
             <div className={`${BOLLA_MODALE} ${TONO_BOLLA.errore}`}>
               <AlertTriangle size={26} aria-hidden="true" />
             </div>
-            <h2 className={TITOLO_MODALE}>Sei sicuro?</h2>
+            <h2 className={TITOLO_MODALE}>Eliminare l'allenamento?</h2>
             <p className={TESTO_MODALE}>
-              Questa azione eliminerà l'allenamento e non può essere annullata.
+              {(() => {
+                const t = workouts.find(w => w.id === workoutToRemove)?.workouts?.title
+                const nome = t ? (separaCodice(t).nome || t) : ''
+                return nome
+                  ? `«${nome}» verrà tolto dal calendario di ${athlete.name}. Non si può annullare.`
+                  : `L'allenamento verrà tolto dal calendario di ${athlete.name}. Non si può annullare.`
+              })()}
             </p>
             <div className="flex gap-3 mt-2">
               <button 
@@ -1672,7 +1685,7 @@ export default function AthleteDetail() {
                 onClick={confirmRemoveWorkout}
                 className={BOTTONE_PERICOLO}
               >
-                Elimina
+                Elimina allenamento
               </button>
             </div>
           </div>
@@ -1778,7 +1791,7 @@ export default function AthleteDetail() {
           onDelete={(prId) => {
             setPrModalOpen(false);
             setEditingPr(null);
-            setConfirmInfo({ title: 'Elimina PR', message: 'Vuoi davvero eliminare questo record personale?', onConfirm: () => { handleDeletePr(prId); setConfirmInfo(null); } })
+            setConfirmInfo({ title: 'Eliminare il record?', message: 'Il record personale verrà eliminato e non si potrà recuperare.', confirmLabel: 'Elimina record', onConfirm: () => { handleDeletePr(prId); setConfirmInfo(null); } })
           }}
         />,
         document.body
@@ -2390,10 +2403,10 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
               </button>
             ) : (
               <div className="bg-red-900/20 border border-red-900/50 rounded-xl p-4 text-center w-full">
-                <p className="text-red-400 text-sm font-semibold mb-3">Sei sicuro? Il profilo verrà nascosto e poi eliminato definitivamente tra 7 giorni.</p>
+                <p className="text-red-400 text-sm font-semibold mb-3">Eliminare il profilo di {athlete?.name || 'questo atleta'}? Verrà nascosto subito ed eliminato per sempre fra 7 giorni.</p>
                 <div className="flex justify-center gap-3">
                   <button onClick={() => setShowDeleteConfirm(false)} className="px-4 py-2 bg-[#2a2a2a] text-white rounded-lg text-sm transition hover:bg-[#333]">Annulla</button>
-                  <button onClick={handleDeleteAthlete} className="px-4 py-2 bg-red-600/80 hover:bg-red-600 text-white rounded-lg text-sm font-bold transition">Sì, elimina</button>
+                  <button onClick={handleDeleteAthlete} className="px-4 py-2 bg-red-600/80 hover:bg-red-600 text-white rounded-lg text-sm font-bold transition">Elimina profilo</button>
                 </div>
               </div>
             )}

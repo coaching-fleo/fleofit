@@ -54,6 +54,19 @@ describe('Cestino', () => {
     ripristinaWorkout.mockClear()
   })
 
+  // 20/12/2026: con la lettura fallita si vedevano insieme l'errore e «Il
+  // cestino è vuoto», senza modo di riprovare.
+  it('se la lettura fallisce lo dice, non dice «vuoto», e Riprova rilegge', async () => {
+    const { elencoCestino } = await import('../../lib/cestinoDb')
+    elencoCestino.mockImplementationOnce(() => Promise.reject(new Error('rete giù')))
+    monta()
+    expect(await screen.findByText('Non riesco a leggere il cestino')).toBeInTheDocument()
+    expect(screen.queryByText('Il cestino è vuoto')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    expect(await screen.findByText('SkiErg Tempo')).toBeInTheDocument()
+    expect(screen.queryByText('Non riesco a leggere il cestino')).toBeNull()
+  })
+
   it('la riga: titolo, chi l\'ha eliminato, quanto manca', async () => {
     monta()
     expect(await screen.findByText('SkiErg Tempo')).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 // Chiudere un giorno del box, tutto o solo alcune classi (12/12/2026).
@@ -64,7 +64,7 @@ describe('FoglioChiudiGiorno', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
     // 4 + 2 + 1: l'annullata non conta.
     expect(screen.getByText(/7 prenotati riceveranno un avviso\./)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /^Chiudere/ })).getByRole('button', { name: 'Chiudi il giorno' }))
     expect(db.chiudi).toHaveBeenCalledWith({ centroId: 'c1', data: '2026-12-11', classeIds: null, nota: null })
     await vi.waitFor(() => expect(db.avvisi).toEqual([['c1', ['l1', 'l2']]]))
     expect(onChiuso).toHaveBeenCalled()
@@ -78,7 +78,7 @@ describe('FoglioChiudiGiorno', () => {
     await userEvent.type(screen.getByLabelText('Nota (facoltativa)'), ' Ponte ')
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
     expect(screen.getByText(/6 prenotati riceveranno un avviso\./)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /^Chiudere/ })).getByRole('button', { name: 'Chiudi il giorno' }))
     expect(db.chiudi).toHaveBeenCalledWith({ centroId: 'c1', data: '2026-12-11', classeIds: ['k1', 'k2'], nota: 'Ponte' })
   })
 
@@ -110,7 +110,7 @@ describe('FoglioChiudiGiorno', () => {
     const onCambiato = vi.fn()
     monta({ onChiuso, onCambiato })
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /^Chiudere/ })).getByRole('button', { name: 'Chiudi il giorno' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Questo giorno è già chiuso.')
     expect(onCambiato).toHaveBeenCalled()
     expect(onChiuso).not.toHaveBeenCalled()
@@ -124,7 +124,7 @@ describe('FoglioChiudiGiorno', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Solo alcune classi' }))
     await userEvent.click(screen.getByRole('checkbox', { name: 'WOD' }))
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /^Chiudere/ })).getByRole('button', { name: 'Chiudi il giorno' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Questa classe è già chiusa quel giorno.')
     expect(onCambiato).toHaveBeenCalled()
   })
@@ -134,7 +134,7 @@ describe('FoglioChiudiGiorno', () => {
     const onChiuso = vi.fn()
     monta({ onChiuso })
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi il giorno' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Sì, chiudi' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: /^Chiudere/ })).getByRole('button', { name: 'Chiudi il giorno' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Non sono riuscito a chiudere il giorno. Controlla la connessione e riprova.')
     expect(db.avvisi).toEqual([])
     expect(onChiuso).not.toHaveBeenCalled()
