@@ -25,9 +25,10 @@ function Percorso() {
   return <p data-testid="percorso">{l.pathname}{l.search}</p>
 }
 
-function monta() {
+function monta({ senzaStoria = false } = {}) {
+  const voci = senzaStoria ? ['/athletes/esempio/come-atleta'] : ['/prima', '/athletes/esempio/come-atleta']
   return render(
-    <MemoryRouter initialEntries={['/prima', '/athletes/esempio/come-atleta']} initialIndex={1}>
+    <MemoryRouter initialEntries={voci} initialIndex={voci.length - 1}>
       <AuthContext.Provider value={{ user: COACH, role: 'coach' }}>
         <Routes>
           <Route path="/athletes/esempio/come-atleta" element={<HomeEsempio />} />
@@ -83,5 +84,11 @@ describe('HomeEsempio', () => {
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Chiudi' }))
     await waitFor(() => expect(screen.getByTestId('percorso')).toHaveTextContent('/prima'))
+  })
+
+  it('Chiudi senza una pagina dell\'app dietro (ricarica, link) porta alla scheda di Marco', async () => {
+    monta({ senzaStoria: true })
+    await userEvent.click(await screen.findByRole('button', { name: 'Chiudi' }))
+    await waitFor(() => expect(screen.getByTestId('percorso')).toHaveTextContent(/^\/athletes\/esempio$/))
   })
 })

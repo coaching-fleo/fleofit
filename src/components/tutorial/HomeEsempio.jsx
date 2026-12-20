@@ -9,6 +9,7 @@ import { categoriaDi } from '../../lib/categorie'
 import { durataWorkout, numeroBlocchi } from '../../lib/statistiche'
 import { scegliAssegnazione, percorsoSeduta } from '../../lib/assegnazioneScelta'
 import { ID_ESEMPIO } from '../../lib/atletaEsempio/riconosci'
+import { useIndietro } from '../../useIndietro'
 
 // «Così lo vede il tuo atleta»: la Home di Marco, fatta con i pezzi veri della
 // Home dell'atleta e i dati locali di `lib/atletaEsempio`. Sola lettura: niente
@@ -18,6 +19,9 @@ const saluto = (ora) => (ora < 12 ? 'Buongiorno' : ora < 18 ? 'Buon pomeriggio' 
 
 export default function HomeEsempio() {
   const navigate = useNavigate()
+  // Senza una pagina dell'app dietro (ricarica, link) si va alla scheda di Marco:
+  // `navigate(-1)` sul web sarebbe uscito dal sito.
+  const chiudi = useIndietro(`/athletes/${ID_ESEMPIO}`)
   const { user } = useAuth() || {}
   const [righe, setRighe] = useState(null)
   const [avviso, setAvviso] = useState(false)
@@ -70,7 +74,7 @@ export default function HomeEsempio() {
       <div className="fixed top-0 inset-x-0 z-40 bg-[#1e1e1e] border-b border-[#2a2a2a]
                       pt-[var(--margine-alto)] px-4 pb-2.5 flex items-center justify-between gap-3">
         <p className="text-sm font-bold text-white">Così lo vede il tuo atleta</p>
-        <button type="button" aria-label="Chiudi" onClick={() => navigate(-1)}
+        <button type="button" aria-label="Chiudi" onClick={chiudi}
           className="w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white">
           <X size={18} />
         </button>
