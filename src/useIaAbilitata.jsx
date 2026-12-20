@@ -16,7 +16,6 @@ import { supabase } from './supabaseClient'
 import { Lock } from 'lucide-react'
 import CorniceFoglio from './components/CorniceFoglio'
 import { tutorialInCorso } from './lib/tutorialVisto'
-import { EVENTO_IN_CORSO } from './lib/tutorialEventi'
 
 // 🔴 Sta qui e non in `lib/ruoli.js`: `ruoli` è dentro `index`, e una funzione
 // usata solo da una pagina pigra, lì, ci resterebbe (+0,3 KB, margine 0).
@@ -125,6 +124,11 @@ export function FoglioIaBloccata({ onChiudi, laterale = false, titolo = 'IA non 
 // quando l'ha visto: se la lettura dice «abilitato» non si scrive niente.
 // Con la guida del coach aperta aspetta (20/12/2026): il foglio copriva la barra
 // sotto il velo, e il passo «Atleti» non si poteva fare. Compare a guida finita.
+// L'evento è `EVENTO_IN_CORSO` di tutorialEventi.js (un test li tiene uguali):
+// importarlo da lì portava quel chunk fra le dipendenze della Home, e l'avvio
+// (la mappa delle dipendenze sta in `index`) passava i 700 KB.
+export const EVENTO_GUIDA = 'pushfit-tutorial-in-corso'
+
 export const TESTO_AVVISO_IA = "Le funzioni con l'IA si attivano dopo che lo staff ha verificato il tuo profilo da coach: ti avviseremo noi. Nel frattempo puoi usare tutto il resto dell'app."
 
 export const chiaveAvvisoIa = (uid) => `pushfit_avviso_ia_${uid}`
@@ -137,9 +141,9 @@ export function AvvisoIaNonAbilitata() {
   const [guida, setGuida] = useState(tutorialInCorso)
   useEffect(() => {
     const rileggi = () => setGuida(tutorialInCorso())
-    window.addEventListener(EVENTO_IN_CORSO, rileggi)
+    window.addEventListener(EVENTO_GUIDA, rileggi)
     rileggi()
-    return () => window.removeEventListener(EVENTO_IN_CORSO, rileggi)
+    return () => window.removeEventListener(EVENTO_GUIDA, rileggi)
   }, [])
   const visto = uid ? localStorage.getItem(chiaveAvvisoIa(uid)) === '1' : true
   if (role !== 'coach' || abilitata !== false || visto || chiuso || guida) return null

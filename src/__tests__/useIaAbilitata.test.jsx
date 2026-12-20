@@ -91,6 +91,11 @@ describe('AvvisoIaNonAbilitata', async () => {
     }
     expect(await screen.findByText('IA non ancora attiva')).toBeTruthy()
   })
+  it('ascolta lo stesso evento che manda il tutorial', async () => {
+    const { EVENTO_GUIDA } = await import('../useIaAbilitata')
+    const { EVENTO_IN_CORSO } = await import('../lib/tutorialEventi')
+    expect(EVENTO_GUIDA).toBe(EVENTO_IN_CORSO)
+  })
   it('admin: niente avviso', () => {
     monta({ id: 'u3', email: 'a@x.it' }, 'admin')
     expect(screen.queryByText('IA non ancora attiva')).toBeNull()
