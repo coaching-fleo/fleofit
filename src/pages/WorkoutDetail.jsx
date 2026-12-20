@@ -2197,7 +2197,8 @@ const gruppoUsato = useRef(false)
   const vociMenu = [
     puoAssegnareQuesto && { etichetta: 'Duplica', icona: Copy, onClick: () => navigate(`/create?duplicate=${id}`) },
     puoAssegnareQuesto && !isAuto && { etichetta: 'Modifica', icona: Edit, onClick: apriModifica },
-    isAuto && { etichetta: 'Modifica', icona: Edit, onClick: openEditAutonomous },
+    // Marco (l'atleta di esempio): la sua gara è autonoma, ma è in sola lettura.
+    isAuto && !esempioW && { etichetta: 'Modifica', icona: Edit, onClick: openEditAutonomous },
     eAtleta && completato && !inChallenge && { etichetta: 'Segna come da fare', icona: Undo2, onClick: toggleStatus },
     // Una lezione prenotata ha il suo giorno e la sua ora: non si sposta.
     eAtleta && !queryLezione && puoSpostare({ status: workoutStatus, evento: isEvent }) && { etichetta: 'Sposta a un altro giorno', icona: CalendarDays, onClick: () => setSpostaAperto(true) },
@@ -2213,7 +2214,7 @@ const gruppoUsato = useRef(false)
     // Una challenge altrui (il coach sulla scheda dell'atleta, la prova
     // condotta) non si elimina da qui: i tempi si tolgono solo da «Da
     // controllare» (challenge_elimina, docs/memoria/challenge.md).
-    (puoAssegnare || isAuto) && !inChallenge && { etichetta: 'Elimina', icona: Trash2, onClick: () => setShowDeleteConfirm(true), pericolo: true },
+    (puoAssegnare || isAuto) && !inChallenge && !esempioW && { etichetta: 'Elimina', icona: Trash2, onClick: () => setShowDeleteConfirm(true), pericolo: true },
     // Il PROPRIO tentativo sì, fatto o no (15/12/2026): l'atleta toglie la sua
     // assegnazione, staff e admin il workout che hanno creato (handleDeleteWorkout).
     // Il tempo resta in classifica, e la conferma lo dice. Non col tempo ancora

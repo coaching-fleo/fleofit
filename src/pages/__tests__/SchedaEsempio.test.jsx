@@ -137,6 +137,43 @@ describe('Il workout di Marco', () => {
   })
 })
 
+describe('La gara di Marco (un workout autonomo)', () => {
+  it('il menu non ha Modifica né Elimina, che non farebbero niente', async () => {
+    montaPagina(<WorkoutDetail />, {
+      role: 'coach', user: COACH,
+      percorso: '/workout/esempio-w-gara?athlete_id=esempio', rotta: '/workout/:id',
+    })
+    await screen.findByRole('heading', { level: 1 })
+    await userEvent.click(screen.getByLabelText(/Altre azioni|Menu/i))
+    const menu = await screen.findByRole('menu')
+    for (const vietata of [/^Modifica$/, /^Elimina$/]) {
+      expect(within(menu).queryByText(vietata)).not.toBeInTheDocument()
+    }
+    expect(chiamateConEsempio()).toEqual([])
+  })
+})
+
+describe('La programmazione completa di Marco', () => {
+  it('`/athletes/esempio/programma` torna alla sua scheda, senza leggere il database col suo id', async () => {
+    const ProgrammaAtleta = (await import('../ProgrammaAtleta')).default
+    render(
+      <MemoryRouter initialEntries={['/athletes/esempio/programma']}>
+        <AuthContext.Provider value={{ user: COACH, role: 'coach' }}>
+          <Routes>
+            <Route path="/athletes/:id/programma" element={<ProgrammaAtleta />} />
+            <Route path="/athletes/:id" element={<p>Scheda atleta</p>} />
+          </Routes>
+          <Posizione />
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    expect(await screen.findByText('Scheda atleta')).toBeInTheDocument()
+    expect(screen.getByTestId('percorso')).toHaveTextContent(/^\/athletes\/esempio$/)
+    await new Promise(r => setTimeout(r, 50))
+    expect(chiamateConEsempio()).toEqual([])
+  })
+})
+
 describe('Il foglio «Per chi» in prova (tutorial, capitolo 2)', () => {
   it('con `prova_per_chi=1` mostra «Solo per Marco», non scrive niente, e chiuso toglie il parametro', async () => {
     function Ricerca() { return <p data-testid="ricerca">{useLocation().search}</p> }
