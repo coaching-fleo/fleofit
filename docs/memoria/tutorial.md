@@ -52,12 +52,20 @@ Marco, cambiare una seduta assegnata). Per i coach, su telefono e PC.
   nel database (assegnazione, gruppi, notifiche) la passa da lì, e a Marco dà solo la copia in
   `memoriaEsempio(uid).assegnati` (`aggiungiAssegnatiEsempio`). Chi aggiunge un percorso di
   scrittura nuovo senza `separaEsempio` rischia una chiamata con un id che non è un uuid.
-  Con solo Marco selezionato non partono né le notifiche né le statistiche d'uso dell'assegnazione.
-- La memoria (`pushfit_atleta_esempio_<uid>`) tiene `assegnati` e `nascosto`. «Nascondi» sta in
-  Atleti; **in Impostazioni non si vede** (nessuna riga per lui).
+  Con solo Marco selezionato non partono né le notifiche né le statistiche d'uso dell'assegnazione,
+  in nessuno dei quattro fogli (scheda del workout, scheda atleta, calendario del team, «Assegna»
+  le settimane): nella scheda del workout l'imbuto «assegna» si chiude in silenzio (`annulla` di
+  `useImbuto`). Il foglio delle notifiche (`InvitoNotifiche`) non si apre mai a guida aperta, e
+  non consuma il turno dell'apertura (20/12/2026).
+- La memoria (`pushfit_atleta_esempio_<uid>`) tiene `assegnati` e `nascosto`. «Nascondi l'atleta di
+  esempio» sta nella sua scheda (con conferma); in Impostazioni l'interruttore «Atleta di esempio» lo
+  rimette o lo toglie.
 - Marco è in cima alla lista Atleti con la pillola «Esempio». La sua scheda, i report e i suoi
-  workout sono **in sola lettura** (niente «Modifica»); `/report/esempio` non mostra la squadra
-  né il periodo lungo. «Guarda come lo vede l'atleta»: `HomeEsempio`.
+  workout sono **in sola lettura** (niente «Modifica» né «Elimina», nemmeno sulla gara, che è
+  autonoma); `/report/esempio` non mostra la squadra né il periodo lungo;
+  `/athletes/esempio/programma` rimanda alla scheda. «Guarda come lo vede l'atleta»: `HomeEsempio`
+  (il tocco su un giorno dell'anello apre quella seduta; «Chiudi» senza una pagina dell'app dietro
+  va alla scheda di Marco, `useIndietro`).
 - **Durante il tutorial Marco si vede anche se nascosto**: `tutorialInCorso()` (modulo, non
   localStorage: vale solo per questo avvio) lo dicono al foglio «Assegna» e al «Per chi» delle
   settimane. Il capitolo 1 gli assegna il primo workout.
@@ -92,13 +100,20 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
 
 ## Le uscite: mai un blocco senza uscita
 
-- **«Salta»** c'è sempre (conferma «Vuoi saltare la guida? La ritrovi in Impostazioni.»; ha
-  `aria-label="Chiudi"` per il tasto indietro di Android).
+- **«Salta»** c'è sempre (conferma «Vuoi saltare la guida? La ritrovi in Impostazioni.»). Il tasto
+  indietro di Android lo trova con `data-indietro` (`indietroAndroid.js`): «Salta», e nella
+  conferma «Continua», uno alla volta.
 - **«Salta questa tappa»** compare nei `fai` se il tasto non c'è dopo **4 s** (`ATTESA_TASTO_MS`,
   `CorniceTutorial`). Nel capitolo 2 salta la tappa intera (le sue cose dipendono l'una
   dall'altra); nel capitolo 1 solo il passo.
 - Un elemento **a dimensione zero conta come assente** (un wrapper senza altezza darebbe un
   buco invisibile e il coach bloccato).
+- Anche un tasto **coperto** conta come assente (20/12/2026): `useTastoGuida` guarda cosa c'è sotto
+  il centro del tasto (`elementsFromPoint`, saltando i nodi del tutorial). Se è un foglio dell'app
+  (aperto da solo, o dal coach in un «guarda»), niente velo che blocca: il coach lo chiude da sé, e
+  dopo 4 s c'è «Salta questa tappa». Il tasto coperto si porta in vista lo stesso (può coprirlo la
+  testata). L'avviso «IA non ancora attiva» (`useIaAbilitata.jsx`) aspetta che la guida finisca
+  (`pushfit-tutorial-in-corso`, mandato da `segnaTutorialInCorso` di `tutorialEventi.js`).
 - Il velo (z 200) sta sopra le finestre vere: «Bozza Trovata» (z 150) finirebbe sotto. Per questo
   **con la guida aperta il builder non propone, non scrive e non cancella la bozza**
   (`bozzaInPausa` in `CreateWorkout.jsx`): la guida non lascia bozze, e una bozza vera del coach

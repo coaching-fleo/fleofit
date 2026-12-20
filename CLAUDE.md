@@ -768,7 +768,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_collega_orologio_<uid>` (true: la schermata «Collega il tuo orologio» è già stata vista o decisa da quell'utente su questo dispositivo, `src/lib/collegaOrologio.js`),
   `pushfit_atleta_esempio_<uid>` (Marco, l'atleta di esempio del coach, solo sul dispositivo: `{ nascosto, assegnati }`, `src/lib/atletaEsempio/memoria.js`),
   `pushfit_tutorial_<uid>` (a che punto è il tutorial del coach: capitolo 1, tappa del capitolo 2, card chiusa, `workoutCapitolo1` = il workout salvato nel capitolo 1, da cui riparte la tappa B),
-  `pushfit_scheletro_guida_<uid>` (true: la guida «Il tuo primo scheletro» si è già aperta per quell'utente su questo dispositivo, e non si riapre da sola; segnata all'apertura, `src/lib/guidaScheletri.js`),
+  `pushfit_scheletro_guida_<uid>` (true: la guida «La tua prima settimana» si è già aperta per quell'utente su questo dispositivo; segnata all'apertura, `src/lib/guidaScheletri.js`. Dal 19/12/2026 la guida non si apre più da sola, solo da «Nuovo» in Modelli → Settimane o dal tutorial: la chiave si scrive ancora ma non decide più niente),
   `pushfit_scheletro_in_modifica_<id>` (la bozza di uno scheletro in modifica, `<id>` = `nuovo` per la guida, finché non si salva o si lascia: `src/lib/scheletri.js`),
   `pushfit_bozza_scheletro_<id>` (la bozza della riproposta di quello scheletro: il mese da assegnare, finché il coach non assegna o cancella; `src/lib/riproposta.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
