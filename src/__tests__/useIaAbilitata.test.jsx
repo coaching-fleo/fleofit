@@ -74,6 +74,23 @@ describe('AvvisoIaNonAbilitata', async () => {
     expect(screen.queryByText('IA non ancora attiva')).toBeNull()
     expect(localStorage.getItem(chiaveAvvisoIa('u2'))).toBeNull()
   })
+  it('con la guida del coach aperta non compare (né si segna): compare quando la guida finisce', async () => {
+    const { act } = await import('@testing-library/react')
+    const { segnaTutorialInCorso } = await import('../lib/tutorialEventi')
+    leggi.mockResolvedValue({ data: { abilitato_il: null }, error: null })
+    const u = { id: 'u4', email: 'e@x.it' }
+    act(() => { segnaTutorialInCorso(true) })
+    try {
+      monta(u, 'coach')
+      await waitFor(() => expect(leggi).toHaveBeenCalled())
+      await new Promise(r => setTimeout(r, 0))
+      expect(screen.queryByText('IA non ancora attiva')).toBeNull()
+      expect(localStorage.getItem(chiaveAvvisoIa('u4'))).toBeNull()
+    } finally {
+      act(() => { segnaTutorialInCorso(false) })
+    }
+    expect(await screen.findByText('IA non ancora attiva')).toBeTruthy()
+  })
   it('admin: niente avviso', () => {
     monta({ id: 'u3', email: 'a@x.it' }, 'admin')
     expect(screen.queryByText('IA non ancora attiva')).toBeNull()

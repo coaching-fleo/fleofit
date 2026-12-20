@@ -222,6 +222,62 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it('un foglio dell\'app sopra il tasto (si è aperto da solo): niente velo che blocca, dopo 4 s si può saltare; chiuso il foglio il buco torna', async () => {
+    vi.useFakeTimers()
+    const { tasto, onClick } = montaTasto()
+    // Un foglio dell'app (z 150) sopra la barra: al centro del tasto c'è lui.
+    const foglio = document.createElement('div')
+    foglio.setAttribute('role', 'dialog')
+    const chiudi = vi.fn()
+    foglio.addEventListener('click', chiudi)
+    document.body.appendChild(foglio)
+    // Il browser dice cosa c'è sotto il centro del tasto; i nodi del tutorial (velo,
+    // fumetto, «Salta») si saltano.
+    const fumetto = () => document.querySelector('[data-tutorial]')
+    document.elementsFromPoint = vi.fn(() => [fumetto(), foglio.isConnected ? foglio : tasto, document.body].filter(Boolean))
+    try {
+      monta([FAI])
+      // Nessun pannello blocca: il coach può chiudere il foglio da sé.
+      expect(sottoIlDito(150, 50)).toBeNull()
+      expect(sottoIlDito(160, 320)).toBeNull()
+      act(() => { vi.advanceTimersByTime(4100) })
+      expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
+      // Chiude il foglio: la pagina cambia, si rimisura, e il tasto è raggiungibile.
+      await act(async () => { foglio.remove() })
+      expect(screen.queryByRole('button', { name: 'Salta questa tappa' })).not.toBeInTheDocument()
+      expect(sottoIlDito(150, 50)).not.toBeNull()
+      tocca(160, 320, tasto)
+      expect(onClick).toHaveBeenCalledTimes(1)
+    } finally {
+      delete document.elementsFromPoint
+    }
+  })
+
+  it('un tasto coperto (per esempio dalla testata della pagina) si porta in vista lo stesso', () => {
+    const { tasto } = montaTasto()
+    const testata = document.createElement('header')
+    document.body.appendChild(testata)
+    document.elementsFromPoint = vi.fn(() => [testata, tasto])
+    try {
+      monta([FAI])
+      expect(tasto.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+      expect(sottoIlDito(150, 50)).toBeNull()
+    } finally {
+      delete document.elementsFromPoint
+    }
+  })
+
+  it('il fumetto sopra il centro del tasto non conta come un foglio che lo copre', () => {
+    const { tasto } = montaTasto()
+    document.elementsFromPoint = vi.fn(() => [document.querySelector('[data-fumetto]'), tasto].filter(Boolean))
+    try {
+      monta([FAI])
+      expect(sottoIlDito(150, 50)).not.toBeNull()
+    } finally {
+      delete document.elementsFromPoint
+    }
+  })
+
   it('se il tasto compare dopo, il buco si accende sopra di lui', async () => {
     vi.useFakeTimers()
     monta([FAI])

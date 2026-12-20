@@ -14,6 +14,10 @@
 //
 // ⚠️ Un tasto nascosto (`display:none`, alto o largo zero) conta come assente; con
 // più elementi dello stesso nome vale il primo visibile.
+// ⚠️ Anche un tasto COPERTO conta come assente (20/12/2026): un foglio dell'app che si
+// apre da solo («IA non ancora attiva») o che il coach ha aperto in un «guarda» sta
+// sotto il velo (z 200) ma sopra il tasto, e il tocco nel buco finiva sul foglio, con
+// la sua X bloccata dal velo. Senza velo il coach lo chiude, e dopo 4 s può saltare.
 // ⚠️ L'osservatore vede anche i cambi del velo stesso: il rettangolo nuovo si
 // salva solo se è DIVERSO, se no velo e osservatore si rincorrerebbero.
 
@@ -21,17 +25,38 @@ import { useEffect, useState } from 'react'
 
 const nomi = (guida) => (guida == null ? [] : Array.isArray(guida) ? guida : [guida])
 
-/** Il primo tasto visibile fra i nomi dati, o null. */
+/**
+ * Il dito al centro del tasto arriva al tasto (o a un suo figlio)? I nodi del
+ * tutorial (velo, fumetto, «Salta») si saltano. Centro fuori schermo (la pagina
+ * lo sta portando in vista) o browser senza `elementsFromPoint`: non si sa, vale sì.
+ */
+function raggiungibile(el, r) {
+  if (typeof document.elementsFromPoint !== 'function') return true
+  const x = r.left + r.width / 2
+  const y = r.top + r.height / 2
+  if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return true
+  const sopra = document.elementsFromPoint(x, y).find((n) => !n.closest?.('[data-tutorial]'))
+  return !sopra || sopra === el || el.contains(sopra)
+}
+
+/**
+ * Il primo tasto visibile e raggiungibile fra i nomi dati; se nessuno lo è, il
+ * primo visibile ma coperto (`coperto: true`: niente buco, ma si porta in vista,
+ * perché a coprirlo può essere la testata della pagina); o null.
+ */
 function trovaTasto(elenco) {
+  let coperto = null
   for (const nome of elenco) {
     for (const el of document.querySelectorAll(`[data-guida="${nome}"]`)) {
       const r = el.getBoundingClientRect()
       // Alto o largo zero non si vede: un buco lì sotto un velo che blocca sarebbe una trappola.
       if (r.width === 0 || r.height === 0) continue
-      return { el, r }
+      // Coperto (un foglio dell'app): il tocco nel buco andrebbe al foglio.
+      if (!raggiungibile(el, r)) { coperto ??= { el, r, coperto: true }; continue }
+      return { el, r, coperto: false }
     }
   }
-  return null
+  return coperto
 }
 
 const uguale = (a, b) => a === b || (!!a && !!b &&
@@ -100,7 +125,7 @@ export function useTastoGuida(guida) {
     const misura = () => {
       const trovato = trovaTasto(elenco)
       if (trovato) portaInVista(trovato.el, trovato.r)
-      const rett = trovato ? copia(trovato.r) : null
+      const rett = trovato && !trovato.coperto ? copia(trovato.r) : null
       setStato((prima) => (prima.chiave === chiave && uguale(prima.rett, rett) ? prima : { chiave, rett }))
     }
 

@@ -3,9 +3,19 @@
  * App.jsx importa quello nel chunk d'ingresso, e l'avvio è al limite dei 700 KB.
  * Questo lo importano le pagine (pigre) e il regista.
  */
-import { EVENTO_APRI, tutorialInCorso, segnaTutorialInCorso } from './tutorialVisto'
+import { EVENTO_APRI, tutorialInCorso, segnaTutorialInCorso as segnaInCorso } from './tutorialVisto'
 
-export { EVENTO_APRI, tutorialInCorso, segnaTutorialInCorso }
+export { EVENTO_APRI, tutorialInCorso }
+
+/** La guida si è aperta o chiusa: lo ascolta chi aspetta che finisca (l'avviso dell'IA). */
+export const EVENTO_IN_CORSO = 'pushfit-tutorial-in-corso'
+
+/** Lo scrive il regista. Qui e non in tutorialVisto.js: l'evento non pesa sull'avvio. */
+export function segnaTutorialInCorso(valore) {
+  const prima = tutorialInCorso()
+  segnaInCorso(valore)
+  if (prima !== tutorialInCorso()) window.dispatchEvent(new CustomEvent(EVENTO_IN_CORSO))
+}
 
 /** Il regista (Tutorial.jsx) li ascolta: i passi «fai» li usano in `finito`. */
 export const EVENTO_TUTORIAL = 'pushfit-tutorial'
