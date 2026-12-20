@@ -67,11 +67,20 @@ const capitolo2 = () => ({
   E: [passo('e1', 'Tappa E uno')],
 })
 
+// Il nome della settimana: c'è solo nella pagina della settimana nuova, come nell'app.
+function TastoNome() {
+  const misura = (el) => {
+    if (el) el.getBoundingClientRect = () => ({ top: 300, left: 100, width: 120, height: 48, right: 220, bottom: 348, x: 100, y: 300 })
+  }
+  return <input ref={misura} data-guida="settimana-nome" aria-label="Nome della settimana" />
+}
+
 function Rotta() {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
   return (
     <>
+      {pathname === '/scheletri/nuovo' && <TastoNome />}
       <p data-testid="rotta">{pathname}</p>
       <p data-testid="ricerca">{search}</p>
       <button type="button" onClick={() => navigate('/athletes')}>vai agli atleti</button>
@@ -318,7 +327,7 @@ describe('Il capitolo 2', () => {
     expect(await fumetto('Venerdì di prova')).toBeInTheDocument()
   })
 
-  it('«Salta questo passo» del capitolo 2 passa alla tappa dopo', async () => {
+  it('«Salta questo passo» salta un passo, anche nel capitolo 2', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     ctrl.capitoli = { capitolo2: () => ({
       A: [{ id: 'x', tipo: 'fai', guida: 'non-esiste', titolo: 'Tasto assente', testo: '', finito: () => false }, passo('a2', 'Tappa A due')],
@@ -329,8 +338,87 @@ describe('Il capitolo 2', () => {
     await fumetto('Tasto assente')
     act(() => { vi.advanceTimersByTime(4100) })
     fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
-    expect(await fumetto('Tappa B uno')).toBeInTheDocument()
-    expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'B', stato: 'in_corso' })
+    expect(await fumetto('Tappa A due')).toBeInTheDocument()
+    expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'A', stato: 'in_corso' })
+    expect(screen.queryByText(/Salta questa tappa/)).not.toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('«Salta questo passo» con `saltaFinoA` arriva al passo indicato', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ctrl.capitoli = { capitolo2: () => ({
+      A: [
+        { id: 'x', tipo: 'fai', guida: 'non-esiste', titolo: 'Tasto assente', testo: '', finito: () => false, saltaFinoA: 'a3' },
+        passo('a2', 'Tappa A due'),
+        passo('a3', 'Tappa A tre'),
+      ],
+      B: [passo('b1', 'Tappa B uno')],
+    }) }
+    monta({ percorso: '/settings' })
+    act(() => { apriTutorial('capitolo2', { daCapo: true }) })
+    await fumetto('Tasto assente')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
+    expect(await fumetto('Tappa A tre')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('passo libero, cambio pagina: perso subito, e «Riportami lì» torna sulla pagina del passo', async () => {
+    ctrl.capitoli = { capitolo1, capitolo2: () => ({
+      A: [passo('a1', 'Tappa A uno')], B: [passo('b1', 'Tappa B uno')],
+      C: [{ id: 'c-nome', tipo: 'fai', libero: true, guida: 'settimana-nome', titolo: 'Dai un nome di prova', testo: '', finito: () => false }],
+    }) }
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
+    monta({ percorso: '/scheletri/nuovo' })
+    act(() => { apriTutorial('capitolo2') })
+    await fumetto('Dai un nome di prova')
+    // Il coach tocca la barra e va in Home: niente attese, il fumetto lo dice subito.
+    fireEvent.click(screen.getByRole('button', { name: 'torna a casa' }))
+    await act(async () => {})
+    expect(screen.getByTestId('rotta')).toHaveTextContent(/^\/$/)
+    expect(screen.getByText('Torniamo al passo.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Riportami lì' }))
+    expect(await fumetto('Dai un nome di prova')).toBeInTheDocument()
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/scheletri/nuovo')
+    expect(screen.queryByText('Torniamo al passo.')).not.toBeInTheDocument()
+  })
+
+  it('due «Riportami lì» di fila con il tasto ancora assente: la seconda torna al passo prima', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ctrl.capitoli = { capitolo1: () => [
+      passo('p0', 'Passo zero'),
+      { id: 'p1', tipo: 'fai', guida: 'mai-presente', titolo: 'Passo uno', testo: '', finito: () => false },
+    ] }
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Passo zero')).getByRole('button', { name: 'Avanti' }))
+    await fumetto('Passo uno')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    // Il primo tentativo: lo stesso passo, da capo.
+    expect(await fumetto('Passo uno')).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    // Il secondo: il passo prima, che non gira a vuoto.
+    expect(await fumetto('Passo zero')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('«Riportami lì» con `ritorno` rifà il passo indicato', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ctrl.capitoli = { capitolo1: () => [
+      passo('p0', 'Passo zero'),
+      passo('p1', 'Passo uno'),
+      { id: 'p2', tipo: 'fai', guida: 'mai-presente', titolo: 'Passo due', testo: '', finito: () => false, ritorno: 'p0' },
+    ] }
+    scrivi(NUOVO)
+    monta()
+    fireEvent.click(within(await fumetto('Passo zero')).getByRole('button', { name: 'Avanti' }))
+    fireEvent.click(within(await fumetto('Passo uno')).getByRole('button', { name: 'Avanti' }))
+    await fumetto('Passo due')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    expect(await fumetto('Passo zero')).toBeInTheDocument()
     vi.useRealTimers()
   })
 

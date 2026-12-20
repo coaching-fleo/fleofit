@@ -26,6 +26,10 @@ export { iscrittoComeCentro }
  *   pagina da guardare (la fine del capitolo 1, sulla Home di Marco).
  * @property {Array<{ etichetta: string, azione: 'avanti'|'salta'|'piu_tardi'|'capitolo2'|'codice' }>} [bottoni]
  *   al posto di «Avanti»: il primo giallo, il secondo quieto (Tutorial.jsx dice cosa fa ogni azione)
+ * @property {string} [ritorno]  l'id del passo a cui «Riportami lì» torna (es. il passo che apre il
+ *   foglio di cui questo ha bisogno); senza, si torna a questo passo, sulla pagina dove il tasto c'era
+ * @property {string} [saltaFinoA]  l'id del passo a cui «Salta questo passo» arriva, quando i passi in
+ *   mezzo dipendono da questo; senza, si salta un passo solo
  */
 
 const TAPPE = ['A', 'B', 'C', 'D', 'E']

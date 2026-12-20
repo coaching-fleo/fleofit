@@ -11,11 +11,23 @@
 //     successa, e lo vede il capitolo.
 //   · passo «guarda»: i pannelli sono solo colore (`pointer-events-none`), il
 //     resto si tocca, e la guida aspetta «Avanti».
-//   · tasto non trovato: niente velo (il coach deve poter cercare da solo), e
-//     dopo 4 s il fumetto offre «Salta questo passo». Mai un blocco senza uscita.
+//   · tasto non trovato: niente velo (il coach deve poter cercare da solo).
 //   · passo «fai» `libero` (il coach scrive da sé: nome e giorni della settimana,
 //     una seduta nel builder): niente velo, nulla bloccato, solo l'anello sul
 //     tasto. Il velo scuro coprirebbe proprio ciò che deve scrivere.
+//
+// TI SEI SPOSTATO (solo nei «fai» con un tasto da cercare, anche `libero`): il
+// fumetto diventa «Torniamo al passo.» con «Riportami lì» e «Salta questo
+// passo» — mai un blocco senza uscita. Quando:
+//   · tasto trovato e poi sparito, su un'altra pagina: subito;
+//   · tasto trovato e poi sparito, sulla stessa pagina: dopo 1,5 s (un foglio
+//     che si chiude e si riapre, la pagina che si ridisegna);
+//   · tasto mai trovato: dopo 4 s (la pagina lenta, il foglio che sale).
+// Il tasto che torna spegne tutto. Cosa fanno i due bottoni lo decide il
+// regista (Tutorial.jsx), che sa le pagine: la cornice gli dice solo, con
+// `onTasto`, dove il tasto si è visto la prima volta. `giro` cambia quando il
+// regista rifà lo stesso passo: il fumetto e le attese ripartono da capo.
+// Un «guarda» non si perde: senza il tasto resta il fumetto, con «Avanti».
 //
 // INDIETRO SU ANDROID. Il tasto indietro tocca il bottone con `data-indietro`
 // (src/lib/indietroAndroid.js): «Salta» in alto, che apre la conferma, e nella
@@ -32,6 +44,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { createPortal } from 'react-dom'
+import { useLocation } from 'react-router-dom'
 import { HelpCircle } from 'lucide-react'
 import Fumetto from './Fumetto'
 import { useTastoGuida } from '../../useTastoGuida'
@@ -41,8 +54,10 @@ import {
   TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA,
 } from '../../lib/stiliCard'
 
-/** Dopo quanto il fumetto ammette di non trovare il tasto. */
+/** Dopo quanto il fumetto ammette di non trovare il tasto, se non si è mai visto. */
 export const ATTESA_TASTO_MS = 4000
+/** Dopo quanto un tasto visto e poi sparito, sulla stessa pagina, vuol dire «ti sei spostato». */
+export const ATTESA_PERSO_MS = 1500
 
 const AGIO = 6        // l'aria fra il tasto e il bordo del buco
 const MARGINE = 12    // fra il fumetto e il buco, e dai lati dello schermo
@@ -172,16 +187,24 @@ function ConfermaSalta({ onSalta, onContinua }) {
 }
 
 /**
- * @param {{ passi: import('../../lib/tutorial').Passo[], indice: number,
- *   onAvanti: () => void, onSalta: () => void, onSaltaTappa: () => void,
+ * @param {{ passi: import('../../lib/tutorial').Passo[], indice: number, giro?: number,
+ *   onAvanti: () => void, onSalta: () => void,
+ *   onRiporta?: () => void, onSaltaPasso?: () => void, onTasto?: (pathname: string) => void,
  *   onBottone?: (azione: string) => void,
  *   contatore?: { n: number, di: number } }} props
  */
-export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSaltaTappa, onBottone, contatore }) {
+export default function CorniceTutorial({
+  passi, indice, giro = 0, onAvanti, onSalta, onRiporta, onSaltaPasso, onTasto, onBottone, contatore,
+}) {
   const passo = passi?.[indice] ?? null
   const rett = useTastoGuida(passo?.guida ?? null)
+  const { pathname } = useLocation()
   const [conferma, setConferma] = useState(false)
-  const [assentePer, setAssentePer] = useState(null)
+  // Il passo (chiave) in cui è scaduta l'attesa del tasto.
+  const [persoPer, setPersoPer] = useState(null)
+  // Dove il tasto del passo (chiave) si è visto la prima volta.
+  const [visto, setVisto] = useState(null)
+  const avvisato = useRef(null)
   const rifSalta = useRef(null)
   const rifRadice = useRef(null)
   const misure = useMisure(rifSalta, rifRadice)
@@ -196,7 +219,7 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
     return () => html.classList.remove('tutorial-aperto')
   }, [])
 
-  const chiavePasso = passo ? `${indice}:${passo.id}` : null
+  const chiavePasso = passo ? `${indice}:${passo.id}:${giro}` : null
   const cercaTasto = !!passo && haNomi(passo.guida)
   const fai = passo?.tipo === 'fai'
   const libero = fai && passo?.libero === true
@@ -205,13 +228,28 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
   const senzaVelo = passo?.velo === false
   const trovato = !!rett
 
-  // Il tasto cercato non arriva: dopo 4 s il fumetto lo dice (solo nei «fai»:
-  // nei «guarda» c'è già «Avanti»).
+  // Il tasto c'è: l'attesa scaduta non vale più, e la prima volta si ricorda
+  // (e si dice al regista) la pagina.
   useEffect(() => {
-    if (!fai || !cercaTasto || trovato) return undefined
-    const t = setTimeout(() => setAssentePer(chiavePasso), ATTESA_TASTO_MS)
+    if (!trovato || !chiavePasso) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPersoPer(null)
+    if (avvisato.current === chiavePasso) return
+    avvisato.current = chiavePasso
+    setVisto({ chiave: chiavePasso, pagina: pathname })
+    onTasto?.(pathname)
+  }, [trovato, chiavePasso, pathname, onTasto])
+
+  // Ti sei spostato (solo nei «fai»: nei «guarda» c'è già «Avanti»). Su
+  // un'altra pagina subito, se no dopo un'attesa: corta se il tasto si era visto.
+  const pagina = visto?.chiave === chiavePasso ? visto.pagina : null
+  const manca = fai && cercaTasto && !trovato
+  const altrove = manca && pagina != null && pathname !== pagina
+  useEffect(() => {
+    if (!manca || altrove) return undefined
+    const t = setTimeout(() => setPersoPer(chiavePasso), pagina != null ? ATTESA_PERSO_MS : ATTESA_TASTO_MS)
     return () => clearTimeout(t)
-  }, [fai, cercaTasto, trovato, chiavePasso])
+  }, [manca, altrove, pagina, chiavePasso])
 
   // Il tocco nel buco di un «fai»: lo si sente, il tasto vero fa il resto.
   useEffect(() => {
@@ -229,7 +267,7 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
 
   const buco = rett ? bucoDi(rett) : null
   const senzaTasto = cercaTasto && !rett
-  const assente = fai && senzaTasto && assentePer === chiavePasso
+  const perso = manca && (altrove || persoPer === chiavePasso)
   const blocca = fai && !!rett && !libero
 
   const grande = eGrande(buco)
@@ -266,13 +304,13 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
         key={chiavePasso}
         passo={passo}
         contatore={contatore}
-        perso={assente}
+        perso={perso}
         freccia={posto.freccia}
         striscia={grande}
         stile={posto.stile}
         onAvanti={onAvanti}
-        onRiporta={onSaltaTappa}
-        onSaltaPasso={onSaltaTappa}
+        onRiporta={onRiporta}
+        onSaltaPasso={onSaltaPasso}
         onBottone={onBottone}
       />
       <button

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
-import CorniceTutorial, { posizioneFumetto, eGrande } from '../tutorial/CorniceTutorial'
+import { useEffect } from 'react'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
+import CorniceTutorial, { posizioneFumetto, eGrande, ATTESA_PERSO_MS } from '../tutorial/CorniceTutorial'
 import { gestisciIndietro } from '../../lib/indietroAndroid'
 import { Capacitor } from '@capacitor/core'
 
@@ -48,10 +50,28 @@ function tocca(x, y, tasto) {
 const FAI = { id: 'crea', tipo: 'fai', guida: 'nav-crea', titolo: 'Crea il tuo primo workout.', testo: 'Tocca il più giallo.' }
 const GUARDA = { id: 'barra', tipo: 'guarda', guida: 'nav-crea', titolo: 'La barra', testo: 'Da qui crei un allenamento.' }
 
-function monta(passi, altro = {}) {
-  const props = { passi, indice: 0, onAvanti: vi.fn(), onSalta: vi.fn(), onSaltaTappa: vi.fn(), contatore: { n: 2, di: 6 }, ...altro }
-  const r = render(<CorniceTutorial {...props} />)
-  return { ...r, props }
+// Il navigatore del MemoryRouter, per cambiare pagina dal test.
+const vai = { a: null }
+function Navigatore() {
+  const navigate = useNavigate()
+  useEffect(() => { vai.a = navigate }, [navigate])
+  return null
+}
+
+/** La cornice dentro un router (legge la pagina); `rimonta` la ridisegna con altre props. */
+function monta(passi, altro = {}, percorso = '/') {
+  const props = {
+    passi, indice: 0, onAvanti: vi.fn(), onSalta: vi.fn(), onRiporta: vi.fn(), onSaltaPasso: vi.fn(),
+    onTasto: vi.fn(), contatore: { n: 2, di: 6 }, ...altro,
+  }
+  const albero = (p) => (
+    <MemoryRouter initialEntries={[percorso]}>
+      <CorniceTutorial {...p} />
+      <Navigatore />
+    </MemoryRouter>
+  )
+  const r = render(albero(props))
+  return { ...r, props, rimonta: (p) => r.rerender(albero(p)) }
 }
 
 beforeEach(() => {
@@ -90,7 +110,7 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
   })
 
-  it('con il tasto assente per 4 secondi offre «Salta questo passo»', () => {
+  it('con il tasto assente per 4 secondi offre «Riportami lì» e «Salta questo passo»', () => {
     vi.useFakeTimers()
     const { props } = monta([FAI])
     expect(screen.queryByText('Torniamo al passo.')).not.toBeInTheDocument()
@@ -99,7 +119,9 @@ describe('CorniceTutorial: passo «fai»', () => {
     act(() => { vi.advanceTimersByTime(200) })
     expect(screen.getByText('Torniamo al passo.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
-    expect(props.onSaltaTappa).toHaveBeenCalledTimes(1)
+    expect(props.onSaltaPasso).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Riportami lì' }))
+    expect(props.onRiporta).toHaveBeenCalledTimes(1)
   })
 
   it('senza il tasto non c\'è un velo che blocca: il coach può continuare da solo', () => {
@@ -290,6 +312,73 @@ describe('CorniceTutorial: passo «fai»', () => {
   })
 })
 
+describe('CorniceTutorial: ti sei spostato', () => {
+  const perso = () => screen.queryByText('Torniamo al passo.')
+
+  it('un tasto che arriva tardi (pagina lenta, foglio che sale) non fa perdere il passo', async () => {
+    vi.useFakeTimers()
+    monta([FAI])
+    act(() => { vi.advanceTimersByTime(3000) })
+    await act(async () => { montaTasto() })
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(perso()).not.toBeInTheDocument()
+  })
+
+  it('tasto sparito sulla stessa pagina: perso dopo 1,5 s, e tornato il tasto si riprende', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto()
+    monta([FAI])
+    await act(async () => { tasto.remove() })
+    act(() => { vi.advanceTimersByTime(ATTESA_PERSO_MS - 100) })
+    expect(perso()).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(perso()).toBeInTheDocument()
+    await act(async () => { document.getElementById('root').appendChild(tasto) })
+    expect(perso()).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: FAI.titolo })).toBeInTheDocument()
+  })
+
+  it('tasto sparito su un\'altra pagina: perso subito', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto()
+    monta([FAI], {}, '/modelli')
+    await act(async () => { vai.a('/') })
+    await act(async () => { tasto.remove() })
+    expect(perso()).toBeInTheDocument()
+  })
+
+  it('un «guarda» non si perde: senza il tasto resta il fumetto, con «Avanti»', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto()
+    monta([GUARDA], {}, '/modelli')
+    await act(async () => { vai.a('/') })
+    await act(async () => { tasto.remove() })
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(perso()).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Avanti' })).toBeInTheDocument()
+  })
+
+  it('onTasto riceve la pagina la prima volta che il tasto si trova, una volta sola', () => {
+    const { tasto } = montaTasto()
+    const { props } = monta([FAI], {}, '/modelli')
+    tasto.getBoundingClientRect = () => ({ ...RETTANGOLO, top: 320, bottom: 368, y: 320 })
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    expect(props.onTasto).toHaveBeenCalledTimes(1)
+    expect(props.onTasto).toHaveBeenCalledWith('/modelli')
+  })
+
+  it('un giro nuovo dello stesso passo riparte da capo: di nuovo 4 s se il tasto non c\'è', () => {
+    vi.useFakeTimers()
+    const { props, rimonta } = monta([FAI])
+    act(() => { vi.advanceTimersByTime(4100) })
+    expect(perso()).toBeInTheDocument()
+    rimonta({ ...props, giro: 1 })
+    expect(perso()).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(4100) })
+    expect(perso()).toBeInTheDocument()
+  })
+})
+
 describe('CorniceTutorial: passo «fai» libero', () => {
   // Il capitolo 2: nome e giorni della settimana, una seduta nel builder. Il coach
   // scrive da sé, e il velo scuro coprirebbe proprio quello.
@@ -376,8 +465,8 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
 
   it('cambiando passo il fumetto mostra il nuovo', () => {
     montaTasto()
-    const { rerender, props } = monta([GUARDA, FAI])
-    rerender(<CorniceTutorial {...props} indice={1} contatore={{ n: 3, di: 6 }} />)
+    const { rimonta, props } = monta([GUARDA, FAI])
+    rimonta({ ...props, indice: 1, contatore: { n: 3, di: 6 } })
     expect(screen.getByRole('dialog', { name: 'Crea il tuo primo workout.' })).toBeInTheDocument()
     expect(screen.getByLabelText('3 di 6')).toBeInTheDocument()
   })
