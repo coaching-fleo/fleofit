@@ -192,6 +192,29 @@
    ✅ **Trentaduesima eccezione** (16/12/2026, sì esplicito in sessione; ✅ **c'è nel database** al controllo del 18/12/2026: tabella, RLS, policy, indice, interruttore su `admin`; ✅ `tools/verifica-scheletri.sql` passata il 18/12/2026; unita ad `app` il 18/12/2026): la tabella
    `scheletri` (le settimane tipo del coach, sette giorni in jsonb) e la riga `scheletri` di `funzioni_app` (parte su `admin`). Additiva
    (`supabase/schema/scheletri_2026-12-16.sql`, `…_indietro.sql`, `tools/verifica-scheletri.sql`, `docs/memoria/scheletri.md`).
+   ✅ **Trentatreesima eccezione** (20/12/2026, sì esplicito in sessione, «Sì, registrala»; ✅ **applicata a mano dal committente il 20/12/2026**, riverifica con la sola chiave anon passata il 20/12/2026): chiude il
+   «🟡 buco» di `tv_sessions` — toglie la policy unica `for all to public using(true)` e la divide per comando, togliendo
+   all'anon la colonna `athlete_id` (grant per colonna) e la possibilità di piazzare o dirottare un cast (`workout_id`/`athlete_id`
+   solo da autenticato); la TV senza login prenota, legge `workout_id`, rinfresca e cancella la propria riga come prima.
+   ⚠️ **Non additiva** (riscrive le policy di `tv_sessions`). Limite residuo: l'anon può ancora elencare i codici e cancellare righe
+   altrui (disturbo, non furto) — per chiuderlo servono due funzioni `security definer` + modifica a `TVDashboard.jsx`, descritta
+   in fondo al file (`supabase/schema/tv_sessions_2026-12-19.sql`, `…_indietro.sql`).
+   ⏳ **Trentaquattresima eccezione** (20/12/2026, sì esplicito in sessione al controllo privacy, «Sì, procedi»; ⏳ **scritta, da applicare a mano**
+   DOPO l'app che la usa): i **token push** li legge solo chi li possiede — toglie «Enable all operations for authenticated users» e
+   «Admins can view all subscriptions» da `push_subscriptions`, aggiunge la RPC `push_registra` (l'app la usa con il ripiego sull'upsert,
+   `registraTokenPush` di `src/lib/pushToken.js`). ⚠️ **Non additiva** (`supabase/schema/push_privato_2026-12-20.sql`, `…_indietro.sql`,
+   `tools/verifica-push-tv.sql`, `docs/memoria/database.md`).
+   ⏳ **Trentacinquesima eccezione** (20/12/2026, stesso sì; ⏳ **scritta, da applicare a mano** DOPO `app:main`): la **TV senza accesso
+   diretto** — tabella `tv_segreti`, RPC `tv_apri`/`tv_stato`/`tv_chiudi` (TV, col segreto) e `tv_collega`/`tv_scollega` (telefono), trigger
+   `tv_sessions_controllo`, via le policy «anon» del 19/12 e «workouts lettura TV». ⚠️ **Non additiva**, tempo 1 di 2: il tempo 2
+   (`tv_privata_tempo2_2026-12-20.sql`) toglie l'accesso diretto con l'account, quando le app fino alla 1.2.9 non sono più in giro, e vuole un
+   altro sì (`supabase/schema/tv_privata_2026-12-20.sql`, `…_indietro.sql`, `src/lib/sessioneTV.js`, `docs/memoria/scheda-workout.md`, «9-tv-privata»).
+   ✅ **Trentaseiesima eccezione** (20/12/2026, sì esplicito in sessione al controllo privacy, «Sì, preparala»; ✅ **applicata a mano dal committente il 20/12/2026**,
+   `tools/verifica-privacy-funzioni.sql` passata): tre funzioni mandano meno — `team_scheda` dà `invitato_il`/`risposto_il` solo al coach, `challenge_classifica` risponde
+   vuota a challenge spenta (non agli admin) e per chi non è admin la `chiave` è un md5 con sale (tabella nuova `challenge_sale`, nessuno la legge),
+   `cestino_voci` manda delle note solo `[RPE: n/10]`; le funzioni dei team non si chiamano senza account. ⚠️ **Non additiva** (ridefinisce tre
+   funzioni; `supabase/schema/privacy_funzioni_2026-12-20.sql`, `…_indietro.sql`, `tools/verifica-privacy-funzioni.sql`, `docs/memoria/team.md`,
+   `challenge.md`, `cestino.md`).
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

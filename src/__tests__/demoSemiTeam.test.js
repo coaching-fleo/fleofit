@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { semi, VERSIONE_SEME, COACH_DEMO } from '../demoSemi'
 
 // Il team della demo (INVENTATO): serve a vedere in `npm run demo` il lato coach
@@ -68,5 +68,27 @@ describe('le relazioni del Team nella demo', () => {
     expect(sfide[0].team.classifica_visibile).toBe(true)
     const { data: membri } = await sb.from('team_membri').select('stato, team(id, nome)').eq('atleta_id', 'at-sara')
     expect(membri[0].team.nome).toBe('Doppia Hyrox Milano')
+  })
+})
+
+// team_scheda manda le date d'invito e di risposta solo al coach (controllo
+// privacy del 20/12/2026, supabase/schema/privacy_funzioni_2026-12-20.sql):
+// all'atleta arrivano vuote, come dalla funzione vera.
+describe('team_scheda nella demo: le date solo al coach', () => {
+  it('il coach le riceve, Sara no', async () => {
+    vi.resetModules()
+    let m = await import('../supabaseDemo')
+    m.azzeraDemo()
+    const { data: perCoach } = await m.clientDemo().rpc('team_scheda', { t: 't-doppia' })
+    expect(perCoach.membri.some(x => x.invitato_il)).toBe(true)
+
+    vi.stubEnv('VITE_DEMO_ATLETA', 'at-sara')
+    vi.resetModules()
+    m = await import('../supabaseDemo')
+    m.azzeraDemo()
+    const { data: perSara } = await m.clientDemo().rpc('team_scheda', { t: 't-doppia' })
+    expect(perSara.membri.length).toBeGreaterThan(0)
+    expect(perSara.membri.every(x => x.invitato_il === null && x.risposto_il === null)).toBe(true)
+    vi.unstubAllEnvs()
   })
 })

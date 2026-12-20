@@ -21,6 +21,8 @@ import { useAuth } from '../App'
 import { useFunzione } from '../useFunzione'
 import { VETRO } from '../lib/stiliCard'
 import { COACHING_ID, escludiDallaRubrica } from '../lib/constants'
+
+const COLONNE_RUBRICA = 'id, name, surname, photo_url, birth_date, weight, height, notes, deleted_at'
 import { eAtletaTest, inPausa } from '../lib/pausa'
 import { mostraErrore, mostraSuccesso } from '../lib/alert'
 import { atletiFermi, GIORNI_FERMO, FINESTRA_STORICO } from '../lib/statisticheCoach'
@@ -125,7 +127,10 @@ export default function Athletes() {
     // cestino resta ordinato per data di eliminazione: quello è un ordine suo,
     // e la query principale ordina per nome.
     const [atletiRes, assRes] = await Promise.all([
-      supabase.from('athletes').select('*').order('name'),
+      // Solo le colonne che la lista usa (20/12/2026): `notes` serve alla pausa
+      // e al segno [TEST], `birth_date` all'età. Social e data d'iscrizione si
+      // vedono nella scheda dell'atleta, e non partono più per tutti.
+      supabase.from('athletes').select(COLONNE_RUBRICA).order('name'),
       supabase.from('athlete_workouts').select('id, athlete_id, status, completed_date')
         .gte('completed_date', da).lte('completed_date', a),
     ])

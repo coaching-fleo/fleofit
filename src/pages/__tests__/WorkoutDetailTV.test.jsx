@@ -264,7 +264,7 @@ describe('collegare la TV dal web', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument())
     expect(tv.stato.aggiornamenti).toHaveLength(1)
-    expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: 'u1' })
+    expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: null })
     expect(tvCollegata('w1')).toBe('4321')
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
     expect(screen.queryByText('Connesso!')).not.toBeInTheDocument()
@@ -458,7 +458,7 @@ describe('dal link con ?tv= (il QR della TV letto fuori dalla scheda)', () => {
     apriConTV('athlete_id=u1&tv=4321')
 
     await waitFor(() => expect(tv.stato.aggiornamenti).toHaveLength(1))
-    expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: 'u1' })
+    expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: null })
     await waitFor(() => expect(indirizzo.search).not.toMatch(/tv=/))
     expect(indirizzo.search).toMatch(/athlete_id=u1/)
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
@@ -549,7 +549,7 @@ describe('dal link con ?tv=…&chiedi=1 (il QR inquadrato a scheda aperta)', () 
     await userEvent.click(within(await domanda()).getByRole('button', { name: 'Sì' }))
 
     await waitFor(() => expect(tv.stato.aggiornamenti).toHaveLength(1))
-    expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: 'u1' })
+    expect(tv.stato.aggiornamenti[0]).toMatchObject({ code: '4321', workout_id: 'w1', athlete_id: null })
     expect(await screen.findAllByRole('button', { name: 'Avvia il timer' })).not.toHaveLength(0)
     expect(screen.queryByRole('dialog', { name: 'Vuoi mandare in TV questo?' })).not.toBeInTheDocument()
   })

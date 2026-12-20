@@ -1040,3 +1040,11 @@ chi l'ha fatto salire dai ≈616 KB del 03/11 (CLAUDE.md §2): è un debito a pa
   schermata pigra a ogni avvio senza vederla.
 - ⚠️ Nell'ambiente di prova `demo:atleta` la sessione ha `adminRoleOverride = athlete` («Simula
   atleta»), quindi la schermata non compare: per vederla si toglie il flag dal localStorage.
+
+## 9-segnali-leggeri. La Home coach legge solo i tre valori dei segnali (20/12/2026)
+- Controllo privacy: `leggiGiornateFra` di `recuperoGarmin.js` scaricava un mese di `giornata`, `sonno` e `hrv`
+  interi di tutti gli atleti (passi, calorie, stress, Body Battery, fasi del sonno) per mostrare tre segnali.
+- Ora `COLONNE_SEGNALI` chiede `giornata->fc_riposo`, `sonno->ore`, `hrv->media_notte` (PostgREST legge dentro il
+  jsonb) e `rimontaSegnali` li rimette nella forma di sempre per `unisciGiornate` e `METRICHE`. Una riga intera
+  (l'ambiente di prova) passa com'è. `leggiGiornate` (un atleta, scheda e report) resta com'era.
+- Test in `recuperoGarmin.test.js`, visto fallire rimettendo le colonne intere. Non provato sul database vero.

@@ -578,3 +578,14 @@ quelli che aspettavano «Da smaltire» solo come segno di pagina carica ora aspe
 li usa anche la Riepilogo.
 Stesso giorno: tolto «Nuovo workout» dalla testata della Home desktop, ripeteva «Crea
 workout» della barra in alto.
+
+## 9-diretta-pubblica. Il canale «chi si sta allenando» è pubblico (20/12/2026, controllo privacy)
+- `global_live_workouts` è uno solo per tutta l'app e non è privato: ogni atleta che avvia il timer pubblica nome,
+  titolo del workout e ora, e li riceve chiunque entri nel canale (ogni coach, anche per gli atleti degli altri;
+  ogni atleta col timer aperto; chiunque abbia la chiave pubblica). La Home li filtra solo a schermo
+  (`liveVisibili`). Anche `live_coach_<id>` (le reazioni) è aperto.
+- Fatto il 20/12: senza nome, `athleteName` non ripiega più sulla parte prima della @ dell'email (`WorkoutDetail.jsx`).
+- ⏳ **Da fare, non fatto**: canali privati (Realtime Authorization, policy su `realtime.messages`, `private: true`
+  nel client) e un canale per coach. È una migrazione, e cambia il canale: le app già sugli Store continuerebbero
+  a pubblicare su quello pubblico finché non si aggiornano. Va provata su un progetto di prova, perché non si
+  verifica dal SQL editor.

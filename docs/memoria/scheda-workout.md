@@ -881,6 +881,30 @@ La TV (`/tv`) mostra, sotto le quattro cifre, un QR con `fleofit://tv/<codice>` 
   `TVDashboardSessione.test.jsx`, che rompe il client con la sessione se la TV lo tocca. Nella demo `clientTV()` è il
   finto Supabase di sempre (lì il difetto non si vede: non ci sono regole di accesso).
 
+## 9-tv-privata. La TV legge solo il suo workout, con un segreto (20/12/2026)
+- **Perché** (controllo privacy del 19–20/12): `tv_sessions` era leggibile da chiunque, anche senza account, e
+  «workouts lettura TV» dava a chi non ha account ogni workout presente in una sessione. Chi conosceva l'id di un
+  workout (link, QR, notifiche) lo metteva in una sessione e lo leggeva intero, note del coach comprese. La TV
+  riceveva anche `athlete_id`, `creato_da`, `centro_id` del workout (`select('*')`), che non mostra.
+- **Come**: `src/lib/sessioneTV.js`. La TV crea un **segreto** (32 caratteri esadecimali) e lo tiene con il codice
+  in `pushfit_tv_codice` (`leggiSegretoTV` di `codiceTVSalvato.js`, stesse 6 ore del codice). Apre con `tv_apri`
+  (un codice di un'altra TV accesa risponde «occupata»: ne prova un altro, fino a cinque), chiede cosa c'è in onda
+  con `tv_stato` ogni `OGNI_MS_STATO_TV` (2,5 s) e subito quando arriva un `timer_state` a TV vuota, chiude con
+  `tv_chiudi`. Niente più `postgres_changes` su `tv_sessions`: il canale `tv_<codice>` porta solo il timer.
+  `tv_stato` dà solo `id, title, sections, coach_notes`; anche il percorso di prima ora legge solo quelli
+  (`COLONNE_WORKOUT_TV`).
+- **Telefono**: `collegaTV`/`handleDisconnectTV` di `WorkoutDetail.jsx` passano da `collegaSessioneTV`/
+  `scollegaSessioneTV`. `tv_collega` rifiuta (42501) un workout che chi chiama non può leggere: il foglio dice
+  «Con questo account non puoi mandare questo workout in TV.». `athlete_id` non si scrive più (la TV non lo usa).
+- **Ripiego**: senza le funzioni (migrazione non applicata, demo, test) tutto torna al percorso di prima. Per
+  questo l'**ordine** è obbligatorio: prima `app:main`, poi la migrazione. Al contrario la TV del sito vecchio
+  resterebbe ferma sul codice.
+- **App già sugli Store**: aggiornano `tv_sessions` direttamente con l'account; le tiene in piedi il tempo 1, e il
+  trigger `tv_sessions_controllo` rifiuta un workout che non possono leggere. Il tempo 2 toglie anche quello.
+- Test: `sessioneTV.test.js`, `TVDashboardPrivata.test.jsx` (la TV non tocca nessuna tabella; visto fallire
+  rimettendo il tempo reale sulla tabella), `codiceTVSalvato.test.js`, `WorkoutDetailTV.test.jsx`.
+  Verifica nel database: `tools/verifica-push-tv.sql`. **Non provato su una TV vera.**
+
 ## 9-tv-riapertura. La TV risultava collegata alla riapertura dell'app (04/11/2026)
 Segnalato dal committente: chiusa e riaperta l'app, la scheda diceva ancora «Scollega TV».
 Causa: il codice stava in localStorage (`fleofit_tv_code`) e la scheda lo rileggeva alla

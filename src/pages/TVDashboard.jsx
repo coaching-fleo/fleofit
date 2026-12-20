@@ -2,6 +2,9 @@ import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } fro
 import { clientTV } from '../supabaseClient'
 // Mai `supabase` (quello con la sessione del browser): vedi clientTV.
 const db = () => clientTV()
+// Solo i campi che la TV mostra: niente atleta, autore o centro (20/12/2026).
+// Gli stessi che restituisce `tv_stato` (supabase/schema/tv_privata_2026-12-20.sql).
+const COLONNE_WORKOUT_TV = 'id, title, sections, coach_notes'
 import { beepURI, audioBeep } from '../lib/beepWav'
 import { Capacitor } from '@capacitor/core'
 import { KeepAwake } from '@capacitor-community/keep-awake'
@@ -11,7 +14,8 @@ import { minutiGym } from '../lib/gym'
 import { bloccoAScaglioni, beepDegliAltri } from '../lib/personeTV'
 import QRCode from 'qrcode'
 import { contenutoQR } from '../lib/codiceTV'
-import { leggiCodiceTV, ricordaCodiceTV, dimenticaCodiceTV } from '../lib/codiceTVSalvato'
+import { leggiCodiceTV, leggiSegretoTV, ricordaCodiceTV, dimenticaCodiceTV } from '../lib/codiceTVSalvato'
+import { apriSessioneTV, statoSessioneTV, chiudiSessioneTV, nuovoSegretoTV, codiceTVCasuale, OGNI_MS_STATO_TV } from '../lib/sessioneTV'
 import { buildTimerSequence, getNormalizedBlocks, haTimerGuidato } from '../lib/timerSequence'
 import { statoTV, beepTV } from '../lib/avanzaTimer'
 import { vociLocandina, voceBlocco, statoCarosello, statoTurni, nomeFase, ACCENTO_TEMA } from '../lib/schermoTV'
@@ -263,13 +267,134 @@ export default function TVDashboard() {
     // della prima esecuzione (null), e la riga non si cancellava mai (04/11/2026).
     let codice = null
     let spenta = false
-    
+    // Con le funzioni di `tv_privata_2026-12-20.sql` (src/lib/sessioneTV.js):
+    // il segreto di questa TV e il giro che chiede cosa c'è in onda.
+    let segreto = null
+    let giro = null
+    let inOnda = null
+
+    const inAttesa = () => {
+      inOnda = null
+      setStatus('waiting')
+      setWorkout(null)
+      setError(null)
+      setTimerState(null)
+    }
+
+    // Il workout arrivato da `tv_stato`: cambia lo schermo solo se è un altro.
+    const mostra = (w) => {
+      if (!w) { if (inOnda !== null) inAttesa(); return }
+      if (w.id === inOnda) return
+      inOnda = w.id
+      setWorkout(w)
+      setStatus('active')
+      setError(null)
+    }
+
+    const aggiorna = async () => {
+      const stato = await statoSessioneTV(db(), codice, segreto)
+      if (spenta || !stato) return
+      if (!stato.esiste) {
+        // La sessione non c'è più (cancellata, o ripresa dopo ore): la si riapre
+        // con lo stesso codice, che il telefono col timer sta ancora usando.
+        if (await apriSessioneTV(db(), codice, segreto) !== 'aperta') {
+          if (!spenta) setError("Sessione scaduta. Ricarica la pagina.")
+          return
+        }
+        if (inOnda !== null && !spenta) inAttesa()
+        return
+      }
+      mostra(stato.workout)
+    }
+
+    // Il canale `tv_<codice>`: lo stato del timer dal telefono. Con le funzioni
+    // nuove niente tempo reale su `tv_sessions`: lo sostituisce `aggiorna`.
+    const apriCanale = (nuovoCodice, conTabella) => {
+      const base = db().channel(`tv_${nuovoCodice}`, {
+        config: { broadcast: { ack: false } }
+      })
+      let c = base
+      if (conTabella) {
+        c = c.on('postgres_changes', { event: '*', schema: 'public', table: 'tv_sessions', filter: `code=eq.${nuovoCodice}` }, async (payload) => {
+          if (payload.eventType === 'DELETE') {
+            inAttesa()
+            return
+          }
+
+          const newWorkoutId = payload.new?.workout_id
+          if (newWorkoutId) {
+            setStatus('loading')
+            const { data: wData } = await db().from('workouts').select(COLONNE_WORKOUT_TV).eq('id', newWorkoutId).maybeSingle()
+            if (wData) {
+              setWorkout(wData)
+              setStatus('active')
+              setError(null)
+            } else {
+              setError("Workout non trovato.")
+            }
+          } else {
+            inAttesa()
+          }
+        })
+      }
+      return c
+        .on('broadcast', { event: 'timer_state' }, (payload) => {
+          // L'ora della TV in cui è arrivato: da lì conta da sola. La challenge
+          // misura con performance.now(), che non salta se l'orologio cambia.
+          setTimerState({ ...payload.payload, ricevuto: Date.now(), ricevutoPerf: performance.now() })
+          // Il timer parte e la TV non ha ancora il workout: lo chiede subito,
+          // senza aspettare il prossimo giro.
+          if (!conTabella && inOnda === null) aggiorna()
+        })
+        .on('broadcast', { event: 'timer_close' }, () => {
+          setTimerState(null)
+        })
+        .subscribe((stato) => {
+          if (stato !== 'SUBSCRIBED' || spenta) return
+          // Appena in ascolto: chiede al telefono lo stato del timer, che
+          // altrimenti, in pausa, non arriverebbe finché non cambia qualcosa.
+          // `base` e non `channel`: nell'ambiente di prova questa risposta
+          // arriva subito, prima che `channel` sia assegnato.
+          base.send({ type: 'broadcast', event: 'tv_pronta', payload: {} })?.catch?.(() => {})
+        })
+    }
+
     const initTV = async () => {
       // Il codice di prima, se la TV si è solo riaccesa (corrente saltata):
       // il telefono col timer in corso è ancora su quel canale. Se no, uno
       // nuovo a caso di 4 cifre (src/lib/codiceTVSalvato.js).
       const riusato = leggiCodiceTV()
-      const newCode = riusato || Math.floor(1000 + Math.random() * 9000).toString()
+      let newCode = riusato || codiceTVCasuale()
+      segreto = (riusato && leggiSegretoTV()) || nuovoSegretoTV()
+
+      // Le funzioni nuove: un codice occupato da un'altra TV accesa se ne
+      // prende un altro (al massimo cinque prove).
+      let esito = await apriSessioneTV(db(), newCode, segreto)
+      for (let i = 0; esito === 'occupata' && i < 5 && !spenta; i++) {
+        newCode = codiceTVCasuale()
+        esito = await apriSessioneTV(db(), newCode, segreto)
+      }
+
+      if (esito !== 'senzaFunzione') {
+        codice = newCode
+        if (spenta) {
+          if (esito === 'aperta') chiudiSessioneTV(db(), newCode, segreto)
+          return
+        }
+        if (esito !== 'aperta') {
+          setError("Errore connessione. Ricarica la pagina.")
+          return
+        }
+        setCode(newCode)
+        ricordaCodiceTV(newCode, Date.now(), undefined, segreto)
+        channel = apriCanale(newCode, false)
+        aggiorna()
+        giro = setInterval(aggiorna, OGNI_MS_STATO_TV)
+        return
+      }
+
+      // ── Il percorso di prima: la migrazione non è ancora applicata ──
+      segreto = null
       codice = newCode
       setCode(newCode)
       ricordaCodiceTV(newCode)
@@ -293,57 +418,14 @@ export default function TVDashboard() {
       }
 
       // Resta in ascolto degli aggiornamenti in "Tempo Reale" via Supabase
-      channel = db().channel(`tv_${newCode}`, {
-        config: { broadcast: { ack: false } }
-      })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_sessions', filter: `code=eq.${newCode}` }, async (payload) => {
-          if (payload.eventType === 'DELETE') {
-            setStatus('waiting')
-            setWorkout(null)
-            setError(null)
-            setTimerState(null)
-            return
-          }
-          
-          const newWorkoutId = payload.new?.workout_id
-          if (newWorkoutId) {
-            setStatus('loading')
-            const { data: wData } = await db().from('workouts').select('*').eq('id', newWorkoutId).maybeSingle()
-            if (wData) {
-              setWorkout(wData)
-              setStatus('active')
-              setError(null)
-            } else {
-              setError("Workout non trovato.")
-            }
-          } else {
-            setStatus('waiting')
-            setWorkout(null)
-            setError(null)
-            setTimerState(null)
-          }
-        })
-        .on('broadcast', { event: 'timer_state' }, (payload) => {
-          // L'ora della TV in cui è arrivato: da lì conta da sola. La challenge
-          // misura con performance.now(), che non salta se l'orologio cambia.
-          setTimerState({ ...payload.payload, ricevuto: Date.now(), ricevutoPerf: performance.now() })
-        })
-        .on('broadcast', { event: 'timer_close' }, () => {
-          setTimerState(null)
-        })
-        .subscribe((stato) => {
-          if (stato !== 'SUBSCRIBED' || spenta) return
-          // Appena in ascolto: chiede al telefono lo stato del timer, che
-          // altrimenti, in pausa, non arriverebbe finché non cambia qualcosa.
-          channel.send({ type: 'broadcast', event: 'tv_pronta', payload: {} }).catch(() => {})
-        })
+      channel = apriCanale(newCode, true)
 
       // Riaccesa a workout in corso: la riga tiene ancora il workout.
       if (riusato) {
         const { data: riga } = await db().from('tv_sessions').select('workout_id').eq('code', newCode).maybeSingle()
         if (!spenta && riga?.workout_id) {
           setStatus('loading')
-          const { data: wData } = await db().from('workouts').select('*').eq('id', riga.workout_id).maybeSingle()
+          const { data: wData } = await db().from('workouts').select(COLONNE_WORKOUT_TV).eq('id', riga.workout_id).maybeSingle()
           if (spenta) return
           if (wData) {
             setWorkout(wData)
@@ -360,12 +442,14 @@ export default function TVDashboard() {
 
     return () => {
       spenta = true
+      if (giro) clearInterval(giro)
       // Chiusa di proposito (non la corrente, che non passa di qui): la
       // prossima volta un codice nuovo.
       dimenticaCodiceTV()
       if (channel) {
         db().removeChannel(channel)
-        db().from('tv_sessions').delete().eq('code', codice).then()
+        if (segreto) chiudiSessioneTV(db(), codice, segreto)
+        else db().from('tv_sessions').delete().eq('code', codice).then()
       }
       window.removeEventListener('resize', updateScale);
       if (inner) resizeObserver.unobserve(inner);

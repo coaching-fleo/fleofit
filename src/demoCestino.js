@@ -83,7 +83,8 @@ export function vociCestinoDemo(d, c) {
     return {
       tipo: 'assegnazione', id: a.riga.id, atleta: a.nome_atleta || 'Atleta',
       stato: a.riga.status, data: a.riga.completed_date ?? null,
-      notes: motivo ? null : (a.riga.notes ?? null),
+      // Solo il segno dell'RPE, come la funzione vera (privacy_funzioni_2026-12-20.sql).
+      notes: motivo ? null : (String(a.riga.notes ?? '').match(/^\[RPE:\s*\d+\/10\]/)?.[0] ?? null),
       nota_vocale: !motivo && !!a.riga.voice_note_url && !a.riga.voice_note_url.includes('#deleted='),
       ripristinabile: !motivo, motivo,
     }

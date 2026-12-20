@@ -63,6 +63,7 @@ import FoglioLiveActivity from '../components/FoglioLiveActivity'
 import FoglioPersoneTV from '../components/FoglioPersoneTV'
 import { bloccoPerPersone, bloccoAScaglioni, blocchiATurni, beepDegliAltri, personeRicordate, ricordaPersone, nuovaPersona, MAX_PERSONE } from '../lib/personeTV'
 import { tvCollegata, tvRicordata, ricordaTV, dimenticaTV } from '../lib/codiceTV'
+import { collegaSessioneTV, scollegaSessioneTV } from '../lib/sessioneTV'
 import { BRAND, RUNNING, GYM, coloreCategoria, conVelo } from '../lib/colori'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
@@ -1222,25 +1223,21 @@ const gruppoUsato = useRef(false)
   const collegaTV = async (codice, come = 'codice') => {
     if (esempioW) return
     try {
-      const { data, error: fetchErr } = await supabase.from('tv_sessions').select('*').eq('code', codice).single()
-      if (fetchErr || !data) {
+      // Dal 20/12/2026 passa da `tv_collega` (src/lib/sessioneTV.js), con il
+      // ripiego sul percorso di prima finché la migrazione non è applicata.
+      const esito = await collegaSessioneTV(supabase, codice, id)
+      if (esito === 'assente') {
         // La TV ricordata non c'è più (spenta, scaduta): non la si ripropone.
         if (tvRicordata() === codice) dimenticaTV()
         return { errore: 'Codice TV non trovato o scaduto.' }
       }
-
-      const { error } = await supabase.from('tv_sessions').update({
-        workout_id: id,
-        athlete_id: queryAthleteId || user?.id,
-        updated_at: new Date().toISOString()
-      }).eq('code', codice)
-      if (error) return { errore: 'Collegamento non riuscito. Riprova.' }
+      if (esito === 'negato') return { errore: 'Con questo account non puoi mandare questo workout in TV.' }
+      if (esito !== 'ok') return { errore: 'Collegamento non riuscito. Riprova.' }
 
       // «Ricollega TV» dal timer con un codice nuovo (la TV si è riaccesa e
       // non ricordava il suo): la TV vecchia si libera. Il timer non si ferma.
       if (connectedTvCode && connectedTvCode !== codice) {
-        supabase.from('tv_sessions').update({ workout_id: null, athlete_id: null, updated_at: new Date().toISOString() })
-          .eq('code', connectedTvCode).then(() => {}, () => {})
+        scollegaSessioneTV(supabase, connectedTvCode).then(() => {}, () => {})
       }
 
       setTvQui({ workoutId: id, codice })
@@ -1255,11 +1252,7 @@ const gruppoUsato = useRef(false)
   const handleDisconnectTV = async () => {
     if (esempioW) return
     if (!connectedTvCode) return
-    const { error } = await supabase.from('tv_sessions').update({ 
-      workout_id: null, 
-      athlete_id: null,
-      updated_at: new Date().toISOString()
-    }).eq('code', connectedTvCode)
+    const { error } = await scollegaSessioneTV(supabase, connectedTvCode)
 
     if (error) {
       setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
@@ -3310,7 +3303,7 @@ const gruppoUsato = useRef(false)
           onMinimize={() => setTimerMinimized(true)}
           onMaximize={() => setTimerMinimized(false)}
           athleteWorkoutId={esempioW ? null : athleteWorkoutId}
-          athleteName={currentAthleteName || user?.user_metadata?.first_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Atleta'}
+          athleteName={currentAthleteName || user?.user_metadata?.first_name || user?.user_metadata?.full_name || 'Atleta'}
           workoutTitle={workout.title}
           coloreCategoria={coloreCategoria(category)}
           categoriaLiveActivity={category === 'Custom' ? 'LIBERO' : String(category || 'Hyrox').toUpperCase()}

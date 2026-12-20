@@ -14,6 +14,29 @@ import { PushNotifications } from '@capacitor/push-notifications'
 import { FCM } from '@capacitor-community/fcm'
 import { supabase } from '../supabaseClient'
 
+// PostgREST: «funzione non trovata». 42883: lo stesso, detto da Postgres.
+const FUNZIONE_ASSENTE = ['PGRST202', '42883']
+
+/**
+ * Registra il token di questo dispositivo per l'utente.
+ *
+ * Dal 20/12/2026 passa da `push_registra` (supabase/schema/push_privato_2026-12-20.sql):
+ * la tabella non è più aperta a tutti, e la funzione è l'unico modo di passare a
+ * chi è entrato un token che sullo stesso telefono era di un altro account.
+ * Finché la migrazione non è applicata la funzione non c'è: si torna all'upsert
+ * di prima (anche quando la risposta non è un booleano, come nei test e nella demo).
+ * @returns {Promise<{ error: object|null }>}
+ */
+export async function registraTokenPush(client, { userId, endpoint, auth, p256dh }) {
+  let r
+  try { r = typeof client?.rpc === 'function' ? await client.rpc('push_registra', { p_endpoint: endpoint, p_auth: auth, p_p256dh: p256dh }) : null } catch { r = null }
+  const assente = !r || (r.error ? FUNZIONE_ASSENTE.includes(r.error.code) : typeof r.data !== 'boolean')
+  if (!assente) return { error: r.error ?? null }
+  const { error } = await client.from('push_subscriptions').upsert(
+    { user_id: userId, endpoint, auth, p256dh }, { onConflict: 'endpoint' })
+  return { error: error ?? null }
+}
+
 export async function rinfrescaTokenPush(userId) {
   if (!Capacitor.isNativePlatform() || !userId) return
 
@@ -39,12 +62,12 @@ export async function rinfrescaTokenPush(userId) {
 
     if (!token) return
 
-    await supabase.from('push_subscriptions').upsert({
-      user_id: userId,
+    await registraTokenPush(supabase, {
+      userId,
       endpoint: token,
       auth: 'capacitor_ios',
       p256dh: 'capacitor_ios',
-    }, { onConflict: 'endpoint' })
+    })
 
     // Le righe iOS precedenti dello stesso utente puntano a installazioni che
     // non esistono più: lasciarle significa che ogni notifica tenta un invio

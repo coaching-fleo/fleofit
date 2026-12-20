@@ -174,3 +174,11 @@ non le legge, quindi lo script scrive **`[TEST]` in testa a `athletes.notes`**, 
 - **Scheda**: pillola «Test» grigia (`PillolaTest`, `SchedaAtletaUI`), solo allo staff.
 - Le app già sugli Store non conoscono il marcatore: lì sono atleti qualsiasi col `[TEST]` visibile in nota.
 - Nell'ambiente di prova c'è `at-test` (Tommaso Prova) in `demoSemi.js`.
+
+## 9-colonne-rubrica. La rubrica chiede solo le colonne che usa (20/12/2026)
+- Controllo privacy: `fetchAthletes` di `Athletes.jsx` faceva `select('*')` su tutti gli atleti visibili (per
+  l'admin: tutti), quindi Instagram, Strava e data d'iscrizione partivano per ogni atleta senza essere mostrati.
+- Ora `COLONNE_RUBRICA`: `id, name, surname, photo_url, birth_date, weight, height, notes, deleted_at`. `notes`
+  resta perché porta `[PAUSA: …]` e `[TEST]` (`pausa.js`), `birth_date` perché la riga mostra l'età.
+- ⚠️ La nota intera del coach arriva comunque, qui e in Home, Report, calendario, ricerca e «Assegna», che ne
+  leggono solo il segno della pausa: per non mandarla serve una colonna `is_paused` (BACKLOG 14-ter).

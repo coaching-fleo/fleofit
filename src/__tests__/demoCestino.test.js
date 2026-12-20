@@ -52,6 +52,15 @@ describe('demo: cestino dei workout', () => {
     expect(voci.every(v => v.tipo === 'assegnazione' && v.ripristinabile && v.atleta)).toBe(true)
   })
 
+  it('cestino_voci manda delle note solo il segno dell\'RPE, come la funzione vera', async () => {
+    const db = clientDemo()
+    const w = await workoutConDueAtleti(db)
+    await db.from('workouts').delete().eq('id', w.id)
+    const { data: [riga] } = await db.from('cestino_workout').select('id')
+    const { data: voci } = await db.rpc('cestino_voci', { c: riga.id })
+    expect(voci.map(v => v.notes).sort()).toEqual(['[RPE: 7/10]', null].sort())
+  })
+
   it('ripristina_workout rimette il workout e SOLO le assegnazioni spuntate', async () => {
     const db = clientDemo()
     const w = await workoutConDueAtleti(db)

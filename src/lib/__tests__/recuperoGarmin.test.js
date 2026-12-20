@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
-  serieRecupero, segnaliRecupero, segnaliTeam, leggiGiornate, leggiGiornateFra, METRICHE, unisciGiornate, nomeFonti,
+  serieRecupero, segnaliRecupero, segnaliTeam, leggiGiornate, leggiGiornateFra, METRICHE, unisciGiornate, nomeFonti, rimontaSegnali,
 } from '../recuperoGarmin'
 import { riepilogoRecupero, etichettaGiorno, GIORNI_LETTURA } from '../riepilogoRecupero'
 import { fintoSupabase } from '../../test/fintoSupabase'
@@ -108,6 +108,24 @@ describe('letture', () => {
     expect(f.chiamateA('garmin_giornate', 'eq')[0].args).toEqual(['athlete_id', 'a1'])
     expect(f.chiamateA('garmin_giornate', 'select')[0].args[0]).toBe('athlete_id, giorno, giornata, sonno, hrv')
     expect(await leggiGiornateFra(f.supabase, '2026-10-01', '2026-10-29')).toHaveLength(1)
+  })
+  // 20/12/2026: la Home coach scaricava un mese di giornate intere di tutti gli
+  // atleti (passi, stress, Body Battery, fasi del sonno) per tre valori.
+  it('leggiGiornateFra chiede solo i tre valori dei segnali, e li rimette nella forma di sempre', async () => {
+    const f = fintoSupabase({ garmin_giornate: [
+      { athlete_id: 'a1', giorno: '2026-10-28', fc_riposo: 52, ore: 7.5, media_notte: 61 },
+      { athlete_id: 'a1', giorno: '2026-10-29', fc_riposo: null, ore: null, media_notte: null },
+    ] })
+    const out = await leggiGiornateFra(f.supabase, '2026-10-01', '2026-10-29')
+    expect(f.chiamateA('garmin_giornate', 'select')[0].args[0])
+      .toBe('athlete_id, giorno, fc_riposo:giornata->fc_riposo, ore:sonno->ore, media_notte:hrv->media_notte')
+    expect(out[0]).toMatchObject({ giornata: { fc_riposo: 52 }, sonno: { ore: 7.5 }, hrv: { media_notte: 61 } })
+    expect(out[1]).toMatchObject({ giornata: null, sonno: null, hrv: null })
+    expect(METRICHE.map(m => m.leggi(out[0]))).toEqual([7.5, 61, 52])
+  })
+  it('rimontaSegnali lascia com\'è una riga intera (ambiente di prova)', () => {
+    const intera = { athlete_id: 'a1', giorno: 'g', giornata: { passi: 1, fc_riposo: 50 }, sonno: null, hrv: null }
+    expect(rimontaSegnali(intera)).toBe(intera)
   })
   it('errore o tabella assente -> []', async () => {
     const f = fintoSupabase({}, { erroreSu: ['garmin_giornate'], codiceErrore: 'PGRST205' })

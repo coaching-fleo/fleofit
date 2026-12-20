@@ -28,8 +28,19 @@ export function codiceDaRiusare(salvato, ora = Date.now()) {
 export const leggiCodiceTV = (ora = Date.now(), storage) =>
   codiceDaRiusare(leggiJson(CHIAVE_CODICE_TV, null, storage), ora)
 
-export const ricordaCodiceTV = (codice, ora = Date.now(), storage) =>
-  scriviJson(CHIAVE_CODICE_TV, { codice, il: ora }, storage)
+/**
+ * Il segreto della sessione (src/lib/sessioneTV.js), solo se il codice salvato
+ * si può ancora riusare: senza, la TV ne crea uno nuovo.
+ */
+export function leggiSegretoTV(ora = Date.now(), storage) {
+  const salvato = leggiJson(CHIAVE_CODICE_TV, null, storage)
+  if (!codiceDaRiusare(salvato, ora)) return null
+  const { segreto } = salvato
+  return typeof segreto === 'string' && /^[0-9a-f]{20,100}$/.test(segreto) ? segreto : null
+}
+
+export const ricordaCodiceTV = (codice, ora = Date.now(), storage, segreto) =>
+  scriviJson(CHIAVE_CODICE_TV, segreto ? { codice, il: ora, segreto } : { codice, il: ora }, storage)
 
 /** La TV è stata chiusa di proposito: la prossima volta un codice nuovo. */
 export const dimenticaCodiceTV = (storage = globalThis.localStorage) => {

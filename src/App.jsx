@@ -141,7 +141,6 @@ import { gestisciIndietro, puoTornareIndietro } from './lib/indietroAndroid'
 import { eUnLinkDiRecupero, recuperoInCorso, avviaRecupero, chiudiRecupero } from './lib/recuperoPassword'
 import { leggiErroreLink, segnalaLinkFallito } from './lib/esitoLink'
 import { rottaDaDeepLinkGarmin, recuperaAttivitaGarmin, recuperoPerRuolo } from './lib/garmin'
-import { sincronizzaAppleWatch } from './lib/appleWatch'
 import { eLinkDelTimer, eLinkDellaTV, rottaDaLinkTV } from './lib/linkTimer'
 import { codiceDaLinkApp, loginConCodice } from './lib/linkInvito'
 import { codiceDalPlayStore } from './lib/referrerInvito'
@@ -291,7 +290,8 @@ function ProtectedRoute() {
   // locale, e una pausa di 60 secondi evita le letture ravvicinate).
   useEffect(() => {
     if (!recuperoPerRuolo(role) || !utente) return
-    const prova = () => { sincronizzaAppleWatch(supabase, utente) }
+    // Pigro: all'avvio non serve, e l'avvio ha un limite di peso (CLAUDE.md §2).
+    const prova = () => { import('./lib/appleWatch').then(m => m.sincronizzaAppleWatch(supabase, utente)).catch(() => {}) }
     prova()
     const quandoTorna = () => { if (document.visibilityState === 'visible') prova() }
     document.addEventListener('visibilitychange', quandoTorna)
@@ -322,6 +322,9 @@ function ProtectedRoute() {
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
         if (event === 'PASSWORD_RECOVERY') avviaRecupero()
+        // Uscito: via le copie con i dati delle persone (src/lib/pulisciUscita.js).
+        // Pigro: all'avvio non serve, e l'avvio ha un limite di peso (CLAUDE.md §2).
+        if (event === 'SIGNED_OUT') import('./lib/pulisciUscita').then(m => m.pulisciDatiPersonali()).catch(() => {})
         handleSession(s)
       })
       sub = subscription

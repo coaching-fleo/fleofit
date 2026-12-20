@@ -142,3 +142,13 @@ dentro), che mostra chi è dentro in righe con **«Togli»**, sempre con conferm
 `SchedaTeam`). La fila degli avatar resta com'era: il tocco apre la scheda atleta.
 Rispetta l'interruttore `team` e sparisce senza tabelle. Dettagli: `docs/memoria/scheda-atleta.md`,
 «9-team-e-gruppi».
+
+## 9-date-solo-al-coach
+
+(20/12/2026, controllo privacy) `team_scheda` mandava a ogni membro le date d'invito e di risposta dei compagni,
+che servono solo al coach (`testoStato`, `giorniAlReinvito`, `invitabili` di `membriTeam.js`, usati solo nella
+parte dello staff di `SchedaTeam`). Con `supabase/schema/privacy_funzioni_2026-12-20.sql` all'atleta arrivano
+`null`; le chiavi restano, così le app già sugli Store leggono come prima. La stessa migrazione toglie ad `anon`
+le funzioni dei team (`team_scheda`, `team_mio`, `membro_team`, `atleta_del_coach_del_team`, `team_di_sfida`,
+`classifica_aperta`). La demo fa lo stesso (`schedaTeamFinta` di `supabaseDemo.js`, test in `demoSemiTeam.test.js`).
+✅ Applicata a mano dal committente il 20/12/2026; verifica `tools/verifica-privacy-funzioni.sql` passata, caso 1.

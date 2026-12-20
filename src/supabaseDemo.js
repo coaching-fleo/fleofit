@@ -694,7 +694,9 @@ function schedaTeamFinta(d, id) {
     membri: (d.team_membri ?? [])
       .filter(m => m.team_id === id && (coach || ['invitato', 'dentro'].includes(m.stato)))
       .map(m => ({ atleta_id: m.atleta_id, nome: atleta(m.atleta_id).name, cognome: atleta(m.atleta_id).surname,
-        foto: atleta(m.atleta_id).photo_url ?? null, stato: m.stato, invitato_il: m.invitato_il, risposto_il: m.risposto_il })),
+        foto: atleta(m.atleta_id).photo_url ?? null, stato: m.stato,
+        // Le date solo al coach (privacy_funzioni_2026-12-20.sql).
+        invitato_il: coach ? m.invitato_il : null, risposto_il: coach ? m.risposto_il : null })),
   }
 }
 

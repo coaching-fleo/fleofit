@@ -91,3 +91,11 @@ demo restava vuoto (il database finto risponde con una lista vuota a ogni tabell
 
 Dopo l'applicazione, incollare `tools/verifica-cestino.sql` nel SQL editor: tredici casi (il 13 solo dopo `cestino_admin_2026-11-19.sql`), nessuna
 traccia lasciata. Atteso `TUTTI I CONTROLLI DEL CESTINO SONO PASSATI`.
+
+## 9-voci-senza-note
+
+(20/12/2026, controllo privacy) `cestino_voci` mandava per ogni assegnazione tutto il testo delle note dell'atleta, ma il
+foglio di ripristino ne mostra solo l'RPE (`rpeDichiarato` di `cestino.js`). Con `supabase/schema/privacy_funzioni_2026-12-20.sql`
+`notes` porta solo il segno `[RPE: n/10]` in testa, o `null`: stessa forma, le app lo leggono come prima. Il ripristino non
+cambia: rimette la copia intera, note comprese. La demo fa lo stesso (`demoCestino.js`, test in `demoCestino.test.js`).
+✅ Applicata a mano dal committente il 20/12/2026; verifica `tools/verifica-privacy-funzioni.sql` passata, caso 3.

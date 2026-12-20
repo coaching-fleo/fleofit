@@ -404,12 +404,23 @@ risponde sì/no senza esporre la tabella. **Non additivo → dopo l'approvazione
 ### 🟠 `push_subscriptions`: `Enable all operations for authenticated users | ALL | true`
 Le policy si sommano in OR: questa annulla le due scritte correttamente accanto a lei. Qualunque
 atleta legge **tutti i token push**. Rimuoverla è restrittivo → dopo l'approvazione.
+> ⏳ **20/12/2026, controllo privacy**: migrazione scritta, da applicare a mano
+> (`supabase/schema/push_privato_2026-12-20.sql`). Toglie la policy aperta e quella con le quattro email,
+> e aggiunge `push_registra`, che passa a chi entra il token di un telefono prima usato da un altro account
+> (con la sola policy «own» quell'upsert fallirebbe, e il telefono riceverebbe le notifiche dell'altro).
+> 🔴 **Ordine**: prima l'app (sito e Store) con `registraTokenPush` di `src/lib/pushToken.js`, che usa la
+> funzione o ripiega sull'upsert; poi la migrazione; poi `tools/verifica-push-tv.sql`. Le app fino alla
+> 1.2.9, cambiando account sullo stesso telefono, non spostano più il token: costo accettato.
 
 ### 🟠 `workouts`: `Permetti alla TV di leggere i workout | SELECT | {public} | true`
 Chiunque abbia la anon key scarica **l'intera programmazione**. Serve alla TV, ma dovrebbe essere
 limitata al workout referenziato da una `tv_sessions` attiva.
 
 ### 🟡 `tv_sessions`: `ALL | {public} | true` — chiunque può sovrascrivere una sessione e dirottare un cast.
+> ✅ 19/12/2026 ristretta per comando (`tv_sessions_2026-12-19.sql`, applicata il 20/12). ⏳ **20/12/2026**:
+> `tv_privata_2026-12-20.sql` (tempo 1, da applicare DOPO `app:main`) toglie all'anon ogni accesso
+> diretto e «workouts lettura TV»: la TV passa da `tv_apri`/`tv_stato`/`tv_chiudi` con un segreto suo,
+> il telefono da `tv_collega`/`tv_scollega`. Dettagli in `scheda-workout.md`, «9-tv-privata».
 ### 🟡 `athlete_photos`: `ALL | {authenticated} | true` — tabella legacy non usata dal client.
 
 ### ✅ Scritte bene

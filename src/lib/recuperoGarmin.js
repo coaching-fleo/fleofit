@@ -259,10 +259,33 @@ export async function leggiGiornate(supabase, athleteId, da, a) {
   return unisciGiornate(garmin, apple)
 }
 
-/** Le giornate di tutti gli atleti visibili fra due giorni (la RLS filtra per coach), Garmin e Apple fuse. */
+// La Home coach legge le giornate di TUTTI i suoi atleti, ma mostra solo i
+// segnali di recupero (METRICHE): FC a riposo, ore di sonno, HRV notturna.
+// Fino al 20/12/2026 scaricava le tre colonne intere — passi, calorie, stress,
+// Body Battery, fasi del sonno — di un mese per ogni atleta, senza mostrarle.
+// Ora chiede solo i tre valori (PostgREST legge dentro il jsonb con `->`).
+const COLONNE_SEGNALI = 'athlete_id, giorno, fc_riposo:giornata->fc_riposo, ore:sonno->ore, media_notte:hrv->media_notte'
+
+/**
+ * Rimette i tre valori nella forma delle righe intere, quella che `unisciGiornate`
+ * e `METRICHE` leggono. Una riga che ha già le colonne intere (l'ambiente di
+ * prova, che non legge dentro il jsonb) passa com'è.
+ */
+export function rimontaSegnali(r) {
+  if (!r || 'giornata' in r || 'sonno' in r || 'hrv' in r) return r
+  return {
+    athlete_id: r.athlete_id,
+    giorno: r.giorno,
+    giornata: r.fc_riposo == null ? null : { fc_riposo: r.fc_riposo },
+    sonno: r.ore == null ? null : { ore: r.ore },
+    hrv: r.media_notte == null ? null : { media_notte: r.media_notte },
+  }
+}
+
+/** Le giornate di tutti gli atleti visibili fra due giorni (la RLS filtra per coach), Garmin e Apple fuse: solo i valori dei segnali. */
 export async function leggiGiornateFra(supabase, da, a) {
-  const leggi = (tabella) => leggiAPagine(() => supabase.from(tabella).select(COLONNE)
+  const leggi = (tabella) => leggiAPagine(() => supabase.from(tabella).select(COLONNE_SEGNALI)
     .gte('giorno', da).lte('giorno', a), tabella)
   const [garmin, apple] = await Promise.all([leggi('garmin_giornate'), leggi('apple_giornate')])
-  return unisciGiornate(garmin, apple)
+  return unisciGiornate(garmin.map(rimontaSegnali), apple.map(rimontaSegnali))
 }

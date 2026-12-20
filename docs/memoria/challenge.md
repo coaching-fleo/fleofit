@@ -447,3 +447,16 @@ classifica». Cerca nella classifica che si sta guardando (sesso e «Solo ospiti
   `Challenge.jsx`); si apre due fotogrammi dopo il montaggio e si smonta solo a chiusura finita (`campoAperto` ≠ `cerca`).
   Inline `animation: none`: la cascata della pagina col suo riempimento lo terrebbe visibile. I risultati valgono solo a campo
   aperto (`cercando`): chiudendo il podio torna subito ed entra dal basso, mentre il campo finisce di richiudersi.
+
+## 9-classifica-privata
+
+(20/12/2026, controllo privacy) Due cose di `challenge_classifica`, cambiate da `supabase/schema/privacy_funzioni_2026-12-20.sql`:
+- non guardava l'interruttore: chiunque avesse un account leggeva nomi e tempi anche a challenge spenta. Ora risponde vuota,
+  salvo agli admin (che la leggono sempre, come prima);
+- la `chiave` di una persona era `md5(id dell'account)`, uguale per tutti: chi conosce l'id di qualcuno (i compagni di team lo
+  ricevono da `team_scheda`) lo riconosceva in classifica anche con le iniziali. Per chi non è admin ora è l'md5 con un sale
+  segreto (`challenge_sale`, una riga, nessuna policy). Agli admin resta `md5(id)`: serve a «nascondi» (`idRisultatoDellaRiga` di
+  `challengeDb.js`) ed è quella che restituisce `challenge_salva_per`, con cui `FineChallenge` ritrova la riga dell'ospite.
+  L'atleta trova la propria riga col campo `mio`, mai con la chiave: l'app non cambia.
+  ⚠️ `challenge_salva` (l'atleta) non restituisce una chiave; se un giorno la restituisse, va salata come qui.
+✅ Applicata a mano dal committente il 20/12/2026; verifica `tools/verifica-privacy-funzioni.sql` passata, caso 2.

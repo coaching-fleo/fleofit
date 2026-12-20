@@ -930,3 +930,13 @@ Richiesta del committente: il coach iscritto da solo entra subito da coach (la r
 - **Scritta sui punti IA**: card «Genera con IA» del builder → «Si attiva quando lo staff avrà verificato il tuo profilo»; tasto quadrato della scheda atleta → lucchetto + «Non attiva»; bottone desktop → «IA non ancora attiva»; voci del menu → «… con IA · non ancora attiva».
 - **Demo**: `VITE_DEMO_RUOLO=coach-nuovo` entra come `coach.nuovo@fleofit.it` (configurazione `demo-coach-nuovo` di `.claude/launch.json`, porta 5223).
 - Test: `useIaAbilitata.test.jsx` (avviso, visti fallire), `CreateWorkoutIaBloccata`, `AthleteDetailIaLucchetto`. Visto in localhost; non provato sul telefono.
+
+## 9-uscita-pulita. All'uscita si cancellano le copie con i dati delle persone (20/12/2026)
+- Controllo privacy: uscire, eliminare l'account o ritirare il consenso chiamava solo `signOut`, e sul dispositivo
+  restavano le copie per lavorare senza rete — anche `pushfit_cache_all_aw_<id>`, con nomi, note, RPE e link ai
+  vocali di tutti gli atleti assegnati a un workout.
+- Ora `onAuthStateChange` in `App.jsx`, all'evento `SIGNED_OUT`, chiama `pulisciDatiPersonali` di
+  `src/lib/pulisciUscita.js`: un posto solo per tutte le uscite. Toglie le chiavi di `PREFISSI_PERSONALI` (copie di
+  workout e assegnazioni, nome, coach, ruolo, centri, visuale, regole del report) e, da sessionStorage,
+  `pushfit_prepara_frase_*`. Restano le cose del dispositivo, le gare pubbliche, le bozze e la coda offline.
+- 🔴 Una chiave nuova con dati di persone va aggiunta a `PREFISSI_PERSONALI`. Test: `pulisciUscita.test.js`.

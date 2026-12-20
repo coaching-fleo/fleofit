@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import { registraTokenPush } from '../lib/pushToken'
 import Verifica from '../components/Verifica'
 import { conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import { format, parseISO } from 'date-fns'
@@ -607,12 +608,12 @@ export default function Settings() {
              console.error('FCM.getToken fallito, resta il token APNs grezzo:', e)
           }
 
-          const { error } = await supabase.from('push_subscriptions').upsert({ 
-            user_id: user.id, 
-            endpoint: deviceToken, 
-            auth: 'capacitor_ios', 
-            p256dh: 'capacitor_ios' 
-          }, { onConflict: 'endpoint' });
+          const { error } = await registraTokenPush(supabase, {
+            userId: user.id,
+            endpoint: deviceToken,
+            auth: 'capacitor_ios',
+            p256dh: 'capacitor_ios'
+          });
           
           setOperazione(null)
           if (error) setAlertInfo({ title: 'Errore DB', message: error.message, type: 'error' });
@@ -672,7 +673,7 @@ export default function Settings() {
       });
 
       const subData = JSON.parse(JSON.stringify(subscription));
-      const { error } = await supabase.from('push_subscriptions').upsert({ user_id: user.id, endpoint: subData.endpoint, auth: subData.keys.auth, p256dh: subData.keys.p256dh }, { onConflict: 'endpoint' });
+      const { error } = await registraTokenPush(supabase, { userId: user.id, endpoint: subData.endpoint, auth: subData.keys.auth, p256dh: subData.keys.p256dh });
       
       setOperazione(null)
       if (error) throw error;
