@@ -37,8 +37,9 @@
 // · Mai bloccati: quando il coach si sposta dal passo la cornice mostra «Torniamo
 //   al passo.» (CorniceTutorial.jsx dice quando). «Riportami lì» (`riporta`) torna
 //   alla pagina dove il tasto del passo si era visto (`corso.pagine`, da `onTasto`,
-//   con la ricerca), se no alla `rotta` del passo, se no alla pagina dove il passo
-//   è cominciato (`corso.ingresso`), e rifà il passo — o il suo `ritorno`. Se lo stesso
+//   con la ricerca), se no alla `rotta` del passo, se no dove la guida ha visto
+//   l'ultimo tasto (`pagine` del passo prima più vicino), se no alla pagina dove il
+//   passo è cominciato (`corso.ingresso`), e rifà il passo — o il suo `ritorno`. Se lo stesso
 //   passo si rifà e il tasto non c'è neanche lì (`ritornato`), si torna al passo
 //   prima. «Salta questo passo» (`saltaPasso`) salta un passo, anche nel capitolo
 //   2, o fino a `saltaFinoA` quando i passi in mezzo dipendono da questo.
@@ -225,7 +226,8 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
 
   // «Riportami lì»: il passo `ritorno` (il più vicino prima di questo), o questo
   // stesso; al secondo tentativo sullo stesso passo, quello prima. La pagina: dove
-  // il tasto si è visto, se no la `rotta`, se no dove il passo è cominciato. Prima
+  // il tasto si è visto, se no la `rotta`, se no dove si è visto il tasto del passo
+  // prima più vicino che ne ha uno, se no dove il passo è cominciato. Prima
   // si va alla pagina, poi si cambia il passo (anche tornando a una tappa prima, che
   // `passaA` salva: voluto). Se si è navigato verso un altro passo, l'effetto della
   // `rotta` lo lascia stare (`giaPortato`, vedi sotto).
@@ -239,7 +241,12 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
       for (let j = c.indice - 1; j >= 0; j--) if (c.passi[j].id === passo.ritorno) { i = j; break }
     }
     if (c.ritornato === i) i = Math.max(0, i - 1)
-    const meta = c.pagine?.[i] ?? c.passi[i].rotta ?? c.ingresso?.[i]
+    // Dove il tasto si è visto, o la `rotta`; se no dove la guida ha visto l'ultimo
+    // tasto (un passo prima): dopo un salto il passo può cominciare su una pagina
+    // estranea (gli atleti), mentre la bozza sta ancora nel builder. Ultima, l'ingresso.
+    let meta = c.pagine?.[i] ?? c.passi[i].rotta
+    for (let j = i - 1; meta == null && j >= 0; j--) meta = c.pagine?.[j]
+    meta ??= c.ingresso?.[i]
     if (meta && meta !== urlOra.current) {
       navigate(meta)
       // Lo stesso passo non rientra (l'effetto non riparte): si segna solo un passo diverso.

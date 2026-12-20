@@ -449,6 +449,30 @@ describe('Il capitolo 2', () => {
     vi.useRealTimers()
   })
 
+  it('«Riportami lì» dopo un salto: torna dove la guida ha visto l\'ultimo tasto, non dove il passo è cominciato', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    ctrl.capitoli = { capitolo1: () => [
+      { id: 'a', tipo: 'fai', guida: 'tasto-casa', titolo: 'Passo A', testo: '', finito: () => false },
+      { id: 'b', tipo: 'fai', guida: 'mai-presente', titolo: 'Passo B', testo: '', finito: () => false },
+    ] }
+    scrivi(NUOVO)
+    monta()
+    await fumetto('Passo A')
+    await attesa()
+    // Il tasto di A si è visto in Home; il coach va agli atleti e salta A.
+    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    await act(async () => {})
+    act(() => { vi.advanceTimersByTime(400) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Salta questo passo' }))
+    // B comincia sugli atleti, e il suo tasto non c'è mai.
+    await fumetto('Passo B')
+    act(() => { vi.advanceTimersByTime(4100) })
+    fireEvent.click(within(await fumetto('Torniamo al passo.')).getByRole('button', { name: 'Riportami lì' }))
+    await waitFor(() => expect(screen.getByTestId('rotta')).toHaveTextContent(/^\/$/))
+    expect(await fumetto('Passo B')).toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
   it('«Riportami lì» su un passo senza rotta e senza tasto mai visto: torna alla pagina dove il passo è cominciato', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     ctrl.capitoli = { capitolo1: () => [
