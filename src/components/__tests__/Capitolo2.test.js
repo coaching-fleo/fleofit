@@ -84,7 +84,7 @@ describe('Capitolo 2: le tappe', () => {
     expect(tappe.A[0].bottoni).toEqual([{ etichetta: 'Iniziamo', azione: 'avanti' }, { etichetta: 'Salta', azione: 'salta' }])
     expect(tappe.A.every((p) => p.tipo === 'guarda')).toBe(true)
     expect(tappe.A.map((p) => ultimo(p.guida)).filter(Boolean)).toEqual(['modelli-sezioni', 'modelli-allenamenti', 'modelli-settimane'])
-    expect(tappe.A.at(-1).testo).toMatch(/Le sezioni compongono gli allenamenti, gli allenamenti compongono la settimana\./)
+    expect(tappe.A.at(-1).testo).toMatch(/Le sezioni formano gli allenamenti, gli allenamenti la settimana\./)
   })
 
   it('B: apre il workout del capitolo 1; senza workout parte da /create e ne fa uno', () => {
@@ -189,5 +189,121 @@ describe('Capitolo 2: la tappa si salva', () => {
       expect(tappaDiPartenza(stato)).toBe(TAPPE[i])
       expect(tappe[tappaDiPartenza(stato)][0]).toBe(tappe[TAPPE[i]][0])
     }
+  })
+})
+
+// «Mai bloccati» (piano 2026-12-20, Task 4): come nel capitolo 1, `ritorno` è il
+// passo che apre il foglio o la schermata del tasto, `saltaFinoA` il primo passo
+// dopo quelli che dipendono da questo. Il regista mette in fila le tappe dalla
+// partenza in poi: `ritorno` resta nella tappa, `saltaFinoA` al più arriva al
+// primo passo della tappa dopo.
+describe('Capitolo 2: dove tornare e fin dove saltare', () => {
+  const inFila = (quali) => TAPPE.flatMap((t) => quali[t].map((p) => ({ ...p, tappa: t })))
+  const passo = (id, quali = tappe) => Object.values(quali).flat().find((p) => p.id === id)
+
+  it('ritorno e saltaFinoA puntano a passi esistenti, in avanti o indietro come si deve', () => {
+    for (const quali of [tappe, senzaWorkout]) {
+      const fila = inFila(quali)
+      const indice = (id) => fila.findIndex((p) => p.id === id)
+      fila.forEach((p, i) => {
+        if (p.ritorno != null) {
+          const j = indice(p.ritorno)
+          expect(j, `${p.id} → ${p.ritorno}`).toBeGreaterThanOrEqual(0)
+          expect(j, `${p.id} → ${p.ritorno}`).toBeLessThanOrEqual(i)
+          expect(fila[j].tappa, `${p.id} → ${p.ritorno}`).toBe(p.tappa)
+        }
+        if (p.saltaFinoA != null) {
+          const j = indice(p.saltaFinoA)
+          expect(j, `${p.id} → ${p.saltaFinoA}`).toBeGreaterThan(i)
+          const dopo = TAPPE[TAPPE.indexOf(p.tappa) + 1]
+          const ok = fila[j].tappa === p.tappa || (dopo && quali[dopo][0].id === p.saltaFinoA)
+          expect(ok, `${p.id} → ${p.saltaFinoA}: nella tappa o la prima della tappa dopo`).toBe(true)
+        }
+      })
+    }
+  })
+
+  it('i valori, passo per passo', () => {
+    const attesi = {
+      'b-blocco': { saltaFinoA: 'b-allenamento' },
+      'b-allenamento': { saltaFinoA: 'c-nuova' },
+      'b-apri': { saltaFinoA: 'c-nuova' },
+      'c-nuova': { saltaFinoA: 'd-assegna' },
+      'c-nome': { saltaFinoA: 'd-assegna' },
+      'c-giorni': { saltaFinoA: 'd-assegna' },
+      'd-assegna': { saltaFinoA: 'e-calendario' },
+      'd-per-chi': { saltaFinoA: 'e-calendario' },
+      'd-da-quando': { ritorno: 'd-per-chi', saltaFinoA: 'e-calendario' },
+    }
+    for (const p of Object.values(tappe).flat()) {
+      expect({ ritorno: p.ritorno, saltaFinoA: p.saltaFinoA }, p.id)
+        .toEqual({ ritorno: undefined, saltaFinoA: undefined, ...attesi[p.id] })
+    }
+    // Senza il workout del capitolo 1: il blocco nuovo si fa in tre tocchi.
+    expect(passo('b-categoria', senzaWorkout).saltaFinoA).toBe('c-nuova')
+    expect(passo('b-aggiungi', senzaWorkout).saltaFinoA).toBe('c-nuova')
+    expect(passo('b-tipo', senzaWorkout)).toMatchObject({ ritorno: 'b-aggiungi', saltaFinoA: 'c-nuova' })
+  })
+
+  it('Salta su Aggiungi blocco non lascia un passo impossibile', () => {
+    // Senza un blocco non c'è niente da salvare come sezione né come allenamento:
+    // si va alla settimana tipo, che non ne ha bisogno.
+    expect(passo('b-aggiungi', senzaWorkout).saltaFinoA).toBe('c-nuova')
+    expect(passo('c-nuova').rotta).toBe('/modelli?tipo=settimana')
+  })
+})
+
+describe('Capitolo 2: i testi', () => {
+  const desktop = capitolo2('u1', { workoutId: 'w-capitolo1', desktop: true })
+  const tuttiConPc = [...tutti, ...Object.values(desktop).flat()]
+
+  it('i testi stanno nel fumetto (al massimo 90 caratteri)', () => {
+    for (const p of tuttiConPc) expect(p.testo.length, `${p.id}: «${p.testo}»`).toBeLessThanOrEqual(90)
+  })
+
+  // Ogni «fai» nomina il tasto con la parola che c'è sullo schermo, e la parola
+  // c'è davvero nel componente.
+  it.each([
+    ['b-categoria', 'Hyrox', 'src/pages/CreateWorkout.jsx'],
+    ['b-aggiungi', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
+    ['b-tipo', 'WarmUp', 'src/pages/CreateWorkout.jsx'],
+    ['b-tipo', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
+    ['b-blocco', 'Salva', 'src/components/FoglioModello.jsx'],
+    ['b-dai-modelli', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
+    ['b-dai-modelli', 'Blocchi salvati', 'src/components/ModelliUI.jsx'],
+    ['b-allenamento', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-nuova', 'Nuovo', 'src/pages/Modelli.jsx'],
+    ['c-nome', 'Corsa', 'src/lib/scheletri.js'],
+    ['c-nome', 'Avanti', 'src/components/scheletri/GuidaScheletri.jsx'],
+    ['c-giorni', 'Avanti', 'src/components/scheletri/GuidaScheletri.jsx'],
+    ['c-lunedi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-lunedi', 'Categorie', 'src/components/scheletri/ScheletriUI.jsx'],
+    ['c-mercoledi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-mercoledi', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-venerdi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-salva', 'Lo faccio dopo', 'src/components/scheletri/GuidaScheletri.jsx'],
+    ['d-assegna', 'Assegna', 'src/components/scheletri/ScheletriUI.jsx'],
+    ['d-per-chi', 'Avanti', 'src/components/scheletri/RiproponiUI.jsx'],
+    ['d-da-quando', 'Prepara il mese', 'src/components/scheletri/RiproponiUI.jsx'],
+    ['d-sposta', 'Sposta in un altro giorno', 'src/components/scheletri/RiproponiUI.jsx'],
+    ['d-conferma', 'Assegna', 'src/pages/Riproponi.jsx'],
+  ])('«%s» nomina «%s», che c\'è sullo schermo', (id, etichetta, file) => {
+    for (const quali of [tappe, senzaWorkout]) {
+      const p = Object.values(quali).flat().find((x) => x.id === id)
+      if (p) expect(p.testo).toContain(etichetta)
+    }
+    expect(readFileSync(file, 'utf8')).toContain(etichetta)
+  })
+
+  it('il lunedì nomina «Da un allenamento salvato», il tasto del foglio (nel titolo)', () => {
+    const lunedi = tappe.C.find((p) => p.id === 'c-lunedi')
+    expect(`${lunedi.titolo} ${lunedi.testo}`.toLowerCase()).toContain('da un allenamento salvato')
+    expect(readFileSync('src/components/scheletri/ScheletriUI.jsx', 'utf8')).toContain('Da un allenamento salvato')
+  })
+
+  it('«Nuova settimana» sul PC, «Nuovo» sul telefono', () => {
+    expect(desktop.C[0].testo).toContain('Nuova settimana')
+    expect(capitolo2('u1', { desktop: false }).C[0].testo).toMatch(/Tocca Nuovo\b/)
+    expect(readFileSync('src/pages/Modelli.jsx', 'utf8')).toContain("'Nuova settimana'")
   })
 })

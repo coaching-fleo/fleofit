@@ -165,3 +165,81 @@ describe('Capitolo 1: il passo dell\'IA', () => {
     expect(ia({ iaAbilitata: false }).titolo).toBe("L'IA si attiva quando ti abilitiamo.")
   })
 })
+
+// «Mai bloccati» (piano 2026-12-20, Task 4): «Riportami lì» torna al passo
+// `ritorno` (quello che apre il foglio del tasto), «Salta questo passo» arriva
+// a `saltaFinoA` (il primo passo dopo quelli che dipendono da questo).
+describe('Capitolo 1: dove tornare e fin dove saltare', () => {
+  const varianti = [
+    capitolo1('u1'), capitolo1('u1', { iaAbilitata: false }), capitolo1('u1', { desktop: true }),
+  ]
+  const p = (id) => passi.find((x) => x.id === id)
+
+  it('ritorno e saltaFinoA puntano a passi esistenti, in avanti o indietro come si deve', () => {
+    for (const lista of varianti) {
+      const indice = (id) => lista.findIndex((x) => x.id === id)
+      lista.forEach((x, i) => {
+        if (x.ritorno != null) {
+          expect(indice(x.ritorno), `${x.id} → ${x.ritorno}`).toBeGreaterThanOrEqual(0)
+          expect(indice(x.ritorno), `${x.id} → ${x.ritorno}`).toBeLessThanOrEqual(i)
+        }
+        if (x.saltaFinoA != null) expect(indice(x.saltaFinoA), `${x.id} → ${x.saltaFinoA}`).toBeGreaterThan(i)
+      })
+    }
+  })
+
+  it('i valori fissati dal piano', () => {
+    expect(p('tipo').ritorno).toBe('blocco')
+    expect(p('assegna-marco').ritorno).toBe('assegna')
+    expect(p('assegna-oggi').ritorno).toBe('assegna')
+    expect(p('blocco').saltaFinoA).toBe('ia')
+    expect(p('tipo').saltaFinoA).toBe('ia')
+    expect(p('esercizio').saltaFinoA).toBe('ia')
+    expect(p('salva').saltaFinoA).toBe('come-atleta')
+    expect(p('assegna').saltaFinoA).toBe('come-atleta')
+    expect(p('assegna-marco').saltaFinoA).toBe('come-atleta')
+  })
+
+  it('con la stessa regola: senza il builder aperto, o senza una disciplina, si salta fino a Marco', () => {
+    // Senza «+» non c'è il builder, senza Hyrox non ci sono né i blocchi né «Salva workout».
+    expect(p('crea').saltaFinoA).toBe('come-atleta')
+    expect(p('categoria').saltaFinoA).toBe('come-atleta')
+  })
+
+  it('Salta su Aggiungi blocco non lascia un passo impossibile', () => {
+    // Tipo ed esercizio esistono solo con un blocco: si arriva all'IA, che si guarda.
+    expect(p('blocco').saltaFinoA).toBe('ia')
+    expect(p('ia').tipo).toBe('guarda')
+  })
+})
+
+describe('Capitolo 1: i testi', () => {
+  const varianti = [
+    capitolo1('u1'), capitolo1('u1', { iaAbilitata: false }), capitolo1('u1', { desktop: true }),
+  ]
+
+  it('i testi stanno nel fumetto (al massimo 90 caratteri)', () => {
+    for (const lista of varianti) {
+      for (const x of lista) expect(x.testo.length, `${x.id}: «${x.testo}»`).toBeLessThanOrEqual(90)
+    }
+  })
+
+  // Ogni «fai» nomina il tasto con la parola che c'è sullo schermo, e la parola
+  // c'è davvero nel componente: chi rinomina un tasto lo scopre qui.
+  it.each([
+    ['atleti', 'Atleti', 'src/components/Navbar.jsx'],
+    ['categoria', 'Hyrox', 'src/pages/CreateWorkout.jsx'],
+    ['blocco', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
+    ['tipo', 'EMOM', 'src/pages/CreateWorkout.jsx'],
+    ['tipo', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
+    ['esercizio', 'Esercizio', 'src/pages/CreateWorkout.jsx'],
+    ['esercizio', 'Aggiungi esercizio', 'src/pages/CreateWorkout.jsx'],
+    ['salva', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['assegna-marco', 'Procedi', 'src/pages/WorkoutDetail.jsx'],
+    ['assegna-oggi', 'Conferma', 'src/pages/WorkoutDetail.jsx'],
+    ['come-atleta', 'Guarda come lo vede l\'atleta', 'src/components/SchedaAtletaUI.jsx'],
+  ])('«%s» nomina «%s», che c\'è sullo schermo', (id, etichetta, file) => {
+    expect(passi.find((x) => x.id === id).testo).toContain(etichetta)
+    expect(readFileSync(file, 'utf8')).toContain(etichetta)
+  })
+})

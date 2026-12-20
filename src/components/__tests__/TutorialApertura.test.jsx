@@ -209,8 +209,8 @@ describe('Il capitolo 1', () => {
     await fumetto('Libreria')
     fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
     fireEvent.click(within(await fumetto('Libreria')).getByRole('button', { name: 'Avanti' }))
-    expect(await fumetto('Toccalo quando vuoi.')).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Toccalo quando vuoi.' })).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Questo è Marco.')).toBeInTheDocument()
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Questo è Marco.' })).getByRole('button', { name: 'Avanti' }))
     // Il codice porta in Impostazioni; da lì il coach apre già il builder.
     await fumetto('Così inviti i tuoi atleti veri.')
     expect(screen.getByTestId('rotta')).toHaveTextContent('/settings')

@@ -17,6 +17,13 @@
 // · L'IA: `contesto.iaAbilitata === false` cambia il passo 9 (il regista lo
 //   chiede a `iaAbilitataOra` e ricostruisce i passi quando arriva la risposta;
 //   finché non c'è vale «accesa», come in useIaAbilitata).
+// · Mai bloccati (20/12/2026): `ritorno` è il passo che apre il foglio del tasto
+//   («Riportami lì» rifà quello), `saltaFinoA` il primo passo dopo quelli che
+//   dipendono da questo («Salta questo passo» arriva lì). Senza il builder o
+//   senza una disciplina non c'è niente da costruire né da salvare: si salta a
+//   Marco. Senza un blocco, tipo ed esercizio non esistono: si salta all'IA.
+// · I testi: ogni «fai» nomina il tasto con la parola sullo schermo, e il testo
+//   sta in 90 caratteri (il fumetto è largo 300). Lo controlla il test.
 //
 // ⚠️ I nomi dei tasti li controlla Capitolo1.test.js nel sorgente: chi ne
 // rinomina uno lo scopre lì.
@@ -60,87 +67,96 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
           testo: 'I workout che hai creato, i modelli da riusare e i numeri dei tuoi atleti.' },
     {
       id: 'atleti', tipo: 'fai', guida: 'nav-atleti',
-      titolo: 'Ecco i tuoi atleti.',
-      testo: 'Tocca Atleti. Per ora c\'è Marco, un atleta di esempio: ti serve per provare.',
+      titolo: 'Vai ai tuoi atleti.',
+      testo: 'Tocca Atleti. Per ora c\'è solo Marco, un atleta di esempio per fare le prove.',
       finito: rotta('/athletes'),
     },
     {
       id: 'marco', tipo: 'guarda', guida: 'atleta-esempio', rotta: '/athletes',
-      titolo: 'Toccalo quando vuoi.',
-      testo: 'Marco ha già qualche settimana di allenamenti, da guardare con calma.',
+      titolo: 'Questo è Marco.',
+      testo: 'Ha già qualche settimana di allenamenti: aprilo quando vuoi e guardali con calma.',
     },
     {
       id: 'codice', tipo: 'guarda', guida: 'codice-invito', rotta: '/settings',
       titolo: 'Così inviti i tuoi atleti veri.',
-      testo: 'Da Codici invito mandi all\'atleta il codice o il link: si iscrive e lo trovi fra i tuoi atleti.',
+      testo: 'Da Codici invito mandi il codice o il link: chi si iscrive lo trovi fra i tuoi atleti.',
     },
     {
       id: 'crea', tipo: 'fai', guida: 'nav-crea',
       titolo: 'Crea il tuo primo workout.',
-      testo: 'Tocca il tasto giallo.',
+      testo: 'Tocca il tasto giallo con il +.',
       finito: rotta('/create'),
+      saltaFinoA: 'come-atleta',
     },
     {
       id: 'categoria', tipo: 'fai', guida: 'categoria-hyrox',
       titolo: 'Scegli una disciplina.',
-      testo: 'Partiamo da Hyrox.',
+      testo: 'Tocca Hyrox, per cominciare.',
       finito: evento('categoria-scelta'),
+      saltaFinoA: 'come-atleta',
     },
     // «Aggiungi blocco» → un tipo → un esercizio: un passo per tocco.
     {
       id: 'blocco', tipo: 'fai', guida: 'aggiungi-blocco',
       titolo: 'Aggiungi un blocco.',
-      testo: 'Un workout Hyrox è fatto di blocchi, uno dopo l\'altro.',
+      testo: 'Un workout Hyrox è fatto di blocchi, uno dopo l\'altro. Tocca Aggiungi blocco.',
       finito: foglio('blocco'),
+      saltaFinoA: 'ia',
     },
     {
       id: 'tipo', tipo: 'fai', guida: ['parametri-blocco', 'tipo-blocco'],
       titolo: 'Scegli il tipo.',
-      testo: 'Per esempio un EMOM: poi regola i tempi e tocca Aggiungi blocco.',
+      testo: 'Tocca EMOM, per esempio, poi regola i tempi e tocca Aggiungi blocco.',
       finito: evento('blocco-aggiunto'),
+      ritorno: 'blocco', saltaFinoA: 'ia',
     },
     {
       id: 'esercizio', tipo: 'fai', guida: ['scegli-esercizio', 'aggiungi-esercizio'],
       titolo: 'Aggiungi un esercizio.',
-      testo: 'Scegli il movimento, metti ripetizioni o metri e confermalo.',
+      testo: 'Tocca Esercizio, scegli il movimento e poi tocca Aggiungi esercizio.',
       finito: evento('esercizio-aggiunto'),
+      saltaFinoA: 'ia',
     },
     {
       id: 'ia', tipo: 'guarda', guida: 'genera-ia',
       titolo: iaSpenta ? 'L\'IA si attiva quando ti abilitiamo.' : 'L\'IA lo scrive per te.',
       testo: iaSpenta
         ? 'Intanto scrivi i workout a mano, come hai appena fatto.'
-        : 'Le dici che allenamento vuoi, a parole, e lei prepara i blocchi.',
+        : 'Le descrivi a parole l\'allenamento che vuoi e lei prepara i blocchi.',
     },
     {
       id: 'salva', tipo: 'fai', guida: 'salva-workout',
       titolo: 'Salva il workout.',
-      testo: 'Il nome lo sceglie l\'app dai blocchi; se vuoi, lo cambi tu.',
+      testo: 'Tocca Salva workout. Il nome lo sceglie l\'app dai blocchi, ma puoi cambiarlo.',
       finito: evento('salvato'),
+      saltaFinoA: 'come-atleta',
     },
     // «Assegna» → Marco → oggi.
     {
       id: 'assegna', tipo: 'fai', guida: 'assegna',
-      titolo: 'Assegnalo all\'atleta di esempio.',
-      testo: 'Tocca qui per scegliere a chi mandarlo.',
+      titolo: 'Assegnalo a Marco.',
+      testo: 'Tocca qui e scegli a chi mandarlo.',
       finito: foglio('assegna'),
+      saltaFinoA: 'come-atleta',
     },
     {
       id: 'assegna-marco', tipo: 'fai', guida: ['assegna-procedi', 'assegna-esempio'],
       titolo: 'Scegli Marco.',
-      testo: 'Poi tocca Procedi.',
+      testo: 'Toccalo nella lista, poi tocca Procedi.',
       finito: foglio('assegna-quando'),
+      ritorno: 'assegna', saltaFinoA: 'come-atleta',
     },
     {
       id: 'assegna-oggi', tipo: 'fai', guida: 'assegna-oggi',
-      titolo: 'Per oggi.',
-      testo: 'La data è già quella di oggi: tocca Conferma.',
+      titolo: 'Per oggi va bene.',
+      testo: 'La data è già impostata: tocca Conferma.',
       finito: (e) => e.tipo === 'assegnato',
+      ritorno: 'assegna',
     },
     {
       id: 'come-atleta', tipo: 'fai', guida: 'guarda-come-atleta', rotta: '/athletes/esempio',
-      titolo: 'Ecco cosa riceve il tuo atleta.',
-      testo: 'Tocca qui: vedi la Home di Marco, con il workout che gli hai appena assegnato.',
+      titolo: 'Guarda cosa riceve Marco.',
+      testo: 'Tocca Guarda come lo vede l\'atleta: trovi il workout che gli hai appena assegnato.',
       finito: rotta('/athletes/esempio/come-atleta'),
     },
     {
