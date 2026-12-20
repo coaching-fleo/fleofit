@@ -214,7 +214,7 @@ describe('Il capitolo 1', () => {
     expect(screen.getByRole('dialog', { name: 'Salva il workout' })).toBeInTheDocument()
     act(() => { segnalaTutorial('salvato') })
     const fine = await fumetto('Fatto di prova')
-    expect(within(fine).getByText('3 di 3')).toBeInTheDocument()
+    expect(within(fine).getByLabelText('3 di 3')).toBeInTheDocument()
     fireEvent.click(within(fine).getByRole('button', { name: 'Continua' }))
     expect(await fumetto('Tappa A uno')).toBeInTheDocument()
     expect(statoTutorial(UID).capitolo1).toBe('fatto')
@@ -277,7 +277,7 @@ describe('Il capitolo 2', () => {
     scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
     monta({ percorso: '/modelli' })
     const c1 = await fumetto('Tappa C uno')
-    expect(within(c1).getByText('1 di 2')).toBeInTheDocument()
+    expect(within(c1).getByLabelText('1 di 2')).toBeInTheDocument()
     fireEvent.click(within(c1).getByRole('button', { name: 'Avanti' }))
     fireEvent.click(within(await fumetto('Tappa C due')).getByRole('button', { name: 'Avanti' }))
     expect(await fumetto('Tappa D uno')).toBeInTheDocument()
@@ -318,7 +318,7 @@ describe('Il capitolo 2', () => {
     expect(await fumetto('Venerdì di prova')).toBeInTheDocument()
   })
 
-  it('«Salta questa tappa» del capitolo 2 passa alla tappa dopo', async () => {
+  it('«Salta questo passo» del capitolo 2 passa alla tappa dopo', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     ctrl.capitoli = { capitolo2: () => ({
       A: [{ id: 'x', tipo: 'fai', guida: 'non-esiste', titolo: 'Tasto assente', testo: '', finito: () => false }, passo('a2', 'Tappa A due')],
@@ -328,7 +328,7 @@ describe('Il capitolo 2', () => {
     act(() => { apriTutorial('capitolo2', { daCapo: true }) })
     await fumetto('Tasto assente')
     act(() => { vi.advanceTimersByTime(4100) })
-    fireEvent.click(screen.getByRole('button', { name: 'Salta questa tappa' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
     expect(await fumetto('Tappa B uno')).toBeInTheDocument()
     expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'B', stato: 'in_corso' })
     vi.useRealTimers()

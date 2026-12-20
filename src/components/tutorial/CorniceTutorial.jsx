@@ -12,7 +12,7 @@
 //   · passo «guarda»: i pannelli sono solo colore (`pointer-events-none`), il
 //     resto si tocca, e la guida aspetta «Avanti».
 //   · tasto non trovato: niente velo (il coach deve poter cercare da solo), e
-//     dopo 4 s il fumetto offre «Salta questa tappa». Mai un blocco senza uscita.
+//     dopo 4 s il fumetto offre «Salta questo passo». Mai un blocco senza uscita.
 //   · passo «fai» `libero` (il coach scrive da sé: nome e giorni della settimana,
 //     una seduta nel builder): niente velo, nulla bloccato, solo l'anello sul
 //     tasto. Il velo scuro coprirebbe proprio ciò che deve scrivere.
@@ -224,10 +224,13 @@ export default function CorniceTutorial({ passi, indice, onAvanti, onSalta, onSa
         key={chiavePasso}
         passo={passo}
         contatore={contatore}
-        assente={assente}
+        perso={assente}
+        freccia={null}
+        striscia={false}
         stile={posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure)}
         onAvanti={onAvanti}
-        onSaltaTappa={onSaltaTappa}
+        onRiporta={onSaltaTappa}
+        onSaltaPasso={onSaltaTappa}
         onBottone={onBottone}
       />
       <button

@@ -90,15 +90,15 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
   })
 
-  it('con il tasto assente per 4 secondi offre «Salta questa tappa»', () => {
+  it('con il tasto assente per 4 secondi offre «Salta questo passo»', () => {
     vi.useFakeTimers()
     const { props } = monta([FAI])
-    expect(screen.queryByText('Non trovo il tasto: continua tu, ti aspetto qui')).not.toBeInTheDocument()
+    expect(screen.queryByText('Torniamo al passo.')).not.toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(3900) })
-    expect(screen.queryByRole('button', { name: 'Salta questa tappa' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salta questo passo' })).not.toBeInTheDocument()
     act(() => { vi.advanceTimersByTime(200) })
-    expect(screen.getByText('Non trovo il tasto: continua tu, ti aspetto qui')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Salta questa tappa' }))
+    expect(screen.getByText('Torniamo al passo.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
     expect(props.onSaltaTappa).toHaveBeenCalledTimes(1)
   })
 
@@ -117,7 +117,7 @@ describe('CorniceTutorial: passo «fai»', () => {
     monta([FAI])
     act(() => { vi.advanceTimersByTime(4100) })
     expect(sottoIlDito(150, 50)).toBeNull()
-    expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salta questo passo' })).toBeInTheDocument()
   })
 
   it('un foglio che sale dal fondo: finita l\'animazione il buco si sposta sul tasto', () => {
@@ -241,10 +241,10 @@ describe('CorniceTutorial: passo «fai»', () => {
       expect(sottoIlDito(150, 50)).toBeNull()
       expect(sottoIlDito(160, 320)).toBeNull()
       act(() => { vi.advanceTimersByTime(4100) })
-      expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Salta questo passo' })).toBeInTheDocument()
       // Chiude il foglio: la pagina cambia, si rimisura, e il tasto è raggiungibile.
       await act(async () => { foglio.remove() })
-      expect(screen.queryByRole('button', { name: 'Salta questa tappa' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Salta questo passo' })).not.toBeInTheDocument()
       expect(sottoIlDito(150, 50)).not.toBeNull()
       tocca(160, 320, tasto)
       expect(onClick).toHaveBeenCalledTimes(1)
@@ -282,9 +282,9 @@ describe('CorniceTutorial: passo «fai»', () => {
     vi.useFakeTimers()
     monta([FAI])
     act(() => { vi.advanceTimersByTime(4100) })
-    expect(screen.getByRole('button', { name: 'Salta questa tappa' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Salta questo passo' })).toBeInTheDocument()
     await act(async () => { montaTasto() })
-    expect(screen.queryByRole('button', { name: 'Salta questa tappa' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Salta questo passo' })).not.toBeInTheDocument()
     expect(sottoIlDito(150, 50)).not.toBeNull()
     expect(sottoIlDito(160, 320)).toBeNull()
   })
@@ -327,7 +327,7 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
     const fumetto = screen.getByRole('dialog', { name: 'La barra' })
     const idTitolo = fumetto.getAttribute('aria-labelledby')
     expect(document.getElementById(idTitolo)).toHaveTextContent('La barra')
-    expect(within(fumetto).getByText('2 di 6')).toBeInTheDocument()
+    expect(within(fumetto).getByLabelText('2 di 6')).toBeInTheDocument()
     expect(within(fumetto).getByText('Da qui crei un allenamento.')).toBeInTheDocument()
   })
 
@@ -379,7 +379,7 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
     const { rerender, props } = monta([GUARDA, FAI])
     rerender(<CorniceTutorial {...props} indice={1} contatore={{ n: 3, di: 6 }} />)
     expect(screen.getByRole('dialog', { name: 'Crea il tuo primo workout.' })).toBeInTheDocument()
-    expect(screen.getByText('3 di 6')).toBeInTheDocument()
+    expect(screen.getByLabelText('3 di 6')).toBeInTheDocument()
   })
 })
 
