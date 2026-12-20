@@ -25,12 +25,23 @@
 //   · tasto trovato e poi sparito, sulla stessa pagina: dopo 1,5 s (un foglio
 //     che si chiude e si riapre, la pagina che si ridisegna);
 //   · tasto mai trovato: dopo 4 s (la pagina lenta, il foglio che sale).
-// Il tasto che torna spegne tutto. Cosa fanno i due bottoni lo decide il
-// regista (Tutorial.jsx), che sa le pagine: la cornice gli dice solo, con
-// `onTasto`, dove il tasto si è visto la prima volta (pagina con la ricerca,
-// es. `/modelli?tipo=settimana`; il confronto qui sopra guarda solo la pagina,
-// senza ricerca). `giro` cambia quando il
-// regista rifà lo stesso passo: il fumetto e le attese ripartono da capo.
+// Il tasto che torna spegne tutto. ⚠️ Un tasto COPERTO (c'è, si vede, ma un foglio
+// gli sta sopra: `coperto` di useTastoGuida) non è mai «perso», in nessun «fai»: il
+// coach è dentro un foglio aperto dal percorso della guida (la «Nuova fase» della
+// corsa, il blocco Hyrox, a tutto schermo sopra «Salva workout»), e la guida aspetta,
+// senza anello. Contarlo come sparito faceva dire «Ti sei spostato» dopo 300 ms nel
+// builder, e «Riportami lì» buttava la seduta a metà (20/12/2026). «Perso» viene solo
+// da un tasto che non c'è più nel DOM o non si vede.
+//
+// UN TESTO PER TASTO. Un passo con più nomi in `guida` attraversa più schermate
+// (il tasto del giorno, il foglio, il builder): con `testoPer` ogni nome ha il suo
+// testo, e il fumetto dice quello del tasto trovato (anche coperto); senza, `testo`.
+//
+// Cosa fanno i due bottoni di «perso» lo decide il regista (Tutorial.jsx), che
+// sa le pagine: la cornice gli dice solo, con `onTasto`, dove il tasto si è visto
+// la prima volta (pagina con la ricerca, es. `/modelli?tipo=settimana`; il
+// confronto qui sopra guarda solo la pagina, senza ricerca). `giro` cambia quando
+// il regista rifà lo stesso passo: il fumetto e le attese ripartono da capo.
 // Un «guarda» non si perde: senza il tasto resta il fumetto, con «Avanti».
 //
 // INDIETRO SU ANDROID. Il tasto indietro tocca il bottone con `data-indietro`
@@ -203,7 +214,7 @@ export default function CorniceTutorial({
   passi, indice, giro = 0, onAvanti, onSalta, onRiporta, onSaltaPasso, onTasto, onBottone, contatore,
 }) {
   const passo = passi?.[indice] ?? null
-  const rett = useTastoGuida(passo?.guida ?? null)
+  const { rett, coperto, guida: guidaTrovata } = useTastoGuida(passo?.guida ?? null)
   const { pathname, search } = useLocation()
   const [conferma, setConferma] = useState(false)
   // Il passo (chiave) in cui è scaduta l'attesa del tasto.
@@ -250,7 +261,8 @@ export default function CorniceTutorial({
   // Ti sei spostato (solo nei «fai»: nei «guarda» c'è già «Avanti»). L'attesa:
   // 300 ms su un'altra pagina, 1,5 s sulla stessa, 4 s se il tasto non si è mai visto.
   const pagina = visto?.chiave === chiavePasso ? visto.pagina : null
-  const manca = fai && cercaTasto && !trovato
+  // Coperto non vuol dire sparito: la guida aspetta che il foglio si chiuda.
+  const manca = fai && cercaTasto && !trovato && !coperto
   const altrove = manca && pagina != null && pathname !== pagina
   useEffect(() => {
     if (!manca) return undefined
@@ -283,6 +295,7 @@ export default function CorniceTutorial({
   const raggio = raggioDi(buco)
   const scorre = 'top .4s cubic-bezier(.2,.8,.2,1), left .4s cubic-bezier(.2,.8,.2,1), width .4s cubic-bezier(.2,.8,.2,1), height .4s cubic-bezier(.2,.8,.2,1), border-radius .4s, box-shadow .4s'
   const posto = posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure, grande)
+  const testo = (guidaTrovata && passo.testoPer?.[guidaTrovata]) || passo.testo
 
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
@@ -313,6 +326,7 @@ export default function CorniceTutorial({
         passo={passo}
         contatore={contatore}
         perso={perso}
+        testo={testo}
         freccia={posto.freccia}
         striscia={grande}
         stile={posto.stile}

@@ -38,6 +38,9 @@
 // senza «Per chi» e il mese la D non ha niente da assegnare.
 // I testi: ogni «fai» nomina il tasto con la parola sullo schermo (sul PC «Nuova
 // settimana», sul telefono «Nuovo»), in 90 caratteri. Lo controlla il test.
+// I passi che attraversano più schermate (lunedì, mercoledì, venerdì: il tasto del
+// giorno, il foglio, il builder) hanno un testo per tasto, `testoPer`: il fumetto
+// dice quello del tasto che la guida ha trovato, `testo` resta il ripiego.
 //
 // ⚠️ I nomi dei tasti li controlla Capitolo2.test.js nel sorgente.
 
@@ -175,13 +178,25 @@ function tappaC(desktop) {
       guida: ['salva-workout', 'seduta-modello', 'seduta-da-salvato', 'aggiungi-seduta-lunedi'],
       titolo: 'Lunedì, da un allenamento salvato.',
       testo: 'Tocca Aggiungi seduta, scegli quello di prima e salvalo. Se non ne hai, torna a Categorie.',
+      testoPer: {
+        'aggiungi-seduta-lunedi': 'Tocca Aggiungi seduta sotto lunedì: useremo l\'allenamento che hai salvato prima.',
+        'seduta-da-salvato': 'Tocca Da un allenamento salvato: lì trovi quello di prima.',
+        // Il primo allenamento salvato, o «Categorie» se non ce ne sono.
+        'seduta-modello': 'Tocca l\'allenamento di prima. Se non ne hai, torna a Categorie e scegli una disciplina.',
+        'salva-workout': 'Quando hai finito, tocca Salva workout: torni alla settimana.',
+      },
       finito: sedute(0, 1),
     },
     {
       id: 'c-mercoledi', tipo: 'fai', libero: true,
       guida: ['salva-workout', 'seduta-corsa', 'aggiungi-seduta-mercoledi'],
       titolo: 'Mercoledì, da zero.',
-      testo: 'Tocca Aggiungi seduta e Corsa: bastano 30 minuti facili. Poi tocca Salva workout.',
+      testo: 'Tocca Aggiungi seduta, poi Corsa: bastano 30 minuti facili. Infine tocca Salva workout.',
+      testoPer: {
+        'aggiungi-seduta-mercoledi': 'Tocca Aggiungi seduta sotto mercoledì: questa la scrivi da zero.',
+        'seduta-corsa': 'Tocca Corsa: bastano 30 minuti facili.',
+        'salva-workout': 'Bastano 30 minuti facili. Quando hai finito, tocca Salva workout.',
+      },
       finito: sedute(2, 1),
     },
     {
@@ -189,6 +204,11 @@ function tappaC(desktop) {
       guida: ['salva-workout', 'seduta-scelta', 'aggiungi-seduta-venerdi'],
       titolo: 'Venerdì, due sedute.',
       testo: 'Tocca Aggiungi seduta, prepara la prima e salvala. Poi tocca di nuovo Aggiungi seduta.',
+      testoPer: {
+        'aggiungi-seduta-venerdi': 'Tocca Aggiungi seduta sotto venerdì: le sedute sono due, una alla volta.',
+        'seduta-scelta': 'Scegli una disciplina, oppure tocca Da un allenamento salvato.',
+        'salva-workout': 'Quando hai finito, tocca Salva workout: venerdì le sedute sono due.',
+      },
       finito: sedute(4, 2),
     },
     {
@@ -232,7 +252,7 @@ function tappaD() {
     {
       id: 'd-sposta', tipo: 'fai', guida: ['sposta-giorni', 'sposta-giorno', 'seduta-menu'],
       titolo: 'Sistema il mese, prima di assegnarlo.',
-      testo: 'Tocca ⋯ su una seduta, poi Sposta in un altro giorno, e scegli il giorno nuovo.',
+      testo: 'Tocca ⋯ su una seduta, poi Sposta in un altro giorno e scegli il giorno nuovo.',
       finito: evento('seduta-spostata'),
     },
     {
@@ -242,7 +262,7 @@ function tappaD() {
     },
     {
       id: 'd-conferma', tipo: 'fai', guida: 'assegna-mese',
-      titolo: 'Ora assegnala.',
+      titolo: 'Ora assegnalo.',
       testo: 'Tocca Assegna. Con Marco è solo una prova: resta tutto su questo dispositivo.',
       finito: evento('assegnato'),
     },

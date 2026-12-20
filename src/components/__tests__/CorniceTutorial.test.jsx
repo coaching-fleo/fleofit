@@ -244,7 +244,7 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('un foglio dell\'app sopra il tasto (si è aperto da solo): niente velo che blocca, dopo 4 s si può saltare; chiuso il foglio il buco torna', async () => {
+  it('un foglio dell\'app sopra il tasto (si è aperto da solo): niente velo che blocca, la guida aspetta senza «perso»; chiuso il foglio il buco torna', async () => {
     vi.useFakeTimers()
     const { tasto, onClick } = montaTasto()
     // Un foglio dell'app (z 150) sopra la barra: al centro del tasto c'è lui.
@@ -262,11 +262,13 @@ describe('CorniceTutorial: passo «fai»', () => {
       // Nessun pannello blocca: il coach può chiudere il foglio da sé.
       expect(sottoIlDito(150, 50)).toBeNull()
       expect(sottoIlDito(160, 320)).toBeNull()
-      act(() => { vi.advanceTimersByTime(4100) })
-      expect(screen.getByRole('button', { name: 'Salta questo passo' })).toBeInTheDocument()
+      // Coperto non vuol dire sparito: niente «Torniamo al passo.», resta il fumetto del passo
+      // (e «Salta» in alto, sempre).
+      act(() => { vi.advanceTimersByTime(5000) })
+      expect(screen.queryByRole('button', { name: 'Salta questo passo' })).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: FAI.titolo })).toBeInTheDocument()
       // Chiude il foglio: la pagina cambia, si rimisura, e il tasto è raggiungibile.
       await act(async () => { foglio.remove() })
-      expect(screen.queryByRole('button', { name: 'Salta questo passo' })).not.toBeInTheDocument()
       expect(sottoIlDito(150, 50)).not.toBeNull()
       tocca(160, 320, tasto)
       expect(onClick).toHaveBeenCalledTimes(1)
@@ -364,6 +366,51 @@ describe('CorniceTutorial: ti sei spostato', () => {
     expect(perso()).not.toBeInTheDocument()
   })
 
+  it('un passo libero che passa al builder: il tasto coperto da un foglio del builder non è perso; scoperto, l\'anello torna', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto('salva-workout')
+    // Il foglio a tutto schermo del builder («Nuova fase», il blocco Hyrox), z 60.
+    const foglio = document.createElement('div')
+    foglio.setAttribute('role', 'dialog')
+    const fumetto = () => document.querySelector('[data-tutorial]')
+    document.elementsFromPoint = vi.fn(() => [fumetto(), foglio.isConnected ? foglio : tasto, document.body].filter(Boolean))
+    try {
+      monta([{ ...FAI, guida: 'salva-workout', libero: true }], {}, '/scheletri/nuovo')
+      expect(document.querySelector('[data-contorno]')).not.toBeNull()
+      await act(async () => { vai.a('/create') })
+      await act(async () => { document.body.appendChild(foglio) })
+      // Coperto: niente anello, ma nemmeno «Ti sei spostato».
+      expect(document.querySelector('[data-contorno]')).toBeNull()
+      act(() => { vi.advanceTimersByTime(5000) })
+      expect(perso()).not.toBeInTheDocument()
+      // Il foglio si chiude: l'anello torna sul tasto, e il passo non si è perso.
+      await act(async () => { foglio.remove() })
+      expect(document.querySelector('[data-contorno]')).not.toBeNull()
+      act(() => { vi.advanceTimersByTime(5000) })
+      expect(perso()).not.toBeInTheDocument()
+    } finally {
+      delete document.elementsFromPoint
+    }
+  })
+
+  it('un tasto tolto dal DOM resta perso anche dopo che era stato coperto', async () => {
+    vi.useFakeTimers()
+    const { tasto } = montaTasto('salva-workout')
+    const foglio = document.createElement('div')
+    const fumetto = () => document.querySelector('[data-tutorial]')
+    document.elementsFromPoint = vi.fn(() => [fumetto(), foglio.isConnected ? foglio : tasto, document.body].filter(Boolean))
+    try {
+      monta([{ ...FAI, guida: 'salva-workout', libero: true }], {}, '/scheletri/nuovo')
+      await act(async () => { vai.a('/create') })
+      await act(async () => { document.body.appendChild(foglio) })
+      await act(async () => { tasto.remove() })
+      act(() => { vi.advanceTimersByTime(ATTESA_ALTROVE_MS + 10) })
+      expect(perso()).toBeInTheDocument()
+    } finally {
+      delete document.elementsFromPoint
+    }
+  })
+
   it('un «guarda» non si perde: senza il tasto resta il fumetto, con «Avanti»', async () => {
     vi.useFakeTimers()
     const { tasto } = montaTasto()
@@ -408,6 +455,33 @@ describe('CorniceTutorial: passo «fai» libero', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
     expect(document.querySelector('.buco-pulsa')).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
+  })
+})
+
+describe('CorniceTutorial: un testo per tasto (`testoPer`)', () => {
+  it('il fumetto dice il testo del tasto che la guida ha trovato, e cambia con lui', async () => {
+    const passo = {
+      ...FAI, libero: true, guida: ['salva-workout', 'aggiungi-seduta-lunedi'],
+      testo: 'Il testo di ripiego.',
+      testoPer: { 'salva-workout': 'Tocca Salva workout.', 'aggiungi-seduta-lunedi': 'Tocca Aggiungi seduta.' },
+    }
+    const { tasto } = montaTasto('aggiungi-seduta-lunedi')
+    monta([passo])
+    expect(screen.getByText('Tocca Aggiungi seduta.')).toBeInTheDocument()
+    expect(screen.queryByText('Il testo di ripiego.')).not.toBeInTheDocument()
+    // Il builder: vince il primo nome che si vede.
+    await act(async () => { montaTasto('salva-workout') })
+    expect(screen.getByText('Tocca Salva workout.')).toBeInTheDocument()
+    expect(screen.queryByText('Tocca Aggiungi seduta.')).not.toBeInTheDocument()
+    // Nessun tasto: il testo del passo.
+    await act(async () => { document.querySelectorAll('[data-guida]').forEach((n) => n.remove()); tasto.remove() })
+    expect(screen.getByText('Il testo di ripiego.')).toBeInTheDocument()
+  })
+
+  it('un tasto senza testo suo usa il testo del passo', () => {
+    montaTasto('nav-crea')
+    monta([{ ...FAI, testoPer: { altro: 'Altro.' } }])
+    expect(screen.getByText(FAI.testo)).toBeInTheDocument()
   })
 })
 

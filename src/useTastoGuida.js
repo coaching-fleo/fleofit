@@ -14,10 +14,13 @@
 //
 // ⚠️ Un tasto nascosto (`display:none`, alto o largo zero) conta come assente; con
 // più elementi dello stesso nome vale il primo visibile.
-// ⚠️ Anche un tasto COPERTO conta come assente (20/12/2026): un foglio dell'app che si
-// apre da solo («IA non ancora attiva») o che il coach ha aperto in un «guarda» sta
-// sotto il velo (z 200) ma sopra il tasto, e il tocco nel buco finiva sul foglio, con
-// la sua X bloccata dal velo. Senza velo il coach lo chiude, e dopo 4 s può saltare.
+// ⚠️ Un tasto COPERTO non ha rettangolo (20/12/2026): un foglio dell'app che si apre
+// da solo («IA non ancora attiva»), che il coach ha aperto in un «guarda» o dal passo
+// stesso (i fogli a tutto schermo del builder) sta sotto il velo (z 200) ma sopra il
+// tasto, e il tocco nel buco finiva sul foglio, con la sua X bloccata dal velo. Senza
+// velo il coach lo chiude da sé. Ma coperto NON vuol dire sparito: lo dice `coperto`,
+// e la cornice non lo conta per «Torniamo al passo.» (la guida aspetta; «perso» viene
+// solo da un tasto che non c'è più nel DOM o non si vede).
 // ⚠️ L'osservatore vede anche i cambi del velo stesso: il rettangolo nuovo si
 // salva solo se è DIVERSO, se no velo e osservatore si rincorrerebbero.
 
@@ -95,13 +98,18 @@ function inPosizioneFissa(el) {
 
 const movimentoRidotto = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
 
+const NIENTE = { rett: null, coperto: false, guida: null }
+
 /**
  * @param {string|string[]|null} guida
- * @returns {{top:number,left:number,width:number,height:number,right:number,bottom:number}|null}
+ * @returns {{ rett: {top:number,left:number,width:number,height:number,right:number,bottom:number}|null,
+ *   coperto: boolean, guida: string|null }}  `rett`: il tasto raggiungibile (null se manca o è
+ *   coperto); `coperto`: c'è e si vede, ma un foglio gli sta sopra; `guida`: il `data-guida` del
+ *   tasto trovato, raggiungibile o coperto (per il testo del passo, `testoPer`).
  */
 export function useTastoGuida(guida) {
   const chiave = nomi(guida).join('|')
-  const [stato, setStato] = useState({ chiave, rett: null })
+  const [stato, setStato] = useState({ chiave, ...NIENTE })
 
   useEffect(() => {
     const elenco = chiave ? chiave.split('|') : []
@@ -126,7 +134,10 @@ export function useTastoGuida(guida) {
       const trovato = trovaTasto(elenco)
       if (trovato) portaInVista(trovato.el, trovato.r)
       const rett = trovato && !trovato.coperto ? copia(trovato.r) : null
-      setStato((prima) => (prima.chiave === chiave && uguale(prima.rett, rett) ? prima : { chiave, rett }))
+      const coperto = !!trovato?.coperto
+      const nome = trovato?.el.getAttribute('data-guida') ?? null
+      setStato((prima) => (prima.chiave === chiave && uguale(prima.rett, rett) && prima.coperto === coperto && prima.guida === nome
+        ? prima : { chiave, rett, coperto, guida: nome }))
     }
 
     misura()
@@ -153,6 +164,6 @@ export function useTastoGuida(guida) {
     }
   }, [chiave])
 
-  // Al cambio di passo il rettangolo del passo prima non vale più.
-  return stato.chiave === chiave ? stato.rett : null
+  // Al cambio di passo il tasto del passo prima non vale più.
+  return stato.chiave === chiave ? stato : { chiave, ...NIENTE }
 }

@@ -7,7 +7,9 @@
 // quando la cosa è successa. Un passo con `bottoni` li mostra AL POSTO di
 // «Avanti»: il primo giallo, il secondo quieto. Cosa fa ogni `azione` lo decide
 // il regista (Tutorial.jsx). Con `perso` il coach si è spostato dal passo:
-// «Riportami lì» o «Salta questo passo», mai un blocco senza uscita.
+// «Riportami lì» o «Salta questo passo», mai un blocco senza uscita, e senza
+// «Tocca qui»/«Guarda» in alto (non c'è un tasto da toccare). `testo`: il testo del
+// tasto trovato (`testoPer` del passo, lo sceglie la cornice); senza, quello del passo.
 
 import { useId } from 'react'
 import { ArrowRight, Eye, Hand } from 'lucide-react'
@@ -48,7 +50,7 @@ function Punta({ freccia }) {
 }
 
 export default function Fumetto({
-  passo, contatore, perso = false, striscia = false, freccia = null, stile,
+  passo, contatore, perso = false, striscia = false, freccia = null, stile, testo: testoTasto,
   onAvanti, onBottone, onRiporta, onSaltaPasso,
 }) {
   const idTitolo = useId()
@@ -57,7 +59,7 @@ export default function Fumetto({
   const bottoni = Array.isArray(passo.bottoni) && passo.bottoni.length > 0 ? passo.bottoni : null
   const soloFreccia = guarda && !bottoni && !perso
   const titolo = perso ? TITOLO_PERSO : passo.titolo
-  const testo = perso ? TESTO_PERSO : passo.testo
+  const testo = perso ? TESTO_PERSO : (testoTasto ?? passo.testo)
   return (
     <div
       data-fumetto=""
@@ -69,11 +71,13 @@ export default function Fumetto({
       {!striscia && <Punta freccia={freccia} />}
       <span aria-hidden="true" className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
       <div className="px-4 pt-3.5 pb-3.5">
-        <div className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[.08em] text-brand">
-          {fai ? <Hand size={13} strokeWidth={2.6} /> : <Eye size={13} strokeWidth={2.6} />}
-          {fai ? 'Tocca qui' : 'Guarda'}
-        </div>
-        <div className="mt-1 flex items-end gap-3">
+        {!perso && (
+          <div className="mb-1 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[.08em] text-brand">
+            {fai ? <Hand size={13} strokeWidth={2.6} /> : <Eye size={13} strokeWidth={2.6} />}
+            {fai ? 'Tocca qui' : 'Guarda'}
+          </div>
+        )}
+        <div className="flex items-end gap-3">
           <div className="min-w-0 flex-1">
             <h2 id={idTitolo} className="text-[16px] font-black tracking-tight text-white leading-snug">{titolo}</h2>
             {testo && <p className="mt-0.5 text-[13px] leading-snug text-gray-400 whitespace-pre-line">{testo}</p>}

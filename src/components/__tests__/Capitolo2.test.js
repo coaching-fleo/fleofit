@@ -73,7 +73,7 @@ describe('Capitolo 2: le tappe', () => {
 
   it('nessun testo ha emoji', () => {
     for (const p of tutti) {
-      for (const t of [p.titolo, p.testo, ...(p.bottoni || []).map((b) => b.etichetta)]) {
+      for (const t of [p.titolo, p.testo, ...Object.values(p.testoPer || {}), ...(p.bottoni || []).map((b) => b.etichetta)]) {
         expect(t).not.toMatch(/\p{Extended_Pictographic}/u)
       }
     }
@@ -257,8 +257,42 @@ describe('Capitolo 2: i testi', () => {
   const desktop = capitolo2('u1', { workoutId: 'w-capitolo1', desktop: true })
   const tuttiConPc = [...tutti, ...Object.values(desktop).flat()]
 
-  it('i testi stanno nel fumetto (al massimo 90 caratteri)', () => {
-    for (const p of tuttiConPc) expect(p.testo.length, `${p.id}: «${p.testo}»`).toBeLessThanOrEqual(90)
+  it('i testi stanno nel fumetto (al massimo 90 caratteri), anche quelli per tasto', () => {
+    for (const p of tuttiConPc) {
+      for (const t of [p.testo, ...Object.values(p.testoPer || {})]) expect(t.length, `${p.id}: «${t}»`).toBeLessThanOrEqual(90)
+    }
+  })
+
+  // Lunedì, mercoledì e venerdì attraversano tre schermate: il tasto del giorno, il
+  // foglio «Aggiungi seduta», il builder. Ogni tasto che la guida può trovare ha il
+  // suo testo, e nessun testo è per un tasto che il passo non cerca.
+  it.each(['c-lunedi', 'c-mercoledi', 'c-venerdi'])('«%s» ha un testo per ogni tasto che cerca', (id) => {
+    const p = tappe.C.find((x) => x.id === id)
+    expect(Object.keys(p.testoPer).sort()).toEqual([...nomi(p.guida)].sort())
+  })
+
+  it.each([
+    ['c-lunedi', 'aggiungi-seduta-lunedi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-lunedi', 'seduta-da-salvato', 'Da un allenamento salvato', 'src/components/scheletri/ScheletriUI.jsx'],
+    ['c-lunedi', 'seduta-modello', 'Categorie', 'src/components/scheletri/ScheletriUI.jsx'],
+    ['c-lunedi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-mercoledi', 'aggiungi-seduta-mercoledi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-mercoledi', 'seduta-corsa', 'Corsa', 'src/lib/scheletri.js'],
+    ['c-mercoledi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-venerdi', 'aggiungi-seduta-venerdi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-venerdi', 'seduta-scelta', 'Da un allenamento salvato', 'src/components/scheletri/ScheletriUI.jsx'],
+    ['c-venerdi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+  ])('«%s» sul tasto «%s» nomina «%s», che c\'è sullo schermo', (id, guida, etichetta, file) => {
+    const p = tappe.C.find((x) => x.id === id)
+    expect(p.testoPer[guida]).toContain(etichetta)
+    expect(readFileSync(file, 'utf8')).toContain(etichetta)
+  })
+
+  it('i ritocchi di testo: niente virgola prima di «e scegli», «il mese» si assegna al maschile', () => {
+    const passo = (id) => Object.values(tappe).flat().find((p) => p.id === id)
+    expect(passo('d-sposta').testo).not.toMatch(/, e scegli/)
+    expect(passo('d-conferma').titolo).toBe('Ora assegnalo.')
+    expect(passo('c-mercoledi').testo).toMatch(/Aggiungi seduta, poi Corsa/)
   })
 
   // Ogni «fai» nomina il tasto con la parola che c'è sullo schermo, e la parola

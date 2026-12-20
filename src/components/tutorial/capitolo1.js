@@ -135,7 +135,7 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     {
       id: 'assegna', tipo: 'fai', guida: 'assegna',
       titolo: 'Assegnalo a Marco.',
-      testo: 'Tocca qui e scegli a chi mandarlo.',
+      testo: 'Scegli a chi mandarlo.',
       finito: foglio('assegna'),
       saltaFinoA: 'come-atleta',
     },

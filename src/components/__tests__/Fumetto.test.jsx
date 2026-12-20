@@ -47,6 +47,22 @@ describe('Fumetto Faro', () => {
     expect(screen.queryByRole('button', { name: 'Avanti' })).not.toBeInTheDocument()
   })
 
+  it('perso: niente «Tocca qui» né «Guarda» in alto, il coach non deve toccare il tasto', () => {
+    const { unmount } = render(<Fumetto passo={passo()} perso />)
+    expect(screen.queryByText('Tocca qui')).not.toBeInTheDocument()
+    unmount()
+    render(<Fumetto passo={passo({ tipo: 'guarda' })} perso />)
+    expect(screen.queryByText('Guarda')).not.toBeInTheDocument()
+  })
+
+  it('`testo` prende il posto del testo del passo, ma non del testo «perso»', () => {
+    const { rerender } = render(<Fumetto passo={passo()} testo="Testo del tasto" />)
+    expect(screen.getByText('Testo del tasto')).toBeInTheDocument()
+    expect(screen.queryByText('Testo del passo')).not.toBeInTheDocument()
+    rerender(<Fumetto passo={passo()} testo="Testo del tasto" perso />)
+    expect(screen.getByText('Ti sei spostato da dove eravamo.')).toBeInTheDocument()
+  })
+
   it('la punta c\'è solo con freccia e non in striscia', () => {
     const { container, rerender } = render(<Fumetto passo={passo()} freccia={{ lato: 'su', x: 40 }} />)
     expect(container.ownerDocument.querySelectorAll('[data-punta]')).toHaveLength(1)

@@ -218,10 +218,16 @@ describe('Capitolo 1: i testi', () => {
     capitolo1('u1'), capitolo1('u1', { iaAbilitata: false }), capitolo1('u1', { desktop: true }),
   ]
 
-  it('i testi stanno nel fumetto (al massimo 90 caratteri)', () => {
+  it('i testi stanno nel fumetto (al massimo 90 caratteri), anche quelli per tasto', () => {
     for (const lista of varianti) {
-      for (const x of lista) expect(x.testo.length, `${x.id}: «${x.testo}»`).toBeLessThanOrEqual(90)
+      for (const x of lista) {
+        for (const t of [x.testo, ...Object.values(x.testoPer || {})]) expect(t.length, `${x.id}: «${t}»`).toBeLessThanOrEqual(90)
+      }
     }
+  })
+
+  it('«Assegna» non ripete «Tocca qui», che il fumetto dice già', () => {
+    expect(passi.find((x) => x.id === 'assegna').testo).not.toMatch(/Tocca qui/)
   })
 
   // Ogni «fai» nomina il tasto con la parola che c'è sullo schermo, e la parola

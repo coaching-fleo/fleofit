@@ -17,6 +17,10 @@ export { iscrittoComeCentro }
  * @property {string|string[]|null} guida  il `data-guida` del tasto (due nomi: telefono e PC); null = fumetto al centro
  * @property {string} titolo
  * @property {string} testo
+ * @property {Record<string, string>} [testoPer]  un testo per tasto, per `data-guida`: in un passo con
+ *   più nomi in `guida` (il tasto del giorno, il foglio, il builder) il fumetto dice quello del tasto
+ *   che la guida ha trovato, anche coperto; senza una voce per quel tasto, `testo`. Stesse regole di
+ *   `testo`: al massimo 90 caratteri, e nomina il tasto che si vede.
  * @property {(evento: { tipo: string, rotta?: string }) => boolean} [finito]  per i «fai»: la cosa è successa?
  *   Eventi: `segnalaTutorial(tipo)` (src/lib/tutorialEventi.js) e `{ tipo: 'rotta', rotta }` a ogni cambio di pagina.
  * @property {string} [rotta]  entrando nel passo, se la pagina è un'altra, il regista ci va
