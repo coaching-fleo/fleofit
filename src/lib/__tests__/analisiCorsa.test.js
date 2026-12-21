@@ -34,6 +34,12 @@ test('minutiInZona usa i parziali (tempo_s per la zona della loro fc); senza par
   expect(minutiInZona({ durata_s: 1200, fc_media: 150, parziali: null }, s)).toEqual([0, 0, 20, 0, 0])
   expect(minutiInZona({ durata_s: 1200, fc_media: null, parziali: null }, s)).toBeNull()
 })
+test('minutiInZona: un parziale senza fc va nella zona della fc media; senza nemmeno quella resta fuori', () => {
+  const s = { fcMax: 200, fcSoglia: null }
+  const parziali = Array.from({ length: 10 }, (_, i) => ({ km: i + 1, tempo_s: 300, fc: i < 2 ? 150 : null }))
+  expect(minutiInZona({ durata_s: 3000, fc_media: 170, parziali }, s)).toEqual([0, 0, 10, 40, 0])
+  expect(minutiInZona({ durata_s: 3000, fc_media: null, parziali }, s)).toEqual([0, 0, 10, 0, 0])
+})
 test('caricoCorsa = somma minuti × peso 1..5; null senza FC', () => {
   expect(caricoCorsa({ durata_s: 600, fc_media: 150, parziali: [{ km: 1, tempo_s: 300, fc: 130 }, { km: 2, tempo_s: 300, fc: 185 }] }, { fcMax: 200 })).toBe(5 * 2 + 5 * 5)
   expect(caricoCorsa({ durata_s: 600, fc_media: null, parziali: null }, { fcMax: 200 })).toBeNull()
@@ -57,6 +63,19 @@ test('serieForma: corse senza FC fuori e contate; storico < 28 giorni prima di d
   // con una corsa 28 giorni prima di da: affidabile
   expect(serieForma([corsaConFc('2026-03-04'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10').affidabile).toBe(true)
   expect(serieForma([corsaConFc('2026-03-05')], { fcMax: 200 }, '2026-04-01', '2026-04-10').affidabile).toBe(false)
+})
+test('serieForma: senza soglie niente serie (punti null) e senzaFc conta solo le corse davvero senza FC', () => {
+  const r = serieForma([corsaConFc('2026-04-02'), corsaConFc('2026-04-03'), corsaSenzaFc('2026-04-04')], { fcMax: null, fcSoglia: null }, '2026-04-01', '2026-04-10')
+  expect(r.punti).toBeNull(); expect(r.motivo).toBe('senzaSoglie'); expect(r.senzaFc).toBe(1)
+  const due = serieForma([corsaConFc('2026-04-02'), corsaConFc('2026-04-03')], {}, '2026-04-01', '2026-04-10')
+  expect(due.punti).toBeNull(); expect(due.motivo).toBe('senzaSoglie'); expect(due.senzaFc).toBe(0)
+})
+test('serieForma: con soglie ma nessuna corsa con carico fino a `a` niente serie (nessunCarico), mai tutti zeri', () => {
+  const r = serieForma([corsaSenzaFc('2026-04-02')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
+  expect(r.punti).toBeNull(); expect(r.motivo).toBe('nessunCarico'); expect(r.senzaFc).toBe(1)
+  const vecchia = serieForma([corsaConFc('2025-12-01')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
+  expect(vecchia.punti).toBeNull(); expect(vecchia.motivo).toBe('nessunCarico')
+  expect(serieForma([corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10').motivo).toBeNull()
 })
 const OGGI = new Date(2026, 3, 10)
 const conMax = (giorno, fc_max) => ({ giorno, fc_max, fc_media: null, parziali: null, durata_s: 3000 })

@@ -36,20 +36,23 @@ export function zonaDi(fc, soglie) {
   return null
 }
 
-/** Minuti in ognuna delle cinque zone, o `null` senza FC. */
+/**
+ * Minuti in ognuna delle cinque zone, o `null` senza FC. Un parziale senza fc
+ * va nella zona della fc media della corsa; senza nemmeno quella resta fuori.
+ */
 export function minutiInZona(corsa, soglie) {
   const minuti = [0, 0, 0, 0, 0]
   let trovato = false
+  const zonaMedia = zonaDi(corsa?.fc_media, soglie)
   for (const p of Array.isArray(corsa?.parziali) ? corsa.parziali : []) {
-    const z = zonaDi(p.fc, soglie)
+    const z = zonaDi(p.fc, soglie) ?? zonaMedia
     if (z === null || !ok(p.tempo_s)) continue
     minuti[z] += p.tempo_s / 60
     trovato = true
   }
   if (trovato) return minuti
-  const z = zonaDi(corsa?.fc_media, soglie)
-  if (z === null || !ok(corsa?.durata_s)) return null
-  minuti[z] = corsa.durata_s / 60
+  if (zonaMedia === null || !ok(corsa?.durata_s)) return null
+  minuti[zonaMedia] = corsa.durata_s / 60
   return minuti
 }
 
@@ -59,36 +62,46 @@ export function caricoCorsa(corsa, soglie) {
   return m ? m.reduce((somma, min, i) => somma + min * (i + 1), 0) : null
 }
 
+const conFc = (c) => ok(c.fc_media) || (Array.isArray(c.parziali) && c.parziali.some(p => ok(p.fc)))
+
 /**
  * Fitness (42 giorni), Fatica (7) e Forma = Fitness − Fatica, un punto al
  * giorno da `da` a `a`; il calcolo parte 42 giorni prima di `da`. Le corse
- * senza FC non contano e si contano a parte (`senzaFc`, nel periodo).
+ * davvero senza FC non contano e si contano a parte (`senzaFc`, nel periodo).
  * `affidabile`: la corsa con FC più vecchia è ad almeno 28 giorni da `da`.
+ * Senza una serie vera `punti` è `null` (mai una serie di zeri) e `motivo` dice
+ * perché: `'senzaSoglie'` (né FC max né FC soglia) o `'nessunCarico'` (nessuna
+ * corsa con carico da `da − 42` ad `a`).
  */
 export function serieForma(corse, soglie, da, a) {
   const lista = Array.isArray(corse) ? corse : []
+  const dal = aggiungiGiorni(da, -FITNESS_GIORNI)
+  const conSoglie = ok(soglie?.fcMax) || ok(soglie?.fcSoglia)
   const carichi = new Map()
   let senzaFc = 0
   let primo = null
   for (const c of lista) {
-    const carico = caricoCorsa(c, soglie)
-    if (carico === null) {
+    if (!conFc(c)) {
       if (c.giorno >= da && c.giorno <= a) senzaFc++
       continue
     }
-    carichi.set(c.giorno, (carichi.get(c.giorno) || 0) + carico)
     if (primo === null || c.giorno < primo) primo = c.giorno
+    const carico = conSoglie ? caricoCorsa(c, soglie) : null
+    if (carico !== null && c.giorno >= dal && c.giorno <= a) carichi.set(c.giorno, (carichi.get(c.giorno) || 0) + carico)
   }
+  const affidabile = primo !== null && primo <= aggiungiGiorni(da, -STORICO_MINIMO)
+  if (!conSoglie) return { punti: null, senzaFc, affidabile, motivo: 'senzaSoglie' }
+  if (carichi.size === 0) return { punti: null, senzaFc, affidabile, motivo: 'nessunCarico' }
   let fitness = 0
   let fatica = 0
   const punti = []
-  for (let g = aggiungiGiorni(da, -FITNESS_GIORNI); g <= a; g = aggiungiGiorni(g, 1)) {
+  for (let g = dal; g <= a; g = aggiungiGiorni(g, 1)) {
     const carico = carichi.get(g) || 0
     fitness += (carico - fitness) / FITNESS_GIORNI
     fatica += (carico - fatica) / FATICA_GIORNI
     if (g >= da) punti.push({ giorno: g, fitness, fatica, forma: fitness - fatica })
   }
-  return { punti, senzaFc, affidabile: primo !== null && primo <= aggiungiGiorni(da, -STORICO_MINIMO) }
+  return { punti, senzaFc, affidabile, motivo: null }
 }
 
 // La finestra di km interi consecutivi (≥ 20 minuti) con la FC media, pesata sul tempo, più alta.
