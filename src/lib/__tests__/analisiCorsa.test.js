@@ -232,3 +232,7 @@ test('statoForma: -21 troppo, -6 carico, 0 equilibrio, 11 fresco', () => {
   // i bordi: -20, -5 e 10 stanno dalla parte più calma
   expect([-20, -5, 10].map(statoForma)).toEqual(['carico', 'equilibrio', 'equilibrio'])
 })
+test('statoForma: senza una Forma vera (null, undefined, NaN) niente stato, mai «equilibrio» inventato', () => {
+  expect([null, undefined, NaN].map(statoForma)).toEqual([null, null, null])
+  expect(statoForma(0)).toBe('equilibrio')
+})

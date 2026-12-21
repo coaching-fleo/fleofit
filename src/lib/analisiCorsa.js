@@ -282,8 +282,9 @@ export function corseProgrammate(assegnazioni, oggi) {
   return assegnate > 0 ? { fatte, assegnate } : null
 }
 
-/** Come sta l'atleta dalla Forma: troppo (< -20), carico (< -5), fresco (> 10), se no equilibrio. */
+/** `null` senza una Forma vera. Come sta l'atleta dalla Forma: troppo (< -20), carico (< -5), fresco (> 10), se no equilibrio. */
 export function statoForma(forma) {
+  if (typeof forma !== 'number' || !Number.isFinite(forma)) return null
   if (forma < -20) return 'troppo'
   if (forma < -5) return 'carico'
   if (forma > 10) return 'fresco'
