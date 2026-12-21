@@ -87,3 +87,22 @@ describe('La riga di una notifica', () => {
     expect(onApri).not.toHaveBeenCalled()
   })
 })
+
+describe('ElencoNotifiche, divise per giorno (21/12/2026)', () => {
+  it('Oggi, Ieri e Prima, ognuna sopra le sue righe; per oggi l\'ora relativa', async () => {
+    const { ElencoNotifiche } = await import('../RigaNotifica')
+    const ora = Date.now()
+    const ieri = new Date(); ieri.setDate(ieri.getDate() - 1); ieri.setHours(12, 0, 0, 0)
+    const notifiche = [
+      { id: 'a', title: 'Uno', message: 'm', is_read: false, created_at: new Date(ora - 5 * 60000).toISOString() },
+      { id: 'b', title: 'Due', message: 'm', is_read: true, created_at: ieri.toISOString() },
+      { id: 'c', title: 'Tre', message: 'm', is_read: true, created_at: '2026-01-02T10:00:00Z' },
+    ]
+    const { container } = render(<ElencoNotifiche notifiche={notifiche} onApri={() => {}} onLetta={() => {}} onDaLeggere={() => {}} />)
+    const sezioni = [...container.querySelectorAll('section')]
+    expect(sezioni.map(s => s.getAttribute('aria-label'))).toEqual(['Oggi', 'Ieri', 'Prima'])
+    expect(sezioni[0].textContent).toContain('Uno')
+    expect(sezioni[0].textContent).toMatch(/[45] min fa/)
+    expect(sezioni[2].textContent).toContain('Tre')
+  })
+})

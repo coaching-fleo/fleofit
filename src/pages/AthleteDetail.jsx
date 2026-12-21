@@ -1125,7 +1125,8 @@ export default function AthleteDetail() {
       <TestataAtleta
         desktop={desktop}
         onIndietro={role !== 'athlete' && !isOwnProfile ? indietro : null}
-        onMenu={() => setMenuAperto(true)}
+        // Sul PC il menu esce sotto il tasto: gli serve il suo rettangolo.
+        onMenu={(e) => setMenuAperto(desktop && e?.currentTarget ? e.currentTarget.getBoundingClientRect() : true)}
         onAggiungiFoto={esempio ? null : () => setShowEditModal(true)}
         azioni={azioniDesktop}
         foto={athlete.photo_url}
@@ -1698,7 +1699,8 @@ export default function AthleteDetail() {
         )
       )}
 
-      {menuAperto && <MenuScheda etichetta="Azioni sull'atleta" onChiudi={() => setMenuAperto(false)} voci={vociMenu} />}
+      {menuAperto && <MenuScheda etichetta="Azioni sull'atleta" ancora={typeof menuAperto === 'object' ? menuAperto : null}
+        onChiudi={() => setMenuAperto(false)} voci={vociMenu} />}
 
 
       {/* MODAL CONFERMA RIMOZIONE WORKOUT */}

@@ -16,6 +16,7 @@
 // stesso componente dello step 2 del builder. Il coach deve ritrovare in
 // lettura la stessa cosa che ha visto in scrittura.
 
+import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, MoreHorizontal, ChevronDown, Activity, Check, User, ThumbsUp, ThumbsDown, Minus, Repeat, ChevronRight, CalendarDays, Cast } from 'lucide-react'
 import { CARD, LABEL, RIGA, VETRO } from '../lib/stiliCard'
@@ -129,7 +130,41 @@ export function BottoneTV({ collegata, onClick }) {
 // forma che il progetto usa già per il centro notifiche, ed è raggiungibile
 // col pollice su 393px.
 
-export function MenuScheda({ onChiudi, voci, etichetta = "Azioni sull'allenamento" }) {
+// `ancora` (21/12/2026): il rettangolo del tasto «⋯». Con quello il menu è una
+// tendina sotto il tasto, come «Altro» della barra del PC: sul computer il foglio
+// saliva dal fondo dello schermo, lontano dal tasto, largo 600px per una voce.
+export function MenuScheda({ ancora = null, ...resto }) {
+  return ancora ? <MenuTendina ancora={ancora} {...resto} /> : <MenuFoglio {...resto} />
+}
+
+function MenuTendina({ ancora, onChiudi, voci, etichetta = "Azioni sull'allenamento" }) {
+  const LARGHEZZA = 280
+  useEffect(() => {
+    const tasto = (e) => { if (e.key === 'Escape') onChiudi() }
+    window.addEventListener('keydown', tasto)
+    return () => window.removeEventListener('keydown', tasto)
+  }, [onChiudi])
+  return createPortal(
+    <div className="fixed inset-0 z-[100]" onClick={onChiudi}>
+      <div role="menu" aria-label={etichetta} onClick={(e) => e.stopPropagation()}
+        style={{ top: ancora.bottom + 8, left: Math.max(8, Math.min(ancora.right - LARGHEZZA, window.innerWidth - LARGHEZZA - 8)), width: LARGHEZZA, transformOrigin: 'top right' }}
+        className="modal-transition absolute p-1.5 rounded-2xl bg-[#1e1e1e] border border-[#2a2a2a] shadow-2xl flex flex-col gap-0.5">
+        {voci.filter(Boolean).map(({ etichetta, icona: Icona, onClick, pericolo }) => (
+          <button key={etichetta} type="button" role="menuitem"
+            onClick={() => { onChiudi(); onClick() }}
+            className={`min-h-[42px] rounded-xl px-3 flex items-center gap-3 text-left text-[13.5px] font-semibold
+                        transition hover:bg-white/[.06] ${pericolo ? 'text-red-400' : 'text-gray-200'}`}>
+            <Icona size={17} className={pericolo ? '' : 'text-gray-400'} aria-hidden="true" />
+            {etichetta}
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body
+  )
+}
+
+function MenuFoglio({ onChiudi, voci, etichetta = "Azioni sull'allenamento" }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
 
   return createPortal(

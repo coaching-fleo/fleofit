@@ -19,14 +19,24 @@ import { useLayoutEffect, useRef } from 'react'
 
 const MISURE = { griglia: [14, 44], carta: [18, 40] }
 
-/** La più grande `font-size` (px) fra `min` e `max` con cui `el` non trabocca. */
-export function adattaTesto(el, min, max) {
+const nonTrabocca = (el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+// In larghezza un figlio può traboccare nello spazio fra due colonne: la griglia
+// non se ne accorge, perché resta dentro la sua larghezza. Così «Riscaldamento»
+// toccava il bordo del riquadro nella corsa a quattro colonne (21/12/2026).
+const figliInLarghezza = (el) => Array.from(el.children).every(f => f.scrollWidth <= f.clientWidth + 1)
+
+/**
+ * La più grande `font-size` (px) fra `min` e `max` con cui `el` non trabocca.
+ * Con `figli` ogni figlio diretto (un riquadro della locandina) deve stare
+ * anche lui nella sua larghezza.
+ */
+export function adattaTesto(el, min, max, figli = false) {
   let basso = min
   let alto = max
   while (alto - basso > 0.5) {
     const m = (basso + alto) / 2
     el.style.fontSize = `${m}px`
-    const sta = el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1
+    const sta = nonTrabocca(el) && (!figli || figliInLarghezza(el))
     if (sta) basso = m
     else alto = m
   }
@@ -36,7 +46,7 @@ export function adattaTesto(el, min, max) {
 
 function adattaNodo(el) {
   const [min, max] = MISURE[el.dataset.adatta] || [16, 40]
-  return adattaTesto(el, min, max)
+  return adattaTesto(el, min, max, el.dataset.adatta === 'griglia')
 }
 
 /**

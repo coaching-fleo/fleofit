@@ -2641,8 +2641,9 @@ const gruppoUsato = useRef(false)
           )}
         </Suspense>
       )}
-      {/* NOTA VOCALE */}
-      {athleteWorkoutId && (eStaff(role) || voiceNoteUrl) && (
+      {/* NOTA VOCALE. Non per Marco, l'atleta di esempio: la registrazione andrebbe
+          nello storage e su una riga che nel database non esiste (prova sul PC, 21/12/2026). */}
+      {athleteWorkoutId && !esempioW && (eStaff(role) || voiceNoteUrl) && (
         <CardNota
           etichetta={eStaff(role) ? `Vocale per ${currentAthleteName || 'l’atleta'}` : 'Vocale del coach'}
           icona={Mic} colore={BRAND}>
@@ -2821,7 +2822,8 @@ const gruppoUsato = useRef(false)
           <div data-colonna="destra" className="min-w-0 flex flex-col gap-[15px] sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto hide-scrollbar">
             <div className="flex items-center justify-end gap-2.5" data-comandi-desktop>
               {pTV}
-              <BottoneMenu onClick={() => setMenuOpen(true)} />
+              {/* Sul PC il menu è una tendina sotto il tasto: le serve il suo rettangolo. */}
+              <BottoneMenu onClick={(e) => setMenuOpen(e?.currentTarget ? e.currentTarget.getBoundingClientRect() : true)} />
             </div>
             {(azionePrimaria || azioneSecondaria) && (
               <div className="rounded-[20px] bg-[#1e1e1e] border border-[#2a2a2a] p-3">

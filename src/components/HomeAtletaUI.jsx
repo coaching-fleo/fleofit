@@ -54,7 +54,10 @@ export function HeaderHome({ saluto, nome, azioni }) {
  * annuncia: il pallino del badge è decorativo, quindi il conteggio va DENTRO
  * l'etichetta o sparisce per chi non vede.
  */
-export function BottoneVetro({ label, onClick, children, badge = false, title, guida }) {
+// `arrivi` (21/12/2026): quante notifiche sono arrivate con la pagina aperta. A ogni
+// arrivo il pallino si rimonta (`key`) e fa UN «pop»: un cambio fuori dal punto che
+// si guarda, senza segnale, passa inosservato. Con 0 il pallino compare fermo.
+export function BottoneVetro({ label, onClick, children, badge = false, title, guida, arrivi = 0 }) {
   return (
     // `guida`: il nome che il tutorial del coach cerca (capitolo1.js, l'ingranaggio).
     <button aria-label={label} title={title || label} onClick={onClick} data-guida={guida}
@@ -62,7 +65,8 @@ export function BottoneVetro({ label, onClick, children, badge = false, title, g
                  text-gray-200 flex items-center justify-center transition active:scale-95 shrink-0
                  shadow-[inset_0_1px_0_rgba(255,255,255,.08)] hover:border-brand/50 hover:text-white">
       {children}
-      {badge && <span aria-hidden="true" className="absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-brand border-2 border-[#0f0f0f]" />}
+      {badge && <span key={arrivi} aria-hidden="true" data-arrivi={arrivi}
+        className={`absolute top-0 right-0 w-2.5 h-2.5 rounded-full bg-brand border-2 border-[#0f0f0f] ${arrivi > 0 ? 'badge-pop' : ''}`} />}
     </button>
   )
 }

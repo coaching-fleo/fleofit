@@ -28,6 +28,7 @@ import { useSfidaCompletamento } from '../useSfidaCompletamento'
 const SuggerimentoSwipe = lazy(() => import('../components/RigaNotifica').then(m => ({ default: m.SuggerimentoSwipe })))
 const ElencoNotifiche = lazy(() => import('../components/RigaNotifica').then(m => ({ default: m.ElencoNotifiche })))
 import { prendiAccenno } from '../lib/accennoNotifiche'
+import { mostraAvviso } from '../lib/avviso'
 import { prendiAccennoSwipe } from '../lib/accennoSwipe'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
 const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
@@ -295,6 +296,8 @@ export default function Home() {
   const [alertInfo, setAlertInfo] = useState(null)
   const [confirmInfo, setConfirmInfo] = useState(null)
   const [notifications, setNotifications] = useState([])
+  // Quante notifiche sono arrivate in tempo reale con la Home aperta: il «pop» della campanella.
+  const [arriviNotifiche, setArriviNotifiche] = useState(0)
   // ⚠️ unreadCount NON è uno stato: è derivato da `notifications`.
   //
   // Prima era uno stato separato tenuto allineato a mano in sei punti, e
@@ -874,7 +877,9 @@ export default function Home() {
     if (user?.id) {
       notifSub = supabase.channel('public:notifications')
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-setNotifications(prev => {
+          // Il pallino della campanella fa un «pop» (BottoneVetro, 21/12/2026).
+          if (!payload.new?.is_read) setArriviNotifiche(a => a + 1)
+          setNotifications(prev => {
             if (prev.find(n => n.id === payload.new.id)) return prev;
             return [payload.new, ...prev].slice(0, 30);
           });
@@ -956,6 +961,31 @@ setNotifications(prev => {
   const segnaNotificaLetta = async (id, letta = true) => {
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: letta } : n))
     await supabase.from('notifications').update({ is_read: letta }).eq('id', id)
+  }
+
+  /**
+   * «Segna come lette», con «Annulla» (21/12/2026): rimette da leggere proprio le
+   * notifiche che ha toccato, anche quelle oltre le 30 caricate (le id tornano dal
+   * server con `.select`), e nessuna arrivata dopo.
+   */
+  const segnaTutteLette = async () => {
+    const prima = new Set(notifications.filter(n => !n.is_read).map(n => n.id))
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
+    const { data, error } = await supabase.from('notifications').update({ is_read: true })
+      .eq('user_id', user.id).eq('is_read', false).select('id')
+    if (error) {
+      setNotifications(prev => prev.map(n => prima.has(n.id) ? { ...n, is_read: false } : n))
+      return
+    }
+    const toccate = [...new Set([...(data || []).map(r => r.id), ...prima])]
+    mostraAvviso({
+      testo: toccate.length === 1 ? 'Notifica segnata come letta' : 'Notifiche segnate come lette',
+      onAnnulla: async () => {
+        const ids = new Set(toccate)
+        setNotifications(prev => prev.map(n => ids.has(n.id) ? { ...n, is_read: false } : n))
+        await supabase.from('notifications').update({ is_read: false }).in('id', toccate)
+      },
+    })
   }
 
   const openNotifications = () => {
@@ -1579,7 +1609,7 @@ setNotifications(prev => {
               </div>
               <BottoneVetro
                 label={unreadCount > 0 ? `Apri il centro notifiche, ${unreadCount} da leggere` : 'Apri il centro notifiche'}
-                title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0}>
+                title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0} arrivi={arriviNotifiche}>
                 <Bell size={18} />
               </BottoneVetro>
             </div>
@@ -1646,7 +1676,7 @@ setNotifications(prev => {
             )}
             <BottoneVetro
               label={unreadCount > 0 ? `Apri il centro notifiche, ${unreadCount} da leggere` : 'Apri il centro notifiche'}
-              title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0}>
+              title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0} arrivi={arriviNotifiche}>
               <Bell size={18} />
             </BottoneVetro>
             <BottoneVetro label="Apri le impostazioni" onClick={() => navigate('/settings')} guida="nav-impostazioni">
@@ -2068,10 +2098,7 @@ setNotifications(prev => {
               </div>
               <div className="flex items-center gap-3">
                 {unreadCount > 0 && (
-                  <button onClick={async () => {
-                    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
-                    await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
-                  }} className="min-h-11 px-2 -mx-1 text-[12px] font-semibold text-brand hover:underline whitespace-nowrap">
+                  <button onClick={segnaTutteLette} className="min-h-11 px-2 -mx-1 text-[12px] font-semibold text-brand hover:underline whitespace-nowrap">
                     Segna come lette
                   </button>
                 )}

@@ -852,3 +852,15 @@ Terza tornata della review UX (principi 4 e 30): niente che salti mentre arrivan
   sotto il titolo («14 workout · 3 corsie») ha il suo posto (`DettaglioInArrivo`).
 - **Fascia d'ingresso della challenge**: mentre la classifica si legge tiene il posto (`inArrivo` di
   `IntroChallenge`), e le due varianti (record o proprio tempo) sono alte almeno 57 px, come quella vera.
+
+## Il centro notifiche diviso per giorno (21/12/2026)
+
+Review delle notifiche, punto 6: ogni riga portava la sua data assoluta («19 dic 22:53») e trenta voci non
+dicevano a colpo d'occhio cosa era nuovo.
+- `ElencoNotifiche` di `RigaNotifica.jsx` (pigro, come la riga: la Home all'avvio non pesa di più) divide in
+  «Oggi», «Ieri», «Prima» (`gruppiPerGiorno` di `src/lib/giorniNotifiche.js`, giorni del telefono). Un gruppo vuoto non c'è.
+- L'ora sulla riga (`oraNotifica`): oggi relativa («adesso», «5 min fa», «3 ore fa»), ieri solo l'ora, prima la data.
+- L'intestazione è `sticky -top-4` (il contenitore ha `p-4`), fondo pieno `#1e1e1e`, `-mx-4` per coprire tutta la
+  larghezza. Provata nel browser: scorrendo resta a filo del bordo alto del contenitore, e le righe le passano sotto.
+- Test: `giorniNotifiche.test.js`, `RigaNotifica.test.jsx`.
+

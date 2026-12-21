@@ -90,6 +90,14 @@ describe('La scheda di Marco', () => {
       const carta = screen.getByRole('region', { name: 'Atleta di esempio' })
       expect(carta.className).toContain('flex-row')
       expect(within(carta).getByRole('button', { name: "Guarda come lo vede l'atleta" }).className).toContain('px-5')
+      // Il «⋯» apre una tendina sotto il tasto, non il foglio che sale dal fondo dello schermo.
+      await userEvent.click(screen.getByLabelText('Altre azioni'))
+      const menu = await screen.findByRole('menu', { name: "Azioni sull'atleta" })
+      expect(menu.className).not.toContain('rounded-t-3xl')
+      expect(menu.style.top).not.toBe('')
+      expect(within(menu).getByRole('menuitem', { name: 'Report settimanale' })).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
       expect(chiamateConEsempio()).toEqual([])
     } finally {
       schermo.largo = false
@@ -154,6 +162,34 @@ describe('Il workout di Marco', () => {
       expect(within(menu).queryByText(vietata)).not.toBeInTheDocument()
     }
     expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('niente nota vocale per Marco: andrebbe scritta su una riga che non esiste', async () => {
+    montaPagina(<WorkoutDetail />, {
+      role: 'coach', user: COACH,
+      percorso: '/workout/esempio-w-1-1?athlete_id=esempio&aw=esempio-a-1-1', rotta: '/workout/:id',
+    })
+    expect(await screen.findByRole('heading', { name: /Ripetute in pista/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Vocale per/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Tocca per registrare/)).not.toBeInTheDocument()
+    expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('sul computer il «⋯» della seduta apre una tendina sotto il tasto', async () => {
+    schermo.largo = true
+    try {
+      montaPagina(<WorkoutDetail />, {
+        role: 'coach', user: COACH,
+        percorso: '/workout/esempio-w-1-1?athlete_id=esempio&aw=esempio-a-1-1', rotta: '/workout/:id',
+      })
+      expect(await screen.findByRole('heading', { name: /Ripetute in pista/ })).toBeInTheDocument()
+      await userEvent.click(screen.getByLabelText('Altre azioni'))
+      const menu = await screen.findByRole('menu')
+      expect(menu.className).not.toContain('rounded-t-3xl')
+      expect(menu.style.top).not.toBe('')
+    } finally {
+      schermo.largo = false
+    }
   })
 })
 

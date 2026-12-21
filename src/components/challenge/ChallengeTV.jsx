@@ -35,7 +35,7 @@ import { STAZIONI_CHALLENGE, formatTempoChallenge, quantoStazione, COLORE_PIU_VE
 import { conVelo } from '../../lib/colori'
 import LogoChallenge from '../LogoChallenge'
 import ClassificaTV from './ClassificaTV'
-import { AudioTV, AvvisoAudio } from '../TVDashboardUI'
+import { AudioTV, AvvisoAudio, CodiceTV } from '../TVDashboardUI'
 
 const etichettaSesso = (sesso) => (sesso === 'donna' ? 'Donne' : 'Uomini')
 
@@ -45,7 +45,7 @@ const etichettaSesso = (sesso) => (sesso === 'donna' ? 'Donne' : 'Uomini')
 export const PASSA_ALLA_STAZIONE = 3
 
 // `audioAttivo`: la TV ha avuto il suo «OK» e i beep suonano (TVDashboard).
-export default function ChallengeTV({ workout, stato, audioAttivo = true }) {
+export default function ChallengeTV({ workout, stato, audioAttivo = true, codice = null }) {
   const sesso = stato?.sesso || workout?.sections?.sesso || 'uomo'
   const stazioni = STAZIONI_CHALLENGE[sesso] || STAZIONI_CHALLENGE.uomo
   const fase = stato?.fase || 'pronto'
@@ -62,7 +62,7 @@ export default function ChallengeTV({ workout, stato, audioAttivo = true }) {
       </Entrata>
     )
   }
-  return <ProntoTV stazioni={stazioni} sesso={sesso} preparazione={stato?.preparazione ?? null} audioAttivo={audioAttivo} />
+  return <ProntoTV stazioni={stazioni} sesso={sesso} preparazione={stato?.preparazione ?? null} audioAttivo={audioAttivo} codice={codice} />
 }
 
 /** La schermata che arriva: dissolvenza con un leggero avvicinamento, una volta, al montaggio. */
@@ -91,13 +91,13 @@ function Sesso({ sesso, grande = false }) {
 
 // ── Prima del via ───────────────────────────────────────────────────────────
 
-function ProntoTV({ stazioni, sesso, preparazione, audioAttivo }) {
+function ProntoTV({ stazioni, sesso, preparazione, audioAttivo, codice }) {
   return (
     <section className="absolute inset-0 flex flex-col items-center justify-center px-[96px] overflow-hidden">
       <span aria-hidden="true"
         className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1500px] h-[1500px] pointer-events-none
                    bg-[radial-gradient(closest-side,rgba(241,197,23,.08),transparent_70%)]" />
-      <div className="absolute top-[48px] right-[48px] z-10"><AudioTV audioAttivo={audioAttivo} /></div>
+      <div className="absolute top-[48px] right-[48px] z-10 flex items-center gap-[16px]"><CodiceTV codice={codice} /><AudioTV audioAttivo={audioAttivo} /></div>
       <div className="relative flex justify-center"><LogoChallenge altezza={120} /></div>
       <div className="relative mt-[28px]"><Sesso sesso={sesso} /></div>
 

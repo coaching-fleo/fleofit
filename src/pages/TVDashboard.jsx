@@ -532,7 +532,7 @@ export default function TVDashboard() {
       const stato = timerState?.challenge ? { ...timerState.challenge, ricevuto: timerState.ricevutoPerf } : null
       return (
         <Suspense fallback={<CaricamentoTV />}>
-          <ChallengeTV workout={workout} stato={stato} audioAttivo={audioUnlocked} />
+          <ChallengeTV workout={workout} stato={stato} audioAttivo={audioUnlocked} codice={code} />
         </Suspense>
       )
     }
@@ -603,6 +603,7 @@ export default function TVDashboard() {
           voci={schermo.voci}
           conTimer={schermo.conTimer}
           audioAttivo={audioUnlocked}
+          codice={code}
           refLista={refLista}
           classeIntensitaRiga={getIntensityColor}
         />
@@ -611,6 +612,7 @@ export default function TVDashboard() {
             visibile={avviato && !mostraWorkout}
             titolo={workout.title}
             audioAttivo={audioUnlocked}
+            codice={code}
             timer={{
               fase,
               colore: accento,

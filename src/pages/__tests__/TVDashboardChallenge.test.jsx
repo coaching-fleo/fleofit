@@ -70,6 +70,8 @@ describe('la TV con un workout challenge', () => {
     await montaTV()
     expect(await screen.findByText(/Avvia dal telefono/)).toBeInTheDocument()
     expect(screen.getByText('50 · 6 kg')).toBeInTheDocument()
+    // Il codice della TV in alto: con più TV il telefono le elenca per codice (21/12/2026).
+    expect(screen.getByText(/^TV \d{4}$/)).toBeInTheDocument()
 
     manda({ challenge: { fase: 'corsa', stazione: 2, trascorsoMs: 125_000, parziali: [60_000, 65_000], sesso: 'uomo' } })
     expect(screen.getByLabelText('Tempo')).toHaveTextContent(/^2:05/)
@@ -124,6 +126,7 @@ describe('la TV con un workout challenge', () => {
     vi.stubEnv('VITE_TV_VECCHIA', '1')
     await montaTV()
     expect(await screen.findByText('Avvia il timer dal telefono per cominciare.')).toBeInTheDocument()
+    expect(screen.getAllByText(/^TV \d{4}$/).length).toBeGreaterThan(0)
     manda({ challenge: { fase: 'corsa', stazione: 2, trascorsoMs: 125_000, parziali: [60_000, 65_000], sesso: 'uomo' } })
     expect(screen.getByText('Avvia il timer dal telefono per cominciare.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Tempo')).not.toBeInTheDocument()

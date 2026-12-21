@@ -57,6 +57,19 @@ const CARTA_TV = 'rounded-[40px] bg-gradient-to-b from-[#1c1c1f] to-[#171719] ' 
  * ⚠️ Il bottone per ruotare lo schermo è stato tolto il 26/11/2026: la TV in
  * verticale avrà un disegno suo, più avanti.
  */
+/**
+ * Il codice di questa TV, piccolo in alto (21/12/2026): con più TV sullo stesso
+ * workout il telefono le elenca per codice, e così si sa quale scollegare.
+ */
+export function CodiceTV({ codice }) {
+  if (!codice) return null
+  return (
+    <span className="shrink-0 h-[52px] px-[20px] rounded-full bg-white/[.06] flex items-center text-[24px] font-semibold text-gray-400 tabular-nums whitespace-nowrap">
+      TV {codice}
+    </span>
+  )
+}
+
 export function AudioTV({ audioAttivo }) {
   return (
     <span title="Suoni TV" aria-label={audioAttivo ? 'Audio attivo' : 'Audio spento'}
@@ -244,7 +257,7 @@ function BloccoLocandina({ voce, classeIntensita, adesso = false, i = 0 }) {
           </span>
           <div className="flex-1 min-w-0 pt-[.12em]">
             <div className="flex items-baseline gap-[.4em]">
-              <h3 className="flex-1 min-w-0 text-[1.08em] font-semibold tracking-[-.015em] leading-[1.12]">{voce.titolo}</h3>
+              <h3 className="flex-1 text-[1.08em] font-semibold tracking-[-.015em] leading-[1.12]">{voce.titolo}</h3>
               {adesso && <span className="shrink-0 self-center px-[.5em] py-[.12em] rounded-full bg-brand text-black text-[.56em] font-bold">Adesso</span>}
               {voce.durata && (voce.righe.length > 0 || voce.nota) && <span className="shrink-0 text-[.78em] font-semibold text-gray-300 tabular-nums">{voce.durata}</span>}
             </div>
@@ -306,7 +319,7 @@ const colonneLocandina = (n) => (n <= 4 ? Math.max(1, n) : n <= 6 ? 3 : n <= 8 ?
  */
 export function LocandinaTV({
   visibile, etichettaCategoria, coloreCategoria, titolo, intensita, classeIntensita, durata, quantiBlocchi,
-  nota, voci, conTimer, audioAttivo, refLista, classeIntensitaRiga, inCorso = null,
+  nota, voci, conTimer, audioAttivo, refLista, classeIntensitaRiga, inCorso = null, codice = null,
 }) {
   const soloNota = voci.length === 0
   const colonne = colonneLocandina(voci.length)
@@ -329,8 +342,9 @@ export function LocandinaTV({
             {durata && <span>{durata.etichetta} <b className="font-semibold text-gray-200">{durata.valore}</b></span>}
             {quantiBlocchi > 0 && <span><b className="font-semibold text-gray-200">{quantiBlocchi}</b> {quantiBlocchi === 1 ? 'blocco' : 'blocchi'}</span>}
           </div>
-          <h1 className="mt-[4px] text-[54px] font-bold tracking-[-.03em] leading-[1.1] truncate">{titolo}</h1>
+          <h1 className="mt-[4px] text-[54px] font-bold tracking-[-.03em] leading-[1.1] truncate pb-[.15em] -mb-[.15em]">{titolo}</h1>
         </div>
+        <CodiceTV codice={codice} />
         <AudioTV audioAttivo={audioAttivo} />
       </div>
       {nota && !soloNota && (
@@ -390,11 +404,12 @@ export function LocandinaTV({
  * La testata: il logo GRANDE (richiesta del committente, 26/11/2026: «molto più
  * grande durante il workout») e il titolo accanto.
  */
-function TestataInCorso({ titolo, audioAttivo }) {
+function TestataInCorso({ titolo, audioAttivo, codice }) {
   return (
     <div className="tv-pezzo absolute left-[72px] right-[72px] top-[40px] h-[80px] flex items-center gap-[30px]">
       <Logo altezza={66} />
       <span className="min-w-0 flex-1 truncate text-[30px] font-medium text-gray-400 pl-[30px] border-l-2 border-white/10">{titolo}</span>
+      <CodiceTV codice={codice} />
       <AudioTV audioAttivo={audioAttivo} />
     </div>
   )
@@ -415,7 +430,8 @@ function TimerInCorso({ fase, colore, compito, poi, tempo, inPausa, avanzamento,
               </span>
             )}
           </div>
-          <div className="text-[66px] font-bold tracking-[-.025em] leading-[1.05] truncate">{compito}</div>
+          {/* pb/-mb: con `truncate` e interlinea 1.05 la coda di g, p, q veniva tagliata (21/12/2026). */}
+          <div className="text-[66px] font-bold tracking-[-.025em] leading-[1.05] truncate pb-[.18em] -mb-[.18em]">{compito}</div>
           {poi && (
             <div className="text-[28px] text-gray-400 truncate">
               <b className="font-semibold text-gray-500 mr-[12px]">Poi</b>{poi}
@@ -640,14 +656,14 @@ function CartaTurnoTV({ voce, carta, inArrivo, larghezza, classeIntensita }) {
  * del turno affiancate — `{ inArrivo, carte: [{ chiave, voce, carta }] }`.
  */
 export function InCorsoTV({
-  visibile, titolo, audioAttivo, timer, carte, corrente, classeIntensita, notaLibera, refCarosello, turni = null,
+  visibile, titolo, audioAttivo, timer, carte, corrente, classeIntensita, notaLibera, refCarosello, turni = null, codice = null,
 }) {
   const passo = LARGHEZZA_CARTA - SOVRAPPOSIZIONE
   return (
     <section aria-hidden={!visibile}
       data-visibile={visibile}
       className="tv-pagina absolute inset-0">
-      <TestataInCorso titolo={titolo} audioAttivo={audioAttivo} />
+      <TestataInCorso titolo={titolo} audioAttivo={audioAttivo} codice={codice} />
       <TimerInCorso {...timer} />
       <div ref={refCarosello} className="tv-pezzo absolute left-0 right-0 top-[394px] h-[630px]" style={{ '--i': 2 }}>
         {turni ? (

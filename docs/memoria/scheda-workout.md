@@ -1080,6 +1080,12 @@ aggiungerne una seconda. Ora la pillola dice sempre «Gestisci» e apre l'elenco
 sola l'elenco ha anche «La TV mostra un codice nuovo? Ricollegala», che fa il vecchio
 Ricollega (sostituisce). Test: «con una TV la pillola apre l'elenco…», visto fallire.
 
+**Il codice sulla TV (21/12/2026, richiesta del committente).** Con più TV, per sapere quale
+scollegare, ogni TV mostra il suo codice in alto a destra, accanto all'audio («TV 4202»,
+`CodiceTV` di `TVDashboardUI.jsx`): sulla locandina, durante il timer e sulla challenge.
+Stesso giorno: la coda delle lettere (g, p, q) del compito grande del timer era tagliata da
+`truncate` con interlinea 1.05; ora `pb-[.18em] -mb-[.18em]` (e lo stesso sul titolo della locandina).
+
 ## 9-tv-carosello. La TV nuova: locandina, carosello e pausa (26/11/2026)
 Richiesta del committente: sulla sua TV 4K la TV di prima veniva piccola, e voleva «la sensazione
 della lavagna del box» senza confusione. Scelta la **proposta D** fra i prototipi di
@@ -1239,9 +1245,16 @@ parola «Sforzo»**. Poi tre termini: «RPE», «Zona Z1–Z5», «Intensità» 
   e nomi lunghi, nella copia di prova. Nelle carte del carosello resta a destra (sono larghe 900px).
 - ✅ **21/12/2026, committente: sempre «/10» e a destra.** Ovunque «Intensità **7/10**» (anche in
   testa alla locandina, al posto di «7 su 10»; l'`aria-label` resta «… su 10»). Nella locandina
-  l'intensità torna in una colonna a destra della riga (`shrink-0 ml-auto`): con un nome lungo è
-  il nome ad andare a capo. Decisione voluta, contro la nota qui sopra: se in quattro colonne
-  stringe troppo, è da riprovare sulla TV vera.
+  nome e intensità stanno in un `flex-wrap`: l'intensità va a destra (`ml-auto`) e, se il riquadro
+  è stretto, **scende sulla riga sotto, sempre a destra**; il paragrafo del nome ha base `8em`.
+  🔴 **Non una colonna fissa a destra** (provata e scartata lo stesso giorno): in quattro colonne
+  rubava posto al nome («Sandbag Walking Lunges» su tre righe) e nella corsa «Recupero» finiva
+  SOTTO l'intensità; senza `min-w-0` l'intensità usciva invece dal riquadro, nello spazio fra due
+  colonne, dove `useAdattaTesto` non lo vede (misura solo il trabocco della griglia intera).
+  Provato nell'ambiente di prova con una pagina temporanea (TV in un iframe a 1280×720, 1366×768,
+  1920×1080, 3840×2160, 1024×768, 2560×1080; 2, 3, 4, 8, 10 blocchi For Time con nomi lunghi, una
+  corsa con ripetute, e il carosello col timer partito). La risoluzione da sola non cambia niente:
+  la TV disegna sempre su 1920×1080 e scala; contano numero di colonne e lunghezza dei nomi.
 - ⚠️ La TV gira da `main`: arriva con `app:main`. Carosello col timer acceso **non provato**.
 
 ## «Creato da» (solo admin, 11/12/2026)
