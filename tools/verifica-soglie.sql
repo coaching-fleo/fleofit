@@ -130,17 +130,17 @@ begin
     if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and fc_max = 195', at)) <> 1 then
       raise exception 'FALLITO: 1-bis. il secondo salvataggio non ha aggiornato la riga';
     end if;
-    -- 1-quater. la firma la mette il server: la `da` mandata dal client è ignorata
+    -- 1-quater. la firma la mette il server: la `da` (un uuid) mandata dal client è ignorata
     -- e l'upsert aggiorna aggiornato_il (messo prima nel passato, come se fosse vecchio)
     perform set_config('role', 'postgres', true);
     update public.soglie_atleta set aggiornato_il = now() - interval '1 day' where athlete_id = at;
     perform pg_temp.come(c1, c1_email);
     insert into public.soglie_atleta (athlete_id, fc_max, da, aggiornato_il)
-      values (at, 196, 'altro@esempio.it', now() - interval '5 days')
+      values (at, 196, gen_random_uuid(), now() - interval '5 days')
       on conflict (athlete_id) do update
       set fc_max = excluded.fc_max, da = excluded.da, aggiornato_il = excluded.aggiornato_il;
-    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and da = %L', at, lower(c1_email))) <> 1 then
-      raise exception 'FALLITO: 1-quater. `da` non è l''email di chi ha scritto';
+    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and da = %L', at, c1)) <> 1 then
+      raise exception 'FALLITO: 1-quater. `da` non è l''id di chi ha scritto';
     end if;
     if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and aggiornato_il > now() - interval ''1 minute''', at)) <> 1 then
       raise exception 'FALLITO: 1-quater. l''upsert non ha aggiornato aggiornato_il (o l''ha preso dal client)';

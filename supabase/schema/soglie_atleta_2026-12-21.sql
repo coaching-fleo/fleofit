@@ -36,7 +36,7 @@ create table public.soglie_atleta (
   fc_max smallint check (fc_max between 120 and 230),
   fc_soglia smallint check (fc_soglia between 100 and 220),
   passo_soglia_s smallint check (passo_soglia_s between 150 and 600),
-  da text check (char_length(da) <= 80),
+  da uuid,
   aggiornato_il timestamptz not null default now(),
   check (fc_soglia is null or fc_max is null or fc_soglia < fc_max)
 );
@@ -64,15 +64,15 @@ create policy "soglie_atleta modifica" on public.soglie_atleta
               and public.e_staff()
               and public.email_corrente() <> 'demo@fleofit.it');
 
--- Chi ha scritto e quando lo decide il server, non il client: `da` è l'email di
+-- Chi ha scritto e quando lo decide il server, non il client: `da` è l'id (auth.uid()) di
 -- chi scrive (null se scrive il ruolo di servizio) e `aggiornato_il` è l'ora
 -- del salvataggio, a ogni insert e a ogni update (anche un upsert). Quello che
 -- il client manda in queste due colonne viene ignorato.
 create or replace function public.soglie_atleta_firma() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   new.aggiornato_il := now();
-  new.da := public.email_corrente();
+  new.da := auth.uid();
   return new;
 end $$;
 
