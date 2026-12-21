@@ -3,7 +3,7 @@
 // CLAUDE.md §8 vieta alert()/confirm() nativi: su iOS aprono un dialogo di
 // sistema che mostra l'origine del WebView ("capacitor://localhost"), e per
 // l'utente sembra un errore dell'app. Ma quasi tutte le chiamate residue erano
-// dentro sotto-componenti (VoiceRecorder, RpeModal, NewAthleteModal,
+// dentro sotto-componenti (VoiceRecorder, RpeModal,
 // AiGenerationModal, Onboarding) che non hanno setAlertInfo in scope: filtrarlo
 // come prop avrebbe toccato decine di punti. Qui c'è un solo host, montato in
 // App.jsx, e chiunque può chiamarlo.

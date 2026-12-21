@@ -802,6 +802,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
   `pushfit_card_coach_<uid>` (la card «Hai un coach?» chiusa con la X da quell'utente su questo dispositivo: `{ chiusure, chiusaIl }`, torna una volta dopo 30 giorni, `src/lib/cardCoach.js`),
   `pushfit_notifiche_spente_<uid>` (true: quell'utente ha spento le notifiche su questo telefono da Impostazioni; all'avvio il token non si rimette finché non le riaccende, `src/lib/pushToken.js`),
+  `pushfit_nomi_inviti_<uid>` (i nomi scritti in «Invita un atleta» da quell'utente su questo dispositivo, `{ codice: nome }`, massimo 100: il database non li ha, `src/lib/invitiAtleti.js`),
   `pushfit_ieri_nascosti_<uid>` (le assegnazioni di ieri a cui quell'utente ha risposto «Non l'ho fatto» nella card «Ieri avevi…» della Home, ultime 20, `src/lib/segnaIeri.js`),
   `pushfit_accenno_swipe_<uid>` (true: la card di oggi ha già fatto da sola l'accenno dello scorrimento per quell'utente su questo dispositivo, `src/lib/accennoSwipe.js`),
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),

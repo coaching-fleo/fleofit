@@ -36,6 +36,9 @@
 > ✅ `tools/verifica-centro.sql` passata l'11/12/2026 (casi 25–32 compresi); ⏳ resta da provare l'app sul telefono;
 > (b) ✅ `send-reminders` **pubblicata l'11/12/2026** (versione 86, modo `lezioni_annullate`, su richiesta del committente).
 > Le classi singole si accumulano senza pulizia, e le app sugli Store le vedono in Classi: da rivedere prima di accendere `centro`.
+> (6) prima di accendere `centro`: il coach di un centro **senza atleti personal** non deve vedere «Invita» nella pagina Atleti
+> (21/12/2026, `docs/memoria/atleti.md`, «Invita un atleta»), come già non vede «Genera» in Impostazioni (`soloCentro` di `Settings.jsx`).
+> Fare il controllo una volta sola, condiviso dalle due pagine (oggi è scritto dentro `Settings.jsx`).
 
 > 📺 **TV nuova (26/11/2026)**, `docs/memoria/scheda-workout.md` (9-tv-carosello). Da fare: (1) provarla
 > sulla TV 4K vera e col telefono vero (locandina, pausa dopo il Cash In che finisce con Avanti, persone);

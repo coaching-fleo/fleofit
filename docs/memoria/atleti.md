@@ -100,7 +100,7 @@ due render consecutivi. Era già la correzione fatta il 26/08 sul solo cestino
 (§9-septies); ora vale per tutto.
 
 ### Cosa NON è stato ridisegnato, e perché
-La modale **«Nuovo Atleta»** è rimasta com'era: l'artboard non la copre, e il
+La modale **«Nuovo Atleta»** (tolta il 21/12/2026, vedi «Invita un atleta» in fondo) è rimasta com'era: l'artboard non la copre, e il
 suo `dv-next` la dà fra i prossimi pezzi di design. Vale la stessa scelta fatta
 per le modali della scheda atleta e della scheda workout — la pagina è la
 cornice, quelle sono i contenuti.
@@ -182,3 +182,36 @@ non le legge, quindi lo script scrive **`[TEST]` in testa a `athletes.notes`**, 
   resta perché porta `[PAUSA: …]` e `[TEST]` (`pausa.js`), `birth_date` perché la riga mostra l'età.
 - ⚠️ La nota intera del coach arriva comunque, qui e in Home, Report, calendario, ricerca e «Assegna», che ne
   leggono solo il segno della pausa: per non mandarla serve una colonna `is_paused` (BACKLOG 14-ter).
+
+## Invita un atleta (21/12/2026)
+
+Richiesta del committente: invitare senza passare da Impostazioni → Codici invito. Scelta fra sei
+prove in localhost (copia `fleofit-app-prove-invito`): **versione E + il QR della F**.
+
+- **Via la modale «Nuovo Atleta»** e il tasto «Nuovo» (telefono) / «Nuovo atleta» (desktop): inseriva in
+  `athletes` una riga senza account e senza `id` (che è `auth.users.id`), cioè nessuno poteva usarla e
+  quasi certamente falliva. Al suo posto **«Invita»** / «Invita atleta», anche nello stato vuoto.
+- **Il foglio** `FoglioInvitaAtleta.jsx` (CorniceFoglio, pigro): «Come si chiama?» facoltativo, il
+  messaggio che l'atleta riceverà visto PRIMA di mandarlo, «Manda l'invito a <nome>» (menu di
+  condivisione; dal browser del computer il messaggio va negli appunti, con l'avviso) e «È qui con te?
+  Mostra il QR» (il link `/invito/<codice>` in QR, `qrcode` importato solo lì). Ogni tocco crea un
+  codice nuovo: un codice vale per una persona.
+- **«In arrivo»** è **una fascia sola** (`FasciaArrivo` di `AtletiUI.jsx`), sotto «Da richiamare» e con la
+  sua stessa forma, in giallo: tre iniziali, «In arrivo · N», «Luca, Sara e altri 18»
+  (`riassuntoInviti`). Alta uguale con 2 inviti o con 50: la prima versione (tre righe più «Mostra altri»)
+  con venti inviti spingeva gli atleti sotto la piega. Scelta fra tre prove (fascia, fila che scorre, chip
+  nei filtri). Il tocco apre `FoglioArrivo.jsx` (pigro) con tutte le righe `RigaInvitato`: i codici di
+  QUESTO coach non ancora usati (`elencoInviti`, anche per un admin solo i suoi), prima quelli con il nome.
+  Ogni riga: «Manda di nuovo» e la X, che annulla **senza «Sei sicuro?»**: la riga sparisce, il codice si
+  cancella quando l'avviso scade, «Annulla» la rimette (`mostraAvviso` con `onScade`). Sul desktop la
+  stessa fascia sopra la tabella, il foglio a destra. Solo nella vista Attivi e senza ricerca.
+- 🔴 **Il nome non è nel database** (schema congelato): sta sul dispositivo in
+  `pushfit_nomi_inviti_<uid>` (`src/lib/invitiAtleti.js`, massimo 100 nomi). Su un altro telefono la
+  riga mostra il codice. Per salvarlo davvero serve una colonna in `invitation_codes`: migrazione, un sì.
+- `is_active: true` si scrive esplicito all'inserimento: il database lo mette da sé, la demo no (senza,
+  nella demo l'invito appena creato non compariva fra gli «In arrivo»).
+- ⏳ Non fatto: il coach di un centro **senza** atleti personal in Impostazioni non vede «Genera»
+  (invita dal centro, `soloCentro` di Settings.jsx); qui «Invita» c'è per tutti i coach. Con `centro` spento il caso non esiste: in BACKLOG, voce del Centro, punto (6).
+- File: `src/lib/invitiAtleti.js` (logica pura, test), `invitiAtletiDb.js`, `condividiInvito.js`,
+  `components/FoglioInvitaAtleta.jsx`, `FoglioArrivo.jsx`, `FasciaArrivo` e `RigaInvitato` di `AtletiUI.jsx`, `inArrivo` di `AtletiDesktop`.
+

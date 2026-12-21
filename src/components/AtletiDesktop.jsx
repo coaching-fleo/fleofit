@@ -7,7 +7,7 @@
 // Si carica pigra: il telefono non la scarica mai.
 
 import PillolaTu from './PillolaTu'
-import { Plus, User, ChevronRight, RotateCcw, AlertTriangle, Layers } from 'lucide-react'
+import { UserPlus, User, ChevronRight, RotateCcw, AlertTriangle, Layers } from 'lucide-react'
 import { CampoRicerca } from './ArchivioUI'
 import { FiltriStato, PillolaEsempio } from './AtletiUI'
 
@@ -43,7 +43,7 @@ function Stato({ riga }) {
 }
 
 export default function AtletiDesktop({
-  dettaglio, search, onSearch, conteggi, vista, onVista, onNuovo, onGruppi = null,
+  dettaglio, search, onSearch, conteggi, vista, onVista, onInvita, onGruppi = null, inArrivo = null,
   loading, righe, fermi, onRichiamo, vuoto, notaCestino,
 }) {
   return (
@@ -60,9 +60,9 @@ export default function AtletiDesktop({
               <Layers size={17} aria-hidden="true" />Gruppi
             </button>
           )}
-          <button type="button" onClick={onNuovo}
+          <button type="button" onClick={onInvita}
             className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110">
-            <Plus size={18} strokeWidth={2.5} aria-hidden="true" />Nuovo atleta
+            <UserPlus size={18} strokeWidth={2.5} aria-hidden="true" />Invita atleta
           </button>
         </div>
       </header>
@@ -82,6 +82,9 @@ export default function AtletiDesktop({
           </button>
         )}
       </div>
+
+      {/* Gli inviti non ancora usati (21/12/2026): li prepara Athletes.jsx. */}
+      {inArrivo}
 
       <div className="rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] overflow-hidden">
         <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_40px] gap-4 px-6 py-3 border-b border-[#2a2a2a]

@@ -14,7 +14,7 @@
 import PillolaTu from './PillolaTu'
 import PillolaEsempio from './PillolaEsempio'
 import { useState } from 'react'
-import { ChevronRight, Plus, Trash2, Pause, User, RotateCcw } from 'lucide-react'
+import { ChevronRight, UserPlus, Trash2, Pause, User, RotateCcw, Send, X } from 'lucide-react'
 import { CARTA_RIGA, META, VETRO } from '../lib/stiliCard'
 import { vibraScelta } from '../lib/aptica'
 
@@ -35,7 +35,7 @@ export { PillolaEsempio }
  * contenitore lascerebbe scorrere il contenuto sotto la barra di stato, perché
  * l'elemento appiccicato si ferma a `top-0`.
  */
-export function TestataAtleti({ dettaglio, onNuovo, azioneSecondaria = null, children }) {
+export function TestataAtleti({ dettaglio, onInvita, azioneSecondaria = null, children }) {
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
@@ -49,11 +49,13 @@ export function TestataAtleti({ dettaglio, onNuovo, azioneSecondaria = null, chi
           )}
         </div>
         {azioneSecondaria}
-        <button onClick={onNuovo}
+        {/* «Invita» al posto di «Nuovo» (21/12/2026): un atleta entra solo con un
+            invito o iscrivendosi, la vecchia modale creava una riga senza account. */}
+        <button onClick={onInvita}
           className="shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-[13px] bg-brand text-black
                      text-sm font-black hover:brightness-110 transition
                      shadow-[0_10px_22px_-10px_rgba(241,197,23,.6),inset_0_1px_0_rgba(255,255,255,.35)]">
-          <Plus size={17} strokeWidth={2.6} aria-hidden="true" /> Nuovo
+          <UserPlus size={17} strokeWidth={2.6} aria-hidden="true" /> Invita
         </button>
       </div>
       {children}
@@ -131,6 +133,37 @@ export function FasciaRichiamo({ testo, attiva, onApri, voce }) {
       </span>
       <ChevronRight size={17} className={`shrink-0 text-orange-400 transition-transform ${attiva ? 'rotate-90' : ''}`}
         aria-hidden="true" />
+    </button>
+  )
+}
+
+/**
+ * La fascia «In arrivo» (21/12/2026): gli inviti non ancora usati in UNA riga,
+ * alta uguale con 2 inviti o con 50. Stessa forma di «Da richiamare», in giallo:
+ * tre iniziali, quanti sono, i primi nomi. Il tocco apre l'elenco nel foglio.
+ * Scelta dal committente fra tre prove (fascia, fila, filtro).
+ */
+export function FasciaArrivo({ conteggio, sigle, testo, onApri, voce }) {
+  return (
+    <button type="button" onClick={() => { vibraScelta(); onApri() }} style={voce}
+      aria-label={`In arrivo: ${conteggio} ${conteggio === 1 ? 'invito non ancora usato' : 'inviti non ancora usati'}. ${testo}`}
+      className={`${voce ? 'cascata-voce ' : ''}w-full text-left mt-3 rounded-[18px] px-4 py-3 flex items-center gap-3.5 transition
+                  bg-gradient-to-r from-brand/[.08] to-brand/[.01] border border-brand/[.25] hover:border-brand/45`}>
+      <span className="flex -space-x-2.5 shrink-0" aria-hidden="true">
+        {sigle.map((s, i) => (
+          <span key={i} className="w-8 h-8 rounded-full border border-dashed border-brand/50 bg-[#141416]
+                                   flex items-center justify-center text-brand text-[12px] font-black">
+            {s || <UserPlus size={14} />}
+          </span>
+        ))}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[11px] font-bold uppercase tracking-[.1em] text-brand leading-none">
+          In arrivo · {conteggio}
+        </span>
+        <span className="block mt-1.5 text-sm font-bold tracking-[-.01em] text-white truncate">{testo}</span>
+      </span>
+      <ChevronRight size={17} className="shrink-0 text-brand" aria-hidden="true" />
     </button>
   )
 }
@@ -313,6 +346,35 @@ export function RigaEliminato({ nome, foto, sigla, giorni, onRipristina, voce })
         className={`shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-xl
                     text-sm font-bold text-white hover:bg-white/[.12] transition ${VETRO}`}>
         <RotateCcw size={14} aria-hidden="true" /> Ripristina
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Un invito non ancora usato, nella sezione «In arrivo» (21/12/2026): il nome
+ * scritto nel foglio se è stato invitato da questo dispositivo, se no il codice.
+ * Il bordo tratteggiato dice «non è ancora un atleta», come nel cestino.
+ */
+export function RigaInvitato({ nome, codice, quando, onRimanda, onAnnulla, voce }) {
+  return (
+    <div style={voce} className={`rounded-2xl px-3.5 py-3 flex items-center gap-3
+                    bg-white/[.02] border border-dashed border-brand/25${voce ? ' cascata-voce' : ''}`}>
+      <span className="w-[42px] h-[42px] rounded-full border border-dashed border-brand/40 shrink-0
+                       flex items-center justify-center text-brand text-sm font-black" aria-hidden="true">
+        {nome ? nome.slice(0, 1).toUpperCase() : <UserPlus size={18} />}
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14.5px] font-bold text-gray-200 truncate">{nome || codice}</span>
+        <span className="block mt-[3px] text-[12px] font-medium text-muted leading-none truncate">{quando}</span>
+      </span>
+      <button type="button" onClick={onRimanda} aria-label={`Manda di nuovo l'invito${nome ? ` a ${nome}` : ''}`}
+        className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-white hover:bg-white/[.12] transition ${VETRO}`}>
+        <Send size={16} aria-hidden="true" />
+      </button>
+      <button type="button" onClick={onAnnulla} aria-label={`Annulla l'invito${nome ? ` a ${nome}` : ''}`}
+        className="shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-muted hover:text-white transition">
+        <X size={17} aria-hidden="true" />
       </button>
     </div>
   )

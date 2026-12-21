@@ -11,12 +11,11 @@
 // una sola query in più — per poter dire un numero.
 
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
-import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useRipresa, useRicorda } from '../useRipresa'
 import { format, startOfDay, subDays } from 'date-fns'
 import { supabase } from '../supabaseClient'
-import { User, UsersRound, Layers } from 'lucide-react'
+import { UsersRound, Layers } from 'lucide-react'
 import { useAuth } from '../App'
 import { useFunzione } from '../useFunzione'
 import { VETRO } from '../lib/stiliCard'
@@ -25,6 +24,10 @@ import { COACHING_ID, escludiDallaRubrica } from '../lib/constants'
 const COLONNE_RUBRICA = 'id, name, surname, photo_url, birth_date, weight, height, notes, deleted_at'
 import { eAtletaTest, inPausa } from '../lib/pausa'
 import { mostraErrore, mostraSuccesso } from '../lib/alert'
+import { mostraAvviso } from '../lib/avviso'
+import { elencoInviti, eliminaInvito } from '../lib/invitiAtletiDb'
+import { leggiNomiInviti, ordinaInviti, quandoInvitato, riassuntoInviti } from '../lib/invitiAtleti'
+import { condividiInvito } from '../lib/condividiInvito'
 import { atletiFermi, GIORNI_FERMO, FINESTRA_STORICO } from '../lib/statisticheCoach'
 import {
   settimanaDi, aderenzaSettimana, NESSUNA_ADERENZA, metaAtleta, nomeAtleta,
@@ -35,7 +38,7 @@ import { CampoRicerca, IntestazioneSezione } from '../components/ArchivioUI'
 import { voce } from '../lib/cascata'
 import {
   TestataAtleti, FiltriStato, FasciaRichiamo, RigaAtleta, RigaPausa,
-  RigaEliminato, ScheletroAtleti, VuotoAtleti,
+  RigaEliminato, FasciaArrivo, ScheletroAtleti, VuotoAtleti,
 } from '../components/AtletiUI'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { ultimoAllenamento, quandoFa } from '../lib/tabellaAtleti'
@@ -46,6 +49,9 @@ import { elencoGruppi } from '../lib/gruppiAtletiDb'
 const AtletiDesktop = lazy(() => import('../components/AtletiDesktop'))
 // «I tuoi gruppi» (16/11/2026): pigro, si scarica quando il coach lo apre.
 const FoglioGruppi = lazy(() => import('../components/FoglioGruppi'))
+// «Invita un atleta» (21/12/2026): pigro, con il QR dentro.
+const FoglioInvitaAtleta = lazy(() => import('../components/FoglioInvitaAtleta'))
+const FoglioArrivo = lazy(() => import('../components/FoglioArrivo'))
 
 export default function Athletes() {
   const { role, user } = useAuth()
@@ -61,7 +67,11 @@ export default function Athletes() {
   const [caricatoIl, setCaricatoIl] = useState(() => ripresa?.caricatoIl ?? Date.now())
   const [vista, setVista] = useState(() => ripresa?.vista ?? 'attivi')
   const [search, setSearch] = useState(() => ripresa?.search ?? '')
-  const [modalOpen, setModalOpen] = useState(false)
+  // Gli inviti non ancora usati di questo coach, la sezione «In arrivo».
+  const [invitoAperto, setInvitoAperto] = useState(false)
+  const [inviti, setInviti] = useState([])
+  const [annullati, setAnnullati] = useState(() => new Set())
+  const [arrivoAperto, setArrivoAperto] = useState(false)
   // Marco, l'atleta di esempio (solo sul dispositivo): sta FUORI da `athletes`, così
   // non entra in conteggi, gruppi, ripristino né fermi. Si aggiunge solo alla lista mostrata.
   const [marco, setMarco] = useState(null)
@@ -81,6 +91,31 @@ export default function Athletes() {
         onCambiati={caricaGruppi} onChiudi={() => setGruppiAperti(false)} />
     </Suspense>
   )
+
+  const caricaInviti = useCallback(() => elencoInviti(user?.id)
+    .then(setInviti)
+    .catch(e => console.warn('Inviti non caricati:', e)), [user?.id])
+  useEffect(() => { if (role && role !== 'athlete') caricaInviti() }, [role, caricaInviti])
+
+  // Annulla senza «Sei sicuro?» (CLAUDE.md §8): la riga sparisce subito, il codice
+  // si cancella quando l'avviso se ne va, «Annulla» la rimette.
+  const annullaInvito = (invito, nome) => {
+    setAnnullati(prima => new Set(prima).add(invito.id))
+    const rimetti = () => setAnnullati(prima => { const n = new Set(prima); n.delete(invito.id); return n })
+    mostraAvviso({
+      testo: nome ? `Invito a ${nome} annullato` : 'Invito annullato',
+      onAnnulla: rimetti,
+      onScade: () => eliminaInvito(invito.id)
+        .then(caricaInviti)
+        .catch(e => { rimetti(); mostraErrore('Non sono riuscito ad annullare l\'invito: ' + e.message) }),
+    })
+  }
+
+  const rimandaInvito = async (invito, nome) => {
+    if (await condividiInvito(invito.code, nome) === 'copiato') {
+      mostraAvviso({ testo: 'Messaggio con il link copiato: incollalo dove vuoi' })
+    }
+  }
 
   useRicorda('atleti', user?.id, ripresa,
     { athletes, eliminati, test, assegnazioni, caricatoIl, vista, search, caricato: !loading })
@@ -239,6 +274,39 @@ export default function Athletes() {
 
   const ultimi = useMemo(() => ultimoAllenamento(assegnazioni), [assegnazioni])
 
+  // ⚠️ I nomi stanno sul dispositivo (src/lib/invitiAtleti.js): si rileggono quando
+  // cambia la lista, cioè anche dopo un invito appena mandato.
+  const nomiInviti = useMemo(() => leggiNomiInviti(user?.id), [user?.id, inviti]) // eslint-disable-line react-hooks/exhaustive-deps
+  const invitiVisibili = useMemo(
+    () => ordinaInviti(inviti.filter(i => !annullati.has(i.id)), nomiInviti),
+    [inviti, annullati, nomiInviti]
+  )
+  // ⚠️ UNA riga, qualunque sia il numero: con venti inviti tre righe più «Mostra
+  // altri» spingevano la lista degli atleti sotto la piega (21/12/2026).
+  const sezioneInArrivo = vista === 'attivi' && !conRicerca && invitiVisibili.length > 0 && (
+    <FasciaArrivo conteggio={invitiVisibili.length}
+      sigle={invitiVisibili.slice(0, 3).map(i => nomiInviti[i.code]?.slice(0, 1).toUpperCase() || null)}
+      testo={riassuntoInviti(invitiVisibili, nomiInviti)}
+      onApri={() => setArrivoAperto(true)} />
+  )
+
+  const foglioArrivo = arrivoAperto && invitiVisibili.length > 0 && (
+    <Suspense fallback={null}>
+      <FoglioArrivo onChiudi={() => setArrivoAperto(false)}
+        righe={invitiVisibili.map(i => ({
+          id: i.id, nome: nomiInviti[i.code], codice: i.code, quando: quandoInvitato(i.created_at, oggi),
+          onRimanda: () => rimandaInvito(i, nomiInviti[i.code]),
+          onAnnulla: () => annullaInvito(i, nomiInviti[i.code]),
+        }))} />
+    </Suspense>
+  )
+
+  const foglioInvito = invitoAperto && (
+    <Suspense fallback={null}>
+      <FoglioInvitaAtleta coach={user?.id} onCreato={caricaInviti} onChiudi={() => setInvitoAperto(false)} />
+    </Suspense>
+  )
+
   if (desktop) {
     const riga = (x, stato) => ({
       id: x.id, nome: nomeAtleta(x), foto: x.photo_url, sigla: iniziali(x), meta: metaAtleta(x, oggi),
@@ -262,11 +330,12 @@ export default function Athletes() {
         <Suspense fallback={<div className="min-h-screen" />}>
           <AtletiDesktop
             dettaglio={dettaglio} search={search} onSearch={setSearch}
-            conteggi={conteggi} vista={vista} onVista={cambiaVista} onNuovo={() => setModalOpen(true)}
+            conteggi={conteggi} vista={vista} onVista={cambiaVista} onInvita={() => setInvitoAperto(true)}
+            inArrivo={sezioneInArrivo}
             onGruppi={gruppi ? () => setGruppiAperti(true) : null}
             loading={loading} righe={righe} fermi={fermi.length}
             onRichiamo={() => cambiaVista(vista === 'fermi' ? 'attivi' : 'fermi')}
-            vuoto={athletes.length === 0 && eliminati.length === 0 ? 'Nessun atleta ancora: aggiungi il primo.'
+            vuoto={athletes.length === 0 && eliminati.length === 0 ? 'Nessun atleta ancora: invita il primo.'
               : conRicerca ? 'Nessun atleta con questo nome.' : `Nessun atleta in «${titoloSezione}».`}
             notaCestino={vista === 'eliminati' && lista.length > 0
               ? `Dopo ${GIORNI_CESTINO} giorni vengono cancellati definitivamente, insieme ai loro allenamenti e record personali. L'operazione non è reversibile.`
@@ -274,12 +343,8 @@ export default function Athletes() {
           />
         </Suspense>
         {foglioGruppi}
-        {modalOpen && (
-          <NewAthleteModal
-            onClose={() => setModalOpen(false)}
-            onSaved={() => { setModalOpen(false); fetchAthletes() }}
-          />
-        )}
+        {foglioInvito}
+        {foglioArrivo}
       </>
     )
   }
@@ -290,7 +355,7 @@ export default function Athletes() {
        comandi della schermata, e farli arrivare in ritardo vorrebbe dire
        ritardare i comandi. Stessa regola dell'archivio. */
     <div className="px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)]">
-      <TestataAtleti dettaglio={dettaglio} onNuovo={() => setModalOpen(true)}
+      <TestataAtleti dettaglio={dettaglio} onInvita={() => setInvitoAperto(true)}
         // ⚠️ Con «Gruppi» e «Team» insieme, sotto i 400px di larghezza i due
         // bottoni restano solo icona: con le parole la testata non ci sta, e
         // «9 attivi · 1 in pausa» finiva in colonna (visto il 16/11/2026).
@@ -329,10 +394,12 @@ export default function Athletes() {
             />
           )}
 
+          {sezioneInArrivo}
+
           {athletes.length === 0 && eliminati.length === 0 && !marcoVisibile ? (
             <VuotoAtleti titolo="Nessun atleta ancora"
-              dettaglio="Gli atleti che aggiungi compaiono qui, con l'aderenza della loro settimana. 🏃"
-              azione="Aggiungi il primo atleta" onAzione={() => setModalOpen(true)} />
+              dettaglio="Mandagli un invito: quando entra lo trovi qui, con l'andamento della sua settimana."
+              azione="Invita il primo atleta" onAzione={() => setInvitoAperto(true)} />
           ) : lista.length === 0 && sostaVisibili.length === 0 && !marcoVisibile ? (
             <VuotoAtleti
               titolo={conRicerca ? 'Nessun atleta con questo nome' : `Nessun atleta in «${titoloSezione}»`}
@@ -398,132 +465,8 @@ export default function Athletes() {
       </div>
 
       {foglioGruppi}
-      {modalOpen && (
-        <NewAthleteModal
-          onClose={() => setModalOpen(false)}
-          onSaved={() => { setModalOpen(false); fetchAthletes() }}
-        />
-      )}
+      {foglioInvito}
+      {foglioArrivo}
     </div>
-  )
-}
-
-function NewAthleteModal({ onClose, onSaved }) {
-  const [form, setForm] = useState({ name: '', surname: '', birth_date: '', weight: '', height: '', notes: '' })
-  const [photo, setPhoto] = useState(null)
-  const [photoPreview, setPhotoPreview] = useState(null)
-  const [saving, setSaving] = useState(false)
-
-  const handlePhoto = (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    setPhoto(file)
-    setPhotoPreview(URL.createObjectURL(file))
-  }
-
-  const handleSave = async () => {
-    if (!form.name || !form.surname) return mostraErrore('Nome e cognome obbligatori!')
-    setSaving(true)
-
-    let photo_url = null
-    if (photo) {
-      const ext = photo.name.split('.').pop()
-      const fileName = `${Date.now()}.${ext}`
-      const { error: uploadError } = await supabase.storage
-        .from('athlete-photos')
-        .upload(fileName, photo, { contentType: photo.type })
-
-      if (uploadError) {
-        setSaving(false)
-        mostraErrore('Errore durante il caricamento della foto: ' + uploadError.message)
-        return
-      }
-      const { data: urlData } = supabase.storage.from('athlete-photos').getPublicUrl(fileName)
-      photo_url = urlData.publicUrl
-    }
-
-    const { error } = await supabase.from('athletes').insert({
-      name: form.name,
-      surname: form.surname,
-      birth_date: form.birth_date || null,
-      weight: form.weight ? parseFloat(form.weight) : null,
-      height: form.height ? parseFloat(form.height) : null,
-      notes: form.notes,
-      photo_url
-    })
-
-    setSaving(false)
-    if (error) { mostraErrore('Errore: ' + error.message); return }
-    onSaved()
-  }
-
-  return createPortal(
-    <div className="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
-      <div className="bg-[#1e1e1e] rounded-3xl w-full max-w-md flex flex-col" style={{ maxHeight: 'calc(100vh - 100px)' }}>
-        <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
-          <p className="text-white font-bold text-lg">Nuovo Atleta</p>
-          <button onClick={onClose} className="text-muted hover:text-white">✕</button>
-        </div>
-
-        <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
-          {/* FOTO */}
-          <div className="flex justify-center">
-            <label className="cursor-pointer">
-              <div className="w-20 h-20 rounded-full bg-[#2a2a2a] border-2 border-dashed border-[#444] flex items-center justify-center overflow-hidden hover:border-brand transition">
-                {photoPreview
-                  ? <img src={photoPreview} className="w-full h-full object-cover" onError={() => setPhotoPreview(null)} />
-                  : <User size={28} className="text-muted" />
-                }
-              </div>
-              <input type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
-            </label>
-          </div>
-
-          {/* FORM */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-gray-400 text-xs pl-1">Nome *</label>
-              <input className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-brand text-base"
-                placeholder="Mario" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-gray-400 text-xs pl-1">Cognome *</label>
-              <input className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-brand text-base"
-                placeholder="Rossi" value={form.surname} onChange={e => setForm({ ...form, surname: e.target.value })} />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="text-gray-400 text-xs pl-1">Data di nascita</label>
-            <input type="date" className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand text-base" value={form.birth_date} onChange={e => setForm({ ...form, birth_date: e.target.value })} />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-gray-400 text-xs pl-1">Peso (kg)</label>
-              <input className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-brand text-base"
-                placeholder="Es. 75" type="number" value={form.weight} onChange={e => setForm({ ...form, weight: e.target.value })} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-gray-400 text-xs pl-1">Altezza (cm)</label>
-              <input className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-brand text-base"
-                placeholder="Es. 180" type="number" value={form.height} onChange={e => setForm({ ...form, height: e.target.value })} />
-            </div>
-          </div>
-
-          <textarea className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-brand resize-none text-base"
-            rows={3} placeholder="Note biografiche (facoltativo)"
-            value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-        </div>
-
-        <div className="p-5 border-t border-[#2a2a2a]">
-          <button onClick={handleSave} disabled={saving}
-            className="w-full bg-brand text-black font-bold py-4 rounded-xl hover:brightness-110 transition disabled:opacity-50">
-            {saving ? 'Salvataggio...' : 'Salva Atleta'}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
   )
 }
