@@ -64,5 +64,20 @@ create policy "soglie_atleta modifica" on public.soglie_atleta
               and public.e_staff()
               and public.email_corrente() <> 'demo@fleofit.it');
 
+-- Chi ha scritto e quando lo decide il server, non il client: `da` è l'email di
+-- chi scrive (null se scrive il ruolo di servizio) e `aggiornato_il` è l'ora
+-- del salvataggio, a ogni insert e a ogni update (anche un upsert). Quello che
+-- il client manda in queste due colonne viene ignorato.
+create or replace function public.soglie_atleta_firma() returns trigger
+language plpgsql as $$
+begin
+  new.aggiornato_il := now();
+  new.da := public.email_corrente();
+  return new;
+end $$;
+
+create trigger soglie_atleta_firma before insert or update on public.soglie_atleta
+  for each row execute function public.soglie_atleta_firma();
+
 -- Dopo, per verificare (deve stampare tre righe: lettura SELECT, inserimento INSERT, modifica UPDATE):
 -- select policyname, cmd from pg_policies where tablename = 'soglie_atleta';

@@ -30,13 +30,31 @@ begin
   perform set_config('role', 'anon', true);
 end $$;
 
+-- Un rifiuto della RLS è SOLO lo stato 42501 (insufficient_privilege): qualsiasi
+-- altro errore (chiave doppia, limiti…) non prova niente sulla policy e fa fallire il caso.
 create or replace function pg_temp.deve_fallire(istruzione text, caso text) returns void
 language plpgsql as $$
 begin
   begin
     execute istruzione;
-  exception when others then
-    return;
+  exception
+    when insufficient_privilege then return;
+    when others then
+      raise exception 'FALLITO: % (errore diverso dal rifiuto della policy: % %)', caso, sqlstate, sqlerrm;
+  end;
+  raise exception 'FALLITO: % (è riuscita, doveva essere rifiutata)', caso;
+end $$;
+
+-- Un valore fuori scala è rifiutato da un check (23514), non dalla policy.
+create or replace function pg_temp.fuori_scala(istruzione text, caso text) returns void
+language plpgsql as $$
+begin
+  begin
+    execute istruzione;
+  exception
+    when check_violation then return;
+    when others then
+      raise exception 'FALLITO: % (errore diverso dal check: % %)', caso, sqlstate, sqlerrm;
   end;
   raise exception 'FALLITO: % (è riuscita, doveva fallire)', caso;
 end $$;
@@ -112,10 +130,25 @@ begin
     if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and fc_max = 195', at)) <> 1 then
       raise exception 'FALLITO: 1-bis. il secondo salvataggio non ha aggiornato la riga';
     end if;
+    -- 1-quater. la firma la mette il server: la `da` mandata dal client è ignorata
+    -- e l'upsert aggiorna aggiornato_il (messo prima nel passato, come se fosse vecchio)
+    perform set_config('role', 'postgres', true);
+    update public.soglie_atleta set aggiornato_il = now() - interval '1 day' where athlete_id = at;
+    perform pg_temp.come(c1, c1_email);
+    insert into public.soglie_atleta (athlete_id, fc_max, da, aggiornato_il)
+      values (at, 196, 'altro@esempio.it', now() - interval '5 days')
+      on conflict (athlete_id) do update
+      set fc_max = excluded.fc_max, da = excluded.da, aggiornato_il = excluded.aggiornato_il;
+    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and da = %L', at, lower(c1_email))) <> 1 then
+      raise exception 'FALLITO: 1-quater. `da` non è l''email di chi ha scritto';
+    end if;
+    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and aggiornato_il > now() - interval ''1 minute''', at)) <> 1 then
+      raise exception 'FALLITO: 1-quater. l''upsert non ha aggiornato aggiornato_il (o l''ha preso dal client)';
+    end if;
     -- 1-ter. i limiti reggono
-    perform pg_temp.deve_fallire(format('update public.soglie_atleta set fc_max = 300 where athlete_id = %L', at), '1-ter. FC massima fuori scala');
-    perform pg_temp.deve_fallire(format('update public.soglie_atleta set fc_soglia = 200, fc_max = 190 where athlete_id = %L', at), '1-ter. soglia sopra la massima');
-    perform pg_temp.deve_fallire(format('update public.soglie_atleta set passo_soglia_s = 90 where athlete_id = %L', at), '1-ter. passo fuori scala');
+    perform pg_temp.fuori_scala(format('update public.soglie_atleta set fc_max = 300 where athlete_id = %L', at), '1-ter. FC massima fuori scala');
+    perform pg_temp.fuori_scala(format('update public.soglie_atleta set fc_soglia = 200, fc_max = 190 where athlete_id = %L', at), '1-ter. soglia sopra la massima');
+    perform pg_temp.fuori_scala(format('update public.soglie_atleta set passo_soglia_s = 90 where athlete_id = %L', at), '1-ter. passo fuori scala');
     raise exception 'SENTINELLA';
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
   end;
@@ -129,14 +162,21 @@ begin
     if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L', at)) <> 0 then
       raise exception 'FALLITO: 2. il coach di un altro atleta legge le soglie';
     end if;
-    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
-      '2. il coach di un altro atleta ha scritto le soglie');
     if pg_temp.righe(format('update public.soglie_atleta set fc_max = 150 where athlete_id = %L', at)) <> 0 then
       raise exception 'FALLITO: 2. il coach di un altro atleta ha modificato le soglie';
     end if;
     if pg_temp.righe(format('delete from public.soglie_atleta where athlete_id = %L', at)) <> 0 then
       raise exception 'FALLITO: 2. il coach di un altro atleta ha cancellato le soglie';
     end if;
+    -- l'insert va provato SENZA riga già presente, se no cade sulla chiave doppia
+    perform set_config('role', 'postgres', true);
+    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and fc_max = 190', at)) <> 1 then
+      raise exception 'FALLITO: 2. la riga del coach è cambiata';
+    end if;
+    delete from public.soglie_atleta where athlete_id = at;
+    perform pg_temp.come(c2, c2_email);
+    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
+      '2. il coach di un altro atleta ha scritto le soglie');
     raise exception 'SENTINELLA';
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
   end;
@@ -156,9 +196,12 @@ begin
     if pg_temp.righe(format('delete from public.soglie_atleta where athlete_id = %L', at)) <> 0 then
       raise exception 'FALLITO: 3. l''atleta ha cancellato le sue soglie';
     end if;
-    -- 3-bis. e non ne scrive di nuove (cancello prima la riga come coach)
-    perform pg_temp.come(c1, c1_email);
-    delete from public.soglie_atleta where athlete_id = at;  -- nessun delete dal client: riga ancora lì, va bene se 0
+    -- 3-bis. e non ne scrive di nuove: tolgo la riga come postgres, se no l'insert cadrebbe sulla chiave doppia
+    perform set_config('role', 'postgres', true);
+    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and fc_max = 190', at)) <> 1 then
+      raise exception 'FALLITO: 3. la riga è cambiata per mano dell''atleta';
+    end if;
+    delete from public.soglie_atleta where athlete_id = at;
     perform pg_temp.come(at, at_email);
     perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
       '3-bis. l''atleta ha scritto delle soglie');
@@ -171,11 +214,20 @@ begin
     insert into public.coach_atleti (athlete_id, coach_id) values (at, d) on conflict do nothing;
     insert into public.soglie_atleta (athlete_id, fc_max) values (at, 190);  -- riga messa dal ruolo di servizio
     perform pg_temp.come(d, 'demo@fleofit.it');
-    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
-      '4. il demo ha scritto delle soglie');
     if pg_temp.righe(format('update public.soglie_atleta set fc_max = 150 where athlete_id = %L', at)) <> 0 then
       raise exception 'FALLITO: 4. il demo ha modificato delle soglie';
     end if;
+    perform set_config('role', 'postgres', true);
+    if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and fc_max = 190', at)) <> 1 then
+      raise exception 'FALLITO: 4. il valore è cambiato per mano del demo';
+    end if;
+    delete from public.soglie_atleta where athlete_id = at;
+    perform pg_temp.come(d, 'demo@fleofit.it');
+    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
+      '4. il demo ha scritto delle soglie');
+    -- 4-bis. nemmeno con un upsert (è quello che manda l'app)
+    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180) on conflict (athlete_id) do update set fc_max = excluded.fc_max', at),
+      '4-bis. il demo ha scritto con un upsert');
     raise exception 'SENTINELLA';
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
   end;
@@ -190,7 +242,9 @@ begin
       end if;
     exception when insufficient_privilege then null;
     end;
-    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
+    perform set_config('role', 'postgres', true);
+    delete from public.soglie_atleta where athlete_id = at;
+    perform pg_temp.come_anon();    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
       '5. un anonimo ha scritto delle soglie');
     raise exception 'SENTINELLA';
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;
