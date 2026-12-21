@@ -279,7 +279,7 @@ describe('App e dispositivi connessi', () => {
 })
 
 // Il flicker (03/12/2026): il profilo e le sotto-pagine sono la stessa pagina, e
-// passare dall'una all'altra ricaricava l'atleta («Caricamento scheda atleta...»).
+// passare dall'una all'altra ricaricava l'atleta (il segnaposto della scheda).
 describe('Avanti e indietro nel profilo', () => {
   it('🔴 entrando e tornando non si ricarica niente, e la pagina non sparisce', async () => {
     monta()
@@ -287,10 +287,10 @@ describe('Avanti e indietro nel profilo', () => {
     const letture = () => finto.chiamate.filter(c => c.tabella === 'athletes').length
     const prima = letture()
     await userEvent.click(screen.getByRole('button', { name: 'App e dispositivi connessi' }))
-    expect(screen.queryByText(/Caricamento scheda atleta/)).toBeNull()
+    expect(document.querySelector("[data-scheletro-scheda]")).toBeNull()
     await screen.findByRole('heading', { level: 1, name: 'App e dispositivi connessi' })
     await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
-    expect(screen.queryByText(/Caricamento scheda atleta/)).toBeNull()
+    expect(document.querySelector("[data-scheletro-scheda]")).toBeNull()
     await attendi()
     expect(letture()).toBe(prima)
   })

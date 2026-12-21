@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 import { CARTA_MODALE } from '../../lib/stiliCard'
 import { format } from 'date-fns'
 import { etichettaData } from '../../lib/etichettaData'
@@ -435,6 +436,22 @@ describe('le stazioni EMOM su più minuti', () => {
     await userEvent.type(screen.getByPlaceholderText(/Cerca o scrivi/), 'Rowing')
     await userEvent.click(await screen.findByRole('button', { name: 'Scegli Rowing' }))
     expect(screen.queryByRole('group', { name: 'Durata della stazione' })).not.toBeInTheDocument()
+  })
+})
+
+describe('togliere un esercizio si disfa', () => {
+  it('«Annulla» rimette l esercizio nel blocco', async () => {
+    render(<AvvisoHost />)
+    await alPasso2()
+    await aggiungiBlocco('For Time')
+    await userEvent.click(screen.getByRole('button', { name: /^Esercizio$/ }))
+    await userEvent.type(screen.getByPlaceholderText(/Cerca o scrivi/), 'Burpees')
+    await userEvent.click(await screen.findByRole('button', { name: 'Scegli Burpees' }))
+    await userEvent.click(screen.getByRole('button', { name: /Aggiungi esercizio/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Rimuovi l'esercizio/ }))
+    expect(screen.queryByRole('button', { name: /Rimuovi l'esercizio/ })).toBeNull()
+    await userEvent.click(await screen.findByRole('button', { name: 'Annulla' }))
+    expect(screen.getAllByRole('button', { name: /Rimuovi l'esercizio/ })).toHaveLength(1)
   })
 })
 

@@ -43,6 +43,32 @@ function raggiungibile(el, r) {
 }
 
 /**
+ * Il rettangolo del tasto. Con `data-guida-stretto` è l'unione dei suoi figli
+ * visibili: una voce della barra in basso è larga un quinto dello schermo, e il
+ * foro attorno a tutta la casella era troppo largo per un'icona con la scritta
+ * (21/12/2026). Il tocco nel foro arriva comunque al tasto, che lo contiene.
+ */
+const ARIA_STRETTO = 8
+
+function forma(el) {
+  const r = el.getBoundingClientRect()
+  if (!el.hasAttribute('data-guida-stretto')) return r
+  let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity
+  for (const figlio of el.children) {
+    const f = figlio.getBoundingClientRect()
+    if (f.width === 0 || f.height === 0) continue
+    top = Math.min(top, f.top); left = Math.min(left, f.left)
+    right = Math.max(right, f.right); bottom = Math.max(bottom, f.bottom)
+  }
+  if (top === Infinity) return r
+  // Un po' d'aria ai lati (`ARIA_STRETTO`), mai oltre la casella: stretto sul solo
+  // contenuto era troppo stretto (21/12/2026).
+  left = Math.max(r.left, left - ARIA_STRETTO)
+  right = Math.min(r.right, right + ARIA_STRETTO)
+  return { top, left, right, bottom, width: right - left, height: bottom - top }
+}
+
+/**
  * Il primo tasto visibile e raggiungibile fra i nomi dati; se nessuno lo è, il
  * primo visibile ma coperto (`coperto: true`: niente buco, ma si porta in vista,
  * perché a coprirlo può essere la testata della pagina); o null.
@@ -51,7 +77,7 @@ function trovaTasto(elenco) {
   let coperto = null
   for (const nome of elenco) {
     for (const el of document.querySelectorAll(`[data-guida="${nome}"]`)) {
-      const r = el.getBoundingClientRect()
+      const r = forma(el)
       // Alto o largo zero non si vede: un buco lì sotto un velo che blocca sarebbe una trappola.
       if (r.width === 0 || r.height === 0) continue
       // Coperto (un foglio dell'app): il tocco nel buco andrebbe al foglio.
@@ -103,9 +129,11 @@ const NIENTE = { rett: null, coperto: false, guida: null }
 /**
  * @param {string|string[]|null} guida
  * @returns {{ rett: {top:number,left:number,width:number,height:number,right:number,bottom:number}|null,
- *   coperto: boolean, guida: string|null }}  `rett`: il tasto raggiungibile (null se manca o è
+ *   coperto: boolean, guida: string|null, misurato: boolean, precedente: object|null }}  `rett`: il tasto raggiungibile (null se manca o è
  *   coperto); `coperto`: c'è e si vede, ma un foglio gli sta sopra; `guida`: il `data-guida` del
- *   tasto trovato, raggiungibile o coperto (per il testo del passo, `testoPer`).
+ *   tasto trovato, raggiungibile o coperto (per il testo del passo, `testoPer`); `misurato`: false
+ *   nel solo disegno in cui i nomi sono cambiati e il tasto nuovo non è ancora stato cercato;
+ *   `precedente`: in quel disegno, il tasto del passo prima (per tenerci il foro), se no null.
  */
 export function useTastoGuida(guida) {
   const chiave = nomi(guida).join('|')
@@ -164,6 +192,11 @@ export function useTastoGuida(guida) {
     }
   }, [chiave])
 
-  // Al cambio di passo il tasto del passo prima non vale più.
-  return stato.chiave === chiave ? stato : { chiave, ...NIENTE }
+  // Al cambio di passo il tasto del passo prima non vale più. `misurato: false` per
+  // quel disegno: il tasto nuovo non è ancora stato cercato (la cornice tiene il foro
+  // dov'era, così scorre invece di sparire e rifarsi, 21/12/2026).
+  // `precedente`: il tasto del passo prima, solo per quel disegno.
+  return stato.chiave === chiave
+    ? { ...stato, misurato: true, precedente: null }
+    : { chiave, ...NIENTE, misurato: !chiave, precedente: chiave ? stato.rett : null }
 }

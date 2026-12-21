@@ -51,12 +51,12 @@ export function TestataCalendario({ mese, anno, onCerca, onNuovo }) {
       </div>
       <div className="flex gap-2">
         <button aria-label="Cerca nell'archivio workout" onClick={onCerca}
-          className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200
+          className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200
                       hover:text-white transition ${VETRO}`}>
           <Search size={18} />
         </button>
         <button aria-label="Aggiungi un evento o una gara" onClick={onNuovo}
-          className="w-10 h-10 rounded-full flex items-center justify-center bg-brand text-black
+          className="tocco-ampio w-10 h-10 rounded-full flex items-center justify-center bg-brand text-black
                      shadow-[0_10px_22px_-8px_rgba(241,197,23,.5),inset_0_1px_0_rgba(255,255,255,.35)]
                      hover:brightness-110 transition">
           <Plus size={19} strokeWidth={2.6} />
@@ -104,7 +104,7 @@ export function NavMese({ onPrecedente, onSuccessivo, onOggi, mostraOggi }) {
       </div>
       {mostraOggi && (
         <button onClick={onOggi}
-          className="px-3 h-[34px] rounded-[11px] text-[11px] font-bold uppercase
+          className="tocco-ampio px-3 h-[34px] rounded-[11px] text-[11px] font-bold uppercase
                      tracking-[.1em] text-brand hover:bg-brand/10 transition">
           Oggi
         </button>
@@ -116,7 +116,7 @@ export function NavMese({ onPrecedente, onSuccessivo, onOggi, mostraOggi }) {
 function BottoneNav({ etichetta, onClick, children }) {
   return (
     <button aria-label={etichetta} onClick={onClick}
-      className="w-[34px] h-[34px] rounded-[11px] bg-white/[.06] border border-white/[.09]
+      className="tocco-ampio w-[34px] h-[34px] rounded-[11px] bg-white/[.06] border border-white/[.09]
                  flex items-center justify-center text-[#c7cad3] hover:text-white
                  hover:bg-white/[.1] transition">
       {children}
@@ -368,7 +368,7 @@ export function RigaSessione({ categoria, etichetta, titolo, meta, stato, onApri
     <div className={`w-full flex items-center transition ${superficie}`}>
       {riga}
       <button type="button" onClick={onSposta} aria-label={`Sposta ${titolo} a un altro giorno`}
-        className="shrink-0 mr-2 h-9 px-2.5 rounded-full flex items-center gap-1.5 bg-white/[.06]
+        className="tocco-ampio shrink-0 mr-2 h-9 px-2.5 rounded-full flex items-center gap-1.5 bg-white/[.06]
                    text-gray-300 text-[11.5px] font-bold hover:text-white hover:bg-white/[.1] active:scale-95 transition">
         <CalendarClock size={14} aria-hidden="true" /> Sposta
       </button>

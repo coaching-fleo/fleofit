@@ -16,10 +16,12 @@ import PillolaTu from '../components/PillolaTu'
 import PillolaEsempio from '../components/PillolaEsempio'
 import FoglioCollegaTV from '../components/FoglioCollegaTV'
 import FoglioChiediTV from '../components/FoglioChiediTV'
+import FoglioTVCollegate from '../components/FoglioTVCollegate'
+import { mostraAvviso } from '../lib/avviso'
 import CustomDatePicker from '../components/CustomDatePicker'
 import { useAuth } from '../App'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
-import { DOMANDE, TONI_RISPOSTA, parolaRisposta, punteggio, fasciaComeStai, daChiedereOggi, leggiComeStai, salvaComeStai, leggiSaltato, segnaSaltato } from '../lib/comeStai'
+import { DOMANDE, TONI_RISPOSTA, parolaRisposta, punteggio, fasciaComeStai, daChiedereOggi, leggiComeStai, salvaComeStai, leggiSaltato, segnaSaltato, leggiRisposto, segnaRisposto, tieniPostoComeStai } from '../lib/comeStai'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
@@ -50,6 +52,7 @@ const caricaPdf = () => import('jspdf').then(m => m.default)
 const caricaGrafica = () => import('html-to-image')
 import { blockHint } from '../lib/blockHints'
 import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
+import { durataDaMostrare, durataLibera, sezioniDaSalvare, testoDurata } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe } from '../lib/rpe'
 import { ERGOMETERS, escludiDallaRubrica } from '../lib/constants'
 import { testoBox } from '../lib/esercizi'
@@ -62,7 +65,7 @@ import { liveActivityDaChiedere, liveActivityAttiva, salvaPreferenzaLiveActivity
 import FoglioLiveActivity from '../components/FoglioLiveActivity'
 import FoglioPersoneTV from '../components/FoglioPersoneTV'
 import { bloccoPerPersone, bloccoAScaglioni, blocchiATurni, beepDegliAltri, personeRicordate, ricordaPersone, nuovaPersona, MAX_PERSONE } from '../lib/personeTV'
-import { tvCollegata, tvRicordata, ricordaTV, dimenticaTV } from '../lib/codiceTV'
+import { tvCollegate, tvRicordate, ricordaTV, aggiungiTV, togliTV, MAX_TV } from '../lib/codiceTV'
 import { collegaSessioneTV, scollegaSessioneTV } from '../lib/sessioneTV'
 import { BRAND, RUNNING, GYM, coloreCategoria, conVelo } from '../lib/colori'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
@@ -110,6 +113,7 @@ const RisultatoGara = lazy(() => import('../components/RisultatoGara'))
 // Il foglio di «Come stai oggi» si apre al massimo una volta al giorno: pigro,
 // come gli altri pezzi che la scheda non mostra all'apertura (CLAUDE.md §2).
 const FoglioComeStai = lazy(() => import('../components/FoglioComeStai'))
+const DurataSeduta = lazy(() => import('../components/DurataSeduta'))
 // Il foglio «Solo per Marco / Per tutto il gruppo» in prova, per il tutorial del coach.
 const FoglioPerChi = lazy(() => import('../components/scheletri/FoglioPerChi'))
 // La scheda da palestra (13/10/2026): pigra, la scaricano solo i workout Gym.
@@ -142,7 +146,7 @@ import { ChipGruppi, FoglioNomeGruppo } from '../components/GruppiUI'
 import { alternaGruppo, gruppoUguale } from '../lib/gruppiAtleti'
 import { elencoGruppi, creaGruppo } from '../lib/gruppiAtletiDb'
 import {
-  TestataScheda, BottoneIndietro, BottoneMenu, BottoneTV, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
+  TestataScheda, ScheletroWorkout, BottoneIndietro, BottoneMenu, BottoneTV, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
   BloccoScheda, RigaEsercizio, IntestazioneSezione, CardNota, EsitoCompletato,
   RigaAssegnazione, ElencoAssegnazioni, MAX_RIGHE_ASSEGNAZIONI, RIGHE_ASSEGNAZIONI_ANTEPRIMA, BottoneTuttiAssegnati, GradimentoWorkout, CtaVetro, BottoneStoria,
 } from '../components/WorkoutDetailUI'
@@ -153,7 +157,7 @@ import Logo from '../components/Logo'
 import InterruttoreTapis from '../components/InterruttoreTapis'
 import { stepsTapis, haRitmiConvertibili } from '../lib/tapisRoulant'
 import { scegliAssegnazione, percorsoSeduta } from '../lib/assegnazioneScelta'
-import { righeAssegnazione, daNotificare, etichettaGiorno } from '../lib/dateAssegnazione'
+import { righeAssegnazione, notifichePerAtleta, etichettaGiorno } from '../lib/dateAssegnazione'
 import SceltaDate from '../components/SceltaDate'
 
 /** Il logo come data URL per jsPDF; null se non si carica (il PDF scrive il nome). */
@@ -427,12 +431,22 @@ const gruppoUsato = useRef(false)
   const [codiceDaChiedere, setCodiceDaChiedere] = useState(null)
   // La TV a cui il telefono è già collegato con un ALTRO workout: toccando «TV»
   // la scheda chiede se passare questo a quella TV, senza QR né codice (01/12/2026).
+  // Dal 21/12/2026 sono un ELENCO: le TV ricordate vanno tutte su questo workout.
   const [tvDaPassare, setTvDaPassare] = useState(null)
-  const apriFoglioTV = () => { giroFoglioTV.current++; setErroreTVIniziale(null); setTvModalOpen(true) }
+  // Il foglio delle TV collegate (elenco, «Scollega», «Aggiungi un'altra TV»).
+  const [tvCollegateAperto, setTvCollegateAperto] = useState(false)
+  // Il prossimo codice scritto nel foglio SOSTITUISCE le TV collegate invece di
+  // aggiungersi: solo da «Ricollega» del timer (la TV riaccesa con un codice nuovo).
+  const sostituisciTV = useRef(false)
+  const apriFoglioTV = ({ sostituisci = false } = {}) => { sostituisciTV.current = sostituisci; giroFoglioTV.current++; setErroreTVIniziale(null); setTvModalOpen(true) }
   const chiudiFoglioTV = () => { giroFoglioTV.current++; setTvModalOpen(false) }
-  const [tvQui, setTvQui] = useState(() => ({ workoutId: id, codice: tvCollegata(id) }))
+  // Più TV sullo stesso workout (21/12/2026, docs/superpowers/specs/2026-12-21-piu-tv-in-sincronia.md):
+  // il timer manda lo stesso stato a tutte. La prima è quella che la scheda nomina.
+  const [tvQui, setTvQui] = useState(() => ({ workoutId: id, codici: tvCollegate(id) }))
   // Un altro workout nella stessa pagina: la TV è collegata a quello di prima.
-  const connectedTvCode = tvQui.workoutId === id ? tvQui.codice : tvCollegata(id)
+  const connectedTvCodes = tvQui.workoutId === id ? tvQui.codici : tvCollegate(id)
+  const connectedTvCode = connectedTvCodes[0] ?? null
+  const aggiornaTvQui = () => setTvQui({ workoutId: id, codici: tvCollegate(id) })
   // La vecchia memoria permanente (fino al 04/11/2026): va via, se c'è ancora.
   useEffect(() => { try { localStorage.removeItem('pushfit_tv_code') } catch { /* niente */ } }, [])
 
@@ -923,6 +937,24 @@ const gruppoUsato = useRef(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chiedeRpe, loading, athleteWorkoutId, garminLetto, corsaDecisa])
 
+  // `&segna=1` (21/12/2026): il link del promemoria della sera «Hai fatto
+  // l'allenamento di oggi?» (send-reminders/promemoria.ts). Apre, una volta,
+  // lo stesso giro del tasto «segna come fatto» («Come stai», poi «Com'è
+  // andata?»), solo all'atleta stesso e solo se non è già segnato. Annullare
+  // lascia la scheda com'è: niente recap di un allenamento non fatto.
+  // La challenge no: la chiude solo il suo cronometro.
+  const chiedeSegna = searchParams.get('segna') === '1'
+  const segnaDaLinkFatto = useRef(false)
+  useEffect(() => {
+    if (!chiedeSegna || loading || segnaDaLinkFatto.current) return
+    segnaDaLinkFatto.current = true
+    if (role === 'athlete' && isOwnProfile && athleteWorkoutId && workoutStatus !== 'completed' && !eChallenge(workout)) {
+      setTimeout(chiediPrimaDiRpe, 0)
+    }
+    setSearchParams(p => { const n = new URLSearchParams(p); n.delete('segna'); return n }, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chiedeSegna, loading, athleteWorkoutId])
+
   // `?assegna=1` (18/12/2026): arrivati da «Assegna» di un allenamento salvato
   // (Modelli), il foglio degli atleti si apre da solo, una volta.
   const chiedeAssegna = searchParams.get('assegna') === '1'
@@ -1051,11 +1083,9 @@ const gruppoUsato = useRef(false)
     if (error) {
       setAlertInfo({ title: 'Errore', message: "Errore durante l'assegnazione: " + error.message, type: 'error' })
     } else {
-      // Una notifica per atleta, sulla sua prima data: tre giorni non sono tre push.
-      daNotificare(newAssignments).forEach(recordId => {
-        supabase.functions.invoke('send-reminders', {
-          body: { mode: 'immediate', record_id: recordId }
-        }).catch(console.error)
+      // Una notifica per atleta: tre giorni non sono tre push, e il testo li conta (21/12/2026).
+      notifichePerAtleta(newAssignments).forEach(corpo => {
+        supabase.functions.invoke('send-reminders', { body: corpo }).catch(console.error)
       })
       // Solo Marco: niente statistiche d'uso né invito alle notifiche, come
       // nella scheda atleta, nel calendario del team e in «Assegna» le settimane.
@@ -1141,7 +1171,9 @@ const gruppoUsato = useRef(false)
       date: workout.date || format(new Date(), 'yyyy-MM-dd'),
       notes: athleteNote?.text || '',
       id: workout.id,
-      awId: athleteWorkoutId
+      awId: athleteWorkoutId,
+      durataMin: durataLibera(workout.sections),
+      sezioni: workout.sections,
     })
     setAutonomousModalOpen(true)
   }
@@ -1156,7 +1188,11 @@ const gruppoUsato = useRef(false)
     )
     try {
       if (autonomousForm.id) {
-        const { error: wError } = await supabase.from('workouts').update({ title: titoloFinale, date: autonomousForm.date }).eq('id', autonomousForm.id)
+        const { error: wError } = await supabase.from('workouts').update({
+          title: titoloFinale, date: autonomousForm.date,
+          // La durata segnata dall'atleta (src/lib/durataLibera.js).
+          ...(sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) && { sections: sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) }),
+        }).eq('id', autonomousForm.id)
         if (wError) throw wError
 
         if (autonomousForm.awId) {
@@ -1224,15 +1260,20 @@ const gruppoUsato = useRef(false)
   // Collega la TV con il suo codice (dal campo o dal QR di FoglioCollegaTV).
   // Niente alert: l'errore lo mostra il foglio sotto il campo, e il successo è
   // il telecomando che si apre (lo fa chi monta il foglio).
-  const collegaTV = async (codice, come = 'codice') => {
+  // `sostituisci`: questa TV prende il posto di tutte (Ricollega); se no si aggiunge.
+  const collegaTV = async (codice, come = 'codice', { sostituisci = false } = {}) => {
     if (esempioW) return
+    const gia = tvCollegate(id)
+    if (!sostituisci && !gia.includes(codice) && gia.length >= MAX_TV) {
+      return { errore: `Puoi collegare al massimo ${MAX_TV} TV.` }
+    }
     try {
       // Dal 20/12/2026 passa da `tv_collega` (src/lib/sessioneTV.js), con il
       // ripiego sul percorso di prima finché la migrazione non è applicata.
       const esito = await collegaSessioneTV(supabase, codice, id)
       if (esito === 'assente') {
         // La TV ricordata non c'è più (spenta, scaduta): non la si ripropone.
-        if (tvRicordata() === codice) dimenticaTV()
+        if (tvRicordate().includes(codice)) { togliTV(codice); aggiornaTvQui() }
         return { errore: 'Codice TV non trovato o scaduto.' }
       }
       if (esito === 'negato') return { errore: 'Con questo account non puoi mandare questo workout in TV.' }
@@ -1240,12 +1281,15 @@ const gruppoUsato = useRef(false)
 
       // «Ricollega TV» dal timer con un codice nuovo (la TV si è riaccesa e
       // non ricordava il suo): la TV vecchia si libera. Il timer non si ferma.
-      if (connectedTvCode && connectedTvCode !== codice) {
-        scollegaSessioneTV(supabase, connectedTvCode).then(() => {}, () => {})
+      if (sostituisci) {
+        for (const vecchio of tvCollegate(id)) {
+          if (vecchio !== codice) scollegaSessioneTV(supabase, vecchio).then(() => {}, () => {})
+        }
+        ricordaTV(id, codice)
+      } else {
+        aggiungiTV(id, codice)
       }
-
-      setTvQui({ workoutId: id, codice })
-      ricordaTV(id, codice)
+      aggiornaTvQui()
       if (come) traccia('tv_collegata', { come })
       return { ok: true }
     } catch {
@@ -1253,31 +1297,24 @@ const gruppoUsato = useRef(false)
     }
   }
 
-  const handleDisconnectTV = async () => {
-    if (esempioW) return
-    if (!connectedTvCode) return
-    const { error } = await scollegaSessioneTV(supabase, connectedTvCode)
+  // Scollega UNA TV (dal foglio delle TV collegate). Con l'ultima si chiude
+  // anche il telecomando, come prima del 21/12/2026.
+  const scollegaTV = async (codice) => {
+    if (esempioW || !codice) return
+    const { error } = await scollegaSessioneTV(supabase, codice)
 
     if (error) {
       setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
-    } else {
-      setTvQui({ workoutId: id, codice: null })
-      dimenticaTV()
-      // Niente alert di successo: la conferma l'ha appena chiesta, e la
-      // pillola che torna «TV» è già la risposta.
+      return
+    }
+    togliTV(codice)
+    aggiornaTvQui()
+    if (!tvCollegate(id).length) {
+      setTvCollegateAperto(false)
       setTimerOpen(false)
       setTimerMinimized(false)
     }
   }
-
-  // Prima un tocco sulla pillola rossa scollegava subito, anche a metà
-  // allenamento davanti al gruppo. Ora chiede.
-  const chiediScollegaTV = () => setConfirmInfo({
-    title: 'Scollegare la TV?',
-    message: `La TV ${connectedTvCode} torna alla schermata iniziale.`,
-    confirmLabel: 'Scollega',
-    onConfirm: handleDisconnectTV,
-  })
 
   const buildPDFDoc = async () => {
     const jsPDF = await caricaPdf()
@@ -1805,9 +1842,13 @@ const gruppoUsato = useRef(false)
     if (!chiComeStai || !giornoComeStai) return
     let vivo = true
     const chiave = `${chiComeStai}|${giornoComeStai}`
-    leggiComeStai(chiComeStai, giornoComeStai).then(valore => { if (vivo) setLetturaComeStai({ chiave, valore }) })
+    leggiComeStai(chiComeStai, giornoComeStai).then(valore => {
+      if (!vivo) return
+      setLetturaComeStai({ chiave, valore })
+      if (valore && guardaAtleta) segnaRisposto(giornoComeStai)
+    })
     return () => { vivo = false }
-  }, [chiComeStai, giornoComeStai])
+  }, [chiComeStai, giornoComeStai, guardaAtleta])
 
   // Il timer e il suo «dopo la TV» stanno prima del ritorno anticipato del
   // caricamento: li chiama anche l'effetto del link con `?tv=` qui sotto.
@@ -1889,14 +1930,30 @@ const gruppoUsato = useRef(false)
   // si salta. `sopraIlTimer`: a timer aperto il foglio va sopra il timer.
   // `come`: 'qr' dai link `?tv=` e `chiedi=1`; `null` per il rilancio della TV già
   // ricordata, che non è un collegamento nuovo (niente tv_collegata).
-  const collegaDaLink = async (codice, come = 'qr') => {
+  // Dal 21/12/2026 accetta anche un elenco: le TV ricordate, tutte insieme su
+  // questo workout. Basta che una risponda; quelle che non rispondono lo dice un avviso.
+  const collegaDaLink = async (codici, come = 'qr') => {
     const giro = giroFoglioTV.current
-    const esito = await collegaTV(codice, come)
+    let riuscite = 0
+    const fallite = []
+    let errore = null
+    for (const codice of [].concat(codici)) {
+      const esito = await collegaTV(codice, come)
+      if (esito.ok) riuscite++
+      else { fallite.push(codice); errore ??= esito.errore }
+    }
     if (giro !== giroFoglioTV.current) return
-    if (esito.ok) dopoCollegamentoTV()
-    else {
+    if (riuscite) {
+      dopoCollegamentoTV()
+      if (fallite.length) {
+        mostraAvviso({ testo: fallite.length > 1
+          ? `Le TV ${elencoTV(fallite)} non rispondono: il workout è andato sulle altre.`
+          : `La TV ${fallite[0]} non risponde: il workout è andato sulle altre.` })
+      }
+    } else {
+      sostituisciTV.current = false
       giroFoglioTV.current++
-      setErroreTVIniziale(esito.errore)
+      setErroreTVIniziale(errore)
       setTvModalOpen(true)
     }
   }
@@ -1946,7 +2003,7 @@ const gruppoUsato = useRef(false)
     if (screenshotApreStoria.current) setStoriaAperta(true)
   }), [])
 
-  if (loading) return <div className="p-6 text-muted">Caricamento...</div>
+  if (loading) return <ScheletroWorkout desktop={desktop} onIndietro={indietro} />
   if (!workout) return <div className="p-6 text-red-400">Workout non trovato</div>
 
   const s = workout.sections || {}
@@ -2021,6 +2078,13 @@ const gruppoUsato = useRef(false)
   // Non su una lezione del centro: «Come stai» è del coach personal.
   const chiediComeStai = eAtleta && !completato && !queryLezione &&
     daChiedereOggi({ risposta: comeStai, saltato: leggiSaltato(), oggi: oggiStr })
+  // Mentre si legge, l'invito ha già il suo posto (vuoto): quando arriva non
+  // spinge giù la scheda (review UX del 20/12/2026).
+  const postoComeStai = eAtleta && !completato && !queryLezione && guardaAtleta &&
+    tieniPostoComeStai({
+      inLettura: !!chiaveComeStai && letturaComeStai.chiave !== chiaveComeStai,
+      saltato: leggiSaltato(), risposto: leggiRisposto(), oggi: oggiStr,
+    })
   const rispondiComeStai = (risposte) => {
     // Prima si chiude e si parte, POI si salva: il timer non aspetta la rete
     // (con il segnale scarso un upsert senza risposta lo terrebbe fermo).
@@ -2029,6 +2093,7 @@ const gruppoUsato = useRef(false)
     traccia('come_stai_risposto', { saltato: false })
     setFoglioComeStai(null)
     setComeStai({ athlete_id: user.id, giorno: oggiStr, ...risposte })
+    segnaRisposto(oggiStr)
     poi?.()
     salvaComeStai(user.id, oggiStr, risposte).then(ok => {
       // Se il salvataggio fallisce non si richiede oggi: chi ha risposto non
@@ -2312,7 +2377,10 @@ const gruppoUsato = useRef(false)
   // «Come stai oggi»: all'atleta l'invito (se oggi non ha ancora risposto né
   // saltato), al coach la risposta del giorno della seduta, se c'è.
   const valoreComeStai = punteggio(comeStai)
-  const pComeStai = chiediComeStai ? (
+  const pComeStai = postoComeStai ? (
+    <div aria-hidden="true" data-posto-come-stai
+      className="rounded-[18px] h-[70px] bg-white/[.02] border border-white/[.05] animate-pulse motion-reduce:animate-none" />
+  ) : chiediComeStai ? (
     <button type="button" onClick={() => setFoglioComeStai({ poi: null })}
       className="rounded-[18px] px-4 py-3.5 bg-white/[.04] border border-white/[.08] text-left flex items-center gap-3
                  transition hover:border-brand/40">
@@ -2413,6 +2481,11 @@ const gruppoUsato = useRef(false)
       {(role === 'athlete' || isOwnProfile) && athleteWorkoutId && workoutStatus === 'completed' && type !== 'Event' && (
         <EsitoCompletato dettaglio={
           [riepilogo && `${minutiStimati(riepilogo.secondi)} min`,
+           // La durata segnata dall'atleta su un libero; senza, quella
+           // indicativa, detta come stima (src/lib/durataLibera.js).
+           isCustom && durataDaMostrare(workout.sections) && (durataDaMostrare(workout.sections).indicativa
+             ? `durata stimata ≈${testoDurata(durataDaMostrare(workout.sections).minuti)}`
+             : testoDurata(durataLibera(workout.sections))),
            rpeAtletaDichiarato === null ? 'RPE non indicato' : `RPE ${rpeAtletaDichiarato}`]
             .filter(Boolean).join(' · ')
         }>
@@ -2703,8 +2776,8 @@ const gruppoUsato = useRef(false)
   const pTV = esempioW ? null : (
     <BottoneTV collegata={!!connectedTvCode}
       onClick={connectedTvCode
-        ? chiediScollegaTV
-        : () => { const c = tvRicordata(); if (c) setTvDaPassare(c); else apriFoglioTV() }} />
+        ? () => setTvCollegateAperto(true)
+        : () => { const c = tvRicordate(); if (c.length) setTvDaPassare(c); else apriFoglioTV() }} />
   )
 
   return (
@@ -2987,7 +3060,7 @@ const gruppoUsato = useRef(false)
           <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 100px)' }}>
             <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
               <p className="text-white font-bold text-lg">Assegna Workout</p>
-              <button aria-label="Chiudi" onClick={() => { imbutoAssegna.chiudi('chiuso'); setAssignModalOpen(false); setSelectedAthletes([]); setAssignStep(1); }} className="text-muted hover:text-white"><X size={20} /></button>
+              <button aria-label="Chiudi" onClick={() => { imbutoAssegna.chiudi('chiuso'); setAssignModalOpen(false); setSelectedAthletes([]); setAssignStep(1); }} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
              </div>
             
             {assignStep === 1 ? (
@@ -3128,7 +3201,7 @@ const gruppoUsato = useRef(false)
           <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
             <div className="flex justify-between items-center mb-2">
                <h2 className="text-xl font-bold text-white">Modifica Allenamento Libero</h2>
-               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="text-muted hover:text-white"><X size={20} /></button>
+               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
             </div>
             <div className="flex flex-col gap-3">
               <div>
@@ -3148,6 +3221,10 @@ const gruppoUsato = useRef(false)
                   className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
                 />
               </div>
+              <Suspense fallback={<div className="h-[74px]" />}>
+                <DurataSeduta valore={autonomousForm.durataMin ?? null}
+                  onCambia={(m) => setAutonomousForm(f => ({ ...f, durataMin: m }))} />
+              </Suspense>
               <div>
                 <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
                 <textarea 
@@ -3266,11 +3343,21 @@ const gruppoUsato = useRef(false)
       {tvDaPassare && (
         <FoglioChiediTV
           titolo={workout.title}
-          sottotitolo={`Il telefono è collegato alla TV ${tvDaPassare}.`}
+          sottotitolo={tvDaPassare.length > 1
+            ? `Il telefono è collegato alle TV ${elencoTV(tvDaPassare)}: il workout andrà su tutte.`
+            : `Il telefono è collegato alla TV ${tvDaPassare[0]}.`}
           etichettaAltro="Un'altra TV"
           onChiudi={() => setTvDaPassare(null)}
           onSi={() => { const c = tvDaPassare; setTvDaPassare(null); collegaDaLink(c, null) }}
           onAltro={() => { setTvDaPassare(null); apriFoglioTV() }}
+        />
+      )}
+      {tvCollegateAperto && connectedTvCodes.length > 0 && (
+        <FoglioTVCollegate
+          codici={connectedTvCodes}
+          onScollega={scollegaTV}
+          onAggiungi={() => { setTvCollegateAperto(false); apriFoglioTV() }}
+          onChiudi={() => setTvCollegateAperto(false)}
         />
       )}
       {tvModalOpen && (
@@ -3280,7 +3367,7 @@ const gruppoUsato = useRef(false)
           onChiudi={chiudiFoglioTV}
           onCollega={async (codice, come) => {
             const giro = giroFoglioTV.current
-            const esito = await collegaTV(codice, come)
+            const esito = await collegaTV(codice, come, { sostituisci: sostituisciTV.current })
             if (esito.ok && giro === giroFoglioTV.current) {
               chiudiFoglioTV()
               dopoCollegamentoTV()
@@ -3301,7 +3388,9 @@ const gruppoUsato = useRef(false)
           // è fatta solo dallo STOP del suo cronometro.
           onCompleta={eAtleta && !completato && !inChallenge && !esempioW ? toggleStatus : null}
           tvCode={connectedTvCode}
-          onRicollegaTV={apriFoglioTV}
+          tvCodes={connectedTvCodes}
+          onRicollegaTV={() => apriFoglioTV({ sostituisci: true })}
+          onGestisciTV={() => setTvCollegateAperto(true)}
           persone={personeTV}
           onPersone={cambiaPersoneTV}
           eserciziPerPersone={eserciziPerPersone}
@@ -3320,7 +3409,7 @@ const gruppoUsato = useRef(false)
         <Suspense fallback={null}>
           <SessioneChallenge sesso={s.sesso} athleteWorkoutId={condotta ? null : athleteWorkoutId}
             workoutId={condotta ? workout.id : null} per={condotta ? per : null}
-            utenteId={user?.id} tvCode={connectedTvCode} schedaId={workout.id}
+            utenteId={user?.id} tvCode={connectedTvCodes.length ? connectedTvCodes : null} schedaId={workout.id}
             onChiudi={() => setChallengeAperta(false)}
             onSalvato={(ms) => {
               if (condotta) setProvaCondottaFatta(true); else setWorkoutStatus('completed')
@@ -3388,7 +3477,10 @@ const SCHEMES = {
   custom: { bg: 'bg-[#0B0B0B]', text: 'text-custom', sub: 'text-custom/80', card: 'bg-[#1e1e1e] border-custom/20 text-custom', cardLabel: 'text-custom/60', icon: 'text-gray-400', btnBg: 'bg-custom text-white' }
 }
 
-function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicollegaTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
+// «1234, 5678 e 9012»: i codici delle TV in una frase.
+const elencoTV = (codici) => codici.length > 1 ? `${codici.slice(0, -1).join(', ')} e ${codici[codici.length - 1]}` : (codici[0] ?? '')
+
+function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, tvCodes = [], onRicollegaTV, onGestisciTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(sequence[0]?.duration || 0);
   // «Indietro» che ricomincia il passo in corso: indice e passo non cambiano,
@@ -3426,11 +3518,12 @@ function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicolleg
   const longBeepAudio = useRef(null);
   const longerBeepAudio = useRef(null);
   const audioSbloccatoRef = useRef(false);
-  const tvChannelRef = useRef(null);
-  const tvJoinedRef = useRef(false);
-  const [tvJoined, setTvJoined] = useState(false);
-  // Quante volte la TV ha chiesto lo stato del timer (riaccesa): rimanda il `timer_state`.
-  const [tvRichiesta, setTvRichiesta] = useState(0);
+  // Un canale per TV (`tv_<codice>`, dal 21/12/2026 possono essere più d'una):
+  // codice → { canale, unito }. L'ultimo `timer_state` mandato sta in
+  // `statoPerTV`, per darlo SOLO alla TV che arriva o che lo chiede (riaccesa):
+  // rimandarlo a tutte le riporterebbe indietro fino a un secondo.
+  const tvCanali = useRef(new Map());
+  const statoPerTV = useRef(null);
   const [personeAperto, setPersoneAperto] = useState(false);
   // La persona da aprire subito nel foglio (appena aggiunta col tasto «Aggiungi»).
   const [personaDaAprire, setPersonaDaAprire] = useState(null);
@@ -3480,33 +3573,43 @@ function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicolleg
     if (riduci) onMinimize();
   };
 
+  const chiaveTV = (tvCodes.length ? tvCodes : tvCode ? [tvCode] : []).join(',');
   useEffect(() => {
-    if (tvCode) {
-      const channel = supabase.channel(`tv_${tvCode}`, {
-        config: { broadcast: { ack: false } }
-      });
+    const voluti = chiaveTV ? chiaveTV.split(',') : [];
+    const mappa = tvCanali.current;
+    const manda = (c, event, payload) => { c.canale.send({ type: 'broadcast', event, payload }).catch(() => {}); };
+    // Le TV tolte: «timer chiuso», e via il canale. Le altre restano come sono,
+    // senza chiudersi e riaprirsi (sulla TV si vedrebbe un salto).
+    for (const [codice, c] of mappa) {
+      if (voluti.includes(codice)) continue;
+      if (c.unito) manda(c, 'timer_close', {});
+      supabase.removeChannel(c.canale);
+      mappa.delete(codice);
+    }
+    for (const codice of voluti) {
+      if (mappa.has(codice)) continue;
+      const c = { unito: false, canale: supabase.channel(`tv_${codice}`, { config: { broadcast: { ack: false } } }) };
       // La TV riaccesa (corrente saltata) chiede lo stato: glielo si rimanda,
       // anche a timer in pausa (src/lib/codiceTVSalvato.js).
-      channel.on('broadcast', { event: 'tv_pronta' }, () => {
-        setTvRichiesta((n) => n + 1);
+      c.canale.on('broadcast', { event: 'tv_pronta' }, () => {
+        if (c.unito && statoPerTV.current) manda(c, 'timer_state', statoPerTV.current);
       });
-      channel.subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          tvJoinedRef.current = true;
-          setTvJoined(true);
-        }
+      c.canale.subscribe((status) => {
+        if (status !== 'SUBSCRIBED' || c.unito) return;
+        c.unito = true;
+        if (statoPerTV.current) manda(c, 'timer_state', statoPerTV.current);
       });
-      tvChannelRef.current = channel;
-      return () => {
-        if (tvJoinedRef.current) {
-          channel.send({ type: 'broadcast', event: 'timer_close', payload: {} }).catch(()=>{});
-        }
-        supabase.removeChannel(channel);
-        tvJoinedRef.current = false;
-        setTvJoined(false);
-      };
+      mappa.set(codice, c);
     }
-  }, [tvCode]);
+  }, [chiaveTV]);
+  // Il timer chiuso: tutte le TV tornano alla locandina.
+  useEffect(() => () => {
+    for (const c of tvCanali.current.values()) {
+      if (c.unito) c.canale.send({ type: 'broadcast', event: 'timer_close', payload: {} }).catch(() => {});
+      supabase.removeChannel(c.canale);
+    }
+    tvCanali.current.clear();
+  }, []);
 
   // Live Coach Cam - Presence & Broadcasting
   useEffect(() => {
@@ -3569,15 +3672,13 @@ function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicolleg
   }, [athleteWorkoutId, athleteName, workoutTitle]);
 
   useEffect(() => {
-    if (tvJoined && tvChannelRef.current) {
-      tvChannelRef.current.send({
-        type: 'broadcast',
-        event: 'timer_state',
-        // `persone`: chi fa l'allenamento insieme e da dove parte (src/lib/personeTV.js).
-        // `pause`: questa sequenza ha le pause dopo il Cash In e prima del Cash
-        // Out (26/11/2026); la TV la ricostruisce uguale solo se lo sa.
-        payload: { currentIdx, timeLeft, isRunning, step: sequence[currentIdx], persone, pause: true, via: true, mostraWorkout: workoutSullaTV }
-      }).catch(()=>{});
+    // `persone`: chi fa l'allenamento insieme e da dove parte (src/lib/personeTV.js).
+    // `pause`: questa sequenza ha le pause dopo il Cash In e prima del Cash
+    // Out (26/11/2026); la TV la ricostruisce uguale solo se lo sa.
+    // Lo stesso stato, nello stesso momento, a tutte le TV collegate.
+    statoPerTV.current = { currentIdx, timeLeft, isRunning, step: sequence[currentIdx], persone, pause: true, via: true, mostraWorkout: workoutSullaTV };
+    for (const c of tvCanali.current.values()) {
+      if (c.unito) c.canale.send({ type: 'broadcast', event: 'timer_state', payload: statoPerTV.current }).catch(()=>{});
     }
     if (liveChannelRef.current) {
       liveChannelRef.current.send({
@@ -3586,7 +3687,7 @@ function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicolleg
         payload: { currentIdx, timeLeft, isRunning, step: sequence[currentIdx] }
       }).catch(()=>{});
     }
-  }, [currentIdx, timeLeft, isRunning, sequence, tvJoined, athleteWorkoutId, persone, workoutSullaTV, tvRichiesta]);
+  }, [currentIdx, timeLeft, isRunning, sequence, athleteWorkoutId, persone, workoutSullaTV]);
 
   // La Live Activity (blocco schermo e Dynamic Island, solo iPhone, se l'atleta
   // l'ha attivata). Parte al primo «Avvia» e si aggiorna solo quando cambia il
@@ -3851,12 +3952,16 @@ function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, onRicolleg
 
 return createPortal(
   <>
-    <div 
-      className={`fixed bottom-24 left-4 right-4 z-[150] bg-[#1e1e1e]/95 backdrop-blur-xl border border-[#333] rounded-3xl p-4 flex items-center justify-between shadow-2xl transition-[transform,opacity] motion-reduce:transition-none ${
+    {/* Sopra la barra delle azioni della scheda, che sta sopra la tab bar
+        (review UX del 20/12/2026: con `bottom-24` scritto a mano la copriva). La X
+        sta a sinistra, lontana da «Avanti»: chiude il timer senza ritorno. */}
+    <div
+      className={`fixed bottom-[calc(var(--altezza-navbar)+var(--spazio-sotto-barra,0px)+5.5rem)] left-4 right-4 z-[150] bg-[#1e1e1e]/95 backdrop-blur-xl border border-[#333] rounded-3xl py-3 pl-1.5 pr-3 flex items-center justify-between gap-1 shadow-2xl transition-[transform,opacity] motion-reduce:transition-none ${
         isMinimized && !isClosing ? 'duration-300 ease-out translate-y-0 opacity-100 pointer-events-auto' : 'duration-200 ease-in translate-y-32 opacity-0 pointer-events-none'
       }`}
     >
-      <div className="flex-1 min-w-0 pr-4 cursor-pointer" onClick={onMaximize}>
+      <button aria-label="Chiudi il timer" onClick={handleClose} className="w-11 h-11 shrink-0 flex items-center justify-center text-gray-500 hover:text-red-400 transition"><X size={20}/></button>
+      <div className="flex-1 min-w-0 pr-2 cursor-pointer" onClick={onMaximize}>
         <div className="flex items-center gap-2 mb-1">
           <span className={`w-2 h-2 rounded-full ${currentTheme.bg.replace('bg-', 'bg-')}`}></span>
           <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest truncate">{currentStep?.title}</p>
@@ -3879,8 +3984,6 @@ return createPortal(
           </button>
         )}
         <button data-tocchi-ok aria-label="Passaggio successivo" onClick={handleNext} className="p-3 text-gray-400 hover:text-white transition"><StepForward size={20}/></button>
-        <div className="w-px h-8 bg-[#333] mx-1"></div>
-        <button aria-label="Chiudi il timer" onClick={handleClose} className="p-3 text-red-500 hover:text-red-400 transition"><X size={20}/></button>
       </div>
     </div>
 
@@ -3933,11 +4036,13 @@ return createPortal(
             la corrente e la TV torna con un codice nuovo, si scrive o si inquadra
             quello, e la TV riprende dal punto in cui si è. */}
         {tvCode && (
-          <button type="button" aria-label={`TV ${tvCode} collegata. Ricollega la TV`}
-            onClick={onRicollegaTV}
+          <button type="button" aria-label={tvCodes.length > 1 ? `${tvCodes.length} TV collegate. Gestisci le TV` : `TV ${tvCode} collegata. Ricollega la TV`}
+            onClick={tvCodes.length > 1 ? onGestisciTV : onRicollegaTV}
             onTouchStart={e => e.stopPropagation()}
             className="absolute top-10 left-1/2 -translate-x-1/2 z-10 bg-blue-500 text-white px-4 py-1.5 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform">
-            <MonitorUp size={14} /> TV {tvCode} <span className="opacity-60">·</span> <RefreshCw size={12} /> Ricollega
+            {tvCodes.length > 1
+              ? <><MonitorUp size={14} /> {tvCodes.length} TV <span className="opacity-60">·</span> Gestisci</>
+              : <><MonitorUp size={14} /> TV {tvCode} <span className="opacity-60">·</span> <RefreshCw size={12} /> Ricollega</>}
           </button>
         )}
 

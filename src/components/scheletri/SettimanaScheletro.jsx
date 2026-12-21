@@ -40,7 +40,10 @@ function Seduta({ voce, indice, giorno, modifica, onApri, onTogli }) {
     </>
   )
   return (
-    <div className={`relative overflow-hidden rounded-[16px] border bg-white/[.035] flex items-center transition ${
+    // `seduta-vuota`: il tutorial (capitolo2.js, c-salva) la mostra prima di Avanti, che
+    // con una seduta vuota non va avanti («Completa o togli le sedute vuote»).
+    <div data-guida={modifica && daCompletare ? 'seduta-vuota' : undefined}
+      className={`relative overflow-hidden rounded-[16px] border bg-white/[.035] flex items-center transition ${
       daCompletare ? 'border-dashed border-brand/40' : `border-white/[.07] ${modifica ? tono.bordo : ''}`}`}>
       <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-[3px] ${tono.bg}`} />
       {modifica ? (

@@ -61,7 +61,8 @@ Progetto Supabase: `riyqtcssllupakjtoehj`.
 ### Edge Functions
 - **`estrai-note`** (pubblicata il 09/10/2026; Zero Data Retention attiva su Groq) — `POST { athlete_id }`, solo admin. Legge le note dell'atleta, manda le mancanti a **Groq soltanto** (niente riserva Gemini: le note sono parole degli atleti) e salva in `note_estratte`. La web app non la chiama. Secret: `GROQ_API_KEY`, `GROQ_MODELLO` facoltativo.
 - **`send-reminders`** — 5 modalità via `body.mode`:
-  - `morning` / `evening` (cron): promemoria agli **atleti**, personalizzato per nome, con fallback "Giorno di Rest".
+  - `morning` / `evening` (cron): promemoria agli **atleti**, personalizzato per nome. ⚠️ **Dal 21/12/2026 niente più «Giorno di Rest»**
+    (vedi «Promemoria che chiedono di segnare», in fondo): testi e scelte in `send-reminders/promemoria.ts`.
     Dal 14/12/2026, prima del promemoria e in un `try/catch` suo: `morning` manda gli **auguri di compleanno** (da `athletes.birth_date`, giorno in Italia, 29/02 → 28/02 negli anni non bisestili, firma del primo coach o «PUSHFIT») e il **31/12** la push «Il tuo <anno> con PUSHFIT è pronto» a chi ha almeno 5 allenamenti completati nell'anno; `evening` avvisa ogni coach dei suoi atleti che compiono gli anni **domani**, una notifica sola. Testi in `send-reminders/compleanno.ts`, spec `docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md`.
     ✅ **Pubblicata il 14/12/2026** (versione 88, su richiesta del committente), dal codice salvato (`fbfb8b0`), non dalla cartella di lavoro: lì c'erano modifiche non salvate di altre sessioni. Con lei è partito anche il modo `challenge_sospetto` (`2b008fa`), fermo finché le tabelle della challenge non ci sono. Da controllare nei log: domattina il giro delle 6 UTC (righe «Compleanni:»), stasera alle 20 UTC «Compleanni di domani».
     ⚠️ **Gli account in `ADMIN_EMAILS` sono esclusi** (28/08/2026): questa modalità parla a chi si
@@ -69,7 +70,8 @@ Progetto Supabase: `riyqtcssllupakjtoehj`.
     esistono. L'esclusione toglie anche la riga in `notifications` e il badge, non solo la push.
     Se `listUsers` fallisce si invia **senza** filtro (con un `console.error`): meglio una push di
     troppo al coach che tutti gli atleti senza promemoria. `coach_notification` non è toccata.
-  - `immediate` (`record_id`): "Nuovo Allenamento!" all'atleta appena assegnato
+  - `immediate` (`record_id`): "Nuovo Allenamento!" all'atleta appena assegnato. Dal 21/12/2026 anche `record_ids`:
+    più righe in un giro = **una notifica per atleta** col conto e il periodo (vedi «Più assegnazioni, una notifica»).
   - `voice_note` (`record_id`): "Nuova Nota Vocale!" all'atleta
   - `coach_notification` (`action: 'note' | 'completed' | 'custom_workout'`): notifica agli **admin**
     > Dall'11/11/2026 c'è anche `action: 'registered'` («Nuovo atleta»; fino al 14/12/2026 «👋 Nuovo atleta», che il controllo dei doppioni riconosce ancora): la manda
@@ -500,4 +502,63 @@ Gym nel formato di CLAUDE.md §5, **senza `id` interni**. Colonne: `coach` (defa
 - **Backup**: in `TABLES` di `.github/workflows/db-backup.yml`. ⚠️ Diventa attivo al prossimo
   `app:main`, come ogni workflow cambiato su `app`.
 - `main` non la conosce. Rollback: `drop table public.modelli_blocco` (cancella tutti i modelli).
+
+## Promemoria che chiedono di segnare (21/12/2026)
+
+Richiesta del committente: «in tanti si dimenticano di segnare il workout». Misura del 21/12/2026
+(lettura dalla CLI, `supabase db query --remote --read-only`), esclusi staff, gare, challenge e lezioni:
+negli ultimi 60 giorni **87 su 252** assegnati risultavano non segnati (15 atleti su 18); negli ultimi
+14 giorni **22 su 106** (10 su 16). Rifare la stessa misura a fine gennaio per vedere se è servito.
+
+Scelta (dopo un confronto sulle buone pratiche delle notifiche): **non una terza push**, ma la sera
+trasformata. Prima ogni atleta riceveva due push al giorno, tutti i giorni, anche per dire «Giorno di Rest».
+- `promemoria.ts` (puro, provato da `promemoriaSera.test.js`): il **mattino** parte solo se oggi c'è
+  qualcosa da fare (testo di sempre). La **sera**: un allenamento di oggi non segnato → «Hai fatto
+  l'allenamento di oggi?», link `/workout/<id>?athlete_id=…&aw=…&segna=1` (apre «Com'è andata?»,
+  `scheda-workout.md`); più d'uno → il conto e la Home; già segnato → il testo di sempre su domani;
+  niente da dire → **nessuna push**. «Domani ti aspetta…» si aggiunge in coda: una push sola per giro.
+  Gare e challenge non si chiedono di segnare. Chi non ha un coach non si sente nominare il coach.
+- Se l'atleta ignora la push, il giorno dopo non arriva un'altra notifica: c'è la card «Ieri avevi…»
+  in Home (`home-atleta.md`).
+- Gli allenamenti presi dall'orologio sono già segnati: non ricevono il promemoria (se l'attività
+  arriva dopo le 21, il promemoria parte lo stesso).
+- **Ora italiana**: il cron gira in UTC (21 d'inverno, 22 d'estate). `oraGiusta` lascia passare solo la
+  chiamata con `ora` uguale all'ora di Roma, **prima** di scadenze del centro e compleanni. Il cron va
+  cambiato a mano con `tools/promemoria-ora-italiana.sql` (5 e 6 UTC con `"ora":7`, 19 e 20 UTC con
+  `"ora":21`). 🔴 **Prima si pubblica la funzione, poi lo script**: la funzione vecchia non conosce
+  `ora` e manderebbe tutto due volte. Senza `ora` (prove da Impostazioni) si va avanti come prima.
+  ⏳ Al 21/12/2026: funzione **non pubblicata**, script **non eseguito**.
+- I testi nuovi non hanno emoji; quelli di sempre (mattino, domani) restano identici.
+- Il tocco porta all'allenamento di cui parla la notifica (`&aw=`), non alla Home: mattino e «domani»
+  con un allenamento solo aprono quella scheda; con due o più, la Home. Anche il foglio che propone le
+  notifiche all'atleta (`FoglioNotifiche`) dice ora «la mattina … e la sera se ti sei dimenticato di segnarlo».
+
+### Quante notifiche arrivano (misura del 21/12/2026, ultimi 30 giorni, tabella `notifications`)
+- Atleti: 666 notifiche a 13 persone, 1,7 al giorno a testa. **344 (52%) erano «Giorno di Rest»** e ne è
+  stata aperta il 2%: le toglie il cambio qui sopra. «Nuovo Allenamento!» è la più aperta (89%).
+- Picco: un atleta ha ricevuto **16 notifiche il 13/12**, 11 delle quali «Nuovo Allenamento!»: assegnare
+  una settimana (`assegnaRiproposta.js`, `bozzaSettimana.js`, `CalendarioTeam.jsx`) manda una push per
+  allenamento. Lo spostamento ha già il riepilogo per atleta (`riepilogo`), l'assegnazione no.
+- Staff: 284 a 9 persone. «Nuovo allenamento libero» 107 (aperte 27%), «Workout completato» 65 (26%),
+  «Tempo da controllare» 24 (0%). Picco 9 in un giorno.
+- «Aperta» = segnata letta nell'app o toccata nella push: chi legge solo il banner non conta.
+
+## Più assegnazioni, una notifica (21/12/2026)
+
+Il 13/12 un atleta ha ricevuto 11 «Nuovo Allenamento!» in un giorno (vedi «Quante notifiche arrivano»). Dal
+16/12 Settimane e «Duplica settimana» mandavano già una push per atleta, ma col titolo del **solo primo**
+allenamento; la scheda atleta (più workout insieme) e «Copia settimana» del calendario del team ne mandavano
+ancora una per riga.
+- **Server**, modo `immediate` con `record_ids` (più di uno, massimo 200): legge le righe, un coach solo
+  sui suoi atleti (`coachPuoSuAtleta`, gli altri si scartano; nessuno suo = 403), e per ogni atleta UNA
+  notifica. Una riga: il testo di sempre (`testoNuovoSingolo`, identico byte per byte). Più righe:
+  `testoNuoviAllenamenti` di `testi.ts` — «Nuovi allenamenti», «Il coach ti ha caricato 8 allenamenti e una
+  gara, dal 14 al 20 dicembre.» (solo gare: «Nuove gare in calendario»), senza emoji, verso `/calendar`.
+- **App**: tutti i punti passano da `notifichePerAtleta` di `src/lib/dateAssegnazione.js` (scheda atleta, scheda
+  workout, Duplica settimana, Copia settimana del calendario team); le Settimane (`assegnaRiproposta.js`) tengono
+  `righe` per atleta nella bozza, così anche un giro ripreso dopo un errore manda tutte le righe.
+- `record_id` (la prima data) resta sempre nel corpo: un server di prima lo legge e manda almeno la notifica di
+  sempre. ⚠️ Quindi l'ordine di pubblicazione non rompe niente, ma il riepilogo arriva solo con la funzione nuova.
+- `daNotificare` e `primaPerAtleta` restano in `dateAssegnazione.js` solo per i loro test: nessuno le chiama più.
+- Test: `nuoviAllenamenti.test.js`, `dateAssegnazione.test.js`, `assegnaRiproposta.test.js`, `bozzaSettimana.test.js`.
 

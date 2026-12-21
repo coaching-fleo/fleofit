@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { montaPagina } from '../../test/montaPagina'
@@ -13,7 +13,7 @@ const d = await vi.hoisted(async () => ({
   classifica: {}, scelta: null, inizia: null, erroreClassifica: null, riprova: null,
 }))
 vi.mock('../../lib/challengeDb', () => ({
-  leggiClassifica: vi.fn((sesso) => (d.erroreClassifica
+  leggiClassifica: vi.fn((sesso) => (d.attesa ? d.attesa : d.erroreClassifica
     ? Promise.reject(d.erroreClassifica)
     : Promise.resolve(d.classifica[sesso] ?? { disponibile: true, righe: [] }))),
   leggiMiaScelta: vi.fn(() => (d.scelta instanceof Error ? Promise.reject(d.scelta) : Promise.resolve(d.scelta))),
@@ -65,6 +65,7 @@ beforeEach(() => {
   d.scelta = { disponibile: true, mostra: 'nome', fuori: false, ospite: false }
   d.mioNome = null
   d.erroreClassifica = null
+  d.attesa = null
   d.inizia = () => Promise.resolve({ workoutId: 'w9', athleteWorkoutId: 'aw9' })
   d.riprova = () => Promise.resolve(0)
   d.iniziaPer = () => Promise.resolve({ workoutId: 'w9' })
@@ -91,6 +92,19 @@ describe('L\'apertura', () => {
     monta('athlete', APERTURA)
     expect(await screen.findByText('Il tuo miglior tempo · 2°')).toBeInTheDocument()
     expect(screen.queryByText('Il tempo da battere')).toBeNull()
+  })
+
+  // Review UX del 20/12/2026: finché la classifica non è letta la fascia
+  // tiene il posto, così le stazioni sotto non scendono quando arriva.
+  it('mentre la classifica si legge, la fascia tiene il posto', async () => {
+    let risolvi
+    d.attesa = new Promise(r => { risolvi = r })
+    monta('athlete', APERTURA)
+    await screen.findByRole('list', { name: 'Le stazioni' })
+    expect(document.querySelector('[data-posto-fascia]')).not.toBeNull()
+    await act(async () => { risolvi({ disponibile: true, righe: [riga(1, 'Mario R.')] }) })
+    expect(await screen.findByText('Il tempo da battere')).toBeInTheDocument()
+    expect(document.querySelector('[data-posto-fascia]')).toBeNull()
   })
 
   it('«Guarda la classifica completa» apre la classifica, la freccia torna all\'apertura', async () => {

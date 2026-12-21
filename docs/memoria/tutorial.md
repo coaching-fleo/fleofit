@@ -193,6 +193,165 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
   PC a 1280) è stata fatta su un worktree a parte, `../fleofit-app-verifica-guida`, porta **5226**.
   Build ok, `sorveglia-avvio` passa, `Tutorial` pesa 19,76 KB (pigro).
 
+### Quattro correzioni dopo la consegna (21/12/2026)
+
+- **Il foro si sposta con `transform`** (`forma` in `CorniceTutorial.jsx`): `top`/`left` a 0 e
+  `translate3d`, con `will-change: transform`; si animano solo `transform`, larghezza e altezza.
+  Prima animava top/left/width/height con l'ombra da 200vmax: rischio di scatti sui telefoni Android
+  economici. Con `menoMovimento()` niente transizione. Test: «foro e contorno si spostano con transform».
+- **Dopo «Riportami lì» l'attesa è 1,5 s, non 4** (`dopoRitorno`, passato da `Tutorial.jsx` quando
+  `ritornato === indice`): le catene esercizio → tipo → blocco costavano 4 s per anello. Se la pagina
+  pigra arriva dopo, il tasto trovato spegne «perso» da solo.
+- **Saltare la settimana o l'assegnazione porta a `e-cambia`** (c-nuova, c-nome, c-giorni, d-assegna,
+  d-per-chi, d-da-quando, d-conferma): prima c-* andava a `d-assegna`, che senza una settimana salvata
+  non ha il tasto (giro a vuoto e un secondo «Salta»), e d-* a `e-calendario`, che parla delle
+  «quattro settimane» mai assegnate. Il test dei salti ora ammette `e-cambia` oltre la tappa dopo.
+- **Test instabile** («Salta questo passo con saltaFinoA…», `TutorialApertura.test.jsx`): leggeva il
+  fumetto «perso» subito dopo aver mandato avanti l'orologio finto. Ora lo aspetta con `fumettoPerso`
+  (che manda avanti ancora se l'attesa è stata armata dopo), e `useRealTimers` sta in `afterEach`, così
+  un test fallito non lascia l'orologio finto ai successivi. 6 giri in parallelo: tutti verdi (il
+  fallimento originale non si era riprodotto neanche prima).
+
+- **La striscia non copre un foglio che arriva in alto** (`posizioneFumetto`, ramo `striscia`): di
+  regola va dal lato opposto al centro del foglio; con l'altezza del fumetto nota, se lì non ci sta
+  prova l'altro lato, e se non ci sta da nessuna parte va dove c'è più posto. Sotto si toglie la barra
+  in basso, misurata con una sonda (`altezzaNavbar`: `--altezza-navbar` è un calc). Test: «la striscia
+  non copre un foglio che arriva in alto».
+- **`Avanzamento` è un `progressbar`** (`Fumetto.jsx`): nome «Passo n di m», `aria-valuenow`/`min`/`max`
+  e `aria-valuetext` «n di m».
+
+- 🔴 **Il foro non scorreva mai da un passo all'altro** (trovato nella prova nel browser del 21/12/2026):
+  al cambio di passo `useTastoGuida` dava `rett: null` per un disegno (il tasto nuovo non ancora
+  cercato), la cornice smontava foro e contorno e li rifaceva sul tasto nuovo: un salto, non lo
+  scorrimento della spec. Ora in quel disegno il hook dà `precedente` (il tasto del passo prima) e
+  `misurato: false`, e la cornice tiene lì il foro. Test: «cambiando passo il foro è lo stesso». Prova:
+  Home → Calendario sul telefono (375) e sul PC (1280), stesso elemento, 0,4 s di scorrimento.
+
+- **`data-guida-stretto`** (21/12/2026, il committente: «il rettangolo è troppo largo», su Libreria):
+  le voci della barra in basso (`Voce` di `Navbar.jsx`) sono larghe un quinto dello schermo, e il foro
+  attorno alla casella intera era largo ~100 px per un'icona con la scritta. Con l'attributo,
+  `useTastoGuida` (`forma`) misura l'unione dei figli visibili più 8 px d'aria ai lati (`ARIA_STRETTO`),
+  mai oltre la casella: sul solo contenuto (53 px) era «troppo stretto», ora 69 px su un telefono da 375. Il tocco
+  nel foro arriva comunque alla voce, che lo contiene. Per un altro tasto troppo largo: si mette lo
+  stesso attributo. Test: «`data-guida-stretto`: il foro abbraccia il contenuto».
+
+- **Una pagina nuova si vede prima del velo** (21/12/2026, il committente: toccando Atleti «è tutto
+  un po' scuro, non si capisce»): un passo che comincia su una pagina diversa da quella dove era
+  cominciato il passo prima aspetta `PAUSA_PAGINA_MS` (700 ms) senza velo, anello né fumetto; resta
+  solo «Salta». Poi velo e fumetto entrano con le loro animazioni. Il calcolo (`entrata` in
+  `CorniceTutorial.jsx`) si fa nel disegno, non in un effetto, se no il velo lampeggia per un
+  fotogramma. Vale per ogni capitolo, anche dopo «Riportami lì» verso un'altra pagina. Nel browser:
+  il passo «Vai ai tuoi atleti» resta ~50 ms sulla pagina nuova, poi 670 ms di pagina pulita, poi
+  «Questo è Marco.». Test: «una pagina nuova si vede prima del velo».
+
+- **Niente teletrasporti per gli inviti** (21/12/2026, il committente: dopo Marco «magicamente ci si
+  teletrasporta nella zona codici d'invito e non si capisce come ci si sia arrivati»): il passo
+  `codice` aveva `rotta: '/settings'` e veniva dopo Marco. Ora il capitolo 1 (22 passi) va: barra →
+  `impostazioni` (fai, `nav-impostazioni`: l'ingranaggio della Home, `BottoneVetro` con `guida`; sul PC
+  il cerchio con le iniziali di `BarraAlta`) → `codice` (guarda, senza `rotta`) → `atleti` (fai, con la
+  barra) → `marco` → `crea`. Nessun passo cambia pagina da solo: le pagine le apre il coach. Provato
+  nel browser sul telefono; sul PC solo coi test.
+
+- **Il foglio «Scegli esercizio» non si copre più** (21/12/2026, il committente: «l'hint copre troppo»).
+  Il tasto del passo è il foglio intero (`data-guida="scegli-esercizio"` sul pannello a tutto schermo):
+  la striscia stava in alto su titolo, ricerca e prime stazioni, e «Salta» spostata a sinistra copriva la
+  freccia per tornare alla lista. Ora: (1) se la striscia non ci sta né sopra né sotto il foro, va **in
+  basso** (in basso un foglio ha la lista, che scorre; in alto titolo e ricerca, fermi); (2) con un foglio
+  intero che arriva in cima, «Salta» sta **dentro la striscia**, a destra di «Tocca qui» (`salta` di
+  `Fumetto`, con `data-tutorial-salta` e `data-indietro`): sopra la striscia copriva un «+»; (3) il passo
+  `esercizio` ha `testoPer` corti per il «+ Esercizio» e per il foglio. Provato nel browser fino a SkiErg
+  aggiunto. Poi (4) ancora «copre troppo»: in un «fai» su foglio intero il fumetto è **compatto**
+  (`compatto` di `Fumetto`, `data-compatto`): una riga con mano, testo e «Salta», l'avanzamento è un filo
+  sul bordo, il titolo resta solo per lo screen reader. 126 → 53 px a 375. Mai compatto se `perso`.
+  (5) «Trasparente, per vedere sotto?» No: sopra una lista bianca il testo non si legge più. La riga
+  invece **si toglie di mezzo mentre il coach scorre** (`via`: opacità 0,06, giù di 10 px, niente tocchi,
+  150 ms) e torna piena `RITORNO_RIGA_MS` (800) dopo l'ultimo `scroll` (ascoltato in cattura sul
+  documento). E finché c'è la riga la cornice scrive `--spazio-tutorial` su `<html>`: il corpo del foglio
+  «Scegli esercizio» (`CreateWorkout.jsx`) ci lascia posto in fondo con un `div` alto
+  `var(--spazio-tutorial, 0px)` messo PRIMA di `SfumaturaSotto`, così anche l'ultimo movimento (Zercher
+  Squat) si porta sopra la riga. 🔴 Non col `padding-bottom` del contenitore: un elemento `sticky
+  bottom-0` si ferma al bordo interno del padding, e la sfumatura era salita di 181 px, una fascia scura
+  a metà lista (trovata dal committente lo stesso giorno). Provato nel browser.
+  (6) La riga galleggiava a metà lista: prendeva la posizione della striscia, che si alza per la barra in
+  basso, ma il foglio copre la barra. Ora è **agganciata in basso al foglio**: sul fondo (sopra l'area
+  sicura) o, se nel foglio c'è un `[data-piede-foglio]` (il piede con «Aggiungi esercizio» in
+  `CreateWorkout.jsx`), 8 px sopra di lui (`misure.piede`). L'avanzamento è un filo DENTRO il bordo
+  (`inset-x-4 bottom-1`): sul bordo sembrava una riga staccata. `--spazio-tutorial` = riga + 24 px + area sicura.
+
+- **Con un tasto in luce la pagina non scorre** (21/12/2026, il committente: scorrendo un poco il riquadro
+  «balla», scorrendo tanto la guida si perde). La cornice blocca `wheel`, `touchmove` (non passivi, in
+  cattura) e i tasti che scorrono (frecce, PagSu/Giù, Home/Fine, spazio; non dentro campi, bottoni e
+  cursori) finché c'è il tasto (`ferma`). Scorre lo stesso: dentro il riquadro, se è un foglio intero
+  (`eGrande`) o se sotto il dito c'è un contenitore che scorre da sé (`scorreDaSe`: un foglio su un
+  telefono basso); nei passi `libero`; con `velo: false`; nella pausa della pagina nuova; quando il tasto
+  non c'è (lo si cerca). Lo `scrollIntoView` della guida non è toccato. E il riquadro anima `transform`
+  solo per `DURATA_VOLO_MS` (700) dopo un cambio di passo o di tasto: dopo sta attaccato al tasto, senza
+  rincorrerlo con 0,4 s di ritardo. E anche dentro quei 700 ms, appena arriva uno `scroll` (in cattura sul
+  documento: lo `scrollIntoView` della guida, o il coach in un foglio) l'animazione si spegne per 150 ms
+  dall'ultimo (`scorrePagina`): il volo che partiva insieme allo scorrimento arrivava sempre in ritardo (il
+  committente, 21/12/2026). Misurato nel browser: 204 px di scorrimento morbido, il contorno resta a −6 px. ⚠️ Nei test il movimento ridotto è acceso (`src/test/setup.js`): il
+  test della transizione finge `matchMedia`. Provato nel browser (rotella); il dito sul telefono no.
+
+- **Dopo «Salva workout» si guarda la scheda, poi il velo sfuma** (21/12/2026, il committente: «voglio
+  vederlo un attimo e poi il fade to black»). Un passo può avere `pausa` (ms): aspetta sempre, anche
+  sulla stessa pagina (prima il passo `assegna` partiva ancora su `/create`, quindi senza la pausa della
+  pagina nuova, e il velo arrivava insieme alla scheda); se la pagina cambia durante la pausa, la pausa
+  riparte da lì. Finita, il velo scende in 700 ms invece di 300 (`animationDuration` sul faro). `assegna`
+  ha `pausa: 1600`: nel browser la scheda resta pulita circa 1,7 s, poi «Assegnalo a Marco.».
+
+- **Il percorso passo per passo è scritto in `tutorial-percorso.md`** (21/12/2026, regola del committente:
+  si rilegge quello, non si rifà il tutorial nel browser per ritrovare i passaggi; nel browser solo il passo
+  che si sta correggendo). Si aggiorna insieme a `capitolo1.js`/`capitolo2.js`.
+- **La fine del capitolo 1 rifatta** (21/12/2026, il committente: dopo l'assegnazione «non ho capito che
+  cosa stai mostrando»). Prima: `come-atleta` portava da solo alla scheda di Marco (teletrasporto) e la
+  fine diceva «Fatto. Prossimo passo…» sulla Home di Marco senza dire cos'era. Ora: `marco-apri` (pausa
+  1,2 s, poi «Fatto: è di Marco.», tocca Atleti) → `marco-tocca` → `marco-calendario` (la casella di oggi,
+  `data-guida="calendario-oggi"` in `CalendarioCompletoAtleta`) → `come-atleta` (senza `rotta`) → `fine`
+  «Questa è la Home di Marco.» con «Programma una settimana» / «Più tardi». I `saltaFinoA` che andavano a
+  `come-atleta` ora vanno a `marco-apri`. E la fine del capitolo 2 spiega il codice: «Ora gli atleti veri:
+  mandagli il codice invito e si iscrivono da soli.», bottone «Invita un atleta».
+
+- **Revisione UX del capitolo 1** (21/12/2026, con `/ux-principles`, su richiesta del committente): il giro
+  della barra passa da cinque «Guarda» a tre (via `barra-crea` e `barra-atleti`, doppioni dei passi in cui
+  Crea e Atleti si toccano davvero); il benvenuto non promette più «due minuti»; Marco si presenta come
+  «atleta di prova, solo su questo telefono: gli manderai il tuo primo workout» e il passo `atleti` non lo
+  anticipa; la fine dice il traguardo, «Il tuo primo workout è arrivato a Marco.». Capitolo 1 da 25 a 23
+  passi. I punti ancora aperti del capitolo 2 (teletrasporti, introduzione lunga) sono in fondo a
+  `tutorial-percorso.md`.
+
+- **Capitolo 2 senza teletrasporti** (21/12/2026, revisione UX chiesta dal committente): la strada
+  dalla barra (`versoModelli`, `versoSettimane` in `capitolo2.js`), con i passi già fatti che vanno avanti
+  da soli; data-guida nuovi `libreria-modelli` (Libreria), `modelli-indietro` (freccia di un elenco in
+  Modelli, telefono), `settimana-assegna` («Assegna ora» della guida delle settimane). Nel builder, col
+  tutorial aperto, una voce con `data-guida` esce senza «Uscire senza salvare?» (il workout del cap. 1 si
+  riapre solo per salvarne dei modelli). Tabella passo per passo in `tutorial-percorso.md`.
+
+- **Guida della settimana provata nel browser** (21/12/2026): data-guida nuovi `prima-fase` («Aggiungi la
+  prima fase» del builder Corsa) e `aggiungi-fase` («Aggiungi fase» del foglio «Nuova fase»), perché
+  Salva workout acceso su una corsa vuota dava «Dati mancanti»; `seduta-vuota` (una seduta «Da
+  completare» nella guida, `SettimanaScheletro`), mostrata in c-salva prima di Avanti, che con una
+  seduta vuota non va avanti. Ripresa dentro la guida: `inGuida` in `capitolo2.js`. Dettagli in
+  fondo a `tutorial-percorso.md`.
+
+- **Tappa D e fine provate nel browser** (21/12/2026): data-guida nuovi `seduta-spostata` (la seduta appena
+  spostata nel mese, prop `spostata` di `MeseRiproposta`), `bozza-continua` / `bozza-ricomincia`
+  (`AvvisoBozzaRiproposta`, secondo `perMarco`); `guida` di `CorniceFoglio` mette il data-guida sul foglio
+  intero (lo usa `FoglioPerChi`). `riproponi-passo` è fra gli `STATI` che il regista riprova. Passo nuovo
+  d-spostata, d-gia prima di d-sposta. Dettagli in fondo a `tutorial-percorso.md`.
+
+- **Tappe A e B provate nel browser** (21/12/2026): in B l'allenamento si salva PRIMA della prova del
+  blocco salvato (b-blocco → b-allenamento → b-dai-modelli), se no il blocco inserito finiva
+  nell'allenamento due volte. Un test di `Capitolo2.test.js` tiene l'ordine. Dettagli in fondo a
+  `tutorial-percorso.md`.
+
+- **Test «Salta questo passo» instabili, sistemati** (21/12/2026). In `TutorialApertura.test.jsx` due test
+  fallivano circa una volta su sei, già all'ultimo commit. Causa: il disegno con il tasto mancante arrivava,
+  ma il suo effetto (quello di `CorniceTutorial` che arma l'attesa di 4 s, `setPersoPer`) restava in coda a
+  React per tutto il `waitFor` e partiva solo allo smontaggio del test. `act(() => vi.advanceTimersByTime())`
+  sincrono non svuota quella coda. Ora `fumettoPerso` avanza con `await act(async () => { await
+  vi.advanceTimersByTimeAsync(4100) })` in un ciclo: 10 giri su 10 verdi, e con l'attesa rotta apposta
+  i due test falliscono con «non è arrivato». Il codice del tutorial non aveva niente: era il test.
+
 ## Il budget d'avvio
 
 L'avvio pesa **699 KB su 700** (`sorvegliaAvvio`, `docs/memoria` e CLAUDE.md §2): non c'è margine.
@@ -258,6 +417,8 @@ anche sul PC fino al builder. Corretto strada facendo:
   solo «Salva»: il fumetto copriva il nome.
 - **Settimana riaperta a metà**: `settimana-sedute` arriva una volta, al montaggio; il regista lo ricorda
   (con la pagina) e lo riprova entrando in ogni passo, così mercoledì e venerdì già pieni avanzano.
+  Dal 21/12/2026 lo stesso vale per `settimana-passo` (la schermata della guida): `STATI` e
+  `ultimiStati` in `Tutorial.jsx`. Senza, il tutorial ripreso a guida aperta restava su «Nome e discipline».
 - **Marco senza utente**: con la sessione persa per un attimo (un ricaricamento a caldo) gli assegnati
   finivano in `pushfit_atleta_esempio_undefined`. Ora senza uid non si legge né si scrive.
 - La demo riempie `workouts.creato_da` come il default del database (la tappa B lo controlla).
@@ -265,6 +426,11 @@ anche sul PC fino al builder. Corretto strada facendo:
 Visto e lasciato così: sui `libero` lunghi (c-lunedi, c-mercoledi) il fumetto copre parte del
 foglio sotto (si scorre); in D il fumetto copre il nome della settimana e il giorno di arrivo della
 seduta spostata; la guida delle settimane ha il suo «Salta per ora» accanto al «Salta» della guida.
+
+Il capitolo 2 sul PC (21/12/2026, 1440×900), percorso intero: tre cose erano rotte solo lì — i
+fogli dal basso a tutta larghezza (ora `CorniceFoglio` è laterale da solo sul PC), Marco senza
+calendario (e-calendario non accendeva niente) e «Assegna» stirato a 1400 px. Dettagli in
+`tutorial-percorso.md`, in fondo.
 
 ## Da fare / da vedere
 

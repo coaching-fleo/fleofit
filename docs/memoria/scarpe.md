@@ -37,6 +37,8 @@ Com'è fatto:
   - `App.jsx` lo passa a `funzioniApp.js` con `impostaRuoloFunzioni(role)` **durante il render**:
     gli effetti dei figli, dove `scarpeDb` viene chiamato, partono prima di quelli del genitore.
   - Un admin che simula l'atleta vede come un atleta.
+- ✅ **Dal 21/12/2026 la riga `scarpe` è su `admin`** in produzione (eseguito a mano dal committente;
+  prima `spenta`).
 - **Nel dubbio, spenta.** Riga o tabella assente, o database giù, danno l'ultima risposta salvata
   (`fleofit_funzioni`); senza quella, `spenta`.
 - **Nei test l'interruttore è acceso** (mock in `src/test/setup.js`), così i test delle Scarpe non

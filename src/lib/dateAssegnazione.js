@@ -60,6 +60,27 @@ export function primaPerAtleta(righe) {
   return [...prima.values()].map(r => r.id)
 }
 
+/**
+ * Il corpo delle chiamate `immediate` (21/12/2026): UNA per atleta, con tutte le
+ * sue righe in `record_ids`, la data più vecchia davanti. `record_id` (la prima)
+ * resta: un server di prima lo legge e manda almeno la notifica di sempre.
+ * Con una riga sola, il corpo di sempre.
+ */
+export function notifichePerAtleta(righe) {
+  const gruppi = new Map()
+  for (const r of righe || []) {
+    if (!gruppi.has(r.athlete_id)) gruppi.set(r.athlete_id, [])
+    gruppi.get(r.athlete_id).push(r)
+  }
+  return [...gruppi.values()].map(g => {
+    const ordinate = [...g].sort((a, b) => String(a.completed_date).localeCompare(String(b.completed_date)))
+    const ids = ordinate.map(r => r.id)
+    return ids.length > 1
+      ? { mode: 'immediate', record_id: ids[0], record_ids: ids }
+      : { mode: 'immediate', record_id: ids[0] }
+  })
+}
+
 /** «ven 4 set»: il giorno nelle pillole e davanti agli avvisi quando le date sono più d'una. */
 export function etichettaGiorno(d) {
   return isValid(parseISO(d)) ? format(parseISO(d), 'EEE d MMM', { locale: it }) : d

@@ -26,4 +26,17 @@ describe('CorniceFoglio', () => {
     render(<CorniceFoglio titolo="A" laterale onChiudi={vi.fn()}><p>x</p></CorniceFoglio>)
     expect(document.querySelector('[data-maniglia]')).toBeNull()
   })
+  it('senza `laterale` segue la versione desktop (classe `desktop` su <html>); `laterale={false}` resta in basso', () => {
+    document.documentElement.classList.add('desktop')
+    try {
+      const { unmount } = render(<CorniceFoglio titolo="A" onChiudi={vi.fn()}><p>x</p></CorniceFoglio>)
+      expect(document.querySelector('[data-maniglia]')).toBeNull()
+      expect(screen.getByRole('dialog', { name: 'A' }).className).toMatch(/right-0 top-0/)
+      unmount()
+      render(<CorniceFoglio titolo="B" laterale={false} onChiudi={vi.fn()}><p>x</p></CorniceFoglio>)
+      expect(document.querySelector('[data-maniglia]')).not.toBeNull()
+    } finally {
+      document.documentElement.classList.remove('desktop')
+    }
+  })
 })

@@ -69,6 +69,120 @@ decorazione. Metterci un numero che non significa niente è peggio che non
 metterlo: è la stessa regola del `rpeAtteso` che torna `null` invece di 5.
 Voce in BACKLOG.
 
+### Liquid Glass (21/12/2026)
+Richiesta del committente: «voglio l'effetto nuovo che usano tante app grazie al
+Liquid Glass dell'iPhone». La capsula resta (forma, misure, `--altezza-navbar`
+invariati); cambia il materiale e il segno della voce attiva.
+
+- **Il vetro** è `.vetro-liquido` in `src/index.css`: fondo quasi nero al 62% invece
+  del grigio all'88%, `blur(18px) saturate(1.6) brightness(.85)` (prima prova chiara,
+  46% e `brightness(1.1)`: il committente l'ha voluta «un po' più black»), un bordo di luce di 1px fatto con
+  una maschera (acceso in alto a sinistra, spento a metà, di nuovo visibile in
+  basso a destra) e un riflesso morbido nella metà alta.
+- ⚠️ **Niente rifrazione vera.** L'effetto «lente» con `feDisplacementMap` dentro
+  `backdrop-filter: url(#…)` funziona solo su Chrome: la webview di iOS lo ignora.
+  Non va aggiunto finché l'app gira in WKWebView.
+- **La lente** (`Lente` e `creaMotore` in `Navbar.jsx`, `.lente-vetro` in
+  `src/index.css`) è rifatta sul **video di Strava** (iOS 26) che il committente ha
+  mandato il 21/12/2026 («voglio che vada allo stesso modo»). Il video è stato letto
+  con `ffmpeg` a 10 fotogrammi al secondo, ritagliando la sola barra. Cosa fa la
+  barra di Strava, e cosa fa ora la nostra:
+  1. **ferma**: una pillola sotto la voce accesa, gialla (in Strava più scura
+     della barra; da noi un velo chiaro, vedi sotto);
+  2. **dito sopra**: la pillola si solleva in una lente di vetro più grande della
+     barra (esce sopra e sotto di 6px), bordo di luce e filo d'arcobaleno
+     (`::after` con `conic-gradient` e maschera), la barra intera si ingrandisce
+     del 3% (`nav.style.scale`);
+  3. la lente **ingrandisce e colora** ciò che ha sotto: una scritta a metà sotto
+     la lente è metà gialla e metà grigia;
+  4. **dito alzato**: la lente atterra sulla voce nuova e dopo 230 ms
+     (`MOLLA_FERMA_MS`) torna pillola.
+- 🔴 **Il trucco del colore e dell'ingrandimento**: dentro la lente c'è una SECONDA
+  COPIA delle voci (`<Voci copia />`, span senza link, tutte gialle), larga quanto
+  la barra e spostata del contrario della lente, ingrandita col centro nel centro
+  della lente. La lente ha `overflow: hidden`, quindi la copia si vede solo dentro.
+  Lente e copia le muove **una sola molla** che le scrive insieme (più sotto): è
+  l'unica cosa che le tiene allineate in viaggio.
+  - Per questo **l'etichetta ha lo stesso peso accesa o spenta** (`font-bold`) e il
+    cerchio non si ingrandisce più: la copia deve combaciare al pixel, o la scritta
+    si sdoppia.
+  - La lente sollevata è coprente al 90%: sotto, la voce grigia non deve trasparire.
+    Mentre è sollevata la voce accesa sotto torna grigia
+    (`:has(> .lente-vetro[data-viva]) > a.text-brand`): il giallo lo porta la lente.
+    Il link acceso tiene comunque `text-brand` (lo controllano i test).
+- 🔴 **Lente e copia le muove UNA molla in JS** (`applica`/`passo` in
+  `creaMotore`: rigidità 420, smorzamento 30, interrompibile), che scrive tutte e
+  due nello stesso fotogramma. NIENTE transizioni CSS su posizione e misura.
+  Prima erano transizioni: trascinando piano il committente ha visto la bolla
+  **sdoppiarsi** (21/12/2026). Sull'iPhone lo spostamento della lente
+  (`transform`) gira sulla scheda grafica, il `transform-origin` della copia no:
+  con le transizioni da 70 ms ripartite a ogni movimento del dito la copia
+  restava indietro. Misurato anche sollevando e posando: copia fuori posto fino a
+  8 px. Con la molla unica lo scarto misurato è **0,00 px** in tocco, atterraggio
+  e trascinamento lento (un pixel per fotogramma, 190 passi).
+  - La copia si ingrandisce con UN `translate(tx, ty) scale(z)` e origine `0 0`:
+    `tx = -x + (1 - z)(x + w/2)`, mai con un `transform-origin` che cambia.
+  - Il dito si segue di colpo (`applica(…, true)`), un aggiornamento per
+    fotogramma (`requestAnimationFrame`): la lente sta sotto il dito.
+  - ⚠️ In un pannello del browser nascosto `requestAnimationFrame` non gira: per
+    provare la molla il pannello deve essere a schermo.
+- 🔴 **Misure con `offsetLeft`/`offsetWidth`, mai `getBoundingClientRect`**: mentre
+  il dito è sopra la barra è ingrandita del 3%, e le misure a schermo sarebbero
+  sfalsate. Il dito si riporta in coordinate della barra dividendo per la scala.
+- **Il tocco semplice apre la voce col suo click normale** (tastiera, test, lettori di
+  schermo restano com'erano); la lente si solleva, va sulla voce premuta (quella del
+  link toccato, non della geometria: nei test le misure sono zero) e atterra.
+  **Il trascinamento** (oltre 8px in orizzontale) fa seguire il dito alla lente
+  (di colpo, un fotogramma alla volta), `vibraScelta` a ogni voce nuova, alzando il dito si apre quella voce con
+  `.click()` sul NavLink (valgono `replace` e `daBarra`) e il click vero del browser
+  si butta. 50px in su annulla. È un gesto di SCELTA: la regola «non si vibra sulla
+  navigazione» vale per il tocco, che resta muto.
+- 🔴 **I link si trascinano da soli**: senza `-webkit-user-drag: none` e un `dragstart`
+  annullato il browser mandava `pointercancel` e il gesto si fermava al primo pixel.
+  Su iPhone serve anche `-webkit-touch-callout: none`. La barra ha `touch-action: none`.
+- 🔴 **Il motore misura il genitore della lente, non un ref della `<nav>`**: React
+  aggancia i ref dei padri DOPO gli effetti dei figli, e al primo disegno la lente
+  restava spenta. Un `MutationObserver` la rimette a posto quando le voci cambiano
+  dopo il primo disegno (il ruolo arriva dopo); il `ResizeObserver` solo se la
+  LARGHEZZA cambia davvero — la Home, montandosi, lo fa scattare per niente, e lo
+  scatto fermava la molla a metà (su Home saltava, su Libreria scivolava).
+- 🔴 **La voce accesa per la lente è quella SCELTA, non quella a schermo**
+  (`destinazione` in `creaMotore`). Il router cambia pagina dentro una
+  `startTransition`: l'indirizzo cambia subito, ma finché il pezzo della pagina
+  nuova non arriva NavLink tiene accesa la voce VECCHIA (misurato: ~250 ms in
+  demo, di più sul telefono alla prima apertura). La lente atterra dopo 230 ms,
+  trovava la voce vecchia e ci tornava, poi saltava avanti: il «rewind» che il
+  committente ha visto con due tocchi veloci (21/12/2026). Ora la scelta vale
+  finché NavLink non accende proprio quella voce, o 4 s (poi la lente torna da
+  sola sulla voce vera). ⚠️ NON si azzera a ogni cambio di pagina: con due tocchi
+  veloci la prima pagina può arrivare mentre la seconda è in viaggio. Provato
+  bloccando il click (la pagina «non arriva»): la lente resta sulla voce scelta,
+  e dopo 4 s torna. Sul «+» la scelta è `'nessuna'`: la lente sparisce.
+- 🔴 **Il click perso dell'iPhone** (secondo video del committente, 21/12/2026,
+  letto a 30 fotogrammi al secondo): tocco su Calendario, la lente ci va e la
+  pagina cambia; secondo tocco su Home, la lente si risolleva e va su Home, ma la
+  pagina RESTA Calendario e in fondo Home e Calendario sono gialle tutte e due.
+  Il pointerdown del secondo tocco arriva, il suo click no: l'iPhone prende due
+  tocchi ravvicinati per un doppio tocco e scarta il secondo click. Era questa la
+  vera causa del «rewind» (la `destinazione` da sola non bastava). Ora, dopo un
+  tocco, se entro 150 ms il click vero non è arrivato la voce la apre la barra
+  (`apri`, `attesaClick`); il click vero che arrivasse in ritardo si butta per
+  700 ms (`sopprimiFino`), o la pagina si aprirebbe due volte. Il click di
+  `apri` passa (`mioClick`). Provato nel browser: tocco normale, click perso,
+  click in ritardo di 350 ms, doppio tocco a 90 ms col secondo click perso,
+  trascinamento: sempre la pagina giusta e UNA navigazione sola. ⚠️ Non si
+  distingue il click vero da quello finto con `isTrusted`: i test usano
+  `userEvent`, i cui click sono finti anche loro.
+- **La pillola ferma è un velo CHIARO**, non scuro come in Strava: la loro barra è
+  grigia, la nostra quasi nera, e una pillola più scura nel video non si vedeva.
+- **Da ferma la pillola sta dentro la barra** (3px dal bordo): sulla voce in fondo
+  usciva (segnalato dal committente). Sollevata esce di poco, come in Strava, al
+  massimo 6px per lato.
+- Con «riduci movimento»: niente ingrandimento della lente né della barra, niente
+  molla.
+- ✅ **Provato sul telefono dal committente il 21/12/2026**: funziona (lente, trascinamento,
+  doppio tocco veloce). Prima, provato nel browser con tocchi e trascinamenti simulati.
+
 ---
 
 ## 9-septtricies. Il linguaggio di movimento (21-22/09/2026)
@@ -679,3 +793,62 @@ sparita (e con lei il disegno `Manubrio`). La barra dell'atleta è la stessa di 
 - **`CustomConfirm` rossa**: `pericolo: true`, o un'etichetta che comincia con Elimina, Cancella, Rimuovi, Svuota, «Annulla la» → bolla «errore» e `BOTTONE_PERICOLO`. Test: `CustomModals.test.jsx`.
 - «Esci dalla classifica» (challenge) esce subito, con «Sei fuori dalla classifica: i tuoi tempi restano salvati» e «Annulla» che rimette dentro (`esci` di `Challenge.jsx`).
 - 🔒 **Restano con la domanda, per decisione del committente (20/12/2026)**: l'eliminazione del workout dalla scheda e quella della nota vocale. Anche se finiscono nel cestino, chi elimina potrebbe non saperlo: la conferma dice dove vanno. Non toglierle.
+
+### Seconda tornata della review UX (20/12/2026)
+- **Builder: eliminare si disfa.** Blocco (Hyrox), fase (corsa), esercizio di un blocco, esercizio o superserie Gym: si toglie subito e `mostraAvviso` offre «Annulla», che lo rimette dov'era. Il pezzo comune è `togliConAnnulla(setLista, id, testo)` di `src/lib/avviso.js`, con `rimettiInLista` (puro: non duplica una voce già tornata). L'esercizio di un blocco Hyrox torna con `bloccoUpdate(fn, id)`, la forma a funzione: riscrivere il blocco catturato al momento del tocco cancellerebbe le modifiche fatte nei 5 secondi. Test: `CreateWorkoutMemo`, `RunningStepRowMemo`, `CreaWorkoutBuilder` («togliere un esercizio si disfa»), `Gym.test.jsx`.
+- **Presenze del centro: la riga non sparisce sotto il dito.** Con «Da segnare» o «Presenti», chi viene toccato resta in elenco (`restano` di `filtraPresenze`, `src/lib/presenze.js`) finché non cambiano filtro o ricerca. Prima la riga saliva via e un secondo tocco veloce segnava la persona sotto.
+- **Pillola del timer ridotto**: sta sopra la barra delle azioni (`--altezza-navbar` + `--spazio-sotto-barra` + 5.5rem, non più `bottom-24` a mano), e la X è a sinistra, lontana da «Avanti».
+- **`ErroreCaricamento`** (`src/components/ErroreCaricamento.jsx`): il riquadro «Non riesco a leggere…» con «Riprova», ora in Cestino (`CestinoErrore`), Messaggi, Report settimanale e Report atleta. Ogni pagina ha un `tentativo` nelle dipendenze della lettura.
+
+### Area di tocco di 44 px: `.tocco-ampio` (20/12/2026)
+- In `src/index.css`: un `::after` invisibile, centrato, largo e alto almeno 44 px. Il bottone non cambia né aspetto né ingombro; il tocco lo prende anche fuori dal disegno. Su un bottone `absolute`/`fixed`/`sticky` non lo rimette `relative`.
+- Messa su 90 bottoni: le frecce indietro da 40 px di tutte le testate, la X di `CorniceFoglio` (copre una trentina di fogli) e le X da 20–36 px delle finestre, le chip e le frecce dei calendari, le icone della scheda atleta, Duplica e Anteprima in «Assegna Workout», i filtri dell'archivio, Prenota e Cancella del centro, la X della ricerca in Presenze, i bottoni dei codici invito. Il desktop (`CalendarioTeam`, `ArchivioDesktop`) no: si usa col mouse.
+- ⚠️ Due bottoni piccoli più vicini di 44 px fra i centri si contendono il velo: vince quello dopo nel DOM. Dove succede (le icone affiancate della scheda atleta) il velo aiuta comunque fuori dalla fila.
+- ⚠️ Dentro un contenitore `overflow-hidden` il velo viene tagliato: per questo la X delle miniature in `FoglioSegnalazione` è rimasta com'era.
+- **`RigaInterruttore`** (`ImpostazioniUI`): tutta la riga accende e spegne, non solo la pillola da 51×31; lo switch ferma la propagazione, così un tocco conta una volta. Test: `RigaInterruttore.test.jsx`. Le copie di `TeamUI` e `ScarpeUI` restano con la sola pillola cliccabile, ma con `tocco-ampio`.
+- Un bottone nuovo sotto i 44 px prende `tocco-ampio` nella prima classe.
+
+## Pagine che non si spostano mentre caricano (20/12/2026)
+
+Terza tornata della review UX (principi 4 e 30): niente che salti mentre arrivano i dati.
+
+- **Scheda workout e scheda atleta**: al posto di «Caricamento...» c'è la forma della pagina
+  (`ScheletroWorkout` in `WorkoutDetailUI`, `ScheletroScheda` in `SchedaAtletaUI`). Le misure sono
+  prese dalle pagine vere sul telefono (375×812, coach) e coincidono al pixel: workout 44/54/16/107/159,
+  scheda atleta compatta 56/21/255/464. Se una di quelle card cambia altezza, si aggiorna anche qui.
+  Nella scheda workout la freccia indietro funziona già durante il caricamento.
+- **«Come stai» nella scheda workout**: finché la risposta di oggi si sta leggendo, un posto vuoto da
+  70 px (`tieniPostoComeStai` di `src/lib/comeStai.js`). Lo tiene solo se l'atleta non ha già risposto
+  oggi da questo telefono: chiave nuova `pushfit_come_stai_risposto`, in CLAUDE.md §8.
+- **Riepilogo del builder**: la riga della collocazione nella settimana ha il suo posto finché lo
+  storico non è letto (`collocazioneInArrivo` di `RiepilogoWorkout`).
+- **Card del centro in Home** (atleta centro + personal): `ScheletroCardCentro` fa da `fallback` del
+  caricamento pigro e da stato di lettura; «Prenota una lezione» ha una seconda riga, così la card è
+  alta uguale con o senza lezione.
+- **Pagina del centro dell'atleta**: `ScheletroCentroAtleta`, con la testata vera (prima il riquadro
+  stava 3rem più in basso).
+- **Libreria**: Centro, Cestino ed extra arrivano **tutti insieme**, in coda alle voci fisse, quando
+  sono lette tutte e tre le cose; i centri partono dall'ultima lista salvata (`daMemoria`). Prima il
+  Centro compariva a riga intera e poi diventava mezzo tasto.
+- **Archivio**: il segnaposto ha card da 144 px a 10 px l'una dall'altra e l'intestazione del mese
+  (erano righe da 60 px).
+- **Classifica della challenge**: `ScheletroClassifica`, podio con pedane e avatar delle misure vere,
+  più le righe da 64 px.
+- **Cronometro della challenge**: il tempo sta fermo. Il lampo fucsia e l'avviso dell'ultima stazione
+  gli stanno sotto fuori dal flusso, i parziali hanno il posto riservato per tutti, e in fondo la
+  barra è alta uguale con «Avanti» o con lo STOP.
+
+- **«Come sta oggi» lato coach** (e la card del Recupero dell'orologio): la scheda atleta resta sul
+  segnaposto finché le due letture non sono finite (`recuperoLetto` in `AthleteDetail`), con un tetto di
+  1,2 s (`ATTESA_RECUPERO`): oltre, la scheda si mostra e quelle arrivano dopo come prima. Partono
+  insieme alla lettura della scheda e sono più leggere, quindi di solito non si aspetta niente
+  (`AthleteDetailComeStaiAttesa.test.jsx`).
+- **Card del Recupero** nella scheda atleta: il suo codice (`CardRecupero`, pigro) si scarica insieme alle
+  giornate, dentro la stessa attesa; una volta scaricato la card si disegna senza Suspense
+  (`CardRecuperoPronta` in `AthleteDetail`). Prima arrivava un attimo dopo la scheda anche coi dati pronti.
+- **Filtri dell'archivio** sul telefono: mentre si legge, `PostoFiltri` tiene il posto delle righe che
+  c'erano l'ultima volta (chiave `pushfit_filtri_<archivio|storico>_<uid>`, in CLAUDE.md §8; senza memoria
+  categorie e tipi). Misure vere: categorie 34 px a 12 dal campo, tipi 33 e esercizi 34 a 6. Anche la riga
+  sotto il titolo («14 workout · 3 corsie») ha il suo posto (`DettaglioInArrivo`).
+- **Fascia d'ingresso della challenge**: mentre la classifica si legge tiene il posto (`inArrivo` di
+  `IntroChallenge`), e le due varianti (record o proprio tempo) sono alte almeno 57 px, come quella vera.

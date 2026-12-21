@@ -1,6 +1,6 @@
 // FestaAtleta — compleanno e «Il tuo <anno>» in Home atleta (14/12/2026).
 // Pigro (Home.jsx): fuori dal chunk d'ingresso. Fa le sue due letture solo
-// quando servono: lo storico dell'anno solo dal 28/12 al 07/01. La data di
+// quando servono: lo storico dell'anno solo dal 21/12 al 07/01. La data di
 // nascita NON la legge: arriva da `scheda`, la riga `athletes` già letta
 // all'avvio da App.jsx (15/12/2026: era una seconda lettura della stessa riga,
 // NavigazioneApp.test.jsx la conta). Ogni errore = nessuna card, mai un crash.

@@ -79,6 +79,19 @@ describe('Presenze', () => {
     expect(screen.getByRole('button', { name: 'Presente, Alice Rinaldi' })).toBeInTheDocument()
   })
 
+  it('con «Da segnare», chi segno resta al suo posto finché non cambio filtro', async () => {
+    monta()
+    await tasto('Alice Rinaldi')
+    await userEvent.click(screen.getByRole('button', { name: /Da segnare/ }))
+    const alice = screen.getByRole('button', { name: 'Presente, Alice Rinaldi' })
+    await userEvent.click(alice)
+    expect(alice).toBeInTheDocument()
+    expect(alice).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: /Tutti/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Da segnare/ }))
+    expect(screen.queryByRole('button', { name: 'Presente, Alice Rinaldi' })).toBeNull()
+  })
+
   it('più di mezz\'ora prima: si vede chi è prenotato, ma non si segna', async () => {
     db.lezione = { ...db.lezione, ora: '18:30:00' }
     monta()

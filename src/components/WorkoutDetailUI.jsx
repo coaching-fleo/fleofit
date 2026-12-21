@@ -42,6 +42,39 @@ export function TestataScheda({ onIndietro, onMenu, children }) {
   )
 }
 
+/**
+ * La scheda mentre si carica (review UX del 20/12/2026): la cornice vera, con
+ * la freccia che funziona già, poi titolo, riepilogo e blocchi come forme
+ * grigie. Prima c'era «Caricamento...» in alto a sinistra e la pagina
+ * compariva tutta in un colpo, con la freccia altrove.
+ */
+export function ScheletroWorkout({ desktop = false, onIndietro }) {
+  const grigio = 'bg-white/[.06] animate-pulse motion-reduce:animate-none'
+  const carta = 'bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse motion-reduce:animate-none'
+  return (
+    <div data-scheletro-workout
+      className={`${desktop ? 'px-8 max-w-[1280px]' : 'px-4 max-w-2xl'} mx-auto min-h-[100dvh] flex flex-col gap-[15px] pt-[calc(var(--margine-alto)+1rem)]`}>
+      <div className="flex items-center gap-2.5">
+        {onIndietro && <BottoneIndietro onClick={onIndietro} />}
+        <div className="flex-1" />
+        <span aria-hidden="true" className={`w-11 h-11 rounded-full ${grigio}`} />
+      </div>
+      {/* Le misure prese dalla scheda vera sul telefono: titolo (54), riga
+          sotto (16), riepilogo (107), la card dopo (159), poi i blocchi. */}
+      <div aria-hidden="true" className="h-[54px] flex flex-col justify-center gap-2">
+        <span className={`h-[12px] w-24 rounded ${grigio}`} />
+        <span className={`h-[30px] w-3/4 rounded-lg ${grigio}`} />
+      </div>
+      <span aria-hidden="true" className={`h-[16px] w-40 rounded ${grigio}`} />
+      <div aria-hidden="true" className={`${carta} h-[107px] rounded-[22px]`} />
+      <div aria-hidden="true" className={`${carta} h-[159px] rounded-[22px]`} />
+      <div aria-hidden="true" className="flex flex-col gap-[9px]">
+        {[0, 1, 2].map(i => <div key={i} className={`${carta} h-[94px] rounded-2xl`} />)}
+      </div>
+    </div>
+  )
+}
+
 // I due tasti della testata, staccati perché sul desktop (05/12/2026) la riga
 // della testata non c'è: la freccia sta accanto al titolo, TV e menu in cima
 // alla colonna delle azioni. Stessi tasti, stesse misure del telefono.
@@ -78,7 +111,7 @@ export function BottoneMenu({ onClick }) {
 export function BottoneTV({ collegata, onClick }) {
   return (
     <button type="button" onClick={() => { vibraScelta(); onClick?.() }}
-      aria-label={collegata ? 'TV collegata: scollega' : 'Trasmetti in TV'}
+      aria-label={collegata ? 'TV collegata: gestisci le TV' : 'Trasmetti in TV'}
       title={collegata ? 'Collegato alla TV' : 'Trasmetti in TV'}
       className={`shrink-0 whitespace-nowrap h-11 pl-3 pr-3.5 rounded-full flex items-center gap-2 transition active:scale-[.97]
                   text-[13px] font-extrabold tracking-[.02em] ${collegata

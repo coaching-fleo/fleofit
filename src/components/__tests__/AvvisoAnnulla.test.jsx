@@ -47,3 +47,13 @@ describe('mostraAvviso', () => {
     expect(onScade).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('rimettiInLista', () => {
+  it('rimette la voce al suo posto, e una volta sola', async () => {
+    const { rimettiInLista } = await import('../../lib/avviso')
+    const a = { id: 1 }, b = { id: 2 }, c = { id: 3 }
+    expect(rimettiInLista([a, c], b, 1)).toEqual([a, b, c])
+    expect(rimettiInLista([a, b, c], b, 1)).toEqual([a, b, c])
+    expect(rimettiInLista([a], c, 9)).toEqual([a, c])
+  })
+})

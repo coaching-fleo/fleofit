@@ -21,7 +21,7 @@ import { corsia } from '../lib/categorie'
 import { CARD } from '../lib/stiliCard'
 
 const chiave = (d) => format(d, 'yyyy-MM-dd')
-const FRECCIA = 'w-9 h-9 rounded-full flex items-center justify-center bg-white/[.05] border border-white/[.07] ' +
+const FRECCIA = 'tocco-ampio w-9 h-9 rounded-full flex items-center justify-center bg-white/[.05] border border-white/[.07] ' +
   'text-gray-300 hover:bg-white/[.09] transition'
 const GIORNI = ['L', 'M', 'M', 'G', 'V', 'S', 'D']
 // Classi intere: Tailwind non troverebbe un `border-${x}` composto a runtime.
@@ -43,17 +43,19 @@ function Giorno({ cella, numero, oggi, fuori, onApri, onProgramma }) {
   const mostrate = cella.chips.slice(0, 2)
   const altre = cella.chips.length - mostrate.length
   return (
-    <div className={`flex flex-col items-stretch gap-[3px] p-[3px] pb-1 min-w-0 ${fuori ? 'opacity-35' : ''}`}>
+    // `calendario-oggi`: la casella che il tutorial illumina dopo l'assegnazione a Marco.
+    <div data-guida={oggi && !fuori ? 'calendario-oggi' : undefined}
+      className={`flex flex-col items-stretch gap-[3px] p-[3px] pb-1 min-w-0 ${fuori ? 'opacity-35' : ''}`}>
       <span className={`text-center text-[12px] font-black tabular-nums leading-tight ${oggi ? 'text-brand' : 'text-gray-300'}`}>{numero}</span>
       {vuota ? (
         cella.quando === 'futuro' && onProgramma
           ? <button type="button" onClick={() => onProgramma(cella)} aria-label={`Programma il ${cella.data}`}
-              className="h-[22px] rounded-md border-[1.5px] border-dashed border-[#3e3e43] text-[#55555c] text-[11px] font-extrabold flex items-center justify-center transition hover:border-brand hover:text-brand">+</button>
+              className="tocco-ampio h-[22px] rounded-md border-[1.5px] border-dashed border-[#3e3e43] text-[#55555c] text-[11px] font-extrabold flex items-center justify-center transition hover:border-brand hover:text-brand">+</button>
           : <span className={`h-[22px] rounded-md ${cella.quando === 'futuro' ? 'border-[1.5px] border-dashed border-[#3e3e43]' : 'bg-[#161616] border border-[#222]'}`} />
       ) : mostrate.map((ch, i) => (
         <button key={ch.id} type="button" onClick={() => onApri(ch)}
           aria-label={`${ch.titolo}${ch.completato ? ', fatto' : ch.saltato ? ', saltato' : ''}`}
-          className={`h-[22px] rounded-md text-[9px] font-extrabold tracking-[.02em] flex items-center justify-center whitespace-nowrap overflow-hidden transition hover:brightness-110 ${stileChip(ch)}`}>
+          className={`tocco-ampio h-[22px] rounded-md text-[9px] font-extrabold tracking-[.02em] flex items-center justify-center whitespace-nowrap overflow-hidden transition hover:brightness-110 ${stileChip(ch)}`}>
           {ch.completato && ch.categoria !== 'Event' ? '✓' : ch.saltato ? '✕' : SIGLA[ch.categoria] || 'HYR'}
           {i === mostrate.length - 1 && altre > 0 && <span className="ml-0.5 opacity-80">+{altre}</span>}
         </button>
@@ -126,7 +128,7 @@ export default function CalendarioCompletoAtleta({ assegnazioni = [], onApri, on
         <div className="flex items-center gap-1.5 shrink-0">
           {!isSameMonth(mese, oggiD) && (
             <button type="button" onClick={() => setMese(oggiD)}
-              className="h-9 px-3 rounded-full text-[12.5px] font-bold text-brand bg-brand/10 border border-brand/30">Oggi</button>
+              className="tocco-ampio h-9 px-3 rounded-full text-[12.5px] font-bold text-brand bg-brand/10 border border-brand/30">Oggi</button>
           )}
           <button type="button" aria-label="Mese prima" onClick={() => setMese(m => addMonths(m, -1))} className={FRECCIA}><ChevronLeft size={18} /></button>
           <button type="button" aria-label="Mese dopo" onClick={() => setMese(m => addMonths(m, 1))} className={FRECCIA}><ChevronRight size={18} /></button>

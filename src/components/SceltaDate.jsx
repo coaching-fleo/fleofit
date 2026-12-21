@@ -31,7 +31,7 @@ export default function SceltaDate({ date, onChange }) {
               {etichetta(d)}
               <button type="button" aria-label={`Togli ${etichetta(d)}`}
                 onClick={() => onChange(togliData(date, d))}
-                className="p-0.5 rounded-full hover:bg-brand/20 transition">
+                className="tocco-ampio p-0.5 rounded-full hover:bg-brand/20 transition">
                 <X size={13} />
               </button>
             </span>

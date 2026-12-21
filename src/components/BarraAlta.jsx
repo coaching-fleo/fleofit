@@ -196,7 +196,7 @@ export default function BarraAlta() {
               className="h-11 max-lg:h-10 max-lg:w-10 shrink-0 rounded-full bg-brand text-black font-extrabold text-sm inline-flex items-center justify-center gap-1.5 w-11 xl:w-auto xl:px-4 transition hover:brightness-110">
               <Plus size={18} strokeWidth={2.6} aria-hidden="true" /><span className="hidden xl:inline">Crea workout</span>
             </NavLink>
-            <NavLink to="/settings" replace state={{ daBarra: true }} aria-label="Impostazioni" title={`${nome || 'Coach'} · Impostazioni`}
+            <NavLink to="/settings" replace state={{ daBarra: true }} aria-label="Impostazioni" title={`${nome || 'Coach'} · Impostazioni`} data-guida="nav-impostazioni"
               className={({ isActive }) => `${TONDO} text-[13px] font-black ${isActive ? 'bg-brand text-black border-brand' : 'text-white hover:border-[#444]'}`}>
               {iniziali}
             </NavLink>

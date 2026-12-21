@@ -16,9 +16,10 @@ import {
 } from '../lib/rigaArchivio'
 import {
   TestataArchivio, CampoRicerca, FiltriCorsia, IntestazioneSezione,
-  CardWorkout, ScheletroArchivio, VuotoArchivio, FiltriTipo, FiltriEsercizio, StrisciaTV,
+  CardWorkout, ScheletroArchivio, PostoFiltri, DettaglioInArrivo, VuotoArchivio, FiltriTipo, FiltriEsercizio, StrisciaTV,
 } from '../components/ArchivioUI'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
+import { leggiJson, scriviJson } from '../lib/offlineQueue'
 import { useCentroAtleta } from '../useCentroAtleta'
 import { workoutLezioni } from '../lib/centroDb'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
@@ -164,6 +165,15 @@ export default function WorkoutsArchive({ storico = false }) {
   const corsie = useMemo(() => conteggiPerCorsia(workouts), [workouts])
   const tipi = useMemo(() => conteggiPerTipo(workouts), [workouts])
   const esercizi = useMemo(() => conteggiPerEsercizio(workouts), [workouts])
+  // Quali righe di filtri c'erano l'ultima volta su questo telefono: mentre si
+  // legge se ne tiene il posto (PostoFiltri). Senza memoria, la più comune.
+  const chiaveFiltri = `pushfit_filtri_${storico ? 'storico' : 'archivio'}_${user?.id}`
+  const [righeFiltri] = useState(() => leggiJson(chiaveFiltri, { corsie: true, tipi: true, esercizi: false }))
+  const righeOra = { corsie: corsie.length > 1, tipi: tipi.some(t => t.n > 0), esercizi: esercizi.length > 0 }
+  const firmaRighe = `${righeOra.corsie}${righeOra.tipi}${righeOra.esercizi}`
+  useEffect(() => {
+    if (!loading && user?.id) scriviJson(chiaveFiltri, righeOra)
+  }, [loading, chiaveFiltri, firmaRighe]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtrati = useMemo(() => {
     const termine = searchTerm.trim().toLowerCase()
@@ -193,7 +203,7 @@ export default function WorkoutsArchive({ storico = false }) {
   // Sotto filtro dice quanti se ne stanno vedendo, che è l'unica domanda che
   // resta aperta quando la lista si è accorciata sotto le dita.
   const dettaglio = loading
-    ? null
+    ? <DettaglioInArrivo />
     : conFiltri
       ? `${filtrati.length} di ${workouts.length} workout`
       : `${workouts.length} workout · ${corsie.length} ${corsie.length === 1 ? 'corsia' : 'corsie'}`
@@ -266,6 +276,7 @@ export default function WorkoutsArchive({ storico = false }) {
         {esercizi.length > 0 && (
           <FiltriEsercizio esercizi={esercizi} scelte={eserciziScelti} onCambia={cambiaEsercizio} />
         )}
+        {loading && <PostoFiltri righe={righeFiltri} />}
       </TestataArchivio>
 
       {/* 🔴 Tornando dalla scheda le righe non rifanno la cascata (ci sono già),

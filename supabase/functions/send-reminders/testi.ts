@@ -21,20 +21,25 @@ export const TITOLO_REGISTRATO_VECCHIO = '👋 Nuovo atleta'
 export const TITOLO_COLLEGATO = TITOLO_REGISTRATO
 
 /** Titolo e corpo della notifica al coach per una `action`. `daGarmin` vale solo per `completed`. */
+// I titoli che il riepilogo della sera rilegge (riepilogoCoach.ts): stessi byte di sempre.
+export const TITOLO_COMPLETATO = `✅ Workout completato!`
+export const TITOLO_LIBERO = `🏃‍♂️ Nuovo allenamento libero`
+export const PREFISSO_NOTA = `📝 Nota da `
+
 export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
   let title = 'Aggiornamento Atleta'
   let bodyMsg = ''
   if (body.action === 'note') {
-    title = `📝 Nota da ${body.athleteName}`
+    title = `${PREFISSO_NOTA}${body.athleteName}`
     bodyMsg = `${body.workoutTitle}: "${body.noteText}"`
   } else if (body.action === 'completed') {
-    title = `✅ Workout completato!`
+    title = TITOLO_COMPLETATO
     // Con `fonte` valida il suffisso è «· da <fonte>»; `daGarmin` senza fonte resta «· da Garmin» (app vecchie).
     const fonte = fonteAmmessa(body.fonte)
     const suffisso = fonte ? ` · da ${fonte}` : (body.daGarmin === true ? SUFFISSO_DA_GARMIN : '')
     bodyMsg = `${body.athleteName} ha completato: ${body.workoutTitle}${suffisso}`
   } else if (body.action === 'custom_workout') {
-    title = `🏃‍♂️ Nuovo allenamento libero`
+    title = TITOLO_LIBERO
     bodyMsg = `${body.athleteName} ha aggiunto: ${body.workoutTitle}`
   } else if (body.action === 'registered') {
     // Un atleta nuovo, entrato con il codice invito del coach (11/11/2026).
@@ -107,6 +112,50 @@ export function testoProgrammaAggiornato({ quanti }: { quanti: number }): TestoN
   return {
     title: '📅 Programma aggiornato',
     bodyMsg: `Il coach ha spostato ${quanti} allenamenti: dai un'occhiata al calendario`,
+  }
+}
+
+// ── Più allenamenti assegnati in un giro (21/12/2026) ────────────────────────
+// Una notifica per atleta con il conto e il periodo, al posto di una per
+// allenamento (11 in un giorno a un atleta il 13/12/2026) o di una sola col
+// titolo del primo. Modo `immediate` con `record_ids`, docs/memoria/database.md.
+
+const MESI_LUNGHI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
+
+const eGara = (w: any) => w?.sections?.isEvent === true || w?.sections?.category === 'Event'
+
+/** Il testo di sempre per UNA assegnazione: identico a prima, byte per byte. */
+export function testoNuovoSingolo(w: { title?: string, sections?: any } | null): TestoNotifica {
+  return eGara(w)
+    ? { title: 'Nuovo Obiettivo in Calendario 🏁', bodyMsg: `Il coach ha aggiunto al tuo calendario: ${w?.title}. Preparati!` }
+    : { title: 'Nuovo Allenamento! 🏋️‍♂️', bodyMsg: `Il coach ti ha appena assegnato: ${w?.title}. Dai un'occhiata!` }
+}
+
+/** «dal 14 al 20 dicembre», «dal 28 dicembre al 3 gennaio», «per il 14 dicembre»; '' senza date. */
+export function periodoNuovi(date: string[]): string {
+  const valide = date.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(String(d ?? ''))).sort()
+  if (valide.length === 0) return ''
+  const parti = (d: string) => ({ g: Number(d.slice(8, 10)), m: MESI_LUNGHI[Number(d.slice(5, 7)) - 1] })
+  const a = parti(valide[0]), b = parti(valide[valide.length - 1])
+  if (valide[0] === valide[valide.length - 1]) return `per il ${a.g} ${a.m}`
+  if (valide[0].slice(0, 7) === valide[valide.length - 1].slice(0, 7)) return `dal ${a.g} al ${b.g} ${b.m}`
+  return `dal ${a.g} ${a.m} al ${b.g} ${b.m}`
+}
+
+/** Il riepilogo di più assegnazioni allo stesso atleta. Nessuna emoji. */
+export function testoNuoviAllenamenti(righe: { completed_date: string, workouts: any }[]): TestoNotifica {
+  const gare = righe.filter(r => eGara(r.workouts)).length
+  const allenamenti = righe.length - gare
+  const periodo = periodoNuovi(righe.map(r => r.completed_date))
+  const coda = periodo ? `, ${periodo}.` : '.'
+  const nGare = gare === 1 ? 'una gara' : `${gare} gare`
+  if (allenamenti === 0) {
+    return { title: 'Nuove gare in calendario', bodyMsg: `Il coach ha aggiunto ${nGare} al tuo calendario${coda}` }
+  }
+  const nAll = allenamenti === 1 ? 'un allenamento' : `${allenamenti} allenamenti`
+  return {
+    title: 'Nuovi allenamenti',
+    bodyMsg: `Il coach ti ha caricato ${nAll}${gare > 0 ? ` e ${nGare}` : ''}${coda}`,
   }
 }
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
@@ -104,7 +104,7 @@ const { traccia } = await import('../../lib/avvioStatistiche')
 const { AuthContext } = await import('../../App')
 const WorkoutDetail = (await import('../WorkoutDetail')).default
 const { rottaDaLinkTV } = await import('../../lib/linkTimer')
-const { tvCollegata, dimenticaTV, ricordaTV } = await import('../../lib/codiceTV')
+const { tvCollegata, tvCollegate, dimenticaTV, ricordaTV, aggiungiTV } = await import('../../lib/codiceTV')
 
 function apriScheda() {
   return render(
@@ -184,7 +184,7 @@ describe('alla riapertura', () => {
     apriScheda()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Scheda di prova' })).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /Trasmetti in TV/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /TV collegata: scollega/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /TV collegata: gestisci/i })).not.toBeInTheDocument()
     expect(localStorage.getItem('pushfit_tv_code')).toBeNull()
   })
 
@@ -193,7 +193,7 @@ describe('alla riapertura', () => {
     apriScheda()
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Scheda di prova' })).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /Trasmetti in TV/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /TV collegata: scollega/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /TV collegata: gestisci/i })).not.toBeInTheDocument()
   })
 })
 
@@ -216,7 +216,7 @@ describe('passare un altro workout alla TV già collegata', () => {
     expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument()
     expect(tvCollegata('w1')).toBe('4321')
     expect(tvCollegata('w2')).toBeNull()
-    expect(await screen.findByRole('button', { name: /TV collegata: scollega/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /TV collegata: gestisci/i })).toBeInTheDocument()
   })
 
   it('statistiche: rilanciare la TV già ricordata NON è un collegamento nuovo (niente tv_collegata)', async () => {
@@ -624,23 +624,109 @@ describe('dal link con ?tv=…&chiedi=1 (il QR inquadrato a scheda aperta)', () 
 
 describe('il bottone TV della testata', () => {
   // 01/12/2026: da acceso era una pillola rossa che scollegava al primo tocco,
-  // anche per sbaglio a metà allenamento. Ora dice «In TV» e chiede conferma.
-  it('collegata, il tocco chiede conferma: «Annulla» non tocca niente, «Scollega» scollega', async () => {
+  // anche per sbaglio a metà allenamento. Poi chiedeva conferma; dal 21/12/2026
+  // apre l'elenco delle TV collegate, dove ognuna ha il suo «Scollega».
+  it('collegata, il tocco apre l\'elenco: la X non tocca niente, «Scollega» scollega', async () => {
     ricordaTV('w1', '4321')
     apriScheda()
-    const bottone = await screen.findByRole('button', { name: /TV collegata: scollega/i })
-    await userEvent.click(bottone)
-    const conferma = screen.getByRole('dialog', { name: 'Scollegare la TV?' })
-    expect(within(conferma).getByText(/TV 4321/)).toBeInTheDocument()
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
+    await userEvent.click(await screen.findByRole('button', { name: /TV collegata: gestisci/i }))
+    const foglio = screen.getByRole('dialog', { name: 'TV collegata' })
+    expect(within(foglio).getByText('TV 4321')).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Chiudi' }))
     expect(tv.stato.aggiornamenti).toEqual([])
     expect(tvCollegata('w1')).toBe('4321')
 
-    await userEvent.click(screen.getByRole('button', { name: /TV collegata: scollega/i }))
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Scollegare la TV?' })).getByRole('button', { name: 'Scollega' }))
+    await userEvent.click(screen.getByRole('button', { name: /TV collegata: gestisci/i }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'TV collegata' })).getByRole('button', { name: 'Scollega la TV 4321' }))
     await waitFor(() => expect(tv.stato.aggiornamenti).toEqual([expect.objectContaining({ code: '4321', workout_id: null })]))
     expect(await screen.findByRole('button', { name: /Trasmetti in TV/ })).toBeInTheDocument()
     expect(tvCollegata('w1')).toBeNull()
+  })
+})
+
+// 21/12/2026: più TV sullo stesso workout, col timer che va su tutte
+// (docs/superpowers/specs/2026-12-21-piu-tv-in-sincronia.md).
+describe('più TV sullo stesso workout', () => {
+  // Un canale finto per nome, per vedere cosa riceve ognuna delle TV.
+  const canali = new Map()
+  let originale
+  beforeEach(() => {
+    canali.clear()
+    originale = supabase.channel.getMockImplementation()
+    supabase.channel.mockImplementation((nome) => {
+      if (!canali.has(nome)) {
+        const c = {
+          on: vi.fn(() => c),
+          subscribe: vi.fn((cb) => { cb?.('SUBSCRIBED'); return c }),
+          track: vi.fn(() => Promise.resolve()),
+          send: vi.fn(() => Promise.resolve()),
+          unsubscribe: vi.fn(() => Promise.resolve()),
+          presenceState: vi.fn(() => ({})),
+        }
+        canali.set(nome, c)
+      }
+      return canali.get(nome)
+    })
+  })
+  afterEach(() => { supabase.channel.mockImplementation(originale) })
+  const eventi = (nome, evento) => (canali.get(nome)?.send.mock.calls ?? []).filter(([m]) => m.event === evento)
+
+  it('«Aggiungi un\'altra TV» aggiunge la seconda senza scollegare la prima', async () => {
+    ricordaTV('w1', '4321')
+    apriScheda()
+    await userEvent.click(await screen.findByRole('button', { name: /TV collegata: gestisci/i }))
+    await userEvent.click(screen.getByRole('button', { name: "Aggiungi un'altra TV" }))
+    await userEvent.type(campoCodice(screen.getByRole('dialog', { name: /Trasmetti in TV/i })), '5678')
+    await waitFor(() => expect(tvCollegate('w1')).toEqual(['4321', '5678']))
+    expect(tv.stato.aggiornamenti).toEqual([expect.objectContaining({ code: '5678', workout_id: 'w1' })])
+  })
+
+  it('il timer manda lo stesso stato a tutte le TV; la pillola dice quante sono', async () => {
+    aggiungiTV('w1', '4321'); aggiungiTV('w1', '5678')
+    apriScheda()
+    await userEvent.click(await screen.findByRole('button', { name: /Avvia telecomando TV/i }))
+    await screen.findByRole('button', { name: '2 TV collegate. Gestisci le TV' })
+    await waitFor(() => {
+      expect(eventi('tv_4321', 'timer_state').length).toBeGreaterThan(0)
+      expect(eventi('tv_5678', 'timer_state').length).toBeGreaterThan(0)
+    })
+    expect(eventi('tv_5678', 'timer_state').at(-1)[0].payload).toEqual(eventi('tv_4321', 'timer_state').at(-1)[0].payload)
+  })
+
+  it('scollegarne una chiude solo lei: l\'altra resta col timer', async () => {
+    aggiungiTV('w1', '4321'); aggiungiTV('w1', '5678')
+    apriScheda()
+    await userEvent.click(await screen.findByRole('button', { name: /Avvia telecomando TV/i }))
+    await userEvent.click(await screen.findByRole('button', { name: '2 TV collegate. Gestisci le TV' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: '2 TV collegate' })).getByRole('button', { name: 'Scollega la TV 4321' }))
+    await waitFor(() => expect(tvCollegate('w1')).toEqual(['5678']))
+    await waitFor(() => expect(eventi('tv_4321', 'timer_close')).toHaveLength(1))
+    expect(eventi('tv_5678', 'timer_close')).toHaveLength(0)
+    expect(supabase.removeChannel).not.toHaveBeenCalledWith(canali.get('tv_5678'))
+    expect(screen.getByRole('button', { name: /TV 5678 collegata\. Ricollega/ })).toBeInTheDocument()
+  })
+
+  it('un altro workout va su tutte le TV ricordate', async () => {
+    aggiungiTV('w2', '4321'); aggiungiTV('w2', '5678')
+    apriScheda()
+    await userEvent.click(await screen.findByRole('button', { name: /Trasmetti in TV/ }))
+    const foglio = screen.getByRole('dialog', { name: /Vuoi mandare in TV questo/i })
+    expect(within(foglio).getByText(/alle TV 4321 e 5678/)).toBeInTheDocument()
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(tvCollegate('w1')).toEqual(['4321', '5678']))
+    expect(tv.stato.aggiornamenti).toEqual([
+      expect.objectContaining({ code: '4321', workout_id: 'w1' }),
+      expect.objectContaining({ code: '5678', workout_id: 'w1' }),
+    ])
+  })
+
+  it('una TV ricordata che non risponde resta fuori, le altre ricevono il workout', async () => {
+    aggiungiTV('w2', '4321'); aggiungiTV('w2', '9999')
+    apriScheda()
+    await userEvent.click(await screen.findByRole('button', { name: /Trasmetti in TV/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sì' }))
+    await waitFor(() => expect(tvCollegate('w1')).toEqual(['4321']))
+    expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument()
   })
 })
 

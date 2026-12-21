@@ -3,6 +3,7 @@ import { createElement } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 
 // Perché questo test esiste
 // ──────────────────────────
@@ -112,5 +113,15 @@ describe('il riordino e l eliminazione restano corretti', () => {
 
     await userEvent.click(screen.getAllByLabelText('Elimina la fase')[0])
     expect(etichette()).toEqual(['Defaticamento'])
+  })
+
+  it('«Annulla» rimette la fase eliminata al suo posto', async () => {
+    render(<AvvisoHost />)
+    await builderConUnaFase('Riscaldamento')
+    await aggiungiFase('Defaticamento')
+
+    await userEvent.click(screen.getAllByLabelText('Elimina la fase')[0])
+    await userEvent.click(await screen.findByRole('button', { name: 'Annulla' }))
+    expect(etichette()).toEqual(['Riscaldamento', 'Defaticamento'])
   })
 })

@@ -15,6 +15,9 @@ const finto = await vi.hoisted(async () => {
   return fintoSupabase(() => ({}))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// Lo schermo largo (versione desktop del coach): spento, tranne nel test che lo accende.
+const schermo = vi.hoisted(() => ({ largo: false }))
+vi.mock('../../useDesktop', async (orig) => ({ ...(await orig()), useSchermoLargo: () => schermo.largo }))
 vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 vi.mock('jspdf', () => ({ default: class {}, jsPDF: class {} }))
 vi.mock('html-to-image', () => ({ toPng: vi.fn(), toBlob: vi.fn() }))
@@ -74,6 +77,19 @@ describe('La scheda di Marco', () => {
     expect((await screen.findAllByText(/Ripetute in pista/)).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/Sforzo:/).length).toBeGreaterThan(0)
     expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('sul computer ha il calendario completo in cima (il tutorial ci mostra le settimane assegnate)', async () => {
+    schermo.largo = true
+    try {
+      monta()
+      expect(await screen.findByRole('heading', { name: /Marco/ })).toBeInTheDocument()
+      const calendario = await screen.findByRole('region', { name: 'Calendario completo' })
+      expect(calendario).toHaveAttribute('data-guida', 'calendario-atleta')
+      expect(chiamateConEsempio()).toEqual([])
+    } finally {
+      schermo.largo = false
+    }
   })
 
   it('non mostra le azioni che scrivono né le sezioni che non hanno senso per lui', async () => {
@@ -182,7 +198,8 @@ describe('Il foglio «Per chi» in prova (tutorial, capitolo 2)', () => {
       percorso: '/workout/esempio-w-5-0?athlete_id=esempio&prova_per_chi=1', rotta: '/workout/:id',
     })
     const foglio = await screen.findByRole('dialog', { name: 'A chi vale la modifica?' })
-    expect(foglio.querySelector('[data-guida="per-chi-foglio"]')).not.toBeNull()
+    // Sul foglio intero, titolo compreso: il fumetto non deve coprire il titolo (21/12/2026).
+    expect(foglio).toHaveAttribute('data-guida', 'per-chi-foglio')
     expect(within(foglio).getByText(/solo una prova/)).toBeInTheDocument()
     await userEvent.click(within(foglio).getByRole('button', { name: 'Per tutto il gruppo' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'A chi vale la modifica?' })).not.toBeInTheDocument())

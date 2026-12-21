@@ -89,7 +89,7 @@ export default function HomeGiornoUno({
       <PrimiPassi userId={userId} anteprima={anteprima} primo={primo} obiettivo={obiettivo}
         dettaglioPrimo="Scegline uno qui sopra"
         onPrimo={() => onLibero(null)} onObiettivo={onObiettivo} onOrologio={onOrologio} />
-      {conCardCoach && <CardHaiUnCoach anteprima={anteprima} compatta />}
+      {conCardCoach && <CardHaiUnCoach anteprima={anteprima} compatta userId={userId} />}
     </>
   )
 }

@@ -67,7 +67,7 @@ function Totale({ minuti }) {
   return <p className="text-[12.5px] font-semibold text-gray-400">Totale: <span className="text-white font-extrabold">{durata(minuti)}</span></p>
 }
 
-function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu, onPresa }) {
+function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu, onPresa, spostata }) {
   // Nel programma dell'atleta (`voce.reale`, ProgrammaMese) alcune sedute non si spostano: lo si dice.
   // `perche`: il motivo per cui ora non si sposta; `fisso`: non si sposterà mai (fatto, gara) → lucchetto.
   const bloccata = voce.reale && !!voce.perche
@@ -82,7 +82,9 @@ function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu, onP
   const sostanza = sostanzaSeduta(voce)
   const sotto = sostanza || `${minuti != null ? `${durata(minuti)} · ` : ''}${ETICHETTE_CATEGORIA[cat] || (cat === 'Event' ? 'Gara' : '')}`
   return (
-    <div onPointerDown={(trascinabile || bloccata) && onPresa ? (e) => onPresa(e, chiaveVoce(voce), bloccata ? perche : null) : undefined}
+    // `seduta-spostata`: l'ultima spostata, che il tutorial mostra nel giorno nuovo (capitolo2.js).
+    <div data-guida={spostata === `${voce.data}|${voce.seduta}` ? 'seduta-spostata' : undefined}
+      onPointerDown={(trascinabile || bloccata) && onPresa ? (e) => onPresa(e, chiaveVoce(voce), bloccata ? perche : null) : undefined}
       style={trascinabile || bloccata ? { touchAction: 'pan-y', WebkitTouchCallout: 'none' } : undefined}
       className={`relative overflow-hidden rounded-xl border flex items-start select-none ${TINTA[cat] || TINTA.Hyrox} ${
         daCompletare ? 'border-dashed border-brand/40' : `border-white/[.06] ${tono.bordo}`} ${trascinabile ? 'cursor-grab active:cursor-grabbing' : ''} ${fisso ? 'opacity-70' : ''}`}>
@@ -231,7 +233,7 @@ function creaPresa({ onSposta, onBloccata, setSopra }) {
 }
 
 /** Desktop: una riga per settimana, sette colonne; le sedute si trascinano. */
-function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare, onBloccata }) {
+function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare, onBloccata, spostata }) {
   const [sopra, setSopra] = useState(null)
   const onPresa = creaPresa({ onSposta, onBloccata, setSopra })
   return (
@@ -259,7 +261,7 @@ function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, 
                 </p>
                 {occupate.has(data) && onOccupato && <GiaInCalendario data={data} desktop onOccupato={onOccupato} />}
                 {sedute.map(({ voce, indice }) => (
-                  <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} desktop
+                  <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} desktop spostata={spostata}
                     trascinabile={!!onSposta && puoSpostare(voce)} onApri={onApri} onMenu={onMenu} onPresa={onSposta ? onPresa : undefined} />
                 ))}
                 {!pieno && <Aggiungi data={data} desktop onAggiungi={onAggiungi} />}
@@ -273,7 +275,7 @@ function Griglia({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, 
 }
 
 /** Telefono: le settimane una sotto l'altra, i giorni in righe (la reference del committente). */
-function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta: onSpostaTutti, puoSpostare, onBloccata, trascinaTelefono }) {
+function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, onSposta: onSpostaTutti, puoSpostare, onBloccata, trascinaTelefono, spostata }) {
   // Sul telefono si trascina solo dove lo si chiede (il programma dell'atleta);
   // le Settimane dei Modelli restano col loro ⋯ → Sposta.
   const onSposta = trascinaTelefono ? onSpostaTutti : undefined
@@ -311,7 +313,7 @@ function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, on
               ) : (<>
                 <div className="flex-1 min-w-0 flex flex-col gap-2">
                   {sedute.map(({ voce, indice }) => (
-                    <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} onApri={onApri} onMenu={onMenu}
+                    <Seduta key={`${voce.data}|${voce.seduta}`} voce={voce} indice={indice} data={data} onApri={onApri} onMenu={onMenu} spostata={spostata}
                       trascinabile={!!onSposta && puoSpostare(voce)} onPresa={onSposta ? onPresa : undefined} />
                   ))}
                 </div>
@@ -329,8 +331,9 @@ function Lista({ settimane, occupate, onOccupato, onApri, onMenu, onAggiungi, on
 
 export default function MeseRiproposta({
   voci = [], lunedi, settimane = 1, desktop = false, occupate = new Set(), onOccupato, onApri, onMenu, onAggiungi, onSposta, puoSpostare = () => true, onBloccata, trascinaTelefono = false,
+  spostata = null,
 }) {
   const righe = settimaneDi(voci, lunedi, settimane)
-  const props = { settimane: righe, occupate, onOccupato, onApri, onMenu, onAggiungi }
+  const props = { settimane: righe, occupate, onOccupato, onApri, onMenu, onAggiungi, spostata }
   return desktop ? <Griglia {...props} onSposta={onSposta} puoSpostare={puoSpostare} onBloccata={onBloccata} /> : <Lista {...props} onSposta={onSposta} puoSpostare={puoSpostare} onBloccata={onBloccata} trascinaTelefono={trascinaTelefono} />
 }

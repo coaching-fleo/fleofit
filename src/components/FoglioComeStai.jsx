@@ -46,7 +46,7 @@ export default function FoglioComeStai({ onSalva, onSalta, onChiudi }) {
             <p className={`${TESTO_MODALE} mt-1`}>Cinque secondi, prima di cominciare. Serve al coach per dosare il carico.</p>
           </div>
           <button type="button" aria-label="Chiudi" onClick={onChiudi}
-            className="w-9 h-9 rounded-full bg-white/[.06] flex items-center justify-center text-gray-400 hover:text-white shrink-0">
+            className="tocco-ampio w-9 h-9 rounded-full bg-white/[.06] flex items-center justify-center text-gray-400 hover:text-white shrink-0">
             <X size={16} aria-hidden="true" />
           </button>
         </div>

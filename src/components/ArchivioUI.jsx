@@ -66,7 +66,7 @@ export function TestataArchivio({ onIndietro, dettaglio, titolo = 'Archivio', ch
       <div className="flex items-center gap-3">
         {onIndietro && (
           <button aria-label="Torna indietro" onClick={onIndietro}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200
+            className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200
                         hover:text-white transition shrink-0 ${VETRO}`}>
             <ChevronLeft size={19} />
           </button>
@@ -115,7 +115,7 @@ export function CampoRicerca({
       />
       {valore && (
         <button aria-label="Cancella la ricerca" onClick={() => onCambia('')}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full
+          className="tocco-ampio absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full
                      flex items-center justify-center text-muted hover:text-white transition">
           <X size={14} />
         </button>
@@ -179,7 +179,7 @@ export function FiltriTipo({ tipi, scelti, onCambia }) {
           <button key={tipo} onClick={() => { vibraScelta(); onCambia(tipo) }} aria-pressed={attivo}
             disabled={vuoto}
             aria-label={vuoto ? `${tipo}, nessun workout` : `${tipo}, ${n} workout`}
-            className={`flex-auto max-w-[5.5rem] px-[5px] py-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition ${attivo
+            className={`tocco-ampio flex-auto max-w-[5.5rem] px-[5px] py-1.5 rounded-full border text-[12.5px] font-extrabold whitespace-nowrap transition ${attivo
               ? 'bg-brand border-brand text-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
               : vuoto
                 ? 'bg-transparent border-white/[.06] text-[#4f5462] cursor-default'
@@ -211,7 +211,7 @@ export function FiltriEsercizio({ esercizi, scelte, onCambia }) {
             aria-pressed={stato ? 'true' : 'false'}
             aria-label={stato === 'con' ? `Solo con ${etichetta}`
               : stato === 'senza' ? `Solo senza ${etichetta}` : `${etichetta}, ${n} workout`}
-            className={`shrink-0 px-3.5 py-1.5 rounded-full border text-[13px] font-extrabold transition ${stato === 'con'
+            className={`tocco-ampio shrink-0 px-3.5 py-1.5 rounded-full border text-[13px] font-extrabold transition ${stato === 'con'
               ? 'bg-brand border-brand text-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
               : stato === 'senza'
                 ? 'bg-red-500/15 border-red-500/40 text-red-400'
@@ -231,7 +231,7 @@ export function FiltriEsercizio({ esercizi, scelte, onCambia }) {
 function ChipCorsia({ etichetta, conteggio, punto, attivo, onClick }) {
   return (
     <button onClick={() => { vibraScelta(); onClick() }} aria-pressed={attivo}
-      className={`shrink-0 inline-flex items-center gap-1 px-[9px] py-1.5 rounded-full border
+      className={`tocco-ampio shrink-0 inline-flex items-center gap-1 px-[9px] py-1.5 rounded-full border
                   text-[13px] font-extrabold transition ${attivo
         ? 'bg-brand border-brand text-black shadow-[0_8px_18px_-8px_rgba(241,197,23,.6)]'
         : 'bg-white/[.05] border-white/[.09] text-gray-200 hover:bg-white/[.08]'}`}>
@@ -408,13 +408,45 @@ export function CardWorkout({ workout, categoria, titolo, meta, assegnati, compl
   )
 }
 
-/** Le righe finte del caricamento: la lista non salta quando i dati arrivano. */
+/**
+ * Il posto dei filtri mentre l'archivio si legge (review UX del 20/12/2026):
+ * le righe che c'erano l'ultima volta su questo telefono (`righe`), con le
+ * misure vere — categorie 34 px a 12 dal campo, tipi 33 e esercizi 34 a 6.
+ * Prima comparivano a lettura finita e spingevano giù la lista.
+ */
+export function PostoFiltri({ righe }) {
+  const pillola = 'h-full rounded-full bg-white/[.05] border border-white/[.07] animate-pulse motion-reduce:animate-none'
+  return (
+    <div aria-hidden="true" data-posto-filtri>
+      {righe.corsie && <div className="mt-3 h-[34px] flex gap-1.5">{[64, 78, 66, 58].map((l, i) => <span key={i} className={pillola} style={{ width: l }} />)}</div>}
+      {righe.tipi && <div className="mt-1.5 h-[33px] flex gap-1">{[0, 1, 2, 3, 4].map(i => <span key={i} className={`flex-auto ${pillola}`} />)}</div>}
+      {righe.esercizi && <div className="mt-1.5 h-[34px] flex gap-1.5">{[52, 52].map((l, i) => <span key={i} className={pillola} style={{ width: l }} />)}</div>}
+    </div>
+  )
+}
+
+/** La riga sotto il titolo mentre si legge: tiene il posto di «14 workout · 3 corsie». */
+export function DettaglioInArrivo() {
+  return <span aria-hidden="true" className="inline-block h-[.9em] w-32 align-middle rounded bg-white/[.06] animate-pulse motion-reduce:animate-none" />
+}
+
+/**
+ * Le card finte del caricamento, con le misure di quelle vere (review UX del
+ * 20/12/2026, misurate nel browser): l'intestazione del mese da 31 px e card da
+ * 144 px a 10 px l'una dall'altra. Prima erano righe da 60 px: arrivando i dati
+ * la lista si allungava di più del doppio.
+ */
 export function ScheletroArchivio() {
   return (
-    <div className="flex flex-col gap-2 pt-4" aria-hidden="true">
-      {[0, 1, 2, 3, 4, 5].map(i => (
-        <div key={i} className={`${CARTA_RIGA} h-[60px] animate-pulse`} />
-      ))}
+    <div aria-hidden="true" data-scheletro-archivio>
+      <div className="h-[31px] flex items-center px-0.5 pt-2">
+        <span className="h-[11px] w-28 rounded bg-white/[.08] animate-pulse motion-reduce:animate-none" />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {[0, 1, 2, 3, 4].map(i => (
+          <div key={i} className="h-[144px] rounded-[20px] border border-[#2a2a2a] bg-[#1e1e1e] animate-pulse motion-reduce:animate-none" />
+        ))}
+      </div>
     </div>
   )
 }

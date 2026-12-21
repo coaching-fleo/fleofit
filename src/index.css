@@ -270,6 +270,23 @@ input[type="date"]::-webkit-date-and-time-value {
   scrollbar-width: none;  /* Firefox */
 }
 
+/* L'area di tocco di almeno 44×44 px (Apple), senza cambiare l'aspetto né
+   l'ingombro di un bottone piccolo: un velo invisibile centrato sul bottone,
+   largo e alto almeno 44 px (review UX del 20/12/2026). Su un bottone già
+   `absolute`/`fixed` il velo si appoggia a lui senza rimetterlo `relative`.
+   ⚠️ Due bottoni piccoli vicini si contendono il velo: fra i loro centri
+   servono 44 px, se no vince quello dopo nel DOM. */
+.tocco-ampio:not(.absolute):not(.fixed):not(.sticky) { position: relative; }
+.tocco-ampio::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+
 /* Anello di progresso della settimana: si disegna al montaggio della Home.
    339 è la circonferenza del cerchio di raggio 54 usato da AnelloSettimana
    (2π×54 = 339,29): partire da lì significa partire da anello vuoto. */
@@ -821,3 +838,136 @@ html.tutorial-aperto [data-via-col-tutorial] { display: none; }
 @media (min-width: 1800px) {
   .desktop-largo { max-width: min(90vw, 2800px); }
 }
+
+/* ── Liquid Glass della tab bar (21/12/2026) ─────────────────────────────
+   Il materiale delle barre di iOS 26, rifatto in CSS: la webview di iOS non
+   applica i filtri SVG dentro `backdrop-filter`, quindi niente rifrazione
+   vera. L'effetto lo fanno quattro cose insieme:
+   1. il vetro è SCURO ma trasparente (non più l'88% di grigio): si vede
+      la pagina che scorre sotto, sfocata e abbassata di luce;
+   2. un BORDO di luce che non è uniforme — acceso in alto a sinistra, quasi
+      spento a metà, di nuovo visibile in basso a destra (il rimbalzo);
+   3. un RIFLESSO morbido nella metà alta, come una lente bombata;
+   4. la LENTE della voce attiva (Navbar.jsx, `Lente`, più sotto). */
+.vetro-liquido {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.01) 55%, rgba(255,255,255,.03) 100%),
+    rgba(8,8,10,.62);
+  /* Vetro scuro (21/12/2026, chiesto dal committente: «un po' più black»):
+     resta trasparente, ma la pagina sotto si vede abbassata, non schiarita. */
+  -webkit-backdrop-filter: blur(18px) saturate(1.6) brightness(.85);
+  backdrop-filter: blur(18px) saturate(1.6) brightness(.85);
+  box-shadow:
+    0 14px 34px -10px rgba(0,0,0,.75),
+    0 2px 6px -2px rgba(0,0,0,.35),
+    inset 0 1px 1px rgba(255,255,255,.22),
+    inset 0 -1px 1px rgba(255,255,255,.06);
+}
+/* Il bordo di luce: un anello di 1px fatto con una maschera, così il
+   gradiente segue la curva della capsula. */
+.vetro-liquido::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg,
+    rgba(255,255,255,.55) 0%, rgba(255,255,255,.12) 22%,
+    rgba(255,255,255,.04) 50%, rgba(255,255,255,.10) 78%, rgba(255,255,255,.32) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  z-index: 2;
+}
+/* Il riflesso della lente: una luce larga e bassa nella metà alta. */
+.vetro-liquido::after {
+  content: '';
+  position: absolute;
+  inset: 1px 1px 50% 1px;
+  border-radius: 999px 999px 40% 40% / 999px 999px 100% 100%;
+  background: radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,.10), rgba(255,255,255,0) 70%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* La LENTE della voce attiva (Navbar.jsx, `Lente`), rifatta sul video di
+   Strava (iOS 26). Ferma: pillola più scura della barra. Viva (dito sopra):
+   lente di vetro più grande della barra, bordo di luce e filo d'arcobaleno;
+   dentro c'è la copia gialla delle voci, ingrandita (`.lente-dentro`).
+   ⚠️ Lente e copia le muove UNA molla in JS (Navbar.jsx, `creaMotore`), che le
+   scrive nello stesso fotogramma: con due transizioni CSS si separavano. */
+.lente-vetro {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+  /* Ferma: la pillola. In Strava è più scura della barra, ma la loro barra è
+     grigia; la nostra è quasi nera e una pillola più scura spariva (visto nel
+     video del committente, 21/12/2026): qui è un velo appena più chiaro, con un
+     filo di bordo. */
+  background: rgba(255,255,255,.075);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.06);
+  will-change: transform, width, height;
+  /* ⚠️ Posizione e misura NON hanno transizioni: le muove la molla di
+     Navbar.jsx (`creaMotore`), insieme alla copia dentro. Qui solo i colori. */
+  transition: background-color .25s ease, box-shadow .25s ease, opacity .2s ease;
+}
+.lente-dentro {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  /* ⚠️ Origine fissa: l'ingrandimento intorno al centro della lente sta tutto
+     nel `transform` (Navbar.jsx, `applica`). Un transform-origin animato
+     sull'iPhone non va insieme al transform della lente e la copia si sdoppia. */
+  transform-origin: 0 0;
+}
+/* Il bordo d'arcobaleno della lente sollevata: un anello di 1,5px con una
+   maschera, acceso solo quando è viva. */
+.lente-vetro::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(from 200deg,
+    rgba(255,255,255,.75), rgba(255,255,255,.15) 18%, rgba(120,200,255,.55) 30%,
+    rgba(255,120,200,.45) 38%, rgba(255,255,255,.12) 50%, rgba(255,230,120,.5) 64%,
+    rgba(255,255,255,.2) 78%, rgba(255,255,255,.75));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.lente-vetro[data-viva] {
+  /* Abbastanza coprente da nascondere la voce bianca sotto: dentro la lente
+     si deve leggere solo la copia gialla ingrandita, non le due insieme. */
+  background: rgba(30,30,36,.9);
+  box-shadow:
+    inset 0 2px 2px rgba(255,255,255,.28),
+    inset 0 -2px 3px rgba(255,255,255,.12),
+    0 10px 26px -8px rgba(0,0,0,.75);
+}
+.lente-vetro[data-viva]::after { opacity: 1; }
+/* Mentre la lente è sollevata la voce accesa sotto torna grigia: il giallo lo
+   porta la lente, e una voce gialla lasciata indietro sembrerebbe un doppione. */
+.vetro-liquido:has(> .lente-vetro[data-viva]) > a.text-brand { color: #8b8f9c; }
+/* Il dito che scorre sulla barra (Navbar.jsx, `creaMotore`): la barra non
+   deve far scorrere la pagina.
+   ⚠️ I link si trascinano da soli (l'immagine del link sul computer, l'anteprima
+   col dito tenuto premuto su iPhone): il browser manda pointercancel e il dito
+   che scorre si fermava al primo pixel. */
+.vetro-liquido { touch-action: none; }
+.vetro-liquido a { -webkit-user-drag: none; -webkit-touch-callout: none; }
+/* La barra si ingrandisce un poco mentre il dito è sopra (`nav.style.scale`). */
+.vetro-liquido { transition: scale .35s cubic-bezier(.3, 1.3, .5, 1); }
+
+
+

@@ -46,7 +46,7 @@ const TIPI = [
   { id: 'sezione', nome: 'Sezioni', icona: Layers,
     descrizione: 'Blocchi, fasi e gruppi da inserire nei tuoi workout.' },
 ]
-// Il `data-guida` di ogni tipo, per la tappa A del tutorial del coach (capitolo2.js):
+// Il `data-guida` di ogni tipo, per il tutorial del coach (capitolo2.js: Allenamenti e Settimane):
 // le card sul telefono e il menu a lato sul PC, mai insieme.
 const GUIDA_TIPO = { allenamento: 'modelli-allenamenti', settimana: 'modelli-settimane', sezione: 'modelli-sezioni' }
 const TITOLO = { allenamento: 'Allenamenti', settimana: 'Settimane', sezione: 'Sezioni' }
@@ -363,8 +363,9 @@ export default function Modelli() {
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
       <div className="sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur max-w-2xl md:mx-auto">
         <div className="flex items-center gap-3">
-          <button type="button" aria-label="Torna indietro" onClick={indietro}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
+          {/* `modelli-indietro`: da un elenco il tutorial del coach (capitolo2.js) torna qui per Settimane. */}
+          <button type="button" aria-label="Torna indietro" onClick={indietro} data-guida={tipo ? 'modelli-indietro' : undefined}
+            className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
             <ChevronLeft size={19} />
           </button>
           <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">{tipo ? TITOLO[tipo] : 'Modelli'}</h1>

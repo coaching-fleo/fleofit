@@ -61,7 +61,7 @@ export function CartaDagliExtra({ extra, avviso, altri, onApri, onChiudi, onApri
           </span>
         </button>
         <button type="button" aria-label="Chiudi l'avviso" onClick={() => onChiudi(extra, avviso)}
-          className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-gray-500 hover:text-white transition">
+          className="tocco-ampio w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-gray-500 hover:text-white transition">
           <X size={18} />
         </button>
       </div>

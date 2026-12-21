@@ -25,7 +25,7 @@ import { ChevronLeft, Search, ShieldAlert, UserRoundPen } from 'lucide-react'
 import { useAuth } from '../App'
 import LogoChallenge from '../components/LogoChallenge'
 import { CustomConfirm } from '../components/CustomModals'
-import { CampoCerca, ClassificaVuota, FiltriClassifica, RisultatiRicerca, SezioneClassifica } from '../components/challenge/ChallengeUI'
+import { CampoCerca, ClassificaVuota, FiltriClassifica, RisultatiRicerca, ScheletroClassifica, SezioneClassifica } from '../components/challenge/ChallengeUI'
 import FoglioComeCompari from '../components/challenge/FoglioComeCompari'
 import FoglioFaiChallenge from '../components/challenge/FoglioFaiChallenge'
 import FoglioPerOspite from '../components/challenge/FoglioPerOspite'
@@ -244,7 +244,7 @@ export default function Challenge() {
       {/* La testata è cornice: sta ferma, fuori dalla cascata. */}
       <div className="sticky top-0 z-20 -mx-4 px-4 pb-2 pt-1 bg-[#0B0B0B]/95 backdrop-blur max-w-2xl md:mx-auto">
         <button type="button" aria-label="Torna indietro" onClick={indietro}
-          className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
+          className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
           <ChevronLeft size={19} />
         </button>
         {/* A destra, in classifica: «Tempi da controllare» (admin) e «Come
@@ -274,7 +274,7 @@ export default function Challenge() {
 
       {!inClassifica && (
         <div className="cascata flex-1 w-full max-w-2xl mx-auto flex flex-col">
-          <IntroChallenge righe={righe} mia={mia} puoFare={!senzaProfilo}
+          <IntroChallenge righe={righe} mia={mia} inArrivo={corrente === undefined} puoFare={!senzaProfilo}
             onFai={() => { vibraScelta(); setFoglio(true) }} onClassifica={apriClassifica}
             onPerOspite={conduce ? () => { vibraScelta(); setFoglioOspite(true) } : null} />
         </div>
@@ -308,11 +308,7 @@ export default function Challenge() {
         )}
 
 
-        {corrente === undefined && (
-          <div className="flex flex-col gap-2" aria-hidden="true">
-            {[0, 1, 2].map(i => <div key={i} className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-14 animate-pulse" />)}
-          </div>
-        )}
+        {corrente === undefined && <ScheletroClassifica />}
         {corrente?.errore && (
           <div className="flex flex-col items-start gap-3 px-1">
             <p role="alert" className="text-sm text-gray-300">Non riesco a caricare la classifica.</p>

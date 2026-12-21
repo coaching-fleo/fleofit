@@ -16,6 +16,7 @@
 // `src/lib/reportSettimanale.js`, il disegno in `src/components/ReportUI.jsx`,
 // e qui restano la rete e le destinazioni.
 
+import ErroreCaricamento from '../components/ErroreCaricamento'
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import { traccia } from '../lib/avvioStatistiche'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -50,6 +51,9 @@ export default function WeeklyReport() {
   const [atleti, setAtleti] = useState([])
   const [assegnazioni, setAssegnazioni] = useState([])
   const [caricato, setCaricato] = useState(false)
+  // «Riprova» dopo una lettura fallita (review UX del 20/12/2026): rilegge da capo.
+  const [tentativo, setTentativo] = useState(0)
+  const riprova = () => { setCaricato(false); setTentativo(t => t + 1) }
   const [errore, setErrore] = useState(false)
   const [caricatoIl, setCaricatoIl] = useState(() => Date.now())
   const [scarto, setScarto] = useState(0)
@@ -130,7 +134,7 @@ export default function WeeklyReport() {
 
     carica()
     return () => { vivo = false }
-  }, [role, scarto, user?.id])
+  }, [role, scarto, user?.id, tentativo])
 
   const oggi = useMemo(() => new Date(caricatoIl), [caricatoIl])
 
@@ -236,9 +240,10 @@ export default function WeeklyReport() {
   const pPausa = report.inPausa.length > 0 && <SezionePausa righe={report.inPausa} />
 
   const stato = !caricato ? <ScheletroReport /> : errore ? (
-    <VuotoReport
+    <ErroreCaricamento
       titolo="Non sono riuscito a leggere la settimana"
-      dettaglio="Controlla la connessione e riprova: meglio non dirti niente che dirti una settimana vuota che vuota non è." />
+      testo="Controlla la connessione e riprova: meglio non dirti niente che dirti una settimana vuota che vuota non è."
+      onRiprova={riprova} />
   ) : report.righe.length === 0 ? (
     <VuotoReport titolo="Nessun atleta in rubrica"
       dettaglio="Il report nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare. 🏃" />

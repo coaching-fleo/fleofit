@@ -315,7 +315,7 @@ function RicercaCoachInterno({ onChiudi, servizi = serviziVeri, atleta = null })
             </button>
           )}
           <button type="button" onClick={chiudi} aria-label="Chiudi"
-            className={`w-9 h-9 rounded-full ${VETRO} text-gray-300 flex items-center justify-center`}>
+            className={`tocco-ampio w-9 h-9 rounded-full ${VETRO} text-gray-300 flex items-center justify-center`}>
             <X size={17} />
           </button>
         </div>

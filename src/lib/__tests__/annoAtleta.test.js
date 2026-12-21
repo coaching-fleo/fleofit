@@ -7,8 +7,9 @@ const corsa = { category: 'Running', steps: [{ type: 'run', duration: '5 km', pa
 const riga = (data, sections = hyrox, extra = {}) => ({ status: 'completed', completed_date: data, notes: '', workouts: { sections }, ...extra })
 
 describe('annoDaMostrare', () => {
-  it('dal 28/12 al 07/01, l\'anno appena chiuso', () => {
-    expect(annoDaMostrare(new Date(2026, 11, 27))).toBeNull()
+  it('dal 21/12 al 07/01, l\'anno appena chiuso', () => {
+    expect(annoDaMostrare(new Date(2026, 11, 20))).toBeNull()
+    expect(annoDaMostrare(new Date(2026, 11, 21))).toBe(2026)
     expect(annoDaMostrare(new Date(2026, 11, 28))).toBe(2026)
     expect(annoDaMostrare(new Date(2026, 11, 31))).toBe(2026)
     expect(annoDaMostrare(new Date(2027, 0, 3))).toBe(2026)

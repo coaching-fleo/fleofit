@@ -76,7 +76,7 @@ import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
 import FoglioPerChi from '../components/scheletri/FoglioPerChi'
 // Il tutorial del coach (capitolo1.js e capitolo2.js): i `data-guida` e i segnali dei passi «fai».
 import { segnalaTutorial, tutorialInCorso } from '../lib/tutorialEventi'
-import { mostraAvviso } from '../lib/avviso'
+import { mostraAvviso, rimettiInLista, togliConAnnulla } from '../lib/avviso'
 
 // La bozza del builder. Con il tutorial del coach aperto non si propone, non si
 // scrive e non si cancella: «Bozza Trovata» finirebbe sotto il velo della guida
@@ -293,7 +293,7 @@ function BlockPickerModal({ onAdd, onClose, blocco, onModello, onTipo }) {
       <div className={`pannello-destra ${CARD} w-full max-w-sm p-5 modal-transition max-h-[85vh] overflow-y-auto hide-scrollbar`}>
         <div className="flex justify-between items-center mb-4">
           <h3 className="text-white font-bold text-lg">{blocco ? 'Cambia tipo di blocco' : 'Aggiungi Blocco'}</h3>
-          <button aria-label="Chiudi" onClick={onClose} className="text-muted hover:text-white"><X size={20}/></button>
+          <button aria-label="Chiudi" onClick={onClose} className="tocco-ampio text-muted hover:text-white"><X size={20}/></button>
         </div>
         <div className="grid grid-cols-2 gap-3" data-guida={blocco ? undefined : 'tipo-blocco'}>
           {blockTypes.map(t => {
@@ -1864,12 +1864,15 @@ function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, interval
 
             </div>
           )}
+          {/* Con il tutorial aperto, posto in fondo per la sua riga (`--spazio-tutorial`, CorniceTutorial).
+              Un elemento e non il `padding` del contenitore: la sfumatura `sticky` si fermerebbe sopra. */}
+          <div aria-hidden="true" className="shrink-0 -mt-3" style={{ height: 'var(--spazio-tutorial, 0px)' }} />
           <SfumaturaSotto className="-mx-4 -mt-3" />
       </div>
 
       {/* Piede fisso: la conferma resta raggiungibile anche con la tastiera aperta */}
       {selected && (
-        <div className="shrink-0 px-4 pt-3 pb-[calc(13px+env(safe-area-inset-bottom))] border-t border-white/[.07] bg-[#0B0B0B]/[.9] backdrop-blur-xl flex">
+        <div data-piede-foglio="" className="shrink-0 px-4 pt-3 pb-[calc(13px+env(safe-area-inset-bottom))] border-t border-white/[.07] bg-[#0B0B0B]/[.9] backdrop-blur-xl flex">
           <CtaPrimaria onClick={handleConfirm} icona={initialExercise ? Save : Plus}>
             {perPoi
               ? (initialExercise ? 'Salva nel tempo che resta' : 'Aggiungi nel tempo che resta')
@@ -2334,7 +2337,15 @@ export const HyroxBlock = memo(function HyroxBlock({ block, index, total, isOpen
                     etichetta={etichette[i]}
                     aumento={incremento ? testoAumento(ex) : ''}
                     onAumento={incremento ? setEsercizioAumento : null}
-                    onRemove={(id) => aggiornaEsercizi(esercizi.filter(e => e.id !== id))}
+                    onRemove={(id) => {
+                      const i = esercizi.findIndex(e => e.id === id)
+                      const tolto = esercizi[i]
+                      aggiornaEsercizi(esercizi.filter(e => e.id !== id))
+                      mostraAvviso({
+                        testo: 'Esercizio tolto',
+                        onAnnulla: () => onUpdate(b => ({ ...b, exercises: rimettiInLista(b.exercises || [], tolto, i) }), block.id),
+                      })
+                    }}
                     onMoveUp={(idx) => aggiornaEsercizi(moveElement(esercizi, idx, idx - 1))}
                     onMoveDown={(idx) => aggiornaEsercizi(moveElement(esercizi, idx, idx + 1))}
                     onDragStartIndex={(idx) => setDraggedExIdx(idx)} // Passa al componente ExerciseRow
@@ -2774,7 +2785,8 @@ function RunningStepPicker({ onAdd, onClose, initialStep, onModello, onTipo }) {
       {/* Piede fisso, come nella scelta dell'esercizio: la conferma resta
           raggiungibile qualunque sia la lunghezza delle ripetute. */}
       <div className="shrink-0 px-4 pt-3 pb-[calc(13px+env(safe-area-inset-bottom))] border-t border-white/[.07] bg-[#0B0B0B]/[.9] backdrop-blur-xl flex">
-        <button type="button" onClick={handleAdd}
+        {/* `aggiungi-fase`: il mercoledì della settimana nel tutorial del coach (capitolo2.js). */}
+        <button type="button" onClick={handleAdd} data-guida={initialStep ? undefined : 'aggiungi-fase'}
           className="flex-1 min-h-[52px] rounded-2xl bg-running text-white text-[16.5px] font-black tracking-[-.01em]
                      flex items-center justify-center gap-2.5 hover:brightness-110 active:scale-[.99] transition
                      shadow-[0_14px_26px_-10px_rgba(0,148,198,.55),inset_0_1px_0_rgba(255,255,255,.3)]">
@@ -3315,13 +3327,18 @@ function Costruttore() {
   }, [])
 
   // onUpdate riceve il blocco intero: l'id è già dentro, niente da passare.
-  const bloccoUpdate = useCallback((nuovo) => {
-    setBlocks(prev => prev.map(b => (b.id === nuovo.id ? nuovo : b)))
-  }, [])
+  // `nuovo` può anche essere una funzione del blocco com'è ora (con `id`): serve
+  // all'«Annulla» di un esercizio tolto, che non deve riscrivere un blocco vecchio.
+  const bloccoUpdate = useCallback((nuovo, id) => {
+    setBlocks(prev => prev.map(b => (typeof nuovo === 'function'
+      ? (b.id === id ? nuovo(b) : b)
+      : (b.id === nuovo.id ? nuovo : b))))
+  }, [setBlocks])
 
+  // Eliminare un blocco non chiede niente, ma si disfa (review UX del 20/12/2026).
   const bloccoRemove = useCallback((id) => {
-    setBlocks(prev => prev.filter(b => b.id !== id))
-  }, [])
+    togliConAnnulla(setBlocks, id, 'Blocco eliminato')
+  }, [setBlocks])
 
   const bloccoMoveUp = useCallback((id) => {
     setBlocks(prev => {
@@ -3431,8 +3448,8 @@ function Costruttore() {
   // Il contratto era già adatto: ricevono indice o id, quindi non serviva
   // cambiarlo. Bastava non richiudersi su `runningSteps`.
   const faseRemove = useCallback((id) => {
-    setRunningSteps(prev => prev.filter(s => s.id !== id))
-  }, [])
+    togliConAnnulla(setRunningSteps, id, 'Fase eliminata')
+  }, [setRunningSteps])
 
   // moveElement ignora già gli indici fuori intervallo: nessun controllo qui,
   // o sarebbe una protezione che non protegge (verificato il 26/08/2026).
@@ -3861,7 +3878,11 @@ function Costruttore() {
         // `data-tiene-bozza`: un'uscita che la bozza conserva già («Gestisci in
         // Modelli» nel foglio di aggiunta). Niente «Sei sicuro?»,
         // che confermando cancellerebbe proprio quella bozza.
-        if (link && !link.hasAttribute('data-tiene-bozza') && link.host === window.location.host && link.pathname !== window.location.pathname) {
+        // Col tutorial aperto, la voce della barra che la guida fa toccare (ha un
+        // `data-guida`) esce senza chiedere: nel capitolo 2 il workout del capitolo 1
+        // si apre solo per salvarne dei modelli, e resta com'è apposta (21/12/2026).
+        const daGuida = tutorialInCorso() && link?.hasAttribute('data-guida')
+        if (link && !daGuida && !link.hasAttribute('data-tiene-bozza') && link.host === window.location.host && link.pathname !== window.location.pathname) {
           e.preventDefault()
           e.stopPropagation()
           setPendingPath(link.pathname + link.search)
@@ -4112,11 +4133,15 @@ function Costruttore() {
   // se la lettura fallisce la riga semplicemente non compare: un confronto è
   // un di più, e non deve poter togliere il riepilogo a chi sta lavorando.
   const [sedutePassate, setSedutePassate] = useState([])
+  // Finché lo storico non è letto, la riga del confronto ha già il suo posto
+  // (review UX del 20/12/2026): comparendo dopo spingeva giù il builder.
+  const [storicoLetto, setStoricoLetto] = useState(false)
   useEffect(() => {
     let vivo = true
     supabase.from('workouts').select('sections').order('date', { ascending: false })
       .limit(STORICO_WORKOUT)
       .then(({ data, error }) => {
+        if (vivo) setStoricoLetto(true)
         if (!vivo || error || !Array.isArray(data)) {
           if (error) console.error('Storico carichi non disponibile:', error)
           return
@@ -4531,7 +4556,7 @@ function Costruttore() {
       onAltroNome={conNomeCasuale && nomeCasuale && !title.trim()
         ? () => { vibraScelta(); setNomeFissato(null); setSemeNome(x => x + 1) } : null}
       data={date} onData={ritocco ? null : setDate} testoData={giornoScheletro}
-      riepilogo={category === 'Hyrox' ? <RiepilogoWorkout {...riepilogo} collocazione={collocazione} />
+      riepilogo={category === 'Hyrox' ? <RiepilogoWorkout {...riepilogo} collocazione={collocazione} collocazioneInArrivo={!storicoLetto} />
         : category === 'Gym' ? riepilogoGymCard : null}
       intensita={<CardIntensita valore={workoutIntensity} onChange={setWorkoutIntensity} classeColore={COLORE_INTENSITA[category]} />}
       azioni={azioniSalva}
@@ -4682,7 +4707,7 @@ function Costruttore() {
               occhio, senza leggere un solo tempo. */}
           {/* Un allenamento tipo tiene la durata stimata (è lo scheletro di una
               seduta), ma non il confronto con le sedute passate: non sta in una settimana. */}
-          {!desktop && !unPezzo && <RiepilogoWorkout {...riepilogo} collocazione={modello ? null : collocazione} />}
+          {!desktop && !unPezzo && <RiepilogoWorkout {...riepilogo} collocazione={modello ? null : collocazione} collocazioneInArrivo={!modello && !storicoLetto} />}
 
           {!desktop && !modello && <CardIntensita
             valore={workoutIntensity}
@@ -4840,7 +4865,8 @@ function Costruttore() {
             </div>
 
             {runningSteps.length === 0 ? (
-              <button type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }}
+              // `prima-fase`: senza una fase la seduta non si salva; il tutorial (capitolo2.js) la fa aggiungere prima di Salva.
+              <button type="button" onClick={() => { setEditingStep(null); setRunningPickerOpen(true) }} data-guida={unPezzo ? undefined : 'prima-fase'}
                 className="min-h-12 rounded-[14px] border border-dashed border-running/40 text-running text-[13.5px] font-extrabold
                            flex items-center justify-center gap-2 hover:bg-running/10 transition">
                 <Plus size={16} aria-hidden="true" /> {unPezzo ? 'Scegli la fase' : 'Aggiungi la prima fase'}
@@ -4999,7 +5025,7 @@ function Costruttore() {
           <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
             <div className="flex justify-between items-center mb-2">
                <h2 className="text-xl font-bold text-white">Salvataggio</h2>
-               <button aria-label="Chiudi" onClick={() => setShowSaveModal(false)} className="text-muted hover:text-white"><X size={20} /></button>
+               <button aria-label="Chiudi" onClick={() => setShowSaveModal(false)} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
             </div>
             
             {!isSavingAsNew ? (

@@ -234,7 +234,7 @@ export function Pagina({ titolo, onIndietro, testata = null, children }) {
         <div className="max-w-3xl lg:max-w-6xl mx-auto flex items-center gap-3">
           {onIndietro && (
             <button type="button" aria-label="Torna indietro" onClick={onIndietro}
-              className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
+              className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
               <ChevronLeft size={19} />
             </button>
           )}

@@ -5,6 +5,7 @@
 // notifica» (rinvio di una push non partita: il server deduplica).
 // Il menu sta in FoglioMessaggio.jsx; qui la lista e chi la cambia.
 // `?scrivi=1` (le entrate di prima) porta alla pagina di scrittura.
+import ErroreCaricamento from '../components/ErroreCaricamento'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Plus, ChevronLeft } from 'lucide-react'
@@ -41,6 +42,8 @@ export default function Messaggi() {
   const [messaggi, setMessaggi] = useState([])
   const [caricato, setCaricato] = useState(false)
   const [erroreCaricamento, setErroreCaricamento] = useState(false)
+  const [tentativo, setTentativo] = useState(0)
+  const riprova = () => { setErroreCaricamento(false); setCaricato(false); setTentativo(t => t + 1) }
   const [evidenzaSpentaPer, setEvidenzaSpentaPer] = useState(null)
   const [menu, setMenu] = useState(null)
   // ⏳ TEMPORANEO (15/10/2026): le «Prova su di me» di questo telefono, in bacheca
@@ -60,11 +63,11 @@ export default function Messaggi() {
   useEffect(() => {
     let vivo = true
     leggiBacheca()
-      .then(righe => { if (vivo) setMessaggi(righe) })
+      .then(righe => { if (vivo) { setMessaggi(righe); setErroreCaricamento(false) } })
       .catch(e => { console.warn('Messaggi del coach non caricati:', e); if (vivo) setErroreCaricamento(true) })
       .finally(() => { if (vivo) setCaricato(true) })
     return () => { vivo = false }
-  }, [])
+  }, [tentativo])
 
   // ?m= cambiato a pagina aperta (una notifica toccata mentre si è già qui) verso
   // un messaggio che la lista caricata non ha: si rilegge UNA volta per quell'id.
@@ -203,7 +206,7 @@ export default function Messaggi() {
       <div className="cascata max-w-2xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
           <button type="button" aria-label="Torna indietro" onClick={indietro}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
+            className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
             <ChevronLeft size={19} />
           </button>
           <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">Dal coach</h1>
@@ -215,7 +218,7 @@ export default function Messaggi() {
           )}
         </div>
         {caricato && (erroreCaricamento
-          ? <p role="alert" className="text-sm text-red-500">Non riesco a caricare i messaggi.</p>
+          ? <ErroreCaricamento titolo="Non riesco a caricare i messaggi" onRiprova={riprova} />
           : <ListaMessaggi messaggi={visibili} evidenziatoId={evidenziatoId} coach={coach} onMenu={setMenu} />)}
       </div>
       {coach && (

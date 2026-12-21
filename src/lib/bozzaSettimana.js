@@ -3,7 +3,7 @@ import { codiceWorkout, unisciCodice } from './codiceWorkout'
 import { durataStimataReale } from './statistiche'
 import { generaTitolo, titoliDelGiorno } from './workoutTitle'
 import { segnalaMomentoNotifiche } from './permessoNotifiche'
-import { primaPerAtleta } from './dateAssegnazione'
+import { notifichePerAtleta } from './dateAssegnazione'
 
 // «Duplica settimana con IA»: la bozza della settimana nuova, tenuta sul
 // dispositivo finché il coach non la assegna, e l'assegnazione vera e propria.
@@ -103,10 +103,9 @@ export async function assegnaSettimana(supabase, athleteId, voci, deposito = DEP
     righe.push({ id: r.awId, athlete_id: athleteId, completed_date: r.data })
   }
 
-  for (const id of primaPerAtleta(righe)) {
-    Promise.resolve(supabase.functions.invoke('send-reminders', {
-      body: { mode: 'immediate', record_id: id },
-    })).catch(console.error)
+  // Una notifica per atleta con tutte le sue righe (21/12/2026): il conto, non il primo titolo.
+  for (const corpo of notifichePerAtleta(righe)) {
+    Promise.resolve(supabase.functions.invoke('send-reminders', { body: corpo })).catch(console.error)
   }
   if (righe.length) segnalaMomentoNotifiche('coach')
 

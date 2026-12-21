@@ -5,6 +5,7 @@ import { categoriaDi } from './categorie'
 // Prima ce n'erano due e dicevano 58 e 24 minuti sullo stesso allenamento.
 import { durataBlocco } from './stimaWorkout'
 import { minutiGym } from './gym'
+import { DURATA_INDICATIVA, durataLibera } from './durataLibera'
 import { partiRipetuta, intensitaRipetuta } from './ripetute'
 
 // Statistiche della scheda atleta, estratte da AthleteDetail.jsx il 26/08/2026.
@@ -15,7 +16,9 @@ import { partiRipetuta, intensitaRipetuta } from './ripetute'
 // sbagliano non danno errore, cambiano solo le decisioni.
 
 /** Durata di un allenamento senza tempo dichiarato. */
-const MINUTI_PREDEFINITI = 45
+// Il ripiego per un allenamento senza tempo: lo stesso numero che la card del
+// libero mostra come «indicativo» (src/lib/durataLibera.js).
+const MINUTI_PREDEFINITI = DURATA_INDICATIVA
 /** Minuti stimati per chilometro, per le fasi di corsa definite a distanza. */
 export const MINUTI_PER_KM = 6
 
@@ -109,6 +112,10 @@ const minutiGrezzi = (sections) => {
 }
 
 export const durataWorkout = (sections) => {
+  // Un allenamento libero con la durata segnata dall'atleta (21/12/2026): vale
+  // quella, non una stima.
+  const libera = durataLibera(sections)
+  if (libera != null) return libera
   const minuti = minutiGrezzi(sections)
   // Un allenamento senza tempo dichiarato non vale zero: falserebbe le medie.
   return minuti === 0 ? MINUTI_PREDEFINITI : Math.round(minuti)

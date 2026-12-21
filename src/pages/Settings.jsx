@@ -1440,7 +1440,7 @@ function PasswordModal({ onClose, user, primaPassword = false, setAlertInfo }) {
       <div className={`${CARD} w-full max-w-sm flex flex-col modal-transition`}>
         <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
           <p className="text-white font-bold text-lg">{primaPassword ? 'Password per il sito' : 'Modifica Password'}</p>
-          <button aria-label="Chiudi" type="button" onClick={onClose} className="text-muted hover:text-white"><X size={20} /></button>
+          <button aria-label="Chiudi" type="button" onClick={onClose} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
         <div className="p-5 flex flex-col gap-4" onKeyDown={e => { if (e.key === 'Enter') handleUpdate(e) }}>
           {/* Il widget anti-bot serve solo a chi conferma la password attuale. */}

@@ -785,7 +785,7 @@ export function FoglioRecap({ recap, onChiudi, onApri, onLibero, onGradimento, c
             )
           })}
           <button type="button" onClick={chiudi} aria-label="Chiudi il recap"
-            className={`${VETRO} w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0 ml-1.5`}>
+            className={`tocco-ampio ${VETRO} w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0 ml-1.5`}>
             <X size={17} aria-hidden="true" />
           </button>
         </div>

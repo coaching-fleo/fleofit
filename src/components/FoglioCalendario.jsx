@@ -33,7 +33,7 @@ function Ricerca({ testo, onTesto, classe = '' }) {
 function Chiudi({ onClick }) {
   return (
     <button type="button" onClick={onClick} aria-label="Chiudi"
-      className="shrink-0 w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
+      className="tocco-ampio shrink-0 w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
       <X size={18} aria-hidden="true" />
     </button>
   )

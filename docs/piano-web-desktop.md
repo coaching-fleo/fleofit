@@ -267,6 +267,11 @@ Riferimenti di linguaggio: Linear, Whoop, Strava web.
 **Prima di scrivere codice**: tre bozze navigabili (Home coach, Calendario, Crea workout)
 da approvare. Le altre schermate seguono quelle regole.
 
+**I fogli sul PC (21/12/2026)**: `CorniceFoglio` senza la prop `laterale` guarda la classe
+`desktop` di `<html>` e sul PC apre il foglio **a destra**, alto quanto la finestra; sul telefono
+resta il foglio dal basso. Prima ogni foglio che non passava `laterale` usciva dal basso, largo
+quanto lo schermo. Chi vuole il foglio dal basso anche sul PC passa `laterale={false}`.
+
 ## 5. Rischi
 
 | # | Rischio | Cosa si fa |

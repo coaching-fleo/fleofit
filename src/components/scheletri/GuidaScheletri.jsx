@@ -326,7 +326,7 @@ export function GuidaScheletri({ onFine }) {
               <Errore>{errore}</Errore>
               {passo === 4 ? (
                 <>
-                  <button type="button" onClick={() => salva(true)} disabled={salvando} className={CTA}>
+                  <button type="button" onClick={() => salva(true)} disabled={salvando} className={CTA} data-guida="settimana-assegna">
                     {salvando ? TESTI.salvataggio : TESTI.assegna}
                   </button>
                   <button type="button" onClick={() => salva(false)} disabled={salvando} data-guida="salva-settimana"

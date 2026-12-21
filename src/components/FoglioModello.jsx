@@ -57,7 +57,7 @@ export function FoglioSalvaModello({ categoria, blocco, onChiudi }) {
       <div role="dialog" aria-modal="true" aria-label={salvaSezione(categoria)} data-guida="salva-modello"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
+          className="tocco-ampio absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
           <X size={18} />
         </button>
         <div className={`${BOLLA_MODALE} ${TONO_BOLLA.avviso}`}><BookmarkPlus size={26} aria-hidden="true" /></div>
@@ -127,7 +127,7 @@ export function FoglioSalvaAllenamentoTipo({ categoria, pezzi, onChiudi }) {
       <div role="dialog" aria-modal="true" aria-label="Salva allenamento" data-guida="salva-modello"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
+          className="tocco-ampio absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
           <X size={18} />
         </button>
         <div className={`${BOLLA_MODALE} ${TONO_BOLLA.avviso}`}><BookmarkPlus size={26} aria-hidden="true" /></div>
@@ -180,7 +180,7 @@ export function FoglioRinomina({ modello, onChiudi, onSalva }) {
       <div role="dialog" aria-modal="true" aria-label="Rinomina"
         className={`${CARTA_MODALE} relative`} onClick={e => e.stopPropagation()}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
-          className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
+          className="tocco-ampio absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
           <X size={18} />
         </button>
         <h2 className={TITOLO_MODALE}>Rinomina</h2>

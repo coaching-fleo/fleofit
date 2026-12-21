@@ -151,7 +151,9 @@ export function PassoDaQuando({ perChi, lunedi, scarto, settimane, onScarto, onS
 }
 
 /** C'è già una bozza di questo scheletro: si sceglie prima di vederla. Scaduta = solo «Ricomincia». */
-export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onContinua, onRicomincia }) {
+// `perMarco`: la bozza è per l'atleta di esempio. Il tutorial (capitolo2.js, d-per-chi)
+// fa continuare solo quella; una bozza per un altro atleta la fa ricominciare.
+export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onContinua, onRicomincia, perMarco = false }) {
   const settimana = bozza?.lunedi ? `dal ${intervalloSettimana(bozza.lunedi)}` : ''
   const parziale = (bozza?.fatte || []).length > 0
   return (
@@ -166,8 +168,10 @@ export function AvvisoBozzaRiproposta({ bozza, scaduta, puoiRicominciare, onCont
         </span>
       </p>
       <div className="flex flex-col gap-2">
-        {!scaduta && <button type="button" onClick={onContinua} className={`${BOTTONE_BRAND} w-full`}>Continua la bozza</button>}
+        {!scaduta && <button type="button" onClick={onContinua} data-guida={perMarco ? 'bozza-continua' : undefined}
+          className={`${BOTTONE_BRAND} w-full`}>Continua la bozza</button>}
         <button type="button" onClick={onRicomincia} disabled={!puoiRicominciare}
+          data-guida={scaduta || !perMarco ? 'bozza-ricomincia' : undefined}
           className={`${scaduta ? BOTTONE_BRAND : BOTTONE_QUIETO} w-full disabled:opacity-40`}>Ricomincia</button>
       </div>
     </div>

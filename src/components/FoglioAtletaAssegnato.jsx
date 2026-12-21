@@ -83,7 +83,7 @@ export default function FoglioAtletaAssegnato({ r, laterale = false, selezionato
               {r.fatto ? 'Fatto' : 'Da fare'}
             </span>
             <button type="button" onClick={chiudi} aria-label="Chiudi"
-              className="w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
+              className="tocco-ampio w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
               <X size={18} aria-hidden="true" />
             </button>
           </div>

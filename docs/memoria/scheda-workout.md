@@ -1046,6 +1046,34 @@ si deve poterlo mandare sulla stessa TV **senza ricaricare la TV, riinquadrare i
 - Limite noto: la TV ricordata vive in memoria, quindi una pagina ricaricata o l'app chiusa la dimenticano
   e si torna a QR o codice.
 
+## 9-tv-piu. Più TV sullo stesso workout, in sincronia (21/12/2026)
+Richiesta del committente: lo stesso allenamento su più TV (un box con più schermi), col timer insieme.
+Proposta: `docs/superpowers/specs/2026-12-21-piu-tv-in-sincronia.md`.
+- **Il telefono fa da regista, le TV non cambiano**: `codiceTV.js` tiene un ELENCO (`tvCollegate`,
+  `tvRicordate`, `aggiungiTV`, `togliTV`, massimo `MAX_TV` = 4; `tvCollegata`/`tvRicordata` = la prima).
+  `WorkoutTimer` apre un canale `tv_<codice>` per TV (mappa `tvCanali`) e manda lo stesso `timer_state` a
+  tutte. Aggiungere o togliere una TV non chiude e riapre le altre (sulla TV si vedrebbe un salto): solo
+  la tolta riceve `timer_close`. Una TV che arriva o chiede (`tv_pronta`) riceve l'ultimo stato SOLO lei:
+  rimandarlo a tutte le riporterebbe indietro fino a un secondo.
+- **Quanto vanno d'accordo**: ogni TV conta da sé dal momento in cui riceve (`statoTV`), e tutte ricevono
+  lo stesso messaggio ogni secondo: lo scarto è la differenza di ritardo di rete, di solito sotto i tre
+  decimi, e non si accumula. Al cambio di passo i beep possono fare un'eco leggera. Se disturba: ora
+  assoluta + scarto dall'orologio del server, che però vuole una migrazione (spec, «sincronia più stretta»).
+- **Interfaccia**: il bottone «TV» collegato apre `FoglioTVCollegate` (elenco, «Scollega» per TV, «Aggiungi
+  un'altra TV»), al posto della conferma «Scollegare la TV?». Con l'ultima scollegata il telecomando si
+  chiude, come prima. Nel timer la pillola con una TV dice ancora «TV 1234 · Ricollega» (Ricollega
+  SOSTITUISCE: `sostituisciTV`); con più TV «2 TV · Gestisci» apre l'elenco. Un codice scritto o un QR
+  su un workout che ha già TV si AGGIUNGE. «Vuoi mandare in TV questo?» manda il workout a tutte le TV
+  ricordate (`collegaDaLink` accetta un elenco); una che non risponde resta fuori, con un avviso.
+- **Challenge**: `useCanaleTV` accetta anche un elenco; `telecomandoFine` dà `codici`.
+- **Database**: niente. Una riga di `tv_sessions` per TV, `tv_collega` una volta per codice.
+- ⚠️ **Nell'ambiente di prova due TV non si provano**: le schede condividono `pushfit_demo_db` e
+  `pushfit_tv_codice`, e la seconda TV cancella la prima. Si prova con due TV (o due browser) veri.
+- Test: `WorkoutDetailTV.test.jsx` («più TV sullo stesso workout», un canale finto per nome),
+  `codiceTV.test.js`; visti fallire rompendo invio a tutte, aggiunta, canali tenuti, passaggio a tutte.
+  **Non provato su TV vere.** Testi scritti dall'implementatore, da far leggere al committente: il
+  sottotitolo del foglio, «Gestisci», l'avviso della TV che non risponde.
+
 ## 9-tv-carosello. La TV nuova: locandina, carosello e pausa (26/11/2026)
 Richiesta del committente: sulla sua TV 4K la TV di prima veniva piccola, e voleva «la sensazione
 della lavagna del box» senza confusione. Scelta la **proposta D** fra i prototipi di
@@ -1161,7 +1189,7 @@ diventava **rosso**, il colore dell'errore, con un tocco che scollegava subito, 
 - Ora è `BottoneTV` di `WorkoutDetailUI.jsx`: una pillola **con la parola**. Spenta: icona `Cast` + «TV»
   (nome accessibile «Trasmetti in TV»). Collegata: la stessa icona e «TV», ma verdi (nome «TV collegata: scollega»).
   «In TV» e il puntino scartati dal committente: «brutto», meglio la stessa icona colorata.
-- Il tocco da collegata apre `CustomConfirm` «Scollegare la TV?» («La TV <codice> torna alla schermata
+- (Fino al 21/12/2026; poi apre l'elenco delle TV, 9-tv-piu.) Il tocco da collegata apre `CustomConfirm` «Scollegare la TV?» («La TV <codice> torna alla schermata
   iniziale.», bottone «Scollega»). Tolto l'alert «Scollegato» dopo: la pillola che torna «TV» basta.
 - `IconaStato` è stato tolto: la TV era l'ultimo a usarlo (il cardio in testata non c'è più).
 - Test: `WorkoutDetailTV.test.jsx` («il bottone TV della testata»), visto fallire togliendo la conferma.
@@ -1306,3 +1334,12 @@ Richiesta del committente: se salta la corrente, la TV deve tornare al workout s
 ## Dalla review UX del 20/12/2026
 
 - **Fine del timer.** Arrivati a «Completato!» con «Avanti» il timer si ferma (`handleNext` fa `setIsRunning(false)`), come quando ci arriva da solo. Prima restava acceso: `avanzaTimer` tratta `done` come un cronometro, e il tempo saliva senza un tasto pausa per fermarlo. Al posto del play c'è «Segna come fatto» (`onCompleta`, solo per l'atleta con l'allenamento da chiudere, mai nella challenge): chiude il timer e apre l'RPE (o prima «Come stai oggi?»). Anche la pillola ridotta, a «Completato!», mostra la spunta invece del play. Test: `WorkoutDetailTimer.test.jsx`.
+
+## Il link del promemoria della sera, `&segna=1` (21/12/2026)
+
+Aperta da «Hai fatto l'allenamento di oggi?» (`database.md`, «Promemoria che chiedono di segnare»), la
+scheda apre una volta il giro del tasto «segna come fatto» (`chiediPrimaDiRpe`: «Come stai», poi «Com'è
+andata?»), poi toglie il parametro. Solo all'atleta stesso, solo se non è segnato, mai sulla challenge.
+⚠️ Diverso da `?rpe=1` (Garmin): lì l'allenamento è già fatto e «Annulla» porta comunque al recap; qui
+«Annulla» chiude e basta, niente recap di un allenamento non fatto. Le app vecchie ignorano il parametro e
+aprono la scheda. Test: `WorkoutDetailSegna.test.jsx`.

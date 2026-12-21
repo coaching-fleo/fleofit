@@ -10,7 +10,7 @@ import { X, BellRing } from 'lucide-react'
 const TESTI = {
   athlete: {
     titolo: 'Non perderti un allenamento',
-    testo: 'Ti avviso quando il coach ti carica un allenamento, e la sera prima se domani ne hai uno.',
+    testo: 'Ti avviso quando il coach ti carica un allenamento, la mattina se ne hai uno, e la sera se ti sei dimenticato di segnarlo.',
   },
   coach: {
     titolo: 'Sappi quando si allenano',

@@ -168,7 +168,7 @@ export function TestataPasso({ passo, onIndietro }) {
     <div className="flex items-center gap-3 mb-6">
       <button
         type="button" onClick={onIndietro} aria-label="Torna indietro"
-        className={`w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 shrink-0 hover:text-white transition`}
+        className={`tocco-ampio w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200 shrink-0 hover:text-white transition`}
       >
         <ChevronLeft size={20} />
       </button>

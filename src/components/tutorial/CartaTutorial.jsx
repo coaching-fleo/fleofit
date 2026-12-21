@@ -48,7 +48,7 @@ export default function CartaTutorial({ uid, ruolo }) {
         </button>
       </div>
       <button type="button" aria-label="Chiudi" onClick={chiudi}
-        className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center text-muted hover:text-white transition">
+        className="tocco-ampio absolute top-2.5 right-2.5 w-9 h-9 rounded-full flex items-center justify-center text-muted hover:text-white transition">
         <X size={17} aria-hidden="true" />
       </button>
     </div>

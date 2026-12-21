@@ -21,7 +21,7 @@ import { prossimaLezione, testoEsito, lezioniVisibiliAtleta } from '../lib/centr
 import { mostraErrore } from '../lib/alert'
 import { vibraScelta, vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { CustomConfirm } from '../components/CustomModals'
-import CentroAtletaUI from '../components/centro/CentroAtletaUI'
+import CentroAtletaUI, { ScheletroCentroAtleta } from '../components/centro/CentroAtletaUI'
 
 const GIORNO_MS = 86400000
 const sposta = (g, n) => new Date(Date.parse(`${g}T12:00:00Z`) + n * GIORNO_MS).toISOString().slice(0, 10)
@@ -29,11 +29,7 @@ const sposta = (g, n) => new Date(Date.parse(`${g}T12:00:00Z`) + n * GIORNO_MS).
 export default function CentroAtleta({ home = false }) {
   const info = useCentroAtleta()
   const [params, setParams] = useSearchParams()
-  if (info === null) {
-    return <div className="min-h-screen bg-[#0B0B0B] px-4 pt-[calc(var(--margine-alto)+4rem)]">
-      <div className="max-w-2xl mx-auto bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-28 animate-pulse" />
-    </div>
-  }
+  if (info === null) return <ScheletroCentroAtleta home={home} />
   if (info.centri.length === 0) return <Navigate to="/" replace />
   const centro = info.centri.find(c => c.id === params.get('centro')) || info.centri[0]
   const scegli = (id) => {
@@ -109,11 +105,7 @@ function Lezioni({ centri, centro, home, onScegliCentro }) {
       : `/workout/${l.workout.id}`)
   }
 
-  if (lezioni === null) {
-    return <div className="min-h-screen bg-[#0B0B0B] px-4 pt-[calc(var(--margine-alto)+4rem)]">
-      <div className="max-w-2xl mx-auto bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl h-28 animate-pulse" />
-    </div>
-  }
+  if (lezioni === null) return <ScheletroCentroAtleta nome={centro.nome} home={home} />
 
   return (
     <>

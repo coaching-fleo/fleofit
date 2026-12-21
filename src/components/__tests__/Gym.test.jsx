@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CreaGym from '../CreaGym'
+import { AvvisoHost } from '../AvvisoAnnulla'
 import SchedaGymUI from '../SchedaGymUI'
 
 // La categoria Gym (13/10/2026): il builder e la scheda dell'atleta.
@@ -58,6 +59,18 @@ describe('il builder Gym', () => {
     await user.click(screen.getByRole('button', { name: 'Scollega Push down ai cavi' }))
     expect(visto.gruppi.map(x => x.esercizi.length)).toEqual([1, 1])
     expect(visto.gruppi[1].esercizi[0].name).toBe('Push down ai cavi')
+  })
+})
+
+describe('eliminare nel builder Gym si disfa', () => {
+  it('«Annulla» rimette l esercizio eliminato al suo posto', async () => {
+    const user = userEvent.setup()
+    const g = (id, name) => ({ id, fase: 'principale', serie: '3', recupero: '1:00', note: '', esercizi: [{ id: id + 10, name, reps: '10', kg: '' }] })
+    render(<><AvvisoHost /><Banco iniziali={[g(1, 'Curl con manubri'), g(2, 'Push down ai cavi')]} /></>)
+    await user.click(screen.getAllByRole('button', { name: 'Elimina' })[0])
+    expect(visto.gruppi.map(x => x.esercizi[0].name)).toEqual(['Push down ai cavi'])
+    await user.click(await screen.findByRole('button', { name: 'Annulla' }))
+    expect(visto.gruppi.map(x => x.esercizi[0].name)).toEqual(['Curl con manubri', 'Push down ai cavi'])
   })
 })
 

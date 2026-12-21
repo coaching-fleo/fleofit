@@ -8,7 +8,7 @@
 // workout di quella prova: mandato un altro workout, la TV non mostra più la
 // challenge e il telecomando sparisce.
 
-import { tvCollegata } from './codiceTV'
+import { tvCollegate } from './codiceTV'
 
 // { schedaId, sesso, fine, chiave, sullaTV: 'tempo'|'ospiti'|'globale' }
 let ultima = null
@@ -39,8 +39,9 @@ export const dimenticaFineTV = () => { ultima = null }
 export const telecomandoFine = (schedaId = null) => {
   if (!ultima?.fine) return null
   if (schedaId != null && ultima.schedaId !== schedaId) return null
-  const codice = tvCollegata(ultima.schedaId)
-  return codice ? { codice, ...ultima } : null
+  // Dal 21/12/2026 le TV possono essere più d'una: `codici` le ha tutte.
+  const codici = tvCollegate(ultima.schedaId)
+  return codici.length ? { codice: codici[0], codici, ...ultima } : null
 }
 
 /**

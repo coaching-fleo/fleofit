@@ -321,6 +321,20 @@ describe('Report — quando la lettura fallisce', () => {
     expect(errori).toHaveBeenCalled()
     errori.mockRestore()
   })
+
+  it('«Riprova» rilegge, e il report compare', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    dati.assegnazioni = [fatto('a1', '2026-09-01', { rpe: 7 })]
+    dati.guasti = ['athlete_workouts']
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {})
+    monta()
+    const riprova = await screen.findByRole('button', { name: 'Riprova' })
+    dati.guasti = []
+    await userEvent.click(riprova)
+    expect(await screen.findByText('Aderenza della squadra')).toBeInTheDocument()
+    expect(screen.queryByText('Non sono riuscito a leggere la settimana')).not.toBeInTheDocument()
+    errori.mockRestore()
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────

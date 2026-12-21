@@ -32,7 +32,9 @@ function stazioni() {
   })
 }
 
-const FASCIA = 'rounded-2xl border border-brand/40 bg-brand/[.07] px-4 py-2.5 flex items-center gap-3'
+// Alta uguale con il record, con il proprio tempo e mentre si legge: la pagina
+// sotto non si sposta quando arriva la classifica (review UX del 20/12/2026).
+const FASCIA = 'min-h-[57px] rounded-2xl border border-brand/40 bg-brand/[.07] px-4 py-2.5 flex items-center gap-3'
 
 /**
  * `righe`: la classifica del sesso mostrato (la prima riga è il tempo da
@@ -42,8 +44,9 @@ const FASCIA = 'rounded-2xl border border-brand/40 bg-brand/[.07] px-4 py-2.5 fl
  * `onPerOspite`: un admin senza profilo atleta non fa la challenge per sé, ma
  * la fa partire per un ospite (committente, 15/12/2026). Con il profilo il tasto
  * sta dentro il foglio «Fai la challenge».
+ * `inArrivo`: la classifica si sta ancora leggendo, la fascia tiene il posto.
  */
-export default function IntroChallenge({ righe = [], mia = null, puoFare = true, onFai, onClassifica, onPerOspite = null }) {
+export default function IntroChallenge({ righe = [], mia = null, inArrivo = false, puoFare = true, onFai, onClassifica, onPerOspite = null }) {
   const record = righe[0]
   return (
     <div className="flex-1 flex flex-col gap-3.5">
@@ -52,7 +55,12 @@ export default function IntroChallenge({ righe = [], mia = null, puoFare = true,
         Una gara contro il tempo, uguale per tutti: quattro stazioni di fila, senza pause.
       </p>
 
-      {mia ? (
+      {inArrivo ? (
+        <div aria-hidden="true" data-posto-fascia className={`${FASCIA} animate-pulse motion-reduce:animate-none`}>
+          <span className="flex-1 h-[13px] max-w-36 rounded bg-brand/[.12]" />
+          <span className="w-16 h-[19px] rounded bg-brand/[.12]" />
+        </div>
+      ) : mia ? (
         <div className={FASCIA}>
           <span className="flex-1 text-[11px] font-bold uppercase tracking-[.1em] text-brand">
             Il tuo miglior tempo · {mia.posizione}°

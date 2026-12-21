@@ -43,9 +43,9 @@ export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false,
 
   return (
     <CorniceFoglio titolo="A chi vale la modifica?" sottotitolo={`Il workout di ${nome} è salvato`}
-      onChiudi={onSolo} bloccata={aggiorno} z="z-[110]">
+      onChiudi={onSolo} bloccata={aggiorno} z="z-[110]" guida={guida}>
       {(chiudi) => (
-        <div className="flex flex-col gap-4" data-guida={guida}>
+        <div className="flex flex-col gap-4">
           <p className="px-1 text-[14.5px] leading-snug text-gray-300">
             Lo stesso giorno {altri(quanti)} questo workout. Cambiarlo anche a loro?
             {fatte > 0 && ' Chi l\'ha già fatto resta com\'era.'}

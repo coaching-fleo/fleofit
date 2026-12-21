@@ -276,7 +276,7 @@ export function FoglioMisure({ misure, attiva, onAttiva, accento = 'brand', senz
                 attivo={quale === 'a'} onTocca={() => { vibraScelta(); setEstremo({ chiave: vista.chiave, quale: 'a' }) }} />
               <button type="button" aria-label="Togli il secondo estremo"
                 onClick={() => { vista.secondo.onChange('-'); setEstremo({ chiave: vista.chiave, quale: 'da' }) }}
-                className={`shrink-0 w-9 h-9 rounded-full ${VETRO} flex items-center justify-center text-muted hover:text-white transition`}>
+                className={`tocco-ampio shrink-0 w-9 h-9 rounded-full ${VETRO} flex items-center justify-center text-muted hover:text-white transition`}>
                 <X size={15} aria-hidden="true" />
               </button>
             </>

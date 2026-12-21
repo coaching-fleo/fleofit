@@ -31,19 +31,58 @@ export const codiceDaQR = (testo) => {
 // committente). Prima stava in localStorage (`pushfit_tv_code`) e alla
 // riapertura la scheda si diceva «collegata» a una TV che magari era spenta
 // da giorni, e su QUALUNQUE workout, non solo su quello mandato in TV.
-let collegata = null
+//
+// Dal 21/12/2026 le TV possono essere più d'una sullo stesso workout (un box
+// con due o tre schermi): il telefono manda lo stesso timer a tutte
+// (docs/superpowers/specs/2026-12-21-piu-tv-in-sincronia.md). L'ordine è
+// quello del collegamento: la prima è quella che la scheda nomina.
 
-/** Il codice della TV collegata a questo workout, o `null`. */
-export const tvCollegata = (workoutId) =>
-  collegata && collegata.workoutId === workoutId ? collegata.codice : null
+/** Quante TV al massimo sullo stesso workout. */
+export const MAX_TV = 4
+
+let collegata = null // { workoutId, codici: string[] }
+
+/** I codici delle TV collegate a questo workout (copia), o `[]`. */
+export const tvCollegate = (workoutId) =>
+  collegata && collegata.workoutId === workoutId ? [...collegata.codici] : []
+
+/** Il codice della (prima) TV collegata a questo workout, o `null`. */
+export const tvCollegata = (workoutId) => tvCollegate(workoutId)[0] ?? null
 
 /**
- * Il codice dell'ultima TV collegata da questo telefono, su QUALUNQUE workout,
- * o `null`. Serve a passare un altro workout sulla stessa TV senza riinquadrare
- * il QR né riscrivere il codice (richiesta del committente, 01/12/2026).
+ * I codici delle ultime TV collegate da questo telefono, su QUALUNQUE workout.
+ * Servono a passare un altro workout sulle stesse TV senza riinquadrare il QR
+ * né riscrivere il codice (richiesta del committente, 01/12/2026).
  */
-export const tvRicordata = () => (collegata ? collegata.codice : null)
+export const tvRicordate = () => (collegata ? [...collegata.codici] : [])
 
-export const ricordaTV = (workoutId, codice) => { collegata = { workoutId, codice } }
+/** La prima delle TV ricordate, o `null`. */
+export const tvRicordata = () => tvRicordate()[0] ?? null
+
+/** Questo workout va su QUESTA TV sola: le altre si dimenticano. */
+export const ricordaTV = (workoutId, codice) => { collegata = { workoutId, codici: [codice] } }
+
+/**
+ * Una TV in più su questo workout. Su un altro workout si riparte da lei sola.
+ * Una TV già in elenco non si ripete; oltre `MAX_TV` non si aggiunge.
+ * @returns {boolean} se ora è in elenco
+ */
+export const aggiungiTV = (workoutId, codice) => {
+  if (!collegata || collegata.workoutId !== workoutId) {
+    ricordaTV(workoutId, codice)
+    return true
+  }
+  if (collegata.codici.includes(codice)) return true
+  if (collegata.codici.length >= MAX_TV) return false
+  collegata = { workoutId, codici: [...collegata.codici, codice] }
+  return true
+}
+
+/** Toglie una TV dall'elenco (su qualunque workout); l'ultima toglie tutto. */
+export const togliTV = (codice) => {
+  if (!collegata) return
+  const codici = collegata.codici.filter(c => c !== codice)
+  collegata = codici.length ? { ...collegata, codici } : null
+}
 
 export const dimenticaTV = () => { collegata = null }

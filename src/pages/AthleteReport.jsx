@@ -13,6 +13,7 @@
 // Il calcolo sta in `src/lib/reportAtleta.js`, il disegno in
 // `src/components/ReportAtletaUI.jsx`, e qui restano la rete e le destinazioni.
 
+import ErroreCaricamento from '../components/ErroreCaricamento'
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import { traccia } from '../lib/avvioStatistiche'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -58,6 +59,9 @@ export default function AthleteReport() {
   const [atleta, setAtleta] = useState(null)
   const [righe, setRighe] = useState([])
   const [caricato, setCaricato] = useState(false)
+  // «Riprova» dopo una lettura fallita (review UX del 20/12/2026): rilegge da capo.
+  const [tentativo, setTentativo] = useState(0)
+  const riprova = () => { setCaricato(false); setTentativo(t => t + 1) }
   const [errore, setErrore] = useState(false)
   const [caricatoIl, setCaricatoIl] = useState(() => Date.now())
   const [scarto, setScarto] = useState(0)
@@ -146,7 +150,7 @@ export default function AthleteReport() {
 
     carica()
     return () => { vivo = false }
-  }, [role, id, scarto, user?.id])
+  }, [role, id, scarto, user?.id, tentativo])
 
   // L'istante si fissa quando i dati arrivano, non durante il render: da qui
   // dipendono la settimana, il fermo e ogni finestra della pagina.
@@ -167,9 +171,10 @@ export default function AthleteReport() {
   const nome = atleta ? nomeAtleta(atleta) : 'Atleta'
 
   const stato = !caricato ? <ScheletroAtleta /> : errore ? (
-    <VuotoReport
+    <ErroreCaricamento
       titolo="Non sono riuscito a leggere la settimana"
-      dettaglio="Controlla la connessione e riprova: meglio non dirti niente che proporti un allenamento su dati che non sono arrivati." />
+      testo="Controlla la connessione e riprova: meglio non dirti niente che proporti un allenamento su dati che non sono arrivati."
+      onRiprova={riprova} />
   ) : !atleta ? (
     <VuotoReport titolo="Atleta non trovato"
       dettaglio="Potrebbe essere stato eliminato. Torna al report della squadra per vedere chi c'è. 🔎" />

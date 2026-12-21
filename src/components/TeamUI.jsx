@@ -16,7 +16,7 @@ export function Interruttore({ attivo, onCambia, etichetta, occupato = false }) 
   return (
     <button type="button" role="switch" aria-checked={attivo} aria-label={etichetta} disabled={occupato}
       onClick={() => { vibraScelta(); onCambia() }}
-      className={`shrink-0 w-[51px] h-[31px] rounded-full flex items-center p-0.5 transition-colors duration-200 disabled:opacity-50 ${
+      className={`tocco-ampio shrink-0 w-[51px] h-[31px] rounded-full flex items-center p-0.5 transition-colors duration-200 disabled:opacity-50 ${
         attivo ? 'justify-end bg-brand shadow-[0_6px_12px_-4px_rgba(241,197,23,.5)]' : 'justify-start bg-white/10 border border-white/[.12]'}`}>
       <span aria-hidden="true"
         className={`w-[27px] h-[27px] rounded-full transition-colors ${attivo ? 'bg-white shadow-[0_1px_3px_rgba(0,0,0,.4)]' : 'bg-[#8b8f9c]'}`} />
@@ -61,7 +61,7 @@ export function TestataTeam({ titolo, dettaglio, onIndietro, azione }) {
       <div className="flex items-center gap-3">
         {onIndietro && (
           <button type="button" aria-label="Torna indietro" onClick={onIndietro}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
+            className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 ${VETRO}`}>
             <ChevronLeft size={19} />
           </button>
         )}

@@ -11,11 +11,17 @@ const perNome = (a, b) => nomePresenza(a).localeCompare(nomePresenza(b), 'it')
  * 'presenti', e la ricerca sul nome (senza badare a maiuscole). I conti sono
  * quelli dei filtri, prima della ricerca.
  */
-export function filtraPresenze(persone, fatti, { filtro = 'tutti', testo = '' } = {}) {
+// `restano`: chi è appena stato toccato resta al suo posto anche se il filtro
+// ora lo escluderebbe (review UX del 20/12/2026): se la riga sparisse sotto il
+// dito, un secondo tocco veloce segnerebbe la persona di sotto.
+export function filtraPresenze(persone, fatti, { filtro = 'tutti', testo = '', restano = null } = {}) {
   const ordinate = [...persone].sort(perNome)
   const presenti = ordinate.filter(p => fatti.has(p.atleta_id))
   const mancano = ordinate.filter(p => !fatti.has(p.atleta_id))
-  const base = filtro === 'mancano' ? mancano : filtro === 'presenti' ? presenti : ordinate
+  const nelFiltro = filtro === 'mancano' ? mancano : filtro === 'presenti' ? presenti : ordinate
+  const base = restano?.size && filtro !== 'tutti'
+    ? ordinate.filter(p => nelFiltro.includes(p) || restano.has(p.atleta_id))
+    : nelFiltro
   const t = testo.trim().toLowerCase()
   const lista = t ? base.filter(p => nomePresenza(p).toLowerCase().includes(t)) : base
   return { lista, conti: { tutti: ordinate.length, mancano: mancano.length, presenti: presenti.length } }

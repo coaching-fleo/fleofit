@@ -333,6 +333,12 @@ describe('Riproponi', () => {
     expect(dopo.voci).toHaveLength(prima.voci.length)
     expect(dopo.voci.some(v => v.data === voce.data && v.seduta === voce.seduta)).toBe(false)
     expect(dopo.voci.filter(v => v.nome === voce.nome).map(v => v.data)).not.toContain(voce.data)
+    // Il tutorial (d-spostata) mostra la seduta nel giorno nuovo: una sola, quella spostata.
+    const arrivata = dopo.voci.find(v => !prima.voci.some(p => p.data === v.data && p.seduta === v.seduta))
+    const segnate = document.querySelectorAll('[data-guida="seduta-spostata"]')
+    expect(segnate).toHaveLength(1)
+    expect(within(segnate[0]).getByRole('button', { name: new RegExp(`^Azioni per ${voce.nome}`) })).toBeInTheDocument()
+    expect(arrivata).toBeTruthy()
   })
 
   it('⋯ su una seduta → Togli: la seduta sparisce e la bozza cambia `creata`', async () => {

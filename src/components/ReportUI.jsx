@@ -110,7 +110,7 @@ export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro,
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
       <div className="flex items-center gap-3">
         <button onClick={onIndietro} aria-label="Torna indietro"
-          className={`shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-white`}>
+          className={`tocco-ampio shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-white`}>
           <ChevronLeft size={19} aria-hidden="true" />
         </button>
         <h1 className="flex-1 min-w-0 text-2xl font-black tracking-[-.03em] text-white leading-none">Report</h1>

@@ -21,7 +21,7 @@ export default function FoglioNuovaMedaglia({ nuove, onChiudi }) {
         <div className="w-full flex justify-between items-start -mb-3">
           <Sparkles className="text-brand" size={22} aria-hidden="true" />
           <button type="button" aria-label="Chiudi" onClick={esci}
-            className="w-9 h-9 rounded-full bg-white/[.06] grid place-items-center text-gray-400 hover:text-white">
+            className="tocco-ampio w-9 h-9 rounded-full bg-white/[.06] grid place-items-center text-gray-400 hover:text-white">
             <X size={16} aria-hidden="true" />
           </button>
         </div>

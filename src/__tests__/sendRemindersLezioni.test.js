@@ -26,8 +26,9 @@ describe('send-reminders, promemoria del mattino', () => {
 
 describe('send-reminders, chi non riceve il promemoria', () => {
   it('il ciclo dei promemoria salta chi ha solo il centro o solo una lezione', () => {
+    // Dal 21/12/2026 il ciclo calcola prima la notifica (`promemoria.ts`), poi salta: finestra più larga.
     const ciclo = sorgente.slice(sorgente.indexOf('for (const sub of destinatari)'))
-    expect(ciclo.slice(0, 400)).toMatch(/saltaPromemoria\(/)
+    expect(ciclo.slice(0, 900)).toMatch(/saltaPromemoria\(/)
   })
 })
 

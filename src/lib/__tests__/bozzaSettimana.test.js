@@ -42,7 +42,7 @@ describe('bozza', () => {
 
 describe('assegnaSettimana', () => {
   beforeEach(() => localStorage.clear())
-  it('tre voci: tre workouts, tre assegnazioni, UNA notifica (la prima data)', async () => {
+  it('tre voci: tre workouts, tre assegnazioni, UNA notifica (la prima data, con tutte le righe)', async () => {
     const { supabase, inserimenti } = finto()
     const r = await assegnaSettimana(supabase, 'a1', [voce(0), voce(2), voce(4)])
     expect(r).toEqual({ creati: 3, errori: [], rimaste: [] })
@@ -50,7 +50,10 @@ describe('assegnaSettimana', () => {
     expect(inserimenti.athlete_workouts).toHaveLength(3)
     expect(inserimenti.athlete_workouts[0]).toMatchObject({ athlete_id: 'a1', status: 'pending', completed_date: '2026-12-14' })
     expect(supabase.functions.invoke).toHaveBeenCalledTimes(1)
-    expect(supabase.functions.invoke).toHaveBeenCalledWith('send-reminders', { body: { mode: 'immediate', record_id: 'athlete_workouts-1' } })
+    expect(supabase.functions.invoke).toHaveBeenCalledWith('send-reminders', { body: {
+      mode: 'immediate', record_id: 'athlete_workouts-1',
+      record_ids: ['athlete_workouts-1', 'athlete_workouts-2', 'athlete_workouts-3'],
+    } })
     expect(inserimenti.workouts[0].title).toMatch(/^Forza/)
     expect(inserimenti.workouts[0].sections.durataStimata).toBeDefined()
   })

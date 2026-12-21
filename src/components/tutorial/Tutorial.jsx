@@ -90,6 +90,10 @@ function contatoreDi(corso) {
   return { n: della.findIndex(([, i]) => i === indice) + 1, di: della.length }
 }
 
+// Gli eventi che dicono uno STATO della guida della settimana (vedi `ultimiStati`).
+// `riproponi-passo`: la bozza continuata salta «Da quando» (capitolo2.js, d-per-chi).
+const STATI = ['settimana-passo', 'settimana-sedute', 'riproponi-passo']
+
 export default function Tutorial({ uid, email = null, ruolo, orologio = false, richiesta = null, onAttivo }) {
   const { pathname, search } = useLocation()
   const navigate = useNavigate()
@@ -215,12 +219,14 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
     else if (azione === 'codice') { concludi(c.capitolo); chiudi(); navigate('/settings?codici=1') }
   }, [avanti, saltaTutto, concludi, chiudi, apri, navigate])
 
-  // L'ultimo `settimana-sedute` e la pagina che l'ha mandato. È uno STATO (le
-  // sedute di ogni giorno), mandato una volta al montaggio: riaprendo una
-  // settimana già a metà soddisfaceva il lunedì, e il mercoledì, già pieno,
-  // restava fermo ad aspettarne un altro (19/12/2026). Entrando in un passo si
-  // riprova, se si è ancora su quella pagina.
-  const ultimeSedute = useRef(null)
+  // L'ultimo `settimana-passo` e `settimana-sedute`, con la pagina che li ha
+  // mandati. Sono STATI (la schermata della guida, le sedute di ogni giorno),
+  // mandati una volta al montaggio: riaprendo una settimana già a metà soddisfaceva
+  // il lunedì, e il mercoledì, già pieno, restava fermo ad aspettarne un altro
+  // (19/12/2026); riprendendo il tutorial già dentro la guida, «Nome e discipline»
+  // aspettava una schermata che era già passata (21/12/2026). Entrando in un passo
+  // si riprovano, nell'ordine di STATI, se si è ancora su quella pagina.
+  const ultimiStati = useRef({})
   const paginaOra = useRef(pathname)
   useEffect(() => { paginaOra.current = pathname }, [pathname])
 
@@ -267,7 +273,7 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
 
   // Un evento: il «fai» in corso controlla se è la cosa che aspettava.
   const ricevi = useCallback((evento) => {
-    if (evento?.tipo === 'settimana-sedute') ultimeSedute.current = { evento, pathname: paginaOra.current }
+    if (STATI.includes(evento?.tipo)) ultimiStati.current[evento.tipo] = { evento, pathname: paginaOra.current }
     const c = corsoRef.current
     const passo = c?.passi[c.indice]
     if (!passo || passo.tipo !== 'fai' || typeof passo.finito !== 'function') return
@@ -312,8 +318,10 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
     const meta = passoOra?.rotta
     if (meta && meta !== rotta && meta !== pathname) { navigate(meta); return }
     ricevi({ tipo: 'rotta', rotta, pathname })
-    const sedute = ultimeSedute.current
-    if (sedute && sedute.pathname === pathname && corsoRef.current?.passi[corsoRef.current.indice] === passoOra) ricevi(sedute.evento)
+    for (const tipo of STATI) {
+      const stato = ultimiStati.current[tipo]
+      if (stato && stato.pathname === pathname && corsoRef.current?.passi[corsoRef.current.indice] === passoOra) ricevi(stato.evento)
+    }
     // Solo entrando nel passo: tornare indietro da soli resta permesso.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [passoOra])
@@ -370,6 +378,7 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
       onSaltaPasso={saltaPasso}
       onTasto={tastoVisto}
       onBottone={bottone}
+      dopoRitorno={corso.ritornato === corso.indice}
     />
   )
 }

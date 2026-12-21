@@ -1,0 +1,173 @@
+# Il percorso del tutorial del coach, passo per passo
+
+> Scritto il 21/12/2026 su richiesta del committente: «fatti una lista scritta e rileggila,
+> non rifare tutto il tutorial nel browser per vedere i passaggi». **Si aggiorna insieme a
+> `capitolo1.js` e `capitolo2.js`**: un passo cambiato là va cambiato qui, nello stesso lavoro.
+> Per la storia delle scelte: `tutorial.md`.
+
+Legenda. **Guarda**: c'è la freccia gialla «Avanti». **Fai**: si va avanti quando il coach fa
+la cosa. **Porta lì** (`rotta`): la guida apre da sola quella pagina — da usare il meno
+possibile, il committente lo chiama «teletrasporto». **Salta passo** (`saltaFinoA`): dove
+arriva «Salta questo passo». Il tasto illuminato è il `data-guida`.
+
+## Capitolo 1 — il primo workout (telefono; sul PC cambiano i testi dove indicato)
+
+| # | id | Pagina | Tipo | Illuminato | Cosa dice / cosa fa il coach | Avanza quando |
+|---|---|---|---|---|---|---|
+| 1 | benvenuto | Home (porta lì `/`) | guarda | niente | «Benvenuto in PUSHFIT. Pochi minuti: crei il tuo primo allenamento e lo mandi a un atleta di prova.» Iniziamo / Salta | Iniziamo |
+| 2 | barra-home | Home | guarda | Home nella barra | «Home» | Avanti |
+| 3 | barra-calendario | Home | guarda | Calendario | «Calendario» | Avanti |
+| 4 | barra-libreria | Home | guarda | Libreria (PC: Modelli) | «Libreria» | Avanti |
+| 5 | impostazioni | Home | fai | ingranaggio (PC: iniziali) | «I tuoi atleti veri li inviti da qui.» tocca l'ingranaggio | si apre `/settings` |
+| 6 | codice | Impostazioni | guarda | riga Codici invito | «Codici invito.» | Avanti |
+| 7 | atleti | Impostazioni | fai | Atleti nella barra | «Ora vai ai tuoi atleti. Tocca Atleti nella barra in basso.» (PC: in alto) | si apre `/athletes` |
+| 8 | marco | Atleti | guarda | Marco | «Questo è Marco. È un atleta di prova, solo su questo telefono: gli manderai il tuo primo workout.» | Avanti |
+| 9 | crea | Atleti | fai | + giallo | «Crea il tuo primo workout.» | si apre `/create` |
+| 10 | categoria | Crea | fai | Hyrox | «Scegli una disciplina.» | categoria scelta |
+| 11 | blocco | Crea | fai | Aggiungi blocco | «Aggiungi un blocco.» | si apre il foglio del blocco |
+| 12 | tipo | foglio blocco | fai | parametri / tipi | «Scegli il tipo.» EMOM, tempi, Aggiungi blocco | blocco aggiunto |
+| 13 | esercizio | Crea → foglio movimenti | fai | + Esercizio, poi il foglio intero (riga compatta in basso) | «Aggiungi un esercizio.» | esercizio aggiunto |
+| 14 | ia | Crea | guarda | Genera con IA | «L'IA lo scrive per te.» (spenta: si attiva quando ti abilitiamo) | Avanti |
+| 15 | salva | Crea | fai | Salva workout | «Salva il workout.» | salvato: si apre la scheda |
+| 16 | assegna | Scheda workout | fai | tasto persone (Assegna) | pausa 1,6 s per guardare la scheda, poi «Assegnalo a Marco.» | si apre il foglio Assegna |
+| 17 | assegna-marco | foglio Assegna | fai | Marco, poi Procedi | «Scegli Marco.» (sulla lista «Toccalo nella lista.», su Procedi «Marco è scelto: tocca Procedi.») | si apre «quando» |
+| 18 | assegna-oggi | foglio quando | fai | Conferma | «Per oggi va bene.» | assegnato (poi la finestra «Workout Assegnato!»: la guida aspetta che si chiuda) |
+| 19 | marco-apri | Scheda workout | fai | Atleti nella barra | pausa, poi «Fatto: è di Marco.» tocca Atleti | si apre `/athletes` |
+| 20 | marco-tocca | Atleti | fai | Marco | «Apri Marco.» | si apre `/athletes/esempio` |
+| 21 | marco-calendario | Scheda di Marco | guarda | la casella di oggi del calendario (`calendario-oggi`; riserva: il calendario intero) | «Eccolo nel calendario di Marco.» | Avanti |
+| 22 | come-atleta | Scheda di Marco | fai | Guarda come lo vede l'atleta | «E Marco, cosa vede?» | si apre la Home di Marco |
+| 23 | fine | Home di Marco (senza velo) | guarda | niente | «Il tuo primo workout è arrivato a Marco. Questa è la sua Home: lo trova qui, oggi.» Programma una settimana / Più tardi | un bottone |
+
+Salta passo: 5 → 7; 9–15 → 19 (se il workout non c'è, si va comunque da Marco); 16–17 → 19.
+
+## Capitolo 2 — programmare con i modelli
+
+Nessuna pagina si apre da sola: il coach ci arriva dalla barra. Un passo di strada già
+fatto (chi è già in Modelli, chi arriva su «Assegna» da «Assegna ora») va avanti da solo,
+senza che si veda. Sul PC la barra porta già in Modelli: i passi «Libreria» e
+«Allenamenti» non ci sono.
+
+| Tappa | id | Pagina | Tipo | Illuminato | Cosa dice | Avanza quando |
+|---|---|---|---|---|---|---|
+| A | a-benvenuto | dove si è | guarda | niente | «Programmare con i modelli.» «Salvi una settimana tipo e la assegni a Marco. Prima vediamo dove stanno i modelli.» | Iniziamo / Salta |
+| A | a-libreria | dove si è | fai | Libreria (PC: Modelli) | «Apri la Libreria.» | `/libreria` o già in Modelli |
+| A | a-modelli | Libreria | fai | card Modelli | «Apri Modelli.» | `/modelli` |
+| A | a-tre | Modelli (senza velo) | guarda | niente | «Tre modelli, uno dentro l'altro. Sezione: un pezzo di seduta. Allenamento: una seduta intera. Settimana: sette giorni.» | Avanti |
+| B | b-riapri | Modelli | guarda | niente | «Partiamo dal workout di prima.» bottone **Apri il workout** | il bottone: apre il workout del cap. 1 |
+| B | b-crea · b-categoria · b-aggiungi · b-tipo | barra → Crea | fai | +, Hyrox, Aggiungi blocco, tipo (poi i tempi: testo per ognuno) | solo se il cap. 1 non ha lasciato un workout (al posto di b-riapri) | come cap. 1 |
+| B | b-blocco | Crea | fai | segnalibro del blocco, poi Salva nel foglio (testo per ognuno) | «Salva un blocco.» | sezione salvata |
+| B | b-allenamento | Crea | fai | segnalibro accanto a Salva workout, poi Salva nel foglio | «Ora salva tutto l'allenamento.» | allenamento salvato |
+| B | b-dai-modelli | Crea | fai | Aggiungi blocco → Blocchi salvati | «Ora il blocco lo trovi in ogni workout.» «Prova…»: il workout non si salva, è una prova | sezione inserita |
+| B | b-libreria · b-modelli | Crea → Libreria | fai | Libreria, poi card Modelli | «Ora cerchiamo l'allenamento nei modelli.» (si esce dal builder senza «Uscire senza salvare?») | `/modelli` |
+| B | b-allenamenti | Modelli | fai | card Allenamenti (solo telefono) | «Apri Allenamenti.» | `?tipo=allenamento` |
+| B | b-trovato | Allenamenti | guarda | la card appena salvata | «Eccolo fra i tuoi allenamenti.» lo apri e con Assegna lo mandi | Avanti |
+| C | c-libreria · c-modelli | (già in Modelli: valgono da soli) | fai | Libreria, Modelli | «Ora la settimana tipo.» | già lì, o già nella guida (anche nel builder di una sua seduta) |
+| C | c-settimane | Allenamenti | fai | la freccia indietro, poi la card Settimane (PC: Settimane nel menu) | «Ora la settimana tipo.» «Tocca la freccia in alto…» / «Tocca Settimane.» | `?tipo=settimana` |
+| C | c-nuova | Settimane | fai | Nuovo (PC: Nuova settimana) | «Creane una nuova.» | `/scheletri/nuovo` (o già nella guida) |
+| C | c-nome · c-giorni | guida settimana | fai (libero) | nome / giorni | Nome e discipline · I giorni | Avanti della guida |
+| C | c-lunedi · c-mercoledi · c-venerdi | settimana | fai (libero) | Aggiungi seduta → la scelta → (corsa vuota: **Aggiungi la prima fase**, poi **Aggiungi fase** nel foglio) → Salva workout | da salvato · da zero (Corsa) · due sedute, dagli allenamenti salvati | sedute di quel giorno |
+| C | c-da-settimana | settimana | guarda | Da una settimana salvata | | Avanti |
+| C | c-salva | settimana | fai | (una seduta «Da completare»: quella, da togliere con la X) Avanti, poi **Assegna ora** | «Salva la settimana.» | si apre «Assegna», e la D va dritta a «Per chi?» |
+| D | d-libreria · d-modelli · d-settimane · d-assegna | (già su Assegna: valgono da soli) | fai | Libreria, Modelli, Settimane, ⋯ → Assegna | solo per chi riprende la tappa da un'altra pagina | pagina Assegna |
+| D | d-per-chi | Assegna | fai | Marco, poi Avanti (testo per ognuno). Con una bozza: **Continua la bozza** se è per Marco, se no **Ricomincia** | «Per chi?» | «Da quando»; la bozza continuata va dritta al mese e fa passare anche d-da-quando |
+| D | d-da-quando | Assegna | fai | Prepara il mese | «Da quando, e per quanto.» | il mese |
+| D | d-gia | mese | guarda | «Già in calendario» (lunedì, con la seduta nuova ancora lì) | «Già in calendario.» | Avanti |
+| D | d-sposta | mese | fai | ⋯ su una seduta → Sposta in un altro giorno → il giorno (testo per ognuno) | «Sistema il mese, prima di assegnarlo.» | spostata |
+| D | d-spostata | mese | guarda | la seduta nel giorno nuovo (`seduta-spostata`) | «Eccola nel giorno nuovo.» | Avanti |
+| D | d-conferma | mese | fai | Assegna | «Ora assegnalo.» | assegnato: l'app apre la pagina di Marco |
+| E | e-atleti · e-marco | (già da Marco: valgono da soli) | fai | Atleti, Marco | solo per chi riprende la tappa | `/athletes/esempio` |
+| E | e-calendario | Scheda di Marco | guarda | calendario | «Ecco le sue settimane.» | Avanti |
+| E | e-cambia | Scheda di Marco | guarda | niente | «E se una seduta va cambiata?» bottone **Apri una seduta di Marco** | il bottone: apre la seduta col foglio di prova |
+| E | e-per-chi | la seduta, foglio di prova | guarda | il foglio «Per chi» intero, titolo compreso | «Solo per lui, o per tutto il gruppo?» | Avanti |
+| E | e-fine | la stessa seduta (il foglio si chiude) | guarda | niente | «Adesso sai programmare.» «Ora tocca agli atleti veri…» Invita un atleta / Fatto | un bottone: tutti e due chiudono il capitolo come fatto |
+
+Salta passo: B senza workout e b-allenamento → c-libreria; tutta la C fino a c-giorni e
+tutta la D → e-cambia (senza settimana non c'è niente da assegnare).
+
+«Invita un atleta» (azione `codice`) chiude la guida e apre Impostazioni con i codici invito.
+
+## Revisione UX (21/12/2026, principi di `/ux-principles`)
+
+Fatto:
+- **Giro della barra da 5 a 3** (#11 Hick, #13): tolti «Crea» e «Atleti», doppioni dei passi 7 e 9 dove si
+  toccano davvero. Capitolo 1 da 25 a 23 passi.
+- **Benvenuto onesto**: non più «in due minuti» (sono 23 passi), ma «pochi minuti» e cosa si fa.
+- **Marco presentato per quello che serve** (#17): «gli manderai il tuo primo workout», non «aprilo quando
+  vuoi»; il passo 7 non lo anticipa più.
+- **La fine dice il traguardo** (#58): «Il tuo primo workout è arrivato a Marco.»
+
+Capitolo 2, rifatto lo stesso giorno:
+- **Niente pagine che si aprono da sole** (#38): A, B, C, D ed E arrivano dove servono dalla barra
+  (Libreria → Modelli → la scheda). Restano due aperture, e partono da un bottone che dice dove porta
+  (#17): «Apri il workout» e «Apri una seduta di Marco».
+- **Introduzione da quattro «Guarda» a uno** (#13): «Tre modelli, uno dentro l'altro».
+- **«Assegna ora» al posto di «Lo faccio dopo»**: salva e porta dritti all'assegnazione; prima si
+  finiva in Home e la guida riapriva Modelli da sola.
+- **«Eccolo fra i tuoi allenamenti» si guarda**: aprirlo e mostrare Assegna erano due passi in più.
+- **Uscire dal builder durante il tutorial** non chiede più «Uscire senza salvare?» sulla voce della
+  barra che la guida fa toccare (`CreateWorkout`, `handleLinkClick`).
+- **La fine resta sulla seduta di Marco** e chiude il foglio di prova, invece di tornare indietro.
+
+Prova nel browser della guida della settimana (21/12/2026, telefono), da Settimane a «Per chi?»:
+- **Mercoledì «da zero» finiva in «Dati mancanti»**: il fumetto accendeva subito Salva workout su
+  una corsa senza fasi. Ora accende **Aggiungi la prima fase** e, nel foglio «Nuova fase» (che copre
+  tutto), **Aggiungi fase**; poi Salva. Gli stessi due tasti valgono per lunedì e venerdì, per chi
+  torna a Categorie e sceglie Corsa.
+- **Venerdì porta a «Da un allenamento salvato»**, non a una disciplina (builder vuoto).
+- **Una seduta lasciata «Da completare»** (uscendo dal builder senza salvare) fermava Avanti, e il
+  messaggio «Completa o togli le sedute vuote» finiva sotto il fumetto: ora c-salva mostra prima la
+  seduta vuota (`seduta-vuota`) e dice di toglierla con la X o di completarla.
+- **Ripreso dentro la guida** (app chiusa a metà, poi «Riprendi») il tutorial restava invisibile su
+  «Tocca Libreria»: la strada per Modelli e «Nuovo» valgono già fatti nella guida, e il regista
+  riprova anche l'ultima schermata della guida (`settimana-passo`), non solo le sedute. Riparte dal
+  giorno da riempire.
+- Testi: tolto «Gli altri giorni sono riposo» (la pagina lo dice già sopra), «30 minuti facili»
+  diventato «una corsa facile basta» (la fase nuova dura 10 minuti).
+
+Prova nel browser della tappa D e della fine (21/12/2026, telefono), da «Per chi?» a «Invita un atleta»:
+- **«Già in calendario» dopo lo spostamento** indicava il lunedì appena svuotato («il nuovo si
+  aggiunge», ma lì non c'era più): ora viene prima di d-sposta.
+- **Il giorno nuovo restava fuori vista**: dopo lo spostamento si scendeva dritti ad «Assegna». Passo
+  nuovo d-spostata, che accende la seduta spostata (`spostata` di `Riproponi` → `MeseRiproposta`).
+- **Tornando su Assegna con una bozza** il tutorial la dava per persa («Torniamo al passo»): ora
+  d-per-chi accende «Continua la bozza» (bozza per Marco) o «Ricomincia» (per un altro atleta o
+  scaduta: mai assegnare a un atleta vero per sbaglio). Il regista riprova anche `riproponi-passo`.
+- **Il fumetto copriva il titolo del foglio di prova**: `per-chi-foglio` sta sul foglio intero
+  (`guida` di `CorniceFoglio`).
+- Testi: «Per chi?» e lo spostamento dicono il tasto acceso; la fine non dice più «mandagli».
+- Visto funzionare: dopo «Assegna» i 16 workout arrivano a Marco e la sua pagina si apre su «Ecco le
+  sue settimane»; «Invita un atleta» apre i codici e segna il capitolo fatto.
+- Nota sulla prova: nel server di prova, copiare file mentre la pagina è aperta può rompere il
+  contesto dell'utente («Qualcosa si è rotto», `useAuth` vuoto) o lo stato del tutorial. Non è l'app:
+  si riavvia il server.
+
+Prova nel browser delle tappe A e B (21/12/2026, telefono), con e senza il workout del capitolo 1:
+- **L'allenamento salvato aveva il blocco due volte**: prima si provava il blocco salvato
+  (inserendolo nel workout), poi si salvava l'allenamento, che se lo portava dentro
+  («EMOM ogni 1:00 × 10 + EMOM ogni 1:00 × 10»). Ora l'allenamento si salva prima, e la prova
+  del blocco viene dopo e non si salva (si esce dalla barra).
+- **Testi per tasto** in b-blocco, b-allenamento, b-dai-modelli e b-tipo: col foglio aperto il
+  fumetto dice «Il nome è già pronto: cambialo se vuoi, poi tocca Salva.», coi tempi del WarmUp
+  aperti «Regola i tempi, se vuoi, poi tocca Aggiungi blocco.» (prima ripeteva «Tocca WarmUp»).
+- Benvenuto: «Prima, dove sono.» diventa «Prima vediamo dove stanno i modelli.».
+- Visto funzionare: A (Libreria → Modelli → i tre modelli visibili sotto il fumetto); B dal
+  workout del capitolo 1 e B da zero (+, Hyrox, WarmUp), fino a «Eccolo fra i tuoi allenamenti.»
+  sulla card appena salvata; l'uscita dal builder non chiede niente.
+
+Prova nel browser del capitolo 2 sul PC (21/12/2026, finestra 1440×900), da «Inizia» a «Fatto»:
+- **I fogli si aprivano dal basso, larghi quanto lo schermo** (le Settimane, «Aggiungi seduta»,
+  «A chi vale la modifica?»): `CorniceFoglio` senza `laterale` ora guarda `html.desktop` e sul PC
+  apre il foglio a destra. Chi vuole il foglio dal basso anche sul PC passa `laterale={false}`.
+- **«Salta» copriva la X dei fogli laterali** (in alto a destra): va a sinistra anche quando lì c'è
+  un `aria-label="Chiudi"` visibile (`chiudiSottoSalta` di `CorniceTutorial`). A sinistra copre
+  l'etichetta «PROVA» della demo e un pezzo del logo: lasciato così.
+- **e-calendario non accendeva niente**: sul PC la scheda di Marco non aveva il calendario
+  (il PC mostra `ProgrammaMese`, che Marco non ha perché scrive nel database). Ora Marco sul PC ha
+  `CalendarioCompletoAtleta` in cima, con `calendario-atleta`.
+- **«Assegna» e «Annulla» larghi 1400 px** sotto la griglia del mese: sul PC sono larghi 384 px, al centro.
+- Visto funzionare: a-benvenuto dalla card della Home; «Modelli» nella barra in alto (niente passi
+  Libreria/Allenamenti); B intera fino a «Eccolo fra i tuoi allenamenti.»; C con lunedì, mercoledì
+  (Corsa, una fase) e venerdì (due sedute) fino a «Assegna ora»; D con le colonne «Sett. N»,
+  «Già in calendario», ⋯ → «Sposta in un altro giorno» nel foglio laterale, «Eccola nel giorno nuovo.»
+  sulla seduta di martedì; Assegna porta 16 workout a Marco; E fino a «Adesso sai programmare.» e
+  «Fatto», che segna il capitolo fatto.

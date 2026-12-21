@@ -29,6 +29,7 @@ import { Plus, X, Copy, ChevronUp, ChevronDown, Trash2, Link2, Unlink, Search, C
 import { CARD, LABEL, VETRO } from '../lib/stiliCard'
 import { useBottomSheet } from '../useBottomSheet'
 import { vibraScelta, battito } from '../lib/aptica'
+import { mostraAvviso, rimettiInLista, togliConAnnulla } from '../lib/avviso'
 import { chiudiTastieraSuInvio } from '../useTastiera'
 import { FoglioMisure } from './FoglioMisure'
 import { FoglioSalvaModello } from './FoglioModello'
@@ -119,7 +120,9 @@ export default function CreaGym({ gruppi, setGruppi, modello = false, tipoAllena
     return fuori
   })
 
-  const elimina = (id) => setGruppi(prev => prev.filter(g => g.id !== id))
+  // Si disfa con «Annulla» (review UX del 20/12/2026).
+  const elimina = (id) => togliConAnnulla(setGruppi, id,
+    (gruppi.find(g => g.id === id)?.esercizi.length || 0) > 1 ? 'Superserie eliminata' : 'Esercizio eliminato')
 
   /** Lega il gruppo al successivo della stessa fase: nasce (o cresce) una superserie. */
   const unisci = (id) => setGruppi(prev => {
@@ -148,9 +151,23 @@ export default function CreaGym({ gruppi, setGruppi, modello = false, tipoAllena
     return fuori
   })
 
-  const rimuoviEsercizio = (gruppoId, esercizioId) => setGruppi(prev => prev
-    .map(g => (g.id === gruppoId ? { ...g, esercizi: g.esercizi.filter(e => e.id !== esercizioId) } : g))
-    .filter(g => g.esercizi.length > 0))
+  const rimuoviEsercizio = (gruppoId, esercizioId) => {
+    // Per «Annulla»: il gruppo com'era e dov'era. Se è rimasto (superserie), si
+    // rimette solo l'esercizio; se era l'unico, torna il gruppo intero.
+    const ig = gruppi.findIndex(g => g.id === gruppoId)
+    const gruppo = gruppi[ig]
+    const ie = gruppo ? gruppo.esercizi.findIndex(e => e.id === esercizioId) : -1
+    setGruppi(prev => prev
+      .map(g => (g.id === gruppoId ? { ...g, esercizi: g.esercizi.filter(e => e.id !== esercizioId) } : g))
+      .filter(g => g.esercizi.length > 0))
+    if (!gruppo || ie === -1) return
+    mostraAvviso({
+      testo: 'Esercizio eliminato',
+      onAnnulla: () => setGruppi(prev => (prev.some(g => g.id === gruppoId)
+        ? prev.map(g => (g.id === gruppoId ? { ...g, esercizi: rimettiInLista(g.esercizi, gruppo.esercizi[ie], ie) } : g))
+        : rimettiInLista(prev, gruppo, ig))),
+    })
+  }
 
   const gruppoInEditor = editor && gruppi.find(g => g.id === editor.gruppoId)
   const esercizioInEditor = gruppoInEditor?.esercizi.find(e => e.id === editor.esercizioId)

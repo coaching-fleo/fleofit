@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
+import { segnaTutorialInCorso } from '../../lib/tutorialEventi'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -652,6 +653,39 @@ describe('«Usa in un workout nuovo»: /create?da_tipo=', () => {
     expect(await screen.findByText('pagina dei modelli')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Uscire senza salvare?' })).toBeNull()
     expect(bozzaSalvata().runningSteps).toHaveLength(2)
+  })
+
+  // Capitolo 2 del tutorial (21/12/2026): il coach riapre il workout del capitolo 1 solo
+  // per salvarne dei modelli, poi la guida gli fa toccare Libreria. «Uscire senza
+  // salvare?» con un bottone rosso lo spaventava a vuoto: il workout resta com'è apposta.
+  it('col tutorial aperto, la voce della barra che la guida fa toccare esce senza chiedere', async () => {
+    segnaTutorialInCorso(true)
+    try {
+      render(
+        <AuthContext.Provider value={{ user: { id: 'u1' }, role: 'admin' }}>
+          <MemoryRouter initialEntries={['/create?da_tipo=tipo-run']}>
+            <Routes>
+              <Route path="/create" element={<><CreateWorkout />
+                <Link to="/libreria" data-guida="nav-libreria">Libreria</Link>
+                <Link to="/modelli">Senza guida</Link></>} />
+              <Route path="/libreria" element={<p>pagina della libreria</p>} />
+              <Route path="/modelli" element={<p>pagina dei modelli</p>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext.Provider>
+      )
+      // Un workout con dentro due fasi di corsa: col tutorial la bozza non si scrive.
+      await waitFor(() => expect(fasiCorsa()).toHaveLength(2))
+      // Un collegamento qualsiasi chiede ancora.
+      await userEvent.click(screen.getByRole('link', { name: 'Senza guida' }))
+      const d = await screen.findByRole('dialog', { name: 'Uscire senza salvare?' })
+      await userEvent.click(within(d).getByRole('button', { name: 'Annulla' }))
+      await userEvent.click(screen.getByRole('link', { name: 'Libreria' }))
+      expect(await screen.findByText('pagina della libreria')).toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Uscire senza salvare?' })).toBeNull()
+    } finally {
+      segnaTutorialInCorso(false)
+    }
   })
 
   it('un id che non c\'è: nessuna bozza scritta', async () => {

@@ -13,7 +13,8 @@ describe('momenti delle notifiche', () => {
   it.each(['CreateWorkout.jsx', 'WorkoutDetail.jsx', 'AthleteDetail.jsx'])(
     '%s segnala il coach a ogni assegnazione', (file) => {
       const s = leggi(file)
-      const assegnazioni = conta(s, "mode: 'immediate'")
+      // Dal 21/12/2026 il corpo della chiamata lo costruisce `notifichePerAtleta(`.
+      const assegnazioni = conta(s, "mode: 'immediate'") + conta(s, 'notifichePerAtleta(')
       expect(assegnazioni).toBeGreaterThan(0)
       expect(conta(s, "segnalaMomentoNotifiche('coach')")).toBe(assegnazioni)
     })

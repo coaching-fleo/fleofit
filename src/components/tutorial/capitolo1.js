@@ -13,7 +13,8 @@
 // · `finito(evento)`: per i «fai». Eventi da `segnalaTutorial` (tutorialEventi.js)
 //   e `{ tipo: 'rotta', pathname }` dal regista a ogni cambio di pagina.
 // · Il codice d'invito sta in Impostazioni (riga «Codici invito»), non in
-//   Atleti: il passo 5 porta lì.
+//   Atleti: il coach ci va toccando l'ingranaggio della Home (sul PC il cerchio
+//   con le iniziali), `nav-impostazioni`, e da lì va agli Atleti.
 // · L'IA: `contesto.iaAbilitata === false` cambia il passo 9 (il regista lo
 //   chiede a `iaAbilitataOra` e ricostruisce i passi quando arriva la risposta;
 //   finché non c'è vale «accesa», come in useIaAbilitata).
@@ -48,7 +49,7 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     {
       id: 'benvenuto', tipo: 'guarda', guida: null, rotta: '/',
       titolo: `Benvenuto in ${NOME_APP}.`,
-      testo: 'In due minuti crei e assegni il tuo primo allenamento.',
+      testo: 'Pochi minuti: crei il tuo primo allenamento e lo mandi a un atleta di prova.',
       bottoni: [{ etichetta: 'Iniziamo', azione: 'avanti' }, { etichetta: 'Salta', azione: 'salta' }],
     },
     // La barra, una voce alla volta.
@@ -56,44 +57,58 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       testo: 'Come stanno andando i tuoi atleti, a colpo d\'occhio.' },
     { id: 'barra-calendario', tipo: 'guarda', guida: 'nav-calendario', titolo: 'Calendario',
       testo: 'Gli allenamenti assegnati, giorno per giorno.' },
-    { id: 'barra-crea', tipo: 'guarda', guida: 'nav-crea', titolo: 'Crea',
-      testo: 'Il tasto giallo crea un workout nuovo.' },
-    { id: 'barra-atleti', tipo: 'guarda', guida: 'nav-atleti', titolo: 'Atleti',
-      testo: 'I tuoi atleti, ognuno con la sua scheda.' },
+    // Crea e Atleti non si mostrano qui: li si tocca poco dopo («atleti», «crea»), e
+    // lì si imparano. Il giro della barra era di cinque «Guarda» di fila (revisione UX,
+    // 21/12/2026).
     desktop
       ? { id: 'barra-libreria', tipo: 'guarda', guida: ['nav-modelli', 'nav-libreria'], titolo: 'Modelli',
           testo: 'Allenamenti, settimane e sezioni che salvi per riusarli. Accanto trovi Report e Archivio.' }
       : { id: 'barra-libreria', tipo: 'guarda', guida: ['nav-modelli', 'nav-libreria'], titolo: 'Libreria',
           testo: 'I workout che hai creato, i modelli da riusare e i numeri dei tuoi atleti.' },
+    // Gli inviti: il coach va in Impostazioni con le sue mani, vede la riga, e da lì
+    // agli Atleti con la barra. Fino al 21/12/2026 «codice» veniva dopo Marco con
+    // `rotta: '/settings'`, e la guida ci si teletrasportava: «non si capisce come ci
+    // si sia arrivati né dov'è questa cosa dei codici» (il committente).
+    {
+      id: 'impostazioni', tipo: 'fai', guida: 'nav-impostazioni',
+      titolo: 'I tuoi atleti veri li inviti da qui.',
+      testo: desktop
+        ? 'Tocca il cerchio con le tue iniziali, in alto a destra: sono le Impostazioni.'
+        : 'Tocca l\'ingranaggio in alto a destra: sono le Impostazioni.',
+      finito: rotta('/settings'),
+      saltaFinoA: 'atleti',
+    },
+    {
+      id: 'codice', tipo: 'guarda', guida: 'codice-invito',
+      titolo: 'Codici invito.',
+      testo: 'Da qui mandi a un atleta il codice o il link: chi si iscrive lo trovi fra i tuoi atleti.',
+    },
     {
       id: 'atleti', tipo: 'fai', guida: 'nav-atleti',
-      titolo: 'Vai ai tuoi atleti.',
-      testo: 'Tocca Atleti. Per ora c\'è solo Marco, un atleta di esempio per fare le prove.',
+      titolo: 'Ora vai ai tuoi atleti.',
+      testo: desktop ? 'Tocca Atleti nella barra in alto.' : 'Tocca Atleti nella barra in basso.',
       finito: rotta('/athletes'),
     },
     {
       id: 'marco', tipo: 'guarda', guida: 'atleta-esempio', rotta: '/athletes',
       titolo: 'Questo è Marco.',
-      testo: 'Ha già qualche settimana di allenamenti: aprilo quando vuoi e guardali con calma.',
-    },
-    {
-      id: 'codice', tipo: 'guarda', guida: 'codice-invito', rotta: '/settings',
-      titolo: 'Così inviti i tuoi atleti veri.',
-      testo: 'Da Codici invito mandi il codice o il link: chi si iscrive lo trovi fra i tuoi atleti.',
+      // Sul PC Marco sta su questo computer, non su un telefono (prova sul PC, 21/12/2026).
+      testo: `È un atleta di prova, solo su questo ${desktop ? 'computer' : 'telefono'}: gli manderai il tuo primo workout.`,
     },
     {
       id: 'crea', tipo: 'fai', guida: 'nav-crea',
       titolo: 'Crea il tuo primo workout.',
-      testo: 'Tocca il tasto giallo con il +.',
+      // Sul PC il tasto ha il nome scritto: lo si dice (prova sul PC, 21/12/2026).
+      testo: desktop ? 'Tocca Crea workout, il tasto giallo in alto.' : 'Tocca il tasto giallo con il +.',
       finito: rotta('/create'),
-      saltaFinoA: 'come-atleta',
+      saltaFinoA: 'marco-apri',
     },
     {
       id: 'categoria', tipo: 'fai', guida: 'categoria-hyrox',
       titolo: 'Scegli una disciplina.',
       testo: 'Tocca Hyrox, per cominciare.',
       finito: evento('categoria-scelta'),
-      saltaFinoA: 'come-atleta',
+      saltaFinoA: 'marco-apri',
     },
     // «Aggiungi blocco» → un tipo → un esercizio: un passo per tocco.
     {
@@ -114,6 +129,12 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       id: 'esercizio', tipo: 'fai', guida: ['scegli-esercizio', 'aggiungi-esercizio'],
       titolo: 'Aggiungi un esercizio.',
       testo: 'Tocca Esercizio, scegli il movimento e poi tocca Aggiungi esercizio.',
+      // Il foglio dei movimenti è a tutto schermo: lì il fumetto sta in basso, e corto
+      // («l'hint copre troppo», il committente, 21/12/2026).
+      testoPer: {
+        'aggiungi-esercizio': 'Tocca + Esercizio: si apre la lista dei movimenti.',
+        'scegli-esercizio': 'Scegli un movimento, poi tocca Aggiungi esercizio.',
+      },
       finito: evento('esercizio-aggiunto'),
       saltaFinoA: 'ia',
     },
@@ -129,22 +150,28 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       titolo: 'Salva il workout.',
       testo: 'Tocca Salva workout. Il nome lo sceglie l\'app dai blocchi, ma puoi cambiarlo.',
       finito: evento('salvato'),
-      saltaFinoA: 'come-atleta',
+      saltaFinoA: 'marco-apri',
     },
     // «Assegna» → Marco → oggi.
     {
       id: 'assegna', tipo: 'fai', guida: 'assegna',
+      // Salvato il workout, prima lo si guarda un attimo; poi il velo sfuma (21/12/2026).
+      pausa: 1600,
       titolo: 'Assegnalo a Marco.',
       testo: 'Scegli a chi mandarlo.',
       finito: foglio('assegna'),
-      saltaFinoA: 'come-atleta',
+      saltaFinoA: 'marco-apri',
     },
     {
       id: 'assegna-marco', tipo: 'fai', guida: ['assegna-procedi', 'assegna-esempio'],
       titolo: 'Scegli Marco.',
       testo: 'Toccalo nella lista, poi tocca Procedi.',
+      testoPer: {
+        'assegna-esempio': 'Toccalo nella lista.',
+        'assegna-procedi': 'Marco è scelto: tocca Procedi.',
+      },
       finito: foglio('assegna-quando'),
-      ritorno: 'assegna', saltaFinoA: 'come-atleta',
+      ritorno: 'assegna', saltaFinoA: 'marco-apri',
     },
     {
       id: 'assegna-oggi', tipo: 'fai', guida: 'assegna-oggi',
@@ -153,17 +180,38 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       finito: (e) => e.tipo === 'assegnato',
       ritorno: 'assegna',
     },
+    // Dopo l'assegnazione si va da Marco a mano, senza teletrasporti, e si vede il
+    // workout dai due lati: il suo calendario, poi la sua Home (il committente,
+    // 21/12/2026: «non ho capito che cosa stai mostrando»). Percorso scritto:
+    // docs/memoria/tutorial-percorso.md.
     {
-      id: 'come-atleta', tipo: 'fai', guida: 'guarda-come-atleta', rotta: '/athletes/esempio',
-      titolo: 'Guarda cosa riceve Marco.',
-      testo: 'Tocca Guarda come lo vede l\'atleta: trovi il workout che gli hai appena assegnato.',
+      id: 'marco-apri', tipo: 'fai', guida: 'nav-atleti', pausa: 1200,
+      titolo: 'Fatto: è di Marco.',
+      testo: 'Andiamo a vederlo dal suo lato. Tocca Atleti.',
+      finito: rotta('/athletes'),
+    },
+    {
+      id: 'marco-tocca', tipo: 'fai', guida: 'atleta-esempio',
+      titolo: 'Apri Marco.',
+      testo: 'Tocca il suo nome: si apre la sua scheda.',
+      finito: rotta('/athletes/esempio'),
+    },
+    {
+      id: 'marco-calendario', tipo: 'guarda', guida: ['calendario-oggi', 'calendario-atleta'],
+      titolo: 'Eccolo nel calendario di Marco.',
+      testo: 'Oggi c\'è il workout che gli hai appena assegnato.',
+    },
+    {
+      id: 'come-atleta', tipo: 'fai', guida: 'guarda-come-atleta',
+      titolo: 'E Marco, cosa vede?',
+      testo: 'Tocca Guarda come lo vede l\'atleta: è la sua Home, sul suo telefono.',
       finito: rotta('/athletes/esempio/come-atleta'),
     },
     {
       id: 'fine', tipo: 'guarda', guida: null, velo: false,
-      titolo: 'Fatto.',
-      testo: 'Prossimo passo: programmare una settimana intera.',
-      bottoni: [{ etichetta: 'Continua', azione: 'capitolo2' }, { etichetta: 'Più tardi', azione: 'piu_tardi' }],
+      titolo: 'Il tuo primo workout è arrivato a Marco.',
+      testo: 'Questa è la sua Home: lo trova qui, oggi. Il primo capitolo è finito.',
+      bottoni: [{ etichetta: 'Programma una settimana', azione: 'capitolo2' }, { etichetta: 'Più tardi', azione: 'piu_tardi' }],
     },
   ]
 }

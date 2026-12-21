@@ -47,6 +47,13 @@ beforeEach(() => {
 })
 
 describe('La sezione Recupero nella scheda atleta', () => {
+  // Review UX del 20/12/2026: la card arriva INSIEME alla scheda, non un
+  // attimo dopo (il codice si scarica con le giornate).
+  it('la card del Recupero c\'è già quando compare la scheda', async () => {
+    monta()
+    await screen.findByRole('region', { name: 'Dati' })
+    expect(screen.getByRole('region', { name: 'Recupero' })).toBeInTheDocument()
+  })
   it('con Garmin «Come sta oggi» non si ripete nei riquadri: c\'è già nel Recupero', async () => {
     monta()
     await screen.findByRole('region', { name: 'Recupero' })

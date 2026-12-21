@@ -10,36 +10,51 @@ const apri = (props = {}) => {
   return { onSalva, onChiudi }
 }
 
+// Il valore grande si tocca e si scrive: è il modo sicuro di cambiarlo in un test.
+const scrivi = (titolo, testo) => {
+  fireEvent.click(screen.getByRole('button', { name: `Scrivi ${titolo}` }))
+  const campo = screen.getByRole('textbox', { name: titolo })
+  fireEvent.change(campo, { target: { value: testo } })
+  fireEvent.blur(campo)
+}
+
 describe('FoglioRegoleReport', () => {
-  it('il + della soglia di sovraccarico porta 1,5 a 1,6 e Salva lo manda', async () => {
+  it('apre una voce, si scrive la soglia e Salva la manda', async () => {
     const { onSalva, onChiudi } = apri()
-    fireEvent.click(screen.getByRole('button', { name: 'Aumenta soglia di sovraccarico' }))
-    expect(screen.getByText('1,6×')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Togli volume/ }))
+    expect(screen.getByRole('slider', { name: 'Quanto più del solito' })).toBeTruthy()
+    scrivi('Quanto più del solito', '1,65')
+    expect(screen.getByRole('button', { name: 'Scrivi Quanto più del solito' }).textContent).toBe('1,65×')
+    fireEvent.click(screen.getByRole('button', { name: 'Fatto' }))
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
-    await waitFor(() => expect(onChiudi).toHaveBeenCalled())
-    expect(onSalva.mock.calls[0][0]).toMatchObject({ acwrAlto: 1.6 })
+    expect(onSalva.mock.calls[0][0]).toMatchObject({ acwrAlto: 1.65 })
+    await waitFor(() => expect(onChiudi).toHaveBeenCalled(), { timeout: 2000 })
   })
 
   it('l aderenza bassa non supera quella alta', () => {
-    apri({ regole: { ...REGOLE_PREDEFINITE, aderenzaBassa: 75 } })
-    expect(screen.getByRole('button', { name: 'Aumenta aderenza minima' }).disabled).toBe(true)
+    apri({ regole: { ...REGOLE_PREDEFINITE, aderenzaAlta: 70 } })
+    fireEvent.click(screen.getByRole('button', { name: /Meno sedute/ }))
+    scrivi('Sedute fatte, sotto', '95')
+    expect(screen.getByRole('button', { name: 'Scrivi Sedute fatte, sotto' }).textContent).toBe('69%')
   })
 
   it('spegnere «Togli volume» lo manda in spente', async () => {
     const { onSalva } = apri()
-    fireEvent.click(screen.getByRole('switch', { name: 'Togli volume' }))
+    fireEvent.click(screen.getByRole('button', { name: /Togli volume/ }))
+    fireEvent.click(screen.getByRole('switch', { name: 'Proponila nel report' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fatto' }))
+    expect(screen.getByText('Spenta')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(onSalva).toHaveBeenCalled())
     expect(onSalva.mock.calls[0][0].spente).toEqual(['scarica'])
   })
 
-  it('Ripristina riporta i valori iniziali', () => {
+  it('Torna ai valori iniziali c è solo se qualcosa è cambiato, e li riporta', () => {
     apri({ regole: { ...REGOLE_PREDEFINITE, scartoRpe: 2.5, spente: ['rpe'] } })
-    const ripristina = screen.getByRole('button', { name: 'Ripristina i valori iniziali' })
-    expect(ripristina.disabled).toBe(false)
-    fireEvent.click(ripristina)
-    expect(screen.getByText('1,5 punti')).toBeTruthy()
-    expect(ripristina.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Torna ai valori iniziali' }))
+    expect(screen.queryByRole('button', { name: 'Torna ai valori iniziali' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Intensità/ }))
+    expect(screen.getByRole('button', { name: 'Scrivi Differenza di fatica' }).textContent).toBe('±1,5')
   })
 
   it('senza tabella non si salva e lo dice', () => {

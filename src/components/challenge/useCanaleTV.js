@@ -19,32 +19,41 @@ const DOPO_LA_FINE = ['fine', 'classifica']
 /** Chiude la TV, uscendo, dopo l'ultimo stato `stato`? */
 export const chiudeAllUscita = (stato) => !DOPO_LA_FINE.includes(stato?.fase)
 
+// `tvCode`: un codice, o l'elenco delle TV collegate (dal 21/12/2026 possono
+// essere più d'una): lo stesso stato va a tutte, ognuna sul suo canale.
+const elencoCodici = (tvCode) => (Array.isArray(tvCode) ? tvCode : tvCode ? [tvCode] : []).filter(Boolean)
+
 export function useCanaleTV(tvCode, { chiudi = true } = {}) {
   const manda = useRef(null)
   const ultimo = useRef(null)
+  const chiave = elencoCodici(tvCode).join(',')
   useEffect(() => {
-    if (!tvCode) return
-    let unito = false
-    const canale = supabase.channel(`tv_${tvCode}`, { config: { broadcast: { ack: false } } })
-    const invia = (event, payload) => {
-      try { Promise.resolve(canale.send({ type: 'broadcast', event, payload })).catch(() => {}) } catch { /* la TV è un di più */ }
-    }
-    // La TV riaccesa (corrente saltata) chiede lo stato: glielo si rimanda.
-    canale.on?.('broadcast', { event: 'tv_pronta' }, () => {
-      if (unito && ultimo.current) invia('timer_state', { challenge: ultimo.current })
+    if (!chiave) return
+    const canali = chiave.split(',').map((codice) => {
+      const c = { unito: false, canale: supabase.channel(`tv_${codice}`, { config: { broadcast: { ack: false } } }) }
+      c.invia = (event, payload) => {
+        try { Promise.resolve(c.canale.send({ type: 'broadcast', event, payload })).catch(() => {}) } catch { /* la TV è un di più */ }
+      }
+      // La TV riaccesa (corrente saltata) chiede lo stato: glielo si rimanda.
+      c.canale.on?.('broadcast', { event: 'tv_pronta' }, () => {
+        if (c.unito && ultimo.current) c.invia('timer_state', { challenge: ultimo.current })
+      })
+      c.canale.subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return
+        c.unito = true
+        if (ultimo.current) c.invia('timer_state', { challenge: ultimo.current })
+      })
+      return c
     })
-    canale.subscribe((status) => {
-      if (status !== 'SUBSCRIBED') return
-      unito = true
-      if (ultimo.current) invia('timer_state', { challenge: ultimo.current })
-    })
-    manda.current = (stato) => { if (unito) invia('timer_state', { challenge: stato }) }
+    manda.current = (stato) => { for (const c of canali) if (c.unito) c.invia('timer_state', { challenge: stato }) }
     return () => {
-      if (unito && chiudi && chiudeAllUscita(ultimo.current)) invia('timer_close', {})
+      for (const c of canali) {
+        if (c.unito && chiudi && chiudeAllUscita(ultimo.current)) c.invia('timer_close', {})
+        supabase.removeChannel(c.canale)
+      }
       manda.current = null
-      supabase.removeChannel(canale)
     }
-  }, [tvCode, chiudi])
+  }, [chiave, chiudi])
   return useCallback((stato) => {
     ultimo.current = stato
     manda.current?.(stato)

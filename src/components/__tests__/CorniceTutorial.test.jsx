@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
-import CorniceTutorial, { posizioneFumetto, eGrande, ATTESA_PERSO_MS, ATTESA_ALTROVE_MS } from '../tutorial/CorniceTutorial'
+import CorniceTutorial, { posizioneFumetto, eGrande, ATTESA_PERSO_MS, ATTESA_ALTROVE_MS, PAUSA_PAGINA_MS } from '../tutorial/CorniceTutorial'
 import { gestisciIndietro } from '../../lib/indietroAndroid'
 import { Capacitor } from '@capacitor/core'
 
@@ -79,6 +79,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('CorniceTutorial: passo «fai»', () => {
@@ -168,6 +169,42 @@ describe('CorniceTutorial: passo «fai»', () => {
     const salta = screen.getByRole('button', { name: 'Salta' })
     expect(salta.style.left).toBe('16px')
     expect(salta.style.right).toBe('')
+  })
+
+  it('la X «Chiudi» di un foglio laterale (PC) in alto a destra: «Salta» va a sinistra per non coprirla', () => {
+    montaTasto()
+    const W = window.innerWidth
+    const x = Object.assign(document.createElement('button'), { type: 'button' })
+    x.setAttribute('aria-label', 'Chiudi')
+    x.getBoundingClientRect = () => ({ top: 24, bottom: 60, left: W - 56, right: W - 20, width: 36, height: 36, x: W - 56, y: 24 })
+    document.body.appendChild(x)
+    try {
+      monta([FAI])
+      const salta = screen.getByRole('button', { name: 'Salta' })
+      expect(salta.style.left).toBe('16px')
+      expect(salta.style.right).toBe('')
+    } finally {
+      x.remove()
+    }
+  })
+
+  it('un foglio a tutto schermo: «Salta» sta dentro la striscia, e non copre nessun tasto', () => {
+    // Il foglio «Scegli esercizio»: in alto la freccia per tornare alla lista e la X,
+    // in mezzo i «+» dei movimenti. «Salta» a sinistra copriva la freccia, sopra la
+    // striscia un «+» (21/12/2026): dentro la striscia non copre niente.
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth,
+      width: window.innerWidth, height: window.innerHeight, x: 0, y: 0 })
+    const { props } = monta([FAI])
+    const salte = screen.getAllByRole('button', { name: 'Salta' })
+    expect(salte).toHaveLength(1)
+    expect(salte[0].closest('[data-fumetto]')).not.toBeNull()
+    expect(salte[0]).toHaveAttribute('data-indietro')
+    // E il fumetto è compatto: una riga, il titolo solo per chi legge lo schermo.
+    expect(document.querySelector('[data-fumetto]')).toHaveAttribute('data-compatto')
+    fireEvent.click(salte[0])
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })).getByRole('button', { name: 'Salta' }))
+    expect(props.onSalta).toHaveBeenCalledTimes(1)
   })
 
   it('con la guida aperta le fasce in alto si tolgono; chiusa, tornano', () => {
@@ -472,6 +509,52 @@ describe('CorniceTutorial: ti sei spostato', () => {
   })
 })
 
+describe('CorniceTutorial: una pagina nuova si vede prima del velo', () => {
+  // Il committente (21/12/2026): toccando Atleti la pagina arrivava già scura, col
+  // fumetto e l'anello sopra, e «non si capisce». Prima la pagina pulita, poi il velo.
+  const MARCO = { id: 'marco', tipo: 'guarda', guida: 'nav-crea', titolo: 'Questo è Marco.', testo: '' }
+
+  it('un passo che comincia su un\'altra pagina aspetta PAUSA_PAGINA_MS prima di velo e fumetto', async () => {
+    vi.useFakeTimers()
+    montaTasto()
+    const { props, rimonta } = monta([FAI, MARCO])
+    expect(document.querySelector('[data-faro]')).not.toBeNull()
+    await act(async () => { vai.a('/athletes') })
+    rimonta({ ...props, indice: 1 })
+    expect(document.querySelector('[data-faro]')).toBeNull()
+    expect(document.querySelector('[data-contorno]')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Questo è Marco.' })).not.toBeInTheDocument()
+    // «Salta» resta: la guida non sparisce.
+    expect(screen.getByRole('button', { name: 'Salta' })).toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(PAUSA_PAGINA_MS - 50) })
+    expect(document.querySelector('[data-faro]')).toBeNull()
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(document.querySelector('[data-faro]')).not.toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Questo è Marco.' })).toBeInTheDocument()
+  })
+
+  it('sulla stessa pagina il passo dopo non aspetta', () => {
+    montaTasto()
+    const { props, rimonta } = monta([FAI, MARCO])
+    rimonta({ ...props, indice: 1 })
+    expect(document.querySelector('[data-faro]')).not.toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Questo è Marco.' })).toBeInTheDocument()
+  })
+})
+
+describe('CorniceTutorial: dopo «Riportami lì»', () => {
+  // Le catene di «Riportami lì» (esercizio → tipo → blocco) costavano 4 s per
+  // anello: dopo un ritorno la pagina è già quella giusta, si aspetta 1,5 s.
+  it('`dopoRitorno`: il tasto mai visto vuol dire «perso» dopo ATTESA_PERSO_MS, non 4 s', () => {
+    vi.useFakeTimers()
+    monta([FAI], { dopoRitorno: true })
+    act(() => { vi.advanceTimersByTime(ATTESA_PERSO_MS - 100) })
+    expect(screen.queryByText('Torniamo al passo.')).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.getByText('Torniamo al passo.')).toBeInTheDocument()
+  })
+})
+
 describe('CorniceTutorial: passo «fai» libero', () => {
   // Il capitolo 2: nome e giorni della settimana, una seduta nel builder. Il coach
   // scrive da sé, e il velo scuro coprirebbe proprio quello.
@@ -536,7 +619,13 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
     const fumetto = screen.getByRole('dialog', { name: 'La barra' })
     const idTitolo = fumetto.getAttribute('aria-labelledby')
     expect(document.getElementById(idTitolo)).toHaveTextContent('La barra')
-    expect(within(fumetto).getByLabelText('2 di 6')).toBeInTheDocument()
+    expect(within(fumetto).getByLabelText('Passo 2 di 6')).toBeInTheDocument()
+    // Una barra di avanzamento vera, per chi usa il lettore di schermo.
+    const barra = within(fumetto).getByRole('progressbar', { name: 'Passo 2 di 6' })
+    expect(barra).toHaveAttribute('aria-valuenow', '2')
+    expect(barra).toHaveAttribute('aria-valuemin', '1')
+    expect(barra).toHaveAttribute('aria-valuemax', '6')
+    expect(barra).toHaveAttribute('aria-valuetext', '2 di 6')
     expect(within(fumetto).getByText('Da qui crei un allenamento.')).toBeInTheDocument()
   })
 
@@ -588,7 +677,7 @@ describe('CorniceTutorial: fumetto e «Salta»', () => {
     const { rimonta, props } = monta([GUARDA, FAI])
     rimonta({ ...props, indice: 1, contatore: { n: 3, di: 6 } })
     expect(screen.getByRole('dialog', { name: 'Crea il tuo primo workout.' })).toBeInTheDocument()
-    expect(screen.getByLabelText('3 di 6')).toBeInTheDocument()
+    expect(screen.getByLabelText('Passo 3 di 6')).toBeInTheDocument()
   })
 })
 
@@ -676,6 +765,54 @@ describe('CorniceTutorial: velo, foro e contorno', () => {
     expect(document.querySelector('[data-punta]')).toBeNull()
   })
 
+  it('foro e contorno si spostano con transform, non con top e left (telefoni economici)', () => {
+    montaTasto()
+    monta([FAI])
+    for (const sel of ['[data-faro]', '[data-contorno]']) {
+      const el = document.querySelector(sel)
+      expect(el.style.top).toBe('0px')
+      expect(el.style.left).toBe('0px')
+      expect(el.style.transform).toMatch(/^translate3d\(/)
+      expect(el.style.transition).not.toMatch(/\b(top|left)\b/)
+    }
+  })
+
+  it('cambiando passo il foro è lo stesso, e scorre fino al tasto nuovo (non si rifà)', () => {
+    montaTasto('nav-crea')
+    const { tasto: altro } = montaTasto('nav-atleti')
+    altro.getBoundingClientRect = () => ({ ...RETTANGOLO, left: 250, right: 370, x: 250 })
+    const passi = [FAI, { ...FAI, id: 'atleti', guida: 'nav-atleti' }]
+    const { props, rimonta } = monta(passi)
+    const foro = document.querySelector('[data-faro]')
+    const contorno = document.querySelector('[data-contorno]')
+    rimonta({ ...props, indice: 1 })
+    expect(document.querySelector('[data-faro]')).toBe(foro)
+    expect(document.querySelector('[data-contorno]')).toBe(contorno)
+    expect(foro.style.transform).toBe('translate3d(244px, 294px, 0)')
+  })
+
+  it('`data-guida-stretto`: il foro abbraccia il contenuto del tasto, non tutta la casella', () => {
+    // Una voce della barra in basso: casella larga 150, icona e scritta larghe 50 al centro.
+    const { tasto } = montaTasto()
+    tasto.setAttribute('data-guida-stretto', '')
+    tasto.getBoundingClientRect = () => ({ top: 700, left: 200, width: 150, height: 70, right: 350, bottom: 770 })
+    const icona = document.createElement('span')
+    icona.getBoundingClientRect = () => ({ top: 706, left: 255, width: 40, height: 36, right: 295, bottom: 742 })
+    const scritta = document.createElement('span')
+    scritta.getBoundingClientRect = () => ({ top: 744, left: 250, width: 50, height: 16, right: 300, bottom: 760 })
+    tasto.append(icona, scritta)
+    monta([FAI])
+    const foro = document.querySelector('[data-faro]')
+    // L'unione (250..300 x 706..760), 8 px d'aria ai lati, più i 6 px del foro per lato.
+    expect(foro.style.width).toBe('78px')
+    expect(foro.style.height).toBe('66px')
+    expect(foro.style.transform).toBe('translate3d(236px, 700px, 0)')
+    // L'aria ai lati non esce mai dalla casella.
+    icona.getBoundingClientRect = () => ({ top: 706, left: 202, width: 146, height: 36, right: 348, bottom: 742 })
+    fireEvent.scroll(window)
+    expect(foro.style.width).toBe('162px')
+  })
+
   it('eGrande: più alto del 42% dello schermo', () => {
     expect(eGrande({ height: 400 }, 844)).toBe(true)
     expect(eGrande({ height: 300 }, 844)).toBe(false)
@@ -690,6 +827,28 @@ describe('CorniceTutorial: velo, foro e contorno', () => {
     expect(sopra.bottom).toBeDefined()
   })
 
+  it('la striscia non copre un foglio che arriva in alto: se sopra non ci sta, va sotto', () => {
+    window.innerHeight = 844
+    // Foglio da 150 a 710: il centro è in basso, ma sopra (sotto «Salta») restano 90 px
+    // e il fumetto ne vuole 110.
+    const foglio = { top: 150, left: 0, width: 390, height: 560 }
+    // Sotto, senza barra: 134 − 12 = 122 px, ci sta.
+    const st = posizioneFumetto(foglio, false, { fumetto: 110, salta: 52 }, true).stile
+    expect(st.top).toBeUndefined()
+    expect(st.bottom).toBeDefined()
+    // Con la barra di 40 px sotto restano 82: non ci sta da nessuna parte, e va in BASSO
+    // anche se sopra c'è più posto: in alto un foglio ha titolo e ricerca, che stanno
+    // fermi; in basso la lista, che scorre (il foglio «Scegli esercizio», 21/12/2026).
+    const conBarra = posizioneFumetto(foglio, false, { fumetto: 110, salta: 52, navbar: 40 }, true).stile
+    expect(conBarra.top).toBeUndefined()
+    expect(conBarra.bottom).toBeDefined()
+    // Un foglio a tutto schermo: in basso.
+    const intero = posizioneFumetto({ top: -6, left: -6, width: 387, height: 824 }, false, { fumetto: 90, salta: 52, navbar: 99 }, true).stile
+    expect(intero.bottom).toBeDefined()
+    // Senza la misura del fumetto resta la regola di prima: lato opposto al centro.
+    expect(posizioneFumetto(foglio, false, { fumetto: 0, salta: 52 }, true).stile.top).toBe(60)
+  })
+
   it('la punta guarda il tasto', () => {
     window.innerHeight = 844
     const alto = posizioneFumetto({ top: 100, left: 40, width: 100, height: 40 }, false, { fumetto: 0, salta: 52 }, false)
@@ -701,5 +860,235 @@ describe('CorniceTutorial: velo, foro e contorno', () => {
       expect(f.x).toBeGreaterThanOrEqual(22)
       expect(f.x).toBeLessThanOrEqual(larghezza - 22)
     }
+  })
+})
+
+describe('CorniceTutorial: con il tasto illuminato la pagina non scorre', () => {
+  // Il committente, 21/12/2026: scorrendo un poco il riquadro «balla», scorrendo tanto
+  // la guida si perde. Con un tasto in luce la pagina sta ferma.
+  const ruota = (bersaglio, x = 10, y = 10) => {
+    const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: 120, clientX: x, clientY: y })
+    bersaglio.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+  const trascina = (bersaglio, x = 10, y = 10) => {
+    const e = new Event('touchmove', { bubbles: true, cancelable: true })
+    e.touches = [{ clientX: x, clientY: y }]
+    bersaglio.dispatchEvent(e)
+    return e.defaultPrevented
+  }
+
+  it('in un «guarda» e in un «fai» la rotella e il dito non fanno scorrere la pagina', () => {
+    montaTasto()
+    const { unmount } = monta([GUARDA])
+    expect(ruota(document.getElementById('root'))).toBe(true)
+    expect(trascina(document.getElementById('root'))).toBe(true)
+    unmount()
+    montaTasto()
+    monta([FAI])
+    expect(ruota(document.body)).toBe(true)
+    expect(trascina(document.body)).toBe(true)
+  })
+
+  it('i tasti che fanno scorrere (frecce, spazio) sono fermi, ma non dentro un campo', () => {
+    montaTasto()
+    monta([GUARDA])
+    const giu = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+    document.body.dispatchEvent(giu)
+    expect(giu.defaultPrevented).toBe(true)
+    const campo = document.createElement('input')
+    document.getElementById('root').appendChild(campo)
+    const spazio = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })
+    campo.dispatchEvent(spazio)
+    expect(spazio.defaultPrevented).toBe(false)
+  })
+
+  it('un passo «libero» lascia scorrere: lì il coach scrive e si muove da sé', () => {
+    montaTasto()
+    monta([{ ...FAI, libero: true }])
+    expect(ruota(document.body)).toBe(false)
+    expect(trascina(document.body)).toBe(false)
+  })
+
+  it('un foglio intero illuminato scorre dentro: è la lista dei movimenti', () => {
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth,
+      width: window.innerWidth, height: window.innerHeight, x: 0, y: 0 })
+    monta([FAI])
+    expect(ruota(tasto, 100, 300)).toBe(false)
+    expect(trascina(tasto, 100, 300)).toBe(false)
+  })
+
+  it('dentro il riquadro scorre una lista che ha uno scorrimento suo (un foglio su un telefono basso)', () => {
+    const { tasto } = montaTasto()
+    const lista = document.createElement('div')
+    lista.style.overflowY = 'auto'
+    Object.defineProperty(lista, 'scrollHeight', { value: 600 })
+    Object.defineProperty(lista, 'clientHeight', { value: 40 })
+    const riga = document.createElement('span')
+    lista.appendChild(riga)
+    tasto.appendChild(lista)
+    monta([FAI])
+    // Dentro il riquadro (100–220, 300–348), sulla lista: scorre.
+    expect(ruota(riga, 150, 320)).toBe(false)
+    // Fuori dal riquadro no, anche se il dito parte dalla lista.
+    expect(ruota(riga, 150, 600)).toBe(true)
+    // Dentro il riquadro ma su qualcosa che non scorre: si muoverebbe la pagina, fermo.
+    expect(ruota(tasto, 150, 320)).toBe(true)
+  })
+
+  it('senza il tasto (perso) si scorre per cercarlo', () => {
+    vi.useFakeTimers()
+    monta([FAI])
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(ruota(document.body)).toBe(false)
+  })
+
+  it('chiusa la guida la pagina scorre di nuovo', () => {
+    montaTasto()
+    const { unmount } = monta([GUARDA])
+    unmount()
+    expect(ruota(document.body)).toBe(false)
+  })
+
+  it('mentre la pagina scorre (la guida porta in vista il tasto) il riquadro non vola: sta attaccato', () => {
+    // Il committente, 21/12/2026: «il rettangolo giallo arriva sempre in ritardo».
+    vi.useFakeTimers()
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: false, media: query,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }))
+    montaTasto()
+    monta([GUARDA])
+    const contorno = () => document.querySelector('[data-contorno]')
+    expect(contorno().style.transition).toMatch(/transform/)
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    expect(contorno().style.transition).toBe('none')
+    expect(document.querySelector('[data-faro]').style.transition).toBe('none')
+  })
+
+  it('il riquadro scorre animato solo al cambio di passo: dopo, sta attaccato al tasto', () => {
+    vi.useFakeTimers()
+    // Nei test il movimento ridotto è acceso (src/test/setup.js): qui serve il movimento.
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: false, media: query,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {} }))
+    montaTasto()
+    monta([GUARDA])
+    expect(document.querySelector('[data-contorno]').style.transition).toMatch(/transform/)
+    act(() => { vi.advanceTimersByTime(1000) })
+    expect(document.querySelector('[data-contorno]').style.transition).toBe('none')
+    expect(document.querySelector('[data-faro]').style.transition).toBe('none')
+  })
+})
+
+describe('CorniceTutorial: la riga compatta si toglie di mezzo mentre si scorre', () => {
+  // Il committente, 21/12/2026: «si noti quello che c'è sotto». Non trasparente (non si
+  // leggerebbe): sfuma mentre il coach scorre il foglio, torna piena quando si ferma.
+  function montaFoglio() {
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth,
+      width: window.innerWidth, height: window.innerHeight, x: 0, y: 0 })
+    const lista = document.createElement('div')
+    tasto.appendChild(lista)
+    return { ...monta([FAI]), lista }
+  }
+
+  it('scorrendo sfuma e non prende i tocchi; fermo, dopo un attimo torna', () => {
+    vi.useFakeTimers()
+    const { lista } = montaFoglio()
+    const fumetto = () => document.querySelector('[data-fumetto]')
+    expect(fumetto()).not.toHaveAttribute('data-via')
+    act(() => { lista.dispatchEvent(new Event('scroll')) })
+    expect(fumetto()).toHaveAttribute('data-via')
+    expect(fumetto().style.pointerEvents).toBe('none')
+    // Si continua a scorrere: resta via.
+    act(() => { vi.advanceTimersByTime(600) })
+    act(() => { lista.dispatchEvent(new Event('scroll')) })
+    act(() => { vi.advanceTimersByTime(600) })
+    expect(fumetto()).toHaveAttribute('data-via')
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(fumetto()).not.toHaveAttribute('data-via')
+    expect(fumetto().style.pointerEvents).toBe('')
+  })
+
+  it('il fumetto pieno (non compatto) non sfuma: lì la pagina è ferma', () => {
+    vi.useFakeTimers()
+    montaTasto()
+    monta([GUARDA])
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    expect(document.querySelector('[data-fumetto]')).not.toHaveAttribute('data-via')
+  })
+
+  it('in fondo al foglio c\'è posto per la riga (--spazio-tutorial); chiusa la guida, va via', () => {
+    const { unmount } = montaFoglio()
+    expect(document.documentElement.style.getPropertyValue('--spazio-tutorial')).toMatch(/px/)
+    unmount()
+    expect(document.documentElement.style.getPropertyValue('--spazio-tutorial')).toBe('')
+  })
+})
+
+describe('CorniceTutorial: la riga compatta sta agganciata in basso al foglio', () => {
+  // Il committente, 21/12/2026: la riga galleggiava a metà lista (si alzava per la barra
+  // in basso, che il foglio copre), con una carta che spuntava sopra e sotto.
+  function montaFoglio() {
+    const { tasto } = montaTasto()
+    tasto.getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth,
+      width: window.innerWidth, height: window.innerHeight, x: 0, y: 0 })
+    return tasto
+  }
+
+  it('senza piede: sul fondo, sopra l\'area sicura, non all\'altezza della barra', () => {
+    montaFoglio()
+    monta([FAI])
+    const b = document.querySelector('[data-fumetto]').style.bottom
+    expect(b).not.toMatch(/altezza-navbar/)
+    expect(b).toMatch(/safe-area-inset-bottom/)
+  })
+
+  it('con il piede del foglio (il tasto «Aggiungi esercizio»): subito sopra', () => {
+    const tasto = montaFoglio()
+    const piede = document.createElement('div')
+    piede.setAttribute('data-piede-foglio', '')
+    piede.getBoundingClientRect = () => ({ top: window.innerHeight - 90, bottom: window.innerHeight, left: 0, right: window.innerWidth,
+      width: window.innerWidth, height: 90, x: 0, y: window.innerHeight - 90 })
+    tasto.appendChild(piede)
+    monta([FAI])
+    expect(document.querySelector('[data-fumetto]').style.bottom).toBe('98px')
+  })
+})
+
+describe('CorniceTutorial: un passo con `pausa` lascia guardare, poi il velo sfuma', () => {
+  // Il committente, 21/12/2026: salvato il workout, «voglio vederlo un attimo e poi
+  // c'è il fade to black» con «Assegnalo a Marco».
+  const ASSEGNA = { ...FAI, id: 'assegna', titolo: 'Assegnalo a Marco.', pausa: 1500 }
+
+  it('per `pausa` ms niente velo né fumetto, anche sulla stessa pagina; poi arrivano, il velo piano', () => {
+    vi.useFakeTimers()
+    montaTasto()
+    monta([ASSEGNA])
+    expect(document.querySelector('[data-faro]')).toBeNull()
+    expect(document.querySelector('[data-fumetto]')).toBeNull()
+    act(() => { vi.advanceTimersByTime(1400) })
+    expect(document.querySelector('[data-fumetto]')).toBeNull()
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(screen.getByText('Assegnalo a Marco.')).toBeInTheDocument()
+    expect(document.querySelector('[data-faro]').style.animationDuration).toBe('700ms')
+  })
+
+  it('se intanto la pagina cambia (il salvataggio apre la scheda), la pausa riparte da lì', () => {
+    vi.useFakeTimers()
+    montaTasto()
+    monta([ASSEGNA], {}, '/create')
+    act(() => { vi.advanceTimersByTime(400) })
+    act(() => { vai.a('/workout/1') })
+    act(() => { vi.advanceTimersByTime(1400) })
+    expect(document.querySelector('[data-fumetto]')).toBeNull()
+    act(() => { vi.advanceTimersByTime(100) })
+    expect(document.querySelector('[data-fumetto]')).not.toBeNull()
+  })
+
+  it('un passo senza `pausa` sulla stessa pagina arriva subito, con il velo di sempre', () => {
+    montaTasto()
+    monta([FAI])
+    expect(document.querySelector('[data-fumetto]')).not.toBeNull()
+    expect(document.querySelector('[data-faro]').style.animationDuration).toBe('')
   })
 })

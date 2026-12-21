@@ -16,6 +16,7 @@ import { Capacitor } from '@capacitor/core'
 import { battito, vibraPresa, vibraSuccesso } from '../lib/aptica'
 import { Network } from '@capacitor/network'
 import { titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
+import { conDurata, durataBreve, durataDaMostrare, durataLibera, sezioniDaSalvare } from '../lib/durataLibera'
 import { leggiJson, scriviJson, leggiCoda, accodaSuStorage, chiaveCacheWorkout, CHIAVE_CODA } from '../lib/offlineQueue'
 import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
@@ -30,6 +31,8 @@ import { prendiAccenno } from '../lib/accennoNotifiche'
 import { prendiAccennoSwipe } from '../lib/accennoSwipe'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
 const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
+// «Ieri avevi…» (21/12/2026): pigra, si vede solo il giorno dopo un allenamento non segnato.
+const InvitoSegnaIeri = lazy(() => import('../components/InvitoSegnaIeri'))
 // Compleanno e «Il tuo <anno>» (14/12/2026): pigro, fa le sue letture da solo.
 const FestaAtleta = lazy(() => import('../components/FestaAtleta'))
 const NuovoEvento = lazy(() => import('../components/NuovoEvento'))
@@ -47,6 +50,7 @@ import { useCentroAtleta } from '../useCentroAtleta'
 // Pigra: la Home sta nel chunk d'ingresso, e la card serve solo a chi ha anche
 // il centro (piano 3). Importata in testa pesava 5 KB su `index` per tutti.
 const CardCentro = lazy(() => import('../components/centro/CardCentro'))
+import ScheletroCardCentro from '../components/centro/ScheletroCardCentro'
 import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
 import { eChallenge } from '../lib/segnoChallenge'
 import { BannerObiettivoVuoto,
@@ -1234,11 +1238,21 @@ setNotifications(prev => {
    * Se non c'è nulla su cui basarsi la voce sparisce: meglio due riquadri che
    * un numero inventato.
    */
-  const metaEroe = (sections, categoria) => {
-    const voci = [
-      { etichetta: 'Durata', valore: durataWorkout(sections), unita: '′' },
-      { etichetta: categoria === 'Gym' ? 'Esercizi' : 'Blocchi', valore: numeroBlocchi(sections) },
-    ]
+  const metaEroe = (sections, categoria, onSegnaDurata = null) => {
+    // Un libero (o un Custom) non ha blocchi da stimare: fino al 21/12/2026
+    // qui c'erano «45′» di ripiego, presentati come veri, e «0 blocchi». Ora
+    // c'è la durata segnata dall'atleta; senza, quella INDICATIVA con l'avviso,
+    // e un tocco apre la modifica per segnarla (src/lib/durataLibera.js).
+    // Oltre l'ora in ore e minuti: «1 h 55′», non «115′».
+    const mostrata = durataDaMostrare(sections)
+    const breve = mostrata && durataBreve(mostrata.minuti)
+    const voci = categoria === 'Custom'
+      ? (mostrata ? [{ etichetta: 'Durata', valore: breve.valore, unita: breve.unita,
+           indicativa: mostrata.indicativa, onClick: mostrata.indicativa ? onSegnaDurata : null }] : [])
+      : [
+          { etichetta: 'Durata', valore: durataWorkout(sections), unita: '′' },
+          { etichetta: categoria === 'Gym' ? 'Esercizi' : 'Blocchi', valore: numeroBlocchi(sections) },
+        ]
     const rpe = mediaRpeCategoria(storicoAtleta, categoria) ?? rpeAtteso(sections)
     if (rpe != null) voci.push({ etichetta: 'RPE', valore: rpe, evidenza: true })
     return voci
@@ -1420,12 +1434,14 @@ setNotifications(prev => {
     })
 
     setTodayWorkouts(prev => prev.map(w => w.id === workoutToComplete.id ? { ...w, status: newStatus, notes: finalNote } : w))
-    setWeeklyStatus(prev => prev.map(d => {
-      if (d.isToday) {
-        return { ...d, workouts: d.workouts.map(dw => dw.id === workoutToComplete.id ? { ...dw, status: newStatus } : dw) }
-      }
-      return d
-    }))
+    // Anche lo storico: da qui si segna pure l'allenamento di ieri («Ieri avevi…»),
+    // e la card deve sparire, la settimana contarlo (21/12/2026).
+    setStoricoAtleta(prev => prev.map(w => w.id === workoutToComplete.id ? { ...w, status: newStatus, notes: finalNote } : w))
+    setWeeklyStatus(prev => prev.map(d => (
+      d.workouts.some(dw => dw.id === workoutToComplete.id)
+        ? { ...d, workouts: d.workouts.map(dw => dw.id === workoutToComplete.id ? { ...dw, status: newStatus } : dw) }
+        : d
+    )))
 
     setShowRpeModal(false)
     // L'allenamento è chiuso: è l'esito più atteso dell'app, e si sente.
@@ -1452,13 +1468,17 @@ setNotifications(prev => {
     setAutonomousModalOpen(true)
   }
 
-  const openEditAutonomous = (aw) => {
+  // `apriDurata`: aperta dalla tessera «Durata stimata», con le ruote già aperte.
+  const openEditAutonomous = (aw, { apriDurata = false } = {}) => {
     setAutonomousForm({
+      apriDurata,
       title: aw.workouts?.title || '',
       date: aw.completed_date,
       notes: aw.notes || '',
       id: aw.workouts?.id,
-      awId: aw.id
+      awId: aw.id,
+      durataMin: durataLibera(aw.workouts?.sections),
+      sezioni: aw.workouts?.sections,
     })
     setAutonomousModalOpen(true)
   }
@@ -1473,9 +1493,12 @@ setNotifications(prev => {
     )
     try {
       if (autonomousForm.id) {
+        const sezioni = sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin)
         const { error: wError } = await supabase.from('workouts').update({
           title: titoloFinale,
-          date: autonomousForm.date
+          date: autonomousForm.date,
+          // La durata segnata dall'atleta (src/lib/durataLibera.js).
+          ...(sezioni && { sections: sezioni }),
         }).eq('id', autonomousForm.id)
         if (wError) throw wError
 
@@ -1488,7 +1511,7 @@ setNotifications(prev => {
         const { data: newW, error: wError } = await supabase.from('workouts').insert({
           title: titoloFinale,
           date: autonomousForm.date,
-          sections: { category: 'Custom', isAutonomous: true }
+          sections: conDurata(null, autonomousForm.durataMin)
         }).select().single()
 
         if (wError) throw wError
@@ -1626,7 +1649,7 @@ setNotifications(prev => {
               title="Centro Notifiche" onClick={openNotifications} badge={unreadCount > 0}>
               <Bell size={18} />
             </BottoneVetro>
-            <BottoneVetro label="Apri le impostazioni" onClick={() => navigate('/settings')}>
+            <BottoneVetro label="Apri le impostazioni" onClick={() => navigate('/settings')} guida="nav-impostazioni">
               <Settings size={18} />
             </BottoneVetro>
           </>
@@ -1651,7 +1674,7 @@ setNotifications(prev => {
                 azioni={azioni}
               />
               {/* Il centro, per chi ha anche il coach personal (piano 3). */}
-              {tipoCentro === 'entrambi' && <Suspense fallback={null}><CardCentro /></Suspense>}
+              {tipoCentro === 'entrambi' && <Suspense fallback={<ScheletroCardCentro />}><CardCentro /></Suspense>}
             </div>
           )
         }
@@ -1793,7 +1816,7 @@ setNotifications(prev => {
             </Suspense>
           ) : (
           <>
-          {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} /></Suspense>}
+          {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} userId={user?.id} /></Suspense>}
           {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
               coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
               ma non per oggi: oggi ha la card grande subito sotto. */}
@@ -1833,7 +1856,8 @@ setNotifications(prev => {
                     categoria={category}
                     completato={completato}
                     stato={completato ? 'Completato oggi' : category === 'Event' ? 'Oggi è il grande giorno' : 'Allenamento di oggi'}
-                    meta={metaEroe(sections, category)}
+                    meta={metaEroe(sections, category,
+                      todayIsAuto && role === 'athlete' ? () => openEditAutonomous(todayWorkout, { apriDurata: true }) : null)}
                     onOpen={() => navigate(percorsoSeduta(todayWorkout.workouts.id, { atletaId: user.id, awId: todayWorkout.id }))}
                     onToggle={challenge
                       ? () => navigate(percorsoSeduta(todayWorkout.workouts.id, { atletaId: user.id, awId: todayWorkout.id }))
@@ -1889,6 +1913,16 @@ setNotifications(prev => {
               })()}
               <RigaFattoComunque onAggiungi={() => setAutonomousModalOpen(true)} />
             </>
+          )}
+
+          {/* Ieri non segnato (21/12/2026): dopo oggi, che è l'urgente. La card
+              decide da sé se mostrarsi (pigra: la logica resta fuori dall'avvio). */}
+          {role === 'athlete' && storicoAtleta.length > 0 && (
+            <Suspense fallback={null}>
+              <InvitoSegnaIeri storico={storicoAtleta} userId={user?.id}
+                onOpen={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))}
+                onSegna={(e, w) => toggleTodayWorkout(e, w)} />
+            </Suspense>
           )}
 
           {/* Chi non ha un coach (anteprima, iscritto libero) non vede «Dal
@@ -2250,7 +2284,7 @@ function LiveSpectatorModal({ athlete, onClose }) {
       <div className={`${CARD_BASE} border border-red-500/30 w-full max-w-sm flex flex-col overflow-hidden modal-transition`}>
         <div className="bg-red-600 p-4 flex items-center justify-between">
           <div className="flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-white animate-pulse"></div><p className="text-white font-bold">LIVE: {athlete.athleteName}</p></div>
-          <button aria-label="Chiudi" onClick={onClose} className="text-white/80 hover:text-white"><X size={20}/></button>
+          <button aria-label="Chiudi" onClick={onClose} className="tocco-ampio text-white/80 hover:text-white"><X size={20}/></button>
         </div>
         <div className="p-6 flex flex-col items-center justify-center min-h-[220px] relative">
           {timerState ? (<><p className="text-red-400 font-bold text-sm uppercase tracking-widest mb-1 text-center">{timerState.step?.title || 'Workout'}</p><p className="text-white font-black text-[5rem] tabular-nums tracking-tighter mb-4 leading-none">{formatT(timerState.timeLeft)}</p><div className="bg-[#111] border border-[#333] px-4 py-3 rounded-xl text-center w-full"><p className="text-gray-400 text-xs mb-1 uppercase font-bold tracking-wider">In Esecuzione</p><p className="text-white font-semibold truncate text-lg">{timerState.step?.task || 'Workout libero'}</p></div></>) : (<p className="text-muted font-medium animate-pulse text-center px-4">Connessione al telefono dell'atleta in corso...</p>)}

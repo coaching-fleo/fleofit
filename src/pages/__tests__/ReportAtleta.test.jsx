@@ -299,6 +299,18 @@ describe('Report atleta — la settimana e i guasti', () => {
     expect(errori).toHaveBeenCalled()
     errori.mockRestore()
   })
+
+  it('«Riprova» rilegge, e la pagina torna', async () => {
+    dati.assegnazioni = [fatto(giorniFa(1), { rpe: 7 })]
+    dati.guasti = ['athlete_workouts']
+    const errori = vi.spyOn(console, 'error').mockImplementation(() => {})
+    monta()
+    const riprova = await screen.findByRole('button', { name: 'Riprova' })
+    dati.guasti = []
+    await userEvent.click(riprova)
+    expect(await screen.findByRole('region', { name: 'La prossima settimana' })).toBeInTheDocument()
+    errori.mockRestore()
+  })
 })
 
 // ─────────────────────────────────────────────────────────────────────────

@@ -223,7 +223,7 @@ export default function ProgrammaMese({ id, nome: nomeDato, desktop, assegnazion
             <div className="w-10 h-1.5 bg-[#444] rounded-full mx-auto mb-4" />
             <div className="flex items-center justify-between mb-1">
               <h2 className="text-lg font-black text-white truncate">Sposta «{voci[sposta].nome}»</h2>
-              <button aria-label="Chiudi" onClick={() => setSposta(null)} className="w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-400"><X size={16} /></button>
+              <button aria-label="Chiudi" onClick={() => setSposta(null)} className="tocco-ampio w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-400"><X size={16} /></button>
             </div>
             <p className="text-xs text-gray-400 mb-3">Ora è {giornoLungo(voci[sposta].data)}. Scegli il giorno nuovo.</p>
             <div className="grid grid-cols-7 gap-1.5 max-h-[45dvh] overflow-y-auto">
@@ -254,7 +254,7 @@ export default function ProgrammaMese({ id, nome: nomeDato, desktop, assegnazion
             <div className="w-10 h-1.5 bg-[#444] rounded-full mx-auto mb-4" />
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-black text-white">Prima di avvisare</h2>
-              <button aria-label="Chiudi" onClick={() => setRiepilogo(false)} className="w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-400"><X size={16} /></button>
+              <button aria-label="Chiudi" onClick={() => setRiepilogo(false)} className="tocco-ampio w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-400"><X size={16} /></button>
             </div>
             <ul className="flex flex-col gap-2 mb-4 max-h-[40dvh] overflow-y-auto">
               {sospese.map(s => (
@@ -307,11 +307,11 @@ function BarraProgrammazione({ attiva, modifiche, onInterruttore, onAnnulla, onC
             {ultime} {ultime === 1 ? 'modifica' : 'modifiche'}
           </button>
           <button onClick={onAnnulla} tabIndex={conModifiche ? 0 : -1}
-            className="h-9 px-2 shrink-0 rounded-full text-[13px] font-bold text-gray-300 hover:text-white">
+            className="tocco-ampio h-9 px-2 shrink-0 rounded-full text-[13px] font-bold text-gray-300 hover:text-white">
             Annulla
           </button>
           <button onClick={onConferma} tabIndex={conModifiche ? 0 : -1}
-            className="h-9 px-3 shrink-0 rounded-full bg-brand text-black text-[13px] font-black flex items-center gap-1.5">
+            className="tocco-ampio h-9 px-3 shrink-0 rounded-full bg-brand text-black text-[13px] font-black flex items-center gap-1.5">
             Conferma
           </button>
         </div>

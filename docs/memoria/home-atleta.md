@@ -368,6 +368,23 @@ Dall'alto (giorno 1, `vuoto && senzaCoach`):
    orologio (→ `/profile/dispositivi`); in fondo «A 10 allenamenti arriva la tua prima medaglia».
 4. «**Hai un coach?**» tratteggiata (`CardHaiUnCoach compatta`; in anteprima l'avviso «Sei in anteprima»).
 
+**«Hai un coach?» si chiude** (21/12/2026, scelta del committente dopo una proposta basata sui principi UX):
+la X (area 44×44) nasconde sia la card piena in cima alla Home sia la riga tratteggiata del giorno 1.
+Torna **una volta**, dopo 30 giorni; alla seconda chiusura non torna più e resta la riga «Hai un codice
+del coach?» del Profilo (`Settings.jsx`, sezione «Il tuo coach»). Dopo la X l'avviso con «Annulla» dice
+dove ritrovarla (`mostraAvviso`): «Nascosta per un mese. Puoi collegarti a un coach anche dal Profilo.»,
+la seconda volta «Non la vedrai più. Puoi collegarti a un coach dal Profilo.».
+Il movimento (misurato fotogramma per fotogramma nella demo): la card sfuma e si stringe a 0,97 in 120 ms
+(ease-in) mentre lo spazio si richiude in 240 ms (ease-in-out), **compresi i 14 px del `gap-3.5`** con un
+margine negativo: la card sotto sale di 134 px senza scatto finale. Chiusa resta montata, a altezza zero e
+`inert`, così «Annulla» la riapre col movimento al contrario, anche a metà corsa.
+🔴 L'opacità sta sul blocco **interno**: quello esterno è figlio di `.cascata`, la cui animazione
+d'entrata (`both`) tiene l'opacità ferma a 1 — la prima versione non sfumava per questo.
+Regola pura e testata in `src/lib/cardCoach.js`; memoria del dispositivo `pushfit_card_coach_<uid>`
+(schema congelato: su un telefono nuovo la card ricompare, ed è voluto). Senza `userId` la card non ha la X.
+Scartati: ricomparsa ogni settimana (diventa rumore e si chiude senza leggerla) e «mai più» alla prima
+chiusura (chi trova un coach dopo un mese non la rivede).
+
 Le scelte fatte portandola nell'app:
 - **La tessera porta la disciplina nel modale del libero**, ma il libero resta
   `{ category: 'Custom', isAutonomous: true }`: tutta l'app legge un libero come Custom
@@ -397,7 +414,7 @@ Le scelte fatte portandola nell'app:
 - `FestaAtleta.jsx` (pigro, primo figlio della cascata atleta, mai in «Anteprima come atleta»): nome e
   `birth_date` arrivano dalla prop `scheda`, cioè dalla riga `athletes` che `App.jsx` legge già all'avvio
   (`schedaAtleta` del contesto). 🔴 Dal 15/12/2026: prima la rileggeva da sola, una seconda lettura della stessa
-  riga a ogni apertura della Home, presa da `NavigazioneApp.test.jsx`. Legge da sé solo, dal 28/12 al 07/01, i completati dell'anno. Il giorno del compleanno
+  riga a ogni apertura della Home, presa da `NavigazioneApp.test.jsx`. Legge da sé solo, dal 21/12 (anticipato dal committente il 21/12/2026, prima 28/12) al 07/01, i completati dell'anno. Il giorno del compleanno
   `CardCompleanno` (chiusa = solo per quella apertura); con almeno 5 completati `CardAnno`, che apre
   `ResocontoAnno`: dal 14/12/2026 **a pagine** (proposta C scelta dal committente fra tre, in localhost): un fatto per
   pagina (`pagineAnno`), si tocca per andare avanti, l'ultima è la frase dell'anno (`GraficaFrase`) ed è quella che si
@@ -433,3 +450,48 @@ Dalla review con i principi UX (`ux-principles`), corretti nella stessa sessione
 - **Accenno dello scorrimento**: la prima volta che la card di oggi si può scorrere, fa da sola un mezzo
   passo a destra mostrando il verde (`src/lib/accennoSwipe.js`, chiave `pushfit_accenno_swipe_<uid>`).
   Non con «riduci movimento», non sul desktop.
+
+## La durata dell'allenamento libero (21/12/2026)
+
+Segnalato dal committente: l'allenamento libero «metteva il tempo a caso». Non era a caso: un libero non ha
+blocchi da stimare e `durataWorkout` gli dava il ripiego di **45 minuti** (`MINUTI_PREDEFINITI` di
+`statistiche.js`), che la card della Home stampava come «Durata 45′», con accanto «Blocchi 0».
+
+- **Ora la segna l'atleta**: riga «Durata (facoltativa)» nei tre modali del libero (Home →
+  `ModaleAllenamentoLibero`, la scheda `WorkoutDetail`, la scheda atleta del coach `AthleteDetail`), fra Data
+  e Note. Scelta fra tre proposte in localhost (righello, pillole, ruote): **C, le ruote**.
+- **Si salva in `workouts.sections.durataMin`** (minuti, 1–779): nessuna migrazione. Si legge e scrive **solo**
+  con `src/lib/durataLibera.js` (`durataLibera`, `conDurata`, `sezioniDaSalvare`, `testoDurata`).
+  `sezioniDaSalvare` non riscrive sezioni mai lette quando non c'è una durata: perderebbe dei pezzi.
+- 🔴 **Regola del committente, seconda decisione dello stesso giorno: senza durata segnata si mostra
+  quella INDICATIVA, dichiarata come stima.** Prima aveva chiesto di non mostrare niente; poi, alla domanda
+  sui totali, ha deciso così. `durataDaMostrare` dà la durata segnata, oppure `DURATA_INDICATIVA` (45, lo
+  stesso numero che `durataWorkout` usa nei totali: card e settimana dicono la stessa cosa) con
+  `indicativa: true`. Card della Home: tessera arancione tratteggiata «⚠ Durata stimata ≈45′ · Correggi ›» (non «Segna»: si
+  confondeva con «Segna da fare»), che apre la modifica con le ruote già aperte (`apriDurata`, `apriSubito`). Storico/calendario
+  (`metaWorkout`): «≈45′». Esito della scheda: «durata stimata ≈45 min». È un'eccezione voluta alla regola
+  «nessun numero si inventa» (CLAUDE.md §9): il numero c'è, ma detto come stima.
+- La stima vale **solo per i liberi dell'atleta** (`eLibero`): un Custom del coach (archivio, settimane tipo,
+  assegnato e non fatto) e le gare non hanno una seduta da stimare, lì la durata non compare.
+- Oltre l'ora in ore e minuti (richiesta del committente): «1 h 55′», «2 h» (`durataBreve`), mai «115′».
+- **Le ruote** (`RuotaInfinita.jsx`, conti in `src/lib/ruotaInfinita.js`) imitano il timer dell'iPhone:
+  minuto per minuto, ore 0–12, girano all'infinito (l'elenco è ripetuto 21 volte e a ruota FERMA si
+  riporta al giro di mezzo, mai durante l'inerzia), righe su un cilindro 3D che sbiadiscono, una fascia
+  grigia sola per le due ruote con «ora/ore» e «min» fermi, uno scatto (`battito`) per riga, tocco su una
+  riga = ci va. Scorrimento nativo con aggancio, come il Righello. 0 ore 0 min = nessuna durata.
+- ⚠️ L'altezza della ruota è il diametro del cilindro (`ALTEZZA_RUOTA`): più alta lasciava una striscia
+  vuota sopra e sotto.
+
+## «Ieri avevi…»: l'allenamento di ieri da segnare (21/12/2026)
+
+Il seguito del promemoria della sera (`database.md`, «Promemoria che chiedono di segnare»): la push
+chiede una volta sola, poi c'è questa card, dopo la card di oggi e prima di «Dal coach».
+- `src/lib/segnaIeri.js` sceglie il primo allenamento di **ieri** (solo ieri: più indietro il ricordo non
+  è affidabile e diventerebbe un registro di arretrati) non segnato, né gara né challenge.
+- `InvitoSegnaIeri` (stile di `InvitoRisultato`) è **pigra e decide da sé** se mostrarsi: la Home è nel
+  peso d'avvio, la logica no. «Sì, segnalo» passa da `toggleTodayWorkout` (lo stesso «Com'è andata?» e
+  recap di oggi); «Non l'ho fatto» la nasconde solo sul dispositivo (`pushfit_ieri_nascosti_<uid>`), senza
+  scrivere niente: l'allenamento resta da fare. Il titolo apre la scheda.
+- `handleRpeSubmitHome` aggiorna ora anche `storicoAtleta` e il giorno giusto della settimana (prima solo
+  oggi): senza, la card restava lì dopo «Fatto!».
+- Test: `segnaIeri.test.js`, `HomeSegnaIeri.test.jsx`.

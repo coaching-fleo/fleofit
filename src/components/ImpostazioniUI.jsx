@@ -59,7 +59,7 @@ export function TestataImpostazioni({ onIndietro }) {
     <div className={`flex items-center gap-3 ${onIndietro ? 'py-1.5' : 'pt-4 pb-2'}`}>
       {onIndietro && (
         <button type="button" aria-label="Torna indietro" onClick={onIndietro}
-          className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200
+          className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200
                       hover:text-white transition shrink-0 ${VETRO}`}>
           <ChevronLeft size={20} />
         </button>
@@ -137,8 +137,8 @@ export function Interruttore({ attivo, onCambia, occupato = false, etichetta, to
     : 'bg-brand shadow-[0_6px_12px_-4px_rgba(241,197,23,.5)]'
   return (
     <button type="button" role="switch" aria-checked={attivo} aria-label={etichetta}
-      onClick={() => { vibraScelta(); onCambia() }} disabled={occupato}
-      className={`shrink-0 w-[51px] h-[31px] rounded-full flex items-center p-0.5 transition-colors duration-200
+      onClick={(e) => { e.stopPropagation(); vibraScelta(); onCambia() }} disabled={occupato}
+      className={`tocco-ampio shrink-0 w-[51px] h-[31px] rounded-full flex items-center p-0.5 transition-colors duration-200
                   disabled:opacity-50 ${occupato ? 'animate-pulse' : ''} ${
         attivo ? `justify-end ${acceso}` : 'justify-start bg-white/10 border border-white/[.12]'}`}>
       <span aria-hidden="true"
@@ -148,10 +148,15 @@ export function Interruttore({ attivo, onCambia, occupato = false, etichetta, to
   )
 }
 
-/** Una riga che porta un interruttore: il titolo non è cliccabile, lo switch sì. */
+/**
+ * Una riga che porta un interruttore. Tutta la riga lo accende e lo spegne
+ * (review UX del 20/12/2026: prima solo la pillola da 51×31). Per chi usa un
+ * lettore di schermo resta lo switch il comando, con la sua etichetta.
+ */
 export function RigaInterruttore({ icona, tono = 'neutro', pieno = false, titolo, dettaglio, classeDettaglio = 'text-muted', attivo, onCambia, occupato }) {
   return (
-    <div className="px-3.5 py-[13px] flex items-center gap-3">
+    <div className={`px-3.5 py-[13px] flex items-center gap-3 ${occupato ? '' : 'cursor-pointer active:bg-white/[.03]'}`}
+      onClick={() => { if (occupato) return; vibraScelta(); onCambia() }}>
       <Pastiglia icona={icona} tono={tono} pieno={pieno} />
       <div className="flex-1 min-w-0">
         <p className="text-[15px] font-bold text-white">{titolo}</p>
@@ -460,7 +465,7 @@ export function FoglioCodici({
 function BottoneCodice({ etichetta, icona: Icona, onClick, pericolo = false }) {
   return (
     <button type="button" aria-label={etichetta} onClick={onClick}
-      className={`w-9 h-9 rounded-xl flex items-center justify-center transition ${VETRO} ${
+      className={`tocco-ampio w-9 h-9 rounded-xl flex items-center justify-center transition ${VETRO} ${
         pericolo ? 'text-gray-400 hover:text-red-500' : 'text-gray-400 hover:text-white'}`}>
       <Icona size={16} aria-hidden="true" />
     </button>

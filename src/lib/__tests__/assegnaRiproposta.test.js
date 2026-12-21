@@ -67,6 +67,14 @@ describe('assegnaRiproposta', () => {
       expect(riga.completed_date).toBe('2026-12-14')
     }
     expect(new Set(ids.map(id => f.ins.athlete_workouts[Number(id.split('-')[1]) - 1].athlete_id)).size).toBe(2)
+    // Ognuna porta TUTTE e tre le righe del suo atleta, la prima davanti (21/12/2026):
+    // il server ne fa «Il coach ti ha caricato 3 allenamenti».
+    for (const [, { body }] of f.supabase.functions.invoke.mock.calls) {
+      expect(body.record_ids).toHaveLength(3)
+      expect(body.record_ids[0]).toBe(body.record_id)
+      const proprietari = new Set(body.record_ids.map(id => f.ins.athlete_workouts[Number(id.split('-')[1]) - 1].athlete_id))
+      expect(proprietari.size).toBe(1)
+    }
     expect(new Set(f.ins.athlete_workouts.slice(0, 6).map(x => x.athlete_id))).toEqual(new Set(['a', 'b']))
     for (const w of f.ins.workouts) {
       expect(w.sections.scheletro).toMatchObject({ invio: 'INV-1', gruppo: true })

@@ -93,7 +93,7 @@ export default function CollegaOrologio({ user, role }) {
             className="relative w-full max-w-sm rounded-3xl border border-white/[.08] bg-gradient-to-b from-[#1b1b1e] to-[#141416]
                        shadow-[0_24px_60px_-12px_rgba(0,0,0,.8),inset_0_1px_0_rgba(255,255,255,.07)] p-5 modal-transition">
             <button type="button" aria-label="Chiudi" onClick={chiudi}
-              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/[.06] flex items-center justify-center text-gray-400 hover:text-white transition">
+              className="tocco-ampio absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/[.06] flex items-center justify-center text-gray-400 hover:text-white transition">
               <X size={16} aria-hidden="true" />
             </button>
 

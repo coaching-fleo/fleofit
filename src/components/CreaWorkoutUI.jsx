@@ -198,7 +198,7 @@ function Cella({ etichetta, valore, unita, ambra, classeValore, etichettaDueRigh
  * ⚠️ E `carico` è `null`, non 0, su un workout che non dichiara intensità: la
  * cella sparisce invece di dire che la seduta non pesa niente.
  */
-export function RiepilogoWorkout({ secondi, blocchi, rpe, segmenti, terzaCella, carico, collocazione, anima = false, etichettaBlocchi = 'Blocchi' }) {
+export function RiepilogoWorkout({ secondi, blocchi, rpe, segmenti, terzaCella, carico, collocazione, collocazioneInArrivo = false, anima = false, etichettaBlocchi = 'Blocchi' }) {
   const conDurata = segmenti.filter(s => s.secondi > 0)
   const mostraCarico = !terzaCella && carico != null
   // 🔴 `anima` è FALSO di default, ed è la parte da non perdere. Questo
@@ -227,6 +227,11 @@ export function RiepilogoWorkout({ secondi, blocchi, rpe, segmenti, terzaCella, 
 
       {mostraCarico && collocazione && (
         <p className="text-[12px] leading-[1.45] text-gray-400 -mt-1">{collocazione.testo}</p>
+      )}
+      {/* Il confronto si sta leggendo: una riga vuota alta come il testo, così
+          quando arriva non sposta niente sotto. */}
+      {mostraCarico && !collocazione && collocazioneInArrivo && (
+        <p aria-hidden="true" data-posto-collocazione className="text-[12px] leading-[1.45] -mt-1 min-h-[1.45em]" />
       )}
 
       {conDurata.length > 0 && (

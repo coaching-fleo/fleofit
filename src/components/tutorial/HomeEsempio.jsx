@@ -75,7 +75,7 @@ export default function HomeEsempio() {
                       pt-[var(--margine-alto)] px-4 pb-2.5 flex items-center justify-between gap-3">
         <p className="text-sm font-bold text-white">Così lo vede il tuo atleta</p>
         <button type="button" aria-label="Chiudi" onClick={chiudi}
-          className="w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white">
+          className="tocco-ampio w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white">
           <X size={18} />
         </button>
       </div>

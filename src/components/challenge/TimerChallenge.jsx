@@ -244,8 +244,14 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
           <h2 className="mt-2 text-[44px] font-black uppercase tracking-tight leading-none">{stazione.nome}</h2>
           <p className={`mt-2 text-[22px] font-bold ${armato ? 'text-black/70' : 'text-brand'}`}>{quantoStazione(stazione)}</p>
 
+          {/* Il tempo sta fermo al centro (review UX del 20/12/2026): il lampo e
+              l'avviso dell'ultima stazione gli stanno SOTTO, fuori dal flusso, e
+              parziali e barra in fondo hanno un'altezza fissa. Prima ogni cosa
+              che compariva lo faceva salire e scendere mentre lo si guardava. */}
           <div className="flex-1 flex flex-col items-center justify-center">
+           <div className="relative">
             <p aria-label="Tempo" className="text-[min(84px,20vw)] font-black tracking-tighter leading-none tabular-nums">{formatTempoChallenge(trascorso)}</p>
+            <div className="absolute top-full left-1/2 -translate-x-1/2 w-max max-w-[90vw] flex flex-col items-center">
             {/* La stazione appena chiusa, se batte il primo: fucsia per qualche secondo.
                 Anche nell'ultima (il Rowing prima delle Wall Balls), ma lì sparisce appena
                 lo STOP si arma e lo schermo diventa giallo (committente, 15/12/2026). */}
@@ -261,10 +267,15 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
                 {armato ? 'Tocca ovunque per fermare il tempo' : 'Lo STOP si attiva fra un attimo'}
               </p>
             )}
+            </div>
+           </div>
           </div>
 
+          {/* Il posto dei parziali c'è sempre, alto quanto tutti quelli possibili. */}
+          <div className={`w-full max-w-sm mb-4 ${ultima ? 'invisible' : ''}`}
+            style={{ minHeight: `${(stazioni.length - 1) * 21 + (stazioni.length - 2) * 6}px` }}>
           {crono.parziali.length > 0 && !ultima && (
-            <ol className="w-full max-w-sm flex flex-col gap-1.5 mb-4" aria-label="Parziali">
+            <ol className="w-full flex flex-col gap-1.5" aria-label="Parziali">
               {crono.parziali.map((p, i) => (
                 <li key={i} className="flex justify-between text-[14px] font-semibold text-gray-400">
                   <span>{stazioni[i].nome}</span>
@@ -274,10 +285,19 @@ export function TimerChallenge({ sesso, onStato, onFine, onAnnulla, telecomando 
               ))}
             </ol>
           )}
-          {armato && <p className="mb-[calc(env(safe-area-inset-bottom)+3rem)] text-[96px] font-black leading-none tracking-tight">STOP</p>}
+          </div>
         </div>
       )}
 
+      {/* In fondo, sempre alta uguale: «Avanti», e all'ultima stazione lo STOP
+          al suo posto (il tocco passa al bottone che copre lo schermo). */}
+      {inCorsa && ultima && (
+        <div className="relative z-10 pointer-events-none px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
+          <div className="h-24 flex items-center justify-center">
+            {armato && <p className="text-[96px] font-black leading-none tracking-tight text-black">STOP</p>}
+          </div>
+        </div>
+      )}
       {inCorsa && !ultima && (
         <div className="relative z-10 px-5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
           <button type="button" onClick={avanti}

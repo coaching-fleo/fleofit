@@ -91,6 +91,7 @@ function Rotta() {
       <button type="button" onClick={() => navigate('/')}>torna a casa</button>
       <button type="button" onClick={() => navigate('/create')}>vai al builder</button>
       <button type="button" onClick={() => navigate('/modelli')}>vai ai modelli</button>
+      <button type="button" onClick={() => navigate('/settings')}>vai alle impostazioni</button>
     </>
   )
 }
@@ -108,6 +109,21 @@ function monta({ role = 'coach', percorso = '/' } = {}) {
 const scrivi = (stato) => localStorage.setItem(CHIAVE_TUTORIAL + UID, JSON.stringify(stato))
 const attesa = () => act(() => new Promise((r) => setTimeout(r, 60)))
 const fumetto = (nome) => screen.findByRole('dialog', { name: nome })
+/**
+ * Il fumetto «Torniamo al passo.»: si avanza l'orologio finto finché arriva, in modo ASINCRONO.
+ * Con `act(() => vi.advanceTimersByTime())` dentro un `waitFor` i due test «Salta questo passo»
+ * fallivano circa una volta su sei (21/12/2026): il disegno con il tasto mancante arrivava, ma il
+ * suo effetto, quello che arma l'attesa di 4 s, restava in coda a React e partiva solo allo
+ * smontaggio del test. Un `act` asincrono svuota quella coda prima di avanzare l'orologio.
+ */
+const fumettoPerso = async () => {
+  for (let i = 0; i < 10; i++) {
+    const trovato = screen.queryByRole('dialog', { name: 'Torniamo al passo.' })
+    if (trovato) return trovato
+    await act(async () => { await vi.advanceTimersByTimeAsync(4100) })
+  }
+  throw new Error('il fumetto «Torniamo al passo.» non è arrivato')
+}
 
 beforeEach(() => {
   localStorage.clear()
@@ -121,7 +137,7 @@ beforeEach(() => {
   ctrl.letture = []
   ctrl.attesaWorkout = null
 })
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('Chi vede partire il tutorial da solo', () => {
   it('coach nuovo su /: si apre il capitolo 1', async () => {
@@ -193,7 +209,7 @@ describe('Chi vede partire il tutorial da solo', () => {
 })
 
 describe('Il capitolo 1', () => {
-  // I passi 2–6 sono «guarda»: lo schermo resta toccabile, e chi tocca la voce
+  // I passi 2–4 sono «guarda»: lo schermo resta toccabile, e chi tocca la voce
   // accesa prima di «Avanti» è già sulla pagina quando parte il «fai». Senza il
   // controllo all'ingresso il passo aspettava un cambio di pagina che non arriva.
   it('un «fai» già fatto all\'ingresso va avanti da solo: Atleti e «+» del capitolo vero', async () => {
@@ -202,20 +218,24 @@ describe('Il capitolo 1', () => {
     scrivi(NUOVO)
     monta()
     fireEvent.click(within(await fumetto('Benvenuto in PUSHFIT.')).getByRole('button', { name: 'Iniziamo' }))
-    for (const titolo of ['Home', 'Calendario', 'Crea', 'Atleti']) {
+    for (const titolo of ['Home', 'Calendario']) {
       fireEvent.click(within(await fumetto(titolo)).getByRole('button', { name: 'Avanti' }))
     }
-    // Sull'ultima voce della barra il coach tocca già Atleti.
+    // Sull'ultima voce della barra il coach tocca già l'ingranaggio.
     await fumetto('Libreria')
-    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    fireEvent.click(screen.getByRole('button', { name: 'vai alle impostazioni' }))
     fireEvent.click(within(await fumetto('Libreria')).getByRole('button', { name: 'Avanti' }))
-    expect(await fumetto('Questo è Marco.')).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Questo è Marco.' })).getByRole('button', { name: 'Avanti' }))
-    // Il codice porta in Impostazioni; da lì il coach apre già il builder.
-    await fumetto('Così inviti i tuoi atleti veri.')
+    // Già in Impostazioni: il passo dell'ingranaggio va avanti da solo, e i codici
+    // si vedono lì, senza che la guida porti da nessuna parte.
+    expect(await fumetto('Codici invito.')).toBeInTheDocument()
     expect(screen.getByTestId('rotta')).toHaveTextContent('/settings')
+    // Da lì il coach tocca già Atleti.
+    fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
+    fireEvent.click(within(await fumetto('Codici invito.')).getByRole('button', { name: 'Avanti' }))
+    expect(await fumetto('Questo è Marco.')).toBeInTheDocument()
+    // E da Marco apre già il builder.
     fireEvent.click(screen.getByRole('button', { name: 'vai al builder' }))
-    fireEvent.click(within(await fumetto('Così inviti i tuoi atleti veri.')).getByRole('button', { name: 'Avanti' }))
+    fireEvent.click(within(await fumetto('Questo è Marco.')).getByRole('button', { name: 'Avanti' }))
     expect(await fumetto('Scegli una disciplina.')).toBeInTheDocument()
   })
 
@@ -228,7 +248,7 @@ describe('Il capitolo 1', () => {
     expect(screen.getByRole('dialog', { name: 'Salva il workout' })).toBeInTheDocument()
     act(() => { segnalaTutorial('salvato') })
     const fine = await fumetto('Fatto di prova')
-    expect(within(fine).getByLabelText('3 di 3')).toBeInTheDocument()
+    expect(within(fine).getByLabelText('Passo 3 di 3')).toBeInTheDocument()
     fireEvent.click(within(fine).getByRole('button', { name: 'Continua' }))
     expect(await fumetto('Tappa A uno')).toBeInTheDocument()
     expect(statoTutorial(UID).capitolo1).toBe('fatto')
@@ -291,7 +311,7 @@ describe('Il capitolo 2', () => {
     scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
     monta({ percorso: '/modelli' })
     const c1 = await fumetto('Tappa C uno')
-    expect(within(c1).getByLabelText('1 di 2')).toBeInTheDocument()
+    expect(within(c1).getByLabelText('Passo 1 di 2')).toBeInTheDocument()
     fireEvent.click(within(c1).getByRole('button', { name: 'Avanti' }))
     fireEvent.click(within(await fumetto('Tappa C due')).getByRole('button', { name: 'Avanti' }))
     expect(await fumetto('Tappa D uno')).toBeInTheDocument()
@@ -332,6 +352,32 @@ describe('Il capitolo 2', () => {
     expect(await fumetto('Venerdì di prova')).toBeInTheDocument()
   })
 
+  // Prova del 21/12/2026: il tutorial ripreso con la guida già aperta (alla schermata
+  // dei giorni) restava fermo su «Nome e discipline», che aspettava una schermata già passata.
+  it('ripreso con la guida già aperta: la schermata e le sedute già mandate fanno avanzare', async () => {
+    const schermata = (n) => (e) => e.tipo === 'settimana-passo' && Number(e.passo) >= n
+    const sedute = (giorno) => (e) => e.tipo === 'settimana-sedute' && (e.perGiorno?.[giorno] || 0) >= 1
+    ctrl.capitoli = { capitolo1, capitolo2: () => ({
+      A: [passo('a1', 'Tappa A uno')], B: [passo('b1', 'Tappa B uno')],
+      C: [
+        { id: 'nome', tipo: 'fai', guida: null, titolo: 'Nome di prova', testo: '', finito: schermata(2) },
+        { id: 'giorni', tipo: 'fai', guida: null, titolo: 'Giorni di prova', testo: '', finito: schermata(3) },
+        { id: 'lun', tipo: 'fai', guida: null, titolo: 'Lunedì di prova', testo: '', finito: sedute(0) },
+        { id: 'mer', tipo: 'fai', guida: null, titolo: 'Mercoledì di prova', testo: '', finito: sedute(2) },
+      ],
+      D: [passo('d1', 'Tappa D uno')], E: [passo('e1', 'Tappa E uno')],
+    }) }
+    scrivi({ ...NUOVO, capitolo1: 'fatto', capitolo2: { tappa: 'C', stato: 'in_corso' } })
+    monta({ percorso: '/scheletri/nuovo' })
+    // La guida, montata prima che il tutorial si riapra: terza schermata, lunedì pieno.
+    act(() => {
+      segnalaTutorial('settimana-passo', { passo: 3 })
+      segnalaTutorial('settimana-sedute', { perGiorno: [1, 0, 0, 0, 0, 0, 0] })
+    })
+    act(() => { apriTutorial('capitolo2') })
+    expect(await fumetto('Mercoledì di prova')).toBeInTheDocument()
+  })
+
   it('«Salta questo passo» salta un passo, anche nel capitolo 2', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     ctrl.capitoli = { capitolo2: () => ({
@@ -342,7 +388,8 @@ describe('Il capitolo 2', () => {
     act(() => { apriTutorial('capitolo2', { daCapo: true }) })
     await fumetto('Tasto assente')
     act(() => { vi.advanceTimersByTime(4100) })
-    fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
+    // Si aspetta il fumetto «perso» con `fumettoPerso`, che avanza l'orologio in modo asincrono.
+    fireEvent.click(within(await fumettoPerso()).getByRole('button', { name: 'Salta questo passo' }))
     expect(await fumetto('Tappa A due')).toBeInTheDocument()
     expect(statoTutorial(UID).capitolo2).toEqual({ tappa: 'A', stato: 'in_corso' })
     expect(screen.queryByText(/Salta questa tappa/)).not.toBeInTheDocument()
@@ -363,7 +410,8 @@ describe('Il capitolo 2', () => {
     act(() => { apriTutorial('capitolo2', { daCapo: true }) })
     await fumetto('Tasto assente')
     act(() => { vi.advanceTimersByTime(4100) })
-    fireEvent.click(screen.getByRole('button', { name: 'Salta questo passo' }))
+    // Si aspetta il fumetto «perso» con `fumettoPerso`, che avanza l'orologio in modo asincrono.
+    fireEvent.click(within(await fumettoPerso()).getByRole('button', { name: 'Salta questo passo' }))
     expect(await fumetto('Tappa A tre')).toBeInTheDocument()
     vi.useRealTimers()
   })

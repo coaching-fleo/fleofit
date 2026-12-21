@@ -56,3 +56,15 @@ describe('comeStai', () => {
     expect(daChiedereOggi({ risposta: undefined, saltato: null, oggi: '2026-10-14' })).toBe(false)
   })
 })
+
+describe('tieniPostoComeStai', () => {
+  it('tiene il posto solo mentre legge, e se oggi non ha già saltato o risposto', async () => {
+    const { tieniPostoComeStai } = await import('../comeStai')
+    const oggi = '2026-12-21'
+    expect(tieniPostoComeStai({ inLettura: true, saltato: null, risposto: null, oggi })).toBe(true)
+    expect(tieniPostoComeStai({ inLettura: false, saltato: null, risposto: null, oggi })).toBe(false)
+    expect(tieniPostoComeStai({ inLettura: true, saltato: oggi, risposto: null, oggi })).toBe(false)
+    expect(tieniPostoComeStai({ inLettura: true, saltato: null, risposto: oggi, oggi })).toBe(false)
+    expect(tieniPostoComeStai({ inLettura: true, saltato: '2026-12-20', risposto: '2026-12-20', oggi })).toBe(true)
+  })
+})

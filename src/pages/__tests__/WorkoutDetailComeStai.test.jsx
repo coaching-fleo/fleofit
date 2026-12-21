@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
@@ -62,6 +62,17 @@ const completa = async (user) =>
   user.click((await screen.findAllByRole('button', { name: /Segna come completato/i }))[0])
 
 describe('Come stai oggi — atleta', () => {
+  it('il posto tenuto durante la lettura lascia spazio all invito, e rispondendo si ricorda il giorno', async () => {
+    apri()
+    const user = userEvent.setup()
+    expect(await screen.findByRole('button', { name: /Come stai oggi\?/ })).toBeInTheDocument()
+    expect(document.querySelector('[data-posto-come-stai]')).toBeNull()
+    await user.click(screen.getByRole('button', { name: /Come stai oggi\?/ }))
+    for (const gruppo of await screen.findAllByRole('radiogroup')) await user.click(within(gruppo).getAllByRole('radio')[2])
+    await user.click(screen.getByRole('button', { name: /Fatto|Salva|Invia/ }))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('pushfit_come_stai_risposto'))).toBeTruthy())
+  })
+
   it('«Avvia allenamento» fa partire il timer senza chiedere niente', async () => {
     apri()
     const user = userEvent.setup()

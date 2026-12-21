@@ -476,6 +476,10 @@ sbagliata.
 ⚠️ In `NavigazioneApp` il test sulla lettura unica azzera `finto.chiamate` in
 `beforeEach`: è un registro di **modulo**, che `vi.clearAllMocks()` non tocca, e
 senza azzerarlo conta anche gli avvii dei test precedenti.
+⚠️ «Tiene a schermo la pagina precedente» falliva circa una volta su tre (21/12/2026):
+`avvia` aspetta solo la tab bar, e il test toccava «Profilo» prima che la Home mostrasse
+«ti segue da oggi», che arriva da una lettura asincrona. Ora la aspetta con `findByText`
+prima del tocco. Sei giri su sei verdi, e con `useTransitions={false}` cade ancora.
 
 ### 🔴 Il terzo giro: la pagina nuova non si apriva dall'inizio (01/09/2026)
 
@@ -684,3 +688,12 @@ in `tools/demo-foto/` — nessuna persona vera, niente da scaricare. Si rigenera
 - `coach-demo` resta senza foto: così la demo mostra anche il caso delle iniziali.
 - `src/__tests__/demoRitratti.test.js` verifica che ogni file indicato esista: un URL
   sbagliato darebbe un'immagine rotta, non le iniziali.
+
+## Orologio finto e effetti di React (21/12/2026)
+
+Se un test aspetta qualcosa che arma un **effetto** (un `setTimeout` dentro `useEffect`), non basta
+`act(() => vi.advanceTimersByTime(n))` dentro un `waitFor`. Il disegno può arrivare mentre il suo
+effetto resta in coda a React, e il timer non esiste ancora quando l'orologio avanza. Il risultato è
+un test che fallisce a caso, circa una volta su sei. Si avanza invece in un ciclo con
+`await act(async () => { await vi.advanceTimersByTimeAsync(n) })`, che svuota la coda prima di
+avanzare. Esempio: `fumettoPerso` in `TutorialApertura.test.jsx` (`tutorial.md`).

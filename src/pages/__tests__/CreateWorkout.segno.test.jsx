@@ -137,7 +137,8 @@ describe('il segno dello scheletro nel builder', () => {
       ] }],
     }))
     monta()
-    await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
+    // Il bottone del ripristino si chiama «Riprendi bozza» (prima era «Conferma»).
+    await userEvent.click(await screen.findByRole('button', { name: 'Riprendi bozza' }))
     await screen.findByText('Titolo della bozza')
     await userEvent.click(screen.getByRole('button', { name: /Salva workout/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Sovrascrivi esistente' }))

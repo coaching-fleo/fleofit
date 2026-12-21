@@ -553,3 +553,25 @@ describe('Archivio — filtri per esercizio', () => {
     expect(screen.getByText('Long Run')).toBeInTheDocument()
   })
 })
+
+// Review UX del 20/12/2026: mentre si legge, i filtri hanno già il loro posto
+// (le righe dell'ultima volta su questo telefono), così la lista non scende.
+describe('Il posto dei filtri mentre si legge', () => {
+  it('prima della lettura il posto c\'è; dopo i filtri veri, e la memoria si aggiorna', async () => {
+    dati.workouts = [HYROX(1, 'Hyrox forte', '2026-08-10'), CORSA(2, 'Long Run', '2026-08-11')]
+    montaCoach()
+    expect(document.querySelector('[data-posto-filtri]')).not.toBeNull()
+    await screen.findByRole('group', { name: 'Filtra per categoria' })
+    expect(document.querySelector('[data-posto-filtri]')).toBeNull()
+    expect(JSON.parse(localStorage.getItem('pushfit_filtri_archivio_u1'))).toEqual({ corsie: true, tipi: true, esercizi: false })
+  })
+  it('una corsia sola l\'ultima volta: la riga delle categorie non si riserva', async () => {
+    dati.workouts = [HYROX(1, 'Hyrox forte', '2026-08-10')]
+    montaCoach()
+    await screen.findByText('Hyrox forte')
+    montaCoach()
+    const posto = document.querySelectorAll('[data-posto-filtri]')
+    expect(posto.length).toBe(1)
+    expect(posto[0].children.length).toBe(1) // solo i tipi
+  })
+})

@@ -57,6 +57,11 @@ export default function Presenze() {
   const [fatti, setFatti] = useState(() => new Set())
   const [testo, setTesto] = useState('')
   const [filtro, setFiltro] = useState('tutti')
+  // Chi è stato toccato con un filtro acceso resta in elenco finché il filtro
+  // o la ricerca non cambiano: la riga non sparisce sotto il dito.
+  const [restano, setRestano] = useState(() => new Set())
+  const cambiaFiltro = (k) => { setRestano(new Set()); setFiltro(k) }
+  const cambiaTesto = (t) => { setRestano(new Set()); setTesto(t) }
 
   useEffect(() => {
     let vivo = true
@@ -82,6 +87,7 @@ export default function Presenze() {
     const presente = !fatti.has(atletaId)
     const metti = (f, si) => { const n = new Set(f); if (si) n.add(atletaId); else n.delete(atletaId); return n }
     vibraScelta()
+    if (filtro !== 'tutti') setRestano(r => new Set(r).add(atletaId))
     setFatti(f => metti(f, presente))
     try {
       await segnaPresenza(lezioneId, atletaId, presente)
@@ -97,7 +103,7 @@ export default function Presenze() {
     && presenzeAperte({ data: lezione.data, ora: oraBreve(lezione.ora) })
   const totale = persone?.length || 0
   const quanti = persone ? persone.filter(p => fatti.has(p.atleta_id)).length : 0
-  const { lista, conti } = filtraPresenze(persone || [], fatti, { filtro, testo })
+  const { lista, conti } = filtraPresenze(persone || [], fatti, { filtro, testo, restano })
   const gruppi = perLettera(lista)
   const quando = lezione
     ? `${lezione.nome} · ${oraBreve(lezione.ora)} · ${format(parseISO(lezione.data), 'EEEE d MMMM', { locale: it })}`
@@ -150,14 +156,14 @@ export default function Presenze() {
           <>
             <label className="h-11 px-3.5 rounded-2xl bg-[#1e1e1e] border border-[#2a2a2a] flex items-center gap-2.5 focus-within:border-brand">
               <Search size={17} className="text-gray-500 shrink-0" aria-hidden="true" />
-              <input value={testo} onChange={e => setTesto(e.target.value)} placeholder="Cerca un nome" aria-label="Cerca un nome"
+              <input value={testo} onChange={e => cambiaTesto(e.target.value)} placeholder="Cerca un nome" aria-label="Cerca un nome"
                 className="flex-1 min-w-0 bg-transparent text-[15px] text-white outline-none placeholder:text-gray-500" />
-              {testo && <button type="button" aria-label="Cancella la ricerca" onClick={() => setTesto('')} className="text-gray-500"><X size={16} /></button>}
+              {testo && <button type="button" aria-label="Cancella la ricerca" onClick={() => cambiaTesto('')} className="tocco-ampio text-gray-500"><X size={16} /></button>}
             </label>
             {aperte && (
               <div className="mt-3 flex gap-2 overflow-x-auto hide-scrollbar" role="group" aria-label="Mostra">
                 {FILTRI.map(([k, etichetta, n]) => (
-                  <button key={k} type="button" aria-pressed={filtro === k} onClick={() => { vibraScelta(); setFiltro(k) }}
+                  <button key={k} type="button" aria-pressed={filtro === k} onClick={() => { vibraScelta(); cambiaFiltro(k) }}
                     className={`h-9 px-3.5 rounded-full text-[13px] font-bold shrink-0 border transition-colors ${filtro === k
                       ? 'bg-white text-black border-white' : 'bg-[#1e1e1e] text-gray-300 border-[#2a2a2a]'}`}>
                     {etichetta} <span className="tabular-nums opacity-60">{n}</span>

@@ -82,7 +82,7 @@ export default function FoglioListaCoach({ titolo, persone = [], filtri = [], fi
             <p className="mt-0.5 text-[13px] font-semibold text-gray-400">{sottotitolo}</p>
           </div>
           <button type="button" onClick={chiudi} aria-label="Chiudi"
-            className="shrink-0 w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
+            className="tocco-ampio shrink-0 w-9 h-9 rounded-full bg-white/[.07] shadow-[inset_0_1px_0_rgba(255,255,255,.08)] text-gray-300 flex items-center justify-center hover:text-white">
             <X size={18} aria-hidden="true" />
           </button>
         </div>

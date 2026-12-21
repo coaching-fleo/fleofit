@@ -23,3 +23,28 @@ export function mostraAvviso(avviso) {
   if (ascoltatore) ascoltatore({ durata: DURATA_AVVISO, ...avviso })
   else avviso?.onScade?.()
 }
+
+/** Rimette `voce` al posto `indice` di `lista`, se non c'è già (logica pura). */
+export function rimettiInLista(lista, voce, indice) {
+  if (!voce || lista.some(x => x.id === voce.id)) return lista
+  const i = Math.max(0, Math.min(indice, lista.length))
+  return [...lista.slice(0, i), voce, ...lista.slice(i)]
+}
+
+/**
+ * Toglie la voce `id` da una lista di stato (`setLista` di useState) e offre
+ * «Annulla», che la rimette dov'era. Per le eliminazioni del builder: blocchi,
+ * fasi, gruppi (review UX del 20/12/2026), che prima sparivano senza ritorno.
+ */
+export function togliConAnnulla(setLista, id, testo) {
+  let tolto = null
+  let indice = -1
+  setLista(prev => {
+    const i = prev.findIndex(x => x.id === id)
+    if (i === -1) return prev
+    tolto = prev[i]
+    indice = i
+    return prev.filter(x => x.id !== id)
+  })
+  mostraAvviso({ testo, onAnnulla: () => setLista(prev => rimettiInLista(prev, tolto, indice)) })
+}

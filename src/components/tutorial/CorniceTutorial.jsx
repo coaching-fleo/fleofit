@@ -24,7 +24,10 @@
 //     caricato pigro, non deve far lampeggiare niente);
 //   · tasto trovato e poi sparito, sulla stessa pagina: dopo 1,5 s (un foglio
 //     che si chiude e si riapre, la pagina che si ridisegna);
-//   · tasto mai trovato: dopo 4 s (la pagina lenta, il foglio che sale).
+//   · tasto mai trovato: dopo 4 s (la pagina lenta, il foglio che sale); dopo
+//     «Riportami lì» (`dopoRitorno`) 1,5 s: la pagina è già quella giusta, e una
+//     catena di ritorni (esercizio → tipo → blocco) costava 4 s per anello.
+//     Se la pagina pigra arriva dopo, il tasto trovato spegne «perso» da solo.
 // Il tasto che torna spegne tutto. ⚠️ Un tasto COPERTO (c'è, si vede, ma un foglio
 // gli sta sopra: `coperto` di useTastoGuida) non è mai «perso», in nessun «fai»: il
 // coach è dentro un foglio aperto dal percorso della guida (la «Nuova fase» della
@@ -81,6 +84,17 @@ export const ATTESA_TASTO_MS = 4000
 export const ATTESA_PERSO_MS = 1500
 /** Lo stesso, ma su un'altra pagina: quasi subito, il tempo che la pagina nuova arrivi. */
 export const ATTESA_ALTROVE_MS = 300
+/**
+ * Un passo che comincia su un'altra pagina: per quanto la pagina si vede pulita, senza
+ * velo né fumetto, prima che arrivino. Arrivando sugli Atleti già scuri, con l'anello
+ * su Marco e il fumetto, «è tutto un po' scuro, non si capisce» (committente, 21/12/2026).
+ */
+export const PAUSA_PAGINA_MS = 700
+// Quanto il riquadro resta animato dopo un cambio di passo: il volo (0,4 s) più lo
+// scorrimento con cui la pagina porta in vista il tasto.
+const DURATA_VOLO_MS = 700
+// Quanto aspetta la riga compatta, dopo l'ultimo scorrimento, per tornare.
+export const RITORNO_RIGA_MS = 800
 /** Quanto dura `.modal-esce` (src/index.css), più un margine: poi il fumetto si smonta. */
 const USCITA_FUMETTO_MS = 240
 
@@ -121,8 +135,8 @@ export const eGrande = (buco, altezzaSchermo = window.innerHeight) => !!buco && 
  * Dove sta il fumetto, e dove punta. `striscia`: largo quanto lo schermo, dal lato
  * opposto al tasto (un foglio intero). Altrimenti sopra o sotto il buco, dove c'è
  * più spazio, con la punta (`freccia`, `x` dal bordo sinistro del fumetto) verso
- * il centro del tasto. `misure`: l'altezza del fumetto e il fondo della pillola
- * «Salta», lette dopo il disegno (0 = non ancora note).
+ * il centro del tasto. `misure`: l'altezza del fumetto, il fondo della pillola
+ * «Salta» e l'altezza della barra in basso, lette dopo il disegno (0 = non ancora note).
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }, striscia = false) {
@@ -132,9 +146,21 @@ export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta:
   if (striscia && buco) {
     const larghezza = Math.min(520, W - 2 * MARGINE)
     const base = { width: larghezza, left: Math.max(MARGINE, (W - larghezza) / 2) }
+    const inAlto = (misure.salta || 60) + 8
+    const sopra = { stile: { ...base, top: inAlto }, freccia: null }
+    const sotto = { stile: { ...base, bottom: inBasso }, freccia: null }
+    // Di regola dal lato opposto al centro del foglio. Ma un foglio che arriva in alto
+    // (o in basso) lascia poco posto: se il fumetto non ci sta, si prova l'altro lato,
+    // e se non ci sta da nessuna parte va in basso: lì un foglio ha la lista, che scorre;
+    // in alto titolo e ricerca, che stanno fermi («Scegli esercizio», 21/12/2026).
     const bucoInBasso = buco.top + buco.height / 2 > H / 2
-    if (bucoInBasso) return { stile: { ...base, top: (misure.salta || 60) + 8 }, freccia: null }
-    return { stile: { ...base, bottom: inBasso }, freccia: null }
+    if (!misure.fumetto) return bucoInBasso ? sopra : sotto
+    const postoSopra = buco.top - inAlto
+    const postoSotto = H - (buco.top + buco.height) - (misure.navbar || 0) - MARGINE
+    const ciSta = (posto) => posto >= misure.fumetto
+    if (bucoInBasso ? ciSta(postoSopra) : ciSta(postoSotto)) return bucoInBasso ? sopra : sotto
+    if (bucoInBasso ? ciSta(postoSotto) : ciSta(postoSopra)) return bucoInBasso ? sotto : sopra
+    return sotto
   }
   const larghezza = Math.min(LARGHEZZA, W - 2 * MARGINE)
   const centrato = { width: larghezza, left: Math.max(MARGINE, (W - larghezza) / 2) }
@@ -164,22 +190,71 @@ export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta:
  */
 function bucoSottoSalta(buco) {
   if (!buco) return false
-  const alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--margine-alto')) || 20
-  return buco.top < alto + 48 && buco.left + buco.width > window.innerWidth - 16 - 100
+  return sottoSalta(buco)
 }
 
-/** Altezza del fumetto e fondo della pillola «Salta», riletti a ogni disegno. */
+/** Il rettangolo `r` sta dove sta «Salta» (in alto a destra)? */
+function sottoSalta(r) {
+  const alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--margine-alto')) || 20
+  return r.top < alto + 48 && r.left + r.width > window.innerWidth - 16 - 100
+}
+
+/**
+ * C'è una X «Chiudi» sotto «Salta»? Sul PC i fogli si aprono a destra (CorniceFoglio
+ * laterale) e la loro X sta proprio lì: «Salta» la copriva (prova del 21/12/2026).
+ */
+function chiudiSottoSalta() {
+  return [...document.querySelectorAll('[aria-label="Chiudi"]')].some((el) => {
+    const r = el.getBoundingClientRect()
+    return r.width > 0 && r.height > 0 && sottoSalta(r)
+  })
+}
+
+/** C'è, fra `el` e la pagina, un contenitore che scorre da sé (non la pagina intera)? */
+function scorreDaSe(el) {
+  const pagina = document.scrollingElement || document.documentElement
+  for (let n = el; n && n.nodeType === 1 && n !== pagina && n !== document.body; n = n.parentElement) {
+    const st = getComputedStyle(n)
+    if (/(auto|scroll)/.test(st.overflowY) && n.scrollHeight > n.clientHeight) return true
+    if (/(auto|scroll)/.test(st.overflowX) && n.scrollWidth > n.clientWidth) return true
+  }
+  return false
+}
+
+/** L'altezza della barra in basso (`--altezza-navbar`, un calc: la si misura). */
+function altezzaNavbar(radice) {
+  if (!radice) return 0
+  const sonda = document.createElement('div')
+  sonda.style.cssText = 'position:fixed;visibility:hidden;height:var(--altezza-navbar, 0px)'
+  radice.appendChild(sonda)
+  const h = sonda.offsetHeight || 0
+  sonda.remove()
+  return h
+}
+
+/** Altezza del fumetto, fondo della pillola «Salta» e barra in basso, riletti a ogni disegno. */
 function useMisure(rifSalta, rifRadice) {
-  const [misure, setMisure] = useState({ fumetto: 0, salta: 0 })
+  const [misure, setMisure] = useState({ fumetto: 0, salta: 0, navbar: 0, piede: 0 })
   // Senza dipendenze apposta: le misure cambiano con il testo, il passo e la
   // finestra. Si riscrive solo se sono DIVERSE (niente giri a vuoto), prima
   // che il fumetto si veda.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const fumetto = rifRadice.current?.querySelector('[data-fumetto]')?.offsetHeight || 0
-    const salta = rifSalta.current?.getBoundingClientRect().bottom || 0
+    // «Salta» dentro la striscia (la pillola in cima non c'è) non dice dov'è il bordo
+    // alto: si tiene l'ultima misura di quando stava in cima.
+    const pillola = rifSalta.current
+    const misurata = pillola ? pillola.getBoundingClientRect().bottom || 0 : null
+    const navbar = altezzaNavbar(rifRadice.current)
+    // Il piede di un foglio a tutto schermo (il tasto «Aggiungi esercizio»): quanto sta su dal fondo.
+    const elPiede = [...document.querySelectorAll('[data-piede-foglio]')].pop()
+    const piede = elPiede ? Math.max(0, Math.round(window.innerHeight - elPiede.getBoundingClientRect().top)) : 0
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMisure((prima) => (prima.fumetto === fumetto && prima.salta === salta ? prima : { fumetto, salta }))
+    setMisure((prima) => {
+      const salta = misurata ?? prima.salta
+      return prima.fumetto === fumetto && prima.salta === salta && prima.navbar === navbar && prima.piede === piede
+        ? prima : { fumetto, salta, navbar, piede }
+    })
   })
   return misure
 }
@@ -215,14 +290,18 @@ function ConfermaSalta({ onSalta, onContinua }) {
  * @param {{ passi: import('../../lib/tutorial').Passo[], indice: number, giro?: number,
  *   onAvanti: () => void, onSalta: () => void,
  *   onRiporta?: () => void, onSaltaPasso?: () => void, onTasto?: (pagina: string) => void,
- *   onBottone?: (azione: string) => void,
+ *   onBottone?: (azione: string) => void, dopoRitorno?: boolean,
  *   contatore?: { n: number, di: number } }} props
  */
 export default function CorniceTutorial({
   passi, indice, giro = 0, onAvanti, onSalta, onRiporta, onSaltaPasso, onTasto, onBottone, contatore,
+  dopoRitorno = false,
 }) {
   const passo = passi?.[indice] ?? null
-  const { rett, coperto, guida: guidaTrovata } = useTastoGuida(passo?.guida ?? null)
+  // `precedente`: il tasto del passo prima, finché quello nuovo non è stato cercato
+  // (un disegno). Il foro ci resta: senza, quel disegno smontava velo e contorno, e il
+  // foro non scorreva mai da un tasto all'altro, spariva e si rifaceva (21/12/2026).
+  const { rett, coperto, guida: guidaTrovata, precedente } = useTastoGuida(passo?.guida ?? null)
   const { pathname, search } = useLocation()
   const [conferma, setConferma] = useState(false)
   // Il passo (chiave) in cui è scaduta l'attesa del tasto.
@@ -245,6 +324,26 @@ export default function CorniceTutorial({
   }, [])
 
   const chiavePasso = passo ? `${indice}:${passo.id}:${giro}` : null
+
+  // La pagina dove ogni passo comincia. Un passo nuovo su una pagina diversa da
+  // quella dove era cominciato il passo prima aspetta PAUSA_PAGINA_MS: si calcola
+  // nel disegno stesso (non in un effetto), se no il velo si vedrebbe per un fotogramma.
+  // Un passo con `pausa` (ms) aspetta sempre, anche sulla stessa pagina: lascia guardare
+  // quello che è appena successo («Salva workout» → la scheda), poi il velo sfuma piano.
+  // Se intanto la pagina cambia, la pausa riparte da lì (il salvataggio apre la scheda dopo).
+  const pausaPasso = passo?.pausa > 0 ? passo.pausa : 0
+  const [entrata, setEntrata] = useState({ chiave: null, pagina: null, pausa: false })
+  const pausaQui = pausaPasso > 0 || (entrata.pagina != null && entrata.pagina !== pathname)
+  if (chiavePasso !== entrata.chiave) setEntrata({ chiave: chiavePasso, pagina: pathname, pausa: pausaQui })
+  const inPausa = chiavePasso === entrata.chiave ? entrata.pausa : pausaQui
+  const durataPausa = pausaPasso || PAUSA_PAGINA_MS
+  const riparteSu = pausaPasso ? pathname : null
+  useEffect(() => {
+    if (!entrata.pausa) return undefined
+    const chiave = entrata.chiave
+    const t = setTimeout(() => setEntrata((e) => (e.chiave === chiave ? { ...e, pausa: false } : e)), durataPausa)
+    return () => clearTimeout(t)
+  }, [entrata.chiave, entrata.pausa, durataPausa, riparteSu])
   const cercaTasto = !!passo && haNomi(passo.guida)
   const fai = passo?.tipo === 'fai'
   const libero = fai && passo?.libero === true
@@ -274,10 +373,10 @@ export default function CorniceTutorial({
   const altrove = manca && pagina != null && pathname !== pagina
   useEffect(() => {
     if (!manca) return undefined
-    const attesa = altrove ? ATTESA_ALTROVE_MS : pagina != null ? ATTESA_PERSO_MS : ATTESA_TASTO_MS
+    const attesa = altrove ? ATTESA_ALTROVE_MS : pagina != null || dopoRitorno ? ATTESA_PERSO_MS : ATTESA_TASTO_MS
     const t = setTimeout(() => setPersoPer(chiavePasso), attesa)
     return () => clearTimeout(t)
-  }, [manca, altrove, pagina, chiavePasso])
+  }, [manca, altrove, pagina, dopoRitorno, chiavePasso])
 
   // Tasto coperto da un foglio: il fumetto sfuma e poi si smonta (non copre il foglio).
   const [fumettoVia, setFumettoVia] = useState(false)
@@ -303,37 +402,142 @@ export default function CorniceTutorial({
     return () => document.removeEventListener('pointerdown', tocco, true)
   }, [fai, rett])
 
+  // Con un tasto in luce la pagina sta ferma (il committente, 21/12/2026: scorrendo un
+  // poco il riquadro «ballava», scorrendo tanto la guida si perdeva). Scorre lo stesso:
+  // dentro un foglio intero illuminato (la lista dei movimenti), nei passi «libero»
+  // (il coach scrive e si muove da sé), senza velo, e quando il tasto non c'è (lo si cerca).
+  const ferma = !!passo && !inPausa && !!rett && !libero && !senzaVelo
+  useEffect(() => {
+    if (!ferma) return undefined
+    const b = bucoDi(rett)
+    const foglio = eGrande(b)
+    const dentro = (x, y) => x >= b.left && x <= b.left + b.width && y >= b.top && y <= b.top + b.height
+    const punto = (e) => (e.touches?.[0] ? [e.touches[0].clientX, e.touches[0].clientY] : [e.clientX, e.clientY])
+    const scorrimento = (e) => {
+      // Il fumetto non scorre mai. Dentro il riquadro scorre un foglio intero, o una
+      // lista con uno scorrimento suo (un foglio su un telefono basso): la pagina no.
+      if (!e.target?.closest?.('[data-tutorial]') && dentro(...punto(e)) && (foglio || scorreDaSe(e.target))) return
+      if (e.cancelable) e.preventDefault()
+    }
+    const TASTI = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']
+    const tasti = (e) => {
+      if (!TASTI.includes(e.key)) return
+      const t = e.target
+      if (t?.closest?.('input, textarea, select, [contenteditable="true"], button, [role="slider"]')) return
+      if (foglio) return
+      e.preventDefault()
+    }
+    const opz = { passive: false, capture: true }
+    document.addEventListener('wheel', scorrimento, opz)
+    document.addEventListener('touchmove', scorrimento, opz)
+    document.addEventListener('keydown', tasti, true)
+    return () => {
+      document.removeEventListener('wheel', scorrimento, opz)
+      document.removeEventListener('touchmove', scorrimento, opz)
+      document.removeEventListener('keydown', tasti, true)
+    }
+  }, [ferma, rett])
+
+  // Il riquadro scorre animato solo quando cambia passo o tasto (per «volare» da uno
+  // all'altro); dopo sta attaccato al tasto, senza rincorrerlo con 0,4 s di ritardo.
+  const chiaveMoto = `${chiavePasso}|${guidaTrovata ?? ''}`
+  const [moto, setMoto] = useState({ chiave: null, anima: true })
+  if (chiaveMoto !== moto.chiave) setMoto({ chiave: chiaveMoto, anima: true })
+  const anima = chiaveMoto === moto.chiave ? moto.anima : true
+  // E mentre la pagina scorre (la guida porta in vista il tasto, o il coach scorre un
+  // foglio) niente volo: il riquadro segue il tasto fotogramma per fotogramma. Con il
+  // volo arrivava sempre in ritardo (il committente, 21/12/2026).
+  const [scorrePagina, setScorrePagina] = useState(false)
+  useEffect(() => {
+    if (!passo) return undefined
+    let t = null
+    const scorre = () => {
+      setScorrePagina(true)
+      clearTimeout(t)
+      t = setTimeout(() => setScorrePagina(false), 150)
+    }
+    document.addEventListener('scroll', scorre, true)
+    return () => { document.removeEventListener('scroll', scorre, true); clearTimeout(t) }
+  }, [passo])
+  useEffect(() => {
+    if (!moto.anima) return undefined
+    const chiave = moto.chiave
+    const t = setTimeout(() => setMoto((m) => (m.chiave === chiave ? { ...m, anima: false } : m)), DURATA_VOLO_MS)
+    return () => clearTimeout(t)
+  }, [moto.chiave, moto.anima])
+
+  // La riga compatta (un «fai» su un foglio intero) si toglie di mezzo mentre il coach
+  // scorre, e torna piena quando si ferma (il committente, 21/12/2026: «si noti quello
+  // che c'è sotto»; non trasparente: sopra una lista non si leggerebbe).
+  const rettFoglio = rett && eGrande(bucoDi(rett)) && rett.top < 80
+  const compatto = !!passo && fai && !inPausa && !libero && !!rettFoglio && !(manca && persoPer === chiavePasso)
+  const [via, setVia] = useState(false)
+  useEffect(() => {
+    if (!compatto) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setVia(false)
+      return undefined
+    }
+    let t = null
+    const scorre = (e) => {
+      if (e.target?.closest?.('[data-tutorial]')) return
+      setVia(true)
+      clearTimeout(t)
+      t = setTimeout(() => setVia(false), RITORNO_RIGA_MS)
+    }
+    document.addEventListener('scroll', scorre, true)
+    return () => { document.removeEventListener('scroll', scorre, true); clearTimeout(t) }
+  }, [compatto])
+  // E in fondo al foglio c'è posto per la riga: l'ultima voce si porta sopra.
+  const spazio = compatto ? Math.round((misure.fumetto || 56) + 2 * MARGINE) : null
+  useEffect(() => {
+    if (spazio == null) return undefined
+    const radice = document.documentElement.style
+    radice.setProperty('--spazio-tutorial', `calc(${spazio}px + env(safe-area-inset-bottom, 0px))`)
+    return () => radice.removeProperty('--spazio-tutorial')
+  }, [spazio])
+
   if (!passo) return null
 
-  const buco = rett ? bucoDi(rett) : null
-  const senzaTasto = cercaTasto && !rett
+  const buco = rett ? bucoDi(rett) : precedente ? bucoDi(precedente) : null
+  const senzaTasto = cercaTasto && !buco
   const perso = manca && persoPer === chiavePasso
   const blocca = fai && !!rett && !libero
 
   const grande = eGrande(buco)
   const scuro = !senzaTasto && !libero && !senzaVelo
   const raggio = raggioDi(buco)
-  const scorre = 'top .4s cubic-bezier(.2,.8,.2,1), left .4s cubic-bezier(.2,.8,.2,1), width .4s cubic-bezier(.2,.8,.2,1), height .4s cubic-bezier(.2,.8,.2,1), border-radius .4s, box-shadow .4s'
+  // Il foro si sposta con `transform` (lo fa la scheda video, senza ridisegnare
+  // l'ombra da 200vmax a ogni fotogramma); cambiano misura solo larghezza e altezza.
+  // Prima animava top/left/width/height: rischio di scatti sui telefoni economici.
+  const scorre = menoMovimento() || !anima || scorrePagina ? 'none' : 'transform .4s cubic-bezier(.2,.8,.2,1), width .4s cubic-bezier(.2,.8,.2,1), height .4s cubic-bezier(.2,.8,.2,1), border-radius .4s, box-shadow .4s'
+  const forma = buco && { top: 0, left: 0, width: buco.width, height: buco.height, transform: `translate3d(${buco.left}px, ${buco.top}px, 0)`, willChange: 'transform' }
+  // Dopo la `pausa` del passo il velo scende piano (700 ms invece di 300): una dissolvenza.
+  const sfuma = pausaPasso ? { animationDuration: '700ms' } : null
   const posto = posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure, grande)
   const testo = (guidaTrovata && passo.testoPer?.[guidaTrovata]) || passo.testo
+  // Un foglio a tutto schermo ha tasti in tutti e due gli angoli in alto (la freccia
+  // per tornare indietro, la X) e in mezzo (i «+» dei movimenti): «Salta» va dentro
+  // la striscia in basso, dove non copre niente (21/12/2026).
+  const saltaNellaStriscia = grande && !inPausa && !(coperto && fumettoVia) && posto.stile.bottom != null && buco.top < 80
 
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
       {/* I pannelli prendono i tocchi fuori dal buco, ma sono trasparenti: lo scuro lo fa il foro. */}
-      {scuro && blocca && pannelli(buco).map((st, i) => (
+      {!inPausa && scuro && blocca && pannelli(buco).map((st, i) => (
         <div key={i} data-velo="" aria-hidden="true" style={st} className="fixed z-[200]" />
       ))}
-      {scuro && !buco && (
-        <div data-faro="" aria-hidden="true" className="fixed inset-0 z-[200] pointer-events-none velo-in" style={{ background: `rgba(0,0,0,${OPACITA_VELO})` }} />
+      {!inPausa && scuro && !buco && (
+        <div data-faro="" aria-hidden="true" className="fixed inset-0 z-[200] pointer-events-none velo-in" style={{ background: `rgba(0,0,0,${OPACITA_VELO})`, ...sfuma }} />
       )}
-      {scuro && buco && (
+      {!inPausa && scuro && buco && (
         <div data-faro="" aria-hidden="true" className="fixed z-[200] pointer-events-none velo-in"
-          style={{ ...buco, borderRadius: raggio, boxShadow: `0 0 0 200vmax rgba(0,0,0,${grande ? '0' : OPACITA_VELO})`, transition: scorre }} />
+          style={{ ...forma, borderRadius: raggio, boxShadow: `0 0 0 200vmax rgba(0,0,0,${grande ? '0' : OPACITA_VELO})`, transition: scorre, ...sfuma }} />
       )}
       {/* Il contorno: luce gialla piena, con il bagliore che pulsa sul `span` dentro. */}
-      {buco && (
+      {!inPausa && buco && (
         <div data-contorno="" aria-hidden="true" className="fixed z-[200] pointer-events-none"
-          style={{ ...buco, borderRadius: raggio, transition: scorre,
+          style={{ ...forma, borderRadius: raggio, transition: scorre,
             boxShadow: '0 0 0 2px #f1c517, 0 0 26px 4px rgba(241,197,23,.5), inset 0 0 16px rgba(241,197,23,.2)' }}>
           <span className="absolute inset-0 rounded-[inherit] buco-pulsa" />
         </div>
@@ -341,7 +545,7 @@ export default function CorniceTutorial({
       {Capacitor.getPlatform() === 'android' && (
         <div data-tutorial-alto="" aria-hidden="true" className="fixed top-0 inset-x-0 h-2 z-[200]" />
       )}
-      {!(coperto && fumettoVia) && <Fumetto
+      {!inPausa && !(coperto && fumettoVia) && <Fumetto
         key={chiavePasso}
         esce={coperto}
         passo={passo}
@@ -350,25 +554,31 @@ export default function CorniceTutorial({
         testo={testo}
         freccia={posto.freccia}
         striscia={grande}
-        stile={posto.stile}
+        stile={saltaNellaStriscia && fai
+          // Agganciata in basso al foglio (che copre la barra): sul fondo, o subito sopra il suo piede.
+          ? { left: MARGINE, right: MARGINE, bottom: misure.piede ? misure.piede + 8 : `calc(env(safe-area-inset-bottom, 0px) + ${MARGINE}px)` }
+          : posto.stile}
         onAvanti={onAvanti}
         onRiporta={onRiporta}
         onSaltaPasso={onSaltaPasso}
         onBottone={onBottone}
+        salta={saltaNellaStriscia ? { onClick: () => setConferma(true), indietro: !conferma } : null}
+        compatto={saltaNellaStriscia && fai}
+        via={compatto && via}
       />}
-      <button
+      {!saltaNellaStriscia && <button
         type="button"
         ref={rifSalta}
         data-tutorial-salta=""
         data-indietro={conferma ? undefined : ''}
         onClick={() => setConferma(true)}
-        style={bucoSottoSalta(buco)
+        style={bucoSottoSalta(buco) || chiudiSottoSalta()
           ? { top: 'calc(var(--margine-alto, 20px) + 8px)', left: 16 }
           : { top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}
         className="fixed z-[200] min-h-9 px-3.5 rounded-full bg-[#18181b]/85 backdrop-blur-xl border border-white/10 text-[13px] font-bold text-gray-300 hover:text-white active:scale-[.98] transition"
       >
         Salta
-      </button>
+      </button>}
       {conferma && (
         <ConfermaSalta onSalta={() => { setConferma(false); onSalta() }} onContinua={() => setConferma(false)} />
       )}

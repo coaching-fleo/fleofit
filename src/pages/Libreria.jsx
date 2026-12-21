@@ -48,13 +48,15 @@ export default function Libreria() {
   const extra = useExtra()
   const { aperti } = useAvvisiExtra()
   const navigate = useNavigate()
-  const centri = useMieiCentri()
+  // `daMemoria`: l'ultima lista salvata, così la voce non aspetta la rete.
+  const centri = useMieiCentri({ daMemoria: true })
   const uid = user?.id
   // Le righe vive degli extra («12 modelli»), chieste dopo il montaggio.
   const [righe, setRighe] = useState({})
   // Quanti workout nel cestino; null = tabella assente o non ancora letta,
   // e la voce non si mostra. Chiesto dopo il montaggio: non ritarda il disegno.
   const [nelCestino, setNelCestino] = useState(null)
+  const [cestinoLetto, setCestinoLetto] = useState(false)
   const settimaneAccese = useFunzione('scheletri') === true
 
   useEffect(() => {
@@ -63,6 +65,7 @@ export default function Libreria() {
     elencoCestino()
       .then(({ disponibile, righe: r }) => { if (vivo) setNelCestino(disponibile ? r.length : null) })
       .catch(e => console.warn('Cestino non letto:', e))
+      .finally(() => { if (vivo) setCestinoLetto(true) })
     return () => { vivo = false }
   }, [role])
 
@@ -81,16 +84,24 @@ export default function Libreria() {
   if (role === 'athlete') return <Navigate to="/" replace />
 
   const apri = (rotta) => { vibraScelta(); navigate(rotta) }
+  // Le voci che dipendono da una lettura (centro, cestino, extra) arrivano
+  // TUTTE INSIEME e in coda (review UX del 20/12/2026): una per volta, il
+  // Centro compariva a riga intera, poi diventava mezzo tasto all'arrivo del
+  // Cestino, e gli extra scivolavano di posto.
+  const lette = centri != null && extra != null && cestinoLetto
   const voci = [
     ...FISSE.map(f => ({ ...f, pallino: false,
       ...(f.id === 'modelli' && settimaneAccese ? { dettaglio: DETTAGLIO_CON_SETTIMANE } : {}) })),
+    ...(lette ? voceAsincrone() : []),
+  ]
+  function voceAsincrone() { return [
     ...voceCentro(centri),
     ...(nelCestino == null ? [] : [{ ...CESTINO, dettaglio: quantiNelCestino(nelCestino), pallino: false }]),
     ...(extra || []).map(e => ({
       id: e.id, nome: e.nome, icona: e.icona, rotta: e.rotta,
       dettaglio: righe[e.id] || e.descrizione.coach, pallino: aperti.has(e.id),
     })),
-  ]
+  ] }
 
   const [prima, ...altre] = voci
 
@@ -122,7 +133,8 @@ export default function Libreria() {
 function Tasto({ voce: v, grande = false, intera = false, onApri }) {
   const Icona = v.icona
   return (
-    <button type="button" onClick={() => onApri(v.rotta)}
+    // `data-guida`: Modelli è una tappa del tutorial del coach (capitolo2.js).
+    <button type="button" onClick={() => onApri(v.rotta)} data-guida={v.id === 'modelli' ? 'libreria-modelli' : undefined}
       aria-label={v.pallino ? `${v.nome}, novità` : v.nome}
       className={`${CARD} group relative overflow-hidden text-left flex flex-col p-5
                   transition-transform duration-200 ease-out active:scale-[.97]

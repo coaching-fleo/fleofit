@@ -89,7 +89,9 @@ export function assegnaRiproposta(supabase, bozza, opzioni) {
  * altre: finisce in `errori`. La bozza tiene il segno di tutto, salvato dopo OGNI passo:
  * `fatte` (coppie `atleta|data|seduta` create), `invio` (lega le copie di un gruppo; nasce
  * al primo tentativo, prima del primo workout), `primaRiga` (per atleta, la riga con la
- * data più vecchia creata finora), `avvisati` (chi ha avuto la push: ci entra solo quando
+ * data più vecchia creata finora), `righe` (per atleta, tutte le assegnazioni create: vanno
+ * nella push in `record_ids`, una notifica sola col conto, 21/12/2026), `avvisati` (chi ha
+ * avuto la push: ci entra solo quando
  * `send-reminders` risponde senza errore) e `orfani` (workout senza assegnazione che non
  * si sono potuti togliere: il giro dopo si toglie per primi).
  * A fine di OGNI giro si avvisa chi ha una `primaRiga` e non è in `avvisati`: una push
@@ -117,6 +119,7 @@ async function assegnaUnGiro(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, 
     ...bozza, invio: idInvio,
     fatte: [...(bozza.fatte || [])],
     primaRiga: { ...(bozza.primaRiga || {}) },
+    righe: { ...(bozza.righe || {}) },
     avvisati: [...(bozza.avvisati || [])],
     orfani: [...(bozza.orfani || [])],
   }
@@ -172,18 +175,24 @@ async function assegnaUnGiro(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, 
         primaRiga: !prima || r.data < prima.data
           ? { ...corrente.primaRiga, [p.id]: { id: r.awId, data: r.data } }
           : corrente.primaRiga,
+        righe: { ...corrente.righe, [p.id]: [...(corrente.righe[p.id] || []), r.awId] },
       }
       if (!salva()) { errori.push(SPAZIO_PIENO); fermo = true; break }
     }
   }
 
   // Una push per atleta, e solo a chi non l'ha ancora avuta (risposta senza errore).
+  // Con più righe le porta tutte (`record_ids`): «Il coach ti ha caricato 8 allenamenti,
+  // dal … al …» invece del titolo del solo primo. `record_id` resta per i server di prima.
   let avvisatiOra = 0
   for (const [atletaId, riga] of Object.entries(corrente.primaRiga)) {
     if (corrente.avvisati.includes(atletaId)) continue
+    const altre = (corrente.righe[atletaId] || []).filter(id => id !== riga.id)
     try {
       const res = await supabase.functions.invoke('send-reminders', {
-        body: { mode: 'immediate', record_id: riga.id },
+        body: altre.length
+          ? { mode: 'immediate', record_id: riga.id, record_ids: [riga.id, ...altre] }
+          : { mode: 'immediate', record_id: riga.id },
       })
       if (res?.error) continue
       corrente = { ...corrente, avvisati: [...corrente.avvisati, atletaId] }

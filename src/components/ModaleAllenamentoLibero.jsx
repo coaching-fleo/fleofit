@@ -9,12 +9,16 @@
 // `form.disciplina` (Hyrox, Running, Gym, Custom): la tessera della Home senza
 // coach da cui è stato aperto (proposta D). Mostra la pillola col colore della
 // categoria e dà il nome al titolo generato (`etichettaLibero`).
+//
+// `form.durataMin` (21/12/2026): la durata segnata con le ruote di
+// `DurataSeduta`; null = non segnata, e allora non si mostra da nessuna parte.
 
 import { lazy, Suspense } from 'react'
 import { X } from 'lucide-react'
 import { CARD } from '../lib/stiliCard'
 import { generaTitolo } from '../lib/workoutTitle'
 import { disciplinaLibera, etichettaLibero } from '../lib/primiPassi'
+import DurataSeduta from './DurataSeduta'
 
 const CustomDatePicker = lazy(() => import('./CustomDatePicker'))
 
@@ -41,7 +45,7 @@ export default function ModaleAllenamentoLibero({ form, setForm, salvando, onSal
              )}
              <h2 className="text-xl font-bold text-white">{form.id ? 'Modifica Allenamento' : 'Allenamento Libero'}</h2>
            </div>
-           <button aria-label="Chiudi" onClick={onChiudi} className="text-muted hover:text-white"><X size={20} /></button>
+           <button aria-label="Chiudi" onClick={onChiudi} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
         <div className="flex flex-col gap-3">
           <div>
@@ -61,6 +65,8 @@ export default function ModaleAllenamentoLibero({ form, setForm, salvando, onSal
               className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
             /></Suspense>
           </div>
+          <DurataSeduta valore={form.durataMin ?? null} apriSubito={!!form.apriDurata}
+            onCambia={(m) => setForm(f => ({ ...f, durataMin: m }))} />
           <div>
             <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
             <textarea 

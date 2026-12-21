@@ -51,15 +51,16 @@ describe('Libreria', () => {
   beforeEach(() => {
     dati.extra = [scarpe]; dati.aperti = new Set(); dati.riga = null
     cestino.risposta = { disponibile: false, righe: [] }
-    centri.miei = null
+    centri.miei = []
     // Gli scheletri hanno i loro test in fondo: qui l'interruttore è spento.
     globalThis.funzioniSpente = ['scheletri']
     sk.risposta = { disponibile: true, scheletri: [] }
   })
 
-  it('il menù: Archivio, Modelli, poi gli extra accesi', () => {
+  it('il menù: Archivio, Modelli, poi gli extra accesi', async () => {
     monta()
     expect(screen.getByRole('heading', { name: 'Libreria' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Scarpe da corsa' })
     expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
   })
   it('tutti gli extra spenti: restano Archivio e Modelli', () => {
@@ -90,9 +91,9 @@ describe('Libreria', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Scarpe da corsa, novità' }))
     expect(screen.getByText('pagina scarpe')).toBeInTheDocument()
   })
-  it('senza riga viva: la descrizione del coach', () => {
+  it('senza riga viva: la descrizione del coach', async () => {
     monta()
-    expect(screen.getByText('Il catalogo dei modelli')).toBeInTheDocument()
+    expect(await screen.findByText('Il catalogo dei modelli')).toBeInTheDocument()
   })
   it('l\'atleta non ha la Libreria: torna alla Home', () => {
     monta('athlete')
@@ -130,13 +131,23 @@ describe('Libreria', () => {
   it('due centri: la voce «Centri» porta alla scelta', async () => {
     centri.miei = [{ id: 'c1', nome: 'A', ruolo: 'coach' }, { id: 'c2', nome: 'B', ruolo: 'titolare' }]
     monta()
-    await userEvent.click(screen.getByText('Centri'))
+    await userEvent.click(await screen.findByText('Centri'))
     expect(screen.getByText('pagina centri')).toBeInTheDocument()
   })
-  it('nessun centro, o non ancora letto: niente voce', () => {
+  it('nessun centro: niente voce', async () => {
     centri.miei = []
     monta()
+    await screen.findByRole('button', { name: 'Scarpe da corsa' })
     expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
+  })
+  // Review UX del 20/12/2026: le voci lette arrivano tutte insieme, in coda.
+  // Finché i centri non sono letti non compaiono nemmeno Cestino ed extra.
+  it('centri non ancora letti: solo le voci fisse, niente che poi si sposti', async () => {
+    centri.miei = null
+    cestino.risposta = { disponibile: true, righe: [] }
+    monta()
+    await new Promise(r => setTimeout(r, 20))
+    expect(voci()).toEqual(['Archivio', 'Modelli', 'Report'])
   })
 
   // Scheletri (16/12/2026): una voce dopo Modelli, solo con l'interruttore acceso.
@@ -148,6 +159,7 @@ describe('Libreria', () => {
     it('acceso: niente voce Scheletri, Modelli dice «Sezioni, allenamenti e settimane»', async () => {
       monta()
       expect(await screen.findByText('Sezioni, allenamenti e settimane')).toBeInTheDocument()
+      await screen.findByRole('button', { name: 'Scarpe da corsa' })
       expect(voci()).toEqual(['Archivio', 'Modelli', 'Report', 'Scarpe da corsa'])
       expect(elencoScheletri).not.toHaveBeenCalled()
     })

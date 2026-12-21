@@ -11,10 +11,15 @@
 // «Tocca qui»/«Guarda» in alto (non c'è un tasto da toccare). `testo`: il testo del
 // tasto trovato (`testoPer` del passo, lo sceglie la cornice); senza, quello del passo.
 // `esce`: il tasto è coperto da un foglio, il fumetto sfuma (`.modal-esce`) prima
-// che la cornice lo smonti.
+// che la cornice lo smonti. `salta`: con un foglio a tutto schermo la pillola «Salta»
+// sta qui dentro, a destra di «Tocca qui» (`{ onClick, indietro }`, lo decide la cornice).
+// `compatto`: una riga sola (mano, testo, «Salta», filo di avanzamento), per un foglio a
+// tutto schermo dove il fumetto pieno copriva troppo (21/12/2026). Mai quando è `perso`.
+// `via`: mentre il coach scorre la riga sfuma (150 ms) e non prende i tocchi; torna in 250.
 
 import { useId } from 'react'
 import { ArrowRight, Eye, Hand } from 'lucide-react'
+import { menoMovimento } from '../../useNumeroCheSale'
 
 export const TITOLO_PERSO = 'Torniamo al passo.'
 export const TESTO_PERSO = 'Ti sei spostato da dove eravamo.'
@@ -28,7 +33,15 @@ const VETRO = 'bg-[#18181b]/90 backdrop-blur-xl backdrop-saturate-150 border bor
 function Avanzamento({ contatore }) {
   if (!contatore) return null
   return (
-    <div className="h-1 rounded-full bg-white/[.08] overflow-hidden" aria-label={`${contatore.n} di ${contatore.di}`}>
+    <div
+      role="progressbar"
+      aria-label={`Passo ${contatore.n} di ${contatore.di}`}
+      aria-valuemin={1}
+      aria-valuemax={contatore.di}
+      aria-valuenow={contatore.n}
+      aria-valuetext={`${contatore.n} di ${contatore.di}`}
+      className="h-1 rounded-full bg-white/[.08] overflow-hidden"
+    >
       <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${(contatore.n / contatore.di) * 100}%` }} />
     </div>
   )
@@ -53,9 +66,31 @@ function Punta({ freccia }) {
 
 export default function Fumetto({
   passo, contatore, perso = false, striscia = false, freccia = null, stile, testo: testoTasto, esce = false,
-  onAvanti, onBottone, onRiporta, onSaltaPasso,
+  onAvanti, onBottone, onRiporta, onSaltaPasso, salta = null, compatto = false, via = false,
 }) {
   const idTitolo = useId()
+  if (compatto && !perso) {
+    return (
+      <div data-fumetto="" data-compatto="" data-via={via ? '' : undefined} role="dialog" aria-labelledby={idTitolo}
+        style={{ ...stile, ...(via ? { opacity: 0.06, transform: 'translateY(10px)', pointerEvents: 'none' } : null),
+          transition: menoMovimento() ? 'opacity .15s' : via ? 'opacity .15s ease-in, transform .15s ease-in' : 'opacity .25s ease-out, transform .25s cubic-bezier(.16,1,.3,1)' }}
+        className={`fixed z-[200] rounded-[18px] overflow-hidden ${VETRO} ${esce ? 'modal-esce' : 'modal-transition'}`}>
+        <h2 id={idTitolo} className="sr-only">{passo.titolo}</h2>
+        <div className="flex items-center gap-2.5 pl-3.5 pr-2 pt-2 pb-2.5">
+          <Hand size={15} strokeWidth={2.6} className="shrink-0 text-brand" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-white">{testoTasto ?? passo.testo}</p>
+          {salta && (
+            <button type="button" data-tutorial-salta="" data-indietro={salta.indietro ? '' : undefined} onClick={salta.onClick}
+              className="shrink-0 min-h-8 px-3 rounded-full bg-white/[.06] border border-white/10 text-[12px] font-bold text-gray-300 hover:text-white transition">
+              Salta
+            </button>
+          )}
+        </div>
+        {/* L'avanzamento: un filo dentro il bordo basso, non sul bordo (lì sembrava una riga staccata). */}
+        <div className="absolute inset-x-4 bottom-1 [&>div]:h-[2px]"><Avanzamento contatore={contatore} /></div>
+      </div>
+    )
+  }
   const fai = passo.tipo === 'fai'
   const guarda = passo.tipo === 'guarda'
   const bottoni = Array.isArray(passo.bottoni) && passo.bottoni.length > 0 ? passo.bottoni : null
@@ -73,10 +108,16 @@ export default function Fumetto({
       {!striscia && <Punta freccia={freccia} />}
       <span aria-hidden="true" className="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
       <div className="px-4 pt-3.5 pb-3.5">
-        {!perso && (
+        {(!perso || salta) && (
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-[.08em] text-brand">
-            {fai ? <Hand size={13} strokeWidth={2.6} /> : <Eye size={13} strokeWidth={2.6} />}
-            {fai ? 'Tocca qui' : 'Guarda'}
+            {!perso && (fai ? <Hand size={13} strokeWidth={2.6} /> : <Eye size={13} strokeWidth={2.6} />)}
+            {!perso && (fai ? 'Tocca qui' : 'Guarda')}
+            {salta && (
+              <button type="button" data-tutorial-salta="" data-indietro={salta.indietro ? '' : undefined} onClick={salta.onClick}
+                className="ml-auto -my-1.5 min-h-8 px-3 rounded-full bg-white/[.06] border border-white/10 text-[12px] font-bold normal-case tracking-normal text-gray-300 hover:text-white transition">
+                Salta
+              </button>
+            )}
           </div>
         )}
         <div className="flex items-end gap-3">

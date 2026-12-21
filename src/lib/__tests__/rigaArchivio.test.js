@@ -87,7 +87,8 @@ describe('metaWorkout', () => {
   it('su Custom ed Evento dice solo il giorno', () => {
     expect(metaWorkout({ date: '2026-08-22', sections: { category: 'Custom' } })).toBe('Sab 22')
     expect(metaWorkout({ date: '2026-08-22', sections: { category: 'Event' } })).toBe('Sab 22')
-    expect(metaWorkout({ date: '2026-08-22', sections: { isAutonomous: true } })).toBe('Sab 22')
+    // Un libero dell'atleta invece porta la sua durata, stimata se non segnata (21/12/2026).
+    expect(metaWorkout({ date: '2026-08-22', sections: { isAutonomous: true } })).toBe('Sab 22 · ≈45′')
   })
 
   it('un Hyrox senza blocchi non stampa un conteggio a zero', () => {

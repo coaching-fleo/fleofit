@@ -213,8 +213,19 @@ describe('Messaggi — caricamento fallito', () => {
     finto.errori.tabelle = ['messaggi_coach']
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     montaPagina(<Messaggi />, { user: COACH, role })
-    expect(await screen.findByText('Non riesco a caricare i messaggi.')).toBeTruthy()
+    expect(await screen.findByText('Non riesco a caricare i messaggi')).toBeTruthy()
     expect(screen.queryByText('Qui troverai i messaggi del coach')).toBeNull()
+  })
+
+  it('«Riprova» rilegge, e la bacheca compare', async () => {
+    finto.errori.tabelle = ['messaggi_coach']
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    montaPagina(<Messaggi />, { user: COACH, role: 'athlete' })
+    const riprova = await screen.findByRole('button', { name: 'Riprova' })
+    finto.errori.tabelle = []
+    fireEvent.click(riprova)
+    expect(await screen.findByText('Messaggio nuovo')).toBeTruthy()
+    expect(screen.queryByText('Non riesco a caricare i messaggi')).toBeNull()
   })
 })
 

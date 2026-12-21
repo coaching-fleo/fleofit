@@ -36,7 +36,7 @@ function Azione({ lezione, stato, nome, occupato, onPrenota, onCancella }) {
   if (stato === 'libera') {
     return (
       <button type="button" disabled={occupato} aria-label={`Prenota ${chi}`} onClick={() => onPrenota(lezione)}
-        className="shrink-0 h-9 px-4 rounded-full bg-brand text-black text-[13px] font-black disabled:opacity-50">
+        className="tocco-ampio shrink-0 h-9 px-4 rounded-full bg-brand text-black text-[13px] font-black disabled:opacity-50">
         Prenota
       </button>
     )
@@ -48,7 +48,7 @@ function Azione({ lezione, stato, nome, occupato, onPrenota, onCancella }) {
           <Check size={13} aria-hidden="true" /> Prenotato
         </span>
         <button type="button" disabled={occupato} aria-label={`Cancella la prenotazione, ${chi}`} onClick={() => onCancella(lezione)}
-          className="h-8 px-3 rounded-full bg-white/[.04] border border-white/[.07] text-[12px] font-bold text-gray-300 disabled:opacity-50">
+          className="tocco-ampio h-8 px-3 rounded-full bg-white/[.04] border border-white/[.07] text-[12px] font-bold text-gray-300 disabled:opacity-50">
           Cancella
         </button>
       </span>
@@ -57,6 +57,33 @@ function Azione({ lezione, stato, nome, occupato, onPrenota, onCancella }) {
   if (stato === 'piena') return <span className="shrink-0 text-[13px] font-bold text-gray-500">Piena</span>
   if (stato === 'annullata') return <span className="shrink-0 text-[13px] font-bold text-red-400">Annullata</span>
   return null
+}
+
+/**
+ * La pagina mentre si carica (review UX del 20/12/2026): la stessa testata
+ * della pagina vera, poi la card della prossima lezione e i giorni come blocchi
+ * grigi. Prima era un riquadro solo, più in basso della testata vera: arrivando
+ * i dati tutto risaliva e si allungava.
+ */
+export function ScheletroCentroAtleta({ nome = null, home = false }) {
+  const blocco = 'bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse motion-reduce:animate-none'
+  return (
+    <div aria-hidden="true" data-scheletro-centro-atleta
+      className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
+      <div className="-mx-4 px-4 pb-3 pt-1">
+        <div className="max-w-2xl mx-auto flex items-center gap-3">
+          {!home && <span className={`w-10 h-10 rounded-full shrink-0 ${VETRO}`} />}
+          {nome
+            ? <h1 className="flex-1 min-w-0 text-3xl font-black tracking-tight truncate">{nome}</h1>
+            : <span className="h-9 w-48 rounded-xl bg-white/[.06] animate-pulse motion-reduce:animate-none" />}
+        </div>
+      </div>
+      <div className="max-w-2xl mx-auto flex flex-col gap-2.5 mt-2">
+        <div className={`${blocco} rounded-3xl h-[132px]`} />
+        {[0, 1, 2].map(i => <div key={i} className={`${blocco} rounded-2xl h-[88px]`} />)}
+      </div>
+    </div>
+  )
 }
 
 export default function CentroAtletaUI({
@@ -71,7 +98,7 @@ export default function CentroAtletaUI({
         <div className="max-w-2xl mx-auto flex items-center gap-3">
           {!home && (
             <button type="button" aria-label="Torna indietro" onClick={onIndietro}
-              className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 shrink-0 ${VETRO}`}>
+              className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 shrink-0 ${VETRO}`}>
               <ChevronLeft size={19} />
             </button>
           )}
@@ -81,7 +108,7 @@ export default function CentroAtletaUI({
           <div className="max-w-2xl mx-auto mt-3 flex gap-1 p-1.5 rounded-2xl bg-[#111] border border-[#333] overflow-x-auto hide-scrollbar">
             {centri.map(c => (
               <button key={c.id} type="button" aria-pressed={c.id === centro.id} onClick={() => onScegliCentro(c.id)}
-                className={`shrink-0 h-9 px-3.5 rounded-xl text-[13px] font-bold transition-colors ${c.id === centro.id ? 'bg-[#2a2a2a] text-white' : 'text-gray-400'}`}>
+                className={`tocco-ampio shrink-0 h-9 px-3.5 rounded-xl text-[13px] font-bold transition-colors ${c.id === centro.id ? 'bg-[#2a2a2a] text-white' : 'text-gray-400'}`}>
                 {c.nome}
               </button>
             ))}

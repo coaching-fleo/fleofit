@@ -75,8 +75,43 @@ export function TestataAtleta({
 // risposta per cui il coach apre la scheda («segue il programma?») stava
 // sotto. Ora la foto è un tondo da 52px accanto al nome; il desktop tiene
 // TestataAtleta. Spec docs/superpowers/specs/2026-12-02-scheda-atleta-e-profilo-design.md.
-const VETRO = 'w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 backdrop-blur-xl text-gray-200 flex items-center justify-center transition active:scale-95 hover:text-white'
+const VETRO = 'tocco-ampio w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 backdrop-blur-xl text-gray-200 flex items-center justify-center transition active:scale-95 hover:text-white'
 const iniziali = (nome = '') => nome.trim().split(/\s+/).filter(Boolean).map(p => p[0]).join('').slice(0, 2).toUpperCase()
+
+/**
+ * La scheda mentre si carica (review UX del 20/12/2026): la cornice della
+ * pagina vera, la testata compatta del coach sul telefono con le sue misure, e
+ * blocchi grigi al posto delle card. Prima c'era solo «Caricamento scheda
+ * atleta...» in alto a sinistra, e poi arrivava tutta la pagina in un colpo.
+ */
+export function ScheletroScheda({ compatta = false, desktop = false, onIndietro }) {
+  const grigio = 'bg-white/[.06] animate-pulse motion-reduce:animate-none'
+  const carta = 'bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse motion-reduce:animate-none'
+  return (
+    <div aria-hidden="true" data-scheletro-scheda
+      className={`${desktop ? 'px-10 max-w-[1320px] pt-6 gap-6' : 'px-4 max-w-2xl gap-7 pt-[calc(var(--margine-alto)+1rem)]'} mx-auto min-h-[100dvh] flex flex-col pb-[var(--altezza-navbar)]`}>
+      {compatta ? (
+        <div className="flex items-center gap-3 pt-1">
+          {onIndietro && <span className={VETRO} />}
+          <span className={`w-[52px] h-[52px] shrink-0 rounded-full ${grigio}`} />
+          <span className="flex-1 min-w-0 flex flex-col gap-1.5">
+            <span className={`h-[22px] w-40 rounded-md ${grigio}`} />
+            <span className={`h-[14px] w-28 rounded-md ${grigio}`} />
+          </span>
+          <span className={VETRO} />
+        </div>
+      ) : (
+        <div className={`${desktop ? 'h-[300px] rounded-[28px]' : 'h-[312px] rounded-3xl'} ${grigio}`} />
+      )}
+      {/* Le misure del telefono del coach, prese dalla pagina vera: la riga del
+          coach, la settimana (255) e il calendario (464). */}
+      {compatta && <span className={`h-[21px] w-32 rounded-md ${grigio}`} />}
+      <div className={`${carta} ${compatta ? 'h-[255px] rounded-[16px]' : 'h-[148px] rounded-3xl'}`} />
+      <div className={`${carta} ${compatta ? 'h-[464px] rounded-[22px]' : 'h-[220px] rounded-3xl'}`} />
+      {!compatta && <div className={`${carta} h-[120px] rounded-3xl`} />}
+    </div>
+  )
+}
 
 export function TestataCompatta({ foto, nome, anagrafica, social, pillola, onErroreFoto, onIndietro, onMenu, onAggiungiFoto }) {
   return (
@@ -120,7 +155,7 @@ export function TestataCompatta({ foto, nome, anagrafica, social, pillola, onErr
  * quando il profilo c'è, `onClick` quando va ancora inserito.
  */
 export function IconaSocial({ etichetta, icona: Icona, href, colore, onClick }) {
-  const classe = `shrink-0 w-7 h-7 -m-1 rounded-full flex items-center justify-center transition
+  const classe = `tocco-ampio shrink-0 w-7 h-7 -m-1 rounded-full flex items-center justify-center transition
                   hover:bg-white/[.07]`
   const stile = colore ? { color: colore } : undefined
   if (href) {

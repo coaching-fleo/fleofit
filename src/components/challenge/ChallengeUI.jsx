@@ -149,6 +149,42 @@ function RigaLista({ riga, onNascondi }) {
 }
 
 /**
+ * La classifica mentre si carica (review UX del 20/12/2026): podio e lista con
+ * le stesse misure di quelli veri — avatar, nome, tempo, pedane alte 112, 84 e
+ * 64, righe da 64. Prima erano tre righe da 56: arrivando i dati la pagina si
+ * allungava di colpo di quasi mezzo schermo.
+ */
+export function ScheletroClassifica() {
+  const grigio = 'bg-white/[.07] animate-pulse motion-reduce:animate-none'
+  return (
+    <div aria-hidden="true" data-scheletro-classifica className="flex flex-col">
+      <div className="-mx-4 px-4 pt-6">
+        <div className="grid grid-cols-3 items-end gap-2">
+          {[2, 1, 3].map(p => (
+            <div key={p} className="flex flex-col items-center">
+              <span className={`rounded-full ${grigio}`} style={{ width: p === 1 ? 76 : 60, height: p === 1 ? 76 : 60 }} />
+              <span className={`mt-3 h-[21px] w-16 rounded-md ${grigio}`} />
+              <span className={`mt-2 h-[28px] w-20 rounded-full ${grigio}`} />
+              <span className={`mt-3 w-full ${PEDANA[p]} rounded-t-md bg-gradient-to-b from-white/[.08] to-transparent`} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="relative -mt-3 rounded-3xl bg-gradient-to-b from-[#1e1e21] to-[#18181a] border border-white/[.07] divide-y divide-white/[.06] overflow-hidden">
+        {[0, 1, 2, 3].map(i => (
+          <div key={i} className="flex items-center gap-3 px-4 py-3">
+            <span className="w-7 shrink-0" />
+            <span className={`w-10 h-10 rounded-full shrink-0 ${grigio}`} />
+            <span className={`flex-1 h-[18px] rounded-md ${grigio}`} />
+            <span className={`w-14 h-[18px] rounded-md ${grigio}`} />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
  * La classifica col suo titolo: i primi tre sul podio, gli altri in lista.
  * `dopo`: la propria riga, ripetuta in fondo se non è fra quelle mostrate.
  * `onNascondi` (solo admin): il tasto per far sparire quel tempo.
@@ -259,7 +295,7 @@ export function CampoCerca({ valore, onCambia, onChiudi }) {
         className="w-full min-h-[46px] rounded-full bg-[#111] border border-[#333] pl-11 pr-12 text-[15px] font-semibold text-white
           placeholder:text-gray-600 focus:outline-none focus:border-brand/60 transition-colors [&::-webkit-search-cancel-button]:hidden" />
       <button type="button" onClick={onChiudi} aria-label="Chiudi la ricerca"
-        className="absolute right-1.5 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
+        className="tocco-ampio absolute right-1.5 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:text-white">
         <X size={17} aria-hidden="true" />
       </button>
     </div>

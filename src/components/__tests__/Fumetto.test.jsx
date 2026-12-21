@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
-import Fumetto from '../tutorial/Fumetto'
+import { render, screen, fireEvent, within } from '@testing-library/react'
+import Fumetto, { TITOLO_PERSO } from '../tutorial/Fumetto'
 
 const passo = (extra = {}) => ({ id: 'p', tipo: 'fai', titolo: 'Titolo', testo: 'Testo del passo', ...extra })
 
@@ -22,7 +22,7 @@ describe('Fumetto Faro', () => {
 
   it('l\'avanzamento è una barretta, non «4 di 21»', () => {
     render(<Fumetto passo={passo()} contatore={{ n: 4, di: 21 }} />)
-    expect(screen.getByLabelText('4 di 21')).toBeInTheDocument()
+    expect(screen.getByLabelText('Passo 4 di 21')).toBeInTheDocument()
     expect(screen.queryByText('4 di 21')).not.toBeInTheDocument()
   })
 
@@ -70,3 +70,29 @@ describe('Fumetto Faro', () => {
     expect(container.ownerDocument.querySelectorAll('[data-punta]')).toHaveLength(0)
   })
 })
+
+describe('Fumetto compatto (un foglio a tutto schermo)', () => {
+  // Il committente, 21/12/2026: nel foglio dei movimenti il fumetto «copre troppo».
+  // Compatto è una riga sola: la mano, il testo, «Salta»; il titolo resta per chi
+  // legge lo schermo, e l'avanzamento è un filo sul bordo.
+  const PASSO = { id: 'esercizio', tipo: 'fai', guida: 'x', titolo: 'Aggiungi un esercizio.', testo: 'Testo lungo.' }
+
+  it('niente titolo a vista né «Tocca qui»: il testo, «Salta» e l\'avanzamento', () => {
+    const onClick = vi.fn()
+    render(<Fumetto passo={PASSO} compatto testo="Scegli un movimento." contatore={{ n: 15, di: 22 }} salta={{ onClick, indietro: true }} />)
+    const d = screen.getByRole('dialog', { name: 'Aggiungi un esercizio.' })
+    expect(within(d).getByRole('heading', { name: 'Aggiungi un esercizio.' })).toHaveClass('sr-only')
+    expect(within(d).queryByText('Tocca qui')).toBeNull()
+    expect(within(d).getByText('Scegli un movimento.')).toBeInTheDocument()
+    expect(within(d).getByRole('progressbar', { name: 'Passo 15 di 22' })).toBeInTheDocument()
+    fireEvent.click(within(d).getByRole('button', { name: 'Salta' }))
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+
+  it('perso non è mai compatto: servono «Riportami lì» e «Salta questo passo»', () => {
+    render(<Fumetto passo={PASSO} compatto perso contatore={{ n: 15, di: 22 }} />)
+    expect(screen.getByRole('button', { name: 'Riportami lì' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: TITOLO_PERSO })).not.toHaveClass('sr-only')
+  })
+})
+

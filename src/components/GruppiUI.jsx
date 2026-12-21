@@ -58,7 +58,7 @@ export function FoglioNomeGruppo({ conteggio, onSalva, onChiudi }) {
     <div className="fixed inset-0 bg-black/85 z-[150] flex items-center justify-center p-4 velo-in">
       <div role="dialog" aria-modal="true" aria-label="Salva come gruppo" className={`${CARTA_MODALE} relative`}>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
-          className="absolute top-4 right-4 text-muted hover:text-white"><X size={20} /></button>
+          className="tocco-ampio absolute top-4 right-4 text-muted hover:text-white"><X size={20} /></button>
         <h2 className={TITOLO_MODALE}>Salva come gruppo</h2>
         <p className={TESTO_MODALE}>
           {conteggio === 1 ? '1 atleta' : `${conteggio} atleti`}. La prossima volta li scegli con un tocco; loro non lo vedono.

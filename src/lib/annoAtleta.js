@@ -43,11 +43,11 @@ export function celleAnno(r) {
 /** Almeno tanti allenamenti completati nell'anno, se no niente resoconto. */
 export const MINIMO_ANNO = 5
 
-/** L'anno da raccontare oggi: dal 28/12 al 07/01, quello appena chiuso; fuori, null. */
+/** L'anno da raccontare oggi: dal 21/12 al 07/01 (dal 21/12/2026, prima 28/12), quello appena chiuso; fuori, null. */
 export function annoDaMostrare(oggi = new Date()) {
   const mese = oggi.getMonth()
   const giorno = oggi.getDate()
-  if (mese === 11 && giorno >= 28) return oggi.getFullYear()
+  if (mese === 11 && giorno >= 21) return oggi.getFullYear()
   if (mese === 0 && giorno <= 7) return oggi.getFullYear() - 1
   return null
 }

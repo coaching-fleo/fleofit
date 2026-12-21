@@ -14,7 +14,7 @@
 // Token: brand / running / custom / muted arrivano da @theme in index.css.
 // I VALORI dei colori non cambiano (CLAUDE.md regola 3).
 
-import { CheckCircle2, ChevronRight, Plus, Activity, RotateCcw } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Plus, Activity, RotateCcw, AlertTriangle } from 'lucide-react'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import Logo from './Logo'
 import { format, parseISO } from 'date-fns'
@@ -54,9 +54,10 @@ export function HeaderHome({ saluto, nome, azioni }) {
  * annuncia: il pallino del badge è decorativo, quindi il conteggio va DENTRO
  * l'etichetta o sparisce per chi non vede.
  */
-export function BottoneVetro({ label, onClick, children, badge = false, title }) {
+export function BottoneVetro({ label, onClick, children, badge = false, title, guida }) {
   return (
-    <button aria-label={label} title={title || label} onClick={onClick}
+    // `guida`: il nome che il tutorial del coach cerca (capitolo1.js, l'ingranaggio).
+    <button aria-label={label} title={title || label} onClick={onClick} data-guida={guida}
       className="relative w-11 h-11 rounded-full bg-white/[.06] border border-white/10 backdrop-blur-xl
                  text-gray-200 flex items-center justify-center transition active:scale-95 shrink-0
                  shadow-[inset_0_1px_0_rgba(255,255,255,.08)] hover:border-brand/50 hover:text-white">
@@ -72,7 +73,10 @@ export function BottoneVetro({ label, onClick, children, badge = false, title })
 // apre l'app, e prima arrivava dopo due schermate di scroll con lo stesso peso
 // visivo della card "Calendario".
 //
-// meta = [{ etichetta, valore, unita?, evidenza? }] — durata, blocchi, RPE.
+// meta = [{ etichetta, valore, unita?, evidenza?, indicativa?, onClick? }] — durata, blocchi, RPE.
+// `indicativa` (21/12/2026): la durata di un libero che l'atleta non ha segnato.
+// Arancione, tratteggiata, con «≈» e «Stimata»: è un numero messo per dare
+// un'idea, e lo dice. Con `onClick` la tessera apre la modifica per segnarla.
 // Se un valore manca, il chiamante passa meno voci: la riga si adatta.
 //
 // ⚠️ Nessuna animazione CSS su QUESTO nodo. È l'elemento su cui lo swipe di
@@ -85,6 +89,37 @@ export function BottoneVetro({ label, onClick, children, badge = false, title })
 // ⚠️ A completato il bottone dice cosa FA, non lo stato (20/12/2026): diceva «Fatto»
 // e toccarlo lo rimetteva da fare. Lo stato lo dicono già la pillola e «Completato oggi»;
 // per questo è neutro e non più verde: annullare non è l'azione da invitare.
+// La tessera della durata indicativa: un tasto se si può correggere, se no
+// solo l'avviso. Il tocco non deve partire anche come tocco sulla card.
+function TesseraIndicativa({ voce }) {
+  const dentro = (
+    <>
+      <p className="text-[11px] font-bold uppercase tracking-[.1em] text-orange-300 truncate flex items-center gap-1">
+        <AlertTriangle size={11} aria-hidden="true" className="shrink-0" />
+        {voce.etichetta} stimata
+      </p>
+      {/* Alta come le altre tessere: «Segna» sta sulla riga del numero, non sotto. */}
+      <div className="mt-1.5 flex items-baseline justify-between gap-2">
+        <p className="text-[19px] font-black tracking-[-.02em] text-orange-300">
+          <span className="font-semibold">≈</span>{voce.valore}{voce.unita && <span className="text-xs font-semibold text-orange-300/70">{voce.unita}</span>}
+        </p>
+        {/* «Correggi», non «Segna»: dice che il numero è da sistemare, e non si
+            confonde con «Segna da fare» lì sotto (feedforward, 21/12/2026). */}
+        {voce.onClick && <span className="text-xs font-bold text-orange-300 shrink-0 flex items-center">Correggi<ChevronRight size={13} aria-hidden="true" /></span>}
+      </div>
+    </>
+  )
+  const stile = 'flex-1 min-w-0 rounded-2xl bg-orange-500/[.08] border border-dashed border-orange-400/50 px-3 py-2.5 text-left'
+  if (!voce.onClick) return <div className={stile}>{dentro}</div>
+  return (
+    <button type="button" className={`${stile} hover:border-orange-400 transition-colors`}
+      aria-label={`Durata stimata, circa ${voce.valore}${voce.unita === '′' ? ' minuti' : ''}. Correggi la durata`}
+      onClick={(e) => { e.stopPropagation(); voce.onClick() }}>
+      {dentro}
+    </button>
+  )
+}
+
 export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOpen, onToggle, azioni, swipe = {}, etichetta = null }) {
   const c = corsia(categoria)
   const Icona = completato ? CheckCircle2 : c.icona
@@ -125,7 +160,9 @@ export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOp
 
         {meta.length > 0 && (
           <div className="flex gap-2">
-            {meta.map(m => (
+            {meta.map(m => m.indicativa ? (
+              <TesseraIndicativa key={m.etichetta} voce={m} />
+            ) : (
               <div key={m.etichetta} className="flex-1 min-w-0 rounded-2xl bg-black/40 border border-white/[.07] px-3 py-2.5">
                 <p className={`${LABEL} truncate`}>{m.etichetta}</p>
                 <p className={`mt-1.5 text-[19px] font-black tracking-[-.02em] ${m.evidenza && !completato ? c.txt : 'text-white'}`}>

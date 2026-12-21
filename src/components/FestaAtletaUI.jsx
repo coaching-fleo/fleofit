@@ -1,5 +1,5 @@
 // Le due card «di festa» della Home atleta (14/12/2026): gli auguri il giorno
-// del compleanno e «Il tuo <anno>» dal 28/12 al 07/01. Solo presentazione:
+// del compleanno e «Il tuo <anno>» dal 21/12 al 07/01. Solo presentazione:
 // dati e chiusure li decide FestaAtleta.jsx.
 // Spec: docs/superpowers/specs/2026-12-14-compleanno-e-anno-design.md
 import { X, Cake, Sparkles, ChevronRight } from 'lucide-react'
@@ -9,7 +9,7 @@ import { numeroAnno as numero, testoTempo } from '../lib/annoAtleta'
 function Chiudi({ onChiudi }) {
   return (
     <button type="button" aria-label="Chiudi" onClick={(e) => { e.stopPropagation(); onChiudi() }}
-      className="absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:bg-white/[.06]">
+      className="tocco-ampio absolute top-2.5 right-2.5 z-10 w-9 h-9 rounded-full flex items-center justify-center text-gray-400 hover:bg-white/[.06]">
       <X size={17} />
     </button>
   )

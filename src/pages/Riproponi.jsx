@@ -112,6 +112,9 @@ function RiproponiScheletro({ id, conEsempio }) {
   const [giornoNuovo, setGiornoNuovo] = useState(null)
   const [menu, setMenu] = useState(null)
   const [spostaAperto, setSposta] = useState(null)
+  // L'ultima seduta spostata (`data|seduta`): il tutorial (capitolo2.js, d-spostata)
+  // la mostra nel giorno nuovo, che finisce fuori vista.
+  const [spostata, setSpostata] = useState(null)
   const [giornoAperto, setGiornoAperto] = useState(null)
   const [conferma, setConferma] = useState(null)
   const [assegnando, setAssegnando] = useState(!!giroAperto)
@@ -331,6 +334,8 @@ function RiproponiScheletro({ id, conEsempio }) {
     if (nuova === attuale) return
     vibraSuccesso()
     aggiorna(nuova)
+    const arrivata = nuova.voci.find((v) => !attuale.voci.includes(v))
+    if (arrivata) setSpostata(`${arrivata.data}|${arrivata.seduta}`)
     segnalaTutorial('seduta-spostata')
   }
   const dopoSposta = (data) => {
@@ -438,7 +443,7 @@ function RiproponiScheletro({ id, conEsempio }) {
   } else if (vista === 'avviso' && bozza) {
     corpo = (
       <AvvisoBozzaRiproposta bozza={bozza} scaduta={scaduta} puoiRicominciare={!!scheletro && typeof scheletro === 'object'}
-        onContinua={() => setPasso('mese')} onRicomincia={ricomincia} />
+        onContinua={() => setPasso('mese')} onRicomincia={ricomincia} perMarco={perMarco(bozza?.perChi)} />
     )
   } else if (vista === 'perChi') {
     corpo = (
@@ -454,6 +459,9 @@ function RiproponiScheletro({ id, conEsempio }) {
         pronto={!!scheletro && typeof scheletro === 'object'} />
     )
   } else if (vista === 'mese' && bozza) {
+    // Sul PC la griglia arriva a 1400px: «Assegna» e «Annulla» larghi quanto lei erano
+    // una fascia, non un bottone (prova del capitolo 2 sul PC, 21/12/2026).
+    const larghezzaPiede = desktop ? 'w-full max-w-sm self-center' : 'w-full'
     corpo = (
       <div className="flex flex-col gap-3">
         <p className="text-[13.5px] font-semibold text-gray-300">
@@ -472,7 +480,7 @@ function RiproponiScheletro({ id, conEsempio }) {
         <div data-testid="mese-riproposta" aria-disabled={assegnando} inert={assegnando}
           className={assegnando ? 'pointer-events-none opacity-60 transition-opacity' : 'transition-opacity'}>
           <MeseRiproposta voci={voci} lunedi={bozza.lunedi} settimane={bozza.settimane} desktop={desktop}
-            occupate={giorniOccupati} onApri={apriVoce}
+            occupate={giorniOccupati} onApri={apriVoce} spostata={spostata}
             onOccupato={(data) => {
               const nomi = new Map((persone || []).map(p => [p.id, p.nome]))
               const a = avvisiOccupatiDettagli([{ data }], occupateVere, nomi)[0]
@@ -507,12 +515,12 @@ function RiproponiScheletro({ id, conEsempio }) {
           {personaSparita && <p className="text-center text-[13px] font-semibold text-gray-400">Questa persona non c'è più.</p>}
           {voci.length === 0 && <p className="text-center text-[13px] font-semibold text-gray-400">Niente da assegnare.</p>}
           <button type="button" onClick={assegna} disabled={spento} data-guida="assegna-mese"
-            className={`${BOTTONE_BRAND} w-full disabled:opacity-40 flex flex-col items-center justify-center py-2`}>
+            className={`${BOTTONE_BRAND} ${larghezzaPiede} disabled:opacity-40 flex flex-col items-center justify-center py-2`}>
             <span>{assegnando ? 'Assegno…' : errori ? 'Riprova' : 'Assegna'}</span>
             {!errori && !assegnando && conto && <span className="text-[12.5px] font-bold opacity-75">{conto}</span>}
           </button>
           <button type="button" onClick={annulla} disabled={assegnando} aria-label="Annulla la riproposta"
-            className={`${BOTTONE_QUIETO} w-full`}>
+            className={`${BOTTONE_QUIETO} ${larghezzaPiede}`}>
             Annulla
           </button>
         </div>
@@ -531,7 +539,7 @@ function RiproponiScheletro({ id, conEsempio }) {
       <div className={`sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur ${desktop && vista === 'mese' ? 'max-w-[1400px]' : desktop ? 'max-w-5xl' : 'max-w-2xl'} md:mx-auto`}>
         <div className="flex items-center gap-3">
           <button type="button" aria-label="Indietro" onClick={tornaIndietro} disabled={assegnando}
-            className={`w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 disabled:opacity-40 ${VETRO}`}>
+            className={`tocco-ampio w-10 h-10 rounded-full flex items-center justify-center text-gray-200 hover:text-white transition shrink-0 disabled:opacity-40 ${VETRO}`}>
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <div className="flex-1 min-w-0">

@@ -61,3 +61,22 @@ describe('primaPerAtleta', () => {
     expect(primaPerAtleta([])).toEqual([])
   })
 })
+
+describe('notifichePerAtleta (21/12/2026): una notifica per atleta, con tutte le sue righe', () => {
+  it('raggruppa per atleta, la prima data davanti', async () => {
+    const { notifichePerAtleta } = await import('../dateAssegnazione')
+    const righe = [
+      { id: 'b', athlete_id: 'u1', completed_date: '2026-12-16' },
+      { id: 'a', athlete_id: 'u1', completed_date: '2026-12-14' },
+      { id: 'c', athlete_id: 'u2', completed_date: '2026-12-15' },
+    ]
+    expect(notifichePerAtleta(righe)).toEqual([
+      { mode: 'immediate', record_id: 'a', record_ids: ['a', 'b'] },
+      { mode: 'immediate', record_id: 'c' },
+    ])
+  })
+  it('niente righe, niente notifiche', async () => {
+    const { notifichePerAtleta } = await import('../dateAssegnazione')
+    expect(notifichePerAtleta(null)).toEqual([])
+  })
+})

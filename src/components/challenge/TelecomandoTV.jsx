@@ -26,7 +26,7 @@ export default function TelecomandoTV({ schedaId = null }) {
 }
 
 function Telecomando({ dati }) {
-  const invia = useCanaleTV(dati.codice, { chiudi: false })
+  const invia = useCanaleTV(dati.codici ?? dati.codice, { chiudi: false })
   const [sullaTV, setSullaTV] = useState(dati.sullaTV || 'tempo')
   const [mandando, setMandando] = useState(false)
   const [errore, setErrore] = useState(false)

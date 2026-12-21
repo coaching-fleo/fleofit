@@ -185,6 +185,12 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
 - Il foglio `FoglioRegoleReport` si apre **solo dal report**: il tondo «Regole» nel
   blocco e nella testata (telefono e desktop). Decisione del committente: non in
   Impostazioni. Blocca lo scorrimento sotto (`useScorrimentoBloccato`).
+- ⚠️ Dal 21/12/2026 il foglio è la **versione col righello** (v3 di `ProveRegole.jsx`,
+  scelta il 18/12 nella copia `fleofit-app-prove-recap` ma rimasta lì: in app era entrato
+  il foglio a stepper). Elenco di sei voci → dettaglio con interruttore, un `Righello` per
+  numero, valore scrivibile a mano, esempio che cambia. Passi più fini di `LIMITI`
+  (`PASSO`), compatibili con le colonne (`numeric(3,2)`, `scarto_rpe` un decimale).
+  Provato sul telefono dal committente il 21/12/2026.
 - `reportSettimanale.js` e `reportAtleta.js` prendono `regole`. Se il coach ha spento
   l'indicazione che sarebbe scattata, compare una card neutra «Nessuna indicazione
   accesa», mai un complimento al posto dell'avviso.

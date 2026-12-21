@@ -22,6 +22,7 @@ import { riepilogoGym } from './gym'
 import { partiRipetuta } from './ripetute'
 import { poiDi } from './tempoCheResta'
 import { nomeFase } from './riscaldamentoCorsa'
+import { durataBreve, durataDaMostrare } from './durataLibera'
 
 /** L'ordine in cui le corsie compaiono nei filtri. Hyrox prima: è la specialità. */
 export const ORDINE_CORSIE = ['Hyrox', 'Running', 'Gym', 'Custom', 'Event']
@@ -150,7 +151,12 @@ export const metaWorkout = (workout, { giorno = true } = {}) => {
       const minuti = minutiStimati(r.secondi)
       if (minuti > 0) parti.push(`${minuti}′`)
     }
-  } else if (categoria !== 'Custom' && categoria !== 'Event') {
+  } else if (categoria === 'Custom') {
+    // La durata segnata dall'atleta; senza, quella indicativa con «≈»
+    // (src/lib/durataLibera.js).
+    const d = durataDaMostrare(workout?.sections)
+    if (d) parti.push(`${d.indicativa ? '≈' : ''}${durataBreve(d.minuti).testo}`)
+  } else if (categoria !== 'Event') {
     const blocchi = getNormalizedBlocks(workout || {})
     if (blocchi.length > 0) {
       parti.push(`${blocchi.length} ${blocchi.length === 1 ? 'blocco' : 'blocchi'}`)

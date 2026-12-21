@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 
 // Perché questo test esiste, e perché non basta HyroxBlockMemo.test.jsx
 // ─────────────────────────────────────────────────────────────────────
@@ -170,5 +171,21 @@ describe('il riordino per id continua a funzionare dopo il refactor', () => {
     const rimasti = screen.getAllByLabelText('Elimina il blocco')
     expect(rimasti).toHaveLength(1)
     expect(rimasti[0].closest('[data-drag-item]').querySelector('[data-tipo-blocco]').textContent).toBe('AMRAP')
+  })
+
+  it('«Annulla» rimette il blocco eliminato al suo posto', async () => {
+    render(<AvvisoHost />)
+    await builderConUnBlocco()
+    await userEvent.click(screen.getByRole('button', { name: /Aggiungi blocco/i }))
+    await userEvent.click(screen.getByText('AMRAP'))
+    await confermaBlocco()
+
+    await userEvent.click(screen.getAllByLabelText('Elimina il blocco')[0])
+    expect(screen.getAllByLabelText('Elimina il blocco')).toHaveLength(1)
+    expect(screen.getByText('Blocco eliminato')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    const tipi = screen.getAllByLabelText('Elimina il blocco')
+      .map(b => b.closest('[data-drag-item]').querySelector('[data-tipo-blocco]').textContent)
+    expect(tipi).toEqual(['WarmUp', 'AMRAP'])
   })
 })

@@ -620,6 +620,8 @@ il campo `serie` è ignorato: si legge con `serieDi` di `src/lib/gym.js`. Librer
 `{ "category": "Custom", "isAutonomous": true }` — nessun blocco, il contenuto vive in
 `workouts.coach_notes` (creato dal coach) o in `athlete_workouts.notes` (allenamento libero
 inserito dall'atleta). L'atleta lo crea dal bottone "Aggiungi allenamento libero" in Home.
+Dal 21/12/2026 può portare `"durataMin": 70`, la durata segnata con le ruote: si legge **solo** con
+`src/lib/durataLibera.js`; senza, si mostra 45′ **come stima**, con l'avviso arancione (`docs/memoria/home-atleta.md`).
 
 ### ⚠️ Titolo automatico (dal 24/08/2026, su ENTRAMBI i branch)
 `workouts.title` **non può mai essere vuoto**: è letto in 57 punti su `main` e 66 su `ios-version`
@@ -743,9 +745,9 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   dell'artboard 2b (99px + safe area), sarebbero servite sette modifiche coordinate e
   la prima dimenticata avrebbe nascosto contenuto sotto la barra **senza dare errore**.
 - **Tab bar**: non è una barra piena attaccata al fondo, è una **capsula galleggiante**
-  (`rounded-full`, `rgba(30,30,34,.88)`, blur 22 + saturate 170%, ombra proiettata) con
-  10px d'aria sopra e 16px sotto. La voce attiva prende un **cerchio** da 36px dietro la
-  sola icona, non una pillola dietro icona ed etichetta (§9-quaterdecies).
+  (`rounded-full`, dal 21/12/2026 in **Liquid Glass**: `.vetro-liquido` di `src/index.css`, vetro chiaro e trasparente con bordo di luce e riflesso) con
+  10px d'aria sopra e 16px sotto. La voce attiva prende la **lente**: ferma è una pillola scura, col dito sopra si solleva,
+  ingrandisce e segue il dito come la tab bar di iOS 26 (`Lente` di `Navbar.jsx`, `movimento-e-aptica.md`).
   Dall'11/11/2026 quella del **coach** è Home · Calendario · **«+» giallo al centro** (Crea
   workout, 58px con l'alone) · Atleti · **Libreria** (proposta A della Home; dal 16/11/2026 Libreria apre il menù
   `/libreria`, `docs/memoria/extra.md`); quella dell'atleta è Home · Storico · Calendario · Profilo (dal 03/12/2026 senza **Extra**: le Scarpe stanno nel profilo, `extra.md`).
@@ -768,6 +770,8 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_cache_gare_hyrox`, `pushfit_cache_gare_corsa`, `pushfit_corsa_regione`, `pushfit_gare_senza_risultato`, `pushfit_cache_gare_passate`,
   `pushfit_cache_risultato_<stagione>_<idp>`,
   `pushfit_come_stai_saltato` (il giorno in cui l'atleta ha scelto «Salta»: memoria del dispositivo),
+  `pushfit_come_stai_risposto` (l'ultimo giorno in cui l'atleta risulta aver risposto a «Come stai»: serve solo a non tenere il posto all'invito mentre si legge, `src/lib/comeStai.js`),
+  `pushfit_filtri_archivio_<uid>` / `pushfit_filtri_storico_<uid>` (quali righe di filtri aveva l'archivio l'ultima volta, `{ corsie, tipi, esercizi }`: mentre si legge se ne tiene il posto, `PostoFiltri` di `ArchivioUI`),
   `pushfit_live_activity` (true/false: la Live Activity del timer; assente = la domanda non è ancora stata fatta),
   `pushfit_messaggio_bozza`, `pushfit_messaggi_visto_fino` (bacheca «Dal coach»),
   `pushfit_apple_watch_<uid>` (l'interruttore Apple Watch di quell'utente su questo dispositivo: quando l'ha acceso e la versione del consenso, `src/lib/appleWatch.js`),
@@ -796,6 +800,8 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `pushfit_bozza_scheletro_<id>` (la bozza della riproposta di quello scheletro: il mese da assegnare, finché il coach non assegna o cancella; `src/lib/riproposta.js`),
   `pushfit_promemoria_notifiche` (quante volte ha detto «Non ora» al foglio delle notifiche, l'ultima data, «Non chiedermelo più»: memoria del dispositivo, `src/lib/promemoriaNotifiche.js`),
   `pushfit_calendario_<uid>` (il calendario del telefono di quell'utente su questo dispositivo: acceso, id del calendario «PUSHFIT», mappa workout → evento, `src/lib/calendarioStato.js`),
+  `pushfit_card_coach_<uid>` (la card «Hai un coach?» chiusa con la X da quell'utente su questo dispositivo: `{ chiusure, chiusaIl }`, torna una volta dopo 30 giorni, `src/lib/cardCoach.js`),
+  `pushfit_ieri_nascosti_<uid>` (le assegnazioni di ieri a cui quell'utente ha risposto «Non l'ho fatto» nella card «Ieri avevi…» della Home, ultime 20, `src/lib/segnaIeri.js`),
   `pushfit_accenno_swipe_<uid>` (true: la card di oggi ha già fatto da sola l'accenno dello scorrimento per quell'utente su questo dispositivo, `src/lib/accennoSwipe.js`),
   `pushfit_medaglie_viste_<uid>` (le medaglie già festeggiate da quell'utente su questo dispositivo, `{ id: livello }`; assente = non festeggiare niente, `src/lib/medaglie.js`),
   `pushfit_anno_visto_<uid>` (l'ultimo anno per cui quell'utente ha chiuso con la X la card «Il tuo <anno>» su questo dispositivo; la push del 31/12 la riapre lo stesso, `src/components/FestaAtleta.jsx`),
@@ -824,7 +830,7 @@ era in realtà un ON/OFF»: perderla trasformerebbe l'allenamento senza errori a
   `?serve=invito` (ci manda `ProtectedRoute` a chi è autenticato senza profilo) e
   `?error=unauthorized` (la vecchia uscita, che nessuno produce più — §9-septvicies).
 - **Rotte**: `/`, `/login`, `/tv` (pubblica), `/invito/:codice` (pubblica: la pagina ponte del link d'invito, `src/lib/linkInvito.js`), `/registrati` (pubblica: «Crea il tuo account», solo con `registrazione_aperta`, se no rimanda a `/login`; `?passo=account`, `?modo=accedi`), `/collega-tv/:codice` (privata; `?altro=1` = parte dalla lista), `/calendar`, `/create`, `/athletes`, `/athletes/:id`,
-  `/profile`, `/workout/:id` (con `&aw=<id assegnazione>` apre quella data, dal 14/12/2026: link con `percorsoSeduta`, `scheda-workout.md`; con `?tv=<4 cifre>` collega la TV da sola; con `&chiedi=1` prima chiede — il QR inquadrato a scheda aperta), `/archive` (con `?tv=` sceglie soltanto: il tocco porta alla scheda con `?tv=`), `/report` e `/report/:id` (**solo coach**, §9-vicies e §9-vicies-bis; `?periodo=4|8|12|26` e `&categoria=` per le settimane lunghe, dal 17/12/2026: `percorsoReport` di `periodoReport.js`; `/analisi` rimanda lì), `/libreria` (**solo coach**: il menù di Archivio, Modelli, Report ed Extra), `/settings`. Deep link workout:
+  `/profile`, `/workout/:id` (con `&aw=<id assegnazione>` apre quella data, dal 14/12/2026: link con `percorsoSeduta`, `scheda-workout.md`; con `?tv=<4 cifre>` collega la TV da sola; con `&chiedi=1` prima chiede — il QR inquadrato a scheda aperta; con `&segna=1` apre all'atleta «Com'è andata?» se non è segnato — il promemoria della sera, dal 21/12/2026), `/archive` (con `?tv=` sceglie soltanto: il tocco porta alla scheda con `?tv=`), `/report` e `/report/:id` (**solo coach**, §9-vicies e §9-vicies-bis; `?periodo=4|8|12|26` e `&categoria=` per le settimane lunghe, dal 17/12/2026: `percorsoReport` di `periodoReport.js`; `/analisi` rimanda lì), `/libreria` (**solo coach**: il menù di Archivio, Modelli, Report ed Extra), `/settings`. Deep link workout:
   `/workout/<workoutId>?athlete_id=<uid>` — è il formato usato anche in `notifications.route`.
 - **Aggiornamenti ottimistici**: si aggiorna lo state prima della chiamata Supabase e si fa rollback
   in caso di errore (pattern in `toggleTodayWorkout`, `toggleStatus`).

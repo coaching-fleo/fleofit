@@ -99,6 +99,25 @@ export const CHIAVE_SALTATO = 'pushfit_come_stai_saltato'
 export const leggiSaltato = () => leggiJson(CHIAVE_SALTATO, null)
 export const segnaSaltato = (giorno) => scriviJson(CHIAVE_SALTATO, giorno)
 
+// ── Il giorno risposto: un'altra memoria del dispositivo ───────────────────
+// Serve solo a tenere il posto all'invito mentre la risposta del giorno si
+// legge (review UX del 20/12/2026): senza, l'invito compariva dopo e spingeva
+// giù la scheda. Chi oggi ha già risposto da qui non si vede tenere un posto
+// che poi sparisce.
+
+/** Chiave localStorage: l'ultimo giorno in cui l'atleta risulta aver risposto (CLAUDE.md §8). */
+export const CHIAVE_RISPOSTO = 'pushfit_come_stai_risposto'
+export const leggiRisposto = () => leggiJson(CHIAVE_RISPOSTO, null)
+export const segnaRisposto = (giorno) => scriviJson(CHIAVE_RISPOSTO, giorno)
+
+/**
+ * Mentre la risposta di oggi si legge, si tiene il posto all'invito se è
+ * probabile che venga chiesto: oggi non ha né saltato né (da qui) risposto.
+ */
+export function tieniPostoComeStai({ inLettura, saltato, risposto, oggi }) {
+  return !!inLettura && saltato !== oggi && risposto !== oggi
+}
+
 // ── Rete ───────────────────────────────────────────────────────────────────
 
 /** La tabella non c'è (migrazione non applicata): non è un errore da mostrare. */

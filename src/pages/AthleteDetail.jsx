@@ -34,6 +34,7 @@ import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
+import { conDurata, durataLibera, sezioniDaSalvare } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { categoriaDi, corsia } from '../lib/categorie'
 import { statoInSettimana } from '../lib/statoSettimana'
@@ -61,7 +62,7 @@ import {
   TestataCompatta, RiquadriAtleta, BottoneReport,
   TestataAtleta, IconaSocial, CardAnalisi, CardObiettivo, TitoloSezione, RigaProssimo, SUPERFICIE, GRUPPO_RIGHE,
   RigaApribile, RigaAzione, PillolaPausa, PillolaTest, RigaCoach, RigaScarpeCoach, RigaTeamCoach, RigaGruppiCoach,
-  CartaEsempio,
+  CartaEsempio, ScheletroScheda,
 } from '../components/SchedaAtletaUI'
 import FoglioCoach from '../components/FoglioCoach'
 import { TestaProfilo, NotaCoach, GruppoProfilo, RigaProfilo } from '../components/ProfiloAtletaUI'
@@ -82,7 +83,7 @@ import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import FoglioSposta from '../components/FoglioSposta'
 import { spostaDalCoach, daAvvisare, avvisaAtletiSpostamento } from '../lib/spostaAllenamento'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
-import { righePerAtleta, daNotificare, etichettaGiorno } from '../lib/dateAssegnazione'
+import { righePerAtleta, notifichePerAtleta, etichettaGiorno } from '../lib/dateAssegnazione'
 import SceltaDate from '../components/SceltaDate'
 import { mostraAvviso } from '../lib/avviso'
 
@@ -110,6 +111,7 @@ const calculateAge = (dob) => {
 // «Dalle note» si carica solo quando la apre un coach: chi entra in `/profile`
 // non scarica né il componente né i suoi conti (spec dati-dalle-note §4).
 const DalleNoteUI = lazy(() => import('../components/DalleNoteUI'))
+const DurataSeduta = lazy(() => import('../components/DurataSeduta'))
 // «Team e gruppi» (16/11/2026): pigro, porta teamDb e gruppiAtletiDb solo quando si apre.
 const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
 // «Duplica settimana con IA» (06/12/2026): pigro, porta con sé le mosse e il builder dell'IA.
@@ -121,12 +123,21 @@ const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
 // Le medaglie (07/12/2026, docs/memoria/medaglie.md): pigre, il chunk non deve crescere.
 const MedagliePagina = lazy(() => import('../components/medaglie/MedagliePagina'))
 const RigaMedaglieCoach = lazy(() => import('../components/medaglie/RigaMedaglieCoach'))
-const CardRecupero = lazy(() => import('../components/CardRecupero')) // Garmin · Recupero
+const caricaCardRecupero = () => import('../components/CardRecupero')
+const CardRecupero = lazy(caricaCardRecupero) // Garmin · Recupero
+// Il codice della card, scaricato INSIEME alle giornate (review UX del
+// 20/12/2026): con il solo `lazy` la card arrivava un attimo dopo la scheda,
+// anche coi dati già letti, e spingeva giù tutto sotto. Una volta qui, la si
+// disegna senza Suspense.
+let CardRecuperoPronta = null
 // «Scarpe da corsa»: la card del profilo, pigra come le altre card che non tutti vedono.
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
 
 // Le sotto-pagine del profilo dell'atleta e il loro titolo (02/12/2026).
 const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record', medaglie: 'Medaglie', dispositivi: 'App e dispositivi connessi' }
+
+// Quanto la scheda aspetta Recupero e «Come stai» prima di mostrarsi lo stesso (ms).
+const ATTESA_RECUPERO = 1200
 
 export default function AthleteDetail() {
   // `sezione`: le sotto-pagine del profilo dell'atleta, /profile/:sezione (02/12/2026).
@@ -158,22 +169,41 @@ export default function AthleteDetail() {
   // risposta di oggi a «Come stai». Un errore dà [] / null.
   const [giornate, setGiornate] = useState([])
   const [comeStaiOggi, setComeStaiOggi] = useState(null)
+  // Letture del Recupero e di «Come stai» finite (review UX del 20/12/2026):
+  // fino ad allora resta il segnaposto della scheda, se no la tessera «Come sta
+  // oggi» e la card del Recupero comparivano dopo, spostando tutto sotto.
+  // Partono insieme alla scheda e sono più leggere: di solito non si aspetta
+  // niente. Un tetto di tempo (ATTESA_RECUPERO) perché la pagina non resti mai
+  // ferma per loro: oltre, arrivano dopo come prima.
+  const [recuperoLetto, setRecuperoLetto] = useState(false)
   useEffect(() => {
     setGiornate([]) // mai i dati dell'atleta di prima
     setComeStaiOggi(null)
+    setRecuperoLetto(false)
     if (!id) return undefined
     let vivo = true
+    const tetto = setTimeout(() => { if (vivo) setRecuperoLetto(true) }, ATTESA_RECUPERO)
+    const fine = () => { if (vivo) setRecuperoLetto(true) }
     const a = oggiItalia()
     if (esempio) {
       import('../lib/atletaEsempio').then(m => {
         if (vivo) setComeStaiOggi(m.comeStaiEsempio(new Date()).find(r => r.giorno === a) || null)
-      })
-      return () => { vivo = false }
+      }).finally(fine)
+      return () => { vivo = false; clearTimeout(tetto) }
     }
     const da = new Date(Date.parse(`${a}T00:00:00Z`) - (GIORNI_LETTURA - 1) * 86400000).toISOString().slice(0, 10)
-    leggiGiornate(supabase, id, da, a).then(r => { if (vivo) setGiornate(r || []) }).catch(() => { if (vivo) setGiornate([]) })
-    leggiComeStai(id, a).then(r => { if (vivo) setComeStaiOggi(r || null) }).catch(() => { if (vivo) setComeStaiOggi(null) })
-    return () => { vivo = false }
+    Promise.allSettled([
+      leggiGiornate(supabase, id, da, a)
+        .then(async r => {
+          if (r?.length && !CardRecuperoPronta) {
+            CardRecuperoPronta = await caricaCardRecupero().then(m => m.default).catch(() => null)
+          }
+          if (vivo) setGiornate(r || [])
+        })
+        .catch(() => { if (vivo) setGiornate([]) }),
+      leggiComeStai(id, a).then(r => { if (vivo) setComeStaiOggi(r || null) }).catch(() => { if (vivo) setComeStaiOggi(null) }),
+    ]).then(fine)
+    return () => { vivo = false; clearTimeout(tetto) }
   }, [id, esempio])
   const riepilogo = useMemo(
     () => riepilogoRecupero(giornate, { comeStai: comeStaiOggi, proprio: id === user?.id }),
@@ -802,7 +832,9 @@ export default function AthleteDetail() {
       date: aw.completed_date,
       notes: aw.notes || '',
       id: aw.workouts?.id,
-      awId: aw.id
+      awId: aw.id,
+      durataMin: durataLibera(aw.workouts?.sections),
+      sezioni: aw.workouts?.sections,
     })
     setAutonomousModalOpen(true)
   }
@@ -818,7 +850,11 @@ export default function AthleteDetail() {
     try {
       let workoutCreato = null
       if (autonomousForm.id) {
-        const { error: wError } = await supabase.from('workouts').update({ title: titoloFinale, date: autonomousForm.date }).eq('id', autonomousForm.id)
+        const { error: wError } = await supabase.from('workouts').update({
+          title: titoloFinale, date: autonomousForm.date,
+          // La durata segnata dall'atleta (src/lib/durataLibera.js).
+          ...(sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) && { sections: sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) }),
+        }).eq('id', autonomousForm.id)
         if (wError) throw wError
 
         const { error: awError } = await supabase.from('athlete_workouts').update({ completed_date: autonomousForm.date, notes: autonomousForm.notes }).eq('id', autonomousForm.awId)
@@ -829,7 +865,7 @@ export default function AthleteDetail() {
         const { data: nuovoWorkout, error: wError } = await supabase.from('workouts').insert({
           title: titoloFinale,
           date: autonomousForm.date,
-          sections: { category: 'Custom', isAutonomous: true }
+          sections: conDurata(null, autonomousForm.durataMin)
         }).select().single()
         if (wError) throw wError
         workoutCreato = nuovoWorkout
@@ -934,7 +970,9 @@ export default function AthleteDetail() {
 
   // Le sotto-pagine sono solo dell'atleta; una sconosciuta o uno staff tornano a /profile.
   if (sezione && (role !== 'athlete' || !SEZIONI_PROFILO[sezione])) return <Navigate to="/profile" replace />
-  if (loading) return <div className="p-6 text-muted">Caricamento scheda atleta...</div>
+  // La forma della scheda, non una scritta (review UX del 20/12/2026): la
+  // testata compatta del coach sul telefono, la foto negli altri casi.
+  if (loading || (id && !recuperoLetto)) return <ScheletroScheda desktop={desktop} compatta={!desktop && !isOwnProfile && role !== 'athlete'} onIndietro={role !== 'athlete' && !isOwnProfile} />
   if (!athlete) return <div className="p-6 text-red-400">Atleta non trovato.</div>
 
   const nextEvent = upcomingEvents[0]
@@ -1170,7 +1208,9 @@ export default function AthleteDetail() {
   )
   // La sezione «Recupero» sta subito sotto i dati, sempre (telefono e desktop).
   const pRecupero = riepilogo && (
-    <Suspense fallback={null}><CardRecupero riepilogo={riepilogo} proprio={isOwnProfile} /></Suspense>
+    CardRecuperoPronta
+      ? <CardRecuperoPronta riepilogo={riepilogo} proprio={isOwnProfile} />
+      : <Suspense fallback={null}><CardRecupero riepilogo={riepilogo} proprio={isOwnProfile} /></Suspense>
   )
   const pDati = (
     <>
@@ -1532,7 +1572,7 @@ export default function AthleteDetail() {
     <>
       <header className="flex items-center gap-3 pt-1">
         <button type="button" aria-label="Torna indietro" onClick={indietroProfilo}
-          className="w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 text-gray-200 grid place-items-center transition active:scale-95 hover:text-white">
+          className="tocco-ampio w-10 h-10 shrink-0 rounded-full bg-white/[.06] border border-white/10 text-gray-200 grid place-items-center transition active:scale-95 hover:text-white">
           <ChevronLeft size={21} aria-hidden="true" />
         </button>
         <h1 className="flex-1 text-[22px] font-black tracking-[-.03em] text-white">{SEZIONI_PROFILO[sezione]}</h1>
@@ -1584,6 +1624,10 @@ export default function AthleteDetail() {
               onAggiungi={(data) => { setDataAssegnazione(data); setAssignModalOpen(true) }}
               onCambiato={() => fetchAthleteData(true)} />
           )}
+          {/* Marco non ha la settimana modificabile (scrive nel database): senza questo, sul
+              computer non aveva nessun calendario, e il tutorial non sapeva dove mostrare le
+              settimane appena assegnate (prova del capitolo 2 sul PC, 21/12/2026). */}
+          {esempio && pCalendarioCompleto}
           <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-6 items-start">
             <div className="flex flex-col gap-7 min-w-0">
               <section className="flex flex-col gap-3" aria-label="Dati">
@@ -1839,7 +1883,7 @@ export default function AthleteDetail() {
           <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
             <div className="flex justify-between items-center mb-2">
                <h2 className="text-xl font-bold text-white">{autonomousForm.id ? 'Modifica Allenamento' : 'Allenamento Libero'}</h2>
-               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="text-muted hover:text-white"><X size={20} /></button>
+               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
             </div>
             <div className="flex flex-col gap-3">
               <div>
@@ -1859,6 +1903,10 @@ export default function AthleteDetail() {
                   className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
                 />
               </div>
+              <Suspense fallback={<div className="h-[74px]" />}>
+                <DurataSeduta valore={autonomousForm.durataMin ?? null}
+                  onCambia={(m) => setAutonomousForm(f => ({ ...f, durataMin: m }))} />
+              </Suspense>
               <div>
                 <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
                 <textarea 
@@ -1972,7 +2020,7 @@ function SocialLinkModal({ athlete, type, onClose, onSaved }) {
       <div className={`${CARD} w-full max-w-sm flex flex-col modal-transition`}>
         <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
           <p className="text-white font-bold text-lg">Aggiungi {isInsta ? 'Instagram' : 'Strava'}</p>
-          <button aria-label="Chiudi" onClick={onClose} className="text-muted hover:text-white"><X size={20} /></button>
+          <button aria-label="Chiudi" onClick={onClose} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
         <div className="p-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1">
@@ -2064,20 +2112,20 @@ function TodayAthleteWorkoutCard({ entry, onToggleStatus, onUpdateNote, onRemove
             {role === 'athlete' && isAuto && onEditAutonomous && (
               <button aria-label="Modifica l'allenamento libero" title="Modifica allenamento libero"
                 onClick={(e) => { e.stopPropagation(); onEditAutonomous(entry) }}
-                className="-my-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-brand transition">
+                className="tocco-ampio -my-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-brand transition">
                 <Edit size={17} />
               </button>
             )}
             {onSposta && (
               <button aria-label="Sposta l'allenamento" title="Sposta a un altro giorno"
                 onClick={(e) => { e.stopPropagation(); onSposta() }}
-                className="-my-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-brand transition">
+                className="tocco-ampio -my-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-brand transition">
                 <CalendarClock size={17} />
               </button>
             )}
             <button aria-label="Elimina l'allenamento" title={isAuto ? 'Elimina allenamento libero' : 'Rimuovi assegnazione'}
               onClick={(e) => { e.stopPropagation(); onRemove(entry.id) }}
-              className="-my-2 -mr-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-red-500 transition">
+              className="tocco-ampio -my-2 -mr-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-red-500 transition">
               <Trash2 size={17} />
             </button>
           </>)}
@@ -2170,7 +2218,7 @@ function PrModal({ athleteId, initialPr, onClose, onSaved, onDelete }) {
       <div className={`${CARD} w-full max-w-sm flex flex-col modal-transition`}>
         <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
           <p className="text-white font-bold text-lg">{initialPr ? 'Modifica PR' : 'Aggiungi PR'}</p>
-          <button aria-label="Chiudi" onClick={onClose} className="text-muted hover:text-white"><X size={20} /></button>
+          <button aria-label="Chiudi" onClick={onClose} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
         <div className="p-5 flex flex-col gap-4">
           <div>
@@ -2320,7 +2368,7 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
       <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 100px)' }}>
         <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
           <p className="text-white font-bold text-lg">Modifica Atleta</p>
-          <button aria-label="Chiudi" onClick={onClose} className="text-muted hover:text-white"><X size={20} /></button>
+          <button aria-label="Chiudi" onClick={onClose} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
         <div className="overflow-y-auto flex-1 p-5 flex flex-col gap-4">
           <div className="flex justify-center">
@@ -2556,7 +2604,7 @@ function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navig
             {role === 'athlete' && isAuto && onEditAutonomous && (
               <button aria-label="Modifica l'allenamento libero" 
                 onClick={(e) => { e.stopPropagation(); onEditAutonomous(entry); }}
-                className="text-muted hover:text-brand transition p-1"
+                className="tocco-ampio text-muted hover:text-brand transition p-1"
                 title="Modifica allenamento libero"
               >
                 <Edit size={18} />
@@ -2564,7 +2612,7 @@ function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navig
             )}
             <button aria-label="Elimina l'allenamento" 
               onClick={(e) => { e.stopPropagation(); onRemove(entry.id); }}
-              className="text-muted hover:text-red-500 transition p-1"
+              className="tocco-ampio text-muted hover:text-red-500 transition p-1"
               title={isAuto ? "Elimina allenamento libero" : "Rimuovi assegnazione"}
             >
               <Trash2 size={18} />
@@ -2691,11 +2739,9 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
       setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
       setAssigning(false)
     } else {
-      // Le notifiche in background: una per workout, sulla sua prima data.
-      daNotificare(newAssignments).forEach(recordId => {
-        supabase.functions.invoke('send-reminders', {
-          body: { mode: 'immediate', record_id: recordId }
-        }).catch(console.error)
+      // Le notifiche in background: una sola, con tutti i workout e le date (21/12/2026).
+      notifichePerAtleta(newAssignments).forEach(corpo => {
+        supabase.functions.invoke('send-reminders', { body: corpo }).catch(console.error)
       })
       traccia('workout_assegnato', { quanti_atleti: '1', con_gruppo: false })
       segnalaMomentoNotifiche('coach')
@@ -2724,7 +2770,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
       <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 100px)' }}>
         <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
           <p className="text-white font-bold text-lg">Assegna Workout</p>
-          <button aria-label="Chiudi" onClick={() => { onClose(); setSelectedWorkouts([]); setAssignStep(1); }} className="text-muted hover:text-white"><X size={20} /></button>
+          <button aria-label="Chiudi" onClick={() => { onClose(); setSelectedWorkouts([]); setAssignStep(1); }} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
         {assignStep === 1 ? (
           <div className="flex flex-col flex-1 overflow-hidden">
@@ -2780,14 +2826,14 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
                     <div className="flex items-center gap-2 shrink-0">
                       <button aria-label="Duplica il workout" 
                         onClick={(e) => { e.stopPropagation(); navigate(`/create?duplicate=${w.id}&athlete_id=${athleteId}`); }} 
-                        className="p-1.5 bg-[#111] border border-[#333] rounded-lg text-gray-400 hover:text-white hover:border-brand transition"
+                        className="tocco-ampio p-1.5 bg-[#111] border border-[#333] rounded-lg text-gray-400 hover:text-white hover:border-brand transition"
                         title="Duplica e Modifica"
                       >
                         <Copy size={16} />
                       </button>
                       <button aria-label="Anteprima del workout" 
                             onClick={(e) => { e.stopPropagation(); setPreviewWorkout(w); }} 
-                            className="p-1.5 bg-[#111] border border-[#333] rounded-lg text-gray-400 hover:text-white hover:border-brand transition"
+                            className="tocco-ampio p-1.5 bg-[#111] border border-[#333] rounded-lg text-gray-400 hover:text-white hover:border-brand transition"
                             title="Anteprima"
                           >
                             <Eye size={16} />
@@ -2857,7 +2903,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
           <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 40px)' }}>
             <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
               <p className="text-white font-bold text-lg truncate pr-4">{previewWorkout.title}</p>
-              <button aria-label="Chiudi l'anteprima" onClick={() => setPreviewWorkout(null)} className="text-muted hover:text-white shrink-0"><X size={20} /></button>
+              <button aria-label="Chiudi l'anteprima" onClick={() => setPreviewWorkout(null)} className="tocco-ampio text-muted hover:text-white shrink-0"><X size={20} /></button>
             </div>
             <div className="overflow-y-auto p-5 flex flex-col gap-3">
               {(() => {

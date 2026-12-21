@@ -39,6 +39,7 @@ import { categoriaDi, corsia } from '../lib/categorie'
 import { separaCodice } from '../lib/codiceWorkout'
 import { giorniSettimana, chiave, grigliaTeam, caricoGiorni, spostamentoValido, copiaSettimana, liberoDellAtleta } from '../lib/calendarioTeam'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
+import { notifichePerAtleta } from '../lib/dateAssegnazione'
 import { eEsempio } from '../lib/atletaEsempio/riconosci'
 import PillolaEsempio from '../components/PillolaEsempio'
 
@@ -356,10 +357,11 @@ export default function CalendarioTeam({ onVistaMese, conEsempio }) {
       setAvviso({ testo: saltate > 0 ? `${destinatario} ha già tutti questi allenamenti` : 'Niente da copiare' })
       return
     }
-    const { data: create, error } = await supabase.from('athlete_workouts').insert(nuove).select('id')
+    const { data: create, error } = await supabase.from('athlete_workouts').insert(nuove).select('id, athlete_id, completed_date')
     if (error) { setAvviso({ testo: `Copia non riuscita: ${error.message}`, errore: true }); return }
-    ;(create || []).forEach(n => {
-      supabase.functions.invoke('send-reminders', { body: { mode: 'immediate', record_id: n.id } }).catch(console.error)
+    // Una notifica per atleta, non una per allenamento copiato (21/12/2026).
+    notifichePerAtleta(create).forEach(corpo => {
+      supabase.functions.invoke('send-reminders', { body: corpo }).catch(console.error)
     })
     setAvviso({
       testo: `${nuove.length} ${nuove.length === 1 ? 'allenamento copiato' : 'allenamenti copiati'} a ${destinatario}`

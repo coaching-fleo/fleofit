@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import webpush from "npm:web-push@3.6.7"
 import { atletaNotificaCoach, atletiDi, coachPuoSuAtleta, coachDi, destinatariNotificaCoach, idStaff, nienteRipiegoAdmin, nomeCompleto, nomeDi, primoCoachDi, puoModoCron, ruoloStaff, senzaRipiegoAdmin } from "../_shared/staff.ts"
-import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_REGISTRATO_VECCHIO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, testoProgrammaAggiornato, perAtleta, daAvvisareSpostamento, idsSpostamento } from "./testi.ts"
+import { fonteAmmessa, TITOLO_REGISTRATO, TITOLO_REGISTRATO_VECCHIO, TITOLO_COLLEGATO, testoNotificaCoach, testoGarminRegistrato, testoSpostatoDalCoach, testoProgrammaAggiornato, perAtleta, daAvvisareSpostamento, idsSpostamento, testoNuovoSingolo, testoNuoviAllenamenti } from "./testi.ts"
 import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAccesi } from "./team.ts"
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
@@ -11,6 +11,9 @@ import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puo
 import { notificaSospetto } from "./challenge.ts"
 import { compieOggi, giornoDopo, testoAuguri, testoAnno, chiRiceveAnno, avvisiCoachDomani } from './compleanno.ts';
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
+import { promemoriaMattina, promemoriaSera, oraGiusta, type RigaPromemoria } from './promemoria.ts';
+import { riepiloghiCoach, AZIONI_NEL_RIEPILOGO, TITOLI_NEL_RIEPILOGO } from './riepilogoCoach.ts';
+import { PREFISSO_NOTA } from './testi.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -225,6 +228,15 @@ serve(async (req) => {
           status: 403,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+      }
+
+      // L'ora italiana (21/12/2026, `promemoria.ts`): il cron chiama due volte
+      // con `ora` e passa solo la chiamata giusta, d'inverno e d'estate. Qui,
+      // PRIMA di tutto il giro: compleanni e scadenze del centro partirebbero
+      // due volte. Senza `ora` (le prove da Impostazioni) si va avanti.
+      if (!oraGiusta(body.ora)) {
+        console.log(`send-reminders: '${mode}' saltato, non sono le ${body.ora} in Italia`);
+        return new Response(JSON.stringify({ success: true, saltato: 'ora' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
 
@@ -754,12 +766,58 @@ serve(async (req) => {
     // ==========================================
     // MODALITÀ IMMEDIATA (Nuovo workout assegnato)
     // ==========================================
+    // Più assegnazioni in un giro (21/12/2026): `record_ids` porta tutte le righe
+    // nuove, e parte UNA notifica per atleta, col conto e il periodo
+    // (`testoNuoviAllenamenti`) e il calendario come destinazione. Un atleta con
+    // una riga sola riceve il testo di sempre. `record_id` resta nel corpo: le app
+    // di prima mandano solo quello, e questo ramo lo lasciano al codice di sempre.
+    const idsNuovi = mode === 'immediate' ? [...new Set(idsSpostamento(body.record_ids))] : [];
+    if (mode === 'immediate' && idsNuovi.length > 1) {
+      const { data: righe, error: awError } = await supabase
+        .from('athlete_workouts')
+        .select('id, athlete_id, workout_id, completed_date, workouts(title, sections)')
+        .in('id', idsNuovi);
+      if (awError) throw awError;
+
+      // Un coach solo i SUOI atleti, come una riga per volta. Admin e servizio liberi.
+      let ammesse = (righe ?? []) as any[];
+      if (chiamante.ruoloStaff === 'coach' && !chiamante.servizio) {
+        let suoi: string[] = [];
+        try { suoi = chiamante.id ? await atletiDi(supabase, chiamante.id) : []; }
+        catch (e) { console.error('immediate: atleti del coach non leggibili, rifiutato', e); }
+        ammesse = ammesse.filter(r => coachPuoSuAtleta(chiamante.id, r.athlete_id, suoi));
+        if (ammesse.length === 0 && (righe ?? []).length > 0) {
+          console.warn(`immediate: coach ${chiamante.email} su atleti non suoi, rifiutato`);
+          return new Response(JSON.stringify({ error: 'Atleta non tuo' }), {
+            status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+      }
+
+      let inviate = 0;
+      for (const gruppo of perAtleta(ammesse)) {
+        const ordinate = [...gruppo].sort((a, b) => String(a.completed_date).localeCompare(String(b.completed_date)));
+        const prima = ordinate[0];
+        const { title, bodyMsg } = ordinate.length === 1 ? testoNuovoSingolo(prima.workouts) : testoNuoviAllenamenti(ordinate);
+        const route = ordinate.length === 1 ? `/workout/${prima.workout_id}?athlete_id=${prima.athlete_id}` : '/calendar';
+        const { data: dbNotifs, error: dbErr } = await supabase.from('notifications')
+          .insert({ user_id: prima.athlete_id, title, message: bodyMsg, route }).select();
+        if (dbErr) console.error('Errore DB (immediate, più righe):', dbErr);
+        const notifId = dbNotifs && dbNotifs.length > 0 ? dbNotifs[0].id : undefined;
+        const { data: subs } = await supabase.from('push_subscriptions').select('*').eq('user_id', prima.athlete_id);
+        await Promise.all((subs ?? []).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
+        inviate += (subs ?? []).length;
+      }
+      console.log(`immediate: ${idsNuovi.length} assegnazioni, ${perAtleta(ammesse).length} atleti avvisati, ${inviate} push`);
+      return new Response(JSON.stringify({ success: true, sent: inviate }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     if (mode === 'immediate' && body.record_id) {
       console.log(`Controllo per nuovo workout assegnato (ID: ${body.record_id})`);
       
       const { data: assignment, error: awError } = await supabase
         .from('athlete_workouts')
-        // `sections` serve a `isEvento` qui sotto: senza, una gara diceva «Nuovo Allenamento» (07/12/2026).
+        // `sections` serve a `testoNuovoSingolo` qui sotto: senza, una gara diceva «Nuovo Allenamento» (07/12/2026).
         .select(`athlete_id, workout_id, workouts(title, sections)`)
         .eq('id', body.record_id)
         .maybeSingle();
@@ -795,11 +853,8 @@ serve(async (req) => {
 
       // Una gara in calendario non è un allenamento assegnato: il testo lo dice.
       const w = assignment.workouts as any;
-      const isEvento = w?.sections?.isEvent === true || w?.sections?.category === 'Event';
-      const title = isEvento ? "Nuovo Obiettivo in Calendario 🏁" : "Nuovo Allenamento! 🏋️‍♂️";
-      const bodyMsg = isEvento
-        ? `Il coach ha aggiunto al tuo calendario: ${w.title}. Preparati!`
-        : `Il coach ti ha appena assegnato: ${w.title}. Dai un'occhiata!`;
+      // Testo in `testoNuovoSingolo` (testi.ts, 21/12/2026), identico a prima.
+      const { title, bodyMsg } = testoNuovoSingolo(w);
       const route = `/workout/${assignment.workout_id}?athlete_id=${assignment.athlete_id}`;
 
             const { data: dbNotifs, error: dbErr } = await supabase.from('notifications').insert({
@@ -1024,6 +1079,13 @@ serve(async (req) => {
       if (dbErr) console.error("Errore DB (coach_notification):", dbErr);
       if (dbNotifs) insertedNotifs = dbNotifs;
 
+      // Allenamenti fatti e liberi (21/12/2026): la campanella sì, la push no.
+      // Li conta il riepilogo della sera (riepilogoCoach.ts). Vale anche per le
+      // app già sugli Store e per Garmin e Apple Watch, che chiamano tutti qui.
+      if (AZIONI_NEL_RIEPILOGO.includes(body.action)) {
+        return new Response(JSON.stringify({ success: true, sent: 0, riepilogo: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
       // Recupera direttamente dal database solo le iscrizioni push degli admin
       const { data: adminSubscriptions, error: subError } = await supabase
         .from('push_subscriptions')
@@ -1159,14 +1221,48 @@ serve(async (req) => {
       console.error('Compleanni/resoconto non inviati (i promemoria proseguono):', e);
     }
 
-    // Calcola le date: "oggi" per la mattina, "domani" per la sera
-    const targetDate = new Date();
+    // 0-ter. Il riepilogo della sera per il coach (21/12/2026, riepilogoCoach.ts):
+    // gli allenamenti fatti e liberi delle ultime 24 ore che il coach non ha
+    // ancora letto nella campanella, in UNA notifica. Un guasto resta qui.
     if (mode === 'evening') {
-      targetDate.setDate(targetDate.getDate() + 1);
+      try {
+        const da = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const nonLette = () => supabase.from('notifications')
+          .select('user_id, title, message, route').eq('is_read', false).gte('created_at', da).limit(5000);
+        const [{ data: fatti, error: errF }, { data: note, error: errN }] = await Promise.all([
+          nonLette().in('title', TITOLI_NEL_RIEPILOGO),
+          nonLette().like('title', `${PREFISSO_NOTA}%`),
+        ]);
+        if (errF) throw errF;
+        if (errN) console.error('Riepilogo del coach: note non lette (il riepilogo parte senza):', errN);
+        const riepiloghi = riepiloghiCoach([...(fatti ?? []), ...(note ?? [])]);
+        if (riepiloghi.length > 0) {
+          const { data: inserite, error: errIns } = await supabase.from('notifications')
+            .insert(riepiloghi.map(r => ({ user_id: r.utente, title: r.title, message: r.bodyMsg, route: r.route }))).select();
+          if (errIns) console.error('Riepilogo del coach: notifiche non salvate (le push partono lo stesso):', errIns);
+          const { data: dispositivi } = await supabase.from('push_subscriptions')
+            .select('*').in('user_id', riepiloghi.map(r => r.utente));
+          // Il badge conta anche le righe del giorno che non hanno suonato: così
+          // il numero sull'icona è quello della campanella, non 1.
+          await Promise.all(riepiloghi.flatMap(r => (dispositivi ?? []).filter((d: any) => d.user_id === r.utente)
+            .map((d: any) => sendPush({ ...d, badge_count: (d.badge_count || 0) + r.righe }, r.title, r.bodyMsg, r.route,
+              (inserite ?? []).find((n: any) => n.user_id === r.utente)?.id))));
+        }
+        console.log(`Riepilogo del coach: ${riepiloghi.length} coach.`);
+      } catch (e) {
+        console.error('Riepilogo del coach non inviato (i promemoria proseguono):', e);
+      }
     }
-    const dateStr = targetDate.toISOString().split('T')[0];
 
-    console.log(`Controllo per la data: ${dateStr} (Modalità: ${mode})`);
+    // Le date, in Italia (21/12/2026): il mattino guarda oggi; la sera oggi
+    // (da segnare) e domani. `dateStr` resta il giorno di cui si parla per il
+    // centro: oggi la mattina, domani la sera, come prima.
+    const oggiStr = oggiRoma();
+    const domaniStr = giornoDopo(oggiStr);
+    const dateStr = mode === 'evening' ? domaniStr : oggiStr;
+    const giorniLetti = mode === 'evening' ? [oggiStr, domaniStr] : [oggiStr];
+
+    console.log(`Controllo per i giorni: ${giorniLetti.join(', ')} (Modalità: ${mode})`);
 
     // 1. Recupera TUTTI i dispositivi iscritti alle notifiche
     const { data: subscriptions, error: subError } = await supabase
@@ -1207,11 +1303,12 @@ serve(async (req) => {
     }
 
     // 2. Trova tutti i workout assegnati per la data target non ancora completati
+    // (la sera: oggi, da segnare, e domani; `promemoria.ts` sceglie il testo).
     const userIds = [...new Set(destinatari.map(s => s.user_id))];
     const { data: assignments, error: awError } = await supabase
       .from('athlete_workouts')
-      .select(`athlete_id, workouts(title)`)
-      .eq('completed_date', dateStr)
+      .select(`id, athlete_id, workout_id, status, completed_date, workouts(title, sections)`)
+      .in('completed_date', giorniLetti)
       .neq('status', 'completed')
       // Le lezioni del centro non hanno promemoria: si prenotano, con la loro ora.
       .is('lezione_id', null)
@@ -1250,28 +1347,22 @@ serve(async (req) => {
         const pushTasksData = [];
 
 
+    // Dal 21/12/2026 niente più «Giorno di Rest»: chi non ha niente da fare o da
+    // segnare non riceve niente (`promemoria.ts`, null).
+    const righe = (assignments ?? []) as RigaPromemoria[];
     for (const sub of destinatari) {
-      const assignment = assignments?.find(a => a.athlete_id === sub.user_id);
-      if (saltaPromemoria(sub.user_id, { assegnato: !!assignment, ...contestoCentro })) continue;
+      const mie = righe.filter(a => a.athlete_id === sub.user_id);
+      const oggiMie = mie.filter(a => a.completed_date === oggiStr);
       const athleteName = athletes?.find(a => a.id === sub.user_id)?.name || 'Campione';
-      
-      let title = '';
-      let bodyMsg = '';
+      const push = mode === 'morning'
+        ? promemoriaMattina(oggiMie, athleteName, sub.user_id)
+        : promemoriaSera(oggiMie, mie.filter(a => a.completed_date === domaniStr),
+            { uid: sub.user_id, conCoach: contestoCentro.conCoach.has(sub.user_id) });
+      if (saltaPromemoria(sub.user_id, { assegnato: !!push, ...contestoCentro })) continue;
+      if (!push) continue;
+      const { title, bodyMsg, route } = push;
 
-      if (assignment) {
-        title = mode === 'morning' ? `Buongiorno, ${athleteName}! ☀️` : "Preparati per domani! 🌙";
-        bodyMsg = mode === 'morning' 
-          ? `Oggi ti aspetta: ${(assignment.workouts as any).title}. Dai il massimo!`
-          : `Domani in programma: ${(assignment.workouts as any).title}. Riposa bene!`;
-      } else {
-        title = mode === 'morning' ? "Giorno di Rest 🛋️" : "Domani Giorno di Rest 🛋️";
-        bodyMsg = mode === 'morning'
-          ? "Oggi non hai allenamenti in programma. Recupera le energie!"
-          : "Domani non hai allenamenti in programma. Goditi il riposo!";
-      }
-
-      pushTasksData.push({ sub, title, bodyMsg, route: '/' });
-
+      pushTasksData.push({ sub, title, bodyMsg, route });
 
       if (!seenUsers.has(sub.user_id)) {
         seenUsers.add(sub.user_id);
@@ -1279,7 +1370,7 @@ serve(async (req) => {
           user_id: sub.user_id,
           title,
           message: bodyMsg,
-          route: '/'
+          route
         });
       }
       }

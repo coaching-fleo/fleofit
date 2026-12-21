@@ -130,6 +130,11 @@ describe('Navigazione fra le pagine private', () => {
     const utente = userEvent.setup()
     await avvia()
     const nav = document.querySelector('nav')
+    // Prima la Home deve essere arrivata DAVVERO: `avvia` aspetta solo la tab bar, e
+    // la frase qui sotto viene da una lettura asincrona. Senza questa attesa, sotto
+    // carico il test toccava «Profilo» prima della frase e falliva una volta su
+    // tre, con l'app che funzionava (21/12/2026).
+    await screen.findByText(/ti segue da oggi/i)
 
     await utente.click(screen.getByRole('link', { name: /Profilo/i }))
 

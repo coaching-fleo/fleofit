@@ -30,6 +30,13 @@ describe('CardCentro', () => {
     expect(screen.getByText('WOD del centro')).toBeInTheDocument()
     expect(screen.getByRole('link')).toHaveAttribute('href', '/mio-centro?centro=c1')
   })
+  it('mentre legge: la cornice della card, non «Prenota una lezione»', async () => {
+    montaPagina(<CardCentro />)
+    expect(document.querySelector('[data-scheletro-centro]')).not.toBeNull()
+    expect(screen.queryByText('Prenota una lezione')).toBeNull()
+    expect(await screen.findByText('Prenota una lezione')).toBeInTheDocument()
+    expect(document.querySelector('[data-scheletro-centro]')).toBeNull()
+  })
   it('senza prenotazioni: «Prenota una lezione»', async () => {
     montaPagina(<CardCentro />)
     expect(await screen.findByText('Prenota una lezione')).toBeInTheDocument()

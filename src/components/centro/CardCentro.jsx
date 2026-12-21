@@ -14,6 +14,7 @@ import { useCentroAtleta } from '../../useCentroAtleta'
 import { CARD } from '../../lib/stiliCard'
 import { oggiRoma } from '../../lib/centro'
 import { prossimaLezione, testoSospeso } from '../../lib/centroAtleta'
+import ScheletroCardCentro from './ScheletroCardCentro'
 
 const sposta = (g, n) => new Date(Date.parse(`${g}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 
@@ -39,6 +40,9 @@ export default function CardCentro() {
   if (!centri?.length) return null
   const centro = scelta?.centro || centri[0]
   const l = scelta?.lezione
+  // Finché la prossima lezione non è letta, la cornice con le righe della
+  // card vera: prima compariva «Prenota una lezione» su una riga, poi due.
+  if (!scelta && centro.stato !== 'sospeso') return <ScheletroCardCentro nome={centro.nome} />
 
   return (
     <Link to={`/mio-centro?centro=${centro.id}`}
@@ -56,7 +60,11 @@ export default function CardCentro() {
             <span className="block text-[13px] text-gray-400 truncate">{l.workout ? l.workout.title : 'Il workout arriva presto'}</span>
           </>
         ) : (
-          <span className="mt-1 block text-[15px] font-black text-white">Prenota una lezione</span>
+          <>
+            <span className="mt-1 block text-[15px] font-black text-white">Prenota una lezione</span>
+            {/* Due righe come quando c'è una lezione: la Home non cambia altezza. */}
+            <span className="block text-[13px] text-gray-400 truncate">Guarda l'orario e scegli quando venire</span>
+          </>
         )}
       </span>
       <ChevronRight size={18} className="text-gray-500 shrink-0" aria-hidden="true" />

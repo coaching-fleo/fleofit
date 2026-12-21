@@ -34,7 +34,7 @@ describe('Capitolo 1: i tasti esistono', () => {
   })
 
   it('i nomi del piano ci sono tutti', () => {
-    for (const nome of ['nav-home', 'nav-calendario', 'nav-crea', 'nav-atleti', 'nav-libreria', 'codice-invito',
+    for (const nome of ['nav-home', 'nav-calendario', 'nav-crea', 'nav-atleti', 'nav-libreria', 'nav-impostazioni', 'codice-invito',
       'atleta-esempio', 'categoria-hyrox', 'aggiungi-blocco', 'tipo-blocco', 'aggiungi-esercizio', 'genera-ia',
       'salva-workout', 'assegna', 'assegna-esempio', 'assegna-oggi', 'guarda-come-atleta']) {
       expect(tutti).toContain(nome)
@@ -43,16 +43,20 @@ describe('Capitolo 1: i tasti esistono', () => {
 
   it('le prop `guida` diventano davvero data-guida nei componenti che le ricevono', () => {
     for (const f of ['src/components/CreaWorkoutUI.jsx', 'src/components/ImpostazioniUI.jsx', 'src/components/FoglioMisure.jsx',
-      'src/components/Navbar.jsx', 'src/components/BarraAlta.jsx']) {
+      'src/components/Navbar.jsx', 'src/components/BarraAlta.jsx', 'src/components/HomeAtletaUI.jsx']) {
       expect(readFileSync(f, 'utf8')).toMatch(/data-guida=\{guida\}/)
     }
   })
 })
 
 describe('Capitolo 1: i passi', () => {
-  it('ventuno passi: la barra è cinque, «aggiungi blocco» e «assegna» sono tre ciascuno', () => {
-    expect(passi.map((p) => p.id)).toHaveLength(21)
-    expect(new Set(passi.map((p) => p.id)).size).toBe(21)
+  it('ventitré passi: la barra è tre, «aggiungi blocco» e «assegna» sono tre ciascuno, da Marco quattro', () => {
+    expect(passi.map((p) => p.id)).toHaveLength(23)
+    expect(new Set(passi.map((p) => p.id)).size).toBe(23)
+    // Crea e Atleti non si mostrano nel giro della barra: li si tocca poco dopo, e lì
+    // si imparano (doppioni tolti il 21/12/2026, revisione UX).
+    expect(passi.map((p) => p.id)).not.toContain('barra-crea')
+    expect(passi.map((p) => p.id)).not.toContain('barra-atleti')
   })
 
   it('ogni passo ha tipo, titolo e testo; ogni «fai» ha `finito`', () => {
@@ -73,13 +77,17 @@ describe('Capitolo 1: i passi', () => {
     expect(primo.bottoni).toEqual([{ etichetta: 'Iniziamo', azione: 'avanti' }, { etichetta: 'Salta', azione: 'salta' }])
   })
 
-  it('il passo finale ha «Più tardi» e «Continua», che apre il capitolo 2', () => {
+  it('il passo finale dice cosa si guarda (la Home di Marco) e offre il capitolo 2 col suo nome', () => {
     const ultimo = passi.at(-1)
     expect(ultimo.tipo).toBe('guarda')
     expect(ultimo.bottoni).toEqual(expect.arrayContaining([
       { etichetta: 'Più tardi', azione: 'piu_tardi' },
-      { etichetta: 'Continua', azione: 'capitolo2' },
+      { etichetta: 'Programma una settimana', azione: 'capitolo2' },
     ]))
+    // La fine dice il traguardo, non solo dove si è (revisione UX, 21/12/2026).
+    expect(ultimo.titolo).toBe('Il tuo primo workout è arrivato a Marco.')
+    expect(ultimo.testo).toMatch(/sua Home/)
+    expect(ultimo.velo).toBe(false)
   })
 
   it('nessun testo ha emoji', () => {
@@ -90,10 +98,15 @@ describe('Capitolo 1: i passi', () => {
   it('l\'ordine segue la tabella della spec', () => {
     const guide = passi.map((p) => nomi(p.guida)[nomi(p.guida).length - 1] ?? null)
     expect(guide).toEqual([
-      null, 'nav-home', 'nav-calendario', 'nav-crea', 'nav-atleti', 'nav-libreria',
-      'nav-atleti', 'atleta-esempio', 'codice-invito', 'nav-crea', 'categoria-hyrox',
+      null, 'nav-home', 'nav-calendario', 'nav-libreria',
+      // Il coach va in Impostazioni da sé, vede i codici, e da lì va agli Atleti:
+      // nessun passo cambia pagina da solo (prima «codice» teletrasportava in
+      // Impostazioni dopo Marco, e non si capiva dove fosse, 21/12/2026).
+      'nav-impostazioni', 'codice-invito', 'nav-atleti', 'atleta-esempio', 'nav-crea', 'categoria-hyrox',
       'aggiungi-blocco', 'tipo-blocco', 'aggiungi-esercizio', 'genera-ia', 'salva-workout',
-      'assegna', 'assegna-esempio', 'assegna-oggi', 'guarda-come-atleta', null,
+      'assegna', 'assegna-esempio', 'assegna-oggi',
+      // Da Marco a mano, senza teletrasporti: Atleti, Marco, il suo calendario, la sua Home (21/12/2026).
+      'nav-atleti', 'atleta-esempio', 'calendario-atleta', 'guarda-come-atleta', null,
     ])
   })
 })
@@ -101,6 +114,12 @@ describe('Capitolo 1: i passi', () => {
 describe('Capitolo 1: quando un «fai» è finito', () => {
   const passo = (guida) => passi.find((p) => p.tipo === 'fai' && nomi(p.guida).includes(guida))
   const rotta = (pathname) => ({ tipo: 'rotta', rotta: pathname, pathname })
+
+  it('Impostazioni: si arriva in /settings, e il passo dei codici non ci porta da solo', () => {
+    expect(passo('nav-impostazioni').finito(rotta('/settings'))).toBe(true)
+    expect(passo('nav-impostazioni').finito(rotta('/athletes'))).toBe(false)
+    expect(passi.find((p) => p.id === 'codice').rotta).toBeUndefined()
+  })
 
   it('Atleti: si arriva in /athletes', () => {
     expect(passo('nav-atleti').finito(rotta('/athletes'))).toBe(true)
@@ -130,9 +149,15 @@ describe('Capitolo 1: quando un «fai» è finito', () => {
     expect(passo('assegna-oggi').finito({ tipo: 'assegnato', esempio: true })).toBe(true)
   })
 
-  it('«Guarda come lo vede l\'atleta»: si apre la sua Home, partendo dalla scheda di Marco', () => {
+  it('«Guarda come lo vede l\'atleta»: si apre la sua Home; alla scheda di Marco il coach ci arriva da sé', () => {
     const p = passo('guarda-come-atleta')
-    expect(p.rotta).toBe('/athletes/esempio')
+    expect(p.rotta).toBeUndefined()
+    // Dopo l'assegnazione: una pausa per guardare, poi Atleti, poi Marco. Nessun passo porta lì da solo.
+    const dopo = passi.slice(passi.findIndex((x) => x.id === 'assegna-oggi') + 1)
+    expect(dopo.every((x) => x.rotta === undefined)).toBe(true)
+    expect(passi.find((x) => x.id === 'marco-apri').pausa).toBeGreaterThan(0)
+    expect(passi.find((x) => x.id === 'marco-apri').finito(rotta('/athletes'))).toBe(true)
+    expect(passi.find((x) => x.id === 'marco-tocca').finito(rotta('/athletes/esempio'))).toBe(true)
     expect(p.finito(rotta('/athletes/esempio/come-atleta'))).toBe(true)
     expect(p.finito(rotta('/athletes/esempio'))).toBe(false)
   })
@@ -145,6 +170,18 @@ describe('Capitolo 1: la Libreria, telefono e PC', () => {
     expect(libreria(false).titolo).toBe('Libreria')
     expect(libreria(true).titolo).toBe('Modelli')
     expect(libreria(false).guida).toEqual(expect.arrayContaining(['nav-libreria', 'nav-modelli']))
+  })
+
+  it('Marco è «su questo telefono» sul telefono e «su questo computer» sul PC', () => {
+    const marco = (desktop) => capitolo1('u1', { desktop }).find((p) => p.id === 'marco').testo
+    expect(marco(false)).toMatch(/solo su questo telefono:/)
+    expect(marco(true)).toMatch(/solo su questo computer:/)
+  })
+
+  it('«Crea»: sul telefono il + giallo, sul PC il tasto Crea workout per nome', () => {
+    const crea = (desktop) => capitolo1('u1', { desktop }).find((p) => p.id === 'crea').testo
+    expect(crea(false)).toBe('Tocca il tasto giallo con il +.')
+    expect(crea(true)).toBe('Tocca Crea workout, il tasto giallo in alto.')
   })
 
   it('i testi della Libreria e del codice d\'invito', () => {
@@ -195,15 +232,16 @@ describe('Capitolo 1: dove tornare e fin dove saltare', () => {
     expect(p('blocco').saltaFinoA).toBe('ia')
     expect(p('tipo').saltaFinoA).toBe('ia')
     expect(p('esercizio').saltaFinoA).toBe('ia')
-    expect(p('salva').saltaFinoA).toBe('come-atleta')
-    expect(p('assegna').saltaFinoA).toBe('come-atleta')
-    expect(p('assegna-marco').saltaFinoA).toBe('come-atleta')
+    // Saltando si va comunque da Marco, a mano: il primo passo dopo l'assegnazione.
+    expect(p('salva').saltaFinoA).toBe('marco-apri')
+    expect(p('assegna').saltaFinoA).toBe('marco-apri')
+    expect(p('assegna-marco').saltaFinoA).toBe('marco-apri')
   })
 
   it('con la stessa regola: senza il builder aperto, o senza una disciplina, si salta fino a Marco', () => {
     // Senza «+» non c'è il builder, senza Hyrox non ci sono né i blocchi né «Salva workout».
-    expect(p('crea').saltaFinoA).toBe('come-atleta')
-    expect(p('categoria').saltaFinoA).toBe('come-atleta')
+    expect(p('crea').saltaFinoA).toBe('marco-apri')
+    expect(p('categoria').saltaFinoA).toBe('marco-apri')
   })
 
   it('Salta su Aggiungi blocco non lascia un passo impossibile', () => {
@@ -224,6 +262,37 @@ describe('Capitolo 1: i testi', () => {
         for (const t of [x.testo, ...Object.values(x.testoPer || {})]) expect(t.length, `${x.id}: «${t}»`).toBeLessThanOrEqual(90)
       }
     }
+  })
+
+  it('«Scegli Marco»: un testo per la lista e uno per Procedi, che non ripete «Toccalo nella lista»', () => {
+    const p = passi.find((x) => x.id === 'assegna-marco')
+    expect(Object.keys(p.testoPer).sort()).toEqual([...nomi(p.guida)].sort())
+    expect(p.testoPer['assegna-procedi']).toContain('Procedi')
+    expect(p.testoPer['assegna-procedi']).not.toContain('nella lista')
+  })
+
+  it('il benvenuto non promette tempi che il capitolo non mantiene, e Marco si presenta per quello che serve', () => {
+    expect(passi[0].testo).not.toMatch(/due minuti/)
+    const marco = passi.find((x) => x.id === 'marco')
+    expect(marco.testo).toMatch(/primo workout/)
+    expect(marco.testo).not.toMatch(/quando vuoi/)
+    // «Atleti» non ripete Marco: lo presenta il passo dopo.
+    expect(passi.find((x) => x.id === 'atleti').testo).not.toMatch(/Marco/)
+  })
+
+  it('salvato il workout, «Assegnalo a Marco» aspetta: prima si guarda la scheda', () => {
+    const p = passi.find((x) => x.id === 'assegna')
+    expect(p.pausa).toBeGreaterThanOrEqual(1200)
+    expect(p.pausa).toBeLessThanOrEqual(2500)
+  })
+
+  it('«Aggiungi un esercizio»: nel foglio dei movimenti un testo corto, che non ripete «+ Esercizio»', () => {
+    const p = passi.find((x) => x.id === 'esercizio')
+    expect(Object.keys(p.testoPer).sort()).toEqual([...nomi(p.guida)].sort())
+    expect(p.testoPer['scegli-esercizio']).toContain('Aggiungi esercizio')
+    expect(p.testoPer['scegli-esercizio']).not.toContain('Tocca Esercizio')
+    expect(p.testoPer['scegli-esercizio'].length).toBeLessThanOrEqual(70)
+    expect(p.testoPer['aggiungi-esercizio']).toContain('Esercizio')
   })
 
   it('«Assegna» non ripete «Tocca qui», che il fumetto dice già', () => {
