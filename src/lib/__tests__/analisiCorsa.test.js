@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { zonaDi, minutiInZona, caricoCorsa, serieForma, stimaSoglie, soglieValide } from '../analisiCorsa'
+import { zonaDi, minutiInZona, caricoCorsa, serieForma, stimaSoglie, soglieValide, numeriPeriodo, variazione, settimaneCorsa, intensita, recordPeriodo, corseProgrammate, nelPasso, statoForma } from '../analisiCorsa'
 
 const aggiungi = (giorno, n) => {
   const d = new Date(`${giorno}T00:00:00Z`)
@@ -107,4 +107,128 @@ test('soglieValide: il valore del coach vince su quello stimato, campo per campo
   const senza = soglieValide({ fcMax: null, fcSoglia: null, passoSoglia_s: null }, null)
   expect(senza).toMatchObject({ fcMax: null, fcSoglia: null, passoSoglia_s: null })
   expect(senza.fonte).toEqual({ fcMax: null, fcSoglia: null, passoSoglia_s: null })
+})
+
+// una corsa con un parziale per km intero (tempi al km in s) e, se serve, un ultimo spezzone decimale
+const corsaConParziali = (id, tempi, extraKm = null, giorno = '2026-04-01') => {
+  const parziali = tempi.map((t, i) => ({ km: i + 1, tempo_s: t, passo_s: t, fc: 150 }))
+  if (extraKm) parziali.push({ km: tempi.length + extraKm, tempo_s: 100, passo_s: 100, fc: 150 })
+  const durata_s = tempi.reduce((a, b) => a + b, 0)
+  return { id, giorno, durata_s, distanza_m: tempi.length * 1000, fc_media: 150, fc_max: null, parziali, giri: null, programma: null }
+}
+
+describe('numeriPeriodo e variazione', () => {
+  test('numeriPeriodo: km, ore, corse e passo medio sulle sole corse con distanza; null senza distanza', () => {
+    const r = numeriPeriodo([
+      { durata_s: 3000, distanza_m: 10000 },
+      { durata_s: 600, distanza_m: null },
+      { durata_s: 1800, distanza_m: 5000 },
+    ])
+    expect(r.km).toBeCloseTo(15); expect(r.ore).toBeCloseTo(5400 / 3600); expect(r.corse).toBe(3)
+    expect(r.passoMedio_s).toBeCloseTo(4800 / 15) // 320 s/km: la corsa senza distanza non entra
+    expect(numeriPeriodo([{ durata_s: 600, distanza_m: null }]).passoMedio_s).toBeNull()
+    expect(numeriPeriodo([])).toEqual({ km: 0, ore: 0, corse: 0, passoMedio_s: null })
+  })
+  test('variazione: frazione, null se prima è 0 o manca', () => {
+    expect(variazione(15, 10)).toBeCloseTo(0.5); expect(variazione(5, 10)).toBeCloseTo(-0.5)
+    expect(variazione(5, 0)).toBeNull(); expect(variazione(5, null)).toBeNull(); expect(variazione(null, 5)).toBeNull()
+  })
+})
+test('settimaneCorsa: una riga per settimana da lunedì, km per settimana, zone null senza FC (mai zeri)', () => {
+  const s = { fcMax: 200 }
+  const corse = [
+    { giorno: '2026-04-06', durata_s: 1200, distanza_m: 4000, fc_media: 150, parziali: null }, // lunedì
+    { giorno: '2026-04-12', durata_s: 1200, distanza_m: 6000, fc_media: 150, parziali: null }, // domenica, stessa settimana
+    { giorno: '2026-04-20', durata_s: 1200, distanza_m: 3000, fc_media: null, parziali: null },
+  ]
+  const r = settimaneCorsa(corse, s, '2026-04-06', '2026-04-26')
+  expect(r.map(x => x.inizio)).toEqual(['2026-04-06', '2026-04-13', '2026-04-20'])
+  expect(r.map(x => x.km)).toEqual([10, 0, 3])
+  expect(r[0].zone).toEqual([0, 0, 40, 0, 0])
+  expect(r[1].zone).toBeNull(); expect(r[2].zone).toBeNull()
+  // da a metà settimana: la prima riga parte comunque dal lunedì
+  expect(settimaneCorsa(corse, s, '2026-04-09', '2026-04-12').map(x => x.inizio)).toEqual(['2026-04-06'])
+})
+test('intensita: minuti per zona, facile Z1-Z2, medio Z3, duro Z4-Z5; null se nessuna corsa ha FC', () => {
+  const s = { fcMax: 200 }
+  const corse = [
+    { durata_s: 600, fc_media: 110, parziali: null }, // Z1 10
+    { durata_s: 1200, fc_media: 130, parziali: null }, // Z2 20
+    { durata_s: 1800, fc_media: 150, parziali: null }, // Z3 30
+    { durata_s: 2400, fc_media: 170, parziali: null }, // Z4 40
+    { durata_s: 3000, fc_media: null, parziali: null }, // senza FC: fuori
+  ]
+  const r = intensita(corse, s)
+  expect(r.zone).toEqual([10, 20, 30, 40, 0])
+  expect([r.facile, r.medio, r.duro]).toEqual([30, 30, 40])
+  expect(intensita([{ durata_s: 3000, fc_media: null, parziali: null }], s)).toBeNull()
+  expect(intensita([], s)).toBeNull()
+})
+describe('recordPeriodo', () => {
+  test('recordPeriodo: 1 km = parziale intero più veloce; 5 e 10 = finestra di parziali interi consecutivi più veloce; Mezza = durata × 21097/distanza delle corse ≥ 21097 m; ultimo spezzone decimale escluso', () => {
+    const c = corsaConParziali('c1', [300, 290, 280, 295, 300, 310], 0.5) // tempi al km in s, più uno spezzone da 6,5
+    const r = recordPeriodo([c])
+    expect(r.find(x => x.nome === '1 km')).toMatchObject({ tempo_s: 280, giorno: '2026-04-01', corsaId: 'c1' })
+    expect(r.find(x => x.nome === '5 km').tempo_s).toBe(1465) // km 1-5; km 2-6 fa 1475
+    expect(r.find(x => x.nome === '10 km')).toEqual({ nome: '10 km', tempo_s: null, giorno: null, corsaId: null })
+    expect(r.find(x => x.nome === 'Mezza').tempo_s).toBeNull()
+    // lo spezzone decimale, anche se velocissimo (100 s), non diventa il record del km
+    expect(r.find(x => x.nome === '1 km').tempo_s).not.toBe(100)
+  })
+  test('recordPeriodo: la finestra deve essere di km consecutivi (un buco la interrompe)', () => {
+    const c = corsaConParziali('c2', [300, 300, 300, 300, 300, 300])
+    c.parziali = c.parziali.filter(p => p.km !== 3) // manca il km 3
+    expect(recordPeriodo([c]).find(x => x.nome === '5 km').tempo_s).toBeNull()
+  })
+  test('recordPeriodo: Mezza = tempo proporzionale a 21097 m, vince la migliore; il record più veloce fra più corse', () => {
+    const lunga = { id: 'l1', giorno: '2026-04-05', durata_s: 7800, distanza_m: 22000, parziali: null }
+    const piu = { id: 'l2', giorno: '2026-04-09', durata_s: 7000, distanza_m: 21097, parziali: null }
+    const corta = { id: 's', giorno: '2026-04-10', durata_s: 1000, distanza_m: 21096, parziali: null }
+    const m = recordPeriodo([lunga, piu, corta]).find(x => x.nome === 'Mezza')
+    expect(m.tempo_s).toBe(Math.round(7000)) ; expect(m.corsaId).toBe('l2'); expect(m.giorno).toBe('2026-04-09')
+    expect(recordPeriodo([lunga]).find(x => x.nome === 'Mezza').tempo_s).toBeCloseTo(7800 * 21097 / 22000, 5)
+    const veloce = corsaConParziali('v', [250, 300], 0, '2026-04-02')
+    expect(recordPeriodo([corsaConParziali('a', [280, 300]), veloce]).find(x => x.nome === '1 km')).toMatchObject({ tempo_s: 250, corsaId: 'v' })
+  })
+})
+describe('nelPasso', () => {
+  const g = (n, passo_s) => ({ n, passo_s })
+  const prog = (veloce_s, lento_s) => ({ tipo: 'corsa', obiettivo: 'passo', veloce_s, lento_s })
+  const corsa = (giri, programma = [prog(290, 310)]) => ({ programma, giri })
+  test('nelPasso: null con meno di 3 corse col programma; «dentro» = tutti i giri del confronto con esito dentro (confrontoGiri), quelli senza giudizio non contano', () => {
+    const dentro = corsa([g(1, 300)])
+    const fuori = corsa([g(1, 400)])
+    const misto = { programma: [prog(290, 310), prog(290, 310), { tipo: 'corsa', obiettivo: 'libero' }], giri: [g(1, 300), g(2, 305), g(3, 500)] }
+    const senzaGiudizio = { programma: [{ tipo: 'corsa', obiettivo: 'libero' }], giri: [g(1, 300)] }
+    const senzaProgramma = { programma: null, giri: [g(1, 300)] }
+    // sotto 3 corse valide
+    expect(nelPasso([dentro, fuori, senzaGiudizio, senzaProgramma])).toBeNull()
+    // il libero (esito null) non rompe «dentro»; senzaGiudizio e senzaProgramma non contano nel totale
+    expect(nelPasso([dentro, fuori, misto, senzaGiudizio, senzaProgramma])).toEqual({ dentro: 2, totale: 3 })
+    expect(nelPasso([dentro, dentro, dentro])).toEqual({ dentro: 3, totale: 3 })
+    // basta un giro fuori per non essere dentro
+    expect(nelPasso([dentro, dentro, corsa([g(1, 300), g(2, 400)], [prog(290, 310), prog(290, 310)])])).toEqual({ dentro: 2, totale: 3 })
+  })
+})
+describe('corseProgrammate', () => {
+  const run = { steps: [] }
+  const riga = (status, sections = run, date) => ({ status, athlete_id: 'a', workouts: { sections, ...(date ? { date } : {}) } })
+  test('corseProgrammate: conta solo Running con data ≤ oggi; fatte = status completed', () => {
+    const righe = [
+      riga('completed', run, '2026-04-05'),
+      riga('pending', run, '2026-04-10'), // oggi: conta
+      riga('pending', run, '2026-04-11'), // futura: fuori
+      riga('completed', { category: 'Hyrox' }, '2026-04-05'), // non corsa
+      riga('completed', { category: 'Running' }), // senza data: conta
+    ]
+    expect(corseProgrammate(righe, OGGI)).toEqual({ fatte: 2, assegnate: 3 })
+    expect(corseProgrammate([riga('completed', { category: 'Hyrox' })], OGGI)).toBeNull()
+    expect(corseProgrammate([riga('pending', run, '2026-05-01')], OGGI)).toBeNull()
+    expect(corseProgrammate([], OGGI)).toBeNull()
+  })
+})
+test('statoForma: -21 troppo, -6 carico, 0 equilibrio, 11 fresco', () => {
+  expect([-21, -6, 0, 11].map(statoForma)).toEqual(['troppo', 'carico', 'equilibrio', 'fresco'])
+  // i bordi: -20, -5 e 10 stanno dalla parte più calma
+  expect([-20, -5, 10].map(statoForma)).toEqual(['carico', 'equilibrio', 'equilibrio'])
 })

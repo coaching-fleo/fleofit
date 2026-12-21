@@ -2,7 +2,9 @@
 // Logica PURA sulle righe corsa (`{ giorno, durata_s, fc_media, fc_max,
 // parziali: [{ km, tempo_s, passo_s, fc }] }`, forma di `compattaCorsa.ts`).
 // Un dato che manca è `null`: mai uno zero.
-import { format } from 'date-fns'
+import { format, startOfWeek } from 'date-fns'
+import { confrontoGiri } from './corsaGarmin'
+import { categoriaDi } from './categorie'
 
 export const FUNZIONE_ANALISI_CORSA = 'analisi_corsa'
 export const FUNZIONE_ANALISI_CORSA_ATLETA = 'analisi_corsa_atleta'
@@ -165,4 +167,125 @@ export function soglieValide(stimate, delCoach) {
     else { out[campo] = null; fonte[campo] = null }
   }
   return out
+}
+
+const FINESTRE_RECORD = [['5 km', 5], ['10 km', 10]]
+const MEZZA_M = 21097
+const COPPIA_CORSE_MINIME = 3
+
+/** Km, ore, numero di corse e passo medio (sulle sole corse con distanza). */
+export function numeriPeriodo(corse) {
+  const lista = Array.isArray(corse) ? corse : []
+  let metri = 0
+  let secondiConDistanza = 0
+  let secondi = 0
+  for (const c of lista) {
+    if (ok(c.durata_s)) secondi += c.durata_s
+    if (ok(c.distanza_m)) {
+      metri += c.distanza_m
+      if (ok(c.durata_s)) secondiConDistanza += c.durata_s
+    }
+  }
+  return {
+    km: metri / 1000,
+    ore: secondi / 3600,
+    corse: lista.length,
+    passoMedio_s: metri > 0 && secondiConDistanza > 0 ? secondiConDistanza / (metri / 1000) : null,
+  }
+}
+
+/** Variazione come frazione; `null` se manca uno dei due numeri o `prima` è 0. */
+export function variazione(ora, prima) {
+  if (typeof ora !== 'number' || !Number.isFinite(ora) || !ok(prima)) return null
+  return (ora - prima) / prima
+}
+
+/** Una riga per settimana (da lunedì) da `da` ad `a`: km e minuti per zona (`null` senza FC). */
+export function settimaneCorsa(corse, soglie, da, a) {
+  const lista = (Array.isArray(corse) ? corse : []).filter(c => c.giorno >= da && c.giorno <= a)
+  const lunedi = (g) => format(startOfWeek(new Date(`${g}T12:00:00`), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  const righe = []
+  for (let w = lunedi(da); w <= a; w = aggiungiGiorni(w, 7)) {
+    const fine = aggiungiGiorni(w, 6)
+    const sue = lista.filter(c => c.giorno >= w && c.giorno <= fine)
+    let zone = null
+    for (const c of sue) {
+      const m = minutiInZona(c, soglie)
+      if (!m) continue
+      zone = zone ? zone.map((v, i) => v + m[i]) : m
+    }
+    righe.push({ inizio: w, km: sue.reduce((k, c) => k + (ok(c.distanza_m) ? c.distanza_m / 1000 : 0), 0), zone })
+  }
+  return righe
+}
+
+/** Minuti per zona sul periodo e il riassunto facile (Z1-Z2) / medio (Z3) / duro (Z4-Z5); `null` senza FC. */
+export function intensita(corse, soglie) {
+  let zone = null
+  for (const c of Array.isArray(corse) ? corse : []) {
+    const m = minutiInZona(c, soglie)
+    if (!m) continue
+    zone = zone ? zone.map((v, i) => v + m[i]) : m
+  }
+  if (!zone) return null
+  return { zone, facile: zone[0] + zone[1], medio: zone[2], duro: zone[3] + zone[4] }
+}
+
+/** 1 km, 5 km, 10 km (sui parziali interi) e Mezza (proporzione, corse ≥ 21097 m). */
+export function recordPeriodo(corse) {
+  const lista = Array.isArray(corse) ? corse : []
+  const migliori = { '1 km': null, '5 km': null, '10 km': null, Mezza: null }
+  const prova = (nome, tempo_s, c) => {
+    if (!ok(tempo_s)) return
+    if (!migliori[nome] || tempo_s < migliori[nome].tempo_s) migliori[nome] = { tempo_s, giorno: c.giorno ?? null, corsaId: c.id ?? null }
+  }
+  for (const c of lista) {
+    const interi = (Array.isArray(c.parziali) ? c.parziali : []).filter(p => Number.isInteger(p.km) && ok(p.tempo_s))
+    for (const p of interi) prova('1 km', p.tempo_s, c)
+    for (const [nome, n] of FINESTRE_RECORD) {
+      for (let i = 0; i + n <= interi.length; i++) {
+        const finestra = interi.slice(i, i + n)
+        if (finestra.every((p, k) => k === 0 || p.km === finestra[k - 1].km + 1)) prova(nome, finestra.reduce((t, p) => t + p.tempo_s, 0), c)
+      }
+    }
+    if (ok(c.distanza_m) && c.distanza_m >= MEZZA_M && ok(c.durata_s)) prova('Mezza', (c.durata_s * MEZZA_M) / c.distanza_m, c)
+  }
+  return Object.entries(migliori).map(([nome, r]) => ({ nome, tempo_s: r?.tempo_s ?? null, giorno: r?.giorno ?? null, corsaId: r?.corsaId ?? null }))
+}
+
+/** Corse col programma chiesto: quante hanno tutti i giri giudicati «dentro». `null` sotto 3. */
+export function nelPasso(corse) {
+  let totale = 0
+  let dentro = 0
+  for (const c of Array.isArray(corse) ? corse : []) {
+    const righe = confrontoGiri({ programma: c.programma, giri: c.giri })
+    const esiti = (righe || []).map(r => r.esito).filter(e => e !== null && e !== undefined)
+    if (esiti.length === 0) continue
+    totale++
+    if (esiti.every(e => e === 'dentro')) dentro++
+  }
+  return totale >= COPPIA_CORSE_MINIME ? { dentro, totale } : null
+}
+
+/** Quante delle corse assegnate (Running, con data ≤ oggi se la data c'è) sono state fatte. `null` se nessuna. */
+export function corseProgrammate(assegnazioni, oggi) {
+  const fine = format(oggi, 'yyyy-MM-dd')
+  let assegnate = 0
+  let fatte = 0
+  for (const r of Array.isArray(assegnazioni) ? assegnazioni : []) {
+    if (categoriaDi(r?.workouts?.sections) !== 'Running') continue
+    const data = r.workouts?.date
+    if (data && data > fine) continue
+    assegnate++
+    if (r.status === 'completed') fatte++
+  }
+  return assegnate > 0 ? { fatte, assegnate } : null
+}
+
+/** Come sta l'atleta dalla Forma: troppo (< -20), carico (< -5), fresco (> 10), se no equilibrio. */
+export function statoForma(forma) {
+  if (forma < -20) return 'troppo'
+  if (forma < -5) return 'carico'
+  if (forma > 10) return 'fresco'
+  return 'equilibrio'
 }
