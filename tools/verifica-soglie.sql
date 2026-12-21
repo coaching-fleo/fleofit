@@ -118,9 +118,9 @@ begin
   begin
     insert into public.coach_atleti (athlete_id, coach_id) values (at, c1) on conflict do nothing;
     perform pg_temp.come(c1, c1_email);
-    insert into public.soglie_atleta (athlete_id, fc_max, passo_soglia_s, da)
-      values (at, 190, 270, 'Coach') on conflict (athlete_id) do update
-      set fc_max = excluded.fc_max, passo_soglia_s = excluded.passo_soglia_s, da = excluded.da, aggiornato_il = now();
+    insert into public.soglie_atleta (athlete_id, fc_max, passo_soglia_s)
+      values (at, 190, 270) on conflict (athlete_id) do update
+      set fc_max = excluded.fc_max, passo_soglia_s = excluded.passo_soglia_s;
     if pg_temp.conta(format('select 1 from public.soglie_atleta where athlete_id = %L and fc_max = 190 and fc_soglia is null', at)) <> 1 then
       raise exception 'FALLITO: 1. il coach non rilegge quello che ha salvato';
     end if;
