@@ -41,7 +41,7 @@ import { challengeSemi } from './demoChallenge'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 46   // 46: scheletri e prova recap e regole, uniti (18/12/2026); 45: prova recap e regole; 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 47   // 47: le corse per l'analisi della corsa, sette atleti su 60 settimane (21/12/2026); 46: scheletri e prova recap e regole, uniti (18/12/2026); 45: prova recap e regole; 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -762,6 +762,85 @@ const datiCorsa = (c, extra) => ({
 const corsaDiIeriDi = (aws) =>
   aws.find(a => a.athlete_id === 'at-sara' && a.workout_id === 'w-corsa' && a.completed_date === giorno(-1))
 
+
+// ── Corse per l'ANALISI DELLA CORSA nel Report (21/12/2026) ────────────────
+// Sette atleti, ~60 settimane, 3-4 corse a settimana, INVENTATE e deterministiche
+// (generatore pseudo-casuale seminato dall'id: la demo è uguale a ogni azzeramento).
+// Righe libere (`athlete_workout_id: null`, id `gac-…`): non cambiano il significato
+// dei calendari. ⚠️ Dentro una funzione, mai costanti di modulo (`sorveglia-demo`).
+// Marco e Giulia hanno i dieci giorni finali molto carichi, Sofia è ferma da due
+// settimane, gli altri vanno regolari. Sara ha tre corse con programma e giri.
+const corseAnalisi = (occupati, vietati) => {
+  const seme = (id) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
+  const rand = (id) => { let x = seme(id) || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 } }
+  // passo medio di partenza (s/km), FC di riposo-lavoro, km tipici, e se è scarico/carico
+  const profili = {
+    'at-sara': { passo: 330, fc: 150, km: 9, tipo: 'regolare' },
+    'at-marco': { passo: 305, fc: 158, km: 10, tipo: 'carico' },
+    'at-luca': { passo: 345, fc: 152, km: 8, tipo: 'regolare' },
+    'at-giulia': { passo: 320, fc: 155, km: 9, tipo: 'carico' },
+    'at-elena': { passo: 360, fc: 148, km: 7, tipo: 'regolare' },
+    'at-paolo': { passo: 340, fc: 154, km: 8, tipo: 'regolare' },
+    'at-sofia': { passo: 350, fc: 150, km: 7, tipo: 'fermo' },
+  }
+  const righe = []
+  for (const [atleta, pr] of Object.entries(profili)) {
+    const r = rand(atleta)
+    let n = 0
+    for (let s = 60; s >= 0; s--) {
+      const quante = 3 + (r() < 0.5 ? 1 : 0)
+      const giorni = [1, 3, 5, 6].slice(0, quante)
+      for (const gs of giorni) {
+        // scarto dal lunedì della settimana corrente, i giorni da -2 a ieri-1 restano liberi
+        const scarto = giorno(lunedi() - s * 7 + gs)
+        const dist = giorno(0)
+        const delta = (new Date(dist) - new Date(scarto)) / 86400000
+        if (delta < 2) continue
+        if (pr.tipo === 'fermo' && delta < 16) continue
+        if (vietati.has(scarto) || occupati.has(`${atleta}|${scarto}`)) continue
+        const migliora = 1 - (60 - s) * 0.0009                       // lento miglioramento
+        const caricoFinale = pr.tipo === 'carico' && delta < 11 ? 1.55 : 1
+        const lunga = gs === 6 ? 1.5 : 1
+        const km = Math.max(3, Math.round(pr.km * lunga * caricoFinale * (0.8 + r() * 0.4) * 10) / 10)
+        const passo = Math.round(pr.passo * migliora * (gs === 6 ? 1.05 : 1) * (0.97 + r() * 0.06))
+        const fc = Math.round(pr.fc + (330 - passo) * -0.05 + (r() * 8 - 4) + (caricoFinale > 1 ? 4 : 0))
+        const nParz = Math.floor(km)
+        const parziali = Array.from({ length: nParz }, (_, i) => {
+          const p = Math.round(passo * (0.98 + r() * 0.04) * (1 + i * 0.002))
+          return { km: i + 1, tempo_s: p, passo_s: p, fc: Math.round(fc - 4 + (i / Math.max(1, nParz - 1)) * 9 + r() * 3) }
+        })
+        const durata_s = Math.round(km * passo)
+        const base = {
+          athlete_id: atleta, creato_at: new Date().toISOString(), id: `gac-${atleta.slice(3)}-${++n}`,
+          garmin_id: `demo-ac-${atleta.slice(3)}-${n}`, giorno: scarto, inizio: `${scarto}T17:30:00Z`,
+          tipo: 'RUNNING', durata_s, distanza_m: Math.round(km * 1000), athlete_workout_id: null, abbinamento: null,
+        }
+        const dettagli = { versione: 1, parziali, giri: [], serie: null, forma: null }
+        righe.push({ ...base, dati: { dispositivo: 'Forerunner 265', manuale: false, fc_media: fc, fc_max: fc + 18, dettagli } })
+      }
+    }
+  }
+  // Tre corse di Sara con il programma chiesto e i giri fatti («Programma e realtà»).
+  const programma = [
+    { tipo: 'riscaldamento', obiettivo: 'zona', zona: 1 },
+    { tipo: 'corsa', obiettivo: 'passo', lento_s: 330, veloce_s: 320 },
+    { tipo: 'recupero', obiettivo: 'libero', etichetta: 'Camminata' },
+    { tipo: 'corsa', obiettivo: 'passo', lento_s: 330, veloce_s: 320 },
+    { tipo: 'defaticamento', obiettivo: 'zona', zona: 1 },
+  ]
+  const passi = [400, 325, 600, 322, 410]
+  const durate = [600, 480, 120, 480, 480]
+  const conProgramma = righe.filter(x => x.athlete_id === 'at-sara').slice(-14).filter((_, i) => i % 5 === 0)
+  for (const x of conProgramma) {
+    x.dati.dettagli = {
+      ...x.dati.dettagli,
+      programma,
+      giri: programma.map((_, i) => ({ n: i + 1, distanza_m: Math.round(durate[i] / passi[i] * 1000), tempo_s: durate[i], passo_s: passi[i], fc: 130 + i * 6 })),
+    }
+  }
+  return righe
+}
+
 const garmin_attivita = (aws) => {
   const corsaDiIeri = corsaDiIeriDi(aws)
   const sabato = sabatoLibero(aws)
@@ -792,6 +871,10 @@ const garmin_attivita = (aws) => {
       dati: datiCorsa(libera, { calorie: 380 }),
       athlete_workout_id: null, abbinamento: null },
     ...prova,
+    ...corseAnalisi(new Set([
+      ...aws.filter(a => a.athlete_id === 'at-sara' && a.completed_date).map(a => `at-sara|${a.completed_date}`),
+      ...[giorno(-1), sabato, ...prova.map(p => p.giorno)].map(g => `at-sara|${g}`),
+    ]), new Set([sabato])),   // il sabato libero di Sara resta l'unica voce libera di quel giorno
   ]
 }
 
