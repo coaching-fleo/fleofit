@@ -25,6 +25,15 @@ describe.each([['lunedì', '2026-12-21T10:00:00'], ['giovedì', '2026-12-17T10:0
     expect(['carico', 'troppo']).toContain(stato(corseDi('at-giulia'), oggi))
     expect(stato(corseDi('at-elena'), oggi)).toBe('fresco')
   })
+  it('nessuna corsa libera di Sara cade in un giorno con una sua assegnazione, lezioni del centro comprese', () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date(quando))
+    const d = semi()
+    const giorni = new Set(d.athlete_workouts.filter(r => r.athlete_id === 'at-sara').map(r => r.completed_date))
+    expect(d.athlete_workouts.some(r => r.athlete_id === 'at-sara' && r.lezione_id)).toBe(true)
+    const sue = d.garmin_attivita.filter(g => g.id.startsWith('gac-sara-'))
+    expect(sue.length).toBeGreaterThan(0)
+    expect(sue.filter(g => giorni.has(g.giorno))).toEqual([])
+  })
   it('Sofia e Paolo non hanno corse, Sara niente nelle ultime due settimane', () => {
     expect(corseDi('at-sofia')).toHaveLength(0)
     expect(corseDi('at-paolo')).toHaveLength(0)
