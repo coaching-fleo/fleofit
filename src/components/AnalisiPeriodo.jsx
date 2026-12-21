@@ -6,7 +6,7 @@
 // Il calcolo sta in `src/lib/analisi.js`, il disegno in `AnalisiUI.jsx` e nei
 // grafici di `src/components/grafici/`; qui restano la rete e i filtri.
 
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { traccia } from '../lib/avvioStatistiche'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
@@ -37,6 +37,17 @@ import { eEsempio } from '../lib/atletaEsempio/riconosci'
 import { csvDa, nomeFileAnalisi } from '../lib/esportaCsv'
 import { leggiComeStaiFra, comeStaiPerSettimana, mediaComeStaiPer } from '../lib/comeStai'
 import { leggiPeriodo, percorsoReport, PERIODO_ANALISI } from '../lib/periodoReport'
+import { useFunzione } from '../useFunzione'
+
+// L'analisi della corsa (spec 2026-12-21-analisi-corsa-design): con la
+// categoria Corsa e un atleta scelto prende il posto dei riquadri, se
+// l'interruttore `analisi_corsa` è acceso. Pigra: grafici e calcoli suoi non
+// entrano nel Report della settimana.
+const SezioneCorsaAtleta = lazy(() => import('./corsa/analisi/SezioneCorsaAtleta'))
+// È `FUNZIONE_ANALISI_CORSA` di src/lib/analisiCorsa.js, scritto qui a mano:
+// importarlo porterebbe tutta la logica della corsa in ogni Report lungo
+// (il test SezioneCorsaAtleta controlla che i due nomi coincidano).
+export const INTERRUTTORE_ANALISI_CORSA = 'analisi_corsa'
 
 /** Righe per lettura: il massimo che Supabase restituisce di serie. */
 export const PAGINA = 1000
@@ -53,7 +64,7 @@ async function leggiAssegnazioni(da, a) {
   const tutte = []
   for (let pagina = 0; ; pagina++) {
     const { data, error } = await supabase.from('athlete_workouts')
-      .select('id, athlete_id, completed_date, status, notes, voice_note_url, workouts(id, title, sections)')
+      .select('id, athlete_id, completed_date, status, notes, voice_note_url, workouts(id, title, date, sections)')
       .gte('completed_date', da).lte('completed_date', a)
       .order('completed_date', { ascending: true })
       .order('id', { ascending: true })
@@ -83,6 +94,7 @@ function AnalisiPeriodoVera({ atletaId = null }) {
   const ACWR_BASSO = regole.acwrBasso
   const ACWR_ALTO = regole.acwrAlto
   const desktop = eDesktop(useSchermoLargo(), role)
+  const analisiCorsa = useFunzione(INTERRUTTORE_ANALISI_CORSA)
   const navigate = useNavigate()
   const [parametri, setParametri] = useSearchParams()
 
@@ -176,6 +188,15 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     }
   }, [visti, righe, settimane, precedenti, comeStai])
 
+  // La sezione corsa: `null` finché l'interruttore non si sa (scheletro, non i riquadri per un attimo).
+  const conCorsa = categoria === 'Running' && !!atletaId
+  const sezioneCorsa = conCorsa ? analisiCorsa : false
+  const daPeriodo = settimane[0].da
+  const aPeriodo = settimane.at(-1).a
+  const assegnazioniCorsa = useMemo(() => (sezioneCorsa
+    ? assegnazioni.filter(r => r.athlete_id === atletaId && r.completed_date >= daPeriodo && r.completed_date <= aPeriodo)
+    : []), [sezioneCorsa, assegnazioni, atletaId, daPeriodo, aPeriodo])
+
   if (role === 'athlete') return null
   const scegliAtleta = (id) => id && navigate(percorsoReport({ atletaId: id, periodo, categoria }))
 
@@ -230,6 +251,11 @@ function AnalisiPeriodoVera({ atletaId = null }) {
         ) : atleti.length === 0 ? (
           <VuotoReport titolo="Nessun atleta in rubrica"
             dettaglio="L'analisi nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare." />
+        ) : sezioneCorsa === null ? <ScheletroAnalisi /> : sezioneCorsa ? (
+          <Suspense fallback={<ScheletroAnalisi />}>
+            <SezioneCorsaAtleta atletaId={atletaId} periodo={{ da: daPeriodo, a: aPeriodo, settimane: periodo }}
+              assegnazioni={assegnazioniCorsa} confronto={null} />
+          </Suspense>
         ) : (
           <>
             <NumeriAnalisi numeri={analisi.numeri} unAtleta={!!scelto} />
