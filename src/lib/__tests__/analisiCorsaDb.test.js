@@ -20,16 +20,20 @@ describe('leggiCorseAnalisi', () => {
     expect(corse[0]).toMatchObject({ giorno: '2026-12-10', durata_s: 3000, fc_media: 150, giri: null, programma: null })
   })
 
-  it('filtra per atleta, intervallo e seleziona senza dati intero', async () => {
-    const f = fintoSupabase({ garmin_attivita: [] })
+  it.each(['garmin_attivita', 'apple_attivita'])('%s: filtra per atleta e intervallo, e seleziona gli alias giusti senza dati intero', async (tabella) => {
+    const f = fintoSupabase({})
     await leggiCorseAnalisi(f.supabase, 'u1', '2026-12-01', '2026-12-31')
-    const m = f.chiamateA('garmin_attivita')
+    const m = f.chiamateA(tabella)
     expect(m.find(c => c.metodo === 'eq').args).toEqual(['athlete_id', 'u1'])
     expect(m.find(c => c.metodo === 'gte').args).toEqual(['giorno', '2026-12-01'])
     expect(m.find(c => c.metodo === 'lte').args).toEqual(['giorno', '2026-12-31'])
-    const sel = m.find(c => c.metodo === 'select').args[0]
-    expect(sel).toContain('parziali:dati->dettagli->parziali')
-    expect(sel).not.toMatch(/(^|,\s*)dati(\s*,|$)/)
+    const colonne = m.find(c => c.metodo === 'select').args[0].split(',').map(x => x.trim())
+    for (const alias of ['fc_media:dati->fc_media', 'fc_max:dati->fc_max', 'parziali:dati->dettagli->parziali',
+      'giri:dati->dettagli->giri', 'programma:dati->dettagli->programma']) expect(colonne).toContain(alias)
+    expect(colonne).not.toContain('dati')
+    expect(colonne).not.toContain('*')
+    if (tabella === 'apple_attivita') expect(colonne).toContain('doppione:dati->doppioneDi')
+    else expect(colonne).not.toContain('doppione:dati->doppioneDi')
   })
 
   it('tiene solo le corse e scarta il doppione Apple', async () => {

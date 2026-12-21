@@ -764,60 +764,57 @@ const corsaDiIeriDi = (aws) =>
 
 
 // ── Corse per l'ANALISI DELLA CORSA nel Report (21/12/2026) ────────────────
-// Sette atleti, ~60 settimane, 3-4 corse a settimana, INVENTATE e deterministiche
-// (generatore pseudo-casuale seminato dall'id: la demo è uguale a ogni azzeramento).
-// Righe libere (`athlete_workout_id: null`, id `gac-…`): non cambiano il significato
-// dei calendari. ⚠️ Dentro una funzione, mai costanti di modulo (`sorveglia-demo`).
-// Marco e Giulia hanno i dieci giorni finali molto carichi, Sofia è ferma da due
-// settimane, gli altri vanno regolari. Sara ha tre corse con programma e giri.
-const corseAnalisi = (occupati, vietati) => {
+// Cinque atleti (non Sofia «atleta nuova», non Paolo «storico insufficiente»), ~60
+// settimane, INVENTATE e deterministiche (seme dall'id) e indipendenti dal giorno
+// della settimana in cui si apre la demo. Righe libere (`athlete_workout_id: null`,
+// id `gac-…`). Marco e Giulia corrono OGNI giorno negli ultimi 10 giorni, a doppio
+// volume e a FC alta (Forma «carico» o «troppo»); Elena è ferma da 14 giorni
+// («fresco»). Sara non ha corse nella settimana corrente e nella scorsa (la
+// «PROVA RECAP» resta com'era) né nei giorni già occupati; tre sue corse portano
+// programma e giri. ⚠️ Dentro una funzione, mai costanti di modulo (`sorveglia-demo`).
+const corseAnalisi = (occupati, vietato) => {
   const seme = (id) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
   const rand = (id) => { let x = seme(id) || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 } }
-  // passo medio di partenza (s/km), FC di riposo-lavoro, km tipici, e se è scarico/carico
   const profili = {
     'at-sara': { passo: 330, fc: 150, km: 9, tipo: 'regolare' },
     'at-marco': { passo: 305, fc: 158, km: 10, tipo: 'carico' },
     'at-luca': { passo: 345, fc: 152, km: 8, tipo: 'regolare' },
     'at-giulia': { passo: 320, fc: 155, km: 9, tipo: 'carico' },
-    'at-elena': { passo: 360, fc: 148, km: 7, tipo: 'regolare' },
-    'at-paolo': { passo: 340, fc: 154, km: 8, tipo: 'regolare' },
-    'at-sofia': { passo: 350, fc: 150, km: 7, tipo: 'fermo' },
+    'at-elena': { passo: 360, fc: 148, km: 7, tipo: 'fermo' },
   }
+  const primoSara = nellaSettimana(-1, 0)   // da qui in poi Sara non ha corse nuove
   const righe = []
   for (const [atleta, pr] of Object.entries(profili)) {
     const r = rand(atleta)
     let n = 0
-    for (let s = 60; s >= 0; s--) {
-      const quante = 3 + (r() < 0.5 ? 1 : 0)
-      const giorni = [1, 3, 5, 6].slice(0, quante)
-      for (const gs of giorni) {
-        // scarto dal lunedì della settimana corrente, i giorni da -2 a ieri-1 restano liberi
-        const scarto = giorno(lunedi() - s * 7 + gs)
-        const dist = giorno(0)
-        const delta = (new Date(dist) - new Date(scarto)) / 86400000
-        if (delta < 2) continue
-        if (pr.tipo === 'fermo' && delta < 16) continue
-        if (vietati.has(scarto) || occupati.has(`${atleta}|${scarto}`)) continue
-        const migliora = 1 - (60 - s) * 0.0009                       // lento miglioramento
-        const caricoFinale = pr.tipo === 'carico' && delta < 11 ? 1.55 : 1
-        const lunga = gs === 6 ? 1.5 : 1
-        const km = Math.max(3, Math.round(pr.km * lunga * caricoFinale * (0.8 + r() * 0.4) * 10) / 10)
-        const passo = Math.round(pr.passo * migliora * (gs === 6 ? 1.05 : 1) * (0.97 + r() * 0.06))
-        const fc = Math.round(pr.fc + (330 - passo) * -0.05 + (r() * 8 - 4) + (caricoFinale > 1 ? 4 : 0))
-        const nParz = Math.floor(km)
-        const parziali = Array.from({ length: nParz }, (_, i) => {
-          const p = Math.round(passo * (0.98 + r() * 0.04) * (1 + i * 0.002))
-          return { km: i + 1, tempo_s: p, passo_s: p, fc: Math.round(fc - 4 + (i / Math.max(1, nParz - 1)) * 9 + r() * 3) }
-        })
-        const durata_s = Math.round(km * passo)
-        const base = {
-          athlete_id: atleta, creato_at: new Date().toISOString(), id: `gac-${atleta.slice(3)}-${++n}`,
-          garmin_id: `demo-ac-${atleta.slice(3)}-${n}`, giorno: scarto, inizio: `${scarto}T17:30:00Z`,
-          tipo: 'RUNNING', durata_s, distanza_m: Math.round(km * 1000), athlete_workout_id: null, abbinamento: null,
-        }
-        const dettagli = { versione: 1, parziali, giri: [], serie: null, forma: null }
-        righe.push({ ...base, dati: { dispositivo: 'Forerunner 265', manuale: false, fc_media: fc, fc_max: fc + 18, dettagli } })
+    for (let delta = 420; delta >= 1; delta--) {
+      const data = giorno(-delta)
+      // il sabato libero di Sara (ga-2) resta l'unica voce libera di quel giorno, per tutti
+      if (data === vietato || occupati.has(`${atleta}|${data}`)) continue
+      if (atleta === 'at-sara' && data >= primoSara) continue
+      const carica = pr.tipo === 'carico' && delta <= 10
+      if (pr.tipo === 'fermo' && delta <= 14) continue
+      const dow = new Date(`${data}T12:00:00`).getDay()
+      const fisso = [2, 4, 6, 0].includes(dow)
+      const tira = r()   // sempre estratto: la sequenza non dipende dal ramo
+      if (!carica && !(fisso && tira < 0.8)) continue
+      const migliora = 1 - (420 - delta) * 0.00015
+      const lunga = dow === 0 ? 1.5 : 1
+      const km = Math.max(3, Math.round(pr.km * lunga * (carica ? 2 : 1) * (0.8 + r() * 0.4) * 10) / 10)
+      const passo = Math.round(pr.passo * migliora * (dow === 0 ? 1.05 : 1) * (carica ? 0.97 : 1) * (0.97 + r() * 0.06))
+      const fc = Math.round(pr.fc + (carica ? 18 : 0) + (r() * 8 - 4))
+      const nParz = Math.floor(km)
+      const parziali = Array.from({ length: nParz }, (_, i) => {
+        const p = Math.round(passo * (0.98 + r() * 0.04) * (1 + i * 0.002))
+        return { km: i + 1, tempo_s: p, passo_s: p, fc: Math.round(fc - 4 + (i / Math.max(1, nParz - 1)) * 9 + r() * 3) }
+      })
+      const base = {
+        athlete_id: atleta, creato_at: new Date().toISOString(), id: `gac-${atleta.slice(3)}-${++n}`,
+        garmin_id: `demo-ac-${atleta.slice(3)}-${n}`, giorno: data, inizio: `${data}T17:30:00Z`,
+        tipo: 'RUNNING', durata_s: Math.round(km * passo), distanza_m: Math.round(km * 1000), athlete_workout_id: null, abbinamento: null,
       }
+      const dettagli = { versione: 1, parziali, giri: [], serie: null, forma: null }
+      righe.push({ ...base, dati: { dispositivo: 'Forerunner 265', manuale: false, fc_media: fc, fc_max: fc + 18, dettagli } })
     }
   }
   // Tre corse di Sara con il programma chiesto e i giri fatti («Programma e realtà»).
@@ -874,7 +871,7 @@ const garmin_attivita = (aws) => {
     ...corseAnalisi(new Set([
       ...aws.filter(a => a.athlete_id === 'at-sara' && a.completed_date).map(a => `at-sara|${a.completed_date}`),
       ...[giorno(-1), sabato, ...prova.map(p => p.giorno)].map(g => `at-sara|${g}`),
-    ]), new Set([sabato])),   // il sabato libero di Sara resta l'unica voce libera di quel giorno
+    ]), sabato),
   ]
 }
 
