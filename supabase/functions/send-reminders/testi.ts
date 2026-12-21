@@ -21,17 +21,22 @@ export const TITOLO_REGISTRATO_VECCHIO = '👋 Nuovo atleta'
 export const TITOLO_COLLEGATO = TITOLO_REGISTRATO
 
 /** Titolo e corpo della notifica al coach per una `action`. `daGarmin` vale solo per `completed`. */
-// I titoli che il riepilogo della sera rilegge (riepilogoCoach.ts): stessi byte di sempre.
-export const TITOLO_COMPLETATO = `✅ Workout completato!`
-export const TITOLO_LIBERO = `🏃‍♂️ Nuovo allenamento libero`
-export const PREFISSO_NOTA = `📝 Nota da `
+// I titoli che il riepilogo della sera rilegge (riepilogoCoach.ts). Dal 21/12/2026
+// senza emoji né maiuscole all'inglese; i VECCHI restano qui perché nella
+// campanella ci sono ancora righe scritte prima, e il riepilogo le deve contare.
+export const TITOLO_COMPLETATO = 'Allenamento completato'
+export const TITOLO_LIBERO = 'Nuovo allenamento libero'
+export const PREFISSO_NOTA = 'Nota da '
+export const TITOLO_COMPLETATO_VECCHIO = `✅ Workout completato!`
+export const TITOLO_LIBERO_VECCHIO = `🏃‍♂️ Nuovo allenamento libero`
+export const PREFISSO_NOTA_VECCHIO = `📝 Nota da `
 
 export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
-  let title = 'Aggiornamento Atleta'
+  let title = 'Aggiornamento atleta'
   let bodyMsg = ''
   if (body.action === 'note') {
     title = `${PREFISSO_NOTA}${body.athleteName}`
-    bodyMsg = `${body.workoutTitle}: "${body.noteText}"`
+    bodyMsg = `${body.workoutTitle}: «${body.noteText}»`
   } else if (body.action === 'completed') {
     title = TITOLO_COMPLETATO
     // Con `fonte` valida il suffisso è «· da <fonte>»; `daGarmin` senza fonte resta «· da Garmin» (app vecchie).
@@ -52,13 +57,13 @@ export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
     bodyMsg = `${body.athleteName} si è collegato a te con il tuo codice: da oggi è tra i tuoi atleti.`
   } else if (body.action === 'moved') {
     // `newDate` arriva già scritta per esteso («mer 28 ott»): qui non si formatta.
-    title = `📅 Allenamento spostato`
+    title = 'Allenamento spostato'
     bodyMsg = `${body.athleteName} ha spostato ${body.workoutTitle}${body.newDate ? ` a ${body.newDate}` : ''}`
   }
   return { title, bodyMsg }
 }
 
-export const TITOLO_GARMIN_REGISTRATO = '🎉 Allenamento completato!'
+export const TITOLO_GARMIN_REGISTRATO = 'Allenamento registrato'
 
 /**
  * La push all'atleta quando Garmin ha registrato il suo allenamento: i
@@ -69,7 +74,7 @@ export const TITOLO_GARMIN_REGISTRATO = '🎉 Allenamento completato!'
 export function testoGarminRegistrato(workoutTitle: string, workoutId: string, athleteId: string, fonte: string = 'Garmin') {
   return {
     title: TITOLO_GARMIN_REGISTRATO,
-    bodyMsg: `Complimenti! ${workoutTitle} · registrato da ${fonteAmmessa(fonte) ?? 'Garmin'}. Com'è andata?`,
+    bodyMsg: `Complimenti, ${workoutTitle} è registrato da ${fonteAmmessa(fonte) ?? 'Garmin'}. Com'è andata?`,
     route: `/workout/${workoutId}?athlete_id=${athleteId}&rpe=1`,
   }
 }
@@ -100,7 +105,7 @@ export function idsSpostamento(ids: unknown): string[] {
  */
 export function testoSpostatoDalCoach({ workoutTitle, completedDate }: { workoutTitle: string; completedDate: string }): TestoNotifica {
   const data = dataSpostamento(completedDate)
-  return { title: '📅 Allenamento spostato', bodyMsg: data ? `${workoutTitle} ora è ${data}` : `${workoutTitle} ha una data nuova` }
+  return { title: 'Allenamento spostato', bodyMsg: data ? `Il coach ha spostato ${workoutTitle} a ${data}.` : `Il coach ha cambiato la data di ${workoutTitle}.` }
 }
 
 /**
@@ -110,8 +115,8 @@ export function testoSpostatoDalCoach({ workoutTitle, completedDate }: { workout
  */
 export function testoProgrammaAggiornato({ quanti }: { quanti: number }): TestoNotifica {
   return {
-    title: '📅 Programma aggiornato',
-    bodyMsg: `Il coach ha spostato ${quanti} allenamenti: dai un'occhiata al calendario`,
+    title: 'Programma aggiornato',
+    bodyMsg: `Il coach ha spostato ${quanti} allenamenti. Le date nuove sono nel calendario.`,
   }
 }
 
@@ -124,11 +129,11 @@ const MESI_LUNGHI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno
 
 const eGara = (w: any) => w?.sections?.isEvent === true || w?.sections?.category === 'Event'
 
-/** Il testo di sempre per UNA assegnazione: identico a prima, byte per byte. */
+/** Il testo per UNA assegnazione (riscritto il 21/12/2026: niente emoji né maiuscole all'inglese). */
 export function testoNuovoSingolo(w: { title?: string, sections?: any } | null): TestoNotifica {
   return eGara(w)
-    ? { title: 'Nuovo Obiettivo in Calendario 🏁', bodyMsg: `Il coach ha aggiunto al tuo calendario: ${w?.title}. Preparati!` }
-    : { title: 'Nuovo Allenamento! 🏋️‍♂️', bodyMsg: `Il coach ti ha appena assegnato: ${w?.title}. Dai un'occhiata!` }
+    ? { title: 'Nuova gara in calendario', bodyMsg: `Il coach ha aggiunto ${w?.title} al tuo calendario.` }
+    : { title: 'Nuovo allenamento', bodyMsg: `Il coach ti ha assegnato ${w?.title}.` }
 }
 
 /** «dal 14 al 20 dicembre», «dal 28 dicembre al 3 gennaio», «per il 14 dicembre»; '' senza date. */

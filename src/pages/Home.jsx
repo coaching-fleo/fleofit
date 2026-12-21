@@ -25,8 +25,8 @@ import { useScarpaCompletamento } from '../useScarpaCompletamento'
 import { useSfidaCompletamento } from '../useSfidaCompletamento'
 // Pigre (10/12/2026): servono solo a foglio delle notifiche aperto, e in testa
 // pesavano 4,4 KB su `index` (limite 620 KB, CLAUDE.md §2).
-const RigaNotifica = lazy(() => import('../components/RigaNotifica'))
 const SuggerimentoSwipe = lazy(() => import('../components/RigaNotifica').then(m => ({ default: m.SuggerimentoSwipe })))
+const ElencoNotifiche = lazy(() => import('../components/RigaNotifica').then(m => ({ default: m.ElencoNotifiche })))
 import { prendiAccenno } from '../lib/accennoNotifiche'
 import { prendiAccennoSwipe } from '../lib/accennoSwipe'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
@@ -2084,17 +2084,16 @@ setNotifications(prev => {
               {notifications.length > 0 ? (
                 <Suspense fallback={null}>
                   <SuggerimentoSwipe desktop={desktop} daLeggere={unreadCount > 0} />
-                  {notifications.map(notif => (
-                    <RigaNotifica key={notif.id} notifica={notif}
-                      accenna={accennoNotifiche && notif.id === notifications.find(n => !n.is_read)?.id}
-                      onLetta={() => segnaNotificaLetta(notif.id)}
-                      onDaLeggere={() => segnaNotificaLetta(notif.id, false)}
-                      onApri={() => {
-                        if (!notif.is_read) segnaNotificaLetta(notif.id)
-                        closeNotifications()
-                        if (notif.route) setTimeout(() => navigate(notif.route), 300)
-                      }} />
-                  ))}
+                  {/* Divise per giorno: Oggi, Ieri, Prima (21/12/2026, RigaNotifica.jsx). */}
+                  <ElencoNotifiche notifiche={notifications}
+                    accennaId={accennoNotifiche ? notifications.find(n => !n.is_read)?.id : undefined}
+                    onLetta={(notif) => segnaNotificaLetta(notif.id)}
+                    onDaLeggere={(notif) => segnaNotificaLetta(notif.id, false)}
+                    onApri={(notif) => {
+                      if (!notif.is_read) segnaNotificaLetta(notif.id)
+                      closeNotifications()
+                      if (notif.route) setTimeout(() => navigate(notif.route), 300)
+                    }} />
                   <div className="mt-2 mb-2 flex justify-center">
                     <button onClick={() => {
                       setConfirmInfo({

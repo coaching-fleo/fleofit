@@ -12,8 +12,7 @@ import { notificaSospetto } from "./challenge.ts"
 import { compieOggi, giornoDopo, testoAuguri, testoAnno, chiRiceveAnno, avvisiCoachDomani } from './compleanno.ts';
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
 import { promemoriaMattina, promemoriaSera, oraGiusta, type RigaPromemoria } from './promemoria.ts';
-import { riepiloghiCoach, AZIONI_NEL_RIEPILOGO, TITOLI_NEL_RIEPILOGO } from './riepilogoCoach.ts';
-import { PREFISSO_NOTA } from './testi.ts';
+import { riepiloghiCoach, AZIONI_NEL_RIEPILOGO, TITOLI_NEL_RIEPILOGO, PREFISSI_NOTA } from './riepilogoCoach.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -363,8 +362,9 @@ serve(async (req) => {
 
       if (subError) throw subError;
 
-      const title = "Nuova Nota Vocale! 🎙️";
-      const bodyMsg = `Il coach ti ha lasciato un messaggio vocale per l'allenamento: ${(assignment.workouts as any).title}. Ascoltalo subito!`;
+      // Testi riscritti il 21/12/2026 (review delle notifiche, punto 5).
+      const title = "Nuova nota vocale";
+      const bodyMsg = `Il coach ti ha lasciato una nota vocale su ${(assignment.workouts as any).title}.`;
       const route = `/workout/${assignment.workout_id}?athlete_id=${assignment.athlete_id}`;
 
       const { data: dbNotifs, error: dbErr } = await supabase.from('notifications').insert({
@@ -1229,13 +1229,17 @@ serve(async (req) => {
         const da = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
         const nonLette = () => supabase.from('notifications')
           .select('user_id, title, message, route').eq('is_read', false).gte('created_at', da).limit(5000);
-        const [{ data: fatti, error: errF }, { data: note, error: errN }] = await Promise.all([
+        const [{ data: fatti, error: errF }, ...perNote] = await Promise.all([
           nonLette().in('title', TITOLI_NEL_RIEPILOGO),
-          nonLette().like('title', `${PREFISSO_NOTA}%`),
+          ...PREFISSI_NOTA.map(p => nonLette().like('title', `${p}%`)),
         ]);
         if (errF) throw errF;
-        if (errN) console.error('Riepilogo del coach: note non lette (il riepilogo parte senza):', errN);
-        const riepiloghi = riepiloghiCoach([...(fatti ?? []), ...(note ?? [])]);
+        const note = perNote.flatMap((r: any) => {
+          if (r.error) console.error('Riepilogo del coach: note non lette (il riepilogo parte senza):', r.error);
+          return r.data ?? [];
+        });
+        // «Nota da » trova anche «📝 Nota da »? No: `like` parte dall'inizio. Nessun doppione.
+        const riepiloghi = riepiloghiCoach([...(fatti ?? []), ...note]);
         if (riepiloghi.length > 0) {
           const { data: inserite, error: errIns } = await supabase.from('notifications')
             .insert(riepiloghi.map(r => ({ user_id: r.utente, title: r.title, message: r.bodyMsg, route: r.route }))).select();

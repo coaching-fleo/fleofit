@@ -50,8 +50,10 @@ export function promemoriaMattina(oggi: RigaPromemoria[], nome: string, uid: str
   const primo = daFareOggi[0]
   if (!primo) return null
   return {
-    title: `Buongiorno, ${nome}! ☀️`,
-    bodyMsg: `Oggi ti aspetta: ${titolo(primo)}. Dai il massimo!`,
+    title: `Buongiorno, ${nome}`,
+    bodyMsg: daFareOggi.length === 1
+      ? `Oggi ti aspetta ${titolo(primo)}. Buon allenamento!`
+      : `Oggi ti aspettano ${daFareOggi.length} allenamenti. Buon allenamento!`,
     route: daFareOggi.length === 1 ? scheda(primo, uid) : '/',
   }
 }
@@ -86,8 +88,8 @@ export function promemoriaSera(
   }
   if (prossimo) {
     return {
-      title: 'Preparati per domani! 🌙',
-      bodyMsg: `Domani in programma: ${titolo(prossimo)}. Riposa bene!`,
+      title: 'Domani si riparte',
+      bodyMsg: `Domani ti aspetta ${titolo(prossimo)}. Riposa bene.`,
       route: domani.filter(daFare).length === 1 ? scheda(prossimo, uid) : '/',
     }
   }

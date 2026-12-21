@@ -13,6 +13,38 @@ import { Capacitor } from '@capacitor/core'
 import { PushNotifications } from '@capacitor/push-notifications'
 import { FCM } from '@capacitor-community/fcm'
 import { supabase } from '../supabaseClient'
+import { leggiJson, scriviJson } from './offlineQueue'
+
+// «Disattiva notifiche» su questo dispositivo (21/12/2026). Senza questo segno lo
+// spegnimento durava fino al prossimo avvio: `rinfrescaTokenPush` vedeva il
+// permesso del sistema ancora concesso e rimetteva il token, e le notifiche
+// tornavano da sole. Il segno è del dispositivo e dell'utente.
+export const chiaveNotificheSpente = (uid) => `pushfit_notifiche_spente_${uid}`
+export const notificheSpente = (uid, storage = globalThis.localStorage) =>
+  !!uid && leggiJson(chiaveNotificheSpente(uid), false, storage) === true
+export function segnaNotificheSpente(uid, spente, storage = globalThis.localStorage) {
+  if (!uid || !storage) return
+  if (spente) scriviJson(chiaveNotificheSpente(uid), true, storage)
+  else { try { storage.removeItem(chiaveNotificheSpente(uid)) } catch { /* niente */ } }
+}
+
+/**
+ * Spegne le push di QUESTO telefono: cancella solo la sua riga, non quelle degli
+ * altri dispositivi della persona (fino al 21/12/2026 le cancellava tutte, pur
+ * dicendo «su questo telefono»). Non tocca gli ascolti delle notifiche: quello
+ * che apre la pagina giusta al tocco vive in App.jsx e deve restare.
+ * Se il token di questo telefono non si legge, si ripiega su tutti i telefoni
+ * della persona e lo si dice: `{ tutti: true }`.
+ */
+export async function spegniNotificheTelefono(client, userId, leggiToken = () => FCM.getToken()) {
+  segnaNotificheSpente(userId, true)
+  let token
+  try { token = (await leggiToken())?.token || null } catch { token = null }
+  let q = client.from('push_subscriptions').delete().eq('user_id', userId)
+  q = token ? q.eq('endpoint', token) : q.eq('auth', 'capacitor_ios')
+  const { error } = await q
+  return { error: error ?? null, tutti: !token }
+}
 
 // PostgREST: «funzione non trovata». 42883: lo stesso, detto da Postgres.
 const FUNZIONE_ASSENTE = ['PGRST202', '42883']
@@ -37,8 +69,15 @@ export async function registraTokenPush(client, { userId, endpoint, auth, p256dh
   return { error: error ?? null }
 }
 
-export async function rinfrescaTokenPush(userId) {
+/**
+ * `daUtente`: la persona ha appena acceso le notifiche (foglio, permesso del
+ * sistema): il segno «spente» si toglie. Senza, all'avvio, un telefono spento
+ * dall'utente resta spento.
+ */
+export async function rinfrescaTokenPush(userId, { daUtente = false } = {}) {
   if (!Capacitor.isNativePlatform() || !userId) return
+  if (daUtente) segnaNotificheSpente(userId, false)
+  else if (notificheSpente(userId)) return
 
   try {
     const permesso = await PushNotifications.checkPermissions()

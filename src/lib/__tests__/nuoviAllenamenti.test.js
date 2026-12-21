@@ -50,14 +50,14 @@ describe('testoNuoviAllenamenti', () => {
 })
 
 describe('testoNuovoSingolo', () => {
-  it('il testo di sempre, byte per byte', () => {
+  it('una riga: allenamento o gara, senza emoji (riscritti il 21/12/2026)', () => {
     expect(testoNuovoSingolo({ title: 'Engine', sections: { category: 'Hyrox' } })).toEqual({
-      title: 'Nuovo Allenamento! 🏋️‍♂️',
-      bodyMsg: "Il coach ti ha appena assegnato: Engine. Dai un'occhiata!",
+      title: 'Nuovo allenamento',
+      bodyMsg: 'Il coach ti ha assegnato Engine.',
     })
     expect(testoNuovoSingolo({ title: 'Hyrox Milano', sections: { category: 'Event' } })).toEqual({
-      title: 'Nuovo Obiettivo in Calendario 🏁',
-      bodyMsg: 'Il coach ha aggiunto al tuo calendario: Hyrox Milano. Preparati!',
+      title: 'Nuova gara in calendario',
+      bodyMsg: 'Il coach ha aggiunto Hyrox Milano al tuo calendario.',
     })
   })
 })

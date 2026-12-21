@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react'
 import { Check, ChevronsLeft, ChevronsRight, Dot } from 'lucide-react'
-import { format, parseISO } from 'date-fns'
-import { it } from 'date-fns/locale'
 import { battito } from '../lib/aptica'
+import { gruppiPerGiorno, oraNotifica } from '../lib/giorniNotifiche'
 
 /** Quanto va trascinata una notifica perché cambi stato, nei due sensi. */
 export const SOGLIA_LETTA = 80
@@ -124,7 +123,7 @@ export default function RigaNotifica({ notifica, onApri, onLetta, onDaLeggere, a
           <div className="flex-1 min-w-0">
             <div className="flex justify-between items-start gap-2 mb-1">
               <p className={`font-bold text-base ${letta ? 'text-gray-300' : 'text-white'}`}>{notifica.title}</p>
-              <p className="text-[11px] text-muted whitespace-nowrap pt-1">{format(parseISO(notifica.created_at), 'd MMM HH:mm', { locale: it })}</p>
+              <p className="text-[11px] text-muted whitespace-nowrap pt-1">{oraNotifica(notifica.created_at)}</p>
             </div>
             <p className={`text-sm leading-snug line-clamp-2 break-words ${letta ? 'text-gray-400' : 'text-gray-200'}`}>{notifica.message}</p>
           </div>
@@ -164,4 +163,24 @@ export function SuggerimentoSwipe({ desktop, daLeggere }) {
     : <><ChevronsRight size={14} className="text-brand" /> Scorri a destra una notifica per rimetterla da leggere</>
   if (!testo) return null
   return <p className="flex items-center gap-1.5 text-[11px] text-muted px-1 pb-1">{testo}</p>
+}
+
+/**
+ * L'elenco del centro notifiche diviso per giorno (21/12/2026): «Oggi», «Ieri»,
+ * «Prima». L'intestazione resta in cima mentre si scorre il suo gruppo, su
+ * fondo pieno, così si sa sempre a che giorno si è arrivati.
+ * `accennaId`: la riga che fa l'accenno dello scorrimento.
+ */
+export function ElencoNotifiche({ notifiche, accennaId, onApri, onLetta, onDaLeggere }) {
+  return gruppiPerGiorno(notifiche).map(g => (
+    <section key={g.giorno} aria-label={g.etichetta} className="flex flex-col gap-2">
+      <h3 data-giorno-notifiche className="sticky -top-4 z-10 -mx-4 px-5 pt-3 pb-1.5 bg-[#1e1e1e] text-[11px] font-bold uppercase tracking-wider text-muted">
+        {g.etichetta}
+      </h3>
+      {g.voci.map(n => (
+        <RigaNotifica key={n.id} notifica={n} accenna={n.id === accennaId}
+          onLetta={() => onLetta(n)} onDaLeggere={() => onDaLeggere(n)} onApri={() => onApri(n)} />
+      ))}
+    </section>
+  ))
 }

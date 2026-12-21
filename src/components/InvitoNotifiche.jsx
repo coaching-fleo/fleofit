@@ -75,7 +75,7 @@ export default function InvitoNotifiche({ userId }) {
       handle.remove?.()
       ritorno.current = null
       if (await statoPermesso() === 'attive') {
-        await rinfrescaTokenPush(userId)
+        await rinfrescaTokenPush(userId, { daUtente: true })
         azzera()
       } else {
         scriviStato(dopoNonOra(leggiStato(), new Date()))

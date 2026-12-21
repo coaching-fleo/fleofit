@@ -1074,6 +1074,12 @@ Proposta: `docs/superpowers/specs/2026-12-21-piu-tv-in-sincronia.md`.
   **Non provato su TV vere.** Testi scritti dall'implementatore, da far leggere al committente: il
   sottotitolo del foglio, «Gestisci», l'avviso della TV che non risponde.
 
+**Correzione dello stesso giorno (segnalata dal committente).** Con una TV sola la pillola del
+timer diceva «TV 4202 · Ricollega» e sostituiva la TV: a timer aperto non c'era modo di
+aggiungerne una seconda. Ora la pillola dice sempre «Gestisci» e apre l'elenco; con una TV
+sola l'elenco ha anche «La TV mostra un codice nuovo? Ricollegala», che fa il vecchio
+Ricollega (sostituisce). Test: «con una TV la pillola apre l'elenco…», visto fallire.
+
 ## 9-tv-carosello. La TV nuova: locandina, carosello e pausa (26/11/2026)
 Richiesta del committente: sulla sua TV 4K la TV di prima veniva piccola, e voleva «la sensazione
 della lavagna del box» senza confusione. Scelta la **proposta D** fra i prototipi di
@@ -1231,6 +1237,11 @@ parola «Sforzo»**. Poi tre termini: «RPE», «Zona Z1–Z5», «Intensità» 
   incollata a destra: con un nome lungo («Burpees Broad Jump») in quattro colonne gli rubava
   spazio (segnalato dal committente). Ora va a capo sotto. Provato con quattro blocchi For Time
   e nomi lunghi, nella copia di prova. Nelle carte del carosello resta a destra (sono larghe 900px).
+- ✅ **21/12/2026, committente: sempre «/10» e a destra.** Ovunque «Intensità **7/10**» (anche in
+  testa alla locandina, al posto di «7 su 10»; l'`aria-label` resta «… su 10»). Nella locandina
+  l'intensità torna in una colonna a destra della riga (`shrink-0 ml-auto`): con un nome lungo è
+  il nome ad andare a capo. Decisione voluta, contro la nota qui sopra: se in quattro colonne
+  stringe troppo, è da riprovare sulla TV vera.
 - ⚠️ La TV gira da `main`: arriva con `app:main`. Carosello col timer acceso **non provato**.
 
 ## «Creato da» (solo admin, 11/12/2026)

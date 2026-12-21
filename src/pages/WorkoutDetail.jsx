@@ -8,7 +8,7 @@ import { beepURI, audioBeep } from '../lib/beepWav'
 import { traccia } from '../lib/avvioStatistiche'
 import { categoriaPerStatistiche } from '../lib/categoriaStatistiche'
 import { useImbuto, useFoglioSubito, percentualeTimer } from '../useImbuto'
-import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse, UserPlus, Plus, ChevronRight, RefreshCw } from 'lucide-react'
+import { CalendarClock, ChevronUp, Download, Timer, Users, X, User, Send, Edit, Trash2, AlertTriangle, Check, BicepsFlexed, Copy, CheckCircle2, CalendarDays, Mic, Play, Pause, MonitorUp, StepForward, StepBack, Volume2, VolumeX, ChevronDown, WifiOff, ClipboardList, Undo2, Image as ImmagineIcona, Share2, HeartPulse, UserPlus, Plus, ChevronRight } from 'lucide-react'
 import { format, parseISO, isValid, isBefore, startOfDay } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
@@ -3357,6 +3357,7 @@ const gruppoUsato = useRef(false)
           codici={connectedTvCodes}
           onScollega={scollegaTV}
           onAggiungi={() => { setTvCollegateAperto(false); apriFoglioTV() }}
+          onRicollega={() => { setTvCollegateAperto(false); apriFoglioTV({ sostituisci: true }) }}
           onChiudi={() => setTvCollegateAperto(false)}
         />
       )}
@@ -3389,7 +3390,6 @@ const gruppoUsato = useRef(false)
           onCompleta={eAtleta && !completato && !inChallenge && !esempioW ? toggleStatus : null}
           tvCode={connectedTvCode}
           tvCodes={connectedTvCodes}
-          onRicollegaTV={() => apriFoglioTV({ sostituisci: true })}
           onGestisciTV={() => setTvCollegateAperto(true)}
           persone={personeTV}
           onPersone={cambiaPersoneTV}
@@ -3480,7 +3480,7 @@ const SCHEMES = {
 // «1234, 5678 e 9012»: i codici delle TV in una frase.
 const elencoTV = (codici) => codici.length > 1 ? `${codici.slice(0, -1).join(', ')} e ${codici[codici.length - 1]}` : (codici[0] ?? '')
 
-function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, tvCodes = [], onRicollegaTV, onGestisciTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
+function WorkoutTimer({ sequence, onClose, onCompleta = null, tvCode, tvCodes = [], onGestisciTV, persone = [], onPersone, eserciziPerPersone = null, blocchi = [], isMinimized, onMinimize, onMaximize, athleteWorkoutId, athleteName, workoutTitle, coloreCategoria: coloreLA = BRAND, categoriaLiveActivity = 'HYROX' }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [timeLeft, setTimeLeft] = useState(sequence[0]?.duration || 0);
   // «Indietro» che ricomincia il passo in corso: indice e passo non cambiano,
@@ -4036,13 +4036,13 @@ return createPortal(
             la corrente e la TV torna con un codice nuovo, si scrive o si inquadra
             quello, e la TV riprende dal punto in cui si è. */}
         {tvCode && (
-          <button type="button" aria-label={tvCodes.length > 1 ? `${tvCodes.length} TV collegate. Gestisci le TV` : `TV ${tvCode} collegata. Ricollega la TV`}
-            onClick={tvCodes.length > 1 ? onGestisciTV : onRicollegaTV}
+          <button type="button" aria-label={tvCodes.length > 1 ? `${tvCodes.length} TV collegate. Gestisci le TV` : `TV ${tvCode} collegata. Gestisci le TV`}
+            onClick={onGestisciTV}
             onTouchStart={e => e.stopPropagation()}
             className="absolute top-10 left-1/2 -translate-x-1/2 z-10 bg-blue-500 text-white px-4 py-1.5 rounded-full font-bold text-xs shadow-xl flex items-center gap-2 whitespace-nowrap active:scale-95 transition-transform">
             {tvCodes.length > 1
               ? <><MonitorUp size={14} /> {tvCodes.length} TV <span className="opacity-60">·</span> Gestisci</>
-              : <><MonitorUp size={14} /> TV {tvCode} <span className="opacity-60">·</span> <RefreshCw size={12} /> Ricollega</>}
+              : <><MonitorUp size={14} /> TV {tvCode} <span className="opacity-60">·</span> Gestisci</>}
           </button>
         )}
 

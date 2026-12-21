@@ -27,15 +27,15 @@ import { NOME_APP } from '../lib/marchio'
 import Logo from './Logo'
 
 /**
- * L'intensità di un esercizio: «Intensità 7», col numero nel colore della scala.
+ * L'intensità di un esercizio: «Intensità 7/10», col numero nel colore della scala.
  * Fino al 07/12/2026 era un «7/10» da solo, e chi guardava la TV non capiva
- * cosa fosse (segnalato al committente). Il «su 10» e il suo significato
- * stanno una volta sola, in testa alla locandina.
+ * cosa fosse; poi «Intensità 7». Dal 21/12/2026 (committente) sempre con «/10»,
+ * anche in testa alla locandina, e allineata a destra della riga.
  */
 function IntensitaRiga({ valore, classe, dimensione }) {
   return (
     <span aria-label={`Intensità ${valore} su 10`} className="font-semibold whitespace-nowrap text-gray-400" style={{ fontSize: dimensione }}>
-      Intensità <b className={classe}>{valore}</b>
+      Intensità <b className={classe}>{valore}/10</b>
     </span>
   )
 }
@@ -260,18 +260,23 @@ function BloccoLocandina({ voce, classeIntensita, adesso = false, i = 0 }) {
                 </span>
                 {/* Nome e specifiche sulla stessa riga: va a capo solo se non ci sta.
                     Niente break-words: una parola spezzata («WarmU-p») si legge male e
-                    nasconde il trabocco alla misura, che invece rimpicciolisce tutto. */}
-                <p className="flex-1 min-w-0 leading-[1.25]">
-                  <span className="text-[.9em] font-semibold text-gray-100">{r.nome}</span>
-                  {r.specifiche && <span className="ml-[.45em] text-[.68em] text-gray-400 inline-block">{r.specifiche}</span>}
-                  {/* L'intensità segue nome e specifiche e va a capo con loro: incollata
-                      a destra, con un nome lungo («Burpees Broad Jump») gli rubava spazio. */}
+                    nasconde il trabocco alla misura, che invece rimpicciolisce tutto.
+                    L'intensità sta a destra (21/12/2026, committente); dove il riquadro
+                    è stretto scende sotto, sempre a destra (flex-wrap + ml-auto). Una
+                    colonna fissa invece rubava posto al nome: in quattro colonne
+                    «Recupero» finiva sotto l'intensità, o l'intensità usciva dal
+                    riquadro (nello spazio fra due colonne la misura non lo vede). */}
+                <div className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-[.45em]">
+                  <p className="flex-[1_1_8em] leading-[1.25]">
+                    <span className="text-[.9em] font-semibold text-gray-100">{r.nome}</span>
+                    {r.specifiche && <span className="ml-[.45em] text-[.68em] text-gray-400 inline-block">{r.specifiche}</span>}
+                  </p>
                   {r.intensita && (
-                    <span className="ml-[.45em] inline-block">
+                    <span className="shrink-0 ml-auto">
                       <IntensitaRiga valore={r.intensita} classe={classeIntensita(r.intensita)} dimensione=".68em" />
                     </span>
                   )}
-                </p>
+                </div>
               </li>
             ))}
           </ol>
@@ -320,7 +325,7 @@ export function LocandinaTV({
               <i aria-hidden="true" className="w-[12px] h-[12px] rounded-full" style={{ background: coloreCategoria }} />
               {etichettaCategoria}
             </span>
-            {intensita && <span>Intensità <b className={`font-semibold ${classeIntensita}`}>{intensita} su 10</b> <span className="text-gray-500">· quanto spingere</span></span>}
+            {intensita && <span>Intensità <b className={`font-semibold ${classeIntensita}`}>{intensita}/10</b> <span className="text-gray-500">· quanto spingere</span></span>}
             {durata && <span>{durata.etichetta} <b className="font-semibold text-gray-200">{durata.valore}</b></span>}
             {quantiBlocchi > 0 && <span><b className="font-semibold text-gray-200">{quantiBlocchi}</b> {quantiBlocchi === 1 ? 'blocco' : 'blocchi'}</span>}
           </div>

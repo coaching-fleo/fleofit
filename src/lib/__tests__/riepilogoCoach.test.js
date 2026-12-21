@@ -1,98 +1,95 @@
 import { describe, it, expect } from 'vitest'
-import { oggiPerStato, oggiPerCategoria, ordinaOggi, giorniDaProgrammare, scopertiTreGiorni, filtraPerNome, righeCalendario, righeCalendarioDesktop } from '../riepilogoCoach'
+import { readFileSync } from 'node:fs'
+import { riepiloghiCoach, elencoNomi, TITOLO_RIEPILOGO, AZIONI_NEL_RIEPILOGO } from '../../../supabase/functions/send-reminders/riepilogoCoach.ts'
+import { testoNotificaCoach } from '../../../supabase/functions/send-reminders/testi.ts'
 
-const cella = (data, quando, categorie = []) => ({ data, quando, chips: categorie.map((c, i) => ({ id: `${data}-${i}`, workoutId: `w-${data}-${i}`, categoria: c, completato: false, titolo: 'X' })) })
-const giorni = [
-  { data: '2026-11-10', etichetta: 'oggi', oggi: true },
-  { data: '2026-11-11', etichetta: 'mer 11', oggi: false },
-  { data: '2026-11-12', etichetta: 'gio 12', oggi: false },
-  { data: '2026-11-13', etichetta: 'ven 13', oggi: false },
-]
-const riga = (id, cat) => ({ id, nome: id, foto: null, celle: giorni.map((g, i) => cella(g.data, i === 0 ? 'oggi' : 'futuro', cat[i])) })
+// Le righe come le scrive `coach_notification`, con i testi veri.
+const riga = (coach, action, nome, atleta, titolo = 'Forza') => {
+  const { title, bodyMsg } = testoNotificaCoach({ action, athleteName: nome, workoutTitle: titolo, noteText: 'ok' })
+  return { user_id: coach, title, message: bodyMsg, route: `/workout/w-${titolo}?athlete_id=${atleta}` }
+}
 
-describe('riepilogoCoach', () => {
-  it('oggiPerStato conta da fare, in corso e fatti', () => {
-    const righe = ['completato', 'completato', 'in corso', 'da fare', 'da fare', 'da fare'].map(stato => ({ stato }))
-    expect(oggiPerStato(righe)).toEqual({ daFare: 3, inCorso: 1, fatti: 2, totale: 6 })
-    expect(oggiPerStato([])).toEqual({ daFare: 0, inCorso: 0, fatti: 0, totale: 0 })
+describe('riepiloghiCoach', () => {
+  it('i titoli che il riepilogo rilegge', () => {
+    expect(testoNotificaCoach({ action: 'completed', athleteName: 'A', workoutTitle: 'T' }).title).toBe('Allenamento completato')
+    expect(testoNotificaCoach({ action: 'custom_workout', athleteName: 'A', workoutTitle: 'T' }).title).toBe('Nuovo allenamento libero')
+    expect(testoNotificaCoach({ action: 'note', athleteName: 'A', workoutTitle: 'T', noteText: 'x' }).title).toBe('Nota da A')
   })
 
-  it('oggiPerCategoria tiene l\'ordine fisso e lascia fuori le gare', () => {
-    const righe = ['Running', 'Hyrox', 'Event', 'Hyrox'].map(categoria => ({ categoria }))
-    expect(oggiPerCategoria(righe)).toEqual([['Hyrox', 2], ['Running', 1]])
+  it('conta anche le righe scritte prima del 21/12/2026, coi titoli vecchi', () => {
+    const [r] = riepiloghiCoach([
+      { user_id: 'c1', title: '✅ Workout completato!', message: 'Marco ha completato: Forza', route: '/workout/w1?athlete_id=a1' },
+      { user_id: 'c1', title: '🏃‍♂️ Nuovo allenamento libero', message: 'Sara ha aggiunto: Bici', route: '/workout/w2?athlete_id=a2' },
+      { user_id: 'c1', title: '📝 Nota da Sara', message: 'Bici: "ok"', route: '/workout/w2?athlete_id=a2' },
+    ])
+    expect(r.bodyMsg).toBe('Marco e Sara hanno fatto 2 allenamenti, di cui uno libero. Hai una nota da leggere.')
   })
 
-  it('ordinaOggi: sta male, in corso, da fare, fatti; non tocca l\'originale', () => {
-    const righe = [{ nome: 'Bea', stato: 'completato' }, { nome: 'Ada', stato: 'da fare' },
-      { nome: 'Cia', stato: 'da fare', allarme: true }, { nome: 'Dan', stato: 'in corso' }]
-    expect(ordinaOggi(righe).map(r => r.nome)).toEqual(['Cia', 'Dan', 'Ada', 'Bea'])
-    expect(righe[0].nome).toBe('Bea')
-  })
-
-  it('giorniDaProgrammare: futuro vuoto da programmare, oggi vuoto no, una gara conta come programmato', () => {
-    const piano = { giorni, righe: [
-      riga('a', [[], [], ['Event'], ['Hyrox']]),
-      riga('b', [['Hyrox'], ['Running'], [], ['Gym']]),
-    ] }
-    const [oggi, mer, gio] = giorniDaProgrammare(piano)
-    expect(oggi.daProgrammare).toEqual([])
-    expect(oggi.programmati.map(r => r.id)).toEqual(['b'])
-    expect(mer.daProgrammare.map(r => r.id)).toEqual(['a'])
-    expect(gio.programmati.map(r => r.id)).toEqual(['a'])
-    expect(gio.daProgrammare.map(r => r.id)).toEqual(['b'])
-    expect(gio.perCategoria).toEqual([['Event', 1]])
-  })
-
-  it('scopertiTreGiorni: il primo giorno vuoto da domani, oggi non conta', () => {
-    const piano = { giorni, righe: [
-      riga('a', [['Hyrox'], ['Hyrox'], [], []]),
-      riga('b', [[], ['Hyrox'], ['Gym'], ['Running']]),
-    ] }
-    const s = scopertiTreGiorni(piano)
-    expect(s.map(r => r.id)).toEqual(['a'])
-    expect(s[0].primoScoperto).toBe('2026-11-12')
-    expect(s[0].scoperti).toEqual(['2026-11-12', '2026-11-13'])
-  })
-
-  it('filtraPerNome ignora accenti, maiuscole e spazi', () => {
-    const persone = [{ nome: 'Nicolò Rossi' }, { nome: 'Marco Bianchi' }]
-    expect(filtraPerNome(persone, 'nicolo').map(p => p.nome)).toEqual(['Nicolò Rossi'])
-    expect(filtraPerNome(persone, 'MARCO').map(p => p.nome)).toEqual(['Marco Bianchi'])
-    expect(filtraPerNome(persone, '  ')).toHaveLength(2)
-  })
-
-  describe('righeCalendario', () => {
-    // 25 atleti: i dispari sono scoperti domani, i pari hanno tutto programmato.
-    const cella = (data, quando, vuota) => ({ data, quando, chips: vuota ? [] : [{ titolo: 'x' }] })
-    const riga = (i) => ({ id: `a${i}`, nome: `Atleta ${i}`, celle: [
-      cella('d0', 'oggi', false), cella('d1', 'futuro', i % 2 === 1), cella('d2', 'futuro', false), cella('d3', 'futuro', false),
-    ] })
-    const piano = (n) => ({ giorni: [], righe: Array.from({ length: n }, (_, i) => riga(i)) })
-
-    it('fino a 20 atleti le righe restano tutte, nel loro ordine', () => {
-      const r = righeCalendario(piano(20))
-      expect(r.nascoste).toBe(0)
-      expect(r.righe.map(x => x.id)).toEqual(piano(20).righe.map(x => x.id))
-    })
-
-    it('oltre 20 prima chi è scoperto, poi gli altri, e solo 20', () => {
-      const r = righeCalendario(piano(25))
-      expect(r.righe).toHaveLength(20)
-      expect(r.nascoste).toBe(5)
-      // 12 scoperti (1, 3, … 23) in testa
-      expect(r.righe.slice(0, 12).every(x => Number(x.id.slice(1)) % 2 === 1)).toBe(true)
-      expect(r.righe.slice(12).every(x => Number(x.id.slice(1)) % 2 === 0)).toBe(true)
+  it('un allenamento: il nome, e la scheda come destinazione', () => {
+    const [r] = riepiloghiCoach([riga('c1', 'completed', 'Marco Rossi', 'a1')])
+    expect(r).toEqual({
+      utente: 'c1', title: TITOLO_RIEPILOGO, bodyMsg: 'Marco Rossi ha fatto un allenamento.',
+      route: '/workout/w-Forza?athlete_id=a1', righe: 1,
     })
   })
 
-  describe('righeCalendarioDesktop', () => {
-    it('segue l\'altezza della finestra fra 6 e 10 righe', () => {
-      expect(righeCalendarioDesktop(560)).toBe(6)   // finestra bassa
-      expect(righeCalendarioDesktop(650)).toBe(6)   // 1366×768
-      expect(righeCalendarioDesktop(780)).toBe(8)   // 1440×900
-      expect(righeCalendarioDesktop(950)).toBe(10)  // 1920×1080
-      expect(righeCalendarioDesktop(1300)).toBe(10) // 2560×1440
-      expect(righeCalendarioDesktop(undefined)).toBe(6)
-    })
+  it('più atleti, liberi e note: un riepilogo solo, verso la Home', () => {
+    const [r, altro] = riepiloghiCoach([
+      riga('c1', 'completed', 'Marco Rossi', 'a1'),
+      riga('c1', 'completed', 'Marco Rossi', 'a1', 'Corsa'),
+      riga('c1', 'custom_workout', 'Sara Bianchi', 'a2'),
+      riga('c1', 'note', 'Sara Bianchi', 'a2'),
+    ])
+    expect(altro).toBeUndefined()
+    expect(r.bodyMsg).toBe('Marco Rossi e Sara Bianchi hanno fatto 3 allenamenti, di cui uno libero. Hai una nota da leggere.')
+    expect(r.route).toBe('/')
+    expect(r.righe).toBe(4)
+  })
+
+  it('solo liberi, e più di tre atleti', () => {
+    const righe = ['a1', 'a2', 'a3', 'a4', 'a5'].map((a, i) => riga('c1', 'custom_workout', `Atleta ${i + 1}`, a))
+    expect(riepiloghiCoach(righe)[0].bodyMsg).toBe('Atleta 1, Atleta 2 e altri 3 atleti hanno fatto 5 allenamenti liberi.')
+  })
+
+  it('un coach per riepilogo; solo note o niente = nessun riepilogo', () => {
+    const fuori = riepiloghiCoach([
+      riga('c1', 'completed', 'Marco', 'a1'),
+      riga('c2', 'completed', 'Luca', 'a3'),
+      riga('c3', 'note', 'Ugo', 'a4'),
+    ])
+    expect(fuori.map(r => r.utente)).toEqual(['c1', 'c2'])
+    expect(riepiloghiCoach([])).toEqual([])
+  })
+
+  it('stesso nome, atleti diversi: contati due volte', () => {
+    const r = riepiloghiCoach([riga('c1', 'completed', 'Marco', 'a1'), riga('c1', 'completed', 'Marco', 'a2')])[0]
+    expect(r.bodyMsg).toBe('Marco e Marco hanno fatto 2 allenamenti.')
+  })
+
+  it('elencoNomi', () => {
+    expect(elencoNomi(['A', 'B', 'C'])).toBe('A, B e C')
+  })
+})
+
+describe('send-reminders, il riepilogo nel sorgente', () => {
+  const s = readFileSync('supabase/functions/send-reminders/index.ts', 'utf8')
+  const ramo = s.slice(s.indexOf("if (mode === 'coach_notification')"), s.indexOf("if (mode !== 'morning' && mode !== 'evening')"))
+
+  it('completati e liberi: la riga nella campanella sì, la push no', () => {
+    expect(AZIONI_NEL_RIEPILOGO).toEqual(['completed', 'custom_workout'])
+    const iRiga = ramo.indexOf(".from('notifications').insert(notifInserts)")
+    const iSalto = ramo.indexOf('AZIONI_NEL_RIEPILOGO.includes(body.action)')
+    const iPush = ramo.indexOf(".from('push_subscriptions')")
+    expect(iRiga).toBeGreaterThan(-1)
+    expect(iSalto).toBeGreaterThan(iRiga)
+    expect(iPush).toBeGreaterThan(iSalto)
+  })
+
+  it('la sera manda i riepiloghi, prima dei promemoria degli atleti', () => {
+    const iRiep = s.indexOf('riepiloghiCoach(')
+    expect(iRiep).toBeGreaterThan(s.indexOf("if (mode !== 'morning' && mode !== 'evening')"))
+    expect(iRiep).toBeLessThan(s.indexOf("const giorniLetti = mode === 'evening'"))
+    expect(s.slice(iRiep - 1500, iRiep)).toMatch(/mode === 'evening'/)
+    expect(s.slice(iRiep - 1500, iRiep)).toMatch(/\.eq\('is_read', false\)/)
   })
 })

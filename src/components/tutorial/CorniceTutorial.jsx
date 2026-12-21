@@ -132,6 +132,18 @@ const raggioDi = (buco) => (buco ? Math.min(RAGGIO_FORO, buco.height / 2, buco.w
 export const eGrande = (buco, altezzaSchermo = window.innerHeight) => !!buco && buco.height > altezzaSchermo * 0.42
 
 /**
+ * I lati della striscia agganciata in basso a un foglio: dentro il foglio. Sul telefono
+ * il foglio è largo quanto lo schermo e la striscia pure; sul PC il foglio sta a destra
+ * (`CorniceFoglio` laterale) e la striscia larga quanto la finestra copriva la pagina
+ * intera e il piede del foglio (il committente, prova sul PC del 21/12/2026).
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export const latiStriscia = (buco, larghezzaSchermo = window.innerWidth) => ({
+  left: Math.max(0, buco?.left ?? 0) + MARGINE,
+  right: Math.max(0, larghezzaSchermo - (buco?.right ?? larghezzaSchermo)) + MARGINE,
+})
+
+/**
  * Dove sta il fumetto, e dove punta. `striscia`: largo quanto lo schermo, dal lato
  * opposto al tasto (un foglio intero). Altrimenti sopra o sotto il buco, dove c'è
  * più spazio, con la punta (`freccia`, `x` dal bordo sinistro del fumetto) verso
@@ -269,6 +281,31 @@ function useMisuraFinestra() {
   }, [])
 }
 
+/**
+ * Ridisegna quando il piede di un foglio (`data-piede-foglio`) compare, sparisce o si
+ * sposta. Compare DOPO che la striscia è già disegnata (scelto il movimento esce
+ * «Aggiungi esercizio»): sul PC nient'altro ridisegnava la guida, `useMisure` teneva
+ * il piede a zero e la striscia copriva proprio il tasto da toccare (21/12/2026).
+ */
+function usePiedeFoglio() {
+  const [, setPiede] = useState(null)
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined') return undefined
+    let fotogramma = 0
+    const leggi = () => {
+      fotogramma = 0
+      const el = [...document.querySelectorAll('[data-piede-foglio]')].pop()
+      const top = el ? Math.round(el.getBoundingClientRect().top) : null
+      setPiede((prima) => (prima === top ? prima : top))
+    }
+    const osserva = new MutationObserver(() => {
+      if (!fotogramma) fotogramma = requestAnimationFrame(leggi)
+    })
+    osserva.observe(document.body, { childList: true, subtree: true })
+    return () => { osserva.disconnect(); if (fotogramma) cancelAnimationFrame(fotogramma) }
+  }, [])
+}
+
 function ConfermaSalta({ onSalta, onContinua }) {
   const idTitolo = useId()
   return (
@@ -313,6 +350,7 @@ export default function CorniceTutorial({
   const rifRadice = useRef(null)
   const misure = useMisure(rifSalta, rifRadice)
   useMisuraFinestra()
+  usePiedeFoglio()
 
   // Con la guida aperta le fasce in alto (`data-via-col-tutorial`, la fascia
   // «Apri l'app» del sito) si tolgono: coprivano il tasto da toccare e, nel buco,
@@ -520,6 +558,11 @@ export default function CorniceTutorial({
   // per tornare indietro, la X) e in mezzo (i «+» dei movimenti): «Salta» va dentro
   // la striscia in basso, dove non copre niente (21/12/2026).
   const saltaNellaStriscia = grande && !inPausa && !(coperto && fumettoVia) && posto.stile.bottom != null && buco.top < 80
+  // Il fumetto con i suoi bottoni ha già un'uscita: «Salta» del benvenuto, «Più tardi» o
+  // «Fatto» dell'ultimo passo. La pillola in alto era un doppione e, sulla vista atleta,
+  // copriva il titolo della fascia (prova sul PC, 21/12/2026).
+  const uscitaNelFumetto = !!passo?.bottoni?.length && (
+    passo.bottoni.some((b) => b.azione === 'salta' || b.azione === 'piu_tardi') || indice === passi.length - 1)
 
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
@@ -556,7 +599,7 @@ export default function CorniceTutorial({
         striscia={grande}
         stile={saltaNellaStriscia && fai
           // Agganciata in basso al foglio (che copre la barra): sul fondo, o subito sopra il suo piede.
-          ? { left: MARGINE, right: MARGINE, bottom: misure.piede ? misure.piede + 8 : `calc(env(safe-area-inset-bottom, 0px) + ${MARGINE}px)` }
+          ? { ...latiStriscia(rett ?? buco), bottom: misure.piede ? misure.piede + 8 : `calc(env(safe-area-inset-bottom, 0px) + ${MARGINE}px)` }
           : posto.stile}
         onAvanti={onAvanti}
         onRiporta={onRiporta}
@@ -566,7 +609,7 @@ export default function CorniceTutorial({
         compatto={saltaNellaStriscia && fai}
         via={compatto && via}
       />}
-      {!saltaNellaStriscia && <button
+      {!saltaNellaStriscia && !uscitaNelFumetto && <button
         type="button"
         ref={rifSalta}
         data-tutorial-salta=""

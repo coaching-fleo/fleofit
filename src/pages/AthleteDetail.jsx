@@ -1110,7 +1110,7 @@ export default function AthleteDetail() {
     },
   })
   const pEsempio = esempio && (
-    <CartaEsempio onGuarda={() => navigate('/athletes/esempio/come-atleta')} onNascondi={nascondiMarco} />
+    <CartaEsempio desktop={desktop} onGuarda={() => navigate('/athletes/esempio/come-atleta')} onNascondi={nascondiMarco} />
   )
   const pIdentita = (
     <>

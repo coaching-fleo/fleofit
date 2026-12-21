@@ -122,6 +122,11 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       id: 'tipo', tipo: 'fai', guida: ['parametri-blocco', 'tipo-blocco'],
       titolo: 'Scegli il tipo.',
       testo: 'Tocca EMOM, per esempio, poi regola i tempi e tocca Aggiungi blocco.',
+      // Con i tempi aperti il tipo è già scelto: il fumetto dice il passo dopo (21/12/2026).
+      testoPer: {
+        'tipo-blocco': 'Tocca EMOM, per esempio: un esercizio a ogni minuto.',
+        'parametri-blocco': 'Regola i tempi, se vuoi, poi tocca Aggiungi blocco.',
+      },
       finito: evento('blocco-aggiunto'),
       ritorno: 'blocco', saltaFinoA: 'ia',
     },

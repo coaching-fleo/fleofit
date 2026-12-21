@@ -8,14 +8,16 @@ import { MAX_TV } from '../lib/codiceTV'
 // (docs/superpowers/specs/2026-12-21-piu-tv-in-sincronia.md).
 //
 // Lo apre il bottone «TV» della testata quando c'è almeno una TV (prima era la
-// conferma «Scollegare la TV?»), e la pillola del timer con più TV. Ogni riga
+// conferma «Scollegare la TV?»), e la pillola del timer (dal 21/12/2026 anche con una TV sola: prima
+// la pillola diceva «Ricollega» e non lasciava aggiungerne). Con una TV sola
+// c'è anche «Ricollegala», per la TV riaccesa con un codice nuovo. Ogni riga
 // ha il suo «Scollega»: il tocco qui è voluto, quindi niente seconda domanda.
 // «Aggiungi un'altra TV» apre il foglio del codice o del QR di sempre.
 //
 // Stesso stile di FoglioChiediTV; z-[250] perché si apre anche sopra il timer.
 // La X (`aria-label="Chiudi"`) la usa il tasto indietro di Android.
 
-export default function FoglioTVCollegate({ codici, onScollega, onAggiungi, onChiudi }) {
+export default function FoglioTVCollegate({ codici, onScollega, onAggiungi, onRicollega, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   const piena = codici.length >= MAX_TV
   const titolo = codici.length > 1 ? `${codici.length} TV collegate` : 'TV collegata'
@@ -58,6 +60,12 @@ export default function FoglioTVCollegate({ codici, onScollega, onAggiungi, onCh
             className="w-full min-h-[56px] flex items-center justify-center gap-2.5 rounded-2xl font-bold text-[16px] transition active:scale-[.98] bg-brand text-black hover:brightness-110 disabled:opacity-40 disabled:active:scale-100">
             <Plus size={20} aria-hidden="true" /> Aggiungi un'altra TV
           </button>
+          {onRicollega && codici.length === 1 && (
+            <button onClick={onRicollega}
+              className="mt-2 w-full min-h-[48px] rounded-2xl text-sm font-bold text-gray-300 hover:text-white transition">
+              La TV mostra un codice nuovo? Ricollegala
+            </button>
+          )}
           {piena && <p className="mt-2 text-center text-sm text-gray-500">Puoi collegare al massimo {MAX_TV} TV.</p>}
         </div>
       </div>

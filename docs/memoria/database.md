@@ -562,3 +562,46 @@ ancora una per riga.
 - `daNotificare` e `primaPerAtleta` restano in `dateAssegnazione.js` solo per i loro test: nessuno le chiama più.
 - Test: `nuoviAllenamenti.test.js`, `dateAssegnazione.test.js`, `assegnaRiproposta.test.js`, `bozzaSettimana.test.js`.
 
+## Il riepilogo della sera del coach (21/12/2026)
+
+In 30 giorni lo staff ha ricevuto 65 «Workout completato» e 107 «Nuovo allenamento libero», aperte una su quattro:
+ogni allenamento suonava, e la nota di un atleta con un dolore non si distingueva dal resto.
+- **Subito** (come prima): note, atleti nuovi e collegati, spostamenti, messaggi, «Tempo da controllare» della challenge.
+- **Senza push**: `coach_notification` con `action` `completed` o `custom_workout` (`AZIONI_NEL_RIEPILOGO` di
+  `send-reminders/riepilogoCoach.ts`) scrive la riga nella campanella e si ferma prima delle push. È sul server: vale
+  anche per le app già sugli Store, per Garmin e per Apple Watch.
+- **La sera**, nel giro `evening` (prima dei promemoria degli atleti, con lo stesso controllo dell'ora): per ogni coach,
+  le righe NON LETTE delle ultime 24 ore con quei due titoli diventano una notifica «Il riepilogo della giornata» —
+  «Marco Rossi e Sara Bianchi hanno fatto 3 allenamenti, di cui uno libero. Hai una nota da leggere.». Un allenamento
+  solo: apre la sua scheda; più di uno: la Home. Chi ha già letto tutto nella campanella non riceve niente; solo note = niente.
+- Il riepilogo rilegge i **titoli** (`TITOLO_COMPLETATO`, `TITOLO_LIBERO`, `PREFISSO_NOTA` di `testi.ts`) e il nome
+  dal testo («… ha completato: », «… ha aggiunto: »): 🔴 chi cambia quei testi (review del 21/12, punto 5) cambia
+  anche `riepilogoCoach.ts`. L'atleta si riconosce dall'`athlete_id` della rotta.
+- Il badge del riepilogo conta anche le righe che non hanno suonato, così combacia con la campanella.
+- Prova sui dati veri (ultimi 7 giorni, in sola lettura): 64 push ai coach sarebbero state 19.
+- ⚠️ Nessun interruttore per chi vuole ogni completamento subito: servirebbe una colonna (review, punto 3), cioè un sì.
+- Il foglio «Attiva le notifiche» del coach lo dice: `FoglioNotifiche.jsx`. Test: `riepilogoCoach.test.js`.
+
+## I testi delle notifiche riscritti (21/12/2026)
+
+Review delle notifiche, punto 5: maiuscole all'inglese, troppi «!», emoji a caso. Ora nessun titolo ha emoji
+(un test lo controlla in `testi.ts`, `promemoria.ts` e `index.ts`: `testiNotifiche.test.js`).
+
+| Prima | Dopo |
+|---|---|
+| Nuovo Allenamento! 🏋️‍♂️ · «Il coach ti ha appena assegnato: X. Dai un'occhiata!» | Nuovo allenamento · «Il coach ti ha assegnato X.» |
+| Nuovo Obiettivo in Calendario 🏁 · «…al tuo calendario: X. Preparati!» | Nuova gara in calendario · «Il coach ha aggiunto X al tuo calendario.» |
+| Nuova Nota Vocale! 🎙️ · «…messaggio vocale per l'allenamento: X. Ascoltalo subito!» | Nuova nota vocale · «Il coach ti ha lasciato una nota vocale su X.» |
+| Buongiorno, Sara! ☀️ · «Oggi ti aspetta: X. Dai il massimo!» | Buongiorno, Sara · «Oggi ti aspetta X. Buon allenamento!» (con più: «Oggi ti aspettano 2 allenamenti.») |
+| Preparati per domani! 🌙 · «Domani in programma: X. Riposa bene!» | Domani si riparte · «Domani ti aspetta X. Riposa bene.» |
+| 📅 Allenamento spostato · «X ora è ven 4 dic» | Allenamento spostato · «Il coach ha spostato X a ven 4 dic.» |
+| 📅 Programma aggiornato · «…: dai un'occhiata al calendario» | Programma aggiornato · «Il coach ha spostato 3 allenamenti. Le date nuove sono nel calendario.» |
+| 🎉 Allenamento completato! · «Complimenti! X · registrato da Garmin. …» | Allenamento registrato · «Complimenti, X è registrato da Garmin. Com'è andata?» |
+| ✅ Workout completato! · 🏃‍♂️ Nuovo allenamento libero · 📝 Nota da Sara · 📅 Allenamento spostato (al coach) | Allenamento completato · Nuovo allenamento libero · Nota da Sara (la nota fra «») · Allenamento spostato |
+
+- Chi rilegge i titoli: solo il server. Il riepilogo della sera conta **anche i titoli vecchi** (`*_VECCHIO` di
+  `testi.ts`), perché nella campanella ci sono righe di prima; le note si cercano con una query per prefisso.
+  Il controllo dei doppioni di «Nuovo atleta» non cambia. L'app i titoli li mostra soltanto.
+- Non toccati: «Hai fatto l'allenamento di oggi?», «Nuovi allenamenti», riepilogo del coach, centro, team,
+  compleanni, messaggi, challenge, «PUSHFIT» degli avvisi: erano già scritti bene.
+

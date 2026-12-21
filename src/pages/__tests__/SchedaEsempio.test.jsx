@@ -86,6 +86,10 @@ describe('La scheda di Marco', () => {
       expect(await screen.findByRole('heading', { name: /Marco/ })).toBeInTheDocument()
       const calendario = await screen.findByRole('region', { name: 'Calendario completo' })
       expect(calendario).toHaveAttribute('data-guida', 'calendario-atleta')
+      // La card di Marco è una riga: il bottone giallo alla sua misura, non largo quanto la pagina.
+      const carta = screen.getByRole('region', { name: 'Atleta di esempio' })
+      expect(carta.className).toContain('flex-row')
+      expect(within(carta).getByRole('button', { name: "Guarda come lo vede l'atleta" }).className).toContain('px-5')
       expect(chiamateConEsempio()).toEqual([])
     } finally {
       schermo.largo = false

@@ -12,6 +12,9 @@ const finto = await vi.hoisted(async () => {
   return fintoSupabase(() => ({}))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
+// La versione PC: spenta, tranne nel test che la accende.
+const pc = vi.hoisted(() => ({ acceso: false }))
+vi.mock('../../useDesktop', async (orig) => ({ ...(await orig()), useDesktopDaPagina: () => pc.acceso }))
 
 const HomeEsempio = (await import('../tutorial/HomeEsempio')).default
 const { assegnazioniEsempio } = await import('../../lib/atletaEsempio')
@@ -55,6 +58,29 @@ describe('HomeEsempio', () => {
     expect(screen.getByText('Prossimo obiettivo')).toBeInTheDocument()
   })
 
+  it('sul PC la Home di Marco sta in uno schermo da telefono, non larga quanto la pagina', async () => {
+    pc.acceso = true
+    try {
+      const { container } = monta()
+      expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Marco')
+      const schermo = container.querySelector('[data-schermo-telefono]')
+      expect(schermo).not.toBeNull()
+      expect(schermo.className).toContain('w-[390px]')
+      expect(schermo).toContainElement(screen.getByRole('heading', { level: 1 }))
+      // La riga «Così lo vede il tuo atleta» non è più fissa sopra la barra del PC.
+      expect(screen.getByText('Così lo vede il tuo atleta').parentElement.className).not.toContain('fixed')
+    } finally {
+      pc.acceso = false
+    }
+  })
+
+  it('sul telefono niente cornice: la Home a tutto schermo, la riga in cima fissa', async () => {
+    const { container } = monta()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Marco')
+    expect(container.querySelector('[data-schermo-telefono]')).toBeNull()
+    expect(screen.getByText('Così lo vede il tuo atleta').parentElement.className).toContain('fixed')
+  })
+
   it('il tocco su un workout apre la scheda di Marco in sola lettura', async () => {
     monta()
     const eroe = (await screen.findAllByRole('button', { name: /^Apri / }))[0]
@@ -74,7 +100,9 @@ describe('HomeEsempio', () => {
 
   it('il segno di spunta avvisa che è un esempio e non scrive', async () => {
     monta()
-    const spunta = await screen.findByRole('button', { name: /Completa|Fatto/ })
+    // Il tasto del segno: «Completa», o «Segna da fare» se l'allenamento di oggi di Marco
+    // è già fatto (i dati di esempio dipendono dal giorno e dall'ora).
+    const spunta = await screen.findByRole('button', { name: /Completa|Fatto|Segna da fare/ })
     await userEvent.click(spunta)
     expect(await screen.findByText(/È un esempio: qui il tuo atleta segna l.allenamento come fatto\./)).toBeInTheDocument()
     expect(finto.chiamate).toHaveLength(0)

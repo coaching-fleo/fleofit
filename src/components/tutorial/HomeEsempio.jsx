@@ -10,6 +10,7 @@ import { durataWorkout, numeroBlocchi } from '../../lib/statistiche'
 import { scegliAssegnazione, percorsoSeduta } from '../../lib/assegnazioneScelta'
 import { ID_ESEMPIO } from '../../lib/atletaEsempio/riconosci'
 import { useIndietro } from '../../useIndietro'
+import { useDesktopDaPagina } from '../../useDesktop'
 
 // «Così lo vede il tuo atleta»: la Home di Marco, fatta con i pezzi veri della
 // Home dell'atleta e i dati locali di `lib/atletaEsempio`. Sola lettura: niente
@@ -22,6 +23,10 @@ export default function HomeEsempio() {
   // Senza una pagina dell'app dietro (ricarica, link) si va alla scheda di Marco:
   // `navigate(-1)` sul web sarebbe uscito dal sito.
   const chiudi = useIndietro(`/athletes/${ID_ESEMPIO}`)
+  // Sul PC la Home di Marco sta in uno schermo da telefono: larga quanto la pagina
+  // (576px, caratteri da computer) non era quello che vede l'atleta, e la barra fissa
+  // in cima copriva quella del PC (il committente, 21/12/2026).
+  const desktop = useDesktopDaPagina()
   const { user } = useAuth() || {}
   const [righe, setRighe] = useState(null)
   const [avviso, setAvviso] = useState(false)
@@ -69,18 +74,32 @@ export default function HomeEsempio() {
   // L'anello passa la voce della settimana (`{ id, workoutId, … }`), non la riga.
   const apriGiorno = (p) => navigate(percorsoSeduta(p.workoutId, { atletaId: ID_ESEMPIO, awId: p.id }))
 
-  return (
-    <div className="min-h-screen bg-[#0B0B0B] text-white">
-      <div className="fixed top-0 inset-x-0 z-40 bg-[#1e1e1e] border-b border-[#2a2a2a]
-                      pt-[var(--margine-alto)] px-4 pb-2.5 flex items-center justify-between gap-3">
-        <p className="text-sm font-bold text-white">Così lo vede il tuo atleta</p>
-        <button type="button" aria-label="Chiudi" onClick={chiudi}
-          className="tocco-ampio w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white">
-          <X size={18} />
-        </button>
-      </div>
+  const tastoChiudi = (
+    <button type="button" aria-label="Chiudi" onClick={chiudi}
+      className="tocco-ampio w-9 h-9 rounded-full bg-[#2a2a2a] flex items-center justify-center text-gray-300 hover:text-white">
+      <X size={18} />
+    </button>
+  )
 
-      <div className="px-5 pt-[calc(var(--margine-alto)+4.5rem)] pb-[var(--fondo-pagina)] flex flex-col gap-4 max-w-xl mx-auto">
+  return (
+    <div className={desktop ? 'min-h-screen bg-[#0B0B0B] text-white px-6 pt-6 pb-12 flex flex-col items-center gap-4' : 'min-h-screen bg-[#0B0B0B] text-white'}>
+      {desktop ? (
+        <div className="w-[390px] flex items-center justify-between gap-3">
+          <p className="text-sm font-bold text-white">Così lo vede il tuo atleta</p>
+          {tastoChiudi}
+        </div>
+      ) : (
+        <div className="fixed top-0 inset-x-0 z-40 bg-[#1e1e1e] border-b border-[#2a2a2a]
+                        pt-[var(--margine-alto)] px-4 pb-2.5 flex items-center justify-between gap-3">
+          <p className="text-sm font-bold text-white">Così lo vede il tuo atleta</p>
+          {tastoChiudi}
+        </div>
+      )}
+
+      <div data-schermo-telefono={desktop ? '' : undefined}
+        className={desktop
+          ? 'w-[390px] min-h-[760px] rounded-[44px] border border-[#2a2a2a] bg-[#0B0B0B] shadow-[0_30px_80px_rgba(0,0,0,.6)] px-5 pt-10 pb-10 flex flex-col gap-4'
+          : 'px-5 pt-[calc(var(--margine-alto)+4.5rem)] pb-[var(--fondo-pagina)] flex flex-col gap-4 max-w-xl mx-auto'}>
         <HeaderHome saluto={saluto(new Date().getHours())} nome="Marco" />
 
         {dati?.eroe && (

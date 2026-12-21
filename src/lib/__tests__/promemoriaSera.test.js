@@ -29,13 +29,15 @@ describe('contaDaSegnare', () => {
 describe('promemoriaMattina', () => {
   it('con un allenamento: il testo di sempre, e il tocco apre quell\'allenamento', () => {
     expect(promemoriaMattina([riga()], 'Sara', 'u1')).toEqual({
-      title: 'Buongiorno, Sara! ☀️',
-      bodyMsg: 'Oggi ti aspetta: Engine. Dai il massimo!',
+      title: 'Buongiorno, Sara',
+      bodyMsg: 'Oggi ti aspetta Engine. Buon allenamento!',
       route: '/workout/w1?athlete_id=u1&aw=aw1',
     })
   })
   it('con due allenamenti il tocco porta alla Home, dove ci sono tutti e due', () => {
     expect(promemoriaMattina([riga(), riga({ id: 'aw3', workout_id: 'w3' })], 'Sara', 'u1').route).toBe('/')
+    // e il testo li conta, invece di nominare solo il primo (21/12/2026)
+    expect(promemoriaMattina([riga(), riga({ id: 'aw3', workout_id: 'w3' })], 'Sara', 'u1').bodyMsg).toBe('Oggi ti aspettano 2 allenamenti. Buon allenamento!')
   })
   it('senza allenamenti da fare: nessuna notifica (niente più «Giorno di Rest»)', () => {
     expect(promemoriaMattina([], 'Sara', 'u1')).toBeNull()
@@ -72,8 +74,8 @@ describe('promemoriaSera', () => {
   it('oggi già segnato e domani un allenamento: il testo di sempre su domani, e il tocco lo apre', () => {
     const domani = [riga({ id: 'aw2', workout_id: 'w2', completed_date: '2026-12-22', workouts: { title: 'Lungo Z2', sections: {} } })]
     expect(promemoriaSera([riga({ status: 'completed' })], domani, opz)).toEqual({
-      title: 'Preparati per domani! 🌙',
-      bodyMsg: 'Domani in programma: Lungo Z2. Riposa bene!',
+      title: 'Domani si riparte',
+      bodyMsg: 'Domani ti aspetta Lungo Z2. Riposa bene.',
       route: '/workout/w2?athlete_id=u1&aw=aw2',
     })
   })

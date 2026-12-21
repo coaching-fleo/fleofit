@@ -8,13 +8,16 @@
 // Il riepilogo si costruisce dalle righe di `notifications` che il coach non ha
 // ancora letto: chi le ha già guardate nell'app non riceve niente.
 
-import { TITOLO_COMPLETATO, TITOLO_LIBERO, PREFISSO_NOTA } from './testi.ts'
+import { TITOLO_COMPLETATO, TITOLO_LIBERO, PREFISSO_NOTA, TITOLO_COMPLETATO_VECCHIO, TITOLO_LIBERO_VECCHIO, PREFISSO_NOTA_VECCHIO } from './testi.ts'
 
 export const TITOLO_RIEPILOGO = 'Il riepilogo della giornata'
 /** Le azioni di `coach_notification` che non suonano più: vanno nel riepilogo. */
 export const AZIONI_NEL_RIEPILOGO = ['completed', 'custom_workout']
 /** I titoli che il riepilogo conta come allenamenti. */
-export const TITOLI_NEL_RIEPILOGO = [TITOLO_COMPLETATO, TITOLO_LIBERO]
+export const TITOLI_NEL_RIEPILOGO = [TITOLO_COMPLETATO, TITOLO_LIBERO, TITOLO_COMPLETATO_VECCHIO, TITOLO_LIBERO_VECCHIO]
+const LIBERI = [TITOLO_LIBERO, TITOLO_LIBERO_VECCHIO]
+/** Le note, coi titoli nuovi e con quelli di prima del 21/12/2026. */
+export const PREFISSI_NOTA = [PREFISSO_NOTA, PREFISSO_NOTA_VECCHIO]
 
 export type RigaNotifica = { user_id: string; title: string; message?: string | null; route?: string | null }
 export type Riepilogo = { utente: string; title: string; bodyMsg: string; route: string; righe: number }
@@ -64,8 +67,8 @@ export function riepiloghiCoach(righe: RigaNotifica[]): Riepilogo[] {
   for (const [utente, sue] of perCoach) {
     const allenamenti = sue.filter(r => TITOLI_NEL_RIEPILOGO.includes(r.title))
     if (allenamenti.length === 0) continue
-    const note = sue.filter(r => String(r.title ?? '').startsWith(PREFISSO_NOTA)).length
-    const liberi = allenamenti.filter(r => r.title === TITOLO_LIBERO).length
+    const note = sue.filter(r => PREFISSI_NOTA.some(p => String(r.title ?? '').startsWith(p))).length
+    const liberi = allenamenti.filter(r => LIBERI.includes(r.title)).length
 
     const visti = new Map<string, string>()
     for (const r of allenamenti) {

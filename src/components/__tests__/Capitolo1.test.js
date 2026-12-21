@@ -295,6 +295,14 @@ describe('Capitolo 1: i testi', () => {
     expect(p.testoPer['aggiungi-esercizio']).toContain('Esercizio')
   })
 
+  it('«Scegli il tipo»: con i tempi aperti non ripete «Tocca EMOM»', () => {
+    const p = passi.find((x) => x.id === 'tipo')
+    expect(Object.keys(p.testoPer).sort()).toEqual([...nomi(p.guida)].sort())
+    expect(p.testoPer['tipo-blocco']).toContain('EMOM')
+    expect(p.testoPer['parametri-blocco']).toContain('Aggiungi blocco')
+    expect(p.testoPer['parametri-blocco']).not.toContain('Tocca EMOM')
+  })
+
   it('«Assegna» non ripete «Tocca qui», che il fumetto dice già', () => {
     expect(passi.find((x) => x.id === 'assegna').testo).not.toMatch(/Tocca qui/)
   })

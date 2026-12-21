@@ -474,3 +474,21 @@ soli alla prossima apertura. ✅ Provato su iPhone dal committente il 03/12/2026
   eventi nel calendario «PUSHFIT»; dal coach spostare e cancellare un workout, riaprire
   l'app e controllare; negare il permesso dalle impostazioni del telefono e rileggere la
   riga; spegnere e controllare che il calendario sparisca. Su iPhone **e** Android.
+
+## «Disattiva notifiche» (21/12/2026)
+
+Quattro difetti, corretti insieme (review delle notifiche del 21/12):
+- **Chiedeva «Sei sicuro?»** per una cosa che si riaccende dalla stessa riga: ora si spegne subito, con
+  «Annulla» nell'avviso (`mostraAvviso({ onAnnulla })`, che riaccende).
+- **Diceva «su questo telefono» ma cancellava tutti i telefoni** della persona (`auth = capacitor_ios`): ora
+  `spegniNotificheTelefono` di `src/lib/pushToken.js` cancella solo la riga col token FCM di questo telefono. Se il
+  token non si legge ripiega su tutti, e l'avviso dice «sui tuoi telefoni».
+- **Toglieva il tocco sulle push**: `PushNotifications.removeAllListeners()` (anche nell'accensione) toglieva
+  l'ascolto di App.jsx che apre la pagina giusta. 🔴 Mai più `removeAllListeners`: l'accensione tiene i suoi
+  ascolti in `ascoltiAccensione` e toglie solo quelli.
+- **Sul telefono lo spegnimento durava fino al riavvio**: l'interruttore guardava solo il permesso del sistema e
+  `rinfrescaTokenPush` all'avvio rimetteva il token. Ora c'è il segno `pushfit_notifiche_spente_<uid>`: con il segno
+  l'avvio non rimette il token e l'interruttore è spento; lo tolgono l'accensione da Impostazioni e
+  `rinfrescaTokenPush(uid, { daUtente: true })` (foglio delle notifiche, permesso del sistema).
+- Test: `notificheSpente.test.js`, `permessoNotifiche.test.js`.
+

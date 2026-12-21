@@ -5,7 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
 import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone } from 'lucide-react'
 import { supabase } from '../supabaseClient'
-import { registraTokenPush } from '../lib/pushToken'
+import { registraTokenPush, notificheSpente, segnaNotificheSpente, spegniNotificheTelefono } from '../lib/pushToken'
 import Verifica from '../components/Verifica'
 import { conCaptcha, eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import { format, parseISO } from 'date-fns'
@@ -194,6 +194,9 @@ export default function Settings() {
   const [foglioCoachAperto, setFoglioCoachAperto] = useState(false)
   // Un tocco alla volta per coach: la ref blocca il secondo tocco sincrono, lo stato disabilita l'interruttore.
   const abilitaInVolo = useRef(new Set())
+  // Gli ascolti che l'accensione delle notifiche aggiunge: si tolgono SOLO questi,
+  // mai tutti (quello del tocco su una push vive in App.jsx, 21/12/2026).
+  const ascoltiAccensione = useRef([])
   const [abilitaInVoloLista, setAbilitaInVoloLista] = useState([])
   // I centri (box, palestre, studi): li crea l'admin (piano 2 del Centro).
   const [foglioCentriAperto, setFoglioCentriAperto] = useState(false)
@@ -249,7 +252,8 @@ export default function Settings() {
       if (Capacitor.isNativePlatform()) {
         try {
           const permStatus = await PushNotifications.checkPermissions()
-          setNotificationsEnabled(permStatus.receive === 'granted')
+          // Spente da qui su questo telefono: il permesso del sistema resta, ma no.
+          setNotificationsEnabled(permStatus.receive === 'granted' && !notificheSpente(user?.id))
         } catch (e) {
           console.error(e)
         }
@@ -264,7 +268,7 @@ export default function Settings() {
       }
     }
     checkSubscription()
-  }, [])
+  }, [user?.id])
 
   /**
    * La versione arriva dal bundle NATIVO, non da una costante scritta qui.
@@ -598,9 +602,14 @@ export default function Settings() {
           return;
         }
 
-        await PushNotifications.removeAllListeners();
+        segnaNotificheSpente(user.id, false)
+        // Prima si tolgono gli ascolti di un'accensione precedente, e solo quelli:
+        // `removeAllListeners` toglieva anche il tocco sulle push di App.jsx.
+        const vecchi = ascoltiAccensione.current
+        ascoltiAccensione.current = []
+        await Promise.all(vecchi.map(h => Promise.resolve(h).then(x => x?.remove?.()).catch(() => {})))
 
-        PushNotifications.addListener('registration', async (token) => {
+        ascoltiAccensione.current.push(PushNotifications.addListener('registration', async (token) => {
           let deviceToken = token.value;
           try {
              const fcmRes = await FCM.getToken();
@@ -626,12 +635,12 @@ export default function Settings() {
             setNotificationsEnabled(true)
             mostraAvviso({ testo: 'Notifiche attive su questo telefono' });
           }
-        });
+        }));
 
-        PushNotifications.addListener('registrationError', (error) => {
+        ascoltiAccensione.current.push(PushNotifications.addListener('registrationError', (error) => {
           setOperazione(null)
           setAlertInfo({ title: 'Errore', message: 'Errore di registrazione ad APNs: ' + error.error, type: 'error' });
-        });
+        }));
 
         await PushNotifications.register();
       } catch (err) {
@@ -690,40 +699,39 @@ export default function Settings() {
     }
   }
 
+  /**
+   * Si spegne subito, con «Annulla» (21/12/2026): si riaccende dalla stessa riga,
+   * quindi niente «Sei sicuro?». Solo QUESTO dispositivo, e senza toccare il
+   * tocco sulle push. Il segno «spente» tiene spento anche dopo il riavvio.
+   */
   const handleDisableNotifications = async () => {
-    setConfirmInfo({
-      title: "Disattivare le notifiche?",
-      message: "Su questo dispositivo non riceverai più promemoria e avvisi. Puoi riattivarle da qui quando vuoi.",
-      confirmLabel: "Disattiva notifiche",
-      onConfirm: async () => {
-        setConfirmInfo(null)
-        setOperazione('notifiche')
-        try {
-          if (Capacitor.isNativePlatform()) {
-             await supabase.from('push_subscriptions').delete().eq('user_id', user.id).eq('auth', 'capacitor_ios')
-             await PushNotifications.removeAllListeners()
-             setNotificationsEnabled(false)
-             mostraAvviso({ testo: 'Notifiche disattivate su questo telefono' })
-          } else {
-            const registration = await navigator.serviceWorker.getRegistration()
-            if (registration) {
-              const subscription = await registration.pushManager.getSubscription()
-              if (subscription) {
-                const subData = JSON.parse(JSON.stringify(subscription));
-                await supabase.from('push_subscriptions').delete().eq('endpoint', subData.endpoint)
-                await subscription.unsubscribe()
-              }
-            }
-            setNotificationsEnabled(false)
-            mostraAvviso({ testo: 'Notifiche disattivate su questo dispositivo' })
-          }
-        } catch (e) {
-          setAlertInfo({ title: 'Errore', message: e.message, type: 'error' })
+    setNotificationsEnabled(false)
+    setOperazione('notifiche')
+    try {
+      let testo = 'Notifiche disattivate su questo dispositivo'
+      if (Capacitor.isNativePlatform()) {
+        const { error, tutti } = await spegniNotificheTelefono(supabase, user.id)
+        if (error) throw error
+        testo = tutti ? 'Notifiche disattivate sui tuoi telefoni' : 'Notifiche disattivate su questo telefono'
+      } else {
+        const registration = await navigator.serviceWorker.getRegistration()
+        const subscription = registration ? await registration.pushManager.getSubscription() : null
+        if (subscription) {
+          const subData = JSON.parse(JSON.stringify(subscription))
+          await supabase.from('push_subscriptions').delete().eq('endpoint', subData.endpoint)
+          await subscription.unsubscribe()
         }
-        setOperazione(null)
       }
-    })
+      setOperazione(null)
+      mostraAvviso({ testo, onAnnulla: () => handleEnableNotifications() })
+    } catch (e) {
+      setOperazione(null)
+      setNotificationsEnabled(true)
+      if (Capacitor.isNativePlatform()) segnaNotificheSpente(user.id, false)
+      setAlertInfo({ title: 'Errore', message: 'Non siamo riusciti a disattivare le notifiche: ' + e.message, type: 'error' })
+    }
   }
+
 
   const testMorningReminder = async () => {
     setOperazione('testMattina')

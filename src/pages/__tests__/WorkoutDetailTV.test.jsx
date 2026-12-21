@@ -703,7 +703,7 @@ describe('più TV sullo stesso workout', () => {
     await waitFor(() => expect(eventi('tv_4321', 'timer_close')).toHaveLength(1))
     expect(eventi('tv_5678', 'timer_close')).toHaveLength(0)
     expect(supabase.removeChannel).not.toHaveBeenCalledWith(canali.get('tv_5678'))
-    expect(screen.getByRole('button', { name: /TV 5678 collegata\. Ricollega/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /TV 5678 collegata\. Gestisci/ })).toBeInTheDocument()
   })
 
   it('un altro workout va su tutte le TV ricordate', async () => {
@@ -733,12 +733,25 @@ describe('più TV sullo stesso workout', () => {
 // Segnalato dal committente il 15/12/2026: salta la corrente, la TV torna con
 // un codice nuovo, e per ricollegarla non si deve chiudere il timer.
 describe('«Ricollega» dal timer', () => {
+  // Segnalato il 21/12/2026: con una TV la pillola diceva «Ricollega» e non c'era
+  // modo di aggiungerne un'altra a timer aperto.
+  it('con una TV la pillola apre l\'elenco, che lascia aggiungerne un\'altra', async () => {
+    const foglio = await apriFoglioTV()
+    await userEvent.type(campoCodice(foglio), '4321')
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument())
+    await userEvent.click(await screen.findByRole('button', { name: /TV 4321 collegata\. Gestisci/ }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'TV collegata' })).getByRole('button', { name: /Aggiungi un'altra TV/ }))
+    await userEvent.type(campoCodice(screen.getByRole('dialog', { name: /Trasmetti in TV/i })), '5678')
+    await waitFor(() => expect(tvCollegate('w1')).toEqual(['4321', '5678']))
+  })
+
   it('collega la TV nuova a timer aperto e libera quella vecchia', async () => {
     const foglio = await apriFoglioTV()
     await userEvent.type(campoCodice(foglio), '4321')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Trasmetti in TV/i })).not.toBeInTheDocument())
 
-    await userEvent.click(await screen.findByRole('button', { name: /TV 4321 collegata\. Ricollega/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /TV 4321 collegata\. Gestisci/ }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'TV collegata' })).getByRole('button', { name: /Ricollegala/ }))
     const nuovo = screen.getByRole('dialog', { name: /Trasmetti in TV/i })
     await userEvent.type(campoCodice(nuovo), '5678')
 

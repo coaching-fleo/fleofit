@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act, within } from '@testing-library/react'
+import { render, screen, fireEvent, act, within, waitFor } from '@testing-library/react'
 import { useEffect } from 'react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import CorniceTutorial, { posizioneFumetto, eGrande, ATTESA_PERSO_MS, ATTESA_ALTROVE_MS, PAUSA_PAGINA_MS } from '../tutorial/CorniceTutorial'
@@ -687,6 +687,21 @@ describe('CorniceTutorial: bottoni del passo', () => {
     bottoni: [{ etichetta: 'Iniziamo', azione: 'avanti' }, { etichetta: 'Salta', azione: 'salta' }],
   }
 
+  it('con un\'uscita nel fumetto («Salta», «Più tardi», o l\'ultimo passo) la pillola «Salta» in alto non c\'è', () => {
+    const { unmount } = monta([INIZIO])
+    expect(screen.getAllByRole('button', { name: 'Salta' })).toHaveLength(1)
+    expect(document.querySelector('[data-tutorial-salta]')).toBeNull()
+    unmount()
+    const FINE = { ...GUARDA, id: 'fine', bottoni: [{ etichetta: 'Programma una settimana', azione: 'capitolo2' }, { etichetta: 'Più tardi', azione: 'piu_tardi' }] }
+    const { unmount: smonta } = monta([GUARDA, FINE], { indice: 1 })
+    expect(document.querySelector('[data-tutorial-salta]')).toBeNull()
+    smonta()
+    // Un passo con un bottone solo che va avanti, non l'ultimo: la pillola resta.
+    const APRI = { ...GUARDA, id: 'apri', bottoni: [{ etichetta: 'Apri il workout', azione: 'avanti' }] }
+    monta([APRI, GUARDA])
+    expect(document.querySelector('[data-tutorial-salta]')).not.toBeNull()
+  })
+
   it('al posto di «Avanti» ci sono i bottoni del passo: il primo giallo, il secondo quieto', () => {
     const onBottone = vi.fn()
     monta([INIZIO], { onBottone })
@@ -1052,6 +1067,33 @@ describe('CorniceTutorial: la riga compatta sta agganciata in basso al foglio', 
     tasto.appendChild(piede)
     monta([FAI])
     expect(document.querySelector('[data-fumetto]').style.bottom).toBe('98px')
+  })
+
+  it('il piede che compare DOPO (scelto il movimento): la riga sale sopra, non lo copre', async () => {
+    montaFoglio()
+    monta([FAI])
+    // Prima la guida si ferma (finisce il volo del riquadro, che la ridisegna): il piede
+    // arriva dopo, quando il coach sceglie il movimento, e niente altro la ridisegna.
+    await act(() => new Promise((r) => setTimeout(r, 800)))
+    expect(document.querySelector('[data-fumetto]').style.bottom).toMatch(/safe-area-inset-bottom/)
+    const piede = document.createElement('div')
+    piede.setAttribute('data-piede-foglio', '')
+    piede.getBoundingClientRect = () => ({ top: window.innerHeight - 78, bottom: window.innerHeight, left: 0, right: window.innerWidth,
+      width: window.innerWidth, height: 78, x: 0, y: window.innerHeight - 78 })
+    // Fuori dal tasto, come nel foglio vero: il tasto non cambia, e nient'altro ridisegna la guida.
+    act(() => { document.body.appendChild(piede) })
+    await waitFor(() => expect(document.querySelector('[data-fumetto]').style.bottom).toBe('86px'), { timeout: 400 })
+  })
+
+  it('il foglio laterale del PC: la riga sta dentro il foglio, non larga quanto la finestra', () => {
+    const { tasto } = montaTasto()
+    const sinistra = window.innerWidth - 440
+    tasto.getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight, left: sinistra, right: window.innerWidth,
+      width: 440, height: window.innerHeight, x: sinistra, y: 0 })
+    monta([FAI])
+    const stile = document.querySelector('[data-fumetto]').style
+    expect(stile.left).toBe(`${sinistra + 12}px`)
+    expect(stile.right).toBe('12px')
   })
 })
 

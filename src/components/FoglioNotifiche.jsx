@@ -14,7 +14,7 @@ const TESTI = {
   },
   coach: {
     titolo: 'Sappi quando si allenano',
-    testo: 'Ti avviso quando un atleta completa un allenamento o ti lascia una nota.',
+    testo: 'Ti avviso subito quando un atleta ti lascia una nota, e la sera ti mando il riepilogo degli allenamenti fatti.',
   },
 }
 

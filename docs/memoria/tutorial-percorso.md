@@ -14,18 +14,18 @@ arriva «Salta questo passo». Il tasto illuminato è il `data-guida`.
 
 | # | id | Pagina | Tipo | Illuminato | Cosa dice / cosa fa il coach | Avanza quando |
 |---|---|---|---|---|---|---|
-| 1 | benvenuto | Home (porta lì `/`) | guarda | niente | «Benvenuto in PUSHFIT. Pochi minuti: crei il tuo primo allenamento e lo mandi a un atleta di prova.» Iniziamo / Salta | Iniziamo |
+| 1 | benvenuto | Home (porta lì `/`) | guarda | niente | «Benvenuto in PUSHFIT. Pochi minuti: crei il tuo primo allenamento e lo mandi a un atleta di prova.» Iniziamo / Salta (niente pillola «Salta» in alto: c'è nel fumetto) | Iniziamo |
 | 2 | barra-home | Home | guarda | Home nella barra | «Home» | Avanti |
 | 3 | barra-calendario | Home | guarda | Calendario | «Calendario» | Avanti |
 | 4 | barra-libreria | Home | guarda | Libreria (PC: Modelli) | «Libreria» | Avanti |
 | 5 | impostazioni | Home | fai | ingranaggio (PC: iniziali) | «I tuoi atleti veri li inviti da qui.» tocca l'ingranaggio | si apre `/settings` |
 | 6 | codice | Impostazioni | guarda | riga Codici invito | «Codici invito.» | Avanti |
 | 7 | atleti | Impostazioni | fai | Atleti nella barra | «Ora vai ai tuoi atleti. Tocca Atleti nella barra in basso.» (PC: in alto) | si apre `/athletes` |
-| 8 | marco | Atleti | guarda | Marco | «Questo è Marco. È un atleta di prova, solo su questo telefono: gli manderai il tuo primo workout.» | Avanti |
-| 9 | crea | Atleti | fai | + giallo | «Crea il tuo primo workout.» | si apre `/create` |
+| 8 | marco | Atleti | guarda | Marco | «Questo è Marco. È un atleta di prova, solo su questo telefono (PC: computer): gli manderai il tuo primo workout.» | Avanti |
+| 9 | crea | Atleti | fai | + giallo (PC: Crea workout) | «Crea il tuo primo workout.» «Tocca il tasto giallo con il +.» (PC: «Tocca Crea workout, il tasto giallo in alto.») | si apre `/create` |
 | 10 | categoria | Crea | fai | Hyrox | «Scegli una disciplina.» | categoria scelta |
 | 11 | blocco | Crea | fai | Aggiungi blocco | «Aggiungi un blocco.» | si apre il foglio del blocco |
-| 12 | tipo | foglio blocco | fai | parametri / tipi | «Scegli il tipo.» EMOM, tempi, Aggiungi blocco | blocco aggiunto |
+| 12 | tipo | foglio blocco | fai | parametri / tipi | «Scegli il tipo.» Sui tipi «Tocca EMOM, per esempio: un esercizio a ogni minuto.», sui tempi «Regola i tempi, se vuoi, poi tocca Aggiungi blocco.» | blocco aggiunto |
 | 13 | esercizio | Crea → foglio movimenti | fai | + Esercizio, poi il foglio intero (riga compatta in basso) | «Aggiungi un esercizio.» | esercizio aggiunto |
 | 14 | ia | Crea | guarda | Genera con IA | «L'IA lo scrive per te.» (spenta: si attiva quando ti abilitiamo) | Avanti |
 | 15 | salva | Crea | fai | Salva workout | «Salva il workout.» | salvato: si apre la scheda |
@@ -171,3 +171,32 @@ Prova nel browser del capitolo 2 sul PC (21/12/2026, finestra 1440×900), da «I
   «Già in calendario», ⋯ → «Sposta in un altro giorno» nel foglio laterale, «Eccola nel giorno nuovo.»
   sulla seduta di martedì; Assegna porta 16 workout a Marco; E fino a «Adesso sai programmare.» e
   «Fatto», che segna il capitolo fatto.
+
+Prova nel browser del capitolo 1 sul PC (21/12/2026, finestra 1440×900), da «Benvenuto» a «Più tardi»:
+- **La striscia del foglio «Scegli esercizio» era larga quanto la finestra** (1.416 px) e, scelto il
+  movimento, copriva proprio «Aggiungi esercizio» («gigantesca, tutto sbagliato», il committente).
+  Ora la striscia sta dentro il foglio laterale (`latiStriscia` di `CorniceTutorial`) e sopra il suo
+  piede anche quando il piede compare dopo (`usePiedeFoglio`: prima la misura restava a zero, perché
+  sul PC niente ridisegnava la guida).
+- **Testi**: Marco è «solo su questo computer»; sul PC «Tocca Crea workout, il tasto giallo in alto.»;
+  coi tempi del blocco aperti il fumetto non ripete più «Tocca EMOM» (`testoPer`, vale anche sul telefono).
+- **La pillola «Salta» in alto** non c'è più quando il fumetto ha già un'uscita («Salta» del
+  benvenuto, «Più tardi», l'ultimo passo): al benvenuto era un doppione, sulla vista atleta copriva
+  il titolo della fascia «Così lo vede il tuo atleta».
+- «Eccolo nel calendario di Marco» funziona sul PC grazie al calendario di Marco aggiunto nella prova
+  del capitolo 2 (prima sul PC non c'era).
+- Visto funzionare: barra in alto (Home, Calendario, Modelli), iniziali → Impostazioni con «Salta» a
+  sinistra, Codici invito, Atleti nella barra in alto, Marco, «Crea workout», Hyrox, il builder a due
+  colonne, i fogli laterali del blocco e dei movimenti, IA spenta, Salva, Assegna (finestra al centro),
+  Marco, Procedi, Conferma, «Workout Assegnato!», Atleti, Marco, il calendario, la vista atleta.
+- Visto e lasciato: se il capitolo 1 si rifà lo stesso giorno, Marco ha più workout oggi e la sua Home
+  mostra il primo, non quello appena assegnato. Nel foglio «quando» il fumetto copre l'avviso sul carico.
+- **«Così lo vede il tuo atleta» sul PC era larga quanto la pagina** (576 px, «gigante», il
+  committente) e la sua barra fissa copriva quella del PC. Ora sul PC `HomeEsempio` sta in uno
+  schermo da telefono di 390 px al centro (`data-schermo-telefono`), con la riga del titolo sopra.
+- **La card di Marco sulla sua scheda**: sul PC «Guarda come lo vede l'atleta» era una fascia gialla
+  larga quanto la pagina. Ora `CartaEsempio` (prop `desktop`) è una riga: testo a sinistra, «Nascondi
+  l'atleta di esempio» e il bottone giallo a destra, alla loro misura.
+- Nota sulla prova: copiare file nel server di prova a pagina aperta svuota il contesto dell'utente
+  (`useAuth` null): il builder esce con la grafica del telefono e il capitolo 1 riparte dal benvenuto.
+  Non è l'app: si riavvia il server.

@@ -30,7 +30,7 @@ export async function chiediPermesso(userId) {
   try {
     const { receive } = await PushNotifications.requestPermissions()
     if (receive !== 'granted') return false
-    await rinfrescaTokenPush(userId)
+    await rinfrescaTokenPush(userId, { daUtente: true })
     return true
   } catch {
     return false

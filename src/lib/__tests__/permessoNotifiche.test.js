@@ -52,7 +52,7 @@ describe('chiediPermesso', () => {
   it('concesso: salva il token', async () => {
     push.requestPermissions.mockResolvedValue({ receive: 'granted' })
     expect(await chiediPermesso('u1')).toBe(true)
-    expect(rinfresca).toHaveBeenCalledWith('u1')
+    expect(rinfresca).toHaveBeenCalledWith('u1', { daUtente: true })
   })
 
   it('negato: niente token', async () => {

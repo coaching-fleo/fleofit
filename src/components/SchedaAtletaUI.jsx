@@ -659,21 +659,26 @@ export function RigaScarpeCoach({ scarpe }) {
  * Marco, l'atleta di esempio (tutorial del coach): dice cos'è e offre le due
  * cose che si fanno solo su di lui. Solo presentazione: le azioni arrivano dalla pagina.
  */
-export function CartaEsempio({ onGuarda, onNascondi }) {
+export function CartaEsempio({ onGuarda, onNascondi, desktop = false }) {
+  // Sul PC una riga: testo a sinistra, bottoni a destra alla loro misura. Impilati a
+  // tutta larghezza, «Guarda come lo vede l'atleta» era una fascia gialla di 1.400 px
+  // (il committente, 21/12/2026).
   return (
-    <section className={`${SUPERFICIE} p-4 flex flex-col gap-3`} aria-label="Atleta di esempio">
-      <p className="text-[13.5px] leading-[1.5] text-gray-300 text-pretty">
+    <section className={`${SUPERFICIE} p-4 flex ${desktop ? 'flex-row items-center gap-5 px-5' : 'flex-col gap-3'}`} aria-label="Atleta di esempio">
+      <p className={`text-[13.5px] leading-[1.5] text-gray-300 text-pretty ${desktop ? 'flex-1 min-w-0' : ''}`}>
         Marco è un atleta di esempio: esiste solo su questo dispositivo e serve a mostrarti come funziona {NOME_APP}.
         Gli allenamenti che vedi qui sono finti.
       </p>
-      <button type="button" data-guida="guarda-come-atleta" onClick={onGuarda}
-        className="h-11 rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110 active:scale-[.98] transition">
-        Guarda come lo vede l'atleta
-      </button>
-      <button type="button" onClick={onNascondi}
-        className="h-10 rounded-xl text-[13px] font-bold text-gray-400 hover:text-white transition">
-        Nascondi l'atleta di esempio
-      </button>
+      <div className={desktop ? 'shrink-0 flex items-center gap-1' : 'contents'}>
+        <button type="button" data-guida="guarda-come-atleta" onClick={onGuarda}
+          className={`h-11 rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110 active:scale-[.98] transition ${desktop ? 'px-5 order-2' : ''}`}>
+          Guarda come lo vede l'atleta
+        </button>
+        <button type="button" onClick={onNascondi}
+          className={`h-10 rounded-xl text-[13px] font-bold text-gray-400 hover:text-white transition ${desktop ? 'px-3 order-1' : ''}`}>
+          Nascondi l'atleta di esempio
+        </button>
+      </div>
     </section>
   )
 }

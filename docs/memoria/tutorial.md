@@ -432,6 +432,14 @@ fogli dal basso a tutta larghezza (ora `CorniceFoglio` è laterale da solo sul P
 calendario (e-calendario non accendeva niente) e «Assegna» stirato a 1400 px. Dettagli in
 `tutorial-percorso.md`, in fondo.
 
+Il capitolo 1 sul PC (21/12/2026, 1440×900), percorso intero: la striscia dei fogli a tutto schermo
+ora sta dentro il foglio laterale e sopra il suo piede anche quando compare dopo; la pillola «Salta» in
+alto sparisce quando il fumetto ha già un'uscita; tre testi (computer, Crea workout, tempi del blocco);
+la Home di Marco («Così lo vede il tuo atleta») sul PC sta in uno schermo da telefono di 390 px.
+`HomeEsempio.test.jsx` «il segno di spunta» falliva perché l'allenamento di oggi di Marco può essere
+già fatto (tasto «Segna da fare»): ora accetta tutti e tre i nomi del tasto.
+Dettagli in `tutorial-percorso.md`, in fondo.
+
 ## Da fare / da vedere
 
 - Sul telefono (memoria «Prove sul dispositivo»): velo sopra i fogli Codici invito e «Workout
