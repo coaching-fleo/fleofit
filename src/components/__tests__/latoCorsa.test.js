@@ -40,13 +40,13 @@ describe('dateSezione', () => {
 
 describe('calcolaLato', () => {
   const { da, fine } = dateSezione(OTTO, OGGI)
-  const lato = (corse, extra) => calcolaLato({ corse, da, a: OTTO.a, fine, delCoach: null, assegnazioni: [], oggi: OGGI, ...extra })
+  const lato = (corse, extra) => calcolaLato({ corse, da, a: OTTO.a, fine, delCoach: null, assegnazioni: [], ...extra })
 
   it('la Forma è la stessa della lista di squadra, anche su un periodo passato', () => {
     const corse = [...corseFra('2025-12-01', '2026-04-20', 2), ...corseFra('2026-05-01', '2026-10-13', 2, { fc: 172 })]
     for (const p of [OTTO, { da: '2026-03-02', a: '2026-04-26' }]) {
       const date = dateSezione(p, OGGI)
-      const mio = calcolaLato({ corse, da: p.da, a: p.a, fine: date.fine, delCoach: null, assegnazioni: [], oggi: OGGI })
+      const mio = calcolaLato({ corse, da: p.da, a: p.a, fine: date.fine, delCoach: null, assegnazioni: [] })
       const squadra = periodoSquadra(p.da, p.a, OGGI)
       const { righe: [riga] } = righeSquadra([{ id: 'x', name: 'Ada' }],
         { x: { corse: corse.filter(c => c.giorno >= squadra.dal && c.giorno <= p.a), guasto: false } }, squadra)
@@ -80,6 +80,26 @@ describe('calcolaLato', () => {
     const v = lato(corseFra('2026-06-01', '2026-08-01'))
     expect(v.vuoto).toBe(true)
     expect(v.numeri).toEqual({ km: null, ore: null, corse: 0, passoMedio_s: null })
+  })
+
+  it('le corse programmate si contano fino alla fine del lato, uguali per i due lati del confronto', () => {
+    const riga = (completed_date, status, date) => ({ completed_date, status, workouts: { date, sections: { category: 'Running' } } })
+    // La stessa corsa lunedì 12 (fatta) e venerdì 16; una di martedì spostata a sabato 17; una di giovedì fatta oggi.
+    const righe = [
+      riga('2026-10-12', 'completed', '2026-10-12'), riga('2026-10-16', 'pending', '2026-10-12'),
+      riga('2026-10-17', 'pending', '2026-10-13'), riga('2026-10-14', 'completed', '2026-10-15'),
+    ]
+    const corse = corseFra('2026-06-01', '2026-10-13')
+    expect(lato(corse, { assegnazioni: righe }).programmate).toEqual({ fatte: 2, assegnate: 2 })
+    // L'altro lato si legge già tagliato a oggi: stesso conto.
+    expect(lato(corse, { a: fine, assegnazioni: righe.filter(r => r.completed_date <= fine) }).programmate).toEqual({ fatte: 2, assegnate: 2 })
+  })
+
+  it('la prima settimana di un periodo libero comincia dal suo primo giorno, non dal lunedì', () => {
+    // 2 settembre 2026 è un mercoledì.
+    const s = lato(corseFra('2026-06-01', '2026-10-13'), { da: '2026-09-02' }).settimane
+    expect(s[0]).toMatchObject({ inizio: '2026-08-31', primoGiorno: '2026-09-02' })
+    expect(s[1]).toMatchObject({ inizio: '2026-09-07', primoGiorno: '2026-09-07' })
   })
 
   it('una settimana di corse senza distanza non ha «0 km»: i suoi km non si sanno', () => {

@@ -6,11 +6,11 @@ const aggiungi = (giorno, n) => {
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
 }
-// Carico 60 con fcMax 200: 20 minuti a 150 bpm (75 %, zona 3, peso 3).
+// Carico 25 con fcMax 200: 20 minuti a 150 bpm (75 %, zona 3, peso 3) = 60 di Edwards, diviso 2,4.
 const corsaConFc = (giorno) => ({ giorno, tipo: 'running', durata_s: 1200, fc_media: 150, fc_max: null, parziali: null })
 const corsaSenzaFc = (giorno) => ({ giorno, tipo: 'running', durata_s: 1200, fc_media: null, fc_max: null, parziali: null })
-const corseGiornaliere = (n, carico, fine = '2026-04-10') =>
-  Array.from({ length: n }, (_, i) => ({ ...corsaConFc(aggiungi(fine, -i)), durata_s: (carico / 3) * 60 }))
+const corseGiornaliere = (n, fine = '2026-04-10') =>
+  Array.from({ length: n }, (_, i) => corsaConFc(aggiungi(fine, -i)))
 
 describe('zonaDi', () => {
   test('con FC soglia: Friel in % della soglia (<85, 85-89, 90-94, 95-99, >=100)', () => {
@@ -40,19 +40,25 @@ test('minutiInZona: un parziale senza fc va nella zona della fc media; senza nem
   expect(minutiInZona({ durata_s: 3000, fc_media: 170, parziali }, s)).toEqual([0, 0, 10, 40, 0])
   expect(minutiInZona({ durata_s: 3000, fc_media: null, parziali }, s)).toEqual([0, 0, 10, 0, 0])
 })
-test('caricoCorsa = somma minuti × peso 1..5; null senza FC', () => {
-  expect(caricoCorsa({ durata_s: 600, fc_media: 150, parziali: [{ km: 1, tempo_s: 300, fc: 130 }, { km: 2, tempo_s: 300, fc: 185 }] }, { fcMax: 200 })).toBe(5 * 2 + 5 * 5)
+test('caricoCorsa: un\'ora in zona 4 vale 100, la scala su cui sono tarati i limiti di statoForma', () => {
+  // 170 su 200 = 85 %, zona 4: 60 minuti × 4 = 240 di Edwards.
+  expect(caricoCorsa({ durata_s: 3600, fc_media: 170, parziali: null }, { fcMax: 200 })).toBeCloseTo(100, 9)
+  // Un'ora in zona 2 ne vale la metà: 60 × 2 = 120.
+  expect(caricoCorsa({ durata_s: 3600, fc_media: 130, parziali: null }, { fcMax: 200 })).toBeCloseTo(50, 9)
+})
+test('caricoCorsa = somma minuti × peso 1..5, diviso 2,4; null senza FC', () => {
+  expect(caricoCorsa({ durata_s: 600, fc_media: 150, parziali: [{ km: 1, tempo_s: 300, fc: 130 }, { km: 2, tempo_s: 300, fc: 185 }] }, { fcMax: 200 })).toBeCloseTo((5 * 2 + 5 * 5) / 2.4, 9)
   expect(caricoCorsa({ durata_s: 600, fc_media: null, parziali: null }, { fcMax: 200 })).toBeNull()
 })
 test('serieForma: costanti 42 e 7 giorni, parte 42 giorni prima di da, conta le corse senza FC', () => {
-  const r = serieForma(corseGiornaliere(100, 60), { fcMax: 200 }, '2026-03-01', '2026-04-10')
+  const r = serieForma(corseGiornaliere(100), { fcMax: 200 }, '2026-03-01', '2026-04-10')
   expect(r.punti[0].giorno).toBe('2026-03-01'); expect(r.punti.at(-1).giorno).toBe('2026-04-10')
   expect(r.punti.at(-1).fatica).toBeGreaterThan(r.punti.at(-1).fitness)
   expect(r.punti.at(-1).forma).toBeCloseTo(r.punti.at(-1).fitness - r.punti.at(-1).fatica)
-  // un solo giorno di carico 60, il giorno prima di `da`: dopo 1 giorno fitness = 60/42, fatica = 60/7
-  const uno = serieForma([{ ...corsaConFc('2026-02-28'), durata_s: 1200 }], { fcMax: 200 }, '2026-03-01', '2026-03-01')
-  expect(uno.punti[0].fitness).toBeCloseTo((60 / 42) * (1 - 1 / 42), 5)
-  expect(uno.punti[0].fatica).toBeCloseTo((60 / 7) * (1 - 1 / 7), 5)
+  // un solo giorno di carico 25, il giorno prima di `da`: quel giorno fitness = 25/42 e fatica = 25/7, poi un giorno di riposo
+  const uno = serieForma([corsaConFc('2026-02-28')], { fcMax: 200 }, '2026-03-01', '2026-03-01')
+  expect(uno.punti[0].fitness).toBeCloseTo((25 / 42) * (1 - 1 / 42), 5)
+  expect(uno.punti[0].fatica).toBeCloseTo((25 / 7) * (1 - 1 / 7), 5)
 })
 test('serieForma: corse senza FC fuori e contate; storico < 28 giorni prima di da = non affidabile', () => {
   const r = serieForma([corsaSenzaFc('2026-04-02'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
@@ -212,8 +218,9 @@ describe('nelPasso', () => {
 })
 describe('corseProgrammate', () => {
   const run = { steps: [] }
-  const riga = (status, sections = run, date) => ({ status, athlete_id: 'a', workouts: { sections, ...(date ? { date } : {}) } })
-  test('corseProgrammate: conta solo Running con data ≤ oggi; fatte = status completed', () => {
+  const FINE = '2026-04-10'
+  const riga = (status, sections, completed_date, date = completed_date) => ({ status, athlete_id: 'a', completed_date, workouts: { sections, date } })
+  test('conta solo Running fino alla fine compresa; fatte = status completed', () => {
     const righe = [
       riga('completed', run, '2026-04-05'),
       riga('pending', run, '2026-04-10'), // oggi: conta
@@ -221,10 +228,23 @@ describe('corseProgrammate', () => {
       riga('completed', { category: 'Hyrox' }, '2026-04-05'), // non corsa
       riga('completed', { category: 'Running' }), // senza data: conta
     ]
-    expect(corseProgrammate(righe, OGGI)).toEqual({ fatte: 2, assegnate: 3 })
-    expect(corseProgrammate([riga('completed', { category: 'Hyrox' })], OGGI)).toBeNull()
-    expect(corseProgrammate([riga('pending', run, '2026-05-01')], OGGI)).toBeNull()
-    expect(corseProgrammate([], OGGI)).toBeNull()
+    expect(corseProgrammate(righe, FINE)).toEqual({ fatte: 2, assegnate: 3 })
+    expect(corseProgrammate([riga('completed', { category: 'Hyrox' })], FINE)).toBeNull()
+    expect(corseProgrammate([riga('pending', run, '2026-05-01')], FINE)).toBeNull()
+    expect(corseProgrammate([], FINE)).toBeNull()
+  })
+  // Il giorno di un'assegnazione è `completed_date`: la data del workout resta quella di quando è stato scritto.
+  test('la stessa corsa in due date, una ancora da venire: ne conta una', () => {
+    expect(corseProgrammate([riga('completed', run, '2026-04-06', '2026-04-06'), riga('pending', run, '2026-04-12', '2026-04-06')], FINE)).toEqual({ fatte: 1, assegnate: 1 })
+  })
+  test('una corsa spostata in avanti non è saltata', () => {
+    expect(corseProgrammate([riga('pending', run, '2026-04-12', '2026-04-06')], FINE)).toBeNull()
+  })
+  test('una corsa anticipata e fatta conta, anche se il workout ha una data futura', () => {
+    expect(corseProgrammate([riga('completed', run, '2026-04-10', '2026-04-12')], FINE)).toEqual({ fatte: 1, assegnate: 1 })
+  })
+  test('senza il giorno dell\'assegnazione vale la data del workout', () => {
+    expect(corseProgrammate([riga('pending', run, null, '2026-04-12'), riga('completed', run, null, '2026-04-09')], FINE)).toEqual({ fatte: 1, assegnate: 1 })
   })
 })
 test('statoForma: -21 troppo, -6 carico, 0 equilibrio, 11 fresco', () => {

@@ -112,10 +112,11 @@ Tutti dalle righe `garmin_attivita` di corsa (`CORSA_GARMIN`) già lette da atle
 - Record: dai `parziali` al km (il km più veloce; 5 e 10 km = la finestra di parziali
   consecutivi più veloce; mezza = la corsa intera se ≥ 21,1 km). Senza parziali la corsa non
   entra nei record.
-- Carico per la Forma: **TRIMP di Edwards** (minuti in ogni zona × 1…5), niente FC di riposo,
+- Carico per la Forma: **TRIMP di Edwards** (minuti in ogni zona × 1…5) **diviso 2,4**, così un'ora in
+  zona 4 vale 100 come nel TSS, da cui vengono i limiti degli stati (−20, −5, +10); niente FC di riposo,
   quindi niente lettura di `garmin_giornate`. *(Scelta di chi ha scritto il design.)* Le corse
   senza FC **non entrano** nella Forma, e la sezione dice quante sono: mescolare TRIMP e
-  durata × RPE (scale diverse di 3–4 volte) sposterebbe la Forma e l'ordine della lista.
+  durata × RPE (scale diverse di 4–5 volte) sposterebbe la Forma e l'ordine della lista.
 - Fitness e Fatica hanno bisogno di storico: si leggono **42 giorni prima** dell'inizio del
   periodo. Con meno di 4 settimane di corse la Forma si mostra con l'avviso «stima poco affidabile».
 

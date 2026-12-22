@@ -42,10 +42,13 @@ function Casella({ titolo, valore, alta = false, children }) {
   )
 }
 
+/** Di chi è un numero giallo, detto a chi non vede il colore. */
+const DiChi = ({ nome }) => (nome ? <span className="sr-only">{nome}: </span> : null)
+
 /** Il valore del confronto, in giallo sotto quello dell'atleta; un rettangolo finché si legge. */
 function Accanto({ confronto, children }) {
   if (confronto.inCorso) return <span aria-hidden="true" className="block h-[14px] w-16 rounded bg-white/[.06] animate-pulse" />
-  return <span className="block text-[13px] font-bold text-brand tabular-nums">{children}</span>
+  return <span className="block text-[13px] font-bold text-brand tabular-nums"><DiChi nome={confronto.nome} />{children}</span>
 }
 
 const testoFatte = (p) => (p ? `${p.fatte} su ${p.assegnate}` : '—')
@@ -54,7 +57,7 @@ const testoFatte = (p) => (p ? `${p.fatte} su ${p.assegnate}` : '—')
  * Le quattro caselle in testa alla sezione corsa: distanza, tempo, passo medio
  * e «Corse programmate fatte» («14 su 16»). Sotto l'ultima, «nel passo: 2 su 3»
  * solo quando ci sono almeno tre corse col programma (`nelPasso` non null).
- * Con un `confronto` (`{ inCorso }` o `{ numeri, programmate, nelPasso }`) i suoi
+ * Con un `confronto` (`{ inCorso }` o `{ nome, numeri, programmate, nelPasso }`) i suoi
  * valori prendono, in giallo, il posto delle frecce; `didascalia` dice di chi sono.
  */
 export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, giorni, confronto = null, didascalia = null }) {
@@ -80,7 +83,7 @@ export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, gio
           {confronto && <Accanto confronto={confronto}>{testoFatte(suo.programmate)}</Accanto>}
           <p data-testid="riga-nel-passo" className="text-[11.5px] font-bold text-gray-400 tabular-nums">
             {(nelPasso || suo?.nelPasso) && <>nel passo: {nelPasso ? `${nelPasso.dentro} su ${nelPasso.totale}` : '—'}</>}
-            {suo?.nelPasso && <span className="text-brand"> · {suo.nelPasso.dentro} su {suo.nelPasso.totale}</span>}
+            {suo?.nelPasso && <span className="text-brand"> · <DiChi nome={confronto.nome} />{suo.nelPasso.dentro} su {suo.nelPasso.totale}</span>}
           </p>
         </Casella>
       </div>

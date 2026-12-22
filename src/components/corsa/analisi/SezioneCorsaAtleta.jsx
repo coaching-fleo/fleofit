@@ -79,6 +79,18 @@ function altroLato(con, atletaId, atleti) {
   return atleta ? { tipo: 'atleta', atleta } : null
 }
 
+const BOTTONE_RIPROVA = `shrink-0 min-h-11 px-4 rounded-xl ${VETRO} text-[13px] font-bold text-white`
+
+/** Le letture del confronto che non sono riuscite, una frase per ognuna. */
+function AvvisoGuasti({ frasi, onRiprova }) {
+  return (
+    <div role="alert" className="flex items-center gap-3 rounded-2xl bg-orange-500/10 border border-orange-500/30 px-4 py-2.5">
+      <div className="flex-1 min-w-0 text-[13px] text-orange-300">{frasi.map(f => <p key={f}>{f}</p>)}</div>
+      <button type="button" onClick={onRiprova} className={BOTTONE_RIPROVA}>Riprova</button>
+    </div>
+  )
+}
+
 /** Il foglio della scelta: legge una volta chi ha corso nel periodo. */
 function ScegliAtleta({ atletaId, atleti, da, fine, onScegli, onChiudi }) {
   const { dati, inCorso, riprova } = useLettura(`${da}|${fine}`, () => leggiChiHaCorso(supabase, da, fine))
@@ -94,13 +106,13 @@ function ScegliAtleta({ atletaId, atleti, da, fine, onScegli, onChiudi }) {
 }
 
 /** Il foglio delle soglie: il nome di chi le ha scritte si cerca solo adesso. */
-function Soglie({ atleta, lato, delCoach, utente, onSalva, onChiudi }) {
+function Soglie({ atleta, lato, delCoach, utente, onSalva, onRiprova, onChiudi }) {
   const da = delCoach?.da ?? null
   const mie = !!da && da === utente
   const { dati } = useLettura(da && !mie ? da : null, () => leggiAutore(supabase, da))
   return (
     <FoglioSoglie atleta={atleta} stimate={lato.stimate} delCoach={delCoach} numeroCorse={lato.delPeriodo.length}
-      nomeAutore={mie ? 'te' : dati?.nome ?? null} onSalva={onSalva} onChiudi={onChiudi} />
+      nomeAutore={mie ? 'te' : dati?.nome ?? null} onSalva={onSalva} onRiprova={onRiprova} onChiudi={onChiudi} />
   )
 }
 
@@ -125,7 +137,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
     leggiCorseAnalisi(supabase, atletaId, dal, fine), leggiSoglie(supabase, atletaId),
   ]))
   const [corseMie, soglieLette] = mia.dati || []
-  const [salvate, setSalvate] = useState(null) // { di, soglie }: dopo un salvataggio valgono queste
+  const [salvate, setSalvate] = useState(null) // { di, soglie }: dopo un salvataggio, o una rilettura, valgono queste
   const delCoach = salvate?.di === atletaId ? salvate.soglie : soglieLette ?? null
 
   // ── L'altro lato.
@@ -147,10 +159,10 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
   ]))
 
   const lato = useMemo(() => corseMie && !corseMie.guasto && {
-    ...calcolaLato({ corse: corseMie.corse, da, a, fine, delCoach, assegnazioni, oggi }),
+    ...calcolaLato({ corse: corseMie.corse, da, a, fine, delCoach, assegnazioni }),
     prima: numeriPeriodo(fra(corseMie.corse, prima.da, prima.a)),
     recordAnno: recordPeriodo(fra(corseMie.corse, dallAnno, fine)),
-  }, [corseMie, da, a, fine, prima, dallAnno, delCoach, assegnazioni, oggi])
+  }, [corseMie, da, a, fine, prima, dallAnno, delCoach, assegnazioni])
 
   const confronto = useMemo(() => {
     if (!sua.dati || !corseMie || corseMie.guasto) return null
@@ -158,11 +170,16 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
     if (lette?.guasto) return null
     const corse = (lette ?? corseMie).corse
     const l = calcolaLato({
-      corse, da: suo.da, a: suo.a, fine: suo.a, delCoach: altroId ? soglieSue : delCoach, assegnazioni: programmate, oggi,
+      corse, da: suo.da, a: suo.a, fine: suo.a, delCoach: altroId ? soglieSue : delCoach, assegnazioni: programmate,
     })
     return { ...l, settimane: settimaneSullaLinea({ corse, da: suo.da, a: suo.a }, { da, a, fine }) }
-  }, [sua.dati, corseMie, suo, altroId, delCoach, da, a, fine, oggi])
+  }, [sua.dati, corseMie, suo, altroId, delCoach, da, a, fine])
   const confrontoFallito = !!sua.dati?.[0]?.guasto
+  const guastiConfronto = confrontoFallito ? ['Non sono riuscito a leggere le corse del confronto.'] : confronto ? [
+    // Senza corse le soglie non servono a niente.
+    !confronto.vuoto && sua.dati[1]?.guasto && `Non sono riuscito a leggere le soglie di ${suoNome}: per ora valgono le stime.`,
+    sua.dati[2] === null && 'Non sono riuscito a leggere le corse programmate del confronto.',
+  ].filter(Boolean) : []
 
   useEffect(() => {
     if (!onNomi || !altroId) return
@@ -195,6 +212,12 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
     return esito
   }
 
+  // Solo le soglie, non le corse: sono la lettura che manca, e il foglio resta aperto.
+  const rileggiSoglie = async () => {
+    const rilette = await leggiSoglie(supabase, atletaId)
+    if (!rilette?.guasto) setSalvate({ di: atletaId, soglie: rilette })
+  }
+
   const pillole = (
     <PilloleConfronto valore={tipo} onCambia={onCon} conAtleta={suoNome}
       onAtleta={atleti.some(x => x.id !== atletaId) ? () => setFoglio('atleta') : null} />
@@ -212,8 +235,11 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
   if (mia.inCorso) return cornice(<ScheletroAnalisi />)
   if (!lato) {
     return cornice(
-      <VuotoReport titolo="Non sono riuscito a leggere le corse"
-        dettaglio="Controlla la connessione e riprova: meglio nessun grafico che un grafico con le corse a metà." />
+      <>
+        <VuotoReport titolo="Non sono riuscito a leggere le corse"
+          dettaglio="Controlla la connessione e riprova: meglio nessun grafico che un grafico con le corse a metà." />
+        <button type="button" onClick={mia.riprova} className={`${BOTTONE_RIPROVA} self-center`}>Riprova</button>
+      </>
     )
   }
   if (lato.vuoto) {
@@ -237,13 +263,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
 
   return cornice(
     <>
-      {confrontoFallito && (
-        <div role="alert" className="flex items-center gap-3 rounded-2xl bg-orange-500/10 border border-orange-500/30 px-4 py-2.5">
-          <p className="flex-1 min-w-0 text-[13px] text-orange-300">Non sono riuscito a leggere le corse del confronto.</p>
-          <button type="button" onClick={sua.riprova}
-            className={`shrink-0 min-h-11 px-4 rounded-xl ${VETRO} text-[13px] font-bold text-white`}>Riprova</button>
-        </div>
-      )}
+      {guastiConfronto.length > 0 && <AvvisoGuasti frasi={guastiConfronto} onRiprova={sua.riprova} />}
       {due?.every(Boolean) && (
         // Il margine tiene il titolo sotto la testata, che sul telefono resta in cima.
         <div ref={dueCorseRef} className="scroll-mt-[220px] md:scroll-mt-6">
@@ -252,7 +272,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
         </div>
       )}
       <CaselleCorsa numeri={lato.numeri} prima={lato.prima} programmate={lato.programmate} nelPasso={lato.nelPasso} giorni={giorni}
-        confronto={sua.inCorso ? { inCorso: true } : confronto} didascalia={didascalia} />
+        confronto={sua.inCorso ? { inCorso: true } : confronto && { ...confronto, nome: intestazione }} didascalia={didascalia} />
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
         <GraficoForma forma={lato.forma} fine={fine} finisceOggi={date.finisceOggi}
           onSoglie={() => setFoglio('soglie')} confronto={conCorse && { nome: intestazione, breve, forma: conCorse.forma }} />
@@ -269,7 +289,8 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
       <ElencoCorse corse={lato.delPeriodo} onApri={(c) => setAperta(attivitaDa(c))} bottoneRef={bottoneConfrontaRef}
         onConfronta={(x, y) => setCoppia([chiaveCorsa(x), chiaveCorsa(y)])} />
       {foglio === 'soglie' && (
-        <Soglie atleta={atleta} lato={lato} delCoach={delCoach} utente={user?.id} onSalva={salva} onChiudi={() => setFoglio(null)} />
+        <Soglie atleta={atleta} lato={lato} delCoach={delCoach} utente={user?.id} onSalva={salva}
+          onRiprova={rileggiSoglie} onChiudi={() => setFoglio(null)} />
       )}
       {aperta && (
         <Suspense fallback={null}>

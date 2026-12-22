@@ -25,15 +25,16 @@ const SENZA_BREVE = {
   troppeSenzaFc: 'troppe corse senza frequenza cardiaca',
 }
 
-/** `fitnessB`: la Fitness del confronto, un valore al giorno dal primo giorno del suo periodo. */
-function Linee({ punti, fitnessB = [] }) {
+/** `fitnessB`: la Fitness del confronto, un valore al giorno dal primo giorno del suo periodo; `nomeB` di chi è. */
+function Linee({ punti, fitnessB = [], nomeB }) {
   const max = Math.max(...punti.map(p => Math.max(p.fitness, p.fatica)), ...fitnessB, 1)
   const min = Math.min(...punti.map(p => p.forma), 0)
   const y = (v) => H - 6 - ((v - min) / (max - min || 1)) * (H - 12)
   const x = (i) => (i / Math.max(punti.length - 1, 1)) * W
   const linea = (k) => punti.map((p, i) => `${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join(' ')
   return (
-    <svg role="img" aria-label="Forma: Fitness, Fatica e Forma giorno per giorno" viewBox={`0 0 ${W} ${H}`}
+    <svg role="img" aria-label={`Forma: Fitness, Fatica e Forma giorno per giorno${fitnessB.length > 0 ? `; tratteggiata, Fitness, ${nomeB}` : ''}`}
+      viewBox={`0 0 ${W} ${H}`}
       className="w-full h-[130px]" preserveAspectRatio="none">
       <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="#3a3a3c" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <polyline fill="none" stroke={RUNNING} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" points={linea('fitness')} />
@@ -87,7 +88,7 @@ export default function GraficoForma({ forma, fine, finisceOggi = true, onSoglie
       </div>
       {punti ? (
         <>
-          <Linee punti={punti} fitnessB={fitnessB} />
+          <Linee punti={punti} fitnessB={fitnessB} nomeB={confronto?.breve} />
           <div className="flex justify-between mt-1 text-[10.5px] text-gray-500 tabular-nums">
             <span>{giornoBreve(punti[0].giorno)}</span>
             <span>{giornoBreve(ultimo.giorno)}</span>

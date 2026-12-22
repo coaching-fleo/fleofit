@@ -4,7 +4,12 @@ import { Riquadro } from '../../AnalisiUI'
 import { RUNNING } from '../../../lib/colori'
 import { COLORI_ZONE, NOMI_ZONE, SENZA_ZONA, testoKm } from './formato'
 
-const settimanaBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: it })
+// In un periodo libero la prima settimana comincia dal giorno scelto, non dal lunedì.
+const settimanaBreve = (s) => format(new Date(`${s.primoGiorno ?? s.inizio}T12:00:00`), 'd MMM', { locale: it })
+const dellaSettimana = (s) => {
+  const giorno = settimanaBreve(s)
+  return `settimana ${/^(8|11) /.test(giorno) ? "dell'" : 'del '}${giorno}`
+}
 
 // Una settimana detta a voce: senza la distanza i km non si sanno, e non sono zero.
 const aVoce = (s) => (s.km > 0 ? testoKm(s.km) : s.corse > 0 ? 'distanza non registrata' : 'nessuna corsa')
@@ -31,7 +36,7 @@ export default function VolumeZone({ settimane, zoneNonStimate = false, confront
   const altre = confronto?.settimane.some(s => s.km > 0) ? confronto.settimane : null
   const max = Math.max(...settimane.map(s => s.km), ...(altre || []).map(s => s.km))
   const senzaFc = !zoneNonStimate && settimane.some(s => s.km > 0 && !s.zone)
-  const descrizione = settimane.map((s, i) => `settimana del ${settimanaBreve(s.inizio)}: ${aVoce(s)}${altre ? `, ${confronto.breve} ${aVoce(altre[i])}` : ''}`).join('; ')
+  const descrizione = settimane.map((s, i) => `${dellaSettimana(s)}: ${aVoce(s)}${altre ? `, ${confronto.breve} ${aVoce(altre[i])}` : ''}`).join('; ')
   return (
     <Riquadro titolo="Km a settimana"
       spiega={zoneNonStimate ? null : 'Ogni barra è divisa per zona di frequenza cardiaca.'}>
@@ -58,8 +63,8 @@ export default function VolumeZone({ settimane, zoneNonStimate = false, confront
         })}
       </div>
       <div className="flex justify-between mt-1.5 text-[10.5px] text-gray-500 tabular-nums">
-        <span>{settimanaBreve(settimane[0].inizio)}</span>
-        <span>{settimanaBreve(settimane.at(-1).inizio)}</span>
+        <span>{settimanaBreve(settimane[0])}</span>
+        <span>{settimanaBreve(settimane.at(-1))}</span>
       </div>
       {altre && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-400">

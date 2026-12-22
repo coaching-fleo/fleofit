@@ -86,6 +86,8 @@ function firma(delCoach, nomeAutore) {
   return `Scritto${nomeAutore ? ` da ${nomeAutore}` : ''}${data}`
 }
 
+const testiDi = (delCoach) => Object.fromEntries(CAMPI.map(({ campo }) => [campo, testoCampo(campo, delCoach?.[campo])]))
+
 function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, errore, nota, spento, onCambia, onFine }) {
   const corse = stima?.corse ?? numeroCorse
   const idErrore = `errore-${campo}`
@@ -130,10 +132,10 @@ function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, error
  * partono da lì all'apertura). `numeroCorse`: usato solo se una stima non dice
  * da quante corse viene. `onSalva({ fcMax, fcSoglia, passoSoglia_s })` →
  * `{ ok, errore }`, come `salvaSoglie`; se non è `ok` il foglio resta aperto
- * con quello che è scritto.
+ * con quello che è scritto. `onRiprova()`: rilegge `delCoach` se la lettura era fallita.
  */
-export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, nomeAutore = null, onSalva, onChiudi }) {
-  const [iniziali] = useState(() => Object.fromEntries(CAMPI.map(({ campo }) => [campo, testoCampo(campo, delCoach?.[campo])])))
+export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, nomeAutore = null, onSalva, onRiprova, onChiudi }) {
+  const [iniziali, setIniziali] = useState(() => testiDi(delCoach))
   const [testi, setTesti] = useState(iniziali)
   const [errori, setErrori] = useState({})
   const [errore, setErrore] = useState(null)
@@ -141,6 +143,14 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
   const [salvato, setSalvato] = useState(false) // il foglio sta uscendo: niente si salva più
 
   const guasto = !!delCoach?.guasto
+  const [eraGuasto, setEraGuasto] = useState(guasto)
+  const [rileggendo, setRileggendo] = useState(false)
+  // Rilette: i campi, finora spenti e vuoti, prendono i valori del coach.
+  if (eraGuasto !== guasto) {
+    setEraGuasto(guasto)
+    setIniziali(testiDi(delCoach))
+    setTesti(testiDi(delCoach))
+  }
   // Senza modifiche non si salva: il database rifirmerebbe la riga a nome di chi ha solo guardato.
   const cambiato = CAMPI.some(({ campo }) => testi[campo].trim() !== iniziali[campo])
   const valori = Object.fromEntries(CAMPI.map(({ campo }) => [campo, leggiTesto(campo, testi[campo])]))
@@ -156,6 +166,12 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
   const riscrivi = (campo) => {
     const v = leggiTesto(campo, testi[campo])
     if (!Number.isNaN(v)) setTesti(t => ({ ...t, [campo]: testoCampo(campo, v) }))
+  }
+
+  const riprova = async () => {
+    setRileggendo(true)
+    await onRiprova()
+    setRileggendo(false)
   }
 
   const salva = async (chiudi) => {
@@ -201,6 +217,9 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
               <p className="px-1 text-[13.5px] text-orange-300 leading-relaxed">
                 Non sono riuscito a leggere le soglie già scritte. Per non cancellarle, riprova quando torna la connessione.
               </p>
+              <button type="button" onClick={riprova} disabled={rileggendo} className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}>
+                {rileggendo ? 'Rileggo…' : 'Riprova'}
+              </button>
               <button type="button" onClick={chiudi} className={`${BOTTONE_QUIETO} w-full`}>Ho capito</button>
             </>
           ) : (

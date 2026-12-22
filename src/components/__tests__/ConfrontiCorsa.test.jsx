@@ -14,7 +14,7 @@ import { UTENTE } from '../../test/montaPagina'
 
 const dati = await vi.hoisted(async () => ({
   atleti: [], corse: {}, guasti: new Set(), letture: [], attesa: null,
-  soglie: {}, guastoSoglie: false, salva: null, chi: null, programmate: [], funzioni: {},
+  soglie: {}, guastoSoglie: false, guastoSoglieDi: new Set(), salva: null, chi: null, programmate: [], funzioni: {},
 }))
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
@@ -37,7 +37,7 @@ vi.mock('../../lib/analisiCorsaDb', () => ({
 }))
 vi.mock('../../lib/soglieDb', async (vero) => ({
   ...(await vero()),
-  leggiSoglie: vi.fn(async (_s, id) => (dati.guastoSoglie
+  leggiSoglie: vi.fn(async (_s, id) => (dati.guastoSoglie || dati.guastoSoglieDi.has(id)
     ? { fcMax: null, fcSoglia: null, passoSoglia_s: null, da: null, aggiornatoIl: null, guasto: true }
     : dati.soglie[id] ?? null)),
   leggiSoglieSquadra: vi.fn(async () => ({ soglie: dati.soglie, guasto: dati.guastoSoglie })),
@@ -88,7 +88,12 @@ const monta = (percorso = BASE) => render(
 )
 const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 const pronta = () => screen.findByRole('list', { name: 'Corse del periodo' }, { timeout: 4000 })
-const caselle = () => screen.getAllByTestId('casella-corsa').map(c => c.textContent)
+// Quello che si vede nelle caselle: il testo per chi ascolta si prova a parte.
+const caselle = () => screen.getAllByTestId('casella-corsa').map(c => {
+  const copia = c.cloneNode(true)
+  copia.querySelectorAll('.sr-only').forEach(x => x.remove())
+  return copia.textContent
+})
 const pillola = (name) => screen.getByRole('button', { name })
 const riquadro = (name) => screen.getByRole('heading', { name }).closest('section')
 
@@ -112,6 +117,7 @@ beforeEach(() => {
   dati.attesa = null
   dati.soglie = {}
   dati.guastoSoglie = false
+  dati.guastoSoglieDi = new Set()
   dati.salva = (id, valori) => {
     dati.soglie = { ...dati.soglie, [id]: { ...valori, da: UTENTE.id, aggiornatoIl: '2026-10-14T10:00:00Z' } }
     return { ok: true, errore: null }
@@ -139,6 +145,16 @@ describe('Confronto con un altro periodo', () => {
     expect(caselle()[2]).toBe('Passo medio5:00 /km5:30 /km')
     expect(screen.getByText('In giallo: periodo prima, 3 lug – 23 ago.')).toBeInTheDocument()
     expect(screen.queryByText(/^Le frecce/)).toBeNull()
+  })
+
+  it('chi ascolta sente di chi sono i numeri gialli, e che nel grafico c\'è la seconda Fitness', async () => {
+    monta(`${BASE}&con=prima`)
+    await screen.findByText(/^In giallo/)
+    expect(screen.getAllByTestId('casella-corsa')[0].textContent).toBe('Distanza130 kmPeriodo prima: 104 km')
+    expect(within(riquadro('Forma')).getByRole('img').getAttribute('aria-label'))
+      .toBe('Forma: Fitness, Fatica e Forma giorno per giorno; tratteggiata, Fitness, periodo prima')
+    await user().click(pillola('Periodo prima'))
+    expect(within(riquadro('Forma')).getByRole('img').getAttribute('aria-label')).toBe('Forma: Fitness, Fatica e Forma giorno per giorno')
   })
 
   it('una ricarica con `con=prima` riapre lo stesso confronto; un altro tocco lo spegne', async () => {
@@ -240,6 +256,33 @@ describe('Confronto con un altro atleta', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sara Bianchi')
     expect(screen.getByText(/^Le frecce/)).toBeInTheDocument()
     expect(new Set(dati.letture.map(l => l.id))).toEqual(new Set(['s']))
+  })
+
+  it('le sue soglie non si leggono: lo dice, e «Riprova» le rilegge', async () => {
+    dati.soglie = { m: { fcMax: 230, fcSoglia: 215, passoSoglia_s: null, da: null, aggiornatoIl: null } }
+    dati.guastoSoglieDi = new Set(['m'])
+    monta(`${BASE}&con=m`)
+    const avviso = await screen.findByRole('alert')
+    expect(avviso.textContent).toMatch('Non sono riuscito a leggere le soglie di Marco: per ora valgono le stime.')
+    const forma = () => riquadro('Forma').querySelector('[data-forma]').textContent.split('Marco')[1]
+    const stimata = forma()
+    dati.guastoSoglieDi = new Set()
+    await user().click(within(avviso).getByRole('button', { name: 'Riprova' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await screen.findByText(/^In giallo: Marco/)
+    expect(forma()).not.toBe(stimata)
+  })
+
+  it('le sue corse programmate non si leggono: lo dice, invece di un «—» che sembra «nessuna»', async () => {
+    dati.programmate = null
+    monta(`${BASE}&con=m`)
+    const avviso = await screen.findByRole('alert')
+    expect(avviso.textContent).toMatch('Non sono riuscito a leggere le corse programmate del confronto.')
+    expect(caselle()[3]).toMatch(/^Corse programmate fatte——/)
+    dati.programmate = [{ id: 1, status: 'completed', completed_date: '2026-09-01', workouts: { date: '2026-09-01', sections: { category: 'Running' } } }]
+    await user().click(within(avviso).getByRole('button', { name: 'Riprova' }))
+    await waitFor(() => expect(caselle()[3]).toMatch(/^Corse programmate fatte—1 su 1/))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('l\'altro non ha corse: lo dice col suo nome', async () => {
@@ -348,20 +391,30 @@ describe('Le soglie del coach', () => {
     await u.click(within(foglio).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(pillola(/^Soglie/).textContent).toMatch('FC massima 205 · FC di soglia 190'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(pillola(/^Oggi -?\d+, apri le soglie/).closest('section').textContent).not.toBe(primaDi)
+    expect(pillola(/^Oggi -?\d+, apri le soglie/).textContent).not.toBe(primaDi)
     // Le corse non si rileggono: sono le stesse.
     expect(dati.letture).toHaveLength(1)
     await u.click(pillola(/^Soglie/))
     expect(await screen.findByText('Scritto da te il 14 ottobre 2026')).toBeInTheDocument()
   })
 
-  it('l\'autore è un altro coach: il suo nome; se non si trova, solo la data', async () => {
+  it('l\'autore è un altro coach: il suo nome', async () => {
     dati.soglie = { s: { fcMax: 192, fcSoglia: null, passoSoglia_s: null, da: 'altro', aggiornatoIl: '2026-10-01T10:00:00Z' } }
     // `leggiAutore` cerca la riga `athletes` con quell'id: il finto torna la prima.
     monta()
     await pronta()
     await user().click(pillola(/^Soglie/))
     expect(await screen.findByText('Scritto da Sara Bianchi il 1 ottobre 2026')).toBeInTheDocument()
+  })
+
+  it('l\'autore non si trova: solo la data', async () => {
+    dati.soglie = { s: { fcMax: 192, fcSoglia: null, passoSoglia_s: null, da: 'altro', aggiornatoIl: '2026-10-01T10:00:00Z' } }
+    monta()
+    await pronta()
+    dati.atleti = [] // il finto non trova più nessuna riga con quell'id
+    await user().click(pillola(/^Soglie/))
+    await waitFor(() => expect(finto.supabase.rpc).toHaveBeenCalledWith('elenco_staff'))
+    expect(await screen.findByText('Scritto il 1 ottobre 2026')).toBeInTheDocument()
   })
 
   it('le soglie non si leggono: valgono le stime, lo dice, e il foglio non lascia scrivere', async () => {
@@ -371,7 +424,33 @@ describe('Le soglie del coach', () => {
     const riga = pillola(/^Soglie/)
     expect(riga.textContent).toMatch('Non sono riuscito a leggere quelle scritte dal coach: per ora valgono le stime.')
     await user().click(riga)
-    expect(await screen.findByText(/Non sono riuscito a leggere le soglie già scritte/)).toBeInTheDocument()
+    const foglio = await screen.findByRole('dialog', { name: 'Soglie' })
+    expect(within(foglio).getByText(/Non sono riuscito a leggere le soglie già scritte/)).toBeInTheDocument()
+    // «Riprova» rilegge davvero: il primo tentativo fallisce ancora, il secondo riesce.
+    const riprova = () => within(foglio).getByRole('button', { name: 'Riprova' })
+    const valore = () => within(foglio).getByRole('textbox', { name: 'FC massima, valore del coach' })
+    await user().click(riprova())
+    await waitFor(() => expect(riprova()).toBeEnabled())
+    expect(valore()).toBeDisabled()
+    dati.guastoSoglie = false
+    dati.soglie = { s: { fcMax: 192, fcSoglia: null, passoSoglia_s: null, da: UTENTE.id, aggiornatoIl: '2026-10-01T10:00:00Z' } }
+    await user().click(riprova())
+    await waitFor(() => expect(valore()).toHaveValue('192'))
+    expect(valore()).toBeEnabled()
+    expect(within(foglio).queryByText(/Non sono riuscito/)).toBeNull()
+    expect(within(foglio).getByRole('button', { name: 'Salva' })).toBeDisabled() // niente di cambiato
+    expect(pillola(/^Soglie/).textContent).toMatch('FC massima 192')
+    expect(dati.letture).toHaveLength(1) // le corse no: sono le stesse
+  })
+
+  it('nemmeno le corse si leggono: «Riprova» rilegge e la sezione torna', async () => {
+    dati.guasti = new Set(['s'])
+    monta()
+    expect(await screen.findByText('Non sono riuscito a leggere le corse')).toBeInTheDocument()
+    dati.guasti = new Set()
+    await user().click(screen.getByRole('button', { name: 'Riprova' }))
+    await pronta()
+    expect(caselle()[0]).toMatch(/^Distanza130 km/)
   })
 
   it('nel confronto ognuno usa le sue: quelle di Marco non toccano la Forma di Sara', async () => {
@@ -401,6 +480,16 @@ describe('Troppe corse senza frequenza cardiaca', () => {
 })
 
 describe('Un periodo passato', () => {
+  it('le barre dei km partono dal primo giorno scelto, non dal lunedì di quella settimana', async () => {
+    monta('/report/s?da=2026-07-08&a=2026-08-16&categoria=Running') // un mercoledì
+    await pronta()
+    const km = riquadro('Km a settimana')
+    expect(within(km).getByRole('img').getAttribute('aria-label')).toMatch(/^Km a settimana: settimana dell'8 lug: /)
+    expect(within(km).getByText('8 lug')).toBeInTheDocument()
+    expect(within(km).queryByText('6 lug')).toBeNull()
+  })
+
+
   it('la Forma è quella dell\'ultimo giorno del periodo, non «oggi»', async () => {
     monta('/report/s?da=2026-07-06&a=2026-08-16&categoria=Running')
     await pronta()

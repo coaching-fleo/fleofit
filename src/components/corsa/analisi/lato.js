@@ -34,11 +34,14 @@ export function dateSezione({ da, a }, oggi) {
   return { da, a, fine, finisceOggi: fine === adesso, giorni, prima, dallAnno, dal: [sposta(da, -GIORNI_STORICO), prima.da, dallAnno].sort()[0] }
 }
 
-/** Km e corse per settimana. `km` è `null` se le corse ci sono ma nessuna ha la distanza. */
+/**
+ * Km e corse per settimana. `km` è `null` se le corse ci sono ma nessuna ha la
+ * distanza. `primoGiorno`: il lunedì, o `da` se il periodo comincia dopo.
+ */
 function settimaneDi(corse, soglie, da, a) {
   return settimaneCorsa(corse, soglie, da, a).map(s => {
     const sue = fra(corse, s.inizio, sposta(s.inizio, 6))
-    return { ...s, corse: sue.length, km: sue.length > 0 && !sue.some(c => c.distanza_m > 0) ? null : s.km }
+    return { ...s, primoGiorno: s.inizio < da ? da : s.inizio, corse: sue.length, km: sue.length > 0 && !sue.some(c => c.distanza_m > 0) ? null : s.km }
   })
 }
 
@@ -64,10 +67,10 @@ function formaDi(corse, soglie, da, fine) {
 
 /**
  * Tutto quello che si mostra di un lato, dal giorno `da` a `fine` (`a` serve solo
- * a disegnare le settimane fino in fondo). Le soglie si stimano alla fine del
+ * a disegnare le settimane fino in fondo; `fine` non è mai dopo oggi). Le soglie si stimano alla fine del
  * periodo, non oggi; quelle scritte dal coach (`delCoach`) vincono.
  */
-export function calcolaLato({ corse, da, a, fine, delCoach, assegnazioni, oggi }) {
+export function calcolaLato({ corse, da, a, fine, delCoach, assegnazioni }) {
   const delPeriodo = fra(corse, da, fine)
   const vuoto = delPeriodo.length === 0
   const stimate = stimaSoglie(corse, parseISO(fine))
@@ -89,6 +92,6 @@ export function calcolaLato({ corse, da, a, fine, delCoach, assegnazioni, oggi }
     intensita: intensita(delPeriodo, soglie),
     record: recordPeriodo(delPeriodo),
     nelPasso: nelPasso(delPeriodo),
-    programmate: corseProgrammate(assegnazioni, oggi),
+    programmate: corseProgrammate(assegnazioni, fine),
   }
 }

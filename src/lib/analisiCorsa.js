@@ -15,6 +15,10 @@ const TOLLERANZA_PICCO = 3 // bpm
 const FITNESS_GIORNI = 42
 const FATICA_GIORNI = 7
 const STORICO_MINIMO = 28
+// Un'ora in zona 4 (alla soglia) fa 60 × 4 = 240 di Edwards. I limiti di
+// `statoForma` sono quelli di TrainingPeaks, dove la stessa ora vale 100: senza
+// questa divisione chi si allena bene risulta sempre «troppo carico».
+const EDWARDS_PER_PUNTO = 2.4
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0
 
@@ -58,10 +62,10 @@ export function minutiInZona(corsa, soglie) {
   return minuti
 }
 
-/** TRIMP di Edwards: minuti per zona × peso 1..5. `null` senza FC. */
+/** TRIMP di Edwards (minuti per zona × peso 1..5) nella scala in cui un'ora in zona 4 vale 100. `null` senza FC. */
 export function caricoCorsa(corsa, soglie) {
   const m = minutiInZona(corsa, soglie)
-  return m ? m.reduce((somma, min, i) => somma + min * (i + 1), 0) : null
+  return m ? m.reduce((somma, min, i) => somma + min * (i + 1), 0) / EDWARDS_PER_PUNTO : null
 }
 
 const conFc = (c) => ok(c.fc_media) || (Array.isArray(c.parziali) && c.parziali.some(p => ok(p.fc)))
@@ -267,15 +271,19 @@ export function nelPasso(corse) {
   return totale >= COPPIA_CORSE_MINIME ? { dentro, totale } : null
 }
 
-/** Quante delle corse assegnate (Running, con data ≤ oggi se la data c'è) sono state fatte. `null` se nessuna. */
-export function corseProgrammate(assegnazioni, oggi) {
-  const fine = format(oggi, 'yyyy-MM-dd')
+/**
+ * Quante delle corse assegnate (Running) fino a `fine` compreso (yyyy-MM-dd, mai
+ * dopo oggi) sono state fatte; `null` se nessuna. Il giorno è quello
+ * dell'assegnazione (`completed_date`): spostandola cambia solo lui, e la data
+ * del workout resta quella vecchia. Vale solo se il primo manca.
+ */
+export function corseProgrammate(assegnazioni, fine) {
   let assegnate = 0
   let fatte = 0
   for (const r of Array.isArray(assegnazioni) ? assegnazioni : []) {
     if (categoriaDi(r?.workouts?.sections) !== 'Running') continue
-    const data = r.workouts?.date
-    if (data && data > fine) continue
+    const giorno = r.completed_date ?? r.workouts?.date
+    if (giorno && giorno > fine) continue
     assegnate++
     if (r.status === 'completed') fatte++
   }
