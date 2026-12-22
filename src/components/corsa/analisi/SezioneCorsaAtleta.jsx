@@ -61,7 +61,7 @@ function attivitaDa(c) {
  * `confronto`: lo useranno i confronti (Task 5–7); oggi sempre `null`.
  */
 export default function SezioneCorsaAtleta({ atletaId, periodo, assegnazioni = [] }) {
-  const { da, a, settimane } = periodo
+  const { da, a } = periodo
   const oggi = useMemo(() => new Date(), [])
   // Il periodo finisce oggi: i giorni che devono ancora venire non sono zeri.
   const fine = useMemo(() => {
@@ -97,9 +97,18 @@ export default function SezioneCorsaAtleta({ atletaId, periodo, assegnazioni = [
     const tutte = lettura.corse
     const delPeriodo = fra(tutte, da, fine)
     const soglie = soglieValide(stimaSoglie(tutte, oggi), null)
+    // Le zone vogliono una soglia: con la FC ma senza soglie le zone non si
+    // stimano, e dirlo «senza FC» sarebbe falso.
+    const conSoglie = !!(soglie.fcMax || soglie.fcSoglia)
+    const conFc = delPeriodo.some(c => c.fc_media > 0 || (c.parziali || []).some(p => p.fc > 0))
+    // Nessuna corsa con la distanza: «—», non «0 km».
+    const conDistanza = delPeriodo.some(c => c.distanza_m > 0)
+    const numeri = numeriPeriodo(delPeriodo)
     return {
       delPeriodo,
-      numeri: numeriPeriodo(delPeriodo),
+      zoneNonStimate: !conSoglie && conFc,
+      giorni: giorniFra(da, fine) + 1,
+      numeri: conDistanza ? numeri : { ...numeri, km: null },
       prima: numeriPeriodo(fra(tutte, prima.da, prima.a)),
       forma: serieForma(tutte, soglie, da, fine),
       settimane: settimaneCorsa(delPeriodo, soglie, da, a),
@@ -128,13 +137,13 @@ export default function SezioneCorsaAtleta({ atletaId, periodo, assegnazioni = [
   return (
     <div className="flex flex-col gap-3">
       <CaselleCorsa numeri={calcoli.numeri} prima={calcoli.prima} programmate={calcoli.programmate}
-        nelPasso={calcoli.nelPasso} settimane={settimane} />
+        nelPasso={calcoli.nelPasso} giorni={calcoli.giorni} />
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
         <GraficoForma forma={calcoli.forma} />
-        <VolumeZone settimane={calcoli.settimane} />
+        <VolumeZone settimane={calcoli.settimane} zoneNonStimate={calcoli.zoneNonStimate} />
       </div>
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
-        <IntensitaPeriodo intensita={calcoli.intensita} />
+        <IntensitaPeriodo intensita={calcoli.intensita} zoneNonStimate={calcoli.zoneNonStimate} />
         <RecordPeriodo record={calcoli.record} recordAnno={calcoli.recordAnno} />
       </div>
       <ElencoCorse corse={calcoli.delPeriodo} onApri={(c) => setAperta(attivitaDa(c))} />

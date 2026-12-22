@@ -47,7 +47,7 @@ function Casella({ titolo, valore, children }) {
  * e «Corse programmate fatte» («14 su 16»). Sotto l'ultima, «nel passo: 2 su 3»
  * solo quando ci sono almeno tre corse col programma (`nelPasso` non null).
  */
-export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, settimane }) {
+export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, giorni }) {
   return (
     <section aria-label="I numeri delle corse" className="flex flex-col gap-1.5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -68,7 +68,8 @@ export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, set
         </Casella>
       </div>
       <p className="px-1 text-[11px] text-gray-500">
-        Le frecce confrontano con {settimane === 1 ? 'la settimana prima' : `le ${settimane} settimane prima`}.
+        {/* La finestra vera: tanti giorni quanti ne ha il periodo fino a oggi, subito prima. */}
+        Le frecce confrontano con {giorni === 1 ? 'il giorno subito prima' : `i ${giorni} giorni subito prima`}.
       </p>
     </section>
   )

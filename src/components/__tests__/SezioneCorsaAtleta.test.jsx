@@ -154,7 +154,9 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     expect(within(programmate).getByTestId('riga-nel-passo')).toBeInTheDocument()
 
     expect(screen.getAllByTestId('casella-corsa')[2].textContent).toMatch('5:00 /km')
-    expect(screen.getByText('Le zone possono non coincidere con quelle del tuo orologio')).toBeInTheDocument()
+    expect(screen.getByText('Le zone possono non coincidere con quelle dell\'orologio dell\'atleta')).toBeInTheDocument()
+    // La didascalia dice la finestra vera: dal 24 agosto a oggi (14 ottobre) sono 52 giorni.
+    expect(screen.getByText('Le frecce confrontano con i 52 giorni subito prima.')).toBeInTheDocument()
     // Storico lungo e corse tutte con la FC: nessun avviso.
     expect(screen.queryByText(/Stima poco affidabile/)).toBeNull()
     expect(screen.queryByText(/senza frequenza cardiaca/)).toBeNull()
@@ -206,6 +208,26 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     monta()
     expect(await screen.findByText('Per la Forma servono più corse con la frequenza cardiaca.')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /Forma/ })).toBeNull()
+    // La FC c'è: mancano le soglie. Km e Intensità lo dicono, senza «Senza FC».
+    expect(screen.getAllByText('Per le zone servono più corse con la frequenza cardiaca.')).toHaveLength(2)
+    expect(screen.queryByText('Senza FC')).toBeNull()
+    expect(screen.queryByText(/Per l'intensità servono corse/)).toBeNull()
+    // I km restano: sono veri.
+    expect(screen.getByRole('img', { name: /Km a settimana/ })).toBeInTheDocument()
+  })
+
+  it('corse senza distanza: «—», mai «0 km»', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13').map(c => ({ ...c, distanza_m: null }))
+    monta()
+    const caselle = await screen.findAllByTestId('casella-corsa')
+    expect(caselle[0].textContent).toMatch(/^Distanza—/)
+    expect(caselle[2].textContent).toMatch(/^Passo medio—/)
+    expect(screen.queryByText(/^0 km$/)).toBeNull()
+    // Nemmeno l'asse dei km si inventa un «1 km» (quello dei record è un nome, non un valore).
+    const volume = screen.getByRole('heading', { name: 'Km a settimana' }).closest('section')
+    expect(volume.textContent).not.toMatch(/\d km/)
+    expect(screen.getByText('Le corse di questo periodo non hanno la distanza.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Km a settimana/ })).toBeNull()
   })
 
   it('una lettura fallita lo dice, senza grafici', async () => {

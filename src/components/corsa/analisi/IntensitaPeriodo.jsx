@@ -4,9 +4,10 @@ import { COLORI_ZONE, NOMI_ZONE, testoQuota } from './formato'
 /**
  * L'intensità del periodo (`intensita` di analisiCorsa.js): i minuti per zona
  * in una barra sola e la quota facile (Z1–Z2), medio (Z3), duro (Z4–Z5).
- * Le zone sono le nostre, dalle soglie stimate: la nota lo dice.
+ * Le zone sono le nostre, dalle soglie stimate: la nota lo dice. Con
+ * `zoneNonStimate` (FC sì, soglie no) la frase dice che mancano le zone, non la FC.
  */
-export default function IntensitaPeriodo({ intensita }) {
+export default function IntensitaPeriodo({ intensita, zoneNonStimate = false }) {
   const totale = intensita ? intensita.zone.reduce((a, b) => a + b, 0) : 0
   return (
     <Riquadro titolo="Intensità del periodo" spiega="La regola dell'80/20: circa l'80% del tempo a ritmo facile.">
@@ -30,9 +31,14 @@ export default function IntensitaPeriodo({ intensita }) {
           </ul>
         </>
       ) : (
-        <p className="text-[13px] text-gray-400">Per l'intensità servono corse con la frequenza cardiaca.</p>
+        // FC presente ma soglie non stimabili: il problema sono le zone, non la fascia.
+        <p className="text-[13px] text-gray-400">
+          {zoneNonStimate
+            ? 'Per le zone servono più corse con la frequenza cardiaca.'
+            : "Per l'intensità servono corse con la frequenza cardiaca."}
+        </p>
       )}
-      <p className="mt-3 text-[11.5px] text-gray-500">Le zone possono non coincidere con quelle del tuo orologio</p>
+      <p className="mt-3 text-[11.5px] text-gray-500">Le zone possono non coincidere con quelle dell'orologio dell'atleta</p>
     </Riquadro>
   )
 }
