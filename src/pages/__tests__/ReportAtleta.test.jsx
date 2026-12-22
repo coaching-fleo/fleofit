@@ -430,10 +430,11 @@ describe('Report atleta — «Dal… al…»', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Dal giorno' }, { timeout: 5000 }))
     await userEvent.click(screen.getByRole('button', { name: 'Mese precedente' }))
     await userEvent.click(screen.getByRole('button', { name: '3' }))
+    // «Al» si apre sul mese scelto in «Dal».
     await userEvent.click(screen.getByRole('button', { name: 'Al giorno' }))
-    await userEvent.click(screen.getByRole('button', { name: '1' }))
+    await userEvent.click(screen.getByRole('button', { name: '20' }))
     await userEvent.click(screen.getByRole('button', { name: 'Mostra il periodo' }))
-    await waitFor(() => expect(rotta()).toBe('/report/a1?da=2026-08-03&a=2026-09-01&categoria=Running&con=prima'))
+    await waitFor(() => expect(rotta()).toBe('/report/a1?da=2026-08-03&a=2026-08-20&categoria=Running&con=prima'))
     await userEvent.click(screen.getByRole('button', { name: 'Ultime 12 settimane' }))
     await waitFor(() => expect(rotta()).toBe('/report/a1?periodo=12&categoria=Running&con=prima'))
   })
