@@ -27,9 +27,11 @@ function Barra({ intensita, nome = null, giallo = false }) {
  * in una barra sola e la quota facile (Z1–Z2), medio (Z3), duro (Z4–Z5).
  * Le zone sono le nostre, dalle soglie: la nota lo dice. Con `zoneNonStimate`
  * (FC sì, soglie no) la frase dice che mancano le zone, non la FC.
+ * `sullaMassima`: le zone vengono dalla sola FC massima, dove una corsa facile
+ * (70–80%) cade in Z3: senza dirlo «Facile 0%» sembrerebbe un giudizio.
  * `confronto`: `{ nomeA, nome, intensita }`, l'altro lato in una seconda barra.
  */
-export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, confronto = null }) {
+export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, sullaMassima = false, confronto = null }) {
   const [mia, sua] = [totaleDi(intensita) > 0, totaleDi(confronto?.intensita) > 0]
   return (
     <Riquadro titolo="Intensità del periodo" spiega="La regola dell'80/20: circa l'80% del tempo a ritmo facile.">
@@ -38,13 +40,13 @@ export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, co
           // FC presente ma soglie non stimabili: il problema sono le zone, non la fascia.
           <p className="text-[13px] text-gray-400">
             {zoneNonStimate
-              ? 'Per le zone servono più corse con la frequenza cardiaca.'
+              ? 'Per le zone servono più corse con la frequenza cardiaca, o corse più intense.'
               : "Per l'intensità servono corse con la frequenza cardiaca."}
           </p>
         )}
         {confronto && (sua ? <Barra intensita={confronto.intensita} nome={confronto.nome} giallo /> : (
           <p className="text-[13px] text-gray-400">
-            <b className="text-brand">{confronto.nome}</b>: servono più corse con la frequenza cardiaca.
+            <b className="text-brand">{confronto.nome}</b>: servono più corse con la frequenza cardiaca, o corse più intense.
           </p>
         ))}
       </div>
@@ -56,6 +58,11 @@ export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, co
             </li>
           ))}
         </ul>
+      )}
+      {mia && sullaMassima && (
+        <p className="mt-3 text-[11.5px] text-gray-400">
+          Senza la FC di soglia le zone si calcolano sulla FC massima: una corsa facile può risultare di intensità media.
+        </p>
       )}
       <p className="mt-3 text-[11.5px] text-gray-500">Le zone possono non coincidere con quelle dell'orologio dell'atleta</p>
     </Riquadro>

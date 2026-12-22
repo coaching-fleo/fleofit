@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { variazione } from '../../../lib/analisiCorsa'
-import { testoKm, testoOre, testoPasso, testoQuota } from './formato'
+import { delQuota, testoKm, testoOre, testoPasso, testoQuota } from './formato'
 
 /**
  * La freccia rispetto alle stesse settimane prima: verde se va meglio,
@@ -13,9 +13,10 @@ function Freccia({ ora, prima, meglio = 'su' }) {
   if (Math.abs(d) < 0.005) return <span className="text-[11.5px] font-bold text-gray-500">come prima</span>
   const bene = meglio === 'su' ? d > 0 : d < 0
   const Icona = d > 0 ? ArrowUpRight : ArrowDownRight
+  const verso = meglio === 'giu' ? (d > 0 ? 'più lento' : 'più veloce') : d > 0 ? 'in aumento' : 'in calo'
   return (
     <span className={`inline-flex items-center gap-0.5 text-[11.5px] font-bold tabular-nums ${bene ? 'text-green-500' : 'text-orange-500'}`}>
-      <Icona size={13} aria-hidden="true" />{testoQuota(Math.abs(d))}
+      <Icona size={13} aria-hidden="true" /><span className="sr-only">{verso} {delQuota(Math.abs(d))}</span>{testoQuota(Math.abs(d))}
     </span>
   )
 }

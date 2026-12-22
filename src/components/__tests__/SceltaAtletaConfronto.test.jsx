@@ -29,6 +29,13 @@ describe('SceltaAtletaConfronto', () => {
     expect(nomi.map(n => n.replace(/^[A-Z]{2}/, ''))).toEqual(['Ada Verdi', 'Marco Neri'])
   })
 
+  it('un nome lungo va a capo: due «Francesca De…» non si confondono', () => {
+    monta({ atleti: [{ id: 'x', name: 'Francesca', surname: 'De Angelis', photo_url: null }] })
+    const nome = screen.getByText('Francesca De Angelis')
+    expect(nome.className).toMatch(/line-clamp-2/)
+    expect(nome.className).not.toMatch(/truncate/)
+  })
+
   it('il tocco sceglie una volta sola e chiude', async () => {
     monta()
     const marco = screen.getByRole('button', { name: /Marco Neri/ })

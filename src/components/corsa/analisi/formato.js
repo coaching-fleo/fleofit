@@ -44,3 +44,6 @@ export function testoTempo(s) {
 
 /** «35%» da una frazione. */
 export const testoQuota = (f) => (valido(f) ? `${Math.round(f * 100)}%` : '—')
+
+/** «del » o «dell'» davanti a `testoQuota(f)`, per chi ascolta: «in aumento dell'8%». */
+export const delQuota = (f) => (/^(1|8|11|8\d)$/.test(String(Math.round(f * 100))) ? "dell'" : 'del ')

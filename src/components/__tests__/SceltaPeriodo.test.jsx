@@ -12,7 +12,7 @@ const monta = (props = {}) => {
 const nomi = () => within(screen.getByRole('group', { name: 'Periodo' })).getAllByRole('button').map(b => b.textContent)
 // Il calendario è pigro: il primo si aspetta. Poi si tocca il giorno del mese aperto.
 const scegli = async (campo, giorno, mesi = 0) => {
-  fireEvent.click(await screen.findByRole('button', { name: campo }, { timeout: 5000 }))
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${campo}`) }, { timeout: 5000 }))
   for (let i = 0; i < Math.abs(mesi); i++) {
     fireEvent.click(screen.getByRole('button', { name: mesi < 0 ? 'Mese precedente' : 'Mese successivo' }))
   }
@@ -51,6 +51,15 @@ describe('SceltaPeriodo', () => {
     await scegli('Al giorno', 3)
     fireEvent.click(mostra())
     expect(onIntervallo).toHaveBeenCalledWith({ da: '2026-12-03', a: '2026-12-20' })
+  })
+
+  it('il bottone di ogni data dice, a chi ascolta, il giorno scelto', async () => {
+    monta()
+    fireEvent.click(screen.getByRole('button', { name: 'Dal… al…' }))
+    expect(await screen.findByRole('button', { name: 'Dal giorno' }, { timeout: 5000 })).toBeInTheDocument()
+    await scegli('Dal giorno', 3)
+    expect(screen.getByRole('button', { name: 'Dal giorno: 3 dicembre 2026' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Al giorno' })).toBeInTheDocument()
   })
 
   it('un giorno futuro diventa oggi, e lo dice', async () => {

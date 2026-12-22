@@ -138,6 +138,27 @@ describe('Analisi', () => {
     expect(screen.queryByText('Atleti attivi')).toBeNull()
   })
 
+  it('nel report di un atleta si leggono solo le sue righe, in quello di squadra quelle di tutti', async () => {
+    dati.assegnazioni = [fatto('a1', '2026-10-05')]
+    const { unmount } = monta('/report/a1?periodo=8')
+    await screen.findByRole('row', { name: /Anna/ })
+    expect(finto.chiamateA('athlete_workouts', 'eq').map(c => c.args)).toEqual([['athlete_id', 'a1']])
+    expect(finto.chiamateA('come_stai', 'eq').map(c => c.args)).toEqual([['athlete_id', 'a1']])
+    unmount()
+    finto.chiamate.length = 0
+    dati.pagina = 0
+    monta()
+    await screen.findByRole('row', { name: /Anna/ })
+    expect(finto.chiamateA('athlete_workouts', 'eq')).toEqual([])
+    expect(finto.chiamateA('come_stai', 'eq')).toEqual([])
+  })
+
+  it('un atleta che non è più in rubrica: lo dice, invece di mostrare la squadra al suo posto', async () => {
+    monta('/report/tolto?periodo=8')
+    expect(await screen.findByText('Questo atleta non è in rubrica')).toBeInTheDocument()
+    expect(screen.queryByRole('row')).toBeNull()
+  })
+
   it('lo storico di un esercizio compare solo con un atleta scelto', async () => {
     const conEsercizio = { ...fatto('a1', '2026-10-05') }
     conEsercizio.workouts = { ...conEsercizio.workouts, sections: { category: 'Hyrox', blocks: [{ type: 'For Time', params: { rounds: '1' }, exercises: [{ id: 1, name: 'Wall Balls', reps: '20', kg: '9' }] }] } }

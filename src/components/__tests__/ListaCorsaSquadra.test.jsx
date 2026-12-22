@@ -11,7 +11,7 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 //  · il tocco e il confronto aprono il report sullo stesso periodo;
 //  · una risposta arrivata tardi non scrive sopra il periodo nuovo.
 
-const dati = vi.hoisted(() => ({ corse: {}, guasti: new Set(), letture: [], attesa: null }))
+const dati = vi.hoisted(() => ({ corse: {}, guasti: new Set(), letture: [], attesa: null, chi: [], guastoChi: false }))
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../../lib/aptica', () => ({ vibraScelta: vi.fn(), battito: vi.fn() }))
 vi.mock('../../lib/analisiCorsaDb', () => ({
@@ -21,6 +21,11 @@ vi.mock('../../lib/analisiCorsaDb', () => ({
     const corse = (dati.corse[id] || []).filter(c => c.giorno >= da && c.giorno <= a)
     if (dati.attesa) await dati.attesa({ id, da, a })
     return { corse: guasto ? [] : corse, guasto }
+  }),
+  leggiChiHaCorso: vi.fn(async (_s, da, a) => {
+    dati.chi.push({ da, a })
+    const ids = Object.keys(dati.corse).filter(id => dati.corse[id].some(c => c.giorno >= da && c.giorno <= a))
+    return dati.guastoChi ? { ids: new Set(), guasto: true } : { ids: new Set(ids), guasto: false }
   }),
 }))
 vi.mock('../../lib/soglieDb', () => ({ leggiSoglieSquadra: vi.fn(async () => ({ soglie: {}, guasto: false })) }))
@@ -37,7 +42,7 @@ const aggiungi = (giorno, n) => {
 }
 const corsa = (giorno, { km = 10, fc = 150 } = {}) => ({
   id: `g-${giorno}`, fonte: 'garmin', giorno, tipo: 'RUNNING',
-  durata_s: km * 300, distanza_m: km * 1000, fc_media: fc, fc_max: fc ? 175 : null,
+  durata_s: km * 300, distanza_m: km * 1000, fc_media: fc, fc_max: fc ? fc + 45 : null,
   parziali: fc ? Array.from({ length: km }, (_, i) => ({ km: i + 1, tempo_s: 300, passo_s: 300, fc })) : null,
   giri: null, programma: null, athlete_workout_id: null,
 })
@@ -83,6 +88,8 @@ beforeEach(() => {
   dati.guasti = new Set()
   dati.letture = []
   dati.attesa = null
+  dati.chi = []
+  dati.guastoChi = false
 })
 afterEach(() => vi.useRealTimers())
 
@@ -109,7 +116,7 @@ describe('ListaCorsaSquadra', () => {
     expect(within(riga('Marco')).getByText('1 corsa senza frequenza cardiaca')).toBeInTheDocument()
     expect(riga('Marco').textContent).toMatch(/Forma -?\d/)
     expect(riga('Sara').textContent).not.toContain('senza frequenza cardiaca')
-    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca. Chi non ha la Forma è in fondo.')).toBeInTheDocument()
+    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, o corse più intense. Chi non ha la Forma è in fondo.')).toBeInTheDocument()
   })
 
   it('tutti hanno la Forma: nessuna riga che spiega «Forma —»', async () => {
@@ -128,7 +135,7 @@ describe('ListaCorsaSquadra', () => {
     expect(screen.getByText('In ordine alfabetico. Tocca un atleta per aprire la sua analisi.')).toBeInTheDocument()
     expect(screen.queryByText(/più carico/)).toBeNull()
     expect(righe().map(r => r.textContent.match(/Marco|Luca|Sara/)[0])).toEqual(['Luca', 'Marco', 'Sara'])
-    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca.')).toBeInTheDocument()
+    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, o corse più intense.')).toBeInTheDocument()
   })
 
   it('dice quanti atleti senza corse restano fuori', async () => {
@@ -184,6 +191,50 @@ describe('ListaCorsaSquadra', () => {
     expect(dove()).toBe('/report/m?da=2026-09-01&a=2026-10-10&categoria=Running')
   })
 
+  it('prima chiede chi ha corso, poi legge solo le corse di quegli atleti', async () => {
+    render(albero())
+    await pronta()
+    expect(dati.chi).toEqual([{ da: '2026-08-24', a: '2026-10-14' }])
+    expect(dati.letture.map(l => l.id).sort()).toEqual(['l', 'm', 's']) // Franca no
+    expect(screen.getByText(/^1 atleta senza corse/)).toBeInTheDocument()
+  })
+
+  it('non si sa chi ha corso: legge tutti, nessuno sparisce', async () => {
+    dati.guastoChi = true
+    render(albero())
+    await pronta()
+    expect(dati.letture.map(l => l.id).sort()).toEqual(['f', 'l', 'm', 's'])
+    expect(righe()).toHaveLength(3)
+  })
+
+  it('con pochi atleti chiedere prima chi ha corso costerebbe di più: li legge e basta', async () => {
+    render(albero({ atleti: ATLETI.slice(0, 3) }))
+    await pronta()
+    expect(dati.chi).toEqual([])
+    expect(dati.letture).toHaveLength(3)
+  })
+
+  it('un periodo passato: dice di che giorno sono Forma e stato', async () => {
+    render(albero({ da: '2026-07-06', a: '2026-09-20', periodo: 11 }))
+    await pronta()
+    expect(screen.getByRole('heading', { name: 'Prima chi era più carico' })).toBeInTheDocument()
+    expect(screen.getByText(/^Forma e stato sono quelli del 20 settembre 2026: più la Forma è bassa, più era carico\./)).toBeInTheDocument()
+  })
+
+  it('fino a oggi: nessuna data', async () => {
+    render(albero())
+    await pronta()
+    expect(screen.queryByText(/Forma e stato sono quelli/)).toBeNull()
+  })
+
+  it('un nome lungo va a capo invece di finire con i puntini', async () => {
+    render(albero({ atleti: [{ id: 'm', name: 'Francesca', surname: 'De Angelis', photo_url: null }] }))
+    await pronta()
+    const nome = within(riga('Francesca')).getByText('Francesca De Angelis')
+    expect(nome.className).not.toMatch(/truncate/)
+    expect(nome.className).toMatch(/line-clamp-2/)
+  })
+
   it('una lettura fallita si dice, le altre restano, «Riprova» rilegge solo quella', async () => {
     dati.guasti = new Set(['m'])
     render(albero())
@@ -200,6 +251,7 @@ describe('ListaCorsaSquadra', () => {
 
   it('tutte le letture fallite: non dice che nessuno ha corso', async () => {
     dati.guasti = new Set(['m', 'l', 's', 'f'])
+    dati.guastoChi = true
     render(albero())
     expect(await screen.findByText('Non sono riuscito a leggere le corse di 4 atleti.')).toBeInTheDocument()
     expect(screen.queryByText('Nessuna corsa in questo periodo')).toBeNull()

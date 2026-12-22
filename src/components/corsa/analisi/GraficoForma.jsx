@@ -5,6 +5,8 @@ import { Riquadro } from '../../AnalisiUI'
 import { BRAND, RUNNING } from '../../../lib/colori'
 
 const FATICA = '#ec4899'
+// Bianca come il suo numero in testa: il giallo è sempre e solo l'altro lato del confronto.
+const FORMA = '#ffffff'
 const W = 320
 const H = 120
 
@@ -12,7 +14,7 @@ const giornoBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: 
 
 // Perché la Forma non c'è: mai una linea piatta al posto di un dato che manca.
 const SENZA_FORMA = {
-  senzaSoglie: 'Per la Forma servono più corse con la frequenza cardiaca.',
+  senzaSoglie: 'Per la Forma servono più corse con la frequenza cardiaca, o corse più intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.',
   nessunCarico: 'Nessuna corsa con la frequenza cardiaca in questo periodo.',
 }
 const senzaForma = (motivo, fine) => (motivo === 'troppeSenzaFc'
@@ -20,7 +22,7 @@ const senzaForma = (motivo, fine) => (motivo === 'troppeSenzaFc'
   : SENZA_FORMA[motivo] || SENZA_FORMA.nessunCarico)
 // Lo stesso, accanto al nome dell'altro lato del confronto.
 const SENZA_BREVE = {
-  senzaSoglie: 'servono più corse con la frequenza cardiaca',
+  senzaSoglie: 'servono più corse con la frequenza cardiaca, o corse più intense',
   nessunCarico: 'nessuna corsa con la frequenza cardiaca',
   troppeSenzaFc: 'troppe corse senza frequenza cardiaca',
 }
@@ -39,12 +41,12 @@ function Linee({ punti, fitnessB = [], nomeB }) {
       <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="#3a3a3c" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
       <polyline fill="none" stroke={RUNNING} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" points={linea('fitness')} />
       {fitnessB.length > 0 && (
-        <polyline data-lato="confronto" fill="none" stroke={RUNNING} strokeWidth="2" strokeDasharray="5 4" opacity=".75"
+        <polyline data-lato="confronto" fill="none" stroke={BRAND} strokeWidth="2" strokeDasharray="5 4"
           vectorEffect="non-scaling-stroke" strokeLinejoin="round"
           points={fitnessB.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')} />
       )}
       <polyline fill="none" stroke={FATICA} strokeWidth="1.5" opacity=".85" vectorEffect="non-scaling-stroke" strokeLinejoin="round" points={linea('fatica')} />
-      <polyline fill="none" stroke={BRAND} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" points={linea('forma')} />
+      <polyline fill="none" stroke={FORMA} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" points={linea('forma')} />
     </svg>
   )
 }
@@ -55,7 +57,7 @@ function Linee({ punti, fitnessB = [], nomeB }) {
  * una frase che dice perché. Sotto, gli avvisi: corse senza FC che non contano
  * e storico troppo corto. `fine`: l'ultimo giorno del periodo, `finisceOggi` se
  * è oggi. Il tocco sul valore apre le soglie (`onSoglie`), da cui dipende.
- * `confronto`: `{ nome, breve, forma }` dell'altro lato, con la Fitness tratteggiata.
+ * `confronto`: `{ nome, breve, forma }` dell'altro lato, con la Fitness tratteggiata in giallo.
  */
 export default function GraficoForma({ forma, fine, finisceOggi = true, onSoglie, confronto = null }) {
   const punti = forma?.punti
@@ -94,14 +96,14 @@ export default function GraficoForma({ forma, fine, finisceOggi = true, onSoglie
             <span>{giornoBreve(ultimo.giorno)}</span>
           </div>
           <ul className="flex flex-wrap gap-3 mt-2">
-            {[['Fitness', RUNNING], ['Fatica', FATICA], ['Forma', BRAND]].map(([nome, colore]) => (
+            {[['Fitness', RUNNING], ['Fatica', FATICA], ['Forma', FORMA]].map(([nome, colore]) => (
               <li key={nome} className="flex items-center gap-1.5 text-xs text-gray-400">
                 <span className="w-2.5 h-2.5 rounded-full" style={{ background: colore }} aria-hidden="true" />{nome}
               </li>
             ))}
             {fitnessB.length > 0 && (
               <li className="flex items-center gap-1.5 text-xs text-gray-400">
-                <span className="w-4 border-t-2 border-dashed opacity-75" style={{ borderColor: RUNNING }} aria-hidden="true" />Fitness, {confronto.breve}
+                <span className="w-4 border-t-2 border-dashed border-brand" aria-hidden="true" />Fitness, {confronto.breve}
               </li>
             )}
           </ul>

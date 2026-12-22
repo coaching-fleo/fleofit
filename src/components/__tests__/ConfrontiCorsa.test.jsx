@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
 import { UTENTE } from '../../test/montaPagina'
+import { BRAND } from '../../lib/colori'
 
 // Perché questi test esistono (Task 10 dell'analisi della corsa)
 // ───────────────────────────────────────────────────────────────
@@ -60,7 +61,7 @@ const aggiungi = (giorno, n) => {
 }
 const corsa = (giorno, { km = 10, passo = 300, fc = 150, giri = null, n = '' } = {}) => ({
   id: `g-${giorno}${n}`, fonte: 'garmin', giorno, inizio: `${giorno}T0${n || 6}:00:00Z`, tipo: 'RUNNING',
-  durata_s: km * passo, distanza_m: km * 1000, fc_media: fc, fc_max: fc ? 175 : null,
+  durata_s: km * passo, distanza_m: km * 1000, fc_media: fc, fc_max: fc ? fc + 45 : null,
   parziali: fc ? Array.from({ length: km }, (_, i) => ({ km: i + 1, tempo_s: passo, passo_s: passo, fc })) : null,
   giri, programma: null, athlete_workout_id: null,
 })
@@ -169,7 +170,12 @@ describe('Confronto con un altro periodo', () => {
   it('Fitness tratteggiata, barre gialle accanto, seconda barra d\'intensità e record in giallo', async () => {
     monta(`${BASE}&con=prima`)
     await screen.findByText(/^In giallo/)
-    expect(riquadro('Forma').querySelector('polyline[data-lato="confronto"]')).toHaveAttribute('stroke-dasharray')
+    const linee = [...riquadro('Forma').querySelectorAll('polyline')]
+    const sua = linee.find(l => l.dataset.lato === 'confronto')
+    expect(sua).toHaveAttribute('stroke-dasharray')
+    // Il giallo è solo dell'altro lato: la Forma dell'atleta non lo usa.
+    expect(sua).toHaveAttribute('stroke', BRAND)
+    expect(linee.filter(l => l !== sua).map(l => l.getAttribute('stroke'))).not.toContain(BRAND)
     expect(within(riquadro('Forma')).getByText('Fitness, periodo prima')).toBeInTheDocument()
     expect(riquadro('Km a settimana').querySelectorAll('[data-lato="confronto"]').length).toBe(8)
     expect(within(riquadro('Intensità del periodo')).getAllByRole('img').map(i => i.getAttribute('aria-label').split(',')[0]))
@@ -371,11 +377,22 @@ describe('Due corse', () => {
 describe('Le soglie del coach', () => {
   it('la riga dice i valori e da dove vengono', async () => {
     dati.soglie = { s: { fcMax: 192, fcSoglia: null, passoSoglia_s: null, da: 'u2', aggiornatoIl: '2026-10-01T10:00:00Z' } }
+    // Un medio a settimana: sei km a 4:20 con 172 battiti, punta di 188.
+    dati.corse.s.push(...corseFra('2026-07-02', '2026-10-13', 7, { n: 9 }).map(c => ({
+      ...c, fc_max: 188, parziali: c.parziali.map((p, i) => (i > 1 && i < 8 ? { ...p, fc: 172, tempo_s: 260, passo_s: 260 } : p)),
+    })))
     monta()
     await pronta()
     const riga = pillola(/^Soglie/)
-    expect(riga.textContent).toMatch('FC massima 192 · FC di soglia 150 · Passo di soglia 5:30 /km')
-    expect(riga.textContent).toMatch('In parte scritte dal coach, in parte stimate dalle corse')
+    expect(riga.textContent).toMatch('FC massima 192 · FC di soglia 172 · Passo di soglia 4:20 /km')
+    expect(riga.textContent).toMatch(/In parte scritte dal coach, in parte stimate dalle corse$/)
+  })
+
+  it('manca la FC di soglia: la riga dice cosa serve per stimarla', async () => {
+    dati.soglie = { s: { fcMax: 192, fcSoglia: null, passoSoglia_s: null, da: 'u2', aggiornatoIl: '2026-10-01T10:00:00Z' } }
+    monta()
+    await pronta()
+    expect(pillola(/^Soglie/).textContent).toMatch(/Scritte dal coach\. Per stimare la FC di soglia servono più corse, o corse più intense\.$/)
   })
 
   it('dal valore della Forma si apre il foglio; salvate, i numeri si rifanno e la firma è «te»', async () => {

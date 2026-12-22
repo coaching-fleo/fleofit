@@ -77,16 +77,6 @@ function Tacche({ completati, assegnati, massimo = 7 }) {
 
 // ── Testata ───────────────────────────────────────────────────────────────
 
-/**
- * La testata con il navigatore di settimana, appiccicata in cima.
- *
- * ⚠️ La safe area la porta QUESTO elemento, non la pagina: un `pt` sul
- * contenitore lascerebbe scorrere il contenuto sotto la barra di stato, perché
- * l'elemento appiccicato si ferma a `top-0`. Stessa nota di `TestataAtleti`.
- *
- * ⚠️ «Successiva» si spegne sul futuro invece di sparire: un comando che
- * compare e scompare sposta l'altro di mezza riga a ogni tocco.
- */
 /** Il foglio di «Dal… al…»: due date. `onScegli` le riceve già a posto (`intervalloLibero`). */
 function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
@@ -121,7 +111,7 @@ function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
       <p className="mb-1.5 pl-1 text-[12.5px] font-bold text-gray-400">{etichetta}</p>
       <Suspense fallback={<div aria-hidden="true" className="h-[50px]" />}>
         <CustomDatePicker date={date[quale]} onChange={metti(quale)} meseIniziale={date[altra] || null}
-          ariaLabel={`${etichetta} giorno`} placeholder="Scegli il giorno"
+          ariaLabel={`${etichetta} giorno${date[quale] ? `: ${format(parseISO(date[quale]), 'd MMMM yyyy', { locale: it })}` : ''}`} placeholder="Scegli il giorno"
           className="h-[50px] bg-[#111] border border-[#333] rounded-xl px-4 hover:border-brand text-base" />
       </Suspense>
     </div>
@@ -209,7 +199,18 @@ export function SceltaPeriodo({ periodo, periodi, onCambia, className = '', onIn
   )
 }
 
-/** `lungo`: quante settimane, al posto della settimana. `date`: il testo delle date libere («1 set – 15 ott»). */
+/**
+ * La testata con il navigatore di settimana, appiccicata in cima.
+ *
+ * ⚠️ La safe area la porta QUESTO elemento, non la pagina: un `pt` sul
+ * contenitore lascerebbe scorrere il contenuto sotto la barra di stato, perché
+ * l'elemento appiccicato si ferma a `top-0`. Stessa nota di `TestataAtleti`.
+ *
+ * ⚠️ «Successiva» si spegne sul futuro invece di sparire: un comando che
+ * compare e scompare sposta l'altro di mezza riga a ogni tocco.
+ *
+ * `lungo`: quante settimane, al posto della settimana. `date`: il testo delle date libere («1 set – 15 ott»).
+ */
 export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva, onRegole,
   lungo = null, date = null, sceltaPeriodo = null }) {
   return (

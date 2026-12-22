@@ -34,7 +34,7 @@ export default function SceltaAtletaConfronto({ atleti, esclusi = [], onScegli, 
                   <button type="button" onClick={() => { if (chiudi()) { vibraScelta(); onScegli(a.id) } }}
                     className={`${RIGA} rounded-xl hover:bg-white/[.04] active:bg-white/[.06] transition-colors`}>
                     <AvatarAtleta foto={a.photo_url} sigla={iniziali(a)} />
-                    <span className="flex-1 min-w-0 text-[15px] font-bold text-white truncate">{nomeAtleta(a)}</span>
+                    <span className="flex-1 min-w-0 text-[15px] font-bold text-white line-clamp-2 break-words">{nomeAtleta(a)}</span>
                     <ChevronRight size={16} className="text-gray-600 shrink-0" aria-hidden="true" />
                   </button>
                 </li>

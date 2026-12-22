@@ -24,6 +24,8 @@ describe('leggiCorseAnalisi', () => {
     const f = fintoSupabase({})
     await leggiCorseAnalisi(f.supabase, 'u1', '2026-12-01', '2026-12-31')
     const m = f.chiamateA(tabella)
+    // Palestra e bici non si scaricano nemmeno.
+    expect(m.find(c => c.metodo === 'in').args).toEqual(['tipo', ['RUNNING', 'TREADMILL_RUNNING', 'TRAIL_RUNNING', 'TRACK_RUNNING']])
     expect(m.find(c => c.metodo === 'eq').args).toEqual(['athlete_id', 'u1'])
     expect(m.find(c => c.metodo === 'gte').args).toEqual(['giorno', '2026-12-01'])
     expect(m.find(c => c.metodo === 'lte').args).toEqual(['giorno', '2026-12-31'])

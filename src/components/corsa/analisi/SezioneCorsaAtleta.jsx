@@ -280,7 +280,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
           confronto={conCorse && { nome: intestazione, breve, settimane: conCorse.settimane }} />
       </div>
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
-        <IntensitaPeriodo intensita={lato.intensita} zoneNonStimate={lato.zoneNonStimate}
+        <IntensitaPeriodo intensita={lato.intensita} zoneNonStimate={lato.zoneNonStimate} sullaMassima={!lato.soglie.fcSoglia}
           confronto={conCorse && { nomeA: nome ?? 'Questo periodo', nome: intestazione, intensita: conCorse.intensita }} />
         <RecordPeriodo record={lato.record} recordAnno={lato.recordAnno} recordB={conCorse?.record} />
       </div>

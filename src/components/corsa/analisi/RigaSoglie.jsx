@@ -3,13 +3,14 @@ import { testoPasso } from './formato'
 
 const battiti = (v) => (v ? String(v) : '—')
 
-/** Da dove vengono i valori: il coach, la stima, o un po' e un po'. */
+/** Da dove vengono i valori (il coach, la stima, o un po' e un po') e cosa serve per quella che manca. */
 function daDove({ fonte }) {
   const fonti = Object.values(fonte).filter(Boolean)
-  if (fonti.length === 0) return 'Servono più corse con la frequenza cardiaca, oppure scrivile tu'
-  if (fonti.every(f => f === 'coach')) return 'Scritte dal coach'
-  if (fonti.every(f => f === 'stima')) return 'Stimate dalle corse'
-  return 'In parte scritte dal coach, in parte stimate dalle corse'
+  if (fonti.length === 0) return 'Per stimarle servono più corse con la frequenza cardiaca, o corse più intense. Se le conosci, scrivile tu.'
+  const testo = fonti.every(f => f === 'coach') ? 'Scritte dal coach'
+    : fonti.every(f => f === 'stima') ? 'Stimate dalle corse'
+      : 'In parte scritte dal coach, in parte stimate dalle corse'
+  return fonte.fcSoglia ? testo : `${testo}. Per stimare la FC di soglia servono più corse, o corse più intense.`
 }
 
 /**

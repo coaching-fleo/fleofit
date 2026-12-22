@@ -29,7 +29,7 @@ describe('FoglioSoglie', () => {
     expect(campo('FC di soglia').value).toBe('')
     // Senza stima: «—» e cosa serve, mai uno zero.
     expect(riga('Passo di soglia').getByText('—')).toBeInTheDocument()
-    expect(riga('Passo di soglia').getByText(/Servono più corse/)).toBeInTheDocument()
+    expect(riga('Passo di soglia').getByText('Per una stima servono più corse con la frequenza cardiaca, o corse più intense.')).toBeInTheDocument()
     expect(campo('Passo di soglia').value).toBe('4:30')
   })
 

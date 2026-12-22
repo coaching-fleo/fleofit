@@ -157,12 +157,14 @@ const PAGINA = 1000
  * 🔴 A PAGINE, come `leggiAssegnazioni` in Analisi.jsx: il server restituisce al
  * massimo mille righe senza dirlo, e su 26 settimane tre atleti costanti le superano.
  */
-export async function leggiComeStaiFra(da, a) {
+export async function leggiComeStaiFra(da, a, athleteId = null) {
   const tutte = []
   for (let pagina = 0; ; pagina++) {
-    const { data, error } = await supabase.from('come_stai')
+    let query = supabase.from('come_stai')
       .select('athlete_id, giorno, sonno, energia, dolori, stress')
       .gte('giorno', da).lte('giorno', a)
+    if (athleteId) query = query.eq('athlete_id', athleteId)
+    const { data, error } = await query
       .order('giorno', { ascending: true })
       .order('athlete_id', { ascending: true })
       .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)

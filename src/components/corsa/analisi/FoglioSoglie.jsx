@@ -118,7 +118,7 @@ function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, error
         </label>
       </div>
       <p className="mt-1.5 text-[12px] text-gray-400 leading-snug">
-        {!stima ? 'Servono più corse con la frequenza cardiaca per una stima.'
+        {!stima ? 'Per una stima servono più corse con la frequenza cardiaca, o corse più intense.'
           : corse > 0 ? `Stimato da ${corse} ${corse === 1 ? 'corsa' : 'corse'}` : 'Stimato dalle corse'}
       </p>
       {errore && <p id={idErrore} role="alert" className="mt-1.5 text-[13px] text-red-400 leading-snug">{errore}</p>}

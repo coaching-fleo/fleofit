@@ -83,17 +83,21 @@ function quadroPeriodo(periodo, libero, oggi) {
 }
 
 /**
- * Tutte le assegnazioni fra due date, a pagine.
+ * Tutte le assegnazioni fra due date, a pagine; con `atletaId` solo le sue. Con
+ * le date libere si arriva a due anni: per il report di uno, quelle di tutta la
+ * squadra sarebbero migliaia di righe buttate.
  * 🔴 Una lettura sola si ferma a mille righe SENZA dirlo: con dodici atleti e
  * ventisei settimane ci si arriva, e l'aderenza mostrata sarebbe più bassa del
  * vero. Si legge finché una pagina torna piena.
  */
-async function leggiAssegnazioni(da, a) {
+async function leggiAssegnazioni(da, a, atletaId) {
   const tutte = []
   for (let pagina = 0; ; pagina++) {
-    const { data, error } = await supabase.from('athlete_workouts')
+    let query = supabase.from('athlete_workouts')
       .select('id, athlete_id, completed_date, status, notes, voice_note_url, workouts(id, title, date, sections)')
       .gte('completed_date', da).lte('completed_date', a)
+    if (atletaId) query = query.eq('athlete_id', atletaId)
+    const { data, error } = await query
       .order('completed_date', { ascending: true })
       .order('id', { ascending: true })
       .range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
@@ -155,9 +159,9 @@ function AnalisiPeriodoVera({ atletaId = null, onNomi = null }) {
       const quadro = quadroPeriodo(periodo, daLibero && { da: daLibero, a: aLibero }, adesso)
       const [atletiRes, assRes, risposte] = await Promise.all([
         supabase.from('athletes').select('id, name, surname, photo_url, notes').is('deleted_at', null),
-        leggiAssegnazioni(quadro.dal, quadro.al),
+        leggiAssegnazioni(quadro.dal, quadro.al, atletaId),
         // Solo il periodo: il confronto col periodo prima non usa «Come sta».
-        leggiComeStaiFra(quadro.settimane[0].da, quadro.settimane.at(-1).a),
+        leggiComeStaiFra(quadro.settimane[0].da, quadro.settimane.at(-1).a, atletaId),
       ])
       if (!vivo) return
       // ⚠️ Una lettura fallita non si inghiotte: senza righe la pagina
@@ -177,7 +181,7 @@ function AnalisiPeriodoVera({ atletaId = null, onNomi = null }) {
     }
     carica()
     return () => { vivo = false }
-  }, [periodo, daLibero, aLibero, user?.id])
+  }, [atletaId, periodo, daLibero, aLibero, user?.id])
 
   // I risultati che l'atleta ha scritto nelle note («Dalle note»), solo con un
   // atleta scelto: servono allo storico di un esercizio. Se la lettura fallisce
@@ -293,6 +297,10 @@ function AnalisiPeriodoVera({ atletaId = null, onNomi = null }) {
         ) : atleti.length === 0 ? (
           <VuotoReport titolo="Nessun atleta in rubrica"
             dettaglio="L'analisi nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare." />
+        ) : atletaId && !scelto ? (
+          // Tolto, o nascosto: senza di lui i riquadri mostrerebbero la squadra al suo posto.
+          <VuotoReport titolo="Questo atleta non è in rubrica"
+            dettaglio="L'analisi si fa solo sugli atleti che segui: torna al report e scegline uno." />
         ) : sezioneCorsa === null ? <ScheletroAnalisi /> : sezioneCorsa ? (
           <Suspense fallback={<ScheletroAnalisi />}>
             {atletaId ? (

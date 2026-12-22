@@ -65,7 +65,7 @@ const aggiungi = (giorno, n) => {
 }
 
 // Una corsa come la restituisce `leggiCorseAnalisi`.
-const corsa = (giorno, { km = 10, passo = 300, fc = 150, fcMax = 175, id, programma = null, giri = null } = {}) => ({
+const corsa = (giorno, { km = 10, passo = 300, fc = 150, fcMax = 195, id, programma = null, giri = null } = {}) => ({
   id: id ?? `g-${giorno}`, fonte: 'garmin', giorno, tipo: 'RUNNING',
   durata_s: km * passo, distanza_m: km * 1000, fc_media: fc, fc_max: fcMax,
   parziali: fc ? Array.from({ length: km }, (_, i) => ({ km: i + 1, tempo_s: passo, passo_s: passo, fc })) : null,
@@ -179,6 +179,44 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     expect(await screen.findByText('nel passo: 2 su 3')).toBeInTheDocument()
   })
 
+  it('sei settimane di corse su un periodo di otto: nessun avviso di poco storico', async () => {
+    dati.corse = corseFra('2026-09-01', '2026-10-13')
+    monta()
+    expect(await screen.findByRole('img', { name: /^Forma/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Stima poco affidabile/)).toBeNull()
+  })
+
+  it('le frecce delle caselle dicono anche a voce se il numero sale o scende', async () => {
+    // Nel periodo 10 km a 5:00, in quello prima 8 km a 5:30.
+    dati.corse = [...corseFra('2026-05-01', '2026-08-23', { km: 8, passo: 330 }), ...corseFra('2026-08-24', '2026-10-13')]
+    monta()
+    const caselle = await screen.findAllByTestId('casella-corsa')
+    const aVoce = caselle.map(c => c.querySelector('.sr-only')?.parentElement.textContent)
+    expect(aVoce[0]).toMatch(/^in aumento (del |dell')\d+%$/)
+    expect(aVoce[2]).toBe('più veloce del 9%')
+  })
+
+  it('zone dalla sola FC massima: l\'intensità avvisa che una corsa facile può sembrare media', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13') // 150 su 195: nessuno sforzo da soglia
+    monta()
+    expect(await screen.findByText("Senza la FC di soglia le zone si calcolano sulla FC massima: una corsa facile può risultare di intensità media.")).toBeInTheDocument()
+  })
+  it('con la FC di soglia nessun avviso', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13').map((c, i) => (i % 3 ? c
+      : { ...c, fc_max: 188, parziali: c.parziali.map((p, k) => (k > 1 && k < 8 ? { ...p, fc: 172 } : p)) }))
+    monta()
+    expect((await screen.findByRole('button', { name: /^Soglie/ })).textContent).toMatch('FC di soglia 172')
+    expect(screen.queryByText(/Senza la FC di soglia/)).toBeNull()
+  })
+
+  it('solo corse facili: le soglie restano «—», e la riga dice cosa serve', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13', { fc: 138, fcMax: 150 })
+    monta()
+    const riga = await screen.findByRole('button', { name: /^Soglie/ })
+    expect(riga.textContent).toMatch('FC massima — · FC di soglia — · Passo di soglia —')
+    expect(riga.textContent).toMatch('Per stimarle servono più corse con la frequenza cardiaca, o corse più intense. Se le conosci, scrivile tu.')
+  })
+
   it('senza corse nel periodo: una frase, nessun grafico', async () => {
     dati.corse = corseFra('2026-03-01', '2026-06-01')
     const { container } = monta()
@@ -198,7 +236,7 @@ describe('La sezione corsa del Report dell\'atleta', () => {
   })
 
   it('con poco storico la Forma porta l\'avviso', async () => {
-    dati.corse = corseFra('2026-09-10', '2026-10-13')
+    dati.corse = corseFra('2026-09-20', '2026-10-13')
     monta()
     expect(await screen.findByText('Stima poco affidabile: servono più settimane di corse')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Forma/ })).toBeInTheDocument()
@@ -208,10 +246,10 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     // FC media sì, ma né FC massima né parziali: nessuna soglia stimabile.
     dati.corse = corseFra('2026-05-01', '2026-10-13').map(c => ({ ...c, fc_max: null, parziali: null }))
     monta()
-    expect(await screen.findByText('Per la Forma servono più corse con la frequenza cardiaca.')).toBeInTheDocument()
+    expect(await screen.findByText('Per la Forma servono più corse con la frequenza cardiaca, o corse più intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /Forma/ })).toBeNull()
     // La FC c'è: mancano le soglie. Km e Intensità lo dicono, senza «Senza FC».
-    expect(screen.getAllByText('Per le zone servono più corse con la frequenza cardiaca.')).toHaveLength(2)
+    expect(screen.getAllByText('Per le zone servono più corse con la frequenza cardiaca, o corse più intense.')).toHaveLength(2)
     expect(screen.queryByText('Senza FC')).toBeNull()
     expect(screen.queryByText(/Per l'intensità servono corse/)).toBeNull()
     // I km restano: sono veri.

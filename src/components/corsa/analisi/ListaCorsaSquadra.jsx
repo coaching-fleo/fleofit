@@ -6,10 +6,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { format } from 'date-fns'
+import { it } from 'date-fns/locale'
 import { ArrowDownRight, ArrowUpRight, Check, ChevronRight } from 'lucide-react'
 import { supabase } from '../../../supabaseClient'
-import { leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
-import { leggiCorseSquadra, nomiConfronto, periodoSquadra, righeSquadra } from '../../../lib/corsaSquadra'
+import { leggiChiHaCorso, leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
+import { leggiCorseSquadra, MASSIMO_LETTURE, nomiConfronto, periodoSquadra, righeSquadra } from '../../../lib/corsaSquadra'
 import { leggiSoglieSquadra } from '../../../lib/soglieDb'
 import { percorsoReport } from '../../../lib/periodoReport'
 import { iniziali, nomeAtleta } from '../../../lib/rigaAtleta'
@@ -18,7 +20,7 @@ import { VETRO } from '../../../lib/stiliCard'
 import { Riquadro } from '../../AnalisiUI'
 import { AvatarAtleta } from '../../AtletiUI'
 import { VuotoReport } from '../../ReportUI'
-import { testoKm, testoPasso, testoQuota } from './formato'
+import { delQuota, testoKm, testoPasso, testoQuota } from './formato'
 
 const STATO = {
   troppo: ['Troppo carico', 'bg-red-500/10 text-red-500 border-red-500/30'],
@@ -41,7 +43,7 @@ function VariazioneKm({ valore }) {
   return (
     <span className={`inline-flex items-center gap-0.5 font-bold ${valore > 0 ? 'text-green-500' : 'text-orange-500'}`}>
       <Icona size={13} aria-hidden="true" />
-      <span className="sr-only">{valore > 0 ? 'in aumento del' : 'in calo del'} </span>{testoQuota(Math.abs(valore))} km
+      <span className="sr-only">{valore > 0 ? 'in aumento' : 'in calo'} {delQuota(Math.abs(valore))}</span>{testoQuota(Math.abs(valore))} km
     </span>
   )
 }
@@ -54,7 +56,7 @@ function RigaCorsa({ riga, confronta, scelto, onTocco }) {
       <AvatarAtleta foto={riga.atleta.photo_url} sigla={iniziali(riga.atleta)} />
       <span className="flex-1 min-w-0">
         <span className="flex items-center gap-2">
-          <span className="flex-1 min-w-0 text-[14.5px] font-bold text-white truncate">{riga.nome}</span>
+          <span className="flex-1 min-w-0 text-[14.5px] font-bold text-white leading-tight line-clamp-2 break-words">{riga.nome}</span>
           {etichetta && <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${tono}`}>{etichetta}</span>}
         </span>
         <span className="block mt-1 text-[12px] text-gray-400 tabular-nums truncate">
@@ -101,6 +103,18 @@ function ScheletroLista({ quante }) {
   )
 }
 
+/**
+ * Di chi leggere le corse. Prima due letture leggere dicono chi ha corso nel
+ * periodo: con sessanta atleti e cinque che corrono sono 12 richieste invece di
+ * 120. Con pochi atleti costerebbe di più, e se non si sa chi ha corso si legge
+ * tutti: nessuno deve sparire.
+ */
+async function chiLeggere(ids, giro) {
+  if (ids.length <= MASSIMO_LETTURE) return ids
+  const { ids: corrono, guasto } = await leggiChiHaCorso(supabase, giro.da, giro.fine)
+  return guasto ? ids : ids.filter(id => corrono.has(id))
+}
+
 const chi = (guasti) => (guasti.length <= 3 ? guasti.map(nomeAtleta).join(', ') : `${guasti.length} atleti`)
 
 function LetturaFallita({ inRiprova, onRiprova, children }) {
@@ -137,13 +151,18 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
     (id) => leggiCorseAnalisi(supabase, id, giro.dal, giro.a), { vivo: () => giro.vivo })
 
   useEffect(() => {
-    const giro = { chiave, dal: date.dal, a, vivo: true }
+    const giro = { chiave, dal: date.dal, da, a, fine: date.fine, vivo: true }
     giroRef.current = giro
-    leggi(elencoId ? elencoId.split(',') : [], giro).then(esiti => {
+    const ids = elencoId ? elencoId.split(',') : []
+    const carica = async () => {
+      const lette = await leggi(await chiLeggere(ids, giro), giro)
+      // Chi non ha corso non si è letto, ma si sa: conta fra i «senza corse».
+      const esiti = Object.fromEntries(ids.map(id => [id, lette[id] ?? { corse: [], guasto: false }]))
       if (giro.vivo) setLetta({ chiave, esiti })
-    })
+    }
+    carica()
     return () => { giro.vivo = false }
-  }, [chiave, elencoId, date.dal, a])
+  }, [chiave, elencoId, date.dal, date.fine, da, a])
 
   // Le soglie scritte dai coach: una lettura sola per tutti, che non dipende dal periodo.
   const [soglie, setSoglie] = useState(null)
@@ -182,6 +201,9 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
     )
   }
 
+  // Un periodo già finito: Forma e stato sono quelli del suo ultimo giorno, non di oggi.
+  const passato = date.fine < format(oggi, 'yyyy-MM-dd')
+  const alGiorno = passato && format(new Date(`${date.fine}T12:00:00`), 'd MMMM yyyy', { locale: it })
   const conForma = righe.some(r => r.forma !== null)
   const senzaForma = righe.some(r => r.forma === null)
   const confronta = modoConfronto && righe.length > 1
@@ -206,9 +228,11 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
           Non sono riuscito a leggere le soglie scritte dal coach: la Forma usa solo le stime.
         </LetturaFallita>
       )}
-      <Riquadro titolo={conForma ? 'Prima chi è più carico' : TITOLO_NEUTRO}
+      <Riquadro titolo={!conForma ? TITOLO_NEUTRO : passato ? 'Prima chi era più carico' : 'Prima chi è più carico'}
         spiega={confronta ? 'Scegli i due atleti da mettere a confronto.'
-          : `${conForma ? 'Più la Forma è bassa, più è carico.' : 'In ordine alfabetico.'} Tocca un atleta per aprire la sua analisi.`}>
+          : `${!conForma ? 'In ordine alfabetico.'
+            : passato ? `Forma e stato sono quelli ${/^(8|11) /.test(alGiorno) ? "dell'" : 'del '}${alGiorno}: più la Forma è bassa, più era carico.`
+              : 'Più la Forma è bassa, più è carico.'} Tocca un atleta per aprire la sua analisi.`}>
         <div className="min-h-11 mb-1 flex items-center justify-between gap-3">
           <p className="min-w-0 text-[12px] text-gray-500">
             {senzaCorse > 0 && (senzaCorse === 1
@@ -231,7 +255,7 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
         </ul>
         {senzaForma && (
           <p className="mt-3 text-[11.5px] text-gray-500">
-            {`«Forma —»: servono più corse con la frequenza cardiaca.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
+            {`«Forma —»: servono più corse con la frequenza cardiaca, o corse più intense.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
           </p>
         )}
         {righe.some(r => r.forma !== null && !r.affidabile) && (

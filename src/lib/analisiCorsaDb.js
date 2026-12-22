@@ -69,6 +69,7 @@ export async function leggiCorseAnalisi(supabase, athleteId, da, a) {
   const leggi = (tabella, selezione, chiave) => aPagine(() => supabase.from(tabella)
     .select(selezione)
     .eq('athlete_id', athleteId)
+    .in('tipo', [...CORSA])
     .gte('giorno', da)
     .lte('giorno', a)
     .order('giorno')
