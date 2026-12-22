@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { periodoSquadra, leggiCorseSquadra, righeSquadra, nomiConfronto, troppeSenzaFc, MASSIMO_LETTURE } from '../corsaSquadra'
+import { periodoSquadra, leggiCorseSquadra, righeSquadra, nomiBrevi, nomiConfronto, troppeSenzaFc, MASSIMO_LETTURE } from '../corsaSquadra'
 
 // Perché questi test esistono (Task 6 dell'analisi della corsa)
 // ─────────────────────────────────────────────────────────────
@@ -135,6 +135,20 @@ describe('righeSquadra', () => {
   })
 })
 
+describe('le soglie scritte dal coach', () => {
+  it('ogni atleta usa le sue: cambiano la sua Forma e non quella degli altri', () => {
+    const corse = corseFra('2026-06-01', '2026-10-13', 3)
+    const atleti = [atleta('x', 'Ada'), atleta('m', 'Marta')]
+    const esiti = { x: esito(corse), m: esito(corse) }
+    const senza = righeSquadra(atleti, esiti, periodo).righe
+    // Soglia del coach alta: le stesse corse diventano facili e il carico scende.
+    const { righe } = righeSquadra(atleti, esiti, periodo, { x: { fcMax: 220, fcSoglia: 200, passoSoglia_s: null } })
+    const forma = (elenco, id) => elenco.find(r => r.id === id).forma
+    expect(forma(righe, 'm')).toBeCloseTo(forma(senza, 'm'), 6)
+    expect(Math.abs(forma(righe, 'x') - forma(senza, 'x'))).toBeGreaterThan(0.5)
+  })
+})
+
 describe('corse senza frequenza cardiaca', () => {
   const FINE = '2026-10-14'
   const conFc = (n) => Array.from({ length: n }, (_, i) => corsa(aggiungi(FINE, -i * 2)))
@@ -167,6 +181,11 @@ describe('corse senza frequenza cardiaca', () => {
 })
 
 describe('nomiConfronto', () => {
+  it('nomiBrevi: i due nomi separati, per la testata «Sara vs Marco»', () => {
+    expect(nomiBrevi(atleta('a', 'Sara'), atleta('b', 'Marco'))).toEqual(['Sara', 'Marco'])
+    expect(nomiBrevi(atleta('a', 'Sara', 'Villa'), atleta('b', 'Sara', 'Bianchi'))).toEqual(['Sara Villa', 'Sara Bianchi'])
+  })
+
   it('i nomi, e col cognome solo se il nome è lo stesso', () => {
     expect(nomiConfronto(atleta('a', 'Sara'), atleta('b', 'Marco'))).toBe('Sara e Marco')
     expect(nomiConfronto(atleta('a', 'Sara', 'Villa'), atleta('b', 'Sara', 'Bianchi'))).toBe('Sara Villa e Sara Bianchi')

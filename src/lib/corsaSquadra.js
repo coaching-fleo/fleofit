@@ -69,13 +69,13 @@ export async function leggiCorseSquadra(ids, leggi, { massimo = MASSIMO_LETTURE,
 }
 
 /** Una riga della lista, o `null` se l'atleta non ha corse nel periodo. */
-function rigaSquadra(atleta, corse, { da, fine, prima }) {
+function rigaSquadra(atleta, corse, { da, fine, prima }, soglieCoach) {
   const delPeriodo = fra(corse, da, fine)
   if (delPeriodo.length === 0) return null
   const conDistanza = delPeriodo.some(c => c.distanza_m > 0)
   const numeri = numeriPeriodo(delPeriodo)
   const km = conDistanza ? numeri.km : null
-  const soglie = soglieValide(stimaSoglie(corse, data(fine)), null)
+  const soglie = soglieValide(stimaSoglie(corse, data(fine)), soglieCoach)
   const serie = serieForma(corse, soglie, da, fine)
   const forma = troppeSenzaFc(corse, fine) ? null : serie.punti?.at(-1)?.forma ?? null
   return {
@@ -105,8 +105,9 @@ const primaIlPiuCarico = (x, y) => {
 /**
  * Le righe di chi ha corso nel periodo, quanti non hanno corse e gli atleti la
  * cui lettura è fallita (di loro non si sa: non sono «senza corse»).
+ * `soglie`: quelle scritte dai coach, per id (`leggiSoglieSquadra`).
  */
-export function righeSquadra(atleti, esiti, periodo) {
+export function righeSquadra(atleti, esiti, periodo, soglie = {}) {
   const righe = []
   const guasti = []
   let senzaCorse = 0
@@ -114,15 +115,18 @@ export function righeSquadra(atleti, esiti, periodo) {
     const esito = esiti[atleta.id]
     if (!esito) continue
     if (esito.guasto) { guasti.push(atleta); continue }
-    const riga = rigaSquadra(atleta, esito.corse, periodo)
+    const riga = rigaSquadra(atleta, esito.corse, periodo, soglie[atleta.id] ?? null)
     if (riga) righe.push(riga)
     else senzaCorse++
   }
   return { righe: righe.sort(primaIlPiuCarico), senzaCorse, guasti }
 }
 
-/** «Sara e Marco»; col cognome se i due nomi sono uguali. */
-export function nomiConfronto(a, b) {
+/** I due nomi di un confronto, ['Sara', 'Marco']; col cognome se sono uguali. */
+export function nomiBrevi(a, b) {
   const breve = (x) => (x?.name || '').trim() || nomeAtleta(x)
-  return breve(a) === breve(b) ? `${nomeAtleta(a)} e ${nomeAtleta(b)}` : `${breve(a)} e ${breve(b)}`
+  return breve(a) === breve(b) ? [nomeAtleta(a), nomeAtleta(b)] : [breve(a), breve(b)]
 }
+
+/** «Sara e Marco». */
+export const nomiConfronto = (a, b) => nomiBrevi(a, b).join(' e ')

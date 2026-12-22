@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   PERIODI_REPORT, leggiPeriodo, leggiIntervallo, intervalloLibero, intervalloConfronto, percorsoReport, percorsoDaAnalisi,
+  settimaneIntervallo, testoIntervallo,
 } from '../periodoReport'
 
 const p = (s) => new URLSearchParams(s)
@@ -116,5 +117,40 @@ describe('intervalloConfronto', () => {
     expect(intervalloConfronto(null, 'prima')).toBeNull()
     expect(intervalloConfronto({ da: '2026-02-30', a: '2026-03-10' }, 'anno')).toBeNull()
     expect(intervalloConfronto({ da: '2026-09-01', a: '2026-10-15' }, 'atleta')).toBeNull()
+  })
+})
+
+describe('le settimane di un periodo libero', () => {
+  // Mercoledì 14 ottobre 2026.
+  const OGGI = new Date('2026-10-14T10:00:00')
+
+  it('da lunedì a domenica, ma la prima e l\'ultima tagliate alle date scelte', () => {
+    const s = settimaneIntervallo({ da: '2026-09-09', a: '2026-09-22' }, OGGI)
+    expect(s.map(x => [x.chiave, x.da, x.a])).toEqual([
+      ['2026-09-07', '2026-09-09', '2026-09-13'],
+      ['2026-09-14', '2026-09-14', '2026-09-20'],
+      ['2026-09-21', '2026-09-21', '2026-09-22'],
+    ])
+    // «fino» è la parte già passata: qui tutta, ma mai oltre la data di fine.
+    expect(s.map(x => x.fino)).toEqual(['2026-09-13', '2026-09-20', '2026-09-22'])
+  })
+
+  it('finisce oggi: la settimana in corso si ferma a oggi e resta «in corso»', () => {
+    const s = settimaneIntervallo({ da: '2026-10-05', a: '2026-10-14' }, OGGI)
+    expect(s.at(-1)).toMatchObject({ da: '2026-10-12', a: '2026-10-14', fino: '2026-10-14', corrente: true, oggi: '2026-10-14' })
+  })
+
+  it('364 giorni che non partono di lunedì toccano 53 settimane, e non se ne perde nessuna', () => {
+    const { da, a } = intervalloLibero('2025-01-01', '2026-10-14', OGGI)
+    const s = settimaneIntervallo({ da, a }, OGGI)
+    expect(s).toHaveLength(53)
+    expect(s[0].da).toBe(da)
+    expect(s.at(-1).a).toBe(a)
+  })
+
+  it('il testo del periodo: l\'anno solo se serve', () => {
+    expect(testoIntervallo({ da: '2026-09-01', a: '2026-10-15' }, OGGI)).toBe('1 set – 15 ott')
+    expect(testoIntervallo({ da: '2025-09-01', a: '2025-10-15' }, OGGI)).toBe('1 set – 15 ott 2025')
+    expect(testoIntervallo({ da: '2025-12-01', a: '2026-01-15' }, OGGI)).toBe('1 dic 2025 – 15 gen 2026')
   })
 })

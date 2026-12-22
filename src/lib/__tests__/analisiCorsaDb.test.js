@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { fintoSupabase } from '../../test/fintoSupabase'
-import { leggiCorseAnalisi } from '../analisiCorsaDb'
+import { leggiChiHaCorso, leggiCorseAnalisi, leggiCorseProgrammate } from '../analisiCorsaDb'
 
 const riga = (extra) => ({
   giorno: '2026-12-10', tipo: 'RUNNING', durata_s: 3000, distanza_m: 10000,
@@ -65,5 +65,78 @@ describe('leggiCorseAnalisi', () => {
 
   it('senza client o atleta torna vuoto', async () => {
     expect(await leggiCorseAnalisi(null, 'u1', 'a', 'b')).toEqual({ corse: [], guasto: false })
+  })
+})
+
+// Un client che risponde a pagine, come PostgREST: senza `range` si ferma a mille
+// righe senza dirlo. `chiamate` tiene ordine e pagine chieste a ogni tabella.
+function paginato(tabelle, guasti = []) {
+  const chiamate = []
+  const from = (tabella) => {
+    let pagina = [0, 999]
+    const nota = { tabella, ordini: [], filtri: [] }
+    chiamate.push(nota)
+    const q = {
+      select: (s) => { nota.select = s; return q },
+      eq: (...f) => { nota.filtri.push(f); return q }, gte: () => q, lte: () => q,
+      in: (...f) => { nota.filtri.push(f); return q },
+      order: (c) => { nota.ordini.push(c); return q },
+      range: (da, a) => { pagina = [da, a]; return q },
+      then: (ok, ko) => Promise.resolve(guasti.includes(tabella)
+        ? { data: null, error: { code: '500' } }
+        : { data: (tabelle[tabella] || []).slice(pagina[0], Math.min(pagina[1], pagina[0] + 999) + 1), error: null }).then(ok, ko),
+    }
+    return q
+  }
+  return { supabase: { from }, chiamate }
+}
+
+describe('le letture lunghe', () => {
+  it('oltre mille attività le legge tutte, in un ordine stabile', async () => {
+    const righe = Array.from({ length: 1203 }, (_, i) => riga({ garmin_id: `g${i}` }))
+    const { supabase, chiamate } = paginato({ garmin_attivita: righe, apple_attivita: [riga({ apple_id: 'a1' })] })
+    const { corse } = await leggiCorseAnalisi(supabase, 'u1', 'a', 'b')
+    expect(corse).toHaveLength(1204)
+    expect(chiamate.find(c => c.tabella === 'garmin_attivita').ordini).toEqual(['giorno', 'garmin_id'])
+    expect(chiamate.find(c => c.tabella === 'apple_attivita').ordini).toEqual(['giorno', 'apple_id'])
+  })
+
+  it('porta l\'ora d\'inizio, da tutte e due le tabelle', async () => {
+    const { supabase, chiamate } = paginato({
+      garmin_attivita: [riga({ garmin_id: 'g1', inizio: '2026-12-10T06:00:00Z' })],
+      apple_attivita: [riga({ apple_id: 'a1' })],
+    })
+    const { corse } = await leggiCorseAnalisi(supabase, 'u1', 'a', 'b')
+    expect(corse.map(c => c.inizio)).toEqual(['2026-12-10T06:00:00Z', null])
+    for (const c of chiamate) expect(c.select.split(', ')).toContain('inizio')
+  })
+})
+
+describe('leggiChiHaCorso', () => {
+  it('gli id di chi ha almeno una corsa, senza una lettura per atleta', async () => {
+    const { supabase, chiamate } = paginato({
+      garmin_attivita: [{ athlete_id: 'u1', tipo: 'RUNNING' }, { athlete_id: 'u1', tipo: 'RUNNING' }, { athlete_id: 'u2', tipo: 'HYROX' }],
+      apple_attivita: [{ athlete_id: 'u3', tipo: 'TRAIL_RUNNING' }],
+    })
+    const { ids, guasto } = await leggiChiHaCorso(supabase, '2026-10-01', '2026-10-14')
+    expect([...ids].sort()).toEqual(['u1', 'u3'])
+    expect(guasto).toBe(false)
+    expect(chiamate).toHaveLength(2)
+  })
+
+  it('una lettura fallita lo dice e tiene chi ha trovato', async () => {
+    const { supabase } = paginato({ apple_attivita: [{ athlete_id: 'u3', tipo: 'RUNNING' }] }, ['garmin_attivita'])
+    const { ids, guasto } = await leggiChiHaCorso(supabase, 'a', 'b')
+    expect([...ids]).toEqual(['u3'])
+    expect(guasto).toBe(true)
+  })
+})
+
+describe('leggiCorseProgrammate', () => {
+  it('le assegnazioni dell\'atleta nel periodo; una lettura fallita è null, non «nessuna»', async () => {
+    const buono = paginato({ athlete_workouts: [{ id: 'aw1' }] })
+    expect(await leggiCorseProgrammate(buono.supabase, 'u1', 'a', 'b')).toEqual([{ id: 'aw1' }])
+    expect(buono.chiamate[0].filtri).toContainEqual(['athlete_id', 'u1'])
+    expect(await leggiCorseProgrammate(paginato({}, ['athlete_workouts']).supabase, 'u1', 'a', 'b')).toBeNull()
   })
 })

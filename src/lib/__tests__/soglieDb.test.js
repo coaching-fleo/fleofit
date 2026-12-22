@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { leggiSoglie, salvaSoglie } from '../soglieDb'
+import { leggiSoglie, leggiSoglieSquadra, salvaSoglie } from '../soglieDb'
 import { soglieValide } from '../analisiCorsa'
 
 // Un client finto che risponde una cosa sola, per la catena che usano le due funzioni.
@@ -66,5 +66,38 @@ describe('salvaSoglie', () => {
     expect(await con('23514')).toEqual({ ok: false, errore: expect.stringMatching(/fuori dai limiti/) })
     expect(await con('500')).toEqual({ ok: false, errore: expect.stringMatching(/connessione/) })
     expect(await salvaSoglie(cheLancia, 'a1', {})).toEqual({ ok: false, errore: expect.stringMatching(/connessione/) })
+  })
+})
+
+describe('leggiSoglieSquadra', () => {
+  // Risponde a pagine: `range(da, a)` taglia l'elenco come fa PostgREST.
+  function paginato(righe, errore = null) {
+    const range = vi.fn(async (da, a) => (errore ? { data: null, error: errore } : { data: righe.slice(da, a + 1), error: null }))
+    const order = vi.fn(() => ({ range }))
+    return { client: { from: vi.fn(() => ({ select: () => ({ order }) })) }, range, order }
+  }
+
+  it('una lettura sola per tutti gli atleti, per id', async () => {
+    const { client } = paginato([RIGA, { ...RIGA, athlete_id: 'a2', fc_max: 201 }])
+    const { soglie, guasto } = await leggiSoglieSquadra(client)
+    expect(client.from).toHaveBeenCalledTimes(1)
+    expect(client.from).toHaveBeenCalledWith('soglie_atleta')
+    expect(guasto).toBe(false)
+    expect(soglie.a1).toMatchObject({ fcMax: 190, passoSoglia_s: 270 })
+    expect(soglie.a2.fcMax).toBe(201)
+  })
+
+  it('oltre mille righe legge anche la pagina dopo', async () => {
+    const righe = Array.from({ length: 1001 }, (_, i) => ({ ...RIGA, athlete_id: `x${i}` }))
+    const { client, order } = paginato(righe)
+    const { soglie } = await leggiSoglieSquadra(client)
+    expect(Object.keys(soglie)).toHaveLength(1001)
+    expect(order).toHaveBeenCalledWith('athlete_id')
+  })
+
+  it('tabella assente: niente soglie e nessun guasto; un altro errore lo dice', async () => {
+    expect(await leggiSoglieSquadra(paginato([], { code: 'PGRST205' }).client)).toEqual({ soglie: {}, guasto: false })
+    expect(await leggiSoglieSquadra(paginato([], { code: '500' }).client)).toEqual({ soglie: {}, guasto: true })
+    expect(await leggiSoglieSquadra(cheLancia)).toEqual({ soglie: {}, guasto: true })
   })
 })

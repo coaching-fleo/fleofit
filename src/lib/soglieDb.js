@@ -15,6 +15,16 @@ const RIPROVA = 'Non sono riuscito a salvare le soglie. Controlla la connessione
 const VUOTE = { fcMax: null, fcSoglia: null, passoSoglia_s: null, da: null, aggiornatoIl: null }
 const tabellaAssente = (error) => error?.code === '42P01' || error?.code === 'PGRST205'
 
+const PAGINA = 1000 // il massimo che Supabase restituisce in una lettura
+
+const daRiga = (r) => ({
+  fcMax: r.fc_max ?? null,
+  fcSoglia: r.fc_soglia ?? null,
+  passoSoglia_s: r.passo_soglia_s ?? null,
+  da: r.da ?? null,
+  aggiornatoIl: r.aggiornato_il ?? null,
+})
+
 /**
  * Le soglie del coach nella forma di `soglieValide`, più `da` (uuid) e
  * `aggiornatoIl`. `null` = nessuna riga o tabella non ancora applicata.
@@ -27,17 +37,32 @@ export async function leggiSoglie(supabase, athleteId) {
     const { data, error } = await supabase.from('soglie_atleta').select('*').eq('athlete_id', athleteId).maybeSingle()
     if (tabellaAssente(error)) return null
     if (error) throw error
-    if (!data) return null
-    return {
-      fcMax: data.fc_max ?? null,
-      fcSoglia: data.fc_soglia ?? null,
-      passoSoglia_s: data.passo_soglia_s ?? null,
-      da: data.da ?? null,
-      aggiornatoIl: data.aggiornato_il ?? null,
-    }
+    return data ? daRiga(data) : null
   } catch (e) {
     console.warn('Soglie del coach non lette:', e)
     return { ...VUOTE, guasto: true }
+  }
+}
+
+/**
+ * Le soglie di tutti gli atleti che chi legge può vedere (lo decide la RLS), con
+ * una lettura sola: `{ soglie: { [athleteId]: … }, guasto }`. Niente filtro per
+ * id: con una squadra grande l'indirizzo diventerebbe troppo lungo.
+ */
+export async function leggiSoglieSquadra(supabase) {
+  const soglie = {}
+  try {
+    for (let pagina = 0; ; pagina++) {
+      const { data, error } = await supabase.from('soglie_atleta').select('*')
+        .order('athlete_id').range(pagina * PAGINA, pagina * PAGINA + PAGINA - 1)
+      if (tabellaAssente(error)) return { soglie: {}, guasto: false }
+      if (error) throw error
+      for (const r of data || []) soglie[r.athlete_id] = daRiga(r)
+      if (!data || data.length < PAGINA) return { soglie, guasto: false }
+    }
+  } catch (e) {
+    console.warn('Soglie della squadra non lette:', e)
+    return { soglie: {}, guasto: true }
   }
 }
 

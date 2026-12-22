@@ -5,8 +5,10 @@
 //
 // Dal 22/12/2026 anche date libere (`?da=&a=`, «Dal… al…») e il confronto
 // (`?con=`): docs/superpowers/specs/2026-12-21-analisi-corsa-design.md
-import { addDays, differenceInCalendarDays, format, isValid, parseISO, subYears } from 'date-fns'
+import { addDays, differenceInCalendarDays, differenceInCalendarWeeks, format, isValid, parseISO, subYears } from 'date-fns'
+import { it } from 'date-fns/locale'
 import { PERIODI } from './analisi'
+import { settimanaReport } from './reportSettimanale'
 
 export const SETTIMANA = 'settimana'
 export const PERIODI_REPORT = [SETTIMANA, ...PERIODI]
@@ -53,6 +55,35 @@ export function intervalloLibero(prima, seconda, oggi = new Date()) {
 /** Le date libere dell'URL (`?da=&a=`); con `null` vale `leggiPeriodo`. */
 export function leggiIntervallo(params, oggi = new Date()) {
   return intervalloLibero(params.get('da'), params.get('a'), oggi)
+}
+
+/** «1 set – 15 ott»: l'anno solo se non è quello in corso, e una volta se è uno. */
+export function testoIntervallo({ da, a }, oggi = new Date()) {
+  const [dal, al] = [parseISO(da), parseISO(a)]
+  const dueAnni = dal.getFullYear() !== al.getFullYear()
+  const scrivi = (d, conAnno) => format(d, conAnno ? 'd MMM yyyy' : 'd MMM', { locale: it })
+  return `${scrivi(dal, dueAnni)} – ${scrivi(al, dueAnni || al.getFullYear() !== oggi.getFullYear())}`
+}
+
+/**
+ * Le settimane (lunedì–domenica) toccate da un periodo libero, nella forma di
+ * `settimaneDelPeriodo`: la prima e l'ultima sono tagliate alle date scelte, così
+ * nessun numero conta un giorno fuori. `inizio` e `chiave` restano il lunedì.
+ * ⚠️ 364 giorni che non partono di lunedì ne toccano 53.
+ */
+export function settimaneIntervallo({ da, a }, oggi = new Date()) {
+  const indietro = (giorno) => differenceInCalendarWeeks(oggi, parseISO(giorno), { weekStartsOn: 1 })
+  const settimane = []
+  for (let i = indietro(da); i >= indietro(a); i--) {
+    const s = settimanaReport(oggi, -i)
+    settimane.push({
+      ...s, chiave: s.da,
+      da: s.da < da ? da : s.da,
+      a: s.a > a ? a : s.a,
+      fino: s.fino && s.fino > a ? a : s.fino,
+    })
+  }
+  return settimane
 }
 
 /**
