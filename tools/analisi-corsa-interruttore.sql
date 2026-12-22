@@ -7,11 +7,15 @@
 -- Cosa cambia:
 --   · `analisi_corsa` su `admin`: nel Report di un atleta, sul periodo lungo con la categoria
 --     Corsa, gli admin vedono la sezione corsa (caselle, Forma, km per zona, intensità, record,
---     corse) al posto dei riquadri di oggi. Coach e atleti non vedono niente di nuovo.
+--     corse) al posto dei riquadri di oggi. Nel Report di squadra, stesso periodo e stessa
+--     categoria, vedono la lista di chi corre («Prima chi è più carico») con «Confronta».
+--     È un interruttore solo per tutte e due. Coach e atleti non vedono niente di nuovo.
 --     L'app legge l'interruttore una volta per avvio: vale dalla prossima apertura.
 --   · `analisi_corsa_atleta` resta `spenta`: è l'aggancio della futura pagina dell'atleta
 --     (dietro un paywall). Nessuna schermata la legge oggi.
 -- Riga assente = spenta: per questo un insert, non un update.
+-- ⚠️ Rieseguire questo file dopo aver messo `tutti` riporta `analisi_corsa` su `admin`: i coach
+--    non vedono più l'analisi. Per ripassare a `tutti` serve di nuovo la riga più sotto.
 
 -- ── ACCENDERE PER GLI ADMIN ─────────────────────────────────────────────────
 insert into public.funzioni_app (nome, stato, aggiornato_at)

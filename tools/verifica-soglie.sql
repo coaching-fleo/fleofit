@@ -6,6 +6,9 @@
 -- NON LASCIA TRACCE: ogni caso crea i suoi dati di prova, li prova come un
 -- utente vero (ruolo `authenticated` + JWT finto, oppure `anon`) e poi annulla
 -- tutto con un'eccezione «sentinella» (come tools/verifica-regole.sql).
+-- Si può rieseguire quando si vuole, anche con soglie vere già scritte: ogni caso
+-- toglie la riga dell'atleta che prova, dentro la parte che poi si annulla. Senza,
+-- gli inserimenti si fermerebbero sulla chiave doppia, che non è un guasto.
 --
 -- Esito: alla fine compare `TUTTI I CONTROLLI DELLE SOGLIE SONO PASSATI`.
 -- Un caso sbagliato si ferma con `FALLITO: <caso>`.
@@ -116,6 +119,7 @@ begin
 
   -- ── 1. il coach dell'atleta scrive e rilegge (upsert come fa l'app) ────
   begin
+    delete from public.soglie_atleta where athlete_id = at;  -- la riga vera, se c'è: torna con l'annullamento
     insert into public.coach_atleti (athlete_id, coach_id) values (at, c1) on conflict do nothing;
     perform pg_temp.come(c1, c1_email);
     insert into public.soglie_atleta (athlete_id, fc_max, passo_soglia_s)
@@ -155,6 +159,7 @@ begin
 
   -- ── 2. il coach di un altro atleta non vede, non scrive, non modifica ──
   begin
+    delete from public.soglie_atleta where athlete_id = at;  -- la riga vera, se c'è: torna con l'annullamento
     insert into public.coach_atleti (athlete_id, coach_id) values (at, c1) on conflict do nothing;
     perform pg_temp.come(c1, c1_email);
     insert into public.soglie_atleta (athlete_id, fc_max) values (at, 190);
@@ -183,6 +188,7 @@ begin
 
   -- ── 3. l'atleta legge la sua riga e non scrive ─────────────────────────
   begin
+    delete from public.soglie_atleta where athlete_id = at;  -- la riga vera, se c'è: torna con l'annullamento
     insert into public.coach_atleti (athlete_id, coach_id) values (at, c1) on conflict do nothing;
     perform pg_temp.come(c1, c1_email);
     insert into public.soglie_atleta (athlete_id, fc_max) values (at, 190);
@@ -211,6 +217,7 @@ begin
 
   -- ── 4. l'account demo, anche se ha l'atleta, non scrive ────────────────
   begin
+    delete from public.soglie_atleta where athlete_id = at;  -- la riga vera, se c'è: torna con l'annullamento
     insert into public.coach_atleti (athlete_id, coach_id) values (at, d) on conflict do nothing;
     insert into public.soglie_atleta (athlete_id, fc_max) values (at, 190);  -- riga messa dal ruolo di servizio
     perform pg_temp.come(d, 'demo@fleofit.it');
@@ -234,6 +241,7 @@ begin
 
   -- ── 5. chi non ha un account non vede né scrive niente ─────────────────
   begin
+    delete from public.soglie_atleta where athlete_id = at;  -- la riga vera, se c'è: torna con l'annullamento
     insert into public.soglie_atleta (athlete_id, fc_max) values (at, 190);
     perform pg_temp.come_anon();
     begin
@@ -244,7 +252,8 @@ begin
     end;
     perform set_config('role', 'postgres', true);
     delete from public.soglie_atleta where athlete_id = at;
-    perform pg_temp.come_anon();    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
+    perform pg_temp.come_anon();
+    perform pg_temp.deve_fallire(format('insert into public.soglie_atleta (athlete_id, fc_max) values (%L, 180)', at),
       '5. un anonimo ha scritto delle soglie');
     raise exception 'SENTINELLA';
   exception when others then if sqlerrm <> 'SENTINELLA' then raise; end if;

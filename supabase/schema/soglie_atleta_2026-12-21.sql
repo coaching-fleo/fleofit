@@ -1,13 +1,14 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 -- soglie_atleta — le soglie di un atleta scritte dal suo coach
--- Scritta il 21/12/2026. DA APPROVARE dal committente prima di applicarla:
--- è una eccezione alla regola 0-bis di CLAUDE.md §0 e vuole un suo sì esplicito.
+-- Scritta e APPROVATA dal committente il 21/12/2026 («Sì, approvo»): eccezione
+-- alla regola 0-bis di CLAUDE.md §0. DA APPLICARE A MANO, coi passi qui sotto.
 -- Spec: docs/superpowers/specs/2026-12-21-analisi-corsa-design.md
 --
 -- Cos'è: per ogni atleta, FC massima, FC di soglia e passo di soglia decisi dal
 -- coach. Nell'analisi della corsa (Report) sostituiscono le stime fatte
--- dall'app; una colonna vuota (null) = vale la stima. `da` è chi ha scritto
--- (nome del coach), `aggiornato_il` quando.
+-- dall'app; una colonna vuota (null) = vale la stima. `da` è l'id (uuid di
+-- auth.users) di chi ha scritto, non il nome né l'email: l'atleta legge la sua
+-- riga, e il nome lo cerca l'app. `aggiornato_il` è quando.
 --
 -- Migrazione ADDITIVA: una tabella nuova che `main` e le app vecchie non
 -- conoscono. Nessuna tabella o policy esistente cambia. Senza la tabella l'app
