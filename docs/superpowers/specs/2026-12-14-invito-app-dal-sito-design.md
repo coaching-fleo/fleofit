@@ -1,5 +1,7 @@
 # Dal sito all'app: la fascia «Apri / Scarica» e il bottone App Store (14/12/2026)
 
+> ⚠️ Superata in parte il 22/12/2026: la fascia ha la forma del banner di Apple, che in Safari è quello vero (`docs/memoria/landing.md`, «Dal sito all'app»).
+
 ## Perché
 Chi usa pushfit.it dal telefono deve sapere che c'è l'app e arrivarci in un tocco:
 nell'app funzionano meglio notifiche, timer e orologio.

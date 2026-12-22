@@ -55,9 +55,9 @@ export function Pillola({ attivo, onClick, radio = false, children }) {
 }
 
 /** La testata appiccicata: è cornice, sta fuori dalla cascata. */
-export function TestataTeam({ titolo, dettaglio, onIndietro, azione }) {
+export function TestataTeam({ titolo, dettaglio, onIndietro, azione, largo = false }) {
   return (
-    <div className="sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur max-w-2xl md:mx-auto">
+    <div className={`sticky top-0 z-20 -mx-4 px-4 pb-3 pt-1 bg-[#0B0B0B]/95 backdrop-blur ${largo ? 'max-w-2xl lg:max-w-[1120px] md:mx-auto' : 'max-w-2xl md:mx-auto'}`}>
       <div className="flex items-center gap-3">
         {onIndietro && (
           <button type="button" aria-label="Torna indietro" onClick={onIndietro}
@@ -86,7 +86,7 @@ export function Avatar({ foto, nome, cognome, dimensione = 40, anello = null }) 
     ? 'ring-2 ring-brand ring-offset-[3px] ring-offset-[#1a1a1c]'
     : anello === 'tenue' ? 'ring-1 ring-white/20 ring-offset-[3px] ring-offset-[#1a1a1c]' : ''
   return foto
-    ? <img src={foto} alt="" style={lato} className={`rounded-full object-cover shrink-0 ${cerchio}`} />
+    ? <img loading="lazy" src={foto} alt="" style={lato} className={`rounded-full object-cover shrink-0 ${cerchio}`} />
     : (
       <span aria-hidden="true" style={{ ...lato, fontSize: Math.max(13, Math.round(dimensione * 0.32)) }}
         className={`rounded-full bg-gradient-to-b from-[#34343a] to-[#26262a] text-gray-200 font-black tracking-tight flex items-center justify-center shrink-0 ${cerchio}`}>

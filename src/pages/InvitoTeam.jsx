@@ -78,7 +78,7 @@ export default function InvitoTeam() {
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
-      <TestataTeam titolo="Invito" onIndietro={indietro} />
+      <TestataTeam titolo="Invito in un team" onIndietro={indietro} />
       {team && (
         <div className="cascata max-w-2xl mx-auto flex flex-col gap-5 mt-2">
           <CartaTeam>

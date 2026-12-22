@@ -179,6 +179,7 @@ Regola d'oro: **sotto i 1024 px non cambia un pixel, e nelle app native non camb
   (`src/lib/cosaGuardare.js`, con test) + «Oggi» + copertura dei prossimi 3 giorni.
   ⚠️ **Rifatta il 14/10/2026** come cruscotto (polso, oggi con «Come stai», segnali sul
   programma, da smaltire, settimana, gare): `docs/memoria/home-coach.md`, 9-cruscotto.
+- (22/12/2026: nel calendario la vista «Team» si chiama **«Settimana»**: «Team» è solo il team con invito.)
 - **Calendario**: `src/pages/CalendarioTeam.jsx` (pigra) — settimana × atleti, libreria da
   trascinare (assegna + push `immediate`), sessioni da trascinare per cambiare giorno (solo
   stesso atleta, solo non completate), doppio clic per creare. Logica in

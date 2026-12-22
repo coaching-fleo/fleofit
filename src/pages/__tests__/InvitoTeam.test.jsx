@@ -15,6 +15,7 @@ const dati = await vi.hoisted(async () => ({
   scheda: { disponibile: true, scheda: null },
   team: { disponibile: true, team: [] },
   rispondi: null,
+  sfide: {},
 }))
 const naviga = vi.hoisted(() => vi.fn())
 
@@ -22,9 +23,12 @@ vi.mock('react-router-dom', async (originale) => ({ ...(await originale()), useN
 vi.mock('../../lib/teamDb', () => ({
   leggiScheda: vi.fn(async () => dati.scheda),
   leggiTeamAtleta: vi.fn(async () => dati.team),
+  leggiSfide: vi.fn(async (id) => ({ disponibile: true, sfide: dati.sfide[id] || [] })),
   rispondi: vi.fn(async (...a) => dati.rispondi?.(...a)),
 }))
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn(), mostraAlert: vi.fn() }))
+
+vi.mock('../../useFunzione', () => ({ useFunzione: () => true }))
 
 const db = await import('../../lib/teamDb')
 const alert = await import('../../lib/alert')
@@ -46,6 +50,7 @@ beforeEach(() => {
   dati.scheda = { disponibile: true, scheda: scheda(true) }
   dati.team = { disponibile: true, team: [] }
   dati.rispondi = null
+  dati.sfide = {}
 })
 
 describe('/team/invito/:id', () => {
@@ -121,17 +126,38 @@ describe('/team per l\'atleta', () => {
       { id: 't1', nome: 'Doppia Hyrox', stato: 'invitato' },
       { id: 't2', nome: 'Corsa del martedì', stato: 'dentro' },
     ] }
+    dati.sfide = { t2: [
+      { id: 's1', titolo: 'Test 5 km', metrica: 'tempo', data: '2026-12-22', chiusa_il: null, risultati: [] },
+      { id: 's0', titolo: 'Vecchia', metrica: 'tempo', data: '2026-12-01', chiusa_il: '2026-12-02T10:00:00Z', risultati: [] },
+    ] }
     montaPagina(<MieiTeam />)
-    const inviti = await screen.findByRole('region', { name: 'Inviti' })
-    await userEvent.click(within(inviti).getByRole('button', { name: /Doppia Hyrox/ }))
+    expect(await screen.findByText('Il coach ti invita in un team')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Guarda e rispondi' }))
     expect(naviga).toHaveBeenCalledWith('/team/invito/t1')
-    const miei = screen.getByRole('region', { name: 'I tuoi team' })
+    const miei = screen.getByRole('region', { name: 'Team' })
+    expect(within(miei).queryByText('Doppia Hyrox')).toBeNull()
     await userEvent.click(within(miei).getByRole('button', { name: /Corsa del martedì/ }))
     expect(naviga).toHaveBeenCalledWith('/team/t2')
+    // Le sfide in corso, non quelle chiuse.
+    const sfide = screen.getByRole('region', { name: 'Sfide in corso' })
+    expect(within(sfide).queryByText('Vecchia')).toBeNull()
+    await userEvent.click(within(sfide).getByRole('button', { name: /Test 5 km/ }))
+    expect(naviga).toHaveBeenCalledWith('/team/t2/sfida/s1')
   })
 
   it('senza team: lo stato vuoto, non un errore', async () => {
     montaPagina(<MieiTeam />)
-    expect(await screen.findByText(/Non sei ancora in un team/)).toBeInTheDocument()
+    expect(await screen.findByText('Ancora nessun team')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('lettura fallita: lo dice (non «Ancora nessun team»), e «Riprova» rilegge', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    db.leggiTeamAtleta.mockRejectedValueOnce(new Error('rete'))
+    montaPagina(<MieiTeam />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Non riesco a caricare i team.')
+    expect(screen.queryByText('Ancora nessun team')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    expect(await screen.findByText('Ancora nessun team')).toBeInTheDocument()
   })
 })

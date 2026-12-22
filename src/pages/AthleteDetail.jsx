@@ -2,6 +2,7 @@ import { eStaff, eAdmin } from '../lib/ruoli'
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { leggiTutta } from '../lib/backup'
+import { riduciFotoProfilo, estFotoProfilo } from '../lib/fotoProfilo'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
@@ -19,7 +20,7 @@ import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
 import ProgrammaMese from '../components/ProgrammaMese'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal, Swords } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
@@ -113,7 +114,7 @@ const calculateAge = (dob) => {
 // non scarica né il componente né i suoi conti (spec dati-dalle-note §4).
 const DalleNoteUI = lazy(() => import('../components/DalleNoteUI'))
 const DurataSeduta = lazy(() => import('../components/DurataSeduta'))
-// «Team e gruppi» (16/11/2026): pigro, porta teamDb e gruppiAtletiDb solo quando si apre.
+// «Gruppi e team» (16/11/2026): pigro, porta teamDb e gruppiAtletiDb solo quando si apre.
 const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
 // «Duplica settimana con IA» (06/12/2026): pigro, porta con sé le mosse e il builder dell'IA.
 const FoglioDuplicaSettimana = lazy(() => import('../components/FoglioDuplicaSettimana'))
@@ -432,7 +433,7 @@ export default function AthleteDetail() {
   useEffect(() => () => setTeamAtleta(null), [guardaScarpe, teamAcceso, id])
 
   // Gruppi di atleti (16/11/2026): i gruppi del coach, per la riga «Gruppi:» e
-  // il foglio «Team e gruppi». `null` = tabella assente (o lettura fallita):
+  // il foglio «Gruppi e team». `null` = tabella assente (o lettura fallita):
   // niente riga e niente sezione, senza alert. Nessun interruttore: c'è appena
   // c'è la tabella (docs/memoria/atleti.md).
   const [gruppiCoach, setGruppiCoach] = useState(null)
@@ -962,7 +963,7 @@ export default function AthleteDetail() {
       onClick: () => setPrepara({ frase: '' }),
     },
     !esempio && { etichetta: 'Modifica scheda', icona: Edit, onClick: () => setShowEditModal(true) },
-    conTeamGruppi && { etichetta: 'Team e gruppi', icona: Layers, onClick: () => setFoglioTeamGruppi(true) },
+    conTeamGruppi && { etichetta: 'Gruppi e team', icona: Layers, onClick: () => setFoglioTeamGruppi(true) },
     role !== 'athlete' && !esempio && { etichetta: 'Esporta dati', icona: Download, onClick: handleExportData },
     role !== 'athlete' && !esempio && {
       etichetta: pausaAtleta.inPausa ? `Riattiva ${athlete.name}` : `Metti ${athlete.name} in pausa`,
@@ -980,7 +981,7 @@ export default function AthleteDetail() {
     <div className="flex items-center gap-2.5">
       {conTeamGruppi && (
         <button type="button" onClick={() => setFoglioTeamGruppi(true)} className={VETRO_FOTO}>
-          <Layers size={17} aria-hidden="true" />Team e gruppi
+          <Layers size={17} aria-hidden="true" />Gruppi e team
         </button>
       )}
       {!esempio && <button type="button" onClick={() => setIaAperta(true)} className={`${VETRO_FOTO} !border-ia/40`}>
@@ -1442,6 +1443,7 @@ export default function AthleteDetail() {
       <GruppoProfilo titolo="Le mie cose">
         <RigaProfilo icona={MonitorSmartphone} titolo="App e dispositivi connessi" onClick={() => navigate('/profile/dispositivi')} />
         {scarpe && <RigaProfilo icona={Footprints} titolo="Le mie scarpe" onClick={() => navigate('/scarpe')} />}
+        {teamAcceso && <RigaProfilo icona={Swords} titolo="I miei team" onClick={() => navigate('/team')} />}
       </GruppoProfilo>
       {/* Riordinato il 21/12/2026 (richiesta del committente: «voci a caso»).
           Qui restano solo i progressi; usciti i doppioni: «Prossimi allenamenti»
@@ -2233,11 +2235,11 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
 
     let photo_url = athlete.photo_url
     if (photo) {
-      const ext = photo.name.split('.').pop()
-      const fileName = `${Date.now()}.${ext}`
+      const daCaricare = await riduciFotoProfilo(photo)
+      const fileName = `${Date.now()}.${estFotoProfilo(daCaricare)}`
       const { error: uploadError } = await supabase.storage
         .from('athlete-photos')
-        .upload(fileName, photo, { contentType: photo.type })
+        .upload(fileName, daCaricare, { contentType: daCaricare.type })
 
       if (uploadError) {
         setSaving(false)

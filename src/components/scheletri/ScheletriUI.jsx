@@ -16,7 +16,7 @@ import {
   CATEGORIE_SCHELETRO, ETICHETTE_CATEGORIA, MAX_NOME_SCHELETRO, disciplineDi, riassunto, sedutaVuota,
 } from '../../lib/scheletri'
 import { sedutaDaAllenamentoTipo, sedutaDaWorkout } from '../../lib/allenamentiTipo'
-import { leggiArchivioCoach } from '../../lib/sceltaArchivio'
+import { useArchivioCoach } from '../../useArchivioCoach'
 import { metaWorkout } from '../../lib/rigaArchivio'
 import { elencoModelli } from '../../lib/modelliBloccoDb'
 import { elencoScheletri } from '../../lib/scheletriDb'
@@ -284,54 +284,13 @@ function TornaCategorie({ onClick, guida }) {
 }
 
 // Quanto aspetta la ricerca dopo l'ultimo tasto prima di chiedere al server.
-const ATTESA_RICERCA_MS = 250
-
 /**
- * I workout dell'archivio del coach (`leggiArchivioCoach`: le regole
- * dell'archivio, dal più recente, a pagine), con la ricerca nel titolo sul
- * server e «Mostra altri». Il campo NON prende il fuoco da solo: la tastiera
+ * I workout dell'archivio del coach (`useArchivioCoach`: dal più recente, a pagine,
+ * con la ricerca nel titolo e «Mostra altri»). Il campo NON prende il fuoco da solo: la tastiera
  * aperta coprirebbe la lista (il committente, provando la guida).
  */
 function ListaArchivio({ onScegliWorkout, onIndietro }) {
-  const [testo, setTesto] = useState('')
-  const [stato, setStato] = useState({ caricato: false, workouts: [], pagina: 0, altri: false, errore: false })
-  const [altriInCorso, setAltriInCorso] = useState(false)
-  // Solo l'ultima lettura chiesta scrive: una risposta lenta di una ricerca
-  // vecchia non deve coprire quella nuova.
-  const ultima = useRef(0)
-
-  useEffect(() => {
-    const n = ++ultima.current
-    const leggi = () => leggiArchivioCoach({ testo, pagina: 0 })
-      .then(({ workouts, altri }) => { if (ultima.current === n) setStato({ caricato: true, workouts, pagina: 0, altri, errore: false }) })
-      .catch(e => {
-        console.warn('Archivio non caricato:', e)
-        if (ultima.current === n) setStato({ caricato: true, workouts: [], pagina: 0, altri: false, errore: true })
-      })
-    if (!testo.trim()) { leggi(); return undefined }
-    const t = setTimeout(leggi, ATTESA_RICERCA_MS)
-    return () => clearTimeout(t)
-  }, [testo])
-
-  const mostraAltri = () => {
-    if (altriInCorso) return
-    const n = ultima.current
-    const pagina = stato.pagina + 1
-    setAltriInCorso(true)
-    leggiArchivioCoach({ testo, pagina })
-      .then(({ workouts, altri }) => {
-        if (ultima.current !== n) return
-        setStato(prima => {
-          const visti = new Set(prima.workouts.map(w => w.id))
-          return { ...prima, workouts: [...prima.workouts, ...workouts.filter(w => !visti.has(w.id))], pagina, altri }
-        })
-      })
-      .catch(e => {
-        console.warn('Archivio non caricato:', e)
-        if (ultima.current === n) setStato(prima => ({ ...prima, errore: true }))
-      })
-      .finally(() => setAltriInCorso(false))
-  }
+  const { testo, setTesto, stato, altriInCorso, mostraAltri } = useArchivioCoach()
 
   return (
     <div className="flex flex-col gap-2">

@@ -36,7 +36,7 @@ function Volto({ foto, dimensione = 38 }) {
       className="rounded-full bg-surface2 border border-white/[.09] shrink-0 overflow-hidden
                  flex items-center justify-center text-gray-400">
       {foto
-        ? <img src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
+        ? <img loading="lazy" src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
         : <User size={17} aria-hidden="true" />}
     </span>
   )

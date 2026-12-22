@@ -13,7 +13,7 @@ const bozzaDi = (perChi, voci, extra = {}) => ({
 })
 
 // Finto client: gruppi_atleti, athletes, e insert su workouts/athlete_workouts (una può cadere per indice).
-function finto({ gruppo = [], athletes = [], cadeAlWorkout = [], cadeAssegnazione = [], cadeDelete = false } = {}) {
+function finto({ gruppo = [], athletes = [], team = null, membri = [], delCoach = [], cadeAlWorkout = [], cadeAssegnazione = [], cadeDelete = false } = {}) {
   const ins = { workouts: [], athlete_workouts: [] }
   const cancellati = []
   let nW = 0
@@ -28,6 +28,9 @@ function finto({ gruppo = [], athletes = [], cadeAlWorkout = [], cadeAssegnazion
       select: () => {
         if (t === 'gruppi_atleti') return lettura(gruppo.length ? { atleti: gruppo } : null)
         if (t === 'athletes') return lettura(athletes)
+        if (t === 'team') return lettura(team)
+        if (t === 'team_membri') return lettura(membri)
+        if (t === 'coach_atleti') return lettura(delCoach.map(athlete_id => ({ athlete_id })))
         return lettura([])
       },
       insert: vi.fn((riga) => {
@@ -139,6 +142,35 @@ describe('assegnaRiproposta', () => {
     expect(r.creati).toBe(0)
     expect(r.errori).toHaveLength(1)
     expect(f.ins.workouts).toHaveLength(0)
+  })
+
+  describe('un team', () => {
+    const T = { tipo: 'team', id: 't1', nome: 'Doppia' }
+    const membri = [
+      { atleta_id: 'a', stato: 'dentro' }, { atleta_id: 'b', stato: 'invitato' }, { atleta_id: 'c', stato: 'dentro' },
+    ]
+    const conTeam = (extra = {}) => finto({
+      team: { id: 't1', coach_id: 'k', chiuso_il: null }, membri, delCoach: ['a', 'b'],
+      athletes: [atleta('a'), atleta('b'), atleta('c')], ...extra,
+    })
+
+    it('riceve solo chi ha accettato e segue ancora il coach, e il segno dice che è un team', async () => {
+      const f = conTeam()
+      const r = await assegnaRiproposta(f.supabase, bozzaDi(T, [voce(0)]))
+      expect(r.errori).toEqual([])
+      expect(f.ins.athlete_workouts.map(x => x.athlete_id)).toEqual(['a'])
+      expect(f.ins.workouts[0].sections.scheletro).toMatchObject({ gruppo: true, team: true })
+    })
+
+    it('archiviato o eliminato dopo la bozza: nessun workout e un errore chiaro', async () => {
+      const chiuso = conTeam({ team: { id: 't1', coach_id: 'k', chiuso_il: '2026-12-20T10:00:00Z' } })
+      const r = await assegnaRiproposta(chiuso.supabase, bozzaDi(T, [voce(0)]))
+      expect(r.errori).toEqual(['Il team è archiviato'])
+      const sparito = conTeam({ team: null })
+      const r2 = await assegnaRiproposta(sparito.supabase, bozzaDi(T, [voce(0)]))
+      expect(r2.errori).toEqual(['Il team non c\'è più'])
+      expect([...chiuso.ins.workouts, ...sparito.ins.workouts]).toHaveLength(0)
+    })
   })
 
   it('traccia le statistiche a lavoro finito, a fasce', async () => {

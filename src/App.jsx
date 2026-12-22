@@ -97,6 +97,12 @@ const ModelloScarpa = lazy(() => import('./pages/ModelloScarpa'))
 const MieiTeam = lazy(() => import('./pages/MieiTeam'))
 const InvitoTeam = lazy(() => import('./pages/InvitoTeam'))
 const Team = lazy(() => import('./pages/Team'))
+const Gruppi = lazy(() => import('./pages/Gruppi'))
+const Gruppo = lazy(() => import('./pages/Gruppo'))
+function SoloStaff({ children }) {
+  const { role } = useAuth() || {}
+  return eStaff(role) ? children : <Navigate to="/" replace />
+}
 const SchedaTeam = lazy(() => import('./pages/SchedaTeam'))
 const DettaglioSfida = lazy(() => import('./pages/DettaglioSfida'))
 const Challenge = lazy(() => import('./pages/Challenge'))
@@ -1130,7 +1136,9 @@ function App() {
             <Route path="/scarpe" element={<SoloSeAccesa nome="scarpe"><Scarpe /></SoloSeAccesa>} />
             <Route path="/scarpe/modello/:id" element={<SoloSeAccesa nome="scarpe"><ModelloScarpa /></SoloSeAccesa>} />
             <Route path="/scarpe/:id" element={<SoloSeAccesa nome="scarpe"><DettaglioScarpa /></SoloSeAccesa>} />
-            {/* Il Team ha l'interruttore (funzioni_app): spento, il link porta alla Home. */}
+            {/* I gruppi sono solo dello staff; il Team ha l'interruttore (funzioni_app): spento, il link porta alla Home. */}
+            <Route path="/gruppi" element={<SoloStaff><Gruppi /></SoloStaff>} />
+            <Route path="/gruppi/:id" element={<SoloStaff><Gruppo /></SoloStaff>} />
             <Route path="/team" element={<SoloSeAccesa nome="team"><TeamIndice /></SoloSeAccesa>} />
             <Route path="/team/invito/:id" element={<SoloSeAccesa nome="team"><InvitoTeam /></SoloSeAccesa>} />
             <Route path="/team/:id" element={<SoloSeAccesa nome="team"><SchedaTeam /></SoloSeAccesa>} />

@@ -19,7 +19,7 @@ export function testoStato(m, adesso = new Date()) {
   if (m.stato === 'rifiutato') return 'Non ha accettato'
   if (m.stato === 'uscito') return 'È uscito'
   const n = Math.floor((adesso.getTime() - new Date(m.invitato_il).getTime()) / GIORNO)
-  return n <= 0 ? 'In attesa da oggi' : `In attesa da ${giorni(n)}`
+  return !(n > 0) ? 'In attesa da oggi' : `In attesa da ${giorni(n)}`
 }
 
 /** Quanti giorni mancano al reinvito (0 = si può già). */

@@ -8,7 +8,7 @@
   `supabase/schema/team_2026-11-06.sql` (**decima eccezione**, CLAUDE.md §0-bis). Il primo
   tentativo si è fermato su un errore di sintassi (trappole, sotto) e il `begin … commit` ha
   annullato tutto; il secondo è andato. `tools/verifica-team.sql`: **pulita** lo stesso giorno.
-  L'interruttore `team` è **spento**. Quattro tabelle (`team`, `team_membri`,
+  L'interruttore `team` è partito **spento** (acceso per tutti il 22/12/2026, in fondo). Quattro tabelle (`team`, `team_membri`,
   `team_sfide`, `team_risultati`), 14 policy, due trigger, la RPC `team_scheda`, e la riga `team`
   di `funzioni_app` che parte **spenta**.
 - Il codice sta su `app` prima del sì: senza tabelle `assente(error)` di `teamDb.js` fa sparire
@@ -31,7 +31,7 @@ avere più team.
   `ripetizioni`, `kg`, `distanza` il maggiore). L'allenamento viene assegnato a chi è dentro (salta
   chi l'ha già quel giorno). L'atleta inserisce il risultato **a mano** dal foglio RPE o dal
   dettaglio sfida; con Garmin attivo per tutti verrà dall'orologio (fase B).
-- **Insieme** (09/11/2026, richiesta del committente): dal bottone «Assegna» della scheda il coach
+- ~~**Insieme**~~ (tolto il 22/12/2026, vedi «9-gruppi-e-team»): dal bottone «Assegna» della scheda il coach
   sceglie **Insieme** (predefinito) o **Sfida**. «Insieme» assegna lo stesso workout a chi è dentro,
   senza metrica, senza riga in `team_sfide` e senza classifica (`assegnaInsieme` di `teamDb.js`, che
   con `creaSfida` condivide `chiRiceve` + `assegna`). ⚠️ Un allenamento «Insieme» **non compare nella
@@ -132,7 +132,7 @@ dell'app. Dall'alto:
    `/team/invito/:id`, tasto indietro, il campo del tempo col tastierino.
 
 ## Dalla scheda atleta (16/11/2026)
-Il foglio «Team e gruppi» della scheda atleta invita l'atleta in un team aperto, annulla un invito,
+Il foglio «Gruppi e team» della scheda atleta (fino al 22/12 «Team e gruppi») invita l'atleta in un team aperto, annulla un invito,
 **toglie chi è dentro** (`togliDalTeam`, con conferma) o crea un team nuovo e lo invita.
 ✅ Il «togli» vuole `supabase/schema/team_togli_2026-11-16.sql` (una policy: il coach cancella la
 riga anche se è `dentro`), **applicata a mano dal committente il 16/11/2026**; verifica in
@@ -152,3 +152,41 @@ parte dello staff di `SchedaTeam`). Con `supabase/schema/privacy_funzioni_2026-1
 le funzioni dei team (`team_scheda`, `team_mio`, `membro_team`, `atleta_del_coach_del_team`, `team_di_sfida`,
 `classifica_aperta`). La demo fa lo stesso (`schedaTeamFinta` di `supabaseDemo.js`, test in `demoSemiTeam.test.js`).
 ✅ Applicata a mano dal committente il 20/12/2026; verifica `tools/verifica-privacy-funzioni.sql` passata, caso 1.
+
+## 9-gruppi-e-team. Gruppi e Team, separati e in ordine (22/12/2026)
+
+Il committente: «voglio sistemare in modo che funzioni bene la questione team e gruppi». Progetto:
+`docs/superpowers/specs/2026-12-22-gruppi-e-team-design.md`. Nessuna modifica al database.
+
+🔴 **Bocciata la proposta che li univa** sotto «Gruppi» (un gruppo che diventava una sfida): «i team
+sono quelli con l'invito, i gruppi sono quelli soltanto per il coach e devono essere separati, se no
+il coach come fa a capire?». Mai una lista unica, mai un gruppo che «diventa» un team.
+
+- **Atleti** ha due bottoni con la loro spiegazione: «Gruppi / Li vedi solo tu» e «Team / Con invito
+  e sfide». Pagine `/gruppi`, `/gruppi/:id` (`Gruppi.jsx`, `Gruppo.jsx`) e `/team`, `/team/:id`. Le
+  parti comuni sono `ElencoGruppi`, `GruppoUI`, `FoglioAssegnaGruppo`, `SceltaWorkout`.
+- **Scheda del team**: «Assegna workout» e «Crea una sfida» sono due bottoni. Il primo prende il posto
+  di «Insieme»; la sfida è spenta con meno di due dentro, e la pagina dice perché. «Modifica»
+  (`FoglioModificaTeam`) ha nome, classifica visibile, chi togliere, «Archivia»; da archiviato si
+  **riapre** (`riapriTeam`) o si **elimina** con sfide e risultati (`eliminaTeam`).
+- **«Nuovo team»** sceglie subito chi invitare. Se il team nasce ma gli inviti no, lo dice e lo apre:
+  riprovando il coach leggerebbe «hai già un team con questo nome».
+- **Assegnare in un colpo**: `assegnaInsieme` sta in `src/lib/gruppiTeam.js` (non più in `teamDb.js`).
+  Salta chi ha già il workout quel giorno e lo dice («Assegnato a 2 atleti, 1 ce l'aveva già»); le
+  notifiche partono solo quando «Annulla» non si può più toccare.
+- 🔴 **Chi riceve si rilegge al momento** (`dentroDelTeam`): dentro **e** ancora in `coach_atleti` del
+  coach del team. Con uno solo passato a un altro coach la RLS fa fallire l'insert di tutti.
+- 🔴 **Un delete fermato dalla RLS non dà errore**, tocca zero righe: `eliminaTeam` chiede la riga
+  indietro e lancia se non torna.
+- **Atleta**: in Home la card «Il coach ti invita in un team» (`CardInvitoTeam`) e la pillola «Sfida»
+  sull'allenamento di oggi, tutte e due da `useSfideAtleta` (pigro: `teamDb` resta fuori dall'avvio).
+  La pillola guarda workout **e giorno** (`sfidaDi`). «I miei team» sta nel Profilo, non più in
+  Impostazioni; per il coach «Team» è solo in Atleti.
+- **Una settimana intera a un team**: `scheletri.md`, «Assegnare a un team».
+- Provato nella demo il 22/12/2026 (telefono e PC), mai su un telefono vero. I Gruppi non hanno
+  interruttore.
+- ✅ **Accesi per tutti il 22/12/2026**: il committente ha eseguito a mano `tools/team-interruttore.sql`
+  (`team` su `tutti`; comunicato da lui, non riletto: la riga la legge solo chi ha fatto l'accesso). Per
+  spegnerli, la riga commentata nello stesso file. ⚠️ Le app sugli Store fino alla 1.3.0 mostrano le
+  schermate dei Team **di prima**, e la 1.3.0 era in revisione quando sono stati accesi: se Apple chiede,
+  non erano nelle note di revisione.

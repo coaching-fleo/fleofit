@@ -4423,7 +4423,7 @@ function Costruttore() {
       if (foglio) {
         // Un nome generato (dai blocchi o dalla data) non si copia: ogni sorella
         // tiene il suo, col codice nuovo. Un nome scritto dal coach sì.
-        setPerChi({ ...foglio, dest, contenuto: {
+        setPerChi({ ...foglio, team: segno.team === true, dest, contenuto: {
           title: payload.title, sections, coach_notes: payload.coach_notes, nomeGenerato: !scritto, codice,
         } })
         return
@@ -4461,7 +4461,7 @@ function Costruttore() {
     } catch (e) {
       // La rilettura delle completate non è riuscita: niente è stato scritto.
       navigate(perChi.dest, { replace: true })
-      mostraErrore(`Il workout di ${perChi.nome} è salvato, quelli del gruppo no: ${e.message}`)
+      mostraErrore(`Il workout di ${perChi.nome} è salvato, quelli del ${perChi.team ? 'team' : 'gruppo'} no: ${e.message}`)
       return
     }
     const { aggiornati, errori, fatte } = esito
@@ -5178,7 +5178,7 @@ function Costruttore() {
       )}
       
       {perChi && (
-        <FoglioPerChi nome={perChi.nome} quanti={perChi.daAggiornare.length} fatte={perChi.fatte.length}
+        <FoglioPerChi nome={perChi.nome} team={perChi.team} quanti={perChi.daAggiornare.length} fatte={perChi.fatte.length}
           onSolo={() => navigate(perChi.dest, { replace: true })} onGruppo={aggiornaGruppo} />
       )}
       {tipoDaSalvare && (

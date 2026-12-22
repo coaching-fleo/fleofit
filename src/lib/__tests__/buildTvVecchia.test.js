@@ -10,7 +10,7 @@ describe('la pagina /tv-vecchia', () => {
     const regole = JSON.parse(leggi('vercel.json')).rewrites.map((r) => r.source)
     const mia = regole.indexOf('/tv-vecchia')
     expect(mia).toBeGreaterThanOrEqual(0)
-    expect(mia).toBeLessThan(regole.indexOf('/(.*)'))
+    expect(mia).toBeLessThan(regole.indexOf('/((?!assets/).*)'))
   })
 
   it('la build la costruisce insieme all\'app', () => {

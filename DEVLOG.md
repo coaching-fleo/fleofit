@@ -80,6 +80,14 @@ Le modifiche fatte dopo la versione **1.2.0**, in vendita sullo Store: build `1.
 - Ogni coach vede solo i suoi modelli. Servono la connessione per salvarli.
 - Chi ha ancora la 1.2.2 non vede i modelli; i workout fatti con un modello si leggono uguale ovunque.
 
+## Gruppi e Team (dopo la 1.3.0)
+- **Gruppi** e **Team** hanno ognuno la sua pagina, da Atleti: i gruppi li vede solo il coach, nei team l'atleta entra accettando l'invito.
+- Dalla pagina di un gruppo o di un team si **assegna un workout a tutti in un colpo**: chi ce l'ha già quel giorno si salta, e si può annullare.
+- Una **settimana** si assegna anche a un team, non solo a un gruppo o a una persona.
+- Team: «Assegna workout» e «Crea una sfida» sono due azioni distinte, chi invitare si sceglie già creando il team, e un team archiviato si può riaprire o eliminare.
+- Atleta: l'invito in un team compare in Home, l'allenamento di oggi che è una sfida lo dice, e «I miei team» sta nel Profilo.
+- I Team sono accesi per tutti dal 22/12/2026 (interruttore `team`): vanno nel testo per lo Store e nelle note di revisione del prossimo aggiornamento.
+
 ## Allenamenti tipo (prossima versione)
 - Accanto ai Blocchi, il coach salva un **allenamento tipo**: più fasi insieme (un progressivo di corsa, riscaldamento + EMOM + Cash Out, un giorno gambe) per Hyrox, Corsa e Gym. Si salva dal workout con **«Salva come allenamento tipo»** o si crea dalla pagina Modelli (selettore «Blocchi» | «Allenamenti tipo»).
 - Nei fogli **«Aggiungi»** compare **«Allenamenti tipo»**: si sceglie se **aggiungerlo in coda** o **sostituire tutto**. Dalla pagina Modelli, **«Usa in un workout nuovo»** apre il builder già compilato.
@@ -99,6 +107,60 @@ Da fare DOPO che il committente ha applicato `multi_coach_2026-10-15.sql`; prima
 - Scheda di un atleta da admin: «Coach: <nome>» apre la scelta; sceglierne un altro sposta l'atleta (la riga si aggiorna). Un coach non vede la riga.
 - Nessun coach compare fra i propri atleti (Atleti, Home, Analisi, report, messaggi).
 - Tasto indietro Android: chiude il foglio.
+
+## Testo per App Store Connect — «Novità di questa versione» (1.3.0)
+
+> Preparato il 22/12/2026 dai commit dopo la 1.2.9 (da `7d87bd5c` a `792104e4`), con gli interruttori letti in
+> produzione lo stesso giorno.
+> **Fuori**, perché non a `tutti`: analisi della corsa nel Report, PUSHFIT CHALLENGE, Scarpe e «Prepara workout con IA»
+> (su `admin`), Team e Centro (`spenta`). Fuori anche ciò che è solo del sito (desktop).
+> Settimane e Hyrox su Garmin erano già accesi per tutti (19/12 e 16/12), ma mai annunciati.
+
+```
+NOVITÀ PER GLI ATLETI
+• Home più chiara, con la sezione «Oggi», profilo riordinato e una nuova barra in basso.
+• Hai dimenticato di segnare un allenamento? Te lo ricordiamo la sera, e il giorno dopo lo segni dalla Home.
+• Allenamento libero: ora puoi indicare quanto è durato.
+• Il tuo anno a schermo intero, da sfogliare come una storia.
+• Garmin: anche gli allenamenti Hyrox arrivano sull'orologio.
+
+NOVITÀ PER I COACH
+• Guida passo passo, con un atleta di esempio per fare pratica.
+• Settimane: prepari la tua settimana tipo e la assegni ai tuoi atleti.
+• Programmazione: sposti gli allenamenti trascinandoli e l'atleta riceve un solo avviso.
+• Calendario dell'atleta: tocchi un giorno e vedi subito l'anteprima.
+• Inviti: aggiungi un atleta con un messaggio o un codice QR.
+• TV: lo stesso allenamento su più schermi, fino a quattro, con il timer insieme.
+
+• Notifiche: scegli quali ricevere, da Impostazioni.
+• Correzioni e miglioramenti.
+```
+
+**Note per la revisione**, il pezzo che cambia (il resto è quello della 1.2.9; in GARMIN «running and Hyrox workouts»):
+
+```
+NEW IN THIS VERSION
+- Coach guide: the first time the coach opens Library → Modelli, a step-by-step guide starts. "Salta" closes it; Settings → "Guida dell'app" opens it again. It uses a sample athlete, "Marco", marked "Esempio": he exists only on the device, is not a real person, and is not one of the three test athletes.
+- Weeks (Library → Modelli → Settimane): coaches build a typical week and assign it to their athletes.
+- Athletes: "Invita" sends an invitation message or shows a QR code. In an athlete's page the coach can preview a day and move workouts by dragging them.
+- TV mode: the same workout on up to four TVs, with the same timer.
+- Athletes: redesigned Home and profile, evening reminder to log a workout, duration of free workouts, "Your year" in full screen.
+- Settings → Notifications: users choose which notifications they receive.
+```
+
+## Testo per App Store Connect — «Novità di questa versione» (1.2.9)
+
+> Copiato il 22/12/2026 da App Store Connect: qui non era stato registrato.
+
+```
+NOVITÀ
+• Modelli: salva allenamenti interi e blocchi e riusali quando crei un workout.
+• Report del coach: le tue soglie, il riepilogo dall'orologio e l'analisi in una pagina sola.
+• Il tuo anno: le tue settimane di allenamento in una storia da sfogliare e condividere, e gli auguri di compleanno.
+• TV: segue l'allenamento blocco per blocco.
+• Crea workout: calorie sugli ergometri, recuperi in minuti e secondi nelle ripetute, lo stesso workout su più date.
+• Correzioni e miglioramenti.
+```
 
 ## Testo per App Store Connect — «Novità di questa versione» (1.2.8)
 

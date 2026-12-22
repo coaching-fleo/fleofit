@@ -16,6 +16,7 @@ import { idStaff, nomeDi } from "../_shared/staff.ts"
 import {
   type Richiesta, ROUTE_RICHIESTA, daNotificare, giaRichiesta, messaggioRichiesta, messaggioResend, titoloRichiesta,
 } from "./regole.ts"
+import { fetchEntro } from "../_shared/rete.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -80,7 +81,7 @@ serve(async (req) => {
     if (insErr || !nuove?.length) { console.error('richiesta-staff: segno non scritto:', insErr); return risposta({ inviata: false }); }
     const inseriti: string[] = nuove.map((n: any) => n.id);
 
-    const invio = await fetch('https://api.resend.com/emails', {
+    const invio = await fetchEntro('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${chiave}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(messaggioResend(richiesta, { mittente: MITTENTE, destinatario: DESTINATARIO })),

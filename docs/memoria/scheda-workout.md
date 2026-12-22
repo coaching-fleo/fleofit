@@ -1386,3 +1386,8 @@ aprono la scheda. Test: `WorkoutDetailSegna.test.jsx`.
   `CorniceFoglio`, con lo stesso avviso «Assegnato <workout> · <giorno>» + Annulla e le push rimandate (`onAssigned({ testo, manda, annulla })`).
 - L'avviso entra salendo e crescendo appena (`.avviso-entra`, 340ms) ed esce più svelto (`.avviso-esce`, 170ms, `USCITA_AVVISO`);
   durante l'uscita «Annulla» resta disegnato ma non fa più niente. Con «riduci movimento» solo dissolvenza.
+
+## Le tre letture partono insieme (22/12/2026)
+
+`fetchWorkout` chiede workout, assegnazione e assegnati con un solo `Promise.all`: l'id è già nell'indirizzo. Se il
+workout non c'è, le altre due risposte si ignorano. Lo tiene fermo `WorkoutDetailLetture.test.jsx`.

@@ -18,7 +18,7 @@ vi.mock('../../supabaseClient', () => ({ supabase: {
   auth: { getUser: () => attivo().supabase.auth.getUser() },
 } }))
 
-const { creaSfida, assegnaInsieme, leggiMieiTeam, leggiMembriAtleta, togliDalTeam, invita, rispondi, leggiScheda, salvaRisultato, sfidaDiAssegnazione } = await import('../teamDb')
+const { creaSfida, dentroDelTeam, eliminaTeam, riapriTeam, leggiMieiTeam, leggiMembriAtleta, togliDalTeam, invita, rispondi, leggiScheda, salvaRisultato, sfidaDiAssegnazione } = await import('../teamDb')
 
 beforeEach(() => {
   ctrl.tabelle = {}
@@ -66,6 +66,7 @@ describe('teamDb', () => {
     }
     const r = await creaSfida({ teamId: 't1', workoutId: 'w1', metrica: 'kg', data: '2026-11-06' })
     expect(r.assegnati).toEqual(['b'])
+    expect(r.gia).toBe(1)
   })
 
   // Revisione 09/11: un membro «dentro» passato a un altro coach non si può più
@@ -79,19 +80,29 @@ describe('teamDb', () => {
     }
     const r = await creaSfida({ teamId: 't1', workoutId: 'w1', metrica: 'tempo', data: '2026-11-06' })
     expect(r.assegnati).toEqual(['a'])
+    expect(r.gia).toBe(0) // lo spostato non «ce l'aveva già»
   })
 
-  it('assegnaInsieme assegna a chi è dentro e segue il coach, senza creare una sfida', async () => {
+  it('dentroDelTeam: chi ha accettato e segue ancora il coach, nessun altro', async () => {
     ctrl.tabelle = {
       team_membri: [{ atleta_id: 'a', stato: 'dentro' }, { atleta_id: 'b', stato: 'invitato' }, { atleta_id: 'spostato', stato: 'dentro' }],
-      athlete_workouts: [],
       ...DEL_COACH(['a', 'b']),
     }
-    const r = await assegnaInsieme({ teamId: 't1', workoutId: 'w1', data: '2026-11-09' })
-    expect(r.assegnati).toEqual(['a'])
-    expect(finti.generico.chiamateA('team_sfide', 'insert')).toHaveLength(0)
-    const ins = finti.generico.chiamateA('athlete_workouts', 'insert')
-    expect(ins[0].args[0]).toEqual([{ athlete_id: 'a', workout_id: 'w1', completed_date: '2026-11-09', status: 'pending' }])
+    await expect(dentroDelTeam('t1')).resolves.toEqual(['a'])
+  })
+
+  it('riapriTeam toglie la data di chiusura', async () => {
+    ctrl.tabelle = { team: [{ id: 't1' }] }
+    await riapriTeam('t1')
+    expect(finti.generico.chiamateA('team', 'update')[0].args[0]).toEqual({ chiuso_il: null })
+  })
+
+  // Un delete fermato dalla RLS non dà errore: tocca zero righe.
+  it('eliminaTeam che non tocca nessuna riga è un errore, non un «fatto»', async () => {
+    ctrl.tabelle = { team: [] }
+    await expect(eliminaTeam('t1')).rejects.toThrow('Team non eliminato')
+    ctrl.tabelle = { team: [{ id: 't1' }] }
+    await expect(eliminaTeam('t1')).resolves.toBeUndefined()
   })
 
   it('creaSfida: se le assegnazioni falliscono, la sfida non resta orfana', async () => {

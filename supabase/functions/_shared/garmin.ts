@@ -12,6 +12,7 @@
 import { GARMIN, cifra, decifra, permessiDaRisposta, pianoScollegamento, scaduto, urlBackfill, type TipoBackfill } from './garminRegole.ts'
 import { GARMIN_TRAINING, idDaRisposta } from './garminTraining.ts'
 import type { GarminWorkout } from './workoutGarmin.ts'
+import { SCADENZA_GARMIN_MS, fetchEntro } from './rete.ts'
 
 /** Il redirect URI registrato sul portale Garmin: il GET di `garmin-auth` è il callback. */
 export const REDIRECT_URI = 'https://riyqtcssllupakjtoehj.supabase.co/functions/v1/garmin-auth'
@@ -38,7 +39,7 @@ export class ErroreGarmin extends Error {
 
 /** Ogni risposta non 2xx diventa un errore con lo status (mai il corpo: potrebbe contenere dati). */
 async function chiama(cosa: string, url: string, init: RequestInit): Promise<Response> {
-  const r = await fetch(url, init)
+  const r = await fetchEntro(url, init, SCADENZA_GARMIN_MS)
   if (!r.ok) {
     await r.body?.cancel().catch(() => {})
     throw new ErroreGarmin(cosa, r.status)
@@ -163,9 +164,9 @@ export async function creaWorkoutGarmin(access: string, w: GarminWorkout): Promi
 
 /** Toglie il workout (e con lui il suo programma). 404 = già tolto: non è un errore. */
 export async function cancellaWorkoutGarmin(access: string, id: string): Promise<void> {
-  const r = await fetch(`${GARMIN_TRAINING.workout}/${encodeURIComponent(id)}`, {
+  const r = await fetchEntro(`${GARMIN_TRAINING.workout}/${encodeURIComponent(id)}`, {
     method: 'DELETE', headers: autorizzato(access),
-  })
+  }, SCADENZA_GARMIN_MS)
   await r.body?.cancel().catch(() => {})
   if (!r.ok && r.status !== 404) throw new ErroreGarmin('cancella workout', r.status)
 }

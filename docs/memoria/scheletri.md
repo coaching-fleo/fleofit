@@ -420,3 +420,13 @@ copriva venerdì e sabato senza che la pagina potesse scorrere. Ora usa `Settima
 una riga per giorno (sigla, pallino del colore della categoria, nome della seduta, «Riposo», «Da completare»).
 Il passo 3 e `ScheletroModifica` restano a schede. Test: `GuidaScheletri.test.jsx`, «il riepilogo è una riga per giorno».
 
+## Assegnare a un team (22/12/2026)
+
+«Per chi» ha una sezione **Team** sotto i Gruppi, con l'interruttore `team` acceso. Riceve solo chi ha
+accettato e segue ancora il coach: `teamDaScegliere` per il conto, `idDelTeam` di `assegnaRiproposta.js`
+(che usa `dentroDelTeam`) al momento di «Assegna». Un team dove nessuno ha accettato non si sceglie; uno
+archiviato o eliminato dopo la bozza dà un errore e nessun workout. Team non letti = «Team non caricato:
+riprova» e «Assegna» spento, ma i gruppi restano.
+Il segno porta `team: true` **oltre** a `gruppo: true`: `gruppo` vuol dire «ha delle sorelle», e chi lo
+legge (`sorelle.js`, «A chi vale la modifica?») non cambia; `team` cambia solo la parola («Per tutto il team»).
+«Gruppo o team» si chiede con `eInsieme` di `riproposta.js`, mai con `tipo === 'gruppo'`.

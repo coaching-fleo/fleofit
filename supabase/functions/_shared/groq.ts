@@ -9,6 +9,8 @@
 // Secret: GROQ_API_KEY. Facoltativo: GROQ_MODELLO.
 // ⚠️ Nessun import Deno qui: il file si prova anche con vitest.
 
+import { fetchIA } from './rete.ts'
+
 export const GROQ_URL = 'https://api.groq.com/openai/v1'
 export const MODELLO_WHISPER = 'whisper-large-v3-turbo'
 export const MODELLO_GROQ_PREDEFINITO = 'openai/gpt-oss-120b'
@@ -28,7 +30,7 @@ export async function trascriviConWhisper(audioBase64: string, mimeType: string,
   form.append('file', new Blob([byte], { type: mimeType }), nomeFileAudio(mimeType))
   form.append('model', MODELLO_WHISPER)
   form.append('language', 'it')
-  const res = await fetch(`${GROQ_URL}/audio/transcriptions`, {
+  const { res } = await fetchIA(`${GROQ_URL}/audio/transcriptions`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${chiave}` },
     body: form,
@@ -40,7 +42,7 @@ export async function trascriviConWhisper(audioBase64: string, mimeType: string,
 
 /** Una chiamata a `chat/completions` di Groq. */
 export async function chatGroq(corpo: unknown, chiave: string) {
-  const res = await fetch(`${GROQ_URL}/chat/completions`, {
+  const { res } = await fetchIA(`${GROQ_URL}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${chiave}` },
     body: JSON.stringify(corpo),

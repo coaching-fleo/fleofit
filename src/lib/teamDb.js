@@ -161,6 +161,23 @@ export async function chiudiTeam(id) {
   if (error) throw error
 }
 
+/** Un team archiviato torna aperto. */
+export async function riapriTeam(id) {
+  const { error } = await supabase.from(TEAM).update({ chiuso_il: null }).eq('id', id)
+  if (error) throw error
+}
+
+/**
+ * Elimina il team con inviti, sfide e risultati (chiavi in cascade); gli allenamenti
+ * assegnati restano agli atleti. Se la RLS non lo permette il delete non tocca
+ * niente SENZA errore: per questo si chiede la riga indietro.
+ */
+export async function eliminaTeam(id) {
+  const { data, error } = await supabase.from(TEAM).delete().eq('id', id).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Team non eliminato')
+}
+
 /**
  * Invita: righe nuove per chi non c'è mai stato, reinvito per chi ha rifiutato
  * o è uscito da almeno 3 giorni; gli altri si saltano. Poi la notifica.
@@ -223,22 +240,26 @@ export async function togliDalTeam(teamId, atletaId) {
 }
 
 /**
- * Chi del team riceve l'allenamento: chi è DENTRO e segue ancora il coach del
- * team (un atleta spostato a un altro coach non si può assegnare: la RLS di
- * athlete_workouts lo rifiuta e farebbe fallire l'insert di tutti, revisione
- * 09/11/2026), meno chi ha già quel workout quel giorno.
+ * Chi del team riceve gli allenamenti, letto adesso: chi è DENTRO e segue ancora il
+ * coach del team (un atleta spostato a un altro coach non si può assegnare: la RLS
+ * di athlete_workouts lo rifiuta e farebbe fallire l'insert di tutti, revisione
+ * 09/11/2026). `client` per chi ha già il suo (la riproposta di una settimana).
  */
-async function chiRiceve(teamId, workoutId, data) {
-  const { data: membri, error: e1 } = await supabase.from(MEMBRI)
+export async function dentroDelTeam(teamId, client = supabase) {
+  const { data: membri, error: e1 } = await client.from(MEMBRI)
     .select('atleta_id, stato').eq('team_id', teamId)
   if (e1) throw e1
-  const { data: team, error: e0 } = await supabase.from(TEAM).select('coach_id').eq('id', teamId).single()
+  const { data: team, error: e0 } = await client.from(TEAM).select('coach_id').eq('id', teamId).single()
   if (e0) throw e0
-  const { data: suoi, error: e5 } = await supabase.from('coach_atleti').select('athlete_id').eq('coach_id', team.coach_id)
+  const { data: suoi, error: e5 } = await client.from('coach_atleti').select('athlete_id').eq('coach_id', team.coach_id)
   if (e5) throw e5
   const delCoach = new Set((suoi || []).map(r => r.athlete_id))
-  const dentro = (membri || []).filter(m => m.stato === 'dentro' && delCoach.has(m.atleta_id)).map(m => m.atleta_id)
+  return (membri || []).filter(m => m.stato === 'dentro' && delCoach.has(m.atleta_id)).map(m => m.atleta_id)
+}
 
+/** Una sfida: `{ ricevono, gia }`, chi del team riceve il workout e quanti l'hanno già quel giorno. */
+async function chiRiceve(teamId, workoutId, data) {
+  const dentro = await dentroDelTeam(teamId)
   const { data: gia, error: e3 } = await supabase.from(ALLENAMENTI)
     .select('athlete_id, workout_id, completed_date')
     .eq('workout_id', workoutId).eq('completed_date', data).in('athlete_id', dentro)
@@ -246,7 +267,8 @@ async function chiRiceve(teamId, workoutId, data) {
   const hanno = new Set((gia || [])
     .filter(a => a.workout_id === workoutId && a.completed_date === data)
     .map(a => a.athlete_id))
-  return dentro.filter(id => !hanno.has(id))
+  const ricevono = dentro.filter(id => !hanno.has(id))
+  return { ricevono, gia: dentro.length - ricevono.length }
 }
 
 /** Assegna il workout a quegli atleti e manda la push «nuovo allenamento» (non blocca). */
@@ -263,20 +285,9 @@ async function assegna(atleti, workoutId, data) {
   })
 }
 
-/**
- * Un allenamento da fare INSIEME (09/11/2026): lo stesso workout a tutto il
- * team, senza sfida, senza metrica, senza classifica. Nessuna riga in
- * team_sfide: per l'atleta è un allenamento come gli altri.
- */
-export async function assegnaInsieme({ teamId, workoutId, data }) {
-  const assegnati = await chiRiceve(teamId, workoutId, data)
-  await assegna(assegnati, workoutId, data)
-  return { assegnati }
-}
-
 /** Una sfida: il workout a chi è dentro, più la riga in team_sfide con la metrica. */
 export async function creaSfida({ teamId, workoutId, metrica, data }) {
-  const assegnati = await chiRiceve(teamId, workoutId, data)
+  const { ricevono: assegnati, gia } = await chiRiceve(teamId, workoutId, data)
   const { data: sfida, error: e2 } = await supabase.from(SFIDE)
     .insert({ team_id: teamId, workout_id: workoutId, metrica, verso: versoDi(metrica), data })
     .select('id').single()
@@ -288,7 +299,7 @@ export async function creaSfida({ teamId, workoutId, metrica, data }) {
     await supabase.from(SFIDE).delete().eq('id', sfida.id)
     throw e
   }
-  return { id: sfida.id, assegnati }
+  return { id: sfida.id, assegnati, gia }
 }
 
 export async function chiudiSfida(id) {

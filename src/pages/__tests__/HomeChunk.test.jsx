@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 // vede solo il coach, ma porta `codiceWorkout` (e con lui stima, archivio,
 // statistiche). Importata in testa a Home.jsx finiva in `index`, scaricato
 // anche dall'atleta all'avvio: +8 kB misurati il 18/11/2026. Va pigra.
-const spia = vi.hoisted(() => ({ codice: false, giornoUno: false, riga: false }))
+const spia = vi.hoisted(() => ({ codice: false, giornoUno: false, riga: false, gym: false, recupero: false, messaggi: false }))
 vi.mock('../../lib/codiceWorkout', async (originale) => {
   spia.codice = true
   return await originale()
@@ -19,6 +19,11 @@ vi.mock('../../components/RigaNotifica', async (originale) => {
   spia.riga = true
   return await originale()
 })
+// Dal 22/12/2026: la scheda Gym (alla Home basta `durataGym`), il recupero
+// dell'orologio (solo il coach) e la card «Dal coach» (arriva dopo i workout).
+vi.mock('../../lib/gym', async (originale) => { spia.gym = true; return await originale() })
+vi.mock('../../lib/recuperoGarmin', async (originale) => { spia.recupero = true; return await originale() })
+vi.mock('../../components/MessaggiUI', async (originale) => { spia.messaggi = true; return await originale() })
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 
 describe('Peso del chunk della Home', () => {
@@ -31,5 +36,10 @@ describe('Peso del chunk della Home', () => {
     await import('../Home')
     expect(spia.giornoUno).toBe(false)
     expect(spia.riga).toBe(false)
+  }, 30_000)
+
+  it('né la scheda Gym, il recupero e la card «Dal coach»', async () => {
+    await import('../Home')
+    expect([spia.gym, spia.recupero, spia.messaggi]).toEqual([false, false, false])
   }, 30_000)
 })

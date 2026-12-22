@@ -1,0 +1,120 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><title>PUSHFIT · spot 30″</title>
+<!-- Spot orizzontale 30″, stile «studio bianco». Tutto è funzione del tempo: window.render(t).
+     Aperto nel browser si guarda in tempo reale; tools/video-spot/esporta.mjs lo trasforma in mp4. -->
+<style>
+*{box-sizing:border-box;margin:0}html,body{background:#000;overflow:hidden}
+#q{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:Inter,sans-serif;font-optical-sizing:auto;-webkit-font-smoothing:antialiased;background:#f5f5f7}
+#fondo{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 18%,#fff 0%,#f7f7f9 45%,#e3e3e8 100%)}
+#mondo{position:absolute;inset:0;perspective:2400px;perspective-origin:50% 48%}
+.o{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform}
+.t{position:absolute;left:0;right:0;text-align:center;font-weight:700;letter-spacing:-.045em;color:#1d1d1f;line-height:1.04;white-space:nowrap}
+.t span{display:inline-block;white-space:pre}
+.lato{text-align:left}
+.tel{width:402px;height:874px;margin:-437px 0 0 -201px}
+.tel .strato{position:absolute;inset:-13px;border-radius:67px;background:#4a4a4e}
+.tel .bordo{position:absolute;inset:-13px;border-radius:67px;background:linear-gradient(135deg,#8d8d92,#3a3a3d 30%,#1f1f21 60%,#77777c);transform:translateZ(.5px)}
+.tel .nero{position:absolute;inset:-9px;border-radius:63px;background:#000;transform:translateZ(1px)}
+.tel .sch{position:absolute;inset:0;border-radius:54px;overflow:hidden;background:#000;transform:translateZ(1.6px)}
+.tel .sch img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tel .isola{position:absolute;left:50%;top:12px;width:112px;height:32px;margin-left:-56px;border-radius:20px;background:#000;z-index:5}
+.tel .lux{position:absolute;inset:0;border-radius:54px;transform:translateZ(2px);pointer-events:none}
+.ombra{position:absolute;border-radius:50%;background:radial-gradient(closest-side,rgba(20,20,40,.34),rgba(20,20,40,0));filter:blur(14px)}
+.lastra{overflow:hidden;background:#17171a;box-shadow:0 60px 90px -30px rgba(20,20,45,.42),0 18px 34px -14px rgba(20,20,45,.3)}
+.lastra img{display:block;width:100%}
+.notifica{width:660px;margin:-66px 0 0 -330px;height:132px;border-radius:40px;padding:26px 30px;display:flex;gap:22px;align-items:center;background:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.58));border:1.5px solid rgba(255,255,255,.95);box-shadow:0 50px 80px -28px rgba(20,20,45,.45),inset 0 2px 0 #fff,inset 0 -10px 20px -12px rgba(120,120,160,.25);backdrop-filter:blur(22px) saturate(1.5)}
+.notifica img{width:78px;height:78px;border-radius:19px}
+.notifica b{display:block;font-size:26px;letter-spacing:-.02em;color:#111}.notifica p{font-size:22px;white-space:nowrap;color:#3a3a40;letter-spacing:-.015em;margin-top:4px}
+.notifica i{position:absolute;right:30px;top:26px;font-style:normal;font-size:19px;color:#77777f}
+.tv{width:1240px;height:698px;margin:-349px 0 0 -620px}
+.tv .c{position:absolute;inset:-12px;border-radius:20px;background:linear-gradient(140deg,#5b5b60,#17171a 40%,#38383c);box-shadow:0 90px 120px -40px rgba(20,20,45,.5)}
+.tv .s{position:absolute;inset:0;border-radius:8px;overflow:hidden;background:#000}.tv img{position:absolute;inset:0;width:100%;height:100%}
+#vetro{position:absolute;left:50%;top:800px;border-radius:200px;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.12) 38%,rgba(225,225,238,.22) 70%,rgba(255,255,255,.6));border:2px solid rgba(255,255,255,.95);box-shadow:0 60px 80px -34px rgba(30,30,60,.38),0 6px 18px rgba(30,30,60,.08),inset 0 14px 26px -10px #fff,inset 0 -22px 34px -18px rgba(90,90,130,.42),inset 18px 0 30px -18px rgba(90,90,130,.28),inset -18px 0 30px -18px rgba(90,90,130,.28)}
+#vetro:after{content:'';filter:blur(5px);position:absolute;left:7%;right:7%;top:9px;height:26%;border-radius:100px;background:linear-gradient(180deg,rgba(255,255,255,.95),rgba(255,255,255,0))}
+#dito{position:absolute;width:74px;height:74px;margin:-37px;left:201px;top:738px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 3px rgba(255,255,255,.8);transform:translateZ(3px)}
+#onda{position:absolute;left:0;top:0;width:1920px;height:1080px}
+#buio{position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px;border-radius:50%;background:#0b0b0b}
+#fine{position:absolute;inset:0;text-align:center;color:#fff}
+#fine img{position:absolute;left:50%;top:400px;width:980px;margin-left:-490px}
+</style>
+<div id="q"><div id="fondo"></div><canvas id="onda" width="1920" height="1080"></canvas><div id="vetro"></div><div id="mondo"></div><div id="testi"></div><div id="buio"></div><div id="fine"></div></div>
+<script>
+const S='schermate/',$=s=>document.querySelector(s),M=$('#mondo');
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),lerp=(a,b,k)=>a+(b-a)*k;
+const pr=(t,a,b)=>cl((t-a)/(b-a));
+const out=k=>1-Math.pow(1-k,4),io=k=>k<.5?8*k**4:1-Math.pow(-2*k+2,4)/2,dolce=k=>k*k*(3-2*k),inn=k=>k*k*k;
+const el=(cls,html='',dove=M)=>{const e=document.createElement('div');e.className=cls;e.innerHTML=html;dove.append(e);return e};
+const pone=(e,{x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1,o=1})=>{e.style.visibility=o<=.002?'hidden':'visible';e.style.opacity=o;e.style.transform=`translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`};
+const imgs=(n,p)=>Array.from({length:n},(_,i)=>`<img data-i="${i}" src="${S}${p(i)}">`).join('');
+const p2=i=>String(i).padStart(2,'0');
+function telefono(dentro){const st=Array.from({length:14},(_,i)=>`<div class="strato" style="transform:translateZ(${-i*2.2}px)"></div>`).join('');
+ const e=el('o tel',st+`<div class="bordo"></div><div class="nero"></div><div class="sch">${dentro}<div class="isola"></div></div><div class="lux"></div>`);return e}
+const mostra=(e,i)=>{for(const m of e.querySelectorAll('.sch>img,.s>img,.foto>img'))m.style.visibility=+m.dataset.i===i?'inherit':'hidden'};
+const luce=(e,a)=>{e.querySelector('.lux').style.background=`linear-gradient(${115+a*.6}deg,rgba(255,255,255,0) ${28+a}%,rgba(255,255,255,.13) ${40+a}%,rgba(255,255,255,.03) ${52+a}%,rgba(255,255,255,0) ${54+a}%)`};
+// oggetti
+const omb=el('ombra o');omb.style.cssText+='width:760px;height:120px;margin:-60px 0 0 -380px';
+const tIA=telefono(imgs(18,i=>`ia-${p2(i)}.png`));
+const b1=el('o lastra',`<img src="${S}blocco-warmup.png">`);b1.style.cssText+='width:640px;margin:-60px 0 0 -320px;border-radius:26px';
+const b2=el('o lastra',`<img src="${S}blocco-emom.png">`);b2.style.cssText+='width:640px;margin:-346px 0 0 -320px;border-radius:26px';
+const tAt=telefono(`<img data-i="0" src="${S}scheda.png">`+Array.from({length:6},(_,i)=>`<img data-i="${i+1}" src="${S}timer-${i+1}.png">`).join(''));
+const not=el('o notifica',`<img src="../../src/assets/marchio/pushfit-icona.png"><div><b>Nuovo allenamento</b><p>Il coach ti ha assegnato Hyrox forte · EMOM 40.</p></div><i>ora</i>`);
+const tv=el('o tv',`<div class="c"></div><div class="s">${imgs(5,i=>`tv-timer-${i}.png`)}</div>`);
+tAt.insertAdjacentHTML('beforeend','<div id="dito"></div>');
+const tR=telefono(imgs(12,i=>`rpe-${i}.png`));
+const tC=telefono(`<img data-i="0" src="${S}home-coach.png">`);
+$('#fine').innerHTML='<img src="../../src/assets/marchio/pushfit-logo-grande.png"><div class="t" id="f1" style="top:590px;font-size:50px;font-weight:600;color:#fff">Il tuo metodo, in un’app.</div><div class="t" id="f2" style="top:690px;font-size:34px;font-weight:600;color:#f1c517;letter-spacing:-.02em">pushfit.it</div>';
+// testi: [testo, inizio, fine, stile]
+const TT=[
+ ['Hai già in testa\nl’allenamento perfetto.',.3,2.95,'top:400px;font-size:124px'],
+ ['Dillo.',3.15,4.55,'top:380px;font-size:210px'],
+ ['Diventa\nuna scheda.',8.3,11.3,'left:150px;top:400px;font-size:122px','lato'],
+ ['Il tuo atleta\nla riceve.',11.65,14.1,'left:150px;top:400px;font-size:122px','lato'],
+ ['Preme play.',14.3,17.05,'left:150px;top:470px;font-size:132px','lato'],
+ ['In sala, la seguono tutti.',17.45,20.85,'top:64px;font-size:92px'],
+ ['E tu sai\ncom’è andata.',21.3,23.9,'left:150px;top:400px;font-size:122px','lato'],
+ ['Subito.',24.1,26.5,'left:150px;top:455px;font-size:150px','lato'],
+].map(([s,a,b,st,c])=>{const e=el('t '+(c||''),s.split('\n').map(r=>r.split(' ').map(w=>`<span>${w} </span>`).join('')).join('<br>'),$('#testi'));e.style.cssText+=st;return{e,a,b,w:[...e.querySelectorAll('span')]}});
+const cx=$('#onda').getContext('2d');
+function onda(t){cx.clearRect(0,0,1920,1080);const o=dolce(pr(t,2.95,3.4))*(1-dolce(pr(t,4.45,4.75)));if(o<=0)return;
+ const n=64,forza=.25+.75*dolce(pr(t,3.0,3.4))*(1-.6*dolce(pr(t,4.1,4.6)));cx.fillStyle='#f1c517';cx.globalAlpha=o;
+ for(let i=0;i<n;i++){const u=(i-(n-1)/2)/(n/2),inv=Math.pow(Math.cos(u*Math.PI/2),1.3);
+  const v=Math.abs(Math.sin(t*7.3+i*.55)*.5+Math.sin(t*11.1-i*.83)*.32+Math.sin(t*4.1+i*1.7)*.18);const h=10+150*inv*v*forza;
+  const x=960+(i-(n-1)/2)*15*lerp(.6,1,out(pr(t,2.95,3.7)));cx.beginPath();cx.roundRect(x-5,800-h/2,10,h,5);cx.fill()}cx.globalAlpha=1}
+window.render=t=>{
+ onda(t);
+ for(const{e,a,b,w}of TT){const viva=t>=a-.05&&t<=b+.05;e.style.visibility=viva?'visible':'hidden';if(!viva)continue;const u=dolce(pr(t,b-.38,b));
+  w.forEach((s,i)=>{const k=out(pr(t,a+i*.085,a+i*.085+.75));s.style.opacity=k*(1-u);s.style.transform=`translateY(${(1-k)*46-u*26}px)`;s.style.filter=k<.98||u>0?`blur(${(1-k)*14+u*10}px)`:'none'})}
+ // la capsula di vetro attorno alla voce
+ {const a=out(pr(t,2.75,3.7)),b=io(pr(t,4.4,5.05)),e=$('#vetro'),w=lerp(lerp(150,1180,a),190,b),h=lerp(lerp(150,220,a),190,b);e.style.width=w+'px';e.style.height=h+'px';e.style.margin=`${-h/2}px 0 0 ${-w/2}px`;e.style.visibility=t>2.75&&t<5.4?'visible':'hidden';e.style.opacity=cl(a*3);$('#onda').style.transform=`translateY(${(1-a)*420}px)`;e.style.transform=`translateY(${(1-a)*420+inn(pr(t,4.85,5.35))*520}px)`}
+ // 2 · la dettatura: il telefono sale, poi primo piano sul foglio
+ {const a=out(pr(t,4.55,5.6)),z=io(pr(t,5.3,6.5)),v=inn(pr(t,7.6,8.25)),d=t-4.5;
+  pone(tIA,{x:lerp(0,0,z),y:lerp(lerp(900,0,a),-205,z)-v*1900,z:lerp(0,1060,z),rx:lerp(26,12,a)-z*2,ry:lerp(-34,-15,a)+d*2.6,rz:lerp(5,2.5,a)-d*.4,o:t>4.55&&t<8.3?1:0});
+  mostra(tIA,Math.round(cl((t-5.55)/1.75)*17));luce(tIA,-10+d*14)}
+ // 3 · i blocchi si compongono
+ {const e=pr(t,11.05,11.6),v=inn(e),d=t-8,g=dolce(pr(t,8,11.6));const base={rx:lerp(24,15,g),ry:lerp(-36,-20,g),rz:lerp(9,4.5,g)};
+  const k1=out(pr(t,7.72,8.8)),k2=out(pr(t,7.88,9.05));
+  pone(b1,{x:440+(1-k1)*500+v*1500,y:-362-(1-k1)*420,z:80+(1-k1)*900,...base,ry:base.ry-(1-k1)*40,s:1.06,o:t<11.62?cl(k1*6):0});
+  pone(b2,{x:440+(1-k2)*640+v*1500,y:92+(1-k2)*560,z:80+(1-k2)*1100,...base,rx:base.rx+(1-k2)*30,ry:base.ry-(1-k2)*46,s:1.06,o:t<11.62?cl(k2*6):0})}
+ // 4 · l'atleta: notifica, scheda, play
+ {const a=out(pr(t,11.4,12.6)),d=t-11.4,v=inn(pr(t,16.75,17.35)),zz=io(pr(t,13.9,15));
+  pone(tAt,{x:430+(1-a)*1100+v*1400,y:lerp(30,60,zz),z:lerp(-60,200,zz),rx:7,ry:lerp(-78,-27,a)+d*5.2,rz:lerp(6,2,a)+v*8,o:t>11.4&&t<17.4?1:0});
+  mostra(tAt,t<14.45?0:t<15.15?2:t<15.95?3:t<16.1?4:5);tAt.querySelector('.isola').style.opacity=t<14.45?1:0;{const g=$('#dito'),q=pr(t,14.0,14.62);g.style.opacity=Math.sin(q*Math.PI);g.style.transform=`translateZ(3px) scale(${1.5-q*.9})`};luce(tAt,-20+d*11);
+  const n=out(pr(t,12.0,12.9)),nv=dolce(pr(t,13.75,14.15));pone(not,{x:400,y:-250-(1-n)*330-nv*60,z:260,rx:7,ry:-13+d*3,rz:1,s:lerp(.72,1,n)-nv*.08,o:cl(n*2.2)*(1-nv)})}
+ // 5 · la TV della sala
+ {const a=out(pr(t,17.1,18.4)),d=t-17.1,v=inn(pr(t,20.75,21.3));
+  pone(tv,{x:-v*2300,y:90+(1-a)*260,z:lerp(-1500,-60,a)+d*32,rx:lerp(18,3,a),ry:lerp(38,9,a)-d*4.2,o:t<21.35?cl(a*2.4):0});mostra(tv,Math.floor(cl(d-.2,0,4.4)))}
+ // 6 · il resoconto, poi la home del coach
+ {const a=out(pr(t,21.0,22.1)),d=t-21,v=io(pr(t,23.65,24.6));
+  pone(tR,{x:430+(1-a)*1100,y:lerp(110,110,a)+v*60,z:190-v*500,rx:8,ry:lerp(-70,-24,a)+d*4+v*85,rz:2,o:t>21&&v<.5?1:0});
+  const f=t<22.05?0:t<22.2?1:t<22.35?2:t<22.6?3:4+Math.round(cl((t-22.6)/.95)*7);mostra(tR,f);tR.querySelector('.isola').style.opacity=0;luce(tR,-20+d*14);
+  const d2=t-24,z=io(pr(t,24.75,26.2));pone(tC,{x:430-z*20,y:lerp(60,20,z),z:lerp(-310,330,dolce(v))+z*290,rx:lerp(8,5,z),ry:-95+v*85-d2*2.4,rz:lerp(2,1,z),o:v>=.5&&t<27.4?1:0});mostra(tC,0);luce(tC,-12+d2*12)}
+ // ombra a terra per i telefoni in piedi
+ {const o4=cl(out(pr(t,11.6,12.8)))*(1-dolce(pr(t,16.6,17)));const o6=out(pr(t,21.3,22.3))*(1-dolce(pr(t,26.3,26.7)));pone(omb,{x:430,y:505,s:.95,o:Math.max(o4,o6)*.75})}
+ // 7 · il nero si apre dal centro e arriva il marchio
+ {const k=io(pr(t,26.35,27.25));pone($('#buio'),{s:Math.max(k,.0001),o:k>0?1:0});
+  const a=out(pr(t,26.95,28.0)),b=out(pr(t,27.6,28.5)),c=out(pr(t,28.0,28.9)),e=$('#fine');e.style.visibility=t>26.9?'visible':'hidden';
+  const l=e.querySelector('img');l.style.opacity=a;l.style.transform=`scale(${lerp(1.12,1,a)+(t-27)*-.004})`;l.style.filter=`blur(${(1-a)*16}px)`;
+  for(const[id,q]of[['#f1',b],['#f2',c]]){const x=$(id);x.style.visibility='inherit';x.style.opacity=q;x.style.transform=`translateY(${(1-q)*28}px)`}}
+};
+const T0=new URLSearchParams(location.search).get('t');window.pronto=Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>console.log('manca',i.src)))]).then(()=>{render(+T0||0);return true});
+if(!navigator.webdriver&&T0===null){const q=$('#q');const k=()=>q.style.zoom=Math.min(innerWidth/1920,innerHeight/1080);onresize=k;k();pronto.then(()=>{const i=performance.now();(function g(){render(((performance.now()-i)/1000)%30.5);requestAnimationFrame(g)})()})}
+</script></html>

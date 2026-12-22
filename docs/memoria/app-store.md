@@ -4,6 +4,24 @@
 > «§9-…» puntano a sezioni che ora stanno in altri file di questa cartella:
 > si trovano con `grep -rn '^## 9-<nome>' docs/memoria`. L'indice è in `CLAUDE.md`.
 
+## 1.3.0 inviata in revisione (22/12/2026)
+
+- ✅ **1.3.0 (1)** inviata in revisione il **22/12/2026** (comunicato dal committente alle 15:40), codice di `58cf29c1`.
+  Archivio Xcode delle 15:35, confrontato: gli asset sono identici alla copia passata ai controlli. ⏳ Esito da registrare.
+
+- Numero scelto dal committente (21/12/2026) al posto di 1.2.10. Versione in `project.pbxproj` e `versionName`
+  Android, build 1, commit `792104e4`. Pagina 1.3.0 già creata su App Store Connect.
+- «Novità» e note di revisione in `DEVLOG.md` (1.3.0), con l'elenco di ciò che resta fuori e perché.
+- Il revisore (demo, coach) vede partire la guida la prima volta che apre Modelli, e trova «Marco · Esempio»
+  accanto ai suoi tre atleti di prova: le note lo dicono.
+- Controllato in produzione il 22/12/2026: `send-reminders` v94 (21/12, 16:32) identica al codice; cron di mattina
+  e sera già all'ora italiana; tabella `soglie_atleta` presente; `push_registra` assente, com'è giusto.
+- ✅ `npm run ios` e controlli pre-archive di CLAUDE.md §9 passati. `tools/verifica-ipa.sh` non eseguito (nessun `.ipa` esportato).
+- ⚠️ L'avvio pesa 708,9 KB, oltre i 700 (CLAUDE.md §2): da alleggerire dopo l'invio.
+- ⏳ Dopo l'approvazione, non prima: `push_privato_2026-12-20.sql`, poi `tools/verifica-push-tv.sql`; `consigliata`
+  1.3.0 in `public/versione.json`.
+- 🔴 Prima di mettere `analisi_corsa` a `tutti`: avviso scritto a Garmin almeno 30 giorni prima (`garmin.md`).
+
 ## 1.2.9 approvata (registrato il 19/12/2026)
 
 - ✅ **La 1.2.9 (1) è approvata**: comunicato dal committente il 19/12/2026 (rilascio automatico dopo l'approvazione).

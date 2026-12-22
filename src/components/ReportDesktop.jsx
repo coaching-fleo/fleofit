@@ -20,7 +20,7 @@ export function TestataReportDesktop({
         {foto !== undefined && (
           <span className="w-14 h-14 rounded-full bg-[#2a2a2a] overflow-hidden shrink-0 flex items-center justify-center text-gray-400">
             {foto
-              ? <img src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
+              ? <img loading="lazy" src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
               : <User size={22} aria-hidden="true" />}
           </span>
         )}

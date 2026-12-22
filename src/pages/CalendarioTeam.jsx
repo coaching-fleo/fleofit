@@ -93,7 +93,7 @@ function Volto({ foto, nome }) {
   return (
     <span className="w-8 h-8 rounded-full bg-[#2a2a2a] shrink-0 overflow-hidden flex items-center justify-center text-gray-300 text-xs font-extrabold">
       {foto
-        ? <img src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
+        ? <img loading="lazy" src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
         : (iniziali || <User size={14} aria-hidden="true" />)}
     </span>
   )
@@ -470,7 +470,7 @@ export default function CalendarioTeam({ onVistaMese, conEsempio }) {
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Vista" className="flex gap-1 bg-[#111] border border-[#333] p-1 rounded-2xl">
-            <span className="h-[34px] px-3.5 rounded-xl bg-[#2a2a2a] text-white text-[13px] font-bold inline-flex items-center">Team</span>
+            <span className="h-[34px] px-3.5 rounded-xl bg-[#2a2a2a] text-white text-[13px] font-bold inline-flex items-center">Settimana</span>
             <button type="button" onClick={onVistaMese}
               className="h-[34px] px-3.5 rounded-xl text-gray-400 text-[13px] font-bold hover:text-white">Mese</button>
           </div>

@@ -145,7 +145,7 @@ import { leggiTemplatePdf, intestazioneCoach, scriviNoteAggiuntive } from '../li
 import { CampoRicerca } from '../components/ArchivioUI'
 import { ChipGruppi, FoglioNomeGruppo } from '../components/GruppiUI'
 import { alternaGruppo, gruppoUguale } from '../lib/gruppiAtleti'
-import { elencoGruppi, creaGruppo } from '../lib/gruppiAtletiDb'
+import { creaGruppo } from '../lib/gruppiAtletiDb'
 import {
   TestataScheda, ScheletroWorkout, BottoneIndietro, BottoneMenu, BottoneTV, MenuScheda, TitoloScheda, AvvisoRiscaldamento,
   BloccoScheda, RigaEsercizio, IntestazioneSezione, CardNota, EsitoCompletato,
@@ -398,10 +398,13 @@ const gruppoUsato = useRef(false)
   // Gruppi di atleti (16/11/2026): una scorciatoia del coach nel foglio di
   // assegnazione. Tabella assente o lettura fallita = nessun chip, nessun alert.
   const [gruppi, setGruppi] = useState([])
+  // I team (22/12/2026) hanno la loro riga, separata dai gruppi: solo chi ha accettato.
+  const [teamAssegna, setTeamAssegna] = useState([])
+  const teamAcceso = useFunzione('team')
   const [nomeGruppoAperto, setNomeGruppoAperto] = useState(false)
-  const caricaGruppi = () => elencoGruppi()
-    .then(r => setGruppi(r.gruppi))
-    .catch(e => { console.warn('Gruppi non caricati:', e); setGruppi([]) })
+  const caricaGruppi = () => import('../lib/gruppiTeam').then(m => m.gruppiPerAssegnare({ conTeam: teamAcceso === true, coachId: user?.id }))
+    .then(r => { setGruppi(r.gruppi); setTeamAssegna(r.team) })
+    .catch(e => { console.warn('Gruppi non caricati:', e); setGruppi([]); setTeamAssegna([]) })
   const salvaGruppo = async (nome) => {
     try {
       // Marco non entra in un gruppo: vive solo sul dispositivo.
@@ -692,23 +695,32 @@ const gruppoUsato = useRef(false)
       }
       allAwData = []
     } else if (status.connected) {
-      const wRes = await supabase.from('workouts').select('*').eq('id', id).single()
-      data = wRes.data
-      if (data) localStorage.setItem(`pushfit_cache_w_${id}`, JSON.stringify(data))
-
-      if (queryAthleteId && data) {
+      // Le tre letture partono INSIEME (22/12/2026): l'id del workout è già
+      // nell'indirizzo, aspettare la prima per chiedere le altre era tempo perso.
+      // Senza workout le altre due si ignorano, come quando non partivano.
+      const [wRes, awRes, allRes] = await Promise.all([
+        supabase.from('workouts').select('*').eq('id', id).single(),
         // Una lezione del centro: la riga dell'atleta punta al segnaposto del
         // centro, il workout vero sta in `workout_lezione` (docs/memoria/centro.md).
-        const awRes = await (queryLezione
+        queryAthleteId ? (queryLezione
           ? supabase.from('athlete_workouts')
             .select('id, notes, voice_note_url, status, completed_date, athletes(name, surname)')
             .eq('lezione_id', queryLezione)
           : supabase.from('athlete_workouts')
             .select('id, athlete_id, notes, voice_note_url, status, completed_date, athletes(name, surname)')
-            .eq('workout_id', data.id))
+            .eq('workout_id', id))
           .eq('athlete_id', queryAthleteId)
           .order('completed_date', { ascending: false })
-          .limit(queryLezione ? 1 : 60)
+          .limit(queryLezione ? 1 : 60) : null,
+        role !== 'athlete' ? supabase.from('athlete_workouts')
+          .select('id, completed_date, status, notes, voice_note_url, athletes(id, name, surname, photo_url)')
+          .eq('workout_id', id)
+          .order('completed_date', { ascending: false }) : null,
+      ])
+      data = wRes.data
+      if (data) localStorage.setItem(`pushfit_cache_w_${id}`, JSON.stringify(data))
+
+      if (queryAthleteId && data) {
         awData = awRes.data
         // 🔴 Lo stesso workout può stare su più giorni della stessa persona: con
         // `limit(1)` si apriva sempre la data più avanti, e chi apriva lunedì
@@ -724,10 +736,6 @@ const gruppoUsato = useRef(false)
       }
       
       if (role !== 'athlete' && data) {
-        const allRes = await supabase.from('athlete_workouts')
-          .select('id, completed_date, status, notes, voice_note_url, athletes(id, name, surname, photo_url)')
-          .eq('workout_id', data.id)
-          .order('completed_date', { ascending: false })
         allAwData = allRes.data
         if (allAwData) localStorage.setItem(`pushfit_cache_all_aw_${id}`, JSON.stringify(allAwData))
       }
@@ -3112,6 +3120,8 @@ const gruppoUsato = useRef(false)
                     </div>
                     <ChipGruppi gruppi={gruppi} scelti={selectedAthletes} atleti={athletes}
                       onAlterna={(g) => { gruppoUsato.current = true; setSelectedAthletes(alternaGruppo(g, selectedAthletes, athletes)) }} />
+                    <ChipGruppi titolo="Team" gruppi={teamAssegna} scelti={selectedAthletes} atleti={athletes}
+                      onAlterna={(g) => setSelectedAthletes(alternaGruppo(g, selectedAthletes, athletes))} />
                     <div className="flex justify-between items-center px-1 pt-1 gap-3">
                       <span className={LABEL}>Atleti</span>
                       <span className="flex items-center gap-4">
@@ -3155,7 +3165,7 @@ const gruppoUsato = useRef(false)
                             isSelected ? 'bg-brand/10 border-brand/60' : 'bg-white/[.035] border-white/[.07] hover:border-white/20'}`}>
                           <span className={`shrink-0 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center ${VETRO} text-muted`}>
                             {a.photo_url
-                              ? <img src={a.photo_url} alt="" className="w-full h-full object-cover" onError={() => setAthletes(athletes.map(ath => ath.id === a.id ? { ...ath, photo_url: null } : ath))} />
+                              ? <img loading="lazy" src={a.photo_url} alt="" className="w-full h-full object-cover" onError={() => setAthletes(athletes.map(ath => ath.id === a.id ? { ...ath, photo_url: null } : ath))} />
                               : <User size={18} aria-hidden="true" />
                             }
                           </span>

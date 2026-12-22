@@ -27,6 +27,7 @@ import {
   richiestaTrascrizione, validaCorpo,
 } from "./regole.ts"
 import { MODELLO_GROQ_PREDEFINITO, MODELLO_WHISPER, chatGroq, trascriviConWhisper } from "../_shared/groq.ts"
+import { fetchIA } from "../_shared/rete.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -81,11 +82,11 @@ async function chiamaGemini(corpo: unknown, chiave: string) {
   for (const modello of MODELLI) {
     usato = modello;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modello}:generateContent?key=${chiave}`;
-    ultima = await fetch(url, {
+    ultima = (await fetchIA(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(corpo),
-    });
+    })).res;
     if (!daRipiegare(ultima.status)) break;
     console.warn(`ricerca-coach: ${modello} ha risposto ${ultima.status}, provo il successivo`);
   }

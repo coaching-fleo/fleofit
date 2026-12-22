@@ -1,6 +1,6 @@
 // Riproponi.jsx — riproporre uno scheletro (16/12/2026, spec 2026-12-16-scheletri §2.3 e §3).
 //
-// Quattro passi: «Per chi» (un gruppo OPPURE una persona) → «Da quando» (la
+// Quattro passi: «Per chi» (un gruppo, un team OPPURE una persona) → «Da quando» (la
 // settimana di partenza, mai prima di quella in corso, e quante settimane, 1-12,
 // proposta 4) → «Il mese» (tutte le sedute con le date vere, correggibile) →
 // «Assegna». 🔴 NIENTE arriva agli atleti prima di «Assegna»: il mese è una
@@ -43,12 +43,14 @@ import {
 import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
 import {
   DEPOSITO_RIPROPOSTA, SETTIMANE_PROPOSTE, SETTIMANE_MAX, nuovaBozza, bozzaScaduta, lunediValido,
-  avvisiOccupatiDettagli, contoAssegna, aggiungiVoce, togliVoce, spostaVoce, voceFatta, chiaveVoce, intervalloSettimana, titoloVoce,
+  avvisiOccupatiDettagli, contoAssegna, aggiungiVoce, togliVoce, spostaVoce, voceFatta, chiaveVoce, intervalloSettimana, titoloVoce, eInsieme,
 } from '../lib/riproposta'
 import { assegnaRiproposta, assegnazioneInCorso, nomeAtleta } from '../lib/assegnaRiproposta'
 import { sedutaDaCompletare, ROTTA_SETTIMANE, MAX_SEDUTE_GIORNO } from '../lib/scheletri'
 import { leggiScheletro } from '../lib/scheletriDb'
 import { elencoGruppi } from '../lib/gruppiAtletiDb'
+import { teamDaScegliere } from '../lib/gruppiTeam'
+import { useFunzione } from '../useFunzione'
 import { escludiDallaRubrica } from '../lib/constants'
 import { ID_ESEMPIO } from '../lib/atletaEsempio/riconosci'
 import { etichettaGiorno as nomeGiorno } from '../lib/dateAssegnazione'
@@ -76,7 +78,11 @@ export default function Riproponi({ conEsempio } = {}) {
   return <RiproponiScheletro key={id} id={id} conEsempio={conEsempio} />
 }
 
-const perMarco = (chi) => !!chi && chi.tipo !== 'gruppo' && chi.id === ID_ESEMPIO
+const perMarco = (chi) => !!chi && !eInsieme(chi) && chi.id === ID_ESEMPIO
+
+// La rubrica prima di leggerla, e quando non si legge.
+const RUBRICA_VUOTA = { caricata: false, errore: false, gruppiErrore: false, teamErrore: false, gruppi: [], team: [], persone: [], attivi: new Map() }
+const RUBRICA_ERRORE = { ...RUBRICA_VUOTA, caricata: true, errore: true, gruppiErrore: true, teamErrore: true }
 
 function RiproponiScheletro({ id, conEsempio }) {
   const navigate = useNavigate()
@@ -102,7 +108,7 @@ function RiproponiScheletro({ id, conEsempio }) {
   })
   // `undefined` = in lettura; poi lo scheletro, o 'sparito' / 'errore'.
   const [scheletro, setScheletro] = useState(undefined)
-  const [rubrica, setRubrica] = useState({ caricata: false, errore: false, gruppiErrore: false, gruppi: [], persone: [], attivi: new Map() })
+  const [rubrica, setRubrica] = useState(RUBRICA_VUOTA)
   const [perChi, setPerChi] = useState(() => bozza?.perChi || null)
   const primoLunedi = startOfWeek(oggi, { weekStartsOn: 1 })
   const [scarto, setScarto] = useState(1)
@@ -155,38 +161,42 @@ function RiproponiScheletro({ id, conEsempio }) {
     navigate(ROTTA_SETTIMANE, { replace: true })
   }, [scheletro]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Atleti e gruppi del coach, una volta: per scegliere, e per il conto di «Assegna».
+  // Atleti, gruppi e team del coach, una volta: per scegliere, e per il conto di «Assegna».
+  const conTeam = useFunzione('team')
   useEffect(() => {
+    // `null` = non si sa ancora se i team sono accesi: si aspetta, per non leggere due volte.
+    if (conTeam === null) return undefined
     let vivo = true
     Promise.all([
       // Gruppi non letti (rete): si sceglie fra le persone, e un gruppo già scelto non si conta.
       elencoGruppi().catch(e => { console.warn('Gruppi non caricati:', e); return { disponibile: false, gruppi: [], errore: true } }),
+      conTeam ? teamDaScegliere(user?.id).then(team => ({ team })).catch(e => { console.warn('Team non caricati:', e); return { team: [], errore: true } }) : { team: [] },
       Promise.resolve(supabase.from('athletes').select('id, name, surname, notes').is('deleted_at', null).order('name')),
       // Marco sta sul dispositivo: se il modulo non arriva, semplicemente non c'è.
       import('../lib/atletaEsempio').then(m => (conEsempio ?? (tutorialInCorso() || !m.memoriaEsempio(user?.id).nascosto))).catch(() => false),
     ])
-      .then(([g, { data, error }, conMarco]) => {
+      .then(([g, t, { data, error }, conMarco]) => {
         if (!vivo) return
         const marco = conMarco ? [{ id: ID_ESEMPIO, nome: 'Marco', esempio: true }] : []
         if (error) {
           console.warn('Atleti non caricati:', error)
-          setRubrica({ caricata: true, errore: true, gruppiErrore: true, gruppi: [], persone: marco, attivi: new Map() })
+          setRubrica({ ...RUBRICA_ERRORE, persone: marco })
           return
         }
         const righe = (data || []).filter(a => a?.id)
         const attivi = new Map(righe.map(a => [a.id, nomeAtleta(a)]))
-        const gruppi = (g.gruppi || []).map(x => ({
-          ...x, presenti: (Array.isArray(x.atleti) ? x.atleti : []).filter(a => attivi.has(a)).length,
-        }))
+        const conPresenti = (x) => ({ ...x, presenti: (Array.isArray(x.atleti) ? x.atleti : []).filter(a => attivi.has(a)).length })
+        const gruppi = (g.gruppi || []).map(conPresenti)
+        const team = t.team.map(conPresenti)
         const persone = [...marco, ...escludiDallaRubrica(righe).map(a => ({ id: a.id, nome: nomeAtleta(a) }))]
-        setRubrica({ caricata: true, errore: false, gruppiErrore: !!g.errore, gruppi, persone, attivi })
+        setRubrica({ caricata: true, errore: false, gruppiErrore: !!g.errore, teamErrore: !!t.errore, gruppi, team, persone, attivi })
       })
       .catch(e => {
         console.warn('Atleti non caricati:', e)
-        if (vivo) setRubrica({ caricata: true, errore: true, gruppiErrore: true, gruppi: [], persone: [], attivi: new Map() })
+        if (vivo) setRubrica(RUBRICA_ERRORE)
       })
     return () => { vivo = false }
-  }, [giroRubrica, conEsempio, user?.id])
+  }, [giroRubrica, conEsempio, user?.id, conTeam])
   const ricaricaRubrica = () => {
     setRubrica(r => ({ ...r, caricata: false }))
     setGiroRubrica(g => g + 1)
@@ -199,9 +209,10 @@ function RiproponiScheletro({ id, conEsempio }) {
     // Marco non sta nella rubrica del database: è lui e basta, sempre.
     if (perMarco(chi)) return [{ id: ID_ESEMPIO, nome: 'Marco' }]
     if (!chi || !rubrica.caricata) return null
-    if (chi.tipo === 'gruppo') {
-      if (rubrica.errore || rubrica.gruppiErrore) return null
-      const g = rubrica.gruppi.find(x => x.id === chi.id)
+    if (eInsieme(chi)) {
+      const eTeam = chi.tipo === 'team'
+      if (rubrica.errore || (eTeam ? rubrica.teamErrore : rubrica.gruppiErrore)) return null
+      const g = (eTeam ? rubrica.team : rubrica.gruppi).find(x => x.id === chi.id)
       return (g?.atleti || []).filter(a => rubrica.attivi.has(a)).map(a => ({ id: a, nome: rubrica.attivi.get(a) }))
     }
     if (rubrica.errore) return [{ id: chi.id, nome: chi.nome }]
@@ -443,7 +454,7 @@ function RiproponiScheletro({ id, conEsempio }) {
   }
 
   const voci = bozza?.voci || []
-  const gruppoVuoto = chi?.tipo === 'gruppo' && persone?.length === 0
+  const gruppoVuoto = eInsieme(chi) && persone?.length === 0
   const personaSparita = chi?.tipo === 'persona' && persone?.length === 0
   const nonSiSa = persone === null
   const spento = assegnando || voci.length === 0 || nonSiSa || gruppoVuoto || personaSparita
@@ -460,7 +471,7 @@ function RiproponiScheletro({ id, conEsempio }) {
     )
   } else if (vista === 'perChi') {
     corpo = (
-      <PassoPerChi gruppi={rubrica.gruppi} persone={rubrica.persone} caricata={rubrica.caricata} errore={rubrica.errore}
+      <PassoPerChi gruppi={rubrica.gruppi} team={rubrica.team} persone={rubrica.persone} caricata={rubrica.caricata} errore={rubrica.errore}
         scelto={perChi} onScegli={setPerChi} onAvanti={() => perChi && setPasso('daQuando')} />
     )
   } else if (vista === 'daQuando' && perChi) {
@@ -524,10 +535,10 @@ function RiproponiScheletro({ id, conEsempio }) {
           {nonSiSa && rubrica.caricata && (
             <button type="button" onClick={ricaricaRubrica}
               className="self-center min-h-10 px-3 text-[13px] font-bold text-orange-300 hover:text-white">
-              Gruppo non caricato: riprova
+              {chi?.tipo === 'team' ? 'Team non caricato: riprova' : 'Gruppo non caricato: riprova'}
             </button>
           )}
-          {gruppoVuoto && <p className="text-center text-[13px] font-semibold text-gray-400">Nel gruppo non c'è nessuno.</p>}
+          {gruppoVuoto && <p className="text-center text-[13px] font-semibold text-gray-400">{chi?.tipo === 'team' ? 'Nel team non c\'è nessuno.' : 'Nel gruppo non c\'è nessuno.'}</p>}
           {personaSparita && <p className="text-center text-[13px] font-semibold text-gray-400">Questa persona non c'è più.</p>}
           {voci.length === 0 && <p className="text-center text-[13px] font-semibold text-gray-400">Niente da assegnare.</p>}
           {assegnando && <Avanzamento id={id} totale={persone?.length ? persone.length * voci.length : null} className={larghezzaPiede} />}

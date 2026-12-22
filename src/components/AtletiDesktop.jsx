@@ -7,7 +7,7 @@
 // Si carica pigra: il telefono non la scarica mai.
 
 import PillolaTu from './PillolaTu'
-import { UserPlus, User, ChevronRight, RotateCcw, AlertTriangle, Layers } from 'lucide-react'
+import { UsersRound, UserPlus, User, ChevronRight, RotateCcw, AlertTriangle, Layers } from 'lucide-react'
 import { CampoRicerca } from './ArchivioUI'
 import { FiltriStato, PillolaEsempio } from './AtletiUI'
 
@@ -15,7 +15,7 @@ function Avatar({ foto, sigla }) {
   return (
     <span className="w-10 h-10 rounded-full bg-[#2a2a2a] shrink-0 overflow-hidden flex items-center justify-center text-gray-300 text-[13px] font-extrabold">
       {foto
-        ? <img src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
+        ? <img loading="lazy" src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
         : (sigla || <User size={16} aria-hidden="true" />)}
     </span>
   )
@@ -43,7 +43,7 @@ function Stato({ riga }) {
 }
 
 export default function AtletiDesktop({
-  dettaglio, search, onSearch, conteggi, vista, onVista, onInvita, onGruppi = null, inArrivo = null,
+  dettaglio, search, onSearch, conteggi, vista, onVista, onInvita, onGruppi = null, onTeam = null, inArrivo = null,
   loading, righe, fermi, onRichiamo, vuoto, notaCestino,
 }) {
   return (
@@ -58,6 +58,12 @@ export default function AtletiDesktop({
             <button type="button" onClick={onGruppi}
               className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-[#2a2a2a] border border-[#333] text-white text-sm font-bold hover:border-white/25">
               <Layers size={17} aria-hidden="true" />Gruppi
+            </button>
+          )}
+          {onTeam && (
+            <button type="button" onClick={onTeam}
+              className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-[#2a2a2a] border border-[#333] text-white text-sm font-bold hover:border-white/25">
+              <UsersRound size={17} aria-hidden="true" />Team
             </button>
           )}
           <button type="button" onClick={onInvita} data-guida="invita-atleta"

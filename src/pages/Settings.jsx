@@ -3,7 +3,7 @@ import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone, AlarmClock, MessageSquare, Activity } from 'lucide-react'
+import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, FileText, Send, Building2, Megaphone, AlarmClock, MessageSquare, Activity } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { registraTokenPush, notificheSpente, segnaNotificheSpente, spegniNotificheTelefono } from '../lib/pushToken'
 import Verifica from '../components/Verifica'
@@ -87,8 +87,6 @@ export default function Settings() {
   const [confirmInfo, setConfirmInfo] = useState(null)
   const athleteImportRef = useRef(null)
   const { role, user, nome } = useAuth()
-  // «Team» e «I miei team», con l'interruttore acceso (funzioni_app).
-  const teamAcceso = useFunzione('team')
   // «Hai un codice del coach?»: per l'atleta vero, con la registrazione aperta.
   const registrazioneAperta = useFunzione('registrazione_aperta')
   const [foglioCollegaAperto, setFoglioCollegaAperto] = useState(false)
@@ -1123,12 +1121,6 @@ export default function Settings() {
               dettaglio={templatePdf?.nome ? `Coach ${templatePdf.nome}` : 'Nome e note in fondo ai tuoi PDF'}
               onClick={apriFoglioPdf} occupato={operazione === 'pdf'} />
             {/* Il catalogo scarpe sta negli Extra, dalla Libreria (spec 2026-11-12). */}
-            {teamAcceso && (<>
-            <Separatore />
-            <RigaAzione icona={UsersRound} titolo="Team"
-              dettaglio="Gruppi di atleti, inviti e sfide"
-              onClick={() => navigate('/team')} />
-            </>)}
             {eAdmin(role) && (<>
             <Separatore />
             <RigaAzione icona={Users} titolo="Coach"
@@ -1214,14 +1206,6 @@ export default function Settings() {
   )
   const pPrivacy = (
     <>
-      {/* ── Team: l'atleta, con l'interruttore acceso ── */}
-      {role === 'athlete' && teamAcceso && (
-        <Sezione etichetta="Allenarsi insieme">
-          <RigaAzione icona={UsersRound} titolo="I miei team"
-            dettaglio="Inviti, compagni e sfide"
-            onClick={() => navigate('/team')} />
-        </Sezione>
-      )}
       {atletaVero && registrazioneAperta && (
         <Sezione etichetta="Il tuo coach">
           <RigaAzione icona={Ticket} titolo="Hai un codice del coach?"

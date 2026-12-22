@@ -126,3 +126,10 @@ Con buona probabilità è l'URL della privacy dato ad App Store: **`ios-version`
 cancellato né riscritto** finché quell'URL non è spostato altrove. Le preview Vercel dei
 push su `app` invece sono protette dal login Vercel (302 verso SSO). Il piano per la web
 app sul codice di `app` sta in `docs/piano-web-desktop.md`.
+
+## La cache dei file del sito (22/12/2026)
+
+`vercel.json` dà a `/assets/*` un anno di cache `immutable`: il nome cambia a ogni build. 🔴 Per questo `/assets/` è
+**fuori** dalla regola che manda tutto a `index.html`: un file mancante riceverebbe l'HTML, e resterebbe in cache al
+posto del JavaScript. Ora è un 404, e chi aveva la pagina aperta vede «Ricarica» (`ErroreApp`), come prima.
+`index.html` resta senza cache. Test: `cacheVercel.test.js`.

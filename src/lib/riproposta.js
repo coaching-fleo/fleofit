@@ -207,7 +207,15 @@ export function contoAssegna(voci, persone) {
   return `${w} a ${n} persone`
 }
 
-export const segno = ({ invio, data, seduta, gruppo }) => ({ invio, giorno: data, seduta, gruppo })
+/** «Per chi» è più persone insieme: un gruppo del coach o un team (non una persona). */
+export const eInsieme = (perChi) => perChi?.tipo === 'gruppo' || perChi?.tipo === 'team'
+
+/**
+ * Il segno di una copia. `gruppo` = ha delle sorelle (un gruppo O un team): è quello
+ * che apre «A chi vale la modifica?». `team` solo per i team, per chiamarli col loro nome.
+ */
+export const segno = ({ invio, data, seduta, gruppo, team = false }) =>
+  ({ invio, giorno: data, seduta, gruppo, ...(team ? { team: true } : null) })
 
 /** «21 – 27 dic», «28 dic – 3 gen»: la settimana che comincia a `lunedi` (yyyy-MM-dd). */
 export function intervalloSettimana(lunedi) {

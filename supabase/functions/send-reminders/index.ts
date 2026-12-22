@@ -8,6 +8,8 @@ import { TITOLO_INVITO, routeInvito, testoInvito, destinatariInvito, invitiAcces
 import { ATTESA_TEST_MS, TITOLO_TEST, TESTO_TEST, ROUTE_TEST, TITOLO_TEST_FALLITA, puoProvareNotifica, dispositivoDi } from "./notificaTest.ts"
 import { TITOLO_AVVISO, TITOLO_AVVISO_PROVA, puoInviareAvviso, routeAvviso, destinatariAvviso } from "./avviso.ts"
 import { TITOLO_BROADCAST, TITOLO_PROVA, ROUTE_BACHECA, puoInviareBroadcast, puoInviareQuestoMessaggio, anteprima, routeMessaggio, destinatariBroadcast, testoAccettabile, motivoFcm, routeProva } from "./broadcast.ts"
+import { memoriaToken, aGruppi } from "./invio.ts"
+import { fetchEntro } from "../_shared/rete.ts"
 import { notificaSospetto } from "./challenge.ts"
 import { compieOggi, giornoDopo, testoAuguri, testoAnno, chiRiceveAnno, avvisiCoachDomani } from './compleanno.ts';
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
@@ -75,7 +77,7 @@ webpush.setVapidDetails(
 // --- FUNZIONE DI SUPPORTO PER GENERARE TOKEN GOOGLE OAUTH2 ---
 // Usa le Web Crypto API native di Deno, aggirando completamente
 // i bug di incompatibilità tra Deno e i pacchetti NPM come google-auth-library.
-async function getGoogleAccessToken(clientEmail: string, privateKey: string): Promise<string> {
+async function getGoogleAccessToken(clientEmail: string, privateKey: string): Promise<{ token: string; durataS: number }> {
   const arrayBufferToBase64Url = (buffer: ArrayBuffer) => {
     const bytes = new Uint8Array(buffer);
     let binary = '';
@@ -113,7 +115,7 @@ async function getGoogleAccessToken(clientEmail: string, privateKey: string): Pr
   bodyParams.append('grant_type', 'urn:ietf:params:oauth:grant-type:jwt-bearer');
   bodyParams.append('assertion', signedJwt);
 
-  const response = await fetch('https://oauth2.googleapis.com/token', {
+  const response = await fetchEntro('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: bodyParams.toString(),
@@ -128,7 +130,7 @@ async function getGoogleAccessToken(clientEmail: string, privateKey: string): Pr
   if (!data.access_token) {
     throw new Error(`Google Auth response missing access_token: ${JSON.stringify(data)}`);
   }
-  return data.access_token;
+  return { token: data.access_token, durataS: Number(data.expires_in) || 3600 };
 }
 
 // Inizializzazione Firebase Admin per le notifiche native iOS/Android
@@ -139,6 +141,9 @@ if (firebaseServiceAccount.private_key) {
   // Corregge le andate a capo della chiave privata che spesso si corrompono nei Secret
   firebaseServiceAccount.private_key = firebaseServiceAccount.private_key.replace(/\\n/g, '\n');
 }
+
+// Un token per tutte le push, finché è valido (invio.ts).
+const tokenGoogle = memoriaToken(() => getGoogleAccessToken(firebaseServiceAccount.client_email, firebaseServiceAccount.private_key));
 
 serve(async (req) => {
   // Gestione della richiesta preflight CORS (inviata dal browser prima della vera richiesta)
@@ -260,13 +265,13 @@ serve(async (req) => {
       try {
         if (sub.auth === 'capacitor_ios') {
           if (firebaseServiceAccount.client_email && firebaseServiceAccount.private_key) {
-            const accessToken = await getGoogleAccessToken(firebaseServiceAccount.client_email, firebaseServiceAccount.private_key);
+            const accessToken = await tokenGoogle.prendi();
 
             // Calcola il nuovo contatore per il badge e aggiorna il DB in background
             const newBadgeCount = (sub.badge_count || 0) + 1;
             supabase.from('push_subscriptions').update({ badge_count: newBadgeCount }).eq('id', sub.id).then();
 
-            const res = await fetch(
+            const res = await fetchEntro(
               `https://fcm.googleapis.com/v1/projects/${firebaseServiceAccount.project_id.trim()}/messages:send`,
               {
                 method: 'POST',
@@ -293,6 +298,7 @@ serve(async (req) => {
             );
             if (!res.ok) {
               const errorText = await res.text();
+              if (res.status === 401) tokenGoogle.dimentica();
               // Si cancella il token SOLO quando FCM dice che è morto.
               // Prima si cancellava anche su INVALID_ARGUMENT, che invece
               // significa quasi sempre richiesta malformata o token registrato
@@ -806,7 +812,7 @@ serve(async (req) => {
       }
 
       let inviate = 0;
-      for (const gruppo of perAtleta(ammesse)) {
+      await aGruppi(perAtleta(ammesse), async (gruppo) => {
         const ordinate = [...gruppo].sort((a, b) => String(a.completed_date).localeCompare(String(b.completed_date)));
         const prima = ordinate[0];
         const { title, bodyMsg } = ordinate.length === 1 ? testoNuovoSingolo(prima.workouts) : testoNuoviAllenamenti(ordinate);
@@ -818,7 +824,7 @@ serve(async (req) => {
         const { data: subs } = await supabase.from('push_subscriptions').select('*').eq('user_id', prima.athlete_id);
         await Promise.all((await conPreferenza(subs, 'dal_coach')).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
         inviate += (subs ?? []).length;
-      }
+      });
       console.log(`immediate: ${idsNuovi.length} assegnazioni, ${perAtleta(ammesse).length} atleti avvisati, ${inviate} push`);
       return new Response(JSON.stringify({ success: true, sent: inviate }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
@@ -909,12 +915,14 @@ serve(async (req) => {
 
       // `riepilogo` (modalità programmazione, 18/12/2026): una notifica per ATLETA,
       // non per allenamento. Con un allenamento solo resta il testo di sempre.
-      const invii = body.riepilogo === true
-        ? perAtleta(daAvvisare).map(g => ({ r: g[0], quanti: g.length }))
-        : daAvvisare.map(r => ({ r, quanti: 1 }));
+      // Atleti diversi in parallelo, le notifiche dello STESSO atleta in fila: il
+      // numero sull'icona si legge e si riscrive a ogni push.
+      const invii = perAtleta(daAvvisare).map(g => body.riepilogo === true
+        ? [{ r: g[0], quanti: g.length }]
+        : g.map(r => ({ r, quanti: 1 })));
 
       let inviate = 0;
-      for (const { r, quanti } of invii) {
+      await aGruppi(invii, async (suoi) => { for (const { r, quanti } of suoi) {
         const { title, bodyMsg } = quanti > 1
           ? testoProgrammaAggiornato({ quanti })
           : testoSpostatoDalCoach({
@@ -929,7 +937,7 @@ serve(async (req) => {
         const { data: subs } = await supabase.from('push_subscriptions').select('*').eq('user_id', r.athlete_id);
         await Promise.all((await conPreferenza(subs, 'dal_coach')).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
         inviate += (subs ?? []).length;
-      }
+      } });
       return new Response(JSON.stringify({ success: true, atleti: daAvvisare.length, sent: inviate }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 

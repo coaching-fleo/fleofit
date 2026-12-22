@@ -9,7 +9,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, TriangleAlert, Users } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Layers, Minus, Pencil, Plus, Search, Trash2, TriangleAlert, UsersRound } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
 import PillolaEsempio from '../PillolaEsempio'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../../lib/stiliCard'
@@ -41,12 +41,13 @@ function Scelta({ scelta, onClick, titolo, sotto, icona, pillola, guida, disable
 const quanti = (n) => (n === 1 ? '1 persona' : `${n} persone`)
 
 /**
- * «Per chi»: un gruppo OPPURE una persona, una scelta sola. `gruppi` con
- * `presenti` (chi del gruppo c'è ancora), `persone` la rubrica del coach.
+ * «Per chi»: un gruppo, un team OPPURE una persona, una scelta sola. `gruppi` e
+ * `team` con `presenti` (chi c'è ancora; nei team, chi ha accettato), in due
+ * sezioni separate. `persone` la rubrica del coach.
  * Una persona con `esempio` è Marco, l'atleta di esempio: la pillola e il segno
  * `data-guida="per-chi-esempio"` per il tutorial.
  */
-export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegli, onAvanti }) {
+export function PassoPerChi({ gruppi, team = [], persone, caricata, errore, scelto, onScegli, onAvanti }) {
   const [cerca, setCerca] = useState('')
   const filtrate = useMemo(() => {
     const t = cerca.trim().toLowerCase()
@@ -66,7 +67,18 @@ export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegl
               titolo={g.nome} sotto={g.presenti === 0 ? 'Nessuno nel gruppo' : quanti(g.presenti)}
               // Un gruppo vuoto non si sceglie (principio 18): «Assegna» resterebbe spento in fondo.
               disabled={g.presenti === 0 && !eScelto('gruppo', g.id)}
-              icona={<Users size={18} className="shrink-0 text-gray-400" aria-hidden="true" />} />
+              icona={<Layers size={18} className="shrink-0 text-gray-400" aria-hidden="true" />} />
+          ))}
+        </section>
+      )}
+      {team.length > 0 && (
+        <section aria-label="Team" className="flex flex-col gap-2">
+          <p className={LABEL}>Team</p>
+          {team.map(t => (
+            <Scelta key={t.id} scelta={eScelto('team', t.id)} onClick={() => onScegli({ tipo: 'team', id: t.id, nome: t.nome })}
+              titolo={t.nome} sotto={t.presenti === 0 ? 'Nessuno ha ancora accettato' : quanti(t.presenti)}
+              disabled={t.presenti === 0 && !eScelto('team', t.id)}
+              icona={<UsersRound size={18} className="shrink-0 text-gray-400" aria-hidden="true" />} />
           ))}
         </section>
       )}

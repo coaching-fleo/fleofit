@@ -10,11 +10,11 @@ import { NOME_MAX, membriVisibili, statoGruppo } from '../lib/gruppiAtleti'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE, LABEL, TITOLO_MODALE, TESTO_MODALE } from '../lib/stiliCard'
 
 /** La riga dei gruppi: un tocco spunta (o toglie) tutti i membri visibili. */
-export function ChipGruppi({ gruppi, scelti, atleti, onAlterna }) {
+export function ChipGruppi({ gruppi, scelti, atleti, onAlterna, titolo = 'Gruppi' }) {
   if (!gruppi?.length) return null
   return (
     <div>
-      <p className={`${LABEL} mb-2 px-1`}>Gruppi</p>
+      <p className={`${LABEL} mb-2 px-1`}>{titolo}</p>
       <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-1 px-1 pb-1">
         {gruppi.map(g => {
           const stato = statoGruppo(g, scelti, atleti)
@@ -23,7 +23,7 @@ export function ChipGruppi({ gruppi, scelti, atleti, onAlterna }) {
           return (
             <button key={g.id} type="button" disabled={stato === 'vuoto'}
               aria-pressed={pieno}
-              aria-label={`Gruppo ${g.nome}, ${quanti === 1 ? '1 atleta' : `${quanti} atleti`}`}
+              aria-label={`${titolo === 'Team' ? 'Team' : 'Gruppo'} ${g.nome}, ${quanti === 1 ? '1 atleta' : `${quanti} atleti`}`}
               onClick={() => onAlterna(g)}
               className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-bold border transition disabled:opacity-40 ${
                 pieno ? 'bg-brand border-brand text-black' : 'bg-[#2a2a2a] border-[#333] text-white hover:border-brand'}`}>

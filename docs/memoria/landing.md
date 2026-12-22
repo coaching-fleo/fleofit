@@ -132,9 +132,21 @@ La proposta approvata dal committente (copia `fleofit-app-prove-onboarding`), po
   piccolo nel piè di pagina (`BadgeAppStore` in `Landing.jsx`). Niente Google Play finché l'app non è lì.
 - **Fascia «Apri / Scarica l'app»** (`src/components/InvitoApp.jsx`, regole in `src/lib/invitoApp.js`):
   solo da telefono e solo **dopo «Entra in PUSHFIT»** (decisione del committente) — mai sulla landing,
-  `/tv`, `/invito`, privacy e termini. iPhone: «Scarica» + «Ho già l'app: aprila»; Android solo «Apri».
-  X = 14 giorni. Scartato lo Smart App Banner di Apple: Safari lo mostrerebbe anche sulla landing.
-- 🔴 «Aprila» usa `fleofit://timer`, il link della Live Activity che l'app ignora: un `fleofit://`
+  `/tv`, `/invito`, privacy e termini. Android solo «Apri». X = 14 giorni.
+- **Dal 22/12/2026 ha la forma dello Smart App Banner** (richiesta del committente, con uno screen di
+  Wizz Air). In **Safari** su iPhone e iPad è quello **vero** di Apple: lo script `banner-apple` in testa a
+  `index.html` mette il meta `apple-itunes-app` solo dove `mostraInvitoApp` direbbe sì (regole copiate,
+  confrontate da `bannerApple.test.js`), quindi non sulla landing — il motivo per cui il 14/12 era stato scartato.
+  Aspetto, testi, «Apri»/«Ottieni» e lingua li decide iOS.
+- Dove quello di Apple non c'è (Chrome su iPhone, browser dentro Instagram, Android, e chi arriva dalla landing
+  **senza ricaricare la pagina**: Safari legge il meta solo al caricamento) c'è `FasciaApp`, stessa forma: nel
+  flusso della pagina, la spinge giù e scorre via. `window.__bannerApple` evita di averne due.
+  Le pagine `min-h-screen`/`min-h-[100dvh]` si accorciano di 77px con la regola `[data-fascia-app]` di
+  `index.css`: senza, «Iniziamo» finiva sotto il bordo. Chi cambia l'altezza della fascia cambia anche quella.
+  Un solo bottone, «Ottieni»: App Store a chi ha già l'app mostra «Apri».
+- ⚠️ Il banner di Apple si vede solo su un iPhone vero, non in navigazione privata né nel browser del Mac; chi lo chiude
+  con la X lo dice a Safari, non a noi (i 14 giorni valgono solo per la nostra fascia).
+- 🔴 Il banner (`app-argument`) e «Apri» di Android usano `fleofit://timer`, il link della Live Activity che l'app ignora: un `fleofit://`
   qualunque porterebbe al login con l'errore «link senza sessione».
 - Spec: `docs/superpowers/specs/2026-12-14-invito-app-dal-sito-design.md`.
 

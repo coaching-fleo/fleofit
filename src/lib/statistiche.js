@@ -4,7 +4,7 @@ import { categoriaDi } from './categorie'
 // 🔴 UNO stimatore solo per i blocchi Hyrox (BACKLOG #40, chiuso il 09/09/2026).
 // Prima ce n'erano due e dicevano 58 e 24 minuti sullo stesso allenamento.
 import { durataBlocco } from './stimaWorkout'
-import { minutiGym } from './gym'
+import { minutiGym } from './durataGym'
 import { DURATA_INDICATIVA, durataLibera } from './durataLibera'
 import { partiRipetuta, intensitaRipetuta } from './ripetute'
 

@@ -251,6 +251,9 @@ calendario (§9-octodecies).
 
 ## 9-team-e-gruppi. «Team e gruppi» dalla scheda atleta (16/11/2026)
 
+> Dal 22/12/2026 si chiama **«Gruppi e team»**, e il foglio ha due sezioni con la spiegazione accanto:
+> «Gruppi · li vedi solo tu» e «Team · con invito» (`team.md`, «9-gruppi-e-team»).
+
 Richiesta del committente: mettere un atleta in un team o in un gruppo **dalla sua pagina**, non
 solo dalle schermate di Team e Atleti.
 
@@ -288,7 +291,7 @@ solo dalle schermate di Team e Atleti.
    in cui l'atleta è già dentro o invitato compare, senza azione.
 4. Dal foglio il gruppo **non si ripulisce** degli id che il coach non vede più (cancellati,
    passati ad altro coach): `conAtleta` tocca solo questo atleta. La pulizia la fa l'editor di
-   `FoglioGruppi` quando salva.
+   `FoglioGruppi` (oggi `FoglioModificaGruppo`) quando salva.
 5. `leggiMieiTeam` ora porta anche `coach_id`; `leggiMembriAtleta` (teamDb) legge tutte le righe
    dell'atleta in `team_membri`, qualunque stato, per il conto dei 3 giorni.
 6. Test: `src/lib/__tests__/teamDiAtleta.test.js` (logica) e

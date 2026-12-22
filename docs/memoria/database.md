@@ -625,3 +625,25 @@ la sua), la legge il server con `auth.admin.getUserById`. Senza scelta, o con un
 - Non toccati: compleanni, team, centro, challenge, «Nuovo atleta», avvisi dell'admin.
 - Test: `preferenzeNotifiche.test.js`, `ImpostazioniCategorie.test.jsx`.
 
+
+## Chiamate esterne con un tempo massimo, push più svelte (22/12/2026)
+
+- **`_shared/rete.ts`**: ogni chiamata a un servizio esterno ha una scadenza. IA 45 s, Garmin 20 s, Resend,
+  Google e Firebase 10 s. Una chiamata nuova usa `fetchEntro`, mai `fetch` nudo.
+- Per le IA c'è `fetchIA`: a tempo scaduto **non lancia**, torna un 504, e chi chiama passa alla riserva come per
+  ogni 5xx. `fetchWithRetry` di `ai-workout` non ritenta dopo una scadenza. Nei log va solo il nome
+  dell'host: l'indirizzo di Gemini porta la chiave.
+- ⚠️ Garmin e Resend non si ritentano: potrebbero aver ricevuto la richiesta, e uscirebbe un doppione.
+- **`send-reminders/invio.ts`**: `memoriaToken` tiene il token di Google (prima uno per OGNI push) e lo dimentica
+  dopo un 401; `aGruppi` avvisa cinque atleti insieme, e un errore su uno non ferma gli altri.
+- 🔴 Le notifiche dello **stesso** atleta restano in fila (`athlete_moved`): `badge_count` si legge e si riscrive a
+  ogni push, in parallelo uscirebbe lo stesso numero due volte.
+- Funzioni da ripubblicare: `send-reminders`, `ai-workout`, `ricerca-coach`, `estrai-note`, `segnalazione`,
+  `richiesta-staff`, `garmin-auth`, `garmin-training`, `garmin-webhook`.
+
+## Foto profilo ridotte prima del caricamento (22/12/2026)
+
+`riduciFotoProfilo` (`src/lib/fotoProfilo.js`), dall'iscrizione e dalla scheda atleta: JPEG, lato lungo 1200 px (la
+testata con foto la mostra a tutta larghezza). ⚠️ Non webp: il canvas di iPhone non lo scrive e darebbe un PNG più
+pesante. Se non si riesce a ridurre si carica l'originale. Le foto caricate prima restano com'erano.
+Gli avatar delle liste hanno `loading="lazy"`, scritto **prima** di `src`.

@@ -12,31 +12,36 @@ import { montaPagina } from '../../test/montaPagina'
 // che arriva come errore tecnico.
 
 const giorniFa = (n) => new Date(Date.now() - n * 86400000).toISOString()
-const dati = await vi.hoisted(async () => ({ scheda: null, sfide: [], team: [], creaErrore: null }))
+const dati = await vi.hoisted(async () => ({ scheda: null, sfide: [], team: [], membriDb: [], creaErrore: null }))
 const naviga = vi.hoisted(() => vi.fn())
 
 vi.mock('react-router-dom', async (originale) => ({ ...(await originale()), useNavigate: () => naviga }))
-vi.mock('../../lib/teamDb', () => ({
+vi.mock('../../lib/teamDb', async (originale) => ({
+  ...(await originale()), // `assente` e `dentroDelTeam` sono quelli veri
   leggiScheda: vi.fn(async () => ({ disponibile: true, scheda: dati.scheda })),
   leggiSfide: vi.fn(async () => ({ disponibile: true, sfide: dati.sfide })),
-  leggiMieiTeam: vi.fn(async () => ({ disponibile: true, team: dati.team })),
   creaTeam: vi.fn(async () => { if (dati.creaErrore) throw dati.creaErrore; return { id: 'nuovo' } }),
   invita: vi.fn(async (_t, ids) => ({ invitati: ids })),
   annullaInvito: vi.fn(async () => {}),
   togliDalTeam: vi.fn(async () => {}),
   aggiornaTeam: vi.fn(async () => {}),
   chiudiTeam: vi.fn(async () => {}),
-  creaSfida: vi.fn(async () => ({ id: 's9', assegnati: ['b', 'c'] })),
-  assegnaInsieme: vi.fn(async () => ({ assegnati: ['b', 'c'] })),
+  riapriTeam: vi.fn(async () => {}),
+  eliminaTeam: vi.fn(async () => {}),
+  creaSfida: vi.fn(async () => ({ id: 's9', assegnati: ['b', 'c'], gia: 0 })),
   rispondi: vi.fn(async () => {}),
   cancellaMieiRisultati: vi.fn(async () => {}),
 }))
+vi.mock('../../lib/avviso', () => ({ mostraAvviso: vi.fn() }))
 vi.mock('../../lib/alert', () => ({ mostraErrore: vi.fn(), mostraSuccesso: vi.fn(), mostraAlert: vi.fn() }))
 
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
   const fra = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
-  return fintoSupabase({
+  return fintoSupabase(() => ({
+    team: dati.team,
+    team_membri: dati.membriDb,
+    athlete_workouts: [],
     athletes: [
       { id: 'b', name: 'Luca', surname: 'Bianchi', notes: '', deleted_at: null },
       { id: 'c', name: 'Giulia', surname: 'Neri', notes: '', deleted_at: null },
@@ -52,11 +57,13 @@ const finto = await vi.hoisted(async () => {
       { id: 'w-gara', title: 'Hyrox Milano', date: fra(20), sections: { category: 'Event', isEvent: true } },
       { id: 'w-gara-vecchia', title: 'Gara passata', date: fra(-20), sections: { category: 'Event', isEvent: true } },
     ],
-  })
+  }))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 
 const db = await import('../../lib/teamDb')
+const alert = await import('../../lib/alert')
+const avviso = await import('../../lib/avviso')
 const SchedaTeam = (await import('../SchedaTeam')).default
 const Team = (await import('../Team')).default
 
@@ -77,14 +84,16 @@ beforeEach(() => {
     ],
   }
   dati.sfide = []
-  dati.team = []
+  dati.team = [{ id: 't1', nome: 'Doppia Hyrox', coach_id: 'coach1', chiuso_il: null, team_membri: [{ atleta_id: 'b', stato: 'dentro' }, { atleta_id: 'n', stato: 'invitato' }] }]
+  dati.membriDb = []
+  finto.chiamate.length = 0
   dati.creaErrore = null
 })
 
 describe('/team/:id — coach', () => {
   it('lo stato di ogni membro, in parole', async () => {
     apriScheda()
-    const membri = await screen.findByRole('region', { name: 'Membri' })
+    const membri = await screen.findByRole('region', { name: 'Atleti' })
     const riga = (nome) => within(membri).getByText(nome).closest('li')
     // Chi è dentro sta nella fila degli avatar, col nome breve; gli altri in righe con lo stato.
     expect(within(membri).getByText('Luca B.')).toBeInTheDocument()
@@ -97,7 +106,7 @@ describe('/team/:id — coach', () => {
   // Il coach tocca un membro (avatar, nome, riga) e arriva alla sua scheda atleta.
   it('toccare un membro apre la sua scheda atleta', async () => {
     apriScheda()
-    const membri = await screen.findByRole('region', { name: 'Membri' })
+    const membri = await screen.findByRole('region', { name: 'Atleti' })
     await userEvent.click(within(membri).getByRole('button', { name: 'Scheda di Luca Bianchi' }))
     expect(naviga).toHaveBeenCalledWith('/athletes/b')
     await userEvent.click(within(membri).getByRole('button', { name: 'Scheda di Rita Rifiuto' }))
@@ -117,25 +126,47 @@ describe('/team/:id — coach', () => {
   it('«Togli» su chi è dentro: da «Modifica», e solo dopo la conferma (16/11/2026)', async () => {
     const u = userEvent.setup()
     apriScheda()
-    const membri = await screen.findByRole('region', { name: 'Membri' })
-    expect(within(membri).queryByRole('button', { name: /^Togli/ })).not.toBeInTheDocument()
-    await u.click(within(membri).getByRole('button', { name: 'Modifica' }))
-    await u.click(within(membri).getByRole('button', { name: 'Togli Luca Bianchi' }))
+    await u.click(await screen.findByRole('button', { name: 'Modifica' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Modifica team' })
+    await u.click(within(foglio).getByRole('button', { name: 'Togli Luca' }))
     expect(db.togliDalTeam).not.toHaveBeenCalled()
-    await u.click(await screen.findByRole('button', { name: 'Togli' }))
+    const conferma = await screen.findByRole('dialog', { name: /^Togli Luca Bianchi/ })
+    await u.click(within(conferma).getByRole('button', { name: 'Togli' }))
     await waitFor(() => expect(db.togliDalTeam).toHaveBeenCalledWith('t1', 'b'))
   })
 
-  it('a team chiuso niente «Modifica»', async () => {
+  it('un team aperto si archivia, non si elimina', async () => {
+    const u = userEvent.setup()
+    apriScheda()
+    await u.click(await screen.findByRole('button', { name: 'Modifica' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Modifica team' })
+    expect(within(foglio).queryByRole('button', { name: /Elimina/ })).toBeNull()
+    await u.click(within(foglio).getByRole('button', { name: 'Archivia team' }))
+    expect(db.chiudiTeam).not.toHaveBeenCalled()
+    await u.click(within(await screen.findByRole('dialog', { name: 'Archiviare il team?' })).getByRole('button', { name: 'Archivia' }))
+    await waitFor(() => expect(db.chiudiTeam).toHaveBeenCalledWith('t1'))
+  })
+
+  it('un team archiviato: niente azioni né «Togli»; si riapre, o si elimina dopo la conferma', async () => {
+    const u = userEvent.setup()
     dati.scheda.team.chiuso_il = giorniFa(1)
     apriScheda()
-    const membri = await screen.findByRole('region', { name: 'Membri' })
-    expect(within(membri).queryByRole('button', { name: 'Modifica' })).not.toBeInTheDocument()
+    await u.click(await screen.findByRole('button', { name: 'Modifica' }))
+    expect(screen.queryByRole('button', { name: 'Assegna workout' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Crea una sfida' })).toBeNull()
+    const foglio = await screen.findByRole('dialog', { name: 'Modifica team' })
+    expect(within(foglio).queryByRole('button', { name: /^Togli/ })).toBeNull()
+    await u.click(within(foglio).getByRole('button', { name: 'Riapri il team' }))
+    await waitFor(() => expect(db.riapriTeam).toHaveBeenCalledWith('t1'))
+    await u.click(within(foglio).getByRole('button', { name: 'Elimina team e sfide' }))
+    expect(db.eliminaTeam).not.toHaveBeenCalled()
+    await u.click(within(await screen.findByRole('dialog', { name: /^Eliminare «Doppia Hyrox»/ })).getByRole('button', { name: 'Elimina' }))
+    await waitFor(() => expect(naviga).toHaveBeenCalledWith('/team', { replace: true }))
   })
 
   it('«Reinvita» resta spento prima dei 3 giorni, acceso dopo', async () => {
     apriScheda()
-    const membri = await screen.findByRole('region', { name: 'Membri' })
+    const membri = await screen.findByRole('region', { name: 'Atleti' })
     const rita = within(membri).getByText('Rita Rifiuto').closest('li')
     expect(within(rita).getByRole('button', { name: /Fra 1 giorno/ })).toBeDisabled()
     const ugo = within(membri).getByText('Ugo Uscito').closest('li')
@@ -148,46 +179,64 @@ describe('/team/:id — coach', () => {
   it('l\'invito propone solo i suoi atleti non già dentro né in pausa', async () => {
     apriScheda()
     await userEvent.click(await screen.findByRole('button', { name: 'Invita' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Invita nel team' })
-    expect(within(foglio).getByText('Nora Nuova')).toBeInTheDocument()
-    expect(within(foglio).queryByText('Luca Bianchi')).not.toBeInTheDocument()
-    expect(within(foglio).queryByText('Giulia Neri')).not.toBeInTheDocument()
-    expect(within(foglio).queryByText('Pietro Pausa')).not.toBeInTheDocument()
-    expect(within(foglio).queryByText('Xeno Altrui')).not.toBeInTheDocument()
-    await userEvent.click(within(foglio).getByRole('checkbox', { name: 'Nora Nuova' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Invita atleti' })
+    expect(await within(foglio).findByText('Nora Nuova')).toBeInTheDocument()
+    for (const no of ['Luca Bianchi', 'Giulia Neri', 'Pietro Pausa', 'Xeno Altrui']) {
+      expect(within(foglio).queryByText(no)).not.toBeInTheDocument()
+    }
+    await userEvent.click(within(foglio).getByRole('button', { name: /Nora Nuova/ }))
     await userEvent.click(within(foglio).getByRole('button', { name: 'Invita 1 atleta' }))
     await waitFor(() => expect(db.invita).toHaveBeenCalledWith('t1', ['n']))
   })
 
-  // 09/11/2026: dallo stesso foglio il coach sceglie se l'allenamento è una
-  // sfida (con la classifica) o soltanto da fare insieme.
-  it('«Insieme» assegna a chi è dentro senza creare una sfida né chiedere cosa si misura', async () => {
+  // Le persone si rileggono al momento: chi non segue più il coach non riceve, e
+  // l'avviso non lo conta.
+  it('«Assegna workout» va a chi è dentro e segue ancora il coach, senza creare una sfida', async () => {
+    dati.membriDb = [{ atleta_id: 'b', stato: 'dentro' }, { atleta_id: 'x', stato: 'dentro' }, { atleta_id: 'i', stato: 'invitato' }]
     apriScheda()
-    await userEvent.click(await screen.findByRole('button', { name: 'Assegna' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Allenamento del team' })
-    expect(within(foglio).getByRole('radio', { name: 'Insieme' })).toBeChecked()
-    expect(within(foglio).queryByRole('group', { name: 'Cosa si misura' })).toBeNull()
-    await userEvent.click(within(foglio).getByRole('button', { name: /Hyrox completo/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Assegna workout' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Assegna workout' })
+    await userEvent.click(await within(foglio).findByRole('button', { name: /Hyrox completo/ }))
+    expect(within(foglio).queryByText('Cosa si misura')).toBeNull()
     await userEvent.click(within(foglio).getByRole('button', { name: 'Assegna a 2 atleti' }))
-    await waitFor(() => expect(db.assegnaInsieme).toHaveBeenCalledWith(expect.objectContaining({ teamId: 't1', workoutId: 'w1' })))
+    await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'insert')).toHaveLength(1))
+    expect(finto.chiamateA('athlete_workouts', 'insert')[0].args[0].map(r => r.athlete_id)).toEqual(['b'])
+    expect(avviso.mostraAvviso).toHaveBeenCalledWith(expect.objectContaining({ testo: 'Assegnato a 1 atleta' }))
     expect(db.creaSfida).not.toHaveBeenCalled()
   })
 
-  it('la nuova sfida dice a quanti atleti va: solo i dentro', async () => {
+  it('«Crea una sfida» chiede cosa si misura, e non assegna da sola', async () => {
     apriScheda()
-    await userEvent.click(await screen.findByRole('button', { name: 'Assegna' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Allenamento del team' })
-    await userEvent.click(within(foglio).getByRole('radio', { name: 'Sfida' }))
-    await userEvent.click(within(foglio).getByRole('button', { name: /Hyrox completo/ }))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Tempo' }))
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Assegna a 2 atleti' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Crea una sfida' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Crea una sfida' })
+    await userEvent.click(await within(foglio).findByRole('button', { name: /Hyrox completo/ }))
+    expect(within(foglio).getByRole('button', { name: 'Crea la sfida' })).toBeDisabled()
+    await userEvent.click(within(foglio).getByRole('radio', { name: 'Tempo' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea la sfida' }))
     await waitFor(() => expect(db.creaSfida).toHaveBeenCalledWith(expect.objectContaining({ teamId: 't1', workoutId: 'w1', metrica: 'tempo' })))
-    expect(db.assegnaInsieme).not.toHaveBeenCalled()
+    expect(finto.chiamateA('athlete_workouts', 'insert')).toHaveLength(0)
+  })
+
+  it('con un solo atleta dentro la sfida è spenta e la pagina dice perché', async () => {
+    dati.scheda.membri = dati.scheda.membri.filter(m => m.atleta_id !== 'c')
+    apriScheda()
+    expect(await screen.findByRole('button', { name: 'Crea una sfida' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Assegna workout' })).toBeEnabled()
+    expect(screen.getByText(/Per la sfida servono almeno due atleti/)).toBeInTheDocument()
+  })
+
+  it('se la scheda non si legge lo dice, non torna indietro da sola', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    db.leggiScheda.mockRejectedValueOnce(new Error('rete'))
+    apriScheda()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Non riesco a caricare il team.')
+    expect(naviga).not.toHaveBeenCalled()
   })
 
   it('accendere la classifica con membri dentro chiede conferma', async () => {
     apriScheda()
-    await userEvent.click(await screen.findByRole('switch', { name: 'Classifica visibile agli atleti' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Modifica' }))
+    await userEvent.click(await screen.findByRole('switch', { name: 'Classifica visibile a tutti' }))
     const conferma = await screen.findByRole('dialog', { name: 'Rendere visibile la classifica?' })
     expect(db.aggiornaTeam).not.toHaveBeenCalled()
     await userEvent.click(within(conferma).getByRole('button', { name: 'Rendi visibile' }))
@@ -196,13 +245,51 @@ describe('/team/:id — coach', () => {
 })
 
 describe('/team — coach', () => {
+  it('l\'elenco: chi è dentro, chi è in attesa, e a parte i team di un altro coach e gli archiviati', async () => {
+    dati.team.push(
+      { id: 't2', nome: 'Di Anna', coach_id: 'anna', chiuso_il: null, team_membri: [] },
+      { id: 't3', nome: 'Vecchio', coach_id: 'coach1', chiuso_il: giorniFa(9), team_membri: [] },
+    )
+    montaPagina(<Team />, { role: 'admin', user: coach })
+    const mio = await screen.findByRole('button', { name: /Doppia Hyrox/ })
+    expect(mio).toHaveTextContent('1 atleta, 1 in attesa')
+    expect(within(screen.getByRole('region', { name: 'Di altri coach' })).getByRole('button', { name: /Di Anna/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Archiviati' })).getByRole('button', { name: /Vecchio/ })).toBeInTheDocument()
+  })
+
+  it('crea e invita insieme: solo i suoi atleti non in pausa', async () => {
+    montaPagina(<Team />, { role: 'coach', user: coach })
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuovo team' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Nuovo team' })
+    await userEvent.click(await within(foglio).findByRole('button', { name: /Nora Nuova/ }))
+    expect(within(foglio).queryByText('Pietro Pausa')).toBeNull()
+    expect(within(foglio).queryByText('Xeno Altrui')).toBeNull()
+    await userEvent.type(within(foglio).getByLabelText('Nome del team'), 'Corsa')
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea e invita 1 atleta' }))
+    await waitFor(() => expect(db.invita).toHaveBeenCalledWith('nuovo', ['n']))
+    expect(naviga).toHaveBeenCalledWith('/team/nuovo')
+  })
+
+  it('inviti non partiti: il team c\'è, lo dice e lo apre (riprovando direbbe «hai già un team»)', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    db.invita.mockRejectedValueOnce(new Error('rete'))
+    montaPagina(<Team />, { role: 'coach', user: coach })
+    await userEvent.click(await screen.findByRole('button', { name: 'Nuovo team' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Nuovo team' })
+    await userEvent.click(await within(foglio).findByRole('button', { name: /Nora Nuova/ }))
+    await userEvent.type(within(foglio).getByLabelText('Nome del team'), 'Corsa')
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea e invita 1 atleta' }))
+    await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalledWith(expect.stringContaining('Il team è creato')))
+    expect(naviga).toHaveBeenCalledWith('/team/nuovo')
+  })
+
   it('un nome già usato dà un messaggio chiaro', async () => {
     dati.creaErrore = { code: '23505', message: 'duplicate key' }
     montaPagina(<Team />, { role: 'coach', user: coach })
     await userEvent.click(await screen.findByRole('button', { name: 'Nuovo team' }))
     const foglio = await screen.findByRole('dialog', { name: 'Nuovo team' })
     await userEvent.type(within(foglio).getByLabelText('Nome del team'), 'Doppia Hyrox')
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea team' }))
     expect(await within(foglio).findByText('Hai già un team con questo nome.')).toBeInTheDocument()
   })
 
@@ -214,7 +301,7 @@ describe('/team — coach', () => {
     expect(within(scelta).getByRole('option', { name: /Hyrox Milano/ })).toBeInTheDocument()
     expect(within(scelta).queryByRole('option', { name: /Gara passata/ })).not.toBeInTheDocument()
     await userEvent.type(within(foglio).getByLabelText('Nome del team'), 'Corsa')
-    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea' }))
+    await userEvent.click(within(foglio).getByRole('button', { name: 'Crea team' }))
     await waitFor(() => expect(db.creaTeam).toHaveBeenCalledWith({ nome: 'Corsa', evento_id: null, classifica_visibile: false }))
     expect(naviga).toHaveBeenCalledWith('/team/nuovo')
   })
@@ -265,14 +352,14 @@ describe('/team/:id — atleta', () => {
   it('da atleta i compagni non sono toccabili', async () => {
     dati.scheda.team.classifica_visibile = true
     apriDaAtleta()
-    const membri = await screen.findByRole('region', { name: 'Membri' })
+    const membri = await screen.findByRole('region', { name: 'Atleti' })
     expect(within(membri).getByText('Giulia N.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Scheda di/ })).toBeNull()
   })
 
   it('con la classifica nascosta: né testa a testa né podio', async () => {
     apriDaAtleta()
-    await screen.findByRole('region', { name: 'Membri' })
+    await screen.findByRole('region', { name: 'Atleti' })
     expect(screen.queryByRole('region', { name: 'Testa a testa' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Classifica' })).toBeNull()
   })

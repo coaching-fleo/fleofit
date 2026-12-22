@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, waitFor, act } from '@testing-library/react'
+import { cleanup, render, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 import { addDays, format, startOfWeek } from 'date-fns'
@@ -27,6 +27,8 @@ const db = await vi.hoisted(async () => ({
   cadeAssegnazione: 0, // quante insert su athlete_workouts falliscono, dalla prima
   invoke: null,
   cancello: null, // una Promise: le insert aspettano che si apra (un «Assegna» in corso)
+  team: [],
+  teamErrore: false,
   gruppiErrore: false, // la lettura dei gruppi cade (rete)
   attesaScheletro: null, // una Promise: lo scheletro arriva quando si apre
 }))
@@ -37,6 +39,9 @@ vi.mock('../../supabaseClient', () => {
   const tabella = (t) => {
     if (t === 'athletes') return db.athletes
     if (t === 'gruppi_atleti') return db.gruppi
+    if (t === 'team') return db.team
+    if (t === 'team_membri') return db.team.flatMap(x => x.team_membri.map(m => ({ ...m, team_id: x.id })))
+    if (t === 'coach_atleti') return db.athletes.map(a => ({ coach_id: 'c1', athlete_id: a.id }))
     if (t === 'athlete_workouts') return db.esistenti
     return []
   }
@@ -55,7 +60,7 @@ vi.mock('../../supabaseClient', () => {
       single: () => { singolo = true; return lettura },
       maybeSingle: () => { singolo = true; return lettura },
       then: (ok, ko) => {
-        if (t === 'gruppi_atleti' && db.gruppiErrore) return Promise.resolve({ data: null, error: { message: 'rete assente' } }).then(ok, ko)
+        if ((t === 'gruppi_atleti' && db.gruppiErrore) || (t === 'team' && db.teamErrore)) return Promise.resolve({ data: null, error: { message: 'rete assente' } }).then(ok, ko)
         const righe = tabella(t).filter(r => filtri.every(f => f(r)))
         return Promise.resolve({ data: singolo ? (righe[0] ?? null) : righe, error: null }).then(ok, ko)
       },
@@ -160,6 +165,8 @@ beforeEach(() => {
   db.invoke = null
   db.cancello = null
   db.gruppiErrore = false
+  db.team = []
+  db.teamErrore = false
   db.attesaScheletro = null
   db.apri = null
   globalThis.localStorage.clear()
@@ -222,6 +229,51 @@ describe('Riproponi', () => {
     const vuoto = await screen.findByRole('button', { name: /^Nessuno/ })
     expect(vuoto).toBeDisabled()
     expect(vuoto).toHaveTextContent('Nessuno nel gruppo')
+  })
+
+  // Una settimana intera a un team (22/12/2026): riceve solo chi ha accettato.
+  describe('i team in «Per chi»', () => {
+    const doppia = () => ({ id: 't1', nome: 'Doppia', coach_id: 'c1', chiuso_il: null, team_membri: [
+      { atleta_id: 'a1', stato: 'dentro' }, { atleta_id: 'a2', stato: 'invitato' }, { atleta_id: 'a3', stato: 'dentro' },
+    ] })
+
+    it('sono in una sezione loro; chi non ha accettato non riceve; un team vuoto non si sceglie', async () => {
+      db.team = [doppia(), { id: 't2', nome: 'Appena nato', coach_id: 'c1', chiuso_il: null, team_membri: [{ atleta_id: 'a2', stato: 'invitato' }] }]
+      monta()
+      const sezione = await screen.findByRole('region', { name: 'Team' })
+      expect(within(screen.getByRole('region', { name: 'Gruppi' })).queryByText('Doppia')).toBeNull()
+      const vuoto = within(sezione).getByRole('button', { name: /^Appena nato/ })
+      expect(vuoto).toBeDisabled()
+      expect(vuoto).toHaveTextContent('Nessuno ha ancora accettato')
+      await finoAlMese({ chi: 'Doppia', settimane: 1 })
+      expect(screen.getByText('6 workout a 2 persone')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+      await waitFor(() => expect(db.ins.athlete_workouts).toHaveLength(6))
+      expect(new Set(db.ins.athlete_workouts.map(r => r.athlete_id))).toEqual(new Set(['a1', 'a3']))
+    })
+
+    it('con l\'interruttore spento la sezione non c\'è', async () => {
+      globalThis.funzioniSpente = ['team']
+      db.team = [doppia()]
+      monta()
+      await screen.findByRole('region', { name: 'Gruppi' })
+      expect(screen.queryByRole('region', { name: 'Team' })).toBeNull()
+    })
+
+    it('team non letti: i gruppi restano, e una bozza per un team aspetta «riprova»', async () => {
+      db.team = [doppia()]
+      monta()
+      await finoAlMese({ chi: 'Doppia', settimane: 1 })
+      cleanup()
+      db.teamErrore = true
+      monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
+      const riprova = await screen.findByRole('button', { name: 'Team non caricato: riprova' })
+      expect(screen.getByRole('button', { name: /^Assegna/ })).toBeDisabled()
+      db.teamErrore = false
+      await userEvent.click(riprova)
+      expect(await screen.findByText('6 workout a 2 persone')).toBeInTheDocument()
+    })
   })
 
   it('gli avvisi: chi ha già un workout in un giorno del mese', async () => {

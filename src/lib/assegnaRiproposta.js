@@ -1,8 +1,9 @@
 import { creaWorkoutAssegnato } from './bozzaSettimana'
-import { DEPOSITO_RIPROPOSTA, chiaveVoce, segno } from './riproposta'
+import { DEPOSITO_RIPROPOSTA, chiaveVoce, eInsieme, segno } from './riproposta'
 import { segnalaMomentoNotifiche } from './permessoNotifiche'
 import { traccia } from './avvioStatistiche'
 import { ID_ESEMPIO } from './atletaEsempio/riconosci'
+import { dentroDelTeam } from './teamDb'
 
 // Scheletri: «Assegna» della riproposta. Per ogni atleta e per ogni voce del mese crea il
 // workout (stessa via di «Duplica settimana»), segna ogni coppia riuscita nella bozza e,
@@ -11,14 +12,31 @@ import { ID_ESEMPIO } from './atletaEsempio/riconosci'
 /** «Nome Cognome» di una riga di `athletes`, o «Atleta». */
 export const nomeAtleta = (a) => [a?.name, a?.surname].filter(Boolean).join(' ').trim() || 'Atleta'
 
+async function idDelGruppo(supabase, id) {
+  const { data: g, error } = await supabase.from('gruppi_atleti').select('atleti').eq('id', id).maybeSingle()
+  if (error) throw new Error(error.message || 'gruppo non letto')
+  const gruppo = Array.isArray(g) ? g[0] : g
+  if (!Array.isArray(gruppo?.atleti)) throw new Error('Il gruppo non c\'è più')
+  return gruppo.atleti.filter(a => a !== ID_ESEMPIO)
+}
+
+async function idDelTeam(supabase, id) {
+  const { data: t, error } = await supabase.from('team').select('id, chiuso_il').eq('id', id).maybeSingle()
+  if (error) throw new Error(error.message || 'team non letto')
+  if (!t) throw new Error('Il team non c\'è più')
+  if (t.chiuso_il) throw new Error('Il team è archiviato')
+  return dentroDelTeam(id, supabase)
+}
+
 /**
- * Le persone a cui assegnare, lette ADESSO: il gruppo può essere cambiato dopo la bozza.
+ * Le persone a cui assegnare, lette ADESSO: il gruppo (o il team, dove conta solo chi
+ * ha accettato e segue ancora il coach) può essere cambiato dopo la bozza.
  * Chi è stato cancellato (`deleted_at`) si salta. Una persona è lei e basta.
  * 🔴 Marco, l'atleta di esempio, non c'è MAI: vive sul dispositivo (la pagina lo
  * assegna in locale prima di arrivare qui), e il suo id non va nemmeno in una lettura.
  */
 export async function atletiDi(supabase, perChi) {
-  if (perChi.tipo !== 'gruppo') {
+  if (!eInsieme(perChi)) {
     if (perChi.id === ID_ESEMPIO) return []
     const { data, error } = await supabase.from('athletes').select('id, deleted_at').eq('id', perChi.id).maybeSingle()
     if (error) throw new Error(error.message || 'atleta non letto')
@@ -28,11 +46,7 @@ export async function atletiDi(supabase, perChi) {
     return [{ id: perChi.id, nome: perChi.nome }]
   }
 
-  const { data: g, error } = await supabase.from('gruppi_atleti').select('atleti').eq('id', perChi.id).maybeSingle()
-  if (error) throw new Error(error.message || 'gruppo non letto')
-  const gruppo = Array.isArray(g) ? g[0] : g
-  const ids = Array.isArray(gruppo?.atleti) ? gruppo.atleti.filter(a => a !== ID_ESEMPIO) : null
-  if (!ids) throw new Error('Il gruppo non c\'è più')
+  const ids = perChi.tipo === 'team' ? await idDelTeam(supabase, perChi.id) : await idDelGruppo(supabase, perChi.id)
   if (ids.length === 0) return []
 
   const { data, error: e2 } = await supabase.from('athletes')
@@ -143,7 +157,8 @@ async function assegnaUnGiro(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, 
     if (!salva()) return { creati: 0, errori: [SPAZIO_PIENO], persone }
   }
 
-  const gruppo = bozza.perChi.tipo === 'gruppo'
+  const gruppo = eInsieme(bozza.perChi)
+  const team = bozza.perChi.tipo === 'team'
   const fatte = new Set(corrente.fatte)
   const titoliUsati = {}
   let creati = 0
@@ -156,7 +171,7 @@ async function assegnaUnGiro(supabase, bozza, { deposito = DEPOSITO_RIPROPOSTA, 
       if (fatte.has(k)) continue
       const r = await creaWorkoutAssegnato(supabase, {
         atletaId: p.id, voce: v, titoliUsati,
-        sectionsExtra: { scheletro: segno({ invio: idInvio, data: v.data, seduta: v.seduta, gruppo }) },
+        sectionsExtra: { scheletro: segno({ invio: idInvio, data: v.data, seduta: v.seduta, gruppo, team }) },
       })
       if (r.errore) {
         errori.push(`${p.nome} · ${v.nome || v.data}: ${r.errore}`)

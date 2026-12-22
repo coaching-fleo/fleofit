@@ -119,7 +119,7 @@ describe('La scheda di Marco', () => {
     expect(screen.queryByText(/messagg/i)).not.toBeInTheDocument()
     await userEvent.click(screen.getByLabelText('Altre azioni'))
     const menu = await screen.findByRole('menu')
-    for (const vietata of [/Modifica scheda/, /Esporta dati/, /in pausa/, /Team e gruppi/]) {
+    for (const vietata of [/Modifica scheda/, /Esporta dati/, /in pausa/, /Gruppi e team/]) {
       expect(within(menu).queryByText(vietata)).not.toBeInTheDocument()
     }
     expect(chiamateConEsempio()).toEqual([])

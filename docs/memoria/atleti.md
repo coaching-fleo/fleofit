@@ -136,15 +136,17 @@ coach per assegnare lo stesso allenamento a più persone». Disegno e piano:
   chip (`ChipGruppi` di `GruppiUI.jsx`). Un tocco **aggiunge** i membri che mancano; se erano già
   tutti scelti li **toglie**; chi è stato scelto a mano fuori dal gruppo resta (`alternaGruppo`).
   Con 2+ scelti che non sono già un gruppo compare «Salva come gruppo». La gestione (crea, rinomina,
-  cambia atleti, elimina) è nel foglio `FoglioGruppi`, dal bottone «Gruppi» della pagina Atleti
-  (accanto a «Team»; sul desktop accanto a «Nuovo atleta»), importato pigro.
+  cambia atleti, elimina) è, dal 22/12/2026, nelle pagine `/gruppi` e `/gruppi/:id` (prima era il foglio
+  `FoglioGruppi`, tolto), dal bottone «Gruppi / Li vedi solo tu» della pagina Atleti
+  (accanto a «Team»; sul desktop accanto a «Invita atleta»). Dalla pagina del gruppo si assegna un
+  workout a tutti (`team.md`, «9-gruppi-e-team»). In «Assegna Workout» i team hanno una riga di chip loro.
 - 🔴 **`atleti` è un array di id, non una tabella di collegamento**: un atleta cancellato o passato a
   un altro coach RESTA nell'array. Si contano e si assegnano solo i `membriVisibili` (la lista già
   filtrata da RLS e `deleted_at`); l'editor, salvando, riscrive l'array senza di loro.
 - Un gruppo non lega niente: le assegnazioni sono le solite, una per atleta. Aggiungere qualcuno a un
   gruppo non gli dà i workout già assegnati.
 - Peso: il chunk `WorkoutDetail` è salito di 4,8 KB (111,35 → 116,11 KB, misurato il 16/11/2026).
-- **Anche dalla scheda atleta** (16/11/2026): voce «Team e gruppi» e riga «Gruppi: …», il foglio
+- **Anche dalla scheda atleta** (16/11/2026): voce «Gruppi e team» (fino al 22/12 «Team e gruppi») e riga «Gruppi: …», il foglio
   `FoglioTeamGruppi` mette o toglie quell'atleta e crea un gruppo con dentro lui
   (`docs/memoria/scheda-atleta.md`, «9-team-e-gruppi»).
 

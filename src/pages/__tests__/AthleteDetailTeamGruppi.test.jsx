@@ -4,7 +4,7 @@ import { montaPagina } from '../../test/montaPagina'
 
 // Perché questi test esistono
 // ────────────────────────────
-// «Team e gruppi» dalla scheda di un atleta (16/11/2026). Gli errori che a
+// «Gruppi e team» dalla scheda di un atleta (16/11/2026). Gli errori che a
 // schermo non danno errore: la sezione Team visibile con l'interruttore spento
 // (gli atleti vedrebbero inviti a una funzione che non c'è), una voce di menu
 // che apre un foglio vuoto quando le tabelle mancano, un gruppo salvato senza
@@ -52,8 +52,8 @@ const attendiScheda = () => waitFor(() => expect(screen.getByRole('heading', { n
 const apriMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
 const apriFoglio = async () => {
   apriMenu()
-  fireEvent.click(await screen.findByRole('menuitem', { name: 'Team e gruppi' }))
-  return screen.findByRole('dialog', { name: /Team e gruppi/ })
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Gruppi e team' }))
+  return screen.findByRole('dialog', { name: /^Gruppi e team di/ })
 }
 const T = (id, extra) => ({ id, nome: `Team ${id}`, coach_id: 'coach', chiuso_il: null, ...extra })
 
@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
-describe('Team e gruppi nella scheda atleta (coach)', () => {
+describe('Gruppi e team nella scheda atleta (coach)', () => {
   it('la riga «Gruppi:» elenca i gruppi in cui è l’atleta', async () => {
     dati.gruppi = { disponibile: true, gruppi: [{ id: 'g1', nome: 'Hyrox martedì', atleti: ['a5'] }, { id: 'g2', nome: 'Corsa', atleti: ['x'] }] }
     monta(); await attendiScheda()
@@ -126,8 +126,8 @@ describe('Team e gruppi nella scheda atleta (coach)', () => {
     dati.mieiTeam = { disponibile: true, team: [T('t1')] }
     monta(); await attendiScheda()
     const foglio = await apriFoglio()
-    expect(within(foglio).getByText('Gruppi')).toBeInTheDocument()
-    expect(within(foglio).queryByText('Team')).not.toBeInTheDocument()
+    expect(within(foglio).getByText('Gruppi · li vedi solo tu')).toBeInTheDocument()
+    expect(within(foglio).queryByText(/^Team/)).not.toBeInTheDocument()
     expect(tdb.leggiMieiTeam).not.toHaveBeenCalled()
   })
 
@@ -138,7 +138,7 @@ describe('Team e gruppi nella scheda atleta (coach)', () => {
     await waitFor(() => expect(gdb.elencoGruppi).toHaveBeenCalled())
     apriMenu()
     await screen.findByRole('menuitem', { name: 'Esporta dati' })
-    expect(screen.queryByRole('menuitem', { name: 'Team e gruppi' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('menuitem', { name: 'Gruppi e team' })).not.toBeInTheDocument()
   })
 
   it('tabelle dei team assenti: niente sezione Team anche ad interruttore acceso', async () => {
@@ -146,6 +146,6 @@ describe('Team e gruppi nella scheda atleta (coach)', () => {
     monta(); await attendiScheda()
     await waitFor(() => expect(tdb.leggiTeamAtleta).toHaveBeenCalled())
     const foglio = await apriFoglio()
-    expect(within(foglio).queryByText('Team')).not.toBeInTheDocument()
+    expect(within(foglio).queryByText(/^Team/)).not.toBeInTheDocument()
   })
 })

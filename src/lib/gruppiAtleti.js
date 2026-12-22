@@ -71,7 +71,7 @@ export function gruppiDi(gruppi = [], atletaId) {
 /**
  * L'array `atleti` del gruppo con questo atleta dentro (in coda, una volta
  * sola) o fuori. Gli altri id restano come sono: dalla scheda atleta non si
- * sa chi il coach vede ancora, e la pulizia la fa l'editor di FoglioGruppi.
+ * sa chi il coach vede ancora, e la pulizia la fa FoglioModificaGruppo.
  */
 export function conAtleta(gruppo, atletaId, dentro) {
   const ids = (Array.isArray(gruppo?.atleti) ? gruppo.atleti : []).filter(id => id !== atletaId)

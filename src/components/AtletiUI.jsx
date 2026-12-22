@@ -188,7 +188,7 @@ export function AvatarAtleta({ foto, sigla, spento = false, dimensione = 42 }) {
   if (foto && !rotta) {
     return (
       <span className={base} style={stile}>
-        <img src={foto} alt="" className={`w-full h-full object-cover ${spento ? 'opacity-60' : ''}`}
+        <img loading="lazy" src={foto} alt="" className={`w-full h-full object-cover ${spento ? 'opacity-60' : ''}`}
           onError={() => setRotta(true)} />
       </span>
     )

@@ -1,20 +1,24 @@
-// FoglioNuovoTeam — «Nuovo team» (06/11/2026, spec §6): nome, la gara se c'è
-// (solo gare future), e se la classifica è visibile agli atleti. `onCrea`
-// torna un messaggio d'errore da mostrare nel foglio, o null se è andata.
-// ⚠️ X «Chiudi» e «Annulla»: il tasto indietro di Android li trova.
+// FoglioNuovoTeam — «Nuovo team» (06/11/2026, spec §6): nome, la gara se c'è (solo
+// gare future), se la classifica è visibile, e con `coachId` anche chi invitare
+// (22/12/2026). `onCrea` torna un messaggio d'errore da mostrare nel foglio, o null.
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabaseClient'
 import { separaCodice } from '../lib/codiceWorkout'
-import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL } from '../lib/stiliCard'
-import { useBottomSheet } from '../useBottomSheet'
-import { Foglio } from './FoglioMessaggio'
+import { format } from 'date-fns'
+import { BOTTONE_BRAND, LABEL } from '../lib/stiliCard'
+import { invitabili } from '../lib/membriTeam'
+import { alterna, quantiAtleti } from '../lib/gruppiTeam'
+import CorniceFoglio from './CorniceFoglio'
+import { ElencoSpunta } from './FoglioModificaGruppo'
 import { CAMPO_TEAM, CampoTeam, Interruttore } from './TeamUI'
 
-const oggi = () => new Date().toISOString().slice(0, 10)
+const oggi = () => format(new Date(), 'yyyy-MM-dd')
 const eGara = (w) => w?.sections?.category === 'Event' || w?.sections?.isEvent === true
 
-export default function FoglioNuovoTeam({ onCrea, onChiudi }) {
-  const sheet = useBottomSheet(onChiudi)
+export default function FoglioNuovoTeam({ coachId = null, onCrea, onChiudi }) {
+  // Con `coachId` si scelgono subito gli atleti da invitare; dalla scheda di un atleta no.
+  const [atleti, setAtleti] = useState(null)
+  const [scelti, setScelti] = useState(() => new Set())
   const [nome, setNome] = useState('')
   const [evento, setEvento] = useState('')
   const [visibile, setVisibile] = useState(false)
@@ -38,17 +42,33 @@ export default function FoglioNuovoTeam({ onCrea, onChiudi }) {
     return () => { vivo = false }
   }, [])
 
-  const crea = async () => {
+  useEffect(() => {
+    if (!coachId) return undefined
+    let vivo = true
+    Promise.all([
+      supabase.from('athletes').select('id, name, surname, photo_url, notes, deleted_at').order('name'),
+      supabase.from('coach_atleti').select('athlete_id').eq('coach_id', coachId),
+    ]).then(([a, c]) => {
+      if (!vivo) return
+      if (a.error || c.error) { setErrore('Non riesco a caricare gli atleti. Puoi creare il team e invitarli dopo.'); return }
+      const ids = new Set(c.data.map(r => r.athlete_id))
+      setAtleti(invitabili(a.data.filter(x => ids.has(x.id)), [], coachId))
+    })
+    return () => { vivo = false }
+  }, [coachId])
+
+  const crea = async (chiudi) => {
     if (!nome.trim() || invio) return
     setInvio(true)
     setErrore(null)
-    const msg = await onCrea({ nome: nome.trim(), evento_id: evento || null, classifica_visibile: visibile })
+    const msg = await onCrea({ nome: nome.trim(), evento_id: evento || null, classifica_visibile: visibile, atleti: [...scelti] })
     if (msg) { setErrore(msg); setInvio(false) }
-    else sheet.chiudi()
+    else chiudi()
   }
 
   return (
-    <Foglio titolo="Nuovo team" {...sheet}>
+    <CorniceFoglio titolo="Nuovo team" sottotitolo="Gli atleti ricevono un invito, entra chi accetta" onChiudi={onChiudi}>
+      {(chiudi) => (
       <div className="flex flex-col gap-3.5 pb-1">
         <CampoTeam etichetta="Nome del team" valore={nome} onChange={(v) => { setNome(v); setErrore(null) }}
           maxLength={60} placeholder="Es. Doppia Hyrox Milano" errore={errore} />
@@ -68,11 +88,19 @@ export default function FoglioNuovoTeam({ onCrea, onChiudi }) {
           </span>
           <Interruttore etichetta="Classifica visibile agli atleti" attivo={visibile} onCambia={() => setVisibile(v => !v)} />
         </div>
-        <div className="flex gap-3 mt-1">
-          <button type="button" onClick={sheet.chiudi} className={BOTTONE_QUIETO}>Annulla</button>
-          <button type="button" onClick={crea} disabled={!nome.trim() || invio} className={BOTTONE_BRAND}>Crea</button>
+        {atleti && (
+          <div className="flex flex-col gap-2.5 mt-1">
+            <span className={`${LABEL} px-1`}>{scelti.size ? `Chi inviti · ${scelti.size}` : 'Chi inviti'}</span>
+            <ElencoSpunta atleti={atleti} scelti={scelti} onAlterna={id => setScelti(x => alterna(x, id))} />
+          </div>
+        )}
+        <div className="sticky -bottom-5 -mx-4 px-4 pt-5 -mb-5 pb-5 bg-gradient-to-t from-[#141416] from-70% to-transparent">
+          <button type="button" onClick={() => crea(chiudi)} disabled={!nome.trim() || invio} className={`${BOTTONE_BRAND} w-full`}>
+            {invio ? 'Creo…' : scelti.size ? `Crea e invita ${quantiAtleti(scelti.size)}` : 'Crea team'}
+          </button>
         </div>
       </div>
-    </Foglio>
+      )}
+    </CorniceFoglio>
   )
 }

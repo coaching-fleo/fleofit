@@ -66,6 +66,14 @@ describe('HeroOggi', () => {
     fireEvent.click(screen.getByRole('button', { name: /Fai la challenge/ }))
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
+  it('con `sfida` c\'è la pillola, e il tocco apre la sfida, non la scheda', () => {
+    const onApri = vi.fn()
+    const onOpen = vi.fn()
+    render(<HeroOggi titolo="Test 5 km" categoria="Running" stato="Allenamento di oggi" onOpen={onOpen} onToggle={() => {}} sfida={{ nome: 'Doppia', onApri }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sfida con Doppia' }))
+    expect(onApri).toHaveBeenCalledTimes(1)
+    expect(onOpen).not.toHaveBeenCalled()
+  })
   it('senza, resta «Completa»', () => {
     render(<HeroOggi titolo="Hyrox" categoria="Hyrox" stato="Allenamento di oggi" onOpen={() => {}} onToggle={() => {}} />)
     expect(screen.getByRole('button', { name: /Completa/ })).toBeInTheDocument()

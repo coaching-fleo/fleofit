@@ -213,6 +213,15 @@ describe('«Solo per Marco» o «Per tutto il gruppo»', () => {
     expect(aggiornamentiSorelle()).toHaveLength(0)
   })
 
+  it('le copie di un team si chiamano team, non gruppo', async () => {
+    stato.righe = conGruppo()
+    stato.workout = { ...stato.base, sections: { ...stato.base.sections, scheletro: { ...SEGNO, team: true } } }
+    await sovrascrivi()
+    const foglio = await screen.findByRole('dialog', { name: PER_CHI })
+    expect(within(foglio).getByRole('button', { name: 'Per tutto il team' })).toBeTruthy()
+    expect(foglio.textContent).not.toMatch(/gruppo/)
+  })
+
   it('la X vale «Solo per Marco»', async () => {
     stato.righe = conGruppo()
     await sovrascrivi()

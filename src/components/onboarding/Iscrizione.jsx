@@ -12,6 +12,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../../supabaseClient'
+import { riduciFotoProfilo, estFotoProfilo } from '../../lib/fotoProfilo'
 import { datiAccordo, datiTermini } from '../../lib/consenso'
 import { erroreProfilo } from '../../lib/profiloAtleta'
 import { ERRORE_TERMINI, ERRORE_ACCORDO } from '../../lib/iscrizioneGuidata'
@@ -70,11 +71,11 @@ export default function Iscrizione({ user, onComplete, scegli = false }) {
       let photoUrl = meta.avatar_url || null
 
       if (photoFile) {
-        const ext = photoFile.name.split('.').pop()
-        const fileName = `${Date.now()}_${user.id}.${ext}`
+        const daCaricare = await riduciFotoProfilo(photoFile)
+        const fileName = `${Date.now()}_${user.id}.${estFotoProfilo(daCaricare)}`
         const { error: uploadError } = await supabase.storage
           .from('athlete-photos')
-          .upload(fileName, photoFile, { contentType: photoFile.type })
+          .upload(fileName, daCaricare, { contentType: daCaricare.type })
 
         if (!uploadError) {
           const { data: urlData } = supabase.storage.from('athlete-photos').getPublicUrl(fileName)

@@ -30,6 +30,8 @@ const finto = await vi.hoisted(async () => {
     athlete_workouts: ctrl.stato.assegnazioni,
     athletes: ctrl.stato.atleti ?? [{ id: 'u1', name: 'Marco', surname: 'Rinaldi' }],
     gruppi_atleti: ctrl.stato.gruppi ?? [],
+    team: ctrl.stato.team ?? [],
+    coach_atleti: ctrl.stato.coachAtleti ?? [],
   }), { erroreSu: () => ctrl.stato.guasti ?? [], codiceErrore: 'PGRST205' })
 })
 
@@ -513,6 +515,22 @@ describe('il foglio «Assegna Workout»', () => {
       expect(chip).toHaveAttribute('aria-pressed', 'true')
       await userEvent.click(chip)
       expect(foglio().queryByRole('button', { name: /Procedi/ })).not.toBeInTheDocument()
+    })
+
+    // Gruppi e team in due righe separate (22/12/2026): nel team conta solo chi ha accettato.
+    it('i team hanno la loro riga, con chi ha accettato', async () => {
+      ctrl.stato.gruppi = [G('g1', 'Bianchi', ['u2', 'u3'])]
+      ctrl.stato.team = [{ id: 't1', nome: 'Doppia', coach_id: 'coach', chiuso_il: null, team_membri: [
+        { atleta_id: 'u2', stato: 'dentro' }, { atleta_id: 'u3', stato: 'invitato' },
+      ] }]
+      ctrl.stato.coachAtleti = [{ athlete_id: 'u2' }, { athlete_id: 'u3' }]
+      try {
+        await apriFoglio()
+        const chip = await foglio().findByRole('button', { name: 'Team Doppia, 1 atleta' })
+        expect(chip.parentElement).not.toBe(foglio().getByRole('button', { name: 'Gruppo Bianchi, 2 atleti' }).parentElement)
+        await userEvent.click(chip)
+        expect(foglio().getByRole('button', { name: /Procedi \(1\)/ })).toBeInTheDocument()
+      } finally { delete ctrl.stato.team; delete ctrl.stato.coachAtleti }
     })
 
     it('chi è scelto a mano resta quando si tocca un gruppo', async () => {

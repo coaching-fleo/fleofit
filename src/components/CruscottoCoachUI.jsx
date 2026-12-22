@@ -23,7 +23,7 @@ export function Volto({ foto, nome, anello = '', piccolo = false }) {
     <span className={`${piccolo ? 'w-[34px] h-[34px] text-xs' : 'w-10 h-10 text-[13px]'} rounded-full bg-[#2a2a2a] shrink-0 overflow-hidden
                       flex items-center justify-center text-gray-300 font-extrabold ${anello}`}>
       {foto
-        ? <img src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
+        ? <img loading="lazy" src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} />
         : (iniziali || <User size={16} aria-hidden="true" />)}
     </span>
   )

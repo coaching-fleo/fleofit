@@ -1,6 +1,7 @@
 // SchedaTeam — /team/:id (06/11/2026, spec §6-§7). Due facce sulla stessa rotta:
-//   · coach: Membri (con lo stato in parole, Invita, Reinvita, Annulla invito),
-//     Sfide («Assegna»: insieme o sfida), Impostazioni (classifica visibile, chiudi team);
+//   · coach: Atleti (con lo stato in parole, Invita, Reinvita, Annulla invito),
+//     «Assegna workout», «Crea una sfida», «Modifica» (nome, classifica, chi togliere,
+//     archivia/riapri/elimina);
 //   · atleta: i compagni dentro, le sfide, e «Esci dal team».
 // I nomi arrivano da `team_scheda` (l'atleta non legge `athletes` altrui).
 // Funzione assente o team non più visibile → torna alla lista.
@@ -10,7 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../App'
 import { eStaff } from '../lib/ruoli'
 import {
-  aggiornaTeam, annullaInvito, togliDalTeam, assegnaInsieme, cancellaMieiRisultati, chiudiTeam, creaSfida, invita, leggiScheda, leggiSfide, rispondi,
+  aggiornaTeam, annullaInvito, togliDalTeam, eliminaTeam, riapriTeam, cancellaMieiRisultati, chiudiTeam, creaSfida, invita, leggiScheda, leggiSfide, rispondi,
 } from '../lib/teamDb'
 import { scriviValore, testaATesta, vittorie } from '../lib/sfidaTeam'
 import {
@@ -22,12 +23,16 @@ import { vibraSuccesso } from '../lib/aptica'
 import { useIndietro } from '../useIndietro'
 import { CustomConfirm } from '../components/CustomModals'
 import {
-  CartaTeam, Duello, Interruttore, Podio, RigaClassifica, RigaMembro, RigaSfida, SezioneTeam, StrisciaMembri, TestataTeam,
+  CartaTeam, Duello, Podio, RigaClassifica, RigaMembro, RigaSfida, SezioneTeam, StrisciaMembri, TestataTeam,
 } from '../components/TeamUI'
 import FoglioInvitaTeam from '../components/FoglioInvitaTeam'
 import FoglioNuovaSfida from '../components/FoglioNuovaSfida'
-import { CARTA_MODALE } from '../lib/stiliCard'
-import { Plus } from 'lucide-react'
+import { mostraAvviso } from '../lib/avviso'
+import { CARTA_MODALE, VETRO } from '../lib/stiliCard'
+import { AzioniGruppo, EtichettaGruppo } from '../components/GruppoUI'
+import { quantiAtleti } from '../lib/gruppiTeam'
+import FoglioAssegnaGruppo from '../components/FoglioAssegnaGruppo'
+import FoglioModificaTeam from '../components/FoglioModificaTeam'
 
 const RIPROVA = 'Controlla la connessione e riprova.'
 const AZIONE = 'shrink-0 min-h-9 px-3 rounded-full bg-white/[.07] border border-white/[.12] text-[12.5px] font-bold ' +
@@ -44,18 +49,18 @@ export default function SchedaTeam() {
   const [foglio, setFoglio] = useState(null)   // 'invita' | 'sfida' | null
   const [conferma, setConferma] = useState(null)
   const [occupato, setOccupato] = useState(false)
-  // «Modifica» sui membri (16/11/2026): mostra chi è dentro in righe, con «Togli».
-  const [gestisci, setGestisci] = useState(false)
+  const [errore, setErrore] = useState(false)
 
   const carica = useCallback(async () => {
     try {
       const [s, f] = await Promise.all([leggiScheda(id), leggiSfide(id)])
       if (!s.disponibile || !s.scheda) { navigate('/team', { replace: true }); return }
+      setErrore(false)
       setScheda(s.scheda)
       setSfide(f.sfide || [])
     } catch (e) {
       console.warn('Team non caricato:', e)
-      navigate('/team', { replace: true })
+      setErrore(true)
     }
   }, [id, navigate])
   // eslint-disable-next-line react-hooks/set-state-in-effect -- la lettura iniziale
@@ -76,10 +81,11 @@ export default function SchedaTeam() {
     } finally { setOccupato(false) }
   }
   const invitaAtleti = (ids) => fai(async () => { await invita(id, ids); vibraSuccesso() }, 'Invito non partito.')
-  // «Insieme» non crea una sfida: assegna e basta (09/11/2026).
-  const nuovaSfida = ({ modo, ...campi }) => modo === 'sfida'
-    ? fai(async () => { await creaSfida({ teamId: id, ...campi }); vibraSuccesso() }, 'Sfida non creata.')
-    : fai(async () => { await assegnaInsieme({ teamId: id, ...campi }); vibraSuccesso() }, 'Allenamento non assegnato.')
+  const nuovaSfida = (campi) => fai(async () => {
+    const { assegnati, gia } = await creaSfida({ teamId: id, ...campi })
+    vibraSuccesso()
+    mostraAvviso({ testo: `Sfida creata per ${quantiAtleti(assegnati.length + gia)}` })
+  }, 'Sfida non creata.')
 
   const cambiaClassifica = () => {
     const nuova = !team.classifica_visibile
@@ -94,10 +100,10 @@ export default function SchedaTeam() {
     } else applica()
   }
   const chiedichiusura = () => setConferma({
-    title: 'Chiudere il team?',
-    message: 'Non si potranno più invitare atleti né creare sfide. La storia delle sfide resta.',
-    confirmLabel: 'Chiudi team',
-    onConfirm: () => fai(() => chiudiTeam(id), 'Team non chiuso.'),
+    title: 'Archiviare il team?',
+    message: 'Le sfide fatte restano. Puoi riaprirlo quando vuoi.',
+    confirmLabel: 'Archivia',
+    onConfirm: () => fai(() => chiudiTeam(id), 'Team non archiviato.'),
   })
 
   // Togliere chi è dentro (supabase/schema/team_togli_2026-11-16.sql): la riga
@@ -107,6 +113,21 @@ export default function SchedaTeam() {
     message: 'Non vedrà più il team e le sue sfide. I risultati che ha già inserito restano, senza nome. Potrai reinvitarlo quando vuoi.',
     confirmLabel: 'Togli',
     onConfirm: () => fai(() => togliDalTeam(id, m.atleta_id), 'Atleta non tolto dal team.'),
+  })
+
+  const chiediElimina = () => setConferma({
+    title: `Eliminare «${team.nome}»?`,
+    message: 'Spariscono anche le sue sfide e i risultati, per sempre. Gli allenamenti già assegnati restano agli atleti.',
+    confirmLabel: 'Elimina',
+    onConfirm: async () => {
+      try {
+        await eliminaTeam(id)
+        navigate('/team', { replace: true })
+      } catch (e) {
+        console.warn('Team non eliminato:', e)
+        mostraErrore(`Team non eliminato. ${RIPROVA}`)
+      }
+    },
   })
 
   const azioneMembro = (m) => {
@@ -131,6 +152,7 @@ export default function SchedaTeam() {
   // Solo il coach apre la scheda atleta (/athletes/:id è sua): per l'atleta i compagni non si toccano.
   const apriAtleta = staff ? (atletaId) => navigate(`/athletes/${atletaId}`) : null
   // Il coach vede anche chi non è (ancora, o più) dentro, con lo stato e l'azione.
+  const inAttesa = membri.filter(m => m.stato === 'invitato').length
   const fuori = staff ? membri.filter(m => m.stato !== 'dentro') : []
   // Nei posti stretti (righe delle sfide) il nome breve; «Ex membro» resta tale.
   const nomeCorto = (atletaId) => {
@@ -173,14 +195,22 @@ export default function SchedaTeam() {
 
   return (
     <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)] pb-[var(--fondo-pagina)]">
-      <TestataTeam titolo={team?.nome || 'Team'} onIndietro={indietro}
+      <TestataTeam largo={!!staff} titolo={team?.nome || 'Team'} onIndietro={indietro}
         dettaglio={team ? [
-          team.chiuso_il ? 'Chiuso' : `${dentro.length} dentro`,
+          team.chiuso_il ? 'Archiviato' : [dentro.length === 1 ? '1 atleta' : `${dentro.length} atleti`, staff && inAttesa ? `${inAttesa} in attesa` : null].filter(Boolean).join(', '),
           team.evento ? `${separaCodice(team.evento.titolo || '').nome || team.evento.titolo} · ${giornoBreve(team.evento.data)}` : null,
         ].filter(Boolean).join(' · ') : null} />
 
+      {errore && !team && <p role="alert" className="mt-6 text-center text-[15px] text-gray-300">Non riesco a caricare il team. <button type="button" onClick={carica} className="font-bold text-white underline">Riprova</button></p>}
       {team && (
-        <div className="cascata max-w-2xl mx-auto flex flex-col gap-7 mt-2">
+        <div className={`cascata mx-auto flex flex-col gap-7 mt-1 max-w-2xl ${staff ? 'lg:max-w-[1120px] lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:[&>.intera]:col-span-2' : ''}`}>
+          {staff && <div className="intera flex items-center justify-between gap-3"><EtichettaGruppo condiviso /><button type="button" onClick={() => setFoglio('modifica')} className={`shrink-0 min-h-11 px-4 rounded-[13px] text-[14px] font-bold ${VETRO}`}>Modifica</button></div>}
+          {staff && !team.chiuso_il && (
+            <div className="intera"><AzioniGruppo onAssegna={() => setFoglio('assegna')} onSfida={() => setFoglio('sfida')}
+              assegnaSpento={!dentro.length} sfidaSpenta={dentro.length < 2}
+              nota={dentro.length < 2 ? 'Puoi assegnare a chi accetta. Per la sfida servono almeno due atleti.'
+                : inAttesa ? `${inAttesa === 1 ? '1 atleta non ha ancora accettato e non riceve' : `${inAttesa} atleti non hanno ancora accettato e non ricevono`} niente.` : null} /></div>
+          )}
           {vedeClassifica && chiuse.length > 0 && coppia && (
             <SezioneTeam etichetta="Testa a testa">
               <Duello x={coppia.x} y={coppia.y} a={coppia.a} b={coppia.b} ioId={user?.id} onApri={apriAtleta}>
@@ -216,34 +246,16 @@ export default function SchedaTeam() {
             </SezioneTeam>
           )}
 
-          <SezioneTeam etichetta="Membri"
-            azione={staff && !team.chiuso_il && dentro.length > 0 && (
-              <button type="button" onClick={() => setGestisci(g => !g)} aria-pressed={gestisci}
-                className="shrink-0 min-h-9 px-3.5 rounded-full text-[13px] font-bold text-gray-300 hover:text-white transition">
-                {gestisci ? 'Fine' : 'Modifica'}
-              </button>
-            )}>
+          <div className={`flex flex-col gap-7 ${chiuse.length > 0 ? '' : 'intera'}`}>
+          <SezioneTeam etichetta="Atleti">
             <CartaTeam>
               {dentro.length === 0 && !(staff && !team.chiuso_il) ? (
-                <p className="text-[14px] text-gray-400 text-center">Nessuno è ancora dentro il team.</p>
+                <p className="text-[14px] text-gray-400 text-center">Nessuno ha ancora accettato.</p>
               ) : (
                 <StrisciaMembri membri={dentro} ioId={user?.id} onApri={apriAtleta}
                   onInvita={staff && !team.chiuso_il ? () => setFoglio('invita') : null} />
               )}
             </CartaTeam>
-            {gestisci && staff && !team.chiuso_il && dentro.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {dentro.map(m => (
-                  <RigaMembro key={m.atleta_id} atletaId={m.atleta_id} onApri={apriAtleta} nome={m.nome} cognome={m.cognome} foto={m.foto}
-                    dettaglio={testoStato(m)} azione={(
-                      <button type="button" className={AZIONE.replace('text-white', 'text-red-400')} disabled={occupato}
-                        aria-label={`Togli ${`${m.nome || ''} ${m.cognome || ''}`.trim()}`} onClick={() => chiediTogli(m)}>
-                        Togli
-                      </button>
-                    )} />
-                ))}
-              </ul>
-            )}
             {fuori.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {fuori.map(m => (
@@ -254,17 +266,10 @@ export default function SchedaTeam() {
             )}
           </SezioneTeam>
 
-          <SezioneTeam etichetta="Sfide"
-            azione={staff && !team.chiuso_il && (
-              <button type="button" onClick={() => setFoglio('sfida')}
-                className="shrink-0 min-h-9 pl-2.5 pr-3.5 rounded-full bg-brand text-black text-[13px] font-black inline-flex items-center gap-1 hover:brightness-110 transition shadow-lg shadow-brand/20">
-                <Plus size={16} strokeWidth={2.75} aria-hidden="true" />
-                Assegna
-              </button>
-            )}>
+          <SezioneTeam etichetta="Sfide">
             {sfide.length === 0 ? (
               <p className="rounded-3xl border border-dashed border-[#333] px-5 py-6 text-[14px] text-gray-400 leading-relaxed text-center">
-                {staff ? 'Nessuna sfida ancora. Con «Assegna» scegli un allenamento da fare insieme o in sfida.' : 'Nessuna sfida ancora.'}
+                {staff ? 'Nessuna sfida ancora. Creane una: ognuno fa lo stesso allenamento e i risultati si confrontano qui.' : 'Nessuna sfida ancora.'}
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -278,6 +283,7 @@ export default function SchedaTeam() {
               </ul>
             )}
           </SezioneTeam>
+          </div>
 
           {!staff && dentro.some(m => m.atleta_id === user?.id) && (
             <button type="button" onClick={() => setUscita({ cancella: false })}
@@ -286,28 +292,6 @@ export default function SchedaTeam() {
             </button>
           )}
 
-          {staff && (
-            <SezioneTeam etichetta="Impostazioni">
-              <CartaTeam className="flex flex-col gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] font-bold text-white">Classifica visibile agli atleti</span>
-                    <span className="block text-[12.5px] font-medium text-muted">
-                      {team.classifica_visibile ? 'I compagni vedono i risultati di tutti.' : 'I risultati li vedi solo tu.'}
-                    </span>
-                  </span>
-                  <Interruttore etichetta="Classifica visibile agli atleti" attivo={!!team.classifica_visibile}
-                    onCambia={cambiaClassifica} occupato={occupato || !!team.chiuso_il} />
-                </div>
-                {!team.chiuso_il && (
-                  <button type="button" onClick={chiedichiusura}
-                    className="self-start text-[13.5px] font-bold text-red-500 hover:text-red-400">
-                    Chiudi team
-                  </button>
-                )}
-              </CartaTeam>
-            </SezioneTeam>
-          )}
         </div>
       )}
 
@@ -315,7 +299,13 @@ export default function SchedaTeam() {
         <FoglioInvitaTeam membri={membri} coachId={team?.coach_id || user?.id} onInvita={invitaAtleti} onChiudi={() => setFoglio(null)} />
       )}
       {foglio === 'sfida' && (
-        <FoglioNuovaSfida dentro={dentro.length} onCrea={nuovaSfida} onChiudi={() => setFoglio(null)} />
+        <FoglioNuovaSfida nome={team.nome} dentro={dentro.length} onCrea={nuovaSfida} onChiudi={() => setFoglio(null)} />
+      )}
+      {foglio === 'assegna' && <FoglioAssegnaGruppo nome={team.nome} teamId={id} atletiIds={dentro.map(m => m.atleta_id)} onChiudi={() => setFoglio(null)} />}
+      {foglio === 'modifica' && (
+        <FoglioModificaTeam key={team.nome} team={team} dentro={dentro} occupato={occupato} onChiudi={() => setFoglio(null)}
+          onNome={(nome) => fai(() => aggiornaTeam(id, { nome }), 'Nome non salvato.')} onClassifica={cambiaClassifica} onTogli={chiediTogli}
+          onArchivia={chiedichiusura} onRiapri={() => fai(() => riapriTeam(id), 'Team non riaperto.')} onElimina={chiediElimina} />
       )}
       {uscita && createPortal(
         <div className="fixed inset-0 bg-black/85 z-[150] flex items-center justify-center p-4 velo-in">

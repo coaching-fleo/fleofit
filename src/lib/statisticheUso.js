@@ -84,6 +84,7 @@ export const MODELLI_ROTTE = [
   '/centro', '/mio-centro', '/entra-centro/:codice', '/centro/:id',
   '/centro/:id/atleta/:atletaId', '/centro/:id/lezione/:lezioneId',
   '/scarpe', '/scarpe/modello/:id', '/scarpe/:id',
+  '/gruppi', '/gruppi/:id',
   '/team', '/team/invito/:id', '/team/:id', '/team/:id/sfida/:sfidaId',
   '/challenge', '/challenge/staff',
 ]

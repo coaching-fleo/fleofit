@@ -15,7 +15,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useRipresa, useRicorda } from '../useRipresa'
 import { format, startOfDay, subDays } from 'date-fns'
 import { supabase } from '../supabaseClient'
-import { UsersRound, Layers } from 'lucide-react'
+import { Layers, UsersRound } from 'lucide-react'
 import { useAuth } from '../App'
 import { useFunzione } from '../useFunzione'
 import { VETRO } from '../lib/stiliCard'
@@ -47,8 +47,6 @@ import { elencoGruppi } from '../lib/gruppiAtletiDb'
 // La tabella degli atleti sul desktop (src/useDesktop.js): pigra, il telefono
 // non la scarica mai.
 const AtletiDesktop = lazy(() => import('../components/AtletiDesktop'))
-// «I tuoi gruppi» (16/11/2026): pigro, si scarica quando il coach lo apre.
-const FoglioGruppi = lazy(() => import('../components/FoglioGruppi'))
 // «Invita un atleta» (21/12/2026): pigro, con il QR dentro.
 const FoglioInvitaAtleta = lazy(() => import('../components/FoglioInvitaAtleta'))
 const FoglioArrivo = lazy(() => import('../components/FoglioArrivo'))
@@ -81,19 +79,13 @@ export default function Athletes() {
   const navigate = useNavigate()
   // «Team» nella testata, con l'interruttore acceso (funzioni_app).
   const teamAcceso = useFunzione('team')
-  // Gruppi di atleti (16/11/2026): il bottone c'è solo se la tabella esiste.
-  const [gruppi, setGruppi] = useState(null)
-  const [gruppiAperti, setGruppiAperti] = useState(false)
-  const caricaGruppi = useCallback(() => elencoGruppi()
-    .then(r => setGruppi(r.disponibile ? r.gruppi : null))
-    .catch(e => { console.warn('Gruppi non caricati:', e); setGruppi(null) }), [])
-  useEffect(() => { if (role && role !== 'athlete') caricaGruppi() }, [role, caricaGruppi])
-  const foglioGruppi = gruppiAperti && gruppi && (
-    <Suspense fallback={null}>
-      <FoglioGruppi gruppi={gruppi} atleti={athletes} coach={user?.id}
-        onCambiati={caricaGruppi} onChiudi={() => setGruppiAperti(false)} />
-    </Suspense>
-  )
+  // «Gruppi» (`/gruppi`): il bottone c'è solo se la tabella esiste.
+  const [conGruppi, setConGruppi] = useState(false)
+  useEffect(() => {
+    if (!role || role === 'athlete') return
+    elencoGruppi().then(r => setConGruppi(r.disponibile))
+      .catch(e => { console.warn('Gruppi non letti:', e); setConGruppi(true) }) // senza rete la pagina dice da sé che non carica
+  }, [role])
 
   const caricaInviti = useCallback(() => elencoInviti(user?.id)
     .then(setInviti)
@@ -345,7 +337,8 @@ export default function Athletes() {
             dettaglio={dettaglio} search={search} onSearch={setSearch}
             conteggi={conteggi} vista={vista} onVista={cambiaVista} onInvita={() => setInvitoAperto(true)}
             inArrivo={sezioneInArrivo}
-            onGruppi={gruppi ? () => setGruppiAperti(true) : null}
+            onGruppi={conGruppi ? () => navigate('/gruppi') : null}
+            onTeam={teamAcceso ? () => navigate('/team') : null}
             loading={loading} righe={righe} fermi={fermi.length}
             onRichiamo={() => cambiaVista(vista === 'fermi' ? 'attivi' : 'fermi')}
             vuoto={athletes.length === 0 && eliminati.length === 0 ? 'Nessun atleta ancora: invita il primo.'
@@ -355,7 +348,6 @@ export default function Athletes() {
               : null}
           />
         </Suspense>
-        {foglioGruppi}
         {foglioInvito}
         {foglioArrivo}
       </>
@@ -368,26 +360,19 @@ export default function Athletes() {
        comandi della schermata, e farli arrivare in ritardo vorrebbe dire
        ritardare i comandi. Stessa regola dell'archivio. */
     <div className="px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)]">
-      <TestataAtleti dettaglio={dettaglio} onInvita={() => setInvitoAperto(true)}
-        // ⚠️ Con «Gruppi» e «Team» insieme, sotto i 400px di larghezza i due
-        // bottoni restano solo icona: con le parole la testata non ci sta, e
-        // «9 attivi · 1 in pausa» finiva in colonna (visto il 16/11/2026).
-        azioneSecondaria={(teamAcceso || gruppi) && (
-          <>
-            {gruppi && (
-              <button type="button" onClick={() => setGruppiAperti(true)}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-[13px] text-sm font-bold text-white hover:border-white/25 transition ${VETRO}`}>
-                <Layers size={17} aria-hidden="true" /><span className="max-[399px]:sr-only">Gruppi</span>
-              </button>
-            )}
-            {teamAcceso && (
-              <button type="button" onClick={() => navigate('/team')}
-                className={`shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-[13px] text-sm font-bold text-white hover:border-white/25 transition ${VETRO}`}>
-                <UsersRound size={17} aria-hidden="true" /><span className="max-[399px]:sr-only">Team</span>
-              </button>
-            )}
-          </>
-        )}>
+      <TestataAtleti dettaglio={dettaglio} onInvita={() => setInvitoAperto(true)}>
+        {(conGruppi || teamAcceso) && (
+          <div className="mt-3 flex gap-2.5">
+            {conGruppi && <button type="button" onClick={() => navigate('/gruppi')} className={`flex-1 min-h-[54px] px-3.5 rounded-2xl text-left flex items-center gap-2.5 hover:border-white/25 transition ${VETRO}`}>
+              <Layers size={19} aria-hidden="true" className="shrink-0 text-gray-300" />
+              <span className="min-w-0"><span className="block text-[15px] font-black text-white leading-tight">Gruppi</span><span className="block text-[12.5px] font-medium text-gray-400">Li vedi solo tu</span></span>
+            </button>}
+            {teamAcceso && <button type="button" onClick={() => navigate('/team')} className={`flex-1 min-h-[54px] px-3.5 rounded-2xl text-left flex items-center gap-2.5 hover:border-white/25 transition ${VETRO}`}>
+              <UsersRound size={19} aria-hidden="true" className="shrink-0 text-gray-300" />
+              <span className="min-w-0"><span className="block text-[15px] font-black text-white leading-tight">Team</span><span className="block text-[12.5px] font-medium text-gray-400">Con invito e sfide</span></span>
+            </button>}
+          </div>
+        )}
         <CampoRicerca valore={search} onCambia={setSearch}
           etichetta="Cerca un atleta" placeholder="Cerca nome o cognome" />
         <FiltriStato conteggi={conteggi} vista={vista} onCambia={cambiaVista} />
@@ -477,7 +462,6 @@ export default function Athletes() {
       )}
       </div>
 
-      {foglioGruppi}
       {foglioInvito}
       {foglioArrivo}
     </div>

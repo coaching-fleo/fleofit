@@ -763,6 +763,11 @@ input[type="date"]::-webkit-date-and-time-value {
 /* Tutorial aperto: via le fasce in alto che coprirebbero il tasto (CorniceTutorial). */
 html.tutorial-aperto [data-via-col-tutorial] { display: none; }
 
+/* La fascia dell'app sul sito da telefono (InvitoApp.jsx) sta sopra la pagina: le
+   pagine alte quanto lo schermo si accorciano della sua altezza (76px + bordo), se
+   no il bottone in fondo («Iniziamo») finirebbe sotto il bordo. */
+html:not(.tutorial-aperto):has([data-fascia-app]) :is(.min-h-screen, .min-h-\[100dvh\]) { min-height: calc(100dvh - 77px); }
+
 /* Nessuna si esegue per chi ha chiesto meno movimento. */
 @media (prefers-reduced-motion: reduce) {
   .buco-pulsa { animation: none; }

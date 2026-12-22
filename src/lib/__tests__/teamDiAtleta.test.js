@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { teamPerAtleta } from '../membriTeam'
 import { conAtleta, gruppiDi } from '../gruppiAtleti'
 
-// «Team e gruppi» dalla scheda di un atleta (16/11/2026). Gli errori che a
+// «Gruppi e team» dalla scheda di un atleta (16/11/2026). Gli errori che a
 // schermo non si vedono: un bottone «Invita» su un team in cui il database
 // rifiuterà l'invito (team chiuso, coach diverso, reinvito prima di 3 giorni,
 // atleta in pausa), un «Togli» sul team di un coach che non è il suo, e un

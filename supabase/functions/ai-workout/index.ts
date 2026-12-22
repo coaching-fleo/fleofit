@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.39.3"
 import { ruoloStaff, staffAbilitato } from "../_shared/staff.ts"
 import { MODELLO_GROQ_PREDEFINITO, chatGroq, trascriviConWhisper } from "../_shared/groq.ts"
+import { fetchIA } from "../_shared/rete.ts"
 import { chiediJson } from "../_shared/iaJson.ts"
 import { CATEGORIE_IA, LUNGHEZZA_MASSIMA_FRASE, LUNGHEZZA_MASSIMA_SETTIMANA, categoriaIA, daRipiegare, istruzioniModifica, messaggioErrore, mosseDaTesto, piuDaTesto, promptCategoria, promptMosse, promptPiu, richiestaGroq, richiestaMosseGroq, richiestaPiuGroq, risultatoDaTesto } from "./regole.ts"
 
@@ -46,8 +47,10 @@ async function chiamanteAdmin(req: Request): Promise<boolean | "non_abilitato"> 
 async function fetchWithRetry(url: string, options: any, maxRetries = 3) {
   let lastResponse: Response | null = null;
   for (let i = 0; i < maxRetries; i++) {
-    const res = await fetch(url, options);
+    const { res, scaduta } = await fetchIA(url, options);
     lastResponse = res;
+    // Tempo scaduto: niente secondo tentativo, si passa subito alla riserva.
+    if (scaduta) return res;
     // Si ritenta SOLO su 5xx (server pieno, passa in pochi secondi). Un 429 sul
     // piano gratuito è la quota del GIORNO: ritentarlo bruciava altre
     // richieste e sette secondi d'attesa prima di dire comunque di no.

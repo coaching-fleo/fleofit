@@ -22,6 +22,7 @@ import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
 const RpeModal = lazy(() => import('../components/RpeModal'))
 import { useScarpaCompletamento } from '../useScarpaCompletamento'
+import { sfidaDi, useSfideAtleta } from '../useSfideAtleta'
 import { useSfidaCompletamento } from '../useSfidaCompletamento'
 // Pigre (10/12/2026): servono solo a foglio delle notifiche aperto, e in testa
 // pesavano 4,4 KB su `index` (limite 620 KB, CLAUDE.md §2).
@@ -33,6 +34,7 @@ import { prendiAccennoSwipe } from '../lib/accennoSwipe'
 // Pigri: si montano solo dentro una modale, fuori dal chunk d'ingresso (07/12/2026)
 const CardHaiUnCoach = lazy(() => import('../components/CardHaiUnCoach'))
 // «Ieri avevi…» (21/12/2026): pigra, si vede solo il giorno dopo un allenamento non segnato.
+const CardInvitoTeam = lazy(() => import('../components/CardInvitoTeam'))
 const InvitoSegnaIeri = lazy(() => import('../components/InvitoSegnaIeri'))
 // Compleanno e «Il tuo <anno>» (14/12/2026): pigro, fa le sue letture da solo.
 const FestaAtleta = lazy(() => import('../components/FestaAtleta'))
@@ -76,12 +78,12 @@ import { atletiFermi, allenamentiScaduti, copertura, feedbackNuovi, squadraDelGi
          contaInPausa, FINESTRA_STORICO, GIORNI_COPERTURA, GIORNI_GARE, GIORNI_SEGNALI } from '../lib/statisticheCoach'
 import { useMedaglie } from '../useMedaglie'
 import { invitoMostrato, orologioMostrato, segnaMedagliaMostrata, usaApertura } from '../lib/promemoriaNotifiche'
-import { leggiGiornateFra, segnaliTeam, oggiItalia } from '../lib/recuperoGarmin'
 import { leggiEstrattiDal } from '../lib/noteEstratte'
 import { escludiDallaRubrica } from '../lib/constants'
 import { eAtletaTest } from '../lib/pausa'
-import { visibiliPer, daMostrareInHome, CHIAVE_VISTO } from '../lib/messaggiCoach'
-import { CardDalCoach } from '../components/MessaggiUI'
+// Pigri (avvio, 22/12/2026): la card si legge dopo i workout. `messaggiCoach` e
+// `recuperoGarmin` si importano dove servono, più sotto.
+const CardDalCoach = lazy(() => import('../components/MessaggiUI').then(m => ({ default: m.CardDalCoach })))
 import { daRiaprire } from '../lib/ricercaSospesa'
 // Pigro: la ricerca è solo del coach, e il chunk d'ingresso non deve portarsela
 // dietro per ogni atleta che apre l'app (CLAUDE.md §2, peso di `index`).
@@ -281,7 +283,7 @@ export default function Home() {
   // finestra di `assegnazioniCoach`, e ciascuna che fallisce lascia `[]`: la
   // sezione che ne dipende si spegne, la Home no.
   const [comeStaiCoach, setComeStaiCoach] = useState([])
-  const [giornateCoach, setGiornateCoach] = useState([]) // Garmin · Recupero: righe di garmin_giornate e apple_giornate fuse (leggiGiornateFra), ultimi 31 giorni
+  const [giornateCoach, setGiornateCoach] = useState(null) // { righe, segnali }: `segnali` è `segnaliTeam`, arrivata col suo file. Garmin · Recupero: righe di garmin_giornate e apple_giornate fuse (leggiGiornateFra), ultimi 31 giorni
   const [estrattiCoach, setEstrattiCoach] = useState([])
   const [gareCoach, setGareCoach] = useState([])
   // Si torna con il tasto indietro da un risultato della ricerca: il foglio si
@@ -314,7 +316,7 @@ export default function Home() {
   // Un caso lo faceva già: l'INSERT realtime deduplicava le notifiche ma
   // incrementava comunque il contatore, quindi un evento consegnato due volte
   // gonfiava il badge.
-  const recuperoCoach = useMemo(() => segnaliTeam(atletiCoach, giornateCoach), [atletiCoach, giornateCoach])
+  const recuperoCoach = useMemo(() => (giornateCoach ? giornateCoach.segnali(atletiCoach, giornateCoach.righe) : []), [atletiCoach, giornateCoach])
 
   const unreadCount = useMemo(
     () => notifications.filter(n => !n.is_read).length,
@@ -338,6 +340,12 @@ export default function Home() {
           .order('creato_at', { ascending: false })
           .limit(50)
         if (error || !Array.isArray(data) || !attivo) return
+        // Anche la card si carica QUI, dentro il try: se il suo file non arriva non
+        // c'è la card. Al primo disegno farebbe cadere la Home (22/12/2026).
+        const [{ visibiliPer, daMostrareInHome, CHIAVE_VISTO }] = await Promise.all([
+          import('../lib/messaggiCoach'), import('../components/MessaggiUI'),
+        ])
+        if (!attivo) return
         const visti = visibiliPer(data, { iscrittoIl: user.created_at, coach: false })
         setMessaggioDalCoach(daMostrareInHome(visti, leggiJson(CHIAVE_VISTO, null)))
       } catch { /* la card è un di più */ }
@@ -345,7 +353,7 @@ export default function Home() {
     return () => { attivo = false }
   }, [role, user?.id, user?.created_at, loading])
   const cardDalCoach = messaggioDalCoach
-    ? <CardDalCoach messaggio={messaggioDalCoach} onApri={() => navigate('/messaggi')} />
+    ? <Suspense fallback={null}><CardDalCoach messaggio={messaggioDalCoach} onApri={() => navigate('/messaggi')} /></Suspense>
     : null
 
   // L'UNICO punto in cui si scrive il badge. Prima erano cinque in questo file,
@@ -499,6 +507,7 @@ export default function Home() {
   const [workoutToComplete, setWorkoutToComplete] = useState(null)
   // Team (spec §4): se l'allenamento che si completa è in una sfida aperta, il
   // foglio RPE chiede il risultato. Legge solo a foglio aperto, solo l'atleta.
+  const sfideAtleta = useSfideAtleta(role === 'athlete' ? user?.id : null)
   const sfidaCompletamento = useSfidaCompletamento(
     role === 'athlete' ? user?.id : null,
     workoutToComplete?.workouts?.id || null,
@@ -793,8 +802,11 @@ export default function Home() {
           import('../lib/comeStai').then(m => m.leggiComeStaiFra(oggiCoachStr, oggiCoachStr))
             .catch(() => []).then(setComeStaiCoach),
           // Garmin · Recupero: 31 giorni (28 di riferimento + la fila). Un errore dà [].
-          leggiGiornateFra(supabase, format(new Date(Date.now() - 31 * 86400000), 'yyyy-MM-dd'), oggiItalia())
-            .then(setGiornateCoach).catch(() => setGiornateCoach([])),
+          // Pigro come comeStai: lo usa solo il coach.
+          import('../lib/recuperoGarmin').then(async m => setGiornateCoach({
+            segnali: m.segnaliTeam,
+            righe: await m.leggiGiornateFra(supabase, format(new Date(Date.now() - 31 * 86400000), 'yyyy-MM-dd'), m.oggiItalia()),
+          })).catch(() => setGiornateCoach(null)),
           leggiEstrattiDal(format(new Date(Date.now() - (GIORNI_SEGNALI - 1) * 86400000), 'yyyy-MM-dd')).then(setEstrattiCoach),
           // Le gare: tutte le assegnazioni dei prossimi due mesi, e il filtro sulla
           // categoria si fa qui. Due mesi di programmazione futura sono poche righe.
@@ -1868,6 +1880,7 @@ export default function Home() {
           ) : (
           <>
           {cardHaiUnCoach && <Suspense fallback={<div className="h-[92px]" />}><CardHaiUnCoach anteprima={inAnteprima} userId={user?.id} /></Suspense>}
+          {sfideAtleta.inviti.map(t => <Suspense key={t.id} fallback={<div className="h-[140px]" />}><CardInvitoTeam invito={t} /></Suspense>)}
           {/* La settimana in cima (02/12/2026), la stessa «rotaia» della Home
               coach (SettimanaInVista). Sotto i giorni l'elenco del giorno scelto,
               ma non per oggi: oggi ha la card grande subito sotto. */}
@@ -1890,6 +1903,7 @@ export default function Home() {
               // niente «Completa» né scorrimento, il bottone apre la scheda.
               const challenge = eChallenge(todayWorkout.workouts)
               const scorrevole = !completato && !challenge
+              const sfida = sfidaDi(sfideAtleta.aperte, todayWorkout.workouts?.id, todayWorkout.completed_date)
 
               return (
                 <div key={todayWorkout.id} className="relative overflow-hidden rounded-[26px]">
@@ -1909,6 +1923,7 @@ export default function Home() {
                   <HeroOggi
                     titolo={todayWorkout.workouts.title}
                     categoria={category}
+                    sfida={sfida ? { nome: sfida.gruppo.nome, onApri: () => navigate(`/team/${sfida.gruppo.id}/sfida/${sfida.id}`) } : null}
                     completato={completato}
                     stato={completato ? 'Completato oggi' : category === 'Event' ? 'Oggi è il grande giorno' : 'Allenamento di oggi'}
                     meta={metaEroe(sections, category,

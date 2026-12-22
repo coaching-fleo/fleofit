@@ -21,6 +21,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3"
 import {
   type Corpo, LIMITI_INVIO, controllaInvii, limitatore, messaggioResend, validaCorpo,
 } from "./regole.ts"
+import { fetchEntro } from "../_shared/rete.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -93,16 +94,16 @@ serve(async (req) => {
     console.error('segnalazione: nome non letto, uso l\'email:', e);
   }
 
-  const invio = await fetch('https://api.resend.com/emails', {
+  const invio = await fetchEntro('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${chiave}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(messaggioResend(c, {
       nome, email: utente.email, mittente: MITTENTE, destinatario: DESTINATARIO,
     })),
-  });
+  }).catch((e) => { console.error('segnalazione: Resend non raggiunto:', e); return null; });
 
-  if (!invio.ok) {
-    console.error(`segnalazione: Resend ha risposto ${invio.status}:`, await invio.text().catch(() => ''));
+  if (!invio?.ok) {
+    if (invio) console.error(`segnalazione: Resend ha risposto ${invio.status}:`, await invio.text().catch(() => ''));
     return risposta({ error: 'Invio non riuscito. Riprova tra poco.' }, 502);
   }
 

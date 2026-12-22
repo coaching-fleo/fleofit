@@ -621,7 +621,7 @@ export function RigaTeamCoach({ team, onApri }) {
 
 /**
  * Gruppi (16/11/2026): i gruppi del coach in cui c'è l'atleta. Senza gruppi,
- * niente riga (l'azione resta nel menu). Il tocco apre «Team e gruppi».
+ * niente riga (l'azione resta nel menu). Il tocco apre «Gruppi e team».
  */
 export function RigaGruppiCoach({ gruppi, onApri }) {
   if (!gruppi?.length) return null

@@ -14,7 +14,7 @@
 // Token: brand / running / custom / muted arrivano da @theme in index.css.
 // I VALORI dei colori non cambiano (CLAUDE.md regola 3).
 
-import { CheckCircle2, ChevronRight, Plus, Activity, RotateCcw, AlertTriangle } from 'lucide-react'
+import { CheckCircle2, ChevronRight, Plus, Activity, RotateCcw, AlertTriangle, Trophy } from 'lucide-react'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import Logo from './Logo'
 import { format, parseISO } from 'date-fns'
@@ -124,7 +124,7 @@ function TesseraIndicativa({ voce }) {
   )
 }
 
-export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOpen, onToggle, azioni, swipe = {}, etichetta = null }) {
+export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOpen, onToggle, azioni, swipe = {}, etichetta = null, sfida = null }) {
   const c = corsia(categoria)
   const Icona = completato ? CheckCircle2 : c.icona
   return (
@@ -155,6 +155,12 @@ export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOp
             ${completato ? 'bg-green-500 text-black' : `${c.bg} ${c.testoSuBg}`}`}>
             {c.etichetta}
           </span>
+          {sfida && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); sfida.onApri() }} aria-label={`Sfida con ${sfida.nome}`}
+              className="tocco-ampio inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-brand/50 text-brand text-[11px] font-black uppercase tracking-[.08em]">
+              <Trophy size={12} aria-hidden="true" />Sfida
+            </button>
+          )}
           <span className={LABEL}>{stato}</span>
         </div>
 

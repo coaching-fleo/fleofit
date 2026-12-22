@@ -21,14 +21,16 @@ import { Puntini } from '../Puntini'
 import { BOTTONE_BRAND, BOTTONE_QUIETO } from '../../lib/stiliCard'
 import { vibraScelta } from '../../lib/aptica'
 
-const altri = (n) => (n === 1 ? "un'altra persona del gruppo ha" : `altre ${n} persone del gruppo hanno`)
+const altri = (n, insieme) => (n === 1 ? `un'altra persona del ${insieme} ha` : `altre ${n} persone del ${insieme} hanno`)
 
 /**
  * `nome`: l'atleta del workout appena salvato. `quanti`: le copie da aggiornare;
  * `fatte`: quante sono già completate (restano com'erano).
+ * `team`: le copie sono di un team, non di un gruppo: cambia solo la parola.
  * `onSolo()`: a foglio chiuso. `onGruppo()`: promessa, chi apre poi lo smonta.
  */
-export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false, onSolo, onGruppo, guida }) {
+export default function FoglioPerChi({ nome, quanti, fatte = 0, team = false, esempio = false, onSolo, onGruppo, guida }) {
+  const insieme = team ? 'team' : 'gruppo'
   const [aggiorno, setAggiorno] = useState(false)
   // Il ref chiude la porta subito: due tocchi rapidi scriverebbero due volte.
   const inVolo = useRef(false)
@@ -47,7 +49,7 @@ export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false,
       {(chiudi) => (
         <div className="flex flex-col gap-4">
           <p className="px-1 text-[14.5px] leading-snug text-gray-300">
-            Lo stesso giorno {altri(quanti)} questo workout. Cambiarlo anche a loro?
+            Lo stesso giorno {altri(quanti, insieme)} questo workout. Cambiarlo anche a loro?
             {fatte > 0 && ' Chi l\'ha già fatto resta com\'era.'}
           </p>
           {esempio && (
@@ -60,7 +62,7 @@ export default function FoglioPerChi({ nome, quanti, fatte = 0, esempio = false,
             </button>
             <button type="button" onClick={esempio ? () => { vibraScelta(); chiudi() } : perTutti} disabled={aggiorno}
               className={`${BOTTONE_QUIETO} relative w-full disabled:opacity-60`}>
-              <span className={aggiorno ? 'opacity-0' : ''}>Per tutto il gruppo</span>
+              <span className={aggiorno ? 'opacity-0' : ''}>Per tutto il {insieme}</span>
               {aggiorno && <span className="absolute inset-0 flex items-center justify-center"><Puntini colore="bg-white/70" /></span>}
             </button>
           </div>

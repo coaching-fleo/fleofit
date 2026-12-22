@@ -1,4 +1,4 @@
-// FoglioTeamGruppi — «Team e gruppi» dalla scheda di un atleta (16/11/2026,
+// FoglioTeamGruppi — «Gruppi e team» dalla scheda di un atleta (16/11/2026,
 // docs/memoria/scheda-atleta.md). Il coach mette l'atleta in un gruppo o lo
 // toglie (subito, senza consenso: i gruppi sono solo suoi), e lo invita in un
 // team, annulla l'invito o lo toglie se è dentro. Da qui si crea anche un gruppo nuovo (con dentro
@@ -78,7 +78,7 @@ function Gruppi({ atletaId, coach, gruppi, onCambiati, onErrore }) {
   }
 
   return (
-    <Sezione etichetta="Gruppi">
+    <Sezione etichetta="Gruppi · li vedi solo tu">
       {gruppi.length === 0 && !nuovo && (
         <p className={`${META} py-1`}>Nessun gruppo ancora. Ti servono per assegnare un workout a più atleti con un tocco; loro non li vedono.</p>
       )}
@@ -124,7 +124,7 @@ function Gruppi({ atletaId, coach, gruppi, onCambiati, onErrore }) {
 
 function Team({ elenco, occupato, onAzione, onNuovo }) {
   return (
-    <Sezione etichetta="Team">
+    <Sezione etichetta="Team · con invito">
       {elenco === null && <div className="h-14 rounded-[18px] bg-white/[.035] animate-pulse" aria-hidden="true" />}
       {elenco?.length === 0 && (
         <p className={`${META} py-1`}>Nessun team aperto. L'atleta riceve un invito e decide se entrare.</p>
@@ -230,7 +230,7 @@ function Principale({ atleta, coach, gruppi, conTeam, inPausa, onGruppiCambiati,
   }
 
   return (
-    <Foglio titolo={`Team e gruppi · ${atleta.nome}`} {...sheet}>
+    <Foglio titolo={`Gruppi e team di ${atleta.nome}`} {...sheet}>
       <div className="max-h-[75dvh] overflow-y-auto hide-scrollbar flex flex-col gap-5 pb-1">
         {errore && <p role="alert" className="text-red-400 text-sm">{errore}</p>}
         {gruppi && (
@@ -255,9 +255,9 @@ export default function FoglioTeamGruppi(props) {
   // Due fogli, mai insieme: «Nuovo team» prende il posto di questo e, chiuso, lo riapre.
   const [nuovoTeam, setNuovoTeam] = useState(false)
 
-  const crea = async (campi) => {
+  const crea = async ({ nome, evento_id, classifica_visibile }) => {
     try {
-      const { id } = await creaTeam(campi)
+      const { id } = await creaTeam({ nome, evento_id, classifica_visibile })
       if (!inPausa) await invita(id, [atleta.id])
       vibraSuccesso()
       onTeamCambiati()

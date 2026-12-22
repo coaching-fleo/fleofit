@@ -697,3 +697,16 @@ effetto resta in coda a React, e il timer non esiste ancora quando l'orologio av
 un test che fallisce a caso, circa una volta su sei. Si avanza invece in un ciclo con
 `await act(async () => { await vi.advanceTimersByTimeAsync(n) })`, che svuota la coda prima di
 avanzare. Esempio: `fumettoPerso` in `TutorialApertura.test.jsx` (`tutorial.md`).
+
+## L'avvio sotto i 700 KB (22/12/2026)
+
+Da 702,4 a **686,4 KB** (`pesoAvvio`, build senza token Sentry). Fuori dall'avvio: la scheda Gym (alla Home basta la stima,
+ora in `lib/durataGym.js`, che `gym.js` riesporta), `recuperoGarmin` (solo coach) e la card «Dal coach»
+(`MessaggiUI` + `messaggiCoach`), che si legge comunque dopo i workout. Li tiene fuori `HomeChunk.test.jsx`.
+- 🔴 Un pezzo pigro che non arriva fa cadere la pagina al primo disegno: il file della card si carica dentro il `try` della
+  lettura (`HomeMessaggiSenzaFile.test.jsx`).
+- ⚠️ Con `SENTRY_AUTH_TOKEN` in `.env.local` la build pesa circa **6,6 KB in più**: il plugin aggiunge un'etichetta a ogni
+  file. Il limite di `sorveglia-avvio` conta anche quelle. Per misurare senza caricare le mappe su Sentry:
+  `SENTRY_AUTH_TOKEN= npx vite build --outDir <cartella temporanea>`.
+- Prossimi candidati, non toccati: `eserciziGym` (12 KB prima della minificazione, serve a sapere quali esercizi sono a
+  tempo) e `HomeAtletaRiposoUI` (si vede nel primo fotogramma dei giorni di riposo: pigra farebbe un salto).
