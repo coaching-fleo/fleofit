@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
-import { Check, ChevronRight } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight } from 'lucide-react'
 import { Riquadro } from '../../AnalisiUI'
 import { confrontoGiri } from '../../../lib/corsaGarmin'
 import { nomeTipoAttivita } from '../../../lib/attivitaGarmin'
@@ -35,6 +35,28 @@ function gruppi(ordinate) {
   return tutti
 }
 
+// Oltre LUNGA corse la lista mostra solo le ultime; le altre si aprono mese per mese.
+const LUNGA = 8
+const ULTIME = 5
+/** I primi giorni che bastano per arrivare a ULTIME corse: un giorno non si spezza. */
+function ultimi(giorni) {
+  let n = 0
+  return giorni.filter(g => { const entra = n < ULTIME; n += g.corse.length; return entra })
+}
+/** `[{ mese, giorni, corse }]`, dal più recente. */
+function perMese(giorni) {
+  const mesi = []
+  for (const g of giorni) {
+    const mese = g.giorno.slice(0, 7)
+    if (mesi.at(-1)?.mese !== mese) mesi.push({ mese, giorni: [], corse: [] })
+    mesi.at(-1).giorni.push(g)
+    mesi.at(-1).corse.push(...g.corse)
+  }
+  return mesi
+}
+const nomeMese = (m) => { const t = format(new Date(`${m}-15T12:00:00`), 'MMMM yyyy', { locale: it }); return t[0].toUpperCase() + t.slice(1) }
+const corto = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: it })
+
 /** I km di un giorno; «—» se una corsa non ha la distanza: il totale sarebbe più basso del vero. */
 const kmGiorno = (corse) => testoKm(corse.every(c => c.distanza_m > 0) ? corse.reduce((s, c) => s + c.distanza_m, 0) / 1000 : null)
 
@@ -44,15 +66,22 @@ const kmGiorno = (corse) => testoKm(corse.every(c => c.distanza_m > 0) ? corse.r
  * `athlete_workouts`, il nome dell'allenamento a cui la corsa è
  * collegata. Il segno a sinistra è l'esito col programma (verde nel passo, arancione fuori; niente segno senza
  * programma). Il tocco apre «Vedi la corsa» (`onApri`). Con «Confronta» se ne
- * scelgono due: `onConfronta(a, b)`. `bottoneRef`: il bottone «Confronta».
+ * scelgono due: `onConfronta(a, b)`. Oltre LUNGA corse si vedono solo le più
+ * recenti, e «Vedi tutte» le apre mese per mese. `bottoneRef`: il bottone «Confronta».
  */
 export default function ElencoCorse({ corse, nomi = {}, onApri, onConfronta, bottoneRef = null }) {
   const [modo, setModo] = useState(false)
   const [toccate, setToccate] = useState([])
+  const [tutte, setTutte] = useState(false)
+  const [meseAperto, setMeseAperto] = useState(null)
   const ordinate = [...corse].sort(perGiorno)
+  const giorni = gruppi(ordinate)
+  const lunga = corse.length > LUNGA
+  const mesi = lunga && tutte ? perMese(giorni) : null
   const confronta = modo && corse.length > 1
   // Una corsa che non è più nel periodo non resta scelta di nascosto.
   const scelte = toccate.filter(k => ordinate.some(c => chiaveCorsa(c) === k))
+  const date = ordinate.filter(c => scelte.includes(chiaveCorsa(c))).reverse().map(c => corto(c.giorno))
   const cambiaModo = (acceso) => { setModo(acceso); setToccate([]) }
   const tocca = (c) => {
     if (!confronta) { onApri(c); return }
@@ -79,14 +108,14 @@ export default function ElencoCorse({ corse, nomi = {}, onApri, onConfronta, bot
             aria-hidden="true" />
           <span className="flex-1 min-w-0">
             <span className="block text-[13.5px] font-bold text-white truncate">{nomi[c.athlete_workout_id] || nomeTipoAttivita(c.tipo)}</span>
-            <span className="block text-[11.5px] text-gray-500">
+            <span className="block text-[11.5px] text-gray-400">
               {ora ? `ore ${ora}` : giornoBreve(c.giorno)}
               {esito && <span className="sr-only">, {DETTO[esito]}</span>}
             </span>
           </span>
           <span className="text-right tabular-nums shrink-0">
             <span className="block text-[13px] font-bold text-white">{testoKm(c.distanza_m > 0 ? c.distanza_m / 1000 : null)}</span>
-            <span className="block text-[11.5px] text-gray-500">{testoPasso(passo)}</span>
+            <span className="block text-[11.5px] text-gray-400">{testoPasso(passo)}</span>
           </span>
           {confronta ? (
             <span aria-hidden="true"
@@ -98,11 +127,22 @@ export default function ElencoCorse({ corse, nomi = {}, onApri, onConfronta, bot
       </li>
     )
   }
+  const rigaGiorno = ({ giorno, corse: sue }) => (sue.length === 1 ? riga(sue[0]) : (
+            // Nel suo riquadro: se no le corse del giorno dopo sembrano dello stesso gruppo.
+            <li key={giorno} className="my-1 rounded-xl bg-white/[.04]">
+              <p className="flex items-baseline justify-between gap-3 px-3 pt-2.5 pb-0.5 text-[12.5px] font-bold text-gray-300">
+                <span>{giornoBreve(giorno)} <span className="font-medium text-gray-400">· {sue.length} corse</span></span>
+                {/* Allineato ai km delle righe: a destra c'è la freccia. */}
+                <span className="pr-5 tabular-nums"><span className="sr-only">in tutto </span>{kmGiorno(sue)}</span>
+              </p>
+              <ul>{sue.map(c => riga(c, true))}</ul>
+            </li>
+          ))
   return (
     <>
       <Riquadro titolo="Corse del periodo"
         spiega={confronta ? 'Scegli le due corse da mettere a confronto.'
-          : `${corse.length === 1 ? '1 corsa' : `${corse.length} corse`}: tocca una corsa per vederla nel dettaglio.`}>
+          : lunga && !tutte ? `Le più recenti di ${corse.length}. Tocca una corsa per vederla nel dettaglio.` : `${corse.length === 1 ? '1 corsa' : `${corse.length} corse`}. Tocca una corsa per vederla nel dettaglio.`}>
         {corse.length > 1 && (
           <div className="mb-1 flex justify-end">
             <button ref={bottoneRef} type="button" onClick={() => { vibraScelta(); cambiaModo(!confronta) }}
@@ -112,24 +152,37 @@ export default function ElencoCorse({ corse, nomi = {}, onApri, onConfronta, bot
           </div>
         )}
         <ul aria-label="Corse del periodo" className="flex flex-col -mx-1">
-          {gruppi(ordinate).map(({ giorno, corse: sue }) => (sue.length === 1 ? riga(sue[0]) : (
-            // Nel suo riquadro: se no le corse del giorno dopo sembrano dello stesso gruppo.
-            <li key={giorno} className="my-1 rounded-xl bg-white/[.04]">
-              <p className="flex items-baseline justify-between gap-3 px-3 pt-2.5 pb-0.5 text-[12.5px] font-bold text-gray-300">
-                <span>{giornoBreve(giorno)} <span className="font-medium text-gray-500">· {sue.length} corse</span></span>
-                {/* Allineato ai km delle righe: a destra c'è la freccia. */}
-                <span className="pr-5 tabular-nums"><span className="sr-only">in tutto </span>{kmGiorno(sue)}</span>
-              </p>
-              <ul>{sue.map(c => riga(c, true))}</ul>
-            </li>
-          )))}
+          {mesi ? mesi.map(m => {
+            const aperto = meseAperto === m.mese
+            const quante = m.corse.filter(c => scelte.includes(chiaveCorsa(c))).length
+            return (
+              <li key={m.mese} className="border-t border-white/[.08] first:border-t-0">
+                <button type="button" aria-expanded={aperto} onClick={() => setMeseAperto(aperto ? null : m.mese)}
+                  className="w-full min-h-[52px] flex items-center gap-3 px-2 text-left rounded-xl hover:bg-white/[.04]">
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-[14px] font-bold text-white">{nomeMese(m.mese)}</span>
+                    <span className="block text-[12px] text-gray-400">{m.corse.length === 1 ? '1 corsa' : `${m.corse.length} corse`}{confronta && quante > 0 && <b className="text-brand"> · {quante === 1 ? '1 scelta' : '2 scelte'}</b>}</span>
+                  </span>
+                  <span className="text-[14px] font-bold text-white tabular-nums">{kmGiorno(m.corse)}</span>
+                  <ChevronDown size={18} aria-hidden="true" className={`text-gray-400 transition-transform ${aperto ? 'rotate-180' : ''}`} />
+                </button>
+                {aperto && <ul aria-label={nomeMese(m.mese)} className="pb-2">{m.giorni.map(rigaGiorno)}</ul>}
+              </li>
+            )
+          }) : (lunga ? ultimi(giorni) : giorni).map(rigaGiorno)}
         </ul>
+        {lunga && (
+          <button type="button" onClick={() => { vibraScelta(); setTutte(!tutte); setMeseAperto(tutte ? null : ordinate[0].giorno.slice(0, 7)) }}
+            className={`mt-2 w-full min-h-11 rounded-full ${VETRO} text-[13px] font-bold text-white`}>
+            {tutte ? 'Mostra solo le più recenti' : `Vedi tutte le ${corse.length} corse`}
+          </button>
+        )}
       </Riquadro>
       {confronta && (
         <button type="button" disabled={scelte.length < 2} onClick={conferma}
           className="sticky bottom-[calc(var(--altezza-navbar)+0.5rem)] z-10 min-h-[52px] px-4 rounded-2xl bg-brand text-black text-[15.5px] font-black
                      hover:brightness-110 active:scale-[.99] transition disabled:bg-[#2a2a2a] disabled:text-gray-400">
-          {scelte.length === 2 ? 'Confronta le due corse' : scelte.length === 1 ? 'Scegli un\'altra corsa' : 'Scegli due corse'}
+          {scelte.length === 2 ? `Confronta ${date[0]} e ${date[1]}` : scelte.length === 1 ? `Scelta ${date[0]}: ora scegli l'altra` : 'Scegli due corse'}
         </button>
       )}
     </>

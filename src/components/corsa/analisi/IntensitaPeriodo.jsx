@@ -29,9 +29,10 @@ function Barra({ intensita, nome = null, giallo = false }) {
  * (FC sì, soglie no) la frase dice che mancano le zone, non la FC.
  * `sullaMassima` (anche in `confronto`, per l'altro lato): le zone vengono dalla sola FC massima, dove una corsa facile
  * (70–80%) cade in Z3: senza dirlo «Facile 0%» sembrerebbe un giudizio.
+ * `limiti`: i battiti di ogni zona (`limitiBattito`), assenti se i due lati hanno soglie diverse.
  * `confronto`: `{ nomeA, nome, intensita, sullaMassima }`, l'altro lato in una seconda barra.
  */
-export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, sullaMassima = false, confronto = null }) {
+export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, sullaMassima = false, limiti = null, confronto = null }) {
   const [mia, sua] = [totaleDi(intensita) > 0, totaleDi(confronto?.intensita) > 0]
   return (
     <Riquadro titolo="Intensità del periodo" spiega="La regola dell'80/20: circa l'80% del tempo a ritmo facile.">
@@ -40,31 +41,39 @@ export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, su
           // FC presente ma soglie non stimabili: il problema sono le zone, non la fascia.
           <p className="text-[13px] text-gray-400">
             {zoneNonStimate
-              ? 'Per le zone servono più corse con la frequenza cardiaca, sia facili sia intense.'
-              : "Per l'intensità servono corse con la frequenza cardiaca."}
+              ? 'Per le zone servono più corse con il battito, sia facili sia intense.'
+              : "Per l'intensità servono corse con il battito."}
           </p>
         )}
         {confronto && (sua ? <Barra intensita={confronto.intensita} nome={confronto.nome} giallo /> : (
           <p className="text-[13px] text-gray-400">
-            <b className="text-brand">{confronto.nome}</b>: servono più corse con la frequenza cardiaca, sia facili sia intense.
+            <b className="text-brand">{confronto.nome}</b>: servono più corse con il battito, sia facili sia intense.
           </p>
         ))}
       </div>
       {(mia || sua) && (
-        <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-          {NOMI_ZONE.map((n, k) => (
-            <li key={n} className="flex items-center gap-1.5 text-xs text-gray-400">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLORI_ZONE[k] }} aria-hidden="true" />{n}
-            </li>
-          ))}
-        </ul>
+        <table aria-label="Zona per zona" className="w-full mt-3 text-[13px] tabular-nums">
+          {confronto && <thead className="sr-only"><tr><td /><td /><th scope="col">{confronto.nomeA}</th><th scope="col">{confronto.nome}</th></tr></thead>}
+          <tbody>
+            {NOMI_ZONE.map((n, k) => (
+              <tr key={n} className="h-9 border-t border-white/[.06]">
+                <th scope="row" className="text-left font-bold text-white whitespace-nowrap">
+                  <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ background: COLORI_ZONE[k] }} aria-hidden="true" />{n}
+                </th>
+                <td className="text-gray-400">{limiti && `${limiti[k]} bpm`}</td>
+                <td className="text-right font-bold text-white">{mia ? testoQuota(intensita.zone[k] / totaleDi(intensita)) : '—'}</td>
+                {confronto && <td className="w-14 text-right font-bold text-brand">{sua ? testoQuota(confronto.intensita.zone[k] / totaleDi(confronto.intensita)) : '—'}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
       {((mia && sullaMassima) || (sua && confronto.sullaMassima)) && (
         <p className="mt-3 text-[11.5px] text-gray-400">
           Senza la FC di soglia le zone si calcolano sulla FC massima: una corsa facile può risultare di intensità media.
         </p>
       )}
-      <p className="mt-3 text-[11.5px] text-gray-500">Le zone possono non coincidere con quelle dell'orologio dell'atleta</p>
+      <p className="mt-3 text-[11.5px] text-gray-400">Le zone possono non coincidere con quelle dell'orologio dell'atleta</p>
     </Riquadro>
   )
 }

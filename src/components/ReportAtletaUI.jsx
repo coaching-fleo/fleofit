@@ -81,7 +81,8 @@ export function TestataReportAtleta({
       )}
     </div>
     {/* Scorre via: ferma in cima occupava un quarto del telefono (22/12/2026). */}
-    {lungo && <p className={`mt-3 ${META} truncate`}>{date || `Ultime ${lungo} settimane`}</p>}
+    {/* A schermo le date le scrive `FiltriAnalisi`, che in stampa non c'è: qui solo sulla carta. */}
+    {lungo && <p className={`hidden print:block mt-3 ${META} truncate`}>{date || `Ultime ${lungo} settimane`}</p>}
     {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
     </>
   )

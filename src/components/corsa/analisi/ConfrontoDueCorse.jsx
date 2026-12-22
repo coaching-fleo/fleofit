@@ -1,239 +1,234 @@
+// Due corse a confronto, con i grafici. Si apre in un foglio come «Vedi la corsa».
+// I numeri e i giri vengono dalle righe del Report; i punti dei grafici si leggono
+// all'apertura (`leggi`, `leggiDettagliCorsa`).
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { X } from 'lucide-react'
-import { confrontoGiri, kmGiro } from '../../../lib/corsaGarmin'
-import { NOMI_PASSO } from '../../../lib/passiCorsa'
+import { useBottomSheet } from '../../../useBottomSheet'
 import { VETRO } from '../../../lib/stiliCard'
-import { testoKm, testoPasso, testoTempo } from './formato'
+import { confrontoGiri, formattaPasso } from '../../../lib/corsaGarmin'
+import { minutiInZona, recordPeriodo } from '../../../lib/analisiCorsa'
+import { distacco, liscia, numeriCorsa, passoInPiano, passoPerBattito, zonePasso } from '../../../lib/confrontoCorse'
+import { Capo, Colonne, Distacco, Due, PassoBattito, Righe, Traccia, Zone } from './GraficiConfronto'
+import { Etichette, maiuscola, quandoCorse } from './etichette'
+import GiroPerGiro from './GiriConfronto'
+import { alKm } from '../../../lib/curve'
+import { limitiBattito, testoKm, testoTempo } from './formato'
 
-const valido = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0
-const listaGiri = (d) => (Array.isArray(d?.giri) ? d.giri : [])
-const quanti = (n) => (n === 1 ? '1 giro' : `${n} giri`)
+const ok = (v) => typeof v === 'number' && Number.isFinite(v)
+const giorno = (g, f = 'd MMM') => format(new Date(`${g}T12:00:00`), f, { locale: it })
+const virgola = (n, d = 1) => n.toFixed(d).replace('.', ',')
+const segno = (n, testo) => (n === 0 ? 'uguale' : `${n > 0 ? '+' : '−'}${testo}`)
+const secondi = (s) => { const n = Math.abs(Math.round(s)); return n === 1 ? '1 secondo' : n < 60 ? `${n} secondi` : testoTempo(n) }
+const passo = (s) => (ok(s) ? formattaPasso(s) : '—')
+const intero = (u = '') => (v) => (ok(v) ? `${Math.round(v)}${u}` : '—')
+
+// `verso`: 1 se di più è meglio, -1 se di meno è meglio, 0 se non è né meglio né peggio.
+const RIGHE = [
+  ['Distanza', 'km', testoKm, (d) => segno(d, `${virgola(Math.abs(d))} km`), 0],
+  ['Tempo', 'durata', testoTempo, (d) => segno(d, testoTempo(Math.abs(d))), 0],
+  ['Passo medio', 'passo', passo, (d) => segno(d, `${Math.abs(d)} s`), -1],
+  ['Battito medio', 'fc', intero(), (d) => segno(d, `${Math.abs(d)}`), 0],
+  ['Battito massimo', 'fcMax', intero(), (d) => segno(d, `${Math.abs(d)}`), 0],
+  ['Cadenza', 'cadenza', intero(), (d) => segno(d, `${Math.abs(d)}`), 0],
+  ['Salita', 'salita', intero(' m'), (d) => segno(d, `${Math.abs(d)} m`), 0],
+  ['Metri a battito', 'efficienza', (v) => (ok(v) ? virgola(v, 2) : '—'), (d) => segno(d, virgola(Math.abs(d), 2)), 1],
+  ['Calo nel finale', 'deriva', (v) => (ok(v) ? `${virgola(v * 100)}%` : '—'), (d) => segno(d, `${virgola(Math.abs(d) * 100)} punti`), -1],
+]
+const TONDO = { km: 10, efficienza: 100, deriva: 1000 }
+const scartoDi = (k, a, b) => { const t = TONDO[k] || 1; return ok(a) && ok(b) ? (Math.round(b * t) - Math.round(a * t)) / t : null }
+// Sotto queste misure la differenza è rumore: niente verde né arancione.
+const POCO = { passo: 3, efficienza: 0.02, deriva: 0.01 }
+const colore = (d, verso, k) => (!d || !verso || Math.abs(d) < (POCO[k] || 0) ? 'text-gray-400' : d * verso > 0 ? 'text-green-400' : 'text-orange-400')
+
+/** Che cosa è cambiato, in una frase: solo fatti, il perché lo sa il coach. */
+function frase(a, b, q) {
+  const dp = scartoDi('passo', a.passo, b.passo), df = scartoDi('fc', a.fc, b.fc)
+  if (dp === null) return null
+  const uno = Math.abs(dp) < POCO.passo ? `${maiuscola(q[1])} ha tenuto quasi lo stesso passo` : `${maiuscola(q[1])} ha corso ${secondi(dp)} al km più ${dp < 0 ? 'veloce' : 'piano'}`
+  const due = df === null ? '' : df === 0 ? ', con lo stesso battito medio' : `, con ${Math.abs(df)} ${Math.abs(df) === 1 ? 'battito' : 'battiti'} al minuto in ${df < 0 ? 'meno' : 'più'}`
+  const de = scartoDi('efficienza', a.efficienza, b.efficienza)
+  return `${uno}${due}.${de && Math.abs(de) >= POCO.efficienza ? ` A ogni battito ha fatto ${de > 0 ? 'più' : 'meno'} strada.` : ''}`
+}
+
+const limitiPasso = (s) => {
+  if (!ok(s)) return null
+  const l = [1.29, 1.14, 1.06, 0.99].map(q => formattaPasso(s * q))
+  return [`oltre ${l[0]}`, `${l[1]}–${l[0]}`, `${l[2]}–${l[1]}`, `${l[3]}–${l[2]}`, `sotto ${l[3]}`]
+}
 
 /** I giri nel passo chiesto fra quelli giudicati, come `nelPasso` di analisiCorsa.js; `null` senza programma. */
 function passoChiesto(c) {
-  const esiti = (confrontoGiri({ programma: c.programma, giri: c.giri }) || [])
-    .map(r => r.esito).filter(Boolean)
-  if (esiti.length === 0) return null
-  return { dentro: esiti.filter(e => e === 'dentro').length, totale: esiti.length }
+  const esiti = (confrontoGiri({ programma: c.programma, giri: c.giri }) || []).map(r => r.esito).filter(Boolean)
+  return esiti.length === 0 ? null : { dentro: esiti.filter(e => e === 'dentro').length, totale: esiti.length }
 }
-
-function PassoChiesto({ corsa }) {
-  const p = passoChiesto(corsa)
-  if (!p) return '—'
-  return (
-    <span className={p.dentro === p.totale ? 'text-green-400' : 'text-orange-400'}>
-      {quanti(p.dentro)} su {p.totale}
-    </span>
-  )
-}
-
-const RIGHE = [
-  { nome: 'Data', valore: (c) => format(new Date(`${c.giorno}T12:00:00`), 'd MMM yyyy', { locale: it }) },
-  { nome: 'Distanza', valore: (c) => testoKm(valido(c.distanza_m) ? c.distanza_m / 1000 : null) },
-  {
-    nome: 'Passo medio',
-    valore: (c) => testoPasso(valido(c.distanza_m) && valido(c.durata_s) ? c.durata_s / (c.distanza_m / 1000) : null),
-  },
-  { nome: 'FC media', valore: (c) => (valido(c.fc_media) ? `${Math.round(c.fc_media)} bpm` : '—') },
-  { nome: 'Nel passo chiesto', valore: (c) => <PassoChiesto corsa={c} /> },
-]
-
-// Quando due giri sono lo stesso lavoro: distanza entro il 5% del più lungo (mai
-// meno di 20 m: i giri ricostruiti dai campioni e il GPS sbagliano di qualche
-// metro), oppure stessa durata. La durata serve alle ripetute a tempo: 3 minuti
-// corsi meglio sono più metri, e la sola distanza li scarterebbe.
-const MARGINE_DISTANZA = 0.05
-const MARGINE_METRI = 20
-const MARGINE_DURATA_S = 3
-
-// Oltre 15:00 al km l'atleta è quasi fermo (un recupero sul posto): il passo
-// non dice niente, e il giro mostra quanto è durato.
-const PASSO_FERMO_S = 900
-const quasiFermo = (g) => g.passo_s > PASSO_FERMO_S
-const testoDurata = (s) => (valido(s) ? `${testoTempo(s)} min` : '—')
-
-/** Il tipo del giro: dal file dell'orologio, o dal programma se ha un passo per ogni giro; `null` se non si sa. */
-function tipoGiro(corsa, i) {
-  const giri = listaGiri(corsa)
-  const dalProgramma = corsa.programma?.length === giri.length ? corsa.programma[i]?.tipo : null
-  return [giri[i].tipo, dalProgramma].find(t => NOMI_PASSO[t]) ?? null
-}
-
-function confrontabili(x, y) {
-  if (quasiFermo(x) || quasiFermo(y)) return false
-  if (x.tipo && y.tipo && x.tipo !== y.tipo) return false
-  const [m1, m2] = [x.distanza_m, y.distanza_m]
-  if (valido(m1) && valido(m2) && Math.abs(m1 - m2) <= Math.max(MARGINE_METRI, MARGINE_DISTANZA * Math.max(m1, m2))) return true
-  return valido(x.tempo_s) && valido(y.tempo_s) && Math.abs(x.tempo_s - y.tempo_s) <= MARGINE_DURATA_S
-}
-
-/** Una riga per giro; chi chiama ha già controllato che i giri siano lo stesso numero. */
-function righeGiri([prima, dopo]) {
-  return listaGiri(prima).map((g, i) => {
-    const x = { ...g, tipo: tipoGiro(prima, i) }
-    const y = { ...listaGiri(dopo)[i], tipo: tipoGiro(dopo, i) }
-    const tipo = x.tipo ?? y.tipo
-    return {
-      x, y,
-      tipiDiversi: !!x.tipo && !!y.tipo && x.tipo !== y.tipo,
-      confrontabile: confrontabili(x, y),
-      // Riscaldamento, recupero e defaticamento: più svelti non vuol dire meglio.
-      diContorno: tipo && tipo !== 'corsa' ? tipo : null,
-    }
-  })
-}
-
-/** Lo scarto fra i passi COME SONO SCRITTI (arrotondati), così il conto torna a chi legge. */
-function Scarto({ x, y, confrontabile, diContorno }) {
-  if (!confrontabile || !valido(x.passo_s) || !valido(y.passo_s)) return <span className="text-gray-500">—</span>
-  const s = Math.round(y.passo_s) - Math.round(x.passo_s)
-  const testo = `${s === 0 ? '±' : s < 0 ? '−' : '+'}${Math.abs(s)} s`
-  if (s === 0 || diContorno) return <span className="text-gray-400">{testo}</span>
-  return (
-    <>
-      <span className={`font-bold ${s < 0 ? 'text-green-400' : 'text-orange-400'}`}>{testo}</span>
-      <span className="sr-only">, {s < 0 ? 'più veloce' : 'più lento'}</span>
-    </>
-  )
-}
-
-// Il passo e sotto la distanza, con due decimali: con uno 140 m sarebbero «0,1 km».
-function Giro({ giro, conTipo, colore }) {
-  return (
-    <td className="py-1.5 pr-2">
-      <span className={`block whitespace-nowrap ${colore}`}>{quasiFermo(giro) ? testoDurata(giro.tempo_s) : testoPasso(giro.passo_s)}</span>{' '}
-      {conTipo && <><span className="block text-[11px] text-gray-500">{NOMI_PASSO[giro.tipo]}</span>{' '}</>}
-      <span className="block text-[11px] text-gray-500">{kmGiro(giro.distanza_m) || '—'}</span>
-    </td>
-  )
-}
-
-function TabellaScarti({ righe, conScarto }) {
-  return (
-    <table aria-label="Giro per giro" className="w-full text-[13px] tabular-nums">
-      <thead>
-        <tr className="h-7 text-[11px] text-left">
-          <th scope="col" className="font-semibold text-gray-500">Giro</th>
-          <th scope="col" className="font-semibold text-white">Prima</th>
-          <th scope="col" className="font-semibold text-brand">Dopo</th>
-          {conScarto && <th scope="col" className="font-semibold text-gray-500 text-right">Scarto</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {righe.map((r, i) => (
-          <tr key={i} className="border-t border-white/[.06] align-top">
-            <th scope="row" className="py-1.5 pr-2 font-normal text-left text-gray-400">
-              {i + 1}
-              {r.diContorno && !r.tipiDiversi && (
-                <>{' '}<span className="block text-[11px] text-gray-500">{NOMI_PASSO[r.diContorno]}</span></>
-              )}
-            </th>
-            <Giro giro={r.x} conTipo={r.tipiDiversi} colore="text-white" />
-            <Giro giro={r.y} conTipo={r.tipiDiversi} colore="text-brand" />
-            {conScarto && <td className="py-1.5 text-right whitespace-nowrap"><Scarto {...r} /></td>}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-/** Perché manca la tabella dei giri; `null` se si può fare. */
-function perche(corse) {
-  const [prima, dopo] = corse.map(c => listaGiri(c).length)
-  if (prima === 0 && dopo === 0) return 'Queste due corse non hanno i giri dell\'orologio: il confronto si ferma ai numeri qui sopra.'
-  if (prima === 0 || dopo === 0) {
-    return `La corsa ${prima === 0 ? '«Prima»' : '«Dopo»'} non ha i giri dell'orologio: il confronto si ferma ai numeri qui sopra.`
-  }
-  if (prima !== dopo) {
-    return `«Prima» ha ${quanti(prima)}, «Dopo» ne ha ${dopo}: il confronto giro per giro si può fare solo con lo stesso numero di giri.`
-  }
-  return null
-}
-
-function GiroPerGiro({ corse }) {
-  const motivo = perche(corse)
-  if (motivo) return <p className="mt-1 text-[13px] text-gray-400">{motivo}</p>
-  const righe = righeGiri(corse)
-  const conScarto = righe.some(r => r.confrontabile)
-  return (
-    <>
-      {conScarto
-        ? (
-          <p className="mt-0.5 mb-1 text-xs text-gray-500">
-            Lo scarto è sul passo, in secondi al km: verde se «Dopo» è più veloce, arancione se è più lento.
-            {righe.some(r => r.diContorno && r.confrontabile) && ' In grigio riscaldamento, recuperi e defaticamento.'}
-            {righe.some(r => quasiFermo(r.x) || quasiFermo(r.y)) && ' Nei giri quasi da fermo c\'è la durata al posto del passo.'}
-            {righe.some(r => !r.confrontabile) && ' Dove c\'è «—» i due giri sono troppo diversi, o manca un dato per confrontarli.'}
-          </p>
-        )
-        : (
-          <p className="mt-1 mb-1 text-[13px] text-gray-400">
-            Nessun giro si può confrontare: nelle due corse sono troppo diversi. Qui sotto trovi passo e distanza di ognuno.
-          </p>
-        )}
-      <TabellaScarti righe={righe} conScarto={conScarto} />
-    </>
-  )
-}
+const scriviChiesto = (p) => (p ? <span className={p.dentro === p.totale ? 'text-green-400' : 'text-orange-400'}>{p.dentro} su {p.totale}</span> : '—')
 
 /** Le due corse dalla più vecchia; `inOrdine` è falso se non si sa quale viene prima. */
 function ordina(a, b) {
-  // `inizio` (l'ora) c'è solo se la lettura lo porta: serve a due corse dello stesso giorno.
-  const scarto = a.giorno === b.giorno
-    ? Date.parse(a.inizio) - Date.parse(b.inizio)
-    : a.giorno < b.giorno ? -1 : 1
-  return { corse: scarto > 0 ? [b, a] : [a, b], inOrdine: scarto < 0 || scarto > 0 }
+  // Con lo stesso giorno decide l'ora, se c'è.
+  const scarto = a.giorno === b.giorno ? Date.parse(a.inizio) - Date.parse(b.inizio) : a.giorno < b.giorno ? -1 : 1
+  return { corse: scarto > 0 ? [b, a] : [a, b], inOrdine: scarto !== 0 && !Number.isNaN(scarto) }
 }
 
-/**
- * Due corse affiancate, in cima alla sezione corsa del Report. «Prima» è la più
- * vecchia, qualunque sia stata scelta per prima. Tutto viene dalle righe di
- * `leggiCorseAnalisi`, giri compresi: nessuna lettura in più.
- * I giri si confrontano uno per uno, e solo se sono lo stesso lavoro
- * (`confrontabili`): lo scarto fra un 400 m e un 1 km non direbbe niente.
- */
-export default function ConfrontoDueCorse({ a, b, onChiudi }) {
-  const { corse, inOrdine } = ordina(a, b)
-
+function Pulsanti({ scelte, valore, onCambia, nome }) {
   return (
-    <section aria-labelledby="titolo-due-corse" className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-3xl p-4 md:p-5 min-w-0">
-      <div className="flex items-start gap-3 mb-3">
-        <div className="flex-1 min-w-0">
-          <h2 id="titolo-due-corse" tabIndex={-1} className="outline-none text-base font-extrabold text-white">Due corse a confronto</h2>
-          <p className="text-xs text-gray-500 mt-0.5">
-            {inOrdine
-              ? '«Prima» è la corsa più vecchia, «Dopo» la più recente.'
-              : 'Sono dello stesso giorno: restano nell\'ordine in cui le hai scelte.'}
-          </p>
-        </div>
-        <button type="button" aria-label="Chiudi" onClick={onChiudi}
-          className={`shrink-0 w-11 h-11 rounded-full ${VETRO} flex items-center justify-center text-gray-200 hover:text-white transition`}>
-          <X size={18} aria-hidden="true" />
-        </button>
-      </div>
-
-      <table aria-label="I numeri delle due corse" className="w-full text-[13px] tabular-nums">
-        <thead>
-          <tr className="h-7 text-left">
-            <td />
-            <th scope="col" className="font-bold text-white">Prima</th>
-            <th scope="col" className="font-bold text-brand">Dopo</th>
-          </tr>
-        </thead>
-        <tbody>
-          {RIGHE.map(r => (
-            <tr key={r.nome} className="h-8 border-t border-white/[.06]">
-              <th scope="row" className="font-normal text-left text-gray-400 pr-2">{r.nome}</th>
-              {corse.map((c, i) => <td key={i} className="font-bold text-white pr-2 last:pr-0">{r.valore(c)}</td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <h3 className="mt-5 text-[13px] font-bold text-white">Giro per giro</h3>
-      <GiroPerGiro corse={corse} />
-    </section>
+    <div role="group" aria-label={nome} className="flex shrink-0 rounded-full bg-[#111] border border-[#333] p-0.5">
+      {scelte.map(([k, t]) => (
+        <button key={k} type="button" aria-pressed={valore === k} onClick={() => onCambia(k)}
+          className={`min-h-9 px-3 rounded-full text-[12px] font-bold transition-colors ${valore === k ? 'bg-[#2f2f31] text-white' : 'text-gray-400'}`}>{t}</button>
+      ))}
+    </div>
   )
+}
+
+export default function ConfrontoDueCorse({ a, b, soglie, leggi, nomi = {}, onChiudi }) {
+  const { corse, inOrdine } = useMemo(() => ordina(a, b), [a, b])
+  const titolo = useRef(null)
+  useEffect(() => { titolo.current?.focus({ preventScroll: true }) }, [])
+  const [dettagli, setDettagli] = useState(null)
+  const [km, setKm] = useState(null)
+  const [modoPasso, setModoPasso] = useState('vero')
+  const [modoZone, setModoZone] = useState('fc')
+  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
+  useEffect(() => { let vivo = true; Promise.all(corse.map(c => Promise.resolve(leggi(c)).catch(() => null))).then(d => vivo && setDettagli(d)); return () => { vivo = false } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const v = useMemo(() => {
+    if (!dettagli) return null
+    // I chilometri possono stare già nella riga: servono anche se i dettagli non arrivano.
+    const parziali = corse.map((c, i) => dettagli[i]?.parziali || c.parziali || [])
+    const s = dettagli.map(d => d?.serie)
+    const con = (f) => (s.every(Boolean) ? s.map(x => ({ km: x.km, v: f(x) })) : null)
+    return {
+      numeri: corse.map((c, i) => numeriCorsa(c, { parziali: parziali[i] })),
+      kmMax: s.every(Boolean) ? Math.max(...s.map(x => x.km.at(-1))) : null,
+      passo: con(x => liscia(x.passo_s)), piano: con(x => liscia(passoInPiano(x))), fc: con(x => liscia(x.fc)), alt: con(x => x.alt),
+      parziali,
+      distacco: distacco(...parziali),
+      battito: s.every(Boolean) ? s.map(passoPerBattito) : null,
+      // Dalla sola media verrebbe «100% in una zona»: senza i chilometri le zone non si sanno.
+      zoneFc: corse.map((c, i) => (parziali[i].some(p => ok(p.fc)) ? minutiInZona({ ...c, parziali: parziali[i] }, soglie) : null)),
+      zonePasso: parziali.map(p => zonePasso(p, soglie?.passoSoglia_s)),
+      migliori: corse.map((c, i) => recordPeriodo([{ ...c, parziali: parziali[i] }])),
+    }
+  }, [dettagli, corse, soglie])
+
+  const stessoGiorno = corse[0].giorno === corse[1].giorno
+  // «3 nov» di due anni diversi sarebbe la stessa scritta.
+  const date = corse.map(c => giorno(c.giorno, corse[0].giorno.slice(0, 4) === corse[1].giorno.slice(0, 4) ? 'd MMM' : 'd MMM yyyy'))
+  const nomiCorse = stessoGiorno ? ['Prima', 'Dopo'] : date
+  const q = quandoCorse(nomiCorse)
+  const dove = km === null ? 'Media di tutta la corsa.' : `Al km ${virgola(km)}`
+  const [n1, n2] = v?.numeri || []
+  // Un medio contro un lento: più lento non vuol dire peggio. Senza battito non si sa.
+  const senzaFc = v && !(ok(n1.fc) && ok(n2.fc))
+  const diverse = v && (senzaFc || Math.abs(n1.fc - n2.fc) > 5)
+  // Solo i chilometri con il passo da tutte e due le parti.
+  const chilometri = !v ? [] : v.parziali[0].flatMap((x, i) => { const y = v.parziali[1][i]; return ok(x.passo_s) && ok(y?.passo_s) ? [{ km: i + 1, testo: [passo(x.passo_s), passo(y.passo_s)], d: Math.round(y.passo_s) - Math.round(x.passo_s) }] : [] })
+  const stessi = v?.battito?.[0].flatMap(p => { const q = v.battito[1].find(x => x.fc === p.fc); return q ? [[p.fc, p.passo, q.passo]] : [] }) || []
+  const centro = stessi[Math.floor(stessi.length / 2)]
+  const zone = !v ? null : modoZone === 'passo' && v.zonePasso.every(Boolean) ? v.zonePasso : v.zoneFc.every(Boolean) ? v.zoneFc : v.zonePasso.every(Boolean) ? v.zonePasso : null
+  const tratti = v ? v.migliori[0].map((r, i) => [r, v.migliori[1][i]]).filter(([x, y]) => x.tempo_s && y.tempo_s) : []
+  const conGiri = corse.some(c => c.giri?.length > 0) ? corse : null
+  const chiesto = corse.map(passoChiesto)
+  const mancano = v ? [0, 1].filter(i => !v.passo && !dettagli[i]?.serie) : []
+  const cad = v?.parziali.map(p => ({ km: p.map(x => x.km - 0.5), v: p.map(x => x.cadenza) }))
+  const misure = !v?.kmMax ? [] : [
+    { id: 'passo', nome: 'Passo', u: '/km', serie: modoPasso === 'vero' ? v.passo : v.piano, medie: [n1.passo, n2.passo], scrivi: passo, rovescio: true, ampiezza: 40, spiega: modoPasso === 'piano' && km === null ? 'Il grafico stima il passo come se fosse tutto in piano. I numeri sono il passo reale.' : km === null ? 'Media di tutta la corsa. Tocca il grafico per vedere un punto preciso.' : undefined },
+    { id: 'fc', nome: 'Battito', u: 'bpm', serie: v.fc, medie: [n1.fc, n2.fc], scrivi: intero(), ampiezza: 30 },
+    { id: 'cad', nome: 'Cadenza', u: 'passi/min', serie: cad, medie: [n1.cadenza, n2.cadenza], scrivi: intero(), ampiezza: 14 },
+    { id: 'alt', nome: 'Altitudine', u: 'm', serie: v.alt, medie: [n1.salita, n2.salita], scrivi: intero(), ampiezza: 20, riposo: 'I numeri sono i metri di salita in tutta la corsa.' },
+  ].filter(m => m.serie?.every(s => s.v.filter(ok).length > 1))
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex flex-col justify-end">
+      <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/85 ${classeVelo}`} style={stileVelo} />
+      <div role="dialog" aria-modal="true" aria-label="Due corse a confronto"
+        className={`relative w-full max-w-5xl mx-auto bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] max-h-[92dvh] flex flex-col ${classeFoglio}`} style={stileFoglio}>
+        <button type="button" aria-label="Trascina giù per chiudere" {...maniglia} className="w-full pt-3 pb-2.5 flex justify-center touch-none shrink-0">
+          <span aria-hidden="true" className="w-10 h-1 rounded-full bg-white/20" />
+        </button>
+        <div className="flex items-center gap-3 pb-3 shrink-0">
+          <div className="flex-1 min-w-0">
+            <h2 ref={titolo} tabIndex={-1} className="outline-none text-[17px] font-extrabold text-white">Due corse a confronto</h2>
+            <p className="flex flex-wrap gap-x-4 text-[13px] text-gray-400">
+              {corse.map((c, i) => (
+                <span key={c.id} className="flex items-center gap-1.5"><i aria-hidden="true" className="w-2.5 h-2.5 rounded-full" style={{ background: i ? '#0094C6' : '#a1a1aa' }} />{stessoGiorno ? `${nomiCorse[i]}, ${date[i]}` : date[i]}{nomi[c.athlete_workout_id] ? ` · ${nomi[c.athlete_workout_id]}` : ''}</span>
+              ))}
+            </p>
+            {!inOrdine && <p className="text-[12px] text-gray-400">Sono dello stesso giorno: restano nell'ordine in cui le hai scelte.</p>}
+          </div>
+          <button type="button" aria-label="Chiudi" onClick={chiudi} className={`shrink-0 w-11 h-11 rounded-full ${VETRO} flex items-center justify-center text-gray-200`}><X size={18} aria-hidden="true" /></button>
+        </div>
+
+        <Etichette.Provider value={nomiCorse}>
+        <div className="overflow-y-auto overscroll-contain hide-scrollbar pb-2">
+          {!v ? <p role="status" className="py-16 text-center text-[13px] text-gray-400">Carico le due corse…</p> : (
+            <div className="flex flex-col gap-12 pt-1 pb-4">
+              <section aria-label="In breve">
+                <p className="text-[20px] font-black tracking-tight text-white leading-tight">{frase(n1, n2, q)}</p>
+                <p className="text-[13px] text-gray-400 mt-1.5 mb-4">{senzaFc ? 'In una delle due manca il battito, quindi non sappiamo se lo sforzo era simile.' : diverse ? 'Il battito medio è diverso, quindi anche lo sforzo: più veloce non vuol dire per forza meglio.' : 'Il battito medio è simile: è un confronto alla pari.'}</p>
+                <Righe nome="I numeri delle due corse" righe={[...RIGHE.filter(([, k]) => ok(n1[k]) || ok(n2[k])).map(([nome, k, scrivi, sc, verso]) => {
+                  const d = scartoDi(k, n1[k], n2[k])
+                  return [nome, scrivi(n1[k]), scrivi(n2[k]), d === null ? '—' : sc(d), colore(d, diverse ? 0 : verso, k)]
+                }), ...(chiesto.some(Boolean) ? [['Nel passo chiesto', ...chiesto.map(scriviChiesto), '', '']] : [])]} />
+                <p className="mt-2 text-[12px] text-gray-400"><b className="text-gray-300">Metri a battito:</b> quanta strada fa a ogni battito. Più sono, meglio è.<br /><b className="text-gray-300">Calo nel finale:</b> quanti ne perde nella seconda metà. Sotto il 5% ha retto bene.</p>
+              </section>
+              {mancano.length > 0 && (
+                <p className="text-[14px] text-gray-300">{mancano.length === 2 ? 'Di queste due corse' : `Della corsa ${/^(8|11) /.test(nomiCorse[mancano[0]]) ? "dell'" : stessoGiorno ? '«' : 'del '}${nomiCorse[mancano[0]]}${stessoGiorno ? '»' : ''}`} non ho trovato i dati punto per punto: senza, i grafici di passo e battito non si possono disegnare.</p>
+              )}
+              {misure.map(m => (
+                <section key={m.id} aria-label={m.nome}>
+                  <Capo sotto={m.spiega ?? (km === null ? m.riposo : undefined) ?? dove} azione={m.id === 'passo' ? <Pulsanti nome="Quale passo" valore={modoPasso} onCambia={setModoPasso} scelte={[['vero', 'Reale'], ['piano', 'In piano']]} /> : null}>{m.nome}</Capo>
+                  <Due v={km === null ? m.medie.map(m.scrivi) : m.serie.map(s => m.scrivi(alKm(s, km)))} u={m.u} />
+                  {km !== null && <button type="button" onClick={() => setKm(null)} className="min-h-11 text-[13px] font-bold text-gray-200">Torna {m.id === 'alt' ? 'al totale' : 'alla media'}</button>}
+                  <div className="mt-3"><Traccia id={m.id} m={m} kmMax={v.kmMax} km={km} onKm={setKm} H={210} sfondo={m.id === 'alt' ? null : v.alt} /></div>
+                </section>
+              ))}
+              {chilometri.length > 0 && (
+                <section>
+                  <Capo sotto={`Secondi di differenza. In su è più veloce ${q[1]}, in giù ${q[0]}.`}>Chilometro per chilometro</Capo>
+                  <Colonne alta={180} righe={chilometri} />
+                </section>
+              )}
+              {v.distacco && (
+                <section>
+                  <Capo sotto={`Se le due corse fossero partite insieme, dopo ${v.distacco.at(-1).km} km ${Math.round(v.distacco.at(-1).s) === 0 ? 'sarebbero alla pari' : `${q[1]} sarebbe ${v.distacco.at(-1).s < 0 ? 'davanti' : 'dietro'} di ${secondi(v.distacco.at(-1).s)}`}.`}>Distacco</Capo>
+                  <Distacco punti={v.distacco} scrivi={testoTempo} />
+                </section>
+              )}
+              {v.battito?.every(c => c.length > 1) && (
+                <section>
+                  <Capo sotto={centro ? `Il passo che ha tenuto a ${centro[0]} battiti al minuto. Nel grafico, più in alto è più veloce.` : 'Nelle due corse il battito non è mai stato lo stesso: guarda solo l\'andamento.'}>Passo allo stesso battito</Capo>
+                  {centro && <Due v={[passo(centro[1]), passo(centro[2])]} u="/km" />}
+                  <div className="mt-3"><PassoBattito curve={v.battito} scrivi={passo} /></div>
+                </section>
+              )}
+              {zone && (
+                <section>
+                  <Capo sotto="Quanta parte della corsa ha passato in ogni zona." azione={v.zoneFc.every(Boolean) && v.zonePasso.every(Boolean) ? <Pulsanti nome="Quali zone" valore={modoZone} onCambia={setModoZone} scelte={[['fc', 'Battito'], ['passo', 'Passo']]} /> : null}>Tempo nelle zone</Capo>
+                  <Zone minuti={zone} alta={44} limiti={zone === v.zoneFc ? limitiBattito(soglie) : limitiPasso(soglie?.passoSoglia_s)} />
+                </section>
+              )}
+              {n1.meta && n2.meta && (
+                <section>
+                  <Capo sotto="Se rallenta mentre il battito sale, nel finale si è fatta sentire la fatica.">Prima e seconda metà</Capo>
+                  <Righe soloDue righe={[0, 1].flatMap(k => [[`${k ? '2ª' : '1ª'} metà, passo`, passo(n1.meta[k].passo), passo(n2.meta[k].passo)], [`${k ? '2ª' : '1ª'} metà, battito`, intero()(n1.meta[k].fc), intero()(n2.meta[k].fc)]])} />
+                </section>
+              )}
+              {tratti.length > 0 && (
+                <section>
+                  <Capo sotto="I tratti più veloci dentro ognuna delle due corse.">Tratti migliori</Capo>
+                  <Righe righe={tratti.map(([x, y]) => { const d = Math.round(y.tempo_s - x.tempo_s); return [x.nome, testoTempo(x.tempo_s), testoTempo(y.tempo_s), segno(d, Math.abs(d) < 60 ? `${Math.abs(d)} s` : testoTempo(Math.abs(d))), colore(d, diverse ? 0 : -1, 'passo')] })} />
+                </section>
+              )}
+              {conGiri && <section><Capo>Giro per giro</Capo><GiroPerGiro corse={conGiri} /></section>}
+            </div>
+          )}
+        </div>
+        </Etichette.Provider>
+      </div>
+    </div>, document.body)
 }

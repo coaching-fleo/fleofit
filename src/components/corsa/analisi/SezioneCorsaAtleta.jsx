@@ -20,8 +20,10 @@ import { VETRO } from '../../../lib/stiliCard'
 import { ScheletroAnalisi } from '../../AnalisiUI'
 import { VuotoReport } from '../../ReportUI'
 import { calcolaLato, chiaveCorsa, dateSezione, fra, GIORNI_STORICO, primaCorsaDopo, settimaneSullaLinea, sposta } from './lato'
+import { limitiBattito } from './formato'
 import CaselleCorsa from './CaselleCorsa'
 import GraficoForma from './GraficoForma'
+import Andamento from './Andamento'
 import VolumeZone from './VolumeZone'
 import IntensitaPeriodo from './IntensitaPeriodo'
 import RecordPeriodo from './RecordPeriodo'
@@ -201,13 +203,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
   const [aperta, setAperta] = useState(null)
   const [foglio, setFoglio] = useState(null) // 'soglie' | 'atleta'
   const [coppia, setCoppia] = useState(null)
-  const dueCorseRef = useRef(null)
   const bottoneConfrontaRef = useRef(null)
-  useEffect(() => {
-    if (!coppia) return
-    dueCorseRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
-    dueCorseRef.current?.querySelector('h2')?.focus({ preventScroll: true })
-  }, [coppia])
 
   const salva = async (valori) => {
     const esito = await salvaSoglie(supabase, atletaId, valori)
@@ -269,17 +265,17 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
         : `In giallo: ${altroId ? quando : `${breve}, ${quando}`}.`
   // Nei grafici l'altro lato c'è solo se ha corse.
   const conCorse = confronto && !confronto.vuoto ? confronto : null
+  // Con soglie diverse dai due lati le stesse zone hanno battiti diversi: non si scrivono.
+  const limitiMiei = limitiBattito(lato.soglie)
+  const limiti = conCorse && String(limitiBattito(conCorse.soglie)) !== String(limitiMiei) ? null : limitiMiei
   const due = coppia?.map(k => lato.delPeriodo.find(c => chiaveCorsa(c) === k))
 
   return cornice(
     <>
       {guastiConfronto.length > 0 && <AvvisoGuasti frasi={guastiConfronto} onRiprova={sua.riprova} />}
       {due?.every(Boolean) && (
-        // Il margine tiene il titolo sotto la testata, che sul telefono resta in cima.
-        <div ref={dueCorseRef} className="scroll-mt-[130px] md:scroll-mt-6">
-          <ConfrontoDueCorse a={due[0]} b={due[1]}
-            onChiudi={() => { setCoppia(null); bottoneConfrontaRef.current?.focus({ preventScroll: true }) }} />
-        </div>
+        <ConfrontoDueCorse a={due[0]} b={due[1]} soglie={lato.soglie} nomi={nomi} leggi={(c) => leggiDettagliCorsa(supabase, attivitaDa(c))}
+          onChiudi={() => { setCoppia(null); bottoneConfrontaRef.current?.focus({ preventScroll: true }) }} />
       )}
       <CaselleCorsa numeri={lato.numeri} prima={lato.prima} programmate={lato.programmate} nelPasso={lato.nelPasso} giorni={giorni}
         confronto={sua.inCorso ? { inCorso: true } : confronto && { ...confronto, nome: intestazione }} didascalia={didascalia} />
@@ -289,8 +285,10 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
         <VolumeZone settimane={lato.settimane} primaCorsa={lato.primaCorsa} zoneNonStimate={lato.zoneNonStimate}
           confronto={conCorse && { nome: intestazione, breve, settimane: conCorse.settimane }} />
       </div>
+      <Andamento corse={lato.delPeriodo} soglie={lato.soglie} onApri={(c) => setAperta(attivitaDa(c))} />
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
         <IntensitaPeriodo intensita={lato.intensita} zoneNonStimate={lato.zoneNonStimate} sullaMassima={!lato.soglie.fcSoglia}
+          limiti={limiti}
           confronto={conCorse && { nomeA: nome ?? 'Questo periodo', nome: intestazione, intensita: conCorse.intensita, sullaMassima: !conCorse.soglie.fcSoglia }} />
         <RecordPeriodo record={lato.record} recordAnno={lato.recordAnno} recordB={conCorse?.record}
           storicoDal={lato.storicoDal} tuttoNelPeriodo={!!lato.primaCorsa} />

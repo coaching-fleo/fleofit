@@ -6,7 +6,7 @@ const battiti = (v) => (v ? String(v) : '—')
 /** Da dove vengono i valori (il coach, la stima, o un po' e un po') e cosa serve per quella che manca. */
 function daDove({ fonte }) {
   const fonti = Object.values(fonte).filter(Boolean)
-  if (fonti.length === 0) return 'Per stimarle servono più corse con la frequenza cardiaca, sia facili sia intense. Se le conosci, scrivile tu.'
+  if (fonti.length === 0) return 'Per stimarle servono più corse con il battito, sia facili sia intense. Se le conosci, scrivile tu.'
   const testo = fonti.every(f => f === 'coach') ? 'Scritte dal coach'
     : fonti.every(f => f === 'stima') ? 'Stimate dalle corse'
       : 'In parte scritte dal coach, in parte stimate dalle corse'

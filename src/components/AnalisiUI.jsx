@@ -111,7 +111,7 @@ export function Riquadro({ titolo, spiega, legenda, className = '', children }) 
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
         <div>
           <h2 className="text-base font-extrabold text-white">{titolo}</h2>
-          {spiega && <p className="text-xs text-gray-500 mt-0.5">{spiega}</p>}
+          {spiega && <p className="text-xs text-muted mt-0.5">{spiega}</p>}
         </div>
         {legenda && (
           <ul className="flex flex-wrap gap-3">

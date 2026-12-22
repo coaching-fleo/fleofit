@@ -25,7 +25,11 @@ const aVoce = (s) => (s.km > 0 ? testoKm(s.km) : s.corse > 0 ? 'distanza non reg
  * prima corsa registrata, se cade nel periodo: il vuoto prima non è riposo. `confronto`: `{ nome, breve, settimane }`
  * dell'altro lato, già portate su queste settimane: una barra gialla accanto.
  */
-export default function VolumeZone({ settimane, primaCorsa = null, zoneNonStimate = false, confronto = null }) {
+export default function VolumeZone({ settimane: tutte, primaCorsa = null, zoneNonStimate = false, confronto = null }) {
+  // Da soli si parte dalla prima corsa registrata: prima non è riposo, è che non si sa.
+  // Con un confronto le settimane restano tutte: l'altro lato può averne.
+  const prima = primaCorsa && !confronto ? tutte.findIndex(s => s.corse > 0) : 0
+  const settimane = prima > 0 ? tutte.slice(prima) : tutte
   const conKm = settimane.some(s => s.km > 0)
   if (!conKm) {
     return (
@@ -40,7 +44,7 @@ export default function VolumeZone({ settimane, primaCorsa = null, zoneNonStimat
   const descrizione = settimane.map((s, i) => `${dellaSettimana(s)}: ${aVoce(s)}${altre ? `, ${confronto.breve} ${aVoce(altre[i])}` : ''}`).join('; ')
   return (
     <Riquadro titolo="Km a settimana"
-      spiega={zoneNonStimate ? null : 'Ogni barra è divisa per zona di frequenza cardiaca.'}>
+      spiega={zoneNonStimate ? null : 'Ogni barra è divisa per zona di battito.'}>
       <p className="text-[10.5px] text-gray-500 tabular-nums mb-1">{testoKm(max)}</p>
       <div role="img" aria-label={`Km a settimana: ${descrizione}`} className="flex items-end gap-1 h-[120px] border-b border-[#2a2a2a]">
         {settimane.map((s, i) => {
@@ -78,7 +82,7 @@ export default function VolumeZone({ settimane, primaCorsa = null, zoneNonStimat
         </p>
       )}
       {zoneNonStimate ? (
-        <p className="mt-2 text-[12px] text-gray-400">Per le zone servono più corse con la frequenza cardiaca, sia facili sia intense.</p>
+        <p className="mt-2 text-[12px] text-gray-400">Per le zone servono più corse con il battito, sia facili sia intense.</p>
       ) : (
         <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
           {NOMI_ZONE.map((n, k) => (
@@ -88,7 +92,7 @@ export default function VolumeZone({ settimane, primaCorsa = null, zoneNonStimat
           ))}
           {senzaFc && (
             <li className="flex items-center gap-1.5 text-xs text-gray-400">
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: SENZA_ZONA }} aria-hidden="true" />Senza FC
+              <span className="w-2.5 h-2.5 rounded-full" style={{ background: SENZA_ZONA }} aria-hidden="true" />Senza battito
             </li>
           )}
         </ul>

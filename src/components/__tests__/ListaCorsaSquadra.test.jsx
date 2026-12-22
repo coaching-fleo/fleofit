@@ -98,8 +98,8 @@ describe('ListaCorsaSquadra', () => {
     dati.corse.m = corseFra('2026-09-20', '2026-10-13', 3)
     render(albero())
     await pronta()
-    expect(within(riga('Marco')).getByText('Forma dal 18 ott')).toBeInTheDocument()
-    expect(screen.getByText('La Forma arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.')).toBeInTheDocument()
+    expect(within(riga('Marco')).getByText('Stato dal 18 ott')).toBeInTheDocument()
+    expect(screen.getByText('Lo stato arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.')).toBeInTheDocument()
   })
 
   it('prima chi è più carico; senza Forma in fondo, con «—» e senza pillola', async () => {
@@ -108,8 +108,8 @@ describe('ListaCorsaSquadra', () => {
     expect(screen.getByRole('heading', { name: 'Prima chi è più carico' })).toBeInTheDocument()
     expect(righe().map(r => r.textContent.match(/Marco|Luca|Sara|Franca/)[0])).toEqual(['Sara', 'Marco', 'Luca'])
     expect(within(riga('Sara')).getByText('Troppo carico')).toBeInTheDocument()
-    expect(within(riga('Luca')).getByText('Forma —')).toBeInTheDocument()
-    expect(riga('Luca').textContent).not.toMatch(/carico|equilibrio|Fresco/)
+    expect(within(riga('Luca')).getByText('Stato —')).toBeInTheDocument()
+    expect(riga('Luca').textContent).not.toMatch(/carico|equilibrio/i)
     expect(riga('Luca').querySelectorAll('.rounded-full')).toHaveLength(1) // solo l'avatar, niente pillola vuota
     // I numeri del solo periodo: 8 corse da 10 km, non quelle lette per lo storico.
     expect(riga('Luca').textContent).toContain('80 km · 8 corse · 5:00 /km')
@@ -120,18 +120,20 @@ describe('ListaCorsaSquadra', () => {
     dati.corse.m = [...costante(), corsa('2026-10-02', { fc: null })]
     render(albero())
     await pronta()
-    expect(within(riga('Luca')).getByText('8 corse senza frequenza cardiaca')).toBeInTheDocument()
-    expect(within(riga('Marco')).getByText('1 corsa senza frequenza cardiaca')).toBeInTheDocument()
-    expect(riga('Marco').textContent).toMatch(/Forma -?\d/)
-    expect(riga('Sara').textContent).not.toContain('senza frequenza cardiaca')
-    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense. Chi non ha la Forma è in fondo.')).toBeInTheDocument()
+    expect(within(riga('Luca')).getByText('8 corse senza battito')).toBeInTheDocument()
+    expect(within(riga('Marco')).getByText('1 corsa senza battito')).toBeInTheDocument()
+    expect(riga('Marco').textContent).not.toContain('Stato')
+    expect(riga('Sara').textContent).not.toContain('senza battito')
+    expect(screen.getByText('«Stato —»: servono più corse con il battito, sia facili sia intense. Chi non ha uno stato è in fondo.')).toBeInTheDocument()
   })
 
-  it('tutti hanno la Forma: nessuna riga che spiega «Forma —»', async () => {
+  it('tutti hanno la Forma: nessuna riga che spiega «Stato —»', async () => {
     dati.corse.l = costante()
     render(albero())
     await pronta()
-    expect(screen.queryByText(/^«Forma —»/)).toBeNull()
+    expect(screen.queryByText(/^«Stato —»/)).toBeNull()
+    // La stessa parola del report dell'atleta: «Forma» non si legge più.
+    expect(document.body.textContent).not.toMatch(/Forma\b/)
   })
 
   it('nessuno ha una Forma: il titolo non parla di carico, l\'ordine è alfabetico', async () => {
@@ -143,7 +145,7 @@ describe('ListaCorsaSquadra', () => {
     expect(screen.getByText('In ordine alfabetico. Tocca un atleta per aprire la sua analisi.')).toBeInTheDocument()
     expect(screen.queryByText(/più carico/)).toBeNull()
     expect(righe().map(r => r.textContent.match(/Marco|Luca|Sara/)[0])).toEqual(['Luca', 'Marco', 'Sara'])
-    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense.')).toBeInTheDocument()
+    expect(screen.getByText('«Stato —»: servono più corse con il battito, sia facili sia intense.')).toBeInTheDocument()
   })
 
   it('dice quanti atleti senza corse restano fuori', async () => {
@@ -226,13 +228,13 @@ describe('ListaCorsaSquadra', () => {
     render(albero({ da: '2026-07-06', a: '2026-09-20', periodo: 11 }))
     await pronta()
     expect(screen.getByRole('heading', { name: 'Prima chi era più carico' })).toBeInTheDocument()
-    expect(screen.getByText(/^Forma e stato sono quelli del 20 settembre 2026: più la Forma è bassa, più era carico\./)).toBeInTheDocument()
+    expect(screen.getByText(/^Lo stato è quello del 20 settembre 2026: gli ultimi 7 giorni/)).toBeInTheDocument()
   })
 
   it('fino a oggi: nessuna data', async () => {
     render(albero())
     await pronta()
-    expect(screen.queryByText(/Forma e stato sono quelli/)).toBeNull()
+    expect(screen.queryByText(/Lo stato è quello/)).toBeNull()
   })
 
   it('un nome lungo va a capo invece di finire con i puntini', async () => {

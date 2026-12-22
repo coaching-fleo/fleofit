@@ -14,14 +14,14 @@ corretto («deve essere dentro report»). I testi che parlano di `/athletes/:id/
 `/report/corsa` sono della prova, superati.
 
 - **Un atleta**: `/report/:id?periodo=8&categoria=Running` → `SezioneCorsaAtleta`. In ordine: pillole
-  del confronto, quattro caselle, Forma, km a settimana per zona, intensità, record, riga «Soglie»,
-  elenco delle corse.
+  del confronto, quattro caselle, «Quanta fatica ha addosso», km a settimana per zona, «Sta migliorando?»,
+  intensità zona per zona, record, riga «Soglie», elenco delle corse.
 - **La squadra**: `/report?periodo=8&categoria=Running` → `ListaCorsaSquadra`. Chi ha corso nel
   periodo, prima chi è più carico; tocco = il suo report, «Confronta» = due atleti.
 - Parametri dell'URL: `periodo` (4, 8, 12, 26) oppure date libere `da` e `a`, `categoria`, e `con` =
   `prima` | `anno` | `<id atleta>`. Si scrivono solo con `percorsoReport` di `periodoReport.js`.
   `con` sparisce se si cambia categoria; un id sconosciuto, o l'atleta stesso, si ignora.
-- «Due corse» non sta nell'URL: si scelgono dall'elenco e la card compare in alto.
+- «Due corse» non sta nell'URL: si scelgono dall'elenco e si apre un foglio.
 
 Con l'interruttore spento la categoria Corsa mostra i riquadri di sempre di `AnalisiPeriodo`.
 
@@ -34,16 +34,42 @@ Con l'interruttore spento la categoria Corsa mostra i riquadri di sempre di `Ana
 | `src/lib/soglieDb.js` | legge e salva `soglie_atleta` |
 | `src/lib/periodoReport.js` | periodo, date libere, confronto nell'URL (per tutto il Report) |
 | `src/components/corsa/analisi/lato.js` | `calcolaLato`: un calcolo solo per l'atleta, l'altro periodo e l'altro atleta |
+| `src/lib/confrontoCorse.js` | i numeri di due corse a confronto e i metri a battito, logica pura |
+| `src/lib/curve.js` | linee morbide dei grafici (`morbida`, `curva`) e il valore al km del cursore |
 | `src/components/corsa/analisi/*.jsx` | sola presentazione, tranne `SezioneCorsaAtleta` e `ListaCorsaSquadra` (letture) |
+| `…/ConfrontoDueCorse.jsx`, `GraficiConfronto.jsx`, `GiriConfronto.jsx`, `etichette.js` | il foglio delle due corse: pagina, grafici, giri, nomi con la data |
+| `…/Andamento.jsx` | «Sta migliorando?» |
 
 La futura schermata dell'atleta deve riusare `analisiCorsa.js` e `lato.js`, non rifare i conti.
 
 Tutto è pigro (`lazy()` da `AnalisiPeriodo`): niente deve entrare nell'avvio né nel Report della
 settimana. Per questo `AnalisiPeriodo` scrive a mano il nome dell'interruttore
 (`INTERRUTTORE_ANALISI_CORSA`) invece di importarlo da `analisiCorsa.js`; un test controlla che i due
-nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `ListaCorsaSquadra` 8,7.
+nomi coincidano. Pesi misurati il 22/12/2026, prima dello «Stile A»: `SezioneCorsaAtleta` 44,4 KB, `ListaCorsaSquadra` 8,7.
 
 ## Decisioni e perché
+
+### «Stile A» (22/12/2026, scelto dal committente fra le prove in localhost)
+Il primo disegno non gli piaceva: pochi dati nel confronto, e «Forma» non si capiva a cosa servisse.
+- **Le parole.** Sulla pagina dell'atleta Forma, Fitness e Fatica non si leggono più: c'è lo stato detto a
+  parole («In equilibrio») e una frase su cosa farne; Fatica = «Ultimi 7 giorni», Fitness = «Il suo solito»
+  (`GraficoForma.jsx`). Il numero resta solo in `data-forma`, per i test, anche nella
+  lista di squadra: lì c'è la pillola dello stato, e «Stato —» o «Stato dal 9 gen» quando manca. «In carico» e «Fresco» sono diventati «Carico alto» e «Carico leggero».
+- **«Battito»**, mai «FC» o «frequenza cardiaca», tranne nei nomi delle soglie.
+- **Due corse a confronto** è un foglio con i grafici sovrapposti: passo (reale o in piano), battito, cadenza,
+  altitudine, km per km, distacco, passo allo stesso battito, zone, due metà, tratti migliori, giri. Grigia la
+  più vecchia, azzurra la più recente, **chiamate con la data**: «Prima» e «Dopo» (solo se dello stesso giorno)
+  costringevano a ricordare quale fosse quale. 🚫 **Niente disegno del percorso**: tolto su richiesta.
+- **Verde e arancione solo se vogliono dire qualcosa**: non sotto il rumore (`POCO`: 3 s di passo, 0,02 metri a
+  battito, 1 punto di calo), né se il battito medio cambia di oltre 5 o manca: un medio contro un lento.
+- **«Sta migliorando?»** dà un verdetto solo se la pendenza è almeno il doppio del suo errore e il cambio
+  almeno il 2%. I metri a battito guardano solo le corse in Z1 e Z2.
+- **Elenco corto**: oltre 8 corse si vedono le ultime 5 (un giorno non si spezza), poi «Vedi tutte» le apre mese
+  per mese, uno alla volta. Duecento righe di fila erano troppe. Il confronto funziona fra mesi diversi.
+- **Il periodo è scritto una volta sola**, con le date (`FiltriAnalisi`). La riga della testata, «Ultime 8
+  settimane», ora si vede solo in stampa, dove `FiltriAnalisi` non c'è. Vale per tutto il Report.
+- **Intensità**: una riga per zona con la quota e i battiti (`limitiBattito`, gli stessi confini di `zonaDi`). Se
+  i due lati del confronto hanno soglie diverse i battiti non si scrivono.
 
 ### Carico, Forma e stato
 - **Carico = TRIMP di Edwards diviso 2,4** (`EDWARDS_PER_PUNTO`). Edwards è minuti in zona × peso
@@ -51,7 +77,7 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - **Perché conta**: i limiti dello stato sono quelli di TrainingPeaks, pensati per quella scala. La
   prima versione usava Edwards grezzo: nella demo Giulia era a −158 e Marco a −155, e chiunque si
   allenasse bene risultava «Troppo carico». Se si cambia la scala si cambiano anche i limiti, insieme.
-- **Limiti** (`statoForma`): sotto −20 «Troppo carico», sotto −5 «In carico», sopra +10 «Fresco», in
+- **Limiti** (`statoForma`): sotto −20 «Troppo carico», sotto −5 «Carico alto», sopra +10 «Carico leggero», in
   mezzo «In equilibrio». Senza Forma lo stato è `null`: nessuna pillola.
 - **Forma = Fitness (42 giorni) − Fatica (7 giorni)**, calcolata da 42 giorni prima del periodo.
   Non parte da zero: la Fitness parte dal carico medio al giorno dei **42 giorni prima ancora**, la
@@ -59,7 +85,7 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
   del periodo, e tutte le letture ci arrivano (singolo, confronto, squadra, date libere). La Forma di
   oggi è la stessa su 4, 8, 12 e 26 settimane, a meno di mezzo punto con carichi regolari.
 - **Meno di quattro settimane di corse: niente Forma** (`motivo: 'storicoCorto'`), ma il giorno da cui ci
-  sarà («Disponibile dal 9 gennaio», `disponibileDal`; «Forma dal 9 gen» nella lista). Si misura dalla
+  sarà («Lo vedrai dal 9 gennaio», `disponibileDal`; «Stato dal 9 gen» nella lista). Si misura dalla
   **fine**, il giorno del valore mostrato: la corsa con FC più vecchia deve avere almeno 28 giorni. Prima
   il valore si mostrava con l'avviso «stima poco affidabile»: visto sul primo atleta vero (13 corse in nove
   giorni), un «−15» grande si leggeva come un dato e l'avviso no.
@@ -111,9 +137,9 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - Lista: prima due letture leggere dicono chi ha corso nel periodo (`leggiChiHaCorso`), poi si leggono
   solo le corse di quegli atleti, 3 alla volta. Con 60 atleti e 5 che corrono: 12 richieste, non 120.
   Con 3 atleti o meno si salta; se la prima lettura fallisce si leggono tutti, o qualcuno sparirebbe.
-- Per un periodo già finito la lista dice di che giorno sono Forma e stato.
-- **Il giallo è sempre e solo l'altro lato del confronto**: nella Forma la linea dell'atleta è bianca,
-  la Fitness dell'altro è gialla tratteggiata. Prima erano gialla la prima e azzurra la seconda.
+- Per un periodo già finito la lista dice di che giorno è lo stato.
+- **Il giallo è sempre e solo l'altro lato del confronto**: nella fatica il solito
+  dell'atleta è grigio, quello dell'altro è giallo tratteggiato.
 - **Il report di un atleta legge solo le sue righe** (`leggiAssegnazioni`, `leggiComeStaiFra` con l'id).
   Vale per ogni coach, anche a interruttore spento. Un atleta che non è in rubrica ha una frase sua:
   prima, al suo posto, i riquadri mostravano la squadra intera.
@@ -128,7 +154,8 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 ### Quando l'orologio è collegato da poco (22/12/2026, dai dati veri)
 Prima della prima corsa registrata non è «non ha corso»: non si sa (`primaCorsaDopo` di `lato.js`).
 - Il grafico della Forma comincia dalla prima corsa con FC (`saltati`), non da una linea a zero.
-- «Km a settimana» dice «Corse registrate dal 12 dicembre».
+- «Km a settimana» comincia dalla settimana della prima corsa e dice «Corse registrate dal 12 dicembre». Con un
+  confronto le settimane restano tutte: l'altro lato può averne.
 - I record sono «Migliore dal 12 dic», non «dell'anno», se all'anno manca più di un mese (`storicoDal`).
 - Le frecce, e la variazione nella lista, ci sono solo se il periodo prima è conosciuto dall'inizio (una
   settimana di margine): se no l'aumento sarebbe finto. Senza frecce spariscono la frase e il posto vuoto.
@@ -146,7 +173,8 @@ Prima della prima corsa registrata non è «non ha corso»: non si sa (`primaCor
 - Con un numero di giri diverso la tabella non c'è, e una frase dice perché.
 - **Giri più lenti di 15:00 /km**: l'atleta è quasi fermo, quindi si mostra la durata al posto del passo.
 - Riscaldamento, recuperi e defaticamento hanno lo scarto in grigio: più svelti non vuol dire meglio.
-- I giri sono quelli già letti da `leggiCorseAnalisi`: nessuna seconda lettura.
+- I giri sono quelli già letti da `leggiCorseAnalisi`. I punti dei grafici no: li scarica il foglio quando si apre
+  (`leggiDettagliCorsa`). Se mancano restano numeri e giri, e una frase dice di quale corsa mancano.
 
 ### Dove il codice è diverso dalla prima versione della spec
 La spec è stata allineata il 22/12/2026; resta qui perché piano e resoconti citano la prima versione.
@@ -253,5 +281,5 @@ Verifiche:
 - Test che mancano: confini esatti delle zone, media pesata sul tempo della FC di soglia, colore e verso
   delle frecce, un secondo salvataggio delle soglie dopo un errore.
 - `tools/verifica-soglie.sql` non prova l'admin che scrive senza seguire l'atleta.
-- Mai visti nel browser, solo nei test: un giro oltre 15:00 /km, la tabella dei giri con la colonna
-  «Scarto», troppe corse senza FC, il confronto senza corse.
+- Mai visti nel browser, solo nei test: un giro oltre 15:00 /km, troppe corse senza
+  FC, il confronto senza corse, il foglio delle due corse quando mancano i punti dei grafici.

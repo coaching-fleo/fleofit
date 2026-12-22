@@ -1,6 +1,6 @@
 // La corsa nel Report di squadra (spec 2026-12-21-analisi-corsa-design, «La
 // lista di squadra»): chi ha corso nel periodo, prima chi è più carico (in ordine
-// alfabetico se nessuno ha una Forma). Il tocco apre il report dell'atleta; con «Confronta» se ne scelgono due.
+// alfabetico se di nessuno si sa quanto è carico). Il tocco apre il report dell'atleta; con «Confronta» se ne scelgono due.
 //
 // ⚠️ Pigra come SezioneCorsaAtleta (`lazy()` da AnalisiPeriodo). Solo letture.
 
@@ -24,14 +24,14 @@ import { dalGiorno, delQuota, testoKm, testoPasso, testoQuota } from './formato'
 
 const STATO = {
   troppo: ['Troppo carico', 'bg-red-500/10 text-red-500 border-red-500/30'],
-  carico: ['In carico', 'bg-orange-500/10 text-orange-500 border-orange-500/30'],
+  carico: ['Carico alto', 'bg-orange-500/10 text-orange-500 border-orange-500/30'],
   equilibrio: ['In equilibrio', 'bg-white/5 text-gray-300 border-white/10'],
-  fresco: ['Fresco', 'bg-green-500/10 text-green-500 border-green-500/30'],
+  fresco: ['Carico leggero', 'bg-green-500/10 text-green-500 border-green-500/30'],
 }
 const giornoBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: it })
 const TITOLO_NEUTRO = 'Chi ha corso in questo periodo'
 // La stessa altezza per la riga vera e per lo scheletro: la lista non salta.
-// Solo la riga con corse senza frequenza cardiaca è più alta: ne ha una in più.
+// Solo la riga con corse senza battito è più alta: ne ha una in più.
 const ALTEZZA = 'min-h-[88px]'
 const RIGA = `w-full ${ALTEZZA} flex items-center gap-3 py-2.5 text-left`
 const RIGHE_SCHELETRO = 6
@@ -49,10 +49,11 @@ function VariazioneKm({ valore }) {
   )
 }
 
+// Lo stato è la pillola; qui sotto si scrive solo quando manca, e da quando ci sarà.
 function RigaCorsa({ riga, passato, confronta, scelto, onTocco }) {
   const [etichetta, tono] = STATO[riga.stato] || []
   return (
-    <button type="button" onClick={onTocco} aria-pressed={confronta ? scelto : undefined}
+    <button type="button" onClick={onTocco} aria-pressed={confronta ? scelto : undefined} data-forma={riga.forma === null ? '' : Math.round(riga.forma)}
       className={`${RIGA} px-2 rounded-xl transition-colors ${scelto ? 'bg-brand/15' : 'hover:bg-white/[.04] active:bg-white/[.06]'}`}>
       <AvatarAtleta foto={riga.atleta.photo_url} sigla={iniziali(riga.atleta)} />
       <span className="flex-1 min-w-0">
@@ -65,13 +66,15 @@ function RigaCorsa({ riga, passato, confronta, scelto, onTocco }) {
         </span>
         <span className="mt-1 flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
           <span><VariazioneKm valore={riga.variazioneKm} /></span>
-          <span className="shrink-0 text-gray-500">
-            {riga.forma !== null ? `Forma ${Math.round(riga.forma)}` : riga.formaDal && !passato ? `Forma ${dalGiorno(giornoBreve(riga.formaDal))}` : 'Forma —'}
-          </span>
+          {riga.forma === null && (
+            <span className="shrink-0 text-gray-400">
+              {riga.formaDal && !passato ? `Stato ${dalGiorno(giornoBreve(riga.formaDal))}` : 'Stato —'}
+            </span>
+          )}
         </span>
         {riga.senzaFc > 0 && (
           <span className="block mt-1 text-[11.5px] text-gray-500">
-            {riga.senzaFc === 1 ? '1 corsa senza frequenza cardiaca' : `${riga.senzaFc} corse senza frequenza cardiaca`}
+            {riga.senzaFc === 1 ? '1 corsa senza battito' : `${riga.senzaFc} corse senza battito`}
           </span>
         )}
       </span>
@@ -202,7 +205,7 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
     )
   }
 
-  // Un periodo già finito: Forma e stato sono quelli del suo ultimo giorno, non di oggi.
+  // Un periodo già finito: lo stato è quello del suo ultimo giorno, non di oggi.
   const passato = date.fine < format(oggi, 'yyyy-MM-dd')
   const alGiorno = passato && format(new Date(`${date.fine}T12:00:00`), 'd MMMM yyyy', { locale: it })
   const conForma = righe.some(r => r.forma !== null)
@@ -227,14 +230,14 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
       {avviso}
       {soglie.guasto && (
         <LetturaFallita inRiprova={soglie.giro !== giroSoglie} onRiprova={() => setGiroSoglie(g => g + 1)}>
-          Non sono riuscito a leggere le soglie scritte dal coach: la Forma usa solo le stime.
+          Non sono riuscito a leggere le soglie scritte dal coach: per ora valgono le stime.
         </LetturaFallita>
       )}
       <Riquadro titolo={!conForma ? TITOLO_NEUTRO : passato ? 'Prima chi era più carico' : 'Prima chi è più carico'}
         spiega={confronta ? 'Scegli i due atleti da mettere a confronto.'
           : `${!conForma ? 'In ordine alfabetico.'
-            : passato ? `Forma e stato sono quelli ${/^(8|11) /.test(alGiorno) ? "dell'" : 'del '}${alGiorno}: più la Forma è bassa, più era carico.`
-              : 'Più la Forma è bassa, più è carico.'} Tocca un atleta per aprire la sua analisi.`}>
+            : passato ? `Lo stato è quello ${/^(8|11) /.test(alGiorno) ? "dell'" : 'del '}${alGiorno}: gli ultimi 7 giorni di corsa rispetto alle 6 settimane fino a quel giorno.`
+              : 'Lo stato confronta gli ultimi 7 giorni di corsa di ognuno con le sue ultime 6 settimane.'} Tocca un atleta per aprire la sua analisi.`}>
         <div className="min-h-11 mb-1 flex items-center justify-between gap-3">
           <p className="min-w-0 text-[12px] text-gray-500">
             {senzaCorse > 0 && (senzaCorse === 1
@@ -257,13 +260,13 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
         </ul>
         {senzaForma && (
           <p className="mt-3 text-[11.5px] text-gray-500">
-            {`«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
+            {`«Stato —»: servono più corse con il battito, sia facili sia intense.${conForma ? ' Chi non ha uno stato è in fondo.' : ''}`}
           </p>
         )}
         {storicoCorto && (
           <p className="mt-3 text-[11.5px] text-gray-500">
-            {passato ? 'Per la Forma servono almeno quattro settimane di corse prima di questa data.'
-              : 'La Forma arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.'}
+            {passato ? 'Per lo stato servono almeno quattro settimane di corse prima di questa data.'
+              : 'Lo stato arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.'}
           </p>
         )}
         {date.prima === null && (

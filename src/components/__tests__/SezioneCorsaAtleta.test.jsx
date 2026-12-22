@@ -118,7 +118,7 @@ describe('Report dell\'atleta, categoria Corsa: l\'interruttore', () => {
     dati.corse = corseFra('2026-08-25', '2026-10-13')
     monta()
     expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Forma' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Quanta fatica ha addosso' })).toBeNull()
     expect(dati.letture).toHaveLength(0)
   })
 
@@ -126,7 +126,7 @@ describe('Report dell\'atleta, categoria Corsa: l\'interruttore', () => {
     dati.corse = corseFra('2026-08-25', '2026-10-13')
     monta('/report/a1?periodo=8&categoria=Hyrox')
     expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Forma' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Quanta fatica ha addosso' })).toBeNull()
   })
 })
 
@@ -142,8 +142,8 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     const titoli = (await screen.findAllByRole('heading')).map(h => h.textContent)
     await waitFor(() => expect(screen.getAllByRole('heading').map(h => h.textContent)).toContain('Corse del periodo'))
     const ordine = screen.getAllByRole('heading').map(h => h.textContent)
-      .filter(t => ['Forma', 'Km a settimana', 'Intensità del periodo', 'Record del periodo', 'Corse del periodo'].includes(t))
-    expect(ordine).toEqual(['Forma', 'Km a settimana', 'Intensità del periodo', 'Record del periodo', 'Corse del periodo'])
+      .filter(t => ['Quanta fatica ha addosso', 'Km a settimana', 'Sta migliorando?', 'Intensità del periodo', 'Record del periodo', 'Corse del periodo'].includes(t))
+    expect(ordine).toEqual(['Quanta fatica ha addosso', 'Km a settimana', 'Sta migliorando?', 'Intensità del periodo', 'Record del periodo', 'Corse del periodo'])
     expect(titoli).not.toContain('Aderenza per settimana')
     expect(screen.queryByRole('heading', { name: 'Aderenza per settimana' })).toBeNull()
 
@@ -160,8 +160,8 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     // La didascalia dice la finestra vera: dal 24 agosto a oggi (14 ottobre) sono 52 giorni.
     expect(screen.getByText('Le frecce confrontano con i 52 giorni subito prima.')).toBeInTheDocument()
     // Storico lungo e corse tutte con la FC: nessun avviso.
-    expect(screen.queryByText(/Disponibile dal/)).toBeNull()
-    expect(screen.queryByText(/senza frequenza cardiaca/)).toBeNull()
+    expect(screen.queryByText(/Lo vedrai/)).toBeNull()
+    expect(screen.queryByText(/senza battito/)).toBeNull()
     // Le corse dal periodo prima della Forma (42 giorni) e delle soglie (12 settimane).
     expect(dati.letture[0].athleteId).toBe('a1')
     expect(dati.letture[0].da <= aggiungi('2026-08-24', -84)).toBe(true)
@@ -182,8 +182,8 @@ describe('La sezione corsa del Report dell\'atleta', () => {
   it('sei settimane di corse su un periodo di otto: nessun avviso di poco storico', async () => {
     dati.corse = corseFra('2026-09-01', '2026-10-13')
     monta()
-    expect(await screen.findByRole('img', { name: /^Forma/ })).toBeInTheDocument()
-    expect(screen.queryByText(/Disponibile dal/)).toBeNull()
+    expect(await screen.findByRole('img', { name: /^Fatica/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Lo vedrai/)).toBeNull()
   })
 
   it('le frecce delle caselle dicono anche a voce se il numero sale o scende', async () => {
@@ -214,14 +214,14 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     monta()
     const riga = await screen.findByRole('button', { name: /^Soglie/ })
     expect(riga.textContent).toMatch('FC massima — · FC di soglia — · Passo di soglia —')
-    expect(riga.textContent).toMatch('Per stimarle servono più corse con la frequenza cardiaca, sia facili sia intense. Se le conosci, scrivile tu.')
+    expect(riga.textContent).toMatch('Per stimarle servono più corse con il battito, sia facili sia intense. Se le conosci, scrivile tu.')
   })
 
   it('senza corse nel periodo: una frase, nessun grafico', async () => {
     dati.corse = corseFra('2026-03-01', '2026-06-01')
     const { container } = monta()
     expect(await screen.findByText('Nessuna corsa in questo periodo')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Forma' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Quanta fatica ha addosso' })).toBeNull()
     expect(container.querySelector('svg[role="img"]')).toBeNull()
   })
 
@@ -232,23 +232,29 @@ describe('La sezione corsa del Report dell\'atleta', () => {
       corsa('2026-10-12', { fc: null, fcMax: null }),
     ]
     monta()
-    expect(await screen.findByText('2 corse senza frequenza cardiaca non contano nella Forma')).toBeInTheDocument()
+    expect(await screen.findByText('2 corse senza battito qui non contano.')).toBeInTheDocument()
   })
 
   describe('meno di quattro settimane di corse', () => {
     beforeEach(() => { dati.corse = corseFra('2026-09-20', '2026-10-13') })
 
-    it('la Forma è «—» e dice da quando ci sarà, senza grafico', async () => {
+    it('niente stato: dice da quando ci sarà, senza grafico', async () => {
       monta()
-      expect(await screen.findByText('Disponibile dal 18 ottobre, dopo quattro settimane di corse.')).toBeInTheDocument()
-      expect(document.querySelector('[data-forma]')).toHaveTextContent('Oggi —')
-      expect(screen.queryByRole('img', { name: /Forma/ })).toBeNull()
+      expect(await screen.findByText('Per capire qual è il suo solito servono quattro settimane di corse. Lo vedrai dal 18 ottobre.')).toBeInTheDocument()
+      expect(document.querySelector('[data-forma]').dataset.forma).toBe('')
+      expect(screen.queryByRole('img', { name: /^Fatica/ })).toBeNull()
     })
     it('i km dicono da quando ci sono corse, e i record non sono «dell\'anno»', async () => {
       monta()
       expect(await screen.findByText('Corse registrate dal 20 settembre.')).toBeInTheDocument()
       expect(screen.getAllByText('Migliore dal 20 set').length).toBeGreaterThan(0)
       expect(screen.queryByText(/dell'anno|Nell'anno/)).toBeNull()
+    })
+    it('i km partono dalla settimana della prima corsa, non da settimane vuote', async () => {
+      monta()
+      const km = (await screen.findByRole('img', { name: /^Km a settimana/ })).getAttribute('aria-label')
+      expect(km).toMatch(/^Km a settimana: settimana del 14 set: /)
+      expect(km).not.toMatch(/7 set/)
     })
     it('niente frecce, niente frase sulle frecce e niente posto vuoto', async () => {
       monta()
@@ -268,9 +274,9 @@ describe('La sezione corsa del Report dell\'atleta', () => {
   it('il grafico della Forma comincia dalla prima corsa, non da una linea a zero', async () => {
     dati.corse = corseFra('2026-09-10', '2026-10-13')
     monta()
-    const linea = (await screen.findByRole('img', { name: /^Forma/ })).querySelector('polyline')
-    expect(linea.getAttribute('points').split(' ')).toHaveLength(35) // 10 settembre – 14 ottobre
-    expect(screen.getByText('Il grafico parte dalla prima corsa che conta nella Forma.')).toBeInTheDocument()
+    const linea = (await screen.findByRole('img', { name: /^Fatica/ })).querySelector('[data-linea="ultimi"]')
+    expect(linea.getAttribute('d').match(/[MC]/g)).toHaveLength(35) // 10 settembre – 14 ottobre
+    expect(screen.getByText('Il grafico parte dalla prima corsa registrata con il battito.')).toBeInTheDocument()
   })
 
   it('una corsa porta il nome dell\'allenamento, non quello automatico di Garmin', async () => {
@@ -291,11 +297,11 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     // FC media sì, ma né FC massima né parziali: nessuna soglia stimabile.
     dati.corse = corseFra('2026-05-01', '2026-10-13').map(c => ({ ...c, fc_max: null, parziali: null }))
     monta()
-    expect(await screen.findByText('Per la Forma servono più corse con la frequenza cardiaca, sia facili sia intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.')).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /Forma/ })).toBeNull()
+    expect(await screen.findByText('Per saperlo servono più corse registrate con il battito, sia facili sia intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /^Fatica/ })).toBeNull()
     // La FC c'è: mancano le soglie. Km e Intensità lo dicono, senza «Senza FC».
-    expect(screen.getAllByText('Per le zone servono più corse con la frequenza cardiaca, sia facili sia intense.')).toHaveLength(2)
-    expect(screen.queryByText('Senza FC')).toBeNull()
+    expect(screen.getAllByText('Per le zone servono più corse con il battito, sia facili sia intense.')).toHaveLength(2)
+    expect(screen.queryByText('Senza battito')).toBeNull()
     expect(screen.queryByText(/Per l'intensità servono corse/)).toBeNull()
     // I km restano: sono veri.
     expect(screen.getByRole('img', { name: /Km a settimana/ })).toBeInTheDocument()
@@ -345,5 +351,34 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     await user.click(prima)
     const foglio = await screen.findByRole('dialog', { name: 'Vedi la corsa' })
     expect(foglio.textContent).toMatch('corsa:g-2026-10-13')
+  })
+
+  it('l\'intensità dice zona per zona quanto e con quali battiti', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13').map((c, i) => (i % 3 ? c
+      : { ...c, fc_max: 188, parziali: c.parziali.map((p, k) => (k > 1 && k < 8 ? { ...p, fc: 172 } : p)) }))
+    monta()
+    const righe = within(await screen.findByRole('table', { name: 'Zona per zona' })).getAllByRole('row').map(r => r.textContent)
+    expect(righe).toHaveLength(5)
+    // Soglia 172: 85% = 146,2 e 100% = 172, come le conta `zonaDi`.
+    expect(righe[0]).toMatch(/sotto 147 bpm\d+%$/)
+    expect(righe[4]).toMatch(/da 172 bpm\d+%$/)
+    expect(righe.reduce((t, r) => t + Number(r.match(/(\d+)%$/)[1]), 0)).toBeGreaterThanOrEqual(98)
+  })
+
+  it('tante corse: solo le ultime, e le altre mese per mese', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13')
+    monta()
+    const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const elenco = await screen.findByRole('list', { name: 'Corse del periodo' })
+    expect(within(elenco).getAllByRole('button')).toHaveLength(5)
+    await u.click(screen.getByRole('button', { name: /^Vedi tutte le \d+ corse$/ }))
+    // Il mese più recente è già aperto, uno alla volta.
+    const mese = (n) => within(elenco).getByRole('button', { name: n })
+    expect(mese(/^Ottobre 2026/)).toHaveAttribute('aria-expanded', 'true')
+    await u.click(mese(/^Settembre 2026/))
+    expect(mese(/^Ottobre 2026/)).toHaveAttribute('aria-expanded', 'false')
+    expect(within(elenco).getByRole('list', { name: 'Settembre 2026' })).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Mostra solo le più recenti' }))
+    expect(within(elenco).getAllByRole('button')).toHaveLength(5)
   })
 })

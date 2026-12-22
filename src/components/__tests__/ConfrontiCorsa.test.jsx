@@ -152,10 +152,10 @@ describe('Confronto con un altro periodo', () => {
     monta(`${BASE}&con=prima`)
     await screen.findByText(/^In giallo/)
     expect(screen.getAllByTestId('casella-corsa')[0].textContent).toBe('Distanza130 kmPeriodo prima: 104 km')
-    expect(within(riquadro('Forma')).getByRole('img').getAttribute('aria-label'))
-      .toBe('Forma: Fitness, Fatica e Forma giorno per giorno; tratteggiata, Fitness, periodo prima')
+    expect(within(riquadro('Quanta fatica ha addosso')).getByRole('img').getAttribute('aria-label'))
+      .toBe('Fatica: ultimi 7 giorni e il suo solito, giorno per giorno; tratteggiato, il solito, periodo prima')
     await user().click(pillola('Periodo prima'))
-    expect(within(riquadro('Forma')).getByRole('img').getAttribute('aria-label')).toBe('Forma: Fitness, Fatica e Forma giorno per giorno')
+    expect(within(riquadro('Quanta fatica ha addosso')).getByRole('img').getAttribute('aria-label')).toBe('Fatica: ultimi 7 giorni e il suo solito, giorno per giorno')
   })
 
   it('una ricarica con `con=prima` riapre lo stesso confronto; un altro tocco lo spegne', async () => {
@@ -170,13 +170,13 @@ describe('Confronto con un altro periodo', () => {
   it('Fitness tratteggiata, barre gialle accanto, seconda barra d\'intensità e record in giallo', async () => {
     monta(`${BASE}&con=prima`)
     await screen.findByText(/^In giallo/)
-    const linee = [...riquadro('Forma').querySelectorAll('polyline')]
+    const linee = [...riquadro('Quanta fatica ha addosso').querySelectorAll('path[stroke]')]
     const sua = linee.find(l => l.dataset.lato === 'confronto')
     expect(sua).toHaveAttribute('stroke-dasharray')
     // Il giallo è solo dell'altro lato: la Forma dell'atleta non lo usa.
     expect(sua).toHaveAttribute('stroke', BRAND)
     expect(linee.filter(l => l !== sua).map(l => l.getAttribute('stroke'))).not.toContain(BRAND)
-    expect(within(riquadro('Forma')).getByText('Fitness, periodo prima')).toBeInTheDocument()
+    expect(within(riquadro('Quanta fatica ha addosso')).getByText('Il solito, periodo prima')).toBeInTheDocument()
     expect(riquadro('Km a settimana').querySelectorAll('[data-lato="confronto"]').length).toBe(8)
     expect(within(riquadro('Intensità del periodo')).getAllByRole('img').map(i => i.getAttribute('aria-label').split(',')[0]))
       .toEqual(['Questo periodo: minuti per zona', 'Periodo prima: minuti per zona'].map(t => expect.stringContaining(t)))
@@ -189,7 +189,7 @@ describe('Confronto con un altro periodo', () => {
     monta(`${BASE}&con=anno`)
     expect(await screen.findByText('In giallo: anno scorso, 24 ago – 14 ott 2025.')).toBeInTheDocument()
     expect(dati.letture).toContainEqual({ id: 's', da: '2025-06-01', a: '2025-10-14' })
-    expect(within(riquadro('Forma')).getByText('Fitness, anno scorso')).toBeInTheDocument()
+    expect(within(riquadro('Quanta fatica ha addosso')).getByText('Il solito, anno scorso')).toBeInTheDocument()
   })
 
   it('nessuna corsa nel periodo di confronto: lo dice, e il lato dell\'atleta resta intero', async () => {
@@ -197,7 +197,7 @@ describe('Confronto con un altro periodo', () => {
     expect(await screen.findByText('Nessuna corsa nel periodo di confronto: 24 ago – 14 ott 2025.')).toBeInTheDocument()
     expect(caselle()[0]).toBe('Distanza130 km—')
     expect(caselle().join()).not.toMatch(/(^|\D)0 (km|min)/)
-    expect(screen.getByRole('img', { name: /^Forma/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^Fatica/ })).toBeInTheDocument()
     expect(document.querySelector('[data-lato="confronto"]')).toBeNull()
   })
 
@@ -270,7 +270,7 @@ describe('Confronto con un altro atleta', () => {
     monta(`${BASE}&con=m`)
     const avviso = await screen.findByRole('alert')
     expect(avviso.textContent).toMatch('Non sono riuscito a leggere le soglie di Marco: per ora valgono le stime.')
-    const forma = () => riquadro('Forma').querySelector('[data-forma]').textContent.split('Marco')[1]
+    const forma = () => riquadro('Quanta fatica ha addosso').querySelector('[data-forma]').dataset.formaConfronto
     const stimata = forma()
     dati.guastoSoglieDi = new Set()
     await user().click(within(avviso).getByRole('button', { name: 'Riprova' }))
@@ -332,7 +332,7 @@ describe('Confronto con un altro atleta', () => {
 describe('Due corse', () => {
   const righe = () => within(screen.getByRole('list', { name: 'Corse del periodo' })).getAllByRole('button')
 
-  it('se ne scelgono due, la scheda compare in cima e prende il focus', async () => {
+  it('se ne scelgono due, si apre il foglio e prende il focus; chiuso, si torna al bottone', async () => {
     monta()
     await pronta()
     const u = user()
@@ -341,21 +341,18 @@ describe('Due corse', () => {
     await u.click(righe()[0])
     expect(screen.queryByRole('dialog')).toBeNull() // non apre «Vedi la corsa»
     expect(righe()[0]).toHaveAttribute('aria-pressed', 'true')
-    expect(pillola('Scegli un\'altra corsa')).toBeDisabled()
+    expect(pillola("Scelta 11 ott: ora scegli l'altra")).toBeDisabled()
     await u.click(righe()[1])
     // La terza prende il posto della prima scelta: ne restano due.
     await u.click(righe()[2])
     expect(righe().map(r => r.getAttribute('aria-pressed')).slice(0, 3)).toEqual(['false', 'true', 'true'])
-    await u.click(pillola('Confronta le due corse'))
+    await u.click(pillola(/^Confronta \d+ \S+ e \d+ \S+$/))
     const titolo = await screen.findByRole('heading', { name: 'Due corse a confronto' })
     expect(titolo).toHaveFocus()
-    expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled()
-    expect(titolo.compareDocumentPosition(riquadro('Forma')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(titolo.compareDocumentPosition(screen.getAllByTestId('casella-corsa')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // La scelta è finita: un tocco apre di nuovo la corsa.
     expect(righe()[0]).not.toHaveAttribute('aria-pressed')
-    await u.click(within(titolo.closest('section')).getByRole('button', { name: 'Chiudi' }))
-    expect(screen.queryByRole('heading', { name: 'Due corse a confronto' })).toBeNull()
+    await u.click(within(screen.getByRole('dialog', { name: 'Due corse a confronto' })).getByRole('button', { name: 'Chiudi' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Due corse a confronto' })).toBeNull())
     expect(pillola('Confronta')).toHaveFocus()
   })
 
@@ -396,20 +393,20 @@ describe('Le soglie del coach', () => {
     expect(pillola(/^Soglie/).textContent).toMatch(/Scritte dal coach\. Per stimare la FC di soglia servono più corse, sia facili sia intense\.$/)
   })
 
-  it('dal valore della Forma si apre il foglio; salvate, i numeri si rifanno e la firma è «te»', async () => {
+  it('dalla fatica si apre il foglio; salvate, i numeri si rifanno e la firma è «te»', async () => {
     monta()
     await pronta()
-    const forma = pillola(/^Oggi -?\d+, apri le soglie/)
-    const primaDi = forma.textContent
+    const forma = () => document.querySelector('[data-forma]').dataset.forma
+    const primaDi = forma()
     const u = user()
-    await u.click(forma)
+    await u.click(pillola('Apri le soglie'))
     const foglio = await screen.findByRole('dialog', { name: 'Soglie' })
     await u.type(within(foglio).getByRole('textbox', { name: 'FC massima, valore del coach' }), '205')
     await u.type(within(foglio).getByRole('textbox', { name: 'FC di soglia, valore del coach' }), '190')
     await u.click(within(foglio).getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(pillola(/^Soglie/).textContent).toMatch('FC massima 205 · FC di soglia 190'))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(pillola(/^Oggi -?\d+, apri le soglie/).textContent).not.toBe(primaDi)
+    expect(forma()).not.toBe(primaDi)
     // Le corse non si rileggono: sono le stesse.
     expect(dati.letture).toHaveLength(1)
     await u.click(pillola(/^Soglie/))
@@ -489,26 +486,26 @@ describe('Le soglie del coach', () => {
   it('nel confronto ognuno usa le sue: quelle di Marco non toccano la Forma di Sara', async () => {
     const { unmount } = monta(`${BASE}&con=m`)
     await screen.findByText(/^In giallo: Marco/)
-    const testo = () => riquadro('Forma').querySelector('[data-forma]').textContent
-    const [sara, marco] = testo().split('Marco')
+    const valori = () => { const { forma, formaConfronto } = document.querySelector('[data-forma]').dataset; return [forma, formaConfronto] }
+    const [sara, marco] = valori()
     unmount()
     dati.soglie = { m: { fcMax: 230, fcSoglia: 215, passoSoglia_s: null, da: null, aggiornatoIl: null } }
     monta(`${BASE}&con=m`)
     await screen.findByText(/^In giallo: Marco/)
-    const [sara2, marco2] = testo().split('Marco')
+    const [sara2, marco2] = valori()
     expect(sara2).toBe(sara)
     expect(marco2).not.toBe(marco)
   })
 })
 
 describe('Troppe corse senza frequenza cardiaca', () => {
-  it('niente numero né linea: «—» e il perché', async () => {
+  it('né stato né linea: solo il perché', async () => {
     dati.corse.s = [...corseFra('2026-05-01', '2026-09-27'), ...corseFra('2026-09-28', '2026-10-14', 1, { km: 18, fc: null })]
     monta()
     await pronta()
-    expect(pillola('Oggi —, apri le soglie')).toBeInTheDocument()
-    expect(screen.getByText('Nelle sei settimane fino al 14 ott troppe corse sono senza frequenza cardiaca: la Forma sembrerebbe più alta del vero.')).toBeInTheDocument()
-    expect(screen.queryByRole('img', { name: /^Forma/ })).toBeNull()
+    expect(document.querySelector('[data-forma]').dataset.forma).toBe('')
+    expect(screen.getByText('Nelle sei settimane fino al 14 ott troppe corse sono senza battito: sembrerebbe più riposo del vero.')).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /^Fatica/ })).toBeNull()
   })
 })
 
@@ -523,11 +520,11 @@ describe('Un periodo passato', () => {
   })
 
 
-  it('la Forma è quella dell\'ultimo giorno del periodo, non «oggi»', async () => {
+  it('lo stato è quello dell\'ultimo giorno del periodo, non di oggi', async () => {
     monta('/report/s?da=2026-07-06&a=2026-08-16&categoria=Running')
     await pronta()
-    expect(pillola(/^16 ago -?\d+, apri le soglie/)).toBeInTheDocument()
-    expect(screen.queryByText(/^Oggi/)).toBeNull()
+    expect(document.querySelector('[data-forma] p').textContent).toMatch(/16 ago$/)
+    expect(screen.queryByText(/^oggi$/i)).toBeNull()
   })
 })
 
@@ -546,11 +543,12 @@ describe('La squadra', () => {
   it('le soglie di un atleta cambiano la sua Forma nella lista, e coincidono col suo report', async () => {
     dati.soglie = { s: { fcMax: 230, fcSoglia: 215, passoSoglia_s: null, da: null, aggiornatoIl: null } }
     const { unmount } = monta('/report?periodo=8&categoria=Running')
-    const nellaLista = within(await lista()).getByRole('button', { name: /Sara/ }).textContent.match(/Forma (-?\d+)/)[1]
+    const nellaLista = within(await lista()).getByRole('button', { name: /Sara/ }).dataset.forma
+    expect(nellaLista).toMatch(/^-?\d+$/)
     unmount()
     monta()
     await pronta()
-    expect(pillola(/^Oggi -?\d+, apri/).textContent).toBe(`Oggi ${nellaLista}, apri le soglie`)
+    expect(document.querySelector('[data-forma]').dataset.forma).toBe(nellaLista)
   })
 
   it('interruttore spento: i riquadri di prima, nessuna corsa letta', async () => {
@@ -570,7 +568,7 @@ describe('La squadra', () => {
     dati.guastoSoglie = true
     monta('/report?periodo=8&categoria=Running')
     await lista()
-    expect(screen.getByRole('alert').textContent).toMatch('Non sono riuscito a leggere le soglie scritte dal coach: la Forma usa solo le stime.')
+    expect(screen.getByRole('alert').textContent).toMatch('Non sono riuscito a leggere le soglie scritte dal coach: per ora valgono le stime.')
     dati.guastoSoglie = false
     await user().click(screen.getByRole('button', { name: 'Riprova' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())

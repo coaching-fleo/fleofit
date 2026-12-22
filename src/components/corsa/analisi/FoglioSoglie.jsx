@@ -118,7 +118,7 @@ function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, error
         </label>
       </div>
       <p className="mt-1.5 text-[12px] text-gray-400 leading-snug">
-        {!stima ? 'Per una stima servono più corse con la frequenza cardiaca, sia facili sia intense.'
+        {!stima ? 'Per una stima servono più corse con il battito, sia facili sia intense.'
           : corse > 0 ? `Stimato da ${corse} ${corse === 1 ? 'corsa' : 'corse'}` : 'Stimato dalle corse'}
       </p>
       {errore && <p id={idErrore} role="alert" className="mt-1.5 text-[13px] text-red-400 leading-snug">{errore}</p>}
@@ -203,7 +203,7 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
       {(chiudi) => (
         <div className="flex flex-col gap-3">
           <p className="px-1 text-[13.5px] text-gray-400 leading-relaxed">
-            Servono per calcolare le zone e la Forma. Se conosci i valori dell'atleta scrivili tu; dove lasci vuoto vale la stima.
+            Servono per calcolare le zone e la fatica. Se conosci i valori dell'atleta scrivili tu; dove lasci vuoto vale la stima.
           </p>
           {CAMPI.map(({ campo, ...resto }) => (
             <RigaSoglia key={campo} campo={campo} {...resto} stima={stimate?.[campo]} numeroCorse={numeroCorse}

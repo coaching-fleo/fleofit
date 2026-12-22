@@ -50,3 +50,12 @@ export const delQuota = (f) => (/^(1|8|11|8\d)$/.test(String(Math.round(f * 100)
 
 /** «dal 12 dicembre», «dall'8 gennaio». */
 export const dalGiorno = (giorno) => `${/^(8|11) /.test(giorno) ? "dall'" : 'dal '}${giorno}`
+
+/** I battiti di ogni zona, come li conta `zonaDi`: «sotto 144», «144–152», «da 169». `null` senza soglie. */
+export function limitiBattito(soglie) {
+  const [r, quote] = valido(soglie?.fcSoglia) ? [soglie.fcSoglia, [85, 90, 95, 100]]
+    : valido(soglie?.fcMax) ? [soglie.fcMax, [60, 70, 80, 90]] : [null]
+  if (!r) return null
+  const l = quote.map(q => Math.ceil((r * q) / 100))
+  return [`sotto ${l[0]}`, `${l[0]}–${l[1] - 1}`, `${l[1]}–${l[2] - 1}`, `${l[2]}–${l[3] - 1}`, `da ${l[3]}`]
+}

@@ -27,7 +27,8 @@ export function TestataReportDesktop({
         <div className="min-w-0">
           {sopratitolo !== titolo && <p className="text-xs font-bold uppercase tracking-wider text-gray-500">{sopratitolo}</p>}
           <h1 className="text-3xl font-black tracking-tight text-white truncate">{titolo}</h1>
-          <p className="text-sm text-gray-400 mt-1">{lungo ? date || `Ultime ${lungo} settimane` : settimana}</p>
+          {/* Col periodo lungo le date le scrive `FiltriAnalisi`, che in stampa non c'è: qui solo sulla carta. */}
+          <p className={`text-sm text-gray-400 mt-1 ${lungo ? 'hidden print:block' : ''}`}>{lungo ? date || `Ultime ${lungo} settimane` : settimana}</p>
           {sceltaPeriodo && <div className="mt-3 w-[380px] max-w-full">{sceltaPeriodo}</div>}
         </div>
       </div>
