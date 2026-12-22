@@ -123,7 +123,7 @@ Tutti dalle righe `garmin_attivita` di corsa (`CORSA_GARMIN`) già lette da atle
 - Fitness e Fatica hanno bisogno di storico: si leggono **84 giorni prima** dell'inizio del
   periodo. Il calcolo parte 42 giorni prima, dal carico medio dei 42 (Fitness) e dei 7 giorni
   (Fatica) precedenti: così la Forma di un giorno non dipende dal periodo scelto. Se alla **fine** del
-  periodo la prima corsa con FC ha meno di 4 settimane, avviso «stima poco affidabile».
+  periodo la prima corsa con FC ha meno di 4 settimane, niente valore: «Disponibile dal …» (22/12/2026, prima era un avviso).
 
 ## Le soglie dell'atleta
 

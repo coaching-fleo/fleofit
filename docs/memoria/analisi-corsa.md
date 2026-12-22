@@ -58,9 +58,11 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
   Fatica da quello degli ultimi **7** di quei giorni. Servono quindi le corse da **84 giorni** prima
   del periodo, e tutte le letture ci arrivano (singolo, confronto, squadra, date libere). La Forma di
   oggi è la stessa su 4, 8, 12 e 26 settimane, a meno di mezzo punto con carichi regolari.
-- **«Poco storico»** si misura dalla **fine**, il giorno del valore mostrato: la corsa con FC più
-  vecchia deve avere almeno 28 giorni. L'avviso è uno solo (`affidabile`), con due testi: «Stima poco
-  affidabile» nel report del singolo, più corto nella lista.
+- **Meno di quattro settimane di corse: niente Forma** (`motivo: 'storicoCorto'`), ma il giorno da cui ci
+  sarà («Disponibile dal 9 gennaio», `disponibileDal`; «Forma dal 9 gen» nella lista). Si misura dalla
+  **fine**, il giorno del valore mostrato: la corsa con FC più vecchia deve avere almeno 28 giorni. Prima
+  il valore si mostrava con l'avviso «stima poco affidabile»: visto sul primo atleta vero (13 corse in nove
+  giorni), un «−15» grande si leggeva come un dato e l'avviso no.
 - **La regola del quarto** (`troppeSenzaFc`): le corse senza frequenza cardiaca non entrano nella
   Forma, quindi con troppe chi si allena molto sembrerebbe riposato. Se negli ultimi 42 giorni sono
   **più di un quarto**, la Forma non si mostra («—»), l'atleta va in fondo alla lista e la pagina dice
@@ -123,6 +125,20 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - L'ACWR della tabella generica, con le date libere, si conta sull'ultima settimana **intera**: due
   giorni contro quattro settimane piene direbbero «scarico».
 
+### Quando l'orologio è collegato da poco (22/12/2026, dai dati veri)
+Prima della prima corsa registrata non è «non ha corso»: non si sa (`primaCorsaDopo` di `lato.js`).
+- Il grafico della Forma comincia dalla prima corsa con FC (`saltati`), non da una linea a zero.
+- «Km a settimana» dice «Corse registrate dal 12 dicembre».
+- I record sono «Migliore dal 12 dic», non «dell'anno», se all'anno manca più di un mese (`storicoDal`).
+- Le frecce, e la variazione nella lista, ci sono solo se il periodo prima è conosciuto dall'inizio (una
+  settimana di margine): se no l'aumento sarebbe finto. Senza frecce spariscono la frase e il posto vuoto.
+
+### L'elenco delle corse
+- Un giorno con più corse sta in un riquadro suo, con il totale, e dentro le corse vanno in ordine di ora
+  (riscaldamento, lavoro, defaticamento). Se a una manca la distanza il totale è «—».
+- La riga porta il nome dell'allenamento assegnato, senza codice. I nomi automatici («Corsa da Garmin · dom
+  20 dic») no: ripetono il giorno, e troncati nascondono il resto.
+
 ### Due corse, giro per giro
 - Un giro si confronta con l'altro solo se è lo stesso lavoro (`confrontabili`): tipo non diverso e
   distanza entro il **5%** (mai meno di **20 m**), **oppure** durata entro **3 s**. La durata serve alle
@@ -176,7 +192,7 @@ La spec è stata allineata il 22/12/2026; resta qui perché piano e resoconti ci
 - **Lista e singolo devono dare la stessa Forma**: `lato.js` guarda solo da 84 giorni prima anche se ha
   letto un anno. Un test confronta i due (`latoCorsa.test.js`).
 - **La corsa Apple doppione di una Garmin** (`dati.doppioneDi`) si conta una volta sola.
-- **Due corse dello stesso giorno** si ordinano con `inizio`.
+- **Due corse dello stesso giorno** si ordinano con `inizio`, dalla prima all'ultima.
 - **`da` è un id, non un'email**: l'atleta può leggere la sua riga, e l'email del coach sarebbe uscita.
   Il nome si cerca all'apertura del foglio (`leggiAutore`); per sé si legge «te». `da` e `aggiornato_il`
   li scrive il trigger, il client non li manda mai.

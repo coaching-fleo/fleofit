@@ -128,12 +128,16 @@ describe('righeSquadra', () => {
     expect(r.forma).not.toBeNull()
   })
 
-  it('poco storico: la Forma c\'è, e si sa che è poco affidabile', () => {
+  it('meno di quattro settimane di corse: niente Forma, e da quando ci sarà', () => {
     const { righe: [r] } = righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-20', '2026-10-13', 3)) }, periodo)
-    expect(r.forma).not.toBeNull()
-    expect(r.affidabile).toBe(false)
+    expect(r).toMatchObject({ forma: null, stato: null, formaDal: '2026-10-18' })
     // Sei settimane di corse bastano, anche se il periodo ne mostra otto.
-    expect(righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-01', '2026-10-13', 3)) }, periodo).righe[0].affidabile).toBe(true)
+    expect(righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-01', '2026-10-13', 3)) }, periodo).righe[0]).toMatchObject({ formaDal: null, forma: expect.any(Number) })
+  })
+
+  it('un periodo prima conosciuto solo in parte: nessuna variazione', () => {
+    const { righe: [r] } = righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-08-10', '2026-10-13', 3)) }, periodo)
+    expect(r.variazioneKm).toBeNull()
   })
 })
 

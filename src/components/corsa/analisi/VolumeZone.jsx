@@ -2,7 +2,7 @@ import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { Riquadro } from '../../AnalisiUI'
 import { RUNNING } from '../../../lib/colori'
-import { COLORI_ZONE, NOMI_ZONE, SENZA_ZONA, testoKm } from './formato'
+import { dalGiorno, COLORI_ZONE, NOMI_ZONE, SENZA_ZONA, testoKm } from './formato'
 
 // In un periodo libero la prima settimana comincia dal giorno scelto, non dal lunedì.
 const settimanaBreve = (s) => format(new Date(`${s.primoGiorno ?? s.inizio}T12:00:00`), 'd MMM', { locale: it })
@@ -21,10 +21,11 @@ const aVoce = (s) => (s.km > 0 ? testoKm(s.km) : s.corse > 0 ? 'distanza non reg
  * Con `zoneNonStimate` (la FC c'è, le soglie no) le barre sono solo km, in
  * azzurro Running, e una frase dice che mancano le zone: mai «Senza FC», che
  * sarebbe falso. Senza nessuna distanza nel periodo, una frase e niente barre
- * (mai «0 km» né un asse a «1 km» inventato). `confronto`: `{ nome, breve, settimane }`
+ * (mai «0 km» né un asse a «1 km» inventato). `primaCorsa`: il giorno della
+ * prima corsa registrata, se cade nel periodo: il vuoto prima non è riposo. `confronto`: `{ nome, breve, settimane }`
  * dell'altro lato, già portate su queste settimane: una barra gialla accanto.
  */
-export default function VolumeZone({ settimane, zoneNonStimate = false, confronto = null }) {
+export default function VolumeZone({ settimane, primaCorsa = null, zoneNonStimate = false, confronto = null }) {
   const conKm = settimane.some(s => s.km > 0)
   if (!conKm) {
     return (
@@ -66,6 +67,11 @@ export default function VolumeZone({ settimane, zoneNonStimate = false, confront
         <span>{settimanaBreve(settimane[0])}</span>
         <span>{settimanaBreve(settimane.at(-1))}</span>
       </div>
+      {primaCorsa && (
+        <p className="mt-1.5 text-[12px] text-gray-500">
+          Corse registrate {dalGiorno(format(new Date(`${primaCorsa}T12:00:00`), 'd MMMM', { locale: it }))}.
+        </p>
+      )}
       {altre && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-400">
           <span className="w-2.5 h-2.5 rounded-full bg-brand" aria-hidden="true" />{confronto.nome}

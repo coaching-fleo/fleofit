@@ -164,34 +164,34 @@ function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
  * grafici che erano di Analisi. Stesso segmentato su telefono e desktop.
  *
  * Con `onIntervallo({ da, a })` (22/12/2026) c'è anche «Dal… al…», con le date
- * di `intervallo` se scelte. ⚠️ Sta su una riga sua: nei 343px di un telefono
- * (e nei 380 del desktop) accanto agli altri cinque non ci sta, e le due date
- * finirebbero tagliate.
+ * di `intervallo` se scelte. ⚠️ Tutto su una riga nei 343px di un telefono:
+ * «sett» solo sull'ultimo numero, e le date scelte le scrive la testata qui
+ * sopra, non il bottone (tagliate, o su una riga in più).
  */
 export function SceltaPeriodo({ periodo, periodi, onCambia, className = '', onIntervallo = null, intervallo = null }) {
   const [foglio, setFoglio] = useState(false)
   const libero = onIntervallo ? intervallo : null
   return (
-    <div role="group" aria-label="Periodo" className={`flex ${onIntervallo ? 'flex-wrap ' : ''}bg-[#111] p-1 rounded-2xl border border-[#333] ${className}`}>
-      {periodi.map(p => {
+    <div role="group" aria-label="Periodo" className={`flex bg-[#111] p-1 rounded-2xl border border-[#333] ${className}`}>
+      {periodi.map((p, i) => {
         const acceso = !libero && p === periodo
         const settimana = typeof p !== 'number'
         return (
           <button key={p} type="button" aria-pressed={acceso} onClick={() => { if (!acceso) { vibraScelta(); onCambia(p) } }}
             aria-label={settimana ? 'Settimana' : `Ultime ${p} settimane`}
-            className={`h-8 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap
-              ${settimana ? 'px-3' : 'flex-1 px-2'}
+            className={`h-10 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap
+              ${settimana ? 'px-3' : 'flex-1 px-1.5'}
               ${acceso ? 'bg-[#2a2a2a] text-white' : 'text-gray-400 hover:text-white'}`}>
-            {settimana ? 'Settimana' : `${p} sett`}
+            {settimana ? 'Settimana' : i === periodi.length - 1 ? `${p} sett` : p}
           </button>
         )
       })}
       {onIntervallo && (
         <button type="button" aria-pressed={!!libero} onClick={() => { vibraScelta(); setFoglio(true) }}
           aria-label={libero ? `Dal… al…: ${testoIntervallo(libero)}` : undefined}
-          className={`basis-full h-11 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap
+          className={`shrink-0 px-2.5 h-10 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap
             ${libero ? 'bg-[#2a2a2a] text-white' : 'text-gray-400 hover:text-white'}`}>
-          {libero ? testoIntervallo(libero) : 'Dal… al…'}
+          Dal… al…
         </button>
       )}
       {foglio && <FoglioIntervallo intervallo={libero} onScegli={onIntervallo} onChiudi={() => setFoglio(false)} />}
@@ -214,6 +214,7 @@ export function SceltaPeriodo({ periodo, periodi, onCambia, className = '', onIn
 export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva, onRegole,
   lungo = null, date = null, sceltaPeriodo = null }) {
   return (
+    <>
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
       <div className="flex items-center gap-3">
@@ -247,11 +248,16 @@ export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro,
           «31 ago – 6 set» finiva in «31 ago – …» — cioè spariva proprio la
           data, che è l'unica cosa che dice quale settimana si sta guardando.
           Trovato guardando la pagina a 375px, non leggendo il codice. */}
-      <p className={`mt-2 ${META} truncate`}>
-        {lungo ? date || `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
-      </p>
-      {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
+      {!lungo && (
+        <p className={`mt-2 ${META} truncate`}>
+          Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}
+        </p>
+      )}
     </div>
+    {/* Scorre via: ferma in cima occupava un quarto del telefono (22/12/2026). */}
+    {lungo && <p className={`mt-3 ${META} truncate`}>{date || `Ultime ${lungo} settimane`}</p>}
+    {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
+    </>
   )
 }
 

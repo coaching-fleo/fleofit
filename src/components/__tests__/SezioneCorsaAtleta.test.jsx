@@ -160,7 +160,7 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     // La didascalia dice la finestra vera: dal 24 agosto a oggi (14 ottobre) sono 52 giorni.
     expect(screen.getByText('Le frecce confrontano con i 52 giorni subito prima.')).toBeInTheDocument()
     // Storico lungo e corse tutte con la FC: nessun avviso.
-    expect(screen.queryByText(/Stima poco affidabile/)).toBeNull()
+    expect(screen.queryByText(/Disponibile dal/)).toBeNull()
     expect(screen.queryByText(/senza frequenza cardiaca/)).toBeNull()
     // Le corse dal periodo prima della Forma (42 giorni) e delle soglie (12 settimane).
     expect(dati.letture[0].athleteId).toBe('a1')
@@ -183,7 +183,7 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     dati.corse = corseFra('2026-09-01', '2026-10-13')
     monta()
     expect(await screen.findByRole('img', { name: /^Forma/ })).toBeInTheDocument()
-    expect(screen.queryByText(/Stima poco affidabile/)).toBeNull()
+    expect(screen.queryByText(/Disponibile dal/)).toBeNull()
   })
 
   it('le frecce delle caselle dicono anche a voce se il numero sale o scende', async () => {
@@ -235,11 +235,56 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     expect(await screen.findByText('2 corse senza frequenza cardiaca non contano nella Forma')).toBeInTheDocument()
   })
 
-  it('con poco storico la Forma porta l\'avviso', async () => {
-    dati.corse = corseFra('2026-09-20', '2026-10-13')
+  describe('meno di quattro settimane di corse', () => {
+    beforeEach(() => { dati.corse = corseFra('2026-09-20', '2026-10-13') })
+
+    it('la Forma è «—» e dice da quando ci sarà, senza grafico', async () => {
+      monta()
+      expect(await screen.findByText('Disponibile dal 18 ottobre, dopo quattro settimane di corse.')).toBeInTheDocument()
+      expect(document.querySelector('[data-forma]')).toHaveTextContent('Oggi —')
+      expect(screen.queryByRole('img', { name: /Forma/ })).toBeNull()
+    })
+    it('i km dicono da quando ci sono corse, e i record non sono «dell\'anno»', async () => {
+      monta()
+      expect(await screen.findByText('Corse registrate dal 20 settembre.')).toBeInTheDocument()
+      expect(screen.getAllByText('Migliore dal 20 set').length).toBeGreaterThan(0)
+      expect(screen.queryByText(/dell'anno|Nell'anno/)).toBeNull()
+    })
+    it('niente frecce, niente frase sulle frecce e niente posto vuoto', async () => {
+      monta()
+      const [distanza] = await screen.findAllByTestId('casella-corsa')
+      expect(screen.queryByText(/Le frecce confrontano/)).toBeNull()
+      expect(distanza.querySelectorAll('div')).toHaveLength(0)
+    })
+  })
+
+  it('un periodo prima conosciuto solo in parte non dà frecce', async () => {
+    dati.corse = corseFra('2026-08-10', '2026-10-13') // il periodo prima comincia il 3 luglio
     monta()
-    expect(await screen.findByText('Stima poco affidabile: servono più settimane di corse')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /Forma/ })).toBeInTheDocument()
+    await screen.findAllByTestId('casella-corsa')
+    expect(screen.queryByText(/Le frecce confrontano/)).toBeNull()
+  })
+
+  it('il grafico della Forma comincia dalla prima corsa, non da una linea a zero', async () => {
+    dati.corse = corseFra('2026-09-10', '2026-10-13')
+    monta()
+    const linea = (await screen.findByRole('img', { name: /^Forma/ })).querySelector('polyline')
+    expect(linea.getAttribute('points').split(' ')).toHaveLength(35) // 10 settembre – 14 ottobre
+    expect(screen.getByText('Il grafico parte dalla prima corsa che conta nella Forma.')).toBeInTheDocument()
+  })
+
+  it('una corsa porta il nome dell\'allenamento, non quello automatico di Garmin', async () => {
+    const con = (giorno, title) => {
+      const a = assegnata(giorno)
+      a.workouts.title = title
+      dati.assegnazioni.push(a)
+      return { ...corsa(giorno), athlete_workout_id: a.id }
+    }
+    dati.corse = [...corseFra('2026-05-01', '2026-10-09'), con('2026-10-11', 'Lungo lento'), con('2026-10-12', 'Corsa da Garmin · lun 12 ott')]
+    monta()
+    const elenco = await screen.findByRole('list', { name: 'Corse del periodo' })
+    expect(within(elenco).getByText('Lungo lento')).toBeInTheDocument()
+    expect(within(elenco).queryByText(/da Garmin/)).toBeNull()
   })
 
   it('senza soglie la Forma è una frase, non un grafico piatto', async () => {

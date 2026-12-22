@@ -58,9 +58,18 @@ export function settimaneSullaLinea({ corse, da, a, soglie = null }, periodo) {
   return settimaneDi(spostate, soglie, periodo.da, periodo.a)
 }
 
+/**
+ * Il primo giorno di cui si sa qualcosa, se cade dopo `inizio`; se no `null`.
+ * Prima non è «non ha corso»: è che l'orologio non era ancora collegato.
+ */
+export function primaCorsaDopo(corse, inizio) {
+  const primo = corse.reduce((m, c) => (m === null || c.giorno < m ? c.giorno : m), null)
+  return primo !== null && primo > inizio ? primo : null
+}
+
 /** La Forma come nella lista di squadra: con troppe corse senza FC non si mostra, e `motivo` lo dice. */
 function formaDi(corse, soglie, da, fine) {
-  // Solo da 12 settimane prima, come la lista: gli stessi dati, la stessa Forma e lo stesso «poco storico».
+  // Solo da 12 settimane prima, come la lista: gli stessi dati, la stessa Forma e la stessa data da cui c'è.
   const serie = serieForma(fra(corse, sposta(da, -GIORNI_STORICO), fine), soglie, da, fine)
   return serie.punti && troppeSenzaFc(corse, fine) ? { ...serie, punti: null, motivo: 'troppeSenzaFc' } : serie
 }

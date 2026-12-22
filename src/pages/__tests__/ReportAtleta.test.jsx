@@ -377,6 +377,10 @@ describe('Report atleta — il periodo', () => {
     expect(screen.getByRole('button', { name: 'Ultime 8 settimane' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('region', { name: 'La prossima settimana' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
+    // In cima resta solo il nome: i periodi scorrono via, o si mangiano un quarto del telefono.
+    const testata = document.querySelector('.sticky')
+    expect(testata.querySelector('h1')).not.toBeNull()
+    expect(testata.contains(screen.getByRole('group', { name: 'Periodo' }))).toBe(false)
   })
 })
 

@@ -18,6 +18,8 @@ const scegli = async (campo, giorno, mesi = 0) => {
   }
   fireEvent.click(screen.getByRole('button', { name: String(giorno) }))
 }
+// Il bottone resta corto; le date le dice a chi ascolta (a schermo le scrive la testata).
+const libero = () => screen.getByRole('button', { name: /^Dal… al…/ })
 const mostra = () => screen.getByRole('button', { name: 'Mostra il periodo' })
 
 describe('SceltaPeriodo', () => {
@@ -27,7 +29,7 @@ describe('SceltaPeriodo', () => {
 
   it('senza onIntervallo resta com\'era', () => {
     monta({ onIntervallo: undefined, intervallo: { da: '2026-09-01', a: '2026-10-15' } })
-    expect(nomi()).toEqual(['Settimana', '4 sett', '8 sett', '12 sett', '26 sett'])
+    expect(nomi()).toEqual(['Settimana', '4', '8', '12', '26 sett'])
     expect(screen.getByRole('button', { name: 'Ultime 8 settimane' })).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -74,7 +76,7 @@ describe('SceltaPeriodo', () => {
 
   it('oltre 52 settimane dice da quando parte, e manda quella data', async () => {
     const { onIntervallo } = monta({ intervallo: { da: '2025-12-02', a: '2026-11-30' } })
-    fireEvent.click(screen.getByText('2 dic 2025 – 30 nov 2026'))
+    fireEvent.click(libero())
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     await scegli('Dal giorno', 1)
     expect(screen.getByRole('status')).toHaveTextContent('Puoi vedere al massimo 52 settimane: il report parte dal 2 dicembre 2025.')
@@ -84,17 +86,18 @@ describe('SceltaPeriodo', () => {
 
   it('due tocchi di fila su Mostra contano uno', () => {
     const { onIntervallo } = monta({ intervallo: { da: '2026-09-01', a: '2026-10-15' } })
-    fireEvent.click(screen.getByText('1 set – 15 ott'))
+    fireEvent.click(libero())
     const bottone = mostra()
     fireEvent.click(bottone)
     fireEvent.click(bottone)
     expect(onIntervallo).toHaveBeenCalledTimes(1)
   })
 
-  it('con le date scelte le mostra in breve, e nessun altro periodo è acceso', () => {
+  it('con le date scelte dice quali, e nessun altro periodo è acceso', () => {
     const { onCambia } = monta({ intervallo: { da: '2026-09-01', a: '2026-10-15' } })
-    expect(nomi().at(-1)).toBe('1 set – 15 ott')
-    expect(screen.getAllByRole('button', { pressed: true }).map(b => b.textContent)).toEqual(['1 set – 15 ott'])
+    expect(nomi().at(-1)).toBe('Dal… al…')
+    expect(libero()).toHaveAccessibleName('Dal… al…: 1 set – 15 ott')
+    expect(screen.getAllByRole('button', { pressed: true }).map(b => b.textContent)).toEqual(['Dal… al…'])
     // Il periodo di prima non è più quello mostrato: si può toccare per tornarci.
     fireEvent.click(screen.getByRole('button', { name: 'Ultime 8 settimane' }))
     expect(onCambia).toHaveBeenCalledWith(8)
@@ -102,17 +105,17 @@ describe('SceltaPeriodo', () => {
 
   it('l\'anno si scrive quando non è quello in corso', () => {
     monta({ intervallo: { da: '2025-11-20', a: '2026-01-10' } })
-    expect(nomi().at(-1)).toBe('20 nov 2025 – 10 gen 2026')
+    expect(libero()).toHaveAccessibleName('Dal… al…: 20 nov 2025 – 10 gen 2026')
   })
 
   it('l\'anno passato, uguale per tutte e due, si scrive una volta', () => {
     monta({ intervallo: { da: '2025-09-01', a: '2025-10-15' } })
-    expect(nomi().at(-1)).toBe('1 set – 15 ott 2025')
+    expect(libero()).toHaveAccessibleName('Dal… al…: 1 set – 15 ott 2025')
   })
 
   it('la X chiude senza cambiare niente', async () => {
     const { onIntervallo } = monta({ intervallo: { da: '2026-09-01', a: '2026-10-15' } })
-    fireEvent.click(screen.getByText('1 set – 15 ott'))
+    fireEvent.click(libero())
     fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(onIntervallo).not.toHaveBeenCalled()

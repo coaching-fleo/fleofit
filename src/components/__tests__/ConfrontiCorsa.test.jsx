@@ -359,11 +359,12 @@ describe('Due corse', () => {
     expect(pillola('Confronta')).toHaveFocus()
   })
 
-  it('due corse dello stesso giorno: la più recente sta sopra', async () => {
+  it('due corse dello stesso giorno: in ordine di ora, col totale del giorno', async () => {
     dati.corse.s = [...corseFra('2026-05-01', '2026-10-10'), corsa('2026-10-12', { km: 4, n: '7' }), corsa('2026-10-12', { km: 9, n: '9' })]
     monta()
     await pronta()
-    expect(righe().slice(0, 2).map(r => r.textContent)).toEqual([expect.stringContaining('9 km'), expect.stringContaining('4 km')])
+    expect(righe().slice(0, 2).map(r => r.textContent)).toEqual([expect.stringContaining('4 km'), expect.stringContaining('9 km')])
+    expect(screen.getByText('· 2 corse').closest('p')).toHaveTextContent('lun 12 ott · 2 corsein tutto 13 km')
   })
 
   it('con una corsa sola non c\'è niente da confrontare', async () => {

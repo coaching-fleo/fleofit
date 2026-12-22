@@ -47,3 +47,6 @@ export const testoQuota = (f) => (valido(f) ? `${Math.round(f * 100)}%` : '—')
 
 /** «del » o «dell'» davanti a `testoQuota(f)`, per chi ascolta: «in aumento dell'8%». */
 export const delQuota = (f) => (/^(1|8|11|8\d)$/.test(String(Math.round(f * 100))) ? "dell'" : 'del ')
+
+/** «dal 12 dicembre», «dall'8 gennaio». */
+export const dalGiorno = (giorno) => `${/^(8|11) /.test(giorno) ? "dall'" : 'dal '}${giorno}`

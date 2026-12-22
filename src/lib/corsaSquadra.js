@@ -75,6 +75,8 @@ function rigaSquadra(atleta, corse, { da, fine, prima }, soglieCoach) {
   const conDistanza = delPeriodo.some(c => c.distanza_m > 0)
   const numeri = numeriPeriodo(delPeriodo)
   const km = conDistanza ? numeri.km : null
+  // Il periodo prima deve essere conosciuto dall'inizio (una settimana di margine), o l'aumento sarebbe falso.
+  const conosciuto = prima && corse.some(c => c.giorno <= sposta(prima.da, 6))
   const soglie = soglieValide(stimaSoglie(corse, data(fine), soglieCoach), soglieCoach)
   const serie = serieForma(corse, soglie, da, fine)
   const forma = troppeSenzaFc(corse, fine) ? null : serie.punti?.at(-1)?.forma ?? null
@@ -85,10 +87,11 @@ function rigaSquadra(atleta, corse, { da, fine, prima }, soglieCoach) {
     km,
     corse: numeri.corse,
     passo_s: numeri.passoMedio_s,
-    variazioneKm: prima ? variazione(km, numeriPeriodo(fra(corse, prima.da, prima.a)).km) : null,
+    variazioneKm: conosciuto ? variazione(km, numeriPeriodo(fra(corse, prima.da, prima.a)).km) : null,
     forma,
     stato: statoForma(forma),
-    affidabile: serie.affidabile,
+    // Meno di quattro settimane di corse: da quando la Forma si potrà dire.
+    formaDal: serie.motivo === 'storicoCorto' ? serie.disponibileDal : null,
     senzaFc: serie.senzaFc, // corse del periodo che nella Forma non contano
   }
 }

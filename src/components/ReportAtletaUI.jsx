@@ -49,6 +49,7 @@ export function TestataReportAtleta({
   lungo = null, date = null, sceltaPeriodo = null,
 }) {
   return (
+    <>
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
       <div className="flex items-center gap-2.5">
@@ -73,11 +74,16 @@ export function TestataReportAtleta({
       {/* ⚠️ Su una riga sua e a tutta larghezza, come nel report squadra: in
           mezzo ai bottoni tondi «31 ago – 6 set» finiva troncato, e spariva
           proprio la data che dice quale settimana si sta guardando. */}
-      <p className={`mt-2 ${META} truncate`}>
-        {lungo ? date || `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
-      </p>
-      {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
+      {!lungo && (
+        <p className={`mt-2 ${META} truncate`}>
+          Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}
+        </p>
+      )}
     </div>
+    {/* Scorre via: ferma in cima occupava un quarto del telefono (22/12/2026). */}
+    {lungo && <p className={`mt-3 ${META} truncate`}>{date || `Ultime ${lungo} settimane`}</p>}
+    {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
+    </>
   )
 }
 

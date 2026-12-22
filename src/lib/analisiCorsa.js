@@ -87,7 +87,9 @@ const conFc = (c) => ok(c.fc_media) || (Array.isArray(c.parziali) && c.parziali.
  * giorno del valore mostrato.
  * Senza una serie vera `punti` è `null` (mai una serie di zeri) e `motivo` dice
  * perché: `'senzaSoglie'` (né FC max né FC soglia) o `'nessunCarico'` (nessuna
- * corsa con carico da `da − 42` ad `a`).
+ * corsa con carico da `da − 42` ad `a`), `'storicoCorto'` (non affidabile: il
+ * valore c'è solo da `disponibileDal`). I giorni di `da` prima della prima corsa
+ * con FC non sono zeri, non si sanno: `punti` comincia da lì, `saltati` quanti sono.
  */
 export function serieForma(corse, soglie, da, a) {
   const lista = Array.isArray(corse) ? corse : []
@@ -112,6 +114,7 @@ export function serieForma(corse, soglie, da, a) {
   const affidabile = primo !== null && primo <= aggiungiGiorni(a, -STORICO_MINIMO)
   if (!conSoglie) return { punti: null, senzaFc, affidabile, motivo: 'senzaSoglie' }
   if (!nellaFinestra) return { punti: null, senzaFc, affidabile, motivo: 'nessunCarico' }
+  if (!affidabile) return { punti: null, senzaFc, affidabile, motivo: 'storicoCorto', disponibileDal: aggiungiGiorni(primo, STORICO_MINIMO) }
   const mediaPrima = (giorni) => {
     let somma = 0
     for (let n = 1; n <= giorni; n++) somma += carichi.get(aggiungiGiorni(dal, -n)) || 0
@@ -120,13 +123,16 @@ export function serieForma(corse, soglie, da, a) {
   let fitness = mediaPrima(FITNESS_GIORNI)
   let fatica = mediaPrima(FATICA_GIORNI)
   const punti = []
+  let saltati = 0
   for (let g = dal; g <= a; g = aggiungiGiorni(g, 1)) {
     const carico = carichi.get(g) || 0
     fitness += (carico - fitness) / FITNESS_GIORNI
     fatica += (carico - fatica) / FATICA_GIORNI
-    if (g >= da) punti.push({ giorno: g, fitness, fatica, forma: fitness - fatica })
+    if (g < da) continue
+    if (g < primo) saltati++
+    else punti.push({ giorno: g, fitness, fatica, forma: fitness - fatica })
   }
-  return { punti, senzaFc, affidabile, motivo: null }
+  return { punti, saltati, senzaFc, affidabile, motivo: null }
 }
 
 // La finestra di km interi consecutivi (≥ 20 minuti) con la FC media, pesata sul tempo, più alta.

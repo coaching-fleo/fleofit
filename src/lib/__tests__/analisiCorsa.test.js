@@ -56,15 +56,16 @@ test('serieForma: costanti 42 e 7 giorni, parte 42 giorni prima di da, conta le 
   expect(r.punti.at(-1).fatica).toBeGreaterThan(r.punti.at(-1).fitness)
   expect(r.punti.at(-1).forma).toBeCloseTo(r.punti.at(-1).fitness - r.punti.at(-1).fatica)
   // un solo giorno di carico 25, il giorno prima di `da`: quel giorno fitness = 25/42 e fatica = 25/7, poi un giorno di riposo
-  const uno = serieForma([corsaConFc('2026-02-28')], { fcMax: 200 }, '2026-03-01', '2026-03-01')
+  // (la corsa del 1 dicembre è fuori dalla finestra: serve solo a fare storico)
+  const uno = serieForma([corsaConFc('2025-12-01'), corsaConFc('2026-02-28')], { fcMax: 200 }, '2026-03-01', '2026-03-01')
   expect(uno.punti[0].fitness).toBeCloseTo((25 / 42) * (1 - 1 / 42), 5)
   expect(uno.punti[0].fatica).toBeCloseTo((25 / 7) * (1 - 1 / 7), 5)
 })
 test('serieForma: le corse senza FC restano fuori e si contano a parte', () => {
-  const r = serieForma([corsaSenzaFc('2026-04-02'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
+  const r = serieForma([corsaConFc('2026-03-01'), corsaSenzaFc('2026-04-02'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
   expect(r.senzaFc).toBe(1)
   // la corsa senza FC non muove la Forma: solo quella con FC conta
-  const solo = serieForma([corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
+  const solo = serieForma([corsaConFc('2026-03-01'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
   expect(r.punti.at(-1).fitness).toBeCloseTo(solo.punti.at(-1).fitness)
 })
 test('serieForma: affidabile = la corsa con FC più vecchia è ad almeno 28 giorni dalla FINE, dove sta il valore mostrato', () => {
@@ -125,7 +126,16 @@ test('serieForma: con soglie ma nessuna corsa con carico fino a `a` niente serie
   expect(r.punti).toBeNull(); expect(r.motivo).toBe('nessunCarico'); expect(r.senzaFc).toBe(1)
   const vecchia = serieForma([corsaConFc('2025-12-01')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
   expect(vecchia.punti).toBeNull(); expect(vecchia.motivo).toBe('nessunCarico')
-  expect(serieForma([corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10').motivo).toBeNull()
+})
+test('serieForma: meno di 28 giorni di corse, niente valore e il giorno da cui ci sarà', () => {
+  const serie = (a) => serieForma([corsaConFc('2026-03-20'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', a)
+  expect(serie('2026-04-16')).toMatchObject({ punti: null, motivo: 'storicoCorto', disponibileDal: '2026-04-17' })
+  expect(serie('2026-04-17')).toMatchObject({ motivo: null, saltati: 0 }) // quel giorno c'è davvero
+})
+test('serieForma: i giorni prima della prima corsa non sono zeri, la serie comincia da lì', () => {
+  const r = serieForma([corsaConFc('2026-03-05'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-03-01', '2026-04-10')
+  expect(r.punti[0].giorno).toBe('2026-03-05')
+  expect(r.saltati).toBe(4)
 })
 const OGGI = new Date(2026, 3, 10)
 const conMax = (giorno, fc_max) => ({ giorno, fc_max, fc_media: null, parziali: null, durata_s: 3000 })

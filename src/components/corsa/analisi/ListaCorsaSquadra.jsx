@@ -20,7 +20,7 @@ import { VETRO } from '../../../lib/stiliCard'
 import { Riquadro } from '../../AnalisiUI'
 import { AvatarAtleta } from '../../AtletiUI'
 import { VuotoReport } from '../../ReportUI'
-import { delQuota, testoKm, testoPasso, testoQuota } from './formato'
+import { dalGiorno, delQuota, testoKm, testoPasso, testoQuota } from './formato'
 
 const STATO = {
   troppo: ['Troppo carico', 'bg-red-500/10 text-red-500 border-red-500/30'],
@@ -28,6 +28,7 @@ const STATO = {
   equilibrio: ['In equilibrio', 'bg-white/5 text-gray-300 border-white/10'],
   fresco: ['Fresco', 'bg-green-500/10 text-green-500 border-green-500/30'],
 }
+const giornoBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: it })
 const TITOLO_NEUTRO = 'Chi ha corso in questo periodo'
 // La stessa altezza per la riga vera e per lo scheletro: la lista non salta.
 // Solo la riga con corse senza frequenza cardiaca è più alta: ne ha una in più.
@@ -48,7 +49,7 @@ function VariazioneKm({ valore }) {
   )
 }
 
-function RigaCorsa({ riga, confronta, scelto, onTocco }) {
+function RigaCorsa({ riga, passato, confronta, scelto, onTocco }) {
   const [etichetta, tono] = STATO[riga.stato] || []
   return (
     <button type="button" onClick={onTocco} aria-pressed={confronta ? scelto : undefined}
@@ -65,7 +66,7 @@ function RigaCorsa({ riga, confronta, scelto, onTocco }) {
         <span className="mt-1 flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
           <span><VariazioneKm valore={riga.variazioneKm} /></span>
           <span className="shrink-0 text-gray-500">
-            {riga.forma === null ? 'Forma —' : `Forma ${Math.round(riga.forma)}${riga.affidabile ? '' : ' · poco storico'}`}
+            {riga.forma !== null ? `Forma ${Math.round(riga.forma)}` : riga.formaDal && !passato ? `Forma ${dalGiorno(giornoBreve(riga.formaDal))}` : 'Forma —'}
           </span>
         </span>
         {riga.senzaFc > 0 && (
@@ -205,7 +206,8 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
   const passato = date.fine < format(oggi, 'yyyy-MM-dd')
   const alGiorno = passato && format(new Date(`${date.fine}T12:00:00`), 'd MMMM yyyy', { locale: it })
   const conForma = righe.some(r => r.forma !== null)
-  const senzaForma = righe.some(r => r.forma === null)
+  const senzaForma = righe.some(r => r.forma === null && !r.formaDal)
+  const storicoCorto = righe.some(r => r.formaDal)
   const confronta = modoConfronto && righe.length > 1
   // Chi non è più in lista (periodo cambiato) non resta scelto di nascosto.
   const scelti = toccati.filter(id => righe.some(r => r.id === id))
@@ -249,7 +251,7 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
         <ul aria-label="Atleti che corrono" className="flex flex-col divide-y divide-[#2a2a2a]">
           {righe.map(r => (
             <li key={r.id}>
-              <RigaCorsa riga={r} confronta={confronta} scelto={confronta && scelti.includes(r.id)} onTocco={() => tocca(r.id)} />
+              <RigaCorsa riga={r} passato={passato} confronta={confronta} scelto={confronta && scelti.includes(r.id)} onTocco={() => tocca(r.id)} />
             </li>
           ))}
         </ul>
@@ -258,8 +260,11 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
             {`«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
           </p>
         )}
-        {righe.some(r => r.forma !== null && !r.affidabile) && (
-          <p className="mt-3 text-[11.5px] text-gray-500">«Poco storico»: servono più settimane di corse, la Forma è una stima poco affidabile.</p>
+        {storicoCorto && (
+          <p className="mt-3 text-[11.5px] text-gray-500">
+            {passato ? 'Per la Forma servono almeno quattro settimane di corse prima di questa data.'
+              : 'La Forma arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.'}
+          </p>
         )}
         {date.prima === null && (
           <p className="mt-3 text-[11.5px] text-gray-500">Oltre le 12 settimane i km non si confrontano con il periodo prima.</p>

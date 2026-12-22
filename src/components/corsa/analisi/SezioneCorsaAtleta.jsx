@@ -15,10 +15,11 @@ import { leggiDettagliCorsa } from '../../../lib/attivitaGarmin'
 import { numeriPeriodo, recordPeriodo } from '../../../lib/analisiCorsa'
 import { nomiBrevi } from '../../../lib/corsaSquadra'
 import { intervalloConfronto, testoIntervallo } from '../../../lib/periodoReport'
+import { separaCodice } from '../../../lib/codiceWorkout'
 import { VETRO } from '../../../lib/stiliCard'
 import { ScheletroAnalisi } from '../../AnalisiUI'
 import { VuotoReport } from '../../ReportUI'
-import { calcolaLato, chiaveCorsa, dateSezione, fra, GIORNI_STORICO, settimaneSullaLinea, sposta } from './lato'
+import { calcolaLato, chiaveCorsa, dateSezione, fra, GIORNI_STORICO, primaCorsaDopo, settimaneSullaLinea, sposta } from './lato'
 import CaselleCorsa from './CaselleCorsa'
 import GraficoForma from './GraficoForma'
 import VolumeZone from './VolumeZone'
@@ -160,8 +161,12 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
 
   const lato = useMemo(() => corseMie && !corseMie.guasto && {
     ...calcolaLato({ corse: corseMie.corse, da, a, fine, delCoach, assegnazioni }),
-    prima: numeriPeriodo(fra(corseMie.corse, prima.da, prima.a)),
+    // Un periodo prima conosciuto solo a metà darebbe un aumento che non c'è stato.
+    prima: primaCorsaDopo(corseMie.corse, sposta(prima.da, 6)) ? null : numeriPeriodo(fra(corseMie.corse, prima.da, prima.a)),
     recordAnno: recordPeriodo(fra(corseMie.corse, dallAnno, fine)),
+    // Un mese di margine: chi corre da quasi un anno ha un migliore dell'anno.
+    storicoDal: primaCorsaDopo(corseMie.corse, sposta(dallAnno, 30)),
+    primaCorsa: primaCorsaDopo(corseMie.corse, da),
   }, [corseMie, da, a, fine, prima, dallAnno, delCoach, assegnazioni])
 
   const confronto = useMemo(() => {
@@ -186,6 +191,11 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
     onNomi([nome, suoNome])
     return () => onNomi(null)
   }, [onNomi, altroId, nome, suoNome])
+
+  // Il nome dell'allenamento assegnato, per le corse che ne portano uno. Quello dato
+  // da solo a una corsa libera («Corsa da Garmin · dom 20 dic») ripete ciò che la riga già dice.
+  const nomi = useMemo(() => Object.fromEntries((assegnazioni || [])
+    .map(r => [r.id, separaCodice(r.workouts?.title).nome]).filter(([, n]) => n && !/ da (Garmin|Apple Watch) · /.test(n))), [assegnazioni])
 
   // ── Fogli e scelte.
   const [aperta, setAperta] = useState(null)
@@ -266,7 +276,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
       {guastiConfronto.length > 0 && <AvvisoGuasti frasi={guastiConfronto} onRiprova={sua.riprova} />}
       {due?.every(Boolean) && (
         // Il margine tiene il titolo sotto la testata, che sul telefono resta in cima.
-        <div ref={dueCorseRef} className="scroll-mt-[220px] md:scroll-mt-6">
+        <div ref={dueCorseRef} className="scroll-mt-[130px] md:scroll-mt-6">
           <ConfrontoDueCorse a={due[0]} b={due[1]}
             onChiudi={() => { setCoppia(null); bottoneConfrontaRef.current?.focus({ preventScroll: true }) }} />
         </div>
@@ -276,17 +286,18 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
         <GraficoForma forma={lato.forma} fine={fine} finisceOggi={date.finisceOggi}
           onSoglie={() => setFoglio('soglie')} confronto={conCorse && { nome: intestazione, breve, forma: conCorse.forma }} />
-        <VolumeZone settimane={lato.settimane} zoneNonStimate={lato.zoneNonStimate}
+        <VolumeZone settimane={lato.settimane} primaCorsa={lato.primaCorsa} zoneNonStimate={lato.zoneNonStimate}
           confronto={conCorse && { nome: intestazione, breve, settimane: conCorse.settimane }} />
       </div>
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
         <IntensitaPeriodo intensita={lato.intensita} zoneNonStimate={lato.zoneNonStimate} sullaMassima={!lato.soglie.fcSoglia}
           confronto={conCorse && { nomeA: nome ?? 'Questo periodo', nome: intestazione, intensita: conCorse.intensita, sullaMassima: !conCorse.soglie.fcSoglia }} />
-        <RecordPeriodo record={lato.record} recordAnno={lato.recordAnno} recordB={conCorse?.record} />
+        <RecordPeriodo record={lato.record} recordAnno={lato.recordAnno} recordB={conCorse?.record}
+          storicoDal={lato.storicoDal} tuttoNelPeriodo={!!lato.primaCorsa} />
       </div>
       {/* Prima dell'elenco: in fondo a un anno di corse non la troverebbe nessuno. */}
       <RigaSoglie soglie={lato.soglie} guasto={!!delCoach?.guasto} onApri={() => setFoglio('soglie')} />
-      <ElencoCorse corse={lato.delPeriodo} onApri={(c) => setAperta(attivitaDa(c))} bottoneRef={bottoneConfrontaRef}
+      <ElencoCorse corse={lato.delPeriodo} nomi={nomi} onApri={(c) => setAperta(attivitaDa(c))} bottoneRef={bottoneConfrontaRef}
         onConfronta={(x, y) => setCoppia([chiaveCorsa(x), chiaveCorsa(y)])} />
       {foglio === 'soglie' && (
         <Soglie atleta={atleta} lato={lato} delCoach={delCoach} utente={user?.id} onSalva={salva}

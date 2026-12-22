@@ -57,7 +57,7 @@ describe('calcolaLato', () => {
         { x: { corse: corse.filter(c => c.giorno >= squadra.dal && c.giorno <= p.a), guasto: false } }, squadra)
       expect(riga.forma).not.toBeNull()
       expect(mio.forma.punti.at(-1).forma).toBeCloseTo(riga.forma, 9)
-      expect(mio.forma.affidabile).toBe(riga.affidabile)
+      expect(riga.formaDal).toBeNull()
     }
   })
 
@@ -109,10 +109,12 @@ describe('calcolaLato', () => {
   })
 
   it('una corsa di sei mesi prima non fa sembrare lungo uno storico corto', () => {
-    // La sezione legge un anno, per i record; la lista solo 12 settimane, e dice «poco storico».
+    // La sezione legge un anno, per i record; la lista solo 12 settimane, e la Forma non c'è ancora.
     const recenti = corseFra('2026-09-20', '2026-10-13')
-    expect(lato(recenti).forma.affidabile).toBe(false)
-    expect(lato([corsa('2026-03-01'), ...recenti]).forma.affidabile).toBe(false)
+    for (const corse of [recenti, [corsa('2026-03-01'), ...recenti]]) {
+      expect(lato(corse).forma).toMatchObject({ punti: null, motivo: 'storicoCorto', disponibileDal: '2026-10-18' })
+    }
+    expect(nellaLista(recenti, 8)).toMatchObject({ forma: null, formaDal: '2026-10-18' })
   })
 
   it('troppe corse senza frequenza cardiaca: niente Forma, e il motivo', () => {

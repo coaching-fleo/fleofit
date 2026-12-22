@@ -248,6 +248,9 @@ che riguarda il Report intero.
   l'interruttore `analisi_corsa` è acceso. Spento: i riquadri di sempre.
 - **Date libere per tutto il Report**: «Dal… al…» in `SceltaPeriodo`, `?da=&a=` nell'URL, al massimo 52
   settimane. Vincono su `periodo`. Si leggono solo con `leggiIntervallo` di `periodoReport.js`.
+- **Testata sul telefono** (22/12/2026): sui periodi lunghi in cima resta fermo solo il nome; periodo e
+  scelta scorrono via, perché fermi occupavano un quarto dello schermo. `SceltaPeriodo` sta su una riga sola:
+  «4 · 8 · 12 · 26 sett · Dal… al…»; le date scelte le scrive la testata, il bottone le dice solo a voce.
 - Con le date libere la prima e l'ultima settimana sono tagliate alle date scelte
   (`settimaneIntervallo`), ma l'ACWR si conta sull'ultima settimana intera.
 - `?con=` (il confronto) è solo della corsa di un atleta: cambiando categoria sparisce.

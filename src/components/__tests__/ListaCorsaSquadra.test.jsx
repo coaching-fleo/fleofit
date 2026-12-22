@@ -94,6 +94,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('ListaCorsaSquadra', () => {
+  it('meno di quattro settimane di corse: la Forma dice da quale giorno, e perché', async () => {
+    dati.corse.m = corseFra('2026-09-20', '2026-10-13', 3)
+    render(albero())
+    await pronta()
+    expect(within(riga('Marco')).getByText('Forma dal 18 ott')).toBeInTheDocument()
+    expect(screen.getByText('La Forma arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.')).toBeInTheDocument()
+  })
+
   it('prima chi è più carico; senza Forma in fondo, con «—» e senza pillola', async () => {
     render(albero())
     await pronta()
