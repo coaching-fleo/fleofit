@@ -706,6 +706,7 @@ describe('«PDF delle schede» (template del PDF del coach)', () => {
     montaCoach()
     await utente.click(screen.getByRole('button', { name: /PDF delle schede/ }))
     const foglio = await screen.findByRole('dialog', { name: 'PDF delle schede' })
+    await utente.clear(within(foglio).getByLabelText('Nome in intestazione'))
     await utente.type(within(foglio).getByLabelText('Nome in intestazione'), 'Mario Rossi')
     await utente.type(within(foglio).getByLabelText('Note aggiuntive'), 'Scrivimi')
     await utente.click(within(foglio).getByRole('button', { name: 'Salva' }))

@@ -968,7 +968,7 @@ lo ha deciso lui. Spec e piano: `docs/superpowers/specs/2026-11-11-template-pdf-
 - `templatePdf.js` finisce in un chunk condiviso fra scheda e Impostazioni, **non** in `index`
   (misurato: index 627,90 → 627,93 KB; lo sforamento dei 620 c'era già prima).
 - Test: `templatePdf.test.js`, `WorkoutDetailPdf.test.jsx` (jsPDF finto che si segna i testi;
-  ⚠️ senza `intensity`, perché l'emoji passa da un canvas che jsdom non ha), `FoglioPdf.test.jsx`
+  l'emoji dell'intensità non c'è più dal 22/12/2026), `FoglioPdf.test.jsx`
   e due casi in `Impostazioni.test.jsx`. Tutti visti fallire rompendo il codice.
 - **Correzioni della revisione finale** (11/11/2026, ognuna con un test visto fallire):
   le note si spezzano a 10 pt (prima con la dimensione lasciata dal corpo, e uscivano dal
@@ -1391,3 +1391,37 @@ aprono la scheda. Test: `WorkoutDetailSegna.test.jsx`.
 
 `fetchWorkout` chiede workout, assegnazione e assegnati con un solo `Promise.all`: l'id è già nell'indirizzo. Se il
 workout non c'è, le altre due risposte si ignorano. Lo tiene fermo `WorkoutDetailLetture.test.jsx`.
+
+## Il PDF come lo vuole il coach (22/12/2026)
+
+Richiesta del committente: la prima volta che un coach crea un workout da solo gli si propone di
+personalizzare il PDF. Supera la decisione dell'11/11 («solo nome e note»): ora anche **contatti** (≤100,
+sotto il nome) e **glossario** acceso o spento. Il logo del coach è rimandato. Spec e piano:
+`docs/superpowers/specs/2026-12-22-pdf-del-coach-design.md`, `docs/superpowers/plans/2026-12-22-pdf-del-coach.md`.
+
+- **Database**: `supabase/schema/pdf_coach_campi_2026-12-22.sql`, due colonne additive su `pdf_coach`, ✅ **applicata
+  a mano dal committente il 22/12/2026**, le due colonne rispondono in produzione. Senza, `leggiRighe` riceve `42703` e rilegge le colonne vecchie; il foglio nasconde i due
+  campi (`campiNuovi: false`) e il salvataggio non li manda. L'app può uscire prima della migrazione.
+- **La proposta** (`propostaPdf.js`, `PropostaPdf.jsx` pigro nella scheda): il builder segna il workout appena
+  creato (`segnaPropostaPdf`), la sua scheda apre `FoglioPdf primaVolta`. Mai durante il tutorial, per il centro,
+  in sovrascrittura, per `demo@fleofit.it`. Vale per il builder; non per «Prepara workout con IA» né per gli
+  allenamenti liberi. Una volta: `pushfit_proposta_pdf_<uid>`, scritta alla CHIUSURA. Lettura fallita = non si
+  apre e non si segna. Chi ha già nota, contatti o glossario spento non la vede (il solo nome non conta: l'ha
+  messo la semina).
+- **Mai due inviti insieme**: con la proposta in arrivo non parte `segnalaMomentoNotifiche`, e con un foglio
+  aperto (`bloccata`) la proposta aspetta. Il fondo scuro non la chiude: si vede una volta sola.
+- Il nome parte da nome e cognome del profilo solo se la riga NON esiste: chi l'ha svuotato apposta lo tiene vuoto.
+- 🔴 **Helvetica in jsPDF conosce solo Windows-1252**: un carattere fuori (il «′» del codice, un'emoji) rovina
+  tutta la riga («40′» usciva «402», lettere distanziate). `buildPDFDoc` avvolge il doc con `conTestoPulito`.
+- **Pagine dopo la prima**: Hyrox e corsa andavano a pagina nuova senza fondo scuro (testo chiaro su bianco), e
+  il glossario poteva finire sugli esercizi. Ora solo `paginaScura`, e il glossario va a pagina nuova se serve.
+- **Note aggiuntive e glossario: una base e il singolo workout** (committente, 22/12/2026). La base sta in `pdf_coach`
+  (`note_finali`, `glossario`, `glossario_testo`; quest'ultima ✅ applicata il 22/12/2026: `pdf_coach_glossario_2026-12-22.sql`). Nel
+  builder, sotto «Note coach», la card `PdfDelWorkout` la mostra già scritta e la cambia solo lì: in `workouts.sections.pdf`
+  va **solo ciò che è diverso** (`scelteWorkout`), così un workout non toccato segue la base anche quando cambia. `note: ''` =
+  in quel workout niente note. «Duplica» e «Salva come nuovo» lasciano le note all'originale e tengono il glossario
+  (`scelteDellaCopia`), come le note coach. «Note coach» e «Note aggiuntive» sono due riquadri diversi del PDF.
+  Il glossario svuotato vale spento. Uno lungo comincia più in alto di 240 mm (`preparaGlossario`), mai fuori pagina.
+  Test: `CreateWorkout.notePdf.test.jsx`.
+- **Nessuna emoji nel PDF** (committente, 22/12/2026): tolto il braccio accanto all'intensità e la funzione che lo
+  disegnava su un canvas; resta «[Int: 8/10]». I test del PDF possono quindi usare `intensity`.

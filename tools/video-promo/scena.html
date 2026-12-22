@@ -1,0 +1,15 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><style>
+*{margin:0;box-sizing:border-box}
+body{width:3840px;height:2160px;overflow:hidden;background:#0B0B0B;font-family:Inter,sans-serif;position:relative;color:#fff}
+canvas{position:absolute;inset:0;width:3840px!important;height:2160px!important;display:block}
+.velo{position:absolute;inset:0;pointer-events:none}
+.titolo{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:172px;line-height:1.06;letter-spacing:-.045em;padding-bottom:.12em}
+.titolo span{background:linear-gradient(180deg,#fff 22%,#b9bcc2 88%);-webkit-background-clip:text;color:transparent;padding-bottom:.14em;display:inline-block;padding-right:.05em;margin-right:-.05em}
+.titolo b{font-weight:900;background:linear-gradient(180deg,#FFE680 8%,#F1C517 60%);-webkit-background-clip:text;color:transparent;padding-bottom:.14em;display:inline-block;padding-right:.05em;margin-right:-.05em}
+.logo{position:absolute;left:50%;transform:translateX(-50%)}
+.sito{position:absolute;left:0;right:0;text-align:center;font-weight:600;font-size:66px;letter-spacing:.01em;color:#e6e7ea}
+.bottone{position:absolute;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#FFD94A,#F1C517);color:#0B0B0B;font-weight:900;font-size:66px;letter-spacing:-.02em;padding:42px 92px;border-radius:44px;box-shadow:0 0 0 3px rgba(255,243,184,.55) inset,0 30px 110px rgba(241,197,23,.38)}
+.cursore{position:absolute;width:92px;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+#grana{mix-blend-mode:overlay;opacity:.085}
+</style><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script></head>
+<body><div id="gl"></div><div id="sopra"></div><canvas id="grana" class="velo" width="1920" height="1080"></canvas><script type="module" src="/scena.js"></script></body></html>

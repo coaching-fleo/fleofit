@@ -116,6 +116,7 @@ const RisultatoGara = lazy(() => import('../components/RisultatoGara'))
 const FoglioComeStai = lazy(() => import('../components/FoglioComeStai'))
 const DurataSeduta = lazy(() => import('../components/DurataSeduta'))
 // Il foglio «Solo per Marco / Per tutto il gruppo» in prova, per il tutorial del coach.
+const PropostaPdf = lazy(() => import('../components/PropostaPdf'))
 const FoglioPerChi = lazy(() => import('../components/scheletri/FoglioPerChi'))
 // La scheda da palestra (13/10/2026): pigra, la scaricano solo i workout Gym.
 const SchedaGymUI = lazy(() => import('../components/SchedaGymUI'))
@@ -141,7 +142,7 @@ import { filtraPerNome, primaIo } from '../lib/rigaAtleta'
 import FoglioAssegnati from '../components/FoglioAssegnati'
 import FoglioAtletaAssegnato from '../components/FoglioAtletaAssegnato'
 import { riscontroAssegnazione } from '../lib/riscontroAtleta'
-import { leggiTemplatePdf, intestazioneCoach, scriviNoteAggiuntive } from '../lib/templatePdf'
+import { leggiTemplatePdf, conTestoPulito, intestazioneCoach, scriviContatti, scriviNoteAggiuntive, paginaScura, preparaGlossario, scriviGlossario, FONDO_PAGINA } from '../lib/templatePdf'
 import { CampoRicerca } from '../components/ArchivioUI'
 import { ChipGruppi, FoglioNomeGruppo } from '../components/GruppiUI'
 import { alternaGruppo, gruppoUguale } from '../lib/gruppiAtleti'
@@ -152,6 +153,7 @@ import {
   RigaAssegnazione, ElencoAssegnazioni, MAX_RIGHE_ASSEGNAZIONI, RIGHE_ASSEGNAZIONI_ANTEPRIMA, BottoneTuttiAssegnati, GradimentoWorkout, CtaVetro, BottoneStoria,
 } from '../components/WorkoutDetailUI'
 import { NOME_APP, MARCHIO_PRIMA, MARCHIO_SECONDA } from '../lib/marchio'
+import { haPropostaPdf } from '../lib/propostaPdf'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import logoPng from '../assets/marchio/pushfit-logo.png'
 import Logo from '../components/Logo'
@@ -263,20 +265,6 @@ const getRpeColorText = (val) => {
 const isErgo = (name) => ERGOMETERS.includes(name)
 
 
-const getEmojiDataURL = (emoji) => {
-  const canvas = document.createElement('canvas')
-  canvas.width = 64
-  canvas.height = 64
-  const ctx = canvas.getContext('2d')
-  ctx.clearRect(0, 0, 64, 64)
-  ctx.font = '48px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(emoji, 32, 36)
-  return canvas.toDataURL('image/png')
-}
-
-
 // I tre beep: src/lib/beepWav.js (gli stessi byte di sempre).
 let shortBeepURI = null;
 let longBeepURI = null;
@@ -308,7 +296,7 @@ export default function WorkoutDetail({ conEsempio } = {}) {
   // Quale assegnazione, se lo stesso workout è dato alla stessa persona su più
   // giorni (14/12/2026, `assegnazioneScelta.js`). Senza, si sceglie la più sensata.
   const queryAw = searchParams.get('aw')
-  const { role, user } = useAuth()
+  const { role, user, nome: nomeAccount } = useAuth()
   // Sul desktop (solo coach, src/useDesktop.js) la scheda va su due colonne:
   // stessi pezzi del telefono, disposti diversamente.
   const desktop = eDesktop(useSchermoLargo(), role)
@@ -337,6 +325,8 @@ export default function WorkoutDetail({ conEsempio } = {}) {
   const igRef = useRef(null)
 
   const [assignModalOpen, setAssignModalOpen] = useState(false)
+  // Il primo workout creato dal coach: sopra la sua scheda si propone il PDF (propostaPdf.js).
+  const [propostaPdf, setPropostaPdf] = useState(() => haPropostaPdf(id))
   // Statistiche d'uso, imbuto `assegna` (spec §5.2): foglio_aperto → atleti_scelti
   // («Procedi») → assegnato · oppure chiuso. E il foglio chiuso entro 2 s (§5.3).
   const imbutoAssegna = useImbuto('assegna')
@@ -1115,7 +1105,8 @@ const gruppoUsato = useRef(false)
           con_gruppo: gruppoUsato.current,
         })
         imbutoAssegna.chiudi('assegnato')
-        segnalaMomentoNotifiche('coach')
+        // Mai insieme alla proposta del PDF: le notifiche aspettano la prossima volta.
+        if (!propostaPdf) segnalaMomentoNotifiche('coach')
       } else {
         imbutoAssegna.annulla()
       }
@@ -1351,10 +1342,10 @@ const gruppoUsato = useRef(false)
 
   const buildPDFDoc = async () => {
     const jsPDF = await caricaPdf()
-    const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+    const doc = conTestoPulito(new jsPDF({ unit: 'mm', format: 'a4' }))
     // Nome e note del coach che ha creato il workout (src/lib/templatePdf.js):
     // letti qui, all'esportazione, e mai all'apertura della scheda.
-    const template = await leggiTemplatePdf(supabase, { creatoDa: workout.creato_da, utente: user?.id })
+    const template = await leggiTemplatePdf(supabase, { creatoDa: workout.creato_da, utente: user?.id, scelte: workout.sections?.pdf })
     const s = workout.sections
     const rawCat = s?.category || (s?.main?.type === 'Running' || s?.steps ? 'Running' : 'Hyrox')
     const category = (rawCat === 'Autonomo' || rawCat === 'Custom') ? 'Custom' : (rawCat === 'Event' ? 'Event' : rawCat)
@@ -1392,6 +1383,7 @@ const gruppoUsato = useRef(false)
       doc.setFont('helvetica', 'normal')
       doc.text(firma, 20 + larghezzaLogo + (logoPdf ? 1.5 : 0), y)
     }
+    y = scriviContatti(doc, y, template.contatti)
 
     y += 8
     doc.setTextColor(200, 200, 200)
@@ -1437,9 +1429,7 @@ const gruppoUsato = useRef(false)
       doc.text('INTENSITA\': ', 20, y)
       doc.setTextColor(...getPdfIntensityColor(s.intensity))
       doc.setFont('helvetica', 'normal')
-      const intTxt = `${s.intensity} / 10 `
-      doc.text(intTxt, 45, y)
-      doc.addImage(getEmojiDataURL('💪'), 'PNG', 45 + doc.getTextWidth(intTxt), y - 3.2, 4, 4)
+      doc.text(`${s.intensity} / 10`, 45, y)
       y += 6
     }
     
@@ -1478,7 +1468,7 @@ const gruppoUsato = useRef(false)
         const lines = doc.splitTextToSize(riga.testo, 190 - x)
         doc.text(lines, x, y)
         y += lines.length * 5 + 1
-        if (y > 270) { doc.addPage(); doc.setFillColor(23, 23, 23); doc.rect(0, 0, 210, 297, 'F'); y = 20 }
+        if (y > 270) y = paginaScura(doc)
       }
       y += 4
     } else if (type === 'Running') {
@@ -1501,18 +1491,12 @@ const gruppoUsato = useRef(false)
         if (step.type === 'repeat') {
            doc.setTextColor(200, 200, 200)
            partiRipetuta(step).forEach((parte) => {
-             let cx = 30
+             const cx = 30
              const riga = `  ${etichettaParte(parte)}: ${durataLeggibile(parte.duration)} ${parte.pace ? '@' + parte.pace : ''}`
              doc.text(riga, cx, y)
-             cx += doc.getTextWidth(riga)
              if (parte.intensity) {
-               const itxt = `   [Int: ${parte.intensity}/10 `
                doc.setTextColor(...getPdfIntensityColor(parte.intensity))
-               doc.text(itxt, cx, y)
-               cx += doc.getTextWidth(itxt)
-               doc.addImage(getEmojiDataURL('💪'), 'PNG', cx, y - 3.2, 4, 4)
-               cx += 4.5
-               doc.text(']', cx, y)
+               doc.text(`   [Int: ${parte.intensity}/10]`, cx + doc.getTextWidth(riga), y)
                doc.setTextColor(200, 200, 200)
              }
              y += 5
@@ -1533,14 +1517,10 @@ const gruppoUsato = useRef(false)
            cx += doc.getTextWidth(r1)
            
            if (step.intensity) {
-             let itxt = `   [Int: ${step.intensity}/10 `
+             const itxt = `   [Int: ${step.intensity}/10]`
              doc.setTextColor(...getPdfIntensityColor(step.intensity))
              doc.text(itxt, cx, y)
              cx += doc.getTextWidth(itxt)
-             doc.addImage(getEmojiDataURL('💪'), 'PNG', cx, y - 3.2, 4, 4)
-             cx += 4.5
-             doc.text(']', cx, y)
-             cx += doc.getTextWidth(']')
              doc.setTextColor(200, 200, 200)
            }
            if (step.notes) {
@@ -1549,7 +1529,7 @@ const gruppoUsato = useRef(false)
            y += 5
         }
         y += 2
-        if (y > 260) { doc.addPage(); y = 20 }
+        if (y > 260) y = paginaScura(doc)
       })
     } else {
       const blocks = getNormalizedBlocks(workout)
@@ -1588,21 +1568,17 @@ const gruppoUsato = useRef(false)
              cx += doc.getTextWidth(baseStr)
 
              if (ex.intensity) {
-               let itxt = `   [Int: ${ex.intensity}/10 `
+               const itxt = `   [Int: ${ex.intensity}/10]`
                doc.setTextColor(...getPdfIntensityColor(ex.intensity))
                doc.text(itxt, cx, y)
                cx += doc.getTextWidth(itxt)
-               doc.addImage(getEmojiDataURL('💪'), 'PNG', cx, y - 3.2, 4, 4)
-               cx += 4.5
-               doc.text(']', cx, y)
-               cx += doc.getTextWidth(']')
                doc.setTextColor(200, 200, 200)
              }
              if (ex.notes) {
                doc.text(`  (${ex.notes})`, cx, y)
              }
              y += 6
-             if (y > 260) { doc.addPage(); y = 20 }
+             if (y > 260) y = paginaScura(doc)
            })
            y += 2
         }
@@ -1627,24 +1603,11 @@ const gruppoUsato = useRef(false)
       y += lines.length * 5 + 6
     }
 
-    // Le note del coach uguali in tutti i suoi PDF (Impostazioni → «PDF delle schede»).
-    y = scriviNoteAggiuntive(doc, y, template.note)
+    // Le note aggiuntive e il glossario del coach: la base, o quelli di questo workout.
+    const glossario = template.glossario ? preparaGlossario(doc, template.glossarioTesto) : null
+    y = scriviNoteAggiuntive(doc, y, template.note, glossario ? glossario.inizio : FONDO_PAGINA)
+    if (glossario) scriviGlossario(doc, y, glossario)
 
-    // Glossario fisso in fondo
-    const glossaryY = 240
-    doc.setDrawColor(60, 60, 60)
-    doc.line(20, glossaryY, 190, glossaryY)
-    doc.setTextColor(100, 100, 100)
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(9)
-    doc.text('GLOSSARIO', 20, glossaryY + 6)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.text('EMOM (Every Minute On the Minute): All\'inizio di ogni minuto devi eseguire le ripetizioni indicate. Il tempo che ti avanza prima dello scoccare del minuto successivo è il tuo recupero.', 20, glossaryY + 12, { maxWidth: 170 })
-    doc.text('AMRAP (As Many Rounds/Reps As Possible): Esegui il maggior numero di giri (o ripetizioni) possibili del circuito nel tempo prestabilito. L\'obiettivo è mantenere un ritmo costante.', 20, glossaryY + 18, { maxWidth: 170 })
-    doc.text('ON / OFF (Lavoro / Recupero): Allenamento a intervalli. Indica i secondi di lavoro attivo seguiti da quelli di riposo. Esempio: "40 ON / 20 OFF" significa che devi eseguire l\'esercizio per 40 sec e riposare per 20.', 20, glossaryY + 24, { maxWidth: 170 })
-    doc.text('FOR TIME: Completa tutto il circuito o l\'allenamento prescritto nel minor tempo possibile. Il cronometro è il tuo avversario, ma ricordati di mantenere sempre un\'esecuzione tecnica corretta!', 20, glossaryY + 32, { maxWidth: 170 })
-  
     return doc
   }
 
@@ -3486,6 +3449,13 @@ const gruppoUsato = useRef(false)
           }}
         />,
         document.body
+      )}
+      {propostaPdf && (
+        <Suspense fallback={null}>
+          <PropostaPdf user={user} nomeAccount={nomeAccount} titolo={workout.title}
+            bloccata={chiedeAssegna || assignModalOpen || menuOpen || storiaAperta || tvModalOpen || showDeleteConfirm || !!alertInfo || !!confirmInfo}
+            onFine={() => setPropostaPdf(false)} />
+        </Suspense>
       )}
       {createPortal(
         <>

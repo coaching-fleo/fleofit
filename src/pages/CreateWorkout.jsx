@@ -67,6 +67,8 @@ import { leggiModello, salvaModello, aggiornaModello, MESSAGGIO_SENZA_RETE } fro
 import { eAllenamentoTipo, pezziDaAllenamentoTipo, contenutoDaWorkout, nomePropostoTipo, unisciPezzi, MAX_PEZZI } from '../lib/allenamentiTipo'
 import FoglioUsaTipo from '../components/FoglioUsaTipo'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
+import { scelteDellaCopia } from '../lib/templatePdf'
+import { puoProporrePdf, segnaPropostaPdf } from '../lib/propostaPdf'
 import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
 import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
 import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO, sedutaDaCompletare, senzaSeduta } from '../lib/scheletri'
@@ -100,6 +102,8 @@ const FoglioDaTesto = lazy(() => import('../components/FoglioDaTesto'))
 const FoglioCategoriaGara = lazy(() => import('../components/FoglioCategoriaGara'))
 // Il builder della scheda da palestra (13/10/2026): pigro come il foglio
 // qui sopra, così chi apre Hyrox non scarica la libreria degli esercizi Gym.
+// Note aggiuntive e glossario del PDF di questo workout (22/12/2026).
+const PdfDelWorkout = lazy(() => import('../components/PdfDelWorkout'))
 const CreaGym = lazy(() => import('../components/CreaGym'))
 
 
@@ -2988,6 +2992,7 @@ function statoDaVoce(voce) {
     runningSteps: s.steps || [],
     gymGroups: s.gym || [],
     coachNotes: voce.coachNotes || '',
+    pdfWorkout: s.pdf ?? null,
   }
 }
 
@@ -3170,7 +3175,7 @@ function Costruttore() {
   // domanda — c'è solo per un workout NUOVO (05/12/2026): prima si partiva da
   // Hyrox, e si poteva chiedere all'IA un workout della categoria sbagliata,
   // sprecando crediti. Modifica e duplica la categoria ce l'hanno già.
-  const { role, user: utente } = useAuth() || {}
+  const { role, user: utente, nome: nomeAccount } = useAuth() || {}
   // Un modello (Blocco o allenamento tipo) non ha data né atleti: anche sul
   // desktop basta la colonna del telefono.
   const schermoLargo = useSchermoLargo()
@@ -3267,6 +3272,11 @@ function Costruttore() {
 
   // Note + pause
   const [coachNotes, setCoachNotes] = useState(ritoccoIniziale?.coachNotes ?? '')
+  // Note aggiuntive e glossario cambiati SOLO per questo workout (`sections.pdf`);
+  // null = vale la base del coach (src/lib/templatePdf.js).
+  const [pdfWorkout, setPdfWorkout] = useState(ritoccoIniziale?.pdfWorkout ?? null)
+  const [pdfDiPartenza, setPdfDiPartenza] = useState(null)
+  const [creatoDa, setCreatoDa] = useState(null)
 
   // Modal Salvataggio
   const [showSaveModal, setShowSaveModal] = useState(false)
@@ -3548,6 +3558,12 @@ function Costruttore() {
       setNoteDiPartenza(data.coach_notes || '')
       setCoachNotes(duplicateId && !eCustom ? '' : (data.coach_notes || ''))
       
+      // Le note aggiuntive scritte per l'originale non passano alla copia; il glossario sì.
+      const pdf = sezioni.pdf ?? null
+      setPdfDiPartenza(pdf)
+      setPdfWorkout(duplicateId ? scelteDellaCopia(pdf) : pdf)
+      if (!duplicateId) setCreatoDa(data.creato_da ?? null)
+
       let loadedDate = data.date
       if (awId && !duplicateId) {
         const { data: awData } = await supabase.from('athlete_workouts')
@@ -3628,6 +3644,7 @@ function Costruttore() {
               setRunningSteps(draft.runningSteps || [])
               setGymGroups(draft.gymGroups || [])
               setCoachNotes(draft.coachNotes || '')
+              setPdfWorkout(draft.pdfWorkout ?? null)
               if (draft.title || draft.blocks?.length || draft.runningSteps?.length || draft.gymGroups?.length) setStep(2)
               // La bozza ripristinata È già una modifica: non diventa il punto
               // di riferimento, o la si cancellerebbe al primo render.
@@ -3769,7 +3786,7 @@ function Costruttore() {
   // Stesse chiavi, nello stesso ordine, di `statoDaVoce`: anche il dado sul nome
   // generato (`nomeFissato` → null) è un cambiamento.
   const ritoccoCambiato = !!ritoccoIniziale && JSON.stringify({
-    title, nomeFissato, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes,
+    title, nomeFissato, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes, pdfWorkout,
   }) !== JSON.stringify(ritoccoIniziale)
   const hasUnsavedChanges = modello ? !!modelloCambiato
     : ritocco ? ritoccoCambiato
@@ -3784,7 +3801,7 @@ function Costruttore() {
   // Il riferimento è il primo stato completo dopo il caricamento.
   useEffect(() => {
     if (modello || ritocco || !caricato || saved) return
-    const corpo = { title, date, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes }
+    const corpo = { title, date, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes, pdfWorkout }
     const firma = JSON.stringify(corpo)
     if (bozzaDiPartenza.current === null) { bozzaDiPartenza.current = firma; return }
     if (firma === bozzaDiPartenza.current) {
@@ -3795,7 +3812,7 @@ function Costruttore() {
     if (hasUnsavedChanges && !bozzaInPausa()) {
       scriviJson(CHIAVE_BOZZA_WORKOUT, { sourceId: sourceId || null, modo: modoBozza, ...corpo })
     }
-  }, [title, date, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes, sourceId, modoBozza, hasUnsavedChanges, saved, caricato, modello, ritocco])
+  }, [title, date, workoutIntensity, category, blocks, runningSteps, gymGroups, coachNotes, pdfWorkout, sourceId, modoBozza, hasUnsavedChanges, saved, caricato, modello, ritocco])
 
   useEffect(() => {
     if (saved && !modello && !ritocco) togliBozzaWorkout()
@@ -4109,6 +4126,12 @@ function Costruttore() {
   // disegnava sotto; alla prova sul dispositivo, con cinque blocchi aperti,
   // non la trovava più nessuno.
   // Il `div` porta il nome che il tutorial del coach cerca (capitolo1.js).
+  const cardPdf = !modello && (
+    <Suspense fallback={<div className={`${CARD} h-[108px] animate-pulse`} />}>
+      <PdfDelWorkout scelte={pdfWorkout} onScelte={setPdfWorkout} creatoDa={creatoDa} utente={utente?.id}
+        nomeAccount={nomeAccount} titolo={nomeMostrato} />
+    </Suspense>
+  )
   const cardIA = iaCategoria && (
     <div data-guida="genera-ia">
       <BorderBeam size="md" colorVariant="ocean" theme="dark" strength={0.6} staticColors>
@@ -4219,7 +4242,7 @@ function Costruttore() {
     // Le sezioni partono da quelle della voce (un libero resta `isAutonomous`),
     // senza il contenuto vecchio: blocchi, fasi e gruppi sono quelli in pagina.
     const base = { ...(voceDiPartenza?.sections || {}) }
-    for (const k of ['blocks', 'steps', 'gym', 'durataStimata', 'warmup', 'cashIn', 'main', 'cashOut']) delete base[k]
+    for (const k of ['blocks', 'steps', 'gym', 'durataStimata', 'warmup', 'cashIn', 'main', 'cashOut', 'pdf']) delete base[k]
     if (category !== 'Custom') delete base.isAutonomous
     const sections = {
       ...base,
@@ -4228,6 +4251,7 @@ function Costruttore() {
       ...(category === 'Hyrox' ? { blocks } : {}),
       ...(category === 'Running' ? { steps: runningSteps } : {}),
       ...(category === 'Gym' ? { gym: gymGroups } : {}),
+      ...(pdfWorkout ? { pdf: pdfWorkout } : {}),
     }
     const durataStimata = durataStimataReale(sections)
     if (durataStimata != null) sections.durataStimata = durataStimata
@@ -4292,6 +4316,9 @@ function Costruttore() {
       steps: category === 'Running' ? runningSteps : undefined,
       gym: category === 'Gym' ? gymGroups : undefined,
     }
+    // Come le note del coach: «Salva come nuovo» non porta quelle dell'originale non toccate.
+    const pdf = saveAsNew && editId && pdfWorkout?.note === pdfDiPartenza?.note ? scelteDellaCopia(pdfWorkout) : pdfWorkout
+    if (pdf) sections.pdf = pdf
     // La durata stimata (minuti) la scrive il builder: il server non sa stimare
     // Hyrox e Gym e l'abbinamento delle attività Garmin la legge da qui.
     const durataStimata = durataStimataReale(sections)
@@ -4346,6 +4373,8 @@ function Costruttore() {
       targetId = newWorkout.id
       traccia('workout_creato', { categoria: category, da: origineWorkout.current })
       imbutoCrea.chiudi('salvato')
+      // La prima volta la scheda propone il PDF da personalizzare (propostaPdf.js).
+      const proponiPdf = puoProporrePdf({ uid: utente?.id, email: utente?.email, role, centro: !!centroId, tutorial: tutorialInCorso() })
 
       // 🔴 Una copia nata da «Modifica» NON eredita gli atleti dell'originale
       // (richiesta del committente, 12/10/2026). Fino ad allora, entrando da un
@@ -4373,9 +4402,11 @@ function Costruttore() {
           supabase.functions.invoke('send-reminders', {
             body: { mode: 'immediate', record_id: newAssignment.id }
           }).catch(console.error)
-          segnalaMomentoNotifiche('coach')
+          // Mai due inviti insieme: le notifiche aspettano la prossima assegnazione.
+          if (!proponiPdf) segnalaMomentoNotifiche('coach')
         }
       }
+      if (proponiPdf) segnaPropostaPdf(copiaEsempio || targetId)
       // Per il centro «Salva» resta bloccato fino alla fine dell'assegnazione:
       // un secondo tocco farebbe un secondo workout (revisione finale).
       if (!centroId) setSaving(false)
@@ -4790,6 +4821,7 @@ function Costruttore() {
             nota="Nel PDF"
             placeholder="Es: vai a cedimento sull'ultimo esercizio, tieni il ritmo sul row…"
           />}
+          {cardPdf}
         </div>
       )}
 
@@ -4937,6 +4969,7 @@ function Costruttore() {
             nota="Nel PDF"
             placeholder="Es: parti tranquillo, chiudi progressivo…"
           />}
+          {cardPdf}
         </div>
       )}
 
@@ -4967,6 +5000,7 @@ function Costruttore() {
             nota="Nel PDF"
             placeholder="Es: scarico la settimana prossima, tieni 2 ripetizioni in riserva…"
           />}
+          {cardPdf}
         </div>
       )}
 
@@ -4991,6 +5025,7 @@ function Costruttore() {
             righe={10}
             placeholder="Descrivi l'allenamento in dettaglio. Questa descrizione apparirà a tutti gli atleti a cui assegnerai questo workout."
           />
+          {cardPdf}
         </div>
       )}
 

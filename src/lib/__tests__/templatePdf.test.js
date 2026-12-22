@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { fintoSupabase } from '../../test/fintoSupabase'
 import {
   LIMITI_PDF, pulisciTemplate, leggiTemplatePdf, leggiMioTemplatePdf, salvaTemplatePdf, intestazioneCoach,
-  scriviNoteAggiuntive,
+  scriviNoteAggiuntive, scriviContatti, paginaScura, testoPerPdf,
+  GLOSSARIO_BASE, conScelteWorkout, scelteWorkout, scelteDellaCopia, preparaGlossario, scriviGlossario,
 } from '../templatePdf'
 
 const MARIO = { coach_id: 'c-mario', nome_firma: 'Mario Rossi', note_finali: 'Scrivimi su WhatsApp' }
@@ -28,7 +29,7 @@ describe('pulisciTemplate', () => {
     expect(pulisciTemplate({ nome: '   ', note: '  Ciao\n' })).toEqual({ nome_firma: null, note_finali: 'Ciao' })
   })
   it('rispetta i limiti del database', () => {
-    expect(LIMITI_PDF).toEqual({ nome: 60, note: 600 })
+    expect(LIMITI_PDF).toEqual({ nome: 60, contatti: 100, note: 600, glossario: 1500 })
     const r = pulisciTemplate({ nome: 'x'.repeat(70), note: 'y'.repeat(700) })
     expect(r.nome_firma).toHaveLength(60)
     expect(r.note_finali).toHaveLength(600)
@@ -39,36 +40,36 @@ describe('leggiTemplatePdf', () => {
   it('usa il template di chi ha creato il workout', async () => {
     const { supabase } = fintoSupabase({ pdf_coach: [LUCA, MARIO] })
     expect(await leggiTemplatePdf(supabase, { creatoDa: 'c-mario', utente: 'c-luca' }))
-      .toEqual({ nome: 'Mario Rossi', note: 'Scrivimi su WhatsApp' })
+      .toEqual({ nome: 'Mario Rossi', note: 'Scrivimi su WhatsApp', contatti: null, glossario: true, glossarioTesto: null })
   })
   it('senza la riga del creatore usa quella di chi esporta', async () => {
     const { supabase } = fintoSupabase({ pdf_coach: [LUCA] })
     expect(await leggiTemplatePdf(supabase, { creatoDa: 'c-admin', utente: 'c-luca' }))
-      .toEqual({ nome: 'Luca Bianchi', note: null })
+      .toEqual({ nome: 'Luca Bianchi', note: null, contatti: null, glossario: true, glossarioTesto: null })
   })
   it('con creato_da nullo usa quella di chi esporta', async () => {
     const { supabase } = fintoSupabase({ pdf_coach: [LUCA, MARIO] })
     expect(await leggiTemplatePdf(supabase, { creatoDa: null, utente: 'c-luca' }))
-      .toEqual({ nome: 'Luca Bianchi', note: null })
+      .toEqual({ nome: 'Luca Bianchi', note: null, contatti: null, glossario: true, glossarioTesto: null })
   })
   it('un atleta senza righe leggibili: niente nome e niente note', async () => {
     const { supabase } = fintoSupabase({ pdf_coach: [] })
     expect(await leggiTemplatePdf(supabase, { creatoDa: 'c-admin', utente: 'atleta' }))
-      .toEqual({ nome: null, note: null })
+      .toEqual({ nome: null, note: null, contatti: null, glossario: true, glossarioTesto: null })
   })
   it('tabella assente: niente nome e niente note, senza eccezioni', async () => {
     const { supabase } = fintoSupabase({ pdf_coach: [MARIO] }, { erroreSu: ['pdf_coach'], codiceErrore: 'PGRST205' })
     expect(await leggiTemplatePdf(supabase, { creatoDa: 'c-mario', utente: 'c-mario' }))
-      .toEqual({ nome: null, note: null })
+      .toEqual({ nome: null, note: null, contatti: null, glossario: true, glossarioTesto: null })
   })
   it('promessa che rifiuta: stesso risultato', async () => {
     const supabase = { from: () => { throw new Error('rete') } }
     expect(await leggiTemplatePdf(supabase, { creatoDa: 'c-mario', utente: 'c-mario' }))
-      .toEqual({ nome: null, note: null })
+      .toEqual({ nome: null, note: null, contatti: null, glossario: true, glossarioTesto: null })
   })
   it('senza id non chiede niente', async () => {
     const { supabase } = fintoSupabase({ pdf_coach: [MARIO] })
-    expect(await leggiTemplatePdf(supabase, { creatoDa: null, utente: null })).toEqual({ nome: null, note: null })
+    expect(await leggiTemplatePdf(supabase, { creatoDa: null, utente: null })).toEqual({ nome: null, note: null, contatti: null, glossario: true, glossarioTesto: null })
     expect(supabase.from).not.toHaveBeenCalled()
   })
 })
@@ -154,11 +155,11 @@ describe('correzioni della revisione finale', () => {
   })
   it('la lettura per le Impostazioni distingue «nessuna riga» da «lettura fallita»', async () => {
     const vuota = fintoSupabase({ pdf_coach: [] })
-    expect(await leggiMioTemplatePdf(vuota.supabase, 'c-mario')).toEqual({ nome: null, note: null, errore: false })
+    expect(await leggiMioTemplatePdf(vuota.supabase, 'c-mario')).toEqual({ nome: null, note: null, contatti: null, glossario: true, glossarioTesto: null, esiste: false, campiNuovi: true, campoTesto: true, errore: false })
     const piena = fintoSupabase({ pdf_coach: [MARIO] })
-    expect(await leggiMioTemplatePdf(piena.supabase, 'c-mario')).toEqual({ nome: 'Mario Rossi', note: 'Scrivimi su WhatsApp', errore: false })
+    expect(await leggiMioTemplatePdf(piena.supabase, 'c-mario')).toEqual({ nome: 'Mario Rossi', note: 'Scrivimi su WhatsApp', contatti: null, glossario: true, glossarioTesto: null, esiste: true, campiNuovi: true, campoTesto: true, errore: false })
     const assente = fintoSupabase({}, { erroreSu: ['pdf_coach'], codiceErrore: 'PGRST205' })
-    expect(await leggiMioTemplatePdf(assente.supabase, 'c-mario')).toEqual({ nome: null, note: null, errore: false })
+    expect(await leggiMioTemplatePdf(assente.supabase, 'c-mario')).toMatchObject({ nome: null, note: null, campiNuovi: false, errore: false })
     const rotta = fintoSupabase({}, { erroreSu: ['pdf_coach'] })
     expect((await leggiMioTemplatePdf(rotta.supabase, 'c-mario')).errore).toBe(true)
   })
@@ -166,5 +167,126 @@ describe('correzioni della revisione finale', () => {
     const f = fintoSupabase({}, { erroreSu: ['pdf_coach'], codiceErrore: '42501' })
     expect(await salvaTemplatePdf(f.supabase, 'demo', { nome: 'X', note: '' }))
       .toEqual({ errore: 'Questo account non può modificare il PDF delle schede.' })
+  })
+})
+
+/** Un pdf_coach SENZA le colonne del 22/12/2026: chiederle dà 42703. */
+function senzaColonneNuove(righe) {
+  const richieste = []
+  return {
+    richieste,
+    from: () => ({ select: (colonne) => {
+      richieste.push(colonne)
+      return { in: () => Promise.resolve(colonne.includes('contatti')
+        ? { data: null, error: { code: '42703', message: 'column does not exist' } }
+        : { data: righe, error: null }) }
+    } }),
+  }
+}
+
+describe('contatti e glossario (22/12/2026)', () => {
+  it('si leggono dalla riga del coach', async () => {
+    const { supabase } = fintoSupabase({ pdf_coach: [{ ...MARIO, contatti: '333 123', glossario: false }] })
+    expect(await leggiTemplatePdf(supabase, { creatoDa: 'c-mario' }))
+      .toEqual({ nome: 'Mario Rossi', note: 'Scrivimi su WhatsApp', contatti: '333 123', glossario: false, glossarioTesto: null })
+  })
+  it('senza le colonne nuove il PDF tiene nome e nota', async () => {
+    const db = senzaColonneNuove([MARIO])
+    expect(await leggiTemplatePdf(db, { creatoDa: 'c-mario' }))
+      .toEqual({ nome: 'Mario Rossi', note: 'Scrivimi su WhatsApp', contatti: null, glossario: true, glossarioTesto: null })
+    expect(db.richieste).toHaveLength(3)
+  })
+  it('senza le colonne nuove il foglio lo sa, e non è un errore', async () => {
+    expect(await leggiMioTemplatePdf(senzaColonneNuove([MARIO]), 'c-mario'))
+      .toMatchObject({ nome: 'Mario Rossi', esiste: true, campiNuovi: false, errore: false })
+  })
+  it('il salvataggio manda i campi nuovi solo se ci sono', async () => {
+    const f = fintoSupabase({ pdf_coach: [] })
+    await salvaTemplatePdf(f.supabase, 'c', { nome: 'M', note: '' })
+    await salvaTemplatePdf(f.supabase, 'c', { nome: 'M', note: '', contatti: ' @m ', glossario: false })
+    const [senza, con] = f.chiamateA('pdf_coach', 'upsert').map(c => c.args[0])
+    expect(senza).not.toHaveProperty('contatti')
+    expect(senza).not.toHaveProperty('glossario')
+    expect(con).toMatchObject({ contatti: '@m', glossario: false })
+  })
+  it('i contatti occupano al massimo due righe; vuoti, niente', () => {
+    const doc = docFinto()
+    expect(scriviContatti(doc, 20, '  ')).toBe(20)
+    expect(doc.chiamate).toHaveLength(0)
+    expect(scriviContatti(doc, 20, 'a\nb\nc')).toBe(30)
+    expect(doc.testi()[0].args[0]).toEqual(['a', 'b'])
+  })
+  it('una pagina nuova è scura', () => {
+    const doc = docFinto()
+    expect(paginaScura(doc)).toBe(20)
+    expect(doc.chiamate.map(c => c.nome)).toEqual(['addPage', 'setFillColor', 'rect'])
+  })
+  it('senza glossario la nota usa anche il fondo della pagina', () => {
+    const doc = docFinto()
+    scriviNoteAggiuntive(doc, 235, 'Ciao', 285)
+    expect(doc.chiamate.some(c => c.nome === 'addPage')).toBe(false)
+  })
+})
+
+describe('testoPerPdf: solo i caratteri che il font del PDF conosce', () => {
+  it('sostituisce i segni del codice e toglie le emoji', () => {
+    expect(testoPerPdf('AM+FT 40′ @8')).toBe("AM+FT 40' @8")
+    expect(testoPerPdf('Ciao \u{1F4AA}\u{FE0F}!')).toBe('Ciao !')
+  })
+  it('lascia stare accenti, euro, apostrofi tipografici, a capo e righe', () => {
+    const t = 'È così: 30 € · l’RPE «alto» – ×2…\nfine'
+    expect(testoPerPdf(t)).toBe(t)
+    expect(testoPerPdf(['a′', 'b'])).toEqual(["a'", 'b'])
+  })
+})
+
+describe('note e glossario: la base e il singolo workout', () => {
+  const BASE = { nome: 'M', note: 'Base', contatti: null, glossario: true, glossarioTesto: null }
+
+  it('senza scelte il workout segue la base, anche quando cambia', () => {
+    expect(scelteWorkout(BASE, { note: ' Base ', glossario: true, glossarioTesto: GLOSSARIO_BASE })).toBeNull()
+    expect(conScelteWorkout({ ...BASE, note: 'Nuova' }, null).note).toBe('Nuova')
+  })
+  it('si salva solo ciò che cambia, e al PDF torna uguale', () => {
+    const scelte = scelteWorkout(BASE, { note: 'Solo oggi', glossario: true, glossarioTesto: 'RIR: le ripetizioni di margine' })
+    expect(scelte).toEqual({ note: 'Solo oggi', glossarioTesto: 'RIR: le ripetizioni di margine' })
+    expect(conScelteWorkout(BASE, scelte)).toEqual({ ...BASE, note: 'Solo oggi', glossarioTesto: 'RIR: le ripetizioni di margine' })
+  })
+  it('note svuotate: in questo workout non escono', () => {
+    const scelte = scelteWorkout(BASE, { note: '', glossario: true, glossarioTesto: null })
+    expect(scelte).toEqual({ note: '' })
+    expect(conScelteWorkout(BASE, scelte).note).toBeNull()
+  })
+  it('un workout può tornare al glossario di sempre se la base ne ha uno suo', () => {
+    const base = { ...BASE, glossarioTesto: 'Il mio' }
+    const scelte = scelteWorkout(base, { note: 'Base', glossario: true, glossarioTesto: GLOSSARIO_BASE })
+    expect(conScelteWorkout(base, scelte).glossarioTesto).toBeNull()
+  })
+  it('il glossario acceso ma svuotato è spento', async () => {
+    expect(scelteWorkout(BASE, { note: 'Base', glossario: true, glossarioTesto: '  ' })).toEqual({ glossario: false })
+    const f = fintoSupabase({ pdf_coach: [] })
+    await salvaTemplatePdf(f.supabase, 'c', { nome: 'M', note: '', glossario: true, glossarioTesto: '' })
+    expect(f.chiamateA('pdf_coach', 'upsert')[0].args[0]).toMatchObject({ glossario: false, glossario_testo: null })
+  })
+  it('un glossario lungo comincia più in alto e resta nella pagina', () => {
+    const doc = docFinto()
+    expect(preparaGlossario(doc, null).inizio).toBe(240)
+    const g = preparaGlossario(doc, 'voce\n'.repeat(300))
+    expect(g.inizio).toBeGreaterThan(0)
+    scriviGlossario(doc, 10, g)
+    expect(Math.max(...doc.testi().map(t => t.args[2]))).toBeLessThan(292)
+  })
+  it('se il contenuto arriva già lì, va a pagina nuova', () => {
+    const doc = docFinto()
+    const g = preparaGlossario(doc, null)
+    scriviGlossario(doc, 239, g)
+    expect(doc.chiamate.some(c => c.nome === 'addPage')).toBe(false)
+    scriviGlossario(doc, 245, g)
+    expect(doc.chiamate.some(c => c.nome === 'addPage')).toBe(true)
+  })
+  it('la copia tiene il glossario ma non le note dell’originale', () => {
+    expect(scelteDellaCopia({ note: 'Per Sara', glossario: false })).toEqual({ glossario: false })
+    expect(scelteDellaCopia({ note: 'Per Sara' })).toBeNull()
+    expect(scelteDellaCopia(null)).toBeNull()
   })
 })

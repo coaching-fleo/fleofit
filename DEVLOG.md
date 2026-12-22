@@ -93,6 +93,13 @@ Le modifiche fatte dopo la versione **1.2.0**, in vendita sullo Store: build `1.
 - Nei fogli **«Aggiungi»** compare **«Allenamenti tipo»**: si sceglie se **aggiungerlo in coda** o **sostituire tutto**. Dalla pagina Modelli, **«Usa in un workout nuovo»** apre il builder già compilato.
 - Chi ha una versione vecchia dell'app non vede gli allenamenti tipo (e nemmeno li confonde con i Blocchi); i workout fatti con un allenamento tipo si leggono uguale ovunque. Servono la connessione per salvarli.
 
+## Il PDF come lo vuole il coach (dopo la 1.3.0)
+- Dopo il **primo workout creato da solo**, il coach può personalizzare il PDF che scaricano gli atleti: nome, **contatti**, note aggiuntive e **glossario** acceso o spento, con un'anteprima che cambia mentre scrive. Può rifiutare; resta in Impostazioni → «PDF delle schede».
+- Corretto: nei workout lunghi le pagine dopo la prima erano bianche, e il codice nel titolo usciva storto.
+- **Note aggiuntive e glossario li scrive il coach**: una base che esce in tutti i PDF, già pronta in ogni workout e modificabile solo per quello. Database già aggiornato (`supabase/schema/pdf_coach_glossario_2026-12-22.sql`, applicato il 22/12/2026).
+- Il PDF non ha più emoji: l'intensità è scritta «[Int: 8/10]».
+- Database già aggiornato (`supabase/schema/pdf_coach_campi_2026-12-22.sql`, applicato il 22/12/2026).
+
 ## PDF delle schede col nome del coach (prossima versione, dopo la 1.2.4)
 - Il PDF della scheda porta in testa **il nome del coach che ha creato il workout** («FLEOFIT - Coach …») e non più «Coach Federico Leo» per tutti.
 - Il coach scrive una volta, in Impostazioni → Solo coach → **«PDF delle schede»**, il nome da mostrare e le sue **note aggiuntive** (fino a 600 caratteri): compaiono in fondo a tutti i suoi PDF, prima del glossario.

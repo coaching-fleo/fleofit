@@ -33,7 +33,7 @@ import FoglioSegnalazione from '../components/FoglioSegnalazione'
 import FoglioAvviso from '../components/FoglioAvviso'
 import { FoglioPdf } from '../components/FoglioPdf'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
-import { leggiMioTemplatePdf, salvaTemplatePdf } from '../lib/templatePdf'
+import { leggiMioTemplatePdf, nomeDaProporre, salvaTemplatePdf } from '../lib/templatePdf'
 import { FoglioGestioneCoach } from '../components/FoglioCoach'
 import FoglioCentri from '../components/centro/FoglioCentri'
 import { testoErroreCentro as erroreCentro } from '../lib/centro'
@@ -897,18 +897,20 @@ export default function Settings() {
     if (operazione) return
     setOperazione('pdf')
     const letto = await leggiMioTemplatePdf(supabase, user?.id)
+    // Chi non ha ancora una riga parte dal nome del suo profilo.
+    const proposto = letto.errore || letto.esiste ? letto.nome : await nomeDaProporre(supabase, user?.id, nome)
     setOperazione(null)
     if (letto.errore) {
       setAlertInfo({ title: 'Errore', message: 'Non riesco a leggere il PDF delle schede. Controlla la connessione e riprova.', type: 'error' })
       return
     }
-    setTemplatePdf({ nome: letto.nome || '', note: letto.note || '' })
+    setTemplatePdf({ ...letto, nome: proposto || '' })
     setFoglioPdfAperto(true)
   }
   const salvaFoglioPdf = async (valori) => {
     const esito = await salvaTemplatePdf(supabase, user?.id, valori)
     if (!esito.errore) {
-      setTemplatePdf({ nome: valori.nome.trim(), note: valori.note.trim() })
+      setTemplatePdf(prec => ({ ...prec, ...valori, esiste: true, nome: valori.nome.trim(), note: valori.note.trim() }))
       vibraSuccesso()
     } else {
       vibraErrore()
@@ -1118,7 +1120,7 @@ export default function Settings() {
               onClick={() => setFoglioCodiciAperto(true)} />
             <Separatore />
             <RigaAzione icona={FileText} titolo="PDF delle schede"
-              dettaglio={templatePdf?.nome ? `Coach ${templatePdf.nome}` : 'Nome e note in fondo ai tuoi PDF'}
+              dettaglio={templatePdf?.esiste && templatePdf.nome ? `Coach ${templatePdf.nome}` : 'La tua firma sui PDF dei workout'}
               onClick={apriFoglioPdf} occupato={operazione === 'pdf'} />
             {/* Il catalogo scarpe sta negli Extra, dalla Libreria (spec 2026-11-12). */}
             {eAdmin(role) && (<>
