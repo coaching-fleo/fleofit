@@ -10,7 +10,7 @@ import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { ArrowDownRight, ArrowUpRight, Check, ChevronRight } from 'lucide-react'
 import { supabase } from '../../../supabaseClient'
-import { leggiChiHaCorso, leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
+import { fontiCorse, leggiChiHaCorso, leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
 import { leggiCorseSquadra, MASSIMO_LETTURE, nomiConfronto, periodoSquadra, righeSquadra } from '../../../lib/corsaSquadra'
 import { leggiSoglieSquadra } from '../../../lib/soglieDb'
 import { percorsoReport } from '../../../lib/periodoReport'
@@ -20,6 +20,7 @@ import { VETRO } from '../../../lib/stiliCard'
 import { Riquadro } from '../../AnalisiUI'
 import { AvatarAtleta } from '../../AtletiUI'
 import { VuotoReport } from '../../ReportUI'
+import FonteCorse from './FonteCorse'
 import { dalGiorno, delQuota, testoKm, testoPasso, testoQuota } from './formato'
 
 const STATO = {
@@ -227,6 +228,7 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
 
   return (
     <div className="flex flex-col gap-3">
+      <FonteCorse fonti={fontiCorse(Object.values(letta.esiti).flatMap(e => e.corse), { modelli: false })} />
       {avviso}
       {soglie.guasto && (
         <LetturaFallita inRiprova={soglie.giro !== giroSoglie} onRiprova={() => setGiroSoglie(g => g + 1)}>

@@ -14,7 +14,8 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 const dati = vi.hoisted(() => ({ corse: {}, guasti: new Set(), letture: [], attesa: null, chi: [], guastoChi: false }))
 vi.mock('../../supabaseClient', () => ({ supabase: {} }))
 vi.mock('../../lib/aptica', () => ({ vibraScelta: vi.fn(), battito: vi.fn() }))
-vi.mock('../../lib/analisiCorsaDb', () => ({
+vi.mock('../../lib/analisiCorsaDb', async (vero) => ({
+  fontiCorse: (await vero()).fontiCorse,
   leggiCorseAnalisi: vi.fn(async (_s, id, da, a) => {
     dati.letture.push({ id, da, a })
     const guasto = dati.guasti.has(id)
@@ -100,6 +101,13 @@ describe('ListaCorsaSquadra', () => {
     await pronta()
     expect(within(riga('Marco')).getByText('Stato dal 18 ott')).toBeInTheDocument()
     expect(screen.getByText('Lo stato arriva dopo quattro settimane di corse: fino ad allora vedi da quale giorno.')).toBeInTheDocument()
+  })
+
+  it('dice da quali orologi vengono i numeri', async () => {
+    dati.corse.l = dati.corse.l.map(c => ({ ...c, fonte: 'apple' }))
+    render(albero())
+    await pronta()
+    expect(screen.getByText('Dati da Garmin e Apple Watch')).toBeInTheDocument()
   })
 
   it('prima chi è più carico; senza Forma in fondo, con «—» e senza pillola', async () => {

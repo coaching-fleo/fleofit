@@ -29,7 +29,8 @@ const finto = await vi.hoisted(async () => {
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 vi.mock('../../useFunzione', () => ({ useFunzione: (nome) => dati.funzioni[nome] ?? false }))
-vi.mock('../../lib/analisiCorsaDb', () => ({
+vi.mock('../../lib/analisiCorsaDb', async (vero) => ({
+  fontiCorse: (await vero()).fontiCorse,
   leggiCorseAnalisi: vi.fn(async (_s, athleteId, da, a) => {
     dati.letture.push({ athleteId, da, a })
     return { corse: dati.corse.filter(c => c.giorno >= da && c.giorno <= a), guasto: dati.guastoCorse }
@@ -165,6 +166,14 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     // Le corse dal periodo prima della Forma (42 giorni) e delle soglie (12 settimane).
     expect(dati.letture[0].athleteId).toBe('a1')
     expect(dati.letture[0].da <= aggiungi('2026-08-24', -84)).toBe(true)
+  })
+
+  it('dice da quale orologio vengono i numeri, prima dei riquadri', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13').map(c => ({ ...c, dispositivo: 'Forerunner 265' }))
+    monta()
+    const fonte = await screen.findByText('Dati da Garmin Forerunner 265')
+    const forma = screen.getByRole('heading', { name: 'Quanta fatica ha addosso' })
+    expect(fonte.compareDocumentPosition(forma) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('«nel passo: 2 su 3» con almeno tre corse col programma', async () => {

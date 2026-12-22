@@ -1,11 +1,33 @@
 import { describe, it, expect } from 'vitest'
 import { fintoSupabase } from '../../test/fintoSupabase'
-import { leggiChiHaCorso, leggiCorseAnalisi, leggiCorseProgrammate } from '../analisiCorsaDb'
+import { fontiCorse, leggiChiHaCorso, leggiCorseAnalisi, leggiCorseProgrammate } from '../analisiCorsaDb'
 
 const riga = (extra) => ({
   giorno: '2026-12-10', tipo: 'RUNNING', durata_s: 3000, distanza_m: 10000,
   fc_media: 150, fc_max: 170, parziali: [{ km: 1, tempo_s: 300, passo_s: 300, fc: 150 }],
   giri: null, programma: null, athlete_workout_id: null, ...extra,
+})
+
+describe('fontiCorse', () => {
+  const g = (dispositivo = null) => ({ id: 'g', fonte: 'garmin', dispositivo })
+  const a = { id: 'a', fonte: 'apple', dispositivo: 'Apple Watch' }
+  it('Garmin col modello, Apple Watch in fondo, ognuno una volta', () => {
+    expect(fontiCorse([a, g('Forerunner 265'), g('Forerunner 265')])).toBe('Garmin Forerunner 265 e Apple Watch')
+    expect(fontiCorse([g('Forerunner 265'), g()])).toBe('Garmin Forerunner 265')
+  })
+  it('senza modello «Garmin», senza corse niente', () => {
+    expect(fontiCorse([g(), g('unknown')])).toBe('Garmin')
+    expect(fontiCorse([a])).toBe('Apple Watch')
+    expect(fontiCorse([])).toBeNull()
+  })
+  it('per la squadra solo le marche', () => {
+    expect(fontiCorse([g('Forerunner 265'), g('fenix 7'), a], { modelli: false })).toBe('Garmin e Apple Watch')
+  })
+  it('la lettura chiede il modello e lo porta nella corsa', async () => {
+    const { supabase } = fintoSupabase({ garmin_attivita: [riga({ garmin_id: 'g1', dispositivo: 'Forerunner 265' })], apple_attivita: [] })
+    const { corse } = await leggiCorseAnalisi(supabase, 'u1', '2026-12-01', '2026-12-31')
+    expect(fontiCorse(corse)).toBe('Garmin Forerunner 265')
+  })
 })
 
 describe('leggiCorseAnalisi', () => {
@@ -30,7 +52,7 @@ describe('leggiCorseAnalisi', () => {
     expect(m.find(c => c.metodo === 'gte').args).toEqual(['giorno', '2026-12-01'])
     expect(m.find(c => c.metodo === 'lte').args).toEqual(['giorno', '2026-12-31'])
     const colonne = m.find(c => c.metodo === 'select').args[0].split(',').map(x => x.trim())
-    for (const alias of ['fc_media:dati->fc_media', 'fc_max:dati->fc_max', 'parziali:dati->dettagli->parziali',
+    for (const alias of ['dispositivo:dati->dispositivo', 'fc_media:dati->fc_media', 'fc_max:dati->fc_max', 'parziali:dati->dettagli->parziali',
       'giri:dati->dettagli->giri', 'programma:dati->dettagli->programma']) expect(colonne).toContain(alias)
     expect(colonne).not.toContain('dati')
     expect(colonne).not.toContain('*')

@@ -2,11 +2,11 @@
 // Come `leggiAttivitaPeriodoEsito` di attivitaGarmin.js, ma con i soli campi
 // che servono ai numeri (FC e parziali), SENZA portarsi dietro `dati` intero:
 // dodici mesi di corse con le serie sarebbero centinaia di KB per atleta.
-import { CORSA, eCorsa } from './attivitaGarmin'
+import { CORSA, eCorsa, fonteVisibile } from './attivitaGarmin'
 
 const COLONNE = [
   'giorno', 'inizio', 'tipo', 'durata_s', 'distanza_m', 'athlete_workout_id',
-  'fc_media:dati->fc_media', 'fc_max:dati->fc_max',
+  'fc_media:dati->fc_media', 'fc_max:dati->fc_max', 'dispositivo:dati->dispositivo',
   'parziali:dati->dettagli->parziali', 'giri:dati->dettagli->giri', 'programma:dati->dettagli->programma',
 ]
 const SELEZIONE_GARMIN = ['garmin_id', ...COLONNE].join(', ')
@@ -44,6 +44,7 @@ function riga(r, fonte) {
   return {
     id: fonte === 'garmin' ? r.garmin_id : r.apple_id,
     fonte,
+    dispositivo: r.dispositivo ?? null, // il modello, per `fontiCorse`
     giorno: r.giorno,
     inizio: r.inizio ?? null, // l'ora: mette in ordine due corse dello stesso giorno
     tipo: r.tipo,
@@ -83,6 +84,24 @@ export async function leggiCorseAnalisi(supabase, athleteId, da, a) {
     ...apple.righe.filter(r => !r.doppione).map(r => riga(r, 'apple')),
   ].filter(c => eCorsa(c.tipo))
   return { corse, guasto: garmin.guasto || apple.guasto }
+}
+
+/**
+ * Da quali orologi vengono le corse: «Garmin Forerunner 265 e Apple Watch»;
+ * `null` senza corse. Con `modelli: false` (la squadra) solo le marche.
+ * 🔴 Le linee guida di marchio Garmin vogliono la fonte vicino al titolo anche
+ * per i numeri calcolati (Forma, zone, record): mai toglierla.
+ */
+export function fontiCorse(corse, { modelli = true } = {}) {
+  const nomi = new Set((corse || []).map(c => fonteVisibile({
+    apple_id: c.fonte === 'apple' ? c.id : null,
+    dati: { dispositivo: modelli ? c.dispositivo : null },
+  })))
+  // Una corsa senza modello non aggiunge un «Garmin» accanto a «Garmin Forerunner 265».
+  if ([...nomi].some(n => n.startsWith('Garmin '))) nomi.delete('Garmin')
+  // Garmin prima, Apple Watch in fondo.
+  const ordinati = [...nomi].sort((x, y) => (x === 'Apple Watch') - (y === 'Apple Watch') || x.localeCompare(y))
+  return ordinati.length === 0 ? null : new Intl.ListFormat('it', { type: 'conjunction' }).format(ordinati)
 }
 
 /**

@@ -25,7 +25,8 @@ vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 vi.mock('../../lib/aptica', async (vero) => ({ ...(await vero()), vibraScelta: vi.fn(), battito: vi.fn(), vibraSuccesso: vi.fn(), vibraErrore: vi.fn() }))
 vi.mock('../../useFunzione', () => ({ useFunzione: (nome) => dati.funzioni[nome] ?? false }))
-vi.mock('../../lib/analisiCorsaDb', () => ({
+vi.mock('../../lib/analisiCorsaDb', async (vero) => ({
+  fontiCorse: (await vero()).fontiCorse,
   leggiCorseAnalisi: vi.fn(async (_s, id, da, a) => {
     dati.letture.push({ id, da, a })
     const guasto = dati.guasti.has(id) || dati.guasti.has(`${id}|${da}`)

@@ -8,7 +8,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../../supabaseClient'
 import { useAuth } from '../../../App'
-import { leggiChiHaCorso, leggiCorseAnalisi, leggiCorseProgrammate } from '../../../lib/analisiCorsaDb'
+import { fontiCorse, leggiChiHaCorso, leggiCorseAnalisi, leggiCorseProgrammate } from '../../../lib/analisiCorsaDb'
 import { leggiSoglie, salvaSoglie } from '../../../lib/soglieDb'
 import { leggiAutore } from '../../../lib/autoreWorkout'
 import { leggiDettagliCorsa } from '../../../lib/attivitaGarmin'
@@ -19,6 +19,7 @@ import { separaCodice } from '../../../lib/codiceWorkout'
 import { VETRO } from '../../../lib/stiliCard'
 import { ScheletroAnalisi } from '../../AnalisiUI'
 import { VuotoReport } from '../../ReportUI'
+import FonteCorse from './FonteCorse'
 import { calcolaLato, chiaveCorsa, dateSezione, fra, GIORNI_STORICO, primaCorsaDopo, settimaneSullaLinea, sposta } from './lato'
 import { limitiBattito } from './formato'
 import CaselleCorsa from './CaselleCorsa'
@@ -270,8 +271,12 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
   const limiti = conCorse && String(limitiBattito(conCorse.soglie)) !== String(limitiMiei) ? null : limitiMiei
   const due = coppia?.map(k => lato.delPeriodo.find(c => chiaveCorsa(c) === k))
 
+  // Tutte le corse lette, non solo quelle del periodo: Forma e record dell'anno usano anche le altre.
+  const fonti = fontiCorse([...corseMie.corse, ...(sua.dati?.[0]?.corse || [])])
+
   return cornice(
     <>
+      <FonteCorse fonti={fonti} />
       {guastiConfronto.length > 0 && <AvvisoGuasti frasi={guastiConfronto} onRiprova={sua.riprova} />}
       {due?.every(Boolean) && (
         <ConfrontoDueCorse a={due[0]} b={due[1]} soglie={lato.soglie} nomi={nomi} leggi={(c) => leggiDettagliCorsa(supabase, attivitaDa(c))}
