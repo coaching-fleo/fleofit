@@ -1,30 +1,39 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { format, addDays } from 'date-fns'
+import { format, addDays, startOfWeek } from 'date-fns'
 import { semi } from '../demoSemi'
-import { stimaSoglie, soglieValide, serieForma, statoForma } from '../lib/analisiCorsa'
+import { periodoSquadra, righeSquadra } from '../lib/corsaSquadra'
 
 afterEach(() => vi.useRealTimers())
 
-const stato = (corse, oggi) => {
-  const fine = format(oggi, 'yyyy-MM-dd')
-  const soglie = soglieValide(stimaSoglie(corse, oggi), null)
-  const { punti } = serieForma(corse, soglie, format(addDays(oggi, -56), 'yyyy-MM-dd'), fine)
-  return statoForma(punti[punti.length - 1].forma)
+// Le corse come le restituisce `leggiCorseAnalisi`, e le righe della lista di squadra a 8 settimane.
+const corseDi = (d, id) => d.garmin_attivita.filter(a => a.athlete_id === id && a.tipo === 'RUNNING')
+  .map(a => ({ giorno: a.giorno, fc_media: a.dati.fc_media, fc_max: a.dati.fc_max, parziali: a.dati.dettagli?.parziali ?? null, durata_s: a.durata_s, distanza_m: a.distanza_m }))
+const lista = (oggi) => {
+  const d = semi()
+  const lunedi = startOfWeek(oggi, { weekStartsOn: 1 })
+  const periodo = periodoSquadra(format(addDays(lunedi, -49), 'yyyy-MM-dd'), format(addDays(lunedi, 6), 'yyyy-MM-dd'), oggi)
+  const chi = d.athletes.filter(a => ['at-sara', 'at-marco', 'at-luca', 'at-giulia', 'at-elena'].includes(a.id))
+  return righeSquadra(chi, Object.fromEntries(chi.map(a => [a.id, { corse: corseDi(d, a.id), guasto: false }])), periodo).righe
 }
+
+// La demo si apre in un giorno qualunque: gli stati della lista devono restare vari e credibili.
+it.each([15, 16, 17, 18, 19, 20, 21, 22])('la lista di squadra ha tutti gli stati, aperta il %i dicembre', (giorno) => {
+  const oggi = new Date(`2026-12-${giorno}T10:00:00`)
+  vi.useFakeTimers(); vi.setSystemTime(oggi)
+  const righe = lista(oggi)
+  expect(Object.fromEntries(righe.map(r => [r.id, r.stato]))).toEqual({
+    'at-giulia': 'troppo', 'at-marco': 'carico', 'at-luca': 'equilibrio', 'at-sara': 'equilibrio', 'at-elena': 'fresco',
+  })
+  expect(righe[0].id).toBe('at-giulia')
+  expect(righe[0].forma).toBeGreaterThan(-35)
+})
 
 // Lunedì 21/12/2026 e giovedì 17/12/2026: due giorni della settimana diversi.
 describe.each([['lunedì', '2026-12-21T10:00:00'], ['giovedì', '2026-12-17T10:00:00']])('le corse della demo, oggi è %s', (_, quando) => {
-  const corseDi = (id) => {
+  const libere = (id) => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(quando))
     return semi().garmin_attivita.filter(a => a.athlete_id === id && a.id.startsWith('gac-'))
-      .map(a => ({ giorno: a.giorno, fc_media: a.dati.fc_media, fc_max: a.dati.fc_max, parziali: a.dati.dettagli.parziali, durata_s: a.durata_s, distanza_m: a.distanza_m }))
   }
-  it('Marco e Giulia sono carichi, Elena è fresca', () => {
-    const oggi = new Date(quando)
-    expect(['carico', 'troppo']).toContain(stato(corseDi('at-marco'), oggi))
-    expect(['carico', 'troppo']).toContain(stato(corseDi('at-giulia'), oggi))
-    expect(stato(corseDi('at-elena'), oggi)).toBe('fresco')
-  })
   it('nessuna corsa libera di Sara cade in un giorno con una sua assegnazione, lezioni del centro comprese', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date(quando))
     const d = semi()
@@ -35,9 +44,9 @@ describe.each([['lunedì', '2026-12-21T10:00:00'], ['giovedì', '2026-12-17T10:0
     expect(sue.filter(g => giorni.has(g.giorno))).toEqual([])
   })
   it('Sofia e Paolo non hanno corse, Sara niente nelle ultime due settimane', () => {
-    expect(corseDi('at-sofia')).toHaveLength(0)
-    expect(corseDi('at-paolo')).toHaveLength(0)
+    expect(libere('at-sofia')).toHaveLength(0)
+    expect(libere('at-paolo')).toHaveLength(0)
     const lunScorso = format(addDays(new Date(quando), -(((new Date(quando).getDay() + 6) % 7) + 7)), 'yyyy-MM-dd')
-    expect(corseDi('at-sara').filter(c => c.giorno >= lunScorso)).toHaveLength(0)
+    expect(libere('at-sara').filter(c => c.giorno >= lunScorso)).toHaveLength(0)
   })
 })
