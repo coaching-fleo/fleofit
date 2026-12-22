@@ -52,7 +52,7 @@ import { useCentroAtleta } from '../useCentroAtleta'
 // il centro (piano 3). Importata in testa pesava 5 KB su `index` per tutti.
 const CardCentro = lazy(() => import('../components/centro/CardCentro'))
 import ScheletroCardCentro from '../components/centro/ScheletroCardCentro'
-import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo } from '../components/HomeAtletaUI'
+import { HeaderHome, BottoneVetro, HeroOggi, BannerObiettivo, ListaInArrivo, TitoloSezioneHome } from '../components/HomeAtletaUI'
 import { eChallenge } from '../lib/segnoChallenge'
 import { BannerObiettivoVuoto,
          HeroRiposo, CardSettimanaChiusa, CardDomani, RigaFattoComunque } from '../components/HomeAtletaRiposoUI'
@@ -89,6 +89,8 @@ const RicercaCoach = lazy(() => import('../components/RicercaCoach'))
 // Le medaglie (07/12/2026, docs/memoria/medaglie.md): pigre, il chunk d'ingresso non cresce.
 const MedaglieHome = lazy(() => import('../components/medaglie/MedaglieHome'))
 const FoglioNuovaMedaglia = lazy(() => import('../components/medaglie/FoglioNuovaMedaglia'))
+// La PUSHFIT CHALLENGE in Home (21/12/2026): prima stava solo nel profilo.
+const CardChallengeHome = lazy(() => import('../components/challenge/CardChallengeHome'))
 const DagliExtra = lazy(() => import('../components/DagliExtra'))
 const DatiAtleta = lazy(() => import('../components/DatiAtleta')) // Garmin o settimana, 02/12/2026
 import { AvvisoAnnulla } from '../components/AvvisoAnnulla'
@@ -160,6 +162,13 @@ const chiaveFeedbackVisti = (uid) => `pushfit_feedback_visti_${uid}`
 const quandoScaduto = (s) => s.giorni <= 6
   ? format(parseISO(s.data), 'EEEE', { locale: it })
   : format(parseISO(s.data), 'd MMMM', { locale: it })
+
+// Il dettaglio del titolo «Oggi»: la data, e quanti sono se più di uno.
+function dettaglioOggi(n) {
+  const data = format(new Date(), 'EEEE d MMMM', { locale: it })
+  const giorno = data.charAt(0).toUpperCase() + data.slice(1)
+  return n > 1 ? `${n} allenamenti · ${giorno}` : giorno
+}
 
 export default function Home() {
   const navigate = useNavigate()
@@ -1102,6 +1111,7 @@ export default function Home() {
   const [coachRisposto, setCoachRisposto] = useState(() => haCoachSalvato(user?.id) !== null)
   // Home «senza coach» (registrazione aperta): vedi `eSenzaCoach`.
   const aperta = useFunzione('registrazione_aperta')
+  const challengeAccesa = useFunzione('challenge') === true
   const libera = iscrizioneLibera(user)
   // Lo staff in «Anteprima come atleta» (10/12/2026, richiesta del committente)
   // non è seguito da nessuno: «il tuo coach ti segue da oggi» sarebbe falso
@@ -1513,6 +1523,10 @@ export default function Home() {
     setAutonomousModalOpen(true)
   }
 
+  // L'atleta si segna da solo anche i prossimi allenamenti, ma solo come liberi:
+  // con una data futura restano «da fare» finché non li segna come completati.
+  const statoLibero = (giorno) => (giorno > format(new Date(), 'yyyy-MM-dd') ? 'pending' : 'completed')
+
   const handleSaveAutonomous = async () => {
     setSavingAutonomous(true)
     const titoloFinale = titoloOppureGenerato(
@@ -1534,7 +1548,9 @@ export default function Home() {
 
         const { error: awError } = await supabase.from('athlete_workouts').update({
           completed_date: autonomousForm.date,
-          notes: autonomousForm.notes
+          notes: autonomousForm.notes,
+          // Spostato nel futuro torna da fare; riportato a oggi o prima, è fatto.
+          status: statoLibero(autonomousForm.date),
         }).eq('id', autonomousForm.awId)
         if (awError) throw awError
       } else {
@@ -1550,14 +1566,19 @@ export default function Home() {
           athlete_id: user.id,
           workout_id: newW.id,
           completed_date: autonomousForm.date,
-          status: 'completed',
+          // Un giorno che deve ancora venire è un allenamento in programma, non fatto.
+          status: statoLibero(autonomousForm.date),
           notes: autonomousForm.notes
         })
         if (awError) throw awError
       
-        if (role === 'athlete') {
+        // Chi non ha un coach non avvisa nessuno (nemmeno gli admin).
+        if (role === 'athlete' && !senzaCoach) {
+          // Con una data futura il coach legge «ha programmato … per mer 28 ott».
+          const programmato = statoLibero(autonomousForm.date) === 'pending'
           supabase.functions.invoke('send-reminders', {
-            body: { mode: 'coach_notification', action: 'custom_workout', athleteName: userName, workoutTitle: titoloFinale, route: `/workout/${newW.id}?athlete_id=${user.id}` }
+            body: { mode: 'coach_notification', action: 'custom_workout', athleteName: userName, workoutTitle: titoloFinale, route: `/workout/${newW.id}?athlete_id=${user.id}`,
+              ...(programmato && { programmato: true, quando: format(parseISO(autonomousForm.date), 'EEE d MMM', { locale: it }) }) }
           }).catch(console.error)
         }
       }
@@ -1854,6 +1875,10 @@ export default function Home() {
             <SettimanaAtleta storico={storicoAtleta}
               onApri={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))} />
           </Suspense>
+          {/* «Oggi» è una sezione sua, con il titolo (21/12/2026): sotto i sette
+              giorni la card grande sembrava far parte della settimana. */}
+          <section aria-label="Oggi" className="flex flex-col gap-3 mt-1.5">
+          <TitoloSezioneHome titolo="Oggi" livello="h2" dettaglio={dettaglioOggi(todayWorkouts.length)} />
           {todayWorkouts.length > 0 ? (
             todayWorkouts.map((todayWorkout) => {
               const sections = todayWorkout.workouts?.sections
@@ -1944,6 +1969,7 @@ export default function Home() {
               <RigaFattoComunque onAggiungi={() => setAutonomousModalOpen(true)} />
             </>
           )}
+          </section>
 
           {/* Ieri non segnato (21/12/2026): dopo oggi, che è l'urgente. La card
               decide da sé se mostrarsi (pigra: la logica resta fuori dall'avvio). */}
@@ -1966,7 +1992,7 @@ export default function Home() {
               frase), del recupero con l'orologio, della settimana senza. Pigro:
               DatiAtleta porta recuperoGarmin e CardTrio, fuori da `index`. */}
           <Suspense fallback={<AttesaTrio />}>
-            <DatiAtleta athleteId={user?.id} settimana={weeklyStatus.length > 0 ? {
+            <DatiAtleta athleteId={user?.id} onApri={() => navigate('/profile/andamento')} settimana={weeklyStatus.length > 0 ? {
               fatti: settimana.fatti, totale: settimana.assegnati, rpe: weeklyStats.avgRpe,
               serie, minuti: weeklyStats.time,
               // Nella prima settimana la media di uno o due RPE non si mostra
@@ -2006,6 +2032,8 @@ export default function Home() {
           )}
 
           {medaglie && <Suspense fallback={null}><MedaglieHome medaglie={medaglie} /></Suspense>}
+
+          {role === 'athlete' && challengeAccesa && <Suspense fallback={null}><CardChallengeHome /></Suspense>}
 
           {loading ? (
             <div className="flex flex-col gap-2.5">

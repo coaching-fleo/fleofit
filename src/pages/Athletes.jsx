@@ -11,7 +11,7 @@
 // una sola query in più — per poter dire un numero.
 
 import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useRipresa, useRicorda } from '../useRipresa'
 import { format, startOfDay, subDays } from 'date-fns'
 import { supabase } from '../supabaseClient'
@@ -68,7 +68,10 @@ export default function Athletes() {
   const [vista, setVista] = useState(() => ripresa?.vista ?? 'attivi')
   const [search, setSearch] = useState(() => ripresa?.search ?? '')
   // Gli inviti non ancora usati di questo coach, la sezione «In arrivo».
-  const [invitoAperto, setInvitoAperto] = useState(false)
+  // `?invita=1`: si apre già il foglio «Invita» (la fine del capitolo 2 del tutorial). Chiudendo
+  // si toglie anche il parametro, così tornando qui non si riapre da solo.
+  const location = useLocation()
+  const [invitoAperto, setInvitoAperto] = useState(() => new URLSearchParams(location.search).get('invita') === '1')
   const [inviti, setInviti] = useState([])
   const [annullati, setAnnullati] = useState(() => new Set())
   const [arrivoAperto, setArrivoAperto] = useState(false)
@@ -301,9 +304,19 @@ export default function Athletes() {
     </Suspense>
   )
 
+  const chiudiInvito = () => {
+    setInvitoAperto(false)
+    const p = new URLSearchParams(location.search)
+    if (p.has('invita')) {
+      p.delete('invita')
+      const resto = p.toString()
+      navigate(`${location.pathname}${resto ? `?${resto}` : ''}`, { replace: true })
+    }
+  }
+
   const foglioInvito = invitoAperto && (
     <Suspense fallback={null}>
-      <FoglioInvitaAtleta coach={user?.id} onCreato={caricaInviti} onChiudi={() => setInvitoAperto(false)} />
+      <FoglioInvitaAtleta coach={user?.id} onCreato={caricaInviti} onChiudi={chiudiInvito} />
     </Suspense>
   )
 

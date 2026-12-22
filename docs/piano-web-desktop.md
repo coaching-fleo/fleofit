@@ -272,6 +272,11 @@ da approvare. Le altre schermate seguono quelle regole.
 resta il foglio dal basso. Prima ogni foglio che non passava `laterale` usciva dal basso, largo
 quanto lo schermo. Chi vuole il foglio dal basso anche sul PC passa `laterale={false}`.
 
+**I menu «⋯» sul PC (21/12/2026)**: `MenuScheda` (`WorkoutDetailUI.jsx`) con la prop `ancora`, il
+rettangolo del tasto preso al clic, è una tendina larga 280 px sotto il tasto, come «Altro» di
+`BarraAlta`; senza `ancora` resta il foglio dal basso. La passano la scheda atleta e la scheda
+workout nel loro ramo desktop.
+
 ## 5. Rischi
 
 | # | Rischio | Cosa si fa |

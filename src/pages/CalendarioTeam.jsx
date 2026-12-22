@@ -536,10 +536,10 @@ export default function CalendarioTeam({ onVistaMese, conEsempio }) {
                     className="flex-1 min-w-0 pl-4 py-2.5 flex items-center gap-2.5 text-left group">
                     <Volto foto={r.foto} nome={r.nome} />
                     <span className="min-w-0 flex flex-col">
-                      <span className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[13px] font-bold text-white truncate group-hover:text-brand transition">{r.nome}</span>
-                        {eEsempio(r.id) && <PillolaEsempio />}
-                      </span>
+                      <span className="text-[13px] font-bold text-white truncate group-hover:text-brand transition">{r.nome}</span>
+                      {/* Sotto il nome, non accanto: nella colonna stretta la pillola lasciava
+                          a «Marco» 17px, e si leggeva «M…» (prova della Home sul PC, 21/12/2026). */}
+                      {eEsempio(r.id) && <span className="mt-1 self-start"><PillolaEsempio /></span>}
                       {r.inPausa && <span className="text-[11px] text-gray-400">in pausa</span>}
                     </span>
                   </button>

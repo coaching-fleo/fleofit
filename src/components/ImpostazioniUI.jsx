@@ -118,6 +118,12 @@ export function CartaAccount({ nome, email, ruolo, etichettaDispositivo, childre
 // ── Righe ─────────────────────────────────────────────────────────────────
 
 /** Il filo fra due righe, rientrato sotto il testo come nelle liste di iOS. */
+/** Un'etichetta dentro una carta (21/12/2026): le notifiche per categoria valgono
+ *  per l'account, non per il dispositivo della carta che le contiene. */
+export function EtichettaInterna({ children }) {
+  return <p className={`px-3.5 pt-3.5 -mb-1 ${LABEL}`}>{children}</p>
+}
+
 export function Separatore() {
   return <div aria-hidden="true" className="h-px bg-white/[.06] ml-[60px]" />
 }

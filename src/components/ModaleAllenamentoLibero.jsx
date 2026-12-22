@@ -15,6 +15,7 @@
 
 import { lazy, Suspense } from 'react'
 import { X } from 'lucide-react'
+import { format } from 'date-fns'
 import { CARD } from '../lib/stiliCard'
 import { generaTitolo } from '../lib/workoutTitle'
 import { disciplinaLibera, etichettaLibero } from '../lib/primiPassi'
@@ -74,7 +75,7 @@ export default function ModaleAllenamentoLibero({ form, setForm, salvando, onSal
               rows={3}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder="Com'è andata?"
+              placeholder={form.date > format(new Date(), 'yyyy-MM-dd') ? 'Cosa farai?' : "Com'è andata?"}
             />
           </div>
           <button 

@@ -423,6 +423,22 @@ Le scelte fatte portandola nell'app:
   «Riduci movimento» e nell'immagine esportata), su un **gradiente giallo leggero**. I conteggi per mese e per settimana: `resocontoAnno().mesi` e `.settimane`. 🔴 **Il logo PUSHFIT sta in OGNI pagina** (richiesta esplicita, lo controlla
   `PagineAnno.test.jsx`). Compleanno: resta la card piccola (variante A). Le proposte scartate stanno in `../fleofit-app-prove-anno`.
   X → `pushfit_anno_visto_<uid>`. `?anno=<anno>` (la push del 31/12) apre subito il foglio.
+- 🔴 **Dal 21/12/2026 `ResocontoAnno` è a SCHERMO INTERO, come una storia di Instagram** (richiesta del committente;
+  prima era un foglio dal basso alto 92% con la grafica all'80%). Stessa cornice di `FoglioRecap` (`recap.md`): barre in
+  cima che si riempiono e avanzano da sole (`DURATA_PAGINA` 5 s), X sopra la grafica, tocco a destra avanti e a sinistra
+  indietro, **tenere premuto ferma**, trascinare giù chiude. La grafica 360×640 si allarga con `transform: scale` fino alla
+  larghezza del telefono (o all'altezza libera fra testata e piede, misurata con `ResizeObserver` in `useScala`).
+  L'ultima pagina (la frase) **non avanza e non si chiude da sola**: porta Salva e Condividi, sempre esportati a misura
+  piena dal nodo fuori schermo. Con «Riduci movimento» niente avanzamento automatico. Test: `ResocontoAnno.test.jsx`.
+- L'ultima pagina (la frase) **entra animata** (21/12/2026, il committente: «compare secca»): `GraficaFrase` con `animata`
+  — in 2,6 s il titolo, le barre dei mesi che crescono una dopo l'altra, la frase un pezzo alla volta (`entrata`), il logo.
+  ⚠️ Solo nella storia: il nodo fuori schermo da esportare non ha `animata`, quindi l'immagine salvata è sempre completa.
+  Ferma anche con «Riduci movimento» (`useAvanzamento`). Test in `PagineAnno.test.jsx`.
+- **Il passaggio fra le pagine** (21/12/2026, richiesta del committente): avanti la pagina nuova entra da destra
+  (`passo-entra`), indietro da sinistra (`ritorno-entra`), le stesse di profilo e archivio (0,38 s, ferme con «Riduci
+  movimento»); vale per il tocco, per le barre e per l'avanzamento da solo. Alla prima apertura niente. Il movimento sta su
+  un contenitore con `key={pagina}`, la scala sul figlio: due `transform` sullo stesso nodo si pesterebbero. Test in
+  `ResocontoAnno.test.jsx`.
 - Logica: `src/lib/annoAtleta.js` (`annoDaMostrare`, `resocontoAnno`, `compieOggiLocale`; km e RPE `null`
   se mancano, eventi esclusi). Le push stanno in `send-reminders/compleanno.ts` (`database.md`).
   `MINIMO_ANNO` deve coincidere fra app e server: lo controlla `annoAtleta.test.js`.
@@ -495,3 +511,23 @@ chiede una volta sola, poi c'è questa card, dopo la card di oggi e prima di «D
 - `handleRpeSubmitHome` aggiorna ora anche `storicoAtleta` e il giorno giusto della settimana (prima solo
   oggi): senza, la card restava lì dopo «Fatto!».
 - Test: `segnaIeri.test.js`, `HomeSegnaIeri.test.jsx`.
+
+## Dal profilo alla Home: Challenge e «Dettagli» (21/12/2026)
+
+Con il riordino del profilo (`scheda-atleta.md`, «9-profilo-riordinato»):
+- **`CardChallengeHome`** (`src/components/challenge/`, pigra come `MedaglieHome`): il marchio
+  `LogoChallenge`, «Quattro stazioni, una classifica», apre `/challenge`. Sta sotto «Le tue medaglie»,
+  sopra «In arrivo», solo per l'atleta e con l'interruttore `challenge` acceso. Prima l'atleta la
+  trovava solo in fondo al profilo.
+- **«Dettagli»** accanto al titolo della carta Trio (`CardTrio` con `onApri`, passato da `DatiAtleta`):
+  apre `/profile/andamento`, come «Tutte» delle medaglie. Senza `onApri` il titolo resta da solo.
+- Test: `HomeChallenge.test.jsx`, `HomeAtletaTrio.test.jsx`.
+
+## «Oggi» è una sezione con il titolo (21/12/2026)
+
+Il committente: gli allenamenti di oggi «non si capisce che è una sezione a parte» (la card grande
+sembrava un pezzo dei sette giorni). Ora stanno in `<section aria-label="Oggi">` con
+`TitoloSezioneHome` (`HomeAtletaUI.jsx`, h2): «Oggi» a sinistra, a destra la data («Lunedì 21
+dicembre») e, con più di uno, quanti sono («3 allenamenti · …», `dettaglioOggi` di `Home.jsx`). Vale
+anche nel giorno di riposo. «In arrivo» usa lo stesso titolo (h3), così le due sezioni si leggono uguali.
+Test: `HomeMessaggi.test.jsx` («gli allenamenti di oggi stanno nella sezione «Oggi»…»).

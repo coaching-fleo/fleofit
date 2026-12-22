@@ -61,6 +61,20 @@
   cambia la tile va sostituita a mano; da verificare sul PDF delle linee guida che la copia sia ammessa). La story Instagram **non** usa dati Garmin: se un giorno li
   usa, la scritta va nell'immagine. ⚠️ Testi o screenshot di App Store che citano Garmin: badge
   ufficiale (kit `Garmin-Connect-Branding-Assets.zip`, pagina *brand-guidelines/connect*).
+  ✅ **22/12/2026, i due punti che mancavano**: la carta «Recupero» della Home atleta («da Garmin», `fonte` di
+  `trioGarmin` → `CardTrio`) e l'analisi della corsa nel Report («Dati da Garmin Forerunner 265 e Apple Watch»,
+  `fontiCorse` di `analisiCorsaDb.js` → `FonteCorse`; nella lista di squadra solo le marche). Una vista nuova con
+  numeri dell'orologio, anche calcolati, nasce con la fonte accanto al titolo.
+- **Il contratto che vale è quello del portale** (*Program Docs* → *Garmin Connect Developer Program Agreement*,
+  FRM-0952 Rev. H, Garmin International), letto il 22/12/2026. ⚠️ In rete gira una copia vecchia di Garmin Cina
+  (Rev. B) con regole diverse: non usarla. Il testo è riservato: qui solo il senso.
+  - **Abbonamento**: il divieto riguarda il guadagno dal *fornire l'API* ad altri, non il far pagare la propria app.
+    Nessuna clausola trovata vieta un abbonamento o chiede un permesso per farlo (lettura nostra, non un parere legale).
+  - **Schermate nuove con dati Garmin** (6.6): avviso scritto almeno 30 giorni prima a
+    `connect-support@developer.garmin.com`, con esempi. Vale per l'analisi della corsa.
+  - **Fornitori** che trattano i dati (hosting compreso): vanno dichiarati a Garmin.
+  - **IA** (15.10–15.11): dati Garmin mai per addestrare o valutare modelli; se un'IA li elabora servono
+    consenso esplicito e una voce nella privacy policy. Rileggere le due clausole prima di farlo.
 - ✅ **Fase 2 (Recupero) attiva in prova dal 29/10/2026**: sonno, HRV e giornata dell'orologio in
   `garmin_giornate`, tre segnali per il coach in «Da guardare», card «Recupero» nella scheda atleta
   e nel profilo. Prima prova: arrivata la giornata di oggi (`dailies`), card visibile. ⚠️ Sonno, HRV
@@ -583,7 +597,7 @@ Edge Function toccata. La versione in km/h della scheda: `scheda-workout.md`, «
 
 ## Fase 3-bis · Hyrox all'orologio (10/12/2026)
 > Spec: `docs/superpowers/specs/2026-12-10-garmin-hyrox-design.md`; piano:
-> `docs/superpowers/plans/2026-12-10-garmin-hyrox.md`. ✍️ **Codice scritto, da pubblicare e provare.**
+> `docs/superpowers/plans/2026-12-10-garmin-hyrox.md`. ✅ **Pubblicato e acceso per tutti dal 16/12/2026.**
 > Riapre la pausa del 29/10 **solo per l'Hyrox**: il Gym resta in pausa. Strada scelta dal committente:
 > Training API con la schermata di Garmin (non un'app Connect IQ), traduzione «cronometro guidato».
 
@@ -650,9 +664,9 @@ ergometro o una slitta non danno metri all'orologio: il passo non finirebbe più
 3. Assegnargli un Hyrox con un blocco per tipo, guardarlo sull'orologio (sport, testi, tempi, gruppi) e
    annotare qui i ⚠️ risolti.
 4. Quando va: riga `garmin_hyrox` a `tutti` in `funzioni_app` (anche il testo del foglio cambia).
-   ⏳ **16/12/2026: il committente chiede di accenderlo per tutti.** Script pronto,
-   `tools/garmin-hyrox-interruttore.sql` (insert con `on conflict`: la riga prima non c'era), **da eseguire a mano**.
-   Serve `garmin-training` già pubblicato con il codice del 10-11/12, se no la riga non fa niente.
+   ✅ **Acceso per tutti dal 16/12/2026** (`tools/garmin-hyrox-interruttore.sql`, eseguito a mano). Controllato con una
+   lettura il 22/12/2026: riga a `tutti`, `garmin-training` pubblicata il 14/12 (dopo l'ultima modifica al codice Hyrox),
+   11 collegamenti attivi, tutti con permesso e invio accesi; un Hyrox inviato senza errori (18/12) e nessuno rimasto indietro.
 
 ## Fase 2 · Recupero
 > Scritta il 29/10/2026. Piano: `docs/superpowers/plans/2026-10-29-garmin-fase-2-recupero.md`,

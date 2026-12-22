@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { AuthContext } from '../../App'
+import { registraAvvisoHost } from '../../lib/avviso'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -190,24 +191,35 @@ describe('la pagina Modelli', () => {
     expect(screen.queryByText('EMOM vecchio')).toBeNull()
   })
 
-  it('«Elimina» chiede conferma e toglie la card', async () => {
+  it('«Elimina» non chiede conferma: toglie la card e cancella quando l\'avviso scade', async () => {
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Eliminare il blocco?' })
-    expect(conferma).toHaveTextContent('Sparisce dai modelli. I workout in cui l\'hai già usato non cambiano.')
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(screen.queryByText('EMOM vecchio')).toBeNull())
+    expect(screen.queryByRole('dialog', { name: 'Eliminare il blocco?' })).toBeNull()
     expect(chiamateA('delete')).toHaveLength(1)
+  })
+
+  it('«Annulla» dell\'avviso rimette la card e non cancella niente', async () => {
+    let avviso = null
+    const via = registraAvvisoHost((a) => { avviso = a })
+    try {
+      monta()
+      await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
+      await waitFor(() => expect(screen.queryByText('EMOM vecchio')).toBeNull())
+      expect(avviso.testo).toBe('Blocco eliminato')
+      act(() => avviso.onAnnulla())
+      expect(await screen.findByText('EMOM vecchio')).toBeInTheDocument()
+      expect(chiamateA('delete')).toHaveLength(0)
+    } finally { via() }
   })
 
   it('se l\'eliminazione non riesce la card torna e lo dice', async () => {
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Azioni per EMOM vecchio' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Eliminare il blocco?' })
     stato.inErrore = true
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
     expect(screen.getByText('EMOM vecchio')).toBeInTheDocument()
   })
@@ -224,8 +236,6 @@ describe('la pagina Modelli', () => {
     const elimina = async (nome) => {
       await userEvent.click(await screen.findByRole('button', { name: `Azioni per ${nome}` }))
       await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-      const conferma = await screen.findByRole('dialog', { name: 'Eliminare il blocco?' })
-      await userEvent.click(within(conferma).getByRole('button', { name: 'Elimina' }))
       await waitFor(() => expect(screen.queryByText(nome)).toBeNull())
     }
     await elimina('EMOM vecchio')      // resta in volo
@@ -268,11 +278,14 @@ describe('la pagina Modelli', () => {
     })
 
     it('«Elimina» di un allenamento tipo usa il testo suo', async () => {
-      monta({ percorso: '/modelli?tipo=allenamento' })
-      await userEvent.click(await screen.findByRole('button', { name: 'Azioni per Giornata mista' }))
-      await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
-      const conferma = await screen.findByRole('dialog', { name: 'Eliminare l\'allenamento?' })
-      expect(conferma).toHaveTextContent("L'allenamento sparisce dai modelli. I workout in cui l'hai già usato non cambiano.")
+      let avviso = null
+      const via = registraAvvisoHost((a) => { avviso = a })
+      try {
+        monta({ percorso: '/modelli?tipo=allenamento' })
+        await userEvent.click(await screen.findByRole('button', { name: 'Azioni per Giornata mista' }))
+        await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
+        await waitFor(() => expect(avviso?.testo).toBe('Allenamento eliminato'))
+      } finally { via() }
     })
   })
 
@@ -317,6 +330,8 @@ describe('Modelli — desktop', () => {
     expect(screen.queryByRole('button', { name: 'Torna indietro' })).toBeNull()
     const tipi = screen.getByRole('navigation', { name: 'Tipi di modello' })
     expect(within(tipi).getByRole('button', { name: /^Allenamenti/ })).toHaveAttribute('aria-current', 'page')
+    // Il passo a-tre del tutorial (capitolo2.js) accende questo menu.
+    expect(tipi).toHaveAttribute('data-guida', 'modelli-tipi')
     // Un allenamento (t1) e quattro sezioni nei dati finti.
     await waitFor(() => expect(within(tipi).getByRole('button', { name: /^Sezioni/ })).toHaveTextContent('Sezioni4'))
     expect(await screen.findByText('Giornata mista')).toBeInTheDocument()

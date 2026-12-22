@@ -51,7 +51,7 @@ export function TestataAtleti({ dettaglio, onInvita, azioneSecondaria = null, ch
         {azioneSecondaria}
         {/* «Invita» al posto di «Nuovo» (21/12/2026): un atleta entra solo con un
             invito o iscrivendosi, la vecchia modale creava una riga senza account. */}
-        <button onClick={onInvita}
+        <button onClick={onInvita} data-guida="invita-atleta"
           className="shrink-0 flex items-center gap-1.5 px-3.5 py-2.5 rounded-[13px] bg-brand text-black
                      text-sm font-black hover:brightness-110 transition
                      shadow-[0_10px_22px_-10px_rgba(241,197,23,.6),inset_0_1px_0_rgba(255,255,255,.35)]">

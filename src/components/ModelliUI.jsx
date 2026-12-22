@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, FilePlus2, Pencil, TextCursorInput, Trash2 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -79,6 +79,31 @@ function CardStruttura({ modello, minuti, tratti, riga, onClick, menu, compatta 
         {quando && <span>{format(parseISO(quando), 'd MMM', { locale: it })}</span>}
         <span className="-mr-2 -my-1">{menu}</span>
       </div>
+    </div>
+  )
+}
+
+// Quanto aspettano le card d'attesa prima di comparire: una lettura veloce non fa lampeggiare niente.
+const ATTESA_SAGOME_MS = 300
+
+/**
+ * Le card d'attesa di Modelli (review UX del 21/12/2026): la forma delle card vere
+ * mentre la lista si legge, così niente salta quando arriva. Compaiono dopo 300 ms
+ * (sotto, la lista arriva e basta) e sono alte come le card vere.
+ */
+export function SagomeCard({ quante = 3, compatta = false, griglia = '' }) {
+  const [visibili, setVisibili] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setVisibili(true), ATTESA_SAGOME_MS)
+    return () => clearTimeout(t)
+  }, [])
+  const k = misureCard(compatta)
+  return (
+    <div aria-busy="true" aria-label="Caricamento" className={griglia || 'flex flex-col gap-2.5'}>
+      {Array.from({ length: quante }, (_, i) => (
+        <div key={i} data-testid="sagoma-card"
+          className={`${k.raggio} border border-[#2a2a2a] bg-[#1e1e1e] ${compatta ? 'h-[104px]' : 'h-[134px]'} ${visibili ? 'animate-pulse' : 'invisible'}`} />
+      ))}
     </div>
   )
 }

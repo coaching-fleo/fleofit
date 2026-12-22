@@ -65,29 +65,19 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
           testo: 'Allenamenti, settimane e sezioni che salvi per riusarli. Accanto trovi Report e Archivio.' }
       : { id: 'barra-libreria', tipo: 'guarda', guida: ['nav-modelli', 'nav-libreria'], titolo: 'Libreria',
           testo: 'I workout che hai creato, i modelli da riusare e i numeri dei tuoi atleti.' },
-    // Gli inviti: il coach va in Impostazioni con le sue mani, vede la riga, e da lì
-    // agli Atleti con la barra. Fino al 21/12/2026 «codice» veniva dopo Marco con
-    // `rotta: '/settings'`, e la guida ci si teletrasportava: «non si capisce come ci
-    // si sia arrivati né dov'è questa cosa dei codici» (il committente).
-    {
-      id: 'impostazioni', tipo: 'fai', guida: 'nav-impostazioni',
-      titolo: 'I tuoi atleti veri li inviti da qui.',
-      testo: desktop
-        ? 'Tocca il cerchio con le tue iniziali, in alto a destra: sono le Impostazioni.'
-        : 'Tocca l\'ingranaggio in alto a destra: sono le Impostazioni.',
-      finito: rotta('/settings'),
-      saltaFinoA: 'atleti',
-    },
-    {
-      id: 'codice', tipo: 'guarda', guida: 'codice-invito',
-      titolo: 'Codici invito.',
-      testo: 'Da qui mandi a un atleta il codice o il link: chi si iscrive lo trovi fra i tuoi atleti.',
-    },
+    // Gli inviti stanno in Atleti (21/12/2026: il tasto «Invita», con il QR, al posto di
+    // «Nuovo»). Prima la guida passava da Impostazioni → Codici invito: dal 21/12 si
+    // invita da dove poi l'atleta compare, e quel giro non serve più.
     {
       id: 'atleti', tipo: 'fai', guida: 'nav-atleti',
       titolo: 'Ora vai ai tuoi atleti.',
       testo: desktop ? 'Tocca Atleti nella barra in alto.' : 'Tocca Atleti nella barra in basso.',
       finito: rotta('/athletes'),
+    },
+    {
+      id: 'invita', tipo: 'guarda', guida: 'invita-atleta',
+      titolo: 'I tuoi atleti veri li inviti da qui.',
+      testo: `Tocca ${desktop ? 'Invita atleta' : 'Invita'} e mandagli il link o il QR: quando si iscrive, compare qui.`,
     },
     {
       id: 'marco', tipo: 'guarda', guida: 'atleta-esempio', rotta: '/athletes',
@@ -120,7 +110,9 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     },
     {
       id: 'tipo', tipo: 'fai', guida: ['parametri-blocco', 'tipo-blocco'],
-      titolo: 'Scegli il tipo.',
+      // Un titolo che vale per tutti e due i fogli: «Scegli il tipo» restava anche sopra i tempi
+      // (prova sul telefono, 21/12/2026).
+      titolo: 'Il tuo primo blocco.',
       testo: 'Tocca EMOM, per esempio, poi regola i tempi e tocca Aggiungi blocco.',
       // Con i tempi aperti il tipo è già scelto: il fumetto dice il passo dopo (21/12/2026).
       testoPer: {
@@ -163,7 +155,9 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
       // Salvato il workout, prima lo si guarda un attimo; poi il velo sfuma (21/12/2026).
       pausa: 1600,
       titolo: 'Assegnalo a Marco.',
-      testo: 'Scegli a chi mandarlo.',
+      // Sul telefono il tasto è un quadrato con l'icona delle persone, senza scritta: il testo
+      // dice com'è fatto e il suo nome, che sul PC si legge (prova sul telefono, 21/12/2026).
+      testo: 'Tocca Assegna ad atleta, il tasto con le persone.',
       finito: foglio('assegna'),
       saltaFinoA: 'marco-apri',
     },
@@ -180,7 +174,8 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     },
     {
       id: 'assegna-oggi', tipo: 'fai', guida: 'assegna-oggi',
-      titolo: 'Per oggi va bene.',
+      // «Per oggi va bene» si leggeva come «per oggi può andare» (prova sul telefono, 21/12/2026).
+      titolo: 'Lo assegni per oggi.',
       testo: 'La data è già impostata: tocca Conferma.',
       finito: (e) => e.tipo === 'assegnato',
       ritorno: 'assegna',
@@ -191,8 +186,8 @@ export function capitolo1(_uid, { iaAbilitata = null, desktop = suDesktop() } = 
     // docs/memoria/tutorial-percorso.md.
     {
       id: 'marco-apri', tipo: 'fai', guida: 'nav-atleti', pausa: 1200,
-      titolo: 'Fatto: è di Marco.',
-      testo: 'Andiamo a vederlo dal suo lato. Tocca Atleti.',
+      titolo: 'Fatto: Marco ce l\'ha.',
+      testo: 'Ora lo ritroviamo nella sua scheda: tocca Atleti.',
       finito: rotta('/athletes'),
     },
     {

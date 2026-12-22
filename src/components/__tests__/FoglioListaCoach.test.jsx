@@ -53,6 +53,12 @@ describe('FoglioListaCoach', () => {
     expect(screen.getByText('75 atleti')).toBeInTheDocument()
   })
 
+  it('i feedback si contano come feedback, non come atleti (uno stesso atleta può averne più d\'uno)', () => {
+    monta({ titolo: 'Feedback da leggere', parole: ['feedback', 'feedback'], persone: molti(3) })
+    expect(screen.getByText('3 feedback')).toBeInTheDocument()
+    expect(screen.queryByText('3 atleti')).not.toBeInTheDocument()
+  })
+
   it('il tocco sceglie, la X chiude', async () => {
     const utente = userEvent.setup()
     const onScegli = vi.fn(); const onChiudi = vi.fn()

@@ -38,6 +38,24 @@ describe('card sotto i dati in stile Trio', () => {
       frase: { forte: 'Recuperi bene.', testo: 'Notti regolari.', nota: 'Stamattina hai detto: energia bassa.' } }} />)
     expect(getByText('Stamattina hai detto: energia bassa.')).toBeInTheDocument()
   })
+  it('con la fonte la scrive accanto al titolo, senza no', () => {
+    const { unmount } = render(<CardTrio trio={{ titolo: 'Recupero', fonte: 'Garmin', voci: [], frase: {} }} />)
+    expect(screen.getByText('da Garmin')).toBeInTheDocument()
+    unmount()
+    render(<CardTrio trio={{ titolo: 'La tua settimana', voci: [], frase: {} }} />)
+    expect(screen.queryByText(/^da /)).toBeNull()
+  })
+  // 21/12/2026: «Dettagli» porta a «Come sto andando» del profilo.
+  it('con `onApri` ha «Dettagli», senza no', () => {
+    const onApri = vi.fn()
+    const voto = { titolo: 'La tua settimana', voci: [], frase: {} }
+    const { unmount } = render(<CardTrio trio={voto} onApri={onApri} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Dettagli' }))
+    expect(onApri).toHaveBeenCalledTimes(1)
+    unmount()
+    render(<CardTrio trio={voto} />)
+    expect(screen.queryByRole('button', { name: 'Dettagli' })).toBeNull()
+  })
 })
 
 describe('HeroOggi', () => {

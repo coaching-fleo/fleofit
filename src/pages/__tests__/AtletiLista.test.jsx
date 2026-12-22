@@ -507,3 +507,18 @@ describe('Il coach si allena anche lui (18/11/2026)', () => {
     expect(screen.getAllByText('Tu')).toHaveLength(1)
   })
 })
+
+// La fine del capitolo 2 del tutorial («Invita un atleta») porta a `/athletes?invita=1`:
+// il foglio «Invita» è già aperto. Senza il parametro resta chiuso (21/12/2026).
+describe('«Invita» già aperto dal tutorial', () => {
+  it('`?invita=1` apre il foglio; senza, resta chiuso', async () => {
+    dati.atleti = [atleta('a1', 'Anna', 'Bianchi')]
+    dati.assegnazioni = ['a1'].map(attivoDiRecente)
+    const { unmount } = montaPagina(<Athletes />, { role: 'coach', percorso: '/athletes?invita=1', rotta: '/athletes' })
+    expect(await screen.findByText('Invita un atleta')).toBeInTheDocument()
+    unmount()
+    montaPagina(<Athletes />, { role: 'coach', percorso: '/athletes', rotta: '/athletes' })
+    await screen.findAllByRole('button', { name: /Anna/ })
+    expect(screen.queryByText('Invita un atleta')).not.toBeInTheDocument()
+  })
+})

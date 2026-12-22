@@ -32,11 +32,13 @@ import { useNumeroCheSale } from '../useNumeroCheSale'
 // si legge come «butto via tutto». E senza `onIndietro` non c'è affatto: è il
 // caso del builder aperto dalla tab bar, che è una destinazione come
 // Calendario e Atleti — e quelle non hanno un indietro.
-export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, onTitolo, senzaPassi = false }) {
+// `etichettaIndietro`: dove porta davvero la freccia, quando non è il passo 1 (una
+// seduta della settimana torna alla settimana, non alle categorie).
+export function TestataCrea({ passo, onIndietro, titolo, codice, sottotitolo, onTitolo, senzaPassi = false, etichettaIndietro = null }) {
   return (
     <div className="flex items-center gap-3 min-h-10">
       {onIndietro && (
-        <button aria-label={passo === 2 ? 'Torna al passo 1' : 'Torna indietro'} onClick={onIndietro}
+        <button aria-label={etichettaIndietro || (passo === 2 ? 'Torna al passo 1' : 'Torna indietro')} onClick={onIndietro}
           className={`w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200
                       hover:text-white hover:border-white/25 transition shrink-0`}>
           <ChevronLeft size={19} />

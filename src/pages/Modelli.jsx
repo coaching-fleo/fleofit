@@ -9,22 +9,21 @@
 // «Tutti» chiede prima la categoria. Rinomina ed Elimina sono ottimistici con rollback.
 // Solo staff: un atleta torna alla Home (le policy lo fermerebbero comunque).
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Plus, ChevronLeft, MoreHorizontal, LayoutTemplate, CalendarRange, Layers } from 'lucide-react'
 import { useSearchParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useAuth } from '../App'
 import { useFunzione } from '../useFunzione'
 import { ListaSettimane } from './Scheletri'
-import { CardAllenamento, CardSezione, MenuModello } from '../components/ModelliUI'
+import { CardAllenamento, CardSezione, MenuModello, SagomeCard } from '../components/ModelliUI'
 import { CardCategoria } from '../components/CreaWorkoutUI'
 import { CampoRicerca, FiltriCorsia } from '../components/ArchivioUI'
 import CorniceFoglio from '../components/CorniceFoglio'
 import { FoglioRinomina } from '../components/FoglioModello'
-import { CustomConfirm } from '../components/CustomModals'
 import { CATEGORIE_MODELLI, SEZIONE } from '../lib/modelliBlocco'
 import { elencoModelli, aggiornaModello, eliminaModello } from '../lib/modelliBloccoDb'
 import { elencoScheletri } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
+import { mostraAvviso, rimettiInLista } from '../lib/avviso'
 import { nomeCombacia } from '../lib/cercaNome'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { GRIGLIA_DESKTOP } from '../lib/misureCard'
@@ -94,7 +93,6 @@ export default function Modelli() {
   const [lista, setLista] = useState({ chiave: null, modelli: [], errore: false })
   const [menu, setMenu] = useState(null)
   const [rinomina, setRinomina] = useState(null)
-  const [conferma, setConferma] = useState(null)
   const [scegliCategoria, setScegliCategoria] = useState(false)
   // Desktop: quanti modelli per tipo, per il menu a lato (null = non so).
   const [conteggi, setConteggi] = useState({})
@@ -181,19 +179,23 @@ export default function Modelli() {
     }
   }
 
-  const elimina = async (m) => {
-    // Il rollback rimette SOLO questa card, al suo posto: rimettere la lista di
-    // prima farebbe ricomparire anche una card eliminata nel frattempo.
+  // Niente «Eliminare…?» (review UX del 21/12/2026, principio 19): la card sparisce
+  // subito, l'avviso offre «Annulla» e la cancellazione vera parte solo quando
+  // l'avviso se ne va. Annulla, o un errore, rimettono SOLO questa card al suo
+  // posto: la lista di prima farebbe ricomparire anche una card eliminata intanto.
+  const elimina = (m) => {
     const posto = tutti.findIndex(x => x.id === m.id)
+    const rimetti = () => conModelli(ms => rimettiInLista(ms, m, posto))
     conModelli(ms => ms.filter(x => x.id !== m.id))
-    try {
-      await eliminaModello(m.id)
-    } catch (e) {
-      console.warn('Modello non eliminato:', e)
-      conModelli(ms => (ms.some(x => x.id === m.id) ? ms
-        : [...ms.slice(0, Math.max(posto, 0)), m, ...ms.slice(Math.max(posto, 0))]))
-      mostraErrore('Non sono riuscito a eliminarlo. Controlla la connessione e riprova.')
-    }
+    mostraAvviso({
+      testo: tipi ? 'Allenamento eliminato' : testoEliminata(m.categoria),
+      onAnnulla: rimetti,
+      onScade: () => eliminaModello(m.id).catch((e) => {
+        console.warn('Modello non eliminato:', e)
+        rimetti()
+        mostraErrore('Non sono riuscito a eliminarlo. Controlla la connessione e riprova.')
+      }),
+    })
   }
 
   const dopoMenu = (scelta) => {
@@ -203,14 +205,7 @@ export default function Modelli() {
     if (scelta === 'modifica') apri(m)
     if (scelta === 'usa') navigate(`/create?da_tipo=${m.id}`)
     if (scelta === 'rinomina') setRinomina(m)
-    if (scelta === 'elimina') setConferma({
-      title: tipi ? 'Eliminare l\'allenamento?' : `Eliminare ${SEZIONE[m.categoria]?.articolo ?? 'la sezione'}?`,
-      message: tipi
-        ? 'L\'allenamento sparisce dai modelli. I workout in cui l\'hai già usato non cambiano.'
-        : 'Sparisce dai modelli. I workout in cui l\'hai già usato non cambiano.',
-      confirmLabel: 'Elimina',
-      onConfirm: () => elimina(m),
-    })
+    if (scelta === 'elimina') { vibraScelta(); elimina(m) }
   }
 
   // `totale`: quante cose ci sono, non la somma delle pillole — una settimana
@@ -288,7 +283,6 @@ export default function Modelli() {
       {rinomina && (
         <FoglioRinomina modello={rinomina} onChiudi={() => setRinomina(null)} onSalva={(nome) => salvaNome(rinomina, nome)} />
       )}
-      {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </>
   )
 
@@ -316,7 +310,7 @@ export default function Modelli() {
         <aside aria-label="Modelli" className="w-[260px] shrink-0 sticky top-6">
           <h1 className="text-[28px] font-black tracking-[-.03em]">Modelli</h1>
           <p className="mt-0.5 text-[13px] font-medium text-gray-400">Tutto ciò che hai salvato, pronto da riusare.</p>
-          <nav aria-label="Tipi di modello" className="mt-5 flex flex-col gap-0.5">
+          <nav aria-label="Tipi di modello" data-guida="modelli-tipi" className="mt-5 flex flex-col gap-0.5">
             {voci.map(({ id, nome, icona: Icona }) => {
               const attivo = id === tipo
               const n = quanti(id)
@@ -350,7 +344,7 @@ export default function Modelli() {
           </div>
           {settimane
             ? <ListaSettimane cerca={cerca} filtro={filtro} desktop suCorsie={setCorsieSettimane} />
-            : elenco}
+            : caricata ? elenco : <SagomeCard quante={6} compatta griglia={GRIGLIA_DESKTOP} />}
         </section>
         {fogli}
       </div>
@@ -393,6 +387,7 @@ export default function Modelli() {
       {tipo && !settimane && caricata && !lista.errore && tutti.length > 0 && (
         <div className="max-w-2xl mx-auto -mt-1 mb-1">{filtri(corsie, tutti.length)}</div>
       )}
+      {tipo && !settimane && !caricata && <div className="max-w-2xl mx-auto mt-2"><SagomeCard /></div>}
       {elenco}
 
       </div>
@@ -401,5 +396,10 @@ export default function Modelli() {
   )
 }
 
+/** «Blocco eliminato», «Fase eliminata», «Gruppo eliminato». */
+const testoEliminata = (categoria) => {
+  const s = SEZIONE[categoria]
+  return s ? `${s.nome.charAt(0).toUpperCase()}${s.nome.slice(1)} eliminat${s.o}` : 'Sezione eliminata'
+}
 const BARRA = { Hyrox: 'bg-brand', Running: 'bg-running', Gym: 'bg-gym' }
 const ETICHETTA = { Hyrox: 'Hyrox', Running: 'Corsa', Gym: 'Gym' }

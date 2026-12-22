@@ -33,7 +33,7 @@
 //   La lettura aspetta al massimo 3 s; se nel frattempo il coach ha chiuso o
 //   cambiato la guida (es. «Più tardi» sul «Continua» del capitolo 1), non si apre.
 // · `codice` (la fine del capitolo 2): capitolo fatto, e Impostazioni con il foglio
-//   dei codici invito già aperto (`/settings?codici=1`).
+//   con il foglio «Invita» già aperto (`/athletes?invita=1`, dal 21/12/2026; prima `/settings?codici=1`).
 // · Mai bloccati: quando il coach si sposta dal passo la cornice mostra «Torniamo
 //   al passo.» (CorniceTutorial.jsx dice quando). «Riportami lì» (`riporta`) torna
 //   alla pagina dove il tasto del passo si era visto (`corso.pagine`, da `onTasto`,
@@ -216,7 +216,7 @@ export default function Tutorial({ uid, email = null, ruolo, orologio = false, r
     else if (azione === 'salta') saltaTutto()
     else if (azione === 'piu_tardi') { concludi(c.capitolo); chiudi() }
     else if (azione === 'capitolo2') { concludi(c.capitolo); apri('capitolo2', { chiudiSeNo: true }) }
-    else if (azione === 'codice') { concludi(c.capitolo); chiudi(); navigate('/settings?codici=1') }
+    else if (azione === 'codice') { concludi(c.capitolo); chiudi(); navigate('/athletes?invita=1') }
   }, [avanti, saltaTutto, concludi, chiudi, apri, navigate])
 
   // L'ultimo `settimana-passo` e `settimana-sedute`, con la pagina che li ha

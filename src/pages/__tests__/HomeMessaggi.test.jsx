@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { render } from '@testing-library/react'
@@ -134,5 +134,15 @@ describe('La bacheca dalla Home coach', () => {
     prima(giorni, oggi)
     prima(oggi, coach)
     prima(coach, dati)
+  })
+
+  // 21/12/2026: oggi è una sezione sua, con il titolo, non un pezzo della settimana.
+  it('gli allenamenti di oggi stanno nella sezione «Oggi», col titolo, fuori dalla settimana', async () => {
+    monta()
+    const oggi = await screen.findByRole('region', { name: 'Oggi' })
+    expect(within(oggi).getByRole('heading', { level: 2, name: 'Oggi' })).toBeInTheDocument()
+    expect(within(oggi).getByRole('heading', { name: 'Hyrox Forza' })).toBeInTheDocument()
+    const settimana = screen.getByRole('region', { name: 'Questa settimana' })
+    expect(settimana.contains(oggi)).toBe(false)
   })
 })

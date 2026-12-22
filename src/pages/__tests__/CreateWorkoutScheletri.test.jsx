@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { registraAvvisoHost } from '../../lib/avviso'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -106,7 +107,7 @@ const BOZZA_BUILDER = JSON.stringify({
 })
 
 async function salva() {
-  await userEvent.click(screen.getByRole('button', { name: /Salva workout/ }))
+  await userEvent.click(screen.getByRole('button', { name: /Salva seduta/ }))
   await screen.findByTestId('posizione')
 }
 
@@ -121,7 +122,7 @@ describe('una seduta dello scheletro nel builder', () => {
   it('cambiata la distanza, la bozza ha la voce 1 nuova e il resto identico', async () => {
     localStorage.setItem('pushfit_workout_draft', BOZZA_BUILDER)
     monta(`bozza_scheletro=${SK}&voce=1`)
-    expect(await screen.findByText('Stai scrivendo una seduta della settimana')).toBeInTheDocument()
+    expect(await screen.findByText('Stai scrivendo la seduta di lunedì')).toBeInTheDocument()
     expect(screen.queryByText('Riprendere la bozza?')).toBeNull()
 
     await userEvent.click(screen.getByText('400m'))
@@ -275,8 +276,76 @@ describe('precedenza dei parametri', () => {
     expect(await screen.findByText('Stai ritoccando la bozza dei workout')).toBeInTheDocument()
     unmount()
     monta(`riproposta=${SK}&bozza_scheletro=${SK}&voce=0`)
-    expect(await screen.findByText('Stai scrivendo una seduta della settimana')).toBeInTheDocument()
+    expect(await screen.findByText('Stai scrivendo la seduta di lunedì')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('10 km')).toBeInTheDocument())
     expect(leggiBozzaWorkout('at-1').voci[0]).toEqual(HYROX)
+  })
+})
+
+// Review UX del 21/12/2026: il builder di una seduta della settimana o del mese.
+describe('il builder della seduta', () => {
+  it('il bottone dice «Salva seduta», la freccia dice dove torna, e salvando l\'avviso lo conferma', async () => {
+    let avviso = null
+    const via = registraAvvisoHost((a) => { avviso = a })
+    try {
+      monta(`bozza_scheletro=${SK}&voce=0`)
+      expect(await screen.findByRole('button', { name: 'Torna alla settimana' })).toBeInTheDocument()
+      await userEvent.click(screen.getByText('10 km'))
+      const foglio = screen.getByRole('dialog', { name: 'Modifica fase' })
+      await userEvent.click(within(foglio).getByRole('button', { name: '1 km' }))
+      await userEvent.click(within(foglio).getByRole('button', { name: 'Salva modifiche' }))
+      await salva()
+      expect(avviso?.testo).toBe('Seduta salvata nella settimana')
+    } finally { via() }
+  })
+
+  it('una seduta aggiunta e lasciata vuota si toglie da sola uscendo', async () => {
+    const vuota = { data: 'g4-0', nome: '', sections: { intensity: '5', category: 'Running', steps: [] }, coachNotes: '' }
+    DEPOSITO_SCHELETRO.salva(SK, { ...structuredClone(BOZZA_SK), voci: [LUNEDI, LUNEDI_BIS, HYROX, vuota] })
+    monta(`bozza_scheletro=${SK}&voce=3`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Torna alla settimana' }))
+    await screen.findByTestId('posizione')
+    const b = DEPOSITO_SCHELETRO.leggi(SK)
+    expect(b.voci.map(v => v.data)).toEqual(['g0-0', 'g0-1', 'g2-0'])
+    expect(b.discipline).toEqual(['Running'])
+  })
+
+  it('anche con «Esci senza salvare» la seduta nata vuota si toglie', async () => {
+    const vuota = { data: 'g4-0', nome: '', sections: { intensity: '5', category: 'Running', steps: [] }, coachNotes: '' }
+    DEPOSITO_SCHELETRO.salva(SK, { ...structuredClone(BOZZA_SK), voci: [LUNEDI, LUNEDI_BIS, HYROX, vuota] })
+    monta(`bozza_scheletro=${SK}&voce=3`)
+    await userEvent.type(await screen.findByLabelText('Note coach'), 'Mobilità')
+    await userEvent.click(screen.getByRole('button', { name: 'Torna alla settimana' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Esci senza salvare' }))
+    await screen.findByTestId('posizione')
+    expect(DEPOSITO_SCHELETRO.leggi(SK).voci).toHaveLength(3)
+  })
+
+  it('una seduta già scritta, aperta e lasciata com\'era, resta', async () => {
+    monta(`bozza_scheletro=${SK}&voce=2`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Torna alla settimana' }))
+    await screen.findByTestId('posizione')
+    expect(DEPOSITO_SCHELETRO.leggi(SK).voci).toHaveLength(3)
+  })
+
+  it('una seduta di corsa ancora senza fasi si chiama col suo giorno, non «Allenamento libero»', async () => {
+    const vuota = { data: 'g6-0', nome: '', sections: { intensity: '5', category: 'Running', steps: [] }, coachNotes: '' }
+    DEPOSITO_SCHELETRO.salva(SK, { ...structuredClone(BOZZA_SK), voci: [LUNEDI, LUNEDI_BIS, HYROX, vuota] })
+    monta(`bozza_scheletro=${SK}&voce=3`)
+    expect(await screen.findByText('Seduta di domenica')).toBeInTheDocument()
+    expect(screen.queryByText('Allenamento libero')).toBeNull()
+  })
+
+  it('nel mese la freccia dice «Torna al mese» e salvare dice «Seduta aggiornata nel mese»', async () => {
+    DEPOSITO_RIPROPOSTA.salva(SK, structuredClone(BOZZA_MESE))
+    let avviso = null
+    const via = registraAvvisoHost((a) => { avviso = a })
+    try {
+      monta(`riproposta=${SK}&voce=3`, `/scheletri/${SK}/riproponi`)
+      expect(await screen.findByRole('button', { name: 'Torna al mese' })).toBeInTheDocument()
+      await userEvent.type(screen.getByLabelText('Note coach'), ' lungo')
+      await salva()
+      expect(avviso?.testo).toBe('Seduta aggiornata nel mese')
+    } finally { via() }
   })
 })

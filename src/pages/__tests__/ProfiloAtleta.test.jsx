@@ -73,7 +73,7 @@ describe('Il profilo basic', () => {
   it('ha le righe, e i dati non sono in pagina', async () => {
     monta()
     await attendi()
-    for (const r of ['Come sto andando', 'Prossimi allenamenti', 'Storico', 'Personal record', 'Modifica profilo', 'Impostazioni']) {
+    for (const r of ['Come sto andando', 'Personal record', 'Modifica profilo', 'Impostazioni']) {
       expect(screen.getByRole('button', { name: r })).toBeInTheDocument()
     }
     expect(screen.queryByRole('heading', { name: 'Come stai andando' })).toBeNull()
@@ -113,11 +113,16 @@ describe('Il profilo basic', () => {
     expect(screen.queryByText(/null/)).toBeNull()
   })
 
-  it('«Storico» porta alla pagina Storico', async () => {
+  // Riordinato il 21/12/2026: fuori i doppioni di Home e barra in basso.
+  it('niente doppioni: Storico, Prossimi allenamenti e Aggiungi allenamento libero non ci sono', async () => {
     monta()
     await attendi()
-    await userEvent.click(screen.getByRole('button', { name: 'Storico' }))
-    expect(screen.getByText('Sei su /storico')).toBeInTheDocument()
+    for (const r of ['Storico', 'Prossimi allenamenti', 'Aggiungi allenamento libero']) {
+      expect(screen.queryByRole('button', { name: r })).toBeNull()
+    }
+    const progressi = screen.getByRole('region', { name: 'I miei progressi' })
+    expect(within(progressi).getByRole('button', { name: 'Come sto andando' })).toBeInTheDocument()
+    expect(within(progressi).getByRole('button', { name: 'Personal record' })).toBeInTheDocument()
   })
 
   it('«Impostazioni» porta alle impostazioni', async () => {
@@ -142,17 +147,10 @@ describe('Le sotto-pagine del profilo', () => {
     expect(await screen.findByRole('button', { name: /Aggiungi personal record/ })).toBeInTheDocument()
   })
 
-  it('/profile/prossimi mostra il programma, senza il calendario del coach', async () => {
-    finto.supabase.functions.invoke.mockClear()
+  it('/profile/prossimi non c\'è più: torna al profilo', async () => {
     monta('/profile/prossimi')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Prossimi allenamenti' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: /^Calendario/ })).toBeNull()
-  })
-
-  it('/profile/prossimi senza niente in programma lo dice', async () => {
-    monta('/profile/prossimi')
-    await screen.findByRole('heading', { level: 1, name: 'Prossimi allenamenti' })
-    expect(await screen.findByText('Niente in programma per ora.')).toBeInTheDocument()
+    await attendi()
+    expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/profile$/)
   })
 
   it('una sezione che non esiste torna al profilo', async () => {
@@ -177,20 +175,27 @@ describe('Le sotto-pagine del profilo', () => {
   })
 })
 
-// PUSHFIT CHALLENGE (14/12/2026): una riga nel gruppo «Il mio allenamento»,
-// solo con l'interruttore `challenge` acceso.
+// PUSHFIT CHALLENGE: dal 21/12/2026 sta in Home (CardChallengeHome). Nel
+// profilo resta solo per l'atleta «solo centro», che come Home ha il centro.
 describe('PUSHFIT CHALLENGE nel profilo', () => {
   it('interruttore spento: la riga non c\'è', async () => {
     monta()
     await attendi()
     expect(screen.queryByRole('button', { name: 'PUSHFIT CHALLENGE' })).toBeNull()
   })
-  it('acceso: la riga sta nel gruppo «Il mio allenamento» e apre /challenge', async () => {
+  it('acceso, atleta del personal: la riga non c\'è, sta in Home', async () => {
     dati.challenge = true
     monta()
     await attendi()
-    const allenamento = screen.getByRole('region', { name: 'Il mio allenamento' })
-    await userEvent.click(within(allenamento).getByRole('button', { name: 'PUSHFIT CHALLENGE' }))
+    expect(screen.queryByRole('button', { name: 'PUSHFIT CHALLENGE' })).toBeNull()
+  })
+  it('acceso, atleta solo centro: la riga sta in «I miei progressi» e apre /challenge', async () => {
+    dati.challenge = true
+    dati.centro = { tipo: 'solo-centro', centri: [{ id: 'c1', nome: 'CrossFit Demo', stato: 'attivo' }] }
+    monta()
+    await attendi()
+    const progressi = await screen.findByRole('region', { name: 'I miei progressi' })
+    await userEvent.click(within(progressi).getByRole('button', { name: 'PUSHFIT CHALLENGE' }))
     expect(screen.getByLabelText('indirizzo')).toHaveTextContent(/^\/challenge$/)
   })
 })
@@ -202,7 +207,7 @@ describe('App e dispositivi connessi', () => {
     monta()
     await attendi()
     const cose = screen.getByRole('region', { name: 'Le mie cose' })
-    const allenamento = screen.getByRole('region', { name: 'Il mio allenamento' })
+    const allenamento = screen.getByRole('region', { name: 'I miei progressi' })
     expect(cose.compareDocumentPosition(allenamento) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Sul profilo i dispositivi non si leggono: solo sulla loro pagina.
     expect(finto.supabase.rpc).not.toHaveBeenCalledWith('stato_garmin', expect.anything())
@@ -342,14 +347,15 @@ describe('Il profilo si ricorda dov\'eri', () => {
 })
 
 // L'atleta solo centro (piano 3, spec §3 e §4): nessuna sezione pensata per il
-// personal, nessun coach che non ha. Resta lo Storico, dove stanno le lezioni.
+// personal, nessun coach che non ha. Lo Storico, dove stanno le lezioni, è nella
+// barra in basso (dal 21/12/2026 non più anche qui).
 describe('Il profilo dell\'atleta solo centro', () => {
   beforeEach(() => { dati.centro = { tipo: 'solo-centro', centri: [{ id: 'c1', nome: 'CrossFit Demo', stato: 'attivo' }] } })
 
-  it('niente voci del personal: resta lo Storico', async () => {
+  it('niente voci del personal', async () => {
     monta()
     await attendi()
-    expect(screen.getByRole('button', { name: 'Storico' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Impostazioni' })).toBeInTheDocument()
     for (const r of ['Come sto andando', 'Prossimi allenamenti', 'Personal record', 'Aggiungi allenamento libero']) {
       expect(screen.queryByRole('button', { name: r })).toBeNull()
     }

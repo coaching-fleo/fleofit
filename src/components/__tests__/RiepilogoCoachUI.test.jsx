@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { CartaOggi, AvvisoStannoMale, CoppiaAzioni, ContatoriDaGuardare, FilaOggi, Destinazioni, GareRighe, CalendarioProssimi } from '../RiepilogoCoachUI'
 
 // I pezzi della Home «Riepilogo»: mai uno zero in pagina, e con tanti atleti
@@ -71,6 +71,23 @@ describe('RiepilogoCoachUI', () => {
     render(<CalendarioProssimi piano={piano} onApri={vi.fn()} onProgramma={onProgramma} />)
     fireEvent.click(screen.getByRole('button', { name: 'Da programmare' }))
     expect(onProgramma).toHaveBeenCalledWith({ atletaId: 'a1', data: '2026-11-12' })
+  })
+
+  it('due allenamenti nello stesso giorno: il clic fa scegliere quale aprire, e apre anche il secondo', () => {
+    const primo = { id: 'c1', workoutId: 'w1', titolo: 'Hyrox medio', categoria: 'Hyrox' }
+    const secondo = { id: 'c2', workoutId: 'w2', titolo: 'Fondo lento', categoria: 'Running' }
+    const piano = {
+      giorni: [{ data: '2026-11-11', oggi: true }],
+      righe: [{ id: 'a1', nome: 'Luca Rossi', celle: [{ data: '2026-11-11', quando: 'oggi', chips: [primo, secondo] }] }],
+    }
+    const onApri = vi.fn()
+    render(<CalendarioProssimi piano={piano} onApri={onApri} />)
+    fireEvent.click(screen.getByRole('button', { name: /2 allenamenti: Hyrox medio, Fondo lento/ }))
+    expect(onApri).not.toHaveBeenCalled()
+    const menu = screen.getByRole('menu', { name: 'Quale allenamento?' })
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Fondo lento/ }))
+    expect(onApri).toHaveBeenCalledWith(expect.objectContaining({ workoutId: 'w2' }))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it('oltre 20 atleti il calendario ne mostra 20 e «Mostra tutti» apre il resto', () => {

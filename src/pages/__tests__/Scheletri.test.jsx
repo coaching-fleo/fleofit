@@ -128,16 +128,20 @@ describe('la lista degli scheletri', () => {
     expect(screen.getByText('la guida')).toBeInTheDocument()
   })
 
-  it('«Elimina» chiede conferma e toglie la riga; «Annulla» no', async () => {
+  it('«Elimina» non chiede conferma: «Annulla» dell\'avviso rimette la riga, senza avviso si cancella', async () => {
+    const host = render(<AvvisoHost />)
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
+    expect(screen.queryByRole('dialog', { name: 'Eliminare la settimana?' })).toBeNull()
+    expect(await screen.findByText('Settimana eliminata')).toBeInTheDocument()
+    await waitFor(() => expect(righe()).toEqual(['Ibrido 5 giorni']))
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    await waitFor(() => expect(righe()).toEqual(['Corsa 6 giorni', 'Ibrido 5 giorni']))
     expect(scheletriDb.eliminaScheletro).not.toHaveBeenCalled()
-    expect(righe()).toContain('Corsa 6 giorni')
+    host.unmount()
 
+    // Senza host l'avviso scade subito: la cancellazione parte.
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(righe()).toEqual(['Ibrido 5 giorni']))
     expect(scheletriDb.eliminaScheletro).toHaveBeenCalledTimes(1)
     expect(scheletriDb.eliminaScheletro).toHaveBeenCalledWith('sk-1')
@@ -149,7 +153,6 @@ describe('la lista degli scheletri', () => {
     DEPOSITO_RIPROPOSTA.salva('sk-1', { creata: 'c1', voci: [] })
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(DEPOSITO_SCHELETRO.leggi('sk-1')).toBeNull())
     expect(DEPOSITO_SCHELETRO.leggi('sk-2')).not.toBeNull()
     expect(DEPOSITO_RIPROPOSTA.leggi('sk-1')).not.toBeNull()
@@ -159,7 +162,6 @@ describe('la lista degli scheletri', () => {
     scheletriDb.eliminaScheletro.mockRejectedValueOnce(new Error('rete assente'))
     monta()
     await userEvent.click(within(await apriMenu('Corsa 6 giorni')).getByRole('button', { name: 'Elimina' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Eliminare la settimana?' })).getByRole('button', { name: 'Elimina' }))
     await waitFor(() => expect(alert.mostraErrore).toHaveBeenCalled())
     expect(righe()).toEqual(['Corsa 6 giorni', 'Ibrido 5 giorni'])
   })
@@ -287,6 +289,7 @@ describe('la settimana in modifica', () => {
     monta('/scheletri/sk-3')
     const lunedi = await screen.findByRole('region', { name: 'Lunedì' })
     expect(within(lunedi).getByRole('button', { name: /Aggiungi seduta/ })).toBeDisabled()
+    expect(within(lunedi).getByText('Al massimo 3 sedute in un giorno.')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Martedì' })).getByRole('button', { name: /Aggiungi seduta/ })).toBeEnabled()
   })
 
@@ -395,21 +398,28 @@ describe('la settimana in modifica', () => {
     expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
   })
 
-  it('uscire senza modifiche cancella la bozza; con modifiche chiede prima', async () => {
+  it('uscire con modifiche non chiede: scarta, e «Annulla» dell\'avviso rimette la bozza e riapre la settimana', async () => {
+    render(<AvvisoHost />)
     monta('/scheletri/sk-1')
     const nome = await screen.findByLabelText('Nome della settimana')
     expect(screen.queryByText('Modifiche non salvate')).toBeNull()
     await userEvent.type(nome, ' bis')
     expect(screen.getByText('Modifiche non salvate')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
-    const conferma = await screen.findByRole('dialog', { name: 'Uscire senza salvare?' })
-    // «Annulla», non un'altra parola: è quella che il tasto indietro di Android cerca.
-    await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
-    expect(DEPOSITO_SCHELETRO.leggi('sk-1').nome).toBe('Corsa 6 giorni bis')
-    await userEvent.click(screen.getByRole('button', { name: 'Torna indietro' }))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Uscire senza salvare?' })).getByRole('button', { name: 'Esci' }))
-    expect(await screen.findByText('Corsa 6 giorni')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Uscire senza salvare?' })).toBeNull()
+    expect(await screen.findByText('Modifiche scartate')).toBeInTheDocument()
     expect(DEPOSITO_SCHELETRO.leggi('sk-1')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(await screen.findByLabelText('Nome della settimana')).toHaveValue('Corsa 6 giorni bis')
+    expect(DEPOSITO_SCHELETRO.leggi('sk-1').nome).toBe('Corsa 6 giorni bis')
+  })
+
+  it('«Salva» dice «Settimana salvata»', async () => {
+    render(<AvvisoHost />)
+    monta('/scheletri/sk-1')
+    await userEvent.type(await screen.findByLabelText('Nome della settimana'), ' bis')
+    await userEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    expect(await screen.findByText('Settimana salvata')).toBeInTheDocument()
   })
 
   it('una seduta salvata dal builder senza cambiarla non è una modifica', async () => {

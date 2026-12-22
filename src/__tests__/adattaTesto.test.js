@@ -16,8 +16,9 @@ function nodo(larghezza, contenuto, figli = []) {
 // La griglia della locandina: ci sta, ma un riquadro dentro trabocca nello
 // spazio fra le colonne («Riscaldamento» nella corsa a quattro colonne).
 describe('adattaTesto', () => {
-  it('rimpicciolisce finché anche ogni riquadro della griglia sta nella sua larghezza', () => {
+  it('rimpicciolisce finché anche ogni pezzo «stretto» sta nella sua larghezza', () => {
     const riquadro = nodo(300, (fs) => fs * 10) // sta fino a 30px
+    riquadro.dataset.stretto = ''
     const griglia = nodo(1000, 500, [riquadro])
     const fs = adattaTesto(griglia, 14, 44, true)
     expect(fs).toBeLessThanOrEqual(30)
@@ -26,6 +27,7 @@ describe('adattaTesto', () => {
 
   it('senza controllo dei figli guarda solo il contenitore', () => {
     const riquadro = nodo(300, (fs) => fs * 10)
+    riquadro.dataset.stretto = ''
     const griglia = nodo(1000, 500, [riquadro])
     expect(adattaTesto(griglia, 14, 44)).toBeGreaterThan(43)
   })

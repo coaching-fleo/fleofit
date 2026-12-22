@@ -9,7 +9,8 @@
 //   · desktop: una riga per settimana e sette colonne, la prima stretta
 //     («Sett. 1»), così le card hanno spazio e il titolo si legge su due righe.
 //     Le sedute si TRASCINANO da un giorno all'altro (`onSposta`).
-//   · tocco su una seduta → `onApri(indice)` (il builder in Ritocca);
+//   · tocco su una seduta → `onApri(indice, rettangolo)` (il builder in Ritocca;
+//     nella scheda atleta l'anteprima, che si apre accanto al rettangolo);
 //   · ⋯ su una seduta → `onMenu(indice)` (Ritocca / Sposta / Togli);
 //   · + su un giorno con posto (meno di 3 sedute) → `onAggiungi(data)`.
 // Un pallino arancione sui giorni in cui qualcuno ha già un workout (`occupate`),
@@ -91,7 +92,7 @@ function Seduta({ voce, indice, data, desktop, trascinabile, onApri, onMenu, onP
       <span aria-hidden="true" className={`absolute left-0 inset-y-0 w-1 ${tono.bg}`} />
       {/* `title`: il titolo intero anche dove si tronca; il nome accessibile resta il testo. */}
       {fisso && desktop && <Lock size={12} aria-label={perche} className="absolute right-2 bottom-2 text-gray-500" />}
-      <button type="button" data-testid="seduta-mese" title={fisso ? `${titolo} · ${perche}` : titolo} onClick={() => onApri(indice)}
+      <button type="button" data-testid="seduta-mese" title={fisso ? `${titolo} · ${perche}` : titolo} onClick={(e) => onApri(indice, e.currentTarget.getBoundingClientRect())}
         className={`flex-1 min-w-0 text-left pl-3.5 pr-1 ${desktop ? 'py-2' : 'py-2.5'}`}>
         <span className={`block font-extrabold text-white leading-snug line-clamp-2 break-words ${desktop ? 'text-[13px]' : 'text-[14.5px]'}`}>{titolo}</span>
         {voce.fatto

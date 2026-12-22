@@ -589,3 +589,24 @@ workout» della barra in alto.
   nel client) e un canale per coach. È una migrazione, e cambia il canale: le app già sugli Store continuerebbero
   a pubblicare su quello pubblico finché non si aggiornano. Va provata su un progetto di prova, perché non si
   verifica dal SQL editor.
+
+## Prova della Home del coach sul PC (21/12/2026, 1280×800)
+
+Provati: calendario e campanella in testata, le card di «In allenamento oggi» (foglio veloce) e
+«Tutti», la griglia «Prossimi giorni» (casella piena → seduta, vuota → `/create` con atleta e
+giorno, nome → scheda atleta, «Mostra tutti»), «Leggi», «Programma», le tre righe di «Oggi», «Da
+guardare», le gare, «Andamento» (`/report?periodo=8`) e «Report settimanale». Tre correzioni:
+
+- **Una casella con due allenamenti nello stesso giorno («H… +1») apriva sempre il primo**: il
+  secondo non si raggiungeva. Ora `Cella` di `CruscottoCoachUI.jsx`, con più di un allenamento,
+  apre una tendina «Quale allenamento?» sotto la casella (`CellaMultipla`, Esc o clic fuori chiude).
+  Vale anche sul telefono.
+- **I fogli contavano «atleti» anche dove le righe sono sedute**: «Feedback da leggere · 113 atleti»
+  con Luca Bianchi due volte. `FoglioListaCoach` ha la prop `parole` (`['feedback','feedback']`,
+  `['allenamento','allenamenti']`); `useRiepilogoCoach` la passa a feedback, «In allenamento oggi»
+  e «Allenamenti scaduti». Gli altri fogli (fermi, da programmare, da rivedere) sono davvero atleti.
+- **Nel Calendario del team Marco si leggeva «M…»**: la pillola «Esempio» accanto al nome lasciava
+  17 px nella colonna stretta. Ora sta sotto il nome (`CalendarioTeam.jsx`).
+
+Visto e lasciato: nelle caselle della griglia il titolo è tagliato a quattro lettere («Hyro…»,
+«Fond…»): il colore dice già la corsia, il titolo intero è nell'`aria-label` e nella seduta.

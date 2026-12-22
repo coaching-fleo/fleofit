@@ -49,6 +49,7 @@ export function trioGarmin(riepilogo) {
   })
   return {
     titolo: 'Recupero',
+    fonte: riepilogo?.fonte || 'Garmin', // linee guida di marchio Garmin: accanto al titolo, mai toglierla
     frase: riepilogo?.frase || { forte: '', testo: '' },
     voci: [
       su100('bb', 'Recupero', tessera('bb'), 'brand'),

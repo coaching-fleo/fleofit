@@ -28,7 +28,7 @@ import { trioGarmin, trioSettimana, trioVuoto } from '../lib/trioDati'
 // Dal 05/12/2026 entrambi i rami sono la carta «Trio» (CardTrio): con `settimana`
 // (gli argomenti di `trioSettimana`) il ramo senza orologio è la Trio della
 // settimana; `altrimenti` resta per chi passa un nodo suo.
-export default function DatiAtleta({ athleteId, settimana = null, altrimenti = null, attesaMs = 2500 }) {
+export default function DatiAtleta({ athleteId, settimana = null, altrimenti = null, attesaMs = 2500, onApri = null }) {
   // undefined = in lettura · [] = niente o errore · righe
   const [giornate, setGiornate] = useState(undefined)
   const [comeStai, setComeStai] = useState(null)
@@ -63,7 +63,7 @@ export default function DatiAtleta({ athleteId, settimana = null, altrimenti = n
   // Un orologio senza nessuno dei tre numeri (Apple Watch: niente Body Battery,
   // stress né punteggio del sonno) → la settimana, non tre trattini.
   if (!garmin || trioVuoto(garmin)) {
-    return settimana ? <CardTrio trio={trioSettimana(settimana)} /> : altrimenti
+    return settimana ? <CardTrio trio={trioSettimana(settimana)} onApri={onApri} /> : altrimenti
   }
-  return <CardTrio trio={garmin} />
+  return <CardTrio trio={garmin} onApri={onApri} />
 }

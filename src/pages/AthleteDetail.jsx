@@ -19,7 +19,7 @@ import { useCentroAtleta } from '../useCentroAtleta'
 import { useDispositivi } from '../useDispositivi'
 import { ICONA_APPLE_HEALTH } from '../lib/appleWatch'
 import ProgrammaMese from '../components/ProgrammaMese'
-import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal } from 'lucide-react'
+import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
@@ -34,7 +34,7 @@ import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
-import { conDurata, durataLibera, sezioniDaSalvare } from '../lib/durataLibera'
+import { conDurata } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { categoriaDi, corsia } from '../lib/categorie'
 import { statoInSettimana } from '../lib/statoSettimana'
@@ -74,7 +74,6 @@ import { gruppiDi } from '../lib/gruppiAtleti'
 import { leggiStatoGarmin, TILE_GARMIN_CONNECT } from '../lib/garmin'
 import CustomAudioPlayer from '../components/CustomAudioPlayer'
 import RpeModal from '../components/RpeModal'
-import RecapAllenamento from '../components/RecapAllenamento'
 import VoiceRecorder from '../components/VoiceRecorder'
 import { partiRipetuta, etichettaParte, durataLeggibile } from '../lib/ripetute'
 import { nomeFase } from '../lib/riscaldamentoCorsa'
@@ -136,7 +135,7 @@ let CardRecuperoPronta = null
 const CardProfiloScarpe = lazy(() => import('../components/ScarpeUI').then(m => ({ default: m.CardProfiloScarpe })))
 
 // Le sotto-pagine del profilo dell'atleta e il loro titolo (02/12/2026).
-const SEZIONI_PROFILO = { andamento: 'Come sto andando', prossimi: 'Prossimi allenamenti', record: 'Personal record', medaglie: 'Medaglie', dispositivi: 'App e dispositivi connessi' }
+const SEZIONI_PROFILO = { andamento: 'Come sto andando', record: 'Personal record', medaglie: 'Medaglie', dispositivi: 'App e dispositivi connessi' }
 
 // Quanto la scheda aspetta Recupero e «Come stai» prima di mostrarsi lo stesso (ms).
 const ATTESA_RECUPERO = 1200
@@ -329,8 +328,6 @@ export default function AthleteDetail() {
   const [savingAutonomous, setSavingAutonomous] = useState(false)
 
   const [showRpeModal, setShowRpeModal] = useState(false)
-  // L'assegnazione appena chiusa, per il recap in stile storie (src/lib/recapAllenamento.js).
-  const [recapAw, setRecapAw] = useState(null)
   const [workoutToComplete, setWorkoutToComplete] = useState(null)
   const [rpeScore, setRpeScore] = useState('5')
   const [rpeNotes, setRpeNotes] = useState('')
@@ -654,20 +651,16 @@ export default function AthleteDetail() {
     })
   }
 
-  // `notaScritta`: il testo che l'atleta ha appena scritto nella card e non è
-  // ancora salvato (arriva da updateWorkoutNote). Senza, la modale RPE parte
-  // dalla nota già salvata.
-  const toggleWorkoutStatus = async (id, currentStatus, scheduledDateStr, notaScritta) => {
+  // Dal 21/12/2026 qui chiude solo lo staff: l'atleta chiude dalla Home e dalla
+  // scheda del workout (il profilo non ha più «Prossimi allenamenti»).
+  const toggleWorkoutStatus = async (id, currentStatus, scheduledDateStr) => {
     if (esempio) return
     const w = workouts.find(wo => wo.id === id)
-    const notaIniziale = (parsed) => notaScritta ?? parsed.text
 
     if (currentStatus === 'completed') {
       const { error } = await supabase.from('athlete_workouts').update({ status: 'pending' }).eq('id', id)
       if (!error) {
         setWorkouts(prev => prev.map(wk => wk.id === id ? { ...wk, status: 'pending' } : wk))
-        // Non conta più nei km della scarpa (non blocca, non rilancia).
-        scarpaCompletamento.annulla(id)
       }
       return
     }
@@ -683,7 +676,7 @@ export default function AthleteDetail() {
           setConfirmInfo(null);
           setWorkoutToComplete(w);
           const parsed = parseNotesAndRpe(w.notes);
-          setRpeNotes(notaIniziale(parsed));
+          setRpeNotes(parsed.text);
           setRpeScore(parsed.rpe);
           setShowRpeModal(true);
         }
@@ -693,7 +686,7 @@ export default function AthleteDetail() {
 
     setWorkoutToComplete(w);
     const parsed = parseNotesAndRpe(w.notes);
-    setRpeNotes(notaIniziale(parsed));
+    setRpeNotes(parsed.text);
     setRpeScore(parsed.rpe);
     setShowRpeModal(true);
   }
@@ -721,19 +714,8 @@ export default function AthleteDetail() {
       setWorkouts(prev => prev.map(w => w.id === workoutToComplete.id ? { ...w, status: newStatus, notes: finalNote } : w))
       setShowRpeModal(false)
       vibraSuccesso()
-      // La scarpa scelta nel foglio (spec §5): dopo il completamento riuscito,
-      // e un suo errore non lo annulla. Fuori dal profilo proprio non fa niente.
-      scarpaCompletamento.registra(workoutToComplete.id, workoutToComplete.workouts?.sections)
-
-      // ⚠️ Solo l'atleta, e questa pagina è anche `/profile`: il coach che
-      // spunta un allenamento dalla scheda di qualcun altro non ha niente da
-      // festeggiare, e il recap gli mostrerebbe uno storico che non è suo.
-      if (role === 'athlete') {
-        setRecapAw({ ...workoutToComplete, status: newStatus, notes: finalNote })
-        supabase.functions.invoke('send-reminders', {
-          body: { mode: 'coach_notification', action: 'completed', athleteName: `${athlete.name} ${athlete.surname}`, workoutTitle: workoutToComplete.workouts?.title || 'Workout', route: `/workout/${workoutToComplete.workouts?.id || workoutToComplete.id}?athlete_id=${athlete.id}` }
-        }).catch(console.error)
-      }
+      // Niente recap, scarpa né notifica al coach: erano dell'atleta che chiudeva
+      // dal suo profilo, e dal 21/12/2026 qui chiude solo lo staff.
       setWorkoutToComplete(null)
     } else {
       setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
@@ -791,26 +773,10 @@ export default function AthleteDetail() {
     })
   }
 
-  const updateWorkoutNote = async (workoutId, notes, workoutTitle) => {
+  // La regola dell'atleta («Hai completato l'allenamento?», salvaNoteAtleta in
+  // WorkoutDetail) qui non serve più dal 21/12/2026: scrive solo lo staff.
+  const updateWorkoutNote = async (workoutId, notes) => {
     if (esempio) return
-    // Stessa regola di salvaNoteAtleta in WorkoutDetail (§9-undequinquagies):
-    // su un allenamento non completato la nota dell'atleta non si salva da
-    // sola. Il sì passa dal completamento di sempre con la nota già dentro,
-    // il «No» non scrive niente e la card tiene il testo.
-    const w = workouts.find(wo => wo.id === workoutId)
-    if (role === 'athlete' && w && w.status !== 'completed') {
-      setConfirmInfo({
-        title: "Hai completato l'allenamento?",
-        message: "La nota si salva quando segni l'allenamento come fatto.",
-        confirmLabel: "Sì, l'ho fatto",
-        cancelLabel: 'No',
-        // ⚠️ Al giro dopo: CustomConfirm chiama onClose subito dopo
-        // onConfirm, e chiuderebbe l'avviso «data futura» appena aperto.
-        onConfirm: () => setTimeout(() => toggleWorkoutStatus(w.id, w.status, w.completed_date, parseNotesAndRpe(notes).text), 0),
-      })
-      return
-    }
-
     const { error } = await supabase
       .from('athlete_workouts')
       .update({ notes })
@@ -818,27 +784,9 @@ export default function AthleteDetail() {
     
     if (!error) {
       setWorkouts(workouts.map(w => w.id === workoutId ? { ...w, notes } : w))
-        if (role === 'athlete') {
-          supabase.functions.invoke('send-reminders', {
-            body: { mode: 'coach_notification', action: 'note', athleteName: `${athlete.name} ${athlete.surname}`, workoutTitle: workoutTitle || 'Workout', noteText: notes, route: `/workout/${workoutId}?athlete_id=${id}` }
-          }).catch(console.error)
-        }
     } else {
       setAlertInfo({ title: 'Errore', message: "Errore durante il salvataggio della nota: " + error.message, type: 'error' })
     }
-  }
-
-  const openEditAutonomous = (aw) => {
-    setAutonomousForm({
-      title: aw.workouts?.title || '',
-      date: aw.completed_date,
-      notes: aw.notes || '',
-      id: aw.workouts?.id,
-      awId: aw.id,
-      durataMin: durataLibera(aw.workouts?.sections),
-      sezioni: aw.workouts?.sections,
-    })
-    setAutonomousModalOpen(true)
   }
 
   const handleSaveAutonomous = async () => {
@@ -850,37 +798,18 @@ export default function AthleteDetail() {
       await titoliDelGiorno(supabase, autonomousForm.date)
     )
     try {
-      let workoutCreato = null
-      if (autonomousForm.id) {
-        const { error: wError } = await supabase.from('workouts').update({
-          title: titoloFinale, date: autonomousForm.date,
-          // La durata segnata dall'atleta (src/lib/durataLibera.js).
-          ...(sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) && { sections: sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) }),
-        }).eq('id', autonomousForm.id)
-        if (wError) throw wError
+      // Solo nuovi: la modifica di un allenamento libero era dell'atleta sul suo
+      // profilo, e dal 21/12/2026 l'atleta la fa dalla Home. Qui lo aggiunge
+      // lo staff che si allena, dal proprio profilo.
+      const { data: workoutCreato, error: wError } = await supabase.from('workouts').insert({
+        title: titoloFinale,
+        date: autonomousForm.date,
+        sections: conDurata(null, autonomousForm.durataMin)
+      }).select().single()
+      if (wError) throw wError
 
-        const { error: awError } = await supabase.from('athlete_workouts').update({ completed_date: autonomousForm.date, notes: autonomousForm.notes }).eq('id', autonomousForm.awId)
-        if (awError) throw awError
-      } else {
-        // Dichiarato fuori dal blocco: la notifica al coach più sotto lo usa, e
-        // con const dentro l'else finiva fuori scope → ReferenceError.
-        const { data: nuovoWorkout, error: wError } = await supabase.from('workouts').insert({
-          title: titoloFinale,
-          date: autonomousForm.date,
-          sections: conDurata(null, autonomousForm.durataMin)
-        }).select().single()
-        if (wError) throw wError
-        workoutCreato = nuovoWorkout
-
-        const { error: awError } = await supabase.from('athlete_workouts').insert({ athlete_id: id, workout_id: workoutCreato.id, completed_date: autonomousForm.date, status: 'completed', notes: autonomousForm.notes })
-        if (awError) throw awError
-      }
-      
-      if (role === 'athlete' && !autonomousForm.id) {
-         supabase.functions.invoke('send-reminders', {
-           body: { mode: 'coach_notification', action: 'custom_workout', athleteName: `${athlete.name} ${athlete.surname}`, workoutTitle: titoloFinale, route: `/workout/${workoutCreato.id}?athlete_id=${id}` }
-         }).catch(console.error)
-      }
+      const { error: awError } = await supabase.from('athlete_workouts').insert({ athlete_id: id, workout_id: workoutCreato.id, completed_date: autonomousForm.date, status: 'completed', notes: autonomousForm.notes })
+      if (awError) throw awError
       setAutonomousModalOpen(false)
       setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
       fetchAthleteData(true)
@@ -1350,7 +1279,6 @@ export default function AthleteDetail() {
               role={role}
               onUploadVoiceNote={uploadVoiceNote}
               onDeleteVoiceNote={deleteVoiceNote}
-              onEditAutonomous={openEditAutonomous}
               soloLettura={esempio}
               onSposta={spostabile(entry.workouts?.sections) ? () => apriSposta(entry, entry.workouts.id, entry.workouts.title) : null}
             />
@@ -1374,7 +1302,6 @@ export default function AthleteDetail() {
           {prossimiInLista.map(entry => {
             const cat = categoriaDi(entry.workouts?.sections)
             const giorno = parseISO(entry.completed_date)
-            const auto = entry.workouts?.sections?.isAutonomous === true
             return (
               <ProssimoConNota key={entry.id} entry={entry} role={role} soloLettura={esempio}
                 onUpdateNote={updateWorkoutNote} onUploadVoiceNote={uploadVoiceNote} onDeleteVoiceNote={deleteVoiceNote}
@@ -1384,7 +1311,7 @@ export default function AthleteDetail() {
                 categoria={corsia(cat).etichetta} colore={coloreCategoria(cat)}
                 dettaglio={entry.status === 'completed' ? 'fatto' : null}
                 onApri={() => navigate(percorsoSeduta(entry.workouts.id, { atletaId: id, awId: entry.id }))}
-                onRimuovi={!esempio && (role !== 'athlete' || auto) ? () => requestRemoveWorkout(entry.id) : null}
+                onRimuovi={!esempio ? () => requestRemoveWorkout(entry.id) : null}
                 onSposta={spostabile(entry.workouts?.sections) ? () => apriSposta(entry, entry.workouts.id, entry.workouts.title) : null} />
             )
           })}
@@ -1473,7 +1400,6 @@ export default function AthleteDetail() {
                   navigate={navigate}
                   athleteId={id}
                   role={role}
-                  onEditAutonomous={openEditAutonomous}
                   onUploadVoiceNote={uploadVoiceNote}
                   onDeleteVoiceNote={deleteVoiceNote}
                   soloLettura={esempio}
@@ -1501,7 +1427,6 @@ export default function AthleteDetail() {
     </>
   )
   // Il profilo dell'atleta, telefono (02/12/2026, spec 2026-12-02-scheda-atleta-e-profilo).
-  const nuovoLibero = () => { setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null }); setAutonomousModalOpen(true) }
   const pProfiloBasic = (
     <>
       <TestaProfilo
@@ -1518,19 +1443,24 @@ export default function AthleteDetail() {
         <RigaProfilo icona={MonitorSmartphone} titolo="App e dispositivi connessi" onClick={() => navigate('/profile/dispositivi')} />
         {scarpe && <RigaProfilo icona={Footprints} titolo="Le mie scarpe" onClick={() => navigate('/scarpe')} />}
       </GruppoProfilo>
-      <GruppoProfilo titolo="Il mio allenamento">
-        {!soloCentro && <RigaProfilo icona={TrendingUp} titolo="Come sto andando" onClick={() => navigate('/profile/andamento')} />}
-        {!soloCentro && <RigaProfilo icona={CalendarDays} titolo="Prossimi allenamenti" onClick={() => navigate('/profile/prossimi')} />}
-        <RigaProfilo icona={FolderArchive} titolo="Storico" onClick={() => navigate('/storico')} />
-        {!soloCentro && <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />}
-        {medaglie && (
-          <RigaProfilo icona={Award} titolo="Medaglie"
-            dettaglio={(n => (n ? `${n} di ${medaglie.length} conquistate` : `${medaglie.length} da conquistare`))(medaglie.filter(m => m.livello != null).length)}
-            onClick={() => navigate('/profile/medaglie')} />
-        )}
-        {challengeAccesa && <RigaProfilo icona={Medal} titolo={`${NOME_APP} CHALLENGE`} onClick={() => navigate('/challenge')} />}
-        {!soloCentro && <RigaProfilo icona={Plus} titolo="Aggiungi allenamento libero" onClick={nuovoLibero} />}
-      </GruppoProfilo>
+      {/* Riordinato il 21/12/2026 (richiesta del committente: «voci a caso»).
+          Qui restano solo i progressi; usciti i doppioni: «Prossimi allenamenti»
+          (c'è la tab Calendario, e «In arrivo» in Home), «Storico» (è una tab),
+          «Aggiungi allenamento libero» (sta in Home, in fondo a «In arrivo»).
+          La CHALLENGE è passata in Home (CardChallengeHome): qui resta solo
+          per chi è «solo centro», che come Home ha il centro. */}
+      {(!soloCentro || medaglie || challengeAccesa) && (
+        <GruppoProfilo titolo="I miei progressi">
+          {!soloCentro && <RigaProfilo icona={TrendingUp} titolo="Come sto andando" onClick={() => navigate('/profile/andamento')} />}
+          {!soloCentro && <RigaProfilo icona={Trophy} titolo="Personal record" onClick={() => navigate('/profile/record')} />}
+          {medaglie && (
+            <RigaProfilo icona={Award} titolo="Medaglie"
+              dettaglio={(n => (n ? `${n} di ${medaglie.length} conquistate` : `${medaglie.length} da conquistare`))(medaglie.filter(m => m.livello != null).length)}
+              onClick={() => navigate('/profile/medaglie')} />
+          )}
+          {soloCentro && challengeAccesa && <RigaProfilo icona={Medal} titolo={`${NOME_APP} CHALLENGE`} onClick={() => navigate('/challenge')} />}
+        </GruppoProfilo>
+      )}
       <GruppoProfilo titolo="Account">
         <RigaProfilo icona={Pencil} titolo="Modifica profilo" onClick={() => setShowEditModal(true)} />
         <RigaProfilo icona={Settings} titolo="Impostazioni" onClick={() => navigate('/settings')} />
@@ -1583,9 +1513,6 @@ export default function AthleteDetail() {
       </header>
       {/* Il titolo è già la pagina: qui niente «Come stai andando» ripetuto sotto. */}
       {sezione === 'andamento' && <>{pAndamento}{pRecupero}</>}
-      {sezione === 'prossimi' && (nextEvent || todayWorkoutsList.length > 0 || upcomingWorkoutsList.length > 0
-        ? <>{pObiettivo}{pOggi}{pPiano}</>
-        : <p className="px-1 text-sm text-muted">Niente in programma per ora.</p>)}
       {sezione === 'record' && pRecord}
       {/* Niente finché non si sa (caricamento, interruttore spento, rete giù). */}
       {sezione === 'medaglie' && medaglie && <Suspense fallback={null}><MedagliePagina medaglie={medaglie} /></Suspense>}
@@ -1942,19 +1869,6 @@ export default function AthleteDetail() {
         </div>,
         document.body
       )}
-      {recapAw && createPortal(
-        <RecapAllenamento
-          aw={recapAw}
-          atletaId={athlete?.id}
-          onChiudi={() => setRecapAw(null)}
-          onNote={(awId, notes) => setWorkouts(prev => prev.map(w => w.id === awId ? { ...w, notes } : w))}
-          onApri={(passo) => {
-            setRecapAw(null)
-            if (passo.workoutId) navigate(percorsoSeduta(passo.workoutId, { atletaId: athlete?.id, awId: passo.id }))
-          }}
-        />,
-        document.body
-      )}
       {showRpeModal && createPortal(
         <RpeModal 
           score={rpeScore} 
@@ -1964,7 +1878,6 @@ export default function AthleteDetail() {
           onSave={handleRpeSubmitAthleteDetail} 
           onCancel={() => { setShowRpeModal(false); setWorkoutToComplete(null); }} 
           saving={savingRpe} 
-          scarpa={scarpaCompletamento.propRiga(workoutToComplete?.workouts?.sections, workoutToComplete?.id)}
         />,
         document.body
       )}
@@ -2067,7 +1980,7 @@ function SocialLinkModal({ athlete, type, onClose, onSaved }) {
   )
 }
 
-function TodayAthleteWorkoutCard({ entry, onToggleStatus, onUpdateNote, onRemove, navigate, athleteId, role, onEditAutonomous, onUploadVoiceNote, onDeleteVoiceNote, onSposta, soloLettura = false }) {
+function TodayAthleteWorkoutCard({ entry, onToggleStatus, onUpdateNote, onRemove, navigate, athleteId, role, onUploadVoiceNote, onDeleteVoiceNote, onSposta, soloLettura = false }) {
   const parsed = parseNotesAndRpe(entry.notes)
   const [note, setNote] = useState(parsed.text)
   const [saving, setSaving] = useState(false)
@@ -2121,14 +2034,7 @@ function TodayAthleteWorkoutCard({ entry, onToggleStatus, onUpdateNote, onRemove
             {fatto ? 'Completato! 🎉' : (isEvent ? 'In programma oggi 🏁' : 'Da fare oggi 🔥')}
           </span>
           <span className="flex-1" />
-          {!soloLettura && (role !== 'athlete' || isAuto) && (<>
-            {role === 'athlete' && isAuto && onEditAutonomous && (
-              <button aria-label="Modifica l'allenamento libero" title="Modifica allenamento libero"
-                onClick={(e) => { e.stopPropagation(); onEditAutonomous(entry) }}
-                className="tocco-ampio -my-2 w-9 h-9 grid place-items-center rounded-full text-muted hover:text-brand transition">
-                <Edit size={17} />
-              </button>
-            )}
+          {!soloLettura && (<>
             {onSposta && (
               <button aria-label="Sposta l'allenamento" title="Sposta a un altro giorno"
                 onClick={(e) => { e.stopPropagation(); onSposta() }}
@@ -2547,7 +2453,7 @@ function ProssimoConNota({ entry, role, onUpdateNote, onUploadVoiceNote, onDelet
   )
 }
 
-function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navigate, athleteId, role, onEditAutonomous, onUploadVoiceNote, onDeleteVoiceNote, soloLettura = false }) {
+function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navigate, athleteId, role, onUploadVoiceNote, onDeleteVoiceNote, soloLettura = false }) {
   const parsed = parseNotesAndRpe(entry.notes)
   const [note, setNote] = useState(parsed.text)
   const [saving, setSaving] = useState(false)
@@ -2612,17 +2518,8 @@ function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navig
             {format(parseISO(entry.completed_date), 'EEEE d MMMM yyyy', { locale: it })}
           </p>
         </div>
-        {!soloLettura && (role !== 'athlete' || isAuto) && (
+        {!soloLettura && (
           <div className="flex items-center gap-1 shrink-0 ml-2">
-            {role === 'athlete' && isAuto && onEditAutonomous && (
-              <button aria-label="Modifica l'allenamento libero" 
-                onClick={(e) => { e.stopPropagation(); onEditAutonomous(entry); }}
-                className="tocco-ampio text-muted hover:text-brand transition p-1"
-                title="Modifica allenamento libero"
-              >
-                <Edit size={18} />
-              </button>
-            )}
             <button aria-label="Elimina l'allenamento" 
               onClick={(e) => { e.stopPropagation(); onRemove(entry.id); }}
               className="tocco-ampio text-muted hover:text-red-500 transition p-1"

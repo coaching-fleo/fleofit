@@ -287,8 +287,8 @@ describe('La barra fissa', () => {
     expect(screen.queryByRole('button', { name: /Assegna/ })).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/Crea un workout/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: "Chiedi all'IA" })).not.toBeInTheDocument()
-    // Al suo posto il gesto che gli appartiene.
-    expect(screen.getByRole('button', { name: /Aggiungi allenamento libero/ })).toBeInTheDocument()
+    // Dal 21/12/2026 nemmeno «Aggiungi allenamento libero»: sta in Home.
+    expect(screen.queryByRole('button', { name: /Aggiungi allenamento libero/ })).not.toBeInTheDocument()
   })
 })
 

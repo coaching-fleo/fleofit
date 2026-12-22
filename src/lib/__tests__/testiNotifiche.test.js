@@ -119,4 +119,10 @@ describe('titoli delle notifiche senza emoji', () => {
       .filter(r => /\btitle\b|TITOLO_|PREFISSO_/.test(r) && !/_VECCHIO/.test(r) && !r.trim().startsWith('//'))
     expect(righe.filter(r => emoji.test(r))).toEqual([])
   })
+  it('un libero con una data futura dice che è programmato, e quando', () => {
+    const t = testoNotificaCoach({ athleteName: 'Sara', workoutTitle: 'Sled', action: 'custom_workout', programmato: true, quando: 'mer 23 dic' })
+    expect(t.title).toBe('Allenamento libero programmato')
+    expect(t.bodyMsg).toBe('Sara ha programmato: Sled per mer 23 dic')
+    expect(testoNotificaCoach({ athleteName: 'Sara', workoutTitle: 'Sled', action: 'custom_workout', programmato: 'si' }).bodyMsg).toBe('Sara ha aggiunto: Sled')
+  })
 })

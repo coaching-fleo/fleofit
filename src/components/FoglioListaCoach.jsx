@@ -26,9 +26,11 @@ const TONI_PILLOLA = {
   neutro: 'bg-white/5 text-gray-300 border-white/10',
 }
 
-const atleti = (n) => `${n} ${n === 1 ? 'atleta' : 'atleti'}`
+// `parole` (21/12/2026): cosa si conta. Di solito atleti; i feedback sono uno per seduta,
+// e lo stesso atleta può averne più d'uno: «113 atleti» con Luca Bianchi due volte era falso.
+const conta = (n, [uno, tanti] = ['atleta', 'atleti']) => `${n} ${n === 1 ? uno : tanti}`
 
-export default function FoglioListaCoach({ titolo, persone = [], filtri = [], filtroIniziale = 0, laterale = false, ripreso = null, onScegli, onFiltro, onChiudi }) {
+export default function FoglioListaCoach({ titolo, parole, persone = [], filtri = [], filtroIniziale = 0, laterale = false, ripreso = null, onScegli, onFiltro, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   // `ripreso` (01/12/2026): al ritorno da una scheda tornano anche ricerca, blocchi e scorrimento.
   const [testo, setTesto] = useState(() => ripreso?.testo ?? '')
@@ -57,8 +59,8 @@ export default function FoglioListaCoach({ titolo, persone = [], filtri = [], fi
   const restano = visibili.length - mostrate.length
 
   const sottotitolo = testo.trim()
-    ? `${atleti(visibili.length)} per «${testo.trim()}»`
-    : atleti(visibili.length)
+    ? `${conta(visibili.length, parole)} per «${testo.trim()}»`
+    : conta(visibili.length, parole)
 
   const posizione = laterale
     ? 'right-0 top-0 bottom-0 w-[440px] max-w-full rounded-l-3xl border-l'

@@ -8,7 +8,8 @@
 // (e da statisticheCoach.js per feedback, fermi, scaduti). Qui non si calcola,
 // e dove il dato manca si scrive «—» invece di uno zero (CLAUDE.md §9).
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { User, ChevronRight, CalendarDays } from 'lucide-react'
 import { corsia } from '../lib/categorie'
 import { TONI_RISPOSTA } from '../lib/comeStai'
@@ -375,12 +376,58 @@ export function Cella({ cella, compatto, onApri, onProgramma }) {
     : ch.completato ? `${c.bg} ${c.testoSuBg}`
       : ch.saltato ? 'bg-red-500/[.12] border border-red-500/50 text-red-400'
         : `border-[1.5px] ${c.txt} ${BORDO[ch.categoria] || BORDO.Hyrox}`
-  return (
+  if (altre === 0) return (
     <button type="button" onClick={() => onApri(ch)}
       aria-label={`${ch.titolo}${ch.completato ? ', fatto' : ch.saltato ? ', saltato' : ''}`}
       className={`${base} ${stile} transition hover:brightness-110`}>
-      <span className="truncate">{etichetta}</span>{altre > 0 && <span className="ml-0.5 opacity-80">+{altre}</span>}
+      <span className="truncate">{etichetta}</span>
     </button>
+  )
+  // Più allenamenti nello stesso giorno: il clic fa scegliere quale aprire. Prima apriva
+  // sempre il primo, e il «+1» non portava da nessuna parte (prova della Home sul PC, 21/12/2026).
+  return <CellaMultipla chips={cella.chips} base={base} stile={stile} etichetta={etichetta} onApri={onApri} />
+}
+
+const statoChip = (ch) => ch.categoria === 'Event' ? 'gara' : ch.completato ? 'fatto' : ch.saltato ? 'saltato' : 'da fare'
+
+function CellaMultipla({ chips, base, stile, etichetta, onApri }) {
+  // Il rettangolo della cella, preso al clic: dice dove aprire la scelta (null = chiusa).
+  const [r, setR] = useState(null)
+  const chiudi = () => setR(null)
+  useEffect(() => {
+    if (!r) return
+    const tasto = (e) => { if (e.key === 'Escape') setR(null) }
+    window.addEventListener('keydown', tasto)
+    return () => window.removeEventListener('keydown', tasto)
+  }, [r])
+  const LARGHEZZA = 240
+  return (
+    <>
+      <button type="button" aria-haspopup="menu" aria-expanded={!!r}
+        onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); setR(x => (x ? null : box)) }}
+        aria-label={`${chips.length} allenamenti: ${chips.map(c => c.titolo).join(', ')}`}
+        className={`${base} ${stile} transition hover:brightness-110`}>
+        <span className="truncate">{etichetta}</span><span className="ml-0.5 opacity-80">+{chips.length - 1}</span>
+      </button>
+      {r && createPortal(
+        <div className="fixed inset-0 z-[90]" onClick={chiudi}>
+          <div role="menu" aria-label="Quale allenamento?" onClick={(e) => e.stopPropagation()}
+            style={{ top: r.bottom + 6, left: Math.max(8, Math.min(r.left, window.innerWidth - LARGHEZZA - 8)), width: LARGHEZZA }}
+            className="modal-transition absolute p-1.5 rounded-2xl bg-[#1e1e1e] border border-[#2a2a2a] shadow-2xl flex flex-col gap-0.5">
+            {chips.map((ch, i) => (
+              <button key={`${ch.workoutId ?? ch.titolo}-${i}`} type="button" role="menuitem"
+                onClick={() => { chiudi(); onApri(ch) }}
+                className="min-h-[42px] rounded-xl px-3 flex items-center gap-2.5 text-left hover:bg-white/[.06] transition">
+                <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${corsia(ch.categoria).bg}`} />
+                <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-200 truncate">{ch.titolo}</span>
+                <span className="shrink-0 text-[11px] font-bold text-gray-500">{statoChip(ch)}</span>
+              </button>
+            ))}
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
 

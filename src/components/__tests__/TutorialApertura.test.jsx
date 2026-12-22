@@ -221,17 +221,15 @@ describe('Il capitolo 1', () => {
     for (const titolo of ['Home', 'Calendario']) {
       fireEvent.click(within(await fumetto(titolo)).getByRole('button', { name: 'Avanti' }))
     }
-    // Sull'ultima voce della barra il coach tocca già l'ingranaggio.
+    // Sull'ultima voce della barra il coach tocca già Atleti.
     await fumetto('Libreria')
-    fireEvent.click(screen.getByRole('button', { name: 'vai alle impostazioni' }))
-    fireEvent.click(within(await fumetto('Libreria')).getByRole('button', { name: 'Avanti' }))
-    // Già in Impostazioni: il passo dell'ingranaggio va avanti da solo, e i codici
-    // si vedono lì, senza che la guida porti da nessuna parte.
-    expect(await fumetto('Codici invito.')).toBeInTheDocument()
-    expect(screen.getByTestId('rotta')).toHaveTextContent('/settings')
-    // Da lì il coach tocca già Atleti.
     fireEvent.click(screen.getByRole('button', { name: 'vai agli atleti' }))
-    fireEvent.click(within(await fumetto('Codici invito.')).getByRole('button', { name: 'Avanti' }))
+    fireEvent.click(within(await fumetto('Libreria')).getByRole('button', { name: 'Avanti' }))
+    // Già in Atleti: il passo di Atleti va avanti da solo, e «Invita» si vede lì,
+    // senza che la guida porti da nessuna parte (dal 21/12/2026 non si passa più da Impostazioni).
+    expect(await fumetto('I tuoi atleti veri li inviti da qui.')).toBeInTheDocument()
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/athletes')
+    fireEvent.click(within(await fumetto('I tuoi atleti veri li inviti da qui.')).getByRole('button', { name: 'Avanti' }))
     expect(await fumetto('Questo è Marco.')).toBeInTheDocument()
     // E da Marco apre già il builder.
     fireEvent.click(screen.getByRole('button', { name: 'vai al builder' }))
@@ -642,7 +640,7 @@ describe('Il capitolo 2', () => {
     expect(statoTutorial(UID).capitolo2.stato).not.toBe('in_corso')
   })
 
-  it('«Manda il codice a un atleta» chiude il capitolo come fatto e apre i codici invito', async () => {
+  it('«Manda il codice a un atleta» chiude il capitolo come fatto e apre «Invita» in Atleti', async () => {
     ctrl.capitoli = { capitolo2: () => ({ E: [passo('fine', 'Fine di prova', {
       bottoni: [{ etichetta: 'Manda il codice a un atleta', azione: 'codice' }, { etichetta: 'Fatto', azione: 'avanti' }],
     })] }) }
@@ -652,8 +650,8 @@ describe('Il capitolo 2', () => {
     await attesa()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(statoTutorial(UID).capitolo2.stato).toBe('fatto')
-    expect(screen.getByTestId('rotta')).toHaveTextContent('/settings')
-    expect(screen.getByTestId('ricerca')).toHaveTextContent('?codici=1')
+    expect(screen.getByTestId('rotta')).toHaveTextContent('/athletes')
+    expect(screen.getByTestId('ricerca')).toHaveTextContent('?invita=1')
   })
 
   it('l\'ultimo «Avanti» chiude il capitolo come fatto; «Salta» in alto lo segna saltato', async () => {

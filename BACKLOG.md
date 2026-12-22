@@ -15,8 +15,8 @@
 > (ventiquattresima eccezione). Passi del committente, in ordine: (1) sì esplicito e applicazione a mano di
 > `supabase/schema/challenge_2026-12-14.sql` (controllando l'URL del progetto `riyqtcssllupakjtoehj`);
 > (2) `tools/verifica-challenge.sql` senza `FALLITO`; (3) pubblicare `send-reminders`, `garmin-webhook`, `apple-attivita`;
-> (4) `challenge` a `admin` e prova sul telefono, sulla TV e sull'orologio; (5) Hyrox al Garmin per tutti (`garmin_hyrox`
-> a `tutti`), se non già fatto; (6) dopo la prova, la soglia giusta in `challenge.soglia_sospetto_s`; (7) `challenge` a `tutti`.
+> (4) `challenge` a `admin` e prova sul telefono, sulla TV e sull'orologio; (5) ✅ Hyrox al Garmin per tutti (acceso
+> il 16/12/2026); (6) dopo la prova, la soglia giusta in `challenge.soglia_sospetto_s`; (7) `challenge` a `tutti`.
 > La voce sulla classifica è già in `public/privacy-policy.html` (versione del 14/12/2026): arriva sul sito con il prossimo `app:main`.
 
 > 💳 **Dopo la registrazione aperta (09/12/2026)**, `docs/memoria/accesso.md`: (1) un **paywall** per coach e centro
@@ -233,10 +233,8 @@ provate dal committente con l'atleta di prova: `docs/memoria/garmin.md`.
    «Refresh Tests» → richiesta di produzione a Garmin → svuotare `GARMIN_ATLETI_PROVA` →
    etichette privacy e note per il revisore nella versione App Store che porta Garmin (la 1.2.3?).
    La policy va su `main` (`app:main`, solo su richiesta) prima di aprire a tutti.
-3. ⌚ **Hyrox all'orologio: ripreso il 10/12/2026**, codice scritto (Training API, «cronometro guidato»):
-   da pubblicare `garmin-training`, secret `GARMIN_HYROX_PROVA`, prova sull'orologio, poi `garmin_hyrox` a
-   `tutti` (`docs/memoria/garmin.md`, «Fase 3-bis»). ⏳ 16/12/2026: deciso per tutti, script
-   `tools/garmin-hyrox-interruttore.sql` da eseguire a mano. ⏸️ **Il Gym all'orologio resta IN PAUSA** (decisione
+3. ✅ **Hyrox all'orologio: acceso per tutti dal 16/12/2026** (verificato in produzione il 22/12/2026,
+   `docs/memoria/garmin.md`, «Fase 3-bis»). ⏸️ **Il Gym all'orologio resta IN PAUSA** (decisione
    del 29/10/2026): va pensato come tradurre le serie nei passi di Garmin; si riprende con
    brainstorming → spec → piano.
 4. 🏃 **La corsa nel dettaglio (01/12/2026)** — codice scritto, spento (`funzioni_app.corsa_garmin`

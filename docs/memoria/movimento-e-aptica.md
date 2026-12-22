@@ -864,3 +864,16 @@ dicevano a colpo d'occhio cosa era nuovo.
   larghezza. Provata nel browser: scorrendo resta a filo del bordo alto del contenitore, e le righe le passano sotto.
 - Test: `giorniNotifiche.test.js`, `RigaNotifica.test.jsx`.
 
+## Gli ultimi punti minori delle notifiche (21/12/2026)
+
+- **Pop della campanella**: con la Home aperta, ogni notifica che arriva in tempo reale (non letta) fa crescere
+  `arriviNotifiche`; `BottoneVetro` rimonta il pallino con `key={arrivi}` e la classe `.badge-pop` di `index.css`
+  (0,4 → 1,6 → 1 in 280 ms, uno solo; niente con «riduci movimento»). All'apertura il pallino compare fermo.
+  Niente vibrazione: non è un'azione della persona.
+- **«Segna come lette» con «Annulla»**: `segnaTutteLette` in Home. Le id toccate tornano dal server (`.select('id')`),
+  quindi «Annulla» rimette da leggere anche quelle oltre le 30 caricate, e nessuna arrivata dopo. Provato nel browser.
+- **Non cambiato**: toccare una push svuota il centro notifiche del telefono. L'app lo svuota comunque a ogni apertura
+  e a ogni ritorno in primo piano (`App.jsx`, `appStateChange`), apposta: le notifiche restano tutte nella campanella.
+  Togliere solo quella toccata non cambierebbe niente (la review del 21/12 l'aveva segnato per errore).
+- Test: `HomeNotificheAnnulla.test.jsx`.
+

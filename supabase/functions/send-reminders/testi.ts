@@ -26,6 +26,7 @@ export const TITOLO_COLLEGATO = TITOLO_REGISTRATO
 // campanella ci sono ancora righe scritte prima, e il riepilogo le deve contare.
 export const TITOLO_COMPLETATO = 'Allenamento completato'
 export const TITOLO_LIBERO = 'Nuovo allenamento libero'
+export const TITOLO_LIBERO_PROGRAMMATO = 'Allenamento libero programmato'
 export const PREFISSO_NOTA = 'Nota da '
 export const TITOLO_COMPLETATO_VECCHIO = `✅ Workout completato!`
 export const TITOLO_LIBERO_VECCHIO = `🏃‍♂️ Nuovo allenamento libero`
@@ -43,6 +44,11 @@ export function testoNotificaCoach(body: Record<string, any>): TestoNotifica {
     const fonte = fonteAmmessa(body.fonte)
     const suffisso = fonte ? ` · da ${fonte}` : (body.daGarmin === true ? SUFFISSO_DA_GARMIN : '')
     bodyMsg = `${body.athleteName} ha completato: ${body.workoutTitle}${suffisso}`
+  } else if (body.action === 'custom_workout' && body.programmato === true) {
+    // Un libero con una data futura (21/12/2026): non è fatto, è in programma.
+    // `quando` arriva già scritto per esteso («mer 28 ott»), come per `moved`.
+    title = TITOLO_LIBERO_PROGRAMMATO
+    bodyMsg = `${body.athleteName} ha programmato: ${body.workoutTitle}${body.quando ? ` per ${body.quando}` : ''}`
   } else if (body.action === 'custom_workout') {
     title = TITOLO_LIBERO
     bodyMsg = `${body.athleteName} ha aggiunto: ${body.workoutTitle}`

@@ -69,8 +69,8 @@ import FoglioUsaTipo from '../components/FoglioUsaTipo'
 import { segnalaMomentoNotifiche } from '../lib/permessoNotifiche'
 import { DEPOSITO_SETTIMANA } from '../lib/bozzaSettimana'
 import { DEPOSITO_WORKOUT } from '../lib/bozzaWorkout'
-import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO } from '../lib/scheletri'
-import { DEPOSITO_RIPROPOSTA, chiaveVoce } from '../lib/riproposta'
+import { DEPOSITO_SCHELETRO, giornoDiVoce, GIORNI_SCHELETRO, sedutaDaCompletare, senzaSeduta } from '../lib/scheletri'
+import { DEPOSITO_RIPROPOSTA, chiaveVoce, togliVoce } from '../lib/riproposta'
 import { segnoDi, conSegno } from '../lib/segnoScheletro'
 import { trovaSorelle, aggiornaSorelle, testoEsito } from '../lib/sorelle'
 import FoglioPerChi from '../components/scheletri/FoglioPerChi'
@@ -3048,7 +3048,10 @@ const RITOCCHI = {
 function testoRitocco(modo, voce) {
   if (modo === 'bozza_settimana') return 'Stai ritoccando la bozza della settimana'
   if (modo === 'bozza_workout') return 'Stai ritoccando la bozza dei workout'
-  if (modo === 'bozza_scheletro') return 'Stai scrivendo una seduta della settimana'
+  if (modo === 'bozza_scheletro') {
+    const g = GIORNI_SCHELETRO[giornoDiVoce(voce?.data)]
+    return g ? `Stai scrivendo la seduta di ${g.toLowerCase()}` : 'Stai scrivendo una seduta della settimana'
+  }
   const d = parseISO(voce?.data || '')
   const giorno = isValid(d) ? format(d, 'EEEE d', { locale: it }) : ''
   const settimana = Number.isInteger(voce?.settimana) ? `la settimana ${voce.settimana + 1}` : 'il mese'
@@ -3100,6 +3103,9 @@ function Costruttore() {
   // Solo il builder normale scrive la bozza (non i modelli né «Ritocca»).
   const tieneBozza = !modello && !ritocco
   const regoleRitocco = modoR ? RITOCCHI[modoR.modo] : null
+  // Una seduta della settimana o del mese (review UX del 21/12/2026): il bottone
+  // dice «Salva seduta», e salvando l'avviso dice dove è finita.
+  const ritoccoSeduta = modoR?.modo === 'bozza_scheletro' || modoR?.modo === 'riproposta'
   const chiaveDi = (b) => regoleRitocco?.chiaveDi(b) ?? null
   const depositoRitocco = { deposito: regoleRitocco?.deposito ?? DEPOSITO_WORKOUT, chiaveDi }
   // «Usa in un workout nuovo» (Allenamenti tipo, 16/12/2026): da /modelli,
@@ -3948,6 +3954,7 @@ function Costruttore() {
         setShowExitConfirm(true)
       } else {
         if (!ritocco) togliBozzaWorkout()
+        togliSedutaVuota()
         indietro()
       }
     }
@@ -3968,7 +3975,9 @@ function Costruttore() {
     ? nomeFissato
     : scegliNome(candidati, semeNome)
   const nomeAutomatico = conNomeCasuale ? nomeCasuale : generaTitolo(date)
-  const nomeMostrato = title.trim() || nomeAutomatico || generaTitolo(date)
+  // Una seduta della settimana non ha una data vera: senza nome si chiama col suo
+  // giorno, non «Allenamento libero» (che una corsa o un Hyrox non sono).
+  const nomeMostrato = title.trim() || nomeAutomatico || (giornoScheletro ? `Seduta di ${giornoScheletro.toLowerCase()}` : generaTitolo(date))
 
   // I tre numeri in cima allo step 2 e i segmenti della barra. Un useMemo e non
   // uno stato aggiornato da un effetto: sono una funzione dei blocchi, e uno
@@ -4230,6 +4239,26 @@ function Costruttore() {
     setSaved(true)
     vibraSuccesso()
     indietro()
+    // Tornando alla settimana (o al mese) la seduta è una fra tante: si dice che è
+    // salvata, e che agli atleti ancora non arriva niente (principi 36 e 58).
+    if (ritoccoSeduta) {
+      mostraAvviso({ testo: modoR.modo === 'riproposta' ? 'Seduta aggiornata nel mese' : 'Seduta salvata nella settimana' })
+    }
+  }
+
+  /**
+   * Una seduta appena aggiunta e lasciata vuota (review UX del 21/12/2026): uscendo
+   * senza scriverci niente si toglie da sola, invece di restare «Da completare» e
+   * bloccare «Salva» e «Assegna» (principio 14: lo fa l'app, non il coach). Solo se
+   * la bozza è ancora quella aperta: le pagine la rileggono montandosi.
+   */
+  const togliSedutaVuota = () => {
+    if (!ritoccoSeduta || !voceDiPartenza || !sedutaDaCompletare(voceDiPartenza)) return
+    const deposito = depositoRitocco.deposito
+    const bozza = deposito.leggi(ritocco)
+    const voce = bozza?.voci?.[indiceVoce]
+    if (!voce || chiaveDi(bozza) !== chiaveConfronto || chiaveVoce(voce) !== chiaveVoce(voceDiPartenza)) return
+    deposito.salva(ritocco, modoR.modo === 'riproposta' ? togliVoce(bozza, chiaveVoce(voce)) : senzaSeduta(bozza, indiceVoce))
   }
 
   const performSave = async (saveAsNew) => {
@@ -4489,7 +4518,7 @@ function Costruttore() {
           L'etichetta «Salvo…» resta nel DOM anche se trasparente — è il
           nome accessibile del bottone mentre è una pillola. */}
       <CtaPrimaria onClick={handleSave} disabled={saving} attesa={saving} icona={Save} guida="salva-workout">
-        {saving ? 'Salvo…' : saved ? 'Salvato!' : versoAssegna ? 'Salva e assegna' : 'Salva workout'}
+        {saving ? 'Salvo…' : saved ? 'Salvato!' : versoAssegna ? 'Salva e assegna' : ritoccoSeduta ? 'Salva seduta' : 'Salva workout'}
       </CtaPrimaria>
     </>
   )
@@ -4597,6 +4626,7 @@ function Costruttore() {
       `}</style>
       <TestataCrea
         passo={step}
+        etichettaIndietro={ritoccoSeduta ? (modoR.modo === 'riproposta' ? 'Torna al mese' : 'Torna alla settimana') : null}
         onIndietro={passo === 1 && daBarra && !sourceId ? null : handleBack}
         titolo={modello ? (tipoAllenamento ? `${modello === 'nuovo' ? 'Nuovo' : 'Modifica'} allenamento` : `${modello === 'nuovo' ? `Nuov${(SEZIONE[category] || SEZIONE.Hyrox).o}` : 'Modifica'} ${(SEZIONE[category] || SEZIONE.Hyrox).nome}`) : passo === 2 ? nomeMostrato : null}
         codice={passo === 2 && !modello ? codice : null}
@@ -5130,6 +5160,7 @@ function Costruttore() {
               <button 
                 onClick={() => {
                   if (!modello && !ritocco) togliBozzaWorkout()
+                  togliSedutaVuota()
                   // ⚠️ `pendingPath` è o una rotta intercettata (una stringa)
                   // o la sentinella del tasto indietro, che NON è una rotta:
                   // passarla a `navigate` porterebbe su `/-1`.

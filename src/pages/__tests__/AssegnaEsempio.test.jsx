@@ -286,6 +286,11 @@ describe('Il calendario del team (desktop)', () => {
     const nomi = screen.getAllByRole('button', { name: /^Copia la settimana di/ }).map(b => b.getAttribute('aria-label'))
     expect(nomi[0]).toBe('Copia la settimana di Marco')
     expect(screen.getByText('Esempio')).toBeInTheDocument()
+    // La pillola sta sotto il nome, non sulla stessa riga: accanto, nella colonna stretta,
+    // lasciava a «Marco» lo spazio di una lettera.
+    const nome = screen.getByText('Marco', { selector: 'span' })
+    expect(nome.parentElement).toContainElement(screen.getByText('Esempio'))
+    expect(nome.parentElement.className).toContain('flex-col')
   })
 
   it('trascinare un workout su Marco lo assegna sul dispositivo, senza insert né notifica', async () => {

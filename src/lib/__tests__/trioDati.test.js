@@ -63,6 +63,13 @@ describe('trioGarmin', () => {
     expect(t.frase).toEqual(frase)
   })
 
+  // Linee guida di marchio Garmin: la fonte sta accanto al titolo.
+  it('dice da quale orologio vengono i numeri', () => {
+    expect(trioGarmin({ frase, tessere: [], fonte: 'Garmin e Apple Watch' }).fonte).toBe('Garmin e Apple Watch')
+    expect(trioGarmin({ frase, tessere: [] }).fonte).toBe('Garmin')
+    expect(trioSettimana({}).fonte).toBeUndefined()
+  })
+
   it('solo il sonno', () => {
     const t = trioGarmin({ frase, sonno: { punteggio: 70 }, tessere: [] })
     expect(voce(t, 'bb').valore).toBeNull()

@@ -109,6 +109,10 @@ describe('Capitolo 2: le tappe', () => {
     // Sul PC la barra porta già in Modelli: il passo della Libreria non c'è.
     expect(desktop.A.map((p) => p.id)).toEqual(['a-benvenuto', 'a-libreria', 'a-tre'])
     expect(desktop.A[1].guida).toBe('nav-modelli')
+    // Sul PC i tre tipi sono il menu a sinistra: il passo lo accende e lo dice.
+    expect(desktop.A.at(-1).guida).toBe('modelli-tipi')
+    expect(desktop.A.at(-1).titolo).toMatch(/a sinistra/)
+    expect(tappe.A.at(-1).titolo).not.toMatch(/sinistra/)
     const tre = tappe.A.at(-1)
     expect(tre).toMatchObject({ tipo: 'guarda', velo: false })
     expect(tre.testo).toMatch(/sezione/i)
@@ -118,6 +122,12 @@ describe('Capitolo 2: le tappe', () => {
 
   it('B: un bottone riapre il workout del capitolo 1; senza workout il coach tocca +', () => {
     expect(tappe.B[0]).toMatchObject({ id: 'b-riapri', tipo: 'guarda', guida: null })
+    // Il capitolo 2 può partire giorni dopo il primo: nessun testo dice «di prima».
+    const testi = Object.values(tappe).flat().flatMap((p) => [p.titolo, p.testo, ...Object.values(p.testoPer || {})])
+    expect(testi.filter((t) => /di prima|salvato prima/.test(t || ''))).toEqual([])
+    expect(tappe.B[0].titolo).toBe('Partiamo da un tuo workout.')
+    // Chi apre il capitolo 2 senza il primo non sa chi è Marco: il primo passo lo presenta.
+    expect(tappe.A[0].testo).toMatch(/Marco, l'atleta di esempio/)
     expect(tappe.B[0].bottoni).toEqual([{ etichetta: 'Apri il workout', azione: 'avanti' }])
     expect(tappe.B[1].rotta).toBe('/create?edit=w-capitolo1')
     expect(ultimo(tappe.B[1].guida)).toBe('salva-sezione')
@@ -139,14 +149,18 @@ describe('Capitolo 2: le tappe', () => {
     expect(tappe.C.map((p) => ultimo(p.guida))).toEqual([
       'nav-libreria', 'libreria-modelli', 'modelli-indietro', 'nuova-settimana', 'settimana-nome', 'settimana-giorni',
       'aggiungi-seduta-lunedi', 'aggiungi-seduta-mercoledi', 'aggiungi-seduta-venerdi', 'da-settimana-salvata', 'settimana-avanti',
+      'settimana-riepilogo', 'settimana-assegna',
     ])
     expect(desktop.C.map((p) => p.id).slice(0, 3)).toEqual(['c-libreria', 'c-settimane', 'c-nuova'])
     expect(desktop.C[1].guida).toBe('modelli-settimane')
     expect(tappe.C.find((p) => p.id === 'c-nuova').rotta).toBeUndefined()
     // «Parti da una settimana salvata» si guarda e basta.
-    expect(tappe.C.filter((p) => p.tipo === 'guarda').map((p) => p.id)).toEqual(['c-da-settimana'])
+    // Prima di «Assegna ora» il riepilogo della settimana intera si guarda (21/12/2026).
+    expect(tappe.C.filter((p) => p.tipo === 'guarda').map((p) => p.id)).toEqual(['c-da-settimana', 'c-riepilogo'])
+    expect(tappe.C.find((p) => p.id === 'c-avanti').finito({ tipo: 'settimana-passo', passo: 4 })).toBe(true)
+    expect(tappe.C.find((p) => p.id === 'c-avanti').finito({ tipo: 'settimana-passo', passo: 3 })).toBe(false)
     // «Assegna ora» porta dritti all'assegnazione: «Lo faccio dopo» mandava in Home.
-    expect(nomi(tappe.C.at(-1).guida)).toEqual(['settimana-assegna', 'seduta-vuota', 'settimana-avanti'])
+    expect(tappe.C.at(-1)).toMatchObject({ id: 'c-salva', guida: 'settimana-assegna' })
   })
 
   it('D: si riprende anche da fuori (Libreria → Modelli → Settimane → Assegna), poi Marco, il mese, «Assegna»', () => {
@@ -171,7 +185,7 @@ describe('Capitolo 2: le tappe', () => {
     expect(foglio.rotta.startsWith(fine.rotta)).toBe(true)
     // Il codice si spiega: cos'è e cosa succede dopo (il committente, 21/12/2026: «non si capisce»).
     expect(fine.bottoni[0]).toEqual({ etichetta: 'Invita un atleta', azione: 'codice' })
-    expect(fine.testo).toMatch(/codice invito/)
+    expect(fine.testo).toMatch(/invito/)
     expect(fine.testo).toMatch(/si iscrivono/)
   })
 })
@@ -268,16 +282,26 @@ describe('Capitolo 2: quando un «fai» è finito', () => {
     expect(ui).toContain("'bozza-ricomincia'")
   })
 
+  it('E: Atleti dice dove sta, e «Per chi?» aspetta il foglio', () => {
+    const pc = capitolo2('u', { desktop: true }).E
+    const tel = capitolo2('u', { desktop: false }).E
+    expect(pc.find((p) => p.id === 'e-atleti').testo).toMatch(/barra in alto/)
+    expect(tel.find((p) => p.id === 'e-atleti').testo).toMatch(/barra in basso/)
+    expect(tel.find((p) => p.id === 'e-per-chi').pausa).toBeGreaterThan(0)
+  })
+
   it('D: «Per chi?» e lo spostamento hanno un testo per ogni tasto', () => {
+    // Con il menu aperto il fumetto non parla più del ⋯ (prova del 21/12/2026).
+    expect(passo('d-assegna').testoPer['menu-assegna-settimana']).toMatch(/^Tocca Assegna/)
+    expect(passo('d-da-quando').fumetto).toBe('sotto')
     expect(passo('d-per-chi').testoPer['per-chi-avanti']).toMatch(/Marco è scelto.*Avanti/)
     expect(Object.keys(passo('d-sposta').testoPer).sort()).toEqual(['seduta-menu', 'sposta-giorni', 'sposta-giorno'])
   })
 
   it('C: prima di Avanti, una seduta rimasta vuota si toglie o si completa', () => {
-    const g = passo('c-salva').guida
-    expect(g.indexOf('seduta-vuota')).toBeGreaterThan(g.indexOf('settimana-assegna'))
+    const g = passo('c-avanti').guida
     expect(g.indexOf('seduta-vuota')).toBeLessThan(g.indexOf('settimana-avanti'))
-    expect(passo('c-salva').testoPer['seduta-vuota']).toMatch(/Da completare.*X/)
+    expect(passo('c-avanti').testoPer['seduta-vuota']).toMatch(/Da completare.*X/)
   })
 
   it.each(['c-lunedi', 'c-mercoledi', 'c-venerdi'])('C: «%s» fa aggiungere la fase prima di far salvare', (id) => {
@@ -422,10 +446,10 @@ describe('Capitolo 2: i testi', () => {
     ['c-lunedi', 'aggiungi-seduta-lunedi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-lunedi', 'seduta-da-salvato', 'Da un allenamento salvato', 'src/components/scheletri/ScheletriUI.jsx'],
     ['c-lunedi', 'seduta-modello', 'Categorie', 'src/components/scheletri/ScheletriUI.jsx'],
-    ['c-lunedi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-lunedi', 'salva-workout', 'Salva seduta', 'src/pages/CreateWorkout.jsx'],
     ['c-mercoledi', 'aggiungi-seduta-mercoledi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-mercoledi', 'seduta-corsa', 'Corsa', 'src/lib/scheletri.js'],
-    ['c-mercoledi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-mercoledi', 'salva-workout', 'Salva seduta', 'src/pages/CreateWorkout.jsx'],
     ['c-mercoledi', 'prima-fase', 'Aggiungi la prima fase', 'src/pages/CreateWorkout.jsx'],
     ['b-tipo', 'tipo-blocco', 'WarmUp', 'src/pages/CreateWorkout.jsx'],
     ['b-tipo', 'parametri-blocco', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
@@ -434,14 +458,14 @@ describe('Capitolo 2: i testi', () => {
     ['b-allenamento', 'salva-modello', 'Salva', 'src/components/FoglioModello.jsx'],
     ['b-dai-modelli', 'aggiungi-blocco', 'Aggiungi blocco', 'src/pages/CreateWorkout.jsx'],
     ['b-dai-modelli', 'miei-modelli', 'Blocchi salvati', 'src/components/ModelliUI.jsx'],
-    ['c-salva', 'seduta-vuota', 'Da completare', 'src/components/scheletri/SettimanaScheletro.jsx'],
+    ['c-avanti', 'seduta-vuota', 'Da completare', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-mercoledi', 'aggiungi-fase', 'Aggiungi fase', 'src/pages/CreateWorkout.jsx'],
     ['c-venerdi', 'aggiungi-seduta-venerdi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-venerdi', 'seduta-da-salvato', 'Da un allenamento salvato', 'src/components/scheletri/ScheletriUI.jsx'],
     ['c-venerdi', 'prima-fase', 'Aggiungi la prima fase', 'src/pages/CreateWorkout.jsx'],
     ['c-lunedi', 'prima-fase', 'Aggiungi la prima fase', 'src/pages/CreateWorkout.jsx'],
     ['c-venerdi', 'seduta-modello', 'Categorie', 'src/components/scheletri/ScheletriUI.jsx'],
-    ['c-venerdi', 'salva-workout', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-venerdi', 'salva-workout', 'Salva seduta', 'src/pages/CreateWorkout.jsx'],
   ])('«%s» sul tasto «%s» nomina «%s», che c\'è sullo schermo', (id, guida, etichetta, file) => {
     // b-tipo c'è solo senza il workout del capitolo 1.
     const p = [...Object.values(tappe).flat(), ...Object.values(senzaWorkout).flat()].find((x) => x.id === id)
@@ -452,7 +476,16 @@ describe('Capitolo 2: i testi', () => {
   it('i ritocchi di testo: niente virgola prima di «e scegli», «il mese» si assegna al maschile', () => {
     const passo = (id) => Object.values(tappe).flat().find((p) => p.id === id)
     expect(passo('d-sposta').testo).not.toMatch(/, e scegli/)
-    expect(passo('d-conferma').titolo).toBe('Ora assegnalo.')
+    // «Ora assegnalo» non diceva cosa: ora lo nomina (prova sul telefono, 21/12/2026).
+    expect(passo('d-conferma').titolo).toBe('Ora assegna il mese a Marco.')
+    expect(passo('c-venerdi').fumetto).toBe('sotto')
+    // Riletti a schermo sul telefono (21/12/2026): niente doppioni fra titolo e testo, e un
+    // titolo di b-tipo che vale anche sopra i tempi del blocco.
+    // b-categoria e b-tipo ci sono solo senza il workout del capitolo 1.
+    const senza = (id) => Object.values(senzaWorkout).flat().find((p) => p.id === id)
+    expect(senza('b-categoria').testo).not.toMatch(/tocca Hyrox/i)
+    expect(senza('b-tipo').titolo).not.toMatch(/tipo/)
+    expect(passo('d-sposta').titolo).toBe('Sposta una seduta.')
     expect(passo('c-mercoledi').testo).toMatch(/Aggiungi seduta, poi Corsa/)
   })
 
@@ -474,7 +507,7 @@ describe('Capitolo 2: i testi', () => {
     ['c-lunedi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-lunedi', 'Categorie', 'src/components/scheletri/ScheletriUI.jsx'],
     ['c-mercoledi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
-    ['c-mercoledi', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['c-mercoledi', 'Salva seduta', 'src/pages/CreateWorkout.jsx'],
     ['c-venerdi', 'Aggiungi seduta', 'src/components/scheletri/SettimanaScheletro.jsx'],
     ['c-salva', 'Assegna ora', 'src/components/scheletri/GuidaScheletri.jsx'],
     ['a-modelli', 'Modelli', 'src/pages/Libreria.jsx'],

@@ -303,7 +303,7 @@ non colora, i suoi dati sono vecchi: `localStorage.removeItem('pushfit_demo_db')
 3. ✅ (14/12/2026, v89 / v29 / v6) Pubblicare le Edge Function: `send-reminders` (modo `challenge_sospetto`), `garmin-webhook` e
    `apple-attivita` (importano `_shared/completaAttivita.ts`, cambiato).
 4. Mettere `challenge` a `admin` in `funzioni_app` e **provarla** (telefono, TV, orologio).
-5. Hyrox al Garmin per tutti (`garmin_hyrox` a `tutti`, `docs/memoria/garmin.md`), se non già fatto.
+5. ✅ Hyrox al Garmin per tutti: acceso il 16/12/2026 (`docs/memoria/garmin.md`).
 6. Dopo la prova, la soglia giusta in `challenge.soglia_sospetto_s`.
 7. `challenge` a `tutti`.
 

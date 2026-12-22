@@ -203,6 +203,20 @@ describe('la guida, schermata per schermata', () => {
     expect(scorri).toHaveBeenCalledWith({ top: 0 })
   })
 
+  // Sul telefono, a schede, i sette giorni non stavano in uno schermo e il fumetto del
+  // tutorial copriva venerdì e sabato (21/12/2026): il riepilogo è una riga per giorno.
+  it('il riepilogo è una riga per giorno, senza le schede del passo 3', async () => {
+    bozzaAlPasso(4, { voci: [sedutaPiena('g0-0'), sedutaPiena('g4-0'), sedutaPiena('g4-1')], giorniScelti: [0, 4] })
+    monta()
+    const riepilogo = (await screen.findByRole('button', { name: 'Lo faccio dopo' })).closest('div.fixed').querySelector('[data-guida="settimana-riepilogo"]')
+    const righe = within(riepilogo).getAllByRole('listitem')
+    expect(righe).toHaveLength(7)
+    expect(within(righe[0]).getByText('Lun')).toBeInTheDocument()
+    expect(within(righe[4]).getAllByText('Lento')).toHaveLength(2)
+    expect(righe[1]).toHaveTextContent('Riposo')
+    expect(riepilogo.querySelectorAll('section')).toHaveLength(0)
+  })
+
   it('una seduta vuota non lascia andare avanti', async () => {
     bozzaAlPasso(3, { voci: [sedutaPiena('g0-0'), { data: 'g2-0', nome: '', sections: { intensity: '5', category: 'Running', steps: [] }, coachNotes: '' }] })
     monta()
@@ -211,12 +225,13 @@ describe('la guida, schermata per schermata', () => {
     expect(screen.getByRole('heading', { name: 'Riempi ogni giorno' })).toBeInTheDocument()
   })
 
-  it('«Lo faccio dopo» salva lo scheletro con sette giorni e va alla Home', async () => {
+  // Review UX del 21/12/2026: in Home la settimana appena salvata spariva.
+  it('«Lo faccio dopo» salva lo scheletro con sette giorni e porta a Modelli → Settimane', async () => {
     bozzaAlPasso(3)
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Avanti' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Lo faccio dopo' }))
-    await waitFor(() => expect(screen.getByText('home')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('posizione')).toHaveTextContent('/modelli?tipo=settimana'))
     expect(scheletriDb.salvaScheletro).toHaveBeenCalledTimes(1)
     const arg = scheletriDb.salvaScheletro.mock.calls[0][0]
     expect(arg.coach).toBe('u1')

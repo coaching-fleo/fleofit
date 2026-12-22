@@ -22,6 +22,8 @@ import MeseRiproposta from './scheletri/MeseRiproposta'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
 import { separaCodice } from '../lib/codiceWorkout'
 import { BOTTONE_BRAND, BOTTONE_QUIETO } from '../lib/stiliCard'
+import { sedutaInAnteprima } from '../lib/anteprimaCalendario'
+import AnteprimaGiorno from './AnteprimaGiorno'
 
 const FMT = 'yyyy-MM-dd'
 
@@ -54,6 +56,8 @@ export default function ProgrammaMese({ id, nome: nomeDato, desktop, assegnazion
   const [riepilogo, setRiepilogo] = useState(false)
   const [sposta, setSposta] = useState(null)   // indice della voce da spostare (telefono)
   const [toast, setToast] = useState('')
+  // L'anteprima del giorno toccato (21/12/2026): il tocco non apre più subito la seduta.
+  const [anteprima, setAnteprima] = useState(null)   // { data, r }
 
   // Calendario all'infinito: si parte da questa settimana, in fondo se ne
   // caricano altre quando ci si arriva, in cima si va indietro a richiesta.
@@ -78,7 +82,7 @@ export default function ProgrammaMese({ id, nome: nomeDato, desktop, assegnazion
   useEffect(() => {
     if (assegnazioni) return
     supabase.from('athletes').select('name, surname').eq('id', id).maybeSingle().then(({ data }) => setAtleta(data))
-    supabase.from('athlete_workouts').select('id, completed_date, status, lezione_id, workouts (id, title, sections, coach_notes)')
+    supabase.from('athlete_workouts').select('id, completed_date, status, notes, lezione_id, workouts (id, title, sections, coach_notes)')
       .eq('athlete_id', id).then(({ data }) => setRighe((data || []).filter(r => r.workouts && r.completed_date)))
   }, [id, assegnazioni])
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t) }, [toast])
@@ -199,7 +203,8 @@ export default function ProgrammaMese({ id, nome: nomeDato, desktop, assegnazion
         </button>
       )}
       <MeseRiproposta voci={voci} lunedi={lunedi} settimane={settimane} desktop={desktop}
-        onApri={(i) => navigate(percorsoSeduta(voci[i].workoutId, { atletaId: id, awId: voci[i].awId }))}
+        onApri={(i, r) => r ? setAnteprima({ data: voci[i].data, r })
+          : navigate(percorsoSeduta(voci[i].workoutId, { atletaId: id, awId: voci[i].awId }))}
         onMenu={(i) => voci[i].perche ? setToast(voci[i].perche) : setSposta(i)}
         onAggiungi={(data) => onAggiungi ? onAggiungi(data) : navigate(`/athletes/${id}`, { state: { assegnaData: data } })}
         onSposta={(chiave, data) => spostaA(voci.find(v => `${v.data}|${v.seduta}` === chiave), data)}
@@ -272,6 +277,19 @@ export default function ProgrammaMese({ id, nome: nomeDato, desktop, assegnazion
           </div>
         </div>, document.body)}
 
+      {anteprima && (() => {
+        const oggi = format(new Date(), FMT)
+        const delGiorno = righe.filter(r => r.completed_date.slice(0, 10) === anteprima.data)
+        const aggiungi = onAggiungi || ((data) => navigate(`/athletes/${id}`, { state: { assegnaData: data } }))
+        return (
+          <AnteprimaGiorno data={anteprima.data} ancora={anteprima.r} oggi={oggi} diFianco={desktop}
+            sedute={delGiorno.map(r => sedutaInAnteprima(r, oggi))}
+            onChiudi={() => setAnteprima(null)}
+            onApri={(s) => { setAnteprima(null); navigate(percorsoSeduta(s.workoutId, { atletaId: id, awId: s.id })) }}
+            // Come il «+» della griglia: un giorno che verrà, e al massimo tre sedute.
+            onProgramma={anteprima.data > oggi && delGiorno.length < 3 ? () => { setAnteprima(null); aggiungi(anteprima.data) } : null} />
+        )
+      })()}
       {toast && createPortal(
         <div className="fixed top-[calc(var(--margine-alto)+0.75rem)] left-1/2 -translate-x-1/2 z-[160] bg-[#1e1e1e] border border-[#333] rounded-full px-4 py-2 text-sm text-white shadow-xl velo-in whitespace-nowrap">{toast}</div>,
         document.body)}

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { PaginaAnno, GraficaFrase } from '../PagineAnno'
 import { pagineAnno } from '../../lib/annoAtleta'
@@ -30,5 +30,27 @@ describe('il logo PUSHFIT è in ogni pagina', () => {
     render(<GraficaFrase r={base} />)
     expect(screen.getByAltText('PUSHFIT')).toBeTruthy()
     expect(screen.getByText('Il mio 2026')).toBeTruthy()
+  })
+})
+
+// 21/12/2026: l'ultima pagina nella storia entra animata; quella esportata no.
+describe('la frase dell\'anno', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const pezzi = (c) => [...c.querySelectorAll('span[style*="translateY"]')]
+
+  it('animata: all\'inizio la frase non c\'è ancora, arriva dopo', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('requestAnimationFrame', () => 0)
+    const { container } = render(<GraficaFrase r={{ ...base, mesi: Array(12).fill(5) }} animata />)
+    const p = pezzi(container)
+    expect(p.length).toBeGreaterThan(0)
+    for (const e of p) expect(e.style.opacity).toBe('0')
+  })
+
+  it('senza `animata` (l\'immagine salvata) è ferma e completa', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    const { container } = render(<GraficaFrase r={{ ...base, mesi: Array(12).fill(5) }} />)
+    for (const e of pezzi(container)) expect(e.style.opacity).toBe('1')
+    expect(container.textContent).toContain('142 allenamenti')
   })
 })

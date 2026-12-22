@@ -31,7 +31,6 @@
 //   `seduta-spostata` e `assegnato`.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import { ChevronLeft, TriangleAlert } from 'lucide-react'
@@ -42,7 +41,6 @@ import {
   PassoPerChi, PassoDaQuando, AvvisoBozzaRiproposta, AvvisiOccupati, MenuSedutaMese, EsitoRiproposta, FoglioSpostaSeduta, FoglioGiornoOccupato,
 } from '../components/scheletri/RiproponiUI'
 import { FoglioCategoriaSeduta } from '../components/scheletri/ScheletriUI'
-import { CustomConfirm } from '../components/CustomModals'
 import {
   DEPOSITO_RIPROPOSTA, SETTIMANE_PROPOSTE, SETTIMANE_MAX, nuovaBozza, bozzaScaduta, lunediValido,
   avvisiOccupatiDettagli, contoAssegna, aggiungiVoce, togliVoce, spostaVoce, voceFatta, chiaveVoce, intervalloSettimana, titoloVoce,
@@ -55,6 +53,7 @@ import { escludiDallaRubrica } from '../lib/constants'
 import { ID_ESEMPIO } from '../lib/atletaEsempio/riconosci'
 import { etichettaGiorno as nomeGiorno } from '../lib/dateAssegnazione'
 import { mostraErrore } from '../lib/alert'
+import { mostraAvviso } from '../lib/avviso'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, VETRO } from '../lib/stiliCard'
 import { eDesktop, useSchermoLargo } from '../useDesktop'
@@ -116,7 +115,6 @@ function RiproponiScheletro({ id, conEsempio }) {
   // la mostra nel giorno nuovo, che finisce fuori vista.
   const [spostata, setSpostata] = useState(null)
   const [giornoAperto, setGiornoAperto] = useState(null)
-  const [conferma, setConferma] = useState(null)
   const [assegnando, setAssegnando] = useState(!!giroAperto)
   const [errori, setErrori] = useState(null)
   const [esito, setEsito] = useState(null)
@@ -320,8 +318,12 @@ function RiproponiScheletro({ id, conEsempio }) {
     if (scelta === 'ritocca') apriVoce(m.indice)
     if (scelta === 'sposta') setSposta(m.voce)
     if (scelta === 'togli') {
+      // Niente conferma (review UX del 21/12/2026): si toglie subito, «Annulla» la rimette.
       const attuale = leggiBozza() || bozza
-      aggiorna(togliVoce(attuale, chiaveVoce(m.voce)))
+      const nuova = togliVoce(attuale, chiaveVoce(m.voce))
+      if (nuova === attuale) return
+      aggiorna(nuova)
+      mostraAvviso({ testo: 'Seduta tolta', onAnnulla: () => { if (!inviando.current) aggiorna(attuale) } })
     }
   }
 
@@ -336,6 +338,11 @@ function RiproponiScheletro({ id, conEsempio }) {
     aggiorna(nuova)
     const arrivata = nuova.voci.find((v) => !attuale.voci.includes(v))
     if (arrivata) setSpostata(`${arrivata.data}|${arrivata.seduta}`)
+    // Il giorno nuovo è spesso fuori vista (principio 36): lo si dice, con «Annulla».
+    mostraAvviso({
+      testo: `Spostata a ${nomeGiorno(data)}`,
+      onAnnulla: () => { if (!inviando.current) { aggiorna(attuale); setSpostata(null) } },
+    })
     segnalaTutorial('seduta-spostata')
   }
   const dopoSposta = (data) => {
@@ -344,13 +351,19 @@ function RiproponiScheletro({ id, conEsempio }) {
     if (v && data) sposta(chiaveVoce(v), data)
   }
 
-  const annulla = () => {
-    let deciso = false
-    setConferma({
-      title: 'Annullare la riproposta?',
-      message: 'Il mese preparato si perde. Agli atleti non arriva niente.',
-      confirmLabel: 'Cancella la bozza',
-      onConfirm: () => { if (deciso) return; deciso = true; DEPOSITO_RIPROPOSTA.cancella(id); indietro() },
+  // «Scarta la bozza» (review UX del 21/12/2026): niente «Annullare la riproposta?».
+  // Si scarta subito e si esce; «Annulla» nell'avviso rimette la bozza e riapre il mese.
+  const scarta = () => {
+    if (inviando.current) return
+    const tenuta = leggiBozza() || bozza
+    DEPOSITO_RIPROPOSTA.cancella(id)
+    indietro()
+    mostraAvviso({
+      testo: 'Bozza scartata, agli atleti non arriva niente',
+      onAnnulla: () => {
+        if (tenuta) DEPOSITO_RIPROPOSTA.salva(id, tenuta)
+        navigate(`/scheletri/${encodeURIComponent(id)}/riproponi`, { state: { mese: true } })
+      },
     })
   }
 
@@ -424,7 +437,7 @@ function RiproponiScheletro({ id, conEsempio }) {
   if (!pronto) {
     return (
       <div className="min-h-screen bg-[#0B0B0B] text-white px-4 pt-[calc(var(--margine-alto)+1rem)]">
-        <p role="status" className="max-w-2xl mx-auto mt-16 text-center text-[13.5px] font-semibold text-gray-400">Carico la settimana…</p>
+        <TestoInAttesa className="max-w-2xl mx-auto mt-16 text-center text-[13.5px] font-semibold text-gray-400">Carico la settimana…</TestoInAttesa>
       </div>
     )
   }
@@ -503,7 +516,10 @@ function RiproponiScheletro({ id, conEsempio }) {
           </section>
         )}
 
-        <div className="flex flex-col gap-2 pt-1">
+        {/* «Assegna» resta in vista sopra la tab bar (review UX del 21/12/2026): con
+            12 settimane il bottone era in fondo a una pagina lunghissima. */}
+        <div data-testid="barra-assegna"
+          className="sticky bottom-[var(--altezza-navbar)] z-10 -mx-4 px-4 pt-6 pb-2 flex flex-col gap-2 bg-gradient-to-t from-[#0B0B0B] from-70% to-transparent">
           {nonSiSa && !rubrica.caricata && <p className="text-center text-[13px] font-semibold text-gray-400">Carico chi riceve…</p>}
           {nonSiSa && rubrica.caricata && (
             <button type="button" onClick={ricaricaRubrica}
@@ -514,16 +530,17 @@ function RiproponiScheletro({ id, conEsempio }) {
           {gruppoVuoto && <p className="text-center text-[13px] font-semibold text-gray-400">Nel gruppo non c'è nessuno.</p>}
           {personaSparita && <p className="text-center text-[13px] font-semibold text-gray-400">Questa persona non c'è più.</p>}
           {voci.length === 0 && <p className="text-center text-[13px] font-semibold text-gray-400">Niente da assegnare.</p>}
+          {assegnando && <Avanzamento id={id} totale={persone?.length ? persone.length * voci.length : null} className={larghezzaPiede} />}
           <button type="button" onClick={assegna} disabled={spento} data-guida="assegna-mese"
             className={`${BOTTONE_BRAND} ${larghezzaPiede} disabled:opacity-40 flex flex-col items-center justify-center py-2`}>
             <span>{assegnando ? 'Assegno…' : errori ? 'Riprova' : 'Assegna'}</span>
             {!errori && !assegnando && conto && <span className="text-[12.5px] font-bold opacity-75">{conto}</span>}
           </button>
-          <button type="button" onClick={annulla} disabled={assegnando} aria-label="Annulla la riproposta"
-            className={`${BOTTONE_QUIETO} ${larghezzaPiede}`}>
-            Annulla
-          </button>
         </div>
+        <button type="button" onClick={scarta} disabled={assegnando}
+          className={`${BOTTONE_QUIETO} ${larghezzaPiede} disabled:opacity-40`}>
+          Scarta la bozza
+        </button>
       </div>
     )
   }
@@ -568,7 +585,42 @@ function RiproponiScheletro({ id, conEsempio }) {
           pieni={new Set(Object.entries(voci.reduce((m, v) => ({ ...m, [v.data]: (m[v.data] || 0) + 1 }), {}))
             .filter(([, n]) => n >= MAX_SEDUTE_GIORNO).map(([d]) => d))} />
       )}
-      {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
+    </div>
+  )
+}
+
+// Un testo d'attesa che compare solo dopo 300 ms: una lettura veloce non lo fa lampeggiare.
+function TestoInAttesa({ className, children }) {
+  const [visibile, setVisibile] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setVisibile(true), 300); return () => clearTimeout(t) }, [])
+  return <p role="status" className={`${className} ${visibile ? '' : 'invisible'}`}>{children}</p>
+}
+
+/**
+ * Quanto manca, mentre «Assegna» lavora (review UX del 21/12/2026, principio 32): 280
+ * workout sono una quarantina di secondi. Si legge `fatte` dalla bozza sul dispositivo,
+ * che il giro salva dopo ogni workout: funziona anche tornando sulla pagina a giro
+ * partito. Compare dopo un secondo, così un'assegnazione veloce non la fa lampeggiare.
+ */
+function Avanzamento({ id, totale, className }) {
+  const [fatti, setFatti] = useState(null)
+  const [visibile, setVisibile] = useState(false)
+  useEffect(() => {
+    const leggi = () => setFatti((DEPOSITO_RIPROPOSTA.leggi(id)?.fatte || []).length)
+    leggi()
+    const giro = setInterval(leggi, 400)
+    const t = setTimeout(() => setVisibile(true), 1000)
+    return () => { clearInterval(giro); clearTimeout(t) }
+  }, [id])
+  if (!visibile || !totale || fatti == null) return null
+  const n = Math.min(fatti, totale)
+  return (
+    <div className={`${className} flex flex-col gap-1.5`}>
+      <div role="progressbar" aria-label="Workout assegnati" aria-valuemin={0} aria-valuemax={totale} aria-valuenow={n}
+        className="h-1.5 rounded-full bg-white/[.08] overflow-hidden">
+        <div className="h-full rounded-full bg-brand transition-[width] duration-300 ease-out" style={{ width: `${(100 * n) / totale}%` }} />
+      </div>
+      <p className="text-center text-[12.5px] font-semibold text-gray-300 tabular-nums">{`${n} di ${totale} workout`}</p>
     </div>
   )
 }

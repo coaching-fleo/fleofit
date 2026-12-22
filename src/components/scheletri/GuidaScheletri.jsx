@@ -7,7 +7,8 @@
 //      in «Aggiungi seduta», non sono vincoli);
 //   2. quali giorni (almeno uno; gli altri sono riposo);
 //   3. la settimana: «Aggiungi seduta» apre il builder di sempre sulla bozza;
-//   4. il riepilogo, con «Assegna ora» e «Lo faccio dopo» (salvano tutti e due).
+//   4. il riepilogo, con «Assegna ora» e «Lo faccio dopo» (salvano tutti e due;
+//      il secondo porta a Modelli → Settimane, dove la settimana si vede).
 // «Salta per ora» su ogni schermata: segna vista, non salva niente e toglie la bozza.
 //
 // Tutto lo stato sta nella bozza `DEPOSITO_SCHELETRO` con id 'nuovo'
@@ -33,14 +34,14 @@ import { X } from 'lucide-react'
 import { useAuth } from '../../App'
 import { useFunzione } from '../../useFunzione'
 import { useIndietro } from '../../useIndietro'
-import SettimanaScheletro from './SettimanaScheletro'
+import SettimanaScheletro, { SettimanaCompatta } from './SettimanaScheletro'
 import { FoglioCategoriaSeduta, BottoneDaSettimana, FoglioSettimanaSalvata } from './ScheletriUI'
 import { CustomConfirm } from '../CustomModals'
 import { TastoIndietro, Errore, SECONDARIO } from '../onboarding/pezzi'
 import {
   CATEGORIE_SCHELETRO, ETICHETTE_CATEGORIA, GIORNI_SCHELETRO, MAX_NOME_SCHELETRO, DEPOSITO_SCHELETRO,
   erroreScheletro, giorniDaVoci, giornoDiVoce, sedutaDaCompletare, puoiAggiungere,
-  conSedutaAggiunta, senzaSeduta, riassunto, conSettimanaCopiata,
+  conSedutaAggiunta, senzaSeduta, riassunto, conSettimanaCopiata, ROTTA_SETTIMANE,
 } from '../../lib/scheletri'
 import { elencoScheletri, salvaScheletro } from '../../lib/scheletriDb'
 import { deveAprirsi, guidaVista, iscrittoComeCentro, segnaGuidaVista } from '../../lib/guidaScheletri'
@@ -68,7 +69,8 @@ const TESTI = {
   salta: 'Salta per ora',
   assegna: 'Assegna ora',
   dopo: 'Lo faccio dopo',
-  salvataggio: 'Salvataggio...',
+  salvataggio: 'Salvo…',
+  salvata: 'Settimana salvata',
 }
 
 const BREVI = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom']
@@ -221,15 +223,19 @@ export function GuidaScheletri({ onFine }) {
     if (!sedutaDaCompletare(voce)) mostraAvviso({ testo: 'Seduta tolta', onAnnulla: () => aggiorna(prima) })
   }
 
+  // `salvando`: false, 'assegna' o 'dopo' — l'attesa si vede sul bottone toccato.
   const salva = async (assegna) => {
     if (salvando) return
-    setSalvando(true)
+    setSalvando(assegna ? 'assegna' : 'dopo')
     try {
       const s = await salvaScheletro({ coach: user?.id, nome: bozza.nome, giorni: giorniDaVoci(bozza.voci) })
       DEPOSITO_SCHELETRO.cancella(ID)
       vibraSuccesso()
       segnalaTutorial('settimana-salvata', { id: s.id })
-      navigate(assegna ? `/scheletri/${encodeURIComponent(s.id)}/riproponi` : '/', { replace: true })
+      // «Lo faccio dopo» porta dove la settimana sta (review UX del 21/12/2026):
+      // in Home spariva, e non si capiva dove ritrovarla.
+      if (assegna) navigate(`/scheletri/${encodeURIComponent(s.id)}/riproponi`, { replace: true })
+      else { navigate(ROTTA_SETTIMANE, { replace: true }); mostraAvviso({ testo: TESTI.salvata }) }
       onFine?.(s.id)
     } catch (e) {
       console.warn('Scheletro non salvato:', e)
@@ -319,26 +325,26 @@ export function GuidaScheletri({ onFine }) {
                 </div>
               )}
 
-              {passo === 4 && <SettimanaScheletro voci={bozza.voci} />}
+              {passo === 4 && <div data-guida="settimana-riepilogo"><SettimanaCompatta voci={bozza.voci} /></div>}
             </div>
 
             <div className="mt-auto pt-6 flex flex-col gap-2">
               <Errore>{errore}</Errore>
               {passo === 4 ? (
                 <>
-                  <button type="button" onClick={() => salva(true)} disabled={salvando} className={CTA} data-guida="settimana-assegna">
-                    {salvando ? TESTI.salvataggio : TESTI.assegna}
+                  <button type="button" onClick={() => salva(true)} disabled={!!salvando} className={CTA} data-guida="settimana-assegna">
+                    {salvando === 'assegna' ? TESTI.salvataggio : TESTI.assegna}
                   </button>
-                  <button type="button" onClick={() => salva(false)} disabled={salvando} data-guida="salva-settimana"
+                  <button type="button" onClick={() => salva(false)} disabled={!!salvando} data-guida="salva-settimana"
                     className="w-full py-3.5 rounded-xl bg-white/[.07] border border-white/[.12] text-white font-bold text-[15px] hover:border-white/25 transition disabled:opacity-40">
-                    {TESTI.dopo}
+                    {salvando === 'dopo' ? TESTI.salvataggio : TESTI.dopo}
                   </button>
                 </>
               ) : (
                 <button type="button" onClick={avanti} disabled={!puoAvanti} className={CTA}
                   data-guida={passo === 3 ? 'settimana-avanti' : undefined}>{TESTI.avanti}</button>
               )}
-              <button type="button" onClick={salta} disabled={salvando} className={`${SECONDARIO} text-sm`}>{TESTI.salta}</button>
+              <button type="button" onClick={salta} disabled={!!salvando} className={`${SECONDARIO} text-sm`}>{TESTI.salta}</button>
             </div>
           </main>
         </div>

@@ -21,10 +21,10 @@ import { vibraScelta } from '../../lib/aptica'
 
 const VOCE = 'w-full min-h-[52px] flex items-center gap-3 px-4 rounded-2xl border text-left transition'
 
-function Scelta({ scelta, onClick, titolo, sotto, icona, pillola, guida }) {
+function Scelta({ scelta, onClick, titolo, sotto, icona, pillola, guida, disabled = false }) {
   return (
-    <button type="button" aria-pressed={scelta} onClick={() => { vibraScelta(); onClick() }} data-guida={guida}
-      className={`${VOCE} py-2.5 ${scelta ? 'bg-brand/10 border-brand/60' : 'bg-white/[.035] border-white/[.07] hover:border-white/20'}`}>
+    <button type="button" aria-pressed={scelta} disabled={disabled} onClick={() => { vibraScelta(); onClick() }} data-guida={guida}
+      className={`${VOCE} py-2.5 disabled:opacity-45 ${scelta ? 'bg-brand/10 border-brand/60' : 'bg-white/[.035] border-white/[.07] hover:border-white/20'}`}>
       {icona}
       <span className="flex-1 min-w-0">
         <span className="flex items-center gap-2 min-w-0">
@@ -63,7 +63,9 @@ export function PassoPerChi({ gruppi, persone, caricata, errore, scelto, onScegl
           <p className={LABEL}>Gruppi</p>
           {gruppi.map(g => (
             <Scelta key={g.id} scelta={eScelto('gruppo', g.id)} onClick={() => onScegli({ tipo: 'gruppo', id: g.id, nome: g.nome })}
-              titolo={g.nome} sotto={g.presenti === 0 ? 'Nessuno' : quanti(g.presenti)}
+              titolo={g.nome} sotto={g.presenti === 0 ? 'Nessuno nel gruppo' : quanti(g.presenti)}
+              // Un gruppo vuoto non si sceglie (principio 18): «Assegna» resterebbe spento in fondo.
+              disabled={g.presenti === 0 && !eScelto('gruppo', g.id)}
               icona={<Users size={18} className="shrink-0 text-gray-400" aria-hidden="true" />} />
           ))}
         </section>

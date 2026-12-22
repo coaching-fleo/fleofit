@@ -155,9 +155,10 @@ describe('CorniceTutorial: passo «fai»', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
-  it('un passo con `velo: false` non copre la pagina: si guarda e si tocca', () => {
+  it('un passo con `velo: false` non scurisce la pagina, ma dietro non si tocca', () => {
     monta([{ ...GUARDA, guida: null, velo: false }])
-    expect(document.querySelectorAll('[data-velo]')).toHaveLength(0)
+    expect(document.querySelector('[data-faro]')).toBeNull()
+    expect(sottoIlDito(150, 50)).not.toBeNull()
     expect(screen.getByText('La barra')).toBeInTheDocument()
   })
 
@@ -185,6 +186,44 @@ describe('CorniceTutorial: passo «fai»', () => {
       expect(salta.style.right).toBe('')
     } finally {
       x.remove()
+    }
+  })
+
+  // Il committente, 21/12/2026: «sul telefono a volte i tasti finiscono sotto il Salta».
+  // Non basta guardare il tasto illuminato: conta ogni tasto della pagina in quell'angolo.
+  const tastoFinto = (rect) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Altro' })
+    b.getBoundingClientRect = () => ({ ...rect, width: rect.right - rect.left, height: rect.bottom - rect.top, x: rect.left, y: rect.top })
+    document.body.appendChild(b)
+    return b
+  }
+
+  it('un altro tasto della pagina in alto a destra (non quello illuminato): «Salta» va a sinistra', () => {
+    montaTasto()
+    const W = window.innerWidth
+    const altro = tastoFinto({ top: 24, bottom: 64, left: W - 70, right: W - 20 })
+    try {
+      monta([FAI])
+      const salta = screen.getByRole('button', { name: 'Salta' })
+      expect(salta.style.left).toBe('16px')
+    } finally {
+      altro.remove()
+    }
+  })
+
+  it('tasti in tutti e due gli angoli in alto: «Salta» va dentro il fumetto, e la pillola non c\'è', () => {
+    montaTasto()
+    const W = window.innerWidth
+    const a = tastoFinto({ top: 24, bottom: 64, left: W - 70, right: W - 20 })
+    const b = tastoFinto({ top: 24, bottom: 64, left: 16, right: 60 })
+    try {
+      monta([FAI])
+      expect(document.querySelectorAll('[data-tutorial-salta]')).toHaveLength(1)
+      expect(screen.getByRole('dialog').querySelector('[data-tutorial-salta]')).not.toBeNull()
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salta' }))
+      expect(screen.getByRole('dialog', { name: 'Vuoi saltare la guida?' })).toBeInTheDocument()
+    } finally {
+      a.remove(); b.remove()
     }
   })
 
@@ -533,11 +572,25 @@ describe('CorniceTutorial: una pagina nuova si vede prima del velo', () => {
     expect(screen.getByRole('dialog', { name: 'Questo è Marco.' })).toBeInTheDocument()
   })
 
-  it('sulla stessa pagina il passo dopo non aspetta', () => {
+  it('dopo un «guarda» (si è toccato «Avanti»), sulla stessa pagina il passo dopo non aspetta', () => {
+    montaTasto()
+    const { props, rimonta } = monta([GUARDA, MARCO])
+    rimonta({ ...props, indice: 1 })
+    expect(document.querySelector('[data-faro]')).not.toBeNull()
+    expect(screen.getByRole('dialog', { name: 'Questo è Marco.' })).toBeInTheDocument()
+  })
+
+  it('dopo un «fai», anche sulla stessa pagina, prima lo schermo e poi il velo, piano', () => {
+    // Il committente, 21/12/2026: «voglio sempre vedere un attimino un'anteprima e poi
+    // diventa più scuro». Il tocco ha aperto un foglio o cambiato la pagina dentro.
+    vi.useFakeTimers()
     montaTasto()
     const { props, rimonta } = monta([FAI, MARCO])
     rimonta({ ...props, indice: 1 })
-    expect(document.querySelector('[data-faro]')).not.toBeNull()
+    expect(document.querySelector('[data-faro]')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Questo è Marco.' })).not.toBeInTheDocument()
+    act(() => { vi.advanceTimersByTime(PAUSA_PAGINA_MS + 50) })
+    expect(document.querySelector('[data-faro]').style.animationDuration).toBe('700ms')
     expect(screen.getByRole('dialog', { name: 'Questo è Marco.' })).toBeInTheDocument()
   })
 })
@@ -598,14 +651,14 @@ describe('CorniceTutorial: un testo per tasto (`testoPer`)', () => {
 })
 
 describe('CorniceTutorial: passo «guarda»', () => {
-  it('il tasto sotto riceve il tocco, ma la guida aspetta «Avanti»', () => {
+  it('la pagina dietro non si tocca, nemmeno il tasto in luce: si va avanti con «Avanti»', () => {
     const { tasto, onClick } = montaTasto()
     const { props } = monta([GUARDA])
-    // Il velo si vede ma non prende tocchi, né sul tasto né altrove.
+    // Il committente, 21/12/2026: si tocca solo ciò che la guida indica.
     expect(document.querySelector('[data-faro]')).not.toBeNull()
-    expect(sottoIlDito(150, 50)).toBeNull()
+    expect(sottoIlDito(150, 50)).not.toBeNull()
     tocca(160, 320, tasto)
-    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(onClick).not.toHaveBeenCalled()
     expect(props.onAvanti).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Avanti' }))
     expect(props.onAvanti).toHaveBeenCalledTimes(1)
@@ -796,7 +849,7 @@ describe('CorniceTutorial: velo, foro e contorno', () => {
     montaTasto('nav-crea')
     const { tasto: altro } = montaTasto('nav-atleti')
     altro.getBoundingClientRect = () => ({ ...RETTANGOLO, left: 250, right: 370, x: 250 })
-    const passi = [FAI, { ...FAI, id: 'atleti', guida: 'nav-atleti' }]
+    const passi = [GUARDA, { ...FAI, id: 'atleti', guida: 'nav-atleti' }]
     const { props, rimonta } = monta(passi)
     const foro = document.querySelector('[data-faro]')
     const contorno = document.querySelector('[data-contorno]')
@@ -832,6 +885,18 @@ describe('CorniceTutorial: velo, foro e contorno', () => {
     expect(eGrande({ height: 400 }, 844)).toBe(true)
     expect(eGrande({ height: 300 }, 844)).toBe(false)
     expect(eGrande(null, 844)).toBe(false)
+  })
+
+  it('`sotto`: con poco più spazio sopra il fumetto va sotto il tasto, se ci sta', () => {
+    window.innerHeight = 800
+    // «Prepara il mese»: 374 px sopra, 364 sotto. Di regola sopra; col passo `fumetto: 'sotto'` sotto.
+    const tasto = { top: 374, left: 300, width: 680, height: 62 }
+    expect(posizioneFumetto(tasto, false, { fumetto: 110, salta: 52 }).stile.top).toBeLessThan(374)
+    const giu = posizioneFumetto(tasto, false, { fumetto: 110, salta: 52 }, false, true)
+    expect(giu.stile.top).toBeGreaterThan(436)
+    expect(giu.freccia.lato).toBe('su')
+    // Se sotto non ci sta, resta sopra.
+    expect(posizioneFumetto(tasto, false, { fumetto: 400, salta: 52 }, false, true).stile.top).toBeLessThan(374)
   })
 
   it('la striscia va dal lato opposto al foglio', () => {

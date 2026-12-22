@@ -27,7 +27,7 @@ const fondo = {
 }
 
 /** Da 0 a 1 in poco più di un secondo, rallentando alla fine. Fermo a 1 se `fermo` o con «Riduci movimento». */
-function useAvanzamento(fermo) {
+function useAvanzamento(fermo, durata = DURATA) {
   const statico = fermo || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches
   const [k, setK] = useState(statico ? 1 : 0)
   useEffect(() => {
@@ -35,13 +35,13 @@ function useAvanzamento(fermo) {
     let f
     const t0 = performance.now()
     const passo = (t) => {
-      const x = Math.min(1, (t - t0) / DURATA)
+      const x = Math.min(1, (t - t0) / durata)
       setK(1 - (1 - x) ** 3)
       if (x < 1) f = requestAnimationFrame(passo)
     }
     f = requestAnimationFrame(passo)
     return () => cancelAnimationFrame(f)
-  }, [statico])
+  }, [statico, durata])
   return k
 }
 
@@ -148,25 +148,53 @@ export function PaginaAnno({ p, r, fermo = false }) {
   )
 }
 
-/** L'ultima pagina, quella da condividere: le barre dei mesi e l'anno detto in una frase. */
-export function GraficaFrase({ r, nodoRef }) {
+// Un pezzo che entra dopo `da` (0–1 del tempo della pagina) e ci mette `per`:
+// sale di 14 px e si accende. A `t` = 1 è fermo al suo posto.
+function entrata(t, da, per = 0.22) {
+  const x = Math.max(0, Math.min(1, (t - da) / per))
+  const e = 1 - (1 - x) ** 3
+  return { opacity: e, transform: `translateY(${(1 - e) * 14}px)`, display: 'inline-block' }
+}
+
+/**
+ * L'ultima pagina, quella da condividere: le barre dei mesi e l'anno detto in una frase.
+ *
+ * `animata` (21/12/2026, il committente: «compare secca, non ha nulla»): nella
+ * storia il titolo entra, le barre dei mesi crescono da zero una dopo l'altra e
+ * la frase arriva un pezzo alla volta, poi il logo. Senza `animata` è ferma:
+ * così esce nell'immagine salvata (il nodo fuori schermo) e con «Riduci movimento».
+ */
+export function GraficaFrase({ r, nodoRef, animata = false }) {
+  const t = useAvanzamento(!animata, 2600)
   const forte = { color: '#fff', fontWeight: 900 }
   const mesi = r.mesi || []
   const max = Math.max(1, ...mesi)
+  // Le barre crescono nel primo 45% del tempo, sfasate di poco l'una dall'altra.
+  const barra = (i) => Math.max(0, Math.min(1, (t - i * 0.02) / 0.23))
+  const pezzi = [
+    <><span style={forte}>{numeroAnno(r.allenamenti)} allenamenti</span>,</>,
+    <><span style={forte}>{testoTempo(r.minuti)}</span> di lavoro{r.km != null ? ',' : '.'}</>,
+    ...(r.km != null ? [<><span style={forte}>{numeroAnno(r.km)} km</span> di corsa.</>] : []),
+    <>Il mese più forte è stato <span style={{ ...forte, color: BRAND }}>{nomeMese(r.anno, r.meseMigliore.mese)}</span>.</>,
+  ]
   return (
     <div ref={nodoRef} style={{ ...fondo, padding: '44px 28px 30px' }}>
-      <div style={{ fontSize: 22, fontWeight: 800 }}>Il mio {r.anno}</div>
+      <div style={{ fontSize: 22, fontWeight: 800, ...entrata(t, 0, 0.15) }}>Il mio {r.anno}</div>
       {mesi.length === 12 && (
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 90, marginTop: 30 }}>
-          {mesi.map((m, i) => <div key={i} style={{ flex: 1, height: Math.max(5, 90 * m / max), borderRadius: 4, background: i === r.meseMigliore.mese ? BRAND : SPENTO }} />)}
+          {mesi.map((m, i) => {
+            const k = barra(i)
+            const e = 1 - (1 - k) ** 3
+            return <div key={i} style={{ flex: 1, height: Math.max(5, 90 * m / max) * e, opacity: k > 0 ? 1 : 0, borderRadius: 4, background: i === r.meseMigliore.mese ? BRAND : SPENTO }} />
+          })}
         </div>
       )}
       <div style={{ fontSize: 40, fontWeight: 600, letterSpacing: -1.4, lineHeight: 1.08, color: '#7d828b', marginTop: 'auto' }}>
-        <span style={forte}>{numeroAnno(r.allenamenti)} allenamenti</span>, <span style={forte}>{testoTempo(r.minuti)}</span> di lavoro
-        {r.km != null && <>, <span style={forte}>{numeroAnno(r.km)} km</span> di corsa</>}.
-        {' '}Il mese più forte è stato <span style={{ ...forte, color: BRAND }}>{nomeMese(r.anno, r.meseMigliore.mese)}</span>.
+        {pezzi.map((pezzo, i) => (
+          <span key={i}><span style={entrata(t, 0.42 + i * 0.1)}>{pezzo}</span>{' '}</span>
+        ))}
       </div>
-      <div style={{ marginTop: 40 }}><Logo altezza={20} /></div>
+      <div style={{ marginTop: 40, ...entrata(t, 0.82, 0.18), display: 'block' }}><Logo altezza={20} /></div>
     </div>
   )
 }

@@ -60,7 +60,7 @@ export default function AtletiDesktop({
               <Layers size={17} aria-hidden="true" />Gruppi
             </button>
           )}
-          <button type="button" onClick={onInvita}
+          <button type="button" onClick={onInvita} data-guida="invita-atleta"
             className="inline-flex items-center gap-2 h-11 px-[18px] rounded-xl bg-brand text-black text-sm font-extrabold hover:brightness-110">
             <UserPlus size={18} strokeWidth={2.5} aria-hidden="true" />Invita atleta
           </button>

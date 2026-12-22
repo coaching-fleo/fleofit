@@ -25,11 +25,37 @@ describe('CalendarioCompletoAtleta', () => {
     expect(screen.getByLabelText('W 3').textContent).toBe('GYM')
   })
 
-  it('tocca una chip: apre il workout; tocca un «+»: programma quel giorno', () => {
-    const onApri = vi.fn(), onProgramma = vi.fn()
-    render(<CalendarioCompletoAtleta assegnazioni={[aw(3, '2026-12-10', 'Gym')]} onApri={onApri} onProgramma={onProgramma} />)
+  it('tocca una chip: prima l\'anteprima del giorno, poi da lì si apre il workout', () => {
+    const onApri = vi.fn()
+    render(<CalendarioCompletoAtleta assegnazioni={[
+      aw(3, '2026-12-10', 'Gym', 'pending', 'Spinta'),
+      { ...aw(5, '2026-12-10', 'Hyrox', 'completed', 'Wall balls'), notes: '[RPE: 8/10] Gambe dure' },
+    ]} onApri={onApri} />)
+    fireEvent.click(screen.getByLabelText('Spinta'))
+    expect(onApri).not.toHaveBeenCalled()
+    const anteprima = screen.getByRole('dialog')
+    expect(anteprima.textContent).toContain('Da fare')
+    expect(anteprima.textContent).toContain('Fatto · RPE 8')
+    expect(anteprima.textContent).toContain('«Gambe dure»')
+    fireEvent.click(screen.getByLabelText('Apri Wall balls'))
+    expect(onApri).toHaveBeenCalledWith(expect.objectContaining({ id: 5, workoutId: 'w5' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('l\'anteprima si chiude con la X e, in un giorno futuro, aggiunge un altro allenamento', () => {
+    const onProgramma = vi.fn()
+    render(<CalendarioCompletoAtleta assegnazioni={[aw(3, '2026-12-10', 'Gym')]} onApri={() => {}} onProgramma={onProgramma} />)
     fireEvent.click(screen.getByLabelText('W 3'))
-    expect(onApri).toHaveBeenCalledWith(expect.objectContaining({ workoutId: 'w3' }))
+    fireEvent.click(screen.getByLabelText('Chiudi'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByLabelText('W 3'))
+    fireEvent.click(screen.getByText('Aggiungi un altro allenamento'))
+    expect(onProgramma).toHaveBeenCalledWith({ data: '2026-12-10' })
+  })
+
+  it('tocca un «+»: programma quel giorno', () => {
+    const onProgramma = vi.fn()
+    render(<CalendarioCompletoAtleta assegnazioni={[aw(3, '2026-12-10', 'Gym')]} onApri={() => {}} onProgramma={onProgramma} />)
     fireEvent.click(screen.getByLabelText('Programma il 2026-12-11'))
     expect(onProgramma).toHaveBeenCalledWith(expect.objectContaining({ data: '2026-12-11' }))
     // Un giorno passato vuoto non si programma.

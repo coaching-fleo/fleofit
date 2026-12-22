@@ -2888,7 +2888,7 @@ const gruppoUsato = useRef(false)
         </Suspense>
       )}
 
-      {menuOpen && <MenuScheda onChiudi={() => setMenuOpen(false)} voci={vociMenu} />}
+      {menuOpen && <MenuScheda ancora={typeof menuOpen === 'object' ? menuOpen : null} onChiudi={() => setMenuOpen(false)} voci={vociMenu} />}
       {spostaCoach && (
         <FoglioSposta modo="coach" titolo={workout.title}
           dataAttuale={spostaCoach.aw?.completed_date || dataWorkout}

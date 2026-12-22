@@ -18,6 +18,8 @@ import { it } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { chipDi } from '../lib/calendarioTeam'
 import { corsia } from '../lib/categorie'
+import { sedutaInAnteprima } from '../lib/anteprimaCalendario'
+import AnteprimaGiorno from './AnteprimaGiorno'
 import { CARD } from '../lib/stiliCard'
 
 const chiave = (d) => format(d, 'yyyy-MM-dd')
@@ -38,7 +40,7 @@ const stileChip = (ch) => {
 }
 
 /** Un giorno: numero sopra, sotto una chip per allenamento (al massimo 2, poi +n). */
-function Giorno({ cella, numero, oggi, fuori, onApri, onProgramma }) {
+function Giorno({ cella, numero, oggi, fuori, onAnteprima, onProgramma }) {
   const vuota = !cella.chips.length
   const mostrate = cella.chips.slice(0, 2)
   const altre = cella.chips.length - mostrate.length
@@ -53,7 +55,8 @@ function Giorno({ cella, numero, oggi, fuori, onApri, onProgramma }) {
               className="tocco-ampio h-[22px] rounded-md border-[1.5px] border-dashed border-[#3e3e43] text-[#55555c] text-[11px] font-extrabold flex items-center justify-center transition hover:border-brand hover:text-brand">+</button>
           : <span className={`h-[22px] rounded-md ${cella.quando === 'futuro' ? 'border-[1.5px] border-dashed border-[#3e3e43]' : 'bg-[#161616] border border-[#222]'}`} />
       ) : mostrate.map((ch, i) => (
-        <button key={ch.id} type="button" onClick={() => onApri(ch)}
+        <button key={ch.id} type="button" aria-haspopup="dialog"
+          onClick={(e) => onAnteprima(cella.data, e.currentTarget.getBoundingClientRect())}
           aria-label={`${ch.titolo}${ch.completato ? ', fatto' : ch.saltato ? ', saltato' : ''}`}
           className={`tocco-ampio h-[22px] rounded-md text-[9px] font-extrabold tracking-[.02em] flex items-center justify-center whitespace-nowrap overflow-hidden transition hover:brightness-110 ${stileChip(ch)}`}>
           {ch.completato && ch.categoria !== 'Event' ? '✓' : ch.saltato ? '✕' : SIGLA[ch.categoria] || 'HYR'}
@@ -66,7 +69,8 @@ function Giorno({ cella, numero, oggi, fuori, onApri, onProgramma }) {
 
 /**
  * @param assegnazioni  le righe di athlete_workouts con `workouts` (quelle della scheda)
- * @param onApri        (chip) => apre il workout
+ * @param onApri        (chip) => apre il workout, dal riquadro dell'anteprima
+ *                 che si apre toccando una chip (21/12/2026)
  * @param onProgramma   ({ data }) => assegna su quel giorno; senza, il «+» non è un bottone
  * @param giornoDaMostrare 'yyyy-MM-dd' — dopo uno «Sposta» il mese salta lì, per far
  *                 vedere dove è finito l'allenamento (come faceva CalendarioAtleta)
@@ -83,15 +87,18 @@ export default function CalendarioCompletoAtleta({ assegnazioni = [], onApri, on
     if (d && !Number.isNaN(d.getTime())) setMese(d)
   }
 
-  const perGiorno = useMemo(() => {
-    const m = new Map()
+  const [perGiorno, righePerGiorno] = useMemo(() => {
+    const m = new Map(), righe = new Map()
     for (const a of assegnazioni) {
       if (!a?.completed_date || !a.workouts) continue
-      if (!m.has(a.completed_date)) m.set(a.completed_date, [])
+      if (!m.has(a.completed_date)) { m.set(a.completed_date, []); righe.set(a.completed_date, []) }
       m.get(a.completed_date).push(chipDi(a))
+      righe.get(a.completed_date).push(a)
     }
-    return m
+    return [m, righe]
   }, [assegnazioni])
+  // L'anteprima aperta: il giorno e il rettangolo della chip toccata.
+  const [aperto, setAperto] = useState(null)
 
   const settimane = useMemo(() => {
     const righe = []
@@ -145,7 +152,7 @@ export default function CalendarioCompletoAtleta({ assegnazioni = [], onApri, on
               {s.map(d => {
                 const c = cellaDi(d)
                 return <Giorno key={c.data} cella={c} numero={c.data === oggi ? 'oggi' : format(d, 'd')} oggi={c.data === oggi}
-                  fuori={!isSameMonth(d, mese)} onApri={onApri} onProgramma={onProgramma} />
+                  fuori={!isSameMonth(d, mese)} onAnteprima={(data, r) => setAperto({ data, r })} onProgramma={onProgramma} />
               })}
             </div>
           ))}
@@ -157,6 +164,13 @@ export default function CalendarioCompletoAtleta({ assegnazioni = [], onApri, on
         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] border-[1.5px] border-dashed border-[#555]" />Da programmare</span>
         <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px] bg-white" />Gara</span>
       </div>
+      {aperto && (
+        <AnteprimaGiorno data={aperto.data} ancora={aperto.r} oggi={oggi}
+          sedute={(righePerGiorno.get(aperto.data) || []).map(a => sedutaInAnteprima(a, oggi))}
+          onChiudi={() => setAperto(null)}
+          onApri={(s) => { setAperto(null); onApri?.({ id: s.id, workoutId: s.workoutId }) }}
+          onProgramma={aperto.data > oggi && onProgramma ? () => { setAperto(null); onProgramma({ data: aperto.data }) } : null} />
+      )}
     </section>
   )
 }

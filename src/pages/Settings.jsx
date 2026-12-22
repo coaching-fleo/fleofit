@@ -3,7 +3,7 @@ import { chiudiAnteprima } from '../lib/anteprimaAtleta'
 import { createPortal } from 'react-dom'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useIndietro } from '../useIndietro'
-import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone } from 'lucide-react'
+import { UserCheck, HardDriveDownload, Eye, EyeOff, KeyRound, X, Bell, BellRing, Ticket, Wrench, Trash2, LifeBuoy, Users, ShieldCheck, ShieldOff, ChartNoAxesColumn, Watch, Timer, UsersRound, FileText, Send, Building2, Megaphone, AlarmClock, MessageSquare, Activity } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { registraTokenPush, notificheSpente, segnaNotificheSpente, spegniNotificheTelefono } from '../lib/pushToken'
 import Verifica from '../components/Verifica'
@@ -24,9 +24,10 @@ import { Share } from '@capacitor/share'
 import { CHIAVE_ULTIMO_EXPORT, etichettaRuolo, riassuntoBackup, riassuntoCodici, senzaPassword } from '../lib/rigaImpostazioni'
 import { CARD } from '../lib/stiliCard'
 import { tokenDiQuestoDispositivo, esitoNotificaTest } from '../lib/notificaTest'
+import { leggiPreferenze, salvaPreferenza } from '../lib/preferenzeNotifiche'
 import {
   BottoneEsci, CartaAccount, EtichettaSezione, FoglioCodici, PiediPagina, RigaAzione, RigaInterruttore, SezioneGuida,
-  RigaPericolo, RigaPieghevole, RigaVista, Separatore, Sezione, TestataImpostazioni,
+  RigaPericolo, RigaPieghevole, RigaVista, Separatore, Sezione, TestataImpostazioni, EtichettaInterna,
 } from '../components/ImpostazioniUI'
 import FoglioSegnalazione from '../components/FoglioSegnalazione'
 import FoglioAvviso from '../components/FoglioAvviso'
@@ -157,6 +158,18 @@ export default function Settings() {
   // riga spiega a cosa serve sceglierne una (lib/rigaImpostazioni.js).
   const primaPassword = senzaPassword(user)
   const [notificationsEnabled, setNotificationsEnabled] = useState(false)
+  // Le notifiche per categoria (21/12/2026): una scelta dell'ACCOUNT, non del
+  // dispositivo (`user_metadata.notifiche`, src/lib/preferenzeNotifiche.js).
+  const [preferenze, setPreferenze] = useState(() => leggiPreferenze(user?.user_metadata))
+  const cambiaPreferenza = async (chiave, valore) => {
+    const prima = preferenze
+    setPreferenze(p => ({ ...p, [chiave]: valore }))
+    const { error } = await salvaPreferenza(supabase, { notifiche: prima }, chiave, valore)
+    if (error) {
+      setPreferenze(prima)
+      setAlertInfo({ title: 'Errore', message: 'Non siamo riusciti a salvare la scelta: ' + error.message, type: 'error' })
+    }
+  }
   // La Live Activity del timer (blocco schermo e Dynamic Island): una scelta del
   // dispositivo, come le notifiche. Solo su iPhone, solo con l'app che porta il
   // plugin. `consentite` è false se iOS le ha spente per FLEOFIT.
@@ -1000,9 +1013,44 @@ export default function Settings() {
         <RigaInterruttore
           icona={notificationsEnabled ? BellRing : Bell} tono="brand"
           titolo="Notifiche push"
-          dettaglio={notificationsEnabled ? 'Promemoria mattina e sera · attive' : 'Spente su questo dispositivo'}
+          dettaglio={notificationsEnabled ? 'Attive su questo dispositivo' : 'Spente su questo dispositivo'}
           attivo={notificationsEnabled} onCambia={toggleNotifiche}
           occupato={operazione === 'notifiche'} />
+
+        {/* Per categoria (21/12/2026): valgono su tutti i dispositivi dell'account.
+            Spenta una categoria, la notifica resta nella campanella dell'app. */}
+        {notificationsEnabled && role === 'athlete' && (
+          <>
+            <Separatore />
+            <EtichettaInterna>Su tutti i tuoi dispositivi</EtichettaInterna>
+            <RigaInterruttore
+              icona={AlarmClock} tono="brand"
+              titolo="Promemoria"
+              dettaglio="La mattina, e la sera se non hai segnato l'allenamento"
+              attivo={preferenze.promemoria} onCambia={() => cambiaPreferenza('promemoria', !preferenze.promemoria)} />
+            <Separatore />
+            <RigaInterruttore
+              icona={MessageSquare} tono="brand"
+              titolo="Dal coach"
+              dettaglio={preferenze.dal_coach ? 'Allenamenti nuovi o spostati, note vocali e messaggi'
+                : 'Spente: le trovi comunque nella campanella'}
+              attivo={preferenze.dal_coach} onCambia={() => cambiaPreferenza('dal_coach', !preferenze.dal_coach)} />
+          </>
+        )}
+        {notificationsEnabled && role !== 'athlete' && !isSimulatingAthlete && (
+          <>
+            <Separatore />
+            <EtichettaInterna>Su tutti i tuoi dispositivi</EtichettaInterna>
+            <RigaVista
+              icona={Activity}
+              titolo="Allenamenti degli atleti"
+              dettaglio={preferenze.allenamenti === 'subito'
+                ? 'Una notifica per ogni allenamento fatto'
+                : 'Un riepilogo alle 21. Le note arrivano subito'}
+              voci={[{ valore: 'riepilogo', etichetta: 'La sera' }, { valore: 'subito', etichetta: 'Subito' }]}
+              attiva={preferenze.allenamenti} onScegli={(v) => cambiaPreferenza('allenamenti', v)} />
+          </>
+        )}
 
         {laPossibile && (
           <>

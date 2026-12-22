@@ -12,6 +12,7 @@ import { notificaSospetto } from "./challenge.ts"
 import { compieOggi, giornoDopo, testoAuguri, testoAnno, chiRiceveAnno, avvisiCoachDomani } from './compleanno.ts';
 import { saltaPromemoria, avvisiScadenza, oggiRoma, avvisiAnnullate, MODELLO_ROTTA_ANNULLATE } from './centro.ts';
 import { promemoriaMattina, promemoriaSera, oraGiusta, type RigaPromemoria } from './promemoria.ts';
+import { preferenzeDi, vuolePush, type Categoria } from './preferenze.ts';
 import { riepiloghiCoach, AZIONI_NEL_RIEPILOGO, TITOLI_NEL_RIEPILOGO, PREFISSI_NOTA } from './riepilogoCoach.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -245,6 +246,16 @@ serve(async (req) => {
     // lo ignorano; «Prova su di me» lo usa per dire la verità («mandata» solo se
     // FCM l'ha accettata, altrimenti il perché — es. THIRD_PARTY_AUTH_ERROR delle
     // build Debug `.dev`, docs/memoria/database.md).
+    // Le notifiche per categoria (21/12/2026, preferenze.ts): dei dispositivi si
+    // tengono quelli di chi non ha spento la categoria. La riga nella campanella
+    // si scrive comunque: qui si decide solo il suono sul telefono.
+    const conPreferenza = async (subs: any[] | null | undefined, categoria: Categoria): Promise<any[]> => {
+      const lista = subs ?? [];
+      if (lista.length === 0) return lista;
+      const pref = await preferenzeDi(supabase, lista.map((s: any) => s.user_id));
+      return lista.filter((s: any) => vuolePush(pref.get(s.user_id), categoria));
+    };
+
     const sendPush = async (sub: any, title: string, bodyMsg: string, route: string = '/', notifId?: string): Promise<{ ok: boolean; motivo?: string }> => {
       try {
         if (sub.auth === 'capacitor_ios') {
@@ -379,7 +390,7 @@ serve(async (req) => {
 
 
       const notifications = [];
-      for (const sub of subscriptions) {
+      for (const sub of await conPreferenza(subscriptions, 'dal_coach')) {
         notifications.push(sendPush(sub, title, bodyMsg, route, notifId));
       }
       await Promise.all(notifications);
@@ -681,7 +692,7 @@ serve(async (req) => {
       if (subError) throw subError;
 
       const testoPush = anteprima(messaggio.testo);
-      await Promise.all((subscriptions || []).map((sub: any) =>
+      await Promise.all((await conPreferenza(subscriptions, 'dal_coach')).map((sub: any) =>
         sendPush(sub, TITOLO_BROADCAST, testoPush, route, idPerUtente.get(sub.user_id))));
       // sent = notifiche scritte (righe); saltati = righe athletes non destinatarie.
       return new Response(JSON.stringify({ success: true, sent: destinatari.length, saltati }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -805,7 +816,7 @@ serve(async (req) => {
         if (dbErr) console.error('Errore DB (immediate, più righe):', dbErr);
         const notifId = dbNotifs && dbNotifs.length > 0 ? dbNotifs[0].id : undefined;
         const { data: subs } = await supabase.from('push_subscriptions').select('*').eq('user_id', prima.athlete_id);
-        await Promise.all((subs ?? []).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
+        await Promise.all((await conPreferenza(subs, 'dal_coach')).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
         inviate += (subs ?? []).length;
       }
       console.log(`immediate: ${idsNuovi.length} assegnazioni, ${perAtleta(ammesse).length} atleti avvisati, ${inviate} push`);
@@ -869,7 +880,7 @@ serve(async (req) => {
 
 
       const notifications = [];
-      for (const sub of subscriptions) {
+      for (const sub of await conPreferenza(subscriptions, 'dal_coach')) {
         notifications.push(sendPush(sub, title, bodyMsg, route, notifId));
       }
       await Promise.all(notifications);
@@ -916,7 +927,7 @@ serve(async (req) => {
         if (dbErr) console.error('Errore DB (athlete_moved):', dbErr);
         const notifId = dbNotifs && dbNotifs.length > 0 ? dbNotifs[0].id : undefined;
         const { data: subs } = await supabase.from('push_subscriptions').select('*').eq('user_id', r.athlete_id);
-        await Promise.all((subs ?? []).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
+        await Promise.all((await conPreferenza(subs, 'dal_coach')).map((sub: any) => sendPush(sub, title, bodyMsg, route, notifId)));
         inviate += (subs ?? []).length;
       }
       return new Response(JSON.stringify({ success: true, atleti: daAvvisare.length, sent: inviate }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -1082,8 +1093,14 @@ serve(async (req) => {
       // Allenamenti fatti e liberi (21/12/2026): la campanella sì, la push no.
       // Li conta il riepilogo della sera (riepilogoCoach.ts). Vale anche per le
       // app già sugli Store e per Garmin e Apple Watch, che chiamano tutti qui.
+      // Chi ha scelto «Subito» (preferenze.ts) li riceve uno per uno, come prima.
       if (AZIONI_NEL_RIEPILOGO.includes(body.action)) {
-        return new Response(JSON.stringify({ success: true, sent: 0, riepilogo: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        const pref = await preferenzeDi(supabase, adminUserIds);
+        const subito = adminUserIds.filter(id => pref.get(id)?.allenamenti === 'subito');
+        if (subito.length === 0) {
+          return new Response(JSON.stringify({ success: true, sent: 0, riepilogo: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+        adminUserIds = subito;
       }
 
       // Recupera direttamente dal database solo le iscrizioni push degli admin
@@ -1239,7 +1256,10 @@ serve(async (req) => {
           return r.data ?? [];
         });
         // «Nota da » trova anche «📝 Nota da »? No: `like` parte dall'inizio. Nessun doppione.
-        const riepiloghi = riepiloghiCoach([...(fatti ?? []), ...note]);
+        // Chi ha scelto «Subito» li ha già avuti uno per uno: niente riepilogo.
+        const tutti = riepiloghiCoach([...(fatti ?? []), ...note]);
+        const prefCoach = await preferenzeDi(supabase, tutti.map(r => r.utente));
+        const riepiloghi = tutti.filter(r => prefCoach.get(r.utente)?.allenamenti !== 'subito');
         if (riepiloghi.length > 0) {
           const { data: inserite, error: errIns } = await supabase.from('notifications')
             .insert(riepiloghi.map(r => ({ user_id: r.utente, title: r.title, message: r.bodyMsg, route: r.route }))).select();
@@ -1354,7 +1374,10 @@ serve(async (req) => {
     // Dal 21/12/2026 niente più «Giorno di Rest»: chi non ha niente da fare o da
     // segnare non riceve niente (`promemoria.ts`, null).
     const righe = (assignments ?? []) as RigaPromemoria[];
+    // Chi ha spento i promemoria (preferenze.ts) non riceve niente, nemmeno la riga.
+    const prefPromemoria = await preferenzeDi(supabase, destinatari.map((s: any) => s.user_id));
     for (const sub of destinatari) {
+      if (!vuolePush(prefPromemoria.get(sub.user_id), 'promemoria')) continue;
       const mie = righe.filter(a => a.athlete_id === sub.user_id);
       const oggiMie = mie.filter(a => a.completed_date === oggiStr);
       const athleteName = athletes?.find(a => a.id === sub.user_id)?.name || 'Campione';

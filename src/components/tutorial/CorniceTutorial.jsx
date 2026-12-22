@@ -9,9 +9,12 @@
 //   · passo «fai»: i pannelli bloccano, il buco è l'unico punto toccabile. La
 //     cornice NON chiama `onAvanti`: la guida va avanti quando la cosa è
 //     successa, e lo vede il capitolo.
-//   · passo «guarda»: i pannelli sono solo colore (`pointer-events-none`), il
-//     resto si tocca, e la guida aspetta «Avanti».
-//   · tasto non trovato: niente velo (il coach deve poter cercare da solo).
+//   · passo «guarda»: un pannello solo, trasparente, su tutto lo schermo: la
+//     pagina dietro non si tocca (nemmeno con `velo: false`), si toccano solo il
+//     fumetto e «Salta», e la guida aspetta «Avanti». Prima la pagina sotto
+//     restava cliccabile, e il committente (21/12/2026): «si dovrebbe poter
+//     cliccare soltanto sui tasti indicati».
+//   · tasto non trovato in un «fai»: niente velo (il coach deve poter cercare da solo).
 //   · passo «fai» `libero` (il coach scrive da sé: nome e giorni della settimana,
 //     una seduta nel builder): niente velo, nulla bloccato, solo l'anello sul
 //     tasto. Il velo scuro coprirebbe proprio ciò che deve scrivere.
@@ -150,8 +153,11 @@ export const latiStriscia = (buco, larghezzaSchermo = window.innerWidth) => ({
  * il centro del tasto. `misure`: l'altezza del fumetto, il fondo della pillola
  * «Salta» e l'altezza della barra in basso, lette dopo il disegno (0 = non ancora note).
  */
+// `sotto`: il passo chiede il fumetto sotto il tasto, se ci sta. Serve quando sopra c'è
+// proprio quello di cui il fumetto parla («Scegli l'inizio e la durata», 21/12/2026: copriva
+// date e settimane che diceva già impostate).
 // eslint-disable-next-line react-refresh/only-export-components
-export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }, striscia = false) {
+export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta: 0 }, striscia = false, sotto = false) {
   const W = window.innerWidth
   const H = window.innerHeight
   const inBasso = `calc(var(--altezza-navbar, 0px) + ${MARGINE}px)`
@@ -188,7 +194,8 @@ export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta:
   const spazioSopra = buco.top
   const spazioSotto = H - (buco.top + buco.height)
   const aria = MARGINE + 4
-  if (spazioSotto >= spazioSopra) return { stile: { width: larghezza, left, top: buco.top + buco.height + aria }, freccia: { lato: 'su', x } }
+  const ciStaSotto = sotto && spazioSotto >= (misure.fumetto || 0) + aria + MARGINE
+  if (spazioSotto >= spazioSopra || ciStaSotto) return { stile: { width: larghezza, left, top: buco.top + buco.height + aria }, freccia: { lato: 'su', x } }
   if (!misure.fumetto) return { stile: { width: larghezza, left, bottom: H - buco.top + aria }, freccia: { lato: 'giu', x } }
   // Sopra il tasto, ma mai sotto la pillola «Salta»: se non c'è posto, la punta non c'è.
   const top = Math.max(misure.salta + MARGINE, buco.top - aria - misure.fumetto)
@@ -196,30 +203,28 @@ export function posizioneFumetto(buco, senzaTasto, misure = { fumetto: 0, salta:
 }
 
 /**
- * Il buco cade dove sta «Salta» (in alto a destra)? Allora la pillola va a
- * sinistra: copriva «Nuovo» delle Settimane, il tasto da toccare (19/12/2026).
- * 100 = la pillola più un po' d'aria; 48 = la sua altezza più 8 di margine.
+ * Dove va la pillola «Salta»: in alto a destra, se lì non copre né il tasto illuminato né
+ * un altro tasto della pagina; se no a sinistra; se tutti e due gli angoli sono occupati,
+ * dentro il fumetto (`'fumetto'`). Prima guardava solo il tasto illuminato, e sul telefono
+ * finiva sopra tasti da toccare subito dopo (il committente, 21/12/2026).
  */
-function bucoSottoSalta(buco) {
-  if (!buco) return false
-  return sottoSalta(buco)
-}
-
-/** Il rettangolo `r` sta dove sta «Salta» (in alto a destra)? */
-function sottoSalta(r) {
+// eslint-disable-next-line react-refresh/only-export-components
+export function postoSalta(buco, larghezza = 72) {
   const alto = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--margine-alto')) || 20
-  return r.top < alto + 48 && r.left + r.width > window.innerWidth - 16 - 100
-}
-
-/**
- * C'è una X «Chiudi» sotto «Salta»? Sul PC i fogli si aprono a destra (CorniceFoglio
- * laterale) e la loro X sta proprio lì: «Salta» la copriva (prova del 21/12/2026).
- */
-function chiudiSottoSalta() {
-  return [...document.querySelectorAll('[aria-label="Chiudi"]')].some((el) => {
-    const r = el.getBoundingClientRect()
-    return r.width > 0 && r.height > 0 && sottoSalta(r)
-  })
+  const top = alto + 8
+  const bottom = top + 36
+  const W = window.innerWidth
+  const destra = { top, bottom, left: W - 16 - larghezza, right: W - 16 }
+  const sinistra = { top, bottom, left: 16, right: 16 + larghezza }
+  const ostacoli = [...document.querySelectorAll('button, a[href], [role="button"], input, textarea')]
+    .filter((el) => !el.closest('[data-tutorial]'))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+  if (buco) ostacoli.push({ top: buco.top - 6, bottom: buco.top + buco.height + 6, left: buco.left - 6, right: buco.left + buco.width + 6 })
+  const libero = (p) => !ostacoli.some((r) => r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top)
+  if (libero(destra)) return 'destra'
+  if (libero(sinistra)) return 'sinistra'
+  return 'fumetto'
 }
 
 /** C'è, fra `el` e la pagina, un contenitore che scorre da sé (non la pagina intera)? */
@@ -369,10 +374,14 @@ export default function CorniceTutorial({
   // Un passo con `pausa` (ms) aspetta sempre, anche sulla stessa pagina: lascia guardare
   // quello che è appena successo («Salva workout» → la scheda), poi il velo sfuma piano.
   // Se intanto la pagina cambia, la pausa riparte da lì (il salvataggio apre la scheda dopo).
+  // Anche dopo ogni «fai» (21/12/2026, il committente: «voglio sempre vedere un attimino
+  // un'anteprima e poi diventa più scuro»): il tocco del coach ha cambiato lo schermo (un
+  // foglio, la stessa pagina con altro dentro), e lo deve vedere prima del velo.
   const pausaPasso = passo?.pausa > 0 ? passo.pausa : 0
-  const [entrata, setEntrata] = useState({ chiave: null, pagina: null, pausa: false })
-  const pausaQui = pausaPasso > 0 || (entrata.pagina != null && entrata.pagina !== pathname)
-  if (chiavePasso !== entrata.chiave) setEntrata({ chiave: chiavePasso, pagina: pathname, pausa: pausaQui })
+  const dopoUnFai = indice > 0 && passi?.[indice - 1]?.tipo === 'fai'
+  const [entrata, setEntrata] = useState({ chiave: null, pagina: null, pausa: false, sfuma: false })
+  const pausaQui = pausaPasso > 0 || dopoUnFai || (entrata.pagina != null && entrata.pagina !== pathname)
+  if (chiavePasso !== entrata.chiave) setEntrata({ chiave: chiavePasso, pagina: pathname, pausa: pausaQui, sfuma: pausaQui })
   const inPausa = chiavePasso === entrata.chiave ? entrata.pausa : pausaQui
   const durataPausa = pausaPasso || PAUSA_PAGINA_MS
   const riparteSu = pausaPasso ? pathname : null
@@ -550,9 +559,10 @@ export default function CorniceTutorial({
   // Prima animava top/left/width/height: rischio di scatti sui telefoni economici.
   const scorre = menoMovimento() || !anima || scorrePagina ? 'none' : 'transform .4s cubic-bezier(.2,.8,.2,1), width .4s cubic-bezier(.2,.8,.2,1), height .4s cubic-bezier(.2,.8,.2,1), border-radius .4s, box-shadow .4s'
   const forma = buco && { top: 0, left: 0, width: buco.width, height: buco.height, transform: `translate3d(${buco.left}px, ${buco.top}px, 0)`, willChange: 'transform' }
-  // Dopo la `pausa` del passo il velo scende piano (700 ms invece di 300): una dissolvenza.
-  const sfuma = pausaPasso ? { animationDuration: '700ms' } : null
-  const posto = posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure, grande)
+  // Dopo una pausa (del passo, di pagina o dopo un «fai») il velo scende piano (700 ms
+  // invece di 300): prima si vede lo schermo, poi si scurisce attorno al tasto.
+  const sfuma = pausaPasso || (chiavePasso === entrata.chiave && entrata.sfuma) ? { animationDuration: '700ms' } : null
+  const posto = posizioneFumetto(buco, senzaTasto || (senzaVelo && !buco), misure, grande, passo.fumetto === 'sotto')
   const testo = (guidaTrovata && passo.testoPer?.[guidaTrovata]) || passo.testo
   // Un foglio a tutto schermo ha tasti in tutti e due gli angoli in alto (la freccia
   // per tornare indietro, la X) e in mezzo (i «+» dei movimenti): «Salta» va dentro
@@ -563,6 +573,11 @@ export default function CorniceTutorial({
   // copriva il titolo della fascia (prova sul PC, 21/12/2026).
   const uscitaNelFumetto = !!passo?.bottoni?.length && (
     passo.bottoni.some((b) => b.azione === 'salta' || b.azione === 'piu_tardi') || indice === passi.length - 1)
+  // Dove sta «Salta» (vedi `postoSalta`). Dentro il fumetto solo se il fumetto si vede:
+  // in pausa, o con il fumetto andato via, la pillola torna in alto a destra.
+  const fumettoVisibile = !inPausa && !(coperto && fumettoVia)
+  const luogoSalta = saltaNellaStriscia || uscitaNelFumetto ? null : postoSalta(buco)
+  const saltaNelFumetto = luogoSalta === 'fumetto' && fumettoVisibile
 
   return createPortal(
     <div data-tutorial="" ref={rifRadice}>
@@ -570,6 +585,11 @@ export default function CorniceTutorial({
       {!inPausa && scuro && blocca && pannelli(buco).map((st, i) => (
         <div key={i} data-velo="" aria-hidden="true" style={st} className="fixed z-[200]" />
       ))}
+      {/* Un «guarda»: la pagina dietro non si tocca. Fumetto e «Salta» vengono dopo nel
+          DOM, quindi stanno sopra a parità di z. La rotella scorre lo stesso la pagina. */}
+      {!inPausa && !fai && (
+        <div data-velo="" data-blocco="" aria-hidden="true" style={{ top: 0, left: 0, right: 0, bottom: 0 }} className="fixed z-[200]" />
+      )}
       {!inPausa && scuro && !buco && (
         <div data-faro="" aria-hidden="true" className="fixed inset-0 z-[200] pointer-events-none velo-in" style={{ background: `rgba(0,0,0,${OPACITA_VELO})`, ...sfuma }} />
       )}
@@ -605,17 +625,17 @@ export default function CorniceTutorial({
         onRiporta={onRiporta}
         onSaltaPasso={onSaltaPasso}
         onBottone={onBottone}
-        salta={saltaNellaStriscia ? { onClick: () => setConferma(true), indietro: !conferma } : null}
+        salta={saltaNellaStriscia || saltaNelFumetto ? { onClick: () => setConferma(true), indietro: !conferma } : null}
         compatto={saltaNellaStriscia && fai}
         via={compatto && via}
       />}
-      {!saltaNellaStriscia && !uscitaNelFumetto && <button
+      {!saltaNellaStriscia && !uscitaNelFumetto && !saltaNelFumetto && <button
         type="button"
         ref={rifSalta}
         data-tutorial-salta=""
         data-indietro={conferma ? undefined : ''}
         onClick={() => setConferma(true)}
-        style={bucoSottoSalta(buco) || chiudiSottoSalta()
+        style={luogoSalta === 'sinistra'
           ? { top: 'calc(var(--margine-alto, 20px) + 8px)', left: 16 }
           : { top: 'calc(var(--margine-alto, 20px) + 8px)', right: 16 }}
         className="fixed z-[200] min-h-9 px-3.5 rounded-full bg-[#18181b]/85 backdrop-blur-xl border border-white/10 text-[13px] font-bold text-gray-300 hover:text-white active:scale-[.98] transition"

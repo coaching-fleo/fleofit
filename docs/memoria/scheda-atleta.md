@@ -541,3 +541,59 @@ poi deve dare conferma, così evitiamo di mandare tante notifiche all'atleta». 
   (`avvisaProgrammazione`), `testiNotifiche.test.js` (`testoProgrammaAggiornato`, `perAtleta`).
   ⚠️ Nessun test di pagina per `ProgrammaMese`: provato nel browser (demo) su computer e telefono.
   Sul telefono vero restano da provare vibrazione, blocco dello scorrimento e scorrimento automatico.
+
+## 9-anteprima-calendario — Il tocco sul calendario apre un'anteprima (21/12/2026)
+Richiesta del committente: «se premo non mi deve andare diretto su allenamento ma mostra una piccola anteprima».
+- Vale **sul telefono e sul computer**: sul telefono la chip dice solo «HYR», quindi l'anteprima serve ancora di più.
+- `AnteprimaGiorno.jsx` (sul computer, nella settimana di `ProgrammaMese`, **di fianco** alla seduta: a destra,
+  a sinistra se a destra non c'è posto, allineato in alto con lei — scelto dal committente il 21/12/2026, perché
+  sopra copriva le intestazioni dei giorni e sotto non c'entrava; sul telefono sotto ciò che si tocca, sopra se sotto non c'è posto; si chiude con la X,
+  Esc, tocco fuori, o se la pagina scorre) mostra **tutte le sedute del giorno**: categoria, stato (Da fare /
+  Fatto · RPE / Saltato), durata (stimata con «≈», o quella segnata di un libero), blocchi/fasi/esercizi, la nota
+  dell'atleta se è fatto, «Apri allenamento». Nei giorni che verranno «Aggiungi un altro allenamento».
+- I dati li prepara `sedutaInAnteprima` di `src/lib/anteprimaCalendario.js` (mai una durata inventata).
+- Lo usano `CalendarioCompletoAtleta` (il mese a chip) e `ProgrammaMese` (la settimana del computer e la
+  «Programmazione completa»). `MeseRiproposta` passa a `onApri` anche il rettangolo della seduta: senza
+  rettangolo (`Riproponi`, scheletri) il tocco fa come prima.
+
+## 9-assegna-entrata — La finestra «Assegna Workout» entrava a scatti (21/12/2026)
+Segnalato dal committente sul telefono, toccando il «+» di un giorno nel calendario. Tre cause, tre correzioni
+(`AssignWorkoutModal` in `AthleteDetail.jsx`):
+- **Altezza fissa al primo passo** (`min(100dvh - 100px, 760px)`): prima si apriva bassa con «Caricamento...» e
+  saltava all'altezza piena all'arrivo della lista. Mentre carica, sei righe finte della stessa altezza.
+- **12 righe mentre entra** (`RIGHE_DURANTE_ENTRATA`), il resto a fine animazione (`onAnimationEnd`, con riserva
+  a 400 ms per «riduci movimento»): con l'account vero i workout sono centinaia, e disegnarli tutti durante
+  l'animazione la faceva inceppare.
+- **`filtered` memorizzata**: prima ogni tocco su una riga rifaceva la previsione del carico di tutti i workout.
+- La lista letta resta in memoria per la sessione (`assegnabiliVisti`, legata all'account): dalla seconda apertura
+  compare subito e intanto si rilegge.
+Test: `AssegnaEntrata.test.jsx`.
+
+## 9-profilo-riordinato — Il profilo dell'atleta senza voci a caso (21/12/2026)
+
+Il committente: «ci sono voci a caso… aggiungi allenamento libero non ha senso dentro profilo». Il
+profilo (`pProfiloBasic` di `AthleteDetail`) ora ha tre gruppi, in quest'ordine:
+- **Le mie cose**: App e dispositivi connessi, Le mie scarpe (com'era, in cima per scelta del 03/12).
+- **I miei progressi** (era «Il mio allenamento»): Come sto andando, Personal record, Medaglie. Per
+  l'atleta **solo centro** anche PUSHFIT CHALLENGE: la sua Home è il centro (`HomeOCentro`), quindi la
+  card della Home non la vede. Senza nessuna riga (solo centro, medaglie e challenge spente) il gruppo sparisce.
+- **Account**: Modifica profilo, Impostazioni.
+
+Usciti, perché doppioni:
+- **Storico**: è una tab della barra in basso (anche per il solo centro).
+- **Prossimi allenamenti** e la sotto-pagina `/profile/prossimi` (tolta da `SEZIONI_PROFILO`, ora
+  rimanda a `/profile`): c'è la tab Calendario, e in Home «In arrivo» e il banner dell'obiettivo.
+- **Aggiungi allenamento libero**: sta in Home, in fondo a «In arrivo» (nel riposo «Ho fatto qualcosa comunque»).
+- **PUSHFIT CHALLENGE**: passata in Home (`CardChallengeHome`, `home-atleta.md`).
+
+Con `/profile/prossimi` l'atleta non arriva più a `pOggi`/`pPiano` (il desktop è solo coach): da
+`AthleteDetail` l'atleta vede solo il profilo e le sue sotto-pagine. Sempre il 21/12/2026 è stato
+**tolto il codice che serviva solo a lui** lì: il recap alla chiusura (`RecapAllenamento`), le notifiche
+al coach (`coach_notification` per completato, nota e allenamento libero), la domanda «Hai completato
+l'allenamento?» di `updateWorkoutNote`, la scarpa nel foglio RPE (`registra`/`annulla`/`propRiga`), la
+modifica dell'allenamento libero (`openEditAutonomous`, la matita nelle card, il ramo «modifica» di
+`handleSaveAutonomous`). Restano: la lettura delle scarpe (serve alla riga «Le mie scarpe»), l'aggiunta
+di un allenamento libero dello staff che si allena (`isOwnProfile`), l'eliminazione del proprio account.
+Tolti anche i loro test (`AthleteDetailNotaCompletamento.test.jsx` e il caso dell'atleta in
+`SchedaAtletaRecap.test.jsx`). L'atleta chiude e annota dalla Home e dalla scheda del workout, che
+hanno i loro test. Test del profilo: `ProfiloAtleta.test.jsx`.

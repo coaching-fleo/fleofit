@@ -44,6 +44,67 @@ simili, e confondevano. Ora c'è **una** voce in Libreria, **Modelli**, con tre 
   cose, non le pillole: una settimana mista sta in più pillole). Sezioni e Allenamenti leggono tutte le categorie
   in una volta (`elencoModelli(null, …)`); «Nuovo» con «Tutti» chiede la categoria in un foglio.
 
+## Review UX di Modelli e della settimana (21/12/2026)
+
+Con i principi UX (`/ux-principles`), su Modelli e sulla creazione della settimana:
+
+- **Eliminare non chiede più «Sei sicuro?»** (principio 19, regola del §8 di CLAUDE.md): allenamenti,
+  sezioni e settimane spariscono subito e l'avviso offre «Annulla» («Allenamento eliminato», «Blocco
+  eliminato», «Fase eliminata», «Gruppo eliminato», «Settimana eliminata»). La cancellazione vera parte
+  con `onScade` di `mostraAvviso`, cioè quando l'avviso se ne va: «Annulla» non tocca il database.
+  Un errore rimette la sola card al suo posto (`rimettiInLista`).
+- **Card d'attesa** mentre la lista si legge (`SagomeCard` di `ModelliUI.jsx`, principi 29 e 30): alte
+  come le card vere, compaiono dopo 300 ms (una lettura veloce non fa lampeggiare niente). Anche la
+  settimana in modifica non è più uno schermo nero mentre si apre (`SettimanaInAttesa` di `ScheletroModifica.jsx`).
+- **«Duplica»** dice «Creata «<nome> (copia)»»: la copia va in ordine di nome, spesso fuori schermo (principio 36).
+- **«Lo faccio dopo»** della guida porta a Modelli → Settimane con «Settimana salvata», non più in Home,
+  dove la settimana appena scritta spariva.
+- L'attesa si vede **sul bottone toccato**: «Salva e assegna» si contrae (`attesa` di `CtaPrimaria`),
+  «Salva» e i bottoni della guida dicono «Salvo…».
+- Testi al femminile per la settimana («Non sono riuscito a duplicarla / rinominarla / eliminarla»).
+
+Poi, lo stesso giorno, la schermata **«Assegna»** (`Riproponi.jsx`, `RiproponiUI.jsx`):
+
+- **«Togli»** (menu ⋯ di una seduta del mese) toglie subito con «Seduta tolta · Annulla»; **«Sposta»**
+  (menu o trascinamento) dice «Spostata a <giorno>» con «Annulla»: il giorno nuovo è spesso fuori vista.
+  Con «Assegna» in corso «Annulla» non fa niente (il mese è fermo).
+- **«Annulla» in fondo al mese è diventato «Scarta la bozza»**, senza «Annullare la riproposta?»: scarta,
+  esce, e l'avviso «Bozza scartata, agli atleti non arriva niente» offre «Annulla», che rimette la bozza e
+  riapre il mese (`state.mese`). Due «Annulla» uno sopra l'altro (bottone e avviso) non si capivano.
+- **«Assegna» resta in vista** sopra la tab bar (`barra-assegna`, sticky come «Avanti» di «Per chi»): con
+  12 settimane era in fondo a una pagina lunghissima. «Scarta la bozza» sta sotto, fuori dalla barra.
+- **Avanzamento** mentre assegna (`Avanzamento`, principio 32): barra e «120 di 280 workout», dopo un
+  secondo. Legge `fatte` dalla bozza sul dispositivo ogni 400 ms (il giro la salva dopo ogni workout),
+  quindi funziona anche tornando sulla pagina a giro partito. Totale = persone × sedute.
+- In «Per chi» un **gruppo vuoto non si sceglie** («Nessuno nel gruppo», spento): prima lo si scopriva solo
+  in fondo al mese, con «Assegna» spento. Il controllo in fondo resta, per un gruppo svuotato nel frattempo.
+- «Carico la settimana…» compare solo dopo 300 ms (`TestoInAttesa`).
+
+Terzo giro, il **builder della seduta** (`CreateWorkout`, Ritocca `bozza_scheletro` e `riproposta`, `ritoccoSeduta`):
+- Il bottone dice **«Salva seduta»** (non «Salva workout»: qui non nasce nessun workout). Il tutorial
+  (`capitolo2.js`, tappe `c-lunedi`, `c-mercoledi`, `c-venerdi`) nomina il bottone nuovo; `b-allenamento`
+  resta su «Salva workout», che è il builder normale.
+- Salvando, l'avviso **«Seduta salvata nella settimana»** / **«Seduta aggiornata nel mese»**: tornati alla
+  settimana la seduta è una fra tante, e niente diceva che il salvataggio era andato.
+- La freccia si chiama **«Torna alla settimana»** / **«Torna al mese»** (`etichettaIndietro` di `TestataCrea`):
+  prima diceva «Torna al passo 1», che qui non esiste.
+- Una **seduta aggiunta e lasciata vuota si toglie da sola** uscendo senza scriverci niente (`togliSedutaVuota`):
+  prima restava «Da completare» e bloccava «Salva» e «Assegna». Solo se la voce era da completare
+  all'apertura (`sedutaDaCompletare`) e la bozza è ancora quella aperta. Vale anche per «Esci senza
+  salvare»: la seduta era vuota, e le modifiche buttate non contano.
+- La riga sotto la testata dice il giorno («Stai scrivendo la seduta di domenica»), e il titolo di una
+  seduta senza nome è «Seduta di domenica», non «Allenamento libero» (la data `g6-0` non è una data).
+
+Quarto giro, la **schermata della settimana** (`ScheletroModifica.jsx`, `SettimanaScheletro.jsx`):
+- **Uscire con modifiche non chiede più «Uscire senza salvare?»**: la bozza si scarta subito e l'avviso
+  «Modifiche scartate» offre «Annulla», che la rimette sul dispositivo e riapre `/scheletri/<id>`.
+- «Salva» (non «Salva e assegna», che porta già altrove) dice **«Settimana salvata»** tornando alla lista.
+- «Salva» con una seduta «Da completare» **porta quella seduta sotto gli occhi** (scrollIntoView su
+  `[data-guida="seduta-vuota"]`) oltre al messaggio: poteva stare a domenica, fuori schermo.
+- «Aggiungi seduta» spento **dice perché**: «Al massimo 3 sedute in un giorno.» o «Hai già 15 sedute: è il
+  massimo per una settimana.».
+- Il foglio «Da una settimana salvata» mostra due sagome (`SagomeCard`) mentre carica, non «Carico…».
+
 ## Stato
 
 ✅ **Trentaduesima eccezione** (§0-bis di CLAUDE.md; era la trentunesima, rinumerata all'unione perché
@@ -350,3 +411,12 @@ scheletro» vale per tutti i coach senza scheletri; il tutorial del coach la sos
 (`docs/superpowers/specs/2026-12-19-tutorial-coach-design.md`, capitolo 2).
 
 **Aggiornamento (19/12/2026).** La guida «Il tuo primo scheletro» **non si apre più da sola**: la sostituisce il capitolo 2 del tutorial del coach (`docs/memoria/tutorial.md`), di cui è il cuore della tappa C. «Nuovo» in Settimane la apre ancora, senza tutorial.
+
+### Il riepilogo della guida, una riga per giorno (21/12/2026)
+
+Il passo 4 di `GuidaScheletri` («Ecco la tua settimana») mostrava la settimana con le schede del passo 3
+(`SettimanaScheletro`): sul telefono i sette giorni non stavano in uno schermo, e nel tutorial il fumetto
+copriva venerdì e sabato senza che la pagina potesse scorrere. Ora usa `SettimanaCompatta`, nello stesso file:
+una riga per giorno (sigla, pallino del colore della categoria, nome della seduta, «Riposo», «Da completare»).
+Il passo 3 e `ScheletroModifica` restano a schede. Test: `GuidaScheletri.test.jsx`, «il riepilogo è una riga per giorno».
+

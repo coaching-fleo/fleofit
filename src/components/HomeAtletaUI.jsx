@@ -332,6 +332,20 @@ export function BannerObiettivo({ evento, giorni, onOpen }) {
   )
 }
 
+// ── Il titolo di una sezione della Home ───────────────────────────────────
+// «Oggi» e «In arrivo» (21/12/2026): il committente non capiva che gli
+// allenamenti di oggi fossero una sezione a parte, sotto i sette giorni.
+// Un titolo uguale per le due sezioni le fa leggere come blocchi distinti.
+export function TitoloSezioneHome({ titolo, dettaglio = null, livello = 'h3', className = '' }) {
+  const Titolo = livello
+  return (
+    <div className={`flex items-baseline justify-between gap-3 ${className}`}>
+      <Titolo className="px-1 text-[19px] font-extrabold tracking-[-.02em] text-white">{titolo}</Titolo>
+      {dettaglio && <span className={`${ETICHETTA_TRIO} truncate`}>{dettaglio}</span>}
+    </div>
+  )
+}
+
 // ── In arrivo ─────────────────────────────────────────────────────────────
 // Il bottone "Aggiungi allenamento libero" è l'ultima riga della lista, dove
 // serve: prima era una barra a sé stante fra Oggi e i prossimi allenamenti.
@@ -343,10 +357,7 @@ export function ListaInArrivo({ items = [], onOpen, onAggiungiLibero, azioniRiga
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-baseline justify-between mt-1.5">
-        <h3 className="px-1 text-[19px] font-extrabold tracking-[-.02em] text-white">In arrivo</h3>
-        <span className={ETICHETTA_TRIO}>Prossimi giorni</span>
-      </div>
+      <TitoloSezioneHome titolo="In arrivo" dettaglio="Prossimi giorni" className="mt-1.5" />
       {items.map(w => {
         const s = w.workouts?.sections || {}
         const grezza = s.category || (s.steps ? 'Running' : 'Hyrox')

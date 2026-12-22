@@ -34,7 +34,7 @@ describe('Capitolo 1: i tasti esistono', () => {
   })
 
   it('i nomi del piano ci sono tutti', () => {
-    for (const nome of ['nav-home', 'nav-calendario', 'nav-crea', 'nav-atleti', 'nav-libreria', 'nav-impostazioni', 'codice-invito',
+    for (const nome of ['nav-home', 'nav-calendario', 'nav-crea', 'nav-atleti', 'nav-libreria', 'invita-atleta',
       'atleta-esempio', 'categoria-hyrox', 'aggiungi-blocco', 'tipo-blocco', 'aggiungi-esercizio', 'genera-ia',
       'salva-workout', 'assegna', 'assegna-esempio', 'assegna-oggi', 'guarda-come-atleta']) {
       expect(tutti).toContain(nome)
@@ -50,9 +50,10 @@ describe('Capitolo 1: i tasti esistono', () => {
 })
 
 describe('Capitolo 1: i passi', () => {
-  it('ventitré passi: la barra è tre, «aggiungi blocco» e «assegna» sono tre ciascuno, da Marco quattro', () => {
-    expect(passi.map((p) => p.id)).toHaveLength(23)
-    expect(new Set(passi.map((p) => p.id)).size).toBe(23)
+  // Ventidue dal 21/12/2026: gli inviti si mostrano in Atleti, un passo al posto di due.
+  it('ventidue passi: la barra è tre, «aggiungi blocco» e «assegna» sono tre ciascuno, da Marco quattro', () => {
+    expect(passi.map((p) => p.id)).toHaveLength(22)
+    expect(new Set(passi.map((p) => p.id)).size).toBe(22)
     // Crea e Atleti non si mostrano nel giro della barra: li si tocca poco dopo, e lì
     // si imparano (doppioni tolti il 21/12/2026, revisione UX).
     expect(passi.map((p) => p.id)).not.toContain('barra-crea')
@@ -99,10 +100,9 @@ describe('Capitolo 1: i passi', () => {
     const guide = passi.map((p) => nomi(p.guida)[nomi(p.guida).length - 1] ?? null)
     expect(guide).toEqual([
       null, 'nav-home', 'nav-calendario', 'nav-libreria',
-      // Il coach va in Impostazioni da sé, vede i codici, e da lì va agli Atleti:
-      // nessun passo cambia pagina da solo (prima «codice» teletrasportava in
-      // Impostazioni dopo Marco, e non si capiva dove fosse, 21/12/2026).
-      'nav-impostazioni', 'codice-invito', 'nav-atleti', 'atleta-esempio', 'nav-crea', 'categoria-hyrox',
+      // Gli inviti stanno in Atleti (21/12/2026): il coach ci va con la barra, vede
+      // «Invita», poi Marco. Niente più giro in Impostazioni → Codici invito.
+      'nav-atleti', 'invita-atleta', 'atleta-esempio', 'nav-crea', 'categoria-hyrox',
       'aggiungi-blocco', 'tipo-blocco', 'aggiungi-esercizio', 'genera-ia', 'salva-workout',
       'assegna', 'assegna-esempio', 'assegna-oggi',
       // Da Marco a mano, senza teletrasporti: Atleti, Marco, il suo calendario, la sua Home (21/12/2026).
@@ -115,10 +115,12 @@ describe('Capitolo 1: quando un «fai» è finito', () => {
   const passo = (guida) => passi.find((p) => p.tipo === 'fai' && nomi(p.guida).includes(guida))
   const rotta = (pathname) => ({ tipo: 'rotta', rotta: pathname, pathname })
 
-  it('Impostazioni: si arriva in /settings, e il passo dei codici non ci porta da solo', () => {
-    expect(passo('nav-impostazioni').finito(rotta('/settings'))).toBe(true)
-    expect(passo('nav-impostazioni').finito(rotta('/athletes'))).toBe(false)
-    expect(passi.find((p) => p.id === 'codice').rotta).toBeUndefined()
+  it('gli inviti si mostrano in Atleti, non più in Impostazioni', () => {
+    expect(passi.map((p) => p.id)).not.toContain('impostazioni')
+    expect(passi.map((p) => p.id)).not.toContain('codice')
+    const ids = passi.map((p) => p.id)
+    expect(ids.indexOf('invita')).toBe(ids.indexOf('atleti') + 1)
+    expect(passi.find((p) => p.id === 'invita').rotta).toBeUndefined()
   })
 
   it('Atleti: si arriva in /athletes', () => {
@@ -186,7 +188,12 @@ describe('Capitolo 1: la Libreria, telefono e PC', () => {
 
   it('i testi della Libreria e del codice d\'invito', () => {
     expect(libreria(false).testo).toBe('I workout che hai creato, i modelli da riusare e i numeri dei tuoi atleti.')
-    expect(passi.find((p) => p.id === 'codice').testo).toMatch(/fra i tuoi atleti\.$/)
+    // Il tasto si chiama «Invita» sul telefono e «Invita atleta» sul PC.
+    const invita = (desktop) => capitolo1('u1', { desktop }).find((p) => p.id === 'invita').testo
+    expect(invita(false)).toMatch(/^Tocca Invita e /)
+    expect(invita(true)).toMatch(/^Tocca Invita atleta e /)
+    expect(readFileSync('src/components/AtletiUI.jsx', 'utf8')).toContain('Invita')
+    expect(readFileSync('src/components/AtletiDesktop.jsx', 'utf8')).toContain('Invita atleta')
   })
 })
 
@@ -303,6 +310,11 @@ describe('Capitolo 1: i testi', () => {
     expect(p.testoPer['parametri-blocco']).not.toContain('Tocca EMOM')
   })
 
+  it('«Scegli il tipo»: il titolo vale anche sopra i tempi, e «oggi» non suona come «può andare»', () => {
+    expect(passi.find((x) => x.id === 'tipo').titolo).not.toMatch(/tipo/)
+    expect(passi.find((x) => x.id === 'assegna-oggi').titolo).not.toMatch(/va bene/)
+  })
+
   it('«Assegna» non ripete «Tocca qui», che il fumetto dice già', () => {
     expect(passi.find((x) => x.id === 'assegna').testo).not.toMatch(/Tocca qui/)
   })
@@ -318,6 +330,7 @@ describe('Capitolo 1: i testi', () => {
     ['esercizio', 'Esercizio', 'src/pages/CreateWorkout.jsx'],
     ['esercizio', 'Aggiungi esercizio', 'src/pages/CreateWorkout.jsx'],
     ['salva', 'Salva workout', 'src/pages/CreateWorkout.jsx'],
+    ['assegna', 'Assegna ad atleta', 'src/pages/WorkoutDetail.jsx'],
     ['assegna-marco', 'Procedi', 'src/pages/WorkoutDetail.jsx'],
     ['assegna-oggi', 'Conferma', 'src/pages/WorkoutDetail.jsx'],
     ['come-atleta', 'Guarda come lo vede l\'atleta', 'src/components/SchedaAtletaUI.jsx'],

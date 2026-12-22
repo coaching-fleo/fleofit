@@ -492,3 +492,23 @@ Quattro difetti, corretti insieme (review delle notifiche del 21/12):
   `rinfrescaTokenPush(uid, { daUtente: true })` (foglio delle notifiche, permesso del sistema).
 - Test: `notificheSpente.test.js`, `permessoNotifiche.test.js`.
 
+## Notifiche per categoria (21/12/2026)
+
+La scelta sta nei **metadati dell'account**, `user_metadata.notifiche = { promemoria, dal_coach, allenamenti }`, come
+il consenso: **nessuna tabella né colonna nuova**, quindi niente migrazione. La scrive la persona (`updateUser`, solo
+la sua), la legge il server con `auth.admin.getUserById`. Senza scelta, o con un valore strano: tutto acceso, riepilogo.
+- **App**: `src/lib/preferenzeNotifiche.js`; in Impostazioni, sotto «Notifiche push» quando è accesa, l'intestazione
+  «Su tutti i tuoi dispositivi» e: per l'atleta «Promemoria» e «Dal coach»; per lo staff (non in anteprima atleta)
+  «Allenamenti degli atleti», La sera / Subito.
+- **Server**: `send-reminders/preferenze.ts` (copia, un test confronta le due) e `conPreferenza` in `index.ts`.
+  - `promemoria` spenti: mattina e sera saltati del tutto, nemmeno la riga nella campanella.
+  - `dal_coach` spenti: niente push per assegnazioni (una o più), spostamenti, note vocali, messaggi a tutti; la riga
+    nella campanella resta.
+  - `allenamenti: 'subito'`: `coach_notification` completed/custom_workout manda la push a quei coach come prima del
+    21/12, e il riepilogo della sera li salta.
+  - Una lettura dell'Auth che fallisce = preferenze iniziali: un guasto non deve zittire le notifiche.
+  - ⚠️ Il giro della sera e del mattino legge le preferenze di ogni dispositivo iscritto (a gruppi di 20): con molti
+    utenti è la parte lenta. Oltre qualche migliaio conviene `listUsers` a pagine.
+- Non toccati: compleanni, team, centro, challenge, «Nuovo atleta», avvisi dell'admin.
+- Test: `preferenzeNotifiche.test.js`, `ImpostazioniCategorie.test.jsx`.
+

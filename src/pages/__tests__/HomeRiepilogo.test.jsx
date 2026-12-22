@@ -95,6 +95,8 @@ describe('Home coach: la Riepilogo', () => {
     await utente.click(await screen.findByRole('button', { name: /^Leggi/ }))
     expect(await screen.findByRole('searchbox', { name: 'Cerca per nome' })).toBeInTheDocument()
     expect(screen.getByRole('dialog', { name: 'Feedback da leggere' })).toBeInTheDocument()
+    // Si contano i feedback, non gli atleti: uno stesso atleta può averne più d'uno.
+    expect(screen.getByText('1 feedback')).toBeInTheDocument()
   })
 
   // Gli atleti test del centro demo (`[TEST]`, tools/centro-demo.sql): un loro
@@ -166,6 +168,8 @@ describe('Home coach: la Riepilogo', () => {
     montaConScheda()
     await utente.click(await screen.findByRole('button', { name: 'Tutti' }))
     const foglio = await screen.findByRole('dialog', { name: 'In allenamento oggi' })
+    // Una riga per seduta: si contano allenamenti, non atleti.
+    expect(within(foglio).getByText('2 allenamenti')).toBeInTheDocument()
     await utente.click(within(foglio).getByRole('button', { name: /^Da fare/ }))
     await utente.click(within(foglio).getByText('Luca Rossi'))
     // Dalla lista si passa dal foglio veloce (25/11/2026).

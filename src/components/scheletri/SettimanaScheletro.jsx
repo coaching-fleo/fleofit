@@ -17,6 +17,7 @@ import { Plus, X } from 'lucide-react'
 import { corsia, categoriaDi } from '../../lib/categorie'
 import {
   GIORNI_SCHELETRO, ETICHETTE_CATEGORIA, giornoDiVoce, puoiAggiungere, sedutaDaCompletare, sostanzaSeduta,
+  MAX_SEDUTE_GIORNO, MAX_SEDUTE_SETTIMANA,
 } from '../../lib/scheletri'
 
 // Il `data-guida` di «Aggiungi seduta» nei giorni che il tutorial del coach usa (capitolo2.js, tappa C).
@@ -67,6 +68,42 @@ function Seduta({ voce, indice, giorno, modifica, onApri, onTogli }) {
   )
 }
 
+/**
+ * Il riepilogo della guida (passo 4): una riga per giorno, così sul telefono i sette
+ * giorni stanno in uno schermo. A schede, il venerdì e il sabato finivano sotto il
+ * fumetto del tutorial, e durante la guida la pagina non scorre (21/12/2026).
+ */
+export function SettimanaCompatta({ voci = [] }) {
+  const perGiorno = GIORNI_SCHELETRO.map(() => [])
+  voci.forEach((v) => {
+    const g = giornoDiVoce(v.data)
+    if (g != null) perGiorno[g].push(v)
+  })
+  return (
+    <ul className="rounded-[20px] bg-white/[.02] border border-white/[.05] px-3 divide-y divide-white/[.05]">
+      {GIORNI_SCHELETRO.map((giorno, g) => (
+        <li key={giorno} aria-label={giorno} className="flex items-start gap-3 py-2.5">
+          <span className="w-9 shrink-0 pt-px text-[12px] font-black uppercase tracking-[.08em] text-gray-400">{giorno.slice(0, 3)}</span>
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            {perGiorno[g].length === 0 && <span className="text-[13.5px] font-semibold text-[#5b6070]">Riposo</span>}
+            {perGiorno[g].map((voce, i) => {
+              const cat = categoriaDi(voce.sections)
+              const daCompletare = sedutaDaCompletare(voce)
+              return (
+                <span key={`${voce.data}-${i}`} className="flex items-center gap-2 min-w-0 text-[14px] font-bold text-white">
+                  <span aria-hidden="true" className={`w-2 h-2 shrink-0 rounded-full ${corsia(cat).bg}`} />
+                  <span className="truncate">{titoloSeduta(voce)}</span>
+                  {daCompletare && <span className="shrink-0 text-[12px] font-bold text-brand">Da completare</span>}
+                </span>
+              )
+            })}
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTogli, modifica = false, giorni = null }) {
   // Le voci col loro indice nella bozza, giorno per giorno, nell'ordine della bozza.
   const perGiorno = GIORNI_SCHELETRO.map(() => [])
@@ -101,6 +138,14 @@ export default function SettimanaScheletro({ voci = [], onApri, onAggiungi, onTo
                            disabled:opacity-35 disabled:pointer-events-none">
                 <Plus size={15} aria-hidden="true" />Aggiungi seduta
               </button>
+            )}
+            {/* Spento senza dire perché sembrava rotto (review UX del 21/12/2026). */}
+            {modifica && aperto && !posto && (
+              <p className="px-1 text-[12px] font-semibold text-muted">
+                {sedute.length >= MAX_SEDUTE_GIORNO
+                  ? `Al massimo ${MAX_SEDUTE_GIORNO} sedute in un giorno.`
+                  : `Hai già ${MAX_SEDUTE_SETTIMANA} sedute: è il massimo per una settimana.`}
+              </p>
             )}
           </section>
         )

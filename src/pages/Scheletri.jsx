@@ -10,17 +10,17 @@
 // Solo staff: un atleta torna alla Home. Interruttore `scheletri`: la rotta
 // sta dentro `SoloSeAccesa` (App.jsx). Tabella assente: si torna alla Libreria.
 import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { CalendarRange, MoreHorizontal, Plus } from 'lucide-react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App'
 import { RigaScheletro, MenuScheletro, FoglioRinominaScheletro } from '../components/scheletri/ScheletriUI'
-import { CustomConfirm } from '../components/CustomModals'
+import { SagomeCard } from '../components/ModelliUI'
 import { DEPOSITO_SCHELETRO, ROTTA_SETTIMANE, CATEGORIE_SCHELETRO, disciplineDi, improntaScheletro, vociDaGiorni } from '../lib/scheletri'
 import { nomeCombacia } from '../lib/cercaNome'
 import { GRIGLIA_DESKTOP } from '../lib/misureCard'
 import { elencoScheletri, rinominaScheletro, eliminaScheletro, duplicaScheletro } from '../lib/scheletriDb'
 import { mostraErrore } from '../lib/alert'
+import { mostraAvviso, rimettiInLista } from '../lib/avviso'
 import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 
 const perNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'it', { sensitivity: 'base' })
@@ -45,7 +45,6 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
   const [lista, setLista] = useState({ caricata: false, disponibile: true, scheletri: [], errore: false })
   const [menu, setMenu] = useState(null)
   const [rinomina, setRinomina] = useState(null)
-  const [conferma, setConferma] = useState(null)
 
   useEffect(() => {
     if (role === 'athlete') return undefined
@@ -96,25 +95,34 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
       console.warn('Scheletro non rinominato:', e)
       conScheletri(ss => ss.map(x => (x.id === s.id ? s : x)).sort(perNome))
       mostraErrore(e?.code === 'PGRST116' ? 'Questa settimana non c\'è più.'
-        : 'Non sono riuscito a rinominarlo. Controlla la connessione e riprova.')
+        : 'Non sono riuscito a rinominarla. Controlla la connessione e riprova.')
       return false
     }
   }
 
-  const elimina = async (s) => {
-    // Il rollback rimette SOLO questa riga, al suo posto.
+  // Niente «Eliminare la settimana?» (review UX del 21/12/2026, principio 19): la
+  // riga sparisce subito, l'avviso offre «Annulla» e la cancellazione vera parte
+  // quando l'avviso se ne va. Annulla, o un errore, rimettono SOLO questa riga.
+  const elimina = (s) => {
     const posto = Math.max(tutti.findIndex(x => x.id === s.id), 0)
+    const rimetti = () => conScheletri(ss => rimettiInLista(ss, s, posto))
     conScheletri(ss => ss.filter(x => x.id !== s.id))
-    try {
-      await eliminaScheletro(s.id)
-      // La settimana in modifica di uno scheletro che non c'è più non serve.
-      // La bozza di una riproposta invece resta: è una copia, si assegna lo stesso.
-      DEPOSITO_SCHELETRO.cancella(s.id)
-    } catch (e) {
-      console.warn('Scheletro non eliminato:', e)
-      conScheletri(ss => (ss.some(x => x.id === s.id) ? ss : [...ss.slice(0, posto), s, ...ss.slice(posto)]))
-      mostraErrore('Non sono riuscito a eliminarlo. Controlla la connessione e riprova.')
-    }
+    mostraAvviso({
+      testo: 'Settimana eliminata',
+      onAnnulla: rimetti,
+      onScade: async () => {
+        try {
+          await eliminaScheletro(s.id)
+          // La settimana in modifica di uno scheletro che non c'è più non serve.
+          // La bozza di una riproposta invece resta: è una copia, si assegna lo stesso.
+          DEPOSITO_SCHELETRO.cancella(s.id)
+        } catch (e) {
+          console.warn('Scheletro non eliminato:', e)
+          rimetti()
+          mostraErrore('Non sono riuscito a eliminarla. Controlla la connessione e riprova.')
+        }
+      },
+    })
   }
 
   const duplica = async (s) => {
@@ -122,9 +130,11 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
       const copia = await duplicaScheletro(s, user?.id)
       conScheletri(ss => [...ss, copia].sort(perNome))
       vibraSuccesso()
+      // La copia va in ordine di nome, magari fuori schermo: lo si dice (principio 36).
+      mostraAvviso({ testo: `Creata «${copia.nome}»` })
     } catch (e) {
       console.warn('Scheletro non duplicato:', e)
-      mostraErrore('Non sono riuscito a duplicarlo. Controlla la connessione e riprova.')
+      mostraErrore('Non sono riuscito a duplicarla. Controlla la connessione e riprova.')
     }
   }
 
@@ -136,23 +146,16 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
     if (scelta === 'modifica') apri(s)
     if (scelta === 'duplica') duplica(s)
     if (scelta === 'rinomina') setRinomina(s)
-    if (scelta === 'elimina') {
-      // CustomConfirm può chiamare la conferma due volte di fila (doppio tocco):
-      // la cancellazione parte una volta sola.
-      let deciso = false
-      setConferma({
-        title: 'Eliminare la settimana?',
-        message: 'La settimana sparisce. I workout che hai già assegnato con lei non cambiano.',
-        confirmLabel: 'Elimina',
-        onConfirm: () => { if (deciso) return; deciso = true; elimina(s) },
-      })
-    }
+    if (scelta === 'elimina') elimina(s)
   }
 
   return (
     <>
       {lista.caricata && filtri && !lista.errore && tutti.length > 0 && (
         <div className="max-w-2xl mx-auto -mt-1 mb-1">{filtri(corsie, tutti.length)}</div>
+      )}
+      {!lista.caricata && (
+        desktop ? <SagomeCard quante={6} compatta griglia={GRIGLIA_DESKTOP} /> : <div className="max-w-2xl mx-auto mt-2"><SagomeCard /></div>
       )}
       {lista.caricata && (
         <div key={filtro || 'tutti'} className={`cascata ${largo} ${desktop ? '' : 'mx-auto mt-2'} ${desktop && !lista.errore && scheletri.length > 0 ? GRIGLIA_DESKTOP : 'flex flex-col gap-2.5'}`}>
@@ -192,7 +195,6 @@ export function ListaSettimane({ cerca = '', filtro = null, filtri = null, deskt
       {rinomina && (
         <FoglioRinominaScheletro scheletro={rinomina} onChiudi={() => setRinomina(null)} onSalva={(nome) => salvaNome(rinomina, nome)} />
       )}
-      {createPortal(<CustomConfirm info={conferma} onClose={() => setConferma(null)} />, document.body)}
     </>
   )
 }

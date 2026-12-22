@@ -40,10 +40,19 @@ function Anello({ voce }) {
   )
 }
 
-export default function CardTrio({ trio }) {
+// `onApri` (21/12/2026): «Dettagli» accanto al titolo porta a «Come sto andando»
+// del profilo, come «Tutte» delle medaglie. Senza, il titolo resta da solo.
+export default function CardTrio({ trio, onApri = null }) {
   return (
     <section aria-label={trio.titolo} className="flex flex-col gap-3">
-      <h2 className="px-1 text-[19px] font-extrabold tracking-[-.02em] text-white">{trio.titolo}</h2>
+      <div className="flex items-baseline justify-between px-1">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h2 className="text-[19px] font-extrabold tracking-[-.02em] text-white">{trio.titolo}</h2>
+          {/* La fonte accanto al titolo: linee guida di marchio Garmin. */}
+          {trio.fonte && <span className="text-[13px] text-gray-400 truncate">da {trio.fonte}</span>}
+        </div>
+        {onApri && <button type="button" onClick={onApri} className="tocco-ampio shrink-0 text-[13px] font-bold text-brand">Dettagli</button>}
+      </div>
       <div className={`${CARTA_TRIO} overflow-hidden`}>
         <div className="grid grid-cols-3 divide-x divide-white/[.06] py-5 bg-[#1c1c1f]">
           {trio.voci.map(v => <Anello key={v.chiave} voce={v} />)}

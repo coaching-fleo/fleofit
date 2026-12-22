@@ -150,7 +150,7 @@ export function useRiepilogoCoach({
         ]
         const iniziale = { 'da fare': 1, 'in corso': 2, fatto: 3 }[lista.filtro] || 0
         // Anche dalla lista il tocco apre il foglio veloce (25/11/2026), sopra la lista.
-        return { titolo: 'In allenamento oggi', persone, filtri, filtroIniziale: iniziale, apreFoglio: true,
+        return { titolo: 'In allenamento oggi', parole: ['allenamento', 'allenamenti'], persone, filtri, filtroIniziale: iniziale, apreFoglio: true,
           onScegli: (p) => setSeduta({ atletaId: p.atletaId, workoutId: p.workoutId, fila: null }) }
       }
       case 'allarmi':
@@ -183,7 +183,7 @@ export function useRiepilogoCoach({
       case 'feedback': {
         const persone = feedback.map(f => ({ chiave: f.id, nome: f.nome, foto: f.foto, categoria: f.categoria,
           sotto: `${f.titolo} · ${f.quando}`, dato: f }))
-        return { titolo: 'Feedback da leggere', persone, filtri: [{ etichetta: 'Tutti', prova: null }, ...filtriCategorie(persone)],
+        return { titolo: 'Feedback da leggere', parole: ['feedback', 'feedback'], persone, filtri: [{ etichetta: 'Tutti', prova: null }, ...filtriCategorie(persone)],
           onScegli: (p) => onApriFeedback(p.dato) }
       }
       case 'scoperti': {
@@ -227,6 +227,7 @@ export function useRiepilogoCoach({
       case 'scaduti':
         return {
           titolo: 'Allenamenti scaduti',
+          parole: ['allenamento', 'allenamenti'],
           persone: scaduti.map(s => ({ chiave: s.id, nome: s.nome, categoria: s.categoria, sotto: `${s.titolo} · ${s.quando}`, dato: s })),
           onScegli: (p) => onApriScaduto(p.dato),
         }

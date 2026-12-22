@@ -255,7 +255,7 @@ function BloccoLocandina({ voce, classeIntensita, adesso = false, i = 0 }) {
           <span className="shrink-0 text-[2.1em] font-extralight leading-[.82] tracking-[-.05em] text-brand tabular-nums">
             {voce.numero}
           </span>
-          <div className="flex-1 min-w-0 pt-[.12em]">
+          <div data-stretto className="flex-1 min-w-0 pt-[.12em]">
             <div className="flex items-baseline gap-[.4em]">
               <h3 className="flex-1 text-[1.08em] font-semibold tracking-[-.015em] leading-[1.12]">{voce.titolo}</h3>
               {adesso && <span className="shrink-0 self-center px-[.5em] py-[.12em] rounded-full bg-brand text-black text-[.56em] font-bold">Adesso</span>}
@@ -279,7 +279,7 @@ function BloccoLocandina({ voce, classeIntensita, adesso = false, i = 0 }) {
                     colonna fissa invece rubava posto al nome: in quattro colonne
                     «Recupero» finiva sotto l'intensità, o l'intensità usciva dal
                     riquadro (nello spazio fra due colonne la misura non lo vede). */}
-                <div className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-[.45em]">
+                <div data-stretto className="flex-1 min-w-0 flex flex-wrap items-baseline gap-x-[.45em]">
                   <p className="flex-[1_1_8em] leading-[1.25]">
                     <span className="text-[.9em] font-semibold text-gray-100">{r.nome}</span>
                     {r.specifiche && <span className="ml-[.45em] text-[.68em] text-gray-400 inline-block">{r.specifiche}</span>}

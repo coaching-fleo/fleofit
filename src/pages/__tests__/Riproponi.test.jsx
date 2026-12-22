@@ -8,6 +8,7 @@ import SoloSeAccesa from '../../components/SoloSeAccesa'
 import { DEPOSITO_RIPROPOSTA, nuovaBozza } from '../../lib/riproposta'
 import { giorniVuoti } from '../../lib/scheletri'
 import { assegnazioneInCorso } from '../../lib/assegnaRiproposta'
+import { AvvisoHost } from '../../components/AvvisoAnnulla'
 
 // Perché questi test esistono
 // ────────────────────────────
@@ -215,11 +216,12 @@ describe('Riproponi', () => {
     expect(screen.getByText('3 workout a Luca Verdi')).toBeInTheDocument()
   })
 
-  it('un gruppo senza nessuno: «Assegna» spento, con la riga che lo dice', async () => {
+  // Review UX del 21/12/2026: un gruppo vuoto non si sceglie, invece di scoprirlo in fondo.
+  it('un gruppo senza nessuno non si sceglie in «Per chi»', async () => {
     monta()
-    await finoAlMese({ chi: 'Nessuno' })
-    expect(screen.getByRole('button', { name: /^Assegna/ })).toBeDisabled()
-    expect(screen.getByText('Nel gruppo non c\'è nessuno.')).toBeInTheDocument()
+    const vuoto = await screen.findByRole('button', { name: /^Nessuno/ })
+    expect(vuoto).toBeDisabled()
+    expect(vuoto).toHaveTextContent('Nessuno nel gruppo')
   })
 
   it('gli avvisi: chi ha già un workout in un giorno del mese', async () => {
@@ -341,6 +343,22 @@ describe('Riproponi', () => {
     expect(arrivata).toBeTruthy()
   })
 
+  it('Sposta: l\'avviso dice dove è andata, e «Annulla» la riporta al suo giorno', async () => {
+    render(<AvvisoHost />)
+    monta()
+    await finoAlMese()
+    const prima = DEPOSITO_RIPROPOSTA.leggi('sk-3')
+    await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per Ripetute/ })[0])
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ripetute' })).getByRole('button', { name: 'Sposta in un altro giorno' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Sposta in un altro giorno' })
+    const giorni = within(foglio).getAllByRole('button').filter(b => !b.disabled && b.getAttribute('aria-label') && b.getAttribute('aria-label') !== 'Chiudi')
+    await userEvent.click(giorni[0])
+    expect(await screen.findByText(/^Spostata a /)).toBeInTheDocument()
+    expect(JSON.stringify(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci)).not.toBe(JSON.stringify(prima.voci))
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    await waitFor(() => expect(JSON.stringify(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci)).toBe(JSON.stringify(prima.voci)))
+  })
+
   it('⋯ su una seduta → Togli: la seduta sparisce e la bozza cambia `creata`', async () => {
     monta()
     await finoAlMese()
@@ -353,6 +371,20 @@ describe('Riproponi', () => {
     expect(dopo.voci).toHaveLength(5)
     expect(dopo.creata).not.toBe(prima)
     expect(screen.getByText('10 workout a 2 persone')).toBeInTheDocument()
+  })
+
+  // Review UX del 21/12/2026: niente conferma, «Annulla» nell'avviso la rimette.
+  it('Togli: l\'avviso «Seduta tolta» e «Annulla» rimette la seduta', async () => {
+    render(<AvvisoHost />)
+    monta()
+    await finoAlMese()
+    await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per Ripetute/ })[0])
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Ripetute' })).getByRole('button', { name: 'Togli' }))
+    await waitFor(() => expect(sedute()).toHaveLength(5))
+    expect(await screen.findByText('Seduta tolta')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    await waitFor(() => expect(sedute()).toHaveLength(6))
+    expect(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci).toHaveLength(6)
   })
 
   it('giorno vuoto → Aggiungi seduta: la voce va IN CODA e si apre il builder su di lei', async () => {
@@ -406,6 +438,9 @@ describe('Riproponi', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
     expect(await screen.findByRole('button', { name: 'Assegno…' })).toBeDisabled()
     expect(screen.getByTestId('mese-riproposta')).toHaveAttribute('aria-disabled', 'true')
+    // Dopo un secondo si vede quanto manca (principio 32).
+    expect(await screen.findByRole('progressbar', { name: 'Workout assegnati' }, { timeout: 2500 })).toHaveAttribute('aria-valuemax', '12')
+    expect(screen.getByText('0 di 12 workout')).toBeInTheDocument()
     const prima = JSON.stringify(DEPOSITO_RIPROPOSTA.leggi('sk-3').voci)
     await userEvent.click(sedute()[0])
     await userEvent.click(screen.getAllByRole('button', { name: /^Azioni per / })[0])
@@ -433,7 +468,7 @@ describe('Riproponi', () => {
     expect(await screen.findByRole('button', { name: 'Assegno…' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: 'Continua la bozza' })).toBeNull()
     expect(screen.getByTestId('mese-riproposta')).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('button', { name: 'Annulla la riproposta' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Scarta la bozza' })).toBeDisabled()
     apri()
     expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
     expect(db.ins.athlete_workouts).toHaveLength(12)
@@ -521,7 +556,7 @@ describe('Riproponi', () => {
       expect(await screen.findByTestId('posizione')).toHaveTextContent(/^\/modelli\?tipo=settimana$/)
     })
 
-    it('la freccia esce e tiene la bozza; «Annulla» chiede e la cancella', async () => {
+    it('la freccia esce e tiene la bozza; «Scarta la bozza» la cancella subito, «Annulla» la rimette', async () => {
       DEPOSITO_RIPROPOSTA.salva('sk-3', bozza(lunediDa(1)))
       const { unmount } = monta()
       await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
@@ -530,16 +565,18 @@ describe('Riproponi', () => {
       expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).not.toBeNull()
       unmount()
 
+      render(<AvvisoHost />)
       monta()
       await userEvent.click(await screen.findByRole('button', { name: 'Continua la bozza' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Annulla la riproposta' }))
-      const conferma = await screen.findByRole('dialog', { name: 'Annullare la riproposta?' })
-      await userEvent.click(within(conferma).getByRole('button', { name: 'Annulla' }))
-      expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).not.toBeNull()
-      await userEvent.click(screen.getByRole('button', { name: 'Annulla la riproposta' }))
-      await userEvent.click(within(await screen.findByRole('dialog', { name: 'Annullare la riproposta?' })).getByRole('button', { name: 'Cancella la bozza' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Scarta la bozza' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
       expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).toBeNull()
       expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/scheletri$/)
+      expect(await screen.findByText('Bozza scartata, agli atleti non arriva niente')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+      expect(DEPOSITO_RIPROPOSTA.leggi('sk-3')).not.toBeNull()
+      // Si torna dritti al mese, senza «Continua la bozza».
+      await waitFor(() => expect(sedute()).toHaveLength(6))
     })
   })
 })

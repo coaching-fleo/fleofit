@@ -90,8 +90,8 @@ Il tipo `Passo` è documentato in `tutorial.js`. Campi:
 - `rotta`: entrando nel passo, se la pagina è un'altra, il regista ci va.
 - `bottoni`: al posto di «Avanti»; il primo è giallo, il secondo quieto. Azioni: `avanti`,
   `salta` (senza conferma, è la scelta del passo), `piu_tardi` (capitolo 1 fatto, la card resta),
-  `capitolo2` (fatto, apre il 2 senza chiudere la cornice), `codice` (fatto, Impostazioni con il
-  foglio dei codici invito già aperto, `/settings?codici=1`).
+  `capitolo2` (fatto, apre il 2 senza chiudere la cornice), `codice` (fatto, Atleti con il
+  foglio «Invita» già aperto, `/athletes?invita=1`; fino al 21/12/2026 `/settings?codici=1`).
 - I tasti si marcano nel codice con `data-guida="<nome>"`. `Capitolo2.test.js` controlla nel
   sorgente che i nomi usati dai passi esistano.
 - 🔴 **Un `fai` già soddisfatto all'ingresso va avanti da solo**: all'avvio di ogni passo il
@@ -305,7 +305,7 @@ Le vecchie descrizioni (pannelli colorati, «Non trovo il tasto», «4 di 21») 
 - **La fine del capitolo 1 rifatta** (21/12/2026, il committente: dopo l'assegnazione «non ho capito che
   cosa stai mostrando»). Prima: `come-atleta` portava da solo alla scheda di Marco (teletrasporto) e la
   fine diceva «Fatto. Prossimo passo…» sulla Home di Marco senza dire cos'era. Ora: `marco-apri` (pausa
-  1,2 s, poi «Fatto: è di Marco.», tocca Atleti) → `marco-tocca` → `marco-calendario` (la casella di oggi,
+  1,2 s, poi «Fatto: Marco ce l'ha.», tocca Atleti) → `marco-tocca` → `marco-calendario` (la casella di oggi,
   `data-guida="calendario-oggi"` in `CalendarioCompletoAtleta`) → `come-atleta` (senza `rotta`) → `fine`
   «Questa è la Home di Marco.» con «Programma una settimana» / «Più tardi». I `saltaFinoA` che andavano a
   `come-atleta` ora vanno a `marco-apri`. E la fine del capitolo 2 spiega il codice: «Ora gli atleti veri:
@@ -438,6 +438,11 @@ alto sparisce quando il fumetto ha già un'uscita; tre testi (computer, Crea wor
 la Home di Marco («Così lo vede il tuo atleta») sul PC sta in uno schermo da telefono di 390 px.
 `HomeEsempio.test.jsx` «il segno di spunta» falliva perché l'allenamento di oggi di Marco può essere
 già fatto (tasto «Segna da fare»): ora accetta tutti e tre i nomi del tasto.
+Prova della scheda di Marco sul PC (21/12/2026): la card di Marco è una riga; il «⋯» della scheda
+atleta e della scheda workout sul PC è una tendina sotto il tasto (`MenuScheda` con `ancora`); la
+seduta di Marco non offre più la nota vocale, che avrebbe scritto nel database.
+Dal 21/12/2026 nei passi «guarda» la pagina dietro non si tocca più (pannello `[data-blocco]`): si
+tocca solo ciò che la guida indica, più fumetto e «Salta» (`tutorial-percorso.md`).
 Dettagli in `tutorial-percorso.md`, in fondo.
 
 ## Da fare / da vedere

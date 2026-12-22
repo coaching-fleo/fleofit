@@ -1255,6 +1255,12 @@ parola «Sforzo»**. Poi tre termini: «RPE», «Zona Z1–Z5», «Intensità» 
   1920×1080, 3840×2160, 1024×768, 2560×1080; 2, 3, 4, 8, 10 blocchi For Time con nomi lunghi, una
   corsa con ripetute, e il carosello col timer partito). La risoluzione da sola non cambia niente:
   la TV disegna sempre su 1920×1080 e scala; contano numero di colonne e lunghezza dei nomi.
+- ✅ **21/12/2026: una parola lunga non tocca più il bordo del riquadro.** «Riscaldamento» e
+  «Defaticamento» (corsa, quattro colonne) uscivano dal margine interno: il riquadro intero restava
+  nella sua larghezza, quindi `useAdattaTesto` non vedeva niente. Ora nella griglia la misura
+  controlla anche ogni nodo `data-stretto` (la testata del blocco e la riga nome + intensità): se
+  uno sborda, il testo si rimpicciolisce. Il titolo `h3` non ha più `min-w-0`. Test:
+  `src/__tests__/adattaTesto.test.js` (visto fallire senza il controllo).
 - ⚠️ La TV gira da `main`: arriva con `app:main`. Carosello col timer acceso **non provato**.
 
 ## «Creato da» (solo admin, 11/12/2026)

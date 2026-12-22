@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Archive, CalendarPlus, CalendarRange, ChevronLeft, Copy, LayoutTemplate, Pencil, TextCursorInput, Trash2 } from 'lucide-react'
 import CorniceFoglio from '../CorniceFoglio'
-import { CardModello } from '../ModelliUI'
+import { CardModello, SagomeCard } from '../ModelliUI'
 import { CampoRicerca, RigaWorkout } from '../ArchivioUI'
 import { categoriaDi } from '../../lib/categorie'
 import {
@@ -261,7 +261,7 @@ function ListaSettimaneSalvate({ escludi, onScegli }) {
   return (
     <div className="flex flex-col gap-2">
       {!stato.caricato ? (
-        <p className="px-1 text-[13.5px] text-gray-400">Carico le settimane salvate…</p>
+        <SagomeCard quante={2} compatta />
       ) : stato.errore ? (
         <p role="alert" className="px-1 text-[13.5px] text-red-500">Non riesco a caricare le settimane salvate.</p>
       ) : stato.settimane.length === 0 ? (
