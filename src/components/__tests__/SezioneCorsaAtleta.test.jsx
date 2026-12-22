@@ -214,7 +214,7 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     monta()
     const riga = await screen.findByRole('button', { name: /^Soglie/ })
     expect(riga.textContent).toMatch('FC massima — · FC di soglia — · Passo di soglia —')
-    expect(riga.textContent).toMatch('Per stimarle servono più corse con la frequenza cardiaca, o corse più intense. Se le conosci, scrivile tu.')
+    expect(riga.textContent).toMatch('Per stimarle servono più corse con la frequenza cardiaca, sia facili sia intense. Se le conosci, scrivile tu.')
   })
 
   it('senza corse nel periodo: una frase, nessun grafico', async () => {
@@ -246,10 +246,10 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     // FC media sì, ma né FC massima né parziali: nessuna soglia stimabile.
     dati.corse = corseFra('2026-05-01', '2026-10-13').map(c => ({ ...c, fc_max: null, parziali: null }))
     monta()
-    expect(await screen.findByText('Per la Forma servono più corse con la frequenza cardiaca, o corse più intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.')).toBeInTheDocument()
+    expect(await screen.findByText('Per la Forma servono più corse con la frequenza cardiaca, sia facili sia intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /Forma/ })).toBeNull()
     // La FC c'è: mancano le soglie. Km e Intensità lo dicono, senza «Senza FC».
-    expect(screen.getAllByText('Per le zone servono più corse con la frequenza cardiaca, o corse più intense.')).toHaveLength(2)
+    expect(screen.getAllByText('Per le zone servono più corse con la frequenza cardiaca, sia facili sia intense.')).toHaveLength(2)
     expect(screen.queryByText('Senza FC')).toBeNull()
     expect(screen.queryByText(/Per l'intensità servono corse/)).toBeNull()
     // I km restano: sono veri.

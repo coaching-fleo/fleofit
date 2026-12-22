@@ -72,7 +72,7 @@ export default function VolumeZone({ settimane, zoneNonStimate = false, confront
         </p>
       )}
       {zoneNonStimate ? (
-        <p className="mt-2 text-[12px] text-gray-400">Per le zone servono più corse con la frequenza cardiaca, o corse più intense.</p>
+        <p className="mt-2 text-[12px] text-gray-400">Per le zone servono più corse con la frequenza cardiaca, sia facili sia intense.</p>
       ) : (
         <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
           {NOMI_ZONE.map((n, k) => (

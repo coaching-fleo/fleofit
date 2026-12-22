@@ -286,7 +286,7 @@ function AnalisiPeriodoVera({ atletaId = null, onNomi = null }) {
       <FiltriAnalisi
         intervallo={intervallo}
         categorie={CATEGORIE_ANALISI} categoria={categoria} onCategoria={(c) => cambia('categoria', c)}
-        onEsporta={desktop && stato === 'pronto' ? esporta : null} onStampa={desktop ? () => window.print() : null}
+        onEsporta={desktop && stato === 'pronto' && (!atletaId || scelto) ? esporta : null} onStampa={desktop ? () => window.print() : null}
       />
 
       <div className="flex flex-col gap-3">

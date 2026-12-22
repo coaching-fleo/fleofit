@@ -178,10 +178,10 @@ describe('stimaSoglie: una soglia solo da corse dure', () => {
     expect(caricoCorsa(soloFacili[0], s)).toBeCloseTo(75, 0)
   })
   test('la FC massima del coach cambia il risultato: sotto il suo 80% la finestra non è una soglia', () => {
-    // Lunghi facili con la FC che sale in fondo: 147 sembra «più duro del solito», ma è il 77% di 190.
-    const corse = [...giorni(2).map(g => corre(g, { fc: 136 })), ...giorni(7, 8, 1).map(g => corre(g, { minuti: 100, fc: 141, max: 156, deriva: 14 }))]
-    expect(stimaSoglie(corse, OGGI).fcSoglia.valore).toBeGreaterThan(143)
-    expect(stimaSoglie(corse, OGGI, { fcMax: 190 })).toMatchObject({ fcSoglia: null, passoSoglia_s: null })
+    // Lunghi in cui la FC sale molto: 151 è il 14% più del solito (132), ma è il 77% di 195.
+    const corse = [...giorni(2).map(g => corre(g, { fc: 132 })), ...giorni(7, 8, 1).map(g => corre(g, { minuti: 100, fc: 142, max: 162, deriva: 22 }))]
+    expect(stimaSoglie(corse, OGGI).fcSoglia.valore).toBe(151)
+    expect(stimaSoglie(corse, OGGI, { fcMax: 195 })).toMatchObject({ fcSoglia: null, passoSoglia_s: null })
     expect(stimaSoglie(corse, OGGI, { fcMax: 175 }).fcSoglia).not.toBeNull()
   })
   // Un amatore normale: facili a 140, un medio a settimana con 25 minuti a 166, punte di 182.
@@ -195,6 +195,19 @@ describe('stimaSoglie: una soglia solo da corse dure', () => {
     expect(r.fcMax.valore).toBe(183)
     const i = intensita(normale, soglieValide(r, null))
     expect(i.facile / (i.facile + i.medio + i.duro)).toBeGreaterThan(0.75)
+  })
+  // Facili vere: la FC cambia da un giorno all'altro (caldo, sonno), e il lungo della settimana è più caldo.
+  const SCARTI = [-4, 1, 3, -2, 0, 4, -3, 2, -1, 3, -5, 1, 0, -2, 4, -1, 2, -3]
+  const facili = giorni(2).map((g, i) => corre(g, { fc: 140 + SCARTI[i % SCARTI.length], deriva: 6 }))
+  const lunghi = giorni(7, 12, 1).map((g, i) => corre(g, { minuti: 100, fc: 144 + SCARTI[i] / 2, max: 162, deriva: 12 }))
+  test('corse facili che variano, con un lungo più caldo: nessuna soglia, nemmeno con la FC massima del coach', () => {
+    // La finestra migliore di 12 settimane supera del 5% la corsa solita per il solo variare dei giorni.
+    expect(stimaSoglie([...facili, ...lunghi], OGGI)).toEqual(NIENTE)
+    expect(stimaSoglie([...facili, ...lunghi], OGGI, { fcMax: 185 })).toMatchObject({ fcSoglia: null, passoSoglia_s: null })
+  })
+  test('le stesse corse più un medio vero a settimana: la soglia c\'è', () => {
+    const corse = [...facili, ...lunghi, ...giorni(7, 12, 3).map(medio)]
+    expect(stimaSoglie(corse, OGGI)).toMatchObject({ fcSoglia: { valore: 167 }, passoSoglia_s: { valore: 290 }, fcMax: { valore: 183 } })
   })
   test('una soglia stimata non sta mai sopra la FC massima del coach', () => {
     expect(stimaSoglie(normale, OGGI, { fcMax: 165 })).toMatchObject({ fcSoglia: null, passoSoglia_s: null })

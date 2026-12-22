@@ -255,7 +255,7 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
         </ul>
         {senzaForma && (
           <p className="mt-3 text-[11.5px] text-gray-500">
-            {`«Forma —»: servono più corse con la frequenza cardiaca, o corse più intense.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
+            {`«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
           </p>
         )}
         {righe.some(r => r.forma !== null && !r.affidabile) && (

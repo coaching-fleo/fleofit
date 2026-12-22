@@ -15,7 +15,9 @@ const TOLLERANZA_PICCO = 3 // bpm
 // Quando una finestra è davvero una soglia (vedi `stimaSoglie`).
 const CORSE_MINIME_SOGLIA = 3
 const QUOTA_FC_MAX = 0.8 // sotto non è uno sforzo da soglia; è anche dove comincia Z4 in % della FC massima
-const PIU_DURA_DEL_SOLITO = 1.05
+// Così la corsa solita resta sotto il 90% della soglia, cioè in Z2 al massimo. Il 5% non bastava: la
+// finestra migliore di 12 settimane lo supera per il solo variare dei giorni, anche con sole corse facili.
+const PIU_DURA_DEL_SOLITO = 1.11
 const FITNESS_GIORNI = 42
 const FATICA_GIORNI = 7
 const STORICO_MINIMO = 28
@@ -168,7 +170,7 @@ function mediana(valori) {
  *
  * FC e passo di soglia: la finestra più intensa, ma solo se è uno sforzo da
  * soglia. Servono almeno 3 corse con una finestra, e la sua FC deve stare fra
- * l'80% e il 100% della FC massima (quella di `delCoach`, se c'è) e almeno il 5%
+ * l'80% e il 100% della FC massima (quella di `delCoach`, se c'è) e almeno l'11%
  * sopra la FC solita dell'atleta. Se no chi corre sempre piano avrebbe per
  * soglia la sua corsa più facile, e il Report direbbe che si allena duro.
  *

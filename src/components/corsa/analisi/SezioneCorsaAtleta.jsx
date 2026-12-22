@@ -281,7 +281,7 @@ export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atle
       </div>
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
         <IntensitaPeriodo intensita={lato.intensita} zoneNonStimate={lato.zoneNonStimate} sullaMassima={!lato.soglie.fcSoglia}
-          confronto={conCorse && { nomeA: nome ?? 'Questo periodo', nome: intestazione, intensita: conCorse.intensita }} />
+          confronto={conCorse && { nomeA: nome ?? 'Questo periodo', nome: intestazione, intensita: conCorse.intensita, sullaMassima: !conCorse.soglie.fcSoglia }} />
         <RecordPeriodo record={lato.record} recordAnno={lato.recordAnno} recordB={conCorse?.record} />
       </div>
       {/* Prima dell'elenco: in fondo a un anno di corse non la troverebbe nessuno. */}

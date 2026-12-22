@@ -153,6 +153,13 @@ describe('Analisi', () => {
     expect(finto.chiamateA('come_stai', 'eq')).toEqual([])
   })
 
+  it('atleta non in rubrica, sul PC: niente «Esporta CSV», che scaricherebbe tutta la squadra a zero', async () => {
+    schermo(true)
+    monta('/report/tolto?periodo=8')
+    await screen.findByText('Questo atleta non è in rubrica')
+    expect(screen.queryByRole('button', { name: /Esporta CSV/ })).toBeNull()
+  })
+
   it('un atleta che non è più in rubrica: lo dice, invece di mostrare la squadra al suo posto', async () => {
     monta('/report/tolto?periodo=8')
     expect(await screen.findByText('Questo atleta non è in rubrica')).toBeInTheDocument()

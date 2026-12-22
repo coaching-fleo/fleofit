@@ -392,7 +392,7 @@ describe('Le soglie del coach', () => {
     dati.soglie = { s: { fcMax: 192, fcSoglia: null, passoSoglia_s: null, da: 'u2', aggiornatoIl: '2026-10-01T10:00:00Z' } }
     monta()
     await pronta()
-    expect(pillola(/^Soglie/).textContent).toMatch(/Scritte dal coach\. Per stimare la FC di soglia servono più corse, o corse più intense\.$/)
+    expect(pillola(/^Soglie/).textContent).toMatch(/Scritte dal coach\. Per stimare la FC di soglia servono più corse, sia facili sia intense\.$/)
   })
 
   it('dal valore della Forma si apre il foglio; salvate, i numeri si rifanno e la firma è «te»', async () => {
@@ -468,6 +468,21 @@ describe('Le soglie del coach', () => {
     await user().click(screen.getByRole('button', { name: 'Riprova' }))
     await pronta()
     expect(caselle()[0]).toMatch(/^Distanza130 km/)
+  })
+
+  it('la nota sulle zone dalla FC massima c\'è anche se la soglia manca solo all\'altro', async () => {
+    const scritta = { fcMax: 192, fcSoglia: 172, passoSoglia_s: null, da: 'u2', aggiornatoIl: '2026-10-01T10:00:00Z' }
+    const NOTA = /^Senza la FC di soglia le zone si calcolano sulla FC massima/
+    dati.soglie = { s: scritta }
+    const { unmount } = monta(`${BASE}&con=m`)
+    await pronta()
+    expect(await screen.findByText(NOTA)).toBeInTheDocument()
+    unmount()
+    dati.soglie = { s: scritta, m: scritta }
+    monta(`${BASE}&con=m`)
+    await pronta()
+    await waitFor(() => expect(within(riquadro('Intensità del periodo')).getAllByRole('img')).toHaveLength(2))
+    expect(screen.queryByText(NOTA)).toBeNull()
   })
 
   it('nel confronto ognuno usa le sue: quelle di Marco non toccano la Forma di Sara', async () => {

@@ -116,7 +116,7 @@ describe('ListaCorsaSquadra', () => {
     expect(within(riga('Marco')).getByText('1 corsa senza frequenza cardiaca')).toBeInTheDocument()
     expect(riga('Marco').textContent).toMatch(/Forma -?\d/)
     expect(riga('Sara').textContent).not.toContain('senza frequenza cardiaca')
-    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, o corse più intense. Chi non ha la Forma è in fondo.')).toBeInTheDocument()
+    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense. Chi non ha la Forma è in fondo.')).toBeInTheDocument()
   })
 
   it('tutti hanno la Forma: nessuna riga che spiega «Forma —»', async () => {
@@ -135,7 +135,7 @@ describe('ListaCorsaSquadra', () => {
     expect(screen.getByText('In ordine alfabetico. Tocca un atleta per aprire la sua analisi.')).toBeInTheDocument()
     expect(screen.queryByText(/più carico/)).toBeNull()
     expect(righe().map(r => r.textContent.match(/Marco|Luca|Sara/)[0])).toEqual(['Luca', 'Marco', 'Sara'])
-    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, o corse più intense.')).toBeInTheDocument()
+    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca, sia facili sia intense.')).toBeInTheDocument()
   })
 
   it('dice quanti atleti senza corse restano fuori', async () => {

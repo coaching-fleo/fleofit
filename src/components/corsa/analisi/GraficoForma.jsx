@@ -14,7 +14,7 @@ const giornoBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: 
 
 // Perché la Forma non c'è: mai una linea piatta al posto di un dato che manca.
 const SENZA_FORMA = {
-  senzaSoglie: 'Per la Forma servono più corse con la frequenza cardiaca, o corse più intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.',
+  senzaSoglie: 'Per la Forma servono più corse con la frequenza cardiaca, sia facili sia intense. Se conosci la FC massima dell\'atleta, scrivila nelle soglie.',
   nessunCarico: 'Nessuna corsa con la frequenza cardiaca in questo periodo.',
 }
 const senzaForma = (motivo, fine) => (motivo === 'troppeSenzaFc'
@@ -22,7 +22,7 @@ const senzaForma = (motivo, fine) => (motivo === 'troppeSenzaFc'
   : SENZA_FORMA[motivo] || SENZA_FORMA.nessunCarico)
 // Lo stesso, accanto al nome dell'altro lato del confronto.
 const SENZA_BREVE = {
-  senzaSoglie: 'servono più corse con la frequenza cardiaca, o corse più intense',
+  senzaSoglie: 'servono più corse con la frequenza cardiaca, sia facili sia intense',
   nessunCarico: 'nessuna corsa con la frequenza cardiaca',
   troppeSenzaFc: 'troppe corse senza frequenza cardiaca',
 }

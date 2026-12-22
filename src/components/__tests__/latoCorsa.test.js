@@ -96,12 +96,12 @@ describe('calcolaLato', () => {
   })
 
   it('la FC massima del coach toglie una soglia stimata troppo bassa, qui e nella lista', () => {
-    // Facili a 136 e lunghi in cui la FC sale fino a 147: «più duro del solito», ma è il 77% di 190.
-    const lungo = (giorno) => ({ ...corsa(giorno, { km: 16, passo: 360, fc: 140 }), fc_max: 156,
-      parziali: Array.from({ length: 16 }, (_, i) => ({ km: i + 1, tempo_s: 360, passo_s: 360, fc: 133 + i })) })
-    const corse = [...corseFra('2025-08-01', '2026-10-13', 2, { fc: 136 }).map(c => ({ ...c, fc_max: 150 })),
+    // Facili a 132 e lunghi in cui la FC sale fino a 150: più duro del solito, ma è il 77% di 195.
+    const lungo = (giorno) => ({ ...corsa(giorno, { km: 16, passo: 360, fc: 142 }), fc_max: 162,
+      parziali: Array.from({ length: 16 }, (_, i) => ({ km: i + 1, tempo_s: 360, passo_s: 360, fc: Math.round(133 + i * 1.2) })) })
+    const corse = [...corseFra('2025-08-01', '2026-10-13', 2, { fc: 132 }).map(c => ({ ...c, fc_max: 150 })),
       ...corseFra('2025-08-02', '2026-10-13', 7).map(c => lungo(c.giorno))]
-    const coach = { fcMax: 190, fcSoglia: null, passoSoglia_s: null }
+    const coach = { fcMax: 195, fcSoglia: null, passoSoglia_s: null }
     const senza = forma(corse, 8).punti.at(-1)
     const con = forma(corse, 8, coach).punti.at(-1)
     expect(Math.abs(con.fitness - senza.fitness)).toBeGreaterThan(2)
