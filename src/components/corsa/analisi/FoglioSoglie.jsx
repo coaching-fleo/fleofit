@@ -41,7 +41,7 @@ function leggiTesto(campo, testo) {
 }
 
 /** I messaggi per campo, vuoto se si può salvare. */
-function controlla(valori, stimate) {
+function controlla(valori) {
   const errori = {}
   for (const { campo } of CAMPI) {
     const v = valori[campo]
@@ -51,21 +51,30 @@ function controlla(valori, stimate) {
     else if (Number.isNaN(v)) errori[campo] = 'Scrivi minuti e secondi, per esempio 4:30.'
     else errori[campo] = `Il passo di soglia va da ${testoTempo(min)} a ${testoTempo(max)} al km.`
   }
-  if (errori.fcMax || errori.fcSoglia) return errori
-
-  // Un campo vuoto vale la stima: la coppia si controlla con quella, o le zone
-  // userebbero una soglia più alta della massima.
+  // Come il `check` della tabella: solo se le ha scritte tutte e due il coach.
   const { fcMax, fcSoglia } = valori
-  const maxStimata = stimate?.fcMax?.valore
-  const sogliaStimata = stimate?.fcSoglia?.valore
-  if (fcMax !== null && fcSoglia !== null) {
-    if (fcSoglia >= fcMax) errori.fcSoglia = 'La FC di soglia deve essere più bassa della FC massima.'
-  } else if (fcSoglia !== null && fcSoglia >= maxStimata) {
-    errori.fcSoglia = `La FC massima stimata è ${maxStimata}: scrivi una soglia più bassa, oppure scrivi anche la massima.`
-  } else if (fcMax !== null && fcMax <= sogliaStimata) {
-    errori.fcMax = `La FC di soglia stimata è ${sogliaStimata}: scrivi una massima più alta, oppure scrivi anche la soglia.`
+  if (!errori.fcMax && !errori.fcSoglia && fcMax !== null && fcSoglia !== null && fcSoglia >= fcMax) {
+    errori.fcSoglia = 'La FC di soglia deve essere più bassa della FC massima.'
   }
   return errori
+}
+
+/**
+ * Una FC del coach che non torna con la stima dell'altra: si dice, ma non ferma
+ * il salvataggio. La massima stimata è solo il picco più alto delle ultime 12
+ * settimane, bassa per chi corre piano: può avere ragione il coach.
+ */
+function noteStime({ fcMax, fcSoglia }, stimate) {
+  const nei = (campo, v) => v !== null && v >= LIMITI_SOGLIE[campo].min && v <= LIMITI_SOGLIE[campo].max
+  const maxStimata = stimate?.fcMax?.valore
+  const sogliaStimata = stimate?.fcSoglia?.valore
+  if (fcMax === null && nei('fcSoglia', fcSoglia) && fcSoglia >= maxStimata) {
+    return { fcSoglia: `Le corse danno una FC massima di ${maxStimata}: se conosci quella vera, scrivi anche la massima.` }
+  }
+  if (fcSoglia === null && nei('fcMax', fcMax) && fcMax <= sogliaStimata) {
+    return { fcMax: `Le corse danno una FC di soglia di ${sogliaStimata}: se conosci quella vera, scrivi anche la soglia.` }
+  }
+  return {}
 }
 
 /** «Scritto da Federico il 21 dicembre 2026», senza nome solo la data; `null` se il coach non ha scritto valori. */
@@ -77,9 +86,10 @@ function firma(delCoach, nomeAutore) {
   return `Scritto${nomeAutore ? ` da ${nomeAutore}` : ''}${data}`
 }
 
-function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, errore, spento, onCambia, onFine }) {
+function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, errore, nota, spento, onCambia, onFine }) {
   const corse = stima?.corse ?? numeroCorse
   const idErrore = `errore-${campo}`
+  const idNota = `nota-${campo}`
   return (
     <div role="group" aria-label={nome} className="rounded-2xl bg-white/[.04] border border-white/[.08] p-4">
       <h3 className="text-[15px] font-extrabold text-white">{nome}</h3>
@@ -96,7 +106,7 @@ function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, error
           <span className={LABEL}>Del coach</span>
           <span className={`mt-1.5 flex items-center min-h-[48px] rounded-xl bg-[#111] border px-3 focus-within:border-brand ${errore ? 'border-red-500' : 'border-[#333]'}`}>
             <input type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" maxLength={6}
-              aria-label={`${nome}, valore del coach`} aria-invalid={!!errore} aria-describedby={errore ? idErrore : undefined}
+              aria-label={`${nome}, valore del coach`} aria-invalid={!!errore} aria-describedby={errore ? idErrore : nota ? idNota : undefined}
               value={testo} disabled={spento} placeholder={stima ? 'Usa la stima' : ePasso(campo) ? 'min:sec' : 'Vuoto'}
               onChange={e => onCambia(e.target.value)} onBlur={onFine} onKeyDown={chiudiTastieraSuInvio}
               className="w-full min-w-0 min-h-[46px] bg-transparent text-[17px] font-bold text-white tabular-nums outline-none
@@ -110,6 +120,7 @@ function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, error
           : corse > 0 ? `Stimato da ${corse} ${corse === 1 ? 'corsa' : 'corse'}` : 'Stimato dalle corse'}
       </p>
       {errore && <p id={idErrore} role="alert" className="mt-1.5 text-[13px] text-red-400 leading-snug">{errore}</p>}
+      {nota && !errore && <p id={idNota} className="mt-1.5 text-[12.5px] text-gray-300 leading-snug">{nota}</p>}
     </div>
   )
 }
@@ -127,10 +138,13 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
   const [errori, setErrori] = useState({})
   const [errore, setErrore] = useState(null)
   const [salvando, setSalvando] = useState(false)
+  const [salvato, setSalvato] = useState(false) // il foglio sta uscendo: niente si salva più
 
   const guasto = !!delCoach?.guasto
   // Senza modifiche non si salva: il database rifirmerebbe la riga a nome di chi ha solo guardato.
   const cambiato = CAMPI.some(({ campo }) => testi[campo].trim() !== iniziali[campo])
+  const valori = Object.fromEntries(CAMPI.map(({ campo }) => [campo, leggiTesto(campo, testi[campo])]))
+  const note = noteStime(valori, stimate)
   const scritto = firma(delCoach, nomeAutore)
 
   const cambia = (campo, testo) => {
@@ -145,9 +159,8 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
   }
 
   const salva = async (chiudi) => {
-    if (salvando) return
-    const valori = Object.fromEntries(CAMPI.map(({ campo }) => [campo, leggiTesto(campo, testi[campo])]))
-    const trovati = controlla(valori, stimate)
+    if (salvando || salvato) return
+    const trovati = controlla(valori)
     setErrori(trovati)
     setErrore(null)
     if (Object.keys(trovati).length) { vibraErrore(); return }
@@ -159,7 +172,7 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
       console.warn('Soglie non salvate:', e)
     }
     // Subito, non al prossimo render: finché `bloccata` è vera `chiudi` non fa niente.
-    flushSync(() => setSalvando(false))
+    flushSync(() => { setSalvando(false); setSalvato(!!esito?.ok) })
     if (!esito?.ok) {
       vibraErrore()
       setErrore(esito?.errore || 'Non sono riuscito a salvare le soglie. Controlla la connessione e riprova.')
@@ -178,7 +191,7 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
           </p>
           {CAMPI.map(({ campo, ...resto }) => (
             <RigaSoglia key={campo} campo={campo} {...resto} stima={stimate?.[campo]} numeroCorse={numeroCorse}
-              testo={testi[campo]} errore={errori[campo]} spento={guasto || salvando}
+              testo={testi[campo]} errore={errori[campo]} nota={note[campo]} spento={guasto || salvando || salvato}
               onCambia={testo => cambia(campo, testo)} onFine={() => riscrivi(campo)} />
           ))}
           {scritto && <p className="px-1 text-[12.5px] text-gray-400">{scritto}</p>}
@@ -191,7 +204,7 @@ export default function FoglioSoglie({ atleta, stimate, delCoach, numeroCorse, n
               <button type="button" onClick={chiudi} className={`${BOTTONE_QUIETO} w-full`}>Ho capito</button>
             </>
           ) : (
-            <button type="button" onClick={() => salva(chiudi)} disabled={!cambiato || salvando}
+            <button type="button" onClick={() => salva(chiudi)} disabled={!cambiato || salvando || salvato}
               className={`${BOTTONE_BRAND} w-full disabled:opacity-40`}>
               {salvando ? 'Salvo…' : 'Salva'}
             </button>

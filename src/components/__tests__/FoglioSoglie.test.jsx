@@ -98,20 +98,44 @@ describe('FoglioSoglie', () => {
     expect(onSalva).toHaveBeenCalledWith({ fcMax: 230, fcSoglia: 100, passoSoglia_s: 600 })
   })
 
-  it('la soglia sta sotto la massima, anche contro la stima', () => {
+  it('la soglia sta sotto la massima quando le ha scritte tutte e due il coach', () => {
     const { onSalva } = apri()
     scrivi('FC massima', '180'); scrivi('FC di soglia', '180')
     salva()
     expect(riga('FC di soglia').getByRole('alert').textContent).toMatch(/più bassa della FC massima/)
-    // Solo la soglia scritta, contro la massima stimata (184).
-    scrivi('FC massima', ''); scrivi('FC di soglia', '186')
-    salva()
-    expect(riga('FC di soglia').getByRole('alert').textContent).toMatch(/184/)
-    // Solo la massima scritta, contro la soglia stimata (168).
-    scrivi('FC di soglia', ''); scrivi('FC massima', '165')
-    salva()
-    expect(riga('FC massima').getByRole('alert').textContent).toMatch(/168/)
     expect(onSalva).not.toHaveBeenCalled()
+  })
+
+  // Le stime non fermano il coach: la massima stimata è solo il picco delle ultime settimane.
+  it('una soglia sopra la massima stimata si salva, con una nota', () => {
+    const { onSalva } = apri()
+    scrivi('FC di soglia', '186')
+    expect(riga('FC di soglia').getByText(/FC massima di 184/)).toBeInTheDocument()
+    salva()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(onSalva).toHaveBeenCalledWith({ fcMax: null, fcSoglia: 186, passoSoglia_s: null })
+  })
+  it('una massima sotto la soglia stimata si salva, con una nota', () => {
+    const { onSalva } = apri()
+    scrivi('FC massima', '165')
+    expect(riga('FC massima').getByText(/FC di soglia di 168/)).toBeInTheDocument()
+    salva()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(onSalva).toHaveBeenCalledWith({ fcMax: 165, fcSoglia: null, passoSoglia_s: null })
+  })
+  it('nessuna nota se il valore del coach va d accordo con la stima', () => {
+    apri()
+    scrivi('FC di soglia', '170')
+    expect(screen.queryByText(/Le corse danno/)).toBeNull()
+  })
+  it('soglia già scritta sopra la massima stimata: cambiare solo il passo si salva', () => {
+    const { onSalva } = apri({
+      stimate: { fcMax: { valore: 155, corse: 4 }, fcSoglia: { valore: 142, corse: 4 }, passoSoglia_s: { valore: 300, corse: 4 } },
+      delCoach: { ...DEL_COACH, fcMax: null, fcSoglia: 165, passoSoglia_s: 290 },
+    })
+    scrivi('Passo di soglia', '4:40')
+    salva()
+    expect(onSalva).toHaveBeenCalledWith({ fcMax: null, fcSoglia: 165, passoSoglia_s: 280 })
   })
 
   it.each([
@@ -142,6 +166,17 @@ describe('FoglioSoglie', () => {
     expect(onSalva).toHaveBeenCalledTimes(1)
     finisci({ ok: true, errore: null })
     await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+  })
+
+  it('un secondo tocco mentre il foglio esce non salva di nuovo', async () => {
+    const { onSalva, onChiudi } = apri()
+    scrivi('FC massima', '195')
+    salva()
+    // Qui `onChiudi` è finto e non smonta: il foglio resta com'è durante l'uscita.
+    await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled()
+    salva()
+    expect(onSalva).toHaveBeenCalledTimes(1)
   })
 
   it('se le soglie già scritte non si sono lette non si salva: le cancellerebbe', () => {
