@@ -73,16 +73,24 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - FC massima: la più alta, con almeno 3 corse e scartando un picco che nessun'altra corsa conferma entro
   3 battiti. FC e passo di soglia: i km interi consecutivi, per almeno 20 minuti, con la FC più alta.
 - **Quando una finestra è una soglia** (`stimaSoglie`): almeno **3 corse** con una finestra valida, FC
-  fra l'**80%** e il 100% della FC massima (quella del coach, se c'è), e almeno il **5%** sopra la FC
+  fra l'**80%** e il 100% della FC massima (quella del coach, se c'è), e almeno l'**11%** sopra la FC
   solita, cioè la mediana delle FC medie. Se no FC e passo di soglia sono `null`.
+- **Perché l'11% e non il 5%** (`PIU_DURA_DEL_SOLITO`): si guarda la finestra migliore di 12 settimane, e
+  quella supera del 5% la corsa solita per il solo variare dei giorni. Con l'11% la corsa solita resta
+  sotto il 90% della soglia, cioè in Z2 al massimo. Misurato nella revisione su 300 atleti simulati per
+  caso, 4 corse facili a settimana e nessuna dura: soglia falsa nel 60, 97 e 98% col 5% (variazione fra
+  le corse di 2, 3 e 4 battiti), nello 0, 0 e 8% con l'11%; con la massima del coach a 185 dal 100 al 9%.
+  Chi fa uno o due medi ogni quattro corse la tiene sempre. **Il prezzo**: chi corre di solito già forte
+  (152 con soglia vicina a 170) la perde in circa metà dei casi, e vede «—» finché il coach non la scrive.
 - **La FC massima stimata** vale solo se c'è una soglia, o se la corsa solita sta sotto l'80% del picco
   visto. Chi corre sempre piano non mostra mai la sua massima: con «152» la corsa di tutti i giorni
   (138) finirebbe in Z5, «Duro 100%». Senza stima niente zone e niente Forma: «—», e la pagina dice che
-  servono più corse o corse più intense, o la FC massima scritta dal coach.
+  servono più corse, sia facili sia intense, o la FC massima scritta dal coach.
 - **Con la sola FC massima il carico regge, la fascia meno.** Misurato sulla demo: 85–92 punti all'ora
   invece di 48–60, la Forma cambia di pochi punti ma può passare un limite (Marco da −16 a −20). Una
-  corsa facile al 73% della massima è però Z3: «Medio 100%». Una riga sotto l'intensità lo dice. Le
-  percentuali restano quelle classiche, scelta della spec: da riguardare sui dati veri.
+  corsa facile al 73% della massima è però Z3: «Medio 100%». Una riga sotto l'intensità lo dice, anche se
+  la soglia manca solo all'altro lato del confronto. Le percentuali restano quelle classiche, scelta della
+  spec: da riguardare sui dati veri.
 - **Il valore del coach vince**, campo per campo (`soglieValide`); un campo vuoto lascia la stima.
 - **La stima avverte, non blocca**: se il valore del coach non torna con la stima dell'altra FC il foglio
   lo dice ma salva. La FC massima stimata è bassa per chi corre piano, e può avere ragione il coach.
@@ -146,6 +154,10 @@ La spec è stata allineata il 22/12/2026; resta qui perché piano e resoconti ci
 - **Una verifica SQL deve reggere le righe vere**: appena un coach scrive una soglia, gli inserimenti di
   `verifica-soglie.sql` si fermerebbero sulla chiave doppia. Ogni caso toglie prima la riga del suo atleta,
   dentro la parte annullata.
+- **«Più corse intense» è un consiglio sbagliato** per chi fa quasi solo ripetute: anche a lui manca la stima,
+  perché la corsa solita è già dura. I testi dicono «sia facili sia intense».
+- **Un filtro in lettura vale anche per l'esportazione**: sull'atleta non in rubrica «Esporta CSV» restava, e
+  avrebbe scaricato la squadra intera con zero sedute. Ora il bottone non c'è.
 - **Fixture sempre uguali nascondono gli errori**: i test usavano corse tutte a 150 con massima 175, cioè
   l'atleta che non deve avere una soglia. Per provarla serve un medio vero ogni tanto.
 - **Mai una serie di zeri.** `serieForma` torna `punti: null` con un `motivo` (`senzaSoglie`,
@@ -209,7 +221,7 @@ prossimo `app:main`; finché la tabella non c'è il job la salta con un avviso.
 ## Rimasto da fare (minori rinviati)
 Numeri:
 - La finestra delle stime è di 85 giorni, non 84. Due picchi sbagliati ma vicini si confermano a vicenda.
-- Limiti dello stato, quarto senza FC, scala del carico, 80% e 5% della soglia, zone sulla sola FC
+- Limiti dello stato, quarto senza FC, scala del carico, 80% e 11% della soglia, zone sulla sola FC
   massima: da riguardare sui dati veri.
 
 Schermata:

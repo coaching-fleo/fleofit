@@ -130,8 +130,9 @@ Tutti dalle righe `garmin_attivita` di corsa (`CORSA_GARMIN`) già lette da atle
 - **Stimate**: FC max = la più alta vista in 12 settimane (scartando i picchi isolati della
   serie); FC soglia e passo soglia = la media dei km consecutivi più intensi, per **almeno 20
   minuti**, nelle 12 settimane fino alla fine del periodo. Vale come soglia solo con almeno 3 corse,
-  sopra l'80% della FC max (del coach, se c'è) e del 5% sopra la FC solita dell'atleta. Accanto a ogni
-  valore «stimato da N corse». Se no «servono più corse, o corse più intense», e le zone usano le
+  sopra l'80% della FC max (del coach, se c'è) e dell'11% sopra la FC solita dell'atleta (col 5% bastava il
+  variare dei giorni: soglia falsa nel 60–98% di chi corre solo piano, simulato). Accanto a ogni
+  valore «stimato da N corse». Se no «servono più corse, sia facili sia intense», e le zone usano le
   percentuali classiche della sola FC max. Chi corre sempre piano non mostra nemmeno la FC max:
   niente stima, niente zone né Forma finché non la scrive il coach.
 - **Dal coach**: tabella nuova `soglie_atleta` (una riga per atleta: `fc_max`, `fc_soglia`,
