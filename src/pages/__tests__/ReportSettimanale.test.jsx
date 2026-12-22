@@ -453,7 +453,14 @@ describe('Report — «Dal… al…»', () => {
     dati.atleti = [atleta('a1', 'Anna')]
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Dal… al…' }))
-    const foglio = await screen.findByRole('dialog', { name: 'Scegli le date' })
-    expect(foglio).toBeInTheDocument()
+    // Il calendario è pigro: il primo si aspetta.
+    await userEvent.click(await screen.findByRole('button', { name: 'Dal giorno' }, { timeout: 5000 }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mese precedente' }))
+    await userEvent.click(screen.getByRole('button', { name: '3' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Al giorno' }))
+    await userEvent.click(screen.getByRole('button', { name: '1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mostra il periodo' }))
+    await waitFor(() => expect(rotta()).toBe('/report?da=2026-08-03&a=2026-09-01'))
+    expect(screen.getByText('3 ago – 1 set', { selector: 'p' })).toBeInTheDocument()
   })
 })

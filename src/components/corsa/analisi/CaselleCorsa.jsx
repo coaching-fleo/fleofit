@@ -28,7 +28,7 @@ function separa(testo) {
   return m ? [m[1], m[2]] : [testo, null]
 }
 
-function Casella({ titolo, valore, children }) {
+function Casella({ titolo, valore, alta = false, children }) {
   const [numero, unita] = separa(valore)
   return (
     <div data-testid="casella-corsa" className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl p-4 min-w-0 flex flex-col">
@@ -37,7 +37,7 @@ function Casella({ titolo, valore, children }) {
         {numero}{unita && ' '}{unita && <span className="text-[13px] md:text-sm font-bold tracking-normal text-gray-400">{unita}</span>}
       </p>
       {/* Posto riservato: con o senza la riga sotto la casella ha la stessa altezza. */}
-      <div className="mt-1 min-h-[18px]">{children}</div>
+      <div className={`mt-1 ${alta ? 'min-h-[38px]' : 'min-h-[18px]'}`}>{children}</div>
     </div>
   )
 }
@@ -59,22 +59,24 @@ const testoFatte = (p) => (p ? `${p.fatte} su ${p.assegnate}` : '—')
  */
 export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, giorni, confronto = null, didascalia = null }) {
   const suo = confronto?.inCorso ? {} : confronto
+  // Col confronto l'ultima casella può avere due righe sotto: il posto lo tengono tutte, o i numeri non sono in riga.
+  const alta = !!confronto
   return (
     <section aria-label="I numeri delle corse" className="flex flex-col gap-1.5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Casella titolo="Distanza" valore={testoKm(numeri.km)}>
+        <Casella alta={alta} titolo="Distanza" valore={testoKm(numeri.km)}>
           {confronto ? <Accanto confronto={confronto}>{testoKm(suo.numeri?.km)}</Accanto>
             : <Freccia ora={numeri.km} prima={prima?.km} />}
         </Casella>
-        <Casella titolo="Tempo" valore={testoOre(numeri.ore)}>
+        <Casella alta={alta} titolo="Tempo" valore={testoOre(numeri.ore)}>
           {confronto ? <Accanto confronto={confronto}>{testoOre(suo.numeri?.ore)}</Accanto>
             : <Freccia ora={numeri.ore} prima={prima?.ore} />}
         </Casella>
-        <Casella titolo="Passo medio" valore={testoPasso(numeri.passoMedio_s)}>
+        <Casella alta={alta} titolo="Passo medio" valore={testoPasso(numeri.passoMedio_s)}>
           {confronto ? <Accanto confronto={confronto}>{testoPasso(suo.numeri?.passoMedio_s)}</Accanto>
             : <Freccia ora={numeri.passoMedio_s} prima={prima?.passoMedio_s} meglio="giu" />}
         </Casella>
-        <Casella titolo="Corse programmate fatte" valore={testoFatte(programmate)}>
+        <Casella alta={alta} titolo="Corse programmate fatte" valore={testoFatte(programmate)}>
           {confronto && <Accanto confronto={confronto}>{testoFatte(suo.programmate)}</Accanto>}
           <p data-testid="riga-nel-passo" className="text-[11.5px] font-bold text-gray-400 tabular-nums">
             {(nelPasso || suo?.nelPasso) && <>nel passo: {nelPasso ? `${nelPasso.dentro} su ${nelPasso.totale}` : '—'}</>}

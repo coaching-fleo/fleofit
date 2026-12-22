@@ -103,7 +103,7 @@ function RigaSoglia({ campo, nome, unita, cosa, stima, numeroCorse, testo, error
           </p>
         </div>
         <label className="min-w-0 block">
-          <span className={LABEL}>Del coach</span>
+          <span className={`block ${LABEL}`}>Del coach</span>
           <span className={`mt-1.5 flex items-center min-h-[48px] rounded-xl bg-[#111] border px-3 focus-within:border-brand ${errore ? 'border-red-500' : 'border-[#333]'}`}>
             <input type="text" inputMode="numeric" enterKeyHint="done" autoComplete="off" maxLength={6}
               aria-label={`${nome}, valore del coach`} aria-invalid={!!errore} aria-describedby={errore ? idErrore : nota ? idNota : undefined}

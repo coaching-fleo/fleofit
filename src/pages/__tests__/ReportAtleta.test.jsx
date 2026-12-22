@@ -423,4 +423,18 @@ describe('Report atleta — «Dal… al…»', () => {
     expect(screen.queryByText(/^Ultime \d+ settimane$/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
   })
+
+  it('scelte dal foglio finiscono nell\'URL con categoria e confronto, e lì restano cambiando le settimane', async () => {
+    monta('admin', '/report/a1?periodo=8&categoria=Running&con=prima')
+    await userEvent.click(await screen.findByRole('button', { name: 'Dal… al…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Dal giorno' }, { timeout: 5000 }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mese precedente' }))
+    await userEvent.click(screen.getByRole('button', { name: '3' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Al giorno' }))
+    await userEvent.click(screen.getByRole('button', { name: '1' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mostra il periodo' }))
+    await waitFor(() => expect(rotta()).toBe('/report/a1?da=2026-08-03&a=2026-09-01&categoria=Running&con=prima'))
+    await userEvent.click(screen.getByRole('button', { name: 'Ultime 12 settimane' }))
+    await waitFor(() => expect(rotta()).toBe('/report/a1?periodo=12&categoria=Running&con=prima'))
+  })
 })
