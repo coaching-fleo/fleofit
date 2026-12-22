@@ -4,6 +4,7 @@
 > (`../fleofit-app-prove-analisi`, voce `prove-analisi` di `.claude/launch.json`, porta 5251):
 > `src/pages/AnalisiCorsa.jsx`, `src/pages/ReportCorsa.jsx`, `src/lib/provaCorsa.js`, con
 > dati INVENTATI. La prova è il riferimento per la disposizione, non per il codice.
+> Allineata al codice il 22/12/2026, dopo la revisione finale (`docs/memoria/analisi-corsa.md`).
 
 ## Perché
 
@@ -85,9 +86,11 @@ Senza confronto, le caselle mostrano la freccia verde/arancione rispetto al peri
    il valore di oggi in testa. Frase di lettura sotto il titolo.
 3. **Km a settimana**: barre impilate per zona di FC (Z1–Z5).
 4. **Intensità del periodo**: barra unica per zona e la quota facile (Z1–Z2) / medio (Z3) / duro (Z4–Z5).
-5. **Record del periodo**: 1 km, 5 km, 10 km, mezza; accanto il record di sempre, o
-   «Record di sempre» in verde se coincide.
-6. **Corse del periodo**: elenco con il segno verde/arancione dell'esito, tocco = «Vedi la corsa»
+5. **Record del periodo**: 1 km, 5 km, 10 km, mezza; accanto il record **dell'anno**
+   (365 giorni fino alla fine del periodo), o «Migliore dell'anno» in verde se coincide. Non «di
+   sempre»: si legge un anno, e il resto sarebbe inventato.
+6. **Soglie**: una riga con i tre valori e da dove vengono, tocco = il foglio «Soglie».
+7. **Corse del periodo**: elenco con il segno verde/arancione dell'esito, tocco = «Vedi la corsa»
    (il foglio che c'è già), o scelta in modo «Due corse».
 
 Vuoti: atleta senza corse nel periodo → una riga che lo dice, niente grafici a zero.
@@ -117,15 +120,20 @@ Tutti dalle righe `garmin_attivita` di corsa (`CORSA_GARMIN`) già lette da atle
   quindi niente lettura di `garmin_giornate`. *(Scelta di chi ha scritto il design.)* Le corse
   senza FC **non entrano** nella Forma, e la sezione dice quante sono: mescolare TRIMP e
   durata × RPE (scale diverse di 4–5 volte) sposterebbe la Forma e l'ordine della lista.
-- Fitness e Fatica hanno bisogno di storico: si leggono **42 giorni prima** dell'inizio del
-  periodo. Con meno di 4 settimane di corse la Forma si mostra con l'avviso «stima poco affidabile».
+- Fitness e Fatica hanno bisogno di storico: si leggono **84 giorni prima** dell'inizio del
+  periodo. Il calcolo parte 42 giorni prima, dal carico medio dei 42 (Fitness) e dei 7 giorni
+  (Fatica) precedenti: così la Forma di un giorno non dipende dal periodo scelto. Se alla **fine** del
+  periodo la prima corsa con FC ha meno di 4 settimane, avviso «stima poco affidabile».
 
 ## Le soglie dell'atleta
 
 - **Stimate**: FC max = la più alta vista in 12 settimane (scartando i picchi isolati della
-  serie); FC soglia e passo soglia = la media dei 20–30 minuti più intensi nelle corse dure
-  delle ultime 12 settimane. Accanto a ogni valore «stimato da N corse». Con troppo poco
-  «servono più corse», e le zone usano le percentuali classiche della sola FC max.
+  serie); FC soglia e passo soglia = la media dei km consecutivi più intensi, per **almeno 20
+  minuti**, nelle 12 settimane fino alla fine del periodo. Vale come soglia solo con almeno 3 corse,
+  sopra l'80% della FC max (del coach, se c'è) e del 5% sopra la FC solita dell'atleta. Accanto a ogni
+  valore «stimato da N corse». Se no «servono più corse, o corse più intense», e le zone usano le
+  percentuali classiche della sola FC max. Chi corre sempre piano non mostra nemmeno la FC max:
+  niente stima, niente zone né Forma finché non la scrive il coach.
 - **Dal coach**: tabella nuova `soglie_atleta` (una riga per atleta: `fc_max`, `fc_soglia`,
   `passo_soglia_s`, `aggiornato_il`, `da` = chi l'ha scritta). Policy: legge e scrive lo staff
   che vede l'atleta (`mio_atleta`); l'atleta legge la sua (per il futuro paywall), non scrive.
@@ -134,17 +142,16 @@ Tutti dalle righe `garmin_attivita` di corsa (`CORSA_GARMIN`) già lette da atle
   mostrato e approvato prima di applicarlo, come le altre eccezioni (§0-bis), con `…_indietro.sql`
   e un `tools/verifica-soglie.sql`. Senza la tabella valgono le stime.
 - Dove si correggono: un foglio «Soglie» dalla sezione corsa del Report (tocco sul valore in testa
-  alla Forma o una riga in fondo), con stima e valore del coach affiancati.
+  alla Forma o la riga prima dell'elenco delle corse), con stima e valore del coach affiancati.
 
 ## Interruttore
 *(Scelta di chi ha scritto il design, dopo la revisione.)* Le due righe si inseriscono con uno
-script a parte, da eseguire a mano **all'inizio** (come per `corsa_garmin`), non dentro la
-migrazione delle soglie: così le tappe 1–4 si provano da admin una per una.
+script a parte (`tools/analisi-corsa-interruttore.sql`), da eseguire a mano, non dentro la
+migrazione delle soglie: i due file sono indipendenti.
 
 Riga `analisi_corsa` di `funzioni_app` (parte su `admin`, poi `tutti`): spenta = con la
-categoria Corsa il Report mostra i riquadri di oggi. Una seconda riga `analisi_corsa_atleta` resta **spenta**: è
-l'aggancio del paywall futuro, nessuna schermata la usa ora. (L'inserimento delle due righe
-va nel file SQL della tabella.)
+categoria Corsa il Report, del singolo e di squadra, mostra i riquadri di oggi. Una seconda riga `analisi_corsa_atleta` resta **spenta**: è
+l'aggancio del paywall futuro, nessuna schermata la usa ora.
 
 ## Approcci considerati
 

@@ -54,7 +54,13 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - **Limiti** (`statoForma`): sotto −20 «Troppo carico», sotto −5 «In carico», sopra +10 «Fresco», in
   mezzo «In equilibrio». Senza Forma lo stato è `null`: nessuna pillola.
 - **Forma = Fitness (42 giorni) − Fatica (7 giorni)**, calcolata da 42 giorni prima del periodo.
-  «Poco storico» se la corsa con FC più vecchia non è ad almeno 28 giorni prima dell'inizio.
+  Non parte da zero: la Fitness parte dal carico medio al giorno dei **42 giorni prima ancora**, la
+  Fatica da quello degli ultimi **7** di quei giorni. Servono quindi le corse da **84 giorni** prima
+  del periodo, e tutte le letture ci arrivano (singolo, confronto, squadra, date libere). La Forma di
+  oggi è la stessa su 4, 8, 12 e 26 settimane, a meno di mezzo punto con carichi regolari.
+- **«Poco storico»** si misura dalla **fine**, il giorno del valore mostrato: la corsa con FC più
+  vecchia deve avere almeno 28 giorni. L'avviso è uno solo (`affidabile`), con due testi: «Stima poco
+  affidabile» nel report del singolo, più corto nella lista.
 - **La regola del quarto** (`troppeSenzaFc`): le corse senza frequenza cardiaca non entrano nella
   Forma, quindi con troppe chi si allena molto sembrerebbe riposato. Se negli ultimi 42 giorni sono
   **più di un quarto**, la Forma non si mostra («—»), l'atleta va in fondo alla lista e la pagina dice
@@ -66,6 +72,17 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
   non sempre oggi. Vale nella lista **e** nel report del singolo, o la stessa persona avrebbe due Forme.
 - FC massima: la più alta, con almeno 3 corse e scartando un picco che nessun'altra corsa conferma entro
   3 battiti. FC e passo di soglia: i km interi consecutivi, per almeno 20 minuti, con la FC più alta.
+- **Quando una finestra è una soglia** (`stimaSoglie`): almeno **3 corse** con una finestra valida, FC
+  fra l'**80%** e il 100% della FC massima (quella del coach, se c'è), e almeno il **5%** sopra la FC
+  solita, cioè la mediana delle FC medie. Se no FC e passo di soglia sono `null`.
+- **La FC massima stimata** vale solo se c'è una soglia, o se la corsa solita sta sotto l'80% del picco
+  visto. Chi corre sempre piano non mostra mai la sua massima: con «152» la corsa di tutti i giorni
+  (138) finirebbe in Z5, «Duro 100%». Senza stima niente zone e niente Forma: «—», e la pagina dice che
+  servono più corse o corse più intense, o la FC massima scritta dal coach.
+- **Con la sola FC massima il carico regge, la fascia meno.** Misurato sulla demo: 85–92 punti all'ora
+  invece di 48–60, la Forma cambia di pochi punti ma può passare un limite (Marco da −16 a −20). Una
+  corsa facile al 73% della massima è però Z3: «Medio 100%». Una riga sotto l'intensità lo dice. Le
+  percentuali restano quelle classiche, scelta della spec: da riguardare sui dati veri.
 - **Il valore del coach vince**, campo per campo (`soglieValide`); un campo vuoto lascia la stima.
 - **La stima avverte, non blocca**: se il valore del coach non torna con la stima dell'altra FC il foglio
   lo dice ma salva. La FC massima stimata è bassa per chi corre piano, e può avere ragione il coach.
@@ -81,7 +98,15 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - **Lista di squadra: la variazione dei km si nasconde oltre 12 settimane**, con una riga che lo dice.
   Si leggono 84 giorni prima del periodo: con più settimane il «prima» sarebbe a metà. Leggere di più
   per ogni atleta peserebbe; nel report del singolo il confronto c'è.
-- Lista: al massimo 3 atleti letti insieme (6 richieste, Garmin e Apple).
+- Lista: prima due letture leggere dicono chi ha corso nel periodo (`leggiChiHaCorso`), poi si leggono
+  solo le corse di quegli atleti, 3 alla volta. Con 60 atleti e 5 che corrono: 12 richieste, non 120.
+  Con 3 atleti o meno si salta; se la prima lettura fallisce si leggono tutti, o qualcuno sparirebbe.
+- Per un periodo già finito la lista dice di che giorno sono Forma e stato.
+- **Il giallo è sempre e solo l'altro lato del confronto**: nella Forma la linea dell'atleta è bianca,
+  la Fitness dell'altro è gialla tratteggiata. Prima erano gialla la prima e azzurra la seconda.
+- **Il report di un atleta legge solo le sue righe** (`leggiAssegnazioni`, `leggiComeStaiFra` con l'id).
+  Vale per ogni coach, anche a interruttore spento. Un atleta che non è in rubrica ha una frase sua:
+  prima, al suo posto, i riquadri mostravano la squadra intera.
 - **Record «dell'anno», non «di sempre»**: si leggono 365 giorni fino alla fine del periodo, e un «di
   sempre» da un anno di dati sarebbe inventato.
 - **Corse programmate fatte**: si giudicano sul giorno dell'assegnazione, `completed_date`
@@ -99,15 +124,30 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - Riscaldamento, recuperi e defaticamento hanno lo scarto in grigio: più svelti non vuol dire meglio.
 - I giri sono quelli già letti da `leggiCorseAnalisi`: nessuna seconda lettura.
 
-### Dove il codice è diverso dalla spec
+### Dove il codice è diverso dalla prima versione della spec
+La spec è stata allineata il 22/12/2026; resta qui perché piano e resoconti citano la prima versione.
 - Record «dell'anno» invece di «di sempre».
-- Si leggono 84 giorni prima del periodo, non 42: servono alle soglie stimate.
+- Si leggono 84 giorni prima del periodo, non 42: servono alle soglie stimate e alla partenza della Forma.
 - La finestra della soglia è di almeno 20 minuti, senza il tetto dei 30.
 - La riga «Soglie» sta prima dell'elenco delle corse, non in fondo: sotto un anno di corse non la
   troverebbe nessuno.
 - I due interruttori stanno in uno script a parte, non nel file della tabella.
 
 ## Trappole trovate
+- 🔴 **Una soglia da corse facili ribalta tutto** (revisione finale). Bastava una corsa sola: chi correva
+  sempre a 138 aveva «soglia 141», quindi ogni corsa facile in Z4–Z5, carico quadruplo e «Duro 100%».
+  La FC massima scritta dal coach non cambiava niente, perché la soglia stimata vince sulle zone.
+- 🔴 **La Forma partiva da zero** 42 giorni prima del periodo: a carico costante la Fitness saliva sempre,
+  e la stessa atleta lo stesso giorno aveva una Forma diversa su 4 e su 26 settimane.
+- 🔴 **«Poco storico» misurato dall'inizio del periodo**: su 26 settimane l'avviso compariva con cinque
+  mesi di corse. Conta il giorno del valore mostrato, la fine.
+- **I metri di una corsa senza durata** entravano nel passo medio e lo facevano più veloce del vero. Ora
+  restano nel totale dei km e fuori dal passo.
+- **Una verifica SQL deve reggere le righe vere**: appena un coach scrive una soglia, gli inserimenti di
+  `verifica-soglie.sql` si fermerebbero sulla chiave doppia. Ogni caso toglie prima la riga del suo atleta,
+  dentro la parte annullata.
+- **Fixture sempre uguali nascondono gli errori**: i test usavano corse tutte a 150 con massima 175, cioè
+  l'atleta che non deve avere una soglia. Per provarla serve un medio vero ogni tanto.
 - **Mai una serie di zeri.** `serieForma` torna `punti: null` con un `motivo` (`senzaSoglie`,
   `nessunCarico`), e `lato.js` aggiunge `troppeSenzaFc`. La prima versione dava Forma 0 a chi non aveva dati.
 - **«Senza FC» e «senza soglie» sono due cose.** Con la FC ma senza soglie mancano le zone, non la
@@ -131,7 +171,8 @@ nomi coincidano. Pesi misurati il 22/12/2026: `SezioneCorsaAtleta` 44,4 KB, `Lis
 - **Nella verifica SQL** un rifiuto vale solo se è lo stato 42501: la prima versione scambiava la chiave
   doppia per un rifiuto della policy.
 - **Demo** (`src/demoSemi.js`): le corse sono di Sara, Marco, Luca, Giulia ed Elena; Sofia e Paolo no,
-  hanno un'altra storia. Chi cambia i semi alza `VERSIONE_SEME`, o si vede la demo vecchia. Per
+  hanno un'altra storia. Una corsa su quattro è un medio e le altre sono facili: senza corse dure non c'è
+  soglia, né stato. Un test controlla stati, quota facile e Forma per ogni giorno della settimana. Chi cambia i semi alza `VERSIONE_SEME`, o si vede la demo vecchia. Per
   guardarla: `npm run demo`, poi `/report/at-sara?periodo=8&categoria=Running`.
 
 ## Gli interruttori
@@ -167,19 +208,14 @@ prossimo `app:main`; finché la tabella non c'è il job la salta con un avviso.
 
 ## Rimasto da fare (minori rinviati)
 Numeri:
-- `numeriPeriodo`: una corsa con la distanza ma senza durata rende il passo medio più veloce del vero.
-- «Poco storico» si misura dall'**inizio** del periodo: su 26 settimane può comparire anche con mesi di corse.
 - La finestra delle stime è di 85 giorni, non 84. Due picchi sbagliati ma vicini si confermano a vicenda.
-- Limiti dello stato, quarto senza FC e scala del carico: da riguardare sui dati veri.
+- Limiti dello stato, quarto senza FC, scala del carico, 80% e 5% della soglia, zone sulla sola FC
+  massima: da riguardare sui dati veri.
 
 Schermata:
-- La freccia delle caselle non dice «in aumento» o «in calo» a chi usa lo screen reader.
-- Nella lista: nomi lunghi tagliati a 375 px; per un periodo passato non è scritto che lo stato è
-  quello di fine periodo.
 - «Vedi la corsa» aperto da qui mostra «Garmin» senza il modello dell'orologio.
 - Due corse: scarti di 2–3 s su giri corti possono essere solo errore di misura.
-- Foglio «Dal… al…»: Esc con il calendario aperto chiude tutto il foglio, e il bottone non dice allo
-  screen reader la data scelta.
+- Foglio «Dal… al…»: Esc con il calendario aperto chiude tutto il foglio.
 - Foglio «Soglie»: unità non dette dallo screen reader, e una sessione scaduta sembra un problema di rete.
 - Cambiando periodo le letture della sezione partono due volte (nessun numero sbagliato).
 - Cambiando confronto la pagina torna in cima.
