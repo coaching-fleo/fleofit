@@ -1,9 +1,0 @@
-<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Prova TV</title>
-<style>html,body{margin:0;height:100%;background:#000}#tv{border:0;display:block}#tel{position:fixed;left:-2000px;width:390px;height:844px}</style></head>
-<body><iframe id="tv"></iframe><iframe id="tel"></iframe><script>
-const tv=document.getElementById('tv');tv.style.width='1920px';tv.style.height='1080px';tv.style.transformOrigin='0 0';tv.style.transform=`scale(${Math.min(innerWidth/1920,innerHeight/1080)})`
-const sections={category:'Running',intensity:'7',steps:[{id:1,type:'warmup',duration:'15 min',pace:'Z2',intensity:'4'},{id:2,type:'repeat',rounds:'6',parti:[{id:1,tipo:'run',duration:'1000m',pace:'4:10 - 4:20 /km',intensity:'9'},{id:2,tipo:'recover',duration:'2 min',pace:'Camminata',intensity:'3'}]},{id:3,type:'run',duration:'20 min',pace:'5:00 - 5:30 /km',intensity:'6'},{id:4,type:'cooldown',duration:'10 min',pace:'Libero',intensity:'2'}]}
-const W={id:'w-prova-lunghi',title:'Prova corsa a quattro colonne',date:new Date().toISOString().slice(0,10),coach_notes:'',sections}
-localStorage.removeItem('pushfit_tv_codice');const t0=Date.now();tv.src='/tv'
-const a=setInterval(()=>{const s=JSON.parse(localStorage.getItem('pushfit_tv_codice')||'null');if(!s||s.il<t0)return;const db=JSON.parse(localStorage.getItem('pushfit_demo_db')||'null');if(!db?.tv_sessions?.some(r=>r.code===s.codice))return;clearInterval(a);db.workouts=(db.workouts||[]).filter(w=>w.id!==W.id);db.workouts.push(W);localStorage.setItem('pushfit_demo_db',JSON.stringify(db));document.getElementById('tel').src=`/workout/${W.id}?tv=${s.codice}`},300)
-</script></body></html>
