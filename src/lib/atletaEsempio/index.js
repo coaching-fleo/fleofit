@@ -4,7 +4,7 @@ import { sedutaEsempio, garaEsempio } from './contenuti'
 import { memoriaEsempio } from './memoria'
 import { ID_ESEMPIO, PREFISSO_WORKOUT } from './riconosci'
 
-export { memoriaEsempio, nascondiEsempio, aggiungiAssegnatiEsempio } from './memoria'
+export { memoriaEsempio, nascondiEsempio, aggiungiAssegnatiEsempio, togliAssegnatiEsempioDa } from './memoria'
 
 // Marco: un atleta finto che esiste solo sul dispositivo del coach.
 // Mai nel database, mai un uuid.

@@ -356,6 +356,22 @@ input[type="date"]::-webkit-date-and-time-value {
   animation: veloIn 0.3s ease-out;
 }
 
+/* L'avviso in basso con «Annulla» (21/12/2026, «ora sono secchi»): sale dal
+   basso crescendo appena e si accende; se ne va più svelto di come entra
+   (principio 45), in ease-in, scendendo di poco. L'host aspetta la fine
+   dell'uscita (USCITA_AVVISO in AvvisoAnnulla.jsx) prima di smontarlo.
+   `forwards` sull'uscita: l'ultimo fotogramma resta fino allo smontaggio. */
+@keyframes avvisoEntra {
+  from { opacity: 0; transform: translateY(18px) scale(.94); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes avvisoEsce {
+  from { opacity: 1; transform: none; }
+  to   { opacity: 0; transform: translateY(12px) scale(.96); }
+}
+.avviso-entra { animation: avvisoEntra .34s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.avviso-esce { animation: avvisoEsce .17s cubic-bezier(0.7, 0, 0.84, 0) forwards; pointer-events: none; }
+
 /* L'uscita di una modale centrata (medaglie, 07/12/2026: «la chiusura è
    troppo secca»). È l'entrata al contrario ma più corta e in ease-in: chi
    chiude ha già deciso, e la modale deve togliersi di mezzo. `forwards`
@@ -758,6 +774,8 @@ html.tutorial-aperto [data-via-col-tutorial] { display: none; }
   .hero-transition { animation: none; }
   .anello-progresso { animation: none !important; }
   .sheet-in, .velo-in, .schermata-esce, .velo-esce, .modal-esce { animation: none; }
+  .avviso-entra { animation: veloIn .15s ease-out both; }
+  .avviso-esce { animation: veloOut .12s ease-in forwards; }
   .modal-transition { animation: none; }
   .cascata > *, .cascata-voce { animation: none; }
   .passo-entra, .ritorno-entra { animation: none; }

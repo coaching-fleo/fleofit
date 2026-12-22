@@ -7,14 +7,14 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { NOME_MAX, membriVisibili, statoGruppo } from '../lib/gruppiAtleti'
-import { BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE, TITOLO_MODALE, TESTO_MODALE } from '../lib/stiliCard'
+import { BOTTONE_BRAND, BOTTONE_QUIETO, CARTA_MODALE, LABEL, TITOLO_MODALE, TESTO_MODALE } from '../lib/stiliCard'
 
 /** La riga dei gruppi: un tocco spunta (o toglie) tutti i membri visibili. */
 export function ChipGruppi({ gruppi, scelti, atleti, onAlterna }) {
   if (!gruppi?.length) return null
   return (
     <div>
-      <p className="text-gray-400 text-sm mb-2 px-1">Gruppi</p>
+      <p className={`${LABEL} mb-2 px-1`}>Gruppi</p>
       <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-1 px-1 pb-1">
         {gruppi.map(g => {
           const stato = statoGruppo(g, scelti, atleti)

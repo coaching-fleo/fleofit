@@ -1367,3 +1367,16 @@ andata?»), poi toglie il parametro. Solo all'atleta stesso, solo se non è segn
 ⚠️ Diverso da `?rpe=1` (Garmin): lì l'allenamento è già fatto e «Annulla» porta comunque al recap; qui
 «Annulla» chiude e basta, niente recap di un allenamento non fatto. Le app vecchie ignorano il parametro e
 aprono la scheda. Test: `WorkoutDetailSegna.test.jsx`.
+
+## 9-assegna-avviso (21/12/2026)
+
+- Il foglio «Assegna workout» usa `CorniceFoglio` (dal basso sul telefono, di lato sul PC). Righe degli atleti come «Scelta» delle settimane.
+- Niente più finestra «Workout Assegnato!»: l'esito è `mostraAvviso` («Assegnato a Alessio · lun 21 dic») con **Annulla**.
+  Le push agli atleti partono in `onScade`, cioè solo quando l'avviso se ne va senza Annulla; Annulla cancella le righe
+  appena scritte e le voci di Marco aggiunte (`togliAssegnatiEsempioDa`). Se l'app va in secondo piano con l'avviso aperto,
+  `AvvisoHost` compie subito l'azione rimandata (`visibilitychange`), così una push non si perde.
+- L'avviso si mette sopra la barra delle azioni ancorata (`data-barra-azioni` in `BarraAzioni`), mai sopra il bottone principale.
+- Dal 21/12/2026 anche il foglio «Assegna workout» della **scheda atleta** (`AssignWorkoutModal` di `AthleteDetail.jsx`) è su
+  `CorniceFoglio`, con lo stesso avviso «Assegnato <workout> · <giorno>» + Annulla e le push rimandate (`onAssigned({ testo, manda, annulla })`).
+- L'avviso entra salendo e crescendo appena (`.avviso-entra`, 340ms) ed esce più svelto (`.avviso-esce`, 170ms, `USCITA_AVVISO`);
+  durante l'uscita «Annulla» resta disegnato ma non fa più niente. Con «riduci movimento» solo dissolvenza.

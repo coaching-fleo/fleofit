@@ -188,7 +188,7 @@ Prova nel browser del capitolo 1 sul PC (21/12/2026, finestra 1440×900), da «B
 - Visto funzionare: barra in alto (Home, Calendario, Modelli), iniziali → Impostazioni con «Salta» a
   sinistra, Codici invito, Atleti nella barra in alto, Marco, «Crea workout», Hyrox, il builder a due
   colonne, i fogli laterali del blocco e dei movimenti, IA spenta, Salva, Assegna (finestra al centro),
-  Marco, Procedi, Conferma, «Workout Assegnato!», Atleti, Marco, il calendario, la vista atleta.
+  Marco, Procedi, Conferma, l’avviso «Assegnato a Marco», Atleti, Marco, il calendario, la vista atleta.
 - Visto e lasciato: se il capitolo 1 si rifà lo stesso giorno, Marco ha più workout oggi e la sua Home
   mostra il primo, non quello appena assegnato. Nel foglio «quando» il fumetto copre l'avviso sul carico.
 - **«Così lo vede il tuo atleta» sul PC era larga quanto la pagina** (576 px, «gigante», il

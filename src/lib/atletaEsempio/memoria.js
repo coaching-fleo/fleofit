@@ -45,3 +45,10 @@ export function aggiungiAssegnatiEsempio(uid, voci) {
   })
   scriviJson(chiaveEsempio(uid), { ...m, assegnati: [...m.assegnati, ...nuovi] })
 }
+
+/** Toglie le voci di Marco aggiunte dopo la posizione `da` («Annulla» dell'assegnazione). */
+export function togliAssegnatiEsempioDa(uid, da) {
+  if (senzaUtente(uid)) return
+  const m = memoriaEsempio(uid)
+  scriviJson(chiaveEsempio(uid), { ...m, assegnati: m.assegnati.slice(0, Math.max(0, da)) })
+}

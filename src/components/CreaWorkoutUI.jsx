@@ -400,7 +400,7 @@ export function BarraAzioni({ children, ancorata = true }) {
     // tab bar quando è diventata la capsula galleggiante dell'artboard 2b.
     // `--spazio-sotto-barra` c'è solo senza tab bar (html.senza-navbar): la
     // barra arriva al fondo e non deve finire sotto l'indicatore Home.
-    <div className="sticky bottom-[var(--altezza-navbar)] z-30 -mx-4 px-4 pt-3 pb-[calc(0.75rem+var(--spazio-sotto-barra,0px))]
+    <div data-barra-azioni className="sticky bottom-[var(--altezza-navbar)] z-30 -mx-4 px-4 pt-3 pb-[calc(0.75rem+var(--spazio-sotto-barra,0px))]
                     bg-[#0B0B0B]/[.85] backdrop-blur-xl border-t border-white/[.07] flex items-center gap-3">
       {children}
     </div>

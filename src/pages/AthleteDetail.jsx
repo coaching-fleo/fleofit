@@ -22,7 +22,7 @@ import ProgrammaMese from '../components/ProgrammaMese'
 import { CalendarClock, ChevronRight, Layers, User, Upload, Trash2, AlertTriangle, Plus, Edit, X, Download, Dumbbell, Search, CheckCircle2, Circle, Trophy, FolderArchive, Copy, Activity, Mic, Check, Eye, PauseCircle, PlayCircle, ChartNoAxesColumn, ChevronLeft, TrendingUp, CalendarDays, Footprints, Pencil, Settings, Watch, HeartPulse, MonitorSmartphone, Sparkles, Award, Lock, Medal } from 'lucide-react'
 import RigaCalendarioTelefono from '../components/RigaCalendarioTelefono'
 import { calendarioPossibile } from '../lib/calendarioStato'
-import { vibraSuccesso } from '../lib/aptica'
+import { vibraScelta, vibraSuccesso } from '../lib/aptica'
 import { leggiBozza } from '../lib/bozzaSettimana'
 import { leggiBozzaWorkout } from '../lib/bozzaWorkout'
 import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, differenceInDays, endOfWeek, startOfWeek } from 'date-fns'
@@ -53,8 +53,9 @@ import { iaAbilitataOra, useIaAbilitata, TESTO_IA_BLOCCATA, estraiMancanti } fro
 import { copertura } from '../lib/dalleNote'
 import { previsioneWorkout } from '../lib/previsione'
 import { RigaAvviso, AvvisoEsteso } from '../components/PrevisioneUI'
-import { BOLLA_MODALE, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARTA_MODALE,
-         RIGA, TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA } from '../lib/stiliCard'
+import { BOLLA_MODALE, BOTTONE_BRAND, BOTTONE_PERICOLO, BOTTONE_QUIETO, CARD, CARTA_MODALE,
+         LABEL, RIGA, TESTO_MODALE, TITOLO_MODALE, TONO_BOLLA, VETRO } from '../lib/stiliCard'
+import CorniceFoglio from '../components/CorniceFoglio'
 import { MenuScheda } from '../components/WorkoutDetailUI'
 import { NOME_APP } from '../lib/marchio'
 import { BarraAzioni, CtaPrimaria } from '../components/CreaWorkoutUI'
@@ -86,6 +87,7 @@ import { percorsoSeduta } from '../lib/assegnazioneScelta'
 import { righePerAtleta, notifichePerAtleta, etichettaGiorno } from '../lib/dateAssegnazione'
 import SceltaDate from '../components/SceltaDate'
 import { mostraAvviso } from '../lib/avviso'
+import { mostraErrore } from '../lib/alert'
 
 const getRpeColorText = (val) => {
   if (val <= 3) return 'text-green-500';
@@ -1812,12 +1814,21 @@ export default function AthleteDetail() {
           storico={workouts}
           dataIniziale={dataAssegnazione}
           onClose={() => { setAssignModalOpen(false); setDataAssegnazione(null) }}
-          onAssigned={() => {
-            // Il foglio si chiude senza un alert: l'esito lo dice il dito.
+          onAssigned={({ testo, manda, annulla }) => {
+            // L'esito è l'avviso in basso con «Annulla» (21/12/2026), come nella
+            // scheda del workout: le push partono solo a avviso scaduto.
             vibraSuccesso()
             setAssignModalOpen(false)
             setDataAssegnazione(null)
             fetchAthleteData(true)
+            mostraAvviso({
+              testo, onScade: manda,
+              onAnnulla: async () => {
+                const ok = await annulla()
+                if (!ok) mostraErrore("Non sono riuscito ad annullare l'assegnazione")
+                fetchAthleteData(true)
+              },
+            })
           }}
         />,
         document.body
@@ -2686,10 +2697,33 @@ function WorkoutEntryCard({ entry, onToggleStatus, onUpdateNote, onRemove, navig
  * scheda li ha già caricati per l'eroe «come sta andando», e una `select` qui
  * dentro sarebbe la seconda copia degli stessi dati a due secondi di distanza.
  */
+// L'ultima lista di workout assegnabili letta in questa sessione (21/12/2026):
+// la seconda apertura di «Assegna» la mostra subito e intanto la rilegge.
+// Legata all'account: un altro coach sullo stesso telefono vede altri workout.
+let assegnabiliVisti = null   // { uid, lista }
+// Righe disegnate mentre la finestra entra: il resto arriva a animazione finita,
+// così l'entrata non si inceppa a disegnare centinaia di righe fuori schermo.
+const RIGHE_DURANTE_ENTRATA = 12
+
+// L'avviso dopo un'assegnazione dalla scheda atleta: cosa e quando.
+// «Assegnato Hyrox medio · lun 21 dic» · «Assegnati 3 workout · 2 giorni»
+function testoAssegnati(scelti, date) {
+  const cosa = scelti.length === 1
+    ? `Assegnato ${separaCodice(scelti[0].title).nome || scelti[0].title}`
+    : `Assegnati ${scelti.length} workout`
+  const quando = date.length > 1 ? `${date.length} giorni` : date[0] ? etichettaGiorno(date[0]) : ''
+  return quando ? `${cosa} · ${quando}` : cosa
+}
+
 function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose, onAssigned }) {
-  const [workouts, setWorkouts] = useState([])
+  const { user } = useAuth()
+  const giaVisti = assegnabiliVisti && assegnabiliVisti.uid === user?.id ? assegnabiliVisti.lista : null
+  const [workouts, setWorkouts] = useState(() => giaVisti || [])
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!giaVisti)
+  const [entrata, setEntrata] = useState(false)
+  // Riserva: con «riduci movimento» l'animazione può non partire, e la fine non arriva mai.
+  useEffect(() => { const t = setTimeout(() => setEntrata(true), 400); return () => clearTimeout(t) }, [])
   const [assigning, setAssigning] = useState(false)
   const [alertInfo, setAlertInfo] = useState(null)
   // Più giorni (14/12/2026): ogni giorno è un'assegnazione sua (`dateAssegnazione.js`).
@@ -2698,7 +2732,6 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
   const [assignStep, setAssignStep] = useState(1)
   const [previewWorkout, setPreviewWorkout] = useState(null)
   const navigate = useNavigate()
-  const { user } = useAuth()
 
   useEffect(() => {
     async function fetchW() {
@@ -2709,11 +2742,12 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
         if (w.sections?.isAutonomous) return false;
         return true;
       })
+      assegnabiliVisti = { uid: user?.id, lista: assignableWorkouts }
       setWorkouts(assignableWorkouts)
       setLoading(false)
     }
     fetchW()
-  }, [])
+  }, [user?.id])
 
   const handleAssign = async () => {
     if (assignDates.length === 0) {
@@ -2725,11 +2759,13 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
 
     // 🔴 Marco non va MAI nel database: le sue sedute restano sul dispositivo,
     // senza notifiche, e il foglio si chiude come sempre.
-    const { separaEsempio, aggiungiAssegnatiEsempio } = await import('../lib/atletaEsempio')
+    const { separaEsempio, aggiungiAssegnatiEsempio, memoriaEsempio, togliAssegnatiEsempioDa } = await import('../lib/atletaEsempio')
+    const testo = testoAssegnati(selectedWorkouts, assignDates)
     if (separaEsempio([athleteId]).esempio) {
+      const prima = memoriaEsempio(user?.id).assegnati.length
       aggiungiAssegnatiEsempio(user?.id, selectedWorkouts.flatMap(w =>
         assignDates.map(d => ({ titolo: w.title, sections: w.sections, data: d }))))
-      onAssigned()
+      onAssigned({ testo, annulla: async () => { togliAssegnatiEsempioDa(user?.id, prima); return true } })
       return
     }
 
@@ -2741,20 +2777,30 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
       setAlertInfo({ title: 'Errore', message: error.message, type: 'error' })
       setAssigning(false)
     } else {
-      // Le notifiche in background: una sola, con tutti i workout e le date (21/12/2026).
-      notifichePerAtleta(newAssignments).forEach(corpo => {
+      // Le notifiche: una sola, con tutti i workout e le date (21/12/2026). Partono
+      // quando l'avviso se ne va senza «Annulla» (`manda`, come nella scheda workout).
+      const manda = () => notifichePerAtleta(newAssignments).forEach(corpo => {
         supabase.functions.invoke('send-reminders', { body: corpo }).catch(console.error)
       })
       traccia('workout_assegnato', { quanti_atleti: '1', con_gruppo: false })
       segnalaMomentoNotifiche('coach')
-      onAssigned()
+      onAssigned({
+        testo, manda,
+        annulla: async () => {
+          const { error: e } = await supabase.from('athlete_workouts').delete().in('id', (newAssignments || []).map(a => a.id))
+          if (e) { manda(); return false }
+          return true
+        },
+      })
     }
   }
 
-  const filtered = workouts.filter(w => 
-    (w.title || '').toLowerCase().includes(search.toLowerCase()) || 
+  // Memorizzata: senza, ogni tocco su una riga rifaceva la previsione di TUTTI i workout.
+  const filtered = useMemo(() => workouts.filter(w =>
+    (w.title || '').toLowerCase().includes(search.toLowerCase()) ||
     (w.sections?.category || '').toLowerCase().includes(search.toLowerCase())
-  )
+  ), [workouts, search])
+  const mostrati = entrata ? filtered : filtered.slice(0, RIGHE_DURANTE_ENTRATA)
 
   // ⚠️ Qui le righe sono WORKOUT e l'atleta è uno solo: lo stato si calcola una
   // volta sola e il carico previsto una volta per workout. È il verso opposto
@@ -2767,105 +2813,114 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
     [atleta, storico, filtered, assignDates])
   const previsione = previsioniPerData ? previsioniPerData[0].previsione : null
 
+  const chiudiFoglio = () => { onClose(); setSelectedWorkouts([]); setAssignStep(1) }
+  const nomeDi = (w) => separaCodice(w.title).nome || w.title
+
   return (
-    <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-      <div className={`${CARD} w-full max-w-md flex flex-col modal-transition`} style={{ maxHeight: 'calc(100vh - 100px)' }}>
-        <div className="flex items-center justify-between p-5 border-b border-[#2a2a2a]">
-          <p className="text-white font-bold text-lg">Assegna Workout</p>
-          <button aria-label="Chiudi" onClick={() => { onClose(); setSelectedWorkouts([]); setAssignStep(1); }} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
-        </div>
+    <>
+      {/* Il foglio «Assegna workout» della scheda atleta (21/12/2026): la stessa cornice
+          dei fogli dell'app e lo stesso disegno del foglio della scheda workout. */}
+      <CorniceFoglio titolo="Assegna workout" onChiudi={chiudiFoglio}
+        sottotitolo={assignStep === 1
+          ? (selectedWorkouts.length ? (selectedWorkouts.length === 1 ? '1 workout scelto' : `${selectedWorkouts.length} workout scelti`) : 'Scegli cosa dargli')
+          : 'Scegli il giorno'}>
         {assignStep === 1 ? (
-          <div className="flex flex-col flex-1 overflow-hidden">
-            <div className="p-4 border-b border-[#2a2a2a] flex flex-col gap-3">
+          // Altezza fissa al primo passo: la lista che arriva non fa saltare il foglio.
+          <div className="flex flex-col gap-3 min-h-[min(68dvh,640px)]">
               {/* «Crea nuovo workout» (07/12/2026): da Assegna si sceglie un workout
                   della lista OPPURE se ne crea uno nuovo, già per questo atleta e per il
                   giorno scelto. Prima era il «+» accanto ad Assegna, ora tasto dell'IA. */}
               <button type="button"
                 onClick={() => { onClose(); navigate(`/create?athlete_id=${athleteId}${dataIniziale ? `&date=${dataIniziale}` : ''}`) }}
-                className="w-full flex items-center justify-center gap-2 h-12 rounded-xl border-[1.5px] border-dashed border-brand/50
+                className="w-full flex items-center justify-center gap-2 h-12 rounded-2xl border-[1.5px] border-dashed border-brand/50
                            text-brand text-[14.5px] font-extrabold hover:bg-brand/[.06] transition active:scale-[.99]">
                 <Plus size={18} aria-hidden="true" />Crea nuovo workout
               </button>
               <div className="relative">
-                <Search size={16} className="absolute left-3 top-3.5 text-muted" />
-                <input type="text" placeholder="Cerca workout..." value={search} onChange={e => setSearch(e.target.value)} className="w-full bg-[#111] border border-[#333] text-white px-4 py-2.5 pl-9 rounded-xl focus:outline-none focus:border-brand text-base" />
+                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input type="search" aria-label="Cerca un workout" placeholder="Cerca workout…" value={search} onChange={e => setSearch(e.target.value)}
+                  className="w-full bg-[#111] border border-[#333] text-white h-12 pl-10 pr-4 rounded-2xl focus:outline-none focus:border-brand text-base placeholder:text-gray-600" />
               </div>
-            </div>
-            <div className="overflow-y-auto flex-1 p-4 flex flex-col gap-2">
               {loading ? (
-                <p className="text-muted text-sm text-center py-4">Caricamento...</p>
+                // Righe finte della stessa altezza: quando arriva la lista niente si sposta.
+                <div className="flex flex-col gap-2">
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i} aria-hidden="true" className="h-[64px] shrink-0 rounded-2xl bg-white/[.035] border border-white/[.07] animate-pulse" />
+                  ))}
+                </div>
               ) : filtered.length === 0 ? (
                 <p className="text-muted text-sm text-center py-4">Nessun workout trovato.</p>
               ) : (
                 <>
-                  <div className="flex justify-between items-center mb-1 px-1">
-                    <span className="text-gray-400 text-sm">Seleziona workout:</span>
-                    <button 
-                      onClick={() => setSelectedWorkouts(selectedWorkouts.length === filtered.length ? [] : [...filtered])}
-                      className="text-brand text-xs font-semibold hover:underline"
+                  <div className="flex justify-between items-center px-1 pt-1">
+                    <span className={LABEL}>Workout</span>
+                    <button type="button"
+                      onClick={() => { vibraScelta(); setSelectedWorkouts(selectedWorkouts.length === filtered.length ? [] : [...filtered]) }}
+                      className="text-brand text-[13px] font-bold hover:brightness-110"
                     >
                       {selectedWorkouts.length === filtered.length ? 'Deseleziona tutti' : 'Seleziona tutti'}
                     </button>
                   </div>
-                  {filtered.map(w => {
+                  <div className="flex flex-col gap-2">
+                  {mostrati.map(w => {
                     const isSelected = selectedWorkouts.some(sw => sw.id === w.id);
+                    const alterna = () => {
+                      vibraScelta()
+                      setSelectedWorkouts(isSelected ? selectedWorkouts.filter(sw => sw.id !== w.id) : [...selectedWorkouts, w])
+                    }
                     return (
-                      <div key={w.id} 
-                        onClick={() => {
-                          if (isSelected) {
-                            setSelectedWorkouts(selectedWorkouts.filter(sw => sw.id !== w.id));
-                          } else {
-                            setSelectedWorkouts([...selectedWorkouts, w]);
-                          }
-                        }}
-                        className={`flex items-center justify-between bg-[#2a2a2a] border p-3 rounded-xl hover:border-brand transition cursor-pointer group ${isSelected ? 'border-brand' : 'border-[#333]'}`}
+                      <div key={w.id} role="button" tabIndex={0} aria-pressed={isSelected}
+                        onClick={alterna}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alterna() } }}
+                        className={`min-h-[64px] flex items-center gap-2 pl-4 pr-3 py-2.5 rounded-2xl border text-left transition cursor-pointer ${
+                          isSelected ? 'bg-brand/10 border-brand/60' : 'bg-white/[.035] border-white/[.07] hover:border-white/20'}`}
                       >
-                        <div className="flex-1 min-w-0 pr-3 text-left">
-                          <p className={`font-semibold text-sm truncate transition ${isSelected ? 'text-brand' : 'text-white group-hover:text-brand'}`}>{w.title}</p>
-                          <p className="text-muted text-xs mt-0.5">{w.date && isValid(parseISO(w.date)) ? format(parseISO(w.date), 'dd/MM/yyyy') : 'Data sconosciuta'} • {w.sections?.category || 'Generico'}</p>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[15px] font-extrabold text-white truncate">{w.title}</p>
+                          <p className="text-[12.5px] font-medium text-muted truncate mt-0.5">{w.date && isValid(parseISO(w.date)) ? format(parseISO(w.date), 'EEE d MMM', { locale: it }) : 'Data sconosciuta'} · {w.sections?.category || 'Generico'}</p>
                           <RigaAvviso avviso={previsione?.avvisi.get(w.id)} />
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button aria-label="Duplica il workout" 
-                        onClick={(e) => { e.stopPropagation(); navigate(`/create?duplicate=${w.id}&athlete_id=${athleteId}`); }} 
-                        className="tocco-ampio p-1.5 bg-[#111] border border-[#333] rounded-lg text-gray-400 hover:text-white hover:border-brand transition"
-                        title="Duplica e Modifica"
-                      >
-                        <Copy size={16} />
-                      </button>
-                      <button aria-label="Anteprima del workout" 
-                            onClick={(e) => { e.stopPropagation(); setPreviewWorkout(w); }} 
-                            className="tocco-ampio p-1.5 bg-[#111] border border-[#333] rounded-lg text-gray-400 hover:text-white hover:border-brand transition"
-                            title="Anteprima"
-                          >
-                            <Eye size={16} />
-                      </button>
-                      <div className={`w-6 h-6 rounded-full border flex items-center justify-center ml-1 ${isSelected ? 'bg-brand border-brand' : 'border-[#555] bg-[#111]'}`}>
-                            {isSelected && <Check size={14} className="text-black" />}
                         </div>
-                    </div>
-                  </div>
-                  )
+                        <button type="button" aria-label="Duplica il workout" title="Duplica e modifica"
+                          onClick={(e) => { e.stopPropagation(); navigate(`/create?duplicate=${w.id}&athlete_id=${athleteId}`); }}
+                          className={`tocco-ampio shrink-0 w-8 h-8 rounded-full ${VETRO} text-gray-300 hover:text-white flex items-center justify-center transition`}>
+                          <Copy size={15} aria-hidden="true" />
+                        </button>
+                        <button type="button" aria-label="Anteprima del workout" title="Anteprima"
+                          onClick={(e) => { e.stopPropagation(); setPreviewWorkout(w); }}
+                          className={`tocco-ampio shrink-0 w-8 h-8 rounded-full ${VETRO} text-gray-300 hover:text-white flex items-center justify-center transition`}>
+                          <Eye size={15} aria-hidden="true" />
+                        </button>
+                        <span className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center transition ${isSelected ? 'bg-brand border-brand' : 'border-white/20 bg-black/30'}`}>
+                          {isSelected && <Check size={14} strokeWidth={3} className="text-black" aria-hidden="true" />}
+                        </span>
+                      </div>
+                    )
                   })}
+                  </div>
                 </>
               )}
-            </div>
-            {selectedWorkouts.length > 0 && (
-              <div className="p-4 border-t border-[#2a2a2a]">
-                <button onClick={() => setAssignStep(2)} className="w-full py-3.5 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition shadow-lg">
-                  Procedi ({selectedWorkouts.length})
-                </button>
-              
-            </div>
-                        )}
-
-        </div>
-
+              {selectedWorkouts.length > 0 && (
+                <div className="sticky -bottom-5 -mx-4 px-4 pt-4 -mb-5 pb-5 mt-auto bg-gradient-to-t from-[#141416] from-70% to-transparent">
+                  <button type="button" onClick={() => { vibraScelta(); setAssignStep(2) }} className={`${BOTTONE_BRAND} w-full`}>
+                    Procedi ({selectedWorkouts.length})
+                  </button>
+                </div>
+              )}
+          </div>
         ) : (
-          <div className="p-5 flex flex-col gap-4">
-            <div>
-              <p className="text-gray-400 text-sm mb-1">Stai assegnando:</p>
-              <p className="text-white font-bold">{selectedWorkouts.length === 1 ? selectedWorkouts[0].title : `${selectedWorkouts.length} workout selezionati`}</p>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <span className={`${LABEL} px-1`}>Cosa</span>
+              <div className={`${RIGA} px-4 py-3 flex items-center gap-3`}>
+                <Dumbbell size={18} className="shrink-0 text-brand" aria-hidden="true" />
+                <span className="flex-1 min-w-0 text-[15px] font-extrabold text-white truncate">
+                  {selectedWorkouts.length === 1 ? nomeDi(selectedWorkouts[0]) : `${selectedWorkouts.length} workout`}
+                </span>
+                <button type="button" onClick={() => setAssignStep(1)}
+                  className="shrink-0 text-brand text-[13px] font-bold hover:brightness-110">
+                  Cambia
+                </button>
+              </div>
             </div>
             <SceltaDate date={assignDates} onChange={setAssignDates} />
 
@@ -2887,17 +2942,17 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
                 )
               }))}
 
-            <div className="flex gap-3 mt-2">
-              <button onClick={() => setAssignStep(1)} className="flex-1 py-3 bg-[#2a2a2a] text-white font-semibold rounded-xl hover:bg-[#333] transition disabled:opacity-50">
+            <div className="flex gap-3 mt-1">
+              <button type="button" onClick={() => setAssignStep(1)} className={BOTTONE_QUIETO}>
                 Indietro
               </button>
-                       <button onClick={handleAssign} disabled={assigning} className="flex-1 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50">
-                {assigning ? 'Assegno...' : assignDates.length > 1 ? `Conferma (${assignDates.length} date)` : 'Conferma'}
+              <button type="button" onClick={handleAssign} disabled={assigning} className={`${BOTTONE_BRAND} disabled:opacity-50`}>
+                {assigning ? 'Assegno…' : assignDates.length > 1 ? `Conferma (${assignDates.length} date)` : 'Conferma'}
               </button>
             </div>
           </div>
         )}
-      </div>
+      </CorniceFoglio>
 
       {/* MODAL ANTEPRIMA WORKOUT */}
       {previewWorkout && (
@@ -3000,7 +3055,7 @@ function AssignWorkoutModal({ athleteId, atleta, storico, dataIniziale, onClose,
       )}
 
       {alertInfo && <CustomAlert info={alertInfo} onClose={() => setAlertInfo(null)} />}
-    </div>
+    </>
   )
 }
 

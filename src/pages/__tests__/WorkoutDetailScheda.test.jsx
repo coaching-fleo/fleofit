@@ -491,10 +491,11 @@ describe('il foglio «Assegna Workout»', () => {
 
     it('imbuto: chiuso con la X → chiuso; entro 2 s anche foglio_chiuso_subito', async () => {
       await apriFoglio()
-      const x = screen.getAllByRole('button', { name: 'Chiudi' }).find(b => b.closest('.modal-transition'))
+      const x = within(screen.getByRole('dialog', { name: 'Assegna workout' })).getByRole('button', { name: 'Chiudi' })
       await userEvent.click(x)
       expect(passi()).toEqual(['foglio_aperto', 'chiuso'])
-      expect(traccia).toHaveBeenCalledWith('foglio_chiuso_subito', { foglio: 'assegna' })
+      // Il foglio si smonta a uscita animata finita (CorniceFoglio): si aspetta quella.
+      await waitFor(() => expect(traccia).toHaveBeenCalledWith('foglio_chiuso_subito', { foglio: 'assegna' }))
     })
   })
 
@@ -528,7 +529,8 @@ describe('il foglio «Assegna Workout»', () => {
       await userEvent.click(foglio().getByRole('button', { name: /^Marco Rinaldi/ }))
       await userEvent.click(foglio().getByRole('button', { name: /^Sara Bianchi/ }))
       expect(foglio().queryByText('Gruppi')).not.toBeInTheDocument()
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      // L'unico dialogo è il foglio stesso (CorniceFoglio): nessun alert sopra.
+      expect(screen.getAllByRole('dialog')).toHaveLength(1)
     })
 
     it('«Salva come gruppo» con 2 scelti salva quegli id; nome doppio resta nel foglio', async () => {

@@ -1,5 +1,6 @@
 import { X } from 'lucide-react'
 import CustomDatePicker from './CustomDatePicker'
+import { LABEL } from '../lib/stiliCard'
 import { aggiungiData, togliData, etichettaGiorno as etichetta } from '../lib/dateAssegnazione'
 
 /**
@@ -15,9 +16,10 @@ import { aggiungiData, togliData, etichettaGiorno as etichetta } from '../lib/da
 export default function SceltaDate({ date, onChange }) {
   return (
     <div>
-      <label className="text-gray-400 text-sm mb-2 block">
-        {date.length > 1 ? `Giorni dell'allenamento (${date.length})` : "Seleziona la data dell'allenamento"}
-      </label>
+      {/* L'etichetta di sezione dei fogli (LABEL), come «Per chi» sopra (21/12/2026). */}
+      <p className={`${LABEL} px-1 mb-1.5`}>
+        {date.length > 1 ? `Quando · ${date.length} giorni` : 'Quando'}
+      </p>
       {date.length === 1 ? (
         <CustomDatePicker
           date={date[0]}

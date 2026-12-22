@@ -478,13 +478,15 @@ export function RigaAssegnazione({ nome, foto, dettaglio, fatto, selezionata, on
       selezionata ? 'bg-brand/[.08]' : ''}`}>
       <button type="button" onClick={onApri}
         className="flex-1 min-w-0 flex items-center gap-[11px] text-left rounded-xl hover:bg-white/[.04] transition">
-        <span className={`shrink-0 w-[34px] h-[34px] rounded-full overflow-hidden flex items-center justify-center
+        <span className={`shrink-0 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center
                           ${VETRO} text-muted`}>
-          {foto ? <img src={foto} alt="" className="w-full h-full object-cover" /> : <User size={16} />}
+          {foto ? <img src={foto} alt="" className="w-full h-full object-cover" /> : <User size={18} />}
         </span>
         <span className="flex-1 min-w-0">
-          <span className={`block text-sm font-bold truncate ${selezionata ? 'text-brand' : 'text-white'}`}>{nome}</span>
-          <span className="block mt-0.5 text-[11px] font-bold tracking-[.05em] text-[#5b6070] truncate">
+          <span className={`block text-sm font-extrabold truncate ${selezionata ? 'text-brand' : 'text-white'}`}>{nome}</span>
+          {/* La meta delle righe dell'app (META, «Scelta» delle settimane): niente
+              più maiuscoletto spaziato in grigio scuro (21/12/2026). */}
+          <span className="block mt-0.5 text-[12.5px] font-medium text-muted truncate">
             {dettaglio}
           </span>
         </span>

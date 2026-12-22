@@ -40,6 +40,7 @@ vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 const { traccia } = await import('../../lib/avvioStatistiche')
 
 const AthleteDetail = (await import('../AthleteDetail')).default
+const { AvvisoHost } = await import('../../components/AvvisoAnnulla')
 
 const ATLETA = {
   id: 'a1', name: 'Marco', surname: 'Ferrero', photo_url: null,
@@ -167,7 +168,7 @@ describe('Il calendario dell\'atleta', () => {
     await attendi()
     const calendario = screen.getByRole('region', { name: 'Calendario completo' })
     await userEvent.click(within(calendario).getAllByRole('button', { name: /^Programma il / })[0])
-    expect(await screen.findByText('Assegna Workout')).toBeInTheDocument()
+    expect(await screen.findByText('Assegna workout')).toBeInTheDocument()
   })
 
   it('l\'atleta sul proprio profilo non lo vede: ha la sua pagina Calendario', async () => {
@@ -224,8 +225,8 @@ describe('La barra fissa', () => {
     )
     await attendi()
     await userEvent.click(screen.getByRole('button', { name: /^Assegna$/ }))
-    expect(await screen.findByText('Assegna Workout')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Cerca workout...')).toBeInTheDocument()
+    expect(await screen.findByText('Assegna workout')).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Cerca un workout' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Crea nuovo workout/ }))
     expect(await screen.findByText('builder /create?athlete_id=a1')).toBeInTheDocument()
   })
@@ -242,6 +243,26 @@ describe('La barra fissa', () => {
     expect(traccia).not.toHaveBeenCalled()
     await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
     await waitFor(() => expect(traccia.mock.calls).toEqual([['workout_assegnato', { quanti_atleti: '1', con_gruppo: false }]]))
+  })
+
+  it('assegnato: avviso con «Annulla»; la push aspetta, e «Annulla» toglie le righe senza mandarla (21/12/2026)', async () => {
+    dati.libreria = [{ id: 'lib1', title: 'Lento con bici', date: giorno(1), created_at: giorno(0), sections: {
+      category: 'Running', steps: [{ type: 'run', duration: '5 km', pace: 'Z2' }] } }]
+    render(<AvvisoHost />)
+    comeCoach()
+    await attendi()
+    finto.supabase.functions.invoke.mockClear()
+    await userEvent.click(screen.getByRole('button', { name: /^Assegna$/ }))
+    await userEvent.click(await screen.findByText('Lento con bici'))
+    await userEvent.click(screen.getByRole('button', { name: /Procedi \(1\)/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Conferma' }))
+    const avviso = await screen.findByRole('status')
+    expect(avviso).toHaveTextContent(/^Assegnato Lento con bici · /)
+    const push = () => finto.supabase.functions.invoke.mock.calls.filter(([n]) => n === 'send-reminders')
+    expect(push()).toHaveLength(0)
+    await userEvent.click(within(avviso).getByRole('button', { name: 'Annulla' }))
+    await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'delete')).toHaveLength(1))
+    expect(push()).toHaveLength(0)
   })
 
   it('l anteprima chiama le fasi col loro nome, anche il riscaldamento in bici (07/12/2026)', async () => {

@@ -27,6 +27,8 @@ const finto = await vi.hoisted(async () => {
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
+// L'esito dell'assegnazione è l'avviso in basso (21/12/2026): lo si legge da qui.
+vi.mock('../../lib/avviso', async (orig) => ({ ...(await orig()), mostraAvviso: vi.fn() }))
 vi.mock('jspdf', () => ({ default: class {}, jsPDF: class {} }))
 vi.mock('html-to-image', () => ({ toPng: vi.fn(), toBlob: vi.fn() }))
 vi.mock('@capacitor/network', () => ({ Network: {
@@ -36,6 +38,10 @@ vi.mock('@capacitor/network', () => ({ Network: {
 
 const { AuthContext } = await import('../../App')
 const WorkoutDetail = (await import('../WorkoutDetail')).default
+const { mostraAvviso } = await import('../../lib/avviso')
+const avvisato = (testo) => waitFor(() => expect(mostraAvviso).toHaveBeenCalledWith(expect.objectContaining({ testo })))
+// L'avviso se ne va senza «Annulla»: partono le notifiche rimandate.
+const scadeAvviso = () => mostraAvviso.mock.calls.at(-1)[0].onScade?.()
 const AthleteDetail = (await import('../AthleteDetail')).default
 const CalendarioTeam = (await import('../CalendarioTeam')).default
 const CreateWorkout = (await import('../CreateWorkout')).default
@@ -80,6 +86,7 @@ beforeEach(() => {
   finto.supabase.functions.invoke.mockClear()
   finto.supabase.storage.from.mockClear()
   traccia.mockClear()
+  mostraAvviso.mockClear()
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 
@@ -110,16 +117,35 @@ describe('«Assegna» dalla scheda del workout', () => {
     await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'insert')).toHaveLength(1))
     const righe = finto.chiamateA('athlete_workouts', 'insert')[0].args[0]
     expect(righe.map(r => r.athlete_id)).toEqual(['a1'])
-    // Una notifica, per Anna.
+    // La push aspetta che l'avviso se ne vada senza «Annulla»: poi una, per Anna.
+    await avvisato('Assegnato a 2 atleti · mer 2 set')
+    expect(notifiche()).toHaveLength(0)
+    scadeAvviso()
     expect(notifiche()).toHaveLength(1)
     expect(notifiche()[0][1].body.record_id).toBe('n1')
     // Marco ha il workout nel suo calendario locale, alla data scelta.
     const sua = assegnazioniEsempio(new Date(), COACH.id)
       .find(a => a.workouts.title === 'Hyrox Strength' && a.completed_date === '2026-09-02')
     expect(sua).toBeTruthy()
-    // La riuscita conta tutte e due le persone.
-    expect(await screen.findByText(/assegnato a 2 atleti/)).toBeInTheDocument()
     expect(chiamateConEsempio()).toEqual([])
+  })
+
+  it('«Annulla» toglie le righe appena scritte e le voci di Marco, e nessuna push parte', async () => {
+    await apriFoglio()
+    const marcoPrima = diMarco().length
+    await userEvent.click(await screen.findByRole('button', { name: /^Marco/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Anna Bianchi/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Procedi \(2\)/ }))
+    ctrl.assegnazioni = [{ id: 'n1', athlete_id: 'a1', completed_date: '2026-09-02' }]
+    await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
+    await avvisato('Assegnato a 2 atleti · mer 2 set')
+    expect(diMarco()).toHaveLength(marcoPrima + 1)
+
+    await mostraAvviso.mock.calls.at(-1)[0].onAnnulla()
+    const tolte = finto.chiamateA('athlete_workouts', 'delete')
+    expect(tolte).toHaveLength(1)
+    expect(diMarco()).toHaveLength(marcoPrima)
+    expect(notifiche()).toHaveLength(0)
   })
 
   it('solo Marco: nessun insert, nessuna notifica, il workout sul dispositivo', async () => {
@@ -128,7 +154,7 @@ describe('«Assegna» dalla scheda del workout', () => {
     await userEvent.click(screen.getByRole('button', { name: /Procedi \(1\)/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
 
-    expect(await screen.findByRole('dialog', { name: 'Workout Assegnato!' })).toBeInTheDocument()
+    await avvisato('Assegnato a Marco · mer 2 set')
     expect(finto.chiamateA('athlete_workouts', 'insert')).toHaveLength(0)
     expect(notifiche()).toHaveLength(0)
     expect(diMarco().map(a => [a.workouts.title, a.completed_date])).toEqual([['Hyrox Strength', '2026-09-02']])
@@ -145,7 +171,7 @@ describe('«Assegna» dalla scheda del workout', () => {
       await userEvent.click(screen.getByRole('button', { name: /Procedi \(1\)/ }))
       traccia.mockClear()
       await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
-      await screen.findByRole('dialog', { name: 'Workout Assegnato!' })
+      await waitFor(() => expect(mostraAvviso).toHaveBeenCalled())
       expect(momenti).toEqual([])
       // Né `workout_assegnato`, né l'esito dell'imbuto «assegna», né (chiuso il foglio) un abbandono.
       const nomi = traccia.mock.calls.map(([nome, p]) => `${nome}:${p?.passo ?? ''}`)
@@ -166,7 +192,7 @@ describe('«Assegna» dalla scheda del workout', () => {
       await userEvent.click(screen.getByRole('button', { name: /Procedi \(2\)/ }))
       ctrl.assegnazioni = [{ id: 'n1', athlete_id: 'a1', completed_date: '2026-09-02' }]
       await userEvent.click(screen.getByRole('button', { name: 'Conferma' }))
-      await screen.findByRole('dialog', { name: 'Workout Assegnato!' })
+      await waitFor(() => expect(mostraAvviso).toHaveBeenCalled())
       expect(momenti).toEqual([{ ruolo: 'coach' }])
       expect(traccia.mock.calls.map(([nome]) => nome)).toContain('workout_assegnato')
     } finally {
@@ -214,7 +240,7 @@ describe('«Assegna» dalla scheda del workout', () => {
       const conferma = screen.getByRole('button', { name: 'Conferma' })
       expect(conferma).toHaveAttribute('data-guida', 'assegna-oggi')
       await userEvent.click(conferma)
-      await screen.findByRole('dialog', { name: 'Workout Assegnato!' })
+      await waitFor(() => expect(mostraAvviso).toHaveBeenCalled())
       expect(eventi).toEqual([
         { tipo: 'foglio-aperto', foglio: 'assegna' },
         { tipo: 'foglio-aperto', foglio: 'assegna-quando' },
