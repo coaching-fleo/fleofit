@@ -23,6 +23,7 @@ import { decimale, oreMinuti, VERDETTI } from '../lib/reportSettimanale'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
 import { useBottomSheet } from '../useBottomSheet'
+import { intervalloLibero } from '../lib/periodoReport'
 
 const CustomDatePicker = lazy(() => import('./CustomDatePicker'))
 
@@ -94,7 +95,7 @@ function testoIntervallo({ da, a }) {
   return `${scrivi(dal, dal.getFullYear() !== al.getFullYear() ? 'd MMM yyyy' : 'd MMM')} – ${scrivi(al, anno ? 'd MMM yyyy' : 'd MMM')}`
 }
 
-/** Il foglio di «Dal… al…»: due date. `onScegli` le riceve già in ordine. */
+/** Il foglio di «Dal… al…»: due date. `onScegli` le riceve già a posto (`intervalloLibero`). */
 function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
   const [date, setDate] = useState({ da: intervallo?.da || '', a: intervallo?.a || '' })
@@ -107,11 +108,21 @@ function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
     setTagliata(giorno > oggi)
     setDate(d => ({ ...d, [quale]: giorno > oggi ? oggi : giorno }))
   }
+  // Le date toccate restano come sono: chi sposta il periodo indietro cambia
+  // «Dal» e poi «Al», e accorciare a metà gli toglierebbe la prima scelta. Il
+  // foglio dice intanto da quando partirà il report.
+  const scelto = intervalloLibero(date.da, date.a)
+  const accorciato = scelto && scelto.da > [date.da, date.a].sort()[0]
+  const avviso = [
+    tagliata && 'Il periodo arriva al massimo a oggi: ho messo la data di oggi.',
+    accorciato && `Puoi vedere al massimo 52 settimane: il report parte dal ${format(parseISO(scelto.da), 'd MMMM yyyy', { locale: it })}.`,
+  ].filter(Boolean).join(' ')
   const mostra = () => {
+    // `chiudi` risponde true solo la prima volta: il secondo tocco, mentre il
+    // foglio esce, non apre il periodo due volte.
+    if (!chiudi()) return
     vibraScelta()
-    const [da, a] = [date.da, date.a].sort()
-    onScegli({ da, a })
-    chiudi()
+    onScegli({ da: scelto.da, a: scelto.a })
   }
   const campo = (quale, etichetta, altra) => (
     <div>
@@ -152,10 +163,10 @@ function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
           {campo('da', 'Dal', 'a')}
           {campo('a', 'Al', 'da')}
           <p role="status" className="min-h-[18px] pl-1 text-[12.5px] font-medium text-muted">
-            {tagliata ? 'Il periodo arriva al massimo a oggi: ho messo la data di oggi.' : ''}
+            {avviso}
           </p>
           <div className="flex">
-            <button type="button" onClick={mostra} disabled={!date.da || !date.a} className={BOTTONE_BRAND}>
+            <button type="button" onClick={mostra} disabled={!scelto} className={BOTTONE_BRAND}>
               Mostra il periodo
             </button>
           </div>

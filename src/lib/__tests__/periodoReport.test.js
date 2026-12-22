@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  PERIODI_REPORT, leggiPeriodo, leggiIntervallo, intervalloConfronto, percorsoReport, percorsoDaAnalisi,
+  PERIODI_REPORT, leggiPeriodo, leggiIntervallo, intervalloLibero, intervalloConfronto, percorsoReport, percorsoDaAnalisi,
 } from '../periodoReport'
 
 const p = (s) => new URLSearchParams(s)
@@ -77,6 +77,26 @@ describe('leggiIntervallo', () => {
       '?da=2026-09-01&a=2026-9-30', '?da=2026-09-01T10:00&a=2026-10-01']) {
       expect(leggiIntervallo(p(q), oggi)).toBeNull()
     }
+  })
+})
+
+describe('al massimo 52 settimane', () => {
+  const oggi = new Date(2026, 11, 22, 0, 30)
+
+  it('364 giorni restano, il 365esimo sposta l\'inizio di un giorno', () => {
+    expect(leggiIntervallo(p('?da=2025-12-02&a=2026-11-30'), oggi)).toEqual({ da: '2025-12-02', a: '2026-11-30', settimane: 52 })
+    expect(leggiIntervallo(p('?da=2025-12-01&a=2026-11-30'), oggi)).toEqual({ da: '2025-12-02', a: '2026-11-30', settimane: 52 })
+  })
+
+  it('un inizio lontanissimo: le ultime 52 settimane, contate dopo lo scambio e il taglio a oggi', () => {
+    const ultime = { da: '2025-12-24', a: '2026-12-22', settimane: 52 }
+    expect(leggiIntervallo(p('?da=1900-01-01&a=2026-12-22'), oggi)).toEqual(ultime)
+    expect(leggiIntervallo(p('?da=2027-06-01&a=1900-01-01'), oggi)).toEqual(ultime)
+  })
+
+  it('la stessa regola con le date in mano, per il foglio', () => {
+    expect(intervalloLibero('1900-01-01', '2026-11-30', oggi)).toEqual({ da: '2025-12-02', a: '2026-11-30', settimane: 52 })
+    expect(intervalloLibero('', '2026-11-30', oggi)).toBeNull()
   })
 })
 

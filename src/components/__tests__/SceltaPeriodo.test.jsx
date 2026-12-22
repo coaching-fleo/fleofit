@@ -63,6 +63,25 @@ describe('SceltaPeriodo', () => {
     expect(onIntervallo).toHaveBeenCalledWith({ da: '2026-12-01', a: '2026-12-22' })
   })
 
+  it('oltre 52 settimane dice da quando parte, e manda quella data', async () => {
+    const { onIntervallo } = monta({ intervallo: { da: '2025-12-02', a: '2026-11-30' } })
+    fireEvent.click(screen.getByText('2 dic 2025 – 30 nov 2026'))
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    await scegli('Dal giorno', 1)
+    expect(screen.getByRole('status')).toHaveTextContent('Puoi vedere al massimo 52 settimane: il report parte dal 2 dicembre 2025.')
+    fireEvent.click(mostra())
+    expect(onIntervallo).toHaveBeenCalledWith({ da: '2025-12-02', a: '2026-11-30' })
+  })
+
+  it('due tocchi di fila su Mostra contano uno', () => {
+    const { onIntervallo } = monta({ intervallo: { da: '2026-09-01', a: '2026-10-15' } })
+    fireEvent.click(screen.getByText('1 set – 15 ott'))
+    const bottone = mostra()
+    fireEvent.click(bottone)
+    fireEvent.click(bottone)
+    expect(onIntervallo).toHaveBeenCalledTimes(1)
+  })
+
   it('con le date scelte le mostra in breve, e nessun altro periodo è acceso', () => {
     const { onCambia } = monta({ intervallo: { da: '2026-09-01', a: '2026-10-15' } })
     expect(nomi().at(-1)).toBe('1 set – 15 ott')

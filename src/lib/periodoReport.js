@@ -30,18 +30,29 @@ function giornoDi(testo) {
   return isValid(d) ? d : null
 }
 
+/** Un periodo libero copre al massimo 52 settimane, primo e ultimo giorno compresi. */
+const GIORNI_MASSIMI = 52 * 7
+
 /**
- * Le date libere dell'URL (`?da=&a=`): invertite si scambiano, dopo oggi si
- * tagliano a oggi. `settimane` conta anche l'ultima, se è solo cominciata.
- * `null` se una manca o non è un giorno vero: allora vale `leggiPeriodo`.
+ * Due date ('yyyy-MM-dd') → il periodo che il report mostra davvero. Invertite
+ * si scambiano, dopo oggi si tagliano a oggi, e oltre 52 settimane è l'inizio
+ * che viene avanti. `settimane` conta anche l'ultima, se è solo cominciata.
+ * `null` se una manca o non è un giorno vero.
+ * ⚠️ La usano l'URL e il foglio «Dal… al…»: una regola sola, o il coach
+ * sceglierebbe una data e ne vedrebbe un'altra.
  */
-export function leggiIntervallo(params, oggi = new Date()) {
-  const date = [giornoDi(params.get('da')), giornoDi(params.get('a'))]
+export function intervalloLibero(prima, seconda, oggi = new Date()) {
+  const date = [giornoDi(prima), giornoDi(seconda)]
   if (!date[0] || !date[1]) return null
   const limite = iso(oggi)
-  const [da, a] = date.map(iso).sort().map(g => (g > limite ? limite : g))
-  const giorni = differenceInCalendarDays(parseISO(a), parseISO(da)) + 1
-  return { da, a, settimane: Math.ceil(giorni / 7) }
+  const [da, a] = date.map(iso).sort().map(g => parseISO(g > limite ? limite : g))
+  const giorni = Math.min(differenceInCalendarDays(a, da) + 1, GIORNI_MASSIMI)
+  return { da: iso(addDays(a, 1 - giorni)), a: iso(a), settimane: Math.ceil(giorni / 7) }
+}
+
+/** Le date libere dell'URL (`?da=&a=`); con `null` vale `leggiPeriodo`. */
+export function leggiIntervallo(params, oggi = new Date()) {
+  return intervalloLibero(params.get('da'), params.get('a'), oggi)
 }
 
 /**
