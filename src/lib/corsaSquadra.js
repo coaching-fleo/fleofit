@@ -75,7 +75,7 @@ function rigaSquadra(atleta, corse, { da, fine, prima }, soglieCoach) {
   const conDistanza = delPeriodo.some(c => c.distanza_m > 0)
   const numeri = numeriPeriodo(delPeriodo)
   const km = conDistanza ? numeri.km : null
-  const soglie = soglieValide(stimaSoglie(corse, data(fine)), soglieCoach)
+  const soglie = soglieValide(stimaSoglie(corse, data(fine), soglieCoach), soglieCoach)
   const serie = serieForma(corse, soglie, da, fine)
   const forma = troppeSenzaFc(corse, fine) ? null : serie.punti?.at(-1)?.forma ?? null
   return {

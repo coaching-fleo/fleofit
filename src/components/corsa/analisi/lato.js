@@ -60,7 +60,7 @@ export function settimaneSullaLinea({ corse, da, a, soglie = null }, periodo) {
 
 /** La Forma come nella lista di squadra: con troppe corse senza FC non si mostra, e `motivo` lo dice. */
 function formaDi(corse, soglie, da, fine) {
-  // Solo da 12 settimane prima, come la lista: con più storico direbbe «affidabile» dove la lista dice «poco storico».
+  // Solo da 12 settimane prima, come la lista: gli stessi dati, la stessa Forma e lo stesso «poco storico».
   const serie = serieForma(fra(corse, sposta(da, -GIORNI_STORICO), fine), soglie, da, fine)
   return serie.punti && troppeSenzaFc(corse, fine) ? { ...serie, punti: null, motivo: 'troppeSenzaFc' } : serie
 }
@@ -73,7 +73,7 @@ function formaDi(corse, soglie, da, fine) {
 export function calcolaLato({ corse, da, a, fine, delCoach, assegnazioni }) {
   const delPeriodo = fra(corse, da, fine)
   const vuoto = delPeriodo.length === 0
-  const stimate = stimaSoglie(corse, parseISO(fine))
+  const stimate = stimaSoglie(corse, parseISO(fine), delCoach)
   const soglie = soglieValide(stimate, delCoach)
   const conFc = delPeriodo.some(c => c.fc_media > 0 || (c.parziali || []).some(p => p.fc > 0))
   const conDistanza = delPeriodo.some(c => c.distanza_m > 0)

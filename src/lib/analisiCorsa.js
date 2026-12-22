@@ -12,6 +12,10 @@ export const FUNZIONE_ANALISI_CORSA_ATLETA = 'analisi_corsa_atleta'
 const GIORNI_STIMA = 84 // 12 settimane
 const FINESTRA_SOGLIA_S = 1200 // 20 minuti
 const TOLLERANZA_PICCO = 3 // bpm
+// Quando una finestra è davvero una soglia (vedi `stimaSoglie`).
+const CORSE_MINIME_SOGLIA = 3
+const QUOTA_FC_MAX = 0.8 // sotto non è uno sforzo da soglia; è anche dove comincia Z4 in % della FC massima
+const PIU_DURA_DEL_SOLITO = 1.05
 const FITNESS_GIORNI = 42
 const FATICA_GIORNI = 7
 const STORICO_MINIMO = 28
@@ -72,9 +76,13 @@ const conFc = (c) => ok(c.fc_media) || (Array.isArray(c.parziali) && c.parziali.
 
 /**
  * Fitness (42 giorni), Fatica (7) e Forma = Fitness − Fatica, un punto al
- * giorno da `da` a `a`; il calcolo parte 42 giorni prima di `da`. Le corse
+ * giorno da `da` a `a`; il calcolo parte 42 giorni prima di `da`, dal carico
+ * medio dei 42 giorni (Fitness) e dei 7 giorni (Fatica) prima ancora. Partendo da
+ * zero la Fitness salirebbe sempre, e la Forma di oggi cambierebbe col periodo
+ * scelto. ⚠️ Servono quindi le corse da 84 giorni prima di `da`. Le corse
  * davvero senza FC non contano e si contano a parte (`senzaFc`, nel periodo).
- * `affidabile`: la corsa con FC più vecchia è ad almeno 28 giorni da `da`.
+ * `affidabile`: la corsa con FC più vecchia è ad almeno 28 giorni da `a`, il
+ * giorno del valore mostrato.
  * Senza una serie vera `punti` è `null` (mai una serie di zeri) e `motivo` dice
  * perché: `'senzaSoglie'` (né FC max né FC soglia) o `'nessunCarico'` (nessuna
  * corsa con carico da `da − 42` ad `a`).
@@ -82,8 +90,10 @@ const conFc = (c) => ok(c.fc_media) || (Array.isArray(c.parziali) && c.parziali.
 export function serieForma(corse, soglie, da, a) {
   const lista = Array.isArray(corse) ? corse : []
   const dal = aggiungiGiorni(da, -FITNESS_GIORNI)
+  const primaDi = aggiungiGiorni(dal, -FITNESS_GIORNI)
   const conSoglie = ok(soglie?.fcMax) || ok(soglie?.fcSoglia)
   const carichi = new Map()
+  let nellaFinestra = false
   let senzaFc = 0
   let primo = null
   for (const c of lista) {
@@ -93,13 +103,20 @@ export function serieForma(corse, soglie, da, a) {
     }
     if (primo === null || c.giorno < primo) primo = c.giorno
     const carico = conSoglie ? caricoCorsa(c, soglie) : null
-    if (carico !== null && c.giorno >= dal && c.giorno <= a) carichi.set(c.giorno, (carichi.get(c.giorno) || 0) + carico)
+    if (carico === null || c.giorno < primaDi || c.giorno > a) continue
+    carichi.set(c.giorno, (carichi.get(c.giorno) || 0) + carico)
+    if (c.giorno >= dal) nellaFinestra = true
   }
-  const affidabile = primo !== null && primo <= aggiungiGiorni(da, -STORICO_MINIMO)
+  const affidabile = primo !== null && primo <= aggiungiGiorni(a, -STORICO_MINIMO)
   if (!conSoglie) return { punti: null, senzaFc, affidabile, motivo: 'senzaSoglie' }
-  if (carichi.size === 0) return { punti: null, senzaFc, affidabile, motivo: 'nessunCarico' }
-  let fitness = 0
-  let fatica = 0
+  if (!nellaFinestra) return { punti: null, senzaFc, affidabile, motivo: 'nessunCarico' }
+  const mediaPrima = (giorni) => {
+    let somma = 0
+    for (let n = 1; n <= giorni; n++) somma += carichi.get(aggiungiGiorni(dal, -n)) || 0
+    return somma / giorni
+  }
+  let fitness = mediaPrima(FITNESS_GIORNI)
+  let fatica = mediaPrima(FATICA_GIORNI)
   const punti = []
   for (let g = dal; g <= a; g = aggiungiGiorni(g, 1)) {
     const carico = carichi.get(g) || 0
@@ -130,34 +147,58 @@ function finestraPiuIntensa(parziali) {
   return migliore
 }
 
+/** La FC media di una corsa: quella del riepilogo, o dai parziali pesati sul tempo; `null` senza FC. */
+function fcMediaDi(c) {
+  if (ok(c.fc_media)) return c.fc_media
+  const conTempo = (Array.isArray(c.parziali) ? c.parziali : []).filter(p => ok(p.fc) && ok(p.tempo_s))
+  const tempo = conTempo.reduce((t, p) => t + p.tempo_s, 0)
+  return tempo > 0 ? conTempo.reduce((t, p) => t + p.fc * p.tempo_s, 0) / tempo : null
+}
+
+function mediana(valori) {
+  if (valori.length === 0) return null
+  const v = [...valori].sort((a, b) => a - b)
+  const meta = v.length >> 1
+  return v.length % 2 ? v[meta] : (v[meta - 1] + v[meta]) / 2
+}
+
 /**
  * Soglie stimate dalle corse delle 12 settimane prima di `oggi`. Ogni campo è
  * `{ valore, corse }` o `null` se i dati non bastano.
+ *
+ * FC e passo di soglia: la finestra più intensa, ma solo se è uno sforzo da
+ * soglia. Servono almeno 3 corse con una finestra, e la sua FC deve stare fra
+ * l'80% e il 100% della FC massima (quella di `delCoach`, se c'è) e almeno il 5%
+ * sopra la FC solita dell'atleta. Se no chi corre sempre piano avrebbe per
+ * soglia la sua corsa più facile, e il Report direbbe che si allena duro.
+ *
+ * FC massima: da sole corse facili non si vede. Senza una soglia vale solo se la
+ * corsa solita resta sotto l'80%, cioè sotto Z4: una corsa di tutti i giorni non
+ * può essere «dura».
  */
-export function stimaSoglie(corse, oggi) {
+export function stimaSoglie(corse, oggi, delCoach = null) {
   const fine = format(oggi, 'yyyy-MM-dd')
   const inizio = aggiungiGiorni(fine, -GIORNI_STIMA)
   const recenti = (Array.isArray(corse) ? corse : []).filter(c => c.giorno >= inizio && c.giorno <= fine)
+  const solita = mediana(recenti.map(fcMediaDi).filter(ok))
 
   const massimi = recenti.map(c => c.fc_max).filter(ok)
   // Un picco senza un'altra corsa entro 3 bpm è un errore del sensore.
   const tenuti = massimi.length >= 3
     ? massimi.filter((v, i) => massimi.some((w, k) => k !== i && Math.abs(w - v) <= TOLLERANZA_PICCO))
     : []
-  const fcMax = tenuti.length ? { valore: Math.max(...tenuti), corse: tenuti.length } : null
+  const piuAlta = tenuti.length ? Math.max(...tenuti) : null
 
-  let migliore = null
-  let conFinestra = 0
-  for (const c of recenti) {
-    const f = finestraPiuIntensa(c.parziali)
-    if (!f) continue
-    conFinestra++
-    if (!migliore || f.fc > migliore.fc) migliore = f
-  }
+  const finestre = recenti.map(c => finestraPiuIntensa(c.parziali)).filter(Boolean)
+  const migliore = finestre.reduce((m, f) => (!m || f.fc > m.fc ? f : m), null)
+  const fcMax = ok(delCoach?.fcMax) ? delCoach.fcMax : piuAlta
+  const eSoglia = finestre.length >= CORSE_MINIME_SOGLIA && fcMax !== null && solita !== null
+    && migliore.fc >= fcMax * QUOTA_FC_MAX && migliore.fc < fcMax && migliore.fc >= solita * PIU_DURA_DEL_SOLITO
+  const massimaVista = piuAlta !== null && (eSoglia || solita === null || solita < piuAlta * QUOTA_FC_MAX)
   return {
-    fcMax,
-    fcSoglia: migliore ? { valore: Math.round(migliore.fc), corse: conFinestra } : null,
-    passoSoglia_s: migliore ? { valore: Math.round(migliore.passo_s), corse: conFinestra } : null,
+    fcMax: massimaVista ? { valore: piuAlta, corse: tenuti.length } : null,
+    fcSoglia: eSoglia ? { valore: Math.round(migliore.fc), corse: finestre.length } : null,
+    passoSoglia_s: eSoglia ? { valore: Math.round(migliore.passo_s), corse: finestre.length } : null,
   }
 }
 
@@ -177,24 +218,28 @@ const FINESTRE_RECORD = [['5 km', 5], ['10 km', 10]]
 const MEZZA_M = 21097
 const COPPIA_CORSE_MINIME = 3
 
-/** Km, ore, numero di corse e passo medio (sulle sole corse con distanza). */
+/** Km, ore, numero di corse e passo medio (sulle sole corse con distanza E durata: senza il tempo i metri lo farebbero più veloce). */
 export function numeriPeriodo(corse) {
   const lista = Array.isArray(corse) ? corse : []
   let metri = 0
+  let metriColTempo = 0
   let secondiConDistanza = 0
   let secondi = 0
   for (const c of lista) {
     if (ok(c.durata_s)) secondi += c.durata_s
     if (ok(c.distanza_m)) {
       metri += c.distanza_m
-      if (ok(c.durata_s)) secondiConDistanza += c.durata_s
+      if (ok(c.durata_s)) {
+        metriColTempo += c.distanza_m
+        secondiConDistanza += c.durata_s
+      }
     }
   }
   return {
     km: metri / 1000,
     ore: secondi / 3600,
     corse: lista.length,
-    passoMedio_s: metri > 0 && secondiConDistanza > 0 ? secondiConDistanza / (metri / 1000) : null,
+    passoMedio_s: metriColTempo > 0 ? secondiConDistanza / (metriColTempo / 1000) : null,
   }
 }
 

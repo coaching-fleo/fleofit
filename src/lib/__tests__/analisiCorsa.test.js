@@ -60,15 +60,59 @@ test('serieForma: costanti 42 e 7 giorni, parte 42 giorni prima di da, conta le 
   expect(uno.punti[0].fitness).toBeCloseTo((25 / 42) * (1 - 1 / 42), 5)
   expect(uno.punti[0].fatica).toBeCloseTo((25 / 7) * (1 - 1 / 7), 5)
 })
-test('serieForma: corse senza FC fuori e contate; storico < 28 giorni prima di da = non affidabile', () => {
+test('serieForma: le corse senza FC restano fuori e si contano a parte', () => {
   const r = serieForma([corsaSenzaFc('2026-04-02'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
-  expect(r.senzaFc).toBe(1); expect(r.affidabile).toBe(false)
+  expect(r.senzaFc).toBe(1)
   // la corsa senza FC non muove la Forma: solo quella con FC conta
   const solo = serieForma([corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10')
   expect(r.punti.at(-1).fitness).toBeCloseTo(solo.punti.at(-1).fitness)
-  // con una corsa 28 giorni prima di da: affidabile
-  expect(serieForma([corsaConFc('2026-03-04'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10').affidabile).toBe(true)
-  expect(serieForma([corsaConFc('2026-03-05')], { fcMax: 200 }, '2026-04-01', '2026-04-10').affidabile).toBe(false)
+})
+test('serieForma: affidabile = la corsa con FC più vecchia è ad almeno 28 giorni dalla FINE, dove sta il valore mostrato', () => {
+  const affidabile = (primo, da) => serieForma([corsaConFc(primo), corsaConFc('2026-04-03')], { fcMax: 200 }, da, '2026-04-10').affidabile
+  expect(affidabile('2026-03-13', '2026-04-01')).toBe(true) // 28 giorni prima del 10 aprile
+  expect(affidabile('2026-03-14', '2026-04-01')).toBe(false)
+  // una corsa senza FC non fa storico
+  expect(serieForma([corsaSenzaFc('2026-01-01'), corsaConFc('2026-04-03')], { fcMax: 200 }, '2026-04-01', '2026-04-10').affidabile).toBe(false)
+  // otto settimane di corse bastano su ogni periodo, anche se è più lungo dello storico
+  const ottoSettimane = corseGiornaliere(56)
+  for (const settimane of [4, 8, 12, 26]) {
+    expect(serieForma(ottoSettimane, { fcMax: 200 }, aggiungi('2026-04-10', 1 - settimane * 7), '2026-04-10').affidabile).toBe(true)
+  }
+})
+describe('serieForma: la Forma di un giorno non dipende dal periodo scelto', () => {
+  const FINE = '2026-04-10'
+  const inizio = (settimane) => aggiungi(FINE, 1 - settimane * 7)
+  // Un'ora in zona 4 (100) nei giorni di allenamento, da più di un anno.
+  const uguale = Array.from({ length: 400 }, (_, i) => aggiungi(FINE, -i))
+    .filter(g => [1, 2, 4, 6].includes(new Date(`${g}T12:00:00Z`).getUTCDay()))
+    .map(giorno => ({ giorno, durata_s: 3600, fc_media: 170, fc_max: null, parziali: null }))
+  const serie = (settimane) => serieForma(uguale, { fcMax: 200 }, inizio(settimane), FINE).punti
+  test('carico costante: stesso valore su 4, 8, 12 e 26 settimane', () => {
+    const lungo = serie(26).at(-1)
+    for (const n of [4, 8, 12]) {
+      expect(Math.abs(serie(n).at(-1).forma - lungo.forma)).toBeLessThan(0.5)
+      expect(Math.abs(serie(n).at(-1).fitness - lungo.fitness)).toBeLessThan(0.5)
+    }
+  })
+  test('carico costante: la Fitness è piatta dal primo giorno, non sale da zero', () => {
+    for (const n of [4, 8, 12, 26]) {
+      const fitness = serie(n).map(p => p.fitness)
+      expect(Math.max(...fitness) - Math.min(...fitness)).toBeLessThan(6) // l'onda della settimana, non una salita
+      expect(Math.abs(fitness.slice(0, 7).reduce((t, v) => t + v, 0) / 7 - (400 / 7))).toBeLessThan(2)
+    }
+  })
+  test('parte dalla media dei 42 giorni (Fitness) e dei 7 giorni (Fatica) prima della finestra', () => {
+    // da = 1 marzo, la finestra comincia il 18 gennaio. Una corsa 10 giorni prima, una il giorno prima.
+    const g = (n) => aggiungi('2026-01-18', n)
+    const r = serieForma([corsaConFc(g(-42)), corsaConFc(g(-10)), corsaConFc(g(-1)), corsaConFc(g(0))], { fcMax: 200 }, '2026-03-01', '2026-03-01')
+    const passi = (seme, giorni) => { let v = seme + (25 - seme) / giorni; for (let i = 0; i < 42; i++) v -= v / giorni; return v }
+    expect(r.punti[0].fitness).toBeCloseTo(passi(75 / 42, 42), 9)
+    expect(r.punti[0].fatica).toBeCloseTo(passi(25 / 7, 7), 9)
+  })
+  test('corse solo prima della finestra: nessunCarico, non una coda di vecchi allenamenti', () => {
+    const r = serieForma([corsaConFc('2026-01-10')], { fcMax: 200 }, '2026-03-01', '2026-04-10')
+    expect(r.punti).toBeNull(); expect(r.motivo).toBe('nessunCarico')
+  })
 })
 test('serieForma: senza soglie niente serie (punti null) e senzaFc conta solo le corse davvero senza FC', () => {
   const r = serieForma([corsaConFc('2026-04-02'), corsaConFc('2026-04-03'), corsaSenzaFc('2026-04-04')], { fcMax: null, fcSoglia: null }, '2026-04-01', '2026-04-10')
@@ -94,16 +138,71 @@ test('stimaSoglie: fcMax ignora un picco isolato (nessun’altra corsa entro 3 b
 })
 test('stimaSoglie: fcSoglia e passo dalla finestra di parziali consecutivi ≥ 20 minuti più intensa (media fc pesata sul tempo)', () => {
   const p = (km, tempo_s, fc) => ({ km, tempo_s, passo_s: tempo_s, fc })
-  const a = { giorno: '2026-03-10', fc_max: null, parziali: [p(1, 330, 150), p(2, 320, 160), p(3, 310, 170), p(4, 300, 180), p(5, 290, 190), p(6, 330, 140)] }
+  const a = { giorno: '2026-03-10', fc_media: 164, fc_max: 192, parziali: [p(1, 330, 150), p(2, 320, 160), p(3, 310, 170), p(4, 300, 180), p(5, 290, 190), p(6, 330, 140)] }
   // finestra migliore: km 2-5 (320+310+300+290 = 1220 s) con fc (160*320+170*310+180*300+190*290)/1220 = 174,6
-  const lenta = { giorno: '2026-03-12', fc_max: null, parziali: [1, 2, 3, 4].map(k => p(k, 330, 140)) }
-  const corta = { giorno: '2026-03-14', fc_max: null, parziali: [p(1, 300, 195), p(2, 300, 195), p(3, 300, 195)] }
-  const nonIntero = { giorno: '2026-03-16', fc_max: null, parziali: [p(1, 400, 199), p(1.5, 400, 199), p(2, 400, 199)] }
-  const r = stimaSoglie([a, lenta, corta, nonIntero], OGGI)
-  expect(r.fcSoglia.valore).toBe(175)
-  expect(r.fcSoglia.corse).toBe(2)
-  expect(r.passoSoglia_s.valore).toBe(Math.round(1220 / 4))
-  expect(stimaSoglie([corta], OGGI).fcSoglia).toBeNull()
+  const lenta = (giorno, fc_max) => ({ giorno, fc_media: 140, fc_max, parziali: [1, 2, 3, 4].map(k => p(k, 330, 140)) })
+  const corta = { giorno: '2026-03-14', fc_media: 140, fc_max: 190, parziali: [p(1, 300, 195), p(2, 300, 195), p(3, 300, 195)] }
+  const nonIntero = { giorno: '2026-03-16', fc_media: 140, fc_max: null, parziali: [p(1, 400, 199), p(1.5, 400, 199), p(2, 400, 199)] }
+  const r = stimaSoglie([a, lenta('2026-03-12', 160), lenta('2026-03-13', 159), corta, nonIntero], OGGI)
+  expect(r.fcSoglia).toEqual({ valore: 175, corse: 3 })
+  expect(r.passoSoglia_s).toEqual({ valore: Math.round(1220 / 4), corse: 3 })
+  // le corse troppo corte o con km a pezzi non fanno numero: due finestre valide non bastano
+  expect(stimaSoglie([a, lenta('2026-03-12', 160), corta, nonIntero], OGGI)).toMatchObject({ fcSoglia: null, passoSoglia_s: null })
+})
+describe('stimaSoglie: una soglia solo da corse dure', () => {
+  // Una corsa con la FC che sale un po' (`deriva` battiti dall'inizio alla fine).
+  const corre = (giorno, { minuti = 60, fc = 138, max = fc + 12, passo = 360, deriva = 4 } = {}) => {
+    const km = Math.round(minuti * 60 / passo)
+    return { giorno, durata_s: km * passo, distanza_m: km * 1000, fc_media: fc, fc_max: max,
+      parziali: Array.from({ length: km }, (_, i) => ({ km: i + 1, tempo_s: passo, passo_s: passo, fc: Math.round(fc - deriva / 2 + deriva * i / (km - 1)) })) }
+  }
+  const giorni = (ogni, n = 40, da = 0) => Array.from({ length: n }, (_, i) => aggiungi('2026-04-10', -(da + i * ogni)))
+  const soloFacili = giorni(2, 200).map((g, i) => corre(g, { fc: 137 + (i % 4) }))
+  const NIENTE = { fcMax: null, fcSoglia: null, passoSoglia_s: null }
+
+  test('una corsa lenta sola, o due: niente', () => {
+    expect(stimaSoglie([corre('2026-04-08', { minuti: 40, fc: 132 })], OGGI)).toEqual(NIENTE)
+    expect(stimaSoglie([corre('2026-04-08', { minuti: 40, fc: 132 }), corre('2026-04-05', { minuti: 35, fc: 130 })], OGGI)).toEqual(NIENTE)
+  })
+  test('solo corse facili: niente soglia, e nemmeno la FC massima, che da lì non si vede', () => {
+    // La più alta vista è 152: con le percentuali della massima la corsa di sempre (138) sarebbe «dura».
+    expect(stimaSoglie(soloFacili, OGGI)).toEqual(NIENTE)
+    expect(serieForma(soloFacili, soglieValide(stimaSoglie(soloFacili, OGGI), null), '2026-03-01', '2026-04-10').motivo).toBe('senzaSoglie')
+  })
+  test('solo corse facili più la FC massima del coach: contano le sue zone, e niente risulta duro', () => {
+    const coach = { fcMax: 190, fcSoglia: null, passoSoglia_s: null }
+    const s = soglieValide(stimaSoglie(soloFacili, OGGI, coach), coach)
+    expect(s).toMatchObject({ fcMax: 190, fcSoglia: null, passoSoglia_s: null, fonte: { fcMax: 'coach', fcSoglia: null } })
+    expect(intensita(soloFacili, s).duro).toBe(0)
+    // Un'ora così vale 75, non più di un'ora alla soglia (100).
+    expect(caricoCorsa(soloFacili[0], s)).toBeCloseTo(75, 0)
+  })
+  test('la FC massima del coach cambia il risultato: sotto il suo 80% la finestra non è una soglia', () => {
+    // Lunghi facili con la FC che sale in fondo: 147 sembra «più duro del solito», ma è il 77% di 190.
+    const corse = [...giorni(2).map(g => corre(g, { fc: 136 })), ...giorni(7, 8, 1).map(g => corre(g, { minuti: 100, fc: 141, max: 156, deriva: 14 }))]
+    expect(stimaSoglie(corse, OGGI).fcSoglia.valore).toBeGreaterThan(143)
+    expect(stimaSoglie(corse, OGGI, { fcMax: 190 })).toMatchObject({ fcSoglia: null, passoSoglia_s: null })
+    expect(stimaSoglie(corse, OGGI, { fcMax: 175 }).fcSoglia).not.toBeNull()
+  })
+  // Un amatore normale: facili a 140, un medio a settimana con 25 minuti a 166, punte di 182.
+  const medio = (giorno) => ({ ...corre(giorno, { fc: 154, max: 181 + (Number(giorno.slice(-2)) % 3) }),
+    parziali: [140, 144, 164, 166, 167, 168, 169, 146, 142].map((fc, i) => ({ km: i + 1, tempo_s: i > 1 && i < 7 ? 290 : 360, passo_s: i > 1 && i < 7 ? 290 : 360, fc })) })
+  const normale = [...giorni(3).map(g => corre(g, { fc: 140 })), ...giorni(7, 12, 1).map(medio)]
+  test('chi fa anche corse dure ha una soglia sensata', () => {
+    const r = stimaSoglie(normale, OGGI)
+    expect(r.fcSoglia.valore).toBe(167)
+    expect(r.passoSoglia_s.valore).toBe(290)
+    expect(r.fcMax.valore).toBe(183)
+    const i = intensita(normale, soglieValide(r, null))
+    expect(i.facile / (i.facile + i.medio + i.duro)).toBeGreaterThan(0.75)
+  })
+  test('una soglia stimata non sta mai sopra la FC massima del coach', () => {
+    expect(stimaSoglie(normale, OGGI, { fcMax: 165 })).toMatchObject({ fcSoglia: null, passoSoglia_s: null })
+  })
+  test('scatti brevi senza 20 minuti tirati: la FC massima vale anche senza la soglia', () => {
+    const corse = [...giorni(3).map(g => corre(g, { fc: 140 })), ...giorni(7, 6, 1).map(g => corre(g, { fc: 142, max: 184 }))]
+    expect(stimaSoglie(corse, OGGI)).toMatchObject({ fcMax: { valore: 184 }, fcSoglia: null, passoSoglia_s: null })
+  })
 })
 test('soglieValide: il valore del coach vince su quello stimato, campo per campo, e lo dice in fonte', () => {
   const stimate = { fcMax: { valore: 190, corse: 5 }, fcSoglia: { valore: 168, corse: 3 }, passoSoglia_s: null }
@@ -133,6 +232,14 @@ describe('numeriPeriodo e variazione', () => {
     expect(r.km).toBeCloseTo(15); expect(r.ore).toBeCloseTo(5400 / 3600); expect(r.corse).toBe(3)
     expect(r.passoMedio_s).toBeCloseTo(4800 / 15) // 320 s/km: la corsa senza distanza non entra
     expect(numeriPeriodo([{ durata_s: 600, distanza_m: null }]).passoMedio_s).toBeNull()
+  })
+  test('numeriPeriodo: i metri di una corsa senza durata contano nella distanza, non nel passo', () => {
+    const r = numeriPeriodo([{ durata_s: 3000, distanza_m: 10000 }, { durata_s: null, distanza_m: 5000 }])
+    expect(r.km).toBeCloseTo(15)
+    expect(r.passoMedio_s).toBeCloseTo(300) // non 200
+    expect(numeriPeriodo([{ durata_s: null, distanza_m: 5000 }])).toMatchObject({ km: 5, passoMedio_s: null })
+  })
+  test('numeriPeriodo: senza corse zero corse, e nessun passo', () => {
     expect(numeriPeriodo([])).toEqual({ km: 0, ore: 0, corse: 0, passoMedio_s: null })
   })
   test('variazione: frazione, null se prima è 0 o manca', () => {

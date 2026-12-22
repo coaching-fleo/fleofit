@@ -19,7 +19,7 @@ const aggiungi = (giorno, n) => {
 }
 const corsa = (giorno, { km = 10, passo = 300, fc = 150 } = {}) => ({
   id: `g-${giorno}`, fonte: 'garmin', giorno, tipo: 'RUNNING',
-  durata_s: (km || 10) * passo, distanza_m: km ? km * 1000 : null, fc_media: fc, fc_max: fc ? 175 : null,
+  durata_s: (km || 10) * passo, distanza_m: km ? km * 1000 : null, fc_media: fc, fc_max: fc ? fc + 45 : null,
   parziali: fc && km ? Array.from({ length: km }, (_, i) => ({ km: i + 1, tempo_s: passo, passo_s: passo, fc })) : null,
   giri: null, programma: null, athlete_workout_id: null,
 })
@@ -129,9 +129,11 @@ describe('righeSquadra', () => {
   })
 
   it('poco storico: la Forma c\'è, e si sa che è poco affidabile', () => {
-    const { righe: [r] } = righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-01', '2026-10-13', 3)) }, periodo)
+    const { righe: [r] } = righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-20', '2026-10-13', 3)) }, periodo)
     expect(r.forma).not.toBeNull()
     expect(r.affidabile).toBe(false)
+    // Sei settimane di corse bastano, anche se il periodo ne mostra otto.
+    expect(righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-01', '2026-10-13', 3)) }, periodo).righe[0].affidabile).toBe(true)
   })
 })
 

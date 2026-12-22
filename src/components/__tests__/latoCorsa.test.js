@@ -12,7 +12,7 @@ const aggiungi = (giorno, n) => {
 }
 const corsa = (giorno, { km = 10, passo = 300, fc = 150 } = {}) => ({
   id: `g-${giorno}`, fonte: 'garmin', giorno, tipo: 'RUNNING',
-  durata_s: km * passo, distanza_m: km * 1000, fc_media: fc, fc_max: fc ? 175 : null,
+  durata_s: km * passo, distanza_m: km * 1000, fc_media: fc, fc_max: fc ? fc + 45 : null,
   parziali: fc ? Array.from({ length: km }, (_, i) => ({ km: i + 1, tempo_s: passo, passo_s: passo, fc })) : null,
   giri: null, programma: null, athlete_workout_id: null,
 })
@@ -20,6 +20,11 @@ const corseFra = (da, a, ogni = 3, opzioni) => {
   const lista = []
   for (let g = da; g <= a; g = aggiungi(g, ogni)) lista.push(corsa(g, opzioni))
   return lista
+}
+// Una corsa facile (150) in cui sei km centrali sono tirati a 172: 26 minuti alla soglia, punta di 188.
+const medio = (giorno) => {
+  const c = corsa(giorno)
+  return { ...c, fc_max: 188, parziali: c.parziali.map((p, i) => (i > 1 && i < 8 ? { ...p, fc: 172, tempo_s: 260, passo_s: 260 } : p)) }
 }
 const OGGI = new Date('2026-10-14T10:00:00')
 const OTTO = { da: '2026-08-24', a: '2026-10-18' }
@@ -56,9 +61,56 @@ describe('calcolaLato', () => {
     }
   })
 
+  // Corse facili più un medio a settimana, da più di un anno: il caso di tutti i giorni.
+  const normale = () => [...corseFra('2025-08-01', '2026-10-13', 2), ...corseFra('2025-08-02', '2026-10-13', 7).map(c => medio(c.giorno))]
+  const inizio = (settimane) => aggiungi('2026-10-12', -7 * (settimane - 1)) // il lunedì, come il Report
+  const forma = (corse, settimane, delCoach = null) => {
+    const p = { da: inizio(settimane), a: OTTO.a }
+    const date = dateSezione(p, OGGI)
+    return calcolaLato({ corse: corse.filter(c => c.giorno >= date.dal), da: p.da, a: p.a, fine: date.fine, delCoach, assegnazioni: [] }).forma
+  }
+  const nellaLista = (corse, settimane, delCoach = null) => {
+    const squadra = periodoSquadra(inizio(settimane), OTTO.a, OGGI)
+    return righeSquadra([{ id: 'x', name: 'Ada' }],
+      { x: { corse: corse.filter(c => c.giorno >= squadra.dal), guasto: false } }, squadra, { x: delCoach }).righe[0]
+  }
+
+  it('la Forma di oggi è la stessa su 4, 8, 12 e 26 settimane, e nella lista', () => {
+    const corse = normale()
+    const lungo = forma(corse, 26).punti.at(-1).forma
+    for (const n of [4, 8, 12, 26]) {
+      const f = forma(corse, n)
+      expect(Math.abs(f.punti.at(-1).forma - lungo)).toBeLessThan(0.5)
+      expect(f.affidabile).toBe(true)
+      expect(nellaLista(corse, n).forma).toBeCloseTo(f.punti.at(-1).forma, 9)
+    }
+  })
+
+  it('chi corre solo piano: nessuna stima, e con la FC massima del coach la stessa Forma nella lista', () => {
+    const corse = corseFra('2025-08-01', '2026-10-13', 2, { fc: 138 }).map(c => ({ ...c, fc_max: 150 }))
+    expect(forma(corse, 8)).toMatchObject({ punti: null, motivo: 'senzaSoglie' })
+    expect(nellaLista(corse, 8)).toMatchObject({ forma: null, stato: null })
+    const coach = { fcMax: 190, fcSoglia: null, passoSoglia_s: null }
+    expect(forma(corse, 8, coach).punti).not.toBeNull()
+    expect(nellaLista(corse, 8, coach).forma).toBeCloseTo(forma(corse, 8, coach).punti.at(-1).forma, 9)
+  })
+
+  it('la FC massima del coach toglie una soglia stimata troppo bassa, qui e nella lista', () => {
+    // Facili a 136 e lunghi in cui la FC sale fino a 147: «più duro del solito», ma è il 77% di 190.
+    const lungo = (giorno) => ({ ...corsa(giorno, { km: 16, passo: 360, fc: 140 }), fc_max: 156,
+      parziali: Array.from({ length: 16 }, (_, i) => ({ km: i + 1, tempo_s: 360, passo_s: 360, fc: 133 + i })) })
+    const corse = [...corseFra('2025-08-01', '2026-10-13', 2, { fc: 136 }).map(c => ({ ...c, fc_max: 150 })),
+      ...corseFra('2025-08-02', '2026-10-13', 7).map(c => lungo(c.giorno))]
+    const coach = { fcMax: 190, fcSoglia: null, passoSoglia_s: null }
+    const senza = forma(corse, 8).punti.at(-1)
+    const con = forma(corse, 8, coach).punti.at(-1)
+    expect(Math.abs(con.fitness - senza.fitness)).toBeGreaterThan(2)
+    expect(nellaLista(corse, 8, coach).forma).toBeCloseTo(con.forma, 9)
+  })
+
   it('una corsa di sei mesi prima non fa sembrare lungo uno storico corto', () => {
     // La sezione legge un anno, per i record; la lista solo 12 settimane, e dice «poco storico».
-    const recenti = corseFra('2026-08-10', '2026-10-13')
+    const recenti = corseFra('2026-09-20', '2026-10-13')
     expect(lato(recenti).forma.affidabile).toBe(false)
     expect(lato([corsa('2026-03-01'), ...recenti]).forma.affidabile).toBe(false)
   })
@@ -69,10 +121,10 @@ describe('calcolaLato', () => {
   })
 
   it('le soglie del coach vincono sulla stima', () => {
-    const corse = corseFra('2026-06-01', '2026-10-13')
+    const corse = [...corseFra('2026-06-01', '2026-10-13'), ...corseFra('2026-06-02', '2026-10-13', 7).map(c => medio(c.giorno))]
     const suo = lato(corse, { delCoach: { fcMax: 200, fcSoglia: 185, passoSoglia_s: null } })
     expect(suo.soglie).toMatchObject({ fcMax: 200, fcSoglia: 185, fonte: { fcMax: 'coach', passoSoglia_s: 'stima' } })
-    expect(suo.stimate.fcMax.valore).toBe(175)
+    expect(suo.stimate.fcMax.valore).toBe(195)
     expect(suo.forma.punti.at(-1).fitness).toBeLessThan(lato(corse).forma.punti.at(-1).fitness)
   })
 

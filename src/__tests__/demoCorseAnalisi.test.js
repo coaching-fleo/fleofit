@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest'
 import { format, addDays, startOfWeek } from 'date-fns'
 import { semi } from '../demoSemi'
 import { periodoSquadra, righeSquadra } from '../lib/corsaSquadra'
+import { calcolaLato, dateSezione } from '../components/corsa/analisi/lato'
 
 afterEach(() => vi.useRealTimers())
 
@@ -26,6 +27,28 @@ it.each([15, 16, 17, 18, 19, 20, 21, 22])('la lista di squadra ha tutti gli stat
   })
   expect(righe[0].id).toBe('at-giulia')
   expect(righe[0].forma).toBeGreaterThan(-35)
+})
+
+// Il report dell'atleta sulle ultime `n` settimane.
+const report = (d, id, n, oggi) => {
+  const lunedi = startOfWeek(oggi, { weekStartsOn: 1 })
+  const p = { da: format(addDays(lunedi, -7 * (n - 1)), 'yyyy-MM-dd'), a: format(addDays(lunedi, 6), 'yyyy-MM-dd') }
+  const { fine, dal } = dateSezione(p, oggi)
+  return calcolaLato({ corse: corseDi(d, id).filter(c => c.giorno >= dal), ...p, fine, delCoach: null, assegnazioni: [] })
+}
+it.each([15, 16, 17, 18, 19, 20, 21])('aperta il %i dicembre: corrono per lo più piano, con corse dure, e la Forma non cambia col periodo', (giorno) => {
+  const oggi = new Date(`2026-12-${giorno}T10:00:00`)
+  vi.useFakeTimers(); vi.setSystemTime(oggi)
+  const d = semi()
+  for (const id of ['at-sara', 'at-marco', 'at-luca', 'at-giulia', 'at-elena']) {
+    const { intensita: i, soglie } = report(d, id, 8, oggi)
+    const quota = (v) => v / (i.facile + i.medio + i.duro)
+    expect(soglie.fcSoglia).not.toBeNull()
+    expect(quota(i.facile)).toBeGreaterThan(id === 'at-giulia' ? 0.4 : 0.6) // Giulia sta esagerando
+    expect(quota(i.duro)).toBeGreaterThan(0.04)
+    const forme = [4, 8, 12, 26].map(n => report(d, id, n, oggi).forma.punti.at(-1).forma)
+    expect(Math.max(...forme) - Math.min(...forme)).toBeLessThan(1)
+  }
 })
 
 // Lunedì 21/12/2026 e giovedì 17/12/2026: due giorni della settimana diversi.

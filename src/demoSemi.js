@@ -41,7 +41,7 @@ import { challengeSemi } from './demoChallenge'
 // build vera (il modulo demo si pota, gli asset no). Sono le sole tre che esistono.
 const FOTO_SCARPE = ['saucony-endorphin-speed-4', 'puma-deviate-nitro-3', 'on-cloudmonster-2']
 
-export const VERSIONE_SEME = 50   // 50: le corse di Marco e Giulia più credibili, uno in carico e una troppo (22/12/2026); 49: l'interruttore analisi_corsa acceso, la sezione corsa del Report (22/12/2026); 48: corse libere di Sara fuori dai giorni delle lezioni del centro (21/12/2026); 47: le corse per l'analisi della corsa, sette atleti su 60 settimane (21/12/2026); 46: scheletri e prova recap e regole, uniti (18/12/2026); 45: prova recap e regole; 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
+export const VERSIONE_SEME = 51   // 51: corse facili e corse dure per i cinque atleti dell'analisi, prima erano tutte uguali (22/12/2026); 50: le corse di Marco e Giulia più credibili, uno in carico e una troppo (22/12/2026); 49: l'interruttore analisi_corsa acceso, la sezione corsa del Report (22/12/2026); 48: corse libere di Sara fuori dai giorni delle lezioni del centro (21/12/2026); 47: le corse per l'analisi della corsa, sette atleti su 60 settimane (21/12/2026); 46: scheletri e prova recap e regole, uniti (18/12/2026); 45: prova recap e regole; 44: gli scheletri, due settimane tipo del coach (16/12/2026); 43: gli allenamenti tipo, uno per categoria (16/12/2026); 42: l'interruttore centro sempre spento, come in produzione (14/12/2026); 41: l'orario guidato del centro (avvio fatto, centro_chiusure vuota, classi non singole) (11/12/2026); 40: il WOD delle 10:00 con otto prenotati, Luca e Giulia iscritti al centro (11/12/2026); 39: lo storico delle lezioni del centro, cinque settimane (11/12/2026); 38: demo@fleofit.it coach, admin@pushfit.it admin (10/12/2026); 37: registrazione aperta (coach non abilitato, atleta libero, interruttore acceso); 36: l'interruttore prepara_workout acceso; 35: un invito del centro in attesa (piano 4); 34: l'atleta del centro (Elisa solo centro, Sara anche); 33: il Centro (CrossFit Demo, l'utente della demo è titolare); 32: apple_giornate (il recupero Apple Watch di Giulia); 31: i dettagli della corsa Apple Watch di Sara; 30: apple_attivita (Apple Watch); 29: i dettagli della corsa Garmin (ga-1, ga-2) e garmin_invii; 28: una foto per ognuno (af-…, coach-demo); 27: 50 atleti in più (af-01…af-50); 25: gruppi_atleti (24: pdf_coach, il template del PDF; 23: i ritratti degli atleti)
 
 const COACH = '0118e43f-8791-4fd6-8032-bee028334c99'
 
@@ -767,9 +767,11 @@ const corsaDiIeriDi = (aws) =>
 // Cinque atleti (non Sofia «atleta nuova», non Paolo «storico insufficiente»), ~60
 // settimane, INVENTATE e deterministiche (seme dall'id) e indipendenti dal giorno
 // della settimana in cui si apre la demo. Righe libere (`athlete_workout_id: null`,
-// id `gac-…`). Marco e Giulia corrono OGNI giorno negli ultimi 10 giorni: `spinta`
-// dice quanto è lunga ogni corsa rispetto al solito e di quanti battiti sale la FC
-// (Marco «in carico», Giulia «troppo carico», circa −25); Elena è ferma da 14
+// id `gac-…`). Una corsa su quattro è un medio (un tratto alla FC di `soglia`), le
+// altre sono facili: senza corse dure la soglia non si stima, e lo stato non c'è.
+// Marco e Giulia corrono OGNI giorno negli ultimi 10 giorni: `spinta` dice quanto è
+// lunga ogni corsa rispetto al solito, ogni quanti giorni è dura e di quanti battiti
+// sale la FC (Marco «in carico», Giulia «troppo carico», fra −23 e −31); Elena è ferma da 14
 // giorni («fresco»); Luca e Sara sono in equilibrio. Sara non ha corse nella settimana corrente e nella scorsa (la
 // «PROVA RECAP» resta com'era) né nei giorni già occupati; tre sue corse portano
 // programma e giri. ⚠️ Dentro una funzione, mai costanti di modulo (`sorveglia-demo`).
@@ -777,11 +779,11 @@ const corseAnalisi = (occupati, vietato) => {
   const seme = (id) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
   const rand = (id) => { let x = seme(id) || 1; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296 } }
   const profili = {
-    'at-sara': { passo: 330, fc: 150, km: 9 },
-    'at-marco': { passo: 305, fc: 158, km: 10, spinta: { km: 0.85, fc: 4 } },
-    'at-luca': { passo: 345, fc: 152, km: 8 },
-    'at-giulia': { passo: 320, fc: 155, km: 9, spinta: { km: 1.15, fc: 12 } },
-    'at-elena': { passo: 360, fc: 148, km: 7, ferma: true },
+    'at-sara': { passo: 345, soglia: 168, km: 9 },
+    'at-marco': { passo: 320, soglia: 172, km: 10, spinta: { km: 0.95, dura: 3, fc: 7 } },
+    'at-luca': { passo: 360, soglia: 166, km: 8 },
+    'at-giulia': { passo: 335, soglia: 174, km: 9, spinta: { km: 1.3, dura: 2, fc: 13 } },
+    'at-elena': { passo: 375, soglia: 164, km: 10, ferma: true },
   }
   const primoSara = nellaSettimana(-1, 0)   // da qui in poi Sara non ha corse nuove
   const righe = []
@@ -801,21 +803,28 @@ const corseAnalisi = (occupati, vietato) => {
       if (!carica && !(fisso && tira < 0.8)) continue
       const migliora = 1 - (420 - delta) * 0.00015
       const lunga = dow === 0 ? 1.5 : 1
-      const km = Math.max(3, Math.round(pr.km * lunga * (carica ? carica.km : 1) * (0.8 + r() * 0.4) * 10) / 10)
-      const passo = Math.round(pr.passo * migliora * (dow === 0 ? 1.05 : 1) * (carica ? 0.97 : 1) * (0.97 + r() * 0.06))
-      const fc = Math.round(pr.fc + (carica ? carica.fc : 0) + (r() * 8 - 4))
+      const km = Math.max(8, Math.round(pr.km * lunga * (carica ? carica.km : 1) * (0.8 + r() * 0.4) * 10) / 10)
+      // Una corsa su quattro è un medio: due km facili, il tratto alla soglia, l'ultimo facile.
+      const dura = carica ? delta % carica.dura === 0 : (n + 1) % 4 === 0
+      const lento = pr.passo * migliora * (dow === 0 ? 1.04 : 1) * (0.97 + r() * 0.06)
+      const facile = pr.soglia * 0.85 + (carica ? carica.fc : 0) + (r() * 6 - 3)
+      const deriva = dow === 0 ? 16 : 8   // nel lungo della domenica la FC sale di più
       const nParz = Math.floor(km)
       const parziali = Array.from({ length: nParz }, (_, i) => {
-        const p = Math.round(passo * (0.98 + r() * 0.04) * (1 + i * 0.002))
-        return { km: i + 1, tempo_s: p, passo_s: p, fc: Math.round(fc - 4 + (i / Math.max(1, nParz - 1)) * 9 + r() * 3) }
+        const tirato = dura && i >= 2 && i < nParz - 1
+        const p = Math.round(lento * (tirato ? 0.86 : 1) * (0.98 + r() * 0.04) * (1 + i * 0.002))
+        return { km: i + 1, tempo_s: p, passo_s: p, fc: Math.round(tirato ? pr.soglia - 2 + r() * 4 : facile - 4 + (i / Math.max(1, nParz - 1)) * deriva + r() * 3) }
       })
+      const corsi = parziali.reduce((t, p) => t + p.tempo_s, 0)
+      const fc = Math.round(parziali.reduce((t, p) => t + p.fc * p.tempo_s, 0) / corsi)
+      const passo = corsi / nParz
       const base = {
         athlete_id: atleta, creato_at: new Date().toISOString(), id: `gac-${atleta.slice(3)}-${++n}`,
         garmin_id: `demo-ac-${atleta.slice(3)}-${n}`, giorno: data, inizio: `${data}T17:30:00Z`,
         tipo: 'RUNNING', durata_s: Math.round(km * passo), distanza_m: Math.round(km * 1000), athlete_workout_id: null, abbinamento: null,
       }
       const dettagli = { versione: 1, parziali, giri: [], serie: null, forma: null }
-      righe.push({ ...base, dati: { dispositivo: 'Forerunner 265', manuale: false, fc_media: fc, fc_max: fc + 18, dettagli } })
+      righe.push({ ...base, dati: { dispositivo: 'Forerunner 265', manuale: false, fc_media: fc, fc_max: dura ? Math.round(pr.soglia * 1.08 + r() * 3) : fc + 12, dettagli } })
     }
   }
   // Tre corse di Sara con il programma chiesto e i giri fatti («Programma e realtà»).
