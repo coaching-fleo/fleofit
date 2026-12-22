@@ -238,3 +238,16 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
   (come aderenza e carico), ma il recap legge l'orologio anche 14 giorni prima e dopo
   (`finestraAttivita`), così la sua attività abbinata c'è; la card dice «fatto <giorno>»
   (`fattoIl`). Le attività libere restano solo quelle dentro la settimana.
+
+## 9-analisi-corsa. La corsa nel Report, date libere e confronto (22/12/2026)
+
+Tutto in `analisi-corsa.md`: leggerlo prima di toccare `components/corsa/analisi/`. Qui solo ciò
+che riguarda il Report intero.
+- Sul periodo lungo con la categoria Corsa (`&categoria=Running`) `AnalisiPeriodo` mostra
+  `SezioneCorsaAtleta` (un atleta) o `ListaCorsaSquadra` (la squadra) al posto dei riquadri, se
+  l'interruttore `analisi_corsa` è acceso. Spento: i riquadri di sempre.
+- **Date libere per tutto il Report**: «Dal… al…» in `SceltaPeriodo`, `?da=&a=` nell'URL, al massimo 52
+  settimane. Vincono su `periodo`. Si leggono solo con `leggiIntervallo` di `periodoReport.js`.
+- Con le date libere la prima e l'ultima settimana sono tagliate alle date scelte
+  (`settimaneIntervallo`), ma l'ACWR si conta sull'ultima settimana intera.
+- `?con=` (il confronto) è solo della corsa di un atleta: cambiando categoria sparisce.
