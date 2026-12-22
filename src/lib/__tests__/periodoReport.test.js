@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { PERIODI_REPORT, leggiPeriodo, percorsoReport, percorsoDaAnalisi } from '../periodoReport'
+import {
+  PERIODI_REPORT, leggiPeriodo, leggiIntervallo, intervalloConfronto, percorsoReport, percorsoDaAnalisi,
+} from '../periodoReport'
 
 const p = (s) => new URLSearchParams(s)
 
@@ -25,5 +27,74 @@ describe('periodoReport', () => {
     expect(percorsoDaAnalisi('?atleta=X&periodo=12&categoria=Running')).toBe('/report/X?periodo=12&categoria=Running')
     expect(percorsoDaAnalisi('')).toBe('/report?periodo=8')
     expect(percorsoDaAnalisi('?periodo=3')).toBe('/report?periodo=8')
+  })
+})
+
+describe('percorsoReport con date libere e confronto', () => {
+  it('con da e a non scrive il periodo', () => {
+    expect(percorsoReport({ atletaId: 'x', periodo: 8, categoria: 'Running', da: '2026-09-01', a: '2026-10-15' }))
+      .toBe('/report/x?da=2026-09-01&a=2026-10-15&categoria=Running')
+    expect(percorsoReport({ da: '2026-09-01', a: '2026-10-15' })).toBe('/report?da=2026-09-01&a=2026-10-15')
+  })
+
+  it('una data sola o impossibile non conta: resta il periodo', () => {
+    expect(percorsoReport({ periodo: 8, da: '2026-09-01' })).toBe('/report?periodo=8')
+    expect(percorsoReport({ periodo: 8, da: '2026-02-30', a: '2026-10-15' })).toBe('/report?periodo=8')
+    expect(percorsoReport({ da: '2026-09-01', a: 'ieri' })).toBe('/report')
+  })
+
+  it('con si aggiunge al periodo o alle date, solo nel report di un atleta', () => {
+    expect(percorsoReport({ atletaId: 'x', periodo: 8, categoria: 'Running', con: 'y' }))
+      .toBe('/report/x?periodo=8&categoria=Running&con=y')
+    expect(percorsoReport({ atletaId: 'x', da: '2026-09-01', a: '2026-10-15', con: 'y' }))
+      .toBe('/report/x?da=2026-09-01&a=2026-10-15&con=y')
+    expect(percorsoReport({ periodo: 8, con: 'y' })).toBe('/report?periodo=8')
+    expect(percorsoReport({ atletaId: 'x', con: 'y' })).toBe('/report/x')
+  })
+})
+
+describe('leggiIntervallo', () => {
+  const oggi = new Date(2026, 11, 22, 0, 30)
+
+  it('legge le date e conta le settimane, anche quella cominciata', () => {
+    expect(leggiIntervallo(p('?da=2026-09-01&a=2026-09-28'), oggi)).toEqual({ da: '2026-09-01', a: '2026-09-28', settimane: 4 })
+    expect(leggiIntervallo(p('?da=2026-09-01&a=2026-09-29'), oggi).settimane).toBe(5)
+    expect(leggiIntervallo(p('?da=2026-09-01&a=2026-09-01'), oggi).settimane).toBe(1)
+  })
+
+  it('le date invertite si scambiano', () => {
+    expect(leggiIntervallo(p('?da=2026-09-28&a=2026-09-01'), oggi)).toEqual({ da: '2026-09-01', a: '2026-09-28', settimane: 4 })
+  })
+
+  it('oltre oggi si taglia a oggi, nel giorno del telefono e non in quello UTC', () => {
+    expect(leggiIntervallo(p('?da=2026-12-01&a=2027-02-01'), oggi)).toEqual({ da: '2026-12-01', a: '2026-12-22', settimane: 4 })
+    expect(leggiIntervallo(p('?da=2027-01-10&a=2026-12-01'), oggi)).toMatchObject({ da: '2026-12-01', a: '2026-12-22' })
+    expect(leggiIntervallo(p('?da=2027-01-10&a=2027-02-01'), oggi)).toEqual({ da: '2026-12-22', a: '2026-12-22', settimane: 1 })
+  })
+
+  it('date che mancano, scritte male o impossibili: null', () => {
+    for (const q of ['', '?da=2026-09-01', '?a=2026-09-01', '?da=1/9/2026&a=2026-10-01', '?da=2026-02-30&a=2026-10-01',
+      '?da=2026-09-01&a=2026-9-30', '?da=2026-09-01T10:00&a=2026-10-01']) {
+      expect(leggiIntervallo(p(q), oggi)).toBeNull()
+    }
+  })
+})
+
+describe('intervalloConfronto', () => {
+  it('prima: la stessa lunghezza, finita il giorno prima, anche col cambio dell\'ora', () => {
+    expect(intervalloConfronto({ da: '2026-09-29', a: '2026-10-26' }, 'prima')).toEqual({ da: '2026-09-01', a: '2026-09-28' })
+    expect(intervalloConfronto({ da: '2026-03-01', a: '2026-03-31' }, 'prima')).toEqual({ da: '2026-01-29', a: '2026-02-28' })
+    expect(intervalloConfronto({ da: '2026-01-01', a: '2026-01-01' }, 'prima')).toEqual({ da: '2025-12-31', a: '2025-12-31' })
+  })
+
+  it('anno: gli stessi giorni un anno prima, e il 29 febbraio diventa 28', () => {
+    expect(intervalloConfronto({ da: '2026-09-01', a: '2026-10-15' }, 'anno')).toEqual({ da: '2025-09-01', a: '2025-10-15' })
+    expect(intervalloConfronto({ da: '2028-02-29', a: '2028-02-29' }, 'anno')).toEqual({ da: '2027-02-28', a: '2027-02-28' })
+  })
+
+  it('senza un intervallo valido o con un altro confronto: null', () => {
+    expect(intervalloConfronto(null, 'prima')).toBeNull()
+    expect(intervalloConfronto({ da: '2026-02-30', a: '2026-03-10' }, 'anno')).toBeNull()
+    expect(intervalloConfronto({ da: '2026-09-01', a: '2026-10-15' }, 'atleta')).toBeNull()
   })
 })

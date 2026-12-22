@@ -2,6 +2,10 @@
 // ultime 4–26 settimane con i grafici che erano di Analisi. Vive nell'URL
 // (`?periodo=8`), così il browser torna indietro e il link si manda.
 // Spec: docs/superpowers/specs/2026-12-17-report-e-analisi-insieme-design.md
+//
+// Dal 22/12/2026 anche date libere (`?da=&a=`, «Dal… al…») e il confronto
+// (`?con=`): docs/superpowers/specs/2026-12-21-analisi-corsa-design.md
+import { addDays, differenceInCalendarDays, format, isValid, parseISO, subYears } from 'date-fns'
 import { PERIODI } from './analisi'
 
 export const SETTIMANA = 'settimana'
@@ -15,12 +19,59 @@ export function leggiPeriodo(params) {
   return PERIODI.includes(n) ? n : SETTIMANA
 }
 
-/** `/report` o `/report/:id`, col periodo e la categoria se servono. */
-export function percorsoReport({ atletaId = null, periodo = SETTIMANA, categoria = null } = {}) {
+// ⚠️ Le date restano giorni del telefono: `parseISO('yyyy-MM-dd')` è mezzanotte
+// locale e `format` la riscrive locale. Mai `toISOString()`, che sposta il giorno.
+const iso = (d) => format(d, 'yyyy-MM-dd')
+
+/** Un giorno vero scritto 'yyyy-MM-dd', come Date locale; se no `null`. */
+function giornoDi(testo) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(testo || '')) return null
+  const d = parseISO(testo)
+  return isValid(d) ? d : null
+}
+
+/**
+ * Le date libere dell'URL (`?da=&a=`): invertite si scambiano, dopo oggi si
+ * tagliano a oggi. `settimane` conta anche l'ultima, se è solo cominciata.
+ * `null` se una manca o non è un giorno vero: allora vale `leggiPeriodo`.
+ */
+export function leggiIntervallo(params, oggi = new Date()) {
+  const date = [giornoDi(params.get('da')), giornoDi(params.get('a'))]
+  if (!date[0] || !date[1]) return null
+  const limite = iso(oggi)
+  const [da, a] = date.map(iso).sort().map(g => (g > limite ? limite : g))
+  const giorni = differenceInCalendarDays(parseISO(a), parseISO(da)) + 1
+  return { da, a, settimane: Math.ceil(giorni / 7) }
+}
+
+/**
+ * L'altro intervallo di un confronto: `'prima'` = altrettanti giorni, finiti il
+ * giorno prima; `'anno'` = le stesse date un anno prima (29 febbraio → 28).
+ */
+export function intervalloConfronto(intervallo, modo) {
+  const da = giornoDi(intervallo?.da)
+  const a = giornoDi(intervallo?.a)
+  if (!da || !a) return null
+  if (modo === 'prima') {
+    const giorni = differenceInCalendarDays(a, da) + 1
+    return { da: iso(addDays(da, -giorni)), a: iso(addDays(da, -1)) }
+  }
+  if (modo === 'anno') return { da: iso(subYears(da, 1)), a: iso(subYears(a, 1)) }
+  return null
+}
+
+/**
+ * `/report` o `/report/:id`, col periodo e la categoria se servono. Con `da` e
+ * `a` validi il periodo non si scrive. `con` (il confronto) vale solo nel report
+ * di un atleta e su un periodo lungo.
+ */
+export function percorsoReport({ atletaId = null, periodo = SETTIMANA, categoria = null, da = null, a = null, con = null } = {}) {
   const base = atletaId ? `/report/${atletaId}` : '/report'
-  if (periodo === SETTIMANA || !PERIODI.includes(Number(periodo))) return base
-  const q = new URLSearchParams({ periodo: String(periodo) })
+  const libero = giornoDi(da) && giornoDi(a)
+  if (!libero && (periodo === SETTIMANA || !PERIODI.includes(Number(periodo)))) return base
+  const q = new URLSearchParams(libero ? { da, a } : { periodo: String(periodo) })
   if (categoria) q.set('categoria', categoria)
+  if (con && atletaId) q.set('con', con)
   return `${base}?${q}`
 }
 
