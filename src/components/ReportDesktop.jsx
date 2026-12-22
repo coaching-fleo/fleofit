@@ -12,7 +12,7 @@ const TONDO = 'w-10 h-10 rounded-full bg-[#1e1e1e] border border-[#2a2a2a] flex 
 
 export function TestataReportDesktop({
   sopratitolo = 'Report', titolo, foto, settimana, avanti, onPrecedente, onSuccessiva, onScheda, onCrea, onRegole,
-  lungo = null, sceltaPeriodo = null,
+  lungo = null, date = null, sceltaPeriodo = null,
 }) {
   return (
     <header className="pt-[calc(var(--margine-alto)+1.5rem)] pb-2 flex flex-wrap items-end justify-between gap-4">
@@ -27,7 +27,7 @@ export function TestataReportDesktop({
         <div className="min-w-0">
           {sopratitolo !== titolo && <p className="text-xs font-bold uppercase tracking-wider text-gray-500">{sopratitolo}</p>}
           <h1 className="text-3xl font-black tracking-tight text-white truncate">{titolo}</h1>
-          <p className="text-sm text-gray-400 mt-1">{lungo ? `Ultime ${lungo} settimane` : settimana}</p>
+          <p className="text-sm text-gray-400 mt-1">{lungo ? date || `Ultime ${lungo} settimane` : settimana}</p>
           {sceltaPeriodo && <div className="mt-3 w-[380px] max-w-full">{sceltaPeriodo}</div>}
         </div>
       </div>

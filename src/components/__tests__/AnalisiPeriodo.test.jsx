@@ -219,3 +219,49 @@ describe('Analisi', () => {
     expect(screen.queryByRole('button', { name: /Esporta CSV/ })).toBeNull()
   })
 })
+
+// ── Le date libere (22/12/2026): `?da=&a=` ────────────────────────────────
+
+describe('Analisi — «Dal… al…»', () => {
+  const LIBERO = '/report?da=2026-09-09&a=2026-09-22'
+
+  it('conta solo i giorni scelti, anche in mezzo alla settimana', async () => {
+    // 8 e 23 settembre stanno nella stessa settimana del primo e dell'ultimo giorno.
+    dati.assegnazioni = ['2026-09-08', '2026-09-09', '2026-09-16', '2026-09-22', '2026-09-23'].map(g => fatto('a1', g))
+    monta(LIBERO)
+    expect((await screen.findByRole('row', { name: /Anna/ })).textContent).toMatch(/Anna Rossi3100%/)
+    expect(screen.getByText('9 set – 22 set 2026')).toBeInTheDocument()
+  })
+
+  it('legge anche il periodo prima e le quattro settimane dell\'ACWR', async () => {
+    monta('/report?da=2026-10-12&a=2026-10-13')
+    await screen.findByRole('row', { name: /Anna/ })
+    expect(finto.chiamateA('athlete_workouts', 'gte')[0].args).toEqual(['completed_date', '2026-09-14'])
+    expect(finto.chiamateA('athlete_workouts', 'lte')[0].args).toEqual(['completed_date', '2026-10-18'])
+  })
+
+  it('un periodo passato: l\'ACWR è quello della settimana intera, e il titolo dice quale', async () => {
+    // Cinque settimane uguali, tre sedute l'una: ACWR 1. Il periodo finisce di
+    // martedì: contando solo due giorni sembrerebbe uno scarico (0,33).
+    const lunedi = ['2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21']
+    const piu = (g, n) => { const d = new Date(`${g}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+    dati.assegnazioni = lunedi.flatMap(g => [0, 3, 5].map(n => fatto('a1', piu(g, n))))
+    monta('/report?da=2026-08-26&a=2026-09-22')
+    expect((await screen.findByRole('row', { name: /Anna/ })).textContent).toMatch(/-11—/) // scarto -1, ACWR 1, «Come sta» —
+    expect(screen.getByRole('heading', { name: 'Carico: ACWR della settimana del 21 set' })).toBeInTheDocument()
+  })
+
+  it('un clic su un atleta porta con sé le date', async () => {
+    dati.assegnazioni = [fatto('a2', '2026-09-10')]
+    monta(`${LIBERO}&categoria=Hyrox`)
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    await user.click(await screen.findByRole('row', { name: /Bruno/ }))
+    await waitFor(() => expect(rotta()).toBe('/report/a2?da=2026-09-09&a=2026-09-22&categoria=Hyrox'))
+  })
+
+  it('cinquantadue settimane che toccano 53 lunedì: ci sono tutte', async () => {
+    monta('/report?da=2020-01-01&a=2026-10-14')
+    const mappa = await screen.findByRole('img', { name: 'Aderenza di Anna Rossi' })
+    expect(mappa.querySelectorAll('[data-cella]')).toHaveLength(53)
+  })
+})

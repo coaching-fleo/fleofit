@@ -68,7 +68,8 @@ export function testoIntervallo({ da, a }, oggi = new Date()) {
 /**
  * Le settimane (lunedì–domenica) toccate da un periodo libero, nella forma di
  * `settimaneDelPeriodo`: la prima e l'ultima sono tagliate alle date scelte, così
- * nessun numero conta un giorno fuori. `inizio` e `chiave` restano il lunedì.
+ * nessun numero conta un giorno fuori. `inizio` e `chiave` restano il lunedì,
+ * `intera` è la settimana senza tagli.
  * ⚠️ 364 giorni che non partono di lunedì ne toccano 53.
  */
 export function settimaneIntervallo({ da, a }, oggi = new Date()) {
@@ -77,7 +78,7 @@ export function settimaneIntervallo({ da, a }, oggi = new Date()) {
   for (let i = indietro(da); i >= indietro(a); i--) {
     const s = settimanaReport(oggi, -i)
     settimane.push({
-      ...s, chiave: s.da,
+      ...s, chiave: s.da, intera: s,
       da: s.da < da ? da : s.da,
       a: s.a > a ? a : s.a,
       fino: s.fino && s.fino > a ? a : s.fino,

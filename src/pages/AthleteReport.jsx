@@ -39,7 +39,7 @@ import { vociRecap, finestraAttivita } from '../lib/recapOrologio'
 import { RecapOrologio } from '../components/RecapOrologioUI'
 import { leggiDettagliCorsa } from '../lib/attivitaGarmin'
 import { SceltaPeriodo } from '../components/ReportUI'
-import { PERIODI_REPORT, SETTIMANA, leggiPeriodo, percorsoReport } from '../lib/periodoReport'
+import { PERIODI_REPORT, SETTIMANA, leggiIntervallo, leggiPeriodo, percorsoReport, testoIntervallo } from '../lib/periodoReport'
 // I grafici del periodo lungo (quello che era Analisi): pigri, la settimana non li paga.
 const AnalisiPeriodo = lazy(() => import('../components/AnalisiPeriodo'))
 import {
@@ -55,7 +55,10 @@ export default function AthleteReport() {
   const [parametri] = useSearchParams()
   const periodo = leggiPeriodo(parametri)
   // Marco non ha un'analisi sul periodo: solo la settimana, dai dati locali.
-  const lungo = periodo === SETTIMANA || eEsempio(id) ? null : periodo
+  // «Dal… al…» (`?da=&a=`) vince sulle settimane.
+  const intervallo = eEsempio(id) ? null : leggiIntervallo(parametri)
+  const lungo = intervallo ? intervallo.settimane : periodo === SETTIMANA || eEsempio(id) ? null : periodo
+  const date = intervallo && testoIntervallo(intervallo)
   const [atleta, setAtleta] = useState(null)
   const [righe, setRighe] = useState([])
   const [caricato, setCaricato] = useState(false)
@@ -221,8 +224,12 @@ export default function AthleteReport() {
     </p>
   )
 
-  const cambiaPeriodo = (p) => navigate(percorsoReport({ atletaId: id, periodo: p, categoria: p === SETTIMANA ? null : parametri.get('categoria') }))
-  const pScelta = eEsempio(id) ? null : <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo} />
+  // Il confronto (`con`) resta quando si cambia periodo: `percorsoReport` lo toglie da sé sulla settimana.
+  const resta = { atletaId: id, categoria: parametri.get('categoria'), con: parametri.get('con') }
+  const cambiaPeriodo = (p) => navigate(percorsoReport({ ...resta, periodo: p }))
+  const cambiaDate = ({ da, a }) => navigate(percorsoReport({ ...resta, da, a }))
+  const pScelta = eEsempio(id) ? null : <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo}
+    intervallo={intervallo} onIntervallo={cambiaDate} />
   const pPeriodo = lungo && (
     <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo atletaId={id} /></Suspense>
   )
@@ -246,7 +253,7 @@ export default function AthleteReport() {
           onScheda={() => navigate(`/athletes/${id}`)}
           onCrea={() => navigate('/create')}
           onRegole={() => setRegoleAperte(true)}
-          lungo={lungo} sceltaPeriodo={pScelta}
+          lungo={lungo} date={date} sceltaPeriodo={pScelta}
         />
         {lungo ? <div className="cascata">{pPeriodo}</div> : stato ? <div className="cascata max-w-2xl">{stato}</div> : (
           <div data-disposizione="desktop" className="cascata grid grid-cols-12 gap-x-6 items-start">
@@ -280,7 +287,7 @@ export default function AthleteReport() {
         onIndietro={indietro}
         onPrecedente={() => cambiaSettimana(-1)}
         onSuccessiva={() => cambiaSettimana(1)}
-        lungo={lungo} sceltaPeriodo={pScelta}
+        lungo={lungo} date={date} sceltaPeriodo={pScelta}
       />
 
       {/* ⚠️ Come nel report della squadra: `TestataReportAtleta` è `sticky` e

@@ -41,7 +41,7 @@ import {
   SezionePausa, VuotoReport, ScheletroReport,
   SceltaPeriodo,
 } from '../components/ReportUI'
-import { PERIODI_REPORT, SETTIMANA, leggiPeriodo, percorsoReport } from '../lib/periodoReport'
+import { PERIODI_REPORT, SETTIMANA, leggiIntervallo, leggiPeriodo, percorsoReport, testoIntervallo } from '../lib/periodoReport'
 // I grafici del periodo lungo (quello che era Analisi): pigri, la settimana non li paga.
 const AnalisiPeriodo = lazy(() => import('../components/AnalisiPeriodo'))
 
@@ -64,8 +64,12 @@ export default function WeeklyReport() {
   // Lo zoom nel tempo: `?periodo=8` mostra le ultime 8 settimane (era Analisi).
   const [parametri] = useSearchParams()
   const periodo = leggiPeriodo(parametri)
-  const lungo = periodo === SETTIMANA ? null : periodo
+  // «Dal… al…» (`?da=&a=`) vince sulle settimane.
+  const intervallo = leggiIntervallo(parametri)
+  const lungo = intervallo ? intervallo.settimane : periodo === SETTIMANA ? null : periodo
+  const date = intervallo && testoIntervallo(intervallo)
   const cambiaPeriodo = (p) => navigate(percorsoReport({ periodo: p, categoria: p === SETTIMANA ? null : parametri.get('categoria') }))
+  const cambiaDate = ({ da, a }) => navigate(percorsoReport({ da, a, categoria: parametri.get('categoria') }))
   const { role, user } = useAuth()
   // `key={lettura}` sul foglio: se le regole arrivano a foglio aperto, riparte da quelle vere.
   const { regole, manca, lettura, salva: salvaRegole } = useRegoleReport()
@@ -249,7 +253,8 @@ export default function WeeklyReport() {
       dettaglio="Il report nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare. 🏃" />
   ) : null
 
-  const pScelta = <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo} />
+  const pScelta = <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo}
+    intervallo={intervallo} onIntervallo={cambiaDate} />
   const pPeriodo = lungo && (
     <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo /></Suspense>
   )
@@ -268,7 +273,7 @@ export default function WeeklyReport() {
           onPrecedente={() => cambiaSettimana(-1)}
           onSuccessiva={() => cambiaSettimana(1)}
           onRegole={() => setRegoleAperte(true)}
-          lungo={lungo} sceltaPeriodo={pScelta}
+          lungo={lungo} date={date} sceltaPeriodo={pScelta}
         />
         {pFoglioRegole}
         {lungo ? <div className="cascata">{pPeriodo}</div> : stato ? <div className="cascata max-w-2xl">{stato}</div> : (
@@ -302,7 +307,7 @@ export default function WeeklyReport() {
         onPrecedente={() => cambiaSettimana(-1)}
         onSuccessiva={() => cambiaSettimana(1)}
         onRegole={() => setRegoleAperte(true)}
-        lungo={lungo} sceltaPeriodo={pScelta}
+        lungo={lungo} date={date} sceltaPeriodo={pScelta}
       />
       {pFoglioRegole}
 

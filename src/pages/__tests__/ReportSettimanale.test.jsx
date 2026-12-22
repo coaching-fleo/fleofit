@@ -427,3 +427,33 @@ describe('Report — il periodo', () => {
     expect(screen.getByRole('button', { name: 'Settimana' })).toHaveAttribute('aria-pressed', 'true')
   })
 })
+
+// ── Le date libere (22/12/2026) ───────────────────────────────────────────
+
+describe('Report — «Dal… al…»', () => {
+  it('le date stanno nell\'URL e la testata le dice, senza frecce della settimana', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    monta('admin', '/report?da=2026-07-01&a=2026-08-15')
+    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
+    expect(screen.getByText('1 lug – 15 ago', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Ultime \d+ settimane$/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
+    expect(screen.getByRole('button', { name: /^Dal… al…: 1 lug – 15 ago/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('dalle date si torna a un periodo di settimane, con la stessa categoria', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    monta('admin', '/report?da=2026-07-01&a=2026-08-15&categoria=Hyrox')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ultime 12 settimane' }))
+    await waitFor(() => expect(rotta()).toBe('/report?periodo=12&categoria=Hyrox'))
+    expect(screen.getByText('Ultime 12 settimane', { selector: 'p' })).toBeInTheDocument()
+  })
+
+  it('le date si scelgono dal foglio, anche partendo dalla settimana', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    monta()
+    await userEvent.click(await screen.findByRole('button', { name: 'Dal… al…' }))
+    const foglio = await screen.findByRole('dialog', { name: 'Scegli le date' })
+    expect(foglio).toBeInTheDocument()
+  })
+})

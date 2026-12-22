@@ -9,7 +9,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { traccia } from '../lib/avvioStatistiche'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { format } from 'date-fns'
+import { addDays, format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { supabase } from '../supabaseClient'
 import { useAuth } from '../App'
@@ -36,7 +36,9 @@ import { leggiEstratti } from '../lib/noteEstratte'
 import { eEsempio } from '../lib/atletaEsempio/riconosci'
 import { csvDa, nomeFileAnalisi } from '../lib/esportaCsv'
 import { leggiComeStaiFra, comeStaiPerSettimana, mediaComeStaiPer } from '../lib/comeStai'
-import { leggiPeriodo, percorsoReport, PERIODO_ANALISI } from '../lib/periodoReport'
+import {
+  intervalloConfronto, leggiIntervallo, leggiPeriodo, percorsoReport, settimaneIntervallo, PERIODO_ANALISI,
+} from '../lib/periodoReport'
 import { useFunzione } from '../useFunzione'
 
 // L'analisi della corsa (spec 2026-12-21-analisi-corsa-design): con la
@@ -52,7 +54,31 @@ export const INTERRUTTORE_ANALISI_CORSA = 'analisi_corsa'
 /** Righe per lettura: il massimo che Supabase restituisce di serie. */
 export const PAGINA = 1000
 
-const etichetta = (s) => format(s.inizio, 'd MMM', { locale: it })
+// Il primo giorno mostrato: è il lunedì, tranne nella prima settimana di un periodo libero.
+const etichetta = (s) => format(parseISO(s.da), 'd MMM', { locale: it })
+
+// L'ACWR confronta una settimana con le quattro prima.
+const GIORNI_CRONICO = 28
+
+/**
+ * Le settimane da mostrare, quelle del periodo prima e da quando a quando
+ * leggere. `libero` (`{ da, a }`) vince sulle `periodo` settimane.
+ * ⚠️ `intera` è l'ultima settimana di un periodo libero SENZA il taglio alla
+ * data di fine: il carico di due giorni contro quattro settimane intere
+ * direbbe «scarico» a chi non ha scaricato niente.
+ */
+function quadroPeriodo(periodo, libero, oggi) {
+  if (!libero) {
+    const settimane = settimaneDelPeriodo(periodo, oggi)
+    const precedenti = periodoPrecedente(periodo, oggi)
+    return { settimane, precedenti, intera: null, dal: precedenti[0].da, al: settimane.at(-1).a }
+  }
+  const settimane = settimaneIntervallo(libero, oggi)
+  const precedenti = settimaneIntervallo(intervalloConfronto(libero, 'prima'), oggi)
+  const intera = settimane.at(-1).intera
+  const cronico = format(addDays(intera.inizio, -GIORNI_CRONICO), 'yyyy-MM-dd')
+  return { settimane, precedenti, intera, dal: [precedenti[0].da, cronico].sort()[0], al: intera.a }
+}
 
 /**
  * Tutte le assegnazioni fra due date, a pagine.
@@ -100,6 +126,11 @@ function AnalisiPeriodoVera({ atletaId = null }) {
 
   const letto = leggiPeriodo(parametri)
   const periodo = typeof letto === 'number' ? letto : PERIODO_ANALISI
+  // «Dal… al…» vince sulle settimane. Un oggetto nuovo a ogni disegno: nelle
+  // dipendenze vanno le due date.
+  const libero = leggiIntervallo(parametri)
+  const daLibero = libero?.da ?? null
+  const aLibero = libero?.a ?? null
   const categoria = CATEGORIE_ANALISI.includes(parametri.get('categoria')) ? parametri.get('categoria') : null
 
   const [atleti, setAtleti] = useState([])
@@ -117,15 +148,13 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     const carica = async () => {
       setStato('carico')
       const adesso = new Date()
-      // Il periodo, quello prima per il confronto (il cronico dell'ACWR ci
-      // sta dentro: quattro settimane, e il periodo più corto è di quattro).
-      const da = periodoPrecedente(periodo, adesso)[0].da
-      const a = settimaneDelPeriodo(periodo, adesso).at(-1).a
+      // Il periodo, quello prima per il confronto e il cronico dell'ACWR.
+      const quadro = quadroPeriodo(periodo, daLibero && { da: daLibero, a: aLibero }, adesso)
       const [atletiRes, assRes, risposte] = await Promise.all([
         supabase.from('athletes').select('id, name, surname, photo_url, notes').is('deleted_at', null),
-        leggiAssegnazioni(da, a),
+        leggiAssegnazioni(quadro.dal, quadro.al),
         // Solo il periodo: il confronto col periodo prima non usa «Come sta».
-        leggiComeStaiFra(settimaneDelPeriodo(periodo, adesso)[0].da, a),
+        leggiComeStaiFra(quadro.settimane[0].da, quadro.settimane.at(-1).a),
       ])
       if (!vivo) return
       // ⚠️ Una lettura fallita non si inghiotte: senza righe la pagina
@@ -145,7 +174,7 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     }
     carica()
     return () => { vivo = false }
-  }, [periodo, user?.id])
+  }, [periodo, daLibero, aLibero, user?.id])
 
   // I risultati che l'atleta ha scritto nelle note («Dalle note»), solo con un
   // atleta scelto: servono allo storico di un esercizio. Se la lettura fallisce
@@ -159,8 +188,10 @@ function AnalisiPeriodoVera({ atletaId = null }) {
   }, [atletaId])
 
   const oggi = useMemo(() => new Date(caricatoIl), [caricatoIl])
-  const settimane = useMemo(() => settimaneDelPeriodo(periodo, oggi), [periodo, oggi])
-  const precedenti = useMemo(() => periodoPrecedente(periodo, oggi), [periodo, oggi])
+  const { settimane, precedenti, intera } = useMemo(
+    () => quadroPeriodo(periodo, daLibero && { da: daLibero, a: aLibero }, oggi),
+    [periodo, daLibero, aLibero, oggi]
+  )
 
   const scelto = atletaId ? atleti.find(a => a.id === atletaId) || null : null
   const visti = useMemo(() => (scelto ? [scelto] : atleti), [scelto, atleti])
@@ -175,7 +206,12 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     // «Come sta» non dipende dalla categoria: è com'era l'atleta, non la seduta.
     const visibili = new Set(visti.map(a => a.id))
     const risposte = comeStai.filter(r => visibili.has(r.athlete_id))
-    const tabella = tabellaAnalisi(visti, righe, settimane)
+    // Con le date libere l'«Ultima seduta» è l'ultima fino alla data di fine, e
+    // l'ACWR si conta sulla settimana intera (`quadroPeriodo`).
+    const acwr = intera && new Map(tabellaAnalisi(visti, righe, [intera]).map(r => [r.id, r.acwr]))
+    const fino = settimane.at(-1).a
+    const tabella = tabellaAnalisi(visti, intera ? righe.filter(r => r.completed_date <= fino) : righe, settimane)
+      .map(r => (acwr ? { ...r, acwr: acwr.get(r.id) ?? null } : r))
       .map(r => ({ ...r, comeSta: mediaComeStaiPer(risposte, r.id, settimane) }))
     return {
       numeri: confrontoPeriodi(corrente, prima),
@@ -186,7 +222,7 @@ function AnalisiPeriodoVera({ atletaId = null }) {
       comeSta: comeStaiPerSettimana(risposte, settimane),
       tabella,
     }
-  }, [visti, righe, settimane, precedenti, comeStai])
+  }, [visti, righe, settimane, precedenti, intera, comeStai])
 
   // La sezione corsa: `null` finché l'interruttore non si sa (scheletro, non i riquadri per un attimo).
   const conCorsa = categoria === 'Running' && !!atletaId
@@ -198,7 +234,7 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     : []), [sezioneCorsa, assegnazioni, atletaId, daPeriodo, aPeriodo])
 
   if (role === 'athlete') return null
-  const scegliAtleta = (id) => id && navigate(percorsoReport({ atletaId: id, periodo, categoria }))
+  const scegliAtleta = (id) => id && navigate(percorsoReport({ atletaId: id, periodo, categoria, da: daLibero, a: aLibero }))
 
   const cambia = (chiave, valore) => {
     const nuovi = new URLSearchParams(parametri)
@@ -225,14 +261,15 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
     const a = document.createElement('a')
     a.href = url
-    a.download = nomeFileAnalisi(periodo, scelto ? `${scelto.name} ${scelto.surname || ''}` : null)
+    a.download = nomeFileAnalisi(libero ? libero.settimane : periodo, scelto ? `${scelto.name} ${scelto.surname || ''}` : null)
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const categorieVisibili = categoria ? [categoria] : CATEGORIE_ANALISI
   const colonne = settimane.map(etichetta)
-  const intervallo = `${format(settimane[0].inizio, 'd MMM', { locale: it })} – ${format(settimane.at(-1).fine, 'd MMM yyyy', { locale: it })}`
+  const giorno = (iso, forma) => format(parseISO(iso), forma, { locale: it })
+  const intervallo = `${giorno(settimane[0].da, 'd MMM')} – ${giorno(settimane.at(-1).a, 'd MMM yyyy')}`
   const ordinati = [...analisi.tabella].sort((a, b) => a.nome.localeCompare(b.nome))
 
   return (
@@ -253,7 +290,7 @@ function AnalisiPeriodoVera({ atletaId = null }) {
             dettaglio="L'analisi nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare." />
         ) : sezioneCorsa === null ? <ScheletroAnalisi /> : sezioneCorsa ? (
           <Suspense fallback={<ScheletroAnalisi />}>
-            <SezioneCorsaAtleta atletaId={atletaId} periodo={{ da: daPeriodo, a: aPeriodo, settimane: periodo }}
+            <SezioneCorsaAtleta atletaId={atletaId} periodo={{ da: daPeriodo, a: aPeriodo, settimane: libero ? libero.settimane : periodo }}
               assegnazioni={assegnazioniCorsa} confronto={null} />
           </Suspense>
         ) : (
@@ -297,7 +334,7 @@ function AnalisiPeriodoVera({ atletaId = null }) {
                 <Linea titolo="Gradimento" colore={BRAND}
                   punti={analisi.gradimento.map((p, i) => ({ etichetta: colonne[i], valore: p.valore }))} />
               </Riquadro>
-              <Riquadro titolo="Carico: ACWR della settimana in corso"
+              <Riquadro titolo={`Carico: ACWR della settimana ${intera && !intera.corrente ? `del ${giorno(intera.da, 'd MMM')}` : 'in corso'}`}
                 spiega={`La fascia chiara va da ${String(ACWR_BASSO).replace('.', ',')} a ${String(ACWR_ALTO).replace('.', ',')}: sopra si rischia, sotto si perde forma.`}>
                 <Striscia titolo="ACWR per atleta" fascia={[ACWR_BASSO, ACWR_ALTO]} minimo={0} massimo={2.5}
                   voci={ordinati.map(r => ({ id: r.id, nome: r.nome, valore: r.acwr }))} />

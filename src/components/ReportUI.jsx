@@ -23,7 +23,7 @@ import { decimale, oreMinuti, VERDETTI } from '../lib/reportSettimanale'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
 import { useBottomSheet } from '../useBottomSheet'
-import { intervalloLibero } from '../lib/periodoReport'
+import { intervalloLibero, testoIntervallo } from '../lib/periodoReport'
 
 const CustomDatePicker = lazy(() => import('./CustomDatePicker'))
 
@@ -87,14 +87,6 @@ function Tacche({ completati, assegnati, massimo = 7 }) {
  * ⚠️ «Successiva» si spegne sul futuro invece di sparire: un comando che
  * compare e scompare sposta l'altro di mezza riga a ogni tocco.
  */
-/** «1 set – 15 ott»: l'anno solo se non è quello in corso, e una volta se è uno. */
-function testoIntervallo({ da, a }) {
-  const [dal, al] = [parseISO(da), parseISO(a)]
-  const anno = dal.getFullYear() !== al.getFullYear() || al.getFullYear() !== new Date().getFullYear()
-  const scrivi = (d, formato) => format(d, formato, { locale: it })
-  return `${scrivi(dal, dal.getFullYear() !== al.getFullYear() ? 'd MMM yyyy' : 'd MMM')} – ${scrivi(al, anno ? 'd MMM yyyy' : 'd MMM')}`
-}
-
 /** Il foglio di «Dal… al…»: due date. `onScegli` le riceve già a posto (`intervalloLibero`). */
 function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
   const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
@@ -217,8 +209,9 @@ export function SceltaPeriodo({ periodo, periodi, onCambia, className = '', onIn
   )
 }
 
+/** `lungo`: quante settimane, al posto della settimana. `date`: il testo delle date libere («1 set – 15 ott»). */
 export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva, onRegole,
-  lungo = null, sceltaPeriodo = null }) {
+  lungo = null, date = null, sceltaPeriodo = null }) {
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
                     bg-[#0B0B0B]/85 backdrop-blur-xl border-b border-white/[.06]">
@@ -254,7 +247,7 @@ export function TestataReport({ etichetta, numero, corrente, avanti, onIndietro,
           data, che è l'unica cosa che dice quale settimana si sta guardando.
           Trovato guardando la pagina a 375px, non leggendo il codice. */}
       <p className={`mt-2 ${META} truncate`}>
-        {lungo ? `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
+        {lungo ? date || `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
       </p>
       {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
     </div>

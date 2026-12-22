@@ -408,3 +408,19 @@ describe('Report atleta — recap', () => {
     expect(await screen.findByText(/Nessun dato dall'orologio/)).toBeInTheDocument()
   })
 })
+
+// ── Le date libere (22/12/2026) ───────────────────────────────────────────
+
+describe('Report atleta — «Dal… al…»', () => {
+  const originale = window.matchMedia
+  afterEach(() => { window.matchMedia = originale })
+
+  it.each([['telefono', false], ['desktop', true]])('%s: la testata dice le date', async (_, largo) => {
+    window.matchMedia = vi.fn(() => ({ matches: largo, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    monta('admin', '/report/a1?da=2026-07-01&a=2026-08-15')
+    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
+    expect(screen.getByText('1 lug – 15 ago', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.queryByText(/^Ultime \d+ settimane$/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
+  })
+})

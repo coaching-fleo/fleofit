@@ -46,7 +46,7 @@ const conSegno = (n) => `${n > 0 ? '+' : ''}${decimale(n)}`
 
 export function TestataReportAtleta({
   nome, foto, etichetta, numero, corrente, avanti, onIndietro, onPrecedente, onSuccessiva,
-  lungo = null, sceltaPeriodo = null,
+  lungo = null, date = null, sceltaPeriodo = null,
 }) {
   return (
     <div className="sticky top-0 z-30 -mx-4 px-4 pt-[calc(var(--margine-alto)+0.875rem)] pb-3
@@ -74,7 +74,7 @@ export function TestataReportAtleta({
           mezzo ai bottoni tondi «31 ago – 6 set» finiva troncato, e spariva
           proprio la data che dice quale settimana si sta guardando. */}
       <p className={`mt-2 ${META} truncate`}>
-        {lungo ? `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
+        {lungo ? date || `Ultime ${lungo} settimane` : <>Settimana {numero} · {etichetta}{corrente ? ' · in corso' : ''}</>}
       </p>
       {sceltaPeriodo && <div className="mt-2.5">{sceltaPeriodo}</div>}
     </div>
