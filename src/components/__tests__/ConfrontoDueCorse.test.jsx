@@ -1,27 +1,20 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, act } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import ConfrontoDueCorse from '../corsa/analisi/ConfrontoDueCorse'
 
 // Perché questi test esistono (Task 7 dell'analisi della corsa)
 // ─────────────────────────────────────────────────────────────
-//  · i numeri già noti si vedono SUBITO: solo i giri aspettano la rete;
 //  · «Prima» e «Dopo» li decide la data, non l'ordine dei tocchi;
-//  · i giri si confrontano solo se sono lo stesso numero, se no si dice perché;
-//  · «nessun numero si inventa»: ciò che manca è «—», e una lettura fallita
-//    non diventa «l'orologio non ha registrato i giri» (né il contrario);
-//  · una risposta arrivata dopo aver cambiato corse non sostituisce quelle nuove.
+//  · i giri sono già nelle righe lette dal Report: si vedono subito, senza rete;
+//  · si confrontano solo giri simili: 400 m contro 1 km direbbe «più veloce» di
+//    due lavori diversi, e un recupero più svelto non è un progresso;
+//  · «nessun numero si inventa»: ciò che manca, o non si può confrontare, è «—».
 
-// Una promessa per ogni lettura, da risolvere a mano: { attivita, rispondi }.
-const letture = vi.hoisted(() => [])
-vi.mock('../../supabaseClient', () => ({ supabase: { finto: true } }))
-vi.mock('../../lib/attivitaGarmin', async (originale) => ({
-  ...(await originale()),
-  leggiDettagliCorsa: vi.fn((_s, attivita) => new Promise(rispondi => { letture.push({ attivita, rispondi }) })),
-}))
-
-const { default: ConfrontoDueCorse } = await import('../corsa/analisi/ConfrontoDueCorse')
-
-const giriDa = (passi) => passi.map((p, i) => ({ n: i + 1, distanza_m: 1000, tempo_s: p, passo_s: p, fc: 150 }))
+// Un giro: di base 1 km al passo dato.
+const giro = (passo_s, extra = {}) => ({ distanza_m: 1000, tempo_s: passo_s, passo_s, fc: 150, ...extra })
+const numera = (giri) => giri.map((g, i) => ({ n: i + 1, ...g }))
+const giriDa = (passi) => numera(passi.map(p => giro(p)))
 const chiesto = (n) => Array.from({ length: n }, () => ({ tipo: 'corsa', obiettivo: 'passo', veloce_s: 290, lento_s: 300 }))
 
 // Una corsa come la restituisce `leggiCorseAnalisi`.
@@ -33,19 +26,13 @@ const corsa = (id, giorno, extra = {}) => ({
 const vecchia = corsa('v', '2025-11-03', { durata_s: 3060 })
 const nuova = corsa('n', '2026-10-05', { distanza_m: 12500, durata_s: 3600, fc_media: 148 })
 
-const rispondi = async (id, dettagli) => {
-  const l = letture.findLast(x => (x.attivita.garmin_id ?? x.attivita.apple_id) === id)
-  await act(async () => { l.rispondi(dettagli) })
-}
 const celle = (tabella, riga) => within(within(tabella).getByRole('row', { name: riga })).getAllByRole('cell').map(c => c.textContent)
 const numeri = () => screen.getByRole('table', { name: 'I numeri delle due corse' })
 const giri = () => screen.queryByRole('table', { name: 'Giro per giro' })
 const apri = (a, b, onChiudi = () => {}) => render(<ConfrontoDueCorse a={a} b={b} onChiudi={onChiudi} />)
 
-beforeEach(() => { letture.length = 0 })
-
 describe('ConfrontoDueCorse · i numeri', () => {
-  it('la corsa più vecchia è «Prima» anche se è stata scelta per seconda, e i numeri ci sono prima della rete', () => {
+  it('la corsa più vecchia è «Prima» anche se è stata scelta per seconda, e giri e numeri ci sono subito', () => {
     apri(nuova, vecchia)
     expect(within(numeri()).getAllByRole('columnheader').map(c => c.textContent).filter(Boolean)).toEqual(['Prima', 'Dopo'])
     expect(celle(numeri(), /^Data/)).toEqual(['3 nov 2025', '5 ott 2026'])
@@ -53,8 +40,8 @@ describe('ConfrontoDueCorse · i numeri', () => {
     expect(celle(numeri(), /^Passo medio/)).toEqual(['5:06 /km', '4:48 /km'])
     expect(celle(numeri(), /^FC media/)).toEqual(['150 bpm', '148 bpm'])
     expect(celle(numeri(), /^Nel passo chiesto/)).toEqual(['—', '—'])
-    expect(giri()).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('Carico i giri')
+    expect(giri()).toBeInTheDocument()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('un numero che manca è «—», mai zero', () => {
@@ -79,80 +66,117 @@ describe('ConfrontoDueCorse · i numeri', () => {
     expect(celle(numeri(), /^Distanza/)).toEqual(['5 km', '8 km'])
     expect(screen.getByText(/stesso giorno/)).toBeInTheDocument()
   })
+
+  it('stesso giorno ma con l\'ora d\'inizio nella riga: decide l\'ora', () => {
+    apri(corsa('sera', '2026-02-01', { distanza_m: 5000, inizio: '2026-02-01T18:00:00+00:00' }),
+      corsa('mattina', '2026-02-01', { distanza_m: 8000, inizio: '2026-02-01T07:00:00Z' }))
+    expect(celle(numeri(), /^Distanza/)).toEqual(['8 km', '5 km'])
+    expect(screen.queryByText(/stesso giorno/)).toBeNull()
+  })
 })
 
-describe('ConfrontoDueCorse · giro per giro', () => {
-  it('legge i dettagli con la chiave della tabella giusta, Garmin e Apple Watch', () => {
-    apri(vecchia, { ...nuova, fonte: 'apple' })
-    expect(letture.map(l => l.attivita)).toEqual([{ garmin_id: 'v' }, { apple_id: 'n' }])
-  })
+const conGiri = (g1, g2) => apri({ ...vecchia, giri: numera(g1) }, { ...nuova, giri: numera(g2) })
+const scarti = () => within(giri()).getAllByRole('row').slice(1).map(r => within(r).getAllByRole('cell')[2]?.textContent)
 
-  it('stesso numero di giri: lo scarto ha sempre il segno, verde se più veloce, arancione se più lento', async () => {
-    apri(vecchia, nuova)
-    await rispondi('v', { giri: giriDa([300, 300, 300, 300]) })
-    expect(giri()).toBeNull()
-    await rispondi('n', { giri: giriDa([292, 307, 300, null]) })
-    expect(celle(giri(), /^1 /)).toEqual(['5:00 /km', '4:52 /km', '−8 s, più veloce'])
-    expect(celle(giri(), /^2 /)).toEqual(['5:00 /km', '5:07 /km', '+7 s, più lento'])
-    expect(celle(giri(), /^3 /)).toEqual(['5:00 /km', '5:00 /km', '±0 s'])
-    expect(celle(giri(), /^4 /)).toEqual(['5:00 /km', '—', '—'])
+describe('ConfrontoDueCorse · giro per giro', () => {
+  it('lo scarto ha sempre il segno, verde se più veloce, arancione se più lento', () => {
+    conGiri([giro(300), giro(300), giro(300), giro(300)], [giro(292), giro(307), giro(300), giro(null)])
+    expect(celle(giri(), /^1 /)).toEqual(['5:00 /km 1,00 km', '4:52 /km 1,00 km', '−8 s, più veloce'])
+    expect(celle(giri(), /^2 /)[2]).toBe('+7 s, più lento')
+    expect(celle(giri(), /^3 /)[2]).toBe('±0 s')
+    expect(celle(giri(), /^4 /).slice(1)).toEqual(['— 1,00 km', '—'])
     expect(screen.getByText('−8 s')).toHaveClass('text-green-400')
     expect(screen.getByText('+7 s')).toHaveClass('text-orange-400')
-    expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('numero di giri diverso: nessuna tabella, e dice perché', async () => {
-    apri(vecchia, nuova)
-    await rispondi('v', { giri: giriDa([300, 300]) })
-    await rispondi('n', { giri: giriDa([300]) })
+  it('numero di giri diverso: nessuna tabella, e dice perché', () => {
+    conGiri([giro(300), giro(300)], [giro(300)])
     expect(giri()).toBeNull()
     expect(screen.getByText(/«Prima» ha 2 giri, «Dopo» ne ha 1/)).toBeInTheDocument()
   })
 
-  it('una lettura fallita si dice, e il resto della scheda rimane', async () => {
-    apri(vecchia, nuova)
-    await rispondi('v', { giri: giriDa([300, 300, 300]) })
-    await rispondi('n', null)
+  it('una corsa senza giri: nessuna tabella, e dice quale', () => {
+    apri({ ...vecchia, giri: null }, nuova)
     expect(giri()).toBeNull()
-    expect(screen.getByText(/Non sono riuscito a leggere i giri della corsa «Dopo»/)).toBeInTheDocument()
-    expect(celle(numeri(), /^Distanza/)).toEqual(['10 km', '12,5 km'])
+    expect(screen.getByText(/La corsa «Prima» non ha i giri/)).toBeInTheDocument()
   })
 
-  it('una corsa che non ha mai avuto dettagli non è una lettura fallita', async () => {
-    apri({ ...vecchia, giri: null }, nuova)
-    await rispondi('v', null)
-    await rispondi('n', { giri: giriDa([300, 300, 300]) })
-    expect(screen.getByText(/La corsa «Prima» non ha i giri/)).toBeInTheDocument()
-    expect(screen.queryByText(/Non sono riuscito/)).toBeNull()
+  it('6 × 400 m contro 6 × 1 km: distanze a vista, nessuno scarto, e una frase', () => {
+    const quattrocento = Array.from({ length: 6 }, () => giro(240, { distanza_m: 400, tempo_s: 96 }))
+    conGiri(quattrocento, Array.from({ length: 6 }, () => giro(270)))
+    expect(celle(giri(), /^1 /)).toEqual(['4:00 /km 0,40 km', '4:30 /km 1,00 km'])
+    expect(within(giri()).queryByRole('columnheader', { name: 'Scarto' })).toBeNull()
+    expect(screen.getByText(/Nessun giro si può confrontare/)).toBeInTheDocument()
+    expect(screen.queryByText(/più lento/)).toBeNull()
+  })
+
+  it('3 minuti a 667 m contro 750 m: si confrontano per la durata', () => {
+    conGiri([giro(270, { distanza_m: 667, tempo_s: 180 })], [giro(240, { distanza_m: 750, tempo_s: 180.4 })])
+    expect(scarti()).toEqual(['−30 s, più veloce'])
+  })
+
+  it('i margini: 5% del giro più lungo, almeno 20 m, oppure 3 secondi', () => {
+    // Le durate della seconda corsa sono lontane, tranne nelle ultime due righe.
+    const g = (distanza_m, tempo_s) => giro(300, { distanza_m, tempo_s })
+    conGiri([g(950, 300), g(949, 300), g(100, 60), g(100, 60), g(400, 100), g(400, 100), g(null, 300)],
+      [g(1000, 900), g(1000, 900), g(120, 900), g(121, 900), g(800, 103), g(800, 104), g(null, 900)])
+    expect(scarti()).toEqual(['±0 s', '—', '±0 s', '—', '±0 s', '—', '—'])
+  })
+
+  it('l\'ultimo giro è un avanzo: «—» solo lì, gli altri si confrontano', () => {
+    conGiri([giro(300), giro(300), giro(330, { distanza_m: 20, tempo_s: 7 })],
+      [giro(295), giro(290), giro(310, { distanza_m: 350, tempo_s: 109 })])
+    expect(scarti()).toEqual(['−5 s, più veloce', '−10 s, più veloce', '—'])
+    expect(screen.getByText(/troppo diversi/)).toBeInTheDocument()
+  })
+})
+
+describe('ConfrontoDueCorse · i tipi di giro', () => {
+  const rec = (passo, extra) => giro(passo, { distanza_m: 140, tempo_s: 90, ...extra })
+
+  it('un recupero più svelto resta grigio, col suo nome sotto il numero', () => {
+    conGiri([giro(240, { tipo: 'corsa' }), rec(667, { tipo: 'recupero' })],
+      [giro(238, { tipo: 'corsa' }), rec(629, { tipo: 'recupero' })])
+    expect(scarti()).toEqual(['−2 s, più veloce', '−38 s'])
+    expect(screen.getByText('−38 s')).toHaveClass('text-gray-400')
+    expect(screen.getByText('−38 s')).not.toHaveClass('text-green-400')
+    expect(within(giri()).getByRole('rowheader', { name: '2 Recupero' })).toBeInTheDocument()
+    expect(within(giri()).getByRole('rowheader', { name: '1' })).toBeInTheDocument()
+  })
+
+  it('il tipo arriva dal programma quando il giro non lo dice', () => {
+    const programma = [{ tipo: 'riscaldamento' }, { tipo: 'corsa' }, { tipo: 'defaticamento' }]
+    const g = (p) => giriDa([p, p, p])
+    apri({ ...vecchia, giri: g(300), programma }, { ...nuova, giri: g(290), programma })
+    expect(scarti()).toEqual(['−10 s', '−10 s, più veloce', '−10 s'])
+    expect(within(giri()).getByRole('rowheader', { name: '1 Riscaldamento' })).toBeInTheDocument()
+    expect(within(giri()).getByRole('rowheader', { name: '3 Defaticamento' })).toBeInTheDocument()
+  })
+
+  it('un programma con un altro numero di passi non dà il nome ai giri', () => {
+    const programma = [{ tipo: 'riscaldamento' }]
+    apri({ ...vecchia, giri: giriDa([300, 300]), programma }, { ...nuova, giri: giriDa([290, 290]), programma })
+    expect(scarti()).toEqual(['−10 s, più veloce', '−10 s, più veloce'])
+  })
+
+  it('tipi diversi: quel giro non si confronta, e si vede perché', () => {
+    conGiri([giro(300), giro(300, { tipo: 'corsa' })], [giro(300), giro(290, { tipo: 'recupero' })])
+    expect(scarti()).toEqual(['±0 s', '—'])
+    expect(celle(giri(), /^2/).slice(0, 2)).toEqual(['5:00 /km Corsa 1,00 km', '4:50 /km Recupero 1,00 km'])
+  })
+
+  it('un tipo noto da una parte sola: si confronta, in grigio se è un recupero', () => {
+    conGiri([rec(667, { tipo: 'recupero' })], [rec(629)])
+    expect(scarti()).toEqual(['−38 s'])
   })
 })
 
 describe('ConfrontoDueCorse · cambio e chiusura', () => {
-  it('cambiate le corse, la risposta vecchia arrivata tardi non conta', async () => {
-    const altra = corsa('z', '2026-10-12')
-    const { rerender } = apri(vecchia, nuova)
-    rerender(<ConfrontoDueCorse a={vecchia} b={altra} onChiudi={() => {}} />)
-    const [v1, n1, v2, z] = letture
-    await act(async () => { v2.rispondi({ giri: giriDa([310]) }); z.rispondi({ giri: giriDa([305]) }) })
-    expect(celle(giri(), /^1 /)).toEqual(['5:10 /km', '5:05 /km', '−5 s, più veloce'])
-    await act(async () => { v1.rispondi({ giri: giriDa([200]) }); n1.rispondi({ giri: giriDa([250]) }) })
-    expect(celle(giri(), /^1 /)).toEqual(['5:10 /km', '5:05 /km', '−5 s, più veloce'])
-  })
-
-  it('cambiate le corse, i giri di prima spariscono subito', async () => {
-    const { rerender } = apri(vecchia, nuova)
-    await rispondi('v', { giri: giriDa([300]) })
-    await rispondi('n', { giri: giriDa([290]) })
-    expect(giri()).toBeInTheDocument()
-    rerender(<ConfrontoDueCorse a={vecchia} b={corsa('z', '2026-10-12')} onChiudi={() => {}} />)
-    expect(giri()).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('Carico i giri')
-  })
-
-  it('le stesse corse ridisegnate non si riscaricano', () => {
-    const { rerender } = apri(vecchia, nuova)
-    rerender(<ConfrontoDueCorse a={{ ...vecchia }} b={{ ...nuova }} onChiudi={() => {}} />)
-    expect(letture).toHaveLength(2)
+  it('cambiate le corse, cambiano anche i giri', () => {
+    const { rerender } = conGiri([giro(300)], [giro(290)])
+    expect(scarti()).toEqual(['−10 s, più veloce'])
+    rerender(<ConfrontoDueCorse a={{ ...vecchia, giri: giriDa([300]) }} b={corsa('z', '2026-10-12', { giri: giriDa([305]) })} onChiudi={() => {}} />)
+    expect(scarti()).toEqual(['+5 s, più lento'])
   })
 
   it('la X chiude', async () => {

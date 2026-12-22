@@ -1,19 +1,14 @@
-import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { X } from 'lucide-react'
-import { supabase } from '../../../supabaseClient'
-import { leggiDettagliCorsa } from '../../../lib/attivitaGarmin'
-import { confrontoGiri } from '../../../lib/corsaGarmin'
+import { confrontoGiri, kmGiro } from '../../../lib/corsaGarmin'
+import { NOMI_PASSO } from '../../../lib/passiCorsa'
 import { VETRO } from '../../../lib/stiliCard'
 import { testoKm, testoPasso } from './formato'
 
 const valido = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0
 const listaGiri = (d) => (Array.isArray(d?.giri) ? d.giri : [])
 const quanti = (n) => (n === 1 ? '1 giro' : `${n} giri`)
-
-// Dalle colonne di `leggiCorseAnalisi` alla chiave che `leggiDettagliCorsa` conosce.
-const chiaveRiga = (fonte, id) => (fonte === 'apple' ? { apple_id: id } : { garmin_id: id })
 
 /** I giri nel passo chiesto fra quelli giudicati, come `nelPasso` di analisiCorsa.js; `null` senza programma. */
 function passoChiesto(c) {
@@ -44,20 +39,70 @@ const RIGHE = [
   { nome: 'Nel passo chiesto', valore: (c) => <PassoChiesto corsa={c} /> },
 ]
 
+// Quando due giri sono lo stesso lavoro: distanza entro il 5% del più lungo (mai
+// meno di 20 m: i giri ricostruiti dai campioni e il GPS sbagliano di qualche
+// metro), oppure stessa durata. La durata serve alle ripetute a tempo: 3 minuti
+// corsi meglio sono più metri, e la sola distanza li scarterebbe.
+const MARGINE_DISTANZA = 0.05
+const MARGINE_METRI = 20
+const MARGINE_DURATA_S = 3
+
+/** Il tipo del giro: dal file dell'orologio, o dal programma se ha un passo per ogni giro; `null` se non si sa. */
+function tipoGiro(corsa, i) {
+  const giri = listaGiri(corsa)
+  const dalProgramma = corsa.programma?.length === giri.length ? corsa.programma[i]?.tipo : null
+  return [giri[i].tipo, dalProgramma].find(t => NOMI_PASSO[t]) ?? null
+}
+
+function confrontabili(x, y) {
+  if (x.tipo && y.tipo && x.tipo !== y.tipo) return false
+  const [m1, m2] = [x.distanza_m, y.distanza_m]
+  if (valido(m1) && valido(m2) && Math.abs(m1 - m2) <= Math.max(MARGINE_METRI, MARGINE_DISTANZA * Math.max(m1, m2))) return true
+  return valido(x.tempo_s) && valido(y.tempo_s) && Math.abs(x.tempo_s - y.tempo_s) <= MARGINE_DURATA_S
+}
+
+/** Una riga per giro; chi chiama ha già controllato che i giri siano lo stesso numero. */
+function righeGiri([prima, dopo]) {
+  return listaGiri(prima).map((g, i) => {
+    const x = { ...g, tipo: tipoGiro(prima, i) }
+    const y = { ...listaGiri(dopo)[i], tipo: tipoGiro(dopo, i) }
+    const tipo = x.tipo ?? y.tipo
+    return {
+      x, y,
+      tipiDiversi: !!x.tipo && !!y.tipo && x.tipo !== y.tipo,
+      confrontabile: confrontabili(x, y),
+      // Riscaldamento, recupero e defaticamento: più svelti non vuol dire meglio.
+      diContorno: tipo && tipo !== 'corsa' ? tipo : null,
+    }
+  })
+}
+
 /** Lo scarto fra i passi COME SONO SCRITTI (arrotondati), così il conto torna a chi legge. */
-function Scarto({ prima, dopo }) {
-  if (!valido(prima) || !valido(dopo)) return '—'
-  const s = Math.round(dopo) - Math.round(prima)
-  if (s === 0) return <span className="text-gray-400">±0 s</span>
+function Scarto({ x, y, confrontabile, diContorno }) {
+  if (!confrontabile || !valido(x.passo_s) || !valido(y.passo_s)) return <span className="text-gray-500">—</span>
+  const s = Math.round(y.passo_s) - Math.round(x.passo_s)
+  const testo = `${s === 0 ? '±' : s < 0 ? '−' : '+'}${Math.abs(s)} s`
+  if (s === 0 || diContorno) return <span className="text-gray-400">{testo}</span>
   return (
     <>
-      <span className={`font-bold ${s < 0 ? 'text-green-400' : 'text-orange-400'}`}>{s < 0 ? '−' : '+'}{Math.abs(s)} s</span>
+      <span className={`font-bold ${s < 0 ? 'text-green-400' : 'text-orange-400'}`}>{testo}</span>
       <span className="sr-only">, {s < 0 ? 'più veloce' : 'più lento'}</span>
     </>
   )
 }
 
-function TabellaScarti({ prima, dopo }) {
+// Il passo e sotto la distanza, con due decimali: con uno 140 m sarebbero «0,1 km».
+function Giro({ giro, conTipo, colore }) {
+  return (
+    <td className="py-1.5 pr-2">
+      <span className={`block whitespace-nowrap ${colore}`}>{testoPasso(giro.passo_s)}</span>{' '}
+      {conTipo && <><span className="block text-[11px] text-gray-500">{NOMI_PASSO[giro.tipo]}</span>{' '}</>}
+      <span className="block text-[11px] text-gray-500">{kmGiro(giro.distanza_m) || '—'}</span>
+    </td>
+  )
+}
+
+function TabellaScarti({ righe, conScarto }) {
   return (
     <table aria-label="Giro per giro" className="w-full text-[13px] tabular-nums">
       <thead>
@@ -65,16 +110,21 @@ function TabellaScarti({ prima, dopo }) {
           <th scope="col" className="font-semibold text-gray-500">Giro</th>
           <th scope="col" className="font-semibold text-white">Prima</th>
           <th scope="col" className="font-semibold text-brand">Dopo</th>
-          <th scope="col" className="font-semibold text-gray-500 text-right">Scarto</th>
+          {conScarto && <th scope="col" className="font-semibold text-gray-500 text-right">Scarto</th>}
         </tr>
       </thead>
       <tbody>
-        {prima.map((g, i) => (
-          <tr key={i} className="h-8 border-t border-white/[.06]">
-            <th scope="row" className="font-normal text-left text-gray-400">{i + 1}</th>
-            <td className="text-white">{testoPasso(g.passo_s)}</td>
-            <td className="text-brand">{testoPasso(dopo[i].passo_s)}</td>
-            <td className="text-right"><Scarto prima={g.passo_s} dopo={dopo[i].passo_s} /></td>
+        {righe.map((r, i) => (
+          <tr key={i} className="border-t border-white/[.06] align-top">
+            <th scope="row" className="py-1.5 pr-2 font-normal text-left text-gray-400">
+              {i + 1}
+              {r.diContorno && !r.tipiDiversi && (
+                <>{' '}<span className="block text-[11px] text-gray-500">{NOMI_PASSO[r.diContorno]}</span></>
+              )}
+            </th>
+            <Giro giro={r.x} conTipo={r.tipiDiversi} colore="text-white" />
+            <Giro giro={r.y} conTipo={r.tipiDiversi} colore="text-brand" />
+            {conScarto && <td className="py-1.5 text-right whitespace-nowrap"><Scarto {...r} /></td>}
           </tr>
         ))}
       </tbody>
@@ -82,22 +132,12 @@ function TabellaScarti({ prima, dopo }) {
   )
 }
 
-// Perché manca la tabella dei giri. `null` da `leggiDettagliCorsa` vuol dire sia
-// «lettura fallita» sia «nessun dettaglio salvato»: li distingue la riga, che
-// porta già parziali, giri e programma se nel database ci sono.
-const conDettagli = (c) => [c.parziali, c.giri, c.programma].some(l => Array.isArray(l) && l.length > 0)
-
-function perche(corse, dettagli) {
-  const fallite = [0, 1].filter(i => dettagli[i] === null && conDettagli(corse[i]))
-  const nomi = ['«Prima»', '«Dopo»']
-  if (fallite.length > 0) {
-    const quali = fallite.length === 2 ? 'delle due corse' : `della corsa ${nomi[fallite[0]]}`
-    return `Non sono riuscito a leggere i giri ${quali}. Controlla la connessione, chiudi e riprova.`
-  }
-  const [prima, dopo] = dettagli.map(d => listaGiri(d).length)
+/** Perché manca la tabella dei giri; `null` se si può fare. */
+function perche(corse) {
+  const [prima, dopo] = corse.map(c => listaGiri(c).length)
   if (prima === 0 && dopo === 0) return 'Queste due corse non hanno i giri dell\'orologio: il confronto si ferma ai numeri qui sopra.'
   if (prima === 0 || dopo === 0) {
-    return `La corsa ${nomi[prima === 0 ? 0 : 1]} non ha i giri dell'orologio: il confronto si ferma ai numeri qui sopra.`
+    return `La corsa ${prima === 0 ? '«Prima»' : '«Dopo»'} non ha i giri dell'orologio: il confronto si ferma ai numeri qui sopra.`
   }
   if (prima !== dopo) {
     return `«Prima» ha ${quanti(prima)}, «Dopo» ne ha ${dopo}: il confronto giro per giro si può fare solo con lo stesso numero di giri.`
@@ -105,36 +145,49 @@ function perche(corse, dettagli) {
   return null
 }
 
+function GiroPerGiro({ corse }) {
+  const motivo = perche(corse)
+  if (motivo) return <p className="mt-1 text-[13px] text-gray-400">{motivo}</p>
+  const righe = righeGiri(corse)
+  const conScarto = righe.some(r => r.confrontabile)
+  return (
+    <>
+      {conScarto
+        ? (
+          <p className="mt-0.5 mb-1 text-xs text-gray-500">
+            Lo scarto è sul passo, in secondi al km: verde se «Dopo» è più veloce, arancione se è più lento.
+            {righe.some(r => r.diContorno && r.confrontabile) && ' In grigio riscaldamento, recuperi e defaticamento.'}
+            {righe.some(r => !r.confrontabile) && ' Dove c\'è «—» i due giri sono troppo diversi, o manca un dato per confrontarli.'}
+          </p>
+        )
+        : (
+          <p className="mt-1 mb-1 text-[13px] text-gray-400">
+            Nessun giro si può confrontare: nelle due corse sono troppo diversi. Qui sotto trovi passo e distanza di ognuno.
+          </p>
+        )}
+      <TabellaScarti righe={righe} conScarto={conScarto} />
+    </>
+  )
+}
+
+/** Le due corse dalla più vecchia; `inOrdine` è falso se non si sa quale viene prima. */
+function ordina(a, b) {
+  // `inizio` (l'ora) c'è solo se la lettura lo porta: serve a due corse dello stesso giorno.
+  const scarto = a.giorno === b.giorno
+    ? Date.parse(a.inizio) - Date.parse(b.inizio)
+    : a.giorno < b.giorno ? -1 : 1
+  return { corse: scarto > 0 ? [b, a] : [a, b], inOrdine: scarto < 0 || scarto > 0 }
+}
+
 /**
  * Due corse affiancate, in cima alla sezione corsa del Report. «Prima» è la più
- * vecchia, qualunque sia stata scelta per prima. I numeri vengono dalle righe
- * di `leggiCorseAnalisi` e si vedono subito; i giri si scaricano con
- * `leggiDettagliCorsa`, e intanto se ne tiene il posto.
- * Lo scarto è sul PASSO, non sul tempo del giro: due giri di lunghezza diversa
- * si confrontano lo stesso.
+ * vecchia, qualunque sia stata scelta per prima. Tutto viene dalle righe di
+ * `leggiCorseAnalisi`, giri compresi: nessuna lettura in più.
+ * I giri si confrontano uno per uno, e solo se sono lo stesso lavoro
+ * (`confrontabili`): lo scarto fra un 400 m e un 1 km non direbbe niente.
  */
 export default function ConfrontoDueCorse({ a, b, onChiudi }) {
-  const corse = b.giorno < a.giorno ? [b, a] : [a, b]
-  const [{ fonte: fontePrima, id: idPrima }, { fonte: fonteDopo, id: idDopo }] = corse
-
-  // La lettura porta con sé la sua chiave: cambiate le corse, i giri di prima
-  // non si mostrano nemmeno per un attimo.
-  const chiave = `${fontePrima}-${idPrima}|${fonteDopo}-${idDopo}`
-  const [letti, setLetti] = useState({ chiave: null, dettagli: null })
-  useEffect(() => {
-    let vivo = true
-    Promise.all([
-      leggiDettagliCorsa(supabase, chiaveRiga(fontePrima, idPrima)),
-      leggiDettagliCorsa(supabase, chiaveRiga(fonteDopo, idDopo)),
-    ]).then(dettagli => { if (vivo) setLetti({ chiave, dettagli }) })
-    return () => { vivo = false }
-  }, [chiave, fontePrima, idPrima, fonteDopo, idDopo])
-  const dettagli = letti.chiave === chiave ? letti.dettagli : null
-
-  const motivo = dettagli && perche(corse, dettagli)
-  // Quante righe tenere: i giri che la riga conosce già; una sola se si va verso una frase.
-  const [attesiPrima, attesiDopo] = corse.map(c => listaGiri(c).length)
-  const attesi = attesiPrima === attesiDopo ? attesiPrima : 0
+  const { corse, inOrdine } = ordina(a, b)
 
   return (
     <section aria-labelledby="titolo-due-corse" className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-3xl p-4 md:p-5 min-w-0">
@@ -142,9 +195,9 @@ export default function ConfrontoDueCorse({ a, b, onChiudi }) {
         <div className="flex-1 min-w-0">
           <h2 id="titolo-due-corse" className="text-base font-extrabold text-white">Due corse a confronto</h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            {a.giorno === b.giorno
-              ? 'Sono dello stesso giorno: restano nell\'ordine in cui le hai scelte.'
-              : '«Prima» è la corsa più vecchia, «Dopo» la più recente.'}
+            {inOrdine
+              ? '«Prima» è la corsa più vecchia, «Dopo» la più recente.'
+              : 'Sono dello stesso giorno: restano nell\'ordine in cui le hai scelte.'}
           </p>
         </div>
         <button type="button" aria-label="Chiudi" onClick={onChiudi}
@@ -172,31 +225,7 @@ export default function ConfrontoDueCorse({ a, b, onChiudi }) {
       </table>
 
       <h3 className="mt-5 text-[13px] font-bold text-white">Giro per giro</h3>
-      {motivo
-        ? <p role="status" className="mt-1 text-[13px] text-gray-400">{motivo}</p>
-        : (
-          <>
-            <p className="mt-0.5 mb-1 text-xs text-gray-500">
-              Il passo di ogni giro. Lo scarto è in secondi al km: verde se «Dopo» è più veloce, arancione se è più lento.
-            </p>
-            {dettagli
-              ? <TabellaScarti prima={listaGiri(dettagli[0])} dopo={listaGiri(dettagli[1])} />
-              : (
-                <div role="status">
-                  <span className="sr-only">Carico i giri…</span>
-                  {/* Stesse altezze della tabella: h-7 la testata, h-8 ogni giro. */}
-                  <div aria-hidden="true" className="animate-pulse">
-                    {attesi > 0 && <div className="h-7" />}
-                    {Array.from({ length: Math.max(1, attesi) }, (_, i) => (
-                      <div key={i} className="h-8 border-t border-white/[.06] flex items-center">
-                        <span className="h-3 w-full rounded bg-white/[.06]" />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-          </>
-        )}
+      <GiroPerGiro corse={corse} />
     </section>
   )
 }
