@@ -1,0 +1,220 @@
+// La corsa nel Report di squadra (spec 2026-12-21-analisi-corsa-design, «La
+// lista di squadra»): chi ha corso nel periodo, prima chi è più carico. Il tocco
+// apre il report dell'atleta; con «Confronta» se ne scelgono due.
+//
+// ⚠️ Pigra come SezioneCorsaAtleta (`lazy()` da AnalisiPeriodo). Solo letture.
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ArrowDownRight, ArrowUpRight, Check, ChevronRight } from 'lucide-react'
+import { supabase } from '../../../supabaseClient'
+import { leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
+import { leggiCorseSquadra, nomiConfronto, periodoSquadra, righeSquadra } from '../../../lib/corsaSquadra'
+import { percorsoReport } from '../../../lib/periodoReport'
+import { iniziali, nomeAtleta } from '../../../lib/rigaAtleta'
+import { vibraScelta } from '../../../lib/aptica'
+import { VETRO } from '../../../lib/stiliCard'
+import { Riquadro } from '../../AnalisiUI'
+import { AvatarAtleta } from '../../AtletiUI'
+import { VuotoReport } from '../../ReportUI'
+import { testoKm, testoPasso, testoQuota } from './formato'
+
+const STATO = {
+  troppo: ['Troppo carico', 'bg-red-500/10 text-red-500 border-red-500/30'],
+  carico: ['In carico', 'bg-orange-500/10 text-orange-500 border-orange-500/30'],
+  equilibrio: ['In equilibrio', 'bg-white/5 text-gray-300 border-white/10'],
+  fresco: ['Fresco', 'bg-green-500/10 text-green-500 border-green-500/30'],
+}
+// La stessa altezza per la riga vera e per lo scheletro: la lista non salta.
+const ALTEZZA = 'min-h-[88px]'
+const RIGA = `w-full ${ALTEZZA} flex items-center gap-3 py-2.5 text-left`
+const RIGHE_SCHELETRO = 6
+
+/** I km sul periodo prima: verde se salgono, arancione se scendono. Senza un «prima» non dice niente. */
+function VariazioneKm({ valore }) {
+  if (valore === null) return null
+  if (Math.abs(valore) < 0.005) return <span className="font-bold text-gray-500">km come prima</span>
+  const Icona = valore > 0 ? ArrowUpRight : ArrowDownRight
+  return (
+    <span className={`inline-flex items-center gap-0.5 font-bold ${valore > 0 ? 'text-green-500' : 'text-orange-500'}`}>
+      <Icona size={13} aria-hidden="true" />
+      <span className="sr-only">{valore > 0 ? 'in aumento del' : 'in calo del'} </span>{testoQuota(Math.abs(valore))} km
+    </span>
+  )
+}
+
+function RigaCorsa({ riga, confronta, scelto, onTocco }) {
+  const [etichetta, tono] = STATO[riga.stato] || []
+  return (
+    <button type="button" onClick={onTocco} aria-pressed={confronta ? scelto : undefined}
+      className={`${RIGA} px-2 rounded-xl transition-colors ${scelto ? 'bg-brand/15' : 'hover:bg-white/[.04] active:bg-white/[.06]'}`}>
+      <AvatarAtleta foto={riga.atleta.photo_url} sigla={iniziali(riga.atleta)} />
+      <span className="flex-1 min-w-0">
+        <span className="flex items-center gap-2">
+          <span className="flex-1 min-w-0 text-[14.5px] font-bold text-white truncate">{riga.nome}</span>
+          {etichetta && <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold ${tono}`}>{etichetta}</span>}
+        </span>
+        <span className="block mt-1 text-[12px] text-gray-400 tabular-nums truncate">
+          {testoKm(riga.km)} · {riga.corse === 1 ? '1 corsa' : `${riga.corse} corse`} · {testoPasso(riga.passo_s)}
+        </span>
+        <span className="mt-1 flex items-center justify-between gap-2 text-[11.5px] tabular-nums">
+          <span><VariazioneKm valore={riga.variazioneKm} /></span>
+          <span className="shrink-0 text-gray-500">
+            {riga.forma === null ? 'Forma —' : `Forma ${Math.round(riga.forma)}${riga.affidabile ? '' : ' · poco storico'}`}
+          </span>
+        </span>
+      </span>
+      {confronta ? (
+        <span aria-hidden="true"
+          className={`shrink-0 w-6 h-6 rounded-full border flex items-center justify-center ${scelto ? 'bg-brand border-brand text-black' : 'border-white/25'}`}>
+          {scelto && <Check size={14} strokeWidth={3} />}
+        </span>
+      ) : <ChevronRight size={16} className="shrink-0 text-gray-600" aria-hidden="true" />}
+    </button>
+  )
+}
+
+function ScheletroLista({ quante }) {
+  return (
+    <Riquadro titolo="Prima chi è più carico" spiega="Leggo le corse degli atleti…">
+      <div className="min-h-11 mb-1" aria-hidden="true" />
+      <div className="flex flex-col divide-y divide-[#2a2a2a]" aria-hidden="true">
+        {Array.from({ length: quante }, (_, i) => (
+          <div key={i} data-testid="riga-scheletro" className={`${RIGA} px-2`}>
+            <span className="w-[42px] h-[42px] shrink-0 rounded-full bg-[#2a2a2a] animate-pulse" />
+            <span className="flex-1 flex flex-col gap-2">
+              <span className="h-4 w-32 rounded bg-[#2a2a2a] animate-pulse" />
+              <span className="h-3 w-44 rounded bg-[#2a2a2a] animate-pulse" />
+            </span>
+          </div>
+        ))}
+      </div>
+    </Riquadro>
+  )
+}
+
+function LettureFallite({ guasti, inRiprova, onRiprova }) {
+  const chi = guasti.length <= 3 ? guasti.map(nomeAtleta).join(', ') : `${guasti.length} atleti`
+  return (
+    <div role="alert" className="flex items-center gap-3 rounded-2xl bg-orange-500/10 border border-orange-500/30 px-4 py-2.5">
+      <p className="flex-1 min-w-0 text-[13px] text-orange-300">Non sono riuscito a leggere le corse di {chi}.</p>
+      <button type="button" onClick={onRiprova} disabled={inRiprova}
+        className={`shrink-0 min-h-11 px-4 rounded-xl ${VETRO} text-[13px] font-bold text-white disabled:opacity-50`}>
+        {inRiprova ? 'Riprovo…' : 'Riprova'}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * `atleti`: quelli del Report di squadra (`id, name, surname, photo_url`).
+ * `da`/`a`: il periodo mostrato (yyyy-MM-dd). `periodo` e `intervallo` servono
+ * solo ai link: le settimane, oppure le date libere `{ da, a }` se ci sono.
+ */
+export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo = null }) {
+  const navigate = useNavigate()
+  const [oggi] = useState(() => new Date())
+  const date = useMemo(() => periodoSquadra(da, a, oggi), [da, a, oggi])
+
+  // La lettura porta la sua chiave: finché non arriva quella del periodo di
+  // adesso si vede lo scheletro, e una risposta vecchia non scrive niente.
+  const elencoId = atleti.map(x => x.id).join(',')
+  const chiave = `${elencoId}|${date.dal}|${a}`
+  const [letta, setLetta] = useState({ chiave: null, esiti: {} })
+  const [riprova, setRiprova] = useState(null)
+  const giroRef = useRef(null)
+
+  const leggi = (ids, giro) => leggiCorseSquadra(ids,
+    (id) => leggiCorseAnalisi(supabase, id, giro.dal, giro.a), { vivo: () => giro.vivo })
+
+  useEffect(() => {
+    const giro = { chiave, dal: date.dal, a, vivo: true }
+    giroRef.current = giro
+    leggi(elencoId ? elencoId.split(',') : [], giro).then(esiti => {
+      if (giro.vivo) setLetta({ chiave, esiti })
+    })
+    return () => { giro.vivo = false }
+  }, [chiave, elencoId, date.dal, a])
+
+  const { righe, senzaCorse, guasti } = useMemo(
+    () => righeSquadra(atleti, letta.esiti, date), [atleti, letta.esiti, date])
+
+  const rileggi = async () => {
+    const giro = giroRef.current
+    setRiprova(giro)
+    const esiti = await leggi(guasti.map(g => g.id), giro)
+    if (giro.vivo) setLetta(v => ({ ...v, esiti: { ...v.esiti, ...esiti } }))
+    setRiprova(v => (v === giro ? null : v))
+  }
+
+  const [modoConfronto, setModoConfronto] = useState(false)
+  const [toccati, setToccati] = useState([])
+
+  if (letta.chiave !== chiave) return <ScheletroLista quante={Math.min(atleti.length, RIGHE_SCHELETRO)} />
+
+  const avviso = guasti.length > 0 && (
+    <LettureFallite guasti={guasti} inRiprova={riprova?.chiave === chiave} onRiprova={rileggi} />
+  )
+  if (righe.length === 0) {
+    return avviso || (
+      <VuotoReport titolo="Nessuna corsa in questo periodo"
+        dettaglio="Le corse arrivano dall'orologio, Garmin o Apple Watch: appena un atleta ne registra una, lo trovi qui." />
+    )
+  }
+
+  const confronta = modoConfronto && righe.length > 1
+  // Chi non è più in lista (periodo cambiato) non resta scelto di nascosto.
+  const scelti = toccati.filter(id => righe.some(r => r.id === id))
+  const [primo, secondo] = scelti.map(id => righe.find(r => r.id === id).atleta)
+  const apri = (atletaId, con = null) => navigate(percorsoReport({
+    atletaId, periodo, categoria: 'Running', da: intervallo?.da, a: intervallo?.a, con,
+  }))
+  const tocca = (id) => {
+    if (!confronta) { apri(id); return }
+    vibraScelta()
+    // Il terzo prende il posto del primo scelto: ne restano sempre due.
+    setToccati(scelti.includes(id) ? scelti.filter(x => x !== id) : [...scelti, id].slice(-2))
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {avviso}
+      <Riquadro titolo="Prima chi è più carico"
+        spiega={confronta ? 'Scegli i due atleti da mettere a confronto.' : 'Più la Forma è bassa, più è carico. Tocca un atleta per aprire la sua analisi.'}>
+        <div className="min-h-11 mb-1 flex items-center justify-between gap-3">
+          <p className="min-w-0 text-[12px] text-gray-500">
+            {senzaCorse > 0 && (senzaCorse === 1
+              ? '1 atleta senza corse in questo periodo non è in elenco.'
+              : `${senzaCorse} atleti senza corse in questo periodo non sono in elenco.`)}
+          </p>
+          {righe.length > 1 && (
+            <button type="button" onClick={() => { vibraScelta(); setModoConfronto(!confronta); setToccati([]) }}
+              className={`shrink-0 min-h-11 px-4 rounded-full ${VETRO} text-[13px] font-bold text-white`}>
+              {confronta ? 'Annulla' : 'Confronta'}
+            </button>
+          )}
+        </div>
+        <ul aria-label="Atleti che corrono" className="flex flex-col divide-y divide-[#2a2a2a]">
+          {righe.map(r => (
+            <li key={r.id}>
+              <RigaCorsa riga={r} confronta={confronta} scelto={confronta && scelti.includes(r.id)} onTocco={() => tocca(r.id)} />
+            </li>
+          ))}
+        </ul>
+        {righe.some(r => r.forma !== null && !r.affidabile) && (
+          <p className="mt-3 text-[11.5px] text-gray-500">«Poco storico»: servono più settimane di corse, la Forma è una stima poco affidabile.</p>
+        )}
+        {date.prima === null && (
+          <p className="mt-3 text-[11.5px] text-gray-500">Oltre le 12 settimane i km non si confrontano con il periodo prima.</p>
+        )}
+      </Riquadro>
+      {confronta && (
+        <button type="button" disabled={scelti.length < 2} onClick={() => apri(primo.id, secondo.id)}
+          className="sticky bottom-[calc(var(--altezza-navbar)+0.5rem)] z-10 min-h-[52px] px-4 rounded-2xl bg-brand text-black text-[15.5px] font-black
+                     hover:brightness-110 active:scale-[.99] transition disabled:bg-[#2a2a2a] disabled:text-gray-400">
+          {scelti.length === 2 ? `Confronta ${nomiConfronto(primo, secondo)}` : scelti.length === 1 ? 'Scegli un altro atleta' : 'Scegli due atleti'}
+        </button>
+      )}
+    </div>
+  )
+}
