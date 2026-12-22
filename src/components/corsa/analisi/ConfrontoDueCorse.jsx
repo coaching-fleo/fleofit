@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { confrontoGiri, kmGiro } from '../../../lib/corsaGarmin'
 import { NOMI_PASSO } from '../../../lib/passiCorsa'
 import { VETRO } from '../../../lib/stiliCard'
-import { testoKm, testoPasso } from './formato'
+import { testoKm, testoPasso, testoTempo } from './formato'
 
 const valido = (n) => typeof n === 'number' && Number.isFinite(n) && n > 0
 const listaGiri = (d) => (Array.isArray(d?.giri) ? d.giri : [])
@@ -47,6 +47,12 @@ const MARGINE_DISTANZA = 0.05
 const MARGINE_METRI = 20
 const MARGINE_DURATA_S = 3
 
+// Oltre 15:00 al km l'atleta è quasi fermo (un recupero sul posto): il passo
+// non dice niente, e il giro mostra quanto è durato.
+const PASSO_FERMO_S = 900
+const quasiFermo = (g) => g.passo_s > PASSO_FERMO_S
+const testoDurata = (s) => (valido(s) ? `${testoTempo(s)} min` : '—')
+
 /** Il tipo del giro: dal file dell'orologio, o dal programma se ha un passo per ogni giro; `null` se non si sa. */
 function tipoGiro(corsa, i) {
   const giri = listaGiri(corsa)
@@ -55,6 +61,7 @@ function tipoGiro(corsa, i) {
 }
 
 function confrontabili(x, y) {
+  if (quasiFermo(x) || quasiFermo(y)) return false
   if (x.tipo && y.tipo && x.tipo !== y.tipo) return false
   const [m1, m2] = [x.distanza_m, y.distanza_m]
   if (valido(m1) && valido(m2) && Math.abs(m1 - m2) <= Math.max(MARGINE_METRI, MARGINE_DISTANZA * Math.max(m1, m2))) return true
@@ -95,7 +102,7 @@ function Scarto({ x, y, confrontabile, diContorno }) {
 function Giro({ giro, conTipo, colore }) {
   return (
     <td className="py-1.5 pr-2">
-      <span className={`block whitespace-nowrap ${colore}`}>{testoPasso(giro.passo_s)}</span>{' '}
+      <span className={`block whitespace-nowrap ${colore}`}>{quasiFermo(giro) ? testoDurata(giro.tempo_s) : testoPasso(giro.passo_s)}</span>{' '}
       {conTipo && <><span className="block text-[11px] text-gray-500">{NOMI_PASSO[giro.tipo]}</span>{' '}</>}
       <span className="block text-[11px] text-gray-500">{kmGiro(giro.distanza_m) || '—'}</span>
     </td>
@@ -157,6 +164,7 @@ function GiroPerGiro({ corse }) {
           <p className="mt-0.5 mb-1 text-xs text-gray-500">
             Lo scarto è sul passo, in secondi al km: verde se «Dopo» è più veloce, arancione se è più lento.
             {righe.some(r => r.diContorno && r.confrontabile) && ' In grigio riscaldamento, recuperi e defaticamento.'}
+            {righe.some(r => quasiFermo(r.x) || quasiFermo(r.y)) && ' Nei giri quasi da fermo c\'è la durata al posto del passo.'}
             {righe.some(r => !r.confrontabile) && ' Dove c\'è «—» i due giri sono troppo diversi, o manca un dato per confrontarli.'}
           </p>
         )
@@ -193,7 +201,7 @@ export default function ConfrontoDueCorse({ a, b, onChiudi }) {
     <section aria-labelledby="titolo-due-corse" className="bg-[#1e1e1e] border border-[#2a2a2a] rounded-3xl p-4 md:p-5 min-w-0">
       <div className="flex items-start gap-3 mb-3">
         <div className="flex-1 min-w-0">
-          <h2 id="titolo-due-corse" className="text-base font-extrabold text-white">Due corse a confronto</h2>
+          <h2 id="titolo-due-corse" tabIndex={-1} className="outline-none text-base font-extrabold text-white">Due corse a confronto</h2>
           <p className="text-xs text-gray-500 mt-0.5">
             {inOrdine
               ? '«Prima» è la corsa più vecchia, «Dopo» la più recente.'

@@ -10,6 +10,7 @@ import { ArrowDownRight, ArrowUpRight, Check, ChevronRight } from 'lucide-react'
 import { supabase } from '../../../supabaseClient'
 import { leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
 import { leggiCorseSquadra, nomiConfronto, periodoSquadra, righeSquadra } from '../../../lib/corsaSquadra'
+import { leggiSoglieSquadra } from '../../../lib/soglieDb'
 import { percorsoReport } from '../../../lib/periodoReport'
 import { iniziali, nomeAtleta } from '../../../lib/rigaAtleta'
 import { vibraScelta } from '../../../lib/aptica'
@@ -100,11 +101,12 @@ function ScheletroLista({ quante }) {
   )
 }
 
-function LettureFallite({ guasti, inRiprova, onRiprova }) {
-  const chi = guasti.length <= 3 ? guasti.map(nomeAtleta).join(', ') : `${guasti.length} atleti`
+const chi = (guasti) => (guasti.length <= 3 ? guasti.map(nomeAtleta).join(', ') : `${guasti.length} atleti`)
+
+function LetturaFallita({ inRiprova, onRiprova, children }) {
   return (
     <div role="alert" className="flex items-center gap-3 rounded-2xl bg-orange-500/10 border border-orange-500/30 px-4 py-2.5">
-      <p className="flex-1 min-w-0 text-[13px] text-orange-300">Non sono riuscito a leggere le corse di {chi}.</p>
+      <p className="flex-1 min-w-0 text-[13px] text-orange-300">{children}</p>
       <button type="button" onClick={onRiprova} disabled={inRiprova}
         className={`shrink-0 min-h-11 px-4 rounded-xl ${VETRO} text-[13px] font-bold text-white disabled:opacity-50`}>
         {inRiprova ? 'Riprovo…' : 'Riprova'}
@@ -143,8 +145,17 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
     return () => { giro.vivo = false }
   }, [chiave, elencoId, date.dal, a])
 
+  // Le soglie scritte dai coach: una lettura sola per tutti, che non dipende dal periodo.
+  const [soglie, setSoglie] = useState(null)
+  const [giroSoglie, setGiroSoglie] = useState(0)
+  useEffect(() => {
+    let vivo = true
+    leggiSoglieSquadra(supabase).then(r => { if (vivo) setSoglie({ ...r, giro: giroSoglie }) })
+    return () => { vivo = false }
+  }, [giroSoglie])
+
   const { righe, senzaCorse, guasti } = useMemo(
-    () => righeSquadra(atleti, letta.esiti, date), [atleti, letta.esiti, date])
+    () => righeSquadra(atleti, letta.esiti, date, soglie?.soglie), [atleti, letta.esiti, date, soglie])
 
   const rileggi = async () => {
     const giro = giroRef.current
@@ -157,10 +168,12 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
   const [modoConfronto, setModoConfronto] = useState(false)
   const [toccati, setToccati] = useState([])
 
-  if (letta.chiave !== chiave) return <ScheletroLista quante={Math.min(atleti.length, RIGHE_SCHELETRO)} />
+  if (letta.chiave !== chiave || !soglie) return <ScheletroLista quante={Math.min(atleti.length, RIGHE_SCHELETRO)} />
 
   const avviso = guasti.length > 0 && (
-    <LettureFallite guasti={guasti} inRiprova={riprova?.chiave === chiave} onRiprova={rileggi} />
+    <LetturaFallita inRiprova={riprova?.chiave === chiave} onRiprova={rileggi}>
+      Non sono riuscito a leggere le corse di {chi(guasti)}.
+    </LetturaFallita>
   )
   if (righe.length === 0) {
     return avviso || (
@@ -188,6 +201,11 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
   return (
     <div className="flex flex-col gap-3">
       {avviso}
+      {soglie.guasto && (
+        <LetturaFallita inRiprova={soglie.giro !== giroSoglie} onRiprova={() => setGiroSoglie(g => g + 1)}>
+          Non sono riuscito a leggere le soglie scritte dal coach: la Forma usa solo le stime.
+        </LetturaFallita>
+      )}
       <Riquadro titolo={conForma ? 'Prima chi è più carico' : TITOLO_NEUTRO}
         spiega={confronta ? 'Scegli i due atleti da mettere a confronto.'
           : `${conForma ? 'Più la Forma è bassa, più è carico.' : 'In ordine alfabetico.'} Tocca un atleta per aprire la sua analisi.`}>

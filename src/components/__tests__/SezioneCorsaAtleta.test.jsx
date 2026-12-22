@@ -34,6 +34,8 @@ vi.mock('../../lib/analisiCorsaDb', () => ({
     dati.letture.push({ athleteId, da, a })
     return { corse: dati.corse.filter(c => c.giorno >= da && c.giorno <= a), guasto: dati.guastoCorse }
   }),
+  leggiChiHaCorso: vi.fn(async () => ({ ids: new Set(), guasto: false })),
+  leggiCorseProgrammate: vi.fn(async () => []),
 }))
 // Il foglio vero porta grafici e letture: qui basta sapere che si apre, e con quale corsa.
 vi.mock('../FoglioCorsaGarmin', () => ({
@@ -228,6 +230,17 @@ describe('La sezione corsa del Report dell\'atleta', () => {
     expect(volume.textContent).not.toMatch(/\d km/)
     expect(screen.getByText('Le corse di questo periodo non hanno la distanza.')).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /Km a settimana/ })).toBeNull()
+  })
+
+  it('una settimana di sole corse senza distanza: a voce non è «0 km»', async () => {
+    dati.corse = corseFra('2026-05-01', '2026-10-13')
+      .filter(c => c.giorno < '2026-09-07' || c.giorno > '2026-09-13')
+      .map(c => (c.giorno >= '2026-08-31' && c.giorno <= '2026-09-06' ? { ...c, distanza_m: null } : c))
+    monta()
+    const barre = (await screen.findByRole('img', { name: /Km a settimana/ })).getAttribute('aria-label')
+    expect(barre).toMatch('settimana del 31 ago: distanza non registrata')
+    expect(barre).toMatch('settimana del 7 set: nessuna corsa')
+    expect(barre).not.toMatch(/: 0 km/)
   })
 
   it('una lettura fallita lo dice, senza grafici', async () => {

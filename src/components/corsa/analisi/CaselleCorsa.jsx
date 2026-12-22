@@ -42,34 +42,49 @@ function Casella({ titolo, valore, children }) {
   )
 }
 
+/** Il valore del confronto, in giallo sotto quello dell'atleta; un rettangolo finché si legge. */
+function Accanto({ confronto, children }) {
+  if (confronto.inCorso) return <span aria-hidden="true" className="block h-[14px] w-16 rounded bg-white/[.06] animate-pulse" />
+  return <span className="block text-[13px] font-bold text-brand tabular-nums">{children}</span>
+}
+
+const testoFatte = (p) => (p ? `${p.fatte} su ${p.assegnate}` : '—')
+
 /**
  * Le quattro caselle in testa alla sezione corsa: distanza, tempo, passo medio
  * e «Corse programmate fatte» («14 su 16»). Sotto l'ultima, «nel passo: 2 su 3»
  * solo quando ci sono almeno tre corse col programma (`nelPasso` non null).
+ * Con un `confronto` (`{ inCorso }` o `{ numeri, programmate, nelPasso }`) i suoi
+ * valori prendono, in giallo, il posto delle frecce; `didascalia` dice di chi sono.
  */
-export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, giorni }) {
+export default function CaselleCorsa({ numeri, prima, programmate, nelPasso, giorni, confronto = null, didascalia = null }) {
+  const suo = confronto?.inCorso ? {} : confronto
   return (
     <section aria-label="I numeri delle corse" className="flex flex-col gap-1.5">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Casella titolo="Distanza" valore={testoKm(numeri.km)}>
-          <Freccia ora={numeri.km} prima={prima?.km} />
+          {confronto ? <Accanto confronto={confronto}>{testoKm(suo.numeri?.km)}</Accanto>
+            : <Freccia ora={numeri.km} prima={prima?.km} />}
         </Casella>
         <Casella titolo="Tempo" valore={testoOre(numeri.ore)}>
-          <Freccia ora={numeri.ore} prima={prima?.ore} />
+          {confronto ? <Accanto confronto={confronto}>{testoOre(suo.numeri?.ore)}</Accanto>
+            : <Freccia ora={numeri.ore} prima={prima?.ore} />}
         </Casella>
         <Casella titolo="Passo medio" valore={testoPasso(numeri.passoMedio_s)}>
-          <Freccia ora={numeri.passoMedio_s} prima={prima?.passoMedio_s} meglio="giu" />
+          {confronto ? <Accanto confronto={confronto}>{testoPasso(suo.numeri?.passoMedio_s)}</Accanto>
+            : <Freccia ora={numeri.passoMedio_s} prima={prima?.passoMedio_s} meglio="giu" />}
         </Casella>
-        <Casella titolo="Corse programmate fatte"
-          valore={programmate ? `${programmate.fatte} su ${programmate.assegnate}` : '—'}>
+        <Casella titolo="Corse programmate fatte" valore={testoFatte(programmate)}>
+          {confronto && <Accanto confronto={confronto}>{testoFatte(suo.programmate)}</Accanto>}
           <p data-testid="riga-nel-passo" className="text-[11.5px] font-bold text-gray-400 tabular-nums">
-            {nelPasso ? `nel passo: ${nelPasso.dentro} su ${nelPasso.totale}` : ''}
+            {(nelPasso || suo?.nelPasso) && <>nel passo: {nelPasso ? `${nelPasso.dentro} su ${nelPasso.totale}` : '—'}</>}
+            {suo?.nelPasso && <span className="text-brand"> · {suo.nelPasso.dentro} su {suo.nelPasso.totale}</span>}
           </p>
         </Casella>
       </div>
       <p className="px-1 text-[11px] text-gray-500">
         {/* La finestra vera: tanti giorni quanti ne ha il periodo fino a oggi, subito prima. */}
-        Le frecce confrontano con {giorni === 1 ? 'il giorno subito prima' : `i ${giorni} giorni subito prima`}.
+        {didascalia || `Le frecce confrontano con ${giorni === 1 ? 'il giorno subito prima' : `i ${giorni} giorni subito prima`}.`}
       </p>
     </section>
   )

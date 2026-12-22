@@ -6,6 +6,9 @@ import { COLORI_ZONE, NOMI_ZONE, SENZA_ZONA, testoKm } from './formato'
 
 const settimanaBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { locale: it })
 
+// Una settimana detta a voce: senza la distanza i km non si sanno, e non sono zero.
+const aVoce = (s) => (s.km > 0 ? testoKm(s.km) : s.corse > 0 ? 'distanza non registrata' : 'nessuna corsa')
+
 /**
  * Km a settimana (`settimaneCorsa` di analisiCorsa.js): una barra per
  * settimana, divisa per zona di FC in proporzione ai minuti. Una settimana con
@@ -13,9 +16,10 @@ const settimanaBreve = (g) => format(new Date(`${g}T12:00:00`), 'd MMM', { local
  * Con `zoneNonStimate` (la FC c'è, le soglie no) le barre sono solo km, in
  * azzurro Running, e una frase dice che mancano le zone: mai «Senza FC», che
  * sarebbe falso. Senza nessuna distanza nel periodo, una frase e niente barre
- * (mai «0 km» né un asse a «1 km» inventato).
+ * (mai «0 km» né un asse a «1 km» inventato). `confronto`: `{ nome, breve, settimane }`
+ * dell'altro lato, già portate su queste settimane: una barra gialla accanto.
  */
-export default function VolumeZone({ settimane, zoneNonStimate = false }) {
+export default function VolumeZone({ settimane, zoneNonStimate = false, confronto = null }) {
   const conKm = settimane.some(s => s.km > 0)
   if (!conKm) {
     return (
@@ -24,20 +28,21 @@ export default function VolumeZone({ settimane, zoneNonStimate = false }) {
       </Riquadro>
     )
   }
-  const max = Math.max(...settimane.map(s => s.km))
+  const altre = confronto?.settimane.some(s => s.km > 0) ? confronto.settimane : null
+  const max = Math.max(...settimane.map(s => s.km), ...(altre || []).map(s => s.km))
   const senzaFc = !zoneNonStimate && settimane.some(s => s.km > 0 && !s.zone)
-  const descrizione = settimane.map(s => `settimana del ${settimanaBreve(s.inizio)}: ${testoKm(s.km)}`).join('; ')
+  const descrizione = settimane.map((s, i) => `settimana del ${settimanaBreve(s.inizio)}: ${aVoce(s)}${altre ? `, ${confronto.breve} ${aVoce(altre[i])}` : ''}`).join('; ')
   return (
     <Riquadro titolo="Km a settimana"
       spiega={zoneNonStimate ? null : 'Ogni barra è divisa per zona di frequenza cardiaca.'}>
       <p className="text-[10.5px] text-gray-500 tabular-nums mb-1">{testoKm(max)}</p>
       <div role="img" aria-label={`Km a settimana: ${descrizione}`} className="flex items-end gap-1 h-[120px] border-b border-[#2a2a2a]">
-        {settimane.map(s => {
+        {settimane.map((s, i) => {
           const minuti = s.zone ? s.zone.reduce((a, b) => a + b, 0) : 0
           return (
-            <div key={s.inizio} className="flex-1 h-full flex items-end min-w-0">
+            <div key={s.inizio} className="flex-1 h-full flex items-end gap-px min-w-0">
               {s.km > 0 && (
-                <div className="w-full flex flex-col-reverse rounded-t-md overflow-hidden" style={{ height: `${(s.km / max) * 100}%` }}>
+                <div className="flex-1 flex flex-col-reverse rounded-t-md overflow-hidden" style={{ height: `${(s.km / max) * 100}%` }}>
                   {zoneNonStimate
                     ? <div className="h-full" style={{ background: RUNNING }} />
                     : s.zone && minuti > 0
@@ -45,6 +50,9 @@ export default function VolumeZone({ settimane, zoneNonStimate = false }) {
                       : <div className="h-full" style={{ background: SENZA_ZONA }} />}
                 </div>
               )}
+              {/* Il posto c'è anche a zero: la barra dell'atleta non si allarga. */}
+              {altre && <div data-lato="confronto" className="flex-1 rounded-t-md bg-brand" style={{ height: `${((altre[i].km || 0) / max) * 100}%` }} />}
+              {altre && !(s.km > 0) && <div className="flex-1 order-first" />}
             </div>
           )
         })}
@@ -53,6 +61,11 @@ export default function VolumeZone({ settimane, zoneNonStimate = false }) {
         <span>{settimanaBreve(settimane[0].inizio)}</span>
         <span>{settimanaBreve(settimane.at(-1).inizio)}</span>
       </div>
+      {altre && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-400">
+          <span className="w-2.5 h-2.5 rounded-full bg-brand" aria-hidden="true" />{confronto.nome}
+        </p>
+      )}
       {zoneNonStimate ? (
         <p className="mt-2 text-[12px] text-gray-400">Per le zone servono più corse con la frequenza cardiaca.</p>
       ) : (

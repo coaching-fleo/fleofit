@@ -23,6 +23,7 @@ vi.mock('../../lib/analisiCorsaDb', () => ({
     return { corse: guasto ? [] : corse, guasto }
   }),
 }))
+vi.mock('../../lib/soglieDb', () => ({ leggiSoglieSquadra: vi.fn(async () => ({ soglie: {}, guasto: false })) }))
 
 const { default: ListaCorsaSquadra } = await import('../corsa/analisi/ListaCorsaSquadra')
 

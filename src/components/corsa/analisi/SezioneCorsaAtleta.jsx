@@ -3,41 +3,38 @@
 // categoria Corsa prende il posto dei riquadri generici di AnalisiPeriodo.
 //
 // ⚠️ Pigra (`lazy()` da AnalisiPeriodo): grafici e calcoli non devono entrare
-// né nell'avvio né nel Report della settimana. Solo letture, nessuna scrittura.
+// né nell'avvio né nel Report della settimana. L'unica scrittura sono le soglie.
 
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../../supabaseClient'
-import { leggiCorseAnalisi } from '../../../lib/analisiCorsaDb'
+import { useAuth } from '../../../App'
+import { leggiChiHaCorso, leggiCorseAnalisi, leggiCorseProgrammate } from '../../../lib/analisiCorsaDb'
+import { leggiSoglie, salvaSoglie } from '../../../lib/soglieDb'
+import { leggiAutore } from '../../../lib/autoreWorkout'
 import { leggiDettagliCorsa } from '../../../lib/attivitaGarmin'
-import {
-  serieForma, stimaSoglie, soglieValide, numeriPeriodo, settimaneCorsa, intensita,
-  recordPeriodo, nelPasso, corseProgrammate,
-} from '../../../lib/analisiCorsa'
+import { numeriPeriodo, recordPeriodo } from '../../../lib/analisiCorsa'
+import { nomiBrevi } from '../../../lib/corsaSquadra'
+import { intervalloConfronto, testoIntervallo } from '../../../lib/periodoReport'
+import { VETRO } from '../../../lib/stiliCard'
 import { ScheletroAnalisi } from '../../AnalisiUI'
 import { VuotoReport } from '../../ReportUI'
+import { calcolaLato, chiaveCorsa, dateSezione, fra, GIORNI_STORICO, settimaneSullaLinea, sposta } from './lato'
 import CaselleCorsa from './CaselleCorsa'
 import GraficoForma from './GraficoForma'
 import VolumeZone from './VolumeZone'
 import IntensitaPeriodo from './IntensitaPeriodo'
 import RecordPeriodo from './RecordPeriodo'
+import RigaSoglie from './RigaSoglie'
 import ElencoCorse from './ElencoCorse'
+import ConfrontoDueCorse from './ConfrontoDueCorse'
+import PilloleConfronto from './PilloleConfronto'
+import SceltaAtletaConfronto from './SceltaAtletaConfronto'
+import FoglioSoglie from './FoglioSoglie'
 
 const FoglioCorsaGarmin = lazy(() => import('../../FoglioCorsaGarmin'))
 
-// Quanto leggere prima del periodo: 12 settimane per le soglie e la Forma
-// (che parte 42 giorni prima), un anno per i record dell'anno.
-const GIORNI_STORICO = 84
-const GIORNI_ANNO = 365
-const IN_LETTURA = { stato: 'carico', corse: [] }
-
-function aggiungiGiorni(giorno, n) {
-  const d = new Date(`${giorno}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
-}
-const giorniFra = (da, a) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${da}T00:00:00Z`)) / 86400000)
-const isoLocale = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const fra = (corse, da, a) => corse.filter(c => c.giorno >= da && c.giorno <= a)
+const PERIODI = { prima: 'periodo prima', anno: 'anno scorso' }
+const maiuscola = (t) => t[0].toUpperCase() + t.slice(1)
 
 // La riga della lettura nella forma che «Vedi la corsa» conosce: la chiave
 // della sua tabella e il passo medio, che il foglio legge dalla velocità.
@@ -55,98 +52,225 @@ function attivitaDa(c) {
 }
 
 /**
- * `periodo`: `{ da, a, settimane }` del Report (date 'yyyy-MM-dd', `a` è la
- * domenica della settimana in corso). `assegnazioni`: le righe di
- * `athlete_workouts` dell'atleta nel periodo, per «Corse programmate fatte».
- * `confronto`: lo useranno i confronti (Task 5–7); oggi sempre `null`.
+ * Una lettura che porta con sé la sua chiave: finché non arriva quella di adesso
+ * si vede «carico», e una risposta vecchia non scrive sui numeri nuovi. Con la
+ * chiave `null` non si legge niente. `riprova` ripete la stessa lettura.
  */
-export default function SezioneCorsaAtleta({ atletaId, periodo, assegnazioni = [] }) {
-  const { da, a } = periodo
-  const oggi = useMemo(() => new Date(), [])
-  // Il periodo finisce oggi: i giorni che devono ancora venire non sono zeri.
-  const fine = useMemo(() => {
-    const o = isoLocale(oggi)
-    return a < o ? a : o
-  }, [a, oggi])
-  // Lo stesso numero di giorni subito prima, per le frecce delle caselle.
-  const prima = useMemo(() => {
-    const giorni = giorniFra(da, fine) + 1
-    return { da: aggiungiGiorni(da, -giorni), a: aggiungiGiorni(da, -1) }
-  }, [da, fine])
-  const dal = useMemo(() => {
-    const candidati = [aggiungiGiorni(da, -GIORNI_STORICO), prima.da, aggiungiGiorni(isoLocale(oggi), -GIORNI_ANNO)]
-    return candidati.sort()[0]
-  }, [da, prima.da, oggi])
-
-  // La lettura porta con sé la sua chiave: cambiati atleta o periodo, finché
-  // non arriva quella nuova si mostra lo scheletro, non i numeri di prima.
-  const chiave = `${atletaId}|${dal}|${a}`
-  const [letta, setLetta] = useState({ chiave: null, stato: 'carico', corse: [] })
+function useLettura(chiave, leggi) {
+  const [letta, setLetta] = useState({ chiave: null })
+  const [giro, setGiro] = useState(0)
+  const intera = chiave && `${chiave}|${giro}`
   useEffect(() => {
+    if (!intera) return
     let vivo = true
-    leggiCorseAnalisi(supabase, atletaId, dal, a).then(({ corse, guasto }) => {
-      if (vivo) setLetta({ chiave: `${atletaId}|${dal}|${a}`, stato: guasto ? 'errore' : 'pronto', corse })
-    })
+    leggi().then(dati => { if (vivo) setLetta({ chiave: intera, dati }) })
     return () => { vivo = false }
-  }, [atletaId, dal, a])
-  const lettura = letta.chiave === chiave ? letta : IN_LETTURA
+    // `leggi` è nuova a ogni disegno: quando rileggere lo dice la chiave.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intera])
+  const dati = intera && letta.chiave === intera ? letta.dati : null
+  return { dati, inCorso: !!intera && !dati, riprova: () => setGiro(g => g + 1) }
+}
 
+/** Con chi si confronta: `{ tipo, breve, atleta }`, o `null` se `con` non vuol dire niente. */
+function altroLato(con, atletaId, atleti) {
+  if (PERIODI[con]) return { tipo: con, breve: PERIODI[con], atleta: null }
+  const atleta = con && con !== atletaId ? atleti.find(x => x.id === con) : null
+  return atleta ? { tipo: 'atleta', atleta } : null
+}
+
+/** Il foglio della scelta: legge una volta chi ha corso nel periodo. */
+function ScegliAtleta({ atletaId, atleti, da, fine, onScegli, onChiudi }) {
+  const { dati, inCorso, riprova } = useLettura(`${da}|${fine}`, () => leggiChiHaCorso(supabase, da, fine))
+  // Rileggendo, chi era già stato trovato resta: la lista non sparisce sotto il dito.
+  const [trovati, setTrovati] = useState(new Set())
+  if (dati && [...dati.ids].some(id => !trovati.has(id))) setTrovati(new Set([...trovati, ...dati.ids]))
+  const candidati = atleti.filter(x => x.id !== atletaId)
+  return (
+    <SceltaAtletaConfronto atleti={candidati.filter(x => trovati.has(x.id))} inCorso={inCorso}
+      guasti={dati?.guasto ? candidati.filter(x => !trovati.has(x.id)).length : 0}
+      onRiprova={riprova} onScegli={onScegli} onChiudi={onChiudi} />
+  )
+}
+
+/** Il foglio delle soglie: il nome di chi le ha scritte si cerca solo adesso. */
+function Soglie({ atleta, lato, delCoach, utente, onSalva, onChiudi }) {
+  const da = delCoach?.da ?? null
+  const mie = !!da && da === utente
+  const { dati } = useLettura(da && !mie ? da : null, () => leggiAutore(supabase, da))
+  return (
+    <FoglioSoglie atleta={atleta} stimate={lato.stimate} delCoach={delCoach} numeroCorse={lato.delPeriodo.length}
+      nomeAutore={mie ? 'te' : dati?.nome ?? null} onSalva={onSalva} onChiudi={onChiudi} />
+  )
+}
+
+/**
+ * `da`/`a`: il periodo del Report (yyyy-MM-dd, `a` può essere la domenica della
+ * settimana in corso). `assegnazioni`: le righe di `athlete_workouts` dell'atleta
+ * nel periodo. `atleti`: quelli visibili nel Report. `con`: il confronto nell'URL,
+ * 'prima' | 'anno' | id di un atleta (uno sconosciuto si ignora); `onCon` lo
+ * cambia. `onNomi([lui, l'altro])` per la testata quando si confrontano due
+ * atleti, `null` quando si smette.
+ */
+export default function SezioneCorsaAtleta({ atletaId, da, a, assegnazioni, atleti, con = null, onCon, onNomi = null }) {
+  const { user } = useAuth()
+  const [oggi] = useState(() => new Date())
+  const date = useMemo(() => dateSezione({ da, a }, oggi), [da, a, oggi])
+  const { fine, dal, prima, dallAnno, giorni } = date
+  const atleta = atleti.find(x => x.id === atletaId) ?? null
+
+  // ── Il lato dell'atleta: le corse e le soglie scritte dal coach insieme, così
+  // la Forma non si disegna due volte con numeri diversi.
+  const mia = useLettura(`${atletaId}|${dal}|${fine}`, () => Promise.all([
+    leggiCorseAnalisi(supabase, atletaId, dal, fine), leggiSoglie(supabase, atletaId),
+  ]))
+  const [corseMie, soglieLette] = mia.dati || []
+  const [salvate, setSalvate] = useState(null) // { di, soglie }: dopo un salvataggio valgono queste
+  const delCoach = salvate?.di === atletaId ? salvate.soglie : soglieLette ?? null
+
+  // ── L'altro lato.
+  const altro = altroLato(con, atletaId, atleti)
+  const tipo = altro?.tipo ?? null
+  const altroId = altro?.atleta?.id ?? null
+  const [nome, suoNome] = altroId ? nomiBrevi(atleta, altro.atleta) : [null, null]
+  const suo = useMemo(
+    () => (tipo === null ? null : tipo === 'atleta' ? { da, a: fine } : intervalloConfronto({ da, a: fine }, tipo)),
+    [tipo, da, fine])
+  const suoDal = suo && sposta(suo.da, -GIORNI_STORICO)
+  // Il periodo prima di solito sta già nella lettura dell'atleta: non si rilegge.
+  const giaLette = tipo === 'prima' && suoDal >= dal
+  const chi = altroId ?? atletaId
+  const sua = useLettura(suo && `${chi}|${suoDal}|${suo.a}`, () => Promise.all([
+    giaLette ? null : leggiCorseAnalisi(supabase, chi, suoDal, suo.a),
+    altroId ? leggiSoglie(supabase, altroId) : null,
+    leggiCorseProgrammate(supabase, chi, suo.da, suo.a),
+  ]))
+
+  const lato = useMemo(() => corseMie && !corseMie.guasto && {
+    ...calcolaLato({ corse: corseMie.corse, da, a, fine, delCoach, assegnazioni, oggi }),
+    prima: numeriPeriodo(fra(corseMie.corse, prima.da, prima.a)),
+    recordAnno: recordPeriodo(fra(corseMie.corse, dallAnno, fine)),
+  }, [corseMie, da, a, fine, prima, dallAnno, delCoach, assegnazioni, oggi])
+
+  const confronto = useMemo(() => {
+    if (!sua.dati || !corseMie || corseMie.guasto) return null
+    const [lette, soglieSue, programmate] = sua.dati
+    if (lette?.guasto) return null
+    const corse = (lette ?? corseMie).corse
+    const l = calcolaLato({
+      corse, da: suo.da, a: suo.a, fine: suo.a, delCoach: altroId ? soglieSue : delCoach, assegnazioni: programmate, oggi,
+    })
+    return { ...l, settimane: settimaneSullaLinea({ corse, da: suo.da, a: suo.a }, { da, a, fine }) }
+  }, [sua.dati, corseMie, suo, altroId, delCoach, da, a, fine, oggi])
+  const confrontoFallito = !!sua.dati?.[0]?.guasto
+
+  useEffect(() => {
+    if (!onNomi || !altroId) return
+    onNomi([nome, suoNome])
+    return () => onNomi(null)
+  }, [onNomi, altroId, nome, suoNome])
+
+  // ── Fogli e scelte.
   const [aperta, setAperta] = useState(null)
+  const [foglio, setFoglio] = useState(null) // 'soglie' | 'atleta'
+  const [coppia, setCoppia] = useState(null)
+  const dueCorseRef = useRef(null)
+  const bottoneConfrontaRef = useRef(null)
+  useEffect(() => {
+    if (!coppia) return
+    dueCorseRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+    dueCorseRef.current?.querySelector('h2')?.focus({ preventScroll: true })
+  }, [coppia])
 
-  const calcoli = useMemo(() => {
-    const tutte = lettura.corse
-    const delPeriodo = fra(tutte, da, fine)
-    const soglie = soglieValide(stimaSoglie(tutte, oggi), null)
-    // Le zone vogliono una soglia: con la FC ma senza soglie le zone non si
-    // stimano, e dirlo «senza FC» sarebbe falso.
-    const conSoglie = !!(soglie.fcMax || soglie.fcSoglia)
-    const conFc = delPeriodo.some(c => c.fc_media > 0 || (c.parziali || []).some(p => p.fc > 0))
-    // Nessuna corsa con la distanza: «—», non «0 km».
-    const conDistanza = delPeriodo.some(c => c.distanza_m > 0)
-    const numeri = numeriPeriodo(delPeriodo)
-    return {
-      delPeriodo,
-      zoneNonStimate: !conSoglie && conFc,
-      giorni: giorniFra(da, fine) + 1,
-      numeri: conDistanza ? numeri : { ...numeri, km: null },
-      prima: numeriPeriodo(fra(tutte, prima.da, prima.a)),
-      forma: serieForma(tutte, soglie, da, fine),
-      settimane: settimaneCorsa(delPeriodo, soglie, da, a),
-      intensita: intensita(delPeriodo, soglie),
-      record: recordPeriodo(delPeriodo),
-      recordAnno: recordPeriodo(fra(tutte, aggiungiGiorni(isoLocale(oggi), -GIORNI_ANNO), fine)),
-      nelPasso: nelPasso(delPeriodo),
-      programmate: corseProgrammate(assegnazioni, oggi),
-    }
-  }, [lettura.corse, da, a, fine, prima, oggi, assegnazioni])
+  const salva = async (valori) => {
+    const esito = await salvaSoglie(supabase, atletaId, valori)
+    if (!esito.ok) return esito
+    // Firma e data le mette il database: si rileggono. Se la rilettura non
+    // riesce valgono i valori appena salvati, che si sanno.
+    const rilette = await leggiSoglie(supabase, atletaId)
+    setSalvate({
+      di: atletaId,
+      soglie: rilette && !rilette.guasto ? rilette : { ...valori, da: user?.id ?? null, aggiornatoIl: new Date().toISOString() },
+    })
+    return esito
+  }
 
-  if (lettura.stato === 'carico') return <ScheletroAnalisi />
-  if (lettura.stato === 'errore') {
-    return (
+  const pillole = (
+    <PilloleConfronto valore={tipo} onCambia={onCon} conAtleta={suoNome}
+      onAtleta={atleti.some(x => x.id !== atletaId) ? () => setFoglio('atleta') : null} />
+  )
+  const cornice = (contenuto) => (
+    <div className="flex flex-col gap-3">
+      {pillole}
+      {contenuto}
+      {foglio === 'atleta' && (
+        <ScegliAtleta atletaId={atletaId} atleti={atleti} da={da} fine={fine} onScegli={onCon} onChiudi={() => setFoglio(null)} />
+      )}
+    </div>
+  )
+
+  if (mia.inCorso) return cornice(<ScheletroAnalisi />)
+  if (!lato) {
+    return cornice(
       <VuotoReport titolo="Non sono riuscito a leggere le corse"
         dettaglio="Controlla la connessione e riprova: meglio nessun grafico che un grafico con le corse a metà." />
     )
   }
-  if (calcoli.delPeriodo.length === 0) {
-    return (
+  if (lato.vuoto) {
+    return cornice(
       <VuotoReport titolo="Nessuna corsa in questo periodo"
         dettaglio="Le corse arrivano dall'orologio, Garmin o Apple Watch: appena l'atleta ne registra una, qui compare la sua analisi." />
     )
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      <CaselleCorsa numeri={calcoli.numeri} prima={calcoli.prima} programmate={calcoli.programmate}
-        nelPasso={calcoli.nelPasso} giorni={calcoli.giorni} />
+  // Di chi sono i numeri gialli. Per un altro atleta le date sono le stesse.
+  const breve = suoNome ?? altro?.breve
+  const intestazione = breve && maiuscola(breve)
+  const quando = altroId ? `${suoNome}, stesso periodo` : suo && testoIntervallo(suo, oggi)
+  const didascalia = !altro || confrontoFallito ? null
+    : !confronto ? 'Leggo le corse del confronto…'
+      : confronto.vuoto ? `Nessuna corsa nel periodo di confronto: ${quando}.`
+        : `In giallo: ${altroId ? quando : `${breve}, ${quando}`}.`
+  // Nei grafici l'altro lato c'è solo se ha corse.
+  const conCorse = confronto && !confronto.vuoto ? confronto : null
+  const due = coppia?.map(k => lato.delPeriodo.find(c => chiaveCorsa(c) === k))
+
+  return cornice(
+    <>
+      {confrontoFallito && (
+        <div role="alert" className="flex items-center gap-3 rounded-2xl bg-orange-500/10 border border-orange-500/30 px-4 py-2.5">
+          <p className="flex-1 min-w-0 text-[13px] text-orange-300">Non sono riuscito a leggere le corse del confronto.</p>
+          <button type="button" onClick={sua.riprova}
+            className={`shrink-0 min-h-11 px-4 rounded-xl ${VETRO} text-[13px] font-bold text-white`}>Riprova</button>
+        </div>
+      )}
+      {due?.every(Boolean) && (
+        // Il margine tiene il titolo sotto la testata, che sul telefono resta in cima.
+        <div ref={dueCorseRef} className="scroll-mt-[220px] md:scroll-mt-6">
+          <ConfrontoDueCorse a={due[0]} b={due[1]}
+            onChiudi={() => { setCoppia(null); bottoneConfrontaRef.current?.focus({ preventScroll: true }) }} />
+        </div>
+      )}
+      <CaselleCorsa numeri={lato.numeri} prima={lato.prima} programmate={lato.programmate} nelPasso={lato.nelPasso} giorni={giorni}
+        confronto={sua.inCorso ? { inCorso: true } : confronto} didascalia={didascalia} />
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
-        <GraficoForma forma={calcoli.forma} />
-        <VolumeZone settimane={calcoli.settimane} zoneNonStimate={calcoli.zoneNonStimate} />
+        <GraficoForma forma={lato.forma} fine={fine} finisceOggi={date.finisceOggi}
+          onSoglie={() => setFoglio('soglie')} confronto={conCorse && { nome: intestazione, breve, forma: conCorse.forma }} />
+        <VolumeZone settimane={lato.settimane} zoneNonStimate={lato.zoneNonStimate}
+          confronto={conCorse && { nome: intestazione, breve, settimane: conCorse.settimane }} />
       </div>
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2">
-        <IntensitaPeriodo intensita={calcoli.intensita} zoneNonStimate={calcoli.zoneNonStimate} />
-        <RecordPeriodo record={calcoli.record} recordAnno={calcoli.recordAnno} />
+        <IntensitaPeriodo intensita={lato.intensita} zoneNonStimate={lato.zoneNonStimate}
+          confronto={conCorse && { nomeA: nome ?? 'Questo periodo', nome: intestazione, intensita: conCorse.intensita }} />
+        <RecordPeriodo record={lato.record} recordAnno={lato.recordAnno} recordB={conCorse?.record} />
       </div>
-      <ElencoCorse corse={calcoli.delPeriodo} onApri={(c) => setAperta(attivitaDa(c))} />
+      {/* Prima dell'elenco: in fondo a un anno di corse non la troverebbe nessuno. */}
+      <RigaSoglie soglie={lato.soglie} guasto={!!delCoach?.guasto} onApri={() => setFoglio('soglie')} />
+      <ElencoCorse corse={lato.delPeriodo} onApri={(c) => setAperta(attivitaDa(c))} bottoneRef={bottoneConfrontaRef}
+        onConfronta={(x, y) => setCoppia([chiaveCorsa(x), chiaveCorsa(y)])} />
+      {foglio === 'soglie' && (
+        <Soglie atleta={atleta} lato={lato} delCoach={delCoach} utente={user?.id} onSalva={salva} onChiudi={() => setFoglio(null)} />
+      )}
       {aperta && (
         <Suspense fallback={null}>
           {/* La lettura non porta i dettagli: il foglio li scarica all'apertura. */}
@@ -154,6 +278,6 @@ export default function SezioneCorsaAtleta({ atletaId, periodo, assegnazioni = [
             leggiDettagli={(attivita) => leggiDettagliCorsa(supabase, attivita)} />
         </Suspense>
       )}
-    </div>
+    </>
   )
 }

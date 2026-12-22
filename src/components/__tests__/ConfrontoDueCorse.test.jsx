@@ -172,6 +172,18 @@ describe('ConfrontoDueCorse · i tipi di giro', () => {
 })
 
 describe('ConfrontoDueCorse · cambio e chiusura', () => {
+  it('un giro quasi da fermo dice quanto è durato, non un passo da 25 minuti al km, e non si confronta', () => {
+    const fermo = (tempo_s) => giro(1500, { distanza_m: 60, tempo_s })
+    apri(corsa('v', '2026-01-01', { giri: numera([giro(300), fermo(90)]) }), corsa('n', '2026-02-01', { giri: numera([giro(290), fermo(95)]) }))
+    expect(celle(giri(), /^2/)).toEqual(['1:30 min 0,06 km', '1:35 min 0,06 km', '—'])
+    expect(celle(giri(), /^1/)[2]).toMatch('−10 s')
+    // Anche da una parte sola; a 15:00 giuste resta il passo.
+    apri(corsa('v', '2026-01-01', { giri: numera([giro(900), giro(901, { tempo_s: null })]) }), corsa('n', '2026-02-01', { giri: numera([giro(890), giro(890)]) }))
+    const [, seconda] = screen.getAllByRole('table', { name: 'Giro per giro' })
+    expect(celle(seconda, /^1/)[0]).toMatch('15:00 /km')
+    expect(celle(seconda, /^2/)).toEqual(['— 1,00 km', '14:50 /km 1,00 km', '—'])
+  })
+
   it('cambiate le corse, cambiano anche i giri', () => {
     const { rerender } = conGiri([giro(300)], [giro(290)])
     expect(scarti()).toEqual(['−10 s, più veloce'])

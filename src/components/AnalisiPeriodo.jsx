@@ -46,6 +46,8 @@ import { useFunzione } from '../useFunzione'
 // l'interruttore `analisi_corsa` è acceso. Pigra: grafici e calcoli suoi non
 // entrano nel Report della settimana.
 const SezioneCorsaAtleta = lazy(() => import('./corsa/analisi/SezioneCorsaAtleta'))
+// La squadra che corre: stessa categoria e interruttore, senza un atleta scelto.
+const ListaCorsaSquadra = lazy(() => import('./corsa/analisi/ListaCorsaSquadra'))
 // È `FUNZIONE_ANALISI_CORSA` di src/lib/analisiCorsa.js, scritto qui a mano:
 // importarlo porterebbe tutta la logica della corsa in ogni Report lungo
 // (il test SezioneCorsaAtleta controlla che i due nomi coincidano).
@@ -104,7 +106,8 @@ async function leggiAssegnazioni(da, a) {
 /**
  * Il Report su un periodo lungo (17/12/2026: Analisi sta dentro il Report,
  * spec 2026-12-17-report-e-analisi-insieme). Periodo e categoria vengono
- * dall'URL; `atletaId` lo passa il report dell'atleta. Telefono e desktop:
+ * dall'URL; `atletaId` lo passa il report dell'atleta, e `onNomi` riceve i due
+ * nomi quando la corsa mette a confronto due atleti. Telefono e desktop:
  * sul telefono i riquadri vanno in colonna e la tabella è una lista.
  * ⚠️ Pigro: grafici e tabelle non devono pesare sul report della settimana.
  */
@@ -114,7 +117,7 @@ export default function AnalisiPeriodo(props) {
   return <AnalisiPeriodoVera {...props} />
 }
 
-function AnalisiPeriodoVera({ atletaId = null }) {
+function AnalisiPeriodoVera({ atletaId = null, onNomi = null }) {
   const { role, user } = useAuth()
   const { regole } = useRegoleReport()
   const ACWR_BASSO = regole.acwrBasso
@@ -225,11 +228,11 @@ function AnalisiPeriodoVera({ atletaId = null }) {
   }, [visti, righe, settimane, precedenti, intera, comeStai])
 
   // La sezione corsa: `null` finché l'interruttore non si sa (scheletro, non i riquadri per un attimo).
-  const conCorsa = categoria === 'Running' && !!atletaId
+  const conCorsa = categoria === 'Running'
   const sezioneCorsa = conCorsa ? analisiCorsa : false
   const daPeriodo = settimane[0].da
   const aPeriodo = settimane.at(-1).a
-  const assegnazioniCorsa = useMemo(() => (sezioneCorsa
+  const assegnazioniCorsa = useMemo(() => (sezioneCorsa && atletaId
     ? assegnazioni.filter(r => r.athlete_id === atletaId && r.completed_date >= daPeriodo && r.completed_date <= aPeriodo)
     : []), [sezioneCorsa, assegnazioni, atletaId, daPeriodo, aPeriodo])
 
@@ -240,6 +243,8 @@ function AnalisiPeriodoVera({ atletaId = null }) {
     const nuovi = new URLSearchParams(parametri)
     if (valore == null || valore === '') nuovi.delete(chiave)
     else nuovi.set(chiave, String(valore))
+    // Il confronto è della sezione corsa: con un'altra categoria non resta nell'URL.
+    if (nuovi.get('categoria') !== 'Running') nuovi.delete('con')
     setParametri(nuovi)
   }
 
@@ -290,8 +295,10 @@ function AnalisiPeriodoVera({ atletaId = null }) {
             dettaglio="L'analisi nasce dagli allenamenti che assegni: aggiungi un atleta per cominciare." />
         ) : sezioneCorsa === null ? <ScheletroAnalisi /> : sezioneCorsa ? (
           <Suspense fallback={<ScheletroAnalisi />}>
-            <SezioneCorsaAtleta atletaId={atletaId} periodo={{ da: daPeriodo, a: aPeriodo, settimane: libero ? libero.settimane : periodo }}
-              assegnazioni={assegnazioniCorsa} confronto={null} />
+            {atletaId ? (
+              <SezioneCorsaAtleta atletaId={atletaId} da={daPeriodo} a={aPeriodo} assegnazioni={assegnazioniCorsa}
+                atleti={atleti} con={parametri.get('con')} onCon={(v) => cambia('con', v)} onNomi={onNomi} />
+            ) : <ListaCorsaSquadra atleti={atleti} da={daPeriodo} a={aPeriodo} periodo={periodo} intervallo={libero} />}
           </Suspense>
         ) : (
           <>

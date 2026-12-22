@@ -59,6 +59,8 @@ export default function AthleteReport() {
   const intervallo = eEsempio(id) ? null : leggiIntervallo(parametri)
   const lungo = intervallo ? intervallo.settimane : periodo === SETTIMANA || eEsempio(id) ? null : periodo
   const date = intervallo && testoIntervallo(intervallo)
+  // [lui, l'altro] quando la corsa mette a confronto due atleti: la testata li dice tutti e due.
+  const [nomi, setNomi] = useState(null)
   const [atleta, setAtleta] = useState(null)
   const [righe, setRighe] = useState([])
   const [caricato, setCaricato] = useState(false)
@@ -226,12 +228,13 @@ export default function AthleteReport() {
 
   // Il confronto (`con`) resta quando si cambia periodo: `percorsoReport` lo toglie da sé sulla settimana.
   const resta = { atletaId: id, categoria: parametri.get('categoria'), con: parametri.get('con') }
+  const titolo = lungo && nomi ? <>{nomi[0]} <span className="text-brand">vs {nomi[1]}</span></> : nome
   const cambiaPeriodo = (p) => navigate(percorsoReport({ ...resta, periodo: p }))
   const cambiaDate = ({ da, a }) => navigate(percorsoReport({ ...resta, da, a }))
   const pScelta = eEsempio(id) ? null : <SceltaPeriodo periodo={periodo} periodi={PERIODI_REPORT} onCambia={cambiaPeriodo}
     intervallo={intervallo} onIntervallo={cambiaDate} />
   const pPeriodo = lungo && (
-    <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo atletaId={id} /></Suspense>
+    <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo atletaId={id} onNomi={setNomi} /></Suspense>
   )
 
   const pFoglioRegole = regoleAperte && (
@@ -244,7 +247,7 @@ export default function AthleteReport() {
         {/* Scheda e Crea stanno in testata: sul telefono sono la barra in fondo. */}
         <TestataReportDesktop
           sopratitolo="Report atleta"
-          titolo={caricato ? nome : ' '}
+          titolo={caricato ? titolo : ' '}
           foto={atleta?.photo_url || null}
           settimana={`Settimana ${settimana.numero} · ${settimana.etichetta}${settimana.corrente ? ' · in corso' : ''}`}
           avanti={scarto < 0}
@@ -278,7 +281,7 @@ export default function AthleteReport() {
   return (
     <div className="px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)]">
       <TestataReportAtleta
-        nome={caricato ? nome : ' '}
+        nome={caricato ? titolo : ' '}
         foto={atleta?.photo_url}
         etichetta={settimana.etichetta}
         numero={settimana.numero}

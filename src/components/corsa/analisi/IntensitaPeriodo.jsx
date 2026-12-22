@@ -1,42 +1,61 @@
 import { Riquadro } from '../../AnalisiUI'
 import { COLORI_ZONE, NOMI_ZONE, testoQuota } from './formato'
 
+const totaleDi = (intensita) => (intensita ? intensita.zone.reduce((a, b) => a + b, 0) : 0)
+
+/** Una barra divisa per zona e la quota facile, medio, duro. `nome` solo in un confronto. */
+function Barra({ intensita, nome = null, giallo = false }) {
+  const totale = totaleDi(intensita)
+  return (
+    <div>
+      {nome && <p className={`mb-1.5 text-[12px] font-bold ${giallo ? 'text-brand' : 'text-white'}`}>{nome}</p>}
+      <div role="img" className="flex h-3.5 rounded-full overflow-hidden"
+        aria-label={`${nome ? `${nome}: minuti` : 'Minuti'} per zona: ${NOMI_ZONE.map((n, k) => `${n} ${Math.round(intensita.zone[k])}`).join(', ')}`}>
+        {intensita.zone.map((m, k) => <div key={k} style={{ width: `${(m / totale) * 100}%`, background: COLORI_ZONE[k] }} />)}
+      </div>
+      <p className="mt-2 text-[13px] text-gray-400 tabular-nums">
+        Facile <b className="text-white">{testoQuota(intensita.facile / totale)}</b>
+        {' · '}Medio <b className="text-white">{testoQuota(intensita.medio / totale)}</b>
+        {' · '}Duro <b className="text-white">{testoQuota(intensita.duro / totale)}</b>
+      </p>
+    </div>
+  )
+}
+
 /**
  * L'intensità del periodo (`intensita` di analisiCorsa.js): i minuti per zona
  * in una barra sola e la quota facile (Z1–Z2), medio (Z3), duro (Z4–Z5).
- * Le zone sono le nostre, dalle soglie stimate: la nota lo dice. Con
- * `zoneNonStimate` (FC sì, soglie no) la frase dice che mancano le zone, non la FC.
+ * Le zone sono le nostre, dalle soglie: la nota lo dice. Con `zoneNonStimate`
+ * (FC sì, soglie no) la frase dice che mancano le zone, non la FC.
+ * `confronto`: `{ nomeA, nome, intensita }`, l'altro lato in una seconda barra.
  */
-export default function IntensitaPeriodo({ intensita, zoneNonStimate = false }) {
-  const totale = intensita ? intensita.zone.reduce((a, b) => a + b, 0) : 0
+export default function IntensitaPeriodo({ intensita, zoneNonStimate = false, confronto = null }) {
+  const [mia, sua] = [totaleDi(intensita) > 0, totaleDi(confronto?.intensita) > 0]
   return (
     <Riquadro titolo="Intensità del periodo" spiega="La regola dell'80/20: circa l'80% del tempo a ritmo facile.">
-      {intensita && totale > 0 ? (
-        <>
-          <div role="img" className="flex h-3.5 rounded-full overflow-hidden"
-            aria-label={`Minuti per zona: ${NOMI_ZONE.map((n, k) => `${n} ${Math.round(intensita.zone[k])}`).join(', ')}`}>
-            {intensita.zone.map((m, k) => <div key={k} style={{ width: `${(m / totale) * 100}%`, background: COLORI_ZONE[k] }} />)}
-          </div>
-          <p className="mt-2 text-[13px] text-gray-400 tabular-nums">
-            Facile <b className="text-white">{testoQuota(intensita.facile / totale)}</b>
-            {' · '}Medio <b className="text-white">{testoQuota(intensita.medio / totale)}</b>
-            {' · '}Duro <b className="text-white">{testoQuota(intensita.duro / totale)}</b>
+      <div className="flex flex-col gap-4">
+        {mia ? <Barra intensita={intensita} nome={confronto?.nomeA} /> : (
+          // FC presente ma soglie non stimabili: il problema sono le zone, non la fascia.
+          <p className="text-[13px] text-gray-400">
+            {zoneNonStimate
+              ? 'Per le zone servono più corse con la frequenza cardiaca.'
+              : "Per l'intensità servono corse con la frequenza cardiaca."}
           </p>
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-            {NOMI_ZONE.map((n, k) => (
-              <li key={n} className="flex items-center gap-1.5 text-xs text-gray-400">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLORI_ZONE[k] }} aria-hidden="true" />{n}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        // FC presente ma soglie non stimabili: il problema sono le zone, non la fascia.
-        <p className="text-[13px] text-gray-400">
-          {zoneNonStimate
-            ? 'Per le zone servono più corse con la frequenza cardiaca.'
-            : "Per l'intensità servono corse con la frequenza cardiaca."}
-        </p>
+        )}
+        {confronto && (sua ? <Barra intensita={confronto.intensita} nome={confronto.nome} giallo /> : (
+          <p className="text-[13px] text-gray-400">
+            <b className="text-brand">{confronto.nome}</b>: servono più corse con la frequenza cardiaca.
+          </p>
+        ))}
+      </div>
+      {(mia || sua) && (
+        <ul className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
+          {NOMI_ZONE.map((n, k) => (
+            <li key={n} className="flex items-center gap-1.5 text-xs text-gray-400">
+              <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLORI_ZONE[k] }} aria-hidden="true" />{n}
+            </li>
+          ))}
+        </ul>
       )}
       <p className="mt-3 text-[11.5px] text-gray-500">Le zone possono non coincidere con quelle dell'orologio dell'atleta</p>
     </Riquadro>
