@@ -11,13 +11,20 @@
 // seconda cornice arancione la trasformerebbe in atmosfera invece che in
 // allarme. Le pillole di verdetto sulle righe sono piccole di proposito.
 
+import { lazy, Suspense, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { format, parseISO } from 'date-fns'
+import { it } from 'date-fns/locale'
 import { ChevronLeft, ChevronRight, User, Mic, Plus, AlertTriangle, SlidersHorizontal,
-         CheckCircle2, Inbox, Pause } from 'lucide-react'
-import { CARD, LABEL, RIGA, CARTA_RIGA_BASE, VETRO, TONO_VERDETTO, META } from '../lib/stiliCard'
+         CheckCircle2, Inbox, Pause, X } from 'lucide-react'
+import { CARD, LABEL, RIGA, CARTA_RIGA_BASE, VETRO, TONO_VERDETTO, META, BOTTONE_BRAND } from '../lib/stiliCard'
 import { corsia } from '../lib/categorie'
 import { decimale, oreMinuti, VERDETTI } from '../lib/reportSettimanale'
 import { useNumeroCheSale } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
+import { useBottomSheet } from '../useBottomSheet'
+
+const CustomDatePicker = lazy(() => import('./CustomDatePicker'))
 
 // ── Pezzi minuti, non esportati ───────────────────────────────────────────
 
@@ -79,15 +86,102 @@ function Tacche({ completati, assegnati, massimo = 7 }) {
  * ⚠️ «Successiva» si spegne sul futuro invece di sparire: un comando che
  * compare e scompare sposta l'altro di mezza riga a ogni tocco.
  */
+/** «1 set – 15 ott»: l'anno solo se non è quello in corso, e una volta se è uno. */
+function testoIntervallo({ da, a }) {
+  const [dal, al] = [parseISO(da), parseISO(a)]
+  const anno = dal.getFullYear() !== al.getFullYear() || al.getFullYear() !== new Date().getFullYear()
+  const scrivi = (d, formato) => format(d, formato, { locale: it })
+  return `${scrivi(dal, dal.getFullYear() !== al.getFullYear() ? 'd MMM yyyy' : 'd MMM')} – ${scrivi(al, anno ? 'd MMM yyyy' : 'd MMM')}`
+}
+
+/** Il foglio di «Dal… al…»: due date. `onScegli` le riceve già in ordine. */
+function FoglioIntervallo({ intervallo, onScegli, onChiudi }) {
+  const { chiudi, maniglia, stileFoglio, stileVelo, classeFoglio, classeVelo } = useBottomSheet(onChiudi)
+  const [date, setDate] = useState({ da: intervallo?.da || '', a: intervallo?.a || '' })
+  const [tagliata, setTagliata] = useState(false)
+
+  // Il calendario lascia toccare anche i giorni che devono venire: lì non c'è
+  // niente da leggere, quindi diventano oggi, e il foglio lo dice.
+  const metti = (quale) => (giorno) => {
+    const oggi = format(new Date(), 'yyyy-MM-dd')
+    setTagliata(giorno > oggi)
+    setDate(d => ({ ...d, [quale]: giorno > oggi ? oggi : giorno }))
+  }
+  const mostra = () => {
+    vibraScelta()
+    const [da, a] = [date.da, date.a].sort()
+    onScegli({ da, a })
+    chiudi()
+  }
+  const campo = (quale, etichetta, altra) => (
+    <div>
+      <p className="mb-1.5 pl-1 text-[12.5px] font-bold text-gray-400">{etichetta}</p>
+      <Suspense fallback={<div aria-hidden="true" className="h-[50px]" />}>
+        <CustomDatePicker date={date[quale]} onChange={metti(quale)} meseIniziale={date[altra] || null}
+          ariaLabel={`${etichetta} giorno`} placeholder="Scegli il giorno"
+          className="h-[50px] bg-[#111] border border-[#333] rounded-xl px-4 hover:border-brand text-base" />
+      </Suspense>
+    </div>
+  )
+
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex flex-col justify-end">
+      <div aria-hidden="true" onClick={chiudi} className={`absolute inset-0 bg-black/70 ${classeVelo}`} style={stileVelo} />
+      <div role="dialog" aria-modal="true" aria-label="Scegli le date"
+        className={`relative bg-[#141416] border-t border-white/[.08] rounded-t-3xl
+                    shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}
+        style={stileFoglio}>
+        <div className="touch-none" onTouchStart={maniglia.onTouchStart} onTouchMove={maniglia.onTouchMove}
+          onTouchEnd={maniglia.onTouchEnd} onTouchCancel={maniglia.onTouchCancel}>
+          <button type="button" aria-label="Trascina giù per chiudere" onClick={maniglia.onClick}
+            className="w-full pt-3 pb-2.5 flex justify-center cursor-grab">
+            <span aria-hidden="true" className="w-10 h-1 rounded-full bg-white/20" />
+          </button>
+          <div className="w-full max-w-md mx-auto flex items-center gap-2 px-4 pb-3">
+            <div className="flex-1 min-w-0 px-1">
+              <p className="text-[17px] font-extrabold tracking-[-.015em] text-white truncate">Scegli le date</p>
+              <p className="mt-[2px] text-[12.5px] font-medium text-muted">Il report mostra i giorni che scegli</p>
+            </div>
+            <button type="button" aria-label="Chiudi" onClick={chiudi}
+              className={`tocco-ampio shrink-0 w-10 h-10 rounded-full ${VETRO} flex items-center justify-center text-gray-200`}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <div className="w-full max-w-md mx-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-3">
+          {campo('da', 'Dal', 'a')}
+          {campo('a', 'Al', 'da')}
+          <p role="status" className="min-h-[18px] pl-1 text-[12.5px] font-medium text-muted">
+            {tagliata ? 'Il periodo arriva al massimo a oggi: ho messo la data di oggi.' : ''}
+          </p>
+          <div className="flex">
+            <button type="button" onClick={mostra} disabled={!date.da || !date.a} className={BOTTONE_BRAND}>
+              Mostra il periodo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /**
  * Lo zoom nel tempo (17/12/2026): la settimana, o le ultime 4–26 settimane coi
  * grafici che erano di Analisi. Stesso segmentato su telefono e desktop.
+ *
+ * Con `onIntervallo({ da, a })` (22/12/2026) c'è anche «Dal… al…», con le date
+ * di `intervallo` se scelte. ⚠️ Sta su una riga sua: nei 343px di un telefono
+ * (e nei 380 del desktop) accanto agli altri cinque non ci sta, e le due date
+ * finirebbero tagliate.
  */
-export function SceltaPeriodo({ periodo, periodi, onCambia, className = '' }) {
+export function SceltaPeriodo({ periodo, periodi, onCambia, className = '', onIntervallo = null, intervallo = null }) {
+  const [foglio, setFoglio] = useState(false)
+  const libero = onIntervallo ? intervallo : null
   return (
-    <div role="group" aria-label="Periodo" className={`flex bg-[#111] p-1 rounded-2xl border border-[#333] ${className}`}>
+    <div role="group" aria-label="Periodo" className={`flex ${onIntervallo ? 'flex-wrap ' : ''}bg-[#111] p-1 rounded-2xl border border-[#333] ${className}`}>
       {periodi.map(p => {
-        const acceso = p === periodo
+        const acceso = !libero && p === periodo
         const settimana = typeof p !== 'number'
         return (
           <button key={p} type="button" aria-pressed={acceso} onClick={() => { if (!acceso) { vibraScelta(); onCambia(p) } }}
@@ -99,6 +193,15 @@ export function SceltaPeriodo({ periodo, periodi, onCambia, className = '' }) {
           </button>
         )
       })}
+      {onIntervallo && (
+        <button type="button" aria-pressed={!!libero} onClick={() => { vibraScelta(); setFoglio(true) }}
+          aria-label={libero ? `Dal… al…: ${testoIntervallo(libero)}` : undefined}
+          className={`basis-full h-11 rounded-xl text-[12px] font-bold transition-colors whitespace-nowrap
+            ${libero ? 'bg-[#2a2a2a] text-white' : 'text-gray-400 hover:text-white'}`}>
+          {libero ? testoIntervallo(libero) : 'Dal… al…'}
+        </button>
+      )}
+      {foglio && <FoglioIntervallo intervallo={libero} onScegli={onIntervallo} onChiudi={() => setFoglio(false)} />}
     </div>
   )
 }
