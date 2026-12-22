@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { periodoSquadra, leggiCorseSquadra, righeSquadra, nomiConfronto, MASSIMO_LETTURE } from '../corsaSquadra'
+import { periodoSquadra, leggiCorseSquadra, righeSquadra, nomiConfronto, troppeSenzaFc, MASSIMO_LETTURE } from '../corsaSquadra'
 
 // Perché questi test esistono (Task 6 dell'analisi della corsa)
 // ─────────────────────────────────────────────────────────────
@@ -47,7 +47,7 @@ describe('periodoSquadra', () => {
 })
 
 describe('leggiCorseSquadra', () => {
-  it('legge al massimo sei atleti insieme, e li legge tutti', async () => {
+  it('legge al massimo tre atleti insieme (sei richieste: Garmin e Apple), e li legge tutti', async () => {
     let aperte = 0
     let piuAlte = 0
     const ids = Array.from({ length: 15 }, (_, i) => `a${i}`)
@@ -59,8 +59,8 @@ describe('leggiCorseSquadra', () => {
       return esito([{ id: `corsa-${id}` }])
     })
     const letti = await leggiCorseSquadra(ids, leggi)
-    expect(MASSIMO_LETTURE).toBe(6)
-    expect(piuAlte).toBe(6)
+    expect(MASSIMO_LETTURE).toBe(3)
+    expect(piuAlte).toBe(3)
     expect(Object.keys(letti)).toHaveLength(15)
     expect(letti.a14.corse[0].id).toBe('corsa-a14')
   })
@@ -132,6 +132,37 @@ describe('righeSquadra', () => {
     const { righe: [r] } = righeSquadra([atleta('x', 'Ada')], { x: esito(corseFra('2026-09-01', '2026-10-13', 3)) }, periodo)
     expect(r.forma).not.toBeNull()
     expect(r.affidabile).toBe(false)
+  })
+})
+
+describe('corse senza frequenza cardiaca', () => {
+  const FINE = '2026-10-14'
+  const conFc = (n) => Array.from({ length: n }, (_, i) => corsa(aggiungi(FINE, -i * 2)))
+  const senza = (n) => Array.from({ length: n }, (_, i) => corsa(aggiungi(FINE, -i * 2 - 1), { fc: null }))
+
+  it('un quarto esatto conta ancora, oltre no', () => {
+    expect(troppeSenzaFc([...conFc(6), ...senza(2)], FINE)).toBe(false)
+    expect(troppeSenzaFc([...conFc(6), ...senza(3)], FINE)).toBe(true)
+  })
+
+  it('guarda solo i 42 giorni che finiscono col periodo', () => {
+    expect(troppeSenzaFc([corsa(FINE), corsa(aggiungi(FINE, -41), { fc: null })], FINE)).toBe(true)
+    expect(troppeSenzaFc([corsa(FINE), corsa(aggiungi(FINE, -42), { fc: null })], FINE)).toBe(false)
+    expect(troppeSenzaFc([corsa(FINE), corsa(aggiungi(FINE, 1), { fc: null })], FINE)).toBe(false)
+    expect(troppeSenzaFc([], FINE)).toBe(false)
+  })
+
+  it('la FC dei soli parziali basta', () => {
+    expect(troppeSenzaFc([{ ...corsa(FINE), fc_media: null }], FINE)).toBe(false)
+  })
+
+  it('18 km al giorno senza fascia non sono un atleta «Fresco»: niente Forma né stato, in fondo', () => {
+    const scarico = [...corseFra('2026-06-01', '2026-09-27', 3), ...corseFra('2026-09-28', FINE, 1, { km: 18, fc: null })]
+    const { righe } = righeSquadra([atleta('x', 'Ada'), atleta('m', 'Marta')],
+      { x: esito(scarico), m: esito(corseFra('2026-06-01', '2026-10-13', 3)) }, periodo)
+    expect(righe.map(r => r.id)).toEqual(['m', 'x'])
+    expect(righe[1]).toMatchObject({ forma: null, stato: null, senzaFc: 17 })
+    expect(righe[0].senzaFc).toBe(0)
   })
 })
 

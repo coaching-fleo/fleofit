@@ -1,6 +1,6 @@
 // La corsa nel Report di squadra (spec 2026-12-21-analisi-corsa-design, «La
-// lista di squadra»): chi ha corso nel periodo, prima chi è più carico. Il tocco
-// apre il report dell'atleta; con «Confronta» se ne scelgono due.
+// lista di squadra»): chi ha corso nel periodo, prima chi è più carico (in ordine
+// alfabetico se nessuno ha una Forma). Il tocco apre il report dell'atleta; con «Confronta» se ne scelgono due.
 //
 // ⚠️ Pigra come SezioneCorsaAtleta (`lazy()` da AnalisiPeriodo). Solo letture.
 
@@ -25,7 +25,9 @@ const STATO = {
   equilibrio: ['In equilibrio', 'bg-white/5 text-gray-300 border-white/10'],
   fresco: ['Fresco', 'bg-green-500/10 text-green-500 border-green-500/30'],
 }
+const TITOLO_NEUTRO = 'Chi ha corso in questo periodo'
 // La stessa altezza per la riga vera e per lo scheletro: la lista non salta.
+// Solo la riga con corse senza frequenza cardiaca è più alta: ne ha una in più.
 const ALTEZZA = 'min-h-[88px]'
 const RIGA = `w-full ${ALTEZZA} flex items-center gap-3 py-2.5 text-left`
 const RIGHE_SCHELETRO = 6
@@ -63,6 +65,11 @@ function RigaCorsa({ riga, confronta, scelto, onTocco }) {
             {riga.forma === null ? 'Forma —' : `Forma ${Math.round(riga.forma)}${riga.affidabile ? '' : ' · poco storico'}`}
           </span>
         </span>
+        {riga.senzaFc > 0 && (
+          <span className="block mt-1 text-[11.5px] text-gray-500">
+            {riga.senzaFc === 1 ? '1 corsa senza frequenza cardiaca' : `${riga.senzaFc} corse senza frequenza cardiaca`}
+          </span>
+        )}
       </span>
       {confronta ? (
         <span aria-hidden="true"
@@ -76,7 +83,7 @@ function RigaCorsa({ riga, confronta, scelto, onTocco }) {
 
 function ScheletroLista({ quante }) {
   return (
-    <Riquadro titolo="Prima chi è più carico" spiega="Leggo le corse degli atleti…">
+    <Riquadro titolo={TITOLO_NEUTRO} spiega="Leggo le corse degli atleti…">
       <div className="min-h-11 mb-1" aria-hidden="true" />
       <div className="flex flex-col divide-y divide-[#2a2a2a]" aria-hidden="true">
         {Array.from({ length: quante }, (_, i) => (
@@ -162,6 +169,8 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
     )
   }
 
+  const conForma = righe.some(r => r.forma !== null)
+  const senzaForma = righe.some(r => r.forma === null)
   const confronta = modoConfronto && righe.length > 1
   // Chi non è più in lista (periodo cambiato) non resta scelto di nascosto.
   const scelti = toccati.filter(id => righe.some(r => r.id === id))
@@ -179,8 +188,9 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
   return (
     <div className="flex flex-col gap-3">
       {avviso}
-      <Riquadro titolo="Prima chi è più carico"
-        spiega={confronta ? 'Scegli i due atleti da mettere a confronto.' : 'Più la Forma è bassa, più è carico. Tocca un atleta per aprire la sua analisi.'}>
+      <Riquadro titolo={conForma ? 'Prima chi è più carico' : TITOLO_NEUTRO}
+        spiega={confronta ? 'Scegli i due atleti da mettere a confronto.'
+          : `${conForma ? 'Più la Forma è bassa, più è carico.' : 'In ordine alfabetico.'} Tocca un atleta per aprire la sua analisi.`}>
         <div className="min-h-11 mb-1 flex items-center justify-between gap-3">
           <p className="min-w-0 text-[12px] text-gray-500">
             {senzaCorse > 0 && (senzaCorse === 1
@@ -201,6 +211,11 @@ export default function ListaCorsaSquadra({ atleti, da, a, periodo, intervallo =
             </li>
           ))}
         </ul>
+        {senzaForma && (
+          <p className="mt-3 text-[11.5px] text-gray-500">
+            {`«Forma —»: servono più corse con la frequenza cardiaca.${conForma ? ' Chi non ha la Forma è in fondo.' : ''}`}
+          </p>
+        )}
         {righe.some(r => r.forma !== null && !r.affidabile) && (
           <p className="mt-3 text-[11.5px] text-gray-500">«Poco storico»: servono più settimane di corse, la Forma è una stima poco affidabile.</p>
         )}

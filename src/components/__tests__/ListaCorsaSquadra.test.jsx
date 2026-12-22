@@ -100,6 +100,36 @@ describe('ListaCorsaSquadra', () => {
     expect(dati.letture).toContainEqual({ id: 's', da: '2026-06-01', a: '2026-10-18' })
   })
 
+  it('dice quante corse sono senza frequenza cardiaca, e perché la Forma è «—»', async () => {
+    dati.corse.m = [...costante(), corsa('2026-10-02', { fc: null })]
+    render(albero())
+    await pronta()
+    expect(within(riga('Luca')).getByText('8 corse senza frequenza cardiaca')).toBeInTheDocument()
+    expect(within(riga('Marco')).getByText('1 corsa senza frequenza cardiaca')).toBeInTheDocument()
+    expect(riga('Marco').textContent).toMatch(/Forma -?\d/)
+    expect(riga('Sara').textContent).not.toContain('senza frequenza cardiaca')
+    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca. Chi non ha la Forma è in fondo.')).toBeInTheDocument()
+  })
+
+  it('tutti hanno la Forma: nessuna riga che spiega «Forma —»', async () => {
+    dati.corse.l = costante()
+    render(albero())
+    await pronta()
+    expect(screen.queryByText(/^«Forma —»/)).toBeNull()
+  })
+
+  it('nessuno ha una Forma: il titolo non parla di carico, l\'ordine è alfabetico', async () => {
+    const senzaFascia = corseFra('2026-09-01', '2026-10-10', 5, { fc: null })
+    dati.corse = { s: senzaFascia, m: [...senzaFascia, corsa('2026-10-12', { fc: null })], l: senzaFascia }
+    render(albero())
+    await pronta()
+    expect(screen.getByRole('heading', { name: 'Chi ha corso in questo periodo' })).toBeInTheDocument()
+    expect(screen.getByText('In ordine alfabetico. Tocca un atleta per aprire la sua analisi.')).toBeInTheDocument()
+    expect(screen.queryByText(/più carico/)).toBeNull()
+    expect(righe().map(r => r.textContent.match(/Marco|Luca|Sara/)[0])).toEqual(['Luca', 'Marco', 'Sara'])
+    expect(screen.getByText('«Forma —»: servono più corse con la frequenza cardiaca.')).toBeInTheDocument()
+  })
+
   it('dice quanti atleti senza corse restano fuori', async () => {
     render(albero())
     expect(await screen.findByText('1 atleta senza corse in questo periodo non è in elenco.')).toBeInTheDocument()

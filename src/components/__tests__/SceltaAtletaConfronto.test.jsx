@@ -51,6 +51,29 @@ describe('SceltaAtletaConfronto', () => {
     expect(screen.queryByText(/Nessun altro atleta/)).toBeNull()
   })
 
+  it('letture fallite: lo dice, «Riprova» richiama, e non dice mai che nessuno ha corso', async () => {
+    const onRiprova = vi.fn()
+    monta({ atleti: [], guasti: 2, onRiprova })
+    expect(screen.getByRole('alert')).toHaveTextContent('Non sono riuscito a leggere le corse di 2 atleti.')
+    expect(screen.queryByText(/Nessun altro atleta/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Riprova' }))
+    expect(onRiprova).toHaveBeenCalledTimes(1)
+    expect(onChiudi).not.toHaveBeenCalled()
+  })
+
+  it('un solo guasto: gli altri si scelgono lo stesso; senza `onRiprova` niente tasto', () => {
+    monta({ guasti: 1 })
+    expect(screen.getByRole('alert')).toHaveTextContent('Non sono riuscito a leggere le corse di 1 atleta.')
+    expect(screen.getByRole('button', { name: /Marco Neri/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Riprova' })).toBeNull()
+  })
+
+  it('mentre rilegge mostra la ricerca, non il guasto di prima', () => {
+    monta({ atleti: [], guasti: 2, onRiprova: vi.fn(), inCorso: true })
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('la X chiude senza scegliere', async () => {
     monta()
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi' }))

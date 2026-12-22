@@ -6,10 +6,13 @@ import { addDays, differenceInCalendarDays, format } from 'date-fns'
 import { numeriPeriodo, serieForma, soglieValide, statoForma, stimaSoglie, variazione } from './analisiCorsa'
 import { nomeAtleta } from './rigaAtleta'
 
-/** Quanti atleti si leggono insieme: una squadra grande non deve aprire cento richieste. */
-export const MASSIMO_LETTURE = 6
+/** Quanti atleti si leggono insieme: ognuno fa due richieste (Garmin e Apple), quindi sei al massimo. */
+export const MASSIMO_LETTURE = 3
 // 12 settimane prima del periodo: servono alle soglie stimate e alla Forma.
 const GIORNI_STORICO = 84
+// Le corse che pesano sulla Forma di oggi, e la quota senza FC oltre cui non le si crede.
+const GIORNI_FORMA = 42
+const QUOTA_SENZA_FC = 0.25
 
 const data = (giorno) => new Date(`${giorno}T12:00:00`)
 const iso = (d) => format(d, 'yyyy-MM-dd')
@@ -29,6 +32,19 @@ export function periodoSquadra(da, a, oggi) {
   const giorni = differenceInCalendarDays(data(fine), data(da)) + 1
   const prima = { da: sposta(da, -giorni), a: sposta(da, -1) }
   return { da, a, fine, dal, prima: prima.da >= dal ? prima : null }
+}
+
+const haFc = (c) => c.fc_media > 0 || (Array.isArray(c.parziali) && c.parziali.some(p => p.fc > 0))
+
+/**
+ * Vero se nei 42 giorni che finiscono con `fine` più di un quarto delle corse è
+ * senza frequenza cardiaca (un quarto esatto va bene). Quelle corse non contano
+ * nella Forma: con troppe, chi si allena molto sembrerebbe riposato. In quel
+ * caso la Forma non si mostra. Vale per la lista e per il report dell'atleta.
+ */
+export function troppeSenzaFc(corse, fine) {
+  const recenti = fra(corse, sposta(fine, 1 - GIORNI_FORMA), fine)
+  return recenti.filter(c => !haFc(c)).length > recenti.length * QUOTA_SENZA_FC
 }
 
 /**
@@ -61,7 +77,7 @@ function rigaSquadra(atleta, corse, { da, fine, prima }) {
   const km = conDistanza ? numeri.km : null
   const soglie = soglieValide(stimaSoglie(corse, data(fine)), null)
   const serie = serieForma(corse, soglie, da, fine)
-  const forma = serie.punti?.at(-1)?.forma ?? null
+  const forma = troppeSenzaFc(corse, fine) ? null : serie.punti?.at(-1)?.forma ?? null
   return {
     id: atleta.id,
     atleta,
@@ -73,6 +89,7 @@ function rigaSquadra(atleta, corse, { da, fine, prima }) {
     forma,
     stato: statoForma(forma),
     affidabile: serie.affidabile,
+    senzaFc: serie.senzaFc, // corse del periodo che nella Forma non contano
   }
 }
 
