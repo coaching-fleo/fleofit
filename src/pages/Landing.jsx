@@ -1,16 +1,21 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { LogIn, Tv, Check, ArrowRight, Plus, Pointer, List, ChevronDown } from 'lucide-react'
+import { LogIn, Tv, Check, ArrowRight, Plus, Pointer, List, ChevronDown, Repeat, Timer as IconaTimer } from 'lucide-react'
 import { COLORI, TIPI_BLOCCO, PROFILO_CORSA, STAZIONI } from './landingDati'
 import AppFinta from './LandingApp'
 import Telefono from './LandingTelefono'
 import Computer from './LandingComputer'
+import SezioneOrologio from './LandingOrologio'
+import { ridotto, useInVista } from './useInVista'
+import { COLORI_ZONE } from '../components/corsa/analisi/formato'
 import { illumina } from './landingLuce'
 import './Landing.css'
 import './LandingComputer.css'
+import './LandingOrologio.css' // dopo Landing.css
 import { NOME_APP } from '../lib/marchio'
 import logo from '../assets/marchio/pushfit-logo.webp'
 import { ETICHETTA_ENTRA } from '../components/onboarding/testiBenvenuto'
+import { BLOCK_HINT } from '../lib/blockHints'
 import { useFunzione } from '../useFunzione'
 import { urlAppStore } from '../lib/linkInvito'
 
@@ -36,24 +41,7 @@ const DESCRIZIONE_SEO_INVITO = 'Parti dai tuoi modelli e adatta ogni seduta al s
 const DESCRIZIONE_SEO_APERTA = `${DESCRIZIONE_SEO_INVITO} Anche per chi si allena da solo.`
 const seo = (aperta) => ({ titolo: TITOLO_SEO, descrizione: aperta ? DESCRIZIONE_SEO_APERTA : DESCRIZIONE_SEO_INVITO })
 
-const ridotto = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const attesa = (ms) => new Promise((r) => setTimeout(r, ridotto() ? 0 : ms))
-
-// Vero quando l'elemento è a schermo. `unaVolta` lo lascia acceso dopo il primo ingresso.
-function useInVista(ref, { soglia = 0.35, unaVolta = false } = {}) {
-  const [visto, setVisto] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || typeof IntersectionObserver === 'undefined') { setVisto(true); return }
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { setVisto(true); if (unaVolta) io.disconnect() }
-      else if (!unaVolta) setVisto(false)
-    }, { threshold: soglia })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [ref, soglia, unaVolta])
-  return visto
-}
 
 /* ═══════════════════════════ SEO ═══════════════════════════ */
 
@@ -64,7 +52,7 @@ const FAQ_BASE = [
   },
   {
     d: 'Scrive gli allenamenti al posto mio?',
-    r: 'No: il metodo resta il tuo, e anche i modelli li scrivi tu. L\'intelligenza artificiale serve a fare prima: descrivi la seduta o la modifica a parole, anche dettandola, oppure fotografa la lavagna. Lei compila, tu controlli, e ogni modifica si può annullare.',
+    r: 'No: il metodo resta il tuo, e anche i modelli li scrivi tu. L\'intelligenza artificiale serve a fare prima: descrivi la seduta o la modifica a parole, anche dettandola. Lei compila, tu controlli, e ogni modifica si può annullare.',
   },
   {
     d: 'Per quali allenamenti va bene?',
@@ -123,7 +111,7 @@ const datiStrutturati = ({ titolo, descrizione }, domande) => ({
       featureList: [
         'Modelli di settimane, allenamenti e blocchi da adattare a ogni atleta',
         'Allenamenti di corsa, palestra e ibridi in un solo calendario',
-        'Compilazione dei workout con l\'IA, a voce, a parole o da una foto',
+        'Compilazione dei workout con l\'IA, a voce o a parole',
         'Aderenza, carico, RPE e note di ogni atleta',
         'Report della squadra e ricerca a parole',
         'Collegamento con Garmin e Apple Watch',
@@ -206,7 +194,7 @@ const CAPITOLI = [
   },
   {
     titolo: 'Dillo a voce. Compila lui.',
-    testo: 'Detta la modifica, scrivila o fotografa la lavagna. L\'IA mette in ordine quello che hai deciso tu; se non ti convince, annulli.',
+    testo: 'Detta la modifica o scrivila. L\'IA mette in ordine quello che hai deciso tu; se non ti convince, annulli.',
     breve: 'A voce, con l\'IA', scena: 'ia', pc: 'builder', prova: 'Prova: premi «Modifica workout».',
   },
   {
@@ -224,6 +212,7 @@ const VOCI = [
   ...CAPITOLI.map((c, i) => ({ id: `lp-cap-${i + 1}`, nome: c.breve })),
   { id: 'lp-lavoro', nome: 'Chi fa cosa' },
   { id: 'lp-blocchi', nome: 'I blocchi' },
+  { id: 'lp-orologio', nome: 'L\'orologio' },
   { id: 'lp-tv', nome: 'La TV in sala' },
   { id: 'lp-tutto', nome: 'Tutte le funzioni' },
   { id: 'lp-domande', nome: 'Domande' },
@@ -595,7 +584,7 @@ const FUNZIONI = [
     'Corsa con ritmi e zone, ripetute libere',
     'Palestra con serie, carichi, RIR e superserie',
     'Ibrido con EMOM, AMRAP, For Time e ON/OFF',
-    'IA a voce, a parole o da una foto',
+    'IA a voce o a parole',
   ]],
   ['Assegnare', [
     'A una persona, a un gruppo o a un team',
@@ -688,23 +677,12 @@ function SezioneBlocchi() {
       <div className={`lp-tipi ${visto ? 'visto' : ''}`} ref={pannello}>
         <div className="lp-tipi-elenco" role="radiogroup" aria-label="Tipo di blocco">
           {TIPI_BLOCCO.map((b, i) => (
-            <button key={b.tipo} role="radio" aria-checked={i === scelto} onClick={() => setScelto(i)}
+            <button key={b.tipo} role="radio" aria-checked={i === scelto} onClick={(e) => { setScelto(i); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: ridotto() ? 'auto' : 'smooth' }) }}
               className={i === scelto ? 'attivo' : ''}>{b.tipo}</button>
           ))}
         </div>
         <div className="lp-tipo-vista">
-          <div className="lp-tipo-testa" key={t.tipo}>
-            <span className="lp-pillola lp-pillola-grande">{t.tipo}</span>
-            <span className="lp-tipo-param">{t.param}</span>
-          </div>
-          <p className="lp-tipo-spiega" key={`s-${t.tipo}`}>{t.spiega}</p>
-          <div className="lp-forma" key={`f-${t.tipo}`} aria-hidden="true">
-            {t.forma.map(([d, k], i) => (
-              <span key={i} className={`lp-segmento ${k}`}
-                style={{ flexGrow: d, flexBasis: 0, animationDelay: `${i * (360 / t.forma.length)}ms` }} />
-            ))}
-          </div>
-          <div className="lp-forma-asse" aria-hidden="true"><span>0:00</span><span>fine del blocco</span></div>
+          <BloccoApp key={t.tipo} t={t} />
         </div>
       </div>
 
@@ -716,45 +694,131 @@ function SezioneBlocchi() {
   )
 }
 
+// Un blocco come nella scheda dell'app (`BloccoScheda`): spina, didascalia, durata, esercizi.
+// Sotto, la sua forma nel tempo, disegnata come le colonne del Report (VolumeZone).
+function BloccoApp({ t }) {
+  const calmo = t.tipo === 'WarmUp' || t.tipo === 'Rest'
+  return (
+    <>
+      <div className={`lp-carta lp-blocco ${calmo ? 'calmo' : ''}`}>
+        <div className="lp-blocco-testa">
+          <span><b>{t.tipo}</b><small>{[BLOCK_HINT[t.tipo], t.param].filter(Boolean).join(' · ')}</small></span>
+          <strong>{t.durata}</strong>
+        </div>
+        {t.esercizi.map(([nome, misura, intensita], i) => (
+          <div key={nome} className="lp-riga">
+            <span className="lp-tondino">{i + 1}</span>
+            <span><b>{nome}</b><small>{misura}</small></span>
+            <em>{intensita}/10</em>
+          </div>
+        ))}
+        <p className="lp-blocco-spiega">{t.spiega}</p>
+      </div>
+      <div className="lp-riquadro" aria-hidden="true">
+        <div className="lp-riquadro-testa"><b>Nel tempo</b>
+          {!calmo && <span className="lp-legenda"><i />Lavoro{t.forma.some(([, k]) => k === 'riposo') && <><i className="riposo" />Recupero</>}{t.forma.some(([, k]) => k === 'cap') && <><i className="cap" />Margine</>}</span>}
+        </div>
+        <div className="lp-colonne">{t.forma.map(([d, k], i) => <i key={i} className={k} style={{ flexGrow: d, '--i': i }} />)}</div>
+        <div className="lp-asse"><span>0:00</span><span>{t.durata}</span></div>
+      </div>
+    </>
+  )
+}
+
+const FASI_CORSA = [['Riscaldamento', '12 min', 'Z2'], ['Corsa', '4 min', 'Z3'], ['Corsa', '3 min', 'Z2'], ['Defaticamento', '6 min', 'Z1']]
+const FaseCorsa = ({ fase: [nome, quanto, zona] }) => (
+  <div className="lp-riga"><span><b>{nome}</b><small>{quanto}</small></span><em>{zona}</em></div>
+)
+
 function ProfiloCorsa() {
   const ref = useRef(null)
-  const visto = useInVista(ref, { soglia: 0.4, unaVolta: true })
+  const visto = useInVista(ref, { soglia: 0.25, unaVolta: true })
   const tot = PROFILO_CORSA.reduce((a, [m]) => a + m, 0)
+  // I minuti in Z1, Z2 e Z3, come l'«Intensità del periodo» del Report.
+  const minuti = [1, 2, 3].map((z) => PROFILO_CORSA.reduce((a, [m, y]) => a + (y === z ? m : 0), 0))
   return (
     <div ref={ref} className={`lp-corsa ${visto ? 'visto' : ''}`}>
       <div className="lp-corsa-sx">
         <h3 className="lp-h3">La corsa, con le ripetute come le pensi.</h3>
         <p className="lp-testo">Sequenze libere, ritmo al chilometro o zone. Le ripetute si combinano come vuoi, anche con più ritmi nello stesso giro.</p>
-        <div className="lp-corsa-formula"><span>3 ×</span> (4′ Z3 + 3′ Z2)</div>
-      </div>
-      <div className="lp-corsa-dx">
-        <div className="lp-profilo" role="img" aria-label="Profilo: riscaldamento in Z2, tre ripetute 4 minuti Z3 e 3 minuti Z2, defaticamento in Z1">
-          {PROFILO_CORSA.map(([m, z], i) => (
-            <span key={i} className="lp-barra" data-z={z}
-              style={{ flexGrow: m, '--h': `${z * 26}%`, animationDelay: `${120 + i * 70}ms` }}>
-              <i>Z{z}</i>
-            </span>
-          ))}
+        <div className="lp-fasi">
+          <FaseCorsa fase={FASI_CORSA[0]} />
+          <div className="lp-ripeti">
+            <span className="lp-linguetta"><Repeat size={14} strokeWidth={3} aria-hidden="true" />3x</span>
+            <div className="lp-carta"><FaseCorsa fase={FASI_CORSA[1]} /><FaseCorsa fase={FASI_CORSA[2]} /></div>
+          </div>
+          <FaseCorsa fase={FASI_CORSA[3]} />
         </div>
-        <div className="lp-profilo-asse"><span>0′</span><span>≈ {tot} min</span></div>
+      </div>
+      <div className="lp-riquadro">
+        <div className="lp-riquadro-testa"><b>Zone della seduta</b><span>{tot} min</span></div>
+        <div className="lp-colonne lp-colonne-alte" role="img" aria-label="Profilo: riscaldamento in Z2, tre ripetute 4 minuti Z3 e 3 minuti Z2, defaticamento in Z1">
+          {PROFILO_CORSA.map(([m, z], i) => <i key={i} style={{ flexGrow: m, '--i': i, height: `${[0, 34, 60, 92][z]}%`, background: COLORI_ZONE[z - 1] }} />)}
+        </div>
+        <div className="lp-asse"><span>0′</span><span>{tot}′</span></div>
+        <div className="lp-quote" aria-hidden="true">{minuti.map((m, i) => <i key={i} style={{ flexGrow: m, background: COLORI_ZONE[i] }} />)}</div>
+        <p className="lp-legenda">{minuti.map((m, i) => <span key={i}><i style={{ background: COLORI_ZONE[i] }} />Z{i + 1} <b>{Math.round(m / tot * 100)}%</b></span>)}</p>
       </div>
     </div>
   )
 }
 
-// Una superserie di esempio, con gli stessi campi della scheda Gym dell'app.
-const PALESTRA = [['A1', 'Panca piana con bilanciere', '4 × 8-12', '60 kg', 'RIR 2'], ['A2', 'Rematore con manubrio', '4 × 10', '24 kg', 'RIR 2'], ['B', 'Squat', '5 × 5', '100 kg', 'RIR 1']]
+// Due gruppi di esempio, con gli stessi campi della scheda Gym dell'app (`SchedaGymUI`).
+const PALESTRA = [
+  { id: 'a', titolo: 'Superserie', sotto: '3 giri · rec 1:30 · senza pausa fra gli esercizi', serie: ['Giro 1', 'Giro 2', 'Giro 3'], recupero: 90,
+    esercizi: [['A1', 'Panca piana con bilanciere', '8–12 reps · 60 kg · RIR 2'], ['A2', 'Rematore con manubrio', '10 reps · 24 kg · RIR 2']] },
+  { id: 'b', serie: ['1', '2', '3', '4', '5'], recupero: 120,
+    esercizi: [['B', 'Squat con bilanciere', '5 × 5 · 100 kg · RIR 1 · rec 2:00']] },
+]
 
 function SchedaPalestra() {
+  const ref = useRef(null)
+  const inVista = useInVista(ref, { soglia: 0.25 })
+  // Le serie si spuntano davvero, e il recupero parte come nell'app: mai dopo l'ultima.
+  const [fatte, setFatte] = useState(['a0', 'a1'])
+  const [rec, setRec] = useState({ resta: 72, totale: 90 })
+  const corre = inVista && !!rec && rec.resta > 0
+  useEffect(() => {
+    if (!corre) return
+    const t = setInterval(() => setRec((r) => r && { ...r, resta: r.resta - 1 }), 1000)
+    return () => clearInterval(t)
+  }, [corre])
+  const spunta = (g, i) => {
+    const k = g.id + i, gia = fatte.includes(k)
+    setFatte((f) => (gia ? f.filter((x) => x !== k) : [...f, k]))
+    if (!gia) setRec(i < g.serie.length - 1 ? { resta: g.recupero, totale: g.recupero } : null)
+  }
   return (
-    <div className="lp-corsa lp-palestra">
+    <div className="lp-corsa lp-palestra" ref={ref}>
       <div className="lp-corsa-sx">
         <h3 className="lp-h3">La palestra, serie per serie.</h3>
         <p className="lp-testo">Carichi, recuperi, RIR, superserie e circuiti. L'atleta spunta la serie e il recupero parte da solo.</p>
+        <div className={`lp-recupero ${rec ? '' : 'fermo'}`}>
+          <IconaTimer size={20} aria-hidden="true" />
+          <span><small>{!rec ? 'Gruppo finito' : rec.resta > 0 ? 'Recupero' : 'Si riparte'}</small><b>{mmss(rec?.resta ?? 0)}</b></span>
+          <i style={{ transform: `scaleX(${rec ? rec.resta / rec.totale : 0})` }} />
+        </div>
       </div>
-      <ul className="lp-serie">
-        {PALESTRA.map(([n, nome, serie, kg, rir]) => <li key={n}><i>{n}</i><b>{nome}</b><span>{serie}</span><span>{kg}</span><em>{rir}</em></li>)}
-      </ul>
+      <div className="lp-gruppi">
+        {PALESTRA.map((g) => (
+          <div key={g.id} className="lp-carta lp-gruppo-gym">
+            {g.titolo && <p className="lp-gruppo-titolo">{g.titolo}<small>{g.sotto}</small></p>}
+            {g.esercizi.map(([n, nome, misura]) => (
+              <div key={n} className="lp-esercizio"><span className="lp-tondino">{n}</span><span><b>{nome}</b><small>{misura}</small></span></div>
+            ))}
+            <div className="lp-serie" role="group" aria-label={`Serie di ${g.esercizi.map((e) => e[1]).join(' e ')}`}>
+              {g.serie.map((nome, i) => {
+                const si = fatte.includes(g.id + i)
+                return (
+                  <button key={nome} aria-pressed={si} aria-label={g.titolo ? nome : `Serie ${nome}`} onClick={() => spunta(g, i)}>
+                    {si && <Check size={14} strokeWidth={3} aria-hidden="true" />}{nome}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -980,6 +1044,7 @@ export default function Landing() {
         <Scena aperta={aperta} />
         <SezioneLavoro />
         <SezioneBlocchi />
+        <SezioneOrologio />
         <SezioneTV />
         <SezioneTutto />
         <SezioneDomande aperta={aperta} />

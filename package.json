@@ -54,7 +54,8 @@
     "react-dom": "^19.2.5",
     "react-router-dom": "^7.15.0",
     "tailwindcss": "^4.2.4",
-    "thinking-orbs": "^0.3.1"
+    "thinking-orbs": "^0.3.1",
+    "three": "^0.163.0"
   },
   "devDependencies": {
     "@babel/core": "^8.1.7",

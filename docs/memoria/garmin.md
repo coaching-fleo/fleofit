@@ -49,7 +49,8 @@
   segnali) dicono che vengono da Garmin; export e immagini condivise la ripetono; il collegamento si
   mostra col **nome intero «Garmin Connect» e la tile ufficiale** (non ritoccata; ⚠️ **nessuna misura minima**:
   il «≥ 88px» scritto qui fino al 06/12/2026 era un errore, verificato sul PDF quel giorno — gli 88px del
-  `FoglioGarmin` sono una nostra scelta). Il logo
+  `FoglioGarmin` sono una nostra scelta). ⚠️ 23/12/2026: il PDF non la dà, ma la pagina
+  *brand-guidelines/connect* sì, **88px** per badge e tile: gli 88px vanno tenuti. Il logo
   non è obbligatorio; se si usa, mai animato, mai in avatar o badge, mai dove non ci sono dati
   Garmin. Garmin può controllare e sospendere l'accesso. Dove sta nel codice:
   `fonteGarmin` di `attivitaGarmin.js` (il titolo della card «Da Garmin», le voci del calendario, il

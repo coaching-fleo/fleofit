@@ -29,6 +29,9 @@ codice in `src/pages/Landing.jsx` + `Landing.css` (classi tutte `lp-`) + `landin
   ⚠️ In `FUNZIONI` vanno **solo le funzioni accese per tutti**: fuori Centro, Challenge, Scarpe, «Prepara workout».
   Quando se ne accende una, si aggiunge lì.
 
+- ⚠️ **Niente foto della lavagna** (23/12/2026, committente): la lettura da foto è spenta per ora, sul sito non se ne parla
+  finché non torna. L'IA si racconta solo «a voce o a parole».
+
 ## Telefono e computer insieme (23/12/2026, scelta del committente) — vince sulle note più vecchie
 Molti coach lavorano dal computer: la scena mostra **telefono e portatile insieme**, e lo scroll li muove tutti e due.
 - **Il telefono sta sempre davanti**, alto quasi quanto la pagina; il portatile dietro fa da sfondo.
@@ -131,6 +134,37 @@ bastavano). Le pose sono in `POSE` (`stretto` sotto gli 860 px).
   L'apertura da telefono è raccolta apposta, perché il portatile spunti dal fondo: se si allunga il testo, si ricontrolla.
   In `CAPITOLI` `prova` comincia con «Prova:» (non «Sul telefono:», chi legge è spesso già su un telefono) e non ha
   bordo né sfondo, se no sembra un bottone. Nella barra in alto, da telefono, il bottone dice solo «Entra».
+
+## I blocchi, la corsa e la palestra (23/12/2026, richiesta del committente)
+
+«Molto piatti, non rispecchiano la grafica dell'app»: `#lp-blocchi` ora parla come la scheda workout
+(`BloccoScheda`, `SchedaGymUI`, `stiliCard.js`). Se cambia la grafica di quelle, si riallinea anche qui.
+- `BloccoApp`: card con la costa colorata e le righe numerate; sotto, il riquadro «Nel tempo». I dati sono in `TIPI_BLOCCO`: For Time resta solo a time cap.
+- `ProfiloCorsa`: le fasi con la linguetta «3x» e le barre, che salgono quando la card entra in vista.
+- `SchedaPalestra`: le serie si toccano e il recupero riparte. Tre giri, non quattro: a 390px il quarto andava a capo.
+
+⚠️ I grafici hanno lo stile del **Report** (23/12/2026, committente: «così da mantenere una continuità»): `.lp-riquadro` e
+`.lp-colonne` copiano `Riquadro`, `VolumeZone` e `IntensitaPeriodo`, con i `COLORI_ZONE` veri. Bocciati: barre sfumate con la
+linea del tempo che corre, quadrante, sigle grandi, linea di fatica da scorrere.
+
+## L'orologio (23/12/2026, richiesta del committente)
+`#lp-orologio`, `LandingOrologio.jsx`: due orologi in 3D (Garmin scelto per primo) e la scheda report di un atleta di esempio.
+- `LandingOrologi3D.jsx`: three.js, geometrie fatte in codice. `three` è una dipendenza dichiarata alla stessa versione che vuole
+  `@google/model-viewer`: si aggiornano insieme.
+- **Interazione, versione calma** (23/12/2026): il mouse inclina di poco e piano **solo l'orologio che ha sotto** (zero al bordo: con lo scatto all'ingresso «vibravano»), trascinando si gira, col tocco si
+  sceglie, la barra scorre la corsa di `landingSeduta.js`. 🔴 **Bocciati** dal committente («da crisi epilettica», «hai esagerato»): alone
+  colorato che pulsa, cuore che batte, tempo che corre da solo, lampo e vibrazione al cambio di fase, orologi che seguono il mouse. Non rimetterli.
+- Il grafico «Corsa» del report legge la **stessa** `landingSeduta.js`: mai due sedute diverse.
+- 🔴 **Regole dei marchi**, lette alla fonte il 23/12/2026:
+  - **Apple** (`developer.apple.com/app-store/marketing/guidelines`): vietati nel marketing i 3D, le simulazioni e le illustrazioni di un
+    prodotto Apple, e i dispositivi generici con dettagli solo suoi. Il modello generico è stato provato e bocciato («non sembra un Apple
+    Watch»): c'è di nuovo la forma dell'Apple Watch, **contro questa regola**, da riguardare prima di pubblicare. ⚠️ Lo stesso vale per il telefono di `LandingTelefono.jsx` (isola e tasti laterali): da decidere.
+  - **Apple Health** (`developer.apple.com/licensing-trademarks/works-with-apple-health`): nel marketing basta il **testo** oppure il badge
+    «Works with Apple Health» (solo in inglese, si scarica accettando una licenza: tocca al committente). L'**icona** è ammessa solo
+    dentro l'app, non sul sito: ⚠️ dal 23/12/2026 c'è lo stesso (`ICONA_APPLE_HEALTH`), chiesta dal committente, da riguardare prima di pubblicare. Il nome resta «Apple Health», non «Salute». La riga sui marchi è obbligatoria, in inglese: tradurla vuole il sì di Apple.
+  - **Garmin** (*API Brand Guidelines* V 6.30.2025, siti compresi): badge ufficiale **più** testo, nome intero «Garmin Connect», e «Garmin
+    [modello]» accanto al titolo dei dati. Si usa la tile dell'app
+    (`TILE_GARMIN_CONNECT`), alta 88px; il badge «works with» è stato bocciato.
 
 ## Le catture da computer
 Si fanno dall'ambiente di prova (`npm run demo`) con `tools/landing-schermate/cattura.mjs` (puppeteer-core + Chrome

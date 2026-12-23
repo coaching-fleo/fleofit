@@ -1,0 +1,64 @@
+/* «Il suo orologio, nel tuo report» (LandingOrologio.jsx). Prefisso `lo-`. Va importato DOPO
+   Landing.css: a pari specificità le sue regole devono vincere su quelle di `.lp button`. */
+.lo-collega { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
+.lo-palco { height: clamp(430px, 46vw, 620px); }
+.lo-scena { position: relative; background: radial-gradient(closest-side, rgba(255, 255, 255, .1), transparent) 50% 0 / 100% calc(100% - 70px) no-repeat; display: flex; flex-direction: column; height: 100%; animation: lo-appare .6s ease both; }
+.lo-vista { position: relative; flex: 1; min-height: 0; }
+.lo-tela { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y; }
+/* La seduta sotto gli orologi: le fasi alte quanto la zona, accese fin dove si è arrivati. */
+.lo-tempo { position: relative; max-width: 560px; width: 100%; margin: 0 auto; }
+.lo-tempo p { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; font-size: .95rem; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lo-tempo p > span { color: #aab0b9; font-weight: 600; }
+.lo-invito { margin-left: auto; font-style: normal; font-size: .84rem; font-weight: 600; color: #aab0b9; }
+.lo-linea { position: relative; height: 44px; }
+.lo-fasi { position: absolute; inset: 8px 0; display: flex; align-items: flex-end; gap: 3px; opacity: .28; }
+.lo-fasi.fatto { opacity: 1; }
+.lo-fasi i { flex-basis: 0; border-radius: 4px 4px 0 0; }
+.lo-linea::after { content: ''; position: absolute; top: 2px; bottom: 2px; left: calc(var(--qui, .5) * 100%); width: 4px; margin-left: -2px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 3px #0b0b0b; pointer-events: none; }
+.lo-linea input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
+.lo-linea:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 4px; border-radius: 8px; }
+@keyframes lo-appare { from { opacity: 0; } }
+/* Lo stesso segmentato del Report (`Segmentato` di RecapOrologioUI). */
+.lo-scelta, .lo-viste { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px; border-radius: 16px; background: #111; border: 1px solid #333; }
+.lo-scelta button, .lo-viste button { min-height: 44px; border-radius: 12px; font-size: .95rem; font-weight: 700; color: #aab0b9; transition: background .25s ease, color .25s ease; }
+.lo-scelta button[aria-checked="true"], .lo-viste button[aria-pressed="true"] { background: #2a2a2a; color: #fff; }
+.lo-scelta button[aria-checked="true"] { background: var(--brand); color: #000; }
+.lo-testo ul { display: grid; gap: 18px; margin: 28px 0 0; padding: 0; list-style: none; animation: lp-entra .4s var(--esce) both; }
+.lo-testo li { display: grid; grid-template-columns: 20px 1fr; gap: 14px; font-size: 1.1rem; line-height: 1.45; }
+.lo-testo li svg { margin-top: .18em; color: var(--brand); }
+
+.lo-marchio { display: flex; align-items: center; gap: 16px; min-height: 88px; margin-top: 24px; }
+.lo-marchio p { font-size: .95rem; line-height: 1.45; color: #aab0b9; }
+/* I loghi ufficiali, gli stessi dell'app: 88px, senza ritocchi. */
+.lo-marchio img { flex: none; width: 88px; height: 88px; }
+
+/* Il posto è tenuto prima che arrivino i grafici: la pagina non salta. */
+.lo-report-posto { min-height: 900px; margin-top: clamp(28px, 4vw, 56px); }
+.lo-report { padding: clamp(14px, 2vw, 24px); border-radius: 32px; background: #131314; border: 1px solid #2a2a2a; }
+.lo-report-testa { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.lo-iniziali { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 99px; background: #2a2a2a; font-weight: 800; }
+.lo-report-testa p { flex: 1; min-width: 0; } .lo-report-testa b { display: block; font-size: 1.2rem; font-weight: 900; letter-spacing: -.02em; line-height: 1.2; }
+.lo-report-testa small { display: block; margin-top: 2px; font-size: .84rem; font-weight: 600; line-height: 1.35; color: #aab0b9; }
+.lo-report-testa em { font-style: normal; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.lo-viste { display: none; margin-bottom: 12px; }
+.lo-riquadri { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lo-riquadri > div { display: grid; min-width: 0; }
+/* Incastrati: a sinistra corsa e recupero, a destra fatica e zone, senza vuoti dentro i riquadri. */
+@media (min-width: 861px) {
+  .lo-riquadri > :nth-child(1) { grid-area: 1 / 1 / 2 / 2; } .lo-riquadri > :nth-child(2) { grid-area: 1 / 2 / 3 / 3; }
+  .lo-riquadri > :nth-child(3) { grid-area: 3 / 2 / 4 / 3; } .lo-riquadri > :nth-child(4) { grid-area: 2 / 1 / 4 / 2; }
+}
+/* Nel Report quel bottone apre le soglie dell'atleta: qui non c'è niente da aprire. */
+.lo-riquadri button[aria-label="Apri le soglie"] { display: none; }
+.lo-marchi { margin-top: 14px; font-size: .78rem; line-height: 1.5; color: var(--muted); }
+@media (max-width: 860px) {
+  .lo-collega { grid-template-columns: minmax(0, 1fr); }
+  .lo-palco { height: 420px; margin: 0; }
+  .lo-vista { margin: 0 -8px; }
+  .lo-testo ul { margin-top: 22px; gap: 14px; } .lo-testo li { font-size: 1rem; gap: 12px; }
+  .lo-report-posto { min-height: 420px; }
+  .lo-report { border-radius: 28px; }
+  .lo-viste { display: grid; } .lo-viste button { font-size: .85rem; }
+  .lo-riquadri { grid-template-columns: minmax(0, 1fr); } .lo-riquadri > div:not(.scelta) { display: none; }
+}
+@media (max-width: 360px) { .lo-invito { display: none; } .lo-viste { padding: 4px; } .lo-viste button { font-size: .76rem; } }

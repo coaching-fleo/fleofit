@@ -112,13 +112,6 @@
   .lp-nav-azioni .lp-btn-secondario { width: 44px; padding: 0; }
 }
 
-/* ── Pillola dei tipi di blocco ──────────────────────────── */
-.lp-pillola {
-  display: inline-flex; align-items: center; min-height: 26px; padding: 0 11px; border-radius: 999px;
-  font-size: .75rem; font-weight: 800; letter-spacing: .02em; color: var(--cat, var(--brand));
-  background: color-mix(in srgb, var(--cat, var(--brand)) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--cat, var(--brand)) 32%, transparent);
-}
 /* ── Il telefono (misure in punti iOS: 1em = 1 pt) ────────── */
 .lp-telefono {
   --u: .8px;
@@ -151,64 +144,81 @@
 .lp-sezione-testa { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 20px 56px; align-items: end; margin-bottom: clamp(28px, 4vw, 48px); }
 @media (max-width: 860px) { .lp-sezione-testa { grid-template-columns: 1fr; } }
 
+/* La carta sollevata dell'app (`CARD` e `RIGA` di src/lib/stiliCard.js): sfumatura, filo di luce
+   in alto, ombra morbida. Le righe dentro restano piatte, come là. */
+.lp-tipi, .lp-corsa, .lp-carta {
+  background: linear-gradient(#1c1c1f, #171719); border: 1px solid rgba(255, 255, 255, .07);
+  box-shadow: 0 18px 34px -18px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.lp-carta { position: relative; border-radius: 22px; }
+.lp-riga { display: flex; align-items: center; gap: 11px; padding: 10px 14px 10px 11px; border-radius: 18px; background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+.lp-riga > span:not(.lp-tondino), .lp-esercizio > span:not(.lp-tondino) { flex: 1; min-width: 0; }
+.lp-riga b, .lp-esercizio b { display: block; font-size: .95rem; font-weight: 700; line-height: 1.3; }
+.lp-riga small, .lp-esercizio small { display: block; margin-top: 2px; font-size: .8rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lp-riga em { font-style: normal; font-size: .85rem; font-weight: 800; color: var(--cat, var(--brand)); }
+.lp-tondino { flex: none; display: grid; place-items: center; min-width: 28px; height: 28px; border-radius: 99px; font-size: .75rem; font-weight: 800; color: var(--cat, var(--brand)); background: color-mix(in srgb, var(--cat, var(--brand)) 13%, transparent); border: 1px solid color-mix(in srgb, var(--cat, var(--brand)) 32%, transparent); }
+.lp-asse { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: .75rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* I nove tipi di blocco */
-.lp-tipi {
-  display: grid; grid-template-columns: 240px minmax(0, 1fr);
-  background: var(--card); border: 1px solid var(--bordo); border-radius: 28px; overflow: hidden;
-}
-.lp-tipi-elenco { display: flex; flex-direction: column; padding: 14px; gap: 4px; border-right: 1px solid var(--bordo); background: #191919; }
+.lp-tipi { display: grid; grid-template-columns: 220px minmax(0, 1fr); border-radius: 28px; overflow: hidden; }
+.lp-tipi-elenco { display: flex; flex-direction: column; padding: 16px; gap: 4px; border-right: 1px solid rgba(255, 255, 255, .06); background: rgba(0, 0, 0, .22); }
 .lp-tipi-elenco button {
-  text-align: left; min-height: 44px; padding: 0 16px; border-radius: 12px;
-  font-size: .95rem; font-weight: 700; color: #aab0b9;
-  transition: background .2s ease, color .2s ease, transform .4s var(--molla);
+  text-align: left; min-height: 44px; padding: 0 16px; border-radius: 14px;
+  font-size: .95rem; font-weight: 700; color: #aab0b9; transition: background .2s ease, color .2s ease;
 }
-.lp-tipi-elenco button:hover { background: #242424; color: #fff; }
-.lp-tipi-elenco button.attivo { background: rgba(241, 197, 23, .1); color: var(--brand); transform: translateX(4px); }
-.lp-tipo-vista { padding: clamp(22px, 3.4vw, 44px); min-width: 0; display: flex; flex-direction: column; }
-.lp-tipo-testa { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; animation: lp-entra .45s var(--esce) both; }
-.lp-pillola-grande { min-height: 34px; padding: 0 16px; font-size: .95rem; }
-.lp-tipo-param { font-family: var(--tondo); font-size: clamp(1.4rem, 2.6vw, 2.2rem); font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.lp-tipo-spiega { color: #c3c7cf; margin-top: 12px; font-size: 1.02rem; animation: lp-entra .45s var(--esce) .05s both; }
+.lp-tipi-elenco button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.lp-tipi-elenco button.attivo { background: linear-gradient(#f7d244, var(--brand)); color: #000; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 20px -8px rgba(241, 197, 23, .55); }
+.lp-tipo-vista { padding: clamp(14px, 2.6vw, 32px); min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
 @keyframes lp-entra { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } }
-.lp-forma { display: flex; gap: 4px; align-items: flex-end; height: 120px; margin-top: clamp(24px, 4vw, 44px); }
-.lp-segmento {
-  height: 100%; border-radius: 8px; transform-origin: 50% 100%;
-  animation: lp-cresce .55s var(--molla) both;
-}
-.lp-segmento.lavoro { background: var(--brand); }
-.lp-segmento.riposo { background: color-mix(in srgb, var(--riposo) 70%, #0B0B0B); height: 45%; }
-.lp-segmento.giro { background: var(--brand); opacity: .9; }
-.lp-segmento.giro:nth-child(even) { opacity: .62; }
-.lp-segmento.cap { background: repeating-linear-gradient(135deg, rgba(241, 197, 23, .5) 0 6px, transparent 6px 12px); border: 1.5px dashed var(--brand); }
-.lp-tipi:not(.visto) .lp-segmento { animation-play-state: paused; }
-@keyframes lp-cresce { from { transform: scaleY(0); opacity: 0; } }
-.lp-forma-asse { display: flex; justify-content: space-between; font-size: .75rem; font-weight: 700; color: var(--muted); margin-top: 10px; }
+/* Alta uguale per tutti i tipi: cambiando blocco la pagina non salta. */
+.lp-blocco { min-height: 246px; padding: 14px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; animation: lp-entra .4s var(--esce) both; }
+.lp-blocco::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--brand); }
+.lp-blocco.calmo::before { width: 3px; background: #6b6b70; }
+.lp-blocco-testa { display: flex; align-items: center; gap: 12px; padding: 0 2px 4px 4px; }
+.lp-blocco-testa span { flex: 1; min-width: 0; }
+.lp-blocco-testa b { display: block; font-size: 1.15rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.lp-blocco-testa small { display: block; margin-top: 2px; font-size: .8rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lp-blocco-testa strong { font-size: 1.35rem; font-weight: 800; letter-spacing: -.01em; color: var(--brand); font-variant-numeric: tabular-nums; }
+.lp-blocco.calmo strong { color: #e7e9ec; }
+.lp-blocco.calmo .lp-tondino { color: #c3c7cf; background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .16); }
+.lp-blocco.calmo em { color: #c3c7cf; }
+.lp-blocco-testa + .lp-blocco-spiega { margin-bottom: auto; padding-bottom: 24px; text-align: center; }
+.lp-blocco-spiega { margin-top: auto; padding: 6px 4px 0; font-size: .92rem; line-height: 1.45; color: #c3c7cf; }
+/* I grafici, con i segni del Report dell'app (`Riquadro` di AnalisiUI, `VolumeZone`, `IntensitaPeriodo`):
+   colori pieni, angoli tondi solo in alto, una riga di base. Niente sfumature né aloni. */
+.lp-riquadro { padding: 16px; border-radius: 24px; background: #1e1e1e; border: 1px solid #2a2a2a; }
+.lp-riquadro-testa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-bottom: 14px; font-size: .8rem; font-weight: 600; color: #9ca3af; font-variant-numeric: tabular-nums; }
+.lp-riquadro-testa > b { font-size: 1rem; font-weight: 800; color: #fff; }
+.lp-colonne { display: flex; align-items: flex-end; gap: 4px; height: 92px; border-bottom: 1px solid #2a2a2a; }
+.lp-colonne i { flex-basis: 0; min-width: 0; height: 100%; border-radius: 6px 6px 0 0; background: var(--brand); transform-origin: 50% 100%; }
+.lp-colonne i.riposo { height: 34%; background: #3a3a3c; } .lp-colonne i.giro { height: 86%; }
+.lp-colonne i.cap { background: none; border: 1.5px dashed #6b7280; border-bottom: 0; }
+.visto .lp-colonne i { animation: lp-sale .55s var(--esce) calc(var(--i) * 28ms) both; }
+@keyframes lp-sale { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.lp-colonne-alte { height: clamp(150px, 15vw, 200px); }
+.lp-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: .8rem; color: #9ca3af; font-variant-numeric: tabular-nums; }
+.lp-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 99px; background: var(--brand); } .lp-legenda i.riposo { background: #3a3a3c; } .lp-legenda i.cap { background: none; border: 1.5px dashed #6b7280; }
+.lp-riquadro-testa .lp-legenda { gap: 6px; } .lp-riquadro-testa .lp-legenda i + i, .lp-riquadro-testa .lp-legenda i:not(:first-child) { margin-left: 8px; }
+.lp-legenda span { display: inline-flex; align-items: center; gap: 6px; } .lp-legenda b { color: #fff; }
+.lp-quote { display: flex; height: 14px; margin: 18px 0 10px; border-radius: 99px; overflow: hidden; } .lp-quote i { flex-basis: 0; }
 @media (max-width: 760px) {
-  .lp-tipi { grid-template-columns: 1fr; }
-  .lp-tipi-elenco { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--bordo); scrollbar-width: none; }
+  .lp-tipi { grid-template-columns: minmax(0, 1fr); }
+  .lp-tipi-elenco { flex-direction: row; padding: 12px 14px; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, .06); scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+  .lp-tipi-elenco::after { content: ""; flex: 0 0 24px; }
   .lp-tipi-elenco::-webkit-scrollbar { display: none; }
   .lp-tipi-elenco button { flex: none; }
-  .lp-tipi-elenco button.attivo { transform: none; }
-  .lp-forma { height: 90px; }
 }
 
 .lp-coppia { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; margin-top: 16px; }
 @media (max-width: 900px) { .lp-coppia { grid-template-columns: 1fr; } }
-.lp-corsa, .lp-ia { border-radius: 28px; padding: clamp(22px, 3vw, 36px); }
-.lp-corsa { background: var(--card); border: 1px solid var(--bordo); }
-.lp-corsa-formula { font-family: var(--tondo); font-size: clamp(1.5rem, 2.6vw, 2.1rem); font-weight: 700; letter-spacing: -.02em; margin-top: 22px; color: #e7e9ec; }
-.lp-corsa-formula span { color: var(--running); }
-.lp-profilo { display: flex; gap: 3px; align-items: flex-end; height: 130px; margin-top: 18px; }
-.lp-barra {
-  position: relative; height: var(--h); border-radius: 7px 7px 3px 3px; flex-basis: 0;
-  background: color-mix(in srgb, var(--running) calc(35% + var(--zz, 0%)), #0B0B0B);
-  transform-origin: 50% 100%; transform: scaleY(0);
-}
-.lp-barra[data-z="1"] { --zz: 0%; } .lp-barra[data-z="2"] { --zz: 25%; } .lp-barra[data-z="3"] { --zz: 65%; }
-.lp-corsa.visto .lp-barra { animation: lp-sale .7s var(--molla) both; animation-delay: inherit; }
-@keyframes lp-sale { from { transform: scaleY(0); } to { transform: scaleY(1); } }
-.lp-barra i { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font-style: normal; font-size: .68rem; font-weight: 800; color: rgba(255, 255, 255, .85); }
-.lp-profilo-asse { display: flex; justify-content: space-between; font-size: .75rem; font-weight: 700; color: var(--muted); margin-top: 10px; }
+.lp-corsa { border-radius: 28px; padding: clamp(18px, 3vw, 36px); }
+.lp-corsa:not(.lp-palestra) { --cat: var(--running); } .lp-palestra { --cat: var(--gym); }
+/* Un velo del colore della categoria in un angolo, come le card in evidenza dell'app. */
+.lp-corsa { background: radial-gradient(420px 260px at 100% 0, color-mix(in srgb, var(--cat) 15%, transparent), transparent), linear-gradient(#1c1c1f, #171719); }
+.lp-fasi { display: grid; gap: 9px; margin-top: 22px; }
+.lp-fasi .lp-riga { padding: 11px 15px; } .lp-fasi b, .lp-fasi small { display: inline; } .lp-fasi small { margin-left: 9px; font-size: .85rem; }
+.lp-linguetta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px; height: 30px; margin-bottom: -1px; padding: 0 14px 0 12px; border-radius: 13px 13px 0 0; background: #1c1c1f; border: 1px solid rgba(255, 255, 255, .07); border-bottom: 0; font-size: .95rem; font-weight: 900; color: var(--cat); vertical-align: bottom; }
+.lp-ripeti .lp-carta { display: grid; gap: 7px; padding: 10px; border-top-left-radius: 0; }
 
 /* ── La TV ────────────────────────────────────────────────── */
 .lp-tv-riga { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: clamp(20px, 3vw, 40px); align-items: center; }
@@ -475,8 +485,8 @@
 
 
 .lp-coppia-una { grid-template-columns: 1fr; }
-.lp-corsa { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px 48px; align-items: end; }
-@media (max-width: 860px) { .lp-corsa { grid-template-columns: 1fr; } }
+.lp-corsa { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 22px 48px; align-items: center; }
+@media (max-width: 860px) { .lp-corsa { grid-template-columns: minmax(0, 1fr); } }
 
 /* L'app finta: il palco non prende i tocchi, il telefono sì. Testi e capitoli
    stanno sopra il palco, quindi lasciano passare i tocchi tranne sui loro figli. */
@@ -523,11 +533,24 @@
 .lp-funzioni ul { margin: 0; padding: 0; list-style: none; }
 .lp-funzioni li { padding: 12px 0; border-bottom: 1px solid var(--bordo); font-size: .95rem; line-height: 1.4; color: #c9cdd4; }
 /* La palestra, accanto alla corsa: stessa card, righe al posto del grafico. */
-.lp-palestra { align-items: center; }
-.lp-serie { margin: 0; padding: 0; list-style: none; }
-.lp-serie li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 76px 62px 52px; gap: 10px; align-items: baseline; padding: 13px 0; border-top: 1px solid #333; font-variant-numeric: tabular-nums; }
-.lp-serie li:first-child { border-top: 0; }
-.lp-serie i { font-style: normal; font-weight: 800; color: var(--gym); } .lp-serie b { font-weight: 700; } .lp-serie span { color: #c9cdd4; } .lp-serie em { font-style: normal; font-size: .85rem; color: var(--muted); }
+.lp-gruppi { display: grid; gap: 12px; }
+.lp-gruppo-gym { display: grid; gap: 12px; padding: 15px 14px 15px 17px; overflow: hidden; }
+.lp-gruppo-gym::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--gym); }
+.lp-gruppo-titolo { font-size: .82rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gym); }
+.lp-gruppo-titolo small { display: block; font-size: .77rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.lp-esercizio { display: flex; align-items: flex-start; gap: 11px; } .lp-esercizio small { color: #c9cdd4; }
+.lp-serie { display: flex; gap: 8px; }
+.lp-serie button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: 1 1 0; max-width: 130px; min-height: 44px; padding: 0 4px; white-space: nowrap; border-radius: 99px; font-size: .82rem; font-weight: 800; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12); transition: background .2s ease, border-color .2s ease, color .2s ease, transform .12s ease; }
+.lp-serie button:active { transform: scale(.95); }
+.lp-serie button:hover { border-color: rgba(20, 184, 166, .5); }
+.lp-serie button[aria-pressed="true"] { background: var(--gym); border-color: var(--gym); color: #000; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 18px -10px var(--gym); }
+/* La capsula del recupero, come quella che l'atleta vede in sala. */
+.lp-recupero { position: relative; display: flex; align-items: center; gap: 12px; margin-top: 22px; padding: 12px 16px 15px; border-radius: 22px; overflow: hidden; background: #16231f; border: 1px solid rgba(20, 184, 166, .4); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .06); transition: opacity .25s ease; }
+.lp-recupero.fermo { opacity: .55; }
+.lp-recupero svg { flex: none; color: var(--gym); }
+.lp-recupero small { display: block; font-size: .69rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--gym); }
+.lp-recupero b { display: block; font-size: 1.75rem; font-weight: 900; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.lp-recupero > i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--gym); transform-origin: 0 50%; transition: transform 1s linear; }
 @media (max-width: 1000px) { .lp-funzioni { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .lp-funzioni { grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--bordo); }
@@ -542,5 +565,4 @@
   .lp-gruppo-tasto[aria-expanded="true"] svg { transform: rotate(45deg); }
   .lp-patto > div { grid-template-columns: 1fr; padding: 18px 0; }
   .lp-patto > .lp-patto-testa { display: none; }
-  .lp-serie li { grid-template-columns: 30px auto auto 1fr; gap: 3px 12px; } .lp-serie b { grid-column: 2 / -1; } .lp-serie span:nth-of-type(1) { grid-column: 2; }
 }
