@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LogIn, Tv, Check, ArrowRight, Plus, Pointer, List, ChevronDown } from 'lucide-react'
 import { COLORI, TIPI_BLOCCO, PROFILO_CORSA, STAZIONI } from './landingDati'
-import builderDesktop from '../assets/landing/builder-desktop.webp'
 import AppFinta from './LandingApp'
 import Telefono from './LandingTelefono'
+import Computer from './LandingComputer'
 import { illumina } from './landingLuce'
 import './Landing.css'
+import './LandingComputer.css'
 import { NOME_APP } from '../lib/marchio'
 import logo from '../assets/marchio/pushfit-logo.webp'
 import { ETICHETTA_ENTRA } from '../components/onboarding/testiBenvenuto'
@@ -180,45 +181,38 @@ function useTestaPagina(aperta) {
 
 /* ═══════════════════════════ Il telefono ═══════════════════════════ */
 
-// I capitoli dello scroll: ognuno porta l'app finta a una scena e suggerisce cosa toccare.
-// `zoom` è il dettaglio su cui la camera si avvicina a metà capitolo: fx e fy sono il punto
-// del telefono (0–1 da sinistra e dall'alto), s quanto ingrandisce.
+// I capitoli dello scroll: ognuno porta l'app finta del telefono a una scena (`scena`), mette
+// una schermata sul portatile (`pc`) e suggerisce cosa toccare.
 const CAPITOLI = [
   {
     titolo: 'Apri l\'app e sai già tutto.',
-    testo: 'Chi ha finito, chi deve ancora iniziare, quali feedback leggere, chi è senza programma. Senza scrivere a nessuno per sapere com\'è andata.',
-    breve: 'La giornata', zoom: { fx: 0.5, fy: 0.62, s: 1.55 },
-    scena: 'home', prova: 'Tocca «Fatti» e apri un atleta.',
+    testo: 'Chi ha finito, chi deve iniziare, chi è senza programma. Dal computer vedi in una schermata sola anche i prossimi quattordici giorni di ogni atleta.',
+    breve: 'La giornata', scena: 'home', pc: 'home', prova: 'Prova: tocca «Fatti».',
+  },
+  {
+    titolo: 'Un calendario per tutta la squadra.',
+    testo: 'Dal computer ogni atleta è una riga e trascini i workout sul giorno giusto. Dal telefono controlli la giornata mentre sei in sala.',
+    breve: 'Il calendario', scena: 'calendario', pc: 'calendario', prova: 'Prova: tocca un altro giorno.',
   },
   {
     titolo: 'Parti da un modello. Adattalo a chi alleni.',
     testo: 'Prepari lo scheletro della settimana con le tue sedute e lo usi come base. Poi cambi ritmi, carichi e giorni per ogni atleta: niente fogli bianchi, niente schede uguali per tutti.',
-    breve: 'I tuoi modelli', zoom: { fx: 0.5, fy: 0.42, s: 1.45 },
-    scena: 'settimana', prova: 'Tocca una seduta e adattala a Sara.',
+    breve: 'I tuoi modelli', scena: 'settimana', pc: 'atleta', prova: 'Prova: adatta la domenica di Giulia.',
   },
   {
     titolo: 'Ogni seduta, scritta a modo tuo.',
-    testo: 'Corsa, palestra, ibrido o testo libero. Durata e carico si calcolano mentre scrivi, e se cambi idea cambi il blocco senza rifarlo.',
-    breve: 'Il builder', zoom: { fx: 0.5, fy: 0.3, s: 1.6 },
-    scena: 'builder', prova: 'Apri un blocco e cambiagli tipo.',
+    testo: 'Dati, durata, carico e blocchi in un\'unica schermata: cambi un esercizio e vedi subito quanto pesa. Corsa, palestra, ibrido o testo libero.',
+    breve: 'Il builder', scena: 'builder', pc: 'builder', prova: 'Prova: apri un blocco.',
   },
   {
     titolo: 'Dillo a voce. Compila lui.',
     testo: 'Detta la modifica, scrivila o fotografa la lavagna. L\'IA mette in ordine quello che hai deciso tu; se non ti convince, annulli.',
-    breve: 'A voce, con l\'IA', zoom: { fx: 0.5, fy: 0.74, s: 1.5 },
-    scena: 'ia', prova: 'Premi «Modifica workout», poi Annulla.',
+    breve: 'A voce, con l\'IA', scena: 'ia', pc: 'builder', prova: 'Prova: premi «Modifica workout».',
   },
   {
     titolo: 'Di ogni atleta, il quadro completo.',
-    testo: 'Quanto segue il programma, quanto carico ha addosso, quanta fatica dichiara. Ti accorgi di chi sta esagerando e di chi si è fermato.',
-    breve: 'Ogni atleta', zoom: { fx: 0.5, fy: 0.6, s: 1.55 },
-    scena: 'atleta', prova: 'Torna indietro e apri un altro atleta.',
-  },
-  {
-    titolo: 'Un calendario per tutta la squadra.',
-    testo: 'Corsa, palestra e ibrido insieme, giorno per giorno. Se un atleta sposta una seduta, il calendario è già aggiornato e tu ricevi un avviso.',
-    breve: 'Il calendario', zoom: { fx: 0.5, fy: 0.34, s: 1.55 },
-    scena: 'calendario', prova: 'Tocca un altro giorno.',
+    testo: 'Aderenza, carico, fatica e commenti, uno accanto all\'altro. Ti accorgi di chi sta esagerando e di chi si è fermato.',
+    breve: 'Ogni atleta', scena: 'atleta', pc: 'report', prova: 'Prova: apri un altro atleta.',
   },
 ]
 
@@ -229,7 +223,7 @@ const VOCI = [
   { id: 'inizio', nome: 'Inizio' },
   ...CAPITOLI.map((c, i) => ({ id: `lp-cap-${i + 1}`, nome: c.breve })),
   { id: 'lp-lavoro', nome: 'Chi fa cosa' },
-  { id: 'lp-computer', nome: 'Dal computer' },
+  { id: 'lp-blocchi', nome: 'I blocchi' },
   { id: 'lp-tv', nome: 'La TV in sala' },
   { id: 'lp-tutto', nome: 'Tutte le funzioni' },
   { id: 'lp-domande', nome: 'Domande' },
@@ -247,14 +241,20 @@ const vaiA = (id) => window.scrollTo({ top: posizione(id), behavior: ridotto() ?
 function Indice() {
   const [aperto, setAperto] = useState(false)
   const [qui, setQui] = useState('inizio')
+  // Solo su schermi stretti (Landing.css): in basso, sparisce mentre si scende e torna quando si risale.
+  const [nascosto, setNascosto] = useState(true)
   useEffect(() => {
-    let raf = 0
+    let raf = 0, prima = window.scrollY
     const guarda = () => {
       raf = 0
       const y = window.scrollY + window.innerHeight * 0.35
       let ultima = 'inizio'
       for (const v of VOCI) if (posizione(v.id) <= y) ultima = v.id
       setQui(ultima)
+      const passo = window.scrollY - prima
+      if (window.scrollY < window.innerHeight * 0.5) setNascosto(true)
+      else if (Math.abs(passo) > 6) setNascosto(passo > 0)
+      if (Math.abs(passo) > 6) prima = window.scrollY
     }
     const chiedi = () => { if (!raf) raf = requestAnimationFrame(guarda) }
     guarda()
@@ -267,11 +267,11 @@ function Indice() {
   return (
     <>
       {aperto && <div className="lp-indice-velo" onClick={() => setAperto(false)} aria-hidden="true" />}
-      <nav className={`lp-indice ${aperto ? 'aperto' : ''}`} aria-label="Indice della pagina">
+      <nav className={`lp-indice ${aperto ? 'aperto' : nascosto ? 'nascosto' : ''}`} aria-label="Indice della pagina">
         <button className="lp-indice-tasto" onClick={() => setAperto((a) => !a)} aria-expanded={aperto} aria-controls="lp-indice-lista">
           <List size={18} aria-hidden="true" />
           <span className="lp-indice-num">{String(n + 1).padStart(2, '0')}<i>/{String(VOCI.length).padStart(2, '0')}</i></span>
-          <span className="lp-indice-barra" aria-hidden="true"><i style={{ height: `${((n + 1) / VOCI.length) * 100}%` }} /></span>
+          <span className="lp-indice-barra" aria-hidden="true"><i style={{ '--letto': `${((n + 1) / VOCI.length) * 100}%` }} /></span>
         </button>
         <ol id="lp-indice-lista" className="lp-indice-lista" hidden={!aperto}>
           {VOCI.map((v, i) => (
@@ -288,34 +288,27 @@ function Indice() {
   )
 }
 
-/* ═══════════════════ Il telefono che si muove con lo scroll ═══════════════════
-   Un oggetto vero (LandingTelefono.jsx): parte sdraiato sotto il titolo, si alza
-   girando su se stesso, e fra un capitolo e l'altro o fa un giro completo o oscilla
-   mostrando l'altro fianco. Nei giri la schermata cambia mentre si vede il retro. */
+/* ═══════════════════ Telefono e portatile, mossi dallo scroll ═══════════════════
+   Due oggetti veri (LandingTelefono.jsx, LandingComputer.jsx): il telefono sta sempre
+   davanti, alto quasi quanto la pagina; il portatile, dietro, gli fa da sfondo. */
 
-// Le pose: una per l'apertura e una per capitolo. x in vw dal centro, y in vh, rotazioni
-// in gradi, s = scala. `ry` è CUMULATIVA: fra due pose lontane 360° c'è un giro intero.
-// `arco`: quanto oscilla in più dall'altra parte, mentre arriva a quella posa.
+// Le pose: una per l'apertura e una per capitolo. x in vw dal centro, y in vh, rotazioni in
+// gradi, s = scala. `arco`: quanto oscilla in più mentre arriva a quella posa.
+// Il telefono passa a sinistra in «I tuoi modelli» e «A voce»: altrove a sinistra del
+// portatile ci sono i nomi degli atleti, da non coprire.
+const alterna = (a, b, inizio) => [inizio, a, a, b, a, b, a]
 const POSE = {
-  largo: [
-    { x: 0, y: 46, rx: 54, ry: -360, rz: -16, s: 1.05, arco: 0 },
-    { x: 21, y: 0, rx: 8, ry: -30, rz: 2, s: 1, arco: 0 },
-    { x: 19, y: 0, rx: 5, ry: -20, rz: -3, s: 1.03, arco: 78 },
-    { x: 22, y: 1, rx: 10, ry: 324, rz: 3, s: 1, arco: 0 },
-    { x: 20, y: 0, rx: -5, ry: 336, rz: -3, s: 1, arco: 78 },
-    { x: 21, y: 0, rx: 10, ry: -36, rz: 1, s: 1.03, arco: 0 },
-    { x: 20, y: 0, rx: 5, ry: -22, rz: 2, s: 1, arco: 78 },
-  ],
-  stretto: [
-    { x: 0, y: 40, rx: 50, ry: -360, rz: -12, s: 1.05, arco: 0 },
-    { x: 0, y: -13, rx: 10, ry: -26, rz: 2, s: 1, arco: 0 },
-    { x: 0, y: -13, rx: 6, ry: -16, rz: -3, s: 1.03, arco: 70 },
-    { x: 0, y: -13, rx: 12, ry: 332, rz: 3, s: 1, arco: 0 },
-    { x: 0, y: -13, rx: -3, ry: 340, rz: -3, s: 1, arco: 70 },
-    { x: 0, y: -13, rx: 11, ry: -24, rz: 1, s: 1.02, arco: 0 },
-    { x: 0, y: -13, rx: 6, ry: -18, rz: 2, s: 1, arco: 70 },
-  ],
+  largo: {
+    tel: alterna({ x: 36, y: 4, rx: 4, ry: -22, rz: 2, s: 0.92, arco: 0 }, { x: 0, y: 4, rx: 4, ry: 20, rz: -2, s: 0.92, arco: -40 }, { x: 25, y: 0, rx: 4, ry: -20, rz: 3, s: 0.86, arco: 0 }),
+    pc: alterna({ x: 17.5, y: -5, rx: -10, ry: 9, s: 0.92 }, { x: 22.5, y: -5, rx: -10, ry: -10, s: 0.94 }, { x: -5, y: 0, rx: -9, ry: 5, s: 1.02 }),
+  },
+  stretto: {
+    tel: alterna({ x: 20, y: -4, rx: 4, ry: -18, rz: 2, s: 0.84, arco: 0 }, { x: -9, y: -4, rx: 4, ry: 18, rz: -2, s: 0.84, arco: -30 }, { x: 22, y: 0, rx: 4, ry: -18, rz: 3, s: 0.8, arco: 0 }),
+    pc: alterna({ x: 0, y: -23, rx: -11, ry: 7, s: 1 }, { x: 6, y: -23, rx: -11, ry: -7, s: 1 }, { x: 0, y: 0, rx: -9, ry: 0, s: 1 }),
+  },
 }
+// La parte di capitolo in cui un testo compare, e quella in cui svanisce.
+const SFUMA = 0.13
 const liscio = (t) => t * t * (3 - 2 * t)
 const mescola = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + (b[k] - a[k]) * t]))
 
@@ -328,10 +321,37 @@ const PASSO = 1 / 120
 // Quanto manca al giro intero più vicino: -30, 330 e 690 sono la stessa posa.
 const scarto = (g) => g - Math.round(g / 360) * 360
 
-// Il punto di un capitolo dove la camera si avvicina al dettaglio: sale, resta, torna.
-const avvicina = (f) => liscio(Math.min(1, Math.max(0, (f - 0.1) / 0.16))) * (1 - liscio(Math.min(1, Math.max(0, (f - 0.42) / 0.16))))
+// Porta la posa disegnata verso quella voluta, una molla per misura.
+const insegui = (ora, vel, q, dt) => {
+  for (let resto = dt; resto > 0; resto -= PASSO) {
+    const h = Math.min(PASSO, resto)
+    for (const x of Object.keys(ora)) {
+      const [risposta, smorza] = MOLLE[x] ?? MOLLA_SPOSTA
+      const w = (2 * Math.PI) / risposta
+      vel[x] = (vel[x] ?? 0) + (w * w * (q[x] - ora[x]) - 2 * smorza * w * (vel[x] ?? 0)) * h
+      ora[x] += vel[x] * h
+    }
+  }
+}
 
-function ScenaTelefono({ aperta }) {
+// Titolo, riga e bottoni in testa alla pagina.
+function Apertura({ aperta, nota }) {
+  return (
+    <>
+      <h1 id="lp-titolo" className="lp-h1">Tu alleni.<br /><span className="lp-giallo">Al resto pensa {NOME_APP}.</span></h1>
+      <p className="lp-sotto">
+        Parti dai tuoi modelli e adatti ogni seduta al singolo atleta. {NOME_APP} aggiorna i calendari,
+        avvisa e ti mostra chi ha bisogno di te.
+        {aperta && ' Ti alleni da solo? Registri le tue sedute e segui il timer.'}
+      </p>
+      <div className="lp-cta">{aperta ? <Entra /> : <AzioniInvito />}<BadgeAppStore /></div>
+      <p className="lp-nota">{aperta ? '' : 'L\'accesso per i coach è su invito. '}{nota}</p>
+    </>
+  )
+}
+
+function Scena({ aperta }) {
+  const computer = useRef(null)
   const sezione = useRef(null)
   const oggetto = useRef(null)
   const alone = useRef(null)
@@ -344,11 +364,11 @@ function ScenaTelefono({ aperta }) {
   useEffect(() => {
     const el = sezione.current, ogg = oggetto.current
     if (!el || !ogg) return
-    let raf = 0, visibile = true, ultimoTempo = 0, scPrima = null, spinta = 0
+    let raf = 0, visibile = true, ultimoTempo = 0, scPrima = null, spinta = 0, pTesto = null, fascia = 0
     // La posa disegnata insegue quella voluta con una molla per ogni misura: lo scroll la
     // sposta, la sua velocità la fa inclinare, il puntatore la fa guardare.
-    let ora = null
-    const vel = {}, memo = {}
+    let ora = null, oraPc = null
+    const vel = {}, velPc = {}, memo = {}
     const mano = { dentro: false, px: 0, py: 0, vx: 0, vy: 0 }
     const giro = (tempo) => {
       raf = visibile ? requestAnimationFrame(giro) : 0
@@ -364,11 +384,29 @@ function ScenaTelefono({ aperta }) {
       const sc = Math.max(0, -r.top)
       const p = Math.min(6.999, sc < A ? sc / A : 1 + (sc - A) / C)
       const c = Math.floor(p), f = p - c
-      const ultimo = POSE.largo.length - 1
-      const pose = (stretto ? POSE.stretto : POSE.largo).map((x) => ({ ...x, dx: 0, dy: 0, z: 0 }))
-      // All'inizio il telefono è sdraiato SOTTO i testi dell'apertura, qualunque sia la loro altezza.
+      const ultimo = CAPITOLI.length
+      const tavola = POSE[stretto ? 'stretto' : 'largo']
+      const pose = tavola.tel.map((x) => ({ ...x, dy: 0, z: 0 }))
+      // All'inizio il telefono sta SOTTO i testi dell'apertura, qualunque sia la loro altezza.
       const fondo = scorri.current?.getBoundingClientRect().bottom ?? vh * 0.8
-      pose[0].y = ((fondo + 12 + ogg.offsetHeight * 0.3) - vh / 2) / vh * 100
+      // La vista comincia sotto la barra in alto finché non si scorre: il suo centro è più giù.
+      const centro = Math.max(0, r.top) + vh / 2
+      pose[0].y = ((fondo + 84 + ogg.offsetHeight * pose[0].s * 0.5) - centro) / vh * 100
+      // Da telefono si vede SEMPRE intero: sta fra la barra in alto e il testo del suo capitolo,
+      // appoggiato poco sopra, e si rimpicciolisce solo se lo schermo è troppo basso.
+      if (stretto && testi.current && vista.current) {
+        const alta = vista.current.offsetHeight, barra = document.querySelector('.lp-nav')?.offsetHeight ?? 0
+        const sotto = parseFloat(getComputedStyle(testi.current).paddingBottom)
+        testi.current.querySelectorAll('.lp-capitolo-testo').forEach((blocco, i) => {
+          const base = alta - sotto - blocco.offsetHeight - 46
+          const x = pose[i + 1]
+          // 1.07: quanto cresce sullo schermo fra inclinazione, prospettiva e oscillazione.
+          x.s = Math.min(x.s, (base - barra - 18) / (ogg.offsetHeight * 1.07))
+          x.y = (base - (ogg.offsetHeight * x.s * 1.07) / 2 - alta / 2) / alta * 100
+        })
+      }
+      // Su schermi molto larghi e bassi le distanze si stringono: i due restano vicini.
+      const largoUtile = !stretto ? Math.min(1, (vh * 1.7) / window.innerWidth) : 1
       // Ogni posa resta ferma per più di metà capitolo, poi passa alla successiva.
       const t = liscio(Math.min(1, Math.max(0, (f - 0.58) / 0.42)))
       const fermo = ridotto()
@@ -377,23 +415,12 @@ function ScenaTelefono({ aperta }) {
       if (!fermo && c < ultimo) {
         // A metà del passaggio si allontana e oscilla: gira nello spazio, non sul posto.
         const onda = Math.sin(Math.PI * t)
-        q.z -= onda * 240
+        q.z -= onda * 90
         q.ry += onda * arriva.arco
         q.rx -= onda * 9
         q.rz += onda * (arriva.arco ? 7 : -7)
       }
-      // A metà capitolo la camera si avvicina al dettaglio e il telefono si raddrizza.
-      const dettaglio = c >= 1 ? CAPITOLI[c - 1].zoom : null
       const raddrizza = (k) => { q.rx *= k; q.rz *= k; q.ry += scarto(q.ry) * (k - 1) }
-      if (dettaglio && !fermo) {
-        const z = avvicina(f)
-        const Z = 1 + (dettaglio.s - 1) * (stretto ? 0.7 : 1) * z
-        // Porta il dettaglio dove prima c'era il centro del telefono.
-        q.dx = -(dettaglio.fx - 0.5) * ogg.offsetWidth * Z * q.s * z
-        q.dy = -(dettaglio.fy - 0.5) * ogg.offsetHeight * Z * q.s * z
-        q.s *= Z
-        raddrizza(1 - 0.55 * z)
-      }
       if (!fermo) {
         // Lo scroll veloce lo fa inclinare in avanti, come un oggetto che ha un peso.
         const v = scPrima === null ? 0 : (sc - scPrima) / dt / vh
@@ -411,33 +438,53 @@ function ScenaTelefono({ aperta }) {
           q.dy += Math.sin(tempo / 1700) * 7
         }
       }
+      q.x *= largoUtile
       scPrima = sc
       if (!ora || fermo) ora = { ...q }
-      else {
-        for (let resto = dt; resto > 0; resto -= PASSO) {
-          const h = Math.min(PASSO, resto)
-          for (const x of Object.keys(ora)) {
-            const [risposta, smorza] = MOLLE[x] ?? MOLLA_SPOSTA
-            const w = (2 * Math.PI) / risposta
-            vel[x] = (vel[x] ?? 0) + (w * w * (q[x] - ora[x]) - 2 * smorza * w * (vel[x] ?? 0)) * h
-            ora[x] += vel[x] * h
-          }
-        }
-      }
+      else insegui(ora, vel, q, dt)
       ogg.style.transform =
-        `translate3d(${ora.x}vw, ${ora.y}vh, ${ora.z}px) translate(${ora.dx}px, ${ora.dy}px) rotateX(${ora.rx}deg) rotateY(${ora.ry}deg) rotateZ(${ora.rz}deg) scale3d(${ora.s}, ${ora.s}, ${ora.s})`
+        `translate3d(${ora.x}vw, ${ora.y}vh, ${ora.z}px) translateY(${ora.dy}px) rotateX(${ora.rx}deg) rotateY(${ora.ry}deg) rotateZ(${ora.rz}deg) scale3d(${ora.s}, ${ora.s}, ${ora.s})`
       ogg.style.setProperty('--luce', (scarto(ora.ry) - ora.rx).toFixed(1))
       illumina(ogg, ora, memo)
+      const pc = computer.current
+      if (pc) {
+        const pose = tavola.pc.map((x) => ({ ...x }))
+        pose[0].y = ((fondo + 26 + pc.offsetHeight / 2) - centro) / vh * 100
+        const k = fermo ? { ...pose[Math.min(ultimo, Math.round(p))] } : mescola(pose[Math.min(ultimo, c)], pose[Math.min(ultimo, c + 1)], t)
+        k.apri = 13
+        k.x *= largoUtile
+        if (!fermo) {
+          k.ry += mano.vx * 4 + Math.sin(tempo / 2300) * 1.2
+          k.rx += Math.cos(tempo / 2700) * 0.8 - mano.vy * 2
+        }
+        // Al caricamento il coperchio si apre.
+        if (!oraPc) oraPc = { ...k, apri: fermo ? 13 : -80 }
+        if (fermo) oraPc = { ...k }
+        else insegui(oraPc, velPc, k, dt)
+        pc.style.transform = `translate3d(${oraPc.x}vw, ${oraPc.y}vh, 0) rotateX(${oraPc.rx}deg) rotateY(${oraPc.ry}deg) scale3d(${oraPc.s}, ${oraPc.s}, ${oraPc.s})`
+        pc.style.setProperty('--apri', `${oraPc.apri.toFixed(2)}deg`)
+      }
       // L'alone sta lontano, dietro: si muove meno del telefono, e si sente la distanza.
       if (alone.current) alone.current.style.transform = `translate3d(${ora.x * 0.75}vw, ${ora.y * 0.75}vh, 0)`
-      // Il testo di un capitolo arriva verso la fine del precedente e, finché resta,
-      // sale insieme allo scroll (--g da 0 a 1): si vede che la pagina scorre.
-      const n = p < 0.8 ? 0 : Math.min(6, Math.floor(p + 0.2))
+      // Il testo di un capitolo arriva verso la fine del precedente e sale appena con lo scroll
+      // (--g da 0 a 1). Prima svanisce uno, poi compare l'altro (--o): mai due insieme, e
+      // tornando indietro è lo stesso al contrario. `pTesto` ammorbidisce gli scatti della rotella.
+      if (pTesto === null || fermo || Math.abs(p - pTesto) > 1) pTesto = p
+      else pTesto += (p - pTesto) * Math.min(1, dt * 14)
+      const n = pTesto < 0.8 ? 0 : Math.min(ultimo, Math.floor(pTesto + 0.2))
       setAttivo(n)
-      if (testi.current) testi.current.style.setProperty('--g', n ? Math.min(1.2, p - (n - 0.2)).toFixed(3) : 0)
+      if (testi.current) {
+        const g = n ? pTesto - (n - 0.2) : 0
+        const esce = n === ultimo ? 1 : (1 - g) / SFUMA
+        testi.current.style.setProperty('--g', fermo ? 0.5 : g.toFixed(4))
+        testi.current.style.setProperty('--o', fermo ? 1 : liscio(Math.max(0, Math.min(1, g / SFUMA, esce))).toFixed(3))
+      }
       // Su telefono il telefono sfuma prima della fascia del testo, anche quando si avvicina.
       const scritto = testi.current?.querySelector('.attivo')
-      if (vista.current) vista.current.style.setProperty('--fascia', `${scritto ? vh - scritto.getBoundingClientRect().top + 30 : 0}px`)
+      // Dal fondo della vista, non dello schermo: in coda la vista sale, e il telefono spariva.
+      const alta = scritto && vista.current ? vista.current.getBoundingClientRect().bottom - scritto.getBoundingClientRect().top + 8 : 0
+      fascia += (alta - fascia) * (fermo || !fascia ? 1 : Math.min(1, dt * 8))
+      if (vista.current) vista.current.style.setProperty('--fascia', `${fascia.toFixed(1)}px`)
     }
     raf = requestAnimationFrame(giro)
     // Fuori dallo schermo il giro si ferma.
@@ -479,6 +526,7 @@ function ScenaTelefono({ aperta }) {
         <div className={`lp-scena-vista ${attivo ? 'con-testo' : ''}`} ref={vista}>
           <div className="lp-alone" ref={alone} aria-hidden="true" />
           <div className="lp-tel-palco">
+            <Computer oggetto={computer} schermo={CAPITOLI[Math.max(1, attivo) - 1].pc} pronti={CAPITOLI.slice(0, attivo + 1).map((c) => c.pc)} />
             <Telefono oggetto={oggetto} etichetta={attivo > 0}>
               <AppFinta scena={CAPITOLI[Math.max(1, attivo) - 1].scena} suggerisci={attivo > 0} />
             </Telefono>
@@ -496,14 +544,7 @@ function ScenaTelefono({ aperta }) {
       </div>
 
       <div className="lp-apertura">
-        <h1 id="lp-titolo" className="lp-h1">Tu alleni.<br /><span className="lp-giallo">Al resto pensa {NOME_APP}.</span></h1>
-        <p className="lp-sotto">
-          Parti dai tuoi modelli e adatti ogni seduta al singolo atleta. {NOME_APP} aggiorna i calendari,
-          avvisa, raccoglie com'è andata e ti mostra chi ha bisogno di te. Così segui più atleti, e meglio.
-          {aperta && ' Ti alleni da solo? Registri le tue sedute e segui il timer.'}
-        </p>
-        <div className="lp-cta">{aperta ? <Entra /> : <AzioniInvito />}<BadgeAppStore /></div>
-        <p className="lp-nota">{aperta ? '' : 'L\'accesso per i coach è su invito. '}Il telefono qui sotto è una demo con dati di esempio: si tocca.</p>
+        <Apertura aperta={aperta} nota="Il telefono qui sotto è una demo: provalo." />
         <button className="lp-scorri" ref={scorri} onClick={() => vaiA('lp-cap-1')}>Scorri <ChevronDown size={18} aria-hidden="true" /></button>
       </div>
 
@@ -582,7 +623,39 @@ const FUNZIONI = [
   ]],
 ]
 
+// Da telefono i quattro gruppi stanno chiusi e si aprono con un tocco; più larghi, sono sempre aperti.
+const STRETTO = '(max-width: 640px)'
+function useStretto() {
+  const [stretto, setStretto] = useState(() => !!window.matchMedia?.(STRETTO)?.matches)
+  useEffect(() => {
+    const m = window.matchMedia?.(STRETTO)
+    if (!m?.addEventListener) return
+    const su = () => setStretto(m.matches)
+    m.addEventListener('change', su)
+    return () => m.removeEventListener('change', su)
+  }, [])
+  return stretto
+}
+
+function GruppoFunzioni({ nome, voci, stretto }) {
+  const [aperto, setAperto] = useState(false)
+  const id = useId()
+  return (
+    <div>
+      <h3 className="lp-h3">
+        {stretto
+          ? <button className="lp-gruppo-tasto" aria-expanded={aperto} aria-controls={id} onClick={() => setAperto((a) => !a)}>
+              {nome}<span>{voci.length} funzioni</span><Plus size={20} aria-hidden="true" />
+            </button>
+          : nome}
+      </h3>
+      <ul id={id} hidden={stretto && !aperto}>{voci.map((v) => <li key={v}>{v}</li>)}</ul>
+    </div>
+  )
+}
+
 function SezioneTutto() {
+  const stretto = useStretto()
   return (
     <section className="lp-sezione" id="lp-tutto" aria-labelledby="lp-tutto-t">
       <div className="lp-sezione-testa">
@@ -591,39 +664,25 @@ function SezioneTutto() {
       </div>
       <div className="lp-funzioni">
         {FUNZIONI.map(([nome, voci]) => (
-          <div key={nome}><h3 className="lp-h3">{nome}</h3><ul>{voci.map((v) => <li key={v}>{v}</li>)}</ul></div>
+          <GruppoFunzioni key={nome} nome={nome} voci={voci} stretto={stretto} />
         ))}
       </div>
     </section>
   )
 }
 
-/* ═══════════════════════════ Dal computer ═══════════════════════════ */
+/* ═══════════════════════════ I blocchi ═══════════════════════════ */
 
-function SezioneComputer() {
+function SezioneBlocchi() {
   const [scelto, setScelto] = useState(2)
   const pannello = useRef(null)
   const visto = useInVista(pannello, { soglia: 0.3, unaVolta: true })
   const t = TIPI_BLOCCO[scelto]
 
   return (
-    <section className="lp-sezione" id="lp-computer" aria-labelledby="lp-computer-t">
+    <section className="lp-sezione" id="lp-blocchi" aria-labelledby="lp-blocchi-t">
       <div className="lp-sezione-testa">
-        <h2 id="lp-computer-t" className="lp-h2">Dal computer, con tutto lo spazio.</h2>
-        <p className="lp-sotto">
-          Quando programmi per più atleti, ti siedi alla scrivania: durata, carico e intensità a
-          sinistra, la seduta a destra, tutto nella stessa pagina. Quello che assegni è già sul telefono
-          dei tuoi atleti.
-        </p>
-      </div>
-
-      <figure className="lp-finestra">
-        <div className="lp-finestra-barra" aria-hidden="true"><i /><i /><i /><span>pushfit.it/create</span></div>
-        <img src={builderDesktop} alt="Il builder dei workout dal computer: nome, data, durata stimata, carico e intensità a sinistra, blocchi della seduta a destra" loading="lazy" decoding="async" />
-      </figure>
-
-      <div className="lp-sezione-testa lp-sezione-testa-dopo">
-        <h3 className="lp-h2 lp-h2-medio">Parla già la tua lingua.</h3>
+        <h2 id="lp-blocchi-t" className="lp-h2 lp-h2-medio">Parla già la tua lingua.</h2>
         <p className="lp-sotto">EMOM, AMRAP, ripetute, superserie: non devi spiegarli in una nota. Scegli un blocco e guarda com'è fatto.</p>
       </div>
       <div className={`lp-tipi ${visto ? 'visto' : ''}`} ref={pannello}>
@@ -911,16 +970,16 @@ export default function Landing() {
         <nav className="lp-nav-azioni" aria-label="Accesso">
           <Link to="/tv" className="lp-btn lp-btn-piccolo lp-btn-secondario"><Tv size={16} aria-hidden="true" /><span>Schermata TV</span></Link>
           {aperta
-            ? <Link to="/registrati" className="lp-btn lp-btn-piccolo lp-btn-primario">{ETICHETTA_ENTRA}</Link>
+            ? <Link to="/registrati" className="lp-btn lp-btn-piccolo lp-btn-primario" aria-label={ETICHETTA_ENTRA}><span>Entra<span className="lp-solo-largo"> in {NOME_APP}</span></span></Link>
             : <Link to="/login" className="lp-btn lp-btn-piccolo lp-btn-primario"><LogIn size={16} aria-hidden="true" /><span>Accedi</span></Link>}
         </nav>
       </header>
 
       <Indice />
       <main>
-        <ScenaTelefono aperta={aperta} />
+        <Scena aperta={aperta} />
         <SezioneLavoro />
-        <SezioneComputer />
+        <SezioneBlocchi />
         <SezioneTV />
         <SezioneTutto />
         <SezioneDomande aperta={aperta} />

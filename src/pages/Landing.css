@@ -79,7 +79,7 @@
 .lp-badge img { height: 48px; width: auto; display: block; }
 .lp-badge:hover { opacity: .85; }
 .lp-badge:active { transform: scale(.97); }
-.lp-piede a.lp-badge-piccolo { margin: 0; text-decoration: none; }
+.lp-piede a.lp-badge-piccolo { margin: 0; padding: 5px 0; text-decoration: none; }
 .lp-badge-piccolo img { height: 34px; }
 /* Da computer il badge sta DI FIANCO a «Entra in PUSHFIT», alto come il bottone
    (richiesta del committente, 14/12/2026); da telefono resta sotto. */
@@ -99,13 +99,16 @@
   border-bottom: 1px solid transparent;
   transition: background .3s ease, border-color .3s ease;
 }
-.lp-nav.scorso { background: rgba(11, 11, 11, .94); border-color: #1d1d1d; }
+.lp-nav.scorso { background: var(--bg); border-color: #1d1d1d; }
 .lp-logo { font-weight: 900; font-size: 1.4rem; letter-spacing: -.035em; }
 .lp-logo b, .lp-logo-piccolo b { color: var(--brand); }
 .lp-logo-piccolo { font-size: 1.05rem; font-weight: 900; letter-spacing: -.03em; }
-.lp-nav-azioni { display: flex; gap: 8px; }
+.lp-nav .lp-logo { display: flex; align-items: center; min-height: 44px; }
+.lp-nav-azioni { display: flex; gap: 8px; white-space: nowrap; }
 @media (max-width: 480px) {
   .lp-nav-azioni .lp-btn-secondario span { display: none; }
+  /* Accanto al logo basta «Entra»: per intero andava a capo. */
+  .lp-nav-azioni .lp-solo-largo { display: none; }
   .lp-nav-azioni .lp-btn-secondario { width: 44px; padding: 0; }
 }
 
@@ -295,6 +298,7 @@
 .lp-piede-legale { margin-left: auto; display: flex; gap: 18px; }
 .lp-piede a { color: #c3c7cf; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #555; }
 .lp-piede a:hover { color: #fff; }
+.lp-piede-legale a { display: inline-flex; align-items: center; min-height: 44px; }
 
 /* ── La scena: il telefono che si muove con lo scroll ─────── */
 .lp-scena { position: relative; }
@@ -372,6 +376,13 @@
 }
 .lp-apertura .lp-sotto { margin-top: 24px; }
 .lp-apertura .lp-azioni { margin-top: 30px; }
+/* Da telefono l'apertura è più raccolta: il portatile spunta dal fondo e invita a scorrere. */
+@media (max-width: 859px) {
+  .lp-apertura { padding-top: clamp(16px, 4vh, 36px); }
+  .lp-apertura .lp-sotto { margin-top: 16px; }
+  .lp-apertura .lp-entra, .lp-apertura .lp-azioni { margin-top: 20px; }
+  .lp-apertura .lp-scorri { margin-top: 14px; }
+}
 
 /* Ogni capitolo è un tratto di scroll di una schermata e mezza: il telefono resta,
    si avvicina a un dettaglio, si allontana, poi gira verso il capitolo dopo. */
@@ -381,17 +392,16 @@
    attivo SALE con lo scroll (--g 0→1, impostata in JS) per tutta la --corsa-testo:
    si capisce che la pagina scorre, ma nessuna scritta passa sopra il telefono. */
 .lp-testi {
-  --corsa-testo: 240px;
+  --corsa-testo: 90px;
   position: absolute; inset: 0; z-index: 2; max-width: 1320px; margin: 0 auto; padding: 0 var(--gutter);
   display: grid; align-items: center; pointer-events: none;
 }
 .lp-capitolo-testo {
   grid-area: 1 / 1; width: min(470px, 40vw);
-  opacity: 0; visibility: hidden; transform: translateY(calc(-.62 * var(--corsa-testo)));
-  transition: opacity .35s ease, visibility 0s linear .35s;
+  opacity: 0; visibility: hidden;
 }
 .lp-capitolo-testo.attivo {
-  opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s;
+  opacity: var(--o, 1); visibility: visible; pointer-events: auto;
   transform: translateY(calc((.5 - var(--g, .5)) * var(--corsa-testo)));
 }
 .lp-capitolo-testo .lp-sotto { margin-top: 18px; }
@@ -400,14 +410,14 @@
   .lp-oggetto { --u: min(.6px, .06vh); }
   .lp-tel-palco { perspective: 800px; }
   .lp-scena-vista.con-testo .lp-tel-palco {
-    -webkit-mask-image: linear-gradient(#000 calc(100% - var(--fascia, 0px) - 28px), transparent calc(100% - var(--fascia, 0px)));
-    mask-image: linear-gradient(#000 calc(100% - var(--fascia, 0px) - 28px), transparent calc(100% - var(--fascia, 0px)));
+    -webkit-mask-image: linear-gradient(#000 calc(100% - var(--fascia, 0px) - 14px), transparent calc(100% - var(--fascia, 0px)));
+    mask-image: linear-gradient(#000 calc(100% - var(--fascia, 0px) - 14px), transparent calc(100% - var(--fascia, 0px)));
   }
-  .lp-testi { --corsa-testo: 64px; align-items: end; padding-bottom: max(44px, 5vh); }
+  .lp-testi { --corsa-testo: 36px; align-items: end; padding-bottom: 88px; }
   .lp-capitolo-testo { width: 100%; }
   .lp-capitolo-testo .lp-h2 { font-size: 1.5rem; }
   .lp-capitolo-testo .lp-sotto { font-size: .92rem; line-height: 1.45; margin-top: 8px; }
-  .lp-prova { margin-top: 10px; font-size: .82rem; padding: 6px 12px; }
+  .lp-prova { margin-top: 10px; font-size: .88rem; }
 }
 
 /* «Scorri», in fondo all'apertura. */
@@ -433,7 +443,7 @@
 .lp-indice-num { font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
 .lp-indice-num i { font-style: normal; color: var(--muted); font-weight: 600; font-size: .68rem; }
 .lp-indice-barra { width: 3px; height: 54px; border-radius: 2px; background: #333; overflow: hidden; display: block; }
-.lp-indice-barra i { display: block; width: 100%; background: var(--brand); border-radius: 2px; transition: height .4s var(--esce); }
+.lp-indice-barra i { display: block; width: 100%; height: var(--letto); background: var(--brand); border-radius: 2px; transition: height .4s var(--esce), width .4s var(--esce); }
 .lp-indice-lista {
   position: absolute; left: 60px; top: 50%; transform: translateY(-50%); margin: 0; padding: 10px; list-style: none; width: 230px;
   background: rgba(24, 24, 24, .96); border: 1px solid var(--bordo-forte); border-radius: 20px;
@@ -451,10 +461,17 @@
 .lp-indice-lista button.qui { color: var(--brand); background: rgba(241, 197, 23, .08); }
 .lp-indice-lista button.qui span { color: var(--brand); }
 @media (max-width: 859px) {
-  .lp-indice { left: 10px; }
-  .lp-indice-tasto { width: 42px; }
-  .lp-indice-barra { height: 40px; }
+  /* In basso e in orizzontale: di lato copriva l'inizio delle righe. */
+  .lp-indice { left: 50%; top: auto; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); transition: opacity .2s ease, transform .25s var(--esce), visibility 0s; }
+  .lp-indice.nascosto:not(:focus-within) { opacity: 0; visibility: hidden; transform: translate(-50%, 16px); transition: opacity .12s ease, transform .15s ease, visibility 0s linear .15s; }
+  .lp-indice-tasto { flex-direction: row; gap: 10px; width: auto; min-height: 44px; padding: 0 16px !important; }
+  .lp-indice-num { flex-direction: row; align-items: baseline; }
+  .lp-indice-barra { width: 44px; height: 3px; }
+  .lp-indice-barra i { width: var(--letto); height: 100%; }
+  .lp-indice-lista { left: 50%; top: auto; bottom: calc(100% + 10px); transform: translateX(-50%); max-height: calc(100dvh - 170px); overflow-y: auto; animation-name: lp-indice-su; }
+  .lp-indice-lista button { min-height: 44px; }
 }
+@keyframes lp-indice-su { from { opacity: 0; transform: translate(-50%, 10px); } }
 
 
 .lp-coppia-una { grid-template-columns: 1fr; }
@@ -467,17 +484,11 @@
 .lp-oggetto .lp-telefono { pointer-events: auto; }
 .lp-apertura { pointer-events: none; }
 .lp-apertura > * { pointer-events: auto; }
-.lp-prova { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 8px 14px; border-radius: 999px; font-size: .9rem; font-weight: 700; color: var(--brand); background: rgba(241, 197, 23, .08); border: 1px solid rgba(241, 197, 23, .25); }
+.lp-prova { display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; font-size: .95rem; font-weight: 700; color: var(--brand); }
 .lp-capitolo-testo.attivo .lp-prova svg { animation: lp-tocca 1.8s ease-in-out infinite; }
 @keyframes lp-tocca { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(2px) scale(.88); } }
 
 /* ── Il builder dal computer, in una finestra ─────────────── */
-.lp-finestra { margin: 0; border-radius: 18px; overflow: hidden; border: 1px solid var(--bordo-forte); background: #111; box-shadow: 0 50px 100px -40px rgba(0, 0, 0, .9); }
-.lp-finestra-barra { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; background: #1a1a1a; border-bottom: 1px solid var(--bordo); }
-.lp-finestra-barra i { width: 11px; height: 11px; border-radius: 50%; background: #3a3a3c; }
-.lp-finestra-barra span { margin: 0 auto; padding: 4px 14px; border-radius: 8px; background: #111; font-size: .75rem; color: var(--muted); transform: translateX(-20px); }
-.lp-finestra img { display: block; width: 100%; height: auto; }
-.lp-sezione-testa-dopo { margin-top: clamp(64px, 8vw, 110px); }
 .lp-h2-medio { font-size: clamp(1.6rem, 3vw, 2.4rem); }
 
 /* ── Domande ──────────────────────────────────────────────── */
@@ -519,7 +530,16 @@
 .lp-serie i { font-style: normal; font-weight: 800; color: var(--gym); } .lp-serie b { font-weight: 700; } .lp-serie span { color: #c9cdd4; } .lp-serie em { font-style: normal; font-size: .85rem; color: var(--muted); }
 @media (max-width: 1000px) { .lp-funzioni { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
-  .lp-funzioni { grid-template-columns: 1fr; }
+  .lp-funzioni { grid-template-columns: 1fr; gap: 0; border-top: 1px solid var(--bordo); }
+  .lp-funzioni > div { border-bottom: 1px solid var(--bordo); }
+  .lp-funzioni h3 { padding: 0; border: 0; }
+  .lp-funzioni ul { padding-bottom: 14px; animation: lp-entra .25s var(--esce) both; }
+  .lp-funzioni ul[hidden] { display: none; }
+  .lp-funzioni li:last-child { border-bottom: 0; }
+  .lp-funzioni .lp-gruppo-tasto { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 0; text-align: left; }
+  .lp-gruppo-tasto span { margin-left: auto; font-size: .85rem; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+  .lp-gruppo-tasto svg { flex: none; color: var(--brand); transition: transform .2s var(--esce); }
+  .lp-gruppo-tasto[aria-expanded="true"] svg { transform: rotate(45deg); }
   .lp-patto > div { grid-template-columns: 1fr; padding: 18px 0; }
   .lp-patto > .lp-patto-testa { display: none; }
   .lp-serie li { grid-template-columns: 30px auto auto 1fr; gap: 3px 12px; } .lp-serie b { grid-column: 2 / -1; } .lp-serie span:nth-of-type(1) { grid-column: 2; }

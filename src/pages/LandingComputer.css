@@ -1,0 +1,49 @@
+/* Il portatile della landing (LandingComputer.jsx) e le misure della scena con lui accanto al telefono. */
+
+/* ── Il portatile (1em = 1 punto del suo disegno, largo 1040) ─ */
+.lp-pc {
+  --apri: 13deg;
+  font-size: var(--p); position: absolute; left: 50%; top: 50%;
+  width: 1040em; height: 670em; margin: -335em 0 0 -520em;
+  transform-style: preserve-3d; will-change: transform;
+}
+.lp-pc-coperchio { position: absolute; inset: 0; transform-origin: 50% 100%; transform: rotateX(var(--apri)); transform-style: preserve-3d; }
+.lp-pc-vetro, .lp-pc-dorso { position: absolute; inset: 0; border-radius: 28em 28em 8em 8em; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.lp-pc-vetro { padding: 16em 16em 24em; background: #060606; box-shadow: 0 0 0 2em #77777c, 0 0 0 1px #8a8a90; }
+.lp-pc-schermo { position: relative; width: 1008em; height: 630em; border-radius: 14em 14em 4em 4em; overflow: hidden; background: #0B0B0B; }
+.lp-pc-schermo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .45s ease; }
+.lp-pc-schermo img.ora { opacity: 1; }
+.lp-pc-dorso { transform: translateZ(-8em) rotateY(180deg); display: grid; place-items: center; background: linear-gradient(160deg, #6d6d72, #3a3a3e 55%, #2b2b2e); }
+.lp-pc-dorso img { width: 240em; }
+.lp-pc-base { position: absolute; left: 0; top: 100%; width: 100%; height: 560em; transform-origin: 50% 0; transform: rotateX(90deg); transform-style: preserve-3d; }
+.lp-pc-base::before { content: ""; position: absolute; inset: -60em -90em -110em; transform: translateZ(-30em); background: radial-gradient(closest-side, rgba(0, 0, 0, .8), rgba(0, 0, 0, .45) 60%, transparent); }
+.lp-pc-piano { position: absolute; inset: 0; border-radius: 0 0 10em 10em; background: linear-gradient(#4b4b50, #67676c); }
+.lp-pc-tasti {
+  position: absolute; left: 80em; right: 80em; top: 44em; height: 280em; border-radius: 14em; background-color: #0d0d0e;
+  background-image: linear-gradient(90deg, #0d0d0e 7em, transparent 7em), linear-gradient(#0d0d0e 7em, transparent 7em), linear-gradient(#2a2a2d, #202023);
+  background-size: 62.4em 100%, 100% 54.6em, auto;
+}
+.lp-pc-pad { position: absolute; left: 335em; right: 335em; top: 346em; height: 192em; border-radius: 16em; background: #5b5b60; box-shadow: inset 0 0 0 2em rgba(0, 0, 0, .22); }
+.lp-pc-davanti { position: absolute; left: 0; right: 0; top: 100%; height: 22em; transform-origin: 50% 0; transform: rotateX(-90deg); border-radius: 0 0 10em 10em; background: linear-gradient(#a2a2a7, #55555a); }
+.lp-pc-lato { position: absolute; top: 0; height: 100%; width: 20em; background: #6a6a6f; }
+.lp-pc-lato.dx { left: 100%; transform-origin: 0 50%; transform: rotateY(90deg); }
+.lp-pc-lato.sx { right: 100%; transform-origin: 100% 50%; transform: rotateY(-90deg); }
+
+/* ── La scena che scorre, in due ───────────────────────────
+   Le misure seguono anche la larghezza (vw): telefono e portatile restano in proporzione. */
+.lp-pc { --p: min(1.1px, .057vw, .094vh); pointer-events: none; }
+.lp-scena .lp-oggetto { --u: min(1px, .054vw, .088vh); }
+.lp-scena .lp-tel-palco { perspective: 2000px; }
+.lp-scena .lp-capitolo { height: 98vh; }
+.lp-scena .lp-capitolo-testo { width: min(400px, 30vw); }
+.lp-scena .lp-capitolo-testo .lp-h2 { font-size: clamp(1.9rem, 3.3vw, 3rem); }
+/* L'invito sta sul bordo in alto: più giù copriva le icone dell'app. */
+.lp-scena .lp-toccalo { top: -1.3em; right: -1em; }
+
+@media (max-width: 859px) {
+  .lp-scena .lp-pc { --p: min(.088vw, .06vh); }
+  .lp-scena .lp-oggetto { --u: min(.6px, .06vh); }
+  .lp-scena .lp-capitolo-testo { width: 100%; }
+  .lp-scena .lp-capitolo-testo .lp-h2 { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .lp-pc-schermo img { transition: none; } }

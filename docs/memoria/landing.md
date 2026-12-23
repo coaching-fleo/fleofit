@@ -24,10 +24,36 @@ codice in `src/pages/Landing.jsx` + `Landing.css` (classi tutte `lp-`) + `landin
   **scheletro di partenza** che si adatta a ogni atleta. Il guadagno da raccontare è il flusso più veloce: il
   coach segue più persone, e ognuna ha il suo allenamento.
 - Capitolo **settimana** («Parti da un modello. Adattalo a chi alleni.»): componente `SettimanaTipo` di
-  `LandingApp.jsx`, scena aperta su «Per Sara» con due sedute già adattate; si tocca una seduta per adattarla.
+  `LandingApp.jsx`, scena aperta su «Per Giulia Neri» con quattro sedute già adattate; si tocca una seduta per adattarla.
 - Sezioni nuove: `#lp-lavoro` («Chi fa cosa», `CHI_FA_COSA`) e `#lp-tutto` («Tutte le funzioni», `FUNZIONI`).
   ⚠️ In `FUNZIONI` vanno **solo le funzioni accese per tutti**: fuori Centro, Challenge, Scarpe, «Prepara workout».
   Quando se ne accende una, si aggiunge lì.
+
+## Telefono e computer insieme (23/12/2026, scelta del committente) — vince sulle note più vecchie
+Molti coach lavorano dal computer: la scena mostra **telefono e portatile insieme**, e lo scroll li muove tutti e due.
+- **Il telefono sta sempre davanti**, alto quasi quanto la pagina; il portatile dietro fa da sfondo.
+  🔴 Mai rimpicciolirlo in proporzione vera accanto al portatile: era la prima versione, «non si vede nulla».
+- `POSE.largo` e `POSE.stretto` hanno due liste, `tel` e `pc`, con **una posa per l'apertura più una per capitolo**
+  (`alterna`): chi aggiunge un capitolo aggiunge una posa a tutte e quattro. Il telefono passa a sinistra solo in
+  «I tuoi modelli» e «A voce»: altrove coprirebbe i nomi degli atleti sul portatile.
+- 🔴 **Sotto gli 860 px il telefono si vede intero in ogni capitolo** (richiesta del committente, 23/12/2026: non deve
+  sparire sotto il testo). `s` e `y` di `POSE.stretto.tel` sono solo il punto di partenza: `Scena` li ricalcola dallo
+  spazio fra la barra e il testo di quel capitolo, e rimpicciolisce il telefono solo se lo schermo è basso. La
+  sfumatura `--fascia` resta per il passaggio dall'apertura al primo capitolo.
+- `CAPITOLI[i].pc` è la schermata del portatile, `scena` quella del telefono. Si tocca solo il telefono.
+- Tolti: i giri interi del telefono, lo zoom sui dettagli (`zoom`, `avvicina`) e la sezione «Dal computer»
+  (resta `#lp-blocchi`, «Parla già la tua lingua.»).
+- Portatile: `Computer` di `LandingComputer.jsx`, stili in `LandingComputer.css` (caricato dopo `Landing.css`).
+- Le schermate `src/assets/landing/pc-*.webp` vengono da `tools/video-promo/catture/desktop/` (ambiente di prova):
+  se cambia la grafica da computer vanno rifatte. ⚠️ Nel builder si vede un vecchio For Time a giri: alla prossima
+  cattura usarne uno a time cap.
+- 🔴 **Telefono e portatile raccontano la stessa squadra** (richiesta del committente, 23/12/2026: «devi farli combaciare»).
+  Nel telefono «oggi» è **fisso al 22 dicembre 2026** (`OGGI` in `LandingApp.jsx`), il giorno delle catture, e chi fa cosa
+  esce da `seduteDi`: la stessa regola di `tools/video-promo/lib.mjs`, più i commenti di lunedì (`LUNEDI`). L'ordine di
+  `ATLETI` conta. Workout del builder (`NOME_WORKOUT`, `INIZIO`) = `pc-builder`; settimana di Giulia (`ADATTA_A`) =
+  `pc-atleta`; 56 feedback e 21 da programmare = `pc-home`. **Se si rifanno le catture, si cambiano anche questi dati.**
+- **Tornare indietro**: versione col solo telefono nel commit `c8b2e4fa`, tag `sito-solo-telefono-2026-12-23`. Le due
+  prime proposte scartate nel tag locale `sito-proposte-1-2026-12-23`.
 
 ## A chi parla
 > ⚠️ Dal 10/12/2026 **dipende da `registrazione_aperta`**: questa sezione vale a interruttore
@@ -43,8 +69,7 @@ Ai **coach** (corsa, palestra, ibrido), non agli atleti — decisione del commit
 ## Il telefono che si muove, e si tocca
 Ispirato ad aster.video: lo scroll lo muove e lo porta di capitolo in capitolo, e intanto
 la persona lo **usa** (decisione del committente, 02/11/2026: gli screenshot fermi non
-bastavano). `POSE.largo` e `POSE.stretto` (sotto gli 860 px) hanno **una posa in più dei
-capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
+bastavano). Le pose sono in `POSE` (`stretto` sotto gli 860 px).
 - Dentro gira **un'app finta**, `src/pages/LandingApp.jsx` + `LandingApp.css` (classi
   `lm-`): Home coach, builder (apri blocco, cambia tipo, aggiungi, elimina, «Genera con IA»
   con Annulla, Assegna), calendario, atleti e scheda atleta. 🔴 **Non tocca il database né
@@ -61,10 +86,8 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
     `Landing.css` (58 em, più di un iPhone vero apposta). Le facce hanno `backface-visibility: hidden`;
   - `illumina` (`landingLuce.js`) ricalcola a ogni fotogramma il grigio di ogni parete da due luci
     fisse: è ciò che fa sembrare vero il metallo. La seconda, da destra, serve al fianco che si vede di più;
-  - **coreografia** (`POSE`): `ry` è **cumulativa**, fra due pose lontane 360° c'è un giro intero, e si
-    alterna con `arco`, l'oscillazione che mostra l'altro fianco. Nei passaggi il telefono si allontana
-    (`z` −240). La schermata cambia a f 0,8, cioè mentre si vede il retro. `scarto()` riporta ogni
-    angolo al giro più vicino: ogni conto che «raddrizza» passa da lì, se no il telefono si srotola;
+  - **coreografia** (`POSE`): fra due pose il telefono si allontana un poco (`z` −90) e oscilla (`arco`). `scarto()`
+    riporta ogni angolo al giro più vicino: ogni conto che «raddrizza» passa da lì;
   - la posa disegnata **insegue** quella voluta con **molle** (`MOLLA_SPOSTA` senza rimbalzo,
     `MOLLA_GIRA` con un poco), a passi di 1/120 s: niente più lerp. Lo scroll veloce lo inclina
     (`spinta`), il puntatore lo fa girare anche da lontano, `.lp-alone` si muove meno e dà distanza;
@@ -86,16 +109,15 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
   mese, scheda atleta, tab bar con il «+»), e con lei la sezione TV (attesa e carosello di `TVDashboardUI`).
   «Oggi» della Home e il 23 del calendario leggono gli stessi `ATLETI`: non devono contraddirsi.
 
-### Zoom, testo che sale, indice (03/11/2026, richiesta del committente)
-- **Linea del tempo**: apertura alta A, ogni capitolo `.lp-capitolo` 150vh, coda 50vh.
+### Testo che sale, indice (03/11/2026, richiesta del committente)
+- **Linea del tempo**: apertura alta A, ogni capitolo `.lp-capitolo` 98vh (era 130, 23/12/2026), coda 50vh.
   `p = sc < A ? sc/A : 1 + (sc-A)/C`; capitolo `floor(p)`, frazione `f`. La posa cambia
   fra f 0,6 e 1.
-- **Zoom sui dettagli**: `avvicina(f)` sale fra f 0,1 e 0,26, tiene, scende fra 0,42 e
-  0,58. Il punto da ingrandire è `CAPITOLI[i].zoom` (`fx`, `fy` in frazioni dello schermo,
-  `s` ingrandimento; su telefono × 0,7). Durante lo zoom le rotazioni calano del 55%.
-  La traslazione è `-(f-0,5) × lato × Z × scala`: con `(Z-1)` il dettaglio restava in alto.
-- **Il testo sale con lo scroll** (`--g` sul contenitore, `--corsa-testo` 240 px, 64 su
-  telefono): serve a far capire che la pagina scorre. Il testo non attivo esce verso l'alto.
+- **Il testo sale appena con lo scroll** (`--g` sul contenitore, `--corsa-testo` 90 px, 36 su telefono) e **prima
+  svanisce uno, poi compare l'altro** (`--o`, `SFUMA`), tutto legato allo scroll, uguale anche tornando indietro.
+  🔴 Niente transizioni CSS a tempo sui testi né corse lunghe: con 240 px il testo saliva e quello dopo «ricompariva»
+  più in basso, uno sopra l'altro (segnalato dal committente, 23/12/2026).
+- **«Tutte le funzioni» da telefono** (≤640 px): i quattro gruppi sono chiusi e si aprono con un tocco (`GruppoFunzioni`).
 - **Apertura**: la posa 0 sul computer si calcola dal fondo di «Scorri», così il telefono
   sta sotto i testi e non ci passa sopra. Bottone «Scorri» → primo capitolo.
 - **Su telefono** la vista misura la fascia del testo (`--fascia`) e una `mask-image` sfuma il
@@ -104,14 +126,15 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
   porta i capitoli all'inizio del loro spazio (+2 px) e le sezioni 72 px sotto il bordo;
   `vaiA` scorre liscio (subito con movimento ridotto). Chi aggiunge un capitolo o una sezione
   aggiunge una voce.
+- **Ritocchi UX** (23/12/2026): sotto gli 860 px l'indice sta **in basso, orizzontale**: sparisce mentre si scende, torna
+  quando si risale (`nascosto`), e nell'apertura non c'è. 🔴 Mai di lato su telefono: copriva l'inizio delle righe.
+  L'apertura da telefono è raccolta apposta, perché il portatile spunti dal fondo: se si allunga il testo, si ricontrolla.
+  In `CAPITOLI` `prova` comincia con «Prova:» (non «Sul telefono:», chi legge è spesso già su un telefono) e non ha
+  bordo né sfondo, se no sembra un bottone. Nella barra in alto, da telefono, il bottone dice solo «Entra».
 
-## La schermata da computer
-> Dal 23/12/2026 l'immagine viene da `tools/video-promo/catture/desktop/builder.png`, tagliata e ridotta a
-> 2160 px con `cwebp`. Il For Time che si vede è uno vecchio, a giri: alla prossima cattura usarne uno a time cap.
-
-`src/assets/landing/builder-desktop.webp` è una cattura vera dall'ambiente di prova
-(`npm run demo`) fatta con `tools/landing-schermate/cattura.mjs` (puppeteer-core + Chrome
-installato), convertita con `cwebp`. Tagliata in modo da **escludere** il nome del coach.
+## Le catture da computer
+Si fanno dall'ambiente di prova (`npm run demo`) con `tools/landing-schermate/cattura.mjs` (puppeteer-core + Chrome
+installato) e si convertono con `cwebp`. Il nome del coach non si deve vedere.
 Trappole della cattura: `networkidle0` non arriva mai (si aspetta a tempo); il builder apre
 un `beforeunload` che blocca il secondo `goto` (pagina nuova per ogni cattura e
 `dialog.accept()`); `sips -c` taglia dal centro, si usa `clip` di puppeteer.

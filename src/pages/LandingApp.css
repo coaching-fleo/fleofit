@@ -42,7 +42,8 @@
 .lm-testa-home { gap: 8px; }
 .lm-testa-t { flex: 1; min-width: 0; }
 .lm-testa h3 { display: flex; align-items: center; gap: 7px; font-size: 17px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; }
-.lm-testa h3 svg { color: var(--spento); }
+.lm-testa h3 svg { flex: none; color: var(--spento); }
+.lm-testa h3 span { overflow: hidden; text-overflow: ellipsis; }
 .lm-testa h3.lm-grande { font-size: 26px; font-weight: 900; letter-spacing: -.035em; }
 .lm-testa-atleta h3 { font-size: 20px; }
 .lm-sopra { display: block; font-size: 13.5px; font-weight: 500; color: var(--spento); }
