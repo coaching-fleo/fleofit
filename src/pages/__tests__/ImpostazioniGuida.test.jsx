@@ -66,7 +66,8 @@ describe("Impostazioni → «Guida dell'app»", () => {
     // Chiuso il foglio, il parametro se ne va: tornando qui non si riapre da solo.
     await userEvent.click(screen.getByRole('button', { name: 'Chiudi i codici invito' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Codici invito' })).not.toBeInTheDocument(), { timeout: 3000 })
-    expect(screen.getByTestId('ricerca')).toBeEmptyDOMElement()
+    // L'indirizzo cambia con un navigate(), che può arrivare un attimo dopo la chiusura del foglio.
+    await waitFor(() => expect(screen.getByTestId('ricerca')).toBeEmptyDOMElement(), { timeout: 3000 })
     unmount()
     cleanup()
     montaPagina(<Settings />, { role: 'coach', user: COACH, percorso: '/settings', rotta: '/settings' })

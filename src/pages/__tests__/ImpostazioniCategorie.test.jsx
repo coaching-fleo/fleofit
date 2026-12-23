@@ -60,7 +60,7 @@ describe('send-reminders, le categorie nel sorgente', () => {
     expect(i).toBeLessThan(s.indexOf('notifInserts.push({', i))
   })
   it('«Subito»: push uno per uno, e niente riepilogo la sera', () => {
-    expect(s).toMatch(/allenamenti === 'subito'\);\n\s+if \(subito\.length === 0\)/)
+    expect(s).toMatch(/allenamenti === 'subito'\);\r?\n\s+if \(subito\.length === 0\)/)
     expect(s).toMatch(/prefCoach\.get\(r\.utente\)\?\.allenamenti !== 'subito'/)
   })
 })

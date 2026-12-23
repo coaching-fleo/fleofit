@@ -22,6 +22,10 @@ import { etichettaData } from '../../lib/etichettaData'
 //      web app in produzione (CLAUDE.md §1.1), e un formato nuovo lì dentro non
 //      darebbe alcun errore: darebbe una scheda che l'altra app legge storta.
 
+// Ogni prova monta il builder intero (2–4 secondi da sola): con tutta la suite insieme,
+// su un computer carico, i 5 secondi di serie non bastano.
+vi.setConfig({ testTimeout: 30000 })
+
 const workoutStorici = [{
   date: '2026-08-20',
   sections: { blocks: [{ type: 'AMRAP', exercises: [{ name: 'Wall Balls', reps: '15', kg: '6', intensity: '7' }] }] },

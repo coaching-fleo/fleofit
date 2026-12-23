@@ -96,7 +96,7 @@ describe('ADMIN_EMAILS, app ed Edge Function (10/12/2026)', () => {
   })
   it('tools/verifica-ipa.sh cerca nel bundle esattamente ADMIN_EMAILS, e il demo a parte', () => {
     const script = readFileSync('tools/verifica-ipa.sh', 'utf8')
-    const lista = script.match(/for MAIL in ([^;]+); do/)[1].replace(/\\\n/g, ' ').trim().split(/\s+/)
+    const lista = script.match(/for MAIL in ([^;]+); do/)[1].replace(/\\\r?\n/g, ' ').trim().split(/\s+/)
     expect([...lista].sort()).toEqual([...ADMIN_EMAILS].sort())
     expect(COACH_RISERVA).toEqual(['demo@fleofit.it'])
     expect(script).toMatch(/grep -rqs -- "demo@fleofit\.it" "\$APP"/)
