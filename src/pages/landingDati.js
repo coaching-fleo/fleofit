@@ -37,5 +37,3 @@ export const STAZIONI = [
   ['10 Burpee broad jump', ''],
   ['25 m Sled push', '102 kg'],
 ]
-
-export const ATLETI = ['Sara', 'Luca', 'Giulia']

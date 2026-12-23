@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LogIn, Tv, Check, ArrowRight, Plus, Pointer, List, ChevronDown } from 'lucide-react'
-import { COLORI, TIPI_BLOCCO, PROFILO_CORSA, STAZIONI, ATLETI } from './landingDati'
+import { COLORI, TIPI_BLOCCO, PROFILO_CORSA, STAZIONI } from './landingDati'
 import builderDesktop from '../assets/landing/builder-desktop.webp'
 import AppFinta from './LandingApp'
+import Telefono from './LandingTelefono'
+import { illumina } from './landingLuce'
 import './Landing.css'
 import { NOME_APP } from '../lib/marchio'
 import logo from '../assets/marchio/pushfit-logo.webp'
@@ -23,16 +25,15 @@ import { urlAppStore } from '../lib/linkInvito'
 const URL_PAGINA = 'https://pushfit.it/'
 // ⚠️ DUE VERSIONI dei testi (10/12/2026): finché `registrazione_aperta` non è
 // `tutti` (in produzione è spenta fino all'approvazione della 1.2.8) la pagina
-// resta quella di sempre, per i coach e su invito; accesa, parla a tutti e porta
+// resta per i coach e su invito; accesa, si rivolge anche a chi si allena da solo e porta
 // a /registrati col bottone «Entra in PUSHFIT» (`ETICHETTA_ENTRA`).
 // Docs: docs/memoria/landing.md, «Registrazione aperta».
-const TITOLO_SEO_INVITO = `App per coach Hyrox e running | ${NOME_APP}`
-const DESCRIZIONE_SEO_INVITO = 'Crea workout Hyrox, di corsa e da palestra a blocchi, assegnali ai tuoi atleti e segui aderenza, fatica e andamento. L\'app per coach, in italiano.'
-const TITOLO_SEO_APERTA = `Allenamenti Hyrox, corsa e palestra | ${NOME_APP}`
-const DESCRIZIONE_SEO_APERTA = 'Registra i tuoi allenamenti Hyrox, di corsa e in palestra e allenati col timer guidato, da solo o con il tuo coach. Per i coach e i centri: workout a blocchi, atleti e andamento. In italiano.'
-const seo = (aperta) => (aperta
-  ? { titolo: TITOLO_SEO_APERTA, descrizione: DESCRIZIONE_SEO_APERTA }
-  : { titolo: TITOLO_SEO_INVITO, descrizione: DESCRIZIONE_SEO_INVITO })
+// Dal 23/12/2026 il messaggio è uno solo nelle due versioni: il coach decide, PUSHFIT
+// sbriga il lavoro intorno. Cambiano l'invito e la riga per chi si allena da solo.
+const TITOLO_SEO = `App per coach: programma e segui i tuoi atleti | ${NOME_APP}`
+const DESCRIZIONE_SEO_INVITO = 'Parti dai tuoi modelli e adatta ogni seduta al singolo atleta. PUSHFIT aggiorna i calendari, avvisa, raccoglie com\'è andata e ti mostra chi ha bisogno di te. Corsa, palestra e ibrido, in italiano.'
+const DESCRIZIONE_SEO_APERTA = `${DESCRIZIONE_SEO_INVITO} Anche per chi si allena da solo.`
+const seo = (aperta) => ({ titolo: TITOLO_SEO, descrizione: aperta ? DESCRIZIONE_SEO_APERTA : DESCRIZIONE_SEO_INVITO })
 
 const ridotto = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const attesa = (ms) => new Promise((r) => setTimeout(r, ridotto() ? 0 : ms))
@@ -58,19 +59,27 @@ function useInVista(ref, { soglia = 0.35, unaVolta = false } = {}) {
 const FAQ_BASE = [
   {
     d: `Cos'è ${NOME_APP}?`,
-    r: 'È un\'app per coach di Hyrox, running e palestra. Crei gli allenamenti a blocchi, li assegni ai tuoi atleti, loro li eseguono dall\'app e ti mandano fatica percepita (RPE) e note. Tu vedi aderenza, carico e andamento di tutta la squadra.',
+    r: 'È l\'app che sbriga il lavoro intorno agli allenamenti di un coach. Tu scrivi la programmazione; lei la mette nei calendari, avvisa gli atleti, raccoglie fatica percepita (RPE) e note, e ti mostra aderenza, carico e andamento di tutta la squadra.',
   },
   {
-    d: 'Va bene anche per la corsa e la palestra, non solo per Hyrox?',
-    r: 'Sì. Per la corsa scrivi fasi e ripetute con il ritmo al chilometro o le zone, anche in sequenze libere come 3 × (4′ Z3 + 3′ Z2). Per la palestra scrivi esercizi, serie, ripetizioni, carichi e superserie. Le tre cose stanno nello stesso calendario.',
+    d: 'Scrive gli allenamenti al posto mio?',
+    r: 'No: il metodo resta il tuo, e anche i modelli li scrivi tu. L\'intelligenza artificiale serve a fare prima: descrivi la seduta o la modifica a parole, anche dettandola, oppure fotografa la lavagna. Lei compila, tu controlli, e ogni modifica si può annullare.',
+  },
+  {
+    d: 'Per quali allenamenti va bene?',
+    r: 'Corsa, palestra e allenamento ibrido, Hyrox compreso, nello stesso calendario. Per la corsa scrivi fasi e ripetute con il ritmo al chilometro o le zone; per la palestra serie, ripetizioni, carichi e superserie; per l\'ibrido blocchi a tempo come EMOM, AMRAP e For Time. Per tutto il resto c\'è la scheda libera.',
+  },
+  {
+    d: 'I modelli sono schede uguali per tutti?',
+    r: 'No. Un modello è la tua base di partenza: ti evita di riscrivere ogni volta la struttura della settimana. Poi cambi ritmi, carichi, esercizi e giorni per ogni atleta, e la modifica vale solo per quella persona. Nessuno riceve niente finché non premi Assegna.',
+  },
+  {
+    d: 'Come mi aiuta a seguire più atleti?',
+    r: 'Ti toglie il lavoro ripetitivo. Non riparti da un foglio bianco, non copi le sedute nei calendari e non scrivi a ognuno per sapere com\'è andata. Il tempo che risparmi lo usi per adattare gli allenamenti e parlare con le persone.',
   },
   {
     d: 'Come ricevono gli allenamenti i miei atleti?',
     r: 'Dall\'app per iPhone o dal browser del telefono, con una notifica quando assegni la seduta. Durante l\'allenamento possono seguire il timer guidato; alla fine segnano la fatica e lasciano una nota, anche vocale.',
-  },
-  {
-    d: 'Posso creare un workout con l\'intelligenza artificiale?',
-    r: 'Sì. Descrivi la seduta o la modifica a parole, anche dettandola, oppure fotografa la lavagna: il builder scrive i blocchi e tu li ritocchi. Ogni modifica si può annullare.',
   },
   {
     d: 'Posso mostrare l\'allenamento sulla TV della palestra?',
@@ -111,11 +120,12 @@ const datiStrutturati = ({ titolo, descrizione }, domande) => ({
       description: descrizione,
       url: URL_PAGINA,
       featureList: [
-        'Builder di workout a blocchi Hyrox: WarmUp, Cash In, ON/OFF, EMOM, AMRAP, For Time, Interval, Rest, Cash Out',
-        'Ripetute di corsa con ritmo al chilometro o zone',
-        'Schede da palestra con serie, ripetizioni, carichi e superserie',
-        'Generazione dei workout con l\'IA, a voce o da una foto',
-        'Aderenza, carico e RPE di ogni atleta',
+        'Modelli di settimane, allenamenti e blocchi da adattare a ogni atleta',
+        'Allenamenti di corsa, palestra e ibridi in un solo calendario',
+        'Compilazione dei workout con l\'IA, a voce, a parole o da una foto',
+        'Aderenza, carico, RPE e note di ogni atleta',
+        'Report della squadra e ricerca a parole',
+        'Collegamento con Garmin e Apple Watch',
         'Schermata TV per la palestra',
       ],
     },
@@ -134,9 +144,9 @@ const datiStrutturati = ({ titolo, descrizione }, domande) => ({
 // pagine dell'app non se li portano dietro.
 function useTestaPagina(aperta) {
   useEffect(() => {
-    const { titolo: TITOLO_SEO, descrizione: DESCRIZIONE_SEO } = seo(aperta)
+    const { titolo, descrizione } = seo(aperta)
     const prima = document.title
-    document.title = TITOLO_SEO
+    document.title = titolo
     const aggiunti = []
     const meta = (attr, chiave, valore) => {
       let el = document.head.querySelector(`meta[${attr}="${chiave}"]`)
@@ -145,12 +155,12 @@ function useTestaPagina(aperta) {
       else aggiunti.push(() => el.setAttribute('content', vecchio))
       el.setAttribute('content', valore)
     }
-    meta('name', 'description', DESCRIZIONE_SEO)
+    meta('name', 'description', descrizione)
     meta('name', 'robots', 'index, follow')
     meta('property', 'og:type', 'website')
     meta('property', 'og:locale', 'it_IT')
-    meta('property', 'og:title', TITOLO_SEO)
-    meta('property', 'og:description', DESCRIZIONE_SEO)
+    meta('property', 'og:title', titolo)
+    meta('property', 'og:description', descrizione)
     meta('property', 'og:url', URL_PAGINA)
     meta('property', 'og:image', 'https://pushfit.it/anteprima.jpg')
     meta('name', 'twitter:card', 'summary_large_image')
@@ -175,39 +185,39 @@ function useTestaPagina(aperta) {
 // del telefono (0–1 da sinistra e dall'alto), s quanto ingrandisce.
 const CAPITOLI = [
   {
-    titolo: 'Apri l\'app e sai chi si è allenato.',
-    testo: 'Aderenza della settimana, RPE medio, chi è da tenere d\'occhio. La squadra in una schermata, senza scrivere a ogni atleta per sapere com\'è andata.',
-    breve: 'La squadra oggi', zoom: { fx: 0.5, fy: 0.24, s: 1.75 },
-    scena: 'home', prova: 'Tocca un atleta.',
+    titolo: 'Apri l\'app e sai già tutto.',
+    testo: 'Chi ha finito, chi deve ancora iniziare, quali feedback leggere, chi è senza programma. Senza scrivere a nessuno per sapere com\'è andata.',
+    breve: 'La giornata', zoom: { fx: 0.5, fy: 0.62, s: 1.55 },
+    scena: 'home', prova: 'Tocca «Fatti» e apri un atleta.',
   },
   {
-    titolo: 'Scrivi la seduta a blocchi Hyrox.',
-    testo: 'WarmUp, Cash In, ON/OFF, EMOM, AMRAP, For Time, Cash Out. Durata, carico e RPE atteso si ricalcolano mentre scrivi.',
-    breve: 'Il builder', zoom: { fx: 0.5, fy: 0.2, s: 1.8 },
-    scena: 'builder', prova: 'Apri un blocco, aggiungine uno, poi premi Assegna.',
+    titolo: 'Parti da un modello. Adattalo a chi alleni.',
+    testo: 'Prepari lo scheletro della settimana con le tue sedute e lo usi come base. Poi cambi ritmi, carichi e giorni per ogni atleta: niente fogli bianchi, niente schede uguali per tutti.',
+    breve: 'I tuoi modelli', zoom: { fx: 0.5, fy: 0.42, s: 1.45 },
+    scena: 'settimana', prova: 'Tocca una seduta e adattala a Sara.',
   },
   {
-    titolo: 'Cambi idea? Si cambia da dentro.',
-    testo: 'Un For Time diventa un EMOM con un tocco: esercizi e numeri restano al loro posto. Niente blocco da cancellare e rifare.',
-    breve: 'Cambia tipo', zoom: { fx: 0.5, fy: 0.8, s: 1.6 },
-    scena: 'tipo', prova: 'Scegli un altro tipo per il For Time.',
+    titolo: 'Ogni seduta, scritta a modo tuo.',
+    testo: 'Corsa, palestra, ibrido o testo libero. Durata e carico si calcolano mentre scrivi, e se cambi idea cambi il blocco senza rifarlo.',
+    breve: 'Il builder', zoom: { fx: 0.5, fy: 0.3, s: 1.6 },
+    scena: 'builder', prova: 'Apri un blocco e cambiagli tipo.',
   },
   {
-    titolo: 'Oppure chiedilo all\'IA.',
-    testo: 'Scrivi o detta la modifica, o fotografa la lavagna: il builder riscrive i blocchi che hai già. Se non ti piace, annulli.',
-    breve: 'Genera con IA', zoom: { fx: 0.5, fy: 0.78, s: 1.6 },
-    scena: 'ia', prova: 'Premi «Modifica i blocchi», poi Annulla.',
+    titolo: 'Dillo a voce. Compila lui.',
+    testo: 'Detta la modifica, scrivila o fotografa la lavagna. L\'IA mette in ordine quello che hai deciso tu; se non ti convince, annulli.',
+    breve: 'A voce, con l\'IA', zoom: { fx: 0.5, fy: 0.74, s: 1.5 },
+    scena: 'ia', prova: 'Premi «Modifica workout», poi Annulla.',
   },
   {
-    titolo: 'Ogni atleta, il suo andamento.',
-    testo: 'Aderenza, carico e fatica dichiarata settimana per settimana. Vedi chi sta spingendo troppo prima che si fermi, e chi ha smesso di allenarsi.',
-    breve: 'Ogni atleta', zoom: { fx: 0.5, fy: 0.22, s: 1.75 },
+    titolo: 'Di ogni atleta, il quadro completo.',
+    testo: 'Quanto segue il programma, quanto carico ha addosso, quanta fatica dichiara. Ti accorgi di chi sta esagerando e di chi si è fermato.',
+    breve: 'Ogni atleta', zoom: { fx: 0.5, fy: 0.6, s: 1.55 },
     scena: 'atleta', prova: 'Torna indietro e apri un altro atleta.',
   },
   {
-    titolo: 'La settimana di tutta la squadra.',
-    testo: 'Hyrox, corsa e palestra nello stesso calendario, giorno per giorno. Quello che assegni compare subito.',
-    breve: 'Il calendario', zoom: { fx: 0.5, fy: 0.19, s: 1.8 },
+    titolo: 'Un calendario per tutta la squadra.',
+    testo: 'Corsa, palestra e ibrido insieme, giorno per giorno. Se un atleta sposta una seduta, il calendario è già aggiornato e tu ricevi un avviso.',
+    breve: 'Il calendario', zoom: { fx: 0.5, fy: 0.34, s: 1.55 },
     scena: 'calendario', prova: 'Tocca un altro giorno.',
   },
 ]
@@ -218,8 +228,10 @@ const CAPITOLI = [
 const VOCI = [
   { id: 'inizio', nome: 'Inizio' },
   ...CAPITOLI.map((c, i) => ({ id: `lp-cap-${i + 1}`, nome: c.breve })),
+  { id: 'lp-lavoro', nome: 'Chi fa cosa' },
   { id: 'lp-computer', nome: 'Dal computer' },
   { id: 'lp-tv', nome: 'La TV in sala' },
+  { id: 'lp-tutto', nome: 'Tutte le funzioni' },
   { id: 'lp-domande', nome: 'Domande' },
 ]
 // Dove sta una voce nella pagina. I capitoli sono tratti di scroll: si salta al loro inizio.
@@ -277,35 +289,44 @@ function Indice() {
 }
 
 /* ═══════════════════ Il telefono che si muove con lo scroll ═══════════════════
-   Come un oggetto sul tavolo: parte dritto sotto il titolo, poi si sposta di
-   lato e gira su se stesso a ogni capitolo, e intanto cambia schermata. */
+   Un oggetto vero (LandingTelefono.jsx): parte sdraiato sotto il titolo, si alza
+   girando su se stesso, e fra un capitolo e l'altro o fa un giro completo o oscilla
+   mostrando l'altro fianco. Nei giri la schermata cambia mentre si vede il retro. */
 
-// Le pose: una per l'apertura e una per capitolo. x in vw dal centro, y in vh,
-// rotazioni in gradi, s = scala.
+// Le pose: una per l'apertura e una per capitolo. x in vw dal centro, y in vh, rotazioni
+// in gradi, s = scala. `ry` è CUMULATIVA: fra due pose lontane 360° c'è un giro intero.
+// `arco`: quanto oscilla in più dall'altra parte, mentre arriva a quella posa.
 const POSE = {
-  // Sul computer ry resta sempre negativo: così si vede il fianco destro, con tutto lo
-  // spessore. Con ry positivo, a telefono spostato a destra, il fianco quasi sparisce.
   largo: [
-    { x: 0, y: 46, rx: 26, ry: 0, rz: 0, s: 1 },
-    { x: 21, y: 0, rx: 10, ry: -36, rz: 3, s: 1 },
-    { x: 19, y: 0, rx: 6, ry: -22, rz: -5, s: 1.03 },
-    { x: 23, y: 1, rx: 12, ry: -46, rz: 4, s: 1 },
-    { x: 20, y: 0, rx: -4, ry: -28, rz: -3, s: 1 },
-    { x: 22, y: 0, rx: 14, ry: -40, rz: 0, s: 1.04 },
-    { x: 20, y: 0, rx: 6, ry: -24, rz: 3, s: 1 },
+    { x: 0, y: 46, rx: 54, ry: -360, rz: -16, s: 1.05, arco: 0 },
+    { x: 21, y: 0, rx: 8, ry: -30, rz: 2, s: 1, arco: 0 },
+    { x: 19, y: 0, rx: 5, ry: -20, rz: -3, s: 1.03, arco: 78 },
+    { x: 22, y: 1, rx: 10, ry: 324, rz: 3, s: 1, arco: 0 },
+    { x: 20, y: 0, rx: -5, ry: 336, rz: -3, s: 1, arco: 78 },
+    { x: 21, y: 0, rx: 10, ry: -36, rz: 1, s: 1.03, arco: 0 },
+    { x: 20, y: 0, rx: 5, ry: -22, rz: 2, s: 1, arco: 78 },
   ],
   stretto: [
-    { x: 0, y: 40, rx: 24, ry: 0, rz: 0, s: 1 },
-    { x: 0, y: -13, rx: 12, ry: -30, rz: 3, s: 1 },
-    { x: 0, y: -13, rx: 6, ry: -18, rz: -4, s: 1.03 },
-    { x: 0, y: -13, rx: 14, ry: -34, rz: 4, s: 1 },
-    { x: 0, y: -13, rx: -2, ry: 28, rz: -3, s: 1 },
-    { x: 0, y: -13, rx: 12, ry: -24, rz: 0, s: 1.02 },
-    { x: 0, y: -13, rx: 6, ry: 26, rz: 3, s: 1 },
+    { x: 0, y: 40, rx: 50, ry: -360, rz: -12, s: 1.05, arco: 0 },
+    { x: 0, y: -13, rx: 10, ry: -26, rz: 2, s: 1, arco: 0 },
+    { x: 0, y: -13, rx: 6, ry: -16, rz: -3, s: 1.03, arco: 70 },
+    { x: 0, y: -13, rx: 12, ry: 332, rz: 3, s: 1, arco: 0 },
+    { x: 0, y: -13, rx: -3, ry: 340, rz: -3, s: 1, arco: 70 },
+    { x: 0, y: -13, rx: 11, ry: -24, rz: 1, s: 1.02, arco: 0 },
+    { x: 0, y: -13, rx: 6, ry: -18, rz: 2, s: 1, arco: 70 },
   ],
 }
 const liscio = (t) => t * t * (3 - 2 * t)
 const mescola = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + (b[k] - a[k]) * t]))
+
+// Le molle: [secondi di risposta, smorzamento]. Lo spostamento si ferma senza rimbalzo,
+// le rotazioni superano di poco e tornano: è quello che dà il peso all'oggetto.
+const MOLLA_SPOSTA = [0.42, 1]
+const MOLLA_GIRA = [0.6, 0.72]
+const MOLLE = { rx: MOLLA_GIRA, ry: MOLLA_GIRA, rz: MOLLA_GIRA }
+const PASSO = 1 / 120
+// Quanto manca al giro intero più vicino: -30, 330 e 690 sono la stessa posa.
+const scarto = (g) => g - Math.round(g / 360) * 360
 
 // Il punto di un capitolo dove la camera si avvicina al dettaglio: sale, resta, torna.
 const avvicina = (f) => liscio(Math.min(1, Math.max(0, (f - 0.1) / 0.16))) * (1 - liscio(Math.min(1, Math.max(0, (f - 0.42) / 0.16))))
@@ -313,24 +334,26 @@ const avvicina = (f) => liscio(Math.min(1, Math.max(0, (f - 0.1) / 0.16))) * (1 
 function ScenaTelefono({ aperta }) {
   const sezione = useRef(null)
   const oggetto = useRef(null)
+  const alone = useRef(null)
   const vista = useRef(null)
   const testi = useRef(null)
-  const nota = useRef(null)
+  const scorri = useRef(null)
   // 0 = l'apertura (nessun testo di capitolo), poi 1…6.
   const [attivo, setAttivo] = useState(0)
-  // Finché nessuno l'ha toccato, il telefono porta l'etichetta «Toccalo».
-  const [toccato, setToccato] = useState(false)
 
   useEffect(() => {
     const el = sezione.current, ogg = oggetto.current
     if (!el || !ogg) return
-    let raf = 0, visibile = true
-    // La posa disegnata insegue quella voluta: lo scroll la sposta, il puntatore la inclina,
-    // e un leggero ondeggiare la tiene viva. Così la profondità si vede sempre.
-    const ora = { x: 0, y: 46, rx: 26, ry: 0, rz: 0, s: 1, dx: 0, dy: 0 }
-    const mano = { dentro: false, px: 0, py: 0 }
+    let raf = 0, visibile = true, ultimoTempo = 0, scPrima = null, spinta = 0
+    // La posa disegnata insegue quella voluta con una molla per ogni misura: lo scroll la
+    // sposta, la sua velocità la fa inclinare, il puntatore la fa guardare.
+    let ora = null
+    const vel = {}, memo = {}
+    const mano = { dentro: false, px: 0, py: 0, vx: 0, vy: 0 }
     const giro = (tempo) => {
       raf = visibile ? requestAnimationFrame(giro) : 0
+      const dt = Math.min(0.05, Math.max(0.001, (tempo - ultimoTempo) / 1000))
+      ultimoTempo = tempo
       const r = el.getBoundingClientRect()
       const vh = window.innerHeight
       const stretto = window.innerWidth < 860
@@ -342,16 +365,26 @@ function ScenaTelefono({ aperta }) {
       const p = Math.min(6.999, sc < A ? sc / A : 1 + (sc - A) / C)
       const c = Math.floor(p), f = p - c
       const ultimo = POSE.largo.length - 1
-      const pose = (stretto ? POSE.stretto : POSE.largo).map((x) => ({ ...x, dx: 0, dy: 0 }))
-      // All'inizio il telefono sta SOTTO i testi dell'apertura, qualunque sia la loro altezza.
-      const fondo = nota.current?.getBoundingClientRect().bottom ?? vh * 0.8
-      pose[0].y = ((fondo + 36 + ogg.offsetHeight * 0.48) - vh / 2) / vh * 100
-      // Ogni posa resta ferma per più di metà capitolo, poi scivola nella successiva.
-      const t = liscio(Math.min(1, Math.max(0, (f - 0.6) / 0.4)))
+      const pose = (stretto ? POSE.stretto : POSE.largo).map((x) => ({ ...x, dx: 0, dy: 0, z: 0 }))
+      // All'inizio il telefono è sdraiato SOTTO i testi dell'apertura, qualunque sia la loro altezza.
+      const fondo = scorri.current?.getBoundingClientRect().bottom ?? vh * 0.8
+      pose[0].y = ((fondo + 12 + ogg.offsetHeight * 0.3) - vh / 2) / vh * 100
+      // Ogni posa resta ferma per più di metà capitolo, poi passa alla successiva.
+      const t = liscio(Math.min(1, Math.max(0, (f - 0.58) / 0.42)))
       const fermo = ridotto()
-      const q = fermo ? { ...pose[Math.min(ultimo, Math.round(p))], rx: 0, ry: 0, rz: 0 } : mescola(pose[Math.min(ultimo, c)], pose[Math.min(ultimo, c + 1)], t)
+      const arriva = pose[Math.min(ultimo, c + 1)]
+      const q = fermo ? { ...pose[Math.min(ultimo, Math.round(p))], rx: 0, ry: 0, rz: 0 } : mescola(pose[Math.min(ultimo, c)], arriva, t)
+      if (!fermo && c < ultimo) {
+        // A metà del passaggio si allontana e oscilla: gira nello spazio, non sul posto.
+        const onda = Math.sin(Math.PI * t)
+        q.z -= onda * 240
+        q.ry += onda * arriva.arco
+        q.rx -= onda * 9
+        q.rz += onda * (arriva.arco ? 7 : -7)
+      }
       // A metà capitolo la camera si avvicina al dettaglio e il telefono si raddrizza.
       const dettaglio = c >= 1 ? CAPITOLI[c - 1].zoom : null
+      const raddrizza = (k) => { q.rx *= k; q.rz *= k; q.ry += scarto(q.ry) * (k - 1) }
       if (dettaglio && !fermo) {
         const z = avvicina(f)
         const Z = 1 + (dettaglio.s - 1) * (stretto ? 0.7 : 1) * z
@@ -359,25 +392,44 @@ function ScenaTelefono({ aperta }) {
         q.dx = -(dettaglio.fx - 0.5) * ogg.offsetWidth * Z * q.s * z
         q.dy = -(dettaglio.fy - 0.5) * ogg.offsetHeight * Z * q.s * z
         q.s *= Z
-        q.rx *= 1 - 0.65 * z; q.ry *= 1 - 0.65 * z; q.rz *= 1 - 0.65 * z
+        raddrizza(1 - 0.55 * z)
       }
       if (!fermo) {
-        if (mano.dentro) {
+        // Lo scroll veloce lo fa inclinare in avanti, come un oggetto che ha un peso.
+        const v = scPrima === null ? 0 : (sc - scPrima) / dt / vh
+        spinta += (Math.max(-1, Math.min(1, v / 3)) - spinta) * Math.min(1, dt * 7)
+        q.rx += spinta * 13
+        if (mano.dentro && t < 0.05) {
           // In mano: quasi dritto, si piega verso il puntatore e si avvicina un poco.
-          q.rx = q.rx * 0.3 - mano.py * 10
-          q.ry = q.ry * 0.3 + mano.px * 14
-          q.rz *= 0.3
-          q.s *= 1.03
+          raddrizza(0.35)
+          q.rx -= mano.py * 10
+          q.ry += mano.px * 15
+          q.z += 40
         } else {
-          q.rx += Math.cos(tempo / 1900) * 2.2
-          q.ry += Math.sin(tempo / 1500) * 4
+          q.rx += Math.cos(tempo / 1900) * 2.4 - mano.vy * 5
+          q.ry += Math.sin(tempo / 1500) * 5 + mano.vx * 9
+          q.dy += Math.sin(tempo / 1700) * 7
         }
       }
-      const k = fermo ? 1 : 0.12
-      for (const x of Object.keys(ora)) ora[x] += (q[x] - ora[x]) * k
+      scPrima = sc
+      if (!ora || fermo) ora = { ...q }
+      else {
+        for (let resto = dt; resto > 0; resto -= PASSO) {
+          const h = Math.min(PASSO, resto)
+          for (const x of Object.keys(ora)) {
+            const [risposta, smorza] = MOLLE[x] ?? MOLLA_SPOSTA
+            const w = (2 * Math.PI) / risposta
+            vel[x] = (vel[x] ?? 0) + (w * w * (q[x] - ora[x]) - 2 * smorza * w * (vel[x] ?? 0)) * h
+            ora[x] += vel[x] * h
+          }
+        }
+      }
       ogg.style.transform =
-        `translate3d(${ora.x}vw, ${ora.y}vh, 0) translate(${ora.dx}px, ${ora.dy}px) rotateX(${ora.rx}deg) rotateY(${ora.ry}deg) rotateZ(${ora.rz}deg) scale(${ora.s})`
-      ogg.style.setProperty('--luce', ora.ry.toFixed(2))
+        `translate3d(${ora.x}vw, ${ora.y}vh, ${ora.z}px) translate(${ora.dx}px, ${ora.dy}px) rotateX(${ora.rx}deg) rotateY(${ora.ry}deg) rotateZ(${ora.rz}deg) scale3d(${ora.s}, ${ora.s}, ${ora.s})`
+      ogg.style.setProperty('--luce', (scarto(ora.ry) - ora.rx).toFixed(1))
+      illumina(ogg, ora, memo)
+      // L'alone sta lontano, dietro: si muove meno del telefono, e si sente la distanza.
+      if (alone.current) alone.current.style.transform = `translate3d(${ora.x * 0.75}vw, ${ora.y * 0.75}vh, 0)`
       // Il testo di un capitolo arriva verso la fine del precedente e, finché resta,
       // sale insieme allo scroll (--g da 0 a 1): si vede che la pagina scorre.
       const n = p < 0.8 ? 0 : Math.min(6, Math.floor(p + 0.2))
@@ -394,10 +446,16 @@ function ScenaTelefono({ aperta }) {
       if (visibile && !raf) raf = requestAnimationFrame(giro)
     })
     io.observe(el)
+    const limita = (n) => Math.max(-1, Math.min(1, n))
     const muovi = (e) => {
       const b = ogg.getBoundingClientRect()
-      mano.px = Math.max(-1, Math.min(1, ((e.clientX - b.left) / b.width - 0.5) * 2))
-      mano.py = Math.max(-1, Math.min(1, ((e.clientY - b.top) / b.height - 0.5) * 2))
+      mano.px = limita(((e.clientX - b.left) / b.width - 0.5) * 2)
+      mano.py = limita(((e.clientY - b.top) / b.height - 0.5) * 2)
+    }
+    // Anche da lontano il telefono segue il puntatore, di poco.
+    const guarda = (e) => {
+      mano.vx = limita((e.clientX / window.innerWidth - 0.5) * 2)
+      mano.vy = limita((e.clientY / window.innerHeight - 0.5) * 2)
     }
     const entra = () => { mano.dentro = true }
     const esce = () => { mano.dentro = false }
@@ -406,10 +464,12 @@ function ScenaTelefono({ aperta }) {
       ogg.addEventListener('pointerenter', entra)
       ogg.addEventListener('pointerleave', esce)
       ogg.addEventListener('pointermove', muovi)
+      window.addEventListener('pointermove', guarda, { passive: true })
     }
     return () => {
       cancelAnimationFrame(raf); io.disconnect()
       ogg.removeEventListener('pointerenter', entra); ogg.removeEventListener('pointerleave', esce); ogg.removeEventListener('pointermove', muovi)
+      window.removeEventListener('pointermove', guarda)
     }
   }, [])
 
@@ -417,21 +477,11 @@ function ScenaTelefono({ aperta }) {
     <section className="lp-scena" ref={sezione} aria-labelledby="lp-titolo">
       <div className="lp-scena-palco">
         <div className={`lp-scena-vista ${attivo ? 'con-testo' : ''}`} ref={vista}>
+          <div className="lp-alone" ref={alone} aria-hidden="true" />
           <div className="lp-tel-palco">
-          <div className="lp-oggetto" ref={oggetto}>
-            {/* Lo spessore: lastre una dietro l'altra, così girando si vede il bordo in metallo. */}
-            {Array.from({ length: 30 }, (_, k) => <i key={k} className="lp-spessore" style={{ '--k': k + 1 }} />)}
-            <i className="lp-tasto lp-tasto-azione" /><i className="lp-tasto lp-tasto-su" /><i className="lp-tasto lp-tasto-giu" /><i className="lp-tasto lp-tasto-acceso" />
-            <div className="lp-telefono" onPointerDown={() => setToccato(true)}>
-              <div className="lp-schermo lp-schermo-app">
-                <AppFinta scena={CAPITOLI[Math.max(1, attivo) - 1].scena} suggerisci={attivo > 0} />
-                <div className="lp-isola" aria-hidden="true" />
-                <div className="lp-home-ind" aria-hidden="true" />
-                <div className="lp-riflesso" aria-hidden="true" />
-              </div>
-            </div>
-            <div className={`lp-toccalo ${toccato || attivo === 0 ? 'via' : ''}`} aria-hidden="true"><Pointer size={16} /> Toccalo, funziona</div>
-          </div>
+            <Telefono oggetto={oggetto} etichetta={attivo > 0}>
+              <AppFinta scena={CAPITOLI[Math.max(1, attivo) - 1].scena} suggerisci={attivo > 0} />
+            </Telefono>
           </div>
           <div className="lp-testi" ref={testi}>
             {CAPITOLI.map((c, i) => (
@@ -446,29 +496,15 @@ function ScenaTelefono({ aperta }) {
       </div>
 
       <div className="lp-apertura">
-        {aperta ? (
-          <>
-            <h1 id="lp-titolo" className="lp-h1">Hyrox, corsa e palestra.<br /><span className="lp-giallo">Allenati con un piano, <span style={{ whiteSpace: 'nowrap' }}>non a caso.</span></span></h1>
-            <p className="lp-sotto">
-              Registri ogni allenamento e il timer ti guida blocco dopo blocco, da solo o con il tuo coach.
-              Se alleni tu, o hai un box, una palestra o uno studio: scrivi le sedute a blocchi e segui
-              ogni atleta.
-            </p>
-            <div className="lp-cta"><Entra /><BadgeAppStore /></div>
-          </>
-        ) : (
-          <>
-            <h1 id="lp-titolo" className="lp-h1">L'app per coach Hyrox e running.<br /><span className="lp-giallo">Scrivi la seduta, segui ogni atleta.</span></h1>
-            <p className="lp-sotto">
-              Componi i workout con i blocchi veri di Hyrox, le ripetute di corsa e le schede da palestra.
-              Li assegni in un tocco: l'atleta li riceve sul telefono, li esegue con il timer e ti dice
-              com'è andata.
-            </p>
-            <div className="lp-cta"><AzioniInvito /><BadgeAppStore /></div>
-          </>
-        )}
-        <p className="lp-nota" ref={nota}>{aperta ? '' : 'L\'accesso per i coach è su invito. '}Il telefono qui sotto è una demo con dati di esempio: si tocca.</p>
-        <button className="lp-scorri" onClick={() => vaiA('lp-cap-1')}>Scorri <ChevronDown size={18} aria-hidden="true" /></button>
+        <h1 id="lp-titolo" className="lp-h1">Tu alleni.<br /><span className="lp-giallo">Al resto pensa {NOME_APP}.</span></h1>
+        <p className="lp-sotto">
+          Parti dai tuoi modelli e adatti ogni seduta al singolo atleta. {NOME_APP} aggiorna i calendari,
+          avvisa, raccoglie com'è andata e ti mostra chi ha bisogno di te. Così segui più atleti, e meglio.
+          {aperta && ' Ti alleni da solo? Registri le tue sedute e segui il timer.'}
+        </p>
+        <div className="lp-cta">{aperta ? <Entra /> : <AzioniInvito />}<BadgeAppStore /></div>
+        <p className="lp-nota">{aperta ? '' : 'L\'accesso per i coach è su invito. '}Il telefono qui sotto è una demo con dati di esempio: si tocca.</p>
+        <button className="lp-scorri" ref={scorri} onClick={() => vaiA('lp-cap-1')}>Scorri <ChevronDown size={18} aria-hidden="true" /></button>
       </div>
 
       {/* I capitoli sono solo spazio da scorrere: i loro testi stanno fermi
@@ -476,6 +512,88 @@ function ScenaTelefono({ aperta }) {
       {CAPITOLI.map((c, i) => <div key={c.titolo} id={`lp-cap-${i + 1}`} className="lp-capitolo" aria-hidden="true" />)}
       {/* Un po' di coda: l'ultimo capitolo ha il tempo di avvicinarsi e tornare. */}
       <div className="lp-capitolo-coda" aria-hidden="true" />
+    </section>
+  )
+}
+
+/* ═══════════════════════════ Chi fa cosa ═══════════════════════════ */
+
+// A sinistra il gesto del coach, a destra il lavoro che non deve più fare a mano.
+const CHI_FA_COSA = [
+  ['Parti da un tuo modello', 'Prepara il calendario con le tue sedute, pronte da cambiare.'],
+  ['Lo adatti a ogni atleta', 'Ricalcola durata e carico mentre scrivi. La modifica vale per quella persona, il modello resta com\'è.'],
+  ['Premi Assegna', 'Mette ogni seduta nel calendario giusto e avvisa gli atleti.'],
+  ['Alleni', 'Raccoglie fatica, note e vocali di chi ha finito, con i dati di Garmin e Apple Watch.'],
+  ['Guardi il report', 'Ha già messo in fila aderenza, carico e sforzo, con in testa chi va seguito.'],
+  ['Chiedi «chi non si allena da 5 giorni?»', 'Cerca fra atleti, allenamenti e note, e ti apre la scheda giusta.'],
+  ['Hai qualcosa da dire a tutti', 'Manda il messaggio alla squadra e lo tiene in bacheca.'],
+]
+
+function SezioneLavoro() {
+  return (
+    <section className="lp-sezione" id="lp-lavoro" aria-labelledby="lp-lavoro-t">
+      <div className="lp-sezione-testa">
+        <h2 id="lp-lavoro-t" className="lp-h2">Le decisioni sono tue. Il lavoro intorno, no.</h2>
+        <p className="lp-sotto">Il metodo resta il tuo: {NOME_APP} non decide gli allenamenti. Toglie di mezzo tutto quello che fai a mano prima e dopo.</p>
+      </div>
+      <dl className="lp-patto">
+        <div className="lp-patto-testa" aria-hidden="true"><span>Tu</span><img src={logo} alt="" /></div>
+        {CHI_FA_COSA.map(([tu, lui]) => <div key={tu}><dt>{tu}</dt><dd>{lui}</dd></div>)}
+      </dl>
+    </section>
+  )
+}
+
+/* ═══════════════════════════ Tutte le funzioni ═══════════════════════════ */
+
+// ⚠️ Solo funzioni accese per tutti (`funzioni_app`): niente centri, challenge né scarpe.
+const FUNZIONI = [
+  ['Programmare', [
+    'Modelli di settimane, allenamenti e blocchi',
+    'Ogni seduta si adatta al singolo atleta',
+    'Corsa con ritmi e zone, ripetute libere',
+    'Palestra con serie, carichi, RIR e superserie',
+    'Ibrido con EMOM, AMRAP, For Time e ON/OFF',
+    'IA a voce, a parole o da una foto',
+  ]],
+  ['Assegnare', [
+    'A una persona, a un gruppo o a un team',
+    'Su più date in un colpo solo',
+    'Notifica sul telefono di ogni atleta',
+    'Sedute sugli orologi Garmin',
+    'Scheda in PDF con il tuo nome e le tue note',
+    'Messaggi a tutta la squadra',
+  ]],
+  ['Seguire', [
+    'Fatica, note e vocali a fine seduta',
+    'Attività e recupero da Garmin e Apple Watch',
+    'Aderenza, carico e sforzo di ogni atleta',
+    'Report della settimana e dei mesi',
+    'Ricerca a parole fra atleti e allenamenti',
+    'Sfide fra gli atleti di un team',
+  ]],
+  ['Per chi si allena', [
+    'Timer guidato, blocco dopo blocco',
+    'Allenamento anche senza rete',
+    'Sedute da spostare quando serve',
+    'Gare Hyrox e di corsa nel calendario',
+    'Record personali e medaglie',
+    '«Come stai oggi?» prima di iniziare',
+  ]],
+]
+
+function SezioneTutto() {
+  return (
+    <section className="lp-sezione" id="lp-tutto" aria-labelledby="lp-tutto-t">
+      <div className="lp-sezione-testa">
+        <h2 id="lp-tutto-t" className="lp-h2">Tutto quello che c'è dentro.</h2>
+        <p className="lp-sotto">Dalla prima seduta scritta al resoconto dell'atleta, senza passare da fogli di calcolo e chat.</p>
+      </div>
+      <div className="lp-funzioni">
+        {FUNZIONI.map(([nome, voci]) => (
+          <div key={nome}><h3 className="lp-h3">{nome}</h3><ul>{voci.map((v) => <li key={v}>{v}</li>)}</ul></div>
+        ))}
+      </div>
     </section>
   )
 }
@@ -493,20 +611,20 @@ function SezioneComputer() {
       <div className="lp-sezione-testa">
         <h2 id="lp-computer-t" className="lp-h2">Dal computer, con tutto lo spazio.</h2>
         <p className="lp-sotto">
-          La programmazione della settimana si fa meglio alla scrivania: blocchi a sinistra, durata,
-          carico e intensità a destra, i blocchi da aggiungere a portata di clic. Quello che salvi è
-          già sul telefono dei tuoi atleti.
+          Quando programmi per più atleti, ti siedi alla scrivania: durata, carico e intensità a
+          sinistra, la seduta a destra, tutto nella stessa pagina. Quello che assegni è già sul telefono
+          dei tuoi atleti.
         </p>
       </div>
 
       <figure className="lp-finestra">
         <div className="lp-finestra-barra" aria-hidden="true"><i /><i /><i /><span>pushfit.it/create</span></div>
-        <img src={builderDesktop} alt="Il builder dei workout dal computer: blocchi Hyrox, durata stimata, carico, RPE atteso e blocchi da aggiungere" loading="lazy" decoding="async" />
+        <img src={builderDesktop} alt="Il builder dei workout dal computer: nome, data, durata stimata, carico e intensità a sinistra, blocchi della seduta a destra" loading="lazy" decoding="async" />
       </figure>
 
       <div className="lp-sezione-testa lp-sezione-testa-dopo">
-        <h3 className="lp-h2 lp-h2-medio">Nove blocchi, il vocabolario di Hyrox.</h3>
-        <p className="lp-sotto">Non serie e ripetute generiche: ogni blocco ha la sua forma nel tempo, e l'app la conosce. Scegline uno e guarda com'è fatto.</p>
+        <h3 className="lp-h2 lp-h2-medio">Parla già la tua lingua.</h3>
+        <p className="lp-sotto">EMOM, AMRAP, ripetute, superserie: non devi spiegarli in una nota. Scegli un blocco e guarda com'è fatto.</p>
       </div>
       <div className={`lp-tipi ${visto ? 'visto' : ''}`} ref={pannello}>
         <div className="lp-tipi-elenco" role="radiogroup" aria-label="Tipo di blocco">
@@ -533,6 +651,7 @@ function SezioneComputer() {
 
       <div className="lp-coppia lp-coppia-una">
         <ProfiloCorsa />
+        <SchedaPalestra />
       </div>
     </section>
   )
@@ -545,8 +664,8 @@ function ProfiloCorsa() {
   return (
     <div ref={ref} className={`lp-corsa ${visto ? 'visto' : ''}`}>
       <div className="lp-corsa-sx">
-        <h3 className="lp-h3">E le ripetute di corsa come le pensi.</h3>
-        <p className="lp-testo">Sequenze libere, ritmo al chilometro o zone. Per i tuoi runner e per la parte di corsa delle sedute ibride.</p>
+        <h3 className="lp-h3">La corsa, con le ripetute come le pensi.</h3>
+        <p className="lp-testo">Sequenze libere, ritmo al chilometro o zone. Le ripetute si combinano come vuoi, anche con più ritmi nello stesso giro.</p>
         <div className="lp-corsa-formula"><span>3 ×</span> (4′ Z3 + 3′ Z2)</div>
       </div>
       <div className="lp-corsa-dx">
@@ -560,6 +679,23 @@ function ProfiloCorsa() {
         </div>
         <div className="lp-profilo-asse"><span>0′</span><span>≈ {tot} min</span></div>
       </div>
+    </div>
+  )
+}
+
+// Una superserie di esempio, con gli stessi campi della scheda Gym dell'app.
+const PALESTRA = [['A1', 'Panca piana con bilanciere', '4 × 8-12', '60 kg', 'RIR 2'], ['A2', 'Rematore con manubrio', '4 × 10', '24 kg', 'RIR 2'], ['B', 'Squat', '5 × 5', '100 kg', 'RIR 1']]
+
+function SchedaPalestra() {
+  return (
+    <div className="lp-corsa lp-palestra">
+      <div className="lp-corsa-sx">
+        <h3 className="lp-h3">La palestra, serie per serie.</h3>
+        <p className="lp-testo">Carichi, recuperi, RIR, superserie e circuiti. L'atleta spunta la serie e il recupero parte da solo.</p>
+      </div>
+      <ul className="lp-serie">
+        {PALESTRA.map(([n, nome, serie, kg, rir]) => <li key={n}><i>{n}</i><b>{nome}</b><span>{serie}</span><span>{kg}</span><em>{rir}</em></li>)}
+      </ul>
     </div>
   )
 }
@@ -623,14 +759,17 @@ function SezioneTV() {
     return () => { vivo = false }
   }, [visto])
 
-  const colore = t.passo.tipo === 'riposo' ? COLORI.riposo : COLORI.hyrox
+  const riposo = t.passo.tipo === 'riposo'
+  const colore = riposo ? COLORI.riposo : COLORI.hyrox
+  // La riga accesa: la stazione in corso, o quella che viene durante la pausa.
+  const stazione = (t.passo.round - (riposo ? 0 : 1)) % STAZIONI.length
   return (
     <section className="lp-sezione lp-sezione-tv" id="lp-tv" ref={ref} aria-labelledby="lp-tv-t">
       <div className="lp-sezione-testa">
-        <h2 id="lp-tv-t" className="lp-h2">Le sedute di gruppo, sulla TV della sala.</h2>
+        <h2 id="lp-tv-t" className="lp-h2">In sala, il cronometro lo tiene la TV.</h2>
         <p className="lp-sotto">
-          Apri la schermata TV sul televisore del box e collegala dal telefono con quattro cifre o con il QR.
-          Il tempo, l'esercizio e chi si sta allenando si leggono da tutta la sala: tu guardi le persone, non il cronometro.
+          Apri la schermata TV sul televisore della palestra e collegala dal telefono con quattro cifre o con il QR.
+          Tempo, esercizio e chi si sta allenando si leggono da lontano: tu guardi le persone.
         </p>
       </div>
 
@@ -639,27 +778,36 @@ function SezioneTV() {
           <div className={`lp-tv-schermo ${acceso ? 'acceso' : ''}`}>
             <div className="lp-tv-attesa" aria-hidden={acceso}>
               <div className="lp-tv-logo"><img src={logo} alt={NOME_APP} /> <span>TV</span></div>
+              <div className="lp-tv-attesa-nota"><b>Trasmetti sulla TV</b>Apri l'allenamento sul telefono, tocca l'icona della TV e inserisci questo codice.</div>
               <div className="lp-tv-codice">
                 {CODICE.split('').map((c, i) => <span key={i} className={i < cifre ? 'preso' : ''}>{c}</span>)}
               </div>
-              <div className="lp-tv-attesa-nota">Scrivi questo codice nell'app</div>
             </div>
             <div className="lp-tv-live" aria-hidden={!acceso} style={{ '--tinta': colore }}>
-              <div className="lp-tv-testa">
+              <div className="lp-tv-testa"><img src={logo} alt="" /><span>ON/OFF Engine</span><em>TV {CODICE}</em></div>
+              <div className="lp-tv-timer">
                 <div>
-                  <div className="lp-tv-cat"><i />HYROX · ON/OFF</div>
-                  <div className="lp-tv-titolo">ON/OFF Engine</div>
-                </div>
-                <div className="lp-tv-persone">{ATLETI.map((a) => <span key={a}>{a[0]}</span>)}</div>
-              </div>
-              <div className="lp-tv-carta">
-                <div className="lp-tv-carta-sx">
-                  <div className="lp-tv-et">{t.passo.etichetta} <span>· Round {t.passo.round} di 8</span></div>
+                  <div className="lp-tv-et"><i />{t.passo.etichetta} · Round {t.passo.round} di 8</div>
                   <div className="lp-tv-compito">{t.passo.compito}</div>
-                  <div className="lp-tv-poi"><b>Poi</b> {t.passo.tipo === 'lavoro' ? 'Recupera' : t.prossimo.compito}</div>
+                  <div className="lp-tv-poi"><b>Poi</b>{t.passo.tipo === 'lavoro' ? 'Recupera' : t.prossimo.compito}</div>
                 </div>
                 <Cifre testo={mmss(t.left)} className="lp-tv-tempo" />
-                <div className="lp-tv-linea"><i style={{ width: `${(1 - t.frazione) * 100}%` }} /></div>
+              </div>
+              <div className="lp-tv-linea"><i style={{ width: `${(1 - t.frazione) * 100}%` }} /></div>
+              <div className="lp-tv-carosello">
+                <div className="lp-tv-carta"><div className="lp-tv-carta-t"><em>1</em><span>8:00</span></div><h4>WarmUp</h4><small>Riscaldamento</small></div>
+                <div className={`lp-tv-carta ora ${riposo ? 'riposo' : ''}`}>
+                  <div className="lp-tv-carta-t"><em>2</em>{riposo && <strong>Riposo</strong>}<span>8:00</span></div>
+                  <h4>ON/OFF</h4><small>Lavoro e recupero</small>
+                  <ul>
+                    {STAZIONI.map(([nome, dati], i) => (
+                      <li key={nome} className={i !== stazione ? '' : riposo ? 'poi' : 'adesso'}>
+                        <i>{i + 1}</i>{riposo && i === stazione && <em>Poi</em>}<b>{nome}</b><span>{dati}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="lp-tv-carta"><div className="lp-tv-carta-t"><em>3</em><span>5:00</span></div><h4>Cash Out</h4><small>Blocco di chiusura</small></div>
               </div>
             </div>
           </div>
@@ -771,19 +919,21 @@ export default function Landing() {
       <Indice />
       <main>
         <ScenaTelefono aperta={aperta} />
+        <SezioneLavoro />
         <SezioneComputer />
         <SezioneTV />
+        <SezioneTutto />
         <SezioneDomande aperta={aperta} />
 
         <section className="lp-chiusura" aria-labelledby="lp-chiudi-t">
-          <h2 id="lp-chiudi-t" className="lp-h1 lp-h1-chiusura">Scrivi la prossima seduta.<br /><span className="lp-giallo">Il resoconto arriva da solo.</span></h2>
+          <h2 id="lp-chiudi-t" className="lp-h1 lp-h1-chiusura">Meno tempo sui fogli.<br /><span className="lp-giallo">Più tempo con gli atleti.</span></h2>
           <div className="lp-cta">{aperta ? <Entra /> : <AzioniInvito />}<BadgeAppStore /></div>
         </section>
       </main>
 
       <footer className="lp-piede">
         <span className="lp-logo lp-logo-piccolo"><img src={logo} alt={NOME_APP} /></span>
-        <span>{aperta ? 'Hyrox, corsa e palestra: per chi si allena e per chi allena' : 'L\'app per coach di Hyrox, running e palestra'}</span>
+        <span>Corsa, palestra e ibrido: tu alleni, al resto pensa {NOME_APP}</span>
         <BadgeAppStore piccolo />
         <span className="lp-piede-legale">
           <a href="/termini">Termini e condizioni</a>

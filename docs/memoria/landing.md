@@ -11,11 +11,29 @@ Pagina pubblica, **solo web**: nessuno ci arriva dall'app nativa.
 > ora è la radice. Chi è entrato, su `/`, vede la Home come sempre. Rotta in `App.jsx`,
 codice in `src/pages/Landing.jsx` + `Landing.css` (classi tutte `lp-`) + `landingDati.js`.
 
+## Cosa dice (23/12/2026, richiesta del committente) — vince sulle note più vecchie
+**Il coach decide, PUSHFIT fa il lavoro intorno**: compila i calendari, avvisa, raccoglie, mette in fila.
+- 🔴 **Mai la parola «segretario»** nei testi: il concetto sì, la parola no (richiesta sua).
+- 🔴 **Hyrox non è in primo piano**: la base è ibrida, ma senza insistere. «Hyrox» compare solo dove lo scrive
+  l'app (la categoria, le gare in calendario); i titoli del telefono finto dicono «Ibrido».
+- Non promettere che l'app decide gli allenamenti: l'IA compila quello che il coach detta.
+- Apertura uguale nelle due versioni («Tu alleni. / Al resto pensa PUSHFIT.»); cambiano la riga sotto, i
+  bottoni, la nota e la FAQ dell'accesso.
+- 🔴 **I modelli non sono tabelle uguali per tutti** (richiesta del committente, 23/12/2026: è contrario a chi vende
+  schede già fatte). Mai «scrivi una volta sola», «riproponi a tutti», «assegna in blocco»: un modello è uno
+  **scheletro di partenza** che si adatta a ogni atleta. Il guadagno da raccontare è il flusso più veloce: il
+  coach segue più persone, e ognuna ha il suo allenamento.
+- Capitolo **settimana** («Parti da un modello. Adattalo a chi alleni.»): componente `SettimanaTipo` di
+  `LandingApp.jsx`, scena aperta su «Per Sara» con due sedute già adattate; si tocca una seduta per adattarla.
+- Sezioni nuove: `#lp-lavoro` («Chi fa cosa», `CHI_FA_COSA`) e `#lp-tutto` («Tutte le funzioni», `FUNZIONI`).
+  ⚠️ In `FUNZIONI` vanno **solo le funzioni accese per tutti**: fuori Centro, Challenge, Scarpe, «Prepara workout».
+  Quando se ne accende una, si aggiunge lì.
+
 ## A chi parla
 > ⚠️ Dal 10/12/2026 **dipende da `registrazione_aperta`**: questa sezione vale a interruttore
 > spento (oggi in produzione); accesa, vedi «Registrazione aperta» in fondo.
 
-Ai **coach** (Hyrox, running, palestra), non agli atleti — decisione del committente.
+Ai **coach** (corsa, palestra, ibrido), non agli atleti — decisione del committente.
 - Unica azione: **Accedi** (più «Schermata TV»). Nessuna richiesta d'accesso via mail:
   l'accesso è su invito.
 - **Non si nomina Federico Leo** nei testi (decisione del committente).
@@ -36,15 +54,22 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
   schermo del telefono: si scrive come una pagina normale, senza le unità `em` del telefono.
 - Ogni capitolo porta l'app a una `scena` (`SCENE` in LandingApp) e mostra «cosa provare».
   Il cambio scena tocca solo dove si è (tab, foglio, blocco aperto): i blocchi modificati restano.
-- **Si deve vedere che è un oggetto in 3D e che si tocca** (committente, 02/11/2026):
-  - 30 lastre `lp-spessore` (≈ 72 pt: più spesso di un iPhone vero, lo ha chiesto il
-    committente), tasti sui fianchi
-    (`lp-tasto`, lastrine girate di 90°), riflesso sul vetro che segue la rotazione (`--luce`),
-    prospettiva 1200 px (900 su telefono), rotazioni fino a 46°. Sul computer `ry` resta
-    sempre negativo: con il telefono a destra, un `ry` positivo nasconde il fianco;
-  - la posa disegnata **insegue** quella voluta (lerp 0,12 a ogni fotogramma) con un leggero
-    ondeggiare continuo; il giro di `requestAnimationFrame` si ferma fuori schermo;
-  - col mouse sopra si raddrizza (× 0,3), si avvicina e si piega verso il puntatore;
+- **Si deve vedere che è un oggetto in 3D e che si tocca** (committente, 02/11/2026; **rifatto il
+  23/12/2026**: «il telefono non mi piace come si muove, è poco 3D»):
+  - `LandingTelefono.jsx` è un **volume chiuso**, non più 30 lastre impilate: vetro, retro (logo e
+    fotocamere in rilievo), quattro fianchi e otto spicchi per angolo, tasti. Lo spessore è `--t` in
+    `Landing.css` (58 em, più di un iPhone vero apposta). Le facce hanno `backface-visibility: hidden`;
+  - `illumina` (`landingLuce.js`) ricalcola a ogni fotogramma il grigio di ogni parete da due luci
+    fisse: è ciò che fa sembrare vero il metallo. La seconda, da destra, serve al fianco che si vede di più;
+  - **coreografia** (`POSE`): `ry` è **cumulativa**, fra due pose lontane 360° c'è un giro intero, e si
+    alterna con `arco`, l'oscillazione che mostra l'altro fianco. Nei passaggi il telefono si allontana
+    (`z` −240). La schermata cambia a f 0,8, cioè mentre si vede il retro. `scarto()` riporta ogni
+    angolo al giro più vicino: ogni conto che «raddrizza» passa da lì, se no il telefono si srotola;
+  - la posa disegnata **insegue** quella voluta con **molle** (`MOLLA_SPOSTA` senza rimbalzo,
+    `MOLLA_GIRA` con un poco), a passi di 1/120 s: niente più lerp. Lo scroll veloce lo inclina
+    (`spinta`), il puntatore lo fa girare anche da lontano, `.lp-alone` si muove meno e dà distanza;
+  - col mouse sopra si raddrizza (× 0,35), si avvicina e si piega verso il puntatore;
+  - movimento ridotto: pose piatte, nessuna rotazione. Fuori schermo il giro si ferma;
   - l'etichetta gialla «Toccalo, funziona» galleggia davanti al telefono finché nessuno lo
     tocca; dentro l'app un cerchio pulsa sul punto da provare (`QUI` in LandingApp), una
     volta per capitolo, finché la persona non tocca.
@@ -56,7 +81,10 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
   passa sopra. Su telefono: dispositivo in alto, testo nella fascia sotto.
 - `attivo` vale 0 finché il telefono non è salito al suo posto (`p < 0.85`): niente testo di
   capitolo sopra l'apertura.
-- ⚠️ L'app finta imita quella vera a mano: se l'app cambia aspetto, va riallineata.
+- ⚠️ L'app finta imita quella vera a mano: se l'app cambia aspetto, va riallineata. **Riallineata il
+  23/12/2026** alla 1.3.0 (Home con «Oggi», builder con «Salva workout», tipi di blocco al centro, foglio IA,
+  mese, scheda atleta, tab bar con il «+»), e con lei la sezione TV (attesa e carosello di `TVDashboardUI`).
+  «Oggi» della Home e il 23 del calendario leggono gli stessi `ATLETI`: non devono contraddirsi.
 
 ### Zoom, testo che sale, indice (03/11/2026, richiesta del committente)
 - **Linea del tempo**: apertura alta A, ogni capitolo `.lp-capitolo` 150vh, coda 50vh.
@@ -64,11 +92,11 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
   fra f 0,6 e 1.
 - **Zoom sui dettagli**: `avvicina(f)` sale fra f 0,1 e 0,26, tiene, scende fra 0,42 e
   0,58. Il punto da ingrandire è `CAPITOLI[i].zoom` (`fx`, `fy` in frazioni dello schermo,
-  `s` ingrandimento; su telefono × 0,7). Durante lo zoom le rotazioni calano del 65%.
+  `s` ingrandimento; su telefono × 0,7). Durante lo zoom le rotazioni calano del 55%.
   La traslazione è `-(f-0,5) × lato × Z × scala`: con `(Z-1)` il dettaglio restava in alto.
 - **Il testo sale con lo scroll** (`--g` sul contenitore, `--corsa-testo` 240 px, 64 su
   telefono): serve a far capire che la pagina scorre. Il testo non attivo esce verso l'alto.
-- **Apertura**: la posa 0 sul computer si calcola dal fondo di `.lp-nota`, così il telefono
+- **Apertura**: la posa 0 sul computer si calcola dal fondo di «Scorri», così il telefono
   sta sotto i testi e non ci passa sopra. Bottone «Scorri» → primo capitolo.
 - **Su telefono** la vista misura la fascia del testo (`--fascia`) e una `mask-image` sfuma il
   telefono sopra: lo zoom non copre le scritte.
@@ -78,6 +106,9 @@ capitoli** (l'apertura): chi aggiunge un capitolo aggiunge una posa a entrambe.
   aggiunge una voce.
 
 ## La schermata da computer
+> Dal 23/12/2026 l'immagine viene da `tools/video-promo/catture/desktop/builder.png`, tagliata e ridotta a
+> 2160 px con `cwebp`. Il For Time che si vede è uno vecchio, a giri: alla prossima cattura usarne uno a time cap.
+
 `src/assets/landing/builder-desktop.webp` è una cattura vera dall'ambiente di prova
 (`npm run demo`) fatta con `tools/landing-schermate/cattura.mjs` (puppeteer-core + Chrome
 installato), convertita con `cwebp`. Tagliata in modo da **escludere** il nome del coach.
@@ -89,7 +120,7 @@ un `beforeunload` che blocca il secondo `goto` (pagina nuova per ogni cattura e
 `useTestaPagina` mette titolo, description, canonical, Open Graph e JSON-LD (`WebPage`,
 `SoftwareApplication` **senza offers né valutazioni**, `FAQPage`) e li toglie all'uscita.
 La FAQ del JSON-LD è la stessa lista `faq(aperta)` mostrata a schermo: devono coincidere.
-Titolo e description sono due coppie (`seo(aperta)`): quella su invito e quella aperta.
+Dal 23/12/2026 il titolo è **uno solo** (`TITOLO_SEO`); la description resta doppia (su invito e aperta).
 ⚠️ È una SPA: i crawler che non eseguono JavaScript vedono solo `index.html`.
 
 ## Anteprima dei link (07/12/2026)
@@ -105,6 +136,7 @@ grosse): si rifà aprendo `tools/anteprima-link/anteprima.html` con Chrome headl
 dello stesso indirizzo: per provarla subito si manda `https://pushfit.it/?v=2`.
 
 ## Registrazione aperta (10/12/2026)
+> ⚠️ I testi citati qui sotto (aperture, titoli) sono quelli di allora: dal 23/12/2026 vale «Cosa dice».
 La proposta approvata dal committente (copia `fleofit-app-prove-onboarding`), portata in `Landing.jsx`
 **dietro l'interruttore**: `useFunzione('registrazione_aperta') === true`, lo stesso controllo del login.
 - **Spento, o finché non si sa** (`null`): la pagina di sempre, **identica** — per i coach, «su invito»,
