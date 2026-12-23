@@ -177,7 +177,7 @@ function MenuFoglio({ onChiudi, voci, etichetta = "Azioni sull'allenamento" }) {
       <div role="menu" aria-label={etichetta} onClick={(e) => e.stopPropagation()}
         style={stileFoglio}
         className={`bg-[#141416] border-t border-white/[.09] rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]
-                    flex flex-col gap-1 max-h-[85dvh] overflow-y-auto overscroll-contain
+                    flex flex-col gap-1 max-h-[85dvh] overflow-y-auto overflow-x-hidden overscroll-y-contain
                     shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}>
 
         {/* La maniglia è un bersaglio, non un ornamento: si trascina giù per

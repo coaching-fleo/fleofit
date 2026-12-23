@@ -55,7 +55,7 @@ export default function FoglioCorsaGarmin({ attivita, onChiudi, leggiDettagli })
           </button>
         </div>
 
-        <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-4 pb-2">
+        <div className="overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-4 pb-2">
           <DettagliCorsa attivita={attivita} leggiDettagli={leggiDettagli} />
         </div>
       </div>

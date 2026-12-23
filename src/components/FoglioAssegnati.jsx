@@ -38,7 +38,7 @@ export default function FoglioAssegnati({ assegnati, rigaDi, onChiudi }) {
         <CampoRicerca valore={cerca} onCambia={setCerca}
           etichetta="Cerca fra gli assegnati" placeholder="Cerca nome o cognome" />
 
-        <div className="mt-3 flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div className="mt-3 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain">
           {visibili.length === 0 ? (
             <p className="px-1 pt-2 text-[13px] font-semibold text-muted">Nessun atleta con questo nome.</p>
           ) : (

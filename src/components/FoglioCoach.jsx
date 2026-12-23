@@ -70,7 +70,7 @@ function Foglio({ titolo, chiudi, maniglia, stileFoglio, stileVelo, classeFoglio
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <div ref={corpo} className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-2">{children}</div>
+        <div ref={corpo} className="overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-2">{children}</div>
       </div>
     </div>,
     document.body

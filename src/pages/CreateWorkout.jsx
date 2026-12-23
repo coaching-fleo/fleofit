@@ -904,7 +904,7 @@ function AiGenerationModal({ onClose, onGenerate, categoria = 'Hyrox', attuali =
         className={classeFoglio} style={stileFoglio} onClick={(e) => e.stopPropagation()}>
       <div role="dialog" aria-label="Genera con IA"
         className="bg-[#141416] border-t border-ia/20 rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]
-                   flex flex-col max-h-[88dvh] overflow-y-auto overscroll-contain
+                   flex flex-col max-h-[88dvh] overflow-y-auto overflow-x-hidden overscroll-y-contain
                    shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)]">
 
         <button type="button" aria-label={loading ? 'Generazione in corso' : 'Chiudi'}

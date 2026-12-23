@@ -178,7 +178,7 @@ export default function RuotaInfinita({ valori, indice, onIndice, unita, etichet
         aria-valuemax={valori[n - 1]}
         aria-valuetext={`${valore} ${unita(valore)}`}
         onScroll={scorri} onClick={tocca} onKeyDown={tasto}
-        className="absolute inset-0 overflow-y-auto snap-y snap-mandatory overscroll-contain hide-scrollbar
+        className="absolute inset-0 overflow-y-auto snap-y snap-mandatory overflow-x-hidden overscroll-y-contain hide-scrollbar
                    focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30 rounded-xl"
         style={{ scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
         <div style={{ height: MARGINE }} />

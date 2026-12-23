@@ -321,7 +321,7 @@ function RicercaCoachInterno({ onChiudi, servizi = serviziVeri, atleta = null })
         </div>
 
         {/* ── La conversazione ── */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-4">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain px-4 py-4 flex flex-col gap-4">
           {erroreDati ? (
             <div className={`${CARD} p-4 text-center flex flex-col items-center gap-3`}>
               <p className="text-[14px] text-gray-300">Non riesco a caricare i dati: {erroreDati}</p>

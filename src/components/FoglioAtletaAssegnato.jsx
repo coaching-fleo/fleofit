@@ -89,7 +89,7 @@ export default function FoglioAtletaAssegnato({ r, laterale = false, selezionato
           </div>
         </div>
 
-        <div className="mt-4 px-4 pb-2 flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-4">
+        <div className="mt-4 px-4 pb-2 flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain flex flex-col gap-4">
           {/* La sua nota: RPE, gradimento e le parole dell'atleta. */}
           <section className="flex flex-col gap-2" aria-label="La sua nota">
             <Etichetta>La sua nota</Etichetta>

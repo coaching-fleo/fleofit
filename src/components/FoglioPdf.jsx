@@ -121,7 +121,7 @@ export function FoglioPdf({ valori, nomeAccount, titolo, primaVolta = false, bas
         </button>
 
         {/* Scorre il corpo; i bottoni restano sempre in vista. */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-3.5 -mx-1 px-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-3.5 -mx-1 px-1">
           <div className={`${BOLLA_MODALE} ${TONO_BOLLA.avviso}`}><FileText size={26} aria-hidden="true" /></div>
           <h2 className={TITOLO_MODALE}>{intestazione}</h2>
           <p className={TESTO_MODALE}>

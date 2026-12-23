@@ -11,7 +11,7 @@ import { VETRO } from '../../../lib/stiliCard'
 import { confrontoGiri, formattaPasso } from '../../../lib/corsaGarmin'
 import { minutiInZona, recordPeriodo } from '../../../lib/analisiCorsa'
 import { distacco, liscia, numeriCorsa, passoInPiano, passoPerBattito, zonePasso } from '../../../lib/confrontoCorse'
-import { Capo, Colonne, Distacco, Due, PassoBattito, Righe, Traccia, Zone } from './GraficiConfronto'
+import { Capo, Colonne, Distacco, Due, PassoBattito, Righe, SottoTraccia, Traccia, Zone } from './GraficiConfronto'
 import { Etichette, maiuscola, quandoCorse } from './etichette'
 import GiroPerGiro from './GiriConfronto'
 import { alKm } from '../../../lib/curve'
@@ -120,7 +120,7 @@ export default function ConfrontoDueCorse({ a, b, soglie, leggi, nomi = {}, onCh
   const date = corse.map(c => giorno(c.giorno, corse[0].giorno.slice(0, 4) === corse[1].giorno.slice(0, 4) ? 'd MMM' : 'd MMM yyyy'))
   const nomiCorse = stessoGiorno ? ['Prima', 'Dopo'] : date
   const q = quandoCorse(nomiCorse)
-  const dove = km === null ? 'Media di tutta la corsa.' : `Al km ${virgola(km)}`
+  const dove = km === null ? null : `Al km ${virgola(km)}`
   const [n1, n2] = v?.numeri || []
   // Un medio contro un lento: più lento non vuol dire peggio. Senza battito non si sa.
   const senzaFc = v && !(ok(n1.fc) && ok(n2.fc))
@@ -136,7 +136,7 @@ export default function ConfrontoDueCorse({ a, b, soglie, leggi, nomi = {}, onCh
   const mancano = v ? [0, 1].filter(i => !v.passo && !dettagli[i]?.serie) : []
   const cad = v?.parziali.map(p => ({ km: p.map(x => x.km - 0.5), v: p.map(x => x.cadenza) }))
   const misure = !v?.kmMax ? [] : [
-    { id: 'passo', nome: 'Passo', u: '/km', serie: modoPasso === 'vero' ? v.passo : v.piano, medie: [n1.passo, n2.passo], scrivi: passo, rovescio: true, ampiezza: 40, spiega: modoPasso === 'piano' && km === null ? 'Il grafico stima il passo come se fosse tutto in piano. I numeri sono il passo reale.' : km === null ? 'Media di tutta la corsa. Tocca il grafico per vedere un punto preciso.' : undefined },
+    { id: 'passo', nome: 'Passo', u: '/km', serie: modoPasso === 'vero' ? v.passo : v.piano, medie: [n1.passo, n2.passo], scrivi: passo, rovescio: true, ampiezza: 40, riposo: modoPasso === 'piano' ? 'Il grafico stima il passo come se fosse tutto in piano. I numeri sono il passo reale.' : 'Media di tutta la corsa. Scorri sul grafico per i dettagli.' },
     { id: 'fc', nome: 'Battito', u: 'bpm', serie: v.fc, medie: [n1.fc, n2.fc], scrivi: intero(), ampiezza: 30 },
     { id: 'cad', nome: 'Cadenza', u: 'passi/min', serie: cad, medie: [n1.cadenza, n2.cadenza], scrivi: intero(), ampiezza: 14 },
     { id: 'alt', nome: 'Altitudine', u: 'm', serie: v.alt, medie: [n1.salita, n2.salita], scrivi: intero(), ampiezza: 20, riposo: 'I numeri sono i metri di salita in tutta la corsa.' },
@@ -164,7 +164,8 @@ export default function ConfrontoDueCorse({ a, b, soglie, leggi, nomi = {}, onCh
         </div>
 
         <Etichette.Provider value={nomiCorse}>
-        <div className="overflow-y-auto overscroll-contain hide-scrollbar pb-2">
+        {/* Solo in verticale: con `overscroll-contain` anche in orizzontale iOS fa rimbalzare il foglio di lato. */}
+        <div data-corpo-foglio className="overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y hide-scrollbar pb-2">
           {!v ? <p role="status" className="py-16 text-center text-[13px] text-gray-400">Carico le due corse…</p> : (
             <div className="flex flex-col gap-12 pt-1 pb-4">
               <section aria-label="In breve">
@@ -181,9 +182,8 @@ export default function ConfrontoDueCorse({ a, b, soglie, leggi, nomi = {}, onCh
               )}
               {misure.map(m => (
                 <section key={m.id} aria-label={m.nome}>
-                  <Capo sotto={m.spiega ?? (km === null ? m.riposo : undefined) ?? dove} azione={m.id === 'passo' ? <Pulsanti nome="Quale passo" valore={modoPasso} onCambia={setModoPasso} scelte={[['vero', 'Reale'], ['piano', 'In piano']]} /> : null}>{m.nome}</Capo>
+                  <Capo sotto={<SottoTraccia riposo={m.riposo ?? 'Media di tutta la corsa.'} dove={dove} torna={m.id === 'alt' ? 'Torna al totale' : 'Torna alla media'} onTorna={() => setKm(null)} />} azione={m.id === 'passo' ? <Pulsanti nome="Quale passo" valore={modoPasso} onCambia={setModoPasso} scelte={[['vero', 'Reale'], ['piano', 'In piano']]} /> : null}>{m.nome}</Capo>
                   <Due v={km === null ? m.medie.map(m.scrivi) : m.serie.map(s => m.scrivi(alKm(s, km)))} u={m.u} />
-                  {km !== null && <button type="button" onClick={() => setKm(null)} className="min-h-11 text-[13px] font-bold text-gray-200">Torna {m.id === 'alt' ? 'al totale' : 'alla media'}</button>}
                   <div className="mt-3"><Traccia id={m.id} m={m} kmMax={v.kmMax} km={km} onKm={setKm} H={210} sfondo={m.id === 'alt' ? null : v.alt} /></div>
                 </section>
               ))}

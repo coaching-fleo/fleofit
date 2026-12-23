@@ -877,3 +877,9 @@ dicevano a colpo d'occhio cosa era nuovo.
   Togliere solo quella toccata non cambierebbe niente (la review del 21/12 l'aveva segnato per errore).
 - Test: `HomeNotificheAnnulla.test.jsx`.
 
+## I fogli scorrono solo in verticale (23/12/2026)
+Il committente ha visto «Due corse a confronto» ballare a destra e sinistra. `overflow-y-auto` rende `auto`
+anche l'asse orizzontale, e con `overscroll-contain` (tutti e due gli assi) iOS può farlo rimbalzare di lato
+anche se niente sborda. Nei fogli, nella ruota dei numeri e nella guida delle settimane si scrive
+**`overflow-y-auto overflow-x-hidden overscroll-y-contain`**: `fogliSoloVerticali.test.js` fallisce se
+`overscroll-contain` torna. ⚠️ Nel browser del Mac il rimbalzo non si vede: da confermare sul telefono.

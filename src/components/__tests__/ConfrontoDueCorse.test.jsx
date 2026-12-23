@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ConfrontoDueCorse from '../corsa/analisi/ConfrontoDueCorse'
 
@@ -225,6 +225,43 @@ describe('ConfrontoDueCorse · i grafici', () => {
     expect(screen.getAllByText('Al km 2,7').length).toBeGreaterThan(0)
     await u.click(screen.getAllByRole('button', { name: 'Torna alla media' })[0])
     expect(screen.queryByText('Al km 2,7')).toBeNull()
+  })
+
+  describe('il dito sul grafico', () => {
+    const dito = (x, y) => ({ touches: [{ clientX: x, clientY: y }] })
+    const apriGrafico = async () => {
+      await apri(cinque('v', '2026-10-01', 300, 152), cinque('n', '2026-11-08', 290, 152), { leggi: async () => dettagli(300, 150) })
+      const grafico = screen.getByRole('slider', { name: /^Passo/ })
+      grafico.getBoundingClientRect = () => ({ left: 0, width: 100 })
+      return grafico
+    }
+    const scelto = (g) => Number(g.getAttribute('aria-valuenow'))
+
+    it('in orizzontale il punto segue il dito e la pagina sta ferma, anche se poi il dito scende', async () => {
+      const g = await apriGrafico()
+      fireEvent.touchStart(g, dito(20, 50))
+      // `fireEvent` torna falso quando qualcuno ha chiamato `preventDefault`.
+      expect(fireEvent.touchMove(g, dito(40, 52))).toBe(false)
+      expect(scelto(g)).toBe(2)
+      expect(fireEvent.touchMove(g, dito(60, 120))).toBe(false)
+      expect(scelto(g)).toBe(3)
+    })
+
+    it('in verticale scorre la pagina e il grafico resta sulla media', async () => {
+      const g = await apriGrafico()
+      fireEvent.touchStart(g, dito(20, 50))
+      expect(fireEvent.touchMove(g, dito(24, 80))).toBe(true)
+      expect(fireEvent.touchMove(g, dito(80, 90))).toBe(true)
+      fireEvent.touchEnd(g, { touches: [] })
+      expect(scelto(g)).toBe(0)
+    })
+
+    it('un tocco fermo sceglie il punto', async () => {
+      const g = await apriGrafico()
+      fireEvent.touchStart(g, dito(60, 50))
+      fireEvent.touchEnd(g, { touches: [] })
+      expect(scelto(g)).toBe(3)
+    })
   })
 
   it('una senza punti: lo dice con la data, e i numeri restano', async () => {

@@ -203,7 +203,7 @@ export default function FoglioDaTesto({ categoria = 'Hyrox', file, haGia = false
       style={{ ...stileVelo, paddingBottom: copre || undefined }} onClick={chiudi}>
       <div role="dialog" aria-label="Da un'immagine" onClick={(e) => e.stopPropagation()}
         className={`bg-[#141416] border-t border-white/10 rounded-t-3xl px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]
-                    flex flex-col max-h-[92dvh] overflow-y-auto overscroll-contain touch-auto
+                    flex flex-col max-h-[92dvh] overflow-y-auto overflow-x-hidden overscroll-y-contain touch-auto
                     shadow-[0_-20px_50px_-12px_rgba(0,0,0,.85)] ${classeFoglio}`}
         style={{ ...stileFoglio, ...(copre ? { maxHeight: `calc(92dvh - ${copre}px)` } : {}) }}>
 

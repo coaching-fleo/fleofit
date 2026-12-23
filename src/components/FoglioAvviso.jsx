@@ -100,7 +100,7 @@ export default function FoglioAvviso({ onChiudi, onInvia }) {
           e resta nel loro centro notifiche. Nella push si leggono le prime righe.
         </p>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-3 pb-2">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-3 pb-2">
           <label className="flex flex-col gap-2">
             <span className={LABEL}>Testo</span>
             <textarea aria-label="Testo dell'avviso" value={testo} maxLength={MAX} rows={6}

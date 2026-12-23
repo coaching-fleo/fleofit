@@ -232,7 +232,7 @@ export default function FoglioSegnalazione({
             movimento». Solo il passo che ENTRA si muove: quello che esce si
             smonta nello stesso fotogramma, come nel builder. */}
         <div key={passo} data-passo={passo}
-          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-3 pb-2 ${
+          className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-3 pb-2 ${
             verso === 'avanti' ? 'passo-entra' : verso === 'indietro' ? 'ritorno-entra' : ''}`}>
           {passo === 1 && (
             <>

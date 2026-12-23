@@ -250,7 +250,7 @@ export function GuidaScheletri({ onFine }) {
   const sotto = passo === 4 ? `${riassunto(giorniDaVoci(bozza.voci))}. ${T.sotto}` : T.sotto
 
   return createPortal(
-    <div ref={strato} className="fixed inset-0 z-[90] bg-[#0B0B0B] overflow-y-auto overscroll-contain">
+    <div ref={strato} className="fixed inset-0 z-[90] bg-[#0B0B0B] overflow-y-auto overflow-x-hidden overscroll-y-contain">
       <div className="min-h-[100dvh] flex flex-col px-4 pt-[calc(var(--margine-alto)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
         <div className="w-full max-w-md mx-auto flex flex-col flex-1 min-h-0">
           <header className="flex items-center h-11">

@@ -262,6 +262,16 @@ basta la riga «SPEGNERE» dello script dell'interruttore.
 Backup notturno: `soglie_atleta:athlete_id` è già nell'elenco di `db-backup.yml` e diventa attivo con il
 prossimo `app:main`; finché la tabella non c'è il job la salta con un avviso.
 
+## Il dito sul foglio delle due corse (23/12/2026)
+Segnalato dal committente: il foglio ballava a destra e sinistra e sui grafici il dito non scorreva.
+- **Corpo del foglio solo in verticale**: `overflow-x-hidden overscroll-y-contain touch-pan-y`. Con
+  `overflow-y-auto overscroll-contain` l'asse orizzontale diventa `auto` con `contain`, e iOS può farlo
+  rimbalzare di lato anche se niente sborda (nel browser del Mac non si vede: da confermare sul telefono).
+- **`src/useCursoreTocco.js`** muove il punto col dito: il verso si decide nei primi 6 px, in orizzontale
+  il gesto resta al grafico, in verticale scorre la pagina. Gli eventi pointer servono solo a mouse e penna.
+- 🔴 **Niente che compaia sopra un grafico mentre lo si tocca**: «Torna alla media» era una riga nuova
+  sopra ognuno e al primo tocco li spostava di 5, 49, 93 e 137 px. Ora sta in `SottoTraccia`, che tiene il posto.
+
 ## Rimasto da fare (minori rinviati)
 Numeri:
 - La finestra delle stime è di 85 giorni, non 84. Due picchi sbagliati ma vicini si confermano a vicenda.

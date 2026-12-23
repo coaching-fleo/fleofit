@@ -419,7 +419,7 @@ export function FoglioCodici({
           </div>
         )}
 
-        <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-2 pb-2">
+        <div className="overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-2 pb-2">
           {caricamento && <p className="text-muted text-xs py-2">Caricamento…</p>}
 
           {!caricamento && (

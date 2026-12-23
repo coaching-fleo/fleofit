@@ -65,7 +65,7 @@ export default function FoglioAttivitaGarmin({ attivita, candidati = [], onAbbin
           </button>
         </div>
 
-        <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-4 pb-2">
+        <div className="overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-4 pb-2">
           <div className="rounded-2xl bg-white/[.05] border border-white/[.08] p-3.5">
             <RigheGarmin attivita={attivita} />
             {onVediCorsa && (

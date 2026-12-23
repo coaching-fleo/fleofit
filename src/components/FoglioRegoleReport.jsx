@@ -306,7 +306,7 @@ export function FoglioRegoleReport({ regole, manca, lettura = 'ok', onSalva, onC
         </div>
         </div>
 
-        <div key={aperta || 'elenco'} className="flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar px-4 modal-transition">
+        <div key={aperta || 'elenco'} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar px-4 modal-transition">
           {carta
             ? <Dettaglio carta={carta} bozza={bozza} setBozza={setBozza} />
             : CARTE.map(c => <RigaElenco key={c.nome} carta={c} bozza={bozza} onApri={() => { vibraScelta(); setAperta(c.nome) }} />)}

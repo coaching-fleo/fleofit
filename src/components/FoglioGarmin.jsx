@@ -54,7 +54,7 @@ export default function FoglioGarmin({ stato, permessi, dal, inviaWorkout = true
           </button>
         </div>
 
-        <div className="overflow-y-auto overscroll-contain hide-scrollbar flex flex-col gap-3 pb-2">
+        <div className="overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar flex flex-col gap-3 pb-2">
           {collegato ? (
             <Collegato dal={dal} permessi={permessi} inviaWorkout={inviaWorkout} hyroxAcceso={hyroxAcceso} inviaOccupato={inviaOccupato} occupato={occupato}
               onInviaWorkout={onInviaWorkout} onScollega={onScollega} />

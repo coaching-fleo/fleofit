@@ -5,14 +5,27 @@ import { RUNNING } from '../../../lib/colori'
 import { curva, morbida } from '../../../lib/curve'
 import { COLORI_ZONE } from './formato'
 import { Etichette } from './etichette'
+import { useCursoreTocco } from '../../../useCursoreTocco'
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v)
 const PRIMA = '#a1a1aa', DOPO = RUNNING, W = 600
 
 export const Capo = ({ children, sotto, azione }) => (
   <div className="flex items-start justify-between gap-3 mb-3">
-    <div className="min-w-0"><h3 className="text-[20px] font-black tracking-tight text-white">{children}</h3>{sotto && <p className="text-[13px] text-gray-400 mt-0.5">{sotto}</p>}</div>
+    <div className="min-w-0"><h3 className="text-[20px] font-black tracking-tight text-white">{children}</h3>{sotto && <div className="text-[13px] text-gray-400 mt-0.5">{sotto}</div>}</div>
     {azione}
+  </div>
+)
+/**
+ * La riga sotto il nome del grafico: `riposo` finché non si sceglie un punto, poi
+ * il chilometro e il bottone per tornare indietro. Stanno tutte e due nello stesso
+ * posto, una nascosta: se la riga cambiasse altezza, al primo tocco il grafico
+ * scapperebbe da sotto il dito.
+ */
+export const SottoTraccia = ({ riposo, dove, torna, onTorna }) => (
+  <div className="grid">
+    <p className={`[grid-area:1/1] ${dove ? 'invisible' : ''}`}>{riposo}</p>
+    <p className={`[grid-area:1/1] ${dove ? '' : 'invisible'}`}>{dove && <><span>{dove}</span> · </>}<button type="button" onClick={onTorna} className="tocco-ampio font-bold text-gray-200">{torna}</button></p>
   </div>
 )
 export const Due = ({ v, u }) => {
@@ -38,7 +51,10 @@ export function Traccia({ m, kmMax, km, onKm, H = 200, sfondo = null, id }) {
   const x = (k) => (k / kmMax) * W
   const px = linee.map(l => l.map(([k, v]) => [x(k), y(v)]))
   const chiusa = (p, base = H) => `${curva(p)}L${p.at(-1)[0]},${base}L${p[0][0]},${base}Z`
-  const tocca = (e) => { const r = ref.current.getBoundingClientRect(); onKm(Math.max(0, Math.min(kmMax, ((e.clientX - r.left) / r.width) * kmMax))) }
+  const vaiA = (clientX) => { const r = ref.current.getBoundingClientRect(); onKm(Math.max(0, Math.min(kmMax, ((clientX - r.left) / r.width) * kmMax))) }
+  // Il dito passa da `useCursoreTocco`, gli eventi pointer servono solo a mouse e penna.
+  useCursoreTocco(ref, vaiA)
+  const tocca = (e) => { if (e.pointerType !== 'touch') vaiA(e.clientX) }
   const tasti = (e) => { const d = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key]; if (d) { e.preventDefault(); onKm(Math.max(0, Math.min(kmMax, (km ?? kmMax / 2) + d))) } }
   const ogni = kmMax > 16 ? 5 : kmMax > 6 ? 2 : 1
   const alt = sfondo && sfondo.map(s => morbida(s, kmMax))[1]
