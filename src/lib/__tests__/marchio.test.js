@@ -22,7 +22,8 @@ const eCommento = (riga) => /^\s*(\/\/|\*|\/\*|\{\/\*)/.test(riga)
 
 function righeCon(cerca, salta = new Set()) {
   return fileDi(RADICE).flatMap((p) => {
-    const nome = relative(RADICE, p)
+    // Su Windows `relative` scrive `lib\chiaviLocali.js`: TRASLOCO ha le barre dritte.
+    const nome = relative(RADICE, p).replaceAll('\\', '/')
     if (salta.has(nome)) return []
     return readFileSync(p, 'utf8').split('\n')
       .map((r, i) => ({ r, i }))
