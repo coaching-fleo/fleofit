@@ -30,7 +30,7 @@
 //   del capitolo 2 glielo assegna. Segnali del tutorial: `riproponi-passo` (la schermata),
 //   `seduta-spostata` e `assegnato`.
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import { ChevronLeft, TriangleAlert } from 'lucide-react'
@@ -137,6 +137,9 @@ function RiproponiScheletro({ id, conEsempio }) {
   // Scheletro sparito con una bozza buona: niente domanda, il mese e basta.
   const vista = passo === 'avviso' && sparito && bozza && !scaduta ? 'mese' : passo
   useEffect(() => { segnalaTutorial('riproponi-passo', { passo: vista }) }, [vista])
+  // La conferma prende il posto del mese senza cambiare rotta: `ScrollInCima` non parte, e
+  // chi assegnava dal fondo la trovava per metà sotto la testata. Prima del disegno: niente salto.
+  useLayoutEffect(() => { if (vista === 'esito') window.scrollTo(0, 0) }, [vista])
 
   useEffect(() => {
     let vivo = true

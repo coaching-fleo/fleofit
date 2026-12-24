@@ -71,6 +71,9 @@ Poi, lo stesso giorno, la schermata **«Assegna»** (`Riproponi.jsx`, `Riproponi
 - **«Annulla» in fondo al mese è diventato «Scarta la bozza»**, senza «Annullare la riproposta?»: scarta,
   esce, e l'avviso «Bozza scartata, agli atleti non arriva niente» offre «Annulla», che rimette la bozza e
   riapre il mese (`state.mese`). Due «Annulla» uno sopra l'altro (bottone e avviso) non si capivano.
+- **La conferma «Assegnati N workout» si vede dall'inizio** (24/12/2026): prende il posto del mese senza
+  cambiare rotta, quindi `ScrollInCima` di `App.jsx` non parte e chi assegnava dal fondo la trovava per metà
+  sotto la testata. `Riproponi.jsx` torna in cima quando la vista diventa `esito`.
 - **«Assegna» resta in vista** sopra la tab bar (`barra-assegna`, sticky come «Avanti» di «Per chi»): con
   12 settimane era in fondo a una pagina lunghissima. «Scarta la bozza» sta sotto, fuori dalla barra.
 - **Avanzamento** mentre assegna (`Avanzamento`, principio 32): barra e «120 di 280 workout», dopo un

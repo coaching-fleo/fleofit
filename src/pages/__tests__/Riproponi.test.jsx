@@ -216,6 +216,20 @@ describe('Riproponi', () => {
     expect(screen.getByTestId('posizione')).toHaveTextContent(/^\/modelli\?tipo=settimana$/)
   })
 
+  it('la conferma si vede dall\'inizio: assegnando dal fondo del mese la pagina torna in cima', async () => {
+    const vaiA = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      monta()
+      await finoAlMese()
+      vaiA.mockClear()
+      await userEvent.click(screen.getByRole('button', { name: /^Assegna/ }))
+      expect(await screen.findByText('Assegnati 12 workout a 2 persone.')).toBeInTheDocument()
+      expect(vaiA).toHaveBeenCalledWith(0, 0)
+    } finally {
+      vaiA.mockRestore()
+    }
+  })
+
   it('una persona sola: il conto dice il suo nome', async () => {
     monta()
     await finoAlMese({ chi: 'Luca Verdi', settimane: 1 })
