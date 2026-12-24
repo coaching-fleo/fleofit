@@ -619,3 +619,11 @@ che HYROX non ha.
 ## Dalla review UX del 20/12/2026
 
 - **Cambio mese.** `vaiAlMese` in `Calendar.jsx` sceglie anche il giorno: oggi se è il mese corrente, se no il primo. Prima restava il giorno del mese di prima, con i dati già del mese nuovo: sotto la griglia «Nessun allenamento» per un giorno che ne aveva, e «Aggiungi al …» puntava a un giorno fuori schermo. Test: `CalendarioMese.test.jsx`.
+
+## Il «+» dell'atleta: allenamento libero o evento (23/12/2026)
+
+Il «+» apriva solo «Nuovo evento». Per l'**atleta** ora apre `FoglioAggiungi` («Cosa vuoi aggiungere?») con «Allenamento
+libero» e «Evento o gara»; il libero parte dal **giorno scelto** nella griglia e usa lo stesso `ModaleAllenamentoLibero` della Home
+(`home-atleta.md`, «Un modale solo»). Un giorno futuro nasce «da fare», oggi o prima «fatto». Salvato, il calendario va a quel
+giorno e rilegge. Il coach si avvisa solo se c'è (non in anteprima dello staff, non per un iscritto libero).
+Per il **coach** il «+» resta l'evento. Test: `CalendarioLibero.test.jsx`, `CalendarioEventoHyrox.test.jsx`.

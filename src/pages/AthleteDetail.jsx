@@ -34,8 +34,6 @@ import { useAuth } from '../App'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
-import { conDurata } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe, rpeDichiarato } from '../lib/rpe'
 import { categoriaDi, corsia } from '../lib/categorie'
 import { statoInSettimana } from '../lib/statoSettimana'
@@ -113,7 +111,7 @@ const calculateAge = (dob) => {
 // «Dalle note» si carica solo quando la apre un coach: chi entra in `/profile`
 // non scarica né il componente né i suoi conti (spec dati-dalle-note §4).
 const DalleNoteUI = lazy(() => import('../components/DalleNoteUI'))
-const DurataSeduta = lazy(() => import('../components/DurataSeduta'))
+const ModaleAllenamentoLibero = lazy(() => import('../components/ModaleAllenamentoLibero'))
 // «Gruppi e team» (16/11/2026): pigro, porta teamDb e gruppiAtletiDb solo quando si apre.
 const FoglioTeamGruppi = lazy(() => import('../components/FoglioTeamGruppi'))
 // «Duplica settimana con IA» (06/12/2026): pigro, porta con sé le mosse e il builder dell'IA.
@@ -325,8 +323,6 @@ export default function AthleteDetail() {
   const [confirmInfo, setConfirmInfo] = useState(null)
 
   const [autonomousModalOpen, setAutonomousModalOpen] = useState(false)
-  const [autonomousForm, setAutonomousForm] = useState({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
-  const [savingAutonomous, setSavingAutonomous] = useState(false)
 
   const [showRpeModal, setShowRpeModal] = useState(false)
   const [workoutToComplete, setWorkoutToComplete] = useState(null)
@@ -788,36 +784,6 @@ export default function AthleteDetail() {
     } else {
       setAlertInfo({ title: 'Errore', message: "Errore durante il salvataggio della nota: " + error.message, type: 'error' })
     }
-  }
-
-  const handleSaveAutonomous = async () => {
-    if (esempio) return
-    setSavingAutonomous(true)
-    const titoloFinale = titoloOppureGenerato(
-      autonomousForm.title,
-      autonomousForm.date,
-      await titoliDelGiorno(supabase, autonomousForm.date)
-    )
-    try {
-      // Solo nuovi: la modifica di un allenamento libero era dell'atleta sul suo
-      // profilo, e dal 21/12/2026 l'atleta la fa dalla Home. Qui lo aggiunge
-      // lo staff che si allena, dal proprio profilo.
-      const { data: workoutCreato, error: wError } = await supabase.from('workouts').insert({
-        title: titoloFinale,
-        date: autonomousForm.date,
-        sections: conDurata(null, autonomousForm.durataMin)
-      }).select().single()
-      if (wError) throw wError
-
-      const { error: awError } = await supabase.from('athlete_workouts').insert({ athlete_id: id, workout_id: workoutCreato.id, completed_date: autonomousForm.date, status: 'completed', notes: autonomousForm.notes })
-      if (awError) throw awError
-      setAutonomousModalOpen(false)
-      setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
-      fetchAthleteData(true)
-    } catch (err) {
-      setAlertInfo({ title: 'Errore', message: err.message, type: 'error' })
-    }
-    setSavingAutonomous(false)
   }
 
   const requestRemoveWorkout = (athleteWorkoutId) => {
@@ -1422,7 +1388,7 @@ export default function AthleteDetail() {
             builder, che è nella barra qui sotto. */}
         {isOwnProfile && (
           <RigaAzione icona={Plus} titolo="Aggiungi allenamento libero"
-            onClick={() => { setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null }); setAutonomousModalOpen(true); }} />
+            onClick={() => setAutonomousModalOpen(true)} />
         )}
       </div>
     </>
@@ -1820,56 +1786,12 @@ export default function AthleteDetail() {
       )}
 
       {/* MODAL ALLENAMENTO AUTONOMO */}
-      {autonomousModalOpen && createPortal(
-        <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
-            <div className="flex justify-between items-center mb-2">
-               <h2 className="text-xl font-bold text-white">{autonomousForm.id ? 'Modifica Allenamento' : 'Allenamento Libero'}</h2>
-               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
-            </div>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Titolo <span className="text-muted font-normal">(facoltativo)</span></label>
-                <input 
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base"
-                  value={autonomousForm.title}
-                  onChange={(e) => setAutonomousForm({ ...autonomousForm, title: e.target.value })}
-                  placeholder={generaTitolo(autonomousForm.date)}
-                />
-              </div>
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Data</label>
-                <CustomDatePicker
-                  date={autonomousForm.date}
-                  onChange={(d) => setAutonomousForm({ ...autonomousForm, date: d })}
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
-                />
-              </div>
-              <Suspense fallback={<div className="h-[74px]" />}>
-                <DurataSeduta valore={autonomousForm.durataMin ?? null}
-                  onCambia={(m) => setAutonomousForm(f => ({ ...f, durataMin: m }))} />
-              </Suspense>
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
-                <textarea 
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base resize-none"
-                  rows={3}
-                  value={autonomousForm.notes}
-                  onChange={(e) => setAutonomousForm({ ...autonomousForm, notes: e.target.value })}
-                  placeholder="Com'è andata?"
-                />
-              </div>
-              <button 
-                onClick={handleSaveAutonomous}
-                disabled={savingAutonomous}
-                className="w-full mt-2 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50"
-              >
-                {savingAutonomous ? 'Salvataggio...' : 'Conferma'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {autonomousModalOpen && !esempio && (
+        <Suspense fallback={null}>
+          <ModaleAllenamentoLibero atletaId={id}
+            onSalvato={() => { setAutonomousModalOpen(false); fetchAthleteData(true) }}
+            onChiudi={() => setAutonomousModalOpen(false)} />
+        </Suspense>
       )}
       {showRpeModal && createPortal(
         <RpeModal 

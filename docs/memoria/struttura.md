@@ -119,7 +119,9 @@ src/
 │  │                            #   Nessuna cella mostra uno zero — è la regola, non una preferenza
 │  ├─ HomeGiornoUno.jsx        # il giorno 1 pigro (sceglie le due versioni) e `PrimiPassi`
 │  ├─ HomeAtletaRiposoUI.jsx   # prima settimana (BannerObiettivoVuoto) e giorno di riposo: nel chunk d'ingresso
-│  ├─ ModaleAllenamentoLibero.jsx # il modale dell'allenamento libero della Home, pigro
+│  ├─ ModaleAllenamentoLibero.jsx # il modale dell'allenamento libero, UNO per Home, calendario, scheda e
+│  │                            #   scheda atleta, pigro; salva con lib/allenamentoLibero.js
+│  ├─ FoglioAggiungi.jsx       # il «+» del calendario dell'atleta: allenamento libero o evento
 │  ├─ HomeCoachUI.jsx          # i pezzi visivi della Home coach (§9-nonies) — sola presentazione
 │  ├─ CreaWorkoutUI.jsx        # i pezzi visivi del builder (§9-undecies) — RiepilogoWorkout e BarraAzioni
 │  │                           #   servono ANCHE la scheda: stesso codice in scrittura e in lettura

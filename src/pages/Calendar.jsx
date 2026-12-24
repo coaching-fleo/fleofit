@@ -29,12 +29,21 @@ import {
 } from '../components/CalendarioUI'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { percorsoSeduta } from '../lib/assegnazioneScelta'
+import { haCoachSalvato } from '../lib/coach'
+import { iscrizioneLibera } from '../lib/ruoli'
+import { inAnteprimaAtleta } from '../lib/anteprimaAtleta'
+import { sincronizzaPigro } from '../useCalendarioTelefono'
 
 // Pigro: il foglio serve solo a chi tocca una voce Garmin, e porta con sé
 // le righe e il foglio a scomparsa (~4 KB) che il calendario non usa.
 const FoglioAttivitaGarmin = lazy(() => import('../components/FoglioAttivitaGarmin'))
 // «Vedi la corsa»: grafici e tabelle solo per chi lo apre (CLAUDE.md §2).
 const FoglioCorsaGarmin = lazy(() => import('../components/FoglioCorsaGarmin'))
+
+// Il «+» dell'atleta: scelta fra allenamento libero ed evento, e il modale del
+// libero, lo stesso della Home. Pigri: servono solo a chi tocca il «+».
+const FoglioAggiungi = lazy(() => import('../components/FoglioAggiungi'))
+const ModaleAllenamentoLibero = lazy(() => import('../components/ModaleAllenamentoLibero'))
 
 // La settimana del team sul desktop (src/useDesktop.js): pigra, il telefono
 // non la scarica mai.
@@ -57,6 +66,8 @@ export default function Calendar() {
   const [selectedDay, setSelectedDay] = useState(() => ripresa ? new Date(ripresa.giorno) : new Date())
   const [loading, setLoading] = useState(!ripresa)
   const [eventModalOpen, setEventModalOpen] = useState(false)
+  const [sceltaAperta, setSceltaAperta] = useState(false)
+  const [liberoAperto, setLiberoAperto] = useState(false)
   // L'allenamento che l'atleta sta spostando a un altro giorno (FoglioSposta).
   const [daSpostare, setDaSpostare] = useState(null)
   // Le attività dell'orologio non abbinate a niente, del mese mostrato
@@ -205,6 +216,18 @@ export default function Calendar() {
     return true
   }
 
+  // L'allenamento libero salvato: si va al suo giorno, come dopo uno spostamento.
+  const liberoSalvato = ({ data }) => {
+    setLiberoAperto(false)
+    vibraSuccesso()
+    sincronizzaPigro(user.id)
+    const giorno = parseISO(data)
+    setSelectedDay(giorno)
+    // Un mese diverso lo carica il suo effetto; lo stesso mese si rilegge qui.
+    if (isSameMonth(giorno, currentMonth)) fetchWorkouts()
+    else setCurrentMonth(giorno)
+  }
+
   if (desktop && !vistaMese) {
     return (
       <Suspense fallback={<div className="min-h-screen" />}>
@@ -228,7 +251,8 @@ export default function Calendar() {
         mese={etichettaMese(currentMonth)}
         anno={format(currentMonth, 'yyyy')}
         onCerca={() => navigate('/archive')}
-        onNuovo={() => setEventModalOpen(true)}
+        onNuovo={() => (isAtleta ? setSceltaAperta(true) : setEventModalOpen(true))}
+        etichettaNuovo={isAtleta ? 'Aggiungi un allenamento o un evento' : undefined}
       />
 
       <div className="mt-3.5">
@@ -334,6 +358,25 @@ export default function Calendar() {
           {/* Il mese non porta i dettagli: il foglio li scarica all'apertura. */}
           <FoglioCorsaGarmin attivita={corsaAperta} onChiudi={() => setCorsaAperta(null)}
             leggiDettagli={(attivita) => leggiDettagliCorsa(supabase, attivita)} />
+        </Suspense>
+      )}
+
+      {sceltaAperta && (
+        <Suspense fallback={null}>
+          <FoglioAggiungi
+            giorno={format(selectedDay, 'EEEE d MMMM', { locale: it }).replace(/^./, c => c.toUpperCase())}
+            futuro={dataSelezionata > format(new Date(), 'yyyy-MM-dd')}
+            onLibero={() => { setSceltaAperta(false); setLiberoAperto(true) }}
+            onEvento={() => { setSceltaAperta(false); setEventModalOpen(true) }}
+            onChiudi={() => setSceltaAperta(false)} />
+        </Suspense>
+      )}
+      {liberoAperto && (
+        <Suspense fallback={null}>
+          <ModaleAllenamentoLibero date={dataSelezionata} atletaId={user.id}
+            // Come in Home: chi non ha un coach, o lo staff in anteprima, non avvisa nessuno.
+            avvisaCome={inAnteprimaAtleta() || (iscrizioneLibera(user) && haCoachSalvato(user.id) === false) ? null : nomeAtleta(user)}
+            onSalvato={liberoSalvato} onChiudi={() => setLiberoAperto(false)} />
         </Suspense>
       )}
 

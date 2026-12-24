@@ -18,7 +18,6 @@ import FoglioCollegaTV from '../components/FoglioCollegaTV'
 import FoglioChiediTV from '../components/FoglioChiediTV'
 import FoglioTVCollegate from '../components/FoglioTVCollegate'
 import { mostraAvviso } from '../lib/avviso'
-import CustomDatePicker from '../components/CustomDatePicker'
 import { useAuth } from '../App'
 import { useSchermoLargo, eDesktop } from '../useDesktop'
 import { DOMANDE, TONI_RISPOSTA, parolaRisposta, punteggio, fasciaComeStai, daChiedereOggi, leggiComeStai, salvaComeStai, leggiSaltato, segnaSaltato, leggiRisposto, segnaRisposto, tieniPostoComeStai } from '../lib/comeStai'
@@ -51,8 +50,7 @@ import { cestinoDisponibile } from '../lib/cestinoDb'
 const caricaPdf = () => import('jspdf').then(m => m.default)
 const caricaGrafica = () => import('html-to-image')
 import { blockHint } from '../lib/blockHints'
-import { generaTitolo, titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
-import { durataDaMostrare, durataLibera, sezioniDaSalvare, testoDurata } from '../lib/durataLibera'
+import { durataDaMostrare, durataLibera, testoDurata } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe } from '../lib/rpe'
 import { ERGOMETERS, escludiDallaRubrica } from '../lib/constants'
 import { testoBox } from '../lib/esercizi'
@@ -114,7 +112,7 @@ const RisultatoGara = lazy(() => import('../components/RisultatoGara'))
 // Il foglio di «Come stai oggi» si apre al massimo una volta al giorno: pigro,
 // come gli altri pezzi che la scheda non mostra all'apertura (CLAUDE.md §2).
 const FoglioComeStai = lazy(() => import('../components/FoglioComeStai'))
-const DurataSeduta = lazy(() => import('../components/DurataSeduta'))
+const ModaleAllenamentoLibero = lazy(() => import('../components/ModaleAllenamentoLibero'))
 // Il foglio «Solo per Marco / Per tutto il gruppo» in prova, per il tutorial del coach.
 const PropostaPdf = lazy(() => import('../components/PropostaPdf'))
 const FoglioPerChi = lazy(() => import('../components/scheletri/FoglioPerChi'))
@@ -456,9 +454,8 @@ const gruppoUsato = useRef(false)
 
   const [isOffline, setIsOffline] = useState(false)
 
-  const [autonomousModalOpen, setAutonomousModalOpen] = useState(false)
-  const [autonomousForm, setAutonomousForm] = useState({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
-  const [savingAutonomous, setSavingAutonomous] = useState(false)
+  // L'allenamento libero aperto in modifica (ModaleAllenamentoLibero), null = chiuso.
+  const [liberoAperto, setLiberoAperto] = useState(null)
 
   const [showRpeModal, setShowRpeModal] = useState(false)
   // Team (spec §4): il risultato della sfida nel foglio RPE. Legge solo a
@@ -1189,48 +1186,8 @@ const gruppoUsato = useRef(false)
     })
   }
 
-  const openEditAutonomous = () => {
-    setAutonomousForm({
-      title: workout.title || '',
-      date: workout.date || format(new Date(), 'yyyy-MM-dd'),
-      notes: athleteNote?.text || '',
-      id: workout.id,
-      awId: athleteWorkoutId,
-      durataMin: durataLibera(workout.sections),
-      sezioni: workout.sections,
-    })
-    setAutonomousModalOpen(true)
-  }
-
-  const handleSaveAutonomous = async () => {
-    if (esempioW) return
-    setSavingAutonomous(true)
-    const titoloFinale = titoloOppureGenerato(
-      autonomousForm.title,
-      autonomousForm.date,
-      await titoliDelGiorno(supabase, autonomousForm.date)
-    )
-    try {
-      if (autonomousForm.id) {
-        const { error: wError } = await supabase.from('workouts').update({
-          title: titoloFinale, date: autonomousForm.date,
-          // La durata segnata dall'atleta (src/lib/durataLibera.js).
-          ...(sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) && { sections: sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin) }),
-        }).eq('id', autonomousForm.id)
-        if (wError) throw wError
-
-        if (autonomousForm.awId) {
-          const { error: awError } = await supabase.from('athlete_workouts').update({ completed_date: autonomousForm.date, notes: autonomousForm.notes }).eq('id', autonomousForm.awId)
-          if (awError) throw awError
-        }
-      }
-      setAutonomousModalOpen(false)
-      fetchWorkout()
-    } catch (err) {
-      setAlertInfo({ title: 'Errore', message: err.message, type: 'error' })
-    }
-    setSavingAutonomous(false)
-  }
+  // `workout.date` qui è già il giorno dell'assegnazione (lo riscrive il fetch).
+  const openEditAutonomous = () => setLiberoAperto({ workout, awId: athleteWorkoutId, data: workout.date, note: noteAw.current })
 
   const uploadVoiceNote = async (audioBlob, ext) => {
     if (esempioW) return
@@ -1989,7 +1946,7 @@ const gruppoUsato = useRef(false)
     pronto: !loading && !!workout,
     timer: timerOpen,
     altroAperto: storiaAperta || menuOpen || showRpeModal || assignModalOpen || tvModalOpen
-      || !!alertInfo || !!confirmInfo || showDeleteConfirm || autonomousModalOpen || spostaAperto
+      || !!alertInfo || !!confirmInfo || showDeleteConfirm || !!liberoAperto || spostaAperto
       || !!foglioComeStai || corsaAperta || domandaLiveActivity
       || !!recapAw || !!spostaCoach || !!assegnatoAperto || tuttiAssegnati || nomeGruppoAperto
       || !!codiceDaChiedere || !!tvDaPassare,
@@ -3213,56 +3170,12 @@ const gruppoUsato = useRef(false)
       )}
 
       {/* MODAL ALLENAMENTO AUTONOMO */}
-      {autonomousModalOpen && createPortal(
-        <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-          <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
-            <div className="flex justify-between items-center mb-2">
-               <h2 className="text-xl font-bold text-white">Modifica Allenamento Libero</h2>
-               <button aria-label="Chiudi" onClick={() => setAutonomousModalOpen(false)} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
-            </div>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Titolo <span className="text-muted font-normal">(facoltativo)</span></label>
-                <input 
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base"
-                  value={autonomousForm.title}
-                  onChange={(e) => setAutonomousForm({ ...autonomousForm, title: e.target.value })}
-                  placeholder={generaTitolo(autonomousForm.date)}
-                />
-              </div>
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Data</label>
-                <CustomDatePicker
-                  date={autonomousForm.date}
-                  onChange={(d) => setAutonomousForm({ ...autonomousForm, date: d })}
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
-                />
-              </div>
-              <Suspense fallback={<div className="h-[74px]" />}>
-                <DurataSeduta valore={autonomousForm.durataMin ?? null}
-                  onCambia={(m) => setAutonomousForm(f => ({ ...f, durataMin: m }))} />
-              </Suspense>
-              <div>
-                <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
-                <textarea 
-                  className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base resize-none"
-                  rows={3}
-                  value={autonomousForm.notes}
-                  onChange={(e) => setAutonomousForm({ ...autonomousForm, notes: e.target.value })}
-                  placeholder="Com'è andata?"
-                />
-              </div>
-              <button 
-                onClick={handleSaveAutonomous}
-                disabled={savingAutonomous}
-                className="w-full mt-2 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50"
-              >
-                {savingAutonomous ? 'Salvataggio...' : 'Conferma'}
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {liberoAperto && (
+        <Suspense fallback={null}>
+          <ModaleAllenamentoLibero atletaId={queryAthleteId || user?.id} modifica={liberoAperto}
+            onSalvato={() => { setLiberoAperto(null); fetchWorkout() }}
+            onChiudi={() => setLiberoAperto(null)} />
+        </Suspense>
       )}
 
       {/* MODAL: CONFERMA ELIMINAZIONE WORKOUT */}

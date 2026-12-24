@@ -45,7 +45,8 @@ const utente = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 async function apri() {
   montaPagina(<Calendar />, { role: 'athlete' })
   const u = utente()
-  await u.click(await screen.findByRole('button', { name: 'Aggiungi un evento o una gara' }))
+  await u.click(await screen.findByRole('button', { name: 'Aggiungi un allenamento o un evento' }))
+  await u.click(await screen.findByRole('button', { name: /^Evento o gara/ }))
   return u
 }
 

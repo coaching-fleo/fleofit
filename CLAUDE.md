@@ -226,6 +226,10 @@
    `pdf_coach.glossario_testo` (≤1500, null = le spiegazioni di sempre), il glossario del PDF scritto dal coach. Additiva, nessuna policy
    (`supabase/schema/pdf_coach_glossario_2026-12-22.sql`, `…_indietro.sql`, `docs/memoria/scheda-workout.md`). Senza la colonna resta il solo
    interruttore nella base; nel singolo workout il testo si cambia lo stesso (`sections.pdf`).
+   ✅ **Quarantesima eccezione** (24/12/2026, sì esplicito in sessione, «Sì, preparala»; ✅ **applicata a mano dal committente il 24/12/2026**, `tools/verifica-liberi.sql` passata): l'atleta
+   **corregge i suoi allenamenti liberi** — una policy UPDATE in più su `workouts`, «workouts modifica liberi propri» (creati da lui, autonomi, non di un
+   centro; comprese le sue gare). Additiva (`supabase/schema/workouts_liberi_atleta_2026-12-24.sql`, `…_indietro.sql`, `tools/verifica-liberi.sql`,
+   `docs/memoria/home-atleta.md`). Senza, titolo e durata non cambiano e l'app lo dice.
 1. 🏷️ **Dal 17/11/2026 l'app si chiama PUSHFIT** (prima FLEOFIT; dominio comprato `pushfit.it`,
    da collegare più avanti). Il nome si scrive **solo** con `NOME_APP` di `src/lib/marchio.js`, il logo
    è l'immagine di `src/assets/marchio/` e si mostra **solo** con `<Logo altezza={…} />`

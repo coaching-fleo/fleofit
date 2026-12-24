@@ -1,24 +1,35 @@
-// ModaleAllenamentoLibero.jsx — il modale dell'allenamento libero della Home
-// atleta («Allenamento Libero» / «Modifica Allenamento»).
+// ModaleAllenamentoLibero.jsx — il modale dell'allenamento libero, nuovo o da
+// modificare. Uno solo per Home, Calendario, scheda del workout e scheda atleta
+// (dal 23/12/2026: prima era scritto tre volte). Si importa PIGRO: si apre solo a
+// un tocco, e in testa peserebbe sull'avvio.
 //
-// Stava scritto dentro Home.jsx; dal 10/12/2026 è un file a sé, PIGRO: si apre
-// solo a un tocco, e in testa pesava sul chunk d'ingresso (`index`, 620 KB).
-// Stato e salvataggio restano in Home (`autonomousForm`, `handleSaveAutonomous`):
-// qui c'è solo la presentazione.
+// Tiene il modulo e lo salva (src/lib/allenamentoLibero.js); chi lo apre dice
+// solo cosa aprire e cosa ricaricare dopo.
 //
-// `form.disciplina` (Hyrox, Running, Gym, Custom): la tessera della Home senza
-// coach da cui è stato aperto (proposta D). Mostra la pillola col colore della
-// categoria e dà il nome al titolo generato (`etichettaLibero`).
+// 🔴 Testata e «Conferma» restano ferme, scorre il corpo. Con le ruote della
+// durata aperte il foglio è alto 770px: senza scorrimento, sugli schermi bassi
+// (iPhone SE, Safari con le barre) la X usciva in alto e «Conferma» in basso, e
+// non si poteva né salvare né chiudere. Senza coach era peggio: la pillola della
+// disciplina lo allunga ancora.
 //
-// `form.durataMin` (21/12/2026): la durata segnata con le ruote di
-// `DurataSeduta`; null = non segnata, e allora non si mostra da nessuna parte.
+// - `date`, `disciplina`: un allenamento nuovo. `disciplina` (Hyrox, Running,
+//   Gym, Custom) è la tessera della Home senza coach: pillola e titolo generato.
+// - `modifica`: { workout, awId, data, note, apriDurata }.
+// - `avvisaCome`: il nome dell'atleta con cui avvisare il coach di uno nuovo;
+//   null = non si avvisa nessuno.
+// - `onSalvato(esito)`: a cose fatte; il foglio lo chiude chi l'ha aperto.
 
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { format } from 'date-fns'
+import { supabase } from '../supabaseClient'
 import { CARD } from '../lib/stiliCard'
+import { mostraErrore } from '../lib/alert'
 import { generaTitolo } from '../lib/workoutTitle'
 import { disciplinaLibera, etichettaLibero } from '../lib/primiPassi'
+import { avvisaCoachLibero, formLibero, salvaLibero } from '../lib/allenamentoLibero'
+import { useTastieraCheCopre } from '../useTastiera'
 import DurataSeduta from './DurataSeduta'
 
 const CustomDatePicker = lazy(() => import('./CustomDatePicker'))
@@ -32,61 +43,83 @@ const PILLOLA_DISCIPLINA = {
   Custom: 'bg-custom/10 text-custom border-custom/30',
 }
 
-export default function ModaleAllenamentoLibero({ form, setForm, salvando, onSalva, onChiudi }) {
+const CAMPO = 'bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base'
+const ETICHETTA = 'text-gray-400 text-xs pl-1 mb-1 block'
+
+export default function ModaleAllenamentoLibero({ date, disciplina: scelta, modifica, atletaId, avvisaCome = null, onSalvato, onChiudi }) {
+  const [form, setForm] = useState(() => formLibero({ date, disciplina: scelta, modifica }))
+  const [salvando, setSalvando] = useState(false)
+  // Su Android la tastiera copre il fondo invece di accorciare la pagina.
+  const copre = useTastieraCheCopre()
   const disciplina = form.id ? null : disciplinaLibera(form.disciplina)
-  return (
-    <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center p-4 velo-in">
-      <div className={`${CARD} w-full max-w-sm p-6 flex flex-col gap-4 modal-transition`}>
-        <div className="flex justify-between items-center mb-2">
-           <div className="flex flex-col items-start gap-1.5">
-             {disciplina && (
-               <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${PILLOLA_DISCIPLINA[disciplina.id]}`}>
-                 {disciplina.nome}
-               </span>
-             )}
-             <h2 className="text-xl font-bold text-white">{form.id ? 'Modifica Allenamento' : 'Allenamento Libero'}</h2>
-           </div>
-           <button aria-label="Chiudi" onClick={onChiudi} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
+  const cambia = (parte) => setForm(f => ({ ...f, ...parte }))
+  const titolo = form.gara ? 'Modifica gara' : form.id ? 'Modifica Allenamento' : 'Allenamento Libero'
+
+  const salva = async () => {
+    if (salvando) return
+    setSalvando(true)
+    try {
+      const esito = await salvaLibero(supabase, form, { atletaId })
+      if (esito.nuovo && avvisaCome) avvisaCoachLibero(supabase, { atletaId, nomeAtleta: avvisaCome, salvato: esito })
+      if (esito.nonCambiati) {
+        mostraErrore('Data e note sono salvate, ma il titolo e la durata sono rimasti quelli di prima. '
+          + 'Per cambiarli, elimina l\'allenamento e aggiungilo di nuovo.')
+      }
+      onSalvato(esito)
+    } catch (err) {
+      mostraErrore('Errore: ' + err.message)
+      setSalvando(false)
+    }
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 bg-black/85 z-[100] flex items-center justify-center px-4 pt-[var(--margine-alto)] pb-[max(env(safe-area-inset-bottom),1rem)] velo-in"
+      style={copre ? { paddingBottom: copre + 12 } : undefined}>
+      <div role="dialog" aria-modal="true" aria-label={titolo}
+        className={`${CARD} w-full max-w-sm max-h-full flex flex-col modal-transition`}>
+        <div className="shrink-0 flex justify-between items-center px-6 pt-6 pb-4">
+          <div className="flex flex-col items-start gap-1.5">
+            {disciplina && (
+              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${PILLOLA_DISCIPLINA[disciplina.id]}`}>
+                {disciplina.nome}
+              </span>
+            )}
+            <h2 className="text-xl font-bold text-white">{titolo}</h2>
+          </div>
+          <button type="button" aria-label="Chiudi" onClick={onChiudi} className="tocco-ampio text-muted hover:text-white"><X size={20} /></button>
         </div>
-        <div className="flex flex-col gap-3">
+        <div data-corpo className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain hide-scrollbar px-6 pb-1 flex flex-col gap-3">
           <div>
-            <label className="text-gray-400 text-xs pl-1 mb-1 block">Titolo <span className="text-muted font-normal">(facoltativo)</span></label>
-            <input 
-              className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base"
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder={generaTitolo(form.date, [], etichettaLibero(form.disciplina))}
-            />
+            <label className={ETICHETTA}>Titolo <span className="text-muted font-normal">(facoltativo)</span></label>
+            <input className={CAMPO} value={form.title} onChange={(e) => cambia({ title: e.target.value })}
+              placeholder={generaTitolo(form.date, [], etichettaLibero(form.disciplina))} />
           </div>
           <div>
-            <label className="text-gray-400 text-xs pl-1 mb-1 block">Data</label>
+            <label className={ETICHETTA}>Data</label>
             <Suspense fallback={<div className="h-[50px]" />}><CustomDatePicker
               date={form.date}
-              onChange={(d) => setForm({ ...form, date: d })}
+              onChange={(d) => cambia({ date: d })}
               className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 hover:border-brand w-full text-base"
             /></Suspense>
           </div>
-          <DurataSeduta valore={form.durataMin ?? null} apriSubito={!!form.apriDurata}
-            onCambia={(m) => setForm(f => ({ ...f, durataMin: m }))} />
+          {!form.gara && (
+            <DurataSeduta valore={form.durataMin} apriSubito={!!form.apriDurata} onCambia={(m) => cambia({ durataMin: m })} />
+          )}
           <div>
-            <label className="text-gray-400 text-xs pl-1 mb-1 block">Descrizione / Note</label>
-            <textarea 
-              className="bg-[#111] border border-[#333] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand w-full text-base resize-none"
-              rows={3}
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              placeholder={form.date > format(new Date(), 'yyyy-MM-dd') ? 'Cosa farai?' : "Com'è andata?"}
-            />
+            <label className={ETICHETTA}>Descrizione / Note</label>
+            <textarea className={`${CAMPO} resize-none`} rows={3}
+              value={form.notes} onChange={(e) => cambia({ notes: e.target.value })}
+              placeholder={form.date > format(new Date(), 'yyyy-MM-dd') ? 'Cosa farai?' : "Com'è andata?"} />
           </div>
-          <button 
-            onClick={onSalva}
-            disabled={salvando}
-            className="w-full mt-2 py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50"
-          >
+        </div>
+        <div className="shrink-0 px-6 pt-4 pb-6">
+          <button type="button" onClick={salva} disabled={salvando}
+            className="w-full py-3 bg-brand text-black font-bold rounded-xl hover:brightness-110 transition disabled:opacity-50">
             {salvando ? 'Salvataggio...' : 'Conferma'}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

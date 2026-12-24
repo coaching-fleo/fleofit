@@ -498,6 +498,29 @@ blocchi da stimare e `durataWorkout` gli dava il ripiego di **45 minuti** (`MINU
 - ⚠️ L'altezza della ruota è il diametro del cilindro (`ALTEZZA_RUOTA`): più alta lasciava una striscia
   vuota sopra e sotto.
 
+### Un modale solo, e quello che le ruote avevano rotto (23/12/2026)
+
+Il modale del libero era in tre copie (Home, `WorkoutDetail`, `AthleteDetail`). Ora è **uno**,
+`ModaleAllenamentoLibero`, che tiene modulo e salvataggio; i conti stanno in `src/lib/allenamentoLibero.js`
+(`formLibero`, `statoLibero`, `notaDaSalvare`, `salvaLibero`, `avvisaCoachLibero`). Lo usa anche il calendario
+(`calendario.md`, «Il «+» dell'atleta»). Difetti trovati, con e senza coach:
+
+- 🔴 **Con le ruote aperte il foglio era alto 770px e non scorreva**: su uno schermo da 667 la X finiva fuori in alto
+  e «Conferma» era tagliato in basso. Ora testata e «Conferma» stanno ferme e scorre solo il corpo (`data-corpo`).
+- 🔴 **Un libero programmato per oggi diventava «fatto» appena lo si modificava.** Lo stato cambia solo se cambia
+  la **data** (`statoLibero`): stesso giorno = non si tocca. Una data futura resta «da fare», anche dalla scheda atleta del coach.
+- 🔴 **La modifica dalla scheda cancellava RPE e gradimento** dalla nota: ora li conserva `notaDaSalvare`.
+- La card «Domani» della Home mostra la durata segnata di un libero programmato (`metaProssimo`).
+- **Fino al 24/12/2026 l'atleta non poteva cambiare titolo e durata di un libero già creato.** Stanno in `workouts`, e la policy
+  «workouts modifica staff» lasciava modificare solo lo staff: la RLS non dà errore, aggiorna **zero righe**. Letto dai file
+  SQL del progetto, non provato in produzione. `salvaLibero` se ne accorge (`.select('id')` → `nonCambiati`) e il modale lo dice.
+  Data e note (`athlete_workouts`) si salvano. ⚠️ La demo non ha la RLS: lì sembra funzionare.
+  ✅ **Corretto: migrazione applicata a mano dal committente il 24/12/2026, verifica passata**: `supabase/schema/workouts_liberi_atleta_2026-12-24.sql`, una policy
+  in più, poi `tools/verifica-liberi.sql`. Provata su un Postgres locale (base di `tools/prova-centro`). Vale subito anche per le
+  app già installate. Restano non correggibili i liberi inseriti dal coach al posto suo e quelli senza autore (`creato_da` nullo:
+  creati prima del 16/10/2026): lì il messaggio dell'app serve ancora.
+- Test: `allenamentoLibero.test.js`, `ModaleAllenamentoLibero.test.jsx`.
+
 ## «Ieri avevi…»: l'allenamento di ieri da segnare (21/12/2026)
 
 Il seguito del promemoria della sera (`database.md`, «Promemoria che chiedono di segnare»): la push

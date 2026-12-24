@@ -15,8 +15,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { battito, vibraPresa, vibraSuccesso } from '../lib/aptica'
 import { Network } from '@capacitor/network'
-import { titoloOppureGenerato, titoliDelGiorno } from '../lib/workoutTitle'
-import { conDurata, durataBreve, durataDaMostrare, durataLibera, sezioniDaSalvare } from '../lib/durataLibera'
+import { durataBreve, durataDaMostrare, durataLibera } from '../lib/durataLibera'
 import { leggiJson, scriviJson, leggiCoda, accodaSuStorage, chiaveCacheWorkout, CHIAVE_CODA } from '../lib/offlineQueue'
 import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
@@ -64,7 +63,6 @@ import { BannerObiettivoVuoto,
 // un coach. `HomeChunk.test.jsx` controlla che non torni in testa.
 const HomeGiornoUno = lazy(() => import('../components/HomeGiornoUno'))
 const PrimiPassi = lazy(() => import('../components/HomeGiornoUno').then(m => ({ default: m.PrimiPassi })))
-import { etichettaLibero } from '../lib/primiPassi'
 const ModaleAllenamentoLibero = lazy(() => import('../components/ModaleAllenamentoLibero'))
 import { coachSalvato, haCoachSalvato, leggiMioCoach, eSenzaCoach, EVENTO_COACH_COLLEGATO, ATTESA_MIO_COACH_MS } from '../lib/coach'
 import { iscrizioneLibera } from '../lib/ruoli'
@@ -298,12 +296,12 @@ export default function Home() {
   // giorni, lo sparkline e l'RPE medio guardano indietro, non solo alla settimana.
   const [storicoAtleta, setStoricoAtleta] = useState([])
 
-  const [autonomousModalOpen, setAutonomousModalOpen] = useState(false)
+  // L'allenamento libero aperto nel modale: cosa aprire (nuovo o `modifica`),
+  // null = chiuso. Modulo e salvataggio stanno in ModaleAllenamentoLibero.jsx.
+  const [libero, setLibero] = useState(null)
   // «Hai una gara in programma?»: la stessa modale del calendario (gara HYROX
   // dalla lista ufficiale, o un evento scritto a mano), docs/memoria/calendario.md.
   const [eventoModalOpen, setEventoModalOpen] = useState(false)
-  const [autonomousForm, setAutonomousForm] = useState({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
-  const [savingAutonomous, setSavingAutonomous] = useState(false)
   const [alertInfo, setAlertInfo] = useState(null)
   const [confirmInfo, setConfirmInfo] = useState(null)
   const [notifications, setNotifications] = useState([])
@@ -1329,7 +1327,10 @@ export default function Home() {
   const metaProssimo = (sections) => {
     const s = sections || {}
     const cat = s.category || (s.steps ? 'Running' : 'Hyrox')
-    if (cat === 'Custom' || cat === 'Event' || s.isAutonomous === true || cat === 'Autonomo') return ''
+    // Un libero programmato: la durata, se l'atleta l'ha segnata (mai la stima).
+    if (cat === 'Custom' || cat === 'Event' || s.isAutonomous === true || cat === 'Autonomo') {
+      return durataBreve(durataLibera(s))?.testo ?? ''
+    }
     const blocchi = numeroBlocchi(s)
     if (blocchi === 0) return ''
     return `${blocchi} ${parolaPezzi(cat, blocchi)} · ${durataWorkout(s)}′`
@@ -1515,95 +1516,18 @@ export default function Home() {
   // L'allenamento libero di una tessera della Home senza coach (10/12/2026):
   // la disciplina scelta dà il nome al titolo generato («Corsa · mer 10 dic»,
   // `etichettaLibero`). Il libero resta Custom: vedi src/lib/primiPassi.js.
-  const apriLibero = (disciplina) => {
-    setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null, disciplina })
-    setAutonomousModalOpen(true)
-  }
+  const apriLibero = (disciplina = null) => setLibero({ disciplina })
 
   // `apriDurata`: aperta dalla tessera «Durata stimata», con le ruote già aperte.
-  const openEditAutonomous = (aw, { apriDurata = false } = {}) => {
-    setAutonomousForm({
-      apriDurata,
-      title: aw.workouts?.title || '',
-      date: aw.completed_date,
-      notes: aw.notes || '',
-      id: aw.workouts?.id,
-      awId: aw.id,
-      durataMin: durataLibera(aw.workouts?.sections),
-      sezioni: aw.workouts?.sections,
-    })
-    setAutonomousModalOpen(true)
-  }
+  const openEditAutonomous = (aw, { apriDurata = false } = {}) => setLibero({
+    modifica: { workout: aw.workouts, awId: aw.id, data: aw.completed_date, note: aw.notes, apriDurata },
+  })
 
-  // L'atleta si segna da solo anche i prossimi allenamenti, ma solo come liberi:
-  // con una data futura restano «da fare» finché non li segna come completati.
-  const statoLibero = (giorno) => (giorno > format(new Date(), 'yyyy-MM-dd') ? 'pending' : 'completed')
-
-  const handleSaveAutonomous = async () => {
-    setSavingAutonomous(true)
-    const titoloFinale = titoloOppureGenerato(
-      autonomousForm.title,
-      autonomousForm.date,
-      await titoliDelGiorno(supabase, autonomousForm.date),
-      etichettaLibero(autonomousForm.disciplina)
-    )
-    try {
-      if (autonomousForm.id) {
-        const sezioni = sezioniDaSalvare(autonomousForm.sezioni, autonomousForm.durataMin)
-        const { error: wError } = await supabase.from('workouts').update({
-          title: titoloFinale,
-          date: autonomousForm.date,
-          // La durata segnata dall'atleta (src/lib/durataLibera.js).
-          ...(sezioni && { sections: sezioni }),
-        }).eq('id', autonomousForm.id)
-        if (wError) throw wError
-
-        const { error: awError } = await supabase.from('athlete_workouts').update({
-          completed_date: autonomousForm.date,
-          notes: autonomousForm.notes,
-          // Spostato nel futuro torna da fare; riportato a oggi o prima, è fatto.
-          status: statoLibero(autonomousForm.date),
-        }).eq('id', autonomousForm.awId)
-        if (awError) throw awError
-      } else {
-        const { data: newW, error: wError } = await supabase.from('workouts').insert({
-          title: titoloFinale,
-          date: autonomousForm.date,
-          sections: conDurata(null, autonomousForm.durataMin)
-        }).select().single()
-
-        if (wError) throw wError
-
-        const { error: awError } = await supabase.from('athlete_workouts').insert({
-          athlete_id: user.id,
-          workout_id: newW.id,
-          completed_date: autonomousForm.date,
-          // Un giorno che deve ancora venire è un allenamento in programma, non fatto.
-          status: statoLibero(autonomousForm.date),
-          notes: autonomousForm.notes
-        })
-        if (awError) throw awError
-      
-        // Chi non ha un coach non avvisa nessuno (nemmeno gli admin).
-        if (role === 'athlete' && !senzaCoach) {
-          // Con una data futura il coach legge «ha programmato … per mer 28 ott».
-          const programmato = statoLibero(autonomousForm.date) === 'pending'
-          supabase.functions.invoke('send-reminders', {
-            body: { mode: 'coach_notification', action: 'custom_workout', athleteName: userName, workoutTitle: titoloFinale, route: `/workout/${newW.id}?athlete_id=${user.id}`,
-              ...(programmato && { programmato: true, quando: format(parseISO(autonomousForm.date), 'EEE d MMM', { locale: it }) }) }
-          }).catch(console.error)
-        }
-      }
-
-      setAutonomousModalOpen(false)
-      setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
-      setRefreshTick(t => t + 1)
-      // Il calendario del telefono non aspetta la prossima apertura (non fa nulla se è spento).
-      if (role === 'athlete') sincronizzaPigro(user.id)
-    } catch (err) {
-      mostraErrore("Errore: " + err.message)
-    }
-    setSavingAutonomous(false)
+  const liberoSalvato = () => {
+    setLibero(null)
+    setRefreshTick(t => t + 1)
+    // Il calendario del telefono non aspetta la prossima apertura (non fa nulla se è spento).
+    if (role === 'athlete') sincronizzaPigro(user.id)
   }
 
   const confirmRemoveWorkout = async () => {
@@ -1981,7 +1905,7 @@ export default function Home() {
                     onOpen={() => navigate(percorsoSeduta(prossimo.workouts.id, { atletaId: user.id, awId: prossimo.id }))} />
                 )
               })()}
-              <RigaFattoComunque onAggiungi={() => setAutonomousModalOpen(true)} />
+              <RigaFattoComunque onAggiungi={() => apriLibero()} />
             </>
           )}
           </section>
@@ -2061,7 +1985,7 @@ export default function Home() {
               onOpen={(w) => navigate(percorsoSeduta(w.workouts.id, { atletaId: user.id, awId: w.id }))}
               // Nel giorno di riposo c'è già «Ho fatto qualcosa comunque», più su:
               // lo stesso bottone due volte a poche righe fa chiedere quale sia diverso.
-              onAggiungiLibero={role === 'athlete' && todayWorkouts.length > 0 ? () => setAutonomousModalOpen(true) : null}
+              onAggiungiLibero={role === 'athlete' && todayWorkouts.length > 0 ? () => apriLibero() : null}
               azioniRiga={(w) => {
                 const isAuto = w.workouts?.sections?.isAutonomous === true || w.workouts?.sections?.category === 'Autonomo'
                 if (!isAuto || role !== 'athlete') return null
@@ -2216,13 +2140,13 @@ export default function Home() {
 
       {/* MODAL ALLENAMENTO AUTONOMO — pigro dal 10/12/2026 (ModaleAllenamentoLibero.jsx):
           si apre solo a un tocco, e in testa pesava su `index` per tutti. */}
-      {autonomousModalOpen && createPortal(
+      {libero && (
         <Suspense fallback={null}>
-          <ModaleAllenamentoLibero form={autonomousForm} setForm={setAutonomousForm}
-            salvando={savingAutonomous} onSalva={handleSaveAutonomous}
-            onChiudi={() => setAutonomousModalOpen(false)} />
-        </Suspense>,
-        document.body
+          <ModaleAllenamentoLibero {...libero} atletaId={user.id}
+            // Chi non ha un coach non avvisa nessuno (nemmeno gli admin).
+            avvisaCome={role === 'athlete' && !senzaCoach ? userName : null}
+            onSalvato={liberoSalvato} onChiudi={() => setLibero(null)} />
+        </Suspense>
       )}
 
       {/* MODAL CONFERMA RIMOZIONE WORKOUT */}
@@ -2294,8 +2218,7 @@ export default function Home() {
           }}
           onLibero={() => {
             setRecapAw(null)
-            setAutonomousForm({ title: '', date: format(new Date(), 'yyyy-MM-dd'), notes: '', id: null, awId: null })
-            setAutonomousModalOpen(true)
+            apriLibero()
           }}
         />,
         document.body

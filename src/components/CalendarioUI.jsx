@@ -42,7 +42,7 @@ const VERDE = '#22c55e'
  * fila con gli altri come se pesasse uguale. Il logo è sparito: in una pagina
  * raggiunta da una voce di navbar chiamata «Calendario» non dice niente.
  */
-export function TestataCalendario({ mese, anno, onCerca, onNuovo }) {
+export function TestataCalendario({ mese, anno, onCerca, onNuovo, etichettaNuovo = 'Aggiungi un evento o una gara' }) {
   return (
     <div className="flex items-center justify-between px-0.5 pt-1.5 pb-0.5">
       <div>
@@ -55,7 +55,7 @@ export function TestataCalendario({ mese, anno, onCerca, onNuovo }) {
                       hover:text-white transition ${VETRO}`}>
           <Search size={18} />
         </button>
-        <button aria-label="Aggiungi un evento o una gara" onClick={onNuovo}
+        <button aria-label={etichettaNuovo} onClick={onNuovo}
           className="tocco-ampio w-10 h-10 rounded-full flex items-center justify-center bg-brand text-black
                      shadow-[0_10px_22px_-8px_rgba(241,197,23,.5),inset_0_1px_0_rgba(255,255,255,.35)]
                      hover:brightness-110 transition">
