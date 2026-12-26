@@ -151,7 +151,7 @@ linea del tempo che corre, quadrante, sigle grandi, linea di fatica da scorrere.
 `#lp-orologio`, `LandingOrologio.jsx`: due orologi in 3D (Garmin scelto per primo) e la scheda report di un atleta di esempio.
 - `LandingOrologi3D.jsx`: three.js, geometrie fatte in codice. `three` è una dipendenza dichiarata alla stessa versione che vuole
   `@google/model-viewer`: si aggiornano insieme.
-- **Interazione, versione calma** (23/12/2026): il mouse inclina di poco e piano **solo l'orologio che ha sotto** (zero al bordo: con lo scatto all'ingresso «vibravano»), trascinando si gira, col tocco si
+- **Interazione, versione calma** (23/12/2026): il mouse inclina di poco e piano **solo l'orologio che ha sotto** (zero al bordo: con lo scatto all'ingresso «vibravano»), trascinando si gira (attorno al centro dell'anello cassa + cinturino, non alla cassa: se no i due si intrecciano ed escono dalla tela), col tocco si
   sceglie, la barra scorre la corsa di `landingSeduta.js`. 🔴 **Bocciati** dal committente («da crisi epilettica», «hai esagerato»): alone
   colorato che pulsa, cuore che batte, tempo che corre da solo, lampo e vibrazione al cambio di fase, orologi che seguono il mouse. Non rimetterli.
 - Il grafico «Corsa» del report legge la **stessa** `landingSeduta.js`: mai due sedute diverse.

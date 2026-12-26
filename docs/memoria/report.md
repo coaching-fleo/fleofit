@@ -200,7 +200,7 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
   sotto un filo.
 
 ### Il recap dall'orologio
-- `src/lib/recapOrologio.js` + `RecapOrologioUI`: nel report atleta, recap di Garmin e
+- (dal 26/12/2026 `RecapOrologioUI` non c'è più: «9-riquadri».) `src/lib/recapOrologio.js`: nel report atleta, recap di Garmin e
   Apple Watch per settimana, giorni scelti o allenamenti scelti. Un'attività abbinata a
   un workout (`athlete_workout_id`) non è mai «fuori programma»; il passo esce solo dalle
   corse con una durata; totale a zero = «—».
@@ -254,3 +254,25 @@ che riguarda il Report intero.
 - Con le date libere la prima e l'ultima settimana sono tagliate alle date scelte
   (`settimaneIntervallo`), ma l'ACWR si conta sull'ultima settimana intera.
 - `?con=` (il confronto) è solo della corsa di un atleta: cambiando categoria sparisce.
+
+## 9-riquadri. Il report di un atleta a riquadri (26/12/2026)
+
+`/report/:id` è **una pagina sola, uguale per ogni periodo** (settimana, 4–26 settimane, date libere).
+Scelta del committente fra tre proposte, dopo due bocciature: i capitoli a pillole («confusionario») e
+la copia di un reel con oggetti disegnati (per lui sono emoji). Prima la settimana e i periodi lunghi
+avevano due grafiche diverse, e gli sembrava un errore. Il report della **squadra** non è cambiato.
+- **Ordine**: «Cosa fare» con la gara, dodici quadrati **sempre allo stesso posto**, «Come sta»,
+  «Stazioni Hyrox», «Seduta per seduta». Un dato che manca è «—» col perché: il quadrato non sparisce.
+- **File**: `components/report/` (`ReportUnico`, `Riquadri`, `Pezzi`, `Grafici`, `useQuadroAtleta`,
+  `useGara`), conti puri in `lib/riquadri/` (`quadro.js` li mette insieme).
+- 🔴 **«Cosa fare» è `consiglioDi` (`consiglio.js`): una cosa sola, la più urgente**, e rispetta le Regole
+  del coach, soglie e interruttori. Una regola spenta che scatterebbe dà «Nessuna indicazione accesa»,
+  mai una lode. Una regola nuova va aggiunta in `scattate` e nella tabella di `consiglio.test.js`.
+- **Un tocco apre il dettaglio** (`CorniceFoglio`). In «Tempo» le attività dell'orologio una per una con
+  tutti i numeri, anche fuori programma (richiesta: «non voglio solo media»), e «Grafico, giri e
+  parziali» delle corse; in «Chili» lo storico di un esercizio. Entrambi pigri.
+- 🔴 **La fonte resta in pagina** (`Fonte` in `Riquadri.jsx`): la vogliono le linee guida di Garmin.
+- La corsa (`&categoria=Running`) si apre da «Corse» e «Chilometri»; con `analisi_corsa` spento il link
+  mostra i riquadri.
+- **Tolti**: l'elenco di tutti i movimenti con ripetizioni e metri, le altre indicazioni oltre la prima, il
+  recap a giorni scelti; sui periodi lunghi le categorie, «Esporta CSV» e «Stampa» (restano nella corsa).

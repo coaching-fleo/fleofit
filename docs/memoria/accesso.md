@@ -921,7 +921,23 @@ Segnalato dal committente: all'accesso la tastiera copriva i campi, e «Accedi»
 - `useSopraLaTastiera` (`src/useTastiera.js`): il pezzo con il bottone sale sopra la tastiera quando lei arriva. Su iOS si riprova anche al `resize`, perché la webview si accorcia DOPO `keyboardDidShow`; su Android `scrollMarginBottom` e il padding del contenitore valgono quanto la tastiera copre (`useTastieraCheCopre`). La usano `CtaGialla` (Login) e il bottone di `Registrati`, che a tastiera aperta sta subito sotto i campi invece che in fondo (`mt-auto`).
 - `tieniIlFuoco` (sul `mousedown` del bottone) e `chiudiTastiera` (nell'azione): un tocco solo preme il bottone e chiude la tastiera.
 - Invio: sulla password entra; sull'email entra se la password c'è già, se no passa alla password (Login e Registrati).
-- Test: `src/__tests__/useSopraLaTastiera.test.jsx`. ⚠️ Non provato sul telefono.
+- Test: `src/__tests__/useSopraLaTastiera.test.jsx`.
+- 🔴 **26/12/2026, provato nel simulatore (iPhone 18 Pro, iOS 27.2): `tieniIlFuoco` da solo non bastava.** `App.jsx`
+  chiude la tastiera al `touchstart` su tutto ciò che non è un campo, cioè PRIMA del `mousedown`: la webview si
+  allungava sotto il dito e il clic cadeva su un altro elemento. Ora i bottoni che mandano avanti un modulo spargono
+  `{...TIENI_TASTIERA}` (`src/useTastiera.js`: `mousedown` fermato più l'attributo `data-tieni-tastiera`, che
+  quell'ascolto salta). Lo usano Login, `Registrati` e l'iscrizione guidata («Continua» e «Salta»: prima non avevano
+  niente, e sulla data la tastiera numerica non ha Invio). Un bottone nuovo sotto un campo lo prende anche lui.
+- La **data di nascita** dell'iscrizione (`CampoData`, tre caselle) apre da sola la tastiera con le sole cifre, e
+  «12041990» scritto di fila riempie giorno, mese e anno: visto in localhost e nel simulatore.
+  Test: `IscrizioneGuidata.test.jsx`, «a tastiera aperta basta un tocco».
+- **Le stesse tre caselle in «Modifica profilo»** (26/12/2026, `EditAthleteModal` di `AthleteDetail.jsx`, vale anche per il
+  coach che corregge un atleta): `<CampoData nelModulo />`, senza età né «almeno 14 anni». 🔴 Lì la data è facoltativa e vuota
+  vuol dire «toglila»: una data a metà è `'x'`, non `''`, e `erroreDataNascita` (`profiloAtleta.js`) ferma il salvataggio.
+  Una casella già piena si seleziona al tocco (`selezionaPiena`), se no una cifra in più traboccava in quella dopo.
+  Test: `ModificaDataNascita.test.jsx`. Visto in localhost e nel simulatore, non su Android.
+- ⚠️ Nelle prove col server di sviluppo una finestra che si chiude da sola può essere Vite che ricarica la pagina perché un
+  altro lavoro sta salvando file: si riprova con `hmr: false` prima di cercare il difetto nell'app.
 
 ## 9-avviso-ia. «IA non ancora attiva» al coach non abilitato (18/12/2026)
 

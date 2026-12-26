@@ -322,11 +322,11 @@ describe('Confronto con un altro atleta', () => {
     expect(within(foglio).queryByRole('alert')).toBeNull()
   })
 
-  it('cambiata categoria, il confronto esce dall\'URL', async () => {
+  it('con «Tutti i dati» si torna ai riquadri e il confronto esce dall\'URL', async () => {
     monta(`${BASE}&con=prima`)
     await pronta()
-    await user().click(screen.getByRole('button', { name: 'Hyrox' }))
-    expect(dove()).toBe('/report/s?periodo=8&categoria=Hyrox')
+    await user().click(screen.getByRole('button', { name: 'Tutti i dati' }))
+    expect(dove()).toBe('/report/s?periodo=8')
   })
 })
 
@@ -573,5 +573,14 @@ describe('La squadra', () => {
     dati.guastoSoglie = false
     await user().click(screen.getByRole('button', { name: 'Riprova' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+})
+
+describe('Interruttore della corsa spento', () => {
+  it('un link alla corsa di un atleta mostra i riquadri, non la vecchia pagina', async () => {
+    dati.funzioni = { analisi_corsa: false }
+    monta(BASE)
+    expect(await screen.findByRole('region', { name: 'Cosa fare' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Periodo prima' })).toBeNull()
   })
 })

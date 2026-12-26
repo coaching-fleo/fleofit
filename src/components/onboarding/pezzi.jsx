@@ -37,13 +37,32 @@ export function Errore({ children }) {
 }
 
 /**
+ * Su una casella già piena il numero si seleziona, così scrivendo si sostituisce:
+ * col cursore accanto a «12» una cifra in più traboccherebbe nella casella dopo.
+ * Due volte: subito, per il salto automatico, e un attimo dopo, perché su iOS il
+ * tocco rimette il cursore dopo il `focus`. Una casella a metà non si seleziona.
+ */
+const selezionaPiena = (e) => {
+  const casella = e.currentTarget
+  const seleziona = () => {
+    if (document.activeElement === casella && casella.value.length === casella.placeholder.length) casella.select()
+  }
+  seleziona()
+  setTimeout(seleziona, 0)
+}
+
+/**
  * La data di nascita in tre caselle, GG · MM · AAAA, con la tastiera numerica:
  * si scrive di fila e il cursore salta da solo. Al posto del calendario nativo,
  * che per una data di trent'anni fa vuol dire trecentosessanta tocchi indietro.
  * Scrive `dob` (yyyy-MM-dd) solo quando la data è completa; una data impossibile
  * (31/02) diventa 'x', che `erroreProfilo` legge come «Controlla la data».
+ * `nelModulo`: in «Modifica profilo», coi colori degli altri campi della modale e
+ * senza etichette né aiuto. 🔴 Lì la data è facoltativa e vuota vuol dire
+ * «toglila»: una data a metà diventa 'x' invece di '', o il salvataggio
+ * cancellerebbe in silenzio quella che c'era.
  */
-export function CampoData({ dob, setDob, onInvio, autoFocus = false }) {
+export function CampoData({ dob, setDob, onInvio, autoFocus = false, nelModulo = false }) {
   const [a0, m0, g0] = /^\d{4}-\d{2}-\d{2}$/.test(dob || '') ? dob.split('-') : ['', '', '']
   const [gg, setGg] = useState(g0)
   const [mm, setMm] = useState(m0)
@@ -51,7 +70,7 @@ export function CampoData({ dob, setDob, onInvio, autoFocus = false }) {
   const rGg = useRef(null), rMm = useRef(null), rAa = useRef(null)
 
   const scrivi = (g, m, a) => {
-    if (g.length < 1 || m.length < 1 || a.length < 4) return setDob('')
+    if (g.length < 1 || m.length < 1 || a.length < 4) return setDob(nelModulo && (g || m || a) ? 'x' : '')
     const iso = `${a}-${m.padStart(2, '0')}-${g.padStart(2, '0')}`
     const d = new Date(iso + 'T00:00:00')
     const valida = !Number.isNaN(d.getTime()) && d.getDate() === Number(g) && d.getMonth() + 1 === Number(m)
@@ -72,7 +91,8 @@ export function CampoData({ dob, setDob, onInvio, autoFocus = false }) {
     if (prossimo !== da) [rGg, rMm, rAa][prossimo].current?.focus()
   }
 
-  const base = 'block min-w-0 w-full appearance-none bg-[#111] border border-[#333] text-white text-center tabular-nums focus:outline-none focus:border-brand placeholder:text-gray-600 transition-colors h-12 text-base font-semibold rounded-xl'
+  const base = `block min-w-0 w-full appearance-none border text-white text-center tabular-nums focus:outline-none focus:border-brand transition-colors text-base rounded-xl ${
+    nelModulo ? 'bg-[#2a2a2a] border-[#383838] placeholder-gray-500 py-3' : 'bg-[#111] border-[#333] placeholder:text-gray-600 h-12 font-semibold'}`
   const indietro = (e, valore, prima) => { if (e.key === 'Backspace' && !valore) prima?.current?.focus() }
 
   let eta = null
@@ -85,29 +105,31 @@ export function CampoData({ dob, setDob, onInvio, autoFocus = false }) {
     <div>
       <div className="grid grid-cols-[1fr_1fr_1.6fr] gap-2.5">
         <label className="min-w-0">
-          <span className={ETICHETTA}>Giorno</span>
+          {!nelModulo && <span className={ETICHETTA}>Giorno</span>}
           <input ref={rGg} value={gg} placeholder="GG" inputMode="numeric" pattern="[0-9]*" autoComplete="bday-day"
-            aria-label="Giorno di nascita" enterKeyHint="next" autoFocus={autoFocus} className={base}
+            aria-label="Giorno di nascita" onFocus={selezionaPiena} enterKeyHint="next" autoFocus={autoFocus} className={base}
             onChange={(e) => riempi(solo(e.target.value, 8), 0)} />
         </label>
         <label className="min-w-0">
-          <span className={ETICHETTA}>Mese</span>
+          {!nelModulo && <span className={ETICHETTA}>Mese</span>}
           <input ref={rMm} value={mm} placeholder="MM" inputMode="numeric" pattern="[0-9]*" autoComplete="bday-month"
-            aria-label="Mese di nascita" enterKeyHint="next" className={base}
+            aria-label="Mese di nascita" onFocus={selezionaPiena} enterKeyHint="next" className={base}
             onKeyDown={(e) => indietro(e, mm, rGg)}
             onChange={(e) => riempi(solo(e.target.value, 6), 1)} />
         </label>
         <label className="min-w-0">
-          <span className={ETICHETTA}>Anno</span>
+          {!nelModulo && <span className={ETICHETTA}>Anno</span>}
           <input ref={rAa} value={aa} placeholder="AAAA" inputMode="numeric" pattern="[0-9]*" autoComplete="bday-year"
-            aria-label="Anno di nascita" enterKeyHint="done" className={base}
+            aria-label="Anno di nascita" onFocus={selezionaPiena} enterKeyHint="done" className={base}
             onKeyDown={(e) => { indietro(e, aa, rMm); if (e.key === 'Enter') onInvio?.() }}
             onChange={(e) => riempi(solo(e.target.value, 4), 2)} />
         </label>
       </div>
-      <p className="text-muted text-sm mt-3 pl-1 h-5" aria-live="polite">
-        {eta !== null ? <>Hai <span className="text-white font-bold">{eta} anni</span></> : 'Serve per iscriversi: almeno 14 anni.'}
-      </p>
+      {!nelModulo && (
+        <p className="text-muted text-sm mt-3 pl-1 h-5" aria-live="polite">
+          {eta !== null ? <>Hai <span className="text-white font-bold">{eta} anni</span></> : 'Serve per iscriversi: almeno 14 anni.'}
+        </p>
+      )}
     </div>
   )
 }

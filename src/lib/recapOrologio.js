@@ -13,7 +13,6 @@
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { eCorsa, positivo, nomeTipoAttivita, fonteVisibile, idAttivita, righeDaGarmin } from './attivitaGarmin'
-import { METRICHE, valoriPer, riferimentoPrima, aggiungiGiorni } from './recuperoGarmin'
 
 // Che corsia prende un'attività dell'orologio senza workout dietro.
 const CATEGORIA_TIPO = {
@@ -156,69 +155,11 @@ export function riepilogoRecap(voci = []) {
   return r
 }
 
-/** I sette giorni della settimana, con i minuti (veri e stimati) e la corsia di ognuno. */
-export function giorniRecap(voci = [], settimana) {
-  const giorni = []
-  for (let i = 0; i < 7; i++) {
-    const data = aggiungiGiorni(settimana.da, i)
-    const delGiorno = voci.filter(v => v.data === data)
-    let veri = 0
-    let stimati = 0
-    const pezzi = []
-    for (const v of delGiorno) {
-      const m = minutiOrologio(v)
-      if (m != null) veri += m
-      else if (positivo(v.previstoMin)) stimati += v.previstoMin
-      pezzi.push({ categoria: v.categoria, minuti: m ?? v.previstoMin ?? 0, vero: m != null })
-    }
-    giorni.push({
-      data,
-      lettera: format(parseISO(data), 'EEEEE', { locale: it }).toUpperCase(),
-      numero: format(parseISO(data), 'd'),
-      futuro: !settimana.fino || data > settimana.fino,
-      minuti: Math.round(veri + stimati),
-      veri: Math.round(veri),
-      pezzi,
-      voci: delGiorno.length,
-    })
-  }
-  return giorni
-}
-
-/**
- * Il recupero dei giorni scelti: la media di sonno, HRV e FC a riposo, e il
- * riferimento personale (i 28 giorni prima del primo giorno scelto, se ha
- * almeno 14 valori). Senza giornate dell'orologio torna `null`.
- */
-export function recuperoRecap(giornate = [], giorni = []) {
-  if (!giornate.length || !giorni.length) return null
-  const scelti = new Set(giorni)
-  const primo = [...giorni].sort()[0]
-  const metriche = METRICHE.map(m => {
-    const valori = valoriPer(giornate, m)
-    const dentro = [...valori.entries()].filter(([g]) => scelti.has(g)).map(([, v]) => v)
-    const media = dentro.length ? dentro.reduce((x, y) => x + y, 0) / dentro.length : null
-    const rif = riferimentoPrima(valori, primo)
-    return { chiave: m.chiave, etichetta: m.etichetta, unita: m.unita, media, riferimento: rif ?? null, giorni: dentro.length }
-  })
-  if (metriche.every(m => m.media == null)) return null
-  const fonti = new Set()
-  for (const r of giornate) if (scelti.has(r.giorno)) for (const f of (r.fonti || ['garmin'])) fonti.add(f)
-  return { metriche, fonti: [...fonti] }
-}
-
 /** Il passo da secondi al km: «5:12». */
 export function passoDaSecondi(s) {
   if (!positivo(s)) return null
   const t = Math.round(s)
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
-}
-
-/** «1h 05′» o «48′»: la durata del recap, col primo apice come nella card «Da Garmin». */
-export function durataRecap(minuti) {
-  const m = Math.max(0, Math.round(minuti || 0))
-  if (m < 60) return `${m}′`
-  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}′`
 }
 
 /**

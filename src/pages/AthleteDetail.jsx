@@ -30,6 +30,9 @@ import { format, parseISO, differenceInYears, isBefore, startOfDay, isValid, dif
 import { it } from 'date-fns/locale'
 import { CustomAlert, CustomConfirm } from '../components/CustomModals'
 import CustomDatePicker from '../components/CustomDatePicker'
+import { CampoData } from '../components/onboarding/pezzi'
+import { erroreDataNascita } from '../lib/profiloAtleta'
+import { TIENI_TASTIERA, chiudiTastiera } from '../useTastiera'
 import { useAuth } from '../App'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
@@ -2129,6 +2132,8 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
 
   const handleSave = async () => {
     if (!form.name || !form.surname) return setAlertInfo({ title: 'Attenzione', message: 'Nome e cognome obbligatori!', type: 'error' })
+    const erroreData = erroreDataNascita(form.birth_date)
+    if (erroreData) return setAlertInfo({ title: 'Attenzione', message: erroreData, type: 'error' })
     
     let finalInstagram = form.instagram_url?.trim() || ''
     if (finalInstagram) {
@@ -2240,8 +2245,8 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-gray-400 text-xs pl-1">Data di nascita</label>
-            <input type="date" className="bg-[#2a2a2a] border border-[#383838] rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand text-base" value={form.birth_date} onChange={e => setForm({ ...form, birth_date: e.target.value })} />
+            <p className="text-gray-400 text-xs pl-1">Data di nascita</p>
+            <CampoData nelModulo dob={form.birth_date} setDob={(birth_date) => setForm(f => ({ ...f, birth_date }))} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1">
@@ -2278,7 +2283,7 @@ function EditAthleteModal({ athlete, onClose, onSaved, onDelete, role, proprioPr
           </div>
         </div>
         <div className="p-5 border-t border-[#2a2a2a] flex flex-col gap-4">
-          <button onClick={handleSave} disabled={saving} className="w-full bg-brand text-black font-bold py-4 rounded-xl hover:brightness-110 transition disabled:opacity-50">{saving ? 'Salvataggio...' : 'Salva Modifiche'}</button>
+          <button {...TIENI_TASTIERA} onClick={() => { chiudiTastiera(); handleSave() }} disabled={saving} className="w-full bg-brand text-black font-bold py-4 rounded-xl hover:brightness-110 transition disabled:opacity-50">{saving ? 'Salvataggio...' : 'Salva Modifiche'}</button>
           
           {/* 🔴 Qui resta SOLO il coach che elimina un atleta. La cancellazione
               del PROPRIO account è salita in Impostazioni il 09/09/2026: la

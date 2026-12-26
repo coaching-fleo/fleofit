@@ -3,7 +3,7 @@
 .lo-collega { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 4vw, 64px); align-items: center; }
 .lo-palco { height: clamp(430px, 46vw, 620px); }
 .lo-scena { position: relative; background: radial-gradient(closest-side, rgba(255, 255, 255, .1), transparent) 50% 0 / 100% calc(100% - 70px) no-repeat; display: flex; flex-direction: column; height: 100%; animation: lo-appare .6s ease both; }
-.lo-vista { position: relative; flex: 1; min-height: 0; }
+.lo-vista { position: relative; flex: 1; min-height: 0; margin: 0 -32px; }
 .lo-tela { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y; }
 /* La seduta sotto gli orologi: le fasi alte quanto la zona, accese fin dove si è arrivati. */
 .lo-tempo { position: relative; max-width: 560px; width: 100%; margin: 0 auto; }

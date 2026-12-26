@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Capacitor } from '@capacitor/core'
 
 // L'iscrizione guidata (10/12/2026, «B+A»), una domanda per schermata, con la
 // registrazione aperta (spec 2026-12-09, §4): tre scelte (Atleta · Coach ·
@@ -462,5 +463,39 @@ describe('Iscrizione guidata: il tasto indietro di Android', () => {
     await P.titolo('Chi sei?')
     delete document.elementFromPoint
     radice.remove()
+  })
+})
+
+// 26/12/2026, visto nel simulatore: con la tastiera aperta il primo tocco su
+// «Continua» la chiudeva soltanto, la pagina si riallungava e il tocco andava
+// perso. Sulla data pesa di più: la tastiera numerica non ha il tasto Invio.
+describe('Iscrizione guidata: a tastiera aperta basta un tocco', () => {
+  it('🔴 «Continua» e «Salta» non tolgono il fuoco al campo che si sta scrivendo', async () => {
+    const utente = userEvent.setup()
+    render(<App />)
+    await P.scegliRuolo(utente, 'Atleta')
+    await utente.type(screen.getByLabelText('Nome'), 'Luca')
+    await utente.type(screen.getByLabelText('Cognome'), 'Bianchi')
+    await utente.click(P.continua())
+    await P.titolo('La tua data di nascita')
+    await utente.type(screen.getByLabelText('Giorno di nascita'), '12041995')
+
+    // Nell'app nativa `App.jsx` chiude la tastiera al `touchstart` fuori dai campi:
+    // questi bottoni devono restarne fuori, il resto della pagina no.
+    const nativa = vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true)
+    try {
+      fireEvent.touchStart(P.continua())
+      expect(screen.getByLabelText('Anno di nascita')).toHaveFocus()
+      // `fireEvent` torna false quando qualcuno ha chiamato preventDefault.
+      expect(fireEvent.mouseDown(P.continua())).toBe(false)
+      fireEvent.touchStart(screen.getByRole('heading', { name: 'La tua data di nascita' }))
+      expect(screen.getByLabelText('Anno di nascita')).not.toHaveFocus()
+    } finally {
+      nativa.mockRestore()
+    }
+
+    await utente.click(P.continua())
+    await P.titolo('Peso e altezza')
+    expect(fireEvent.mouseDown(screen.getByRole('button', { name: 'Salta' }))).toBe(false)
   })
 })

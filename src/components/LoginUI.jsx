@@ -6,7 +6,7 @@ import { useBottomSheet } from '../useBottomSheet'
 import { useSchermoLargo } from '../useDesktop'
 import { NOME_APP } from '../lib/marchio'
 import Logo from './Logo'
-import { useSopraLaTastiera, useTastieraCheCopre, tieniIlFuoco } from '../useTastiera'
+import { useSopraLaTastiera, useTastieraCheCopre, TIENI_TASTIERA } from '../useTastiera'
 
 /**
  * I pezzi visivi dell'accesso (artboard `Login.dc.html`, opzione 1b).
@@ -367,12 +367,12 @@ export function CardProfilo({ email, password, onPassword, chiediPassword, onInv
 /** La CTA piena, unica superficie gialla della schermata. */
 export function CtaGialla({ etichetta, onClick, disabled }) {
   // A tastiera aperta il bottone sale sopra di lei, e un tocco solo basta:
-  // `tieniIlFuoco` non lascia che il primo tocco serva solo a chiuderla.
+  // `TIENI_TASTIERA` non lascia che il primo tocco serva solo a chiuderla.
   const { ref: sopraTastiera, stile: stileTastiera } = useSopraLaTastiera()
   return (
     <button
       ref={sopraTastiera} style={stileTastiera}
-      type="button" onMouseDown={tieniIlFuoco} onClick={onClick} disabled={disabled}
+      type="button" {...TIENI_TASTIERA} onClick={onClick} disabled={disabled}
       className="w-full bg-brand rounded-2xl p-4 flex items-center justify-center gap-2.5 text-black font-extrabold text-[16.5px] tracking-[-.01em] shadow-[0_10px_15px_-3px_rgba(241,197,23,.2)] hover:brightness-110 transition disabled:opacity-50"
     >
       {etichetta}

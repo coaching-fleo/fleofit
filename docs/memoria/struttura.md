@@ -153,7 +153,7 @@ src/
 │  │                           #   ⚠️ Le otto caselle sono UN campo solo disegnato in otto
 │  ├─ PrevisioneUI.jsx         # il semaforo del foglio di assegnazione (§9-quatervicies) —
 │  │                           #   ⚠️ NON ha il verde: chi non ha niente da dire non ha riga
-│  ├─ ReportAtletaUI.jsx       # i pezzi visivi del report del singolo (§9-vicies-bis)
+│  ├─ ReportAtletaUI.jsx       # testata e barra del report del singolo; il corpo è in report/ (9-riquadri)
 │  ├─ ReportUI.jsx             # i pezzi visivi del report settimanale (§9-vicies) — sola presentazione.
 │  │                           #   ⚠️ UNA sola cornice colorata in pagina: la fascia «Da fare adesso»
 │  ├─ Navbar.jsx               # bottom nav in vetro, voce attiva in pillola, voci variabili per ruolo

@@ -209,3 +209,11 @@ export function chiudiTastiera() {
  * Si tiene il fuoco dov'è (niente salto) e il bottone chiude la tastiera da sé.
  */
 export const tieniIlFuoco = (e) => e.preventDefault()
+
+/**
+ * Da spargere sul bottone: `<button {...TIENI_TASTIERA} onClick={…}>`.
+ * 🔴 `tieniIlFuoco` da solo non bastava (visto nel simulatore il 26/12/2026):
+ * `App.jsx` chiude la tastiera già al `touchstart`, prima del `mousedown`.
+ * L'attributo dice a quell'ascolto di lasciar stare questo bottone.
+ */
+export const TIENI_TASTIERA = { 'data-tieni-tastiera': '', onMouseDown: tieniIlFuoco }

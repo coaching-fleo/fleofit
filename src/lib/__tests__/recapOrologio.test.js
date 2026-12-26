@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { riepilogoRecap, vociRecap, finestraAttivita } from '../recapOrologio'
-import { proposteDi } from '../reportAtleta'
-import { REGOLE_PREDEFINITE } from '../regoleReport'
 
 const corsa = (x) => ({ tipo: 'RUNNING', giorno: '2026-12-08', dati: {}, ...x })
 const settimana = { da: '2026-12-07', a: '2026-12-13', fino: '2026-12-13' }
@@ -50,19 +48,6 @@ describe('finestraAttivita', () => {
   })
 })
 
-describe('regole spente', () => {
-  it('con «scarica» spenta una settimana a 1,7× non viene lodata', () => {
-    const p = proposteDi({
-      misure: { fermo: null, acwr: 1.7, percentuale: 100, scartoRpe: null, assegnati: 3, completati: 3 },
-      carico: { punti: 900, sessioni: 3, senzaRpe: 0 },
-      settimana: { etichetta: 'x' },
-      regole: { ...REGOLE_PREDEFINITE, spente: ['scarica'] },
-    })
-    expect(p.voci).toHaveLength(1)
-    expect(p.voci[0].motivo).not.toMatch(/funziona/)
-    expect(p.voci[0].tono).not.toBe('buono')
-  })
-})
 
 describe('tutti i dati di un allenamento', () => {
   it('ci sono anche la cadenza e i numeri che mancano non compaiono', async () => {

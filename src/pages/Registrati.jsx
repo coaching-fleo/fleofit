@@ -35,7 +35,7 @@ import { codiceDiQuestaSessione } from '../lib/codiceInvito'
 import { mostraAlert } from '../lib/alert'
 import { eErroreCaptcha, MESSAGGIO_CAPTCHA } from '../lib/captcha'
 import { traccia } from '../lib/avvioStatistiche'
-import { useSopraLaTastiera, chiudiTastiera, tieniIlFuoco } from '../useTastiera'
+import { useSopraLaTastiera, chiudiTastiera, TIENI_TASTIERA } from '../useTastiera'
 import {
   accediConApple, accediConGoogle, accediConEmail, creaAccount, mandaRecuperoPassword, nonConfermata,
 } from '../lib/accessoAzioni'
@@ -331,7 +331,7 @@ function PassoAccount({ modo, setModo, largo, onIndietro, onEntrato }) {
         <div ref={sopraTastiera} style={stileTastiera}
           className={`${largo || tastieraAperta ? 'mt-6' : 'mt-auto'} pt-6 flex flex-col gap-2`}>
           <Errore>{errore}</Errore>
-          <button type="button" onMouseDown={tieniIlFuoco} onClick={conEmail} disabled={occupato} className={CTA}>
+          <button type="button" {...TIENI_TASTIERA} onClick={conEmail} disabled={occupato} className={CTA}>
             {invio === 'email' ? <Puntini /> : mailInviata ? T.confermato : nuovo ? T.crea : T.entra}
           </button>
         </div>

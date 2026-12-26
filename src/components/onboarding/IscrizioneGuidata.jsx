@@ -16,6 +16,7 @@ import { useRef, useState } from 'react'
 import { ChevronRight, Pencil, Camera, User, Dumbbell, Building2 } from 'lucide-react'
 import { vibraScelta, vibraErrore } from '../../lib/aptica'
 import { NOME_APP } from '../../lib/marchio'
+import { TIENI_TASTIERA } from '../../useTastiera'
 import {
   NOME_CENTRO_MAX, passiDi, erroreDelPasso, prossimoDalRiepilogo, segmentiTotali, segmentoDi,
   spiegaAccordo, nomeRuolo, dataLeggibile,
@@ -263,12 +264,12 @@ export default function IscrizioneGuidata({ p }) {
                     <input type="file" accept="image/*" className="hidden" onChange={p.handlePhotoChange} aria-label={TESTI.foto.scegli} />
                   </label>
                 ) : (
-                  <button type="button" onClick={continua} disabled={f.passo === 'accordo' && (!p.accordo || !p.termini)} className={CTA}>
+                  <button type="button" {...TIENI_TASTIERA} onClick={continua} disabled={f.passo === 'accordo' && (!p.accordo || !p.termini)} className={CTA}>
                     {f.dalRiepilogo ? TESTI.fatto : TESTI.continua}
                   </button>
                 )}
                 {f.passo === 'misure' && (
-                  <button type="button" className={`${SECONDARIO} text-sm`} onClick={() => { p.setWeight(''); p.setHeight(''); f.avanti([], { valori: { weight: '', height: '' } }) }}>
+                  <button type="button" className={`${SECONDARIO} text-sm`} {...TIENI_TASTIERA} onClick={() => { p.setWeight(''); p.setHeight(''); f.avanti([], { valori: { weight: '', height: '' } }) }}>
                     {TESTI.misure.salta}
                   </button>
                 )}

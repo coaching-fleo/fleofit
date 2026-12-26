@@ -165,13 +165,14 @@ export default function Orologi3D({ scelto, onScegli, attivo }) {
       renderer.setSize(w, h, false)
       camera.aspect = w / h
       // La coppia sta sempre dentro: su uno schermo stretto la camera si allontana.
-      camera.position.set(0, 0.25, Math.max(8.1, 10.4 / camera.aspect)); camera.lookAt(0, -0.02, -0.3)
+      camera.position.set(0, 0.25, Math.max(8.8, 12.8 / camera.aspect)); camera.lookAt(0, -0.02, -0.3)
       camera.updateProjectionMatrix()
       renderer.render(scena, camera) // cambiare misura svuota la tela: si ridisegna subito, anche a orologi fermi
     }
     const oss = new ResizeObserver(misura); oss.observe(el); misura()
 
     let id = 0, prima = performance.now(), presa = null, sopra = null, visto = -1
+    const perno = new THREE.Vector3()
     const topo = new THREE.Vector3() // quanto inclina il mouse: zero al centro e zero al bordo, così entrando e uscendo non c'è scatto
     const fotogramma = (adesso) => {
       id = 0
@@ -203,8 +204,13 @@ export default function Orologi3D({ scelto, onScegli, attivo }) {
           m.giro += m.spinta * dt
         }
         const a = m.avanti, onda = calmo ? 0 : Math.sin(s * 0.6 + lato) * 0.03
-        m.gruppo.position.set(lato * (1.18 - 0.3 * a), 0.02, -1.5 + 1.75 * a)
-        m.gruppo.rotation.set(0.13 - m.y * 0.16, -lato * (0.62 - 0.3 * a) + onda + m.x * 0.24 + m.giro, lato * -0.05)
+        m.gruppo.position.set(lato * (1.4 - 0.3 * a), 0.02, -1.5 + 1.75 * a)
+        m.gruppo.rotation.set(0.13 - m.y * 0.16, -lato * (0.62 - 0.3 * a) + m.x * 0.24, lato * -0.05)
+        // Trascinato, gira attorno al centro dell'anello cassa + cinturino e non attorno alla cassa: così a ogni
+        // angolo resta nella sua metà, senza entrare nell'altro orologio né uscire dalla tela.
+        m.gruppo.position.add(perno.set(0, 0, -1).applyEuler(m.gruppo.rotation))
+        m.gruppo.rotation.y += m.giro + onda
+        m.gruppo.position.sub(perno.set(0, 0, -1).applyEuler(m.gruppo.rotation))
       }
       renderer.render(scena, camera)
       if (st.attivo && !(calmo && !presa && Object.values(modelli).every((m) => Math.abs(m.giro) < 0.002))) id = requestAnimationFrame(fotogramma)
@@ -239,6 +245,8 @@ export default function Orologi3D({ scelto, onScegli, attivo }) {
     const su = (e) => {
       if (!presa) return
       if (Math.abs(e.clientX - presa.da) < 6 && e.type === 'pointerup') st.onScegli(presa.nome)
+      const m = modelli[presa.nome]
+      m.giro = Math.atan2(Math.sin(m.giro), Math.cos(m.giro)) // dopo più giri torna per la via più corta
       presa = null; el.style.cursor = ''; st.riparti()
     }
     const via = () => { sopra = null }

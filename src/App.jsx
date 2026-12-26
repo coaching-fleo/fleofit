@@ -1034,7 +1034,10 @@ function App() {
         if (
           target.tagName.toLowerCase() !== 'input' &&
           target.tagName.toLowerCase() !== 'textarea' &&
-          target.getAttribute('contenteditable') !== 'true'
+          target.getAttribute('contenteditable') !== 'true' &&
+          // I bottoni che mandano avanti un modulo (`TIENI_TASTIERA`, useTastiera.js): chiudendo
+          // qui la pagina si allungherebbe sotto il dito e il tocco andrebbe perso.
+          !target.closest('[data-tieni-tastiera]')
         ) {
           Keyboard.hide().catch(() => {});
           if (document.activeElement && typeof document.activeElement.blur === 'function') {
