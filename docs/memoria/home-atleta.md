@@ -487,6 +487,11 @@ blocchi da stimare e `durataWorkout` gli dava il ripiego di **45 minuti** (`MINU
   confondeva con «Segna da fare»), che apre la modifica con le ruote già aperte (`apriDurata`, `apriSubito`). Storico/calendario
   (`metaWorkout`): «≈45′». Esito della scheda: «durata stimata ≈45 min». È un'eccezione voluta alla regola
   «nessun numero si inventa» (CLAUDE.md §9): il numero c'è, ma detto come stima.
+- **Un libero nato dall'orologio ha la durata vera** (27/12/2026, segnalato dal committente: una corsa Garmin
+  diceva «Durata stimata · Correggi»). `creaLibero` di `_shared/completaAttivita.ts` scrive `durataMin` da
+  `durata_s`; la scheda usa il tempo dell'orologio anche se `durataMin` manca (`durataDaMostrare(sections, minuti)`).
+  Quelli già salvati: `tools/durata-liberi-orologio.sql`, ✅ eseguito il 27/12/2026 (152 su 152 con la durata). ✅ Pubblicate il 27/12/2026: `garmin-webhook`,
+  `garmin-auth`, `apple-attivita`. ⚠️ Se l'attività viene modificata dopo su Garmin Connect, `durataMin` non cambia.
 - La stima vale **solo per i liberi dell'atleta** (`eLibero`): un Custom del coach (archivio, settimane tipo,
   assegnato e non fatto) e le gare non hanno una seduta da stimare, lì la durata non compare.
 - Oltre l'ora in ore e minuti (richiesta del committente): «1 h 55′», «2 h» (`durataBreve`), mai «115′».

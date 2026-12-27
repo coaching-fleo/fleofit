@@ -75,11 +75,13 @@ export const durataBreve = (minuti) => {
 }
 
 /**
- * Cosa mostrare come durata di un libero: quella segnata, oppure quella
- * indicativa con `indicativa: true` (va mostrata con l'avviso).
+ * Cosa mostrare come durata di un libero: quella segnata, poi quella vera
+ * dell'orologio (`minutiVeri` di attivitaGarmin.js, per chi ha l'attività in
+ * mano), oppure quella indicativa con `indicativa: true` (va mostrata con
+ * l'avviso).
  */
-export const durataDaMostrare = (sections) => {
-  const m = durataLibera(sections)
+export const durataDaMostrare = (sections, minutiOrologio = null) => {
+  const m = durataLibera(sections) ?? (eLibero(sections) ? minutiValidi(minutiOrologio) : null)
   if (m != null) return { minuti: m, indicativa: false }
   // La stima solo su un libero dell'atleta: un Custom del coach (in archivio,
   // in una settimana tipo, assegnato e non ancora fatto) non ha una seduta

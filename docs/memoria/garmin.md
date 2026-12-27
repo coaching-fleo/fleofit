@@ -444,7 +444,8 @@ server `https://apis.garmin.com/wellness-api`), con la sessione del committente.
   segnata a mano senza attività (sarebbe un doppione), un Custom o una gara. Quelle restano voce
   grigia con «Abbina a…». Un'assegnazione che ha già la sua attività non blocca (corsa del mattino
   abbinata, bici della sera → libero).
-- **Com'è fatto**: `workouts` con `sections: { category: 'Custom', isAutonomous: true, daGarmin: true }`,
+- **Com'è fatto**: `workouts` con `sections: { category: 'Custom', isAutonomous: true, daGarmin: true, durataMin }`
+  (`durataMin` dal 27/12/2026, il tempo dell'orologio in minuti: `home-atleta.md`),
   `creato_da` = l'atleta (come l'«Aggiungi allenamento libero» della Home), titolo
   **«Corsa da Garmin · mer 28 ott»** (`titoloLibero`, stesso giorno di `generaTitolo`; (2), (3)… se
   quel giorno c'è già). Niente durata nel titolo: « · 42′» sembrerebbe un codice a `separaCodice`.

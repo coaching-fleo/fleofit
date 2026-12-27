@@ -50,7 +50,7 @@ import { cestinoDisponibile } from '../lib/cestinoDb'
 const caricaPdf = () => import('jspdf').then(m => m.default)
 const caricaGrafica = () => import('html-to-image')
 import { blockHint } from '../lib/blockHints'
-import { durataDaMostrare, durataLibera, testoDurata } from '../lib/durataLibera'
+import { durataDaMostrare, testoDurata } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe } from '../lib/rpe'
 import { ERGOMETERS, escludiDallaRubrica } from '../lib/constants'
 import { testoBox } from '../lib/esercizi'
@@ -2423,6 +2423,9 @@ const gruppoUsato = useRef(false)
   const pTelecomandoTV = inChallenge && connectedTvCode && !challengeAperta ? (
     <Suspense fallback={null}><TelecomandoTV schedaId={workout.id} /></Suspense>
   ) : null
+  // La durata segnata su un libero, o quella dell'orologio; senza, quella
+  // indicativa, detta come stima (src/lib/durataLibera.js).
+  const durataEsito = isCustom ? durataDaMostrare(workout.sections, minutiVeri(attivitaGarmin)) : null
   const pEsito = (
     <>
       {/* L'esito prima del contenuto: la domanda per cui si riapre la scheda di
@@ -2434,11 +2437,7 @@ const gruppoUsato = useRef(false)
       {(role === 'athlete' || isOwnProfile) && athleteWorkoutId && workoutStatus === 'completed' && type !== 'Event' && (
         <EsitoCompletato dettaglio={
           [riepilogo && `${minutiStimati(riepilogo.secondi)} min`,
-           // La durata segnata dall'atleta su un libero; senza, quella
-           // indicativa, detta come stima (src/lib/durataLibera.js).
-           isCustom && durataDaMostrare(workout.sections) && (durataDaMostrare(workout.sections).indicativa
-             ? `durata stimata ≈${testoDurata(durataDaMostrare(workout.sections).minuti)}`
-             : testoDurata(durataLibera(workout.sections))),
+           durataEsito && `${durataEsito.indicativa ? 'durata stimata ≈' : ''}${testoDurata(durataEsito.minuti)}`,
            rpeAtletaDichiarato === null ? 'RPE non indicato' : `RPE ${rpeAtletaDichiarato}`]
             .filter(Boolean).join(' · ')
         }>

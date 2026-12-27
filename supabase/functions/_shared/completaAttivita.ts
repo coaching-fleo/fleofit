@@ -39,6 +39,18 @@ const durataStimata = (sections: Record<string, unknown> | null | undefined): nu
   return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 };
 
+// Il massimo delle ruote dell'app (`MINUTI_MASSIMI` di src/lib/durataLibera.js).
+const MINUTI_MASSIMI = 779;
+
+/**
+ * La durata vera dell'orologio per `sections.durataMin` di un libero: senza,
+ * l'app mostrerebbe «Durata stimata ≈45′ · Correggi» (src/lib/durataLibera.js).
+ */
+const durataLibero = (secondi: number | null): { durataMin?: number } => {
+  const min = Math.round((secondi ?? 0) / 60);
+  return min >= 1 && min <= MINUTI_MASSIMI ? { durataMin: min } : {};
+};
+
 /** Chiama send-reminders con la service role; un errore si logga e basta (non annulla il completamento). */
 async function avvisa(fonte: Fonte, corpo: Record<string, unknown>, cosa: string, id: string): Promise<void> {
   try {
@@ -163,7 +175,7 @@ export async function decidi(
  */
 async function creaLibero(
   admin: Admin, fonte: Fonte, id: string, athleteId: string, athleteName: string,
-  riga: { giorno: string; tipo: string }, titoli: string[],
+  riga: { giorno: string; tipo: string; durata_s: number | null }, titoli: string[],
 ): Promise<'creata' | 'salvata'> {
   const { data: presa, error: ePresa } = await admin.from(fonte.tabella)
     .update({ abbinamento: 'auto' })
@@ -180,7 +192,7 @@ async function creaLibero(
     const { data: w, error: eW } = await admin.from('workouts').insert({
       title,
       date: riga.giorno,
-      sections: { category: 'Custom', isAutonomous: true, [fonte.segno]: true },
+      sections: { category: 'Custom', isAutonomous: true, [fonte.segno]: true, ...durataLibero(riga.durata_s) },
       creato_da: athleteId, // come se l'avesse aggiunto l'atleta: la policy di lettura passa da lì
     }).select('id').single();
     if (eW) throw new Error(`workout: ${eW.message}`);

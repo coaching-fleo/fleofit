@@ -69,3 +69,15 @@ describe('durataLibera', () => {
     expect(durataBreve(null)).toBe(null)
   })
 })
+
+describe('un libero con l\'attività dell\'orologio', () => {
+  it('senza durata segnata vale il tempo dell\'orologio, non la stima', () => {
+    expect(durataDaMostrare(LIBERO, 38)).toEqual({ minuti: 38, indicativa: false })
+  })
+  it('la durata segnata dall\'atleta vince sull\'orologio', () => {
+    expect(durataDaMostrare({ ...LIBERO, durataMin: 50 }, 38)).toEqual({ minuti: 50, indicativa: false })
+  })
+  it('senza orologio resta la stima dichiarata', () => {
+    expect(durataDaMostrare(LIBERO, null)).toEqual({ minuti: DURATA_INDICATIVA, indicativa: true })
+  })
+})

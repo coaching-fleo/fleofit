@@ -109,7 +109,7 @@ describe('decidi con Apple Watch', () => {
     const esito = await decidi(admin, FONTE_APPLE, coll, atleta, 'ap1', inizio)
     expect(esito).toBe('creata')
     const w = query.find((q) => q.op === 'insert' && q.tabella === 'workouts')
-    expect(w.valori.sections).toEqual({ category: 'Custom', isAutonomous: true, daApple: true })
+    expect(w.valori.sections).toEqual({ category: 'Custom', isAutonomous: true, daApple: true, durataMin: 30 })
     expect(w.valori.title).toBe('Corsa da Apple Watch · gio 3 dic')
     const presa = query.find((q) => q.op === 'update' && q.valori?.abbinamento === 'auto')
     expect(presa.tabella).toBe('apple_attivita')
@@ -123,7 +123,7 @@ describe('decidi con Garmin', () => {
     const { admin, query } = finto({ righe: { garmin_attivita: corsa(inizio) }, assegnazioni: [] })
     expect(await decidi(admin, FONTE_GARMIN, coll, atleta, 'g1', inizio)).toBe('creata')
     const w = query.find((q) => q.op === 'insert' && q.tabella === 'workouts')
-    expect(w.valori.sections).toEqual({ category: 'Custom', isAutonomous: true, daGarmin: true })
+    expect(w.valori.sections).toEqual({ category: 'Custom', isAutonomous: true, daGarmin: true, durataMin: 30 })
     expect(w.valori.title).toBe('Corsa da Garmin · gio 3 dic')
 
     const altro = finto({
