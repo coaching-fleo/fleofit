@@ -21,6 +21,7 @@ import { categoriaDi, corsia } from './categorie'
 import { riepilogoGym } from './gym'
 import { dataValida, riepilogoCorsa, conteggiPerCorsia } from './rigaArchivio'
 import { coloreCategoria } from './colori'
+import { testoMinuti } from './durataLibera'
 
 /**
  * Quanti segni entrano in una cella da 43px prima che diventino schegge.
@@ -197,18 +198,18 @@ export const formattaVolume = (minuti, ignote = 0, misurate = 1) => {
   if (misurate <= 0 || minuti <= 0) return { valore: '—', unita: '', parziale: false }
   const parziale = ignote > 0
   const prefisso = parziale ? '≈' : ''
-  if (minuti < 60) return { valore: `${prefisso}${minuti}`, unita: '′', parziale }
+  if (minuti < 60) return { valore: `${prefisso}${minuti}`, unita: ' min', parziale }
   const ore = minuti / 60
   const arrotondate = ore >= 10 ? Math.round(ore) : Math.round(ore * 10) / 10
   return { valore: `${prefisso}${decimale(arrotondate)}`, unita: ' h', parziale }
 }
 
-/** La riga sotto la data del giorno scelto: «2 sessioni · 68′». */
+/** La riga sotto la data del giorno scelto: «2 sessioni · 1 h 8 min». */
 export const riepilogoGiorno = (lista = []) => {
   if (lista.length === 0) return ''
   const { minuti, ignote } = sommaMinuti(lista)
   const parti = [`${lista.length} ${lista.length === 1 ? 'sessione' : 'sessioni'}`]
-  if (minuti > 0) parti.push(`${ignote > 0 ? '≈' : ''}${minuti}′`)
+  if (minuti > 0) parti.push(`${ignote > 0 ? '≈' : ''}${testoMinuti(minuti)}`)
   return parti.join(' · ')
 }
 

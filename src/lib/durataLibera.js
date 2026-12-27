@@ -48,31 +48,24 @@ export const conDurata = (sections, minuti) => {
   return { ...base, durataMin: m }
 }
 
-/** «45 min», «1 h», «1 h 10 min». Null se non c'è niente da dire. */
-export const testoDurata = (minuti) => {
-  const m = minutiValidi(minuti)
-  if (m == null) return null
+/**
+ * I minuti come si leggono ovunque nell'app: «45 min», «1 h», «1 h 10 min».
+ * Sempre «h» e «min», mai l'apice «45′»: non si capiva che erano minuti
+ * (richiesta del committente, 27/12/2026). Senza un massimo, perché scrive
+ * anche i totali di più sedute. Null se non c'è niente da dire.
+ */
+export const testoMinuti = (minuti) => {
+  if (typeof minuti !== 'number' || !Number.isFinite(minuti)) return null
+  const m = Math.round(minuti)
+  if (m < 1) return null
   const ore = Math.floor(m / 60)
   const resto = m % 60
   if (!ore) return `${resto} min`
   return resto ? `${ore} h ${resto} min` : `${ore} h`
 }
 
-/**
- * La forma corta, per card e righe: «45′», «1 h 55′», «2 h». Oltre l'ora si
- * scrive in ore e minuti, mai «115′» (richiesta del committente, 21/12/2026).
- * `valore` e `unita` separati servono alla card della Home, che disegna
- * l'unità più piccola.
- */
-export const durataBreve = (minuti) => {
-  const m = minutiValidi(minuti)
-  if (m == null) return null
-  const ore = Math.floor(m / 60)
-  const resto = m % 60
-  if (!ore) return { valore: String(resto), unita: '′', testo: `${resto}′` }
-  if (!resto) return { valore: `${ore} h`, unita: null, testo: `${ore} h` }
-  return { valore: `${ore} h ${resto}`, unita: '′', testo: `${ore} h ${resto}′` }
-}
+/** La durata di un libero in parole. Null se non è una durata accettabile. */
+export const testoDurata = (minuti) => testoMinuti(minutiValidi(minuti))
 
 /**
  * Cosa mostrare come durata di un libero: quella segnata, poi quella vera

@@ -7,6 +7,8 @@
 // Logica pura più le due scritture permesse dalla policy «abbinamento»:
 // l'app può cambiare SOLO `athlete_workout_id` e `abbinamento`.
 
+import { testoMinuti } from './durataLibera'
+
 // I tipi di attività di Garmin, in italiano. ⚠️ DA VERIFICARE: Garmin non
 // pubblica l'elenco dei valori di `activityType` (piano, Task 1).
 // ⚠️ Copiati in `NOMI_TIPI` di `_shared/abbinaGarmin.ts` (titolo dell'allenamento
@@ -90,12 +92,10 @@ export const fonteVisibile = (attivita) =>
  */
 export const suTapisRoulant = (attivita) => attivita?.tipo === 'TREADMILL_RUNNING'
 
-/** `42′`, oppure `1 h 05′` oltre l'ora. */
+/** «42 min», oppure «1 h 5 min» oltre l'ora. */
 export function durataGarmin(secondi) {
   if (!positivo(secondi)) return null
-  const minuti = Math.round(secondi / 60)
-  if (minuti < 60) return `${minuti}′`
-  return `${Math.floor(minuti / 60)} h ${String(minuti % 60).padStart(2, '0')}′`
+  return testoMinuti(secondi / 60)
 }
 
 /** I minuti veri dell'attività, per il recap al posto della stima. */

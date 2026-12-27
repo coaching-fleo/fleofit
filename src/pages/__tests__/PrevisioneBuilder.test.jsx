@@ -71,7 +71,7 @@ describe('FASE 1 — il carico previsto nel builder', () => {
     // Un EMOM da 30 round a intensità 8: 30 minuti, RPE atteso 8.
     await apriDuplicando([w('w1', HYROX(30, 8))])
 
-    expect(cella('Durata')).toBe('30min')
+    expect(cella('Durata')).toBe('30 min')
     expect(cella('RPE atteso')).toBe('8')
     // ⚠️ Il numero deve reggere la moltiplicazione a mente: 30 × 8 = 240.
     expect(cella('Carico')).toBe('≈240')

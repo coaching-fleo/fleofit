@@ -24,6 +24,7 @@ import { eChallenge, beepChallengeTV } from '../lib/challenge'
 import {
   AttesaTV, CaricamentoTV, ErroreTV, LocandinaTV, InCorsoTV,
 } from '../components/TVDashboardUI'
+import { testoMinuti } from '../lib/durataLibera'
 
 // I tre beep: src/lib/beepWav.js (gli stessi byte di sempre).
 let shortBeepURI = null;
@@ -472,7 +473,7 @@ export default function TVDashboard() {
     const minuti = Math.round(secondi / 60)
     const durata = secondi <= 0 ? null
       : secondi < 600 ? { etichetta: 'Durata', valore: mmss(secondi) }
-      : { etichetta: 'Circa', valore: minuti >= 60 ? `${Math.floor(minuti / 60)} h ${String(minuti % 60).padStart(2, '0')}` : `${minuti} min` }
+      : { etichetta: 'Circa', valore: testoMinuti(minuti) }
     return {
       category, blocks, voci, durata,
       conTimer: haTimerGuidato(workout),

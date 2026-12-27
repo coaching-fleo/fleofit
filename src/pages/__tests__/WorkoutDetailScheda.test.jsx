@@ -118,7 +118,7 @@ describe('il riepilogo in cima alla scheda', () => {
     // suoi esercizi: dalla chiusura di BACKLOG #40 i blocchi a cronometro
     // libero si stimano a forfait per giro, ed è la ragione per cui questo
     // numero coincide finalmente con quello della Home.
-    expect(cella('Durata')).toBe('43min')
+    expect(cella('Durata')).toBe('43 min')
     expect(cella('Blocchi')).toBe('3')
     expect(cella('RPE atteso')).toBeTruthy()
     // Dal 02/09 c'è anche il carico previsto, che è il prodotto delle altre due
@@ -190,7 +190,7 @@ describe('i blocchi', () => {
     expect(blocchi().getByText('1 esercizio · ogni 1:00 × 24')).toBeInTheDocument()
     // Il Cash In è su un round solo: «1 round» sarebbe rumore, e il numero di
     // esercizi resta l'unica cosa da dire.
-    expect(blocchi().getByText('2 esercizi · tempo limite 11′')).toBeInTheDocument()
+    expect(blocchi().getByText('2 esercizi · tempo limite 11 min')).toBeInTheDocument()
     // 24 round da un minuto: la durata sta in testa alla riga, non nel sottotitolo.
     expect(blocchi().getByText('24:00')).toBeInTheDocument()
   })
@@ -650,7 +650,7 @@ describe('Il numero che sale', () => {
     apri()
     await attendi()
     // 37 è il valore d'arrivo (vedi il test del riepilogo qui sopra).
-    expect(cella('Durata')).not.toBe('43min')
+    expect(cella('Durata')).not.toBe('43 min')
   })
 })
 

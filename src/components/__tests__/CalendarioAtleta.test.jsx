@@ -129,11 +129,11 @@ describe('CalendarioAtleta · attività Garmin libere', () => {
     expect(leggiLibere).toHaveBeenCalledTimes(1)
     expect(leggiLibere.mock.calls[0]).toEqual([chiave(inizio), expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)])
     await userEvent.click(cella(addDays(inizio, 1)))
-    const voce = await screen.findByRole('button', { name: /Garmin Forerunner 265 · Corsa 42′/ })
+    const voce = await screen.findByRole('button', { name: /Garmin Forerunner 265 · Corsa 42 min/ })
     await userEvent.click(voce)
     const foglio = await screen.findByRole('dialog', { name: 'Garmin · Corsa' })
     expect(within(foglio).getByText(/Forerunner 265/)).toBeInTheDocument()
-    expect(within(foglio).getByText('42′')).toBeInTheDocument()
+    expect(within(foglio).getByText('42 min')).toBeInTheDocument()
     // aw2 è pending il giorno stesso; aw1 è completato il giorno prima, senza
     // attività: si offre lo stesso, dopo, con «fatto».
     const candidato = within(foglio).getByRole('button', { name: /Long Run/ })

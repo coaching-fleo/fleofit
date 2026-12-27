@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { strutturaAllenamento, strutturaSettimana, oreMinuti, strutturaSezione, strutturaWorkout, MAX_TRATTI } from '../strutturaAllenamento'
+import { strutturaAllenamento, strutturaSettimana, strutturaSezione, strutturaWorkout, MAX_TRATTI } from '../strutturaAllenamento'
 
 // La card della lista Allenamenti (18/12/2026) disegna una barra divisa nei
 // pezzi, lunghi quanto durano. Se i minuti o l'ordine sbagliano, la barra
@@ -68,12 +68,6 @@ describe('strutturaSettimana', () => {
     expect(strutturaSettimana([{ sedute: [libero] }]).minuti).toBeNull()
   })
 
-  it('oreMinuti: minuti, ore tonde, ore e minuti', () => {
-    expect(oreMinuti(45)).toEqual({ valore: '45', unita: 'min' })
-    expect(oreMinuti(120)).toEqual({ valore: '2', unita: 'h' })
-    expect(oreMinuti(290)).toEqual({ valore: '4 h 50', unita: '' })
-    expect(oreMinuti(null)).toBeNull()
-  })
 })
 
 describe('strutturaSezione', () => {

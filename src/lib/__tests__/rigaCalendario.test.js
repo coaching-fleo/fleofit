@@ -185,7 +185,7 @@ describe('riepilogoMese', () => {
 
 describe('formattaVolume', () => {
   it('scrive i minuti sotto l\'ora e le ore sopra', () => {
-    expect(formattaVolume(48, 0, 2)).toMatchObject({ valore: '48', unita: '′' })
+    expect(formattaVolume(48, 0, 2)).toMatchObject({ valore: '48', unita: ' min' })
     expect(formattaVolume(150, 0, 3)).toMatchObject({ valore: '2,5', unita: ' h' })
     expect(formattaVolume(660, 0, 12)).toMatchObject({ valore: '11', unita: ' h' })
   })
@@ -209,15 +209,15 @@ describe('formattaVolume', () => {
 
 describe('riepilogoGiorno', () => {
   it('dice quante sessioni e quanti minuti', () => {
-    expect(riepilogoGiorno([hyrox('2026-08-22'), hyrox('2026-08-22')])).toBe('2 sessioni · 40′')
+    expect(riepilogoGiorno([hyrox('2026-08-22'), hyrox('2026-08-22')])).toBe('2 sessioni · 40 min')
   })
 
   it('usa il singolare su una sessione sola', () => {
-    expect(riepilogoGiorno([hyrox('2026-08-22')])).toBe('1 sessione · 20′')
+    expect(riepilogoGiorno([hyrox('2026-08-22')])).toBe('1 sessione · 20 min')
   })
 
   it('segna il totale come parziale quando una sessione non è stimabile', () => {
-    expect(riepilogoGiorno([hyrox('2026-08-22'), gara('2026-08-22')])).toBe('2 sessioni · ≈20′')
+    expect(riepilogoGiorno([hyrox('2026-08-22'), gara('2026-08-22')])).toBe('2 sessioni · ≈20 min')
   })
 
   it('non dichiara nessun minuto quando niente è stimabile', () => {

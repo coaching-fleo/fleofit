@@ -81,7 +81,7 @@ describe('la card «Da Garmin»', () => {
     await attendi()
     // 🔴 Linee guida di marchio Garmin: «Garmin [modello]» È il titolo della card.
     expect(await screen.findByText('Garmin Forerunner 265')).toBeInTheDocument()
-    expect(screen.getByText('42′')).toBeInTheDocument()
+    expect(screen.getByText('42 min')).toBeInTheDocument()
     expect(screen.getByText('141 bpm')).toBeInTheDocument()
     // Niente distanza né passo: non ci sono.
     expect(screen.queryByText('Distanza')).not.toBeInTheDocument()
@@ -160,7 +160,7 @@ describe('due attività sulla stessa assegnazione', () => {
     await attendi()
     expect(await screen.findByText('Garmin Forerunner 265')).toBeInTheDocument()
     expect(screen.getAllByText('Garmin Forerunner 265')).toHaveLength(1)
-    expect(screen.getByText('42′')).toBeInTheDocument()
+    expect(screen.getByText('42 min')).toBeInTheDocument()
     const ordine = finto.chiamateA('garmin_attivita', 'order')
     expect(ordine[0].args).toEqual(['ricevuto_at', { ascending: false }])
   })

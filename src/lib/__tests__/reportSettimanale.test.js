@@ -444,8 +444,8 @@ describe('fraseSettimana', () => {
 describe('oreMinuti', () => {
   it('scrive in minuti sotto l\'ora, in ore sopra', () => {
     expect(oreMinuti(48)).toBe('48 min')
-    expect(oreMinuti(60)).toBe('1h')
-    expect(oreMinuti(680)).toBe('11h 20')
+    expect(oreMinuti(60)).toBe('1 h')
+    expect(oreMinuti(680)).toBe('11 h 20 min')
   })
 
   // «0h 48» apre con uno zero e si legge come un dato mancante.

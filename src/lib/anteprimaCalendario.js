@@ -9,7 +9,7 @@
 import { categoriaDi, corsia, parolaPezzi } from './categorie'
 import { minutiWorkout } from './rigaCalendario'
 import { numeroBlocchi } from './statistiche'
-import { durataLibera, durataBreve } from './durataLibera'
+import { durataLibera, testoMinuti } from './durataLibera'
 import { rpeDichiarato, testoNota } from './rpe'
 import { separaCodice } from './codiceWorkout'
 
@@ -32,7 +32,7 @@ export function sedutaInAnteprima(ass, oggi) {
   const minuti = durataLibera(sections) ?? minutiWorkout(ass?.workouts)
   const pezzi = gara ? 0 : numeroBlocchi(sections)
   const dettagli = [
-    minuti ? `${durataLibera(sections) == null ? '≈ ' : ''}${durataBreve(minuti).testo}` : null,
+    minuti ? `${durataLibera(sections) == null ? '≈ ' : ''}${testoMinuti(minuti)}` : null,
     pezzi ? `${pezzi} ${parolaPezzi(categoria, pezzi)}` : null,
   ].filter(Boolean)
 

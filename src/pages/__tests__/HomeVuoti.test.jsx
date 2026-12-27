@@ -230,7 +230,7 @@ describe('2c · Il giorno di riposo', () => {
     // ⚠️ «Settimana» senza numero è la card del carico: l'anello qui si chiama
     // «Settimana 1», perché con due completati siamo ancora nella prima.
     expect(screen.getByText('Settimana')).toBeInTheDocument()
-    expect(screen.getByText('90')).toBeInTheDocument()
+    expect(screen.getByText((_, n) => n.tagName === 'P' && n.textContent === '1 h 30 min')).toBeInTheDocument()
     expect(screen.getByText('2 / 3')).toBeInTheDocument()
   })
 
@@ -255,7 +255,7 @@ describe('2c · Il giorno di riposo', () => {
     // giovedì nell'anello della settimana, che è a sua volta un bottone
     // «Apri …» — è la lista dei prossimi giorni della Home, non un duplicato.
     expect(screen.getAllByLabelText('Apri Hyrox Domani').length).toBeGreaterThan(0)
-    expect(screen.getByText(/1 blocco · 40′/)).toBeInTheDocument()
+    expect(screen.getByText(/1 blocco · 40 min/)).toBeInTheDocument()
   })
 
   // ⚠️ La card mostra il PRIMO in arrivo, che non è per forza domani: se il

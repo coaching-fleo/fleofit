@@ -28,7 +28,7 @@ describe('ProgrammaMese: anteprima', () => {
     fireEvent.click(screen.getByTestId('seduta-mese'))
     const anteprima = screen.getByRole('dialog')
     expect(anteprima.textContent).toContain('Da fare')
-    expect(anteprima.textContent).toContain('≈ 40′ · 1 fase')
+    expect(anteprima.textContent).toContain('≈ 40 min · 1 fase')
     fireEvent.click(screen.getByLabelText('Apri Soglia'))
     expect(screen.getByTestId('dove').textContent).toContain('/workout/w1')
   })

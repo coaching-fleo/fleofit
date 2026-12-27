@@ -24,6 +24,7 @@ import { it } from 'date-fns/locale'
 // dell'intero modulo (react-refresh/only-export-components).
 import { CARD, LABEL, CARTA_TRIO, ETICHETTA_TRIO } from '../lib/stiliCard'
 import { corsia } from '../lib/categorie'
+import { ValoreDurata } from './ValoreDurata'
 
 
 // ── Header: logo, saluto e nome ───────────────────────────────────────────
@@ -77,7 +78,7 @@ export function BottoneVetro({ label, onClick, children, badge = false, title, g
 // apre l'app, e prima arrivava dopo due schermate di scroll con lo stesso peso
 // visivo della card "Calendario".
 //
-// meta = [{ etichetta, valore, unita?, evidenza?, indicativa?, onClick? }] — durata, blocchi, RPE.
+// meta = [{ etichetta, valore, evidenza?, indicativa?, onClick? }] — durata, blocchi, RPE.
 // `indicativa` (21/12/2026): la durata di un libero che l'atleta non ha segnato.
 // Arancione, tratteggiata, con «≈» e «Stimata»: è un numero messo per dare
 // un'idea, e lo dice. Con `onClick` la tessera apre la modifica per segnarla.
@@ -104,8 +105,8 @@ function TesseraIndicativa({ voce }) {
       </p>
       {/* Alta come le altre tessere: «Segna» sta sulla riga del numero, non sotto. */}
       <div className="mt-1.5 flex items-baseline justify-between gap-2">
-        <p className="text-[19px] font-black tracking-[-.02em] text-orange-300">
-          <span className="font-semibold">≈</span>{voce.valore}{voce.unita && <span className="text-xs font-semibold text-orange-300/70">{voce.unita}</span>}
+        <p className="text-[19px] font-black tracking-[-.02em] whitespace-nowrap text-orange-300">
+          <span className="font-semibold">≈</span><ValoreDurata valore={voce.valore} unita="text-xs font-semibold tracking-normal text-orange-300/70" />
         </p>
         {/* «Correggi», non «Segna»: dice che il numero è da sistemare, e non si
             confonde con «Segna da fare» lì sotto (feedforward, 21/12/2026). */}
@@ -117,7 +118,7 @@ function TesseraIndicativa({ voce }) {
   if (!voce.onClick) return <div className={stile}>{dentro}</div>
   return (
     <button type="button" className={`${stile} hover:border-orange-400 transition-colors`}
-      aria-label={`Durata stimata, circa ${voce.valore}${voce.unita === '′' ? ' minuti' : ''}. Correggi la durata`}
+      aria-label={`Durata stimata, circa ${voce.valore}. Correggi la durata`}
       onClick={(e) => { e.stopPropagation(); voce.onClick() }}>
       {dentro}
     </button>
@@ -173,10 +174,10 @@ export function HeroOggi({ titolo, categoria, stato, meta = [], completato, onOp
             {meta.map(m => m.indicativa ? (
               <TesseraIndicativa key={m.etichetta} voce={m} />
             ) : (
-              <div key={m.etichetta} className="flex-1 min-w-0 rounded-2xl bg-black/40 border border-white/[.07] px-3 py-2.5">
+              <div key={m.etichetta} className="grow shrink basis-0 min-w-fit rounded-2xl bg-black/40 border border-white/[.07] px-3 py-2.5">
                 <p className={`${LABEL} truncate`}>{m.etichetta}</p>
-                <p className={`mt-1.5 text-[19px] font-black tracking-[-.02em] ${m.evidenza && !completato ? c.txt : 'text-white'}`}>
-                  {m.valore}{m.unita && <span className="text-xs font-semibold text-muted">{m.unita}</span>}
+                <p className={`mt-1.5 text-[19px] font-black tracking-[-.02em] whitespace-nowrap ${m.evidenza && !completato ? c.txt : 'text-white'}`}>
+                  <ValoreDurata valore={m.valore} />
                 </p>
               </div>
             ))}
@@ -306,7 +307,7 @@ export function CellaVolume({ minuti, rpe }) {
     <div className={`${CARD} p-4 flex-1`}>
       <p className={LABEL}>Volume · RPE</p>
       <p className="mt-2.5 text-[26px] font-black tracking-[-.03em] text-white leading-none">
-        {minutiCheSalgono}<span className="text-[13px] font-semibold text-muted tracking-normal"> min</span>
+        <ValoreDurata minuti={minutiCheSalgono} unita="text-[13px] font-semibold text-muted tracking-normal" />
       </p>
       <div className="flex items-center gap-2 mt-2.5">
         <Activity size={14} className="text-brand" aria-hidden="true" />

@@ -1,6 +1,7 @@
 // L'analisi della corsa nel Report: colori delle zone e come si scrivono i
 // numeri. Solo presentazione: i calcoli stanno in `src/lib/analisiCorsa.js`.
 // Un dato che manca diventa «—», mai uno zero.
+import { testoMinuti } from '../../../lib/durataLibera'
 
 /** Z1..Z5: grigio, azzurro Running, verde, arancione, rosso (spec, Global Constraints). */
 export const COLORI_ZONE = ['#6b7280', '#0094C6', '#22c55e', '#f97316', '#ef4444']
@@ -17,12 +18,10 @@ export function testoKm(km) {
   return km < 100 ? `${virgola(Math.round(km * 10) / 10)} km` : `${Math.round(km)} km`
 }
 
-/** «12 h 05», «45 min». */
+/** «12 h 5 min», «45 min». */
 export function testoOre(ore) {
   if (!valido(ore)) return '—'
-  const minuti = Math.round(ore * 60)
-  if (minuti < 60) return `${minuti} min`
-  return `${Math.floor(minuti / 60)} h ${String(minuti % 60).padStart(2, '0')}`
+  return testoMinuti(ore * 60) ?? '0 min'
 }
 
 /** «5:07 /km» da secondi al km. */

@@ -16,6 +16,7 @@ import { sottotitoloBlocco, parametriBlocco } from './rigaBlocco'
 import { serieDi, quantoEsercizio } from './gym'
 import { nomeFase } from './riscaldamentoCorsa'
 import { durataBlocco, minutiStimati } from './stimaWorkout'
+import { testoMinuti } from './durataLibera'
 
 /** Gli `id` di CATEGORIE (CreateWorkout.jsx) che hanno blocchi, mai le etichette. */
 /**
@@ -178,7 +179,7 @@ export const anteprimaTipo = (modello) => {
     return plurale(n, 'esercizio', 'esercizi')
   }
   const min = minutiStimati(pezzi.reduce((t, b) => t + (durataBlocco(b) || 0), 0))
-  return `${plurale(pezzi.length, 'blocco', 'blocchi')}${min > 0 ? ` · ~${min}′` : ''}`
+  return `${plurale(pezzi.length, 'blocco', 'blocchi')}${min > 0 ? ` · ~${testoMinuti(min)}` : ''}`
 }
 
 /** La riga sotto il nome del modello nella lista. */

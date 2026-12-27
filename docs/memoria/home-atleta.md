@@ -483,9 +483,9 @@ blocchi da stimare e `durataWorkout` gli dava il ripiego di **45 minuti** (`MINU
   quella INDICATIVA, dichiarata come stima.** Prima aveva chiesto di non mostrare niente; poi, alla domanda
   sui totali, ha deciso così. `durataDaMostrare` dà la durata segnata, oppure `DURATA_INDICATIVA` (45, lo
   stesso numero che `durataWorkout` usa nei totali: card e settimana dicono la stessa cosa) con
-  `indicativa: true`. Card della Home: tessera arancione tratteggiata «⚠ Durata stimata ≈45′ · Correggi ›» (non «Segna»: si
+  `indicativa: true`. Card della Home: tessera arancione tratteggiata «⚠ Durata stimata ≈45 min · Correggi ›» (non «Segna»: si
   confondeva con «Segna da fare»), che apre la modifica con le ruote già aperte (`apriDurata`, `apriSubito`). Storico/calendario
-  (`metaWorkout`): «≈45′». Esito della scheda: «durata stimata ≈45 min». È un'eccezione voluta alla regola
+  (`metaWorkout`): «≈45 min». Esito della scheda: «durata stimata ≈45 min». È un'eccezione voluta alla regola
   «nessun numero si inventa» (CLAUDE.md §9): il numero c'è, ma detto come stima.
 - **Un libero nato dall'orologio ha la durata vera** (27/12/2026, segnalato dal committente: una corsa Garmin
   diceva «Durata stimata · Correggi»). `creaLibero` di `_shared/completaAttivita.ts` scrive `durataMin` da
@@ -494,7 +494,10 @@ blocchi da stimare e `durataWorkout` gli dava il ripiego di **45 minuti** (`MINU
   `garmin-auth`, `apple-attivita`. ⚠️ Se l'attività viene modificata dopo su Garmin Connect, `durataMin` non cambia.
 - La stima vale **solo per i liberi dell'atleta** (`eLibero`): un Custom del coach (archivio, settimane tipo,
   assegnato e non fatto) e le gare non hanno una seduta da stimare, lì la durata non compare.
-- Oltre l'ora in ore e minuti (richiesta del committente): «1 h 55′», «2 h» (`durataBreve`), mai «115′».
+- 🔴 **Le durate si scrivono con «h» e «min», mai con l'apice** (richiesta del committente, 27/12/2026: «durata 26′ non
+  si capisce»): «26 min», «1 h 55 min», «2 h», in tutta l'app. Si scrivono **solo** con `testoMinuti` di `durataLibera.js`
+  e, dove i numeri sono grandi, con `components/ValoreDurata.jsx` (unità piccole). Resta l'apice nel **codice del titolo**
+  («EM 24′ @8», salvato nei workout e riletto da `separaCodice`), nei nomi automatici, nel righello e nelle ripetute.
 - **Le ruote** (`RuotaInfinita.jsx`, conti in `src/lib/ruotaInfinita.js`) imitano il timer dell'iPhone:
   minuto per minuto, ore 0–12, girano all'infinito (l'elenco è ripetuto 21 volte e a ruota FERMA si
   riporta al giro di mezzo, mai durante l'inerzia), righe su un cilindro 3D che sbiadiscono, una fascia

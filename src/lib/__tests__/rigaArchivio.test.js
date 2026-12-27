@@ -66,12 +66,12 @@ describe('metaWorkout', () => {
       { id: 1, type: 'WarmUp', params: { duration: '10:00' } },
       { id: 2, type: 'EMOM', params: { interval: '1:00', rounds: '20' }, exercises: [{ name: 'Wall Balls', reps: '15' }] },
     ])
-    expect(metaWorkout(w)).toBe('Sab 22 · 2 blocchi · 30′')
+    expect(metaWorkout(w)).toBe('Sab 22 · 2 blocchi · 30 min')
   })
 
   it('usa il singolare con un blocco solo', () => {
     const w = hyrox([{ id: 1, type: 'WarmUp', params: { duration: '10:00' } }])
-    expect(metaWorkout(w)).toBe('Sab 22 · 1 blocco · 10′')
+    expect(metaWorkout(w)).toBe('Sab 22 · 1 blocco · 10 min')
   })
 
   it('dice fasi e chilometri su una corsa a distanza', () => {
@@ -83,12 +83,12 @@ describe('metaWorkout', () => {
     expect(metaWorkout(w)).toBe('Gio 20 · 1 fase')
   })
 
-  // ⚠️ «0 blocchi · 0′» sarebbe una bugia con l'aria di un dato.
+  // ⚠️ «0 blocchi · 0 min» sarebbe una bugia con l'aria di un dato.
   it('su Custom ed Evento dice solo il giorno', () => {
     expect(metaWorkout({ date: '2026-08-22', sections: { category: 'Custom' } })).toBe('Sab 22')
     expect(metaWorkout({ date: '2026-08-22', sections: { category: 'Event' } })).toBe('Sab 22')
     // Un libero dell'atleta invece porta la sua durata, stimata se non segnata (21/12/2026).
-    expect(metaWorkout({ date: '2026-08-22', sections: { isAutonomous: true } })).toBe('Sab 22 · ≈45′')
+    expect(metaWorkout({ date: '2026-08-22', sections: { isAutonomous: true } })).toBe('Sab 22 · ≈45 min')
   })
 
   it('un Hyrox senza blocchi non stampa un conteggio a zero', () => {

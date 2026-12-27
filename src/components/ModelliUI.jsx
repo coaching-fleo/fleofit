@@ -11,6 +11,8 @@ import { anteprimaModello, MAX_NOME } from '../lib/modelliBlocco'
 import { strutturaAllenamento, strutturaSezione } from '../lib/strutturaAllenamento'
 import { misureCard } from '../lib/misureCard'
 import { useModelliBlocco } from '../useModelliBlocco'
+import { ValoreDurata } from './ValoreDurata'
+import { testoMinuti } from '../lib/durataLibera'
 
 // «Modelli di blocco»: le card dei modelli, nei fogli «Aggiungi» del builder e
 // nella pagina /modelli. Solo presentazione: chi le usa decide cosa fa il tocco.
@@ -57,8 +59,8 @@ function CardStruttura({ modello, minuti, tratti, riga, onClick, menu, compatta 
         <span className="flex items-baseline gap-2.5">
           <span data-nome className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{modello.nome}</span>
           {minuti != null && (
-            <span className={`shrink-0 ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
-              {minuti}<span className={`${k.unita} text-muted ml-px`}>min</span>
+            <span className={`shrink-0 whitespace-nowrap ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
+              <ValoreDurata valore={testoMinuti(minuti)} unita={`${k.unita} text-muted`} />
             </span>
           )}
         </span>
@@ -115,7 +117,7 @@ export function CardAllenamento({ modello, onClick, menu, compatta = false, guid
   const riga = s?.pezzi.length > 0 && s.pezzi.map((p, i) => (
     <span key={i}>
       {i > 0 && <span className="mx-1.5 text-[#5b6070]">·</span>}
-      <span className={i === 0 ? `text-gray-300 ${misureCard(compatta).primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti}′` : p.nome}</span>
+      <span className={i === 0 ? `text-gray-300 ${misureCard(compatta).primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti} min` : p.nome}</span>
     </span>
   ))
   return <CardStruttura modello={modello} minuti={s?.minuti} tratti={s?.pezzi} riga={riga} onClick={onClick} menu={menu} compatta={compatta} guida={guida} />

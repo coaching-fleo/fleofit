@@ -81,7 +81,7 @@ export const parametriBlocco = (block, { senzaGiri = false } = {}) => {
       const rest = r > 1 && pieno(p.rest) ? `${p.rest} rest` : ''
       // Il tempo limite (02/12/2026): quanto ci vuole, in linea di massima.
       const limite = tempoLimiteCash(block)
-      const testoLimite = limite > 0 ? `tempo limite ${Math.round(limite / 60)}′` : ''
+      const testoLimite = limite > 0 ? `tempo limite ${Math.round(limite / 60)} min` : ''
       return [r > 1 ? round(r) : '', rest, testoLimite].filter(Boolean).join(' · ')
     }
     default:

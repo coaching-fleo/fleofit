@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { durataLibera, durataBreve, durataDaMostrare, DURATA_INDICATIVA, conDurata, testoDurata, oreEMinuti, minutiValidi, sezioniDaSalvare, MINUTI_MASSIMI } from '../durataLibera'
+import { durataLibera, testoMinuti, durataDaMostrare, DURATA_INDICATIVA, conDurata, testoDurata, oreEMinuti, minutiValidi, sezioniDaSalvare, MINUTI_MASSIMI } from '../durataLibera'
 import { durataWorkout } from '../statistiche'
 import { metaWorkout } from '../rigaArchivio'
 
@@ -57,16 +57,16 @@ describe('durataLibera', () => {
   })
 
   it('la riga dello storico mostra la durata del libero, con «≈» se è stimata', () => {
-    expect(metaWorkout({ sections: { ...LIBERO, durataMin: 52 } }, { giorno: false })).toBe('52′')
-    expect(metaWorkout({ sections: { ...LIBERO, durataMin: 115 } }, { giorno: false })).toBe('1 h 55′')
-    expect(metaWorkout({ sections: LIBERO }, { giorno: false })).toBe('≈45′')
+    expect(metaWorkout({ sections: { ...LIBERO, durataMin: 52 } }, { giorno: false })).toBe('52 min')
+    expect(metaWorkout({ sections: { ...LIBERO, durataMin: 115 } }, { giorno: false })).toBe('1 h 55 min')
+    expect(metaWorkout({ sections: LIBERO }, { giorno: false })).toBe('≈45 min')
   })
 
   it('oltre l\'ora la forma corta è in ore e minuti', () => {
-    expect(durataBreve(45).testo).toBe('45′')
-    expect(durataBreve(115)).toEqual({ valore: '1 h 55', unita: '′', testo: '1 h 55′' })
-    expect(durataBreve(120)).toEqual({ valore: '2 h', unita: null, testo: '2 h' })
-    expect(durataBreve(null)).toBe(null)
+    expect(testoMinuti(45)).toBe('45 min')
+    expect(testoMinuti(115)).toBe('1 h 55 min')
+    expect(testoMinuti(120)).toBe('2 h')
+    expect(testoMinuti(null)).toBe(null)
   })
 })
 

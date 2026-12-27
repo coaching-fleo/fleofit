@@ -6,7 +6,7 @@ import { montaPagina } from '../../test/montaPagina'
 // Perché questo test esiste
 // ──────────────────────────
 // Garmin Fase 1 (28/10/2026): nel calendario dell'atleta un'attività
-// dell'orologio non abbinata è una voce grigia «Garmin · Corsa 42′», letta con
+// dell'orologio non abbinata è una voce grigia «Garmin · Corsa 42 min», letta con
 // le assegnazioni del mese; dal suo foglio «Abbina a…» la mette su
 // un'assegnazione vicina e il mese si ricarica. Il coach qui vede la
 // programmazione: niente voci, e niente lettura.
@@ -36,7 +36,7 @@ afterEach(() => vi.useRealTimers())
 it('l\'atleta vede la voce grigia e la abbina all\'allenamento del giorno prima', async () => {
   montaPagina(<Calendar />, { role: 'athlete' })
   const utente = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42′/ }))
+  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42 min/ }))
   const foglio = await screen.findByRole('dialog', { name: 'Garmin · Corsa' })
   await utente.click(within(foglio).getByRole('button', { name: /Lungo lento/ }))
   await waitFor(() => expect(finto.chiamateA('athlete_workouts', 'update')).toHaveLength(1))
@@ -63,7 +63,7 @@ it('una corsa con i dettagli: «Vedi la corsa» prende il posto del foglio, e i 
   } }]
   montaPagina(<Calendar />, { role: 'athlete' })
   const utente = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42′/ }))
+  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42 min/ }))
   const foglio = await screen.findByRole('dialog', { name: 'Garmin · Corsa' })
   // Il mese non ha scaricato i dettagli.
   const mese = finto.chiamateA('garmin_attivita', 'select')
@@ -80,7 +80,7 @@ it('con l\'interruttore spento la voce grigia non ha «Vedi la corsa»', async (
   dati.attivita = [{ ...dati.attivita[0], dettagli_v: 1 }]
   montaPagina(<Calendar />, { role: 'athlete' })
   const utente = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42′/ }))
+  await utente.click(await screen.findByRole('button', { name: /Garmin · Corsa 42 min/ }))
   await screen.findByRole('dialog', { name: 'Garmin · Corsa' })
   expect(screen.queryByRole('button', { name: 'Vedi la corsa' })).not.toBeInTheDocument()
 })

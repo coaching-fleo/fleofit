@@ -15,7 +15,7 @@ import { App as CapacitorApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { battito, vibraPresa, vibraSuccesso } from '../lib/aptica'
 import { Network } from '@capacitor/network'
-import { durataBreve, durataDaMostrare, durataLibera } from '../lib/durataLibera'
+import { durataDaMostrare, durataLibera, testoMinuti } from '../lib/durataLibera'
 import { leggiJson, scriviJson, leggiCoda, accodaSuStorage, chiaveCacheWorkout, CHIAVE_CODA } from '../lib/offlineQueue'
 import { mostraErrore } from '../lib/alert'
 import { sincronizzaBadge } from '../lib/badge'
@@ -1293,14 +1293,13 @@ export default function Home() {
     // qui c'erano «45′» di ripiego, presentati come veri, e «0 blocchi». Ora
     // c'è la durata segnata dall'atleta; senza, quella INDICATIVA con l'avviso,
     // e un tocco apre la modifica per segnarla (src/lib/durataLibera.js).
-    // Oltre l'ora in ore e minuti: «1 h 55′», non «115′».
+    // Oltre l'ora in ore e minuti: «1 h 55 min», non «115 min».
     const mostrata = durataDaMostrare(sections)
-    const breve = mostrata && durataBreve(mostrata.minuti)
     const voci = categoria === 'Custom'
-      ? (mostrata ? [{ etichetta: 'Durata', valore: breve.valore, unita: breve.unita,
+      ? (mostrata ? [{ etichetta: 'Durata', valore: testoMinuti(mostrata.minuti),
            indicativa: mostrata.indicativa, onClick: mostrata.indicativa ? onSegnaDurata : null }] : [])
       : [
-          { etichetta: 'Durata', valore: durataWorkout(sections), unita: '′' },
+          { etichetta: 'Durata', valore: testoMinuti(durataWorkout(sections)) },
           { etichetta: categoria === 'Gym' ? 'Esercizi' : 'Blocchi', valore: numeroBlocchi(sections) },
         ]
     const rpe = mediaRpeCategoria(storicoAtleta, categoria) ?? rpeAtteso(sections)
@@ -1309,7 +1308,7 @@ export default function Home() {
   }
 
   /**
-   * La riga compressa del prossimo allenamento: «6 blocchi · 52′».
+   * La riga compressa del prossimo allenamento: «6 blocchi · 52 min».
    *
    * ⚠️ Misura con `durataWorkout` e `numeroBlocchi`, cioè con gli STESSI
    * strumenti di `metaEroe` e di `weeklyStats.time`. `metaWorkout` di
@@ -1329,11 +1328,11 @@ export default function Home() {
     const cat = s.category || (s.steps ? 'Running' : 'Hyrox')
     // Un libero programmato: la durata, se l'atleta l'ha segnata (mai la stima).
     if (cat === 'Custom' || cat === 'Event' || s.isAutonomous === true || cat === 'Autonomo') {
-      return durataBreve(durataLibera(s))?.testo ?? ''
+      return testoMinuti(durataLibera(s)) ?? ''
     }
     const blocchi = numeroBlocchi(s)
     if (blocchi === 0) return ''
-    return `${blocchi} ${parolaPezzi(cat, blocchi)} · ${durataWorkout(s)}′`
+    return `${blocchi} ${parolaPezzi(cat, blocchi)} · ${testoMinuti(durataWorkout(s))}`
   }
 
   // Riporta un allenamento a "da fare". Prima era un tap singolo, silenzioso e

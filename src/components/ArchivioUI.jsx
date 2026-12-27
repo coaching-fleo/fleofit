@@ -20,6 +20,8 @@ import { vibraScelta } from '../lib/aptica'
 import { strutturaWorkout } from '../lib/strutturaAllenamento'
 import { misureCard } from '../lib/misureCard'
 import { giornoBreve } from '../lib/rigaArchivio'
+import { ValoreDurata } from './ValoreDurata'
+import { testoMinuti } from '../lib/durataLibera'
 
 // ── Modalità scelta per la TV ──────────────────────────────────────────────
 
@@ -355,8 +357,8 @@ export function CardWorkout({ workout, categoria, titolo, meta, assegnati, compl
       <span className="flex items-baseline gap-2.5">
         <span className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{titolo}</span>
         {s?.minuti != null && (
-          <span className={`shrink-0 ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
-            {s.minuti}<span className={`${k.unita} text-muted ml-px`}>min</span>
+          <span className={`shrink-0 whitespace-nowrap ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
+            <ValoreDurata valore={testoMinuti(s.minuti)} unita={`${k.unita} text-muted`} />
           </span>
         )}
       </span>
@@ -371,7 +373,7 @@ export function CardWorkout({ workout, categoria, titolo, meta, assegnati, compl
             {s.pezzi.map((p, i) => (
               <span key={i}>
                 {i > 0 && <span className="mx-1.5 text-[#5b6070]">·</span>}
-                <span className={i === 0 ? `text-gray-300 ${k.primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti}′` : p.nome}</span>
+                <span className={i === 0 ? `text-gray-300 ${k.primo}` : undefined}>{p.minuti != null ? `${p.nome} ${p.minuti} min` : p.nome}</span>
               </span>
             ))}
           </span>

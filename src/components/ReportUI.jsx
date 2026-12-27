@@ -24,6 +24,7 @@ import { useNumeroCheSale } from '../useNumeroCheSale'
 import { vibraScelta } from '../lib/aptica'
 import { useBottomSheet } from '../useBottomSheet'
 import { intervalloLibero, testoIntervallo } from '../lib/periodoReport'
+import { ValoreDurata } from './ValoreDurata'
 
 const CustomDatePicker = lazy(() => import('./CustomDatePicker'))
 
@@ -351,7 +352,7 @@ function Scarto({ valore, confrontabile }) {
 
 function Cella({ etichetta, children, nota }) {
   return (
-    <div className={`${CARD} p-4 flex flex-col justify-between gap-2 min-w-0`}>
+    <div className={`${CARD} px-3.5 py-4 flex flex-col justify-between gap-2 min-w-0`}>
       <p className={LABEL}>{etichetta}</p>
       <p className="text-[21px] font-black tracking-[-.02em] text-white leading-none truncate">{children}</p>
       {nota && <p className="text-[11px] font-bold text-[#5b6070] leading-none truncate">{nota}</p>}
@@ -362,15 +363,16 @@ function Cella({ etichetta, children, nota }) {
 export function BentoSettimana({ squadra }) {
   const { minuti, carico, caricoParziale, rpeMedio, senzaRpe, completati, delta } = squadra
   // ⚠️ Si anima il NUMERO, non il formato: `oreMinuti` riceve i minuti che
-  // salgono e li impagina a ogni fotogramma, così «6h 15» si compone da sé.
+  // salgono e li impagina a ogni fotogramma, così «6 h 15 min» si compone da sé.
   const minutiCheSalgono = useNumeroCheSale(minuti)
   // ⚠️ Il carico sale solo se c'è: a zero la cella scrive «—», e un trattino
   // non conta fino a niente (regola di `rpeAtteso`).
   const caricoCheSale = useNumeroCheSale(carico > 0 ? carico : null)
   return (
-    <div className="grid grid-cols-3 gap-2.5 mt-3">
-      <Cella etichetta="Volume" nota={`${completati} ${completati === 1 ? 'sessione' : 'sessioni'}`}>
-        {oreMinuti(minutiCheSalgono)}<Scarto valore={delta.minuti} confrontabile={delta.confrontabile} />
+    <div className="grid grid-cols-[1.12fr_1fr_1fr] gap-2.5 mt-3">
+      {/* Lo scarto sta nella nota: accanto a «13 h 54 min» su un telefono non ci sta. */}
+      <Cella etichetta="Volume" nota={<>{completati} {completati === 1 ? 'sessione' : 'sessioni'}<Scarto valore={delta.minuti} confrontabile={delta.confrontabile} /></>}>
+        <span className="text-[17px]"><ValoreDurata minuti={minutiCheSalgono} /></span>
       </Cella>
 
       {/* 🔴 Il `≈` compare quando il totale ha dovuto lasciare fuori qualcosa —

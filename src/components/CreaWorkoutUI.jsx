@@ -22,6 +22,7 @@ import { TYPE_COLORS } from '../lib/blockColors'
 import { minutiStimati, decimale } from '../lib/stimaWorkout'
 import { Puntini } from './Puntini'
 import { useNumeroCheSale } from '../useNumeroCheSale'
+import { ValoreDurata } from './ValoreDurata'
 
 // ── Testata ───────────────────────────────────────────────────────────────
 // Una sola testata per i due passi. Al passo 1 porta i pallini e «1 / 2», al
@@ -165,11 +166,12 @@ const tonoSegmento = (tipo, lavoro) =>
  * ⚠️ Solo con quattro celle: con tre l'etichetta sta su una riga e riservarne
  * due lascerebbe un buco.
  */
-function Cella({ etichetta, valore, unita, ambra, classeValore, etichettaDueRighe }) {
+// `larga`: «1 h 25 min» prende lo spazio che le serve e non va mai a capo.
+function Cella({ etichetta, valore, unita, ambra, classeValore, etichettaDueRighe, larga = false }) {
   return (
-    <div className="flex-1 min-w-0 flex flex-col gap-[5px]">
+    <div className={`${larga ? 'shrink-0 pr-1.5' : 'flex-1 min-w-0'} flex flex-col gap-[5px]`}>
       <span className={`${LABEL} leading-[1.15] ${etichettaDueRighe ? 'min-h-[2.3em]' : ''}`}>{etichetta}</span>
-      <span className={`text-[23px] font-black tracking-[-.01em] leading-none ${
+      <span className={`${larga ? 'text-[20px] leading-[23px] whitespace-nowrap' : 'text-[23px] leading-none'} font-black tracking-[-.01em] ${
         classeValore || (ambra ? 'text-brand' : 'text-white')}`}>
         {valore}
         {unita && <span className="text-xs font-bold text-muted tracking-[.02em] pl-0.5">{unita}</span>}
@@ -218,7 +220,8 @@ export function RiepilogoWorkout({ secondi, blocchi, rpe, segmenti, terzaCella, 
   return (
     <div data-riepilogo className={`${CARD} px-[17px] py-[15px] flex flex-col gap-3.5`}>
       <div className="flex gap-2.5">
-        <Cella etichetta="Durata" valore={minutiStimati(anima ? secondiSu : secondi)} unita="min" etichettaDueRighe={mostraCarico} />
+        <Cella etichetta="Durata" valore={<ValoreDurata minuti={minutiStimati(anima ? secondiSu : secondi)} unita="text-xs font-bold text-muted tracking-[.02em]" />}
+          larga={minutiStimati(secondi) >= 60} etichettaDueRighe={mostraCarico} />
         <Cella etichetta={etichettaBlocchi} valore={anima ? blocchiSu : blocchi} etichettaDueRighe={mostraCarico} />
         {terzaCella
           ? <Cella {...terzaCella} />

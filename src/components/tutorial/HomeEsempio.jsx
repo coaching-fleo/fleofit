@@ -7,6 +7,7 @@ import { HeaderHome, HeroOggi, AnelloSettimana, BannerObiettivo, ListaInArrivo }
 import { useAuth } from '../../App'
 import { categoriaDi } from '../../lib/categorie'
 import { durataWorkout, numeroBlocchi } from '../../lib/statistiche'
+import { testoMinuti } from '../../lib/durataLibera'
 import { scegliAssegnazione, percorsoSeduta } from '../../lib/assegnazioneScelta'
 import { ID_ESEMPIO } from '../../lib/atletaEsempio/riconosci'
 import { useIndietro } from '../../useIndietro'
@@ -109,7 +110,7 @@ export default function HomeEsempio() {
             completato={dati.eroe.status === 'completed'}
             stato={dati.eroe.status === 'completed' ? 'Completato' : dati.eroe.completed_date === dati.oggiStr ? 'Allenamento di oggi' : 'Prossimo allenamento'}
             meta={[
-              { etichetta: 'Durata', valore: durataWorkout(dati.eroe.workouts.sections), unita: '′' },
+              { etichetta: 'Durata', valore: testoMinuti(durataWorkout(dati.eroe.workouts.sections)) },
               { etichetta: 'Blocchi', valore: numeroBlocchi(dati.eroe.workouts.sections) },
             ]}
             onOpen={() => apri(dati.eroe)}

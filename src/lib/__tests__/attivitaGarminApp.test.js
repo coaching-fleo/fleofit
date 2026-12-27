@@ -18,7 +18,7 @@ const valori = (righe) => Object.fromEntries(righe.map(r => [r.etichetta, r.valo
 describe('righeDaGarmin', () => {
   it('ogni campo nel suo formato', () => {
     expect(valori(righeDaGarmin(corsa))).toEqual({
-      Durata: '42′',
+      Durata: '42 min',
       Distanza: '8,2 km',
       Passo: '5:07 /km',
       'FC media': '152 bpm',
@@ -28,14 +28,14 @@ describe('righeDaGarmin', () => {
     })
   })
 
-  it('oltre l\'ora: «1 h 05′»', () => {
-    expect(durataGarmin(3900)).toBe('1 h 05′')
-    expect(valori(righeDaGarmin({ ...corsa, durata_s: 3900 })).Durata).toBe('1 h 05′')
+  it('oltre l\'ora: «1 h 5 min»', () => {
+    expect(durataGarmin(3900)).toBe('1 h 5 min')
+    expect(valori(righeDaGarmin({ ...corsa, durata_s: 3900 })).Durata).toBe('1 h 5 min')
   })
 
   it('un dato assente o zero non compare', () => {
     const righe = righeDaGarmin({ tipo: 'RUNNING', durata_s: 1800, distanza_m: 0, dati: { fc_media: null } })
-    expect(righe).toEqual([{ etichetta: 'Durata', valore: '30′' }])
+    expect(righe).toEqual([{ etichetta: 'Durata', valore: '30 min' }])
     expect(righeDaGarmin({ tipo: 'RUNNING' })).toEqual([])
     expect(righeDaGarmin(null)).toEqual([])
   })
@@ -140,21 +140,21 @@ describe('abbinaA', () => {
 describe('vociLibere', () => {
   const libera = { garmin_id: 'g9', giorno: '2026-10-28', tipo: 'RUNNING', durata_s: 2520, athlete_workout_id: null }
 
-  it('«Garmin · Corsa 42′», solo le attività libere di quel giorno', () => {
+  it('«Garmin · Corsa 42 min», solo le attività libere di quel giorno', () => {
     const attivita = [
       libera,
       { ...libera, garmin_id: 'g10', athlete_workout_id: 'aw1' },
       { ...libera, garmin_id: 'g11', giorno: '2026-10-27' },
     ]
-    expect(vociLibere(attivita, '2026-10-28')).toEqual([{ id: 'g9', testo: 'Garmin · Corsa 42′', attivita: libera }])
+    expect(vociLibere(attivita, '2026-10-28')).toEqual([{ id: 'g9', testo: 'Garmin · Corsa 42 min', attivita: libera }])
   })
 
   it('🔴 con il modello noto la voce dice «Garmin Forerunner 265» (linee guida di marchio Garmin)', () => {
     const a = { ...libera, dati: { dispositivo: 'Forerunner 265' } }
-    expect(vociLibere([a], '2026-10-28')[0].testo).toBe('Garmin Forerunner 265 · Corsa 42′')
+    expect(vociLibere([a], '2026-10-28')[0].testo).toBe('Garmin Forerunner 265 · Corsa 42 min')
   })
 
-  it('senza durata niente «0′», e un tipo sconosciuto è «Attività»', () => {
+  it('senza durata niente «0 min», e un tipo sconosciuto è «Attività»', () => {
     const a = { ...libera, tipo: 'PADEL', durata_s: null }
     expect(vociLibere([a], '2026-10-28')[0].testo).toBe('Garmin · Attività')
   })
@@ -354,8 +354,8 @@ describe('Apple Watch', () => {
     expect(g.chiamateA('garmin_attivita')).toHaveLength(0)
   })
 
-  it('vociLibere di una Apple: «Apple Watch · Corsa 42′», con id apple_id', () => {
-    expect(vociLibere([apple], '2026-12-01')).toEqual([{ id: 'a1', testo: 'Apple Watch · Corsa 42′', attivita: apple }])
+  it('vociLibere di una Apple: «Apple Watch · Corsa 42 min», con id apple_id', () => {
+    expect(vociLibere([apple], '2026-12-01')).toEqual([{ id: 'a1', testo: 'Apple Watch · Corsa 42 min', attivita: apple }])
   })
 
   describe('leggiAttivitaAssegnazione', () => {

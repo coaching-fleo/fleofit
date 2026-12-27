@@ -28,7 +28,8 @@ import { corsia, categoriaDi } from '../../lib/categorie'
 import { ETICHETTE_CATEGORIA, MAX_SEDUTE_GIORNO, sedutaDaCompletare, sostanzaSeduta } from '../../lib/scheletri'
 import { chiaveVoce, intervalloSettimana, titoloVoce } from '../../lib/riproposta'
 import { etichettaGiorno as nomeGiorno } from '../../lib/dateAssegnazione'
-import { strutturaWorkout, oreMinuti } from '../../lib/strutturaAllenamento'
+import { strutturaWorkout } from '../../lib/strutturaAllenamento'
+import { testoMinuti } from '../../lib/durataLibera'
 
 const FMT = 'yyyy-MM-dd'
 const INTESTAZIONE = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom']
@@ -37,10 +38,7 @@ const TINTA = {
   Hyrox: 'bg-brand/[.09]', Running: 'bg-running/[.12]', Gym: 'bg-gym/[.10]', Custom: 'bg-custom/[.10]', Event: 'bg-white/[.06]',
 }
 
-const durata = (minuti) => {
-  const t = oreMinuti(minuti)
-  return `${t.valore}${t.unita ? ` ${t.unita}` : ''}`
-}
+const durata = (minuti) => testoMinuti(minuti) ?? ''
 
 /** Le settimane della bozza: per ognuna sette giorni con le loro sedute (e l'indice nella bozza). */
 function settimaneDi(voci, lunedi, settimane) {

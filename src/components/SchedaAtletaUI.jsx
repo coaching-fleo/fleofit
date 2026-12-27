@@ -20,6 +20,7 @@ import { DOMANDE, fasciaComeStai, parolaRisposta, punteggio } from '../lib/comeS
 import { BRAND, conVelo } from '../lib/colori'
 import { testoKm } from '../lib/kmScarpe'
 import { NOME_APP } from '../lib/marchio'
+import { ValoreDurata } from './ValoreDurata'
 
 // ── La testata con la foto (25/11/2026) ──────────────────────────────────
 // Era una foto da 56px accanto al nome. Ora è lo stile del foglio veloce di
@@ -245,6 +246,7 @@ export function Tacche({ piene, colore, totale = 10 }) {
 
 const CIFRA = 'block mt-1 text-[30px] leading-none font-black tracking-[-.04em] text-white tabular-nums'
 const UNITA = 'ml-0.5 text-[14px] font-extrabold tracking-normal text-gray-400'
+const UNITA_PICCOLA = 'text-[12px] font-extrabold tracking-normal text-gray-400'
 
 /**
  * «Come sta andando»: i dati in una sezione sola. Tre numeri grandi in fila
@@ -257,7 +259,7 @@ export function CardAnalisi({ aderenza, volume, sforzo, settimane, delta, frase,
   const suGiu = delta == null ? null : delta >= 0
   return (
     <section className={`${SUPERFICIE} p-5 flex flex-col gap-5`} aria-label="Andamento">
-      <div className="grid grid-cols-[1.15fr_1fr_1fr] [&>*+*]:border-l [&>*+*]:border-white/[.08] [&>*+*]:pl-3.5 [&>*]:pr-3.5 [&>*:last-child]:pr-0">
+      <div className="grid grid-cols-[1fr_1.2fr_1fr] [&>*+*]:border-l [&>*+*]:border-white/[.08] [&>*+*]:pl-3.5 [&>*]:pr-3.5 [&>*:last-child]:pr-0">
         <div className="min-w-0" role="img" aria-label={`Aderenza ${aderenza.percentuale}%, ${aderenza.fatti}/${aderenza.assegnati} allenamenti`}>
           <span className={ETICHETTA_NUMERO} aria-hidden="true">Aderenza</span>
           <b className={CIFRA} aria-hidden="true">{aderenza.percentuale}<small className={UNITA}>%</small></b>
@@ -266,7 +268,10 @@ export function CardAnalisi({ aderenza, volume, sforzo, settimane, delta, frase,
         </div>
         <div className="min-w-0">
           <span className={ETICHETTA_NUMERO}>Volume</span>
-          <b className={CIFRA}>{volume.minuti}<small className={UNITA}>min</small></b>
+          {/* Sopra l'ora «3 h 15 min» a 30px andrebbe a capo: più piccolo, alla stessa altezza. */}
+          <b className={volume.minuti >= 60 ? `${CIFRA.replace('text-[30px] leading-none', 'text-[21px] leading-[30px]')} whitespace-nowrap` : CIFRA}>
+            <ValoreDurata minuti={volume.minuti} unita={volume.minuti >= 60 ? UNITA_PICCOLA : UNITA} />
+          </b>
           <span className={`mt-2 block text-[12px] font-bold leading-snug ${volume.notaColore}`}>{volume.nota}</span>
         </div>
         <div className="min-w-0">

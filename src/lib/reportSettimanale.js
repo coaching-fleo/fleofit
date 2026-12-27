@@ -42,6 +42,7 @@ import { inPausa, parseNotePausa } from './pausa'
 import { isVoiceNoteValid } from './notaVocale'
 import { GIORNI_FERMO, atletiSeguiti } from './statisticheCoach'
 import { SOGLIA_STABILE } from './andamento'
+import { testoMinuti } from './durataLibera'
 
 /**
  * Su quante settimane si misura il carico "cronico" con cui si confronta
@@ -634,15 +635,12 @@ export function reportSettimanale(atleti = [], assegnazioni = [], { oggi = new D
 }
 
 /**
- * I minuti in ore e minuti: «11h 20», «48 min».
+ * I minuti in ore e minuti: «11 h 20 min», «48 min». Come `testoMinuti`, ma
+ * uno zero vero si scrive («0 min»).
  *
- * ⚠️ Sotto l'ora si scrive in minuti e non «0h 48»: un totale che apre con uno
+ * ⚠️ Sotto l'ora si scrive in minuti e non «0 h 48»: un totale che apre con uno
  * zero si legge come un dato mancante.
  */
 export function oreMinuti(minuti = 0) {
-  const m = Math.max(0, Math.round(minuti))
-  if (m < 60) return `${m} min`
-  const ore = Math.floor(m / 60)
-  const resto = m % 60
-  return resto === 0 ? `${ore}h` : `${ore}h ${String(resto).padStart(2, '0')}`
+  return testoMinuti(minuti) ?? '0 min'
 }

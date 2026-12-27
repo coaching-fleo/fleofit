@@ -19,6 +19,7 @@ import { ChevronRight, Plus, Archive } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { CARD, LABEL } from '../lib/stiliCard'
+import { ValoreDurata } from './ValoreDurata'
 
 // ── 2b · Le celle della prima settimana ───────────────────────────────────
 
@@ -38,7 +39,7 @@ export function CellaPrimoDato({ minuti, data, rpe }) {
     <div className={`${CARD} flex-1 p-4`}>
       <p className={LABEL}>Primo dato</p>
       <p className="mt-2.5 text-[30px] font-black leading-none tracking-[-.04em] text-white">
-        {minuti}<span className="text-[13px] font-semibold tracking-normal text-muted"> min</span>
+        <ValoreDurata minuti={minuti} unita="text-[13px] font-semibold text-muted tracking-normal" />
       </p>
       <p className="mt-2 text-xs font-semibold capitalize text-muted">
         {format(parseISO(data), 'EEE d', { locale: it })}{rpe != null ? ` · RPE ${rpe}` : ''}
@@ -170,7 +171,7 @@ export function CardSettimanaChiusa({ minuti, scarto, fatti, totale, barre = [] 
       </div>
       <div className="flex items-end gap-3.5">
         <p className="text-[52px] font-black leading-[.86] tracking-[-.05em] text-white">
-          {minuti}<span className="text-[15px] font-semibold tracking-normal text-muted"> min</span>
+          <ValoreDurata minuti={minuti} unita="text-[15px] font-semibold tracking-normal text-muted" />
         </p>
         {scarto != null && scarto !== 0 && (
           <p className="mb-1.5 text-[12.5px] font-semibold leading-[1.35] text-muted">

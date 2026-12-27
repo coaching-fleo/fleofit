@@ -265,7 +265,7 @@ describe('il tasto indietro della testata', () => {
 describe('il riepilogo segue i blocchi', () => {
   it('un builder vuoto non inventa numeri', async () => {
     await alPasso2()
-    expect(cella('Durata')).toBe('0min')
+    expect(cella('Durata')).toBe('0 min')
     expect(cella('Blocchi')).toBe('0')
     expect(cella('RPE atteso')).toBe('—')
   })
@@ -273,11 +273,11 @@ describe('il riepilogo segue i blocchi', () => {
   it('ogni blocco aggiunto sposta durata e conteggio', async () => {
     await alPasso2()
     await aggiungiBlocco('WarmUp')          // default 3:00
-    expect(cella('Durata')).toBe('3min')
+    expect(cella('Durata')).toBe('3 min')
     expect(cella('Blocchi')).toBe('1')
 
     await aggiungiBlocco('AMRAP')           // default 10:00
-    expect(cella('Durata')).toBe('13min')
+    expect(cella('Durata')).toBe('13 min')
     expect(cella('Blocchi')).toBe('2')
   })
 
@@ -846,7 +846,7 @@ describe('i numeri del blocco stanno in un foglio dal basso', () => {
     const card = document.querySelector('[data-blocco-id]')
     expect(within(card).getByRole('button', { name: 'Ogni: 1:05' })).toBeInTheDocument()
     expect(within(foglio).getByText('Il blocco dura 10:50')).toBeInTheDocument()
-    expect(cella('Durata')).toBe('11min')
+    expect(cella('Durata')).toBe('11 min')
   })
 
   it('il rest dei Cash In compare solo con più di un round', async () => {
@@ -1135,7 +1135,7 @@ describe('Il numero che NON sale', () => {
     await alPasso2()
     await aggiungiBlocco('WarmUp')   // 3:00 di default
     // Se il builder animasse, «Durata» partirebbe da 0 e «Blocchi» da 0.
-    expect(cella('Durata')).toBe('3min')
+    expect(cella('Durata')).toBe('3 min')
     expect(cella('Blocchi')).toBe('1')
   })
 })

@@ -112,15 +112,6 @@ export function strutturaSettimana(giorni) {
   return { minuti: conTempo ? totale : null, giorni: elenco }
 }
 
-/** «45 min», «1 h», «4 h 50»: la durata di una settimana in poco spazio. */
-export const oreMinuti = (minuti) => {
-  if (minuti == null) return null
-  if (minuti < 60) return { valore: String(minuti), unita: 'min' }
-  const h = Math.floor(minuti / 60)
-  const m = minuti % 60
-  return { valore: m ? `${h} h ${String(m).padStart(2, '0')}` : String(h), unita: m ? '' : 'h' }
-}
-
 /** Quanti tratti al massimo nella barra di una sezione: oltre non si leggono più. */
 export const MAX_TRATTI = 12
 

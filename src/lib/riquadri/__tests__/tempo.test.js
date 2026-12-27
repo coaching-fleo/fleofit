@@ -10,12 +10,12 @@ const calcola = (sedute, attivita = [], guasto = false) => tempoEChilometri({ se
 describe('tempoEChilometri', () => {
   it('senza orologio il tempo è stimato e i chilometri non si inventano', () => {
     const [tempo, km] = calcola([seduta('a', 90)])
-    expect(tempo).toMatchObject({ valore: '1h 30', frase: 'Stimato dai workout' })
+    expect(tempo).toMatchObject({ valore: '1 h 30 min', frase: 'Stimato dai workout' })
     expect(km.valore).toBeNull()
   })
   it('il tempo dell’orologio vince sulla stima', () => {
     const [tempo] = calcola([seduta('a', 90)], [{ garmin_id: 'g', athlete_workout_id: 'a', giorno: '2026-12-22', tipo: 'HYROX', durata_s: 3600 }])
-    expect(tempo).toMatchObject({ valore: '1h', frase: 'Tutto dall’orologio' })
+    expect(tempo).toMatchObject({ valore: '1 h', frase: 'Tutto dall’orologio' })
   })
   it('elenca le attività coi loro numeri, anche quelle fuori programma', () => {
     const [tempo] = calcola([seduta('a', 90)], [

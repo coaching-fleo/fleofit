@@ -136,8 +136,8 @@ describe('Archivio — la riga', () => {
     dati.workouts = [HYROX(1, 'Full Body', '2026-08-22')]
     montaCoach()
     const card = (await screen.findByText('Full Body')).closest('[data-testid="card-workout"]')
-    expect(card).toHaveTextContent('EMOM 20′')
-    expect(card).toHaveTextContent('20min')
+    expect(card).toHaveTextContent('EMOM 20 min')
+    expect(card).toHaveTextContent('20 min')
     expect(card).toHaveTextContent('· Sab 22')
   })
 

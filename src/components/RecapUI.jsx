@@ -32,6 +32,8 @@ import { fonteVisibile } from '../lib/attivitaGarmin'
 import FormaPercorso from './corsa/FormaPercorso'
 import GraficoCorsa from './corsa/GraficoCorsa'
 import TabellaParziali from './corsa/TabellaParziali'
+import { testoMinuti } from '../lib/durataLibera'
+import { ValoreDurata } from './ValoreDurata'
 
 /** Il triplo `r g b` che `.alone` vuole nella sua variabile. */
 const rgbDi = (hex) => {
@@ -187,7 +189,7 @@ function SchedaSettimana({ dati, colore }) {
           <div>
             <p className={LABEL}>Volume</p>
             <p className="text-[26px] font-black tracking-[-.03em] text-white leading-none mt-1">
-              {minutiCheSalgono}<span className="text-[13px] font-semibold text-muted tracking-normal"> min</span>
+              <ValoreDurata minuti={minutiCheSalgono} unita="text-[13px] font-semibold text-muted tracking-normal" />
             </p>
             {/* ⚠️ Lo scarto compare solo se esiste: `scartoMinutiSettimana`
                 torna `null` con la settimana precedente vuota, e «+214 min
@@ -353,7 +355,7 @@ function SchedaProssimo({ dati, colore, onApri, onLibero }) {
             <span className="block text-[17px] font-black tracking-tight text-white mt-1 truncate">{dati.titolo}</span>
             <span className="block text-[12.5px] text-muted mt-1 first-letter:uppercase">
               {dati.data}
-              {dati.minuti != null && ` · ≈${dati.minuti} min`}
+              {dati.minuti != null && ` · ≈${testoMinuti(dati.minuti)}`}
               {dati.blocchi != null && ` · ${dati.blocchi} ${parolaPezzi(dati.categoria, dati.blocchi)}`}
             </span>
           </span>

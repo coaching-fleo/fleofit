@@ -22,7 +22,7 @@ import { riepilogoGym } from './gym'
 import { partiRipetuta } from './ripetute'
 import { poiDi } from './tempoCheResta'
 import { nomeFase } from './riscaldamentoCorsa'
-import { durataBreve, durataDaMostrare } from './durataLibera'
+import { durataDaMostrare, testoMinuti } from './durataLibera'
 
 /** L'ordine in cui le corsie compaiono nei filtri. Hyrox prima: è la specialità. */
 export const ORDINE_CORSIE = ['Hyrox', 'Running', 'Gym', 'Custom', 'Event']
@@ -143,25 +143,25 @@ export const metaWorkout = (workout, { giorno = true } = {}) => {
     const r = riepilogoCorsa(workout?.sections?.steps || [])
     if (r.fasi > 0) parti.push(`${r.fasi} ${r.fasi === 1 ? 'fase' : 'fasi'}`)
     if (r.puroDistanza && r.metri > 0) parti.push(chilometri(r.metri))
-    else if (r.puroTempo && r.minuti > 0) parti.push(`${Math.round(r.minuti)}′`)
+    else if (r.puroTempo && Math.round(r.minuti) > 0) parti.push(testoMinuti(r.minuti))
   } else if (categoria === 'Gym') {
     const r = riepilogoGym(workout?.sections?.gym || [])
     if (r.esercizi > 0) {
       parti.push(`${r.esercizi} ${r.esercizi === 1 ? 'esercizio' : 'esercizi'}`)
       const minuti = minutiStimati(r.secondi)
-      if (minuti > 0) parti.push(`${minuti}′`)
+      if (minuti > 0) parti.push(testoMinuti(minuti))
     }
   } else if (categoria === 'Custom') {
     // La durata segnata dall'atleta; senza, quella indicativa con «≈»
     // (src/lib/durataLibera.js).
     const d = durataDaMostrare(workout?.sections)
-    if (d) parti.push(`${d.indicativa ? '≈' : ''}${durataBreve(d.minuti).testo}`)
+    if (d) parti.push(`${d.indicativa ? '≈' : ''}${testoMinuti(d.minuti)}`)
   } else if (categoria !== 'Event') {
     const blocchi = getNormalizedBlocks(workout || {})
     if (blocchi.length > 0) {
       parti.push(`${blocchi.length} ${blocchi.length === 1 ? 'blocco' : 'blocchi'}`)
       const minuti = minutiStimati(riepilogoWorkout(blocchi).secondi)
-      if (minuti > 0) parti.push(`${minuti}′`)
+      if (minuti > 0) parti.push(testoMinuti(minuti))
     }
   }
 

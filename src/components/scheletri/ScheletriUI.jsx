@@ -22,11 +22,13 @@ import { elencoModelli } from '../../lib/modelliBloccoDb'
 import { elencoScheletri } from '../../lib/scheletriDb'
 import { chiudiTastieraSuInvio } from '../../useTastiera'
 import { LABEL } from '../../lib/stiliCard'
-import { strutturaSettimana, oreMinuti } from '../../lib/strutturaAllenamento'
+import { strutturaSettimana } from '../../lib/strutturaAllenamento'
 import { misureCard } from '../../lib/misureCard'
 import { format, parseISO } from 'date-fns'
 import { it } from 'date-fns/locale'
 import { vibraScelta } from '../../lib/aptica'
+import { ValoreDurata } from '../ValoreDurata'
+import { testoMinuti } from '../../lib/durataLibera'
 
 const INIZIALI = ['L', 'M', 'M', 'G', 'V', 'S', 'D']
 
@@ -45,7 +47,7 @@ export function RigaScheletro({ scheletro, onClick, menu, compatta = false }) {
   const k = misureCard(compatta)
   const discipline = disciplineDi(scheletro.giorni)
   const s = strutturaSettimana(scheletro.giorni)
-  const tempo = oreMinuti(s.minuti)
+  const tempo = testoMinuti(s.minuti)
   const quando = scheletro.modificato_at ?? scheletro.creato_at
   return (
     <div data-testid="riga-scheletro"
@@ -54,8 +56,8 @@ export function RigaScheletro({ scheletro, onClick, menu, compatta = false }) {
         <span className="flex items-baseline gap-2.5">
           <span data-nome className={`flex-1 min-w-0 ${k.titolo} tracking-[-.01em] text-white truncate`}>{scheletro.nome}</span>
           {tempo && (
-            <span className={`shrink-0 ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
-              {tempo.valore}{tempo.unita && <span className={`${k.unita} text-muted ml-px`}>{tempo.unita}</span>}
+            <span className={`shrink-0 whitespace-nowrap ${k.minuti} tracking-[-.02em] text-white tabular-nums`}>
+              <ValoreDurata valore={tempo} unita={`${k.unita} text-muted`} />
             </span>
           )}
         </span>

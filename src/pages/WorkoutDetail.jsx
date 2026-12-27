@@ -50,7 +50,7 @@ import { cestinoDisponibile } from '../lib/cestinoDb'
 const caricaPdf = () => import('jspdf').then(m => m.default)
 const caricaGrafica = () => import('html-to-image')
 import { blockHint } from '../lib/blockHints'
-import { durataDaMostrare, testoDurata } from '../lib/durataLibera'
+import { durataDaMostrare, testoDurata, testoMinuti } from '../lib/durataLibera'
 import { parseNotesAndRpe, formatNotesWithRpe } from '../lib/rpe'
 import { ERGOMETERS, escludiDallaRubrica } from '../lib/constants'
 import { testoBox } from '../lib/esercizi'
@@ -2436,7 +2436,7 @@ const gruppoUsato = useRef(false)
           una gara è la sua card, e resta bianca come nel calendario. */}
       {(role === 'athlete' || isOwnProfile) && athleteWorkoutId && workoutStatus === 'completed' && type !== 'Event' && (
         <EsitoCompletato dettaglio={
-          [riepilogo && `${minutiStimati(riepilogo.secondi)} min`,
+          [riepilogo && testoMinuti(minutiStimati(riepilogo.secondi)),
            durataEsito && `${durataEsito.indicativa ? 'durata stimata ≈' : ''}${testoDurata(durataEsito.minuti)}`,
            rpeAtletaDichiarato === null ? 'RPE non indicato' : `RPE ${rpeAtletaDichiarato}`]
             .filter(Boolean).join(' · ')

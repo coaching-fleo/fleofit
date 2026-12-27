@@ -4,6 +4,7 @@ import { leggiDettagliCorsa } from '../../lib/attivitaGarmin'
 import { CARD } from '../../lib/stiliCard'
 import CorniceFoglio from '../CorniceFoglio'
 import Grafico from './Grafici'
+import { ValoreDurata } from '../ValoreDurata'
 
 // Pigro: lo storico serve solo a chi apre «Chili».
 const StoricoEsercizio = lazy(() => import('../StoricoEsercizio'))
@@ -17,7 +18,7 @@ export const TOCCO = `${CARTA} transition active:scale-[.985] hover:border-white
 
 export const Valore = ({ t, misura = 'text-[34px]' }) => (
   <span className="flex items-baseline gap-1.5 min-w-0">
-    <span className={`${/^\d/.test(t.valore) ? misura : 'text-[25px]'} font-black leading-none tracking-[-.03em] text-white tabular-nums`}>{t.valore}</span>
+    <span className={`${/^\d/.test(t.valore) ? misura : 'text-[25px]'} font-black leading-none tracking-[-.03em] text-white tabular-nums whitespace-nowrap`}><ValoreDurata valore={t.valore} unita="text-[13px] font-bold tracking-normal text-gray-400" /></span>
     {t.unita && <span className="text-[13px] font-bold text-gray-400 truncate">{t.unita}</span>}
   </span>
 )

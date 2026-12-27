@@ -293,7 +293,7 @@ describe('Calendario — la riga di una sessione', () => {
   it('la riga non ripete la data che l\'intestazione sopra dice già', async () => {
     dati.workouts = [hyrox(1, 'Full Body', '2026-08-22')]
     montaCoach()
-    expect(await screen.findByText('1 blocco · 20′')).toBeInTheDocument()
+    expect(await screen.findByText('1 blocco · 20 min')).toBeInTheDocument()
     expect(screen.getByText('Sabato 22 agosto')).toBeInTheDocument()
   })
 

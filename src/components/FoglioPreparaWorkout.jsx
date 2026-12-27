@@ -37,6 +37,7 @@ import { categoriaDi, corsia } from '../lib/categorie'
 import { coloreCategoria, conVelo } from '../lib/colori'
 import { BOTTONE_BRAND, BOTTONE_QUIETO, LABEL, RIGA } from '../lib/stiliCard'
 import { anteprimaSeduta } from '../lib/anteprimaSeduta'
+import { testoMinuti } from '../lib/durataLibera'
 import { vociDaRisposta, tuttoDallIA, occupatiPerData, limitiData } from '../lib/preparaWorkout'
 import { mancantiNelWorkout } from '../lib/controlloFrase'
 import { generaTitolo } from '../lib/workoutTitle'
@@ -360,7 +361,7 @@ function Riassunto({ voce }) {
         </p>
       ))}
       {(resto > 0 || minuti != null) && (
-        <p className="text-muted">{[resto > 0 ? `+${resto}` : null, minuti != null ? `≈ ${minuti}′` : null].filter(Boolean).join(' · ')}</p>
+        <p className="text-muted">{[resto > 0 ? `+${resto}` : null, minuti != null ? `≈ ${testoMinuti(minuti)}` : null].filter(Boolean).join(' · ')}</p>
       )}
     </div>
   )

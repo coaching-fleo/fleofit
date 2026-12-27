@@ -7,6 +7,8 @@
 // DESIGN.md, «La Testata con Foto» e «I numeri e la sequenza».
 
 import { conVelo } from '../lib/colori'
+import { ValoreDurata } from './ValoreDurata'
+import { testoMinuti } from '../lib/durataLibera'
 
 /** L'etichetta piccola sopra un numero. */
 export const ETICHETTA_NUMERO = 'text-[11px] font-bold uppercase tracking-[.1em] text-muted'
@@ -25,7 +27,7 @@ export function NumeriSeduta({ minuti, intensita, rpe, colore, compatto = false 
       {minuti > 0 && (
         <div className="shrink-0">
           <span className={ETICHETTA_NUMERO}>Durata</span>
-          <b className={cifra}>{minuti}<small className={`ml-1 ${UNITA}`}>min</small></b>
+          <b className={cifra}><ValoreDurata valore={testoMinuti(minuti)} unita={UNITA} /></b>
         </div>
       )}
       {int && (

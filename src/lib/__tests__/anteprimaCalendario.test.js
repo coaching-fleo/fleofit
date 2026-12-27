@@ -12,13 +12,13 @@ describe('sedutaInAnteprima', () => {
     const s = sedutaInAnteprima(riga({ category: 'Running', steps: [
       { type: 'warmup', duration: '10 min' }, { type: 'run', duration: '30 min' },
     ] }), OGGI)
-    expect(s).toMatchObject({ titolo: 'Soglia', etichetta: 'Running', stato: 'Da fare', dettagli: '≈ 40′ · 2 fasi', rpe: null, nota: null })
+    expect(s).toMatchObject({ titolo: 'Soglia', etichetta: 'Running', stato: 'Da fare', dettagli: '≈ 40 min · 2 fasi', rpe: null, nota: null })
   })
 
   it('fatta: RPE e nota dell\'atleta, senza marcatori', () => {
     const s = sedutaInAnteprima(riga({ category: 'Custom', isAutonomous: true, durataMin: 70 },
       { status: 'completed', notes: '[RPE: 7/10] Tutto bene' }), OGGI)
-    expect(s).toMatchObject({ stato: 'Fatto', rpe: 7, nota: 'Tutto bene', dettagli: '1 h 10′' })
+    expect(s).toMatchObject({ stato: 'Fatto', rpe: 7, nota: 'Tutto bene', dettagli: '1 h 10 min' })
   })
 
   it('passata e non fatta è saltata; una gara non ha stato né durata', () => {
