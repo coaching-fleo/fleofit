@@ -60,16 +60,6 @@ export function fasciaComeStai(valore) {
 
 const media = (valori) => (valori.length ? arrotonda(valori.reduce((a, b) => a + b, 0) / valori.length) : null)
 
-/** La media della squadra (o delle righe passate) settimana per settimana. */
-export function comeStaiPerSettimana(righe = [], settimane = []) {
-  return settimane.map(s => ({
-    chiave: s.chiave,
-    valore: media(righe
-      .filter(r => r?.giorno >= s.da && r.giorno <= s.a)
-      .map(punteggio).filter(v => v != null)),
-  }))
-}
-
 /** La media di un atleta su tutto il periodo. */
 export function mediaComeStaiPer(righe = [], atletaId, settimane = []) {
   if (!settimane.length) return null

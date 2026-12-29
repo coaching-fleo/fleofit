@@ -22,9 +22,12 @@ import { percorsoSeduta } from '../lib/assegnazioneScelta'
 import { FUNZIONE_ANALISI_CORSA } from '../lib/analisiCorsa'
 import { PERIODI_REPORT, SETTIMANA, leggiIntervallo, leggiPeriodo, percorsoReport, testoIntervallo } from '../lib/periodoReport'
 import { FoglioRegoleReport } from '../components/FoglioRegoleReport'
+import { FiltriAnalisi } from '../components/AnalisiUI'
 import { TestataReportDesktop } from '../components/ReportDesktop'
 import { SceltaPeriodo } from '../components/ReportUI'
 import { TestataReportAtleta, BarraAtleta } from '../components/ReportAtletaUI'
+import { TastoAtleti } from '../components/report/AtletiReport'
+import { useScartoReport } from '../components/report/listaAtleti'
 import ReportUnico from '../components/report/ReportUnico'
 import { useQuadroAtleta } from '../components/report/useQuadroAtleta'
 // L'analisi della corsa: pigra, il report non la paga.
@@ -55,10 +58,11 @@ function useQuando(id, analisiCorsa) {
   return { parametri, esempio, periodo, intervallo, lungo, inCorsa: !!lungo && analisiCorsa !== false && parametri.get('categoria') === 'Running' }
 }
 
+/** Sul computer «Tutti i dati» sta nella testata (`onTutti` nullo): sotto cominciano i riquadri. */
 function Corsa({ id, onNomi, onTutti }) {
   return (
     <>
-      <button type="button" onClick={onTutti} className="mt-3 h-11 px-4 rounded-full bg-white/[.08] text-[13px] font-bold text-white print:hidden">Tutti i dati</button>
+      {onTutti && <button type="button" onClick={onTutti} className="mt-3 h-11 px-4 rounded-full bg-white/[.08] text-[13px] font-bold text-white print:hidden">Tutti i dati</button>}
       <Suspense fallback={<div aria-hidden="true" className="mt-3 h-64 rounded-3xl bg-[#1e1e1e] border border-[#2a2a2a] animate-pulse" />}><AnalisiPeriodo atletaId={id} onNomi={onNomi} /></Suspense>
     </>
   )
@@ -70,7 +74,7 @@ function Pagina({ id, role }) {
   const indietro = useIndietro('/report')
   const analisiCorsa = useFunzione(FUNZIONE_ANALISI_CORSA)
   const { parametri, esempio, periodo, intervallo, lungo, inCorsa } = useQuando(id, analisiCorsa)
-  const [scarto, setScarto] = useState(0)
+  const [scarto, setScarto] = useScartoReport()
   // L'istante si fissa all'apertura: da qui dipendono settimana, fermo e finestre.
   const [oggi] = useState(() => new Date())
   // [lui, l'altro] quando la corsa mette a confronto due atleti: la testata li dice tutti e due.
@@ -101,7 +105,8 @@ function Pagina({ id, role }) {
   }
   const apriScheda = () => navigate(`/athletes/${id}`)
   const crea = () => navigate('/create')
-  const corpo = inCorsa ? <Corsa id={id} onNomi={setNomi} onTutti={() => vai({ ...quando, categoria: null, con: null })} /> : (
+  const tuttiIDati = () => vai({ ...quando, categoria: null, con: null })
+  const corpo = inCorsa ? <Corsa id={id} onNomi={setNomi} onTutti={desktop ? null : tuttiIDati} /> : (
     <ReportUnico atletaId={id} desktop={desktop} dati={dati} oggi={oggi} onRegole={() => setRegoleAperte(true)}
       periodo={date || (lungo ? `Ultime ${lungo} settimane` : `Settimana ${settimana.etichetta}`)}
       onSeduta={(s) => s.workoutId && navigate(percorsoSeduta(s.workoutId, { atletaId: id, awId: s.id }))}
@@ -113,11 +118,13 @@ function Pagina({ id, role }) {
   )
 
   if (desktop) return (
-    <div data-disposizione="desktop" className="px-8 max-w-[1280px] desktop-largo mx-auto pb-[var(--fondo-pagina)]">
-      <TestataReportDesktop {...comuni} sopratitolo="Report atleta" titolo={titolo} foto={dati.atleta?.photo_url || null}
-        settimana={`Settimana ${settimana.numero} · ${settimana.etichetta}${settimana.corrente ? ' · in corso' : ''}`}
-        onScheda={apriScheda} onCrea={crea} onRegole={() => setRegoleAperte(true)} />
-      <div className="cascata">{corpo}</div>
+    <div data-disposizione="desktop" className="contents">
+      <TestataReportDesktop {...comuni} titolo={titolo} foto={dati.atleta?.photo_url || null}
+        giorni={dati.giorni || `Settimana ${settimana.numero} · ${settimana.etichetta}${settimana.corrente ? ' · in corso' : ''}`}
+        strumenti={inCorsa ? <FiltriAnalisi onStampa={() => window.print()} onTutti={tuttiIDati} /> : null}
+        onScheda={apriScheda} onCrea={crea} onRegole={inCorsa ? null : () => setRegoleAperte(true)} />
+      <TastoAtleti />
+      <div className="cascata col-start-2 row-start-2 min-w-0">{corpo}</div>
       {foglioRegole}
     </div>
   )
@@ -125,6 +132,7 @@ function Pagina({ id, role }) {
     <div className="px-4 max-w-2xl mx-auto pb-[var(--fondo-pagina)]">
       <TestataReportAtleta {...comuni} nome={titolo} foto={dati.atleta?.photo_url} etichetta={settimana.etichetta}
         numero={settimana.numero} corrente={settimana.corrente} onIndietro={indietro} />
+      <TastoAtleti />
       <div className="cascata">{corpo}</div>
       {!inCorsa && <BarraAtleta onScheda={apriScheda} onCrea={crea} />}
       {foglioRegole}

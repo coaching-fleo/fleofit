@@ -69,6 +69,7 @@ const WorkoutsArchive = lazy(() => import('./pages/WorkoutsArchive'))
 const CollegaTV = lazy(() => import('./pages/CollegaTV'))
 const WeeklyReport = lazy(() => import('./pages/WeeklyReport'))
 const AthleteReport = lazy(() => import('./pages/AthleteReport'))
+const AtletiReport = lazy(() => import('./components/report/AtletiReport'))
 // Solo desktop coach: fuori dal desktop la pagina rimanda da sé a /report.
 const Analisi = lazy(() => import('./pages/Analisi'))
 const Settings = lazy(() => import('./pages/Settings'))
@@ -1107,8 +1108,10 @@ function App() {
             {/* Riservata al coach: la pagina rimanda l'atleta alla Home da sé,
                 come fa /athletes. Non è una guardia di sicurezza — quella la
                 fanno le policy RLS — ma di interfaccia. */}
-            <Route path="/report" element={<WeeklyReport />} />
-            <Route path="/report/:id" element={<AthleteReport />} />
+            <Route element={<AtletiReport />}>
+              <Route path="/report" element={<WeeklyReport />} />
+              <Route path="/report/:id" element={<AthleteReport />} />
+            </Route>
             <Route path="/analisi" element={<Analisi />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/messaggi" element={<Messaggi />} />

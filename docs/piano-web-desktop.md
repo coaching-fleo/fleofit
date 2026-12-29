@@ -236,7 +236,8 @@ Regola d'oro: **sotto i 1024 px non cambia un pixel, e nelle app native non camb
   indietro, settimana accanto al titolo) e due colonne. I pezzi sono scritti una volta
   (`pEroe`, `pRighe`…, come in `AthleteDetail`): il telefono li impila nell'ordine di sempre.
   Nel report atleta «Scheda» e «Crea» passano dalla barra in fondo alla testata.
-  Dal 29/12/2026 il corpo del report atleta è a tre colonne (`TreColonne.jsx`, `memoria/report.md`, «9-riquadri»).
+  Dal 29/12/2026 il corpo del report atleta è a tre colonne (`TreColonne.jsx`, `memoria/report.md`, «9-riquadri»),
+  e quello della squadra uguale, con la tabella degli atleti in fondo («9-squadra»). Da 1200px, a sinistra, la lista di tutti gli atleti con la ricerca («9-lista-atleti»).
 - **Scheda workout** e **Impostazioni** su due colonne (13/10/2026, stesso schema dei pezzi
   scritti una volta). Tutte le pagine del coach hanno ora una versione desktop.
 

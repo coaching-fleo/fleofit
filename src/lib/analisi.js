@@ -1,6 +1,5 @@
-// La pagina Analisi della versione desktop (docs/superpowers/plans/
-// 2026-10-13-desktop-analisi-e-confronto.md): come sta andando la squadra su
-// un periodo di settimane, invece della sola settimana del report.
+// Periodi, aderenza e pausa su più settimane: li usano i report (`riquadri/`) e la
+// loro scelta del periodo.
 //
 // Funzioni PURE su array già caricati, come `reportSettimanale.js`: nessun
 // fetch, nessuna data implicita. Chi calcola qui non disegna.
@@ -8,8 +7,7 @@
 // 🔴 Un numero che compare anche nel Report deve essere LO STESSO numero. Per
 // questo qui non si ricalcola niente che esista già: la settimana viene da
 // `settimanaReport`, la parte trascorsa da `parteTrascorsa`, il carico da
-// `caricoDi`, l'ACWR da `rapportoCarico` + `storicoCronico`. Una seconda copia
-// di una di queste formule darebbe due numeri diversi per la stessa settimana,
+// `caricoDi`. Una seconda copia di una di queste formule darebbe due numeri diversi per la stessa settimana,
 // e nessuno dei due sarebbe sbagliato preso da solo.
 //
 // ⚠️ Le tre regole del report valgono anche qui: aderenza sulla parte
@@ -23,15 +21,9 @@
 //    lasciano traccia nel dato, quindi non si possono escludere.
 
 import { subWeeks } from 'date-fns'
-import { durataWorkout } from './statistiche'
 import { categoriaDi } from './categorie'
 import { parseNotePausa } from './pausa'
-import { gradimentoDi } from './gradimento'
-import { scarto } from './andamento'
-import { ultimoAllenamento } from './tabellaAtleti'
-import {
-  settimanaReport, parteTrascorsa, caricoDi, rapportoCarico, storicoCronico, scartoRpeDi,
-} from './reportSettimanale'
+import { settimanaReport, parteTrascorsa, caricoDi } from './reportSettimanale'
 
 /** I periodi che la pagina offre, in settimane. */
 export const PERIODI = [4, 8, 12, 26]
@@ -168,111 +160,10 @@ export function numeriPeriodo(atleti = [], righe = [], settimane = []) {
   }
 }
 
-/** Quali campi si confrontano in punti (differenza) invece che in percentuale. */
-const IN_PUNTI = new Set(['aderenza', 'rpeMedio'])
-
-/**
- * Ogni numero del periodo con lo scarto dal precedente.
- * `scarto` è `null` quando non si può dire (precedente vuoto o mancante):
- * «+∞%» non è un'informazione.
- */
-export function confrontoPeriodi(corrente = {}, precedente = {}) {
-  const esito = {}
-  for (const [campo, valore] of Object.entries(corrente)) {
-    const prima = precedente?.[campo]
-    if (IN_PUNTI.has(campo)) {
-      esito[campo] = {
-        valore,
-        scarto: valore == null || prima == null ? null : Math.round((valore - prima) * 10) / 10,
-        unita: 'punti',
-      }
-    } else {
-      esito[campo] = { valore, scarto: valore == null || prima == null ? null : scarto(valore, prima), unita: '%' }
-    }
-  }
-  return esito
-}
-
-/** L'aderenza della squadra settimana per settimana. */
-export function aderenzaPerSettimana(atleti = [], righe = [], settimane = []) {
-  const g = griglia(atleti, righe, settimane)
-  return settimane.map((s, i) => ({ chiave: s.chiave, valore: aderenzaDi(g.map(r => r.celle[i])) }))
-}
-
 /** La mappa atleti × settimane. */
 export function mappaAderenza(atleti = [], righe = [], settimane = []) {
   return griglia(atleti, righe, settimane).map(({ atleta, celle }) => ({
     atleta: { id: atleta.id, nome: nomeAtleta(atleta) },
     celle: celle.map(({ chiave, valore, stato }) => ({ chiave, valore, stato })),
   }))
-}
-
-/**
- * I minuti completati per categoria, settimana per settimana.
- * ⚠️ Minuti e non carico (minuti × RPE): il carico esclude le sedute senza RPE
- * dichiarato, e una categoria in cui l'RPE si segna poco sembrerebbe vuota.
- */
-export function caricoPerCategoria(righe = [], settimane = []) {
-  return settimane.map(s => {
-    const voce = { chiave: s.chiave, Hyrox: 0, Running: 0, Gym: 0, Custom: 0 }
-    for (const r of nellaSettimana(righe, s)) {
-      if (r.status !== 'completed' || (s.fino && r.completed_date > s.fino)) continue
-      const cat = categoriaDi(r.workouts?.sections)
-      if (cat in voce) voce[cat] += durataWorkout(r.workouts?.sections)
-    }
-    return voce
-  })
-}
-
-/**
- * La quota di «mi è piaciuto» fra chi ha risposto, settimana per settimana.
- * «Nessuna preferenza» è una risposta e conta nel denominatore; chi non è mai
- * stato interpellato no (vedi `gradimento.js`).
- */
-export function gradimentoPerSettimana(righe = [], settimane = []) {
-  return settimane.map(s => {
-    let si = 0, risposte = 0
-    for (const r of nellaSettimana(righe, s)) {
-      if (r.status !== 'completed' || (s.fino && r.completed_date > s.fino)) continue
-      const g = gradimentoDi(r.notes)
-      if (!g) continue
-      risposte++
-      if (g === 'si') si++
-    }
-    return { chiave: s.chiave, valore: risposte > 0 ? Math.round((si / risposte) * 100) : null }
-  })
-}
-
-/**
- * Una riga per atleta, per la tabella ordinabile.
- *
- * 🔴 `acwr` è quello della settimana IN CORSO (l'ultima del periodo), calcolato
- * esattamente come in `reportSettimanale`: stesse sedute, stessa finestra
- * cronica. Un test lo confronta col report.
- */
-export function tabellaAnalisi(atleti = [], righe = [], settimane = []) {
-  const ultime = ultimoAllenamento(righe)
-  const ultima = settimane[settimane.length - 1]
-  return griglia(atleti, righe, settimane).map(({ atleta, sue, celle }) => {
-    const completate = completateDi(celle)
-    const carico = caricoDi(completate)
-    let acwr = null
-    if (ultima) {
-      const chiuse = parteTrascorsa(nellaSettimana(sue, ultima), ultima).filter(r => r.status === 'completed')
-      acwr = rapportoCarico(caricoDi(chiuse).punti, storicoCronico(sue, ultima.inizio))
-    }
-    return {
-      id: atleta.id,
-      nome: nomeAtleta(atleta),
-      foto: atleta.photo_url || null,
-      pausa: parseNotePausa(atleta.notes).inPausa,
-      sedute: carico.sessioni,
-      aderenza: aderenzaDi(celle),
-      ore: oreDi(carico),
-      rpeMedio: carico.rpeMedio,
-      scartoRpe: scartoRpeDi(completate).valore,
-      acwr,
-      ultima: ultime.get(atleta.id) || null,
-    }
-  })
 }

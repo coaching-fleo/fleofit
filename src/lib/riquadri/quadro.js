@@ -15,7 +15,7 @@ import { seduteDi, tempoEChilometri } from './tempo'
 const SETTE = ['L', 'M', 'M', 'G', 'V', 'S', 'D']
 const MINIMO_GIUDIZIO = 3
 const iso = (d) => format(d, 'yyyy-MM-dd')
-const media = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null)
+export const media = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null)
 const uno = (n) => (n == null ? null : decimale(Math.round(n * 10) / 10))
 const intero = (n) => String(Math.round(n))
 
@@ -32,8 +32,8 @@ export function passiDi(settimane, oggi) {
   })
 }
 
-const nel = (giorno, p) => giorno >= p.da && giorno <= p.a
-const punti = (passi, valore) => passi.map(p => ({ breve: p.breve, nome: p.nome, valore: p.futuro ? null : valore(p) }))
+export const nel = (giorno, p) => giorno >= p.da && giorno <= p.a
+export const punti = (passi, valore) => passi.map(p => ({ breve: p.breve, nome: p.nome, valore: p.futuro ? null : valore(p) }))
 
 function allenamenti({ atleta, righe, settimane, passi, regole }) {
   const { contate } = sedutePeriodo({ atleta, righe, settimane })
@@ -116,7 +116,7 @@ function orologio({ giornate, settimane, passi, guasto }) {
 }
 
 const NOMI = { sonno: 'Sonno', energia: 'Energia', dolori: 'Dolori', stress: 'Stress' }
-function comeSta({ comeStai, settimane, passi }) {
+export function comeSta({ comeStai, settimane, passi }) {
   const righe = risposteComeStai(comeStai, settimane).map(d => {
     const ultima = [...d.celle].reverse().find(c => c.livello != null)
     return {

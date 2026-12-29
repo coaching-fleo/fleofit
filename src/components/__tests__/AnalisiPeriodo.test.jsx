@@ -14,6 +14,8 @@ import { COACHING_ID } from '../../lib/constants'
 //    mostrerebbe un'aderenza più bassa del vero (Review Focus 1 del piano);
 //  · la lettura fallita, che non deve sembrare una squadra ferma;
 //  · il filtro sull'atleta, che vive nell'URL per poter tornare indietro;
+//  · dal 29/12/2026 la squadra ha una pagina sola per ogni periodo (`WeeklyReport`),
+//    e `AnalisiPeriodo` è solo la corsa di un atleta;
 //  · dal 17/12/2026 Analisi sta DENTRO il Report (`?periodo=`): il vecchio
 //    indirizzo rimanda lì, e sul telefono la tabella diventa una lista.
 
@@ -38,6 +40,7 @@ vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
 
 const Analisi = (await import('../../pages/Analisi')).default
 const AnalisiPeriodo = (await import('../AnalisiPeriodo')).default
+const WeeklyReport = (await import('../../pages/WeeklyReport')).default
 
 function DiUnAtleta() {
   const { id } = useParams()
@@ -67,7 +70,7 @@ const monta = (percorso = '/report?periodo=8') => render(
       <Sonda />
       <Routes>
         <Route path="/analisi" element={<Analisi />} />
-        <Route path="/report" element={<AnalisiPeriodo />} />
+        <Route path="/report" element={<WeeklyReport />} />
         <Route path="/report/:id" element={<DiUnAtleta />} />
       </Routes>
     </AuthContext.Provider>
@@ -97,7 +100,7 @@ describe('Analisi — statistiche d\'uso', () => {
   it('aprire un periodo lungo dice report_aperto «analisi», una volta sola', async () => {
     monta()
     await screen.findByRole('row', { name: /Anna/ })
-    expect(traccia.mock.calls).toEqual([['report_aperto', { tipo: 'analisi' }]])
+    expect(traccia.mock.calls).toEqual([['report_aperto', { tipo: 'analisi' }], ['report_aperto', { tipo: 'settimanale' }]])
   })
 })
 
@@ -107,8 +110,8 @@ describe('Analisi', () => {
     dati.assegnazioni = Array.from({ length: 1600 }, (_, i) => fatto('a1', giorni[i % giorni.length]))
     monta()
     const riga = await screen.findByRole('row', { name: /Anna/ })
-    // it-IT non raggruppa sotto le 10.000: «1600». Con una pagina sola sarebbe 1000.
-    expect(riga.textContent).toMatch(/Anna Rossi1600/)
+    // Con una pagina sola sarebbe 1000.
+    expect(riga.textContent).toContain('1600 su 1600')
     expect(finto.chiamateA('athlete_workouts', 'range')).toHaveLength(2)
     // Il coach non è un atleta da seguire.
     expect(screen.queryByRole('row', { name: /Coach/ })).toBeNull()
@@ -129,30 +132,6 @@ describe('Analisi', () => {
     await waitFor(() => expect(rotta()).toBe('/report/a2?periodo=12'))
   })
 
-  it('nel report di un atleta ci sono solo i suoi numeri', async () => {
-    dati.assegnazioni = [fatto('a1', '2026-10-05'), fatto('a2', '2026-10-06')]
-    monta('/report/a1?periodo=8')
-    expect(await screen.findByRole('row', { name: /Anna/ })).toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /Bruno/ })).toBeNull()
-    // «Atleti attivi 1 su 1» non dice niente su un atleta solo.
-    expect(screen.queryByText('Atleti attivi')).toBeNull()
-  })
-
-  it('nel report di un atleta si leggono solo le sue righe, in quello di squadra quelle di tutti', async () => {
-    dati.assegnazioni = [fatto('a1', '2026-10-05')]
-    const { unmount } = monta('/report/a1?periodo=8')
-    await screen.findByRole('row', { name: /Anna/ })
-    expect(finto.chiamateA('athlete_workouts', 'eq').map(c => c.args)).toEqual([['athlete_id', 'a1']])
-    expect(finto.chiamateA('come_stai', 'eq').map(c => c.args)).toEqual([['athlete_id', 'a1']])
-    unmount()
-    finto.chiamate.length = 0
-    dati.pagina = 0
-    monta()
-    await screen.findByRole('row', { name: /Anna/ })
-    expect(finto.chiamateA('athlete_workouts', 'eq')).toEqual([])
-    expect(finto.chiamateA('come_stai', 'eq')).toEqual([])
-  })
-
   it('atleta non in rubrica, sul PC: niente «Esporta CSV», che scaricherebbe tutta la squadra a zero', async () => {
     schermo(true)
     monta('/report/tolto?periodo=8')
@@ -164,21 +143,6 @@ describe('Analisi', () => {
     monta('/report/tolto?periodo=8')
     expect(await screen.findByText('Questo atleta non è in rubrica')).toBeInTheDocument()
     expect(screen.queryByRole('row')).toBeNull()
-  })
-
-  it('lo storico di un esercizio compare solo con un atleta scelto', async () => {
-    const conEsercizio = { ...fatto('a1', '2026-10-05') }
-    conEsercizio.workouts = { ...conEsercizio.workouts, sections: { category: 'Hyrox', blocks: [{ type: 'For Time', params: { rounds: '1' }, exercises: [{ id: 1, name: 'Wall Balls', reps: '20', kg: '9' }] }] } }
-    dati.assegnazioni = [conEsercizio]
-    const { unmount } = monta()
-    await screen.findByRole('row', { name: /Anna/ })
-    expect(screen.queryByRole('heading', { name: 'Storico di un esercizio' })).toBeNull()
-    unmount()
-
-    dati.pagina = 0
-    monta('/report/a1?periodo=8')
-    expect(await screen.findByRole('heading', { name: 'Storico di un esercizio' })).toBeInTheDocument()
-    expect(await screen.findByText(/9 kg · 20 rip\./)).toBeInTheDocument()
   })
 
   it('«Esporta CSV» scarica la tabella degli atleti', async () => {
@@ -214,7 +178,7 @@ describe('Analisi', () => {
     // (4,5 + 3) / 2 = 3,8 — la media dei giorni, non delle singole risposte.
     expect(anna.textContent).toMatch(/3,8/)
     expect(screen.getByRole('row', { name: /Bruno/ }).textContent).toMatch(/—/)
-    expect(screen.getByRole('heading', { name: 'Come sta' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Come sta la squadra' })).toBeInTheDocument()
   })
 
   it('«Come sta» legge a pagine: oltre mille risposte non se ne perde nessuna', async () => {
@@ -227,7 +191,7 @@ describe('Analisi', () => {
     ]
     monta()
     const anna = await screen.findByRole('row', { name: /Anna/ })
-    await waitFor(() => expect(anna.textContent).toMatch(/5\/5/))
+    await waitFor(() => expect(anna.textContent).toContain('5 su 5'))
     expect(finto.chiamateA('come_stai', 'range')).toHaveLength(2)
   })
 
@@ -257,26 +221,25 @@ describe('Analisi — «Dal… al…»', () => {
     // 8 e 23 settembre stanno nella stessa settimana del primo e dell'ultimo giorno.
     dati.assegnazioni = ['2026-09-08', '2026-09-09', '2026-09-16', '2026-09-22', '2026-09-23'].map(g => fatto('a1', g))
     monta(LIBERO)
-    expect((await screen.findByRole('row', { name: /Anna/ })).textContent).toMatch(/Anna Rossi3100%/)
-    expect(screen.getByText('9 set – 22 set 2026')).toBeInTheDocument()
+    expect((await screen.findByRole('row', { name: /Anna/ })).textContent).toContain('3 su 3')
+    expect(screen.getAllByText(/^9 set – 22 set/).length).toBeGreaterThan(0)
   })
 
-  it('legge anche il periodo prima e le quattro settimane dell\'ACWR', async () => {
+  it('legge anche lo storico dei verdetti e la settimana da programmare', async () => {
     monta('/report?da=2026-10-12&a=2026-10-13')
     await screen.findByRole('row', { name: /Anna/ })
-    expect(finto.chiamateA('athlete_workouts', 'gte')[0].args).toEqual(['completed_date', '2026-09-14'])
-    expect(finto.chiamateA('athlete_workouts', 'lte')[0].args).toEqual(['completed_date', '2026-10-18'])
+    expect(finto.chiamateA('athlete_workouts', 'gte')[0].args).toEqual(['completed_date', '2026-08-28'])
+    expect(finto.chiamateA('athlete_workouts', 'lte')[0].args).toEqual(['completed_date', '2026-10-25'])
   })
 
-  it('un periodo passato: l\'ACWR è quello della settimana intera, e il titolo dice quale', async () => {
+  it('un periodo passato: l\'ACWR è quello della settimana intera', async () => {
     // Cinque settimane uguali, tre sedute l'una: ACWR 1. Il periodo finisce di
     // martedì: contando solo due giorni sembrerebbe uno scarico (0,33).
     const lunedi = ['2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21']
     const piu = (g, n) => { const d = new Date(`${g}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
     dati.assegnazioni = lunedi.flatMap(g => [0, 3, 5].map(n => fatto('a1', piu(g, n))))
     monta('/report?da=2026-08-26&a=2026-09-22')
-    expect((await screen.findByRole('row', { name: /Anna/ })).textContent).toMatch(/-11—/) // scarto -1, ACWR 1, «Come sta» —
-    expect(screen.getByRole('heading', { name: 'Carico: ACWR della settimana del 21 set' })).toBeInTheDocument()
+    expect((await screen.findByRole('row', { name: /Anna/ })).textContent).toContain('1×')
   })
 
   it('un clic su un atleta porta con sé le date', async () => {
@@ -284,12 +247,12 @@ describe('Analisi — «Dal… al…»', () => {
     monta(`${LIBERO}&categoria=Hyrox`)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     await user.click(await screen.findByRole('row', { name: /Bruno/ }))
-    await waitFor(() => expect(rotta()).toBe('/report/a2?da=2026-09-09&a=2026-09-22&categoria=Hyrox'))
+    await waitFor(() => expect(rotta()).toBe('/report/a2?da=2026-09-09&a=2026-09-22'))
   })
 
   it('cinquantadue settimane che toccano 53 lunedì: ci sono tutte', async () => {
     monta('/report?da=2020-01-01&a=2026-10-14')
-    const mappa = await screen.findByRole('img', { name: 'Aderenza di Anna Rossi' })
-    expect(mappa.querySelectorAll('[data-cella]')).toHaveLength(53)
+    const riga = await screen.findByRole('row', { name: /Anna/ })
+    expect(riga.querySelectorAll('[data-passo]')).toHaveLength(53)
   })
 })

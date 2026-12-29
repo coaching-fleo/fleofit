@@ -1,5 +1,6 @@
 // Tre argomenti, tre colonne: in ognuna un grafico che guida e gli altri
-// numeri in righe. Sul telefono le stesse tre sezioni, una sotto l'altra.
+// numeri in righe. Sul telefono le stesse tre sezioni, una sotto l'altra. Le usano il
+// report di un atleta (`COLONNE`) e quello della squadra, che passa le sue.
 import Grafico from './Grafici'
 import { CARTA, Frase, RigaSeduta, Valore } from './Pezzi'
 import GraficoGrande from './GraficoGrande'
@@ -12,16 +13,17 @@ const COLONNE = [
 ]
 const VOCE = 'w-full text-left rounded-xl transition-colors enabled:hover:bg-white/[.05]'
 
-// Con tre colonne sotto i 1100px (l'iPhone Duo aperto) lo spazio è poco: la frase va sotto
+// Con tre colonne in meno di 1200px (l'iPhone Duo aperto, o la lista degli atleti di fianco:
+// si misura il contenitore, non la finestra) lo spazio è poco: la frase va sotto
 // il numero, e le righe perdono il disegno prima del nome.
 function Guida({ t, desktop, alta, onApri }) {
   return (
-    <div className={alta ? 'min-h-[274px] max-[1099px]:min-h-[318px]' : ''}>
+    <div className={alta ? 'min-h-[274px] @max-[1199px]:min-h-[318px]' : ''}>
       <button type="button" onClick={() => onApri(t)} disabled={t.valore == null} className={`${VOCE} py-1`}>
         <span className="block text-[14px] font-bold text-gray-300">{t.titolo}</span>
-        <span className={`mt-2 flex items-baseline justify-between gap-4 ${desktop ? 'max-[1099px]:flex-col max-[1099px]:gap-1' : ''}`}>
-          <span className={`shrink-0 ${desktop ? 'max-[1099px]:min-h-10' : ''}`}>{t.valore == null ? <span className="text-[40px] font-black leading-none text-gray-500">—</span> : <Valore t={t} misura="text-[40px]" parola="text-[34px]" />}</span>
-          <Frase t={t} className={desktop ? 'min-[1100px]:text-right max-[1099px]:min-h-[40px]' : 'text-right'} />
+        <span className={`mt-2 flex items-baseline justify-between gap-4 ${desktop ? '@max-[1199px]:flex-col @max-[1199px]:gap-1' : ''}`}>
+          <span className={`shrink-0 ${desktop ? '@max-[1199px]:min-h-10' : ''}`}>{t.valore == null ? <span className="text-[40px] font-black leading-none text-gray-500">—</span> : <Valore t={t} misura="text-[40px]" parola="text-[34px]" />}</span>
+          <Frase t={t} className={desktop ? '@min-[1200px]:text-right @max-[1199px]:min-h-[40px]' : 'text-right'} />
         </span>
       </button>
       {t.valore != null && <div className="mt-4"><GraficoGrande t={t} altezza={116} etichette={desktop ? 4 : 5} /></div>}
@@ -35,7 +37,7 @@ function Riga({ t, desktop, onApri }) {
     <li className="border-t border-white/[.07]">
       <button type="button" disabled={vuota} onClick={() => onApri(t)} className={`${VOCE} min-h-[60px] py-2 flex items-center gap-3`}>
         <span className="flex-1 min-w-0"><span className="block text-[14px] font-bold text-white">{t.titolo}</span><Frase t={t} className="[text-wrap:balance]" /></span>
-        {!vuota && <span className={`w-[64px] shrink-0 ${desktop ? 'max-[1099px]:hidden' : ''}`}><Grafico t={t} altezza={26} /></span>}
+        {!vuota && <span className={`w-[64px] shrink-0 ${desktop ? '@max-[999px]:hidden' : ''}`}><Grafico t={t} altezza={26} /></span>}
         <span className="min-w-[84px] shrink-0 flex justify-end">{vuota ? <span className="text-[20px] font-black text-gray-500">—</span> : <Valore t={t} misura="text-[20px]" parola="text-[17px]" />}</span>
       </button>
     </li>
@@ -49,7 +51,7 @@ function Fondo({ t, desktop, onApri }) {
         <span className="flex items-baseline justify-between gap-4"><span className="text-[14px] font-bold text-white">{t.titolo}</span>{t.valore != null && <Valore t={t} misura="text-[20px]" parola="text-[17px]" />}</span>
         <Frase t={t} />
       </button>
-      {t.valore != null && <div className="mt-2"><Grafico t={t} colonne={desktop ? 'grid-cols-1 min-[1100px]:grid-cols-2' : undefined} /></div>}
+      {t.valore != null && <div className="mt-2"><Grafico t={t} colonne={desktop ? 'grid-cols-1 @min-[1000px]:grid-cols-2' : undefined} /></div>}
     </div>
   )
 }
@@ -79,14 +81,15 @@ function Fonte({ tessere }) {
   return <p className="px-1 text-[13px] font-medium leading-snug text-gray-400">{con.map((t, i) => (i ? t.titolo.toLowerCase() : t.titolo)).join(', ')}: dati da {fonti.join(' e ')}.</p>
 }
 
-export default function TreColonne({ tessere, desktop, onApri, onSeduta }) {
+export default function TreColonne({ tessere, colonne = COLONNE, desktop, onApri, onSeduta }) {
   const di = (chiave) => tessere.find(t => t.chiave === chiave)
   // Le tre righe partono alla stessa altezza, ma se nessuna ha un grafico non si tiene un posto vuoto.
-  const conGrafico = COLONNE.some(c => di(c.guida).valore != null)
+  const conGrafico = colonne.some(c => di(c.guida).valore != null)
   return (
     <>
+      <div className="@container">
       <div className={`grid gap-3 ${desktop ? 'grid-cols-3' : ''}`}>
-        {COLONNE.map(c => (
+        {colonne.map(c => (
           <section key={c.titolo} aria-label={c.titolo} className={`${CARTA} p-5`}>
             <h2 className="mb-4 text-[20px] font-black tracking-[-.02em] text-white">{c.titolo}</h2>
             <Guida alta={desktop && conGrafico} t={di(c.guida)} desktop={desktop} onApri={onApri} />
@@ -95,8 +98,9 @@ export default function TreColonne({ tessere, desktop, onApri, onSeduta }) {
           </section>
         ))}
       </div>
+      </div>
       <Fonte tessere={tessere} />
-      <Sedute t={di('sedute')} desktop={desktop} onApri={onApri} onSeduta={onSeduta} />
+      {di('sedute') && <Sedute t={di('sedute')} desktop={desktop} onApri={onApri} onSeduta={onSeduta} />}
     </>
   )
 }

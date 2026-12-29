@@ -2,7 +2,7 @@
 // lista di squadra»): chi ha corso nel periodo, prima chi è più carico (in ordine
 // alfabetico se di nessuno si sa quanto è carico). Il tocco apre il report dell'atleta; con «Confronta» se ne scelgono due.
 //
-// ⚠️ Pigra come SezioneCorsaAtleta (`lazy()` da AnalisiPeriodo). Solo letture.
+// ⚠️ Pigra come SezioneCorsaAtleta (`lazy()` da WeeklyReport). Solo letture.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'

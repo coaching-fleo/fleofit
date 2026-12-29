@@ -96,9 +96,6 @@ export const ADERENZA_BASSA = 50
 /** Da questa aderenza in su, l'atleta ha fatto la sua parte e si può caricare. */
 export const ADERENZA_ALTA = 80
 
-/** Quante citazioni di feedback entrano nel report prima del «+N altri». */
-export const FEEDBACK_IN_REPORT = 4
-
 const iso = (d) => format(d, 'yyyy-MM-dd')
 
 /** Il nome composto, con ripiego: è l'etichetta della riga, non può mancare. */
@@ -331,7 +328,7 @@ export function verdettoAtleta(m, regole = REGOLE_PREDEFINITE) {
     return {
       verdetto: 'fermo',
       motivo: g == null
-        ? 'Nessun allenamento chiuso, in tutto il periodo caricato'
+        ? 'Nessun allenamento chiuso di recente'
         : `Nessun allenamento chiuso da ${g} giorni`,
     }
   }
@@ -399,7 +396,7 @@ function corsieDi(righe = []) {
  * `voice_note_url` è una colonna sola per una comunicazione bidirezionale, e si
  * contano perciò le sole assegnazioni completate (CLAUDE.md §9-nonies).
  */
-function feedbackDi(righe = [], nomi) {
+export function feedbackDi(righe = [], nomi, forma = 'EEE d') {
   const elementi = []
   for (const r of righe) {
     const haVocale = isVoiceNoteValid(r.voice_note_url)
@@ -413,7 +410,7 @@ function feedbackDi(righe = [], nomi) {
       nome: nomi.get(r.athlete_id) || 'Atleta',
       titolo: r.workouts?.title || 'Allenamento',
       data: r.completed_date,
-      giorno: format(parseISO(r.completed_date), 'EEE d', { locale: it }),
+      giorno: format(parseISO(r.completed_date), forma, { locale: it }),
       haVocale,
       rpe,
       testo,

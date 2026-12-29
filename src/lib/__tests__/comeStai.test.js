@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  DOMANDE, punteggio, fasciaComeStai, comeStaiPerSettimana, mediaComeStaiPer, daChiedereOggi,
+  DOMANDE, punteggio, fasciaComeStai, mediaComeStaiPer, daChiedereOggi,
 } from '../comeStai'
 import { settimaneDelPeriodo } from '../analisi'
 
@@ -28,16 +28,6 @@ describe('comeStai', () => {
     expect(fasciaComeStai(3).chiave).toBe('cosi')
     expect(fasciaComeStai(2.5).chiave).toBe('male')
     expect(fasciaComeStai(null)).toBeNull()
-  })
-
-  it('media per settimana, e una settimana senza risposte è null', () => {
-    const settimane = settimaneDelPeriodo(4, OGGI)
-    const serie = comeStaiPerSettimana([
-      riga('a', '2026-10-12', { sonno: 4, energia: 4 }),
-      riga('b', '2026-10-13', { sonno: 2, energia: 2 }),
-      riga('a', '2026-10-06', { sonno: 5 }),
-    ], settimane)
-    expect(serie.map(s => s.valore)).toEqual([null, null, 5, 3])
   })
 
   it('la media di un atleta nel periodo, null se non ha mai risposto', () => {

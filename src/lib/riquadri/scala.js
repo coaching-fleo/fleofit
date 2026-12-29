@@ -1,6 +1,6 @@
 // La scala dei grafici del report: tacche tonde, poche e leggibili.
 const PASSI = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 250, 500, 1000, 2000, 5000]
-const PASSI_MINUTI = [10, 15, 30, 60, 120, 180, 240, 300, 600]
+const PASSI_MINUTI = [10, 15, 30, 60, 120, 180, 240, 300, 600, 1200, 1800, 3000, 6000, 12000, 30000]
 const BRICIOLA = 1e-9 // gli arrotondamenti dei decimali: 0,6 / 0,2 non fa proprio 3
 
 /** Un punto che ha qualcosa da far vedere: uno zero senza saltati non è un dato. */

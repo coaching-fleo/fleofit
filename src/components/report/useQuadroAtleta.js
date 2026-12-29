@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { addDays, format, parseISO } from 'date-fns'
 import { supabase } from '../../supabaseClient'
 import { settimanaReport } from '../../lib/reportSettimanale'
-import { settimaneIntervallo, intervalloConfronto } from '../../lib/periodoReport'
+import { settimaneIntervallo, intervalloConfronto, testoIntervallo } from '../../lib/periodoReport'
 import { leggiComeStaiFra } from '../../lib/comeStai'
 import { leggiEstratti } from '../../lib/noteEstratte'
 import { leggiGiornate } from '../../lib/recuperoGarmin'
@@ -89,5 +89,6 @@ export function useQuadroAtleta(id, { scarto, lungo, da = null, a = null, regole
     })
     return { stato: 'pronto', atleta: d.atleta, tessere: quadroDi(d), fare }
   }, [letto, chiave, periodi, regole, oggi])
-  return { ...esito, riprova }
+  const giorni = lungo || da ? testoIntervallo({ da: periodi.settimane[0].da, a: periodi.settimane.at(-1).a }, oggi) : ''
+  return { ...esito, giorni, riprova }
 }

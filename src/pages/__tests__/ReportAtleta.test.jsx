@@ -157,6 +157,20 @@ describe('Report atleta — una pagina sola per ogni periodo', () => {
     expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
     window.matchMedia = originale
   })
+  it('sul desktop, nella corsa, date, «Tutti i dati» e «Stampa» stanno nella testata e una volta sola', async () => {
+    const originale = window.matchMedia
+    window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    const { container } = monta('admin', '/report/a1?da=2026-08-03&a=2026-08-20&categoria=Running')
+    const testata = within(await waitFor(() => container.querySelector('header')))
+    expect(testata.getByRole('button', { name: 'Stampa' })).toBeInTheDocument()
+    expect(testata.getByText(/3 ago.*20 ago/)).toBeInTheDocument()
+    await waitFor(() => expect(container.querySelector('.cascata .animate-pulse')).toBeNull())
+    expect(screen.getAllByRole('button', { name: 'Stampa' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: 'Tutti i dati' })).toHaveLength(1)
+    await userEvent.click(testata.getByRole('button', { name: 'Tutti i dati' }))
+    await waitFor(() => expect(rotta()).toBe('/report/a1?da=2026-08-03&a=2026-08-20'))
+    window.matchMedia = originale
+  })
   it('sul desktop Scheda atleta sta in testata', async () => {
     const originale = window.matchMedia
     window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))

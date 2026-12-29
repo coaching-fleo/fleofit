@@ -1,9 +1,10 @@
 import { lazy, Suspense, useState } from 'react'
+import { ChevronRight } from 'lucide-react'
 import { supabase } from '../../supabaseClient'
 import { leggiDettagliCorsa } from '../../lib/attivitaGarmin'
 import { CARD } from '../../lib/stiliCard'
 import CorniceFoglio from '../CorniceFoglio'
-import Grafico from './Grafici'
+import Grafico, { Volto } from './Grafici'
 import { ValoreDurata } from '../ValoreDurata'
 
 // Pigro: lo storico serve solo a chi apre «Chili».
@@ -18,7 +19,7 @@ export const TOCCO = `${CARTA} transition active:scale-[.985] hover:border-white
 
 export const Valore = ({ t, misura = 'text-[34px]', parola = 'text-[25px]' }) => (
   <span className="flex items-baseline gap-1.5 min-w-0">
-    <span className={`${/^\d/.test(t.valore) ? misura : parola} font-black leading-none tracking-[-.03em] text-white tabular-nums whitespace-nowrap`}><ValoreDurata valore={t.valore} unita="text-[13px] font-bold tracking-normal text-gray-400" /></span>
+    <span className={`${/^[≈\d]/.test(t.valore) ? misura : parola} font-black leading-none tracking-[-.03em] text-white tabular-nums whitespace-nowrap`}><ValoreDurata valore={t.valore} unita="text-[13px] font-bold tracking-normal text-gray-400" /></span>
     {t.unita && <span className="text-[13px] font-bold text-gray-400 truncate">{t.unita}</span>}
   </span>
 )
@@ -55,6 +56,20 @@ const VoceValore = ({ nome, children }) => (
   <li className="min-h-11 py-2 flex items-center justify-between gap-3 border-t border-white/[.07] text-[14px]">
     <span className="font-semibold text-gray-300 first-letter:uppercase">{nome}</span>
     <span className="shrink-0 font-black text-white tabular-nums">{children}</span>
+  </li>
+)
+
+/** Un atleta e il perché: si tocca e si apre il suo report. */
+export const RigaPersona = ({ p, onPersona }) => (
+  <li className="border-t border-white/[.07]">
+    <button type="button" onClick={() => onPersona(p)} className="w-full min-h-[60px] py-2.5 flex items-center gap-3 text-left">
+      <Volto foto={p.foto} />
+      <span className="flex-1 min-w-0">
+        <span className="block text-[14px] font-bold leading-snug text-white">{p.nome}</span>
+        <span className="block mt-0.5 text-[13px] font-medium leading-snug text-gray-400">{p.motivo}</span>
+      </span>
+      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-gray-500" />
+    </button>
   </li>
 )
 
@@ -103,7 +118,7 @@ function Attivita({ voci, onSeduta }) {
 }
 
 /** Il dettaglio: lo stesso dato, grande, con ogni valore scritto. */
-export function Dettaglio({ t, periodo, azione, onSeduta, onChiudi }) {
+export function Dettaglio({ t, periodo, azione, onSeduta, onPersona, onChiudi }) {
   const scrivi = t.scrivi || String
   const voci = (t.punti || []).filter(p => p.valore != null && (t.grafico !== 'barre' || p.valore > 0 || p.resto > 0))
   if (t.grafico === 'sedute') return (
@@ -114,13 +129,14 @@ export function Dettaglio({ t, periodo, azione, onSeduta, onChiudi }) {
   return (
     <CorniceFoglio titolo={t.titolo} sottotitolo={periodo} onChiudi={onChiudi}>
       <Valore t={t} misura="text-[44px]" /><Frase t={t} className="mt-2" />
-      <div className="mt-5"><Grafico t={t} altezza={150} etichette colonne="grid-cols-1" /></div>
+      {t.grafico !== 'volti' && <div className="mt-5"><Grafico t={t} altezza={150} etichette colonne="grid-cols-1" /></div>}
       {azione && <button type="button" onClick={azione.vai} className="mt-5 w-full min-h-12 rounded-xl bg-white/[.09] text-[15px] font-bold text-white hover:bg-white/[.13]">{azione.testo}</button>}
       <p className="mt-4 text-[13px] font-medium leading-snug text-gray-400">{t.spiega}{t.fonte && ` Dati da ${t.fonte}.`}</p>
       {voci.length > 0 && (
         <ul className="mt-4">{[...voci].reverse().map((p, i) => (
           <VoceValore key={i} nome={p.nome}>{scrivi(p.valore)}{p.resto > 0 && <span className="font-semibold text-gray-400"> su {p.valore + p.resto}</span>}</VoceValore>))}</ul>
       )}
+      {t.persone?.length > 0 && <ul aria-label="Atleti" className="mt-4">{t.persone.map(p => <RigaPersona key={p.id} p={p} onPersona={onPersona} />)}</ul>}
       {t.altri?.length > 0 && <>
         <h3 className="mt-6 mb-2 text-[15px] font-black text-white">Gli altri esercizi, ultima volta</h3>
         <ul>{t.altri.map(e => <VoceValore key={e.nome} nome={e.nome}>{e.valore}</VoceValore>)}</ul>

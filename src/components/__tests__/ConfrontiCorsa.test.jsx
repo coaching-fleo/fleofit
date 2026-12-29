@@ -19,7 +19,7 @@ const dati = await vi.hoisted(async () => ({
 }))
 const finto = await vi.hoisted(async () => {
   const { fintoSupabase } = await import('../../test/fintoSupabase')
-  return fintoSupabase(() => ({ athletes: dati.atleti, come_stai: [], athlete_workouts: [] }))
+  return fintoSupabase(() => ({ athletes: dati.atleti, come_stai: [], athlete_workouts: dati.assegnate || [] }))
 })
 vi.mock('../../supabaseClient', () => ({ supabase: finto.supabase }))
 vi.mock('../../lib/avvioStatistiche', () => ({ traccia: vi.fn() }))
@@ -537,7 +537,7 @@ describe('La squadra', () => {
     leggiSoglieSquadra.mockClear()
     monta('/report?periodo=8&categoria=Running')
     expect(within(await lista()).getAllByRole('button')).toHaveLength(2)
-    expect(screen.queryByRole('heading', { name: 'Aderenza per settimana' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Atleta per atleta' })).toBeNull()
     expect(leggiSoglieSquadra).toHaveBeenCalledTimes(1)
   })
 
@@ -552,11 +552,24 @@ describe('La squadra', () => {
     expect(document.querySelector('[data-forma]').dataset.forma).toBe(nellaLista)
   })
 
-  it('interruttore spento: i riquadri di prima, nessuna corsa letta', async () => {
+  it('interruttore spento: il report di sempre, nessuna corsa letta', async () => {
     dati.funzioni = { analisi_corsa: false }
     monta('/report?periodo=8&categoria=Running')
-    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Atleta per atleta' })).toBeInTheDocument()
     expect(dati.letture).toHaveLength(0)
+  })
+
+  it('acceso, dalla settimana: la tessera Corsa apre l\'analisi sulle date di quella settimana', async () => {
+    dati.corse.s.push(corsa('2026-10-12', { n: 7 }))
+    dati.assegnate = [{ id: 'aw-1', athlete_id: 's', completed_date: '2026-10-12', status: 'completed', notes: '',
+      workouts: { id: 'w-1', title: 'Corsa', sections: { category: 'Running', steps: [{ type: 'run', duration: '30 min' }] } } }]
+    monta('/report')
+    const tempo = await screen.findByRole('region', { name: 'Tempo' })
+    await user().click(within(tempo).getByRole('button', { name: /Corsa/ }))
+    await user().click(await screen.findByRole('button', { name: 'Apri l’analisi della corsa' }))
+    await lista()
+    dati.assegnate = null
+    expect(dove()).toBe('/report?da=2026-10-12&a=2026-10-14&categoria=Running')
   })
 
   it('con le date libere il tocco le porta nel report dell\'atleta', async () => {

@@ -114,20 +114,12 @@ describe('Report dell\'atleta, categoria Corsa: l\'interruttore', () => {
     expect(INTERRUTTORE_ANALISI_CORSA).toBe(FUNZIONE_ANALISI_CORSA)
   })
 
-  it('spento: restano i riquadri di oggi, nessuna sezione corsa', async () => {
+  it('spento: nessuna sezione corsa e nessuna corsa letta', async () => {
     dati.funzioni = { analisi_corsa: false }
     dati.corse = corseFra('2026-08-25', '2026-10-13')
-    monta()
-    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Quanta fatica ha addosso' })).toBeNull()
+    const { container } = monta()
+    await waitFor(() => expect(container.textContent).toBe(''))
     expect(dati.letture).toHaveLength(0)
-  })
-
-  it('acceso ma con un\'altra categoria: restano i riquadri di oggi', async () => {
-    dati.corse = corseFra('2026-08-25', '2026-10-13')
-    monta('/report/a1?periodo=8&categoria=Hyrox')
-    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Quanta fatica ha addosso' })).toBeNull()
   })
 })
 

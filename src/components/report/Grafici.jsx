@@ -1,5 +1,7 @@
 // I grafici delle tessere: grigio il passato, giallo l'ultimo dato, arancione se
 // è da guardare. Sempre gli stessi, piccoli nella tessera e grandi nel dettaglio.
+import { User } from 'lucide-react'
+
 const ARANCIO = '#fb923c'
 const GIALLO = '#f1c517'
 const GRIGIO = '#4b4b52'
@@ -78,8 +80,21 @@ const Risposte = ({ righe }) => (
   </ul>
 )
 
+/** La foto di un atleta, o la sagoma quando manca. */
+export const Volto = ({ foto, misura = 36, className = '' }) => (
+  <span style={{ width: misura, height: misura }} className={`shrink-0 rounded-full overflow-hidden bg-[#2a2a2a] flex items-center justify-center text-gray-400 ${className}`}>
+    {foto ? <img loading="lazy" src={foto} alt="" className="w-full h-full object-cover" onError={(e) => { e.target.style.opacity = 0 }} /> : <User size={misura / 2.2} aria-hidden="true" />}
+  </span>
+)
+
+const VOLTI_IN_VISTA = 3
+const Volti = ({ persone = [] }) => (
+  <span className="flex justify-end">{persone.slice(0, VOLTI_IN_VISTA).map((p, i) => <Volto key={p.id} foto={p.foto} misura={28} className={`ring-2 ring-[#1a1a1c] ${i ? '-ml-2.5' : ''}`} />)}</span>
+)
+
 export default function Grafico({ t, altezza = 44, etichette = false, colonne }) {
   if (t.grafico === 'stazioni') return <Stazioni stazioni={t.stazioni} guarda={t.guarda} colonne={colonne} />
+  if (t.grafico === 'volti') return <Volti persone={t.persone} />
   if (t.grafico === 'risposte') return <Risposte righe={t.righe} />
   if (t.grafico === 'quota') return t.quota == null ? null : <Quota quota={t.quota} altezza={etichette ? 14 : altezza} />
   const G = t.grafico === 'barre' ? Barre : Linea

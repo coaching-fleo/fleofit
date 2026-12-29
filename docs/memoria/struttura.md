@@ -154,8 +154,8 @@ src/
 │  ├─ PrevisioneUI.jsx         # il semaforo del foglio di assegnazione (§9-quatervicies) —
 │  │                           #   ⚠️ NON ha il verde: chi non ha niente da dire non ha riga
 │  ├─ ReportAtletaUI.jsx       # testata e barra del report del singolo; il corpo è in report/ (9-riquadri)
-│  ├─ ReportUI.jsx             # i pezzi visivi del report settimanale (§9-vicies) — sola presentazione.
-│  │                           #   ⚠️ UNA sola cornice colorata in pagina: la fascia «Da fare adesso»
+│  ├─ ReportUI.jsx             # testata del telefono, scelta del periodo e stato vuoto dei report
+│  ├─ report/                  # il corpo dei due report a tre colonne (9-riquadri, 9-squadra) e la lista degli atleti accanto (9-lista-atleti)
 │  ├─ Navbar.jsx               # bottom nav in vetro, voce attiva in pillola, voci variabili per ruolo
 │  ├─ CustomModals.jsx         # CustomAlert + CustomConfirm + AlertHost
 │  ├─ AvvisoAggiornamento.jsx  # il blocco a tutto schermo e il banner dell'aggiornamento (logica in lib/aggiornamento.js)
@@ -172,7 +172,7 @@ src/
    ├─ WorkoutsArchive.jsx      # archivio storico workout
    ├─ AthleteReport.jsx        # /report/:id — il report del singolo atleta (§9-vicies-bis).
    │                           #   🔒 Solo coach, come /report
-   ├─ WeeklyReport.jsx         # /report — il report settimanale del coach (§9-vicies).
+   ├─ WeeklyReport.jsx         # /report — il report della squadra (9-squadra).
    │                           #   🔒 L'UNICA pagina senza una versione atleta: rimanda alla Home
    ├─ Settings.jsx             # notifiche, backup/restore JSON, codici invito, BLE, password
    ├─ TVDashboard.jsx          # /tv — dashboard fullscreen per TV/Chromecast, codice a 4 cifre (grafica in components/TVDashboardUI.jsx)

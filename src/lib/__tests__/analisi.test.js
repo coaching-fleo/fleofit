@@ -1,21 +1,16 @@
 import { describe, it, expect } from 'vitest'
 import {
-  settimaneDelPeriodo, filtraRighe, numeriPeriodo, confrontoPeriodi,
-  aderenzaPerSettimana, mappaAderenza, caricoPerCategoria, gradimentoPerSettimana,
-  tabellaAnalisi,
+  settimaneDelPeriodo, filtraRighe, numeriPeriodo, mappaAderenza,
 } from '../analisi'
-import { reportSettimanale } from '../reportSettimanale'
 
 // Perché questi test esistono
 // ────────────────────────────
-// La pagina Analisi mette accanto otto settimane di numeri: un errore qui non
+// I report mettono accanto otto settimane di numeri: un errore qui non
 // si vede, perché un grafico sbagliato è plausibile quanto uno giusto. I casi
 // presi sono quelli in cui la pagina resterebbe PLAUSIBILE E SBAGLIATA:
 //  · l'atleta arrivato a metà periodo, che senza lo stato `prima` avrebbe
 //    quattro settimane allo 0%;
-//  · la pausa, che senza esclusione abbassa l'aderenza di tutta la squadra;
-//  · l'ACWR, che deve essere LO STESSO numero del report settimanale;
-//  · il confronto con un periodo vuoto, che non deve stampare «+∞%».
+//  · la pausa, che senza esclusione abbassa l'aderenza di tutta la squadra.
 
 // Mercoledì 14 ottobre 2026: la settimana in corso va da lun 12 a dom 18.
 const OGGI = new Date('2026-10-14T10:00:00')
@@ -87,21 +82,6 @@ describe('numeriPeriodo', () => {
   })
 })
 
-describe('confrontoPeriodi', () => {
-  it('niente «+∞%» quando il periodo prima era vuoto', () => {
-    const c = confrontoPeriodi({ sedute: 10 }, { sedute: 0 })
-    expect(c.sedute.valore).toBe(10)
-    expect(c.sedute.scarto).toBeNull()
-  })
-
-  it('percentuale sui conteggi, punti su aderenza e RPE', () => {
-    const c = confrontoPeriodi({ sedute: 12, aderenza: 80, rpeMedio: 7 }, { sedute: 10, aderenza: 70, rpeMedio: 6.5 })
-    expect(c.sedute).toEqual({ valore: 12, scarto: 20, unita: '%' })
-    expect(c.aderenza).toEqual({ valore: 80, scarto: 10, unita: 'punti' })
-    expect(c.rpeMedio).toEqual({ valore: 7, scarto: 0.5, unita: 'punti' })
-  })
-})
-
 describe('mappaAderenza', () => {
   it('le settimane prima della prima assegnazione sono «prima», non 0%', () => {
     const righe = [fatto('a1', '2026-09-21'), ass('a1', '2026-09-22')]
@@ -119,94 +99,9 @@ describe('mappaAderenza', () => {
   })
 })
 
-describe('aderenzaPerSettimana', () => {
-  it('la pausa non abbassa la media della squadra', () => {
-    const atleti = [atleta('a1'), atleta('a2', { notes: '[PAUSA: 2026-10-01]\n' })]
-    const righe = [fatto('a1', '2026-10-05'), ass('a2', '2026-10-05')]
-    const serie = aderenzaPerSettimana(atleti, righe, settimaneDelPeriodo(8, OGGI))
-    expect(serie[6]).toEqual({ chiave: '2026-10-05', valore: 100 })
-    expect(serie[0].valore).toBeNull()
-  })
-})
-
-describe('caricoPerCategoria e gradimentoPerSettimana', () => {
-  it('minuti completati per categoria, settimana per settimana', () => {
-    const righe = [
-      fatto('a1', '2026-10-05', { minuti: 60 }),
-      fatto('a1', '2026-10-06', { minuti: 30, categoria: 'Running' }),
-      ass('a1', '2026-10-07', { minuti: 90 }),
-    ]
-    const c = caricoPerCategoria(righe, settimaneDelPeriodo(8, OGGI))
-    expect(c[6]).toMatchObject({ chiave: '2026-10-05', Hyrox: 60, Running: 30, Custom: 0 })
-  })
-
-  it('percentuale di «mi è piaciuto», null senza risposte', () => {
-    const righe = [
-      fatto('a1', '2026-10-05', { gradimento: 'si' }),
-      fatto('a1', '2026-10-06', { gradimento: 'no' }),
-      fatto('a1', '2026-10-07', { gradimento: 'si' }),
-      fatto('a1', '2026-10-08', { gradimento: 'nessuna' }),
-    ]
-    const g = gradimentoPerSettimana(righe, settimaneDelPeriodo(8, OGGI))
-    expect(g[6]).toEqual({ chiave: '2026-10-05', valore: 50 })
-    expect(g[5].valore).toBeNull()
-  })
-})
-
-describe('tabellaAnalisi', () => {
-  it('ACWR identico a quello del report settimanale', () => {
-    const righe = []
-    // Cinque settimane con due sedute misurate l'una, l'ultima più pesante.
-    for (const lun of ['2026-09-14', '2026-09-21', '2026-09-28', '2026-10-05']) {
-      righe.push(fatto('a1', lun, { rpe: 6 }))
-      righe.push(fatto('a1', lun.replace(/-(\d\d)$/, (_, g) => `-${String(+g + 1).padStart(2, '0')}`), { rpe: 6 }))
-    }
-    righe.push(fatto('a1', '2026-10-12', { rpe: 9, minuti: 120 }))
-    righe.push(fatto('a1', '2026-10-13', { rpe: 9, minuti: 120 }))
-
-    const [riga] = tabellaAnalisi([atleta('a1')], righe, settimaneDelPeriodo(8, OGGI))
-    const report = reportSettimanale([atleta('a1')], righe, { oggi: OGGI })
-    expect(riga.acwr).not.toBeNull()
-    expect(riga.acwr).toBe(report.righe[0].acwr)
-    expect(riga.sedute).toBe(10)
-    expect(riga.ultima).toBe('2026-10-13')
-  })
-
-  it('le settimane di pausa non entrano nell\'aderenza dell\'atleta', () => {
-    const a = atleta('a2', { notes: '[PAUSA: 2026-10-01]\n' })
-    const righe = [fatto('a2', '2026-09-21'), ass('a2', '2026-10-05'), ass('a2', '2026-10-06')]
-    const [riga] = tabellaAnalisi([a], righe, settimaneDelPeriodo(8, OGGI))
-    expect(riga.aderenza).toBe(100)
-    expect(riga.pausa).toBe(true)
-  })
-})
-
 describe('correzioni della revisione finale', () => {
   it('filtraRighe tiene solo le righe degli atleti seguiti (né coach né cancellati)', () => {
     const righe = [fatto('a1', '2026-10-05'), fatto('coach', '2026-10-05'), fatto('cancellato', '2026-10-06')]
     expect(filtraRighe(righe, { atleti: [atleta('a1')] }).map(r => r.athlete_id)).toEqual(['a1'])
-  })
-
-  it('il gradimento si ferma a oggi, come tutti gli altri numeri', () => {
-    const righe = [fatto('a1', '2026-10-13', { gradimento: 'si' }), fatto('a1', '2026-10-16', { gradimento: 'no' })]
-    const g = gradimentoPerSettimana(righe, settimaneDelPeriodo(8, OGGI))
-    expect(g[7].valore).toBe(100)
-  })
-
-  it('l\'aderenza della settimana in corso è quella del report', () => {
-    const atleti = [
-      atleta('a1'),
-      atleta('a2', { notes: '[PAUSA: 2026-10-01]\n' }),
-      atleta('a3'), // nuovo: niente prima di questa settimana
-      atleta('a4'), // niente in programma
-    ]
-    const righe = [
-      fatto('a1', '2026-10-05'), fatto('a1', '2026-10-12'), ass('a1', '2026-10-13'), ass('a1', '2026-10-15'),
-      ass('a2', '2026-10-12'),
-      fatto('a3', '2026-10-13'), fatto('a3', '2026-10-14'), ass('a3', '2026-10-14'),
-    ]
-    const serie = aderenzaPerSettimana(atleti, righe, settimaneDelPeriodo(8, OGGI))
-    const report = reportSettimanale(atleti, righe, { oggi: OGGI })
-    expect(serie.at(-1).valore).toBe(report.squadra.percentuale)
   })
 })

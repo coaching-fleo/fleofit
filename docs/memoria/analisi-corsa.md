@@ -23,7 +23,7 @@ corretto («deve essere dentro report»). I testi che parlano di `/athletes/:id/
   `con` sparisce se si cambia categoria; un id sconosciuto, o l'atleta stesso, si ignora.
 - «Due corse» non sta nell'URL: si scelgono dall'elenco e si apre un foglio.
 
-Con l'interruttore spento la categoria Corsa mostra i riquadri di sempre di `AnalisiPeriodo`.
+Con l'interruttore spento la categoria Corsa mostra il report di sempre, a tre colonne.
 
 ## I file
 | File | Cosa fa |
@@ -42,7 +42,7 @@ Con l'interruttore spento la categoria Corsa mostra i riquadri di sempre di `Ana
 
 La futura schermata dell'atleta deve riusare `analisiCorsa.js` e `lato.js`, non rifare i conti.
 
-Tutto è pigro (`lazy()` da `AnalisiPeriodo`): niente deve entrare nell'avvio né nel Report della
+Tutto è pigro (`lazy()` da `AnalisiPeriodo` e, per la squadra, da `WeeklyReport`): niente deve entrare nell'avvio né nel Report della
 settimana. Per questo `AnalisiPeriodo` scrive a mano il nome dell'interruttore
 (`INTERRUTTORE_ANALISI_CORSA`) invece di importarlo da `analisiCorsa.js`; un test controlla che i due
 nomi coincidano. Pesi misurati il 22/12/2026, prima dello «Stile A»: `SezioneCorsaAtleta` 44,4 KB, `ListaCorsaSquadra` 8,7.

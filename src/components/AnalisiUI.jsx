@@ -1,16 +1,8 @@
-// La presentazione della pagina Analisi (solo desktop, solo coach). Nessun
-// calcolo qui: i numeri arrivano già fatti da `src/lib/analisi.js`.
-//
-// ⚠️ Il testo non prende mai il colore dei dati: i valori stanno in bianco e
-// grigio, l'identità di una serie la porta il pallino accanto (dataviz).
+// La riga dei filtri del report (squadra e corsa) e la cornice dei riquadri
+// dell'analisi della corsa. Solo presentazione.
 
-import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp, ChevronRight, ChevronsUpDown, Download, Printer } from 'lucide-react'
+import { Download, Printer } from 'lucide-react'
 import { CORSIA } from '../lib/categorie'
-import { quandoFa } from '../lib/tabellaAtleti'
-
-const virgola = (n) => String(n).replace('.', ',')
-const numero = (n) => (n == null ? '—' : n.toLocaleString('it-IT'))
 
 /** Un gruppo di bottoni: periodo e categoria. */
 function Scelta({ etichetta, voci, valore, onCambia }) {
@@ -32,25 +24,26 @@ function Scelta({ etichetta, voci, valore, onCambia }) {
 }
 
 /**
- * Sopra i grafici del periodo: l'intervallo, la categoria (solo qui, non nella
- * settimana) ed Esporta / Stampa (solo desktop: chi li riceve `null` non li ha).
+ * Sopra il report: l'intervallo (vuoto sulla settimana, che sta in testata), la categoria ed Esporta / Stampa (solo desktop: chi li riceve `null` non li ha).
  * Il periodo lo sceglie la testata del Report, non questa riga.
  */
-export function FiltriAnalisi({ intervallo, categorie, categoria, onCategoria, onEsporta, onStampa }) {
+export function FiltriAnalisi({ intervallo, categorie, categoria, onCategoria, onEsporta, onStampa, onTutti }) {
   return (
     <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between print:hidden">
-      <p className="text-[12.5px] font-bold text-gray-400">{intervallo}</p>
+      {intervallo && <p className="text-[12.5px] font-bold text-gray-400">{intervallo}</p>}
       <div className="flex flex-wrap items-center gap-3">
-        <div className="max-w-full overflow-x-auto hide-scrollbar">
+        {categorie?.length > 0 && <div className="max-w-full overflow-x-auto hide-scrollbar">
           <Scelta etichetta="Categoria" valore={categoria} onCambia={onCategoria}
             voci={[{ valore: null, testo: 'Tutte' }, ...categorie.map(c => ({ valore: c, testo: CORSIA[c].etichetta }))]} />
-        </div>
-        {onEsporta && (
+        </div>}
+        {(onEsporta || onStampa || onTutti) && (
           <div className="flex gap-2">
-            <button type="button" onClick={onEsporta}
+            {onTutti && <button type="button" onClick={onTutti}
+              className="h-10 px-3.5 rounded-xl border border-[#333] text-xs font-bold text-gray-300 hover:text-white">Tutti i dati</button>}
+            {onEsporta && <button type="button" onClick={onEsporta}
               className="h-10 px-3.5 rounded-xl border border-[#333] text-xs font-bold text-gray-300 hover:text-white flex items-center gap-1.5">
               <Download size={14} aria-hidden="true" /> Esporta CSV
-            </button>
+            </button>}
             {onStampa && (
               <button type="button" onClick={onStampa}
                 className="h-10 px-3.5 rounded-xl border border-[#333] text-xs font-bold text-gray-300 hover:text-white flex items-center gap-1.5">
@@ -61,46 +54,6 @@ export function FiltriAnalisi({ intervallo, categorie, categoria, onCategoria, o
         )}
       </div>
     </div>
-  )
-}
-
-/** Lo scarto dal periodo precedente, in grigio: è un fatto, non un giudizio. */
-function Scarto({ scarto, unita }) {
-  if (scarto == null) return <span className="text-xs text-gray-600">nessun confronto</span>
-  if (scarto === 0) return <span className="text-xs text-gray-500">come il periodo prima</span>
-  const Freccia = scarto > 0 ? ArrowUp : ArrowDown
-  const testo = unita === '%' ? `${Math.abs(scarto)}%` : `${virgola(Math.abs(scarto))} ${Math.abs(scarto) === 1 ? 'punto' : 'punti'}`
-  return (
-    <span className="text-xs text-gray-400 flex items-center gap-1">
-      <Freccia size={12} aria-hidden="true" />{testo} sul periodo prima
-    </span>
-  )
-}
-
-export function NumeriAnalisi({ numeri, unAtleta = false }) {
-  const tutte = [
-    { chiave: 'sedute', titolo: 'Sedute chiuse', testo: numero(numeri.sedute?.valore) },
-    { chiave: 'aderenza', titolo: 'Aderenza', testo: numeri.aderenza?.valore == null ? '—' : `${numeri.aderenza.valore}%` },
-    { chiave: 'ore', titolo: 'Ore di allenamento', testo: numeri.ore?.valore == null ? '—' : virgola(numeri.ore.valore) },
-    { chiave: 'rpeMedio', titolo: 'RPE medio', testo: numeri.rpeMedio?.valore == null ? '—' : virgola(numeri.rpeMedio.valore) },
-    {
-      chiave: 'attivi', titolo: 'Atleti attivi',
-      testo: numeri.attivi?.valore == null ? '—' : `${numeri.attivi.valore} su ${numeri.seguiti?.valore ?? 0}`,
-    },
-  ]
-  // Nel report di un atleta «1 su 1» non dice niente: restano quattro caselle.
-  const voci = unAtleta ? tutte.filter(v => v.chiave !== 'attivi') : tutte
-  return (
-    <section className={`grid grid-cols-2 gap-3 ${unAtleta ? 'md:grid-cols-4' : 'md:grid-cols-5'}`}>
-      {voci.map((v, i) => (
-        // Sul telefono la griglia è a due: l'ultima casella, se resta sola, prende la riga.
-        <div key={v.chiave} className={`bg-[#1e1e1e] border border-[#2a2a2a] rounded-2xl p-4 ${voci.length % 2 && i === voci.length - 1 ? 'col-span-2 md:col-span-1' : ''}`}>
-          <p className="text-xs font-semibold text-gray-500">{v.titolo}</p>
-          <p className="text-2xl md:text-3xl font-black tracking-tight text-white mt-1 tabular-nums">{v.testo}</p>
-          <div className="mt-1"><Scarto {...numeri[v.chiave]} /></div>
-        </div>
-      ))}
-    </section>
   )
 }
 
@@ -125,98 +78,6 @@ export function Riquadro({ titolo, spiega, legenda, className = '', children }) 
       </div>
       <div className="min-w-0 overflow-x-auto hide-scrollbar">{children}</div>
     </section>
-  )
-}
-
-const COLONNE = [
-  { chiave: 'nome', titolo: 'Atleta', testo: (r) => r.nome },
-  { chiave: 'sedute', titolo: 'Sedute', testo: (r) => numero(r.sedute) },
-  { chiave: 'aderenza', titolo: 'Aderenza', testo: (r) => (r.aderenza == null ? '—' : `${r.aderenza}%`) },
-  { chiave: 'ore', titolo: 'Ore', testo: (r) => (r.ore == null ? '—' : virgola(r.ore)) },
-  { chiave: 'rpeMedio', titolo: 'RPE medio', testo: (r) => (r.rpeMedio == null ? '—' : virgola(r.rpeMedio)) },
-  { chiave: 'scartoRpe', titolo: 'RPE vs previsto', testo: (r) => (r.scartoRpe == null ? '—' : `${r.scartoRpe > 0 ? '+' : ''}${virgola(r.scartoRpe)}`) },
-  { chiave: 'acwr', titolo: 'ACWR', testo: (r) => (r.acwr == null ? '—' : virgola(r.acwr)) },
-  { chiave: 'comeSta', titolo: 'Come sta', testo: (r) => (r.comeSta == null ? '—' : `${virgola(r.comeSta)}/5`) },
-  { chiave: 'ultima', titolo: 'Ultima seduta', testo: (r) => quandoFa(r.ultima) || '—' },
-]
-
-/**
- * La tabella degli atleti, ordinabile per colonna. I valori mancanti stanno
- * sempre in fondo, in qualunque verso: un «—» in cima non dice niente.
- */
-export function TabellaAnalisi({ righe, onScegli }) {
-  const [ordine, setOrdine] = useState({ chiave: 'aderenza', verso: 1 })
-  const ordinate = useMemo(() => [...righe].sort((a, b) => {
-    const va = a[ordine.chiave], vb = b[ordine.chiave]
-    if (va == null && vb == null) return 0
-    if (va == null) return 1
-    if (vb == null) return -1
-    const confronto = typeof va === 'string' ? va.localeCompare(vb) : va - vb
-    return confronto * ordine.verso
-  }), [righe, ordine])
-
-  const ordina = (chiave) => setOrdine(o => ({ chiave, verso: o.chiave === chiave ? -o.verso : 1 }))
-
-  return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="text-left text-xs text-gray-500">
-          {COLONNE.map(c => (
-            <th key={c.chiave} scope="col" className="font-semibold pb-2 pr-3"
-              aria-sort={ordine.chiave === c.chiave ? (ordine.verso > 0 ? 'ascending' : 'descending') : 'none'}>
-              <button type="button" onClick={() => ordina(c.chiave)} className="flex items-center gap-1 hover:text-white">
-                {c.titolo}
-                {ordine.chiave === c.chiave
-                  ? (ordine.verso > 0 ? <ArrowUp size={12} aria-hidden="true" /> : <ArrowDown size={12} aria-hidden="true" />)
-                  : <ChevronsUpDown size={12} aria-hidden="true" className="opacity-40" />}
-              </button>
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {ordinate.map(r => (
-          <tr key={r.id} onClick={() => onScegli(r.id)}
-            className="border-t border-[#2a2a2a] cursor-pointer hover:bg-white/[.03] text-gray-300">
-            {COLONNE.map(c => (
-              <td key={c.chiave} className={`py-2.5 pr-3 ${c.chiave === 'nome' ? 'font-bold text-white' : 'tabular-nums'}`}>
-                {c.testo(r)}
-                {c.chiave === 'nome' && r.pausa && <span className="ml-2 text-xs font-semibold text-gray-500">in pausa</span>}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-/**
- * La tabella degli atleti sul telefono: una riga per atleta con i quattro
- * numeri che contano. Toccandola si apre il suo report, con lo stesso periodo.
- */
-export function ListaAnalisi({ righe, onScegli }) {
-  const ordinate = [...righe].sort((a, b) => (a.aderenza ?? 999) - (b.aderenza ?? 999))
-  return (
-    <ul aria-label="Atleti" className="flex flex-col divide-y divide-[#2a2a2a]">
-      {ordinate.map(r => (
-        <li key={r.id}>
-          <button type="button" onClick={() => onScegli(r.id)} aria-label={r.nome}
-            className="w-full py-2.5 flex items-center gap-3 text-left">
-            <span className="flex-1 min-w-0">
-              <span className="block text-sm font-bold text-white truncate">
-                {r.nome}{r.pausa && <span className="ml-2 text-xs font-semibold text-gray-500">in pausa</span>}
-              </span>
-              <span className="block text-xs text-gray-500 tabular-nums">
-                {numero(r.sedute)} sedute · RPE {r.rpeMedio == null ? '—' : virgola(r.rpeMedio)} · ACWR {r.acwr == null ? '—' : virgola(r.acwr)}
-              </span>
-            </span>
-            <span className="text-base font-black text-white tabular-nums">{r.aderenza == null ? '—' : `${r.aderenza}%`}</span>
-            <ChevronRight size={16} aria-hidden="true" className="text-gray-600" />
-          </button>
-        </li>
-      ))}
-    </ul>
   )
 }
 

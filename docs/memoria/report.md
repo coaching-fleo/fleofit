@@ -19,6 +19,9 @@ domanda su cui si programma quella dopo: chi richiamare, chi scaricare, chi
 caricare si ricavavano aprendo una scheda alla volta e tenendo a mente i numeri.
 
 ### Cosa c'è, nell'ordine in cui sta in pagina
+> ⚠️ **Storia**: dal 29/12/2026 la pagina è quella di «9-squadra», in fondo a questo file. Le regole sui numeri
+> qui sotto valgono ancora.
+
 1. **La testata** con il navigatore di settimana (indietro senza limiti, avanti
    fino a quella corrente e non oltre). ⚠️ La riga «Settimana 36 · 31 ago – 6 set»
    sta **sotto** i bottoni e non in mezzo: vedi le due trappole qui sotto.
@@ -127,6 +130,9 @@ cestino (§9-septdecies punto 7).
 
 ## 9-analisi. La pagina Analisi del desktop (13/10/2026)
 
+> ⚠️ **Storia**: dal 29/12/2026 mappa, barre, caselle e tabella dell'Analisi non ci sono più («9-squadra»).
+> `analisi.js` tiene periodi, aderenza per settimana e pause. CSV, Stampa e «Come sta» sono nella pagina nuova.
+
 Accanto al report, solo desktop coach (`/analisi`). ⚠️ Prima di toccare una formula di
 `reportSettimanale.js` sapere che `src/lib/analisi.js` la RIUSA: `settimanaReport`,
 `parteTrascorsa`, `caricoDi`, `rapportoCarico`, `storicoCronico`, `scartoRpeDi`. Il test
@@ -209,6 +215,9 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
   pigro `components/corsa/DettagliCorsa.jsx` (estratto da `FoglioCorsaGarmin`).
 
 ### Analisi sta dentro il Report: lo zoom nel tempo (17/12/2026)
+> Dal 29/12/2026 valgono ancora scelta del periodo, indirizzi e rimandi; i grafici diversi sui periodi lunghi no,
+> e «Regole» c'è per ogni periodo («9-squadra»).
+
 - In testata al report c'è `SceltaPeriodo` (`ReportUI.jsx`): **Settimana · 4 · 8 · 12 ·
   26 sett**. Il periodo sta nell'URL: `/report?periodo=8`, `/report/:id?periodo=8`,
   più `&categoria=`. Percorsi solo con `src/lib/periodoReport.js` (`percorsoReport`).
@@ -243,9 +252,9 @@ nella copia `fleofit-app-prove-recap`, portato in `app` il 18/12/2026.
 
 Tutto in `analisi-corsa.md`: leggerlo prima di toccare `components/corsa/analisi/`. Qui solo ciò
 che riguarda il Report intero.
-- Sul periodo lungo con la categoria Corsa (`&categoria=Running`) `AnalisiPeriodo` mostra
-  `SezioneCorsaAtleta` (un atleta) o `ListaCorsaSquadra` (la squadra) al posto dei riquadri, se
-  l'interruttore `analisi_corsa` è acceso. Spento: i riquadri di sempre.
+- Sul periodo lungo con la categoria Corsa (`&categoria=Running`) il report mostra
+  `SezioneCorsaAtleta` (un atleta, da `AnalisiPeriodo`) o `ListaCorsaSquadra` (la squadra, da
+  `WeeklyReport`), se l'interruttore `analisi_corsa` è acceso. Spento: le tre colonne.
 - **Date libere per tutto il Report**: «Dal… al…» in `SceltaPeriodo`, `?da=&a=` nell'URL, al massimo 52
   settimane. Vincono su `periodo`. Si leggono solo con `leggiIntervallo` di `periodoReport.js`.
 - **Testata sul telefono** (22/12/2026): sui periodi lunghi in cima resta fermo solo il nome; periodo e
@@ -260,7 +269,7 @@ che riguarda il Report intero.
 `/report/:id` è **una pagina sola, uguale per ogni periodo** (settimana, 4–26 settimane, date libere).
 Scelta del committente fra tre proposte, dopo due bocciature: i capitoli a pillole («confusionario») e
 la copia di un reel con oggetti disegnati (per lui sono emoji). Prima la settimana e i periodi lunghi
-avevano due grafiche diverse, e gli sembrava un errore. Il report della **squadra** non è cambiato.
+avevano due grafiche diverse, e gli sembrava un errore. Il report della **squadra** è uguale dal 29/12/2026 («9-squadra»).
 - **Dal 29/12/2026 i quadrati non ci sono più**: sul computer erano dodici riquadri tutti uguali, senza niente
   che guidasse l'occhio («questi quadratoni non si possono vedere»). Scelta fra tre proposte (elenco e
   grafico, linea del tempo): **tre colonne**, `TreColonne.jsx`, una sotto l'altra sul telefono.
@@ -287,3 +296,53 @@ avevano due grafiche diverse, e gli sembrava un errore. Il report della **squadr
   mostra le tre colonne.
 - **Tolti**: l'elenco di tutti i movimenti con ripetizioni e metri, le altre indicazioni oltre la prima, il
   recap a giorni scelti; sui periodi lunghi le categorie, «Esporta CSV» e «Stampa» (restano nella corsa).
+
+## 9-squadra. Il report della squadra a tre colonne (29/12/2026)
+
+Richiesta del committente: «ora fai il report della squadra nello stesso stile». `/report` è **una pagina sola per
+ogni periodo** (`SquadraUnica.jsx`), come quella dell'atleta: prima la settimana erano sessanta righe alte e i
+periodi lunghi una grafica tutta diversa.
+- **Ordine**: «Cosa guardare» (quanti, e il bottone che filtra l'elenco); tre colonne — Allenamento (guida:
+  allenamenti fatti), Atleti (si sono allenati, poi da richiamare, da scaricare, aderenza bassa, puoi caricare),
+  Tempo (ore, poi le quattro categorie); Settimana prossima, Come sta la squadra, Cosa ti hanno detto; in fondo
+  gli atleti uno per uno: tabella ordinabile sul computer, righe sul telefono, venti alla volta.
+- 🔴 **Due specie di numeri, non si mescolano** (in testa a `lib/riquadri/squadra.js`): quello che è successo nel
+  periodo segue la categoria scelta; **chi guardare** è il verdetto di `reportSettimanale` sull'**ultima settimana**
+  e guarda sempre tutti gli allenamenti. Filtrando Hyrox, chi corre soltanto non diventa «da richiamare».
+- La settimana in corso si confronta con quella prima **ferma allo stesso giorno** (`settimanaPrima`); il carico
+  (ACWR) si conta sull'ultima settimana intera, anche con le date libere.
+- **Una lettura sola** (`useQuadroSquadra`): indietro almeno `FINESTRA_STORICO` giorni, avanti una settimana (quella da
+  programmare), a pagine da mille (`lib/assegnazioniPeriodo.js`). L'atleta non legge niente: la guardia è in
+  `WeeklyReport`, che non monta `Pagina`.
+- La **categoria** sta nell'URL anche sulla settimana (`/report?categoria=Gym`); `percorsoReport` la toglierebbe, la
+  rimette `vai` in `WeeklyReport`. Corsa su un periodo lungo apre `ListaCorsaSquadra` se `analisi_corsa` è acceso; dalla
+  settimana ci si va dalla riga «Corsa», «Apri l'analisi della corsa» (diventano date libere).
+- «Settimana prossima» sparisce sulle settimane lontane: programmare il passato non è un'azione.
+- Statistiche d'uso: `report_aperto` «settimanale» a ogni apertura, più «analisi» quando il periodo è lungo.
+- **File**: `components/report/` (`SquadraUnica`, `ElencoSquadra`, `useQuadroSquadra`, e in comune con l'atleta
+  `TreColonne`, `Pezzi`, `Grafici`), conti in `lib/riquadri/squadra.js`, CSV in `lib/esportaTabella.js`.
+- **Tolti**: mappa atleti per settimane (ora è la striscia «Andamento» di ogni riga), mix per categoria a barre
+  impilate, e `BarreImpilate`, `Mappa`, `Striscia` di `components/grafici/`. `AnalisiPeriodo` è solo la corsa di un atleta.
+
+## 9-lista-atleti. Tutti gli atleti accanto al report (29/12/2026)
+
+Richiesta del committente: «voglio vedere sulla sinistra anche la lista di tutti gli atleti, però se fossero troppi
+metti una ricerca per non fare una lista infinita»; «per il mobile vedi tu, più o meno la stessa cosa».
+- `components/report/AtletiReport.jsx` è una **route di layout** (in `App.jsx`) intorno a `/report` e `/report/:id`: cambiando
+  atleta la lista resta montata, con la ricerca e lo scorrimento. Dentro `AthleteReport` si rimonterebbe a ogni tocco
+  (`key={id}`).
+- **Da 1200px** colonna a sinistra, ferma mentre la pagina scorre, alta al massimo quanto la finestra: scorre solo
+  l'elenco. **Sotto** (telefono, iPhone Duo aperto) il tasto «Scegli un atleta» apre la stessa lista in un foglio.
+- La ricerca c'è da nove atleti in su (`SENZA_RICERCA` in `listaAtleti.js`): parole in qualunque ordine, senza accenti.
+- Si passa all'altro atleta con lo **stesso periodo** (`percorsoStessoPeriodo`) e la **stessa settimana**: le settimane indietro
+  stanno nella cornice (`useScartoReport`), non più nelle due pagine. Fra un atleta e l'altro la storia si sostituisce,
+  così «indietro» torna alla squadra.
+- 🔴 Nel foglio **prima si chiude, poi si naviga**: chiudendosi `useBottomSheet` rimette lo scorrimento di prima.
+- 🔴 `TreColonne` ed `ElencoSquadra` guardano la larghezza del **contenitore** (`@container`, `@max-[…]`), non della finestra:
+  con la lista di fianco la finestra è larga e lo spazio no.
+- 🔴 **Allineamento sul computer** (prima versione bocciata il 29/12/2026: «è tutto allineato sbagliato», la lista partiva
+  all'altezza del titolo e i bordi non erano quelli della barra). Ora una griglia sola in `AtletiReport`, con gli stessi bordi
+  di `BarraAlta` (1320px, `desktop-largo`): prima riga la testata a tutta larghezza, seconda riga lista e riquadri, che
+  cominciano alla stessa altezza. Le pagine sul computer sono `contents`: testata e corpo sono celle della griglia.
+- `TestataReportDesktop` ha **due righe sempre alte uguali**, così passando dalla squadra a un atleta niente si sposta: nome,
+  date e azioni; poi periodo, frecce e, a destra, i filtri (`strumenti`). Sotto non deve restare nessuna barra di filtri.

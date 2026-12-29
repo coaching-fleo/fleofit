@@ -133,7 +133,7 @@ describe('Report — solo il coach', () => {
   it('non conta il coach fra i propri atleti', async () => {
     dati.atleti = [atleta('a1', 'Anna'), atleta(COACHING_ID, 'Federico')]
     monta()
-    expect(await screen.findByText('1 atleta')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Anna Rossi:/ })).toBeInTheDocument()
     expect(screen.queryByText(/Federico/)).not.toBeInTheDocument()
   })
 })
@@ -159,11 +159,10 @@ describe('Report — i numeri della settimana', () => {
     ]
     const { container } = monta()
 
-    await screen.findByRole('heading', { name: 'Report' })
-    expect(container.textContent).toContain('giorno 1 di 7')
-    expect(screen.queryByRole('button', { name: /Aderenza bassa/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Anna Rossi: Da iniziare/ })).toBeInTheDocument()
-    expect(container.textContent).toContain('4 allenamenti ancora in programma')
+    expect(await screen.findByRole('button', { name: /Anna Rossi: Da iniziare/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Anna Rossi: Aderenza bassa/ })).not.toBeInTheDocument()
+    expect(container.textContent).not.toContain('Aderenza 0%')
+    expect(container.textContent).toContain('4 allenamenti sono ancora in programma')
   })
 
   it('l\'aderenza guarda solo i giorni già passati', async () => {
@@ -174,11 +173,9 @@ describe('Report — i numeri della settimana', () => {
     ]
     const { container } = monta()
 
-    await screen.findByRole('heading', { name: 'Report' })
     // 2 su 2 fino a oggi, non 2 su 4: gli altri due sono venerdì e sabato.
-    expect(container.textContent).toContain('100%')
-    expect(container.textContent).toContain('2 di 2')
-    expect(screen.getByRole('button', { name: /Anna Rossi: In linea/ })).toBeInTheDocument()
+    expect((await screen.findByRole('button', { name: /Anna Rossi: In linea/ })).textContent).toContain('2 su 2')
+    expect(container.textContent).toContain('Aderenza 100%')
   })
 
   // 🔴 Senza il `≈` un totale a cui mancano delle sessioni si presenta come
@@ -193,7 +190,7 @@ describe('Report — i numeri della settimana', () => {
     ]
     monta()
 
-    const cella = (await screen.findByText('Carico')).parentElement
+    const cella = (await screen.findByText('Carico')).closest('button')
     expect(cella.textContent).toContain('≈480')
     expect(cella.textContent).toContain('1 senza RPE')
   })
@@ -203,7 +200,7 @@ describe('Report — i numeri della settimana', () => {
     dati.assegnazioni = [fatto('a1', '2026-09-01', { minuti: 60 })]
     monta()
 
-    const cella = (await screen.findByText('RPE medio')).parentElement
+    const cella = (await screen.findByText('Sforzo')).closest('button, li')
     // 🔴 «5,0» sarebbe il ripiego di `parseNotesAndRpe` presentato come misura.
     expect(cella.textContent).toContain('—')
     expect(cella.textContent).not.toContain('5')
@@ -213,7 +210,7 @@ describe('Report — i numeri della settimana', () => {
 // ── Le azioni ─────────────────────────────────────────────────────────────
 
 describe('Report — cosa fare', () => {
-  it('la fascia porta alla lista già filtrata, e ci si torna', async () => {
+  it('«Mostrali nell’elenco» filtra gli atleti, e ci si torna', async () => {
     const giorniFa = (n) => new Date(MERCOLEDI.getTime() - n * 86400000).toISOString().split('T')[0]
     dati.atleti = [atleta('a1', 'Anna'), atleta('a2', 'Bruno')]
     dati.assegnazioni = [
@@ -222,11 +219,13 @@ describe('Report — cosa fare', () => {
     ]
     monta()
 
-    const fascia = await screen.findByRole('button', { name: /richiede un'azione/ })
-    expect(fascia.textContent).toContain('1 da richiamare')
+    const fascia = await screen.findByRole('button', { name: 'Mostrali nell’elenco' })
+    expect(screen.getByRole('region', { name: 'Cosa guardare' }).textContent).toContain('1 da richiamare')
+    expect(fascia).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: /Anna Rossi:/ })).toBeInTheDocument()
 
     await userEvent.click(fascia)
+    expect(fascia).toHaveAttribute('aria-pressed', 'true')
     // Filtrata: resta solo chi chiede qualcosa.
     expect(screen.getByRole('button', { name: /Bruno Rossi: Da richiamare/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Anna Rossi:/ })).not.toBeInTheDocument()
@@ -240,8 +239,9 @@ describe('Report — cosa fare', () => {
     dati.assegnazioni = [fatto('a1', '2026-09-01', { rpe: 6 }), fatto('a1', '2026-09-02', { rpe: 6 })]
     monta()
 
-    expect(await screen.findByText('Niente')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /richiede un'azione/ })).not.toBeInTheDocument()
+    const cosa = await screen.findByRole('region', { name: 'Cosa guardare' })
+    expect(cosa.textContent).toMatch(/Nessun/)
+    expect(cosa.querySelector('button')).toBeNull()
   })
 
   // È l'unica sezione del report che guarda avanti, ed è la ragione per cui la
@@ -316,8 +316,8 @@ describe('Report — quando la lettura fallisce', () => {
     const errori = vi.spyOn(console, 'error').mockImplementation(() => {})
     monta()
 
-    expect(await screen.findByText('Non sono riuscito a leggere la settimana')).toBeInTheDocument()
-    expect(screen.queryByText('Aderenza della squadra')).not.toBeInTheDocument()
+    expect(await screen.findByText('Non sono riuscito a leggere il report')).toBeInTheDocument()
+    expect(screen.queryByText('Allenamenti fatti')).not.toBeInTheDocument()
     expect(errori).toHaveBeenCalled()
     errori.mockRestore()
   })
@@ -331,8 +331,8 @@ describe('Report — quando la lettura fallisce', () => {
     const riprova = await screen.findByRole('button', { name: 'Riprova' })
     dati.guasti = []
     await userEvent.click(riprova)
-    expect(await screen.findByText('Aderenza della squadra')).toBeInTheDocument()
-    expect(screen.queryByText('Non sono riuscito a leggere la settimana')).not.toBeInTheDocument()
+    expect(await screen.findByText('Allenamenti fatti')).toBeInTheDocument()
+    expect(screen.queryByText('Non sono riuscito a leggere il report')).not.toBeInTheDocument()
     errori.mockRestore()
   })
 })
@@ -357,16 +357,6 @@ describe('La cascata sul report della squadra', () => {
     expect(involucro).not.toBeNull()
     expect(involucro.children.length).toBeGreaterThan(1)
     expect(document.querySelector('.page-transition')).toBeNull()
-  })
-
-  it("l'eroe non usa una sfocatura", async () => {
-    dati.atleti = [atleta('a1', 'Anna')]
-    monta()
-    await screen.findByRole('heading', { name: 'Report' })
-    const sfocati = [...document.querySelectorAll('.cascata *')]
-      .filter((el) => [...el.classList].some((c) => c.startsWith('blur-')))
-    expect(sfocati).toHaveLength(0)
-    expect(document.querySelector('.cascata .alone')).not.toBeNull()
   })
 })
 
@@ -402,23 +392,33 @@ describe('Report — versione desktop', () => {
 // ── Lo zoom nel tempo (17/12/2026: Analisi sta dentro il Report) ─────────
 
 describe('Report — il periodo', () => {
-  it('«8» mostra le ultime 8 settimane coi grafici, senza le frecce della settimana', async () => {
+  it('«8» mostra la stessa pagina sulle ultime 8 settimane, senza le frecce della settimana', async () => {
     dati.atleti = [atleta('a1', 'Anna')]
     dati.assegnazioni = [fatto('a1', '2026-08-25')]
     monta()
     await userEvent.click(await screen.findByRole('button', { name: 'Ultime 8 settimane' }))
     await waitFor(() => expect(rotta()).toBe('/report?periodo=8'))
-    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Atleta per atleta' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
   })
 
   it('tornando a «Settimana» tornano le frecce e sparisce il periodo dall\'URL', async () => {
     dati.atleti = [atleta('a1', 'Anna')]
     monta('admin', '/report?periodo=8')
-    await screen.findByRole('heading', { name: 'Aderenza per settimana' })
+    await screen.findByRole('heading', { name: 'Atleta per atleta' })
     await userEvent.click(screen.getByRole('button', { name: 'Settimana' }))
     await waitFor(() => expect(rotta()).toBe('/report'))
     expect(await screen.findByRole('button', { name: 'Settimana precedente' })).toBeInTheDocument()
+  })
+
+  it('la categoria resta nell\'URL anche sulla settimana, e filtra i numeri', async () => {
+    dati.atleti = [atleta('a1', 'Anna')]
+    dati.assegnazioni = [fatto('a1', '2026-09-01')]
+    monta()
+    expect((await screen.findByRole('button', { name: /Anna Rossi:/ })).textContent).toContain('1 su 1')
+    await userEvent.click(screen.getByRole('button', { name: 'Gym' }))
+    await waitFor(() => expect(rotta()).toBe('/report?categoria=Gym'))
+    expect(screen.getByRole('button', { name: /Anna Rossi:/ }).textContent).not.toContain('1 su 1')
   })
 
   it('un periodo che non esiste apre la settimana', async () => {
@@ -434,8 +434,8 @@ describe('Report — «Dal… al…»', () => {
   it('le date stanno nell\'URL e la testata le dice, senza frecce della settimana', async () => {
     dati.atleti = [atleta('a1', 'Anna')]
     monta('admin', '/report?da=2026-07-01&a=2026-08-15')
-    expect(await screen.findByRole('heading', { name: 'Aderenza per settimana' })).toBeInTheDocument()
-    expect(screen.getByText('1 lug – 15 ago', { selector: 'p' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Atleta per atleta' })).toBeInTheDocument()
+    expect(screen.getAllByText(/^1 lug – 15 ago/, { selector: 'p' })[0]).toBeInTheDocument()
     expect(screen.queryByText(/^Ultime \d+ settimane$/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Settimana precedente' })).toBeNull()
     expect(screen.getByRole('button', { name: /^Dal… al…: 1 lug – 15 ago/ })).toHaveAttribute('aria-pressed', 'true')
@@ -462,6 +462,6 @@ describe('Report — «Dal… al…»', () => {
     await userEvent.click(screen.getByRole('button', { name: '20' }))
     await userEvent.click(screen.getByRole('button', { name: 'Mostra il periodo' }))
     await waitFor(() => expect(rotta()).toBe('/report?da=2026-08-03&a=2026-08-20'))
-    expect(screen.getByText('3 ago – 20 ago', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.getAllByText(/^3 ago – 20 ago/, { selector: 'p' })[0]).toBeInTheDocument()
   })
 })
