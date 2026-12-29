@@ -22,6 +22,7 @@ import {
   Bug, Snail, BellOff, Timer, KeyRound, Flag, Lightbulb, ChevronLeft, ChevronRight, X, ImagePlus, Send, Check,
 } from 'lucide-react'
 import { useScorrimentoBloccato } from '../useBottomSheet'
+import { useFoglioSullaTastiera } from '../useTastiera'
 import { CustomConfirm } from './CustomModals'
 import { menoMovimento } from '../useNumeroCheSale'
 import { vibraScelta, vibraSuccesso, vibraErrore } from '../lib/aptica'
@@ -72,6 +73,7 @@ export default function FoglioSegnalazione({
   onChiudi, onInvia, tecnici = [], notificheSpente = false, onAttivaNotifiche, durataGrazie = DURATA_GRAZIE,
 }) {
   useScorrimentoBloccato()
+  useFoglioSullaTastiera()
   const [conferma, setConferma] = useState(null)
   const [bozza, setBozza] = useState(bozzaIniziale)
   const [passo, setPassoGrezzo] = useState(() => (bozza.tipo ? 2 : 1))

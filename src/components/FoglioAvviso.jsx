@@ -14,6 +14,7 @@ import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Send, BellRing, X } from 'lucide-react'
 import { useScorrimentoBloccato } from '../useBottomSheet'
+import { useFoglioSullaTastiera } from '../useTastiera'
 import { CustomConfirm } from './CustomModals'
 import { vibraSuccesso, vibraErrore } from '../lib/aptica'
 import { LABEL, VETRO } from '../lib/stiliCard'
@@ -25,6 +26,7 @@ const nuovoId = () => Math.random().toString(36).slice(2, 12) + Date.now().toStr
 
 export default function FoglioAvviso({ onChiudi, onInvia }) {
   useScorrimentoBloccato()
+  useFoglioSullaTastiera()
   const [testo, setTesto] = useState('')
   const [conferma, setConferma] = useState(null)
   const [occupato, setOccupato] = useState(null) // 'prova' | 'invio' | null

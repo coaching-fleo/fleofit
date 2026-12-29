@@ -34,7 +34,7 @@ import {
   NumeroEsercizio, CardIA, BottoneGhost, BarraAzioni, CtaPrimaria, BottoneQuadrato,
   RigaUltimaVolta, RigaTesto,
 } from '../components/CreaWorkoutUI'
-import { chiudiTastieraSuInvio, useTastieraAperta } from '../useTastiera'
+import { chiudiTastieraSuInvio, useTastieraAperta, useFoglioSullaTastiera } from '../useTastiera'
 import { messaggioErroreIA } from '../lib/erroreIA'
 import { useBottomSheet } from '../useBottomSheet'
 import AudioVisualizer from '../components/AudioVisualizer'
@@ -1291,6 +1291,7 @@ function useChiudiConEsc(onClose) {
 }
 
 function ExercisePicker({ onAdd, onClose, workoutType, initialExercise, intervalloBlocco, conAumento = false, perPoi = false }) {
+  useFoglioSullaTastiera()
   useChiudiConEsc(onClose)
   const [search, setSearch] = useState(initialExercise?.name || '')
   const [selected, setSelected] = useState(initialExercise?.name || null)
@@ -2524,6 +2525,7 @@ function IntensitaCorsa({ valore, onChange }) {
  * stessa conferma fissa in basso — in azzurro, il colore della corsa.
  */
 function RunningStepPicker({ onAdd, onClose, initialStep, onModello, onTipo }) {
+  useFoglioSullaTastiera()
   useChiudiConEsc(onClose)
   const parseMin = (p) => p ? (p.includes(' - ') ? p.split(' - ')[0] + (p.includes('/km') ? ' /km' : '') : p) : 'Libero'
   const parseMax = (p) => p ? (p.includes(' - ') ? p.split(' - ')[1] : '-') : '-'

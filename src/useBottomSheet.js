@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { battito } from './lib/aptica'
+import { useFoglioSullaTastiera } from './useTastiera'
 
 /**
  * Un bottom sheet che si comporta come quelli di iOS: entra dal basso, si
@@ -122,6 +123,7 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
   useEffect(() => { opzioni.current = { bloccato, onInizioChiusura } })
 
   useScorrimentoBloccato()
+  const stileTastiera = useFoglioSullaTastiera()
   useEffect(() => () => clearTimeout(orologio.current), [])
 
   /** Avvia l'uscita, e avvisa il chiamante solo quando è finita. Torna `true` se l'uscita è partita. */
@@ -231,7 +233,8 @@ export function useBottomSheet(onChiudi, { soglia = SOGLIA_CHIUSURA, durata = 30
   // render a metà gesto non lo tocca (React scrive solo le proprietà cambiate).
   const inEntrata = !toccato && !uscendo
 
-  const stileFoglio = inEntrata ? undefined : {
+  const stileFoglio = inEntrata ? stileTastiera : {
+    ...stileTastiera,
     transform: uscendo ? 'translateY(100%)' : 'translateY(0px)',
     transition: uscendo ? `transform ${uscendo.ms}ms ${uscendo.curva}`
       : trascinando ? 'none' : `transform ${ms}ms ${CURVA_RITORNO}`,

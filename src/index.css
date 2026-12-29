@@ -356,6 +356,31 @@ input[type="date"]::-webkit-date-and-time-value {
   animation: veloIn 0.3s ease-out;
 }
 
+/* ── I FOGLI SALGONO CON LA TASTIERA (iPhone, 29/12/2026) ──────────────────
+   `useFoglioSullaTastiera` (src/useTastiera.js) mette la classe e la misura su
+   <html> mentre un foglio è aperto. `@property` fa della misura una lunghezza
+   vera, quindi animabile: posizione e altezza massima dei fogli la seguono
+   insieme. Curva e durata sono quelle della tastiera di iOS (NuovoMessaggio).
+   L'area sicura si toglie perché i fogli la hanno già come margine in fondo:
+   sopra la tastiera sarebbe solo un vuoto. */
+@property --tastiera {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+html.tastiera-foglio {
+  transition: --tastiera 250ms cubic-bezier(0.17, 0.59, 0.4, 0.77);
+}
+html.tastiera-foglio .fixed.inset-0 {
+  bottom: max(0px, calc(var(--tastiera) - env(safe-area-inset-bottom)));
+  /* Il colore del foglio continua dietro la tastiera: la pagina non traspare. */
+  box-shadow: 0 var(--tastiera) 0 0 #141416;
+}
+/* La striscia dell'area sicura sta dietro la tastiera: il campo si ferma sopra. */
+html.tastiera-foglio :is(input, textarea) {
+  scroll-margin-bottom: calc(env(safe-area-inset-bottom) + 12px);
+}
+
 /* L'avviso in basso con «Annulla» (21/12/2026, «ora sono secchi»): sale dal
    basso crescendo appena e si accende; se ne va più svelto di come entra
    (principio 45), in ease-in, scendendo di poco. L'host aspetta la fine

@@ -883,3 +883,24 @@ anche l'asse orizzontale, e con `overscroll-contain` (tutti e due gli assi) iOS 
 anche se niente sborda. Nei fogli, nella ruota dei numeri e nella guida delle settimane si scrive
 **`overflow-y-auto overflow-x-hidden overscroll-y-contain`**: `fogliSoloVerticali.test.js` fallisce se
 `overscroll-contain` torna. ⚠️ Nel browser del Mac il rimbalzo non si vede: da confermare sul telefono.
+
+## I fogli salgono con la tastiera (iPhone, 29/12/2026)
+
+Chiesto dal committente: nei fogli dal basso con un campo, il foglio saltava su in ritardo. Con
+`Keyboard.resize: 'native'` il plugin accorcia la webview 0,2 s **dopo** la fine della salita
+(`onKeyboardWillShow` in `Keyboard.m`).
+
+- **`useFoglioSullaTastiera`** (`src/useTastiera.js`), chiamato da `useBottomSheet`: a `keyboardWillShow`
+  mette `setResizeMode('none')` (il plugin legge la modalità solo quando la applica, quindi si arriva in
+  tempo), la classe `tastiera-foglio` e la misura `--tastiera` su `<html>`. A `keyboardDidHide`, o quando si
+  chiude l'ultimo foglio, tutto torna com'era.
+- **Il CSS** (`src/index.css`) alza ogni cornice `.fixed.inset-0`, anche le finestre aperte sopra il foglio.
+  `--tastiera` è dichiarata con `@property`, quindi si anima; prima di iOS 16.4 il foglio sale in un colpo,
+  ma all'inizio della salita.
+- 🔴 A tastiera su, in un foglio, **`dvh` non si accorcia più**: un'altezza in `dvh` DENTRO un foglio deve
+  togliere `var(--tastiera)` (come `FoglioTeamGruppi` e `FoglioRipristino`). Al foglio ci pensa `stileFoglio`.
+- Un foglio nuovo che **non** passa da `useBottomSheet` e ha un campo chiama l'hook a mano: oggi
+  `FoglioAvviso`, `FoglioSegnalazione`, `FoglioPersoneTV`, `ExercisePicker` e `RunningStepPicker`.
+- Se la webview è già accorciata (tastiera aperta prima del foglio) l'hook non fa niente.
+- Android non cambia (`useTastieraCheCopre`, BACKLOG A2). Le finestre centrate aperte da sole neppure.
+- Test: `src/__tests__/useFoglioSullaTastiera.test.jsx` (8). ⏳ Da provare su iPhone.

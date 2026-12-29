@@ -137,6 +137,111 @@ export function useTastieraIOS() {
   return altezza
 }
 
+/** La classe su <html> che alza i fogli, e la misura che seguono: regole in src/index.css. */
+const CLASSE_FOGLIO = 'tastiera-foglio'
+const MISURA = '--tastiera'
+/** La salita dura 250 ms: il campo si porta in vista appena è finita. */
+const DOPO_LA_SALITA = 300
+
+/**
+ * Finché la tastiera è su, il foglio non è più alto dello spazio che resta.
+ * `dvh` qui non si accorcia (la webview è ferma), quindi la tastiera si toglie a
+ * mano. `overflowY` serve ai fogli che da soli non scorrono.
+ */
+const STILE_CON_TASTIERA = {
+  maxHeight: `min(88dvh, calc(100dvh - var(${MISURA}, 0px) - var(--margine-alto, 20px)))`,
+  overflowY: 'auto',
+}
+
+// Quanti fogli sono aperti: solo l'ultimo che si chiude rimette tutto a posto.
+let fogliAperti = 0
+// L'altezza della finestra senza tastiera, per larghezza (la rotazione la cambia).
+let piena = { larghezza: 0, altezza: 0 }
+const altezzaPiena = () => {
+  const { innerWidth: larghezza, innerHeight: altezza } = window
+  piena = { larghezza, altezza: larghezza === piena.larghezza ? Math.max(piena.altezza, altezza) : altezza }
+  return piena.altezza
+}
+
+const ridimensiona = (mode) => Promise.resolve(Keyboard.setResizeMode?.({ mode })).catch(() => {})
+
+const rimettiAPosto = () => {
+  const html = document.documentElement
+  if (!html.classList.contains(CLASSE_FOGLIO)) return
+  html.classList.remove(CLASSE_FOGLIO)
+  html.style.removeProperty(MISURA)
+  ridimensiona('native')
+}
+
+/**
+ * Su iOS: un foglio dal basso sale INSIEME alla tastiera. Nato il 29/12/2026
+ * (chiesto dal committente): con `resize: 'native'` il plugin accorcia la webview
+ * 0,2 s DOPO la fine della salita, e il foglio saltava su in ritardo.
+ *
+ * A `keyboardWillShow` si ferma il ridimensionamento — il plugin legge la modalità
+ * solo quando la applica, quindi si arriva in tempo — e si scrive l'altezza in
+ * `--tastiera` su <html>: il CSS alza ogni cornice `fixed inset-0`, comprese le
+ * finestre aperte sopra il foglio. A tastiera scesa torna `'native'`.
+ *
+ * Lo chiama `useBottomSheet`; a mano solo i fogli che non passano da lì.
+ * Torna lo stile da dare al foglio (undefined a tastiera chiusa).
+ *
+ * ⚠️ Se la webview è GIÀ accorciata (tastiera aperta prima del foglio) non fa
+ * niente: alzarlo di nuovo lo porterebbe a metà schermo.
+ * ⚠️ Fuori da iOS non fa niente: su Android serve `useTastieraCheCopre`.
+ */
+export function useFoglioSullaTastiera() {
+  const [su, setSu] = useState(false)
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== 'ios') return
+    const html = document.documentElement
+    let timer
+    let smontato = false
+    fogliAperti += 1
+    altezzaPiena()
+
+    const mostraCampo = () => {
+      const campo = document.activeElement
+      if (campo?.closest?.('.fixed.inset-0')) campo.scrollIntoView?.({ block: 'nearest' })
+    }
+    const handles = []
+    const registra = (evento, fn) => {
+      const r = Keyboard.addListener(evento, fn)
+      Promise.resolve(r).then(h => {
+        if (!h) return
+        if (smontato) h.remove?.()
+        else handles.push(h)
+      }).catch(() => {})
+    }
+    registra('keyboardWillShow', (info) => {
+      const altezza = Math.round(info?.keyboardHeight || 0)
+      if (altezza <= 0 || altezzaPiena() - window.innerHeight > RESTO_TRASCURABILE) return
+      ridimensiona('none')
+      html.classList.add(CLASSE_FOGLIO)
+      html.style.setProperty(MISURA, `${altezza}px`)
+      setSu(true)
+      clearTimeout(timer)
+      timer = setTimeout(mostraCampo, DOPO_LA_SALITA)
+    })
+    registra('keyboardWillHide', () => {
+      clearTimeout(timer)
+      if (html.classList.contains(CLASSE_FOGLIO)) html.style.setProperty(MISURA, '0px')
+    })
+    registra('keyboardDidHide', () => { rimettiAPosto(); setSu(false) })
+
+    return () => {
+      smontato = true
+      clearTimeout(timer)
+      handles.forEach(h => h.remove && h.remove())
+      fogliAperti -= 1
+      if (fogliAperti === 0) rimettiAPosto()
+    }
+  }, [])
+
+  return su ? STILE_CON_TASTIERA : undefined
+}
+
 /** Quanto spazio lasciare fra ciò che si mostra e il bordo della tastiera. */
 const ARIA_SOPRA_TASTIERA = 12
 

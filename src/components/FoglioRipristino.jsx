@@ -59,7 +59,7 @@ export default function FoglioRipristino({ riga, voci, onRipristina, onChiudi })
 
   return (
     <Foglio titolo={`Ripristina «${titolo}»`} {...sheet}>
-      <div className="max-h-[70dvh] overflow-y-auto hide-scrollbar flex flex-col gap-2 pb-1">
+      <div className="max-h-[calc(70dvh-var(--tastiera))] overflow-y-auto hide-scrollbar flex flex-col gap-2 pb-1">
         <p className="text-[13.5px] text-gray-400 leading-relaxed pb-1">
           Il workout torna com&apos;era. Togli la spunta a quello che non vuoi riportare.
         </p>

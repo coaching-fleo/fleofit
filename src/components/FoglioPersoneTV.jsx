@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { X, Plus, Trash2, ChevronRight, ChevronLeft, Check, Pencil } from 'lucide-react'
 import { nuovaPersona, COLORI_PERSONE, MAX_PERSONE } from '../lib/personeTV'
 import { vibraScelta } from '../lib/aptica'
+import { useFoglioSullaTastiera } from '../useTastiera'
 
 // Il foglio delle persone del telecomando TV (30/10/2026).
 //
@@ -20,6 +21,7 @@ import { vibraScelta } from '../lib/aptica'
 // (richiesta del committente, 16/12/2026).
 export default function FoglioPersoneTV({ persone, esercizi = [], tipoEsercizi = '', blocchi = [], piuBlocchi, onCambia, onChiudi, apriId = null }) {
   const [apertaId, setApertaId] = useState(apriId)
+  const stileTastiera = useFoglioSullaTastiera()
   const aperta = persone.find(p => p.id === apertaId) || null
   const piene = persone.length >= MAX_PERSONE
 
@@ -57,7 +59,7 @@ export default function FoglioPersoneTV({ persone, esercizi = [], tipoEsercizi =
   return createPortal(
     <div className="fixed inset-0 z-[260] flex flex-col justify-end">
       <div className="absolute inset-0 bg-black/70 velo-in" onClick={onChiudi} />
-      <div className="relative bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] max-h-[85dvh] overflow-y-auto sheet-in">
+      <div className="relative bg-[#1e1e1e] border-t border-[#2a2a2a] rounded-t-3xl px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] max-h-[85dvh] overflow-y-auto sheet-in" style={stileTastiera}>
         <div className="w-10 h-1 rounded-full bg-[#383838] mx-auto mb-4" aria-hidden="true" />
 
         {aperta ? (

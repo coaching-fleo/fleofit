@@ -231,7 +231,7 @@ function Principale({ atleta, coach, gruppi, conTeam, inPausa, onGruppiCambiati,
 
   return (
     <Foglio titolo={`Gruppi e team di ${atleta.nome}`} {...sheet}>
-      <div className="max-h-[75dvh] overflow-y-auto hide-scrollbar flex flex-col gap-5 pb-1">
+      <div className="max-h-[calc(75dvh-var(--tastiera))] overflow-y-auto hide-scrollbar flex flex-col gap-5 pb-1">
         {errore && <p role="alert" className="text-red-400 text-sm">{errore}</p>}
         {gruppi && (
           <Gruppi atletaId={atleta.id} coach={coach} gruppi={gruppi}
