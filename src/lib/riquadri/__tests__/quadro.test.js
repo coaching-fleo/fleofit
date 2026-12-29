@@ -37,4 +37,14 @@ describe('quadroDi', () => {
     const t = quadro(8, { giornate }).find(x => x.chiave === 'sonno')
     expect(t.frase).toBe('In media 6')
   })
+  // Il numero grande era della settimana scorsa senza dirlo, accanto a un grafico che finiva più in basso.
+  it('settimana appena cominciata: dice che il sonno è della scorsa', () => {
+    const lunedi = new Date('2026-12-28T12:00:00')
+    const settimane = settimaneDelPeriodo(8, lunedi)
+    const notti = (quante) => Array.from({ length: quante }, (_, i) => ({ giorno: format(addDays(lunedi, -i), 'yyyy-MM-dd'), sonno: { ore: i ? 7 : 5 } }))
+    const sonno = (dati) => quadro(8, { settimane, contesto: settimane, oggi: lunedi, ...dati }).find(x => x.chiave === 'sonno')
+    expect(sonno({ giornate: notti(6) })).toMatchObject({ valore: '7', frase: 'Settimana scorsa, in media 6,7' })
+    expect(sonno({ giornate: notti(2) })).toMatchObject({ valore: null, frase: 'Servono almeno tre giorni' })
+    expect(sonno({ giornate: [] })).toMatchObject({ valore: null, frase: 'Serve l’orologio' })
+  })
 })

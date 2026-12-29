@@ -116,14 +116,16 @@ describe('Report atleta — solo il coach', () => {
 
 describe('Report atleta — una pagina sola per ogni periodo', () => {
   // La settimana aveva una grafica e i periodi lunghi un'altra: mai più.
-  it('settimana, 8 e 26 settimane: stessi riquadri nello stesso ordine', async () => {
+  it('settimana, 8 e 26 settimane: stessi dati nello stesso ordine', async () => {
     dati.assegnazioni = tre()
     monta()
     await pronto()
     const settimana = titoliInPagina()
-    // Quattordici, anche quando un dato manca: un riquadro che sparisce sposta tutti gli altri.
+    // Quattordici, anche quando un dato manca: una riga che sparisce sposta tutte le altre.
     expect(settimana).toHaveLength(14)
-    expect(screen.getByRole('region', { name: 'Sonno, senza dati' }).textContent).toContain('—')
+    expect(riquadro('Sonno').textContent).toContain('—')
+    expect(riquadro('Sonno')).toBeDisabled()
+    for (const nome of ['Allenamento', 'Recupero', 'Corsa e forza']) expect(screen.getByRole('region', { name: nome })).toBeInTheDocument()
     for (const nome of ['Ultime 8 settimane', 'Ultime 26 settimane']) {
       await userEvent.click(screen.getByRole('button', { name: nome }))
       await waitFor(() => expect(screen.getByRole('button', { name: nome })).toHaveAttribute('aria-pressed', 'true'))
@@ -131,11 +133,11 @@ describe('Report atleta — una pagina sola per ogni periodo', () => {
       expect(titoliInPagina()).toEqual(settimana)
     }
   })
-  it('un riquadro si apre e mostra il dettaglio con i valori', async () => {
+  it('una riga si apre e mostra il dettaglio con i valori', async () => {
     dati.assegnazioni = [...tre(), ass(giorniFa(3))]
     monta()
     await pronto()
-    expect(riquadro('Allenamenti').textContent).toMatch(/3su 4.*1 saltato/)
+    expect(riquadro('Allenamenti').textContent).toMatch(/1 saltato3su 4/)
     await userEvent.click(riquadro('Allenamenti'))
     const foglio = await screen.findByRole('dialog', { name: 'Allenamenti' })
     expect(within(foglio).getAllByRole('listitem')).toHaveLength(4)

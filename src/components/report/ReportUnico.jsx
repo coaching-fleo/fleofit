@@ -1,4 +1,4 @@
-// Il report di un atleta, uno solo per ogni periodo: cosa fare, i riquadri, le
+// Il report di un atleta, uno solo per ogni periodo: cosa fare, le tre colonne, le
 // sedute. Cambiare periodo cambia i numeri, mai la pagina.
 import { useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
@@ -7,7 +7,7 @@ import { separaCodice } from '../../lib/codiceWorkout'
 import ErroreCaricamento from '../ErroreCaricamento'
 import { VuotoReport } from '../ReportUI'
 import { useGara } from './useGara'
-import { Riquadri } from './Riquadri'
+import TreColonne from './TreColonne'
 import { CARTA, Dettaglio } from './Pezzi'
 
 function Gara({ gara }) {
@@ -39,7 +39,7 @@ function CosaFare({ fare, gara, onRegole }) {
   )
 }
 
-export default function ReportUnico({ atletaId, dati, periodo, oggi, onRegole, onSeduta, onCorsa }) {
+export default function ReportUnico({ atletaId, desktop = false, dati, periodo, oggi, onRegole, onSeduta, onCorsa }) {
   const [aperta, setAperta] = useState(null)
   const gara = useGara(atletaId, oggi)
   if (dati.stato === 'carico') return <div aria-busy="true" aria-label="Sto leggendo i dati" className="mt-3 h-[520px] rounded-[22px] bg-[#1c1c1f] animate-pulse" />
@@ -51,7 +51,7 @@ export default function ReportUnico({ atletaId, dati, periodo, oggi, onRegole, o
   return (
     <div className="mt-3 flex flex-col gap-3">
       <CosaFare fare={dati.fare} gara={gara} onRegole={onRegole} />
-      <Riquadri tessere={dati.tessere} onSeduta={onSeduta} onApri={(t) => { vibraScelta(); setAperta(t) }} />
+      <TreColonne tessere={dati.tessere} desktop={desktop} onSeduta={onSeduta} onApri={(t) => { vibraScelta(); setAperta(t) }} />
       {aperta && <Dettaglio t={aperta} periodo={periodo} azione={azione} onSeduta={onSeduta} onChiudi={() => setAperta(null)} />}
     </div>
   )

@@ -255,15 +255,26 @@ che riguarda il Report intero.
   (`settimaneIntervallo`), ma l'ACWR si conta sull'ultima settimana intera.
 - `?con=` (il confronto) è solo della corsa di un atleta: cambiando categoria sparisce.
 
-## 9-riquadri. Il report di un atleta a riquadri (26/12/2026)
+## 9-riquadri. Il report di un atleta (26/12/2026, a tre colonne dal 29/12/2026)
 
 `/report/:id` è **una pagina sola, uguale per ogni periodo** (settimana, 4–26 settimane, date libere).
 Scelta del committente fra tre proposte, dopo due bocciature: i capitoli a pillole («confusionario») e
 la copia di un reel con oggetti disegnati (per lui sono emoji). Prima la settimana e i periodi lunghi
 avevano due grafiche diverse, e gli sembrava un errore. Il report della **squadra** non è cambiato.
-- **Ordine**: «Cosa fare» con la gara, dodici quadrati **sempre allo stesso posto**, «Come sta»,
-  «Stazioni Hyrox», «Seduta per seduta». Un dato che manca è «—» col perché: il quadrato non sparisce.
-- **File**: `components/report/` (`ReportUnico`, `Riquadri`, `Pezzi`, `Grafici`, `useQuadroAtleta`,
+- **Dal 29/12/2026 i quadrati non ci sono più**: sul computer erano dodici riquadri tutti uguali, senza niente
+  che guidasse l'occhio («questi quadratoni non si possono vedere»). Scelta fra tre proposte (elenco e
+  grafico, linea del tempo): **tre colonne**, `TreColonne.jsx`, una sotto l'altra sul telefono.
+- **Ordine**: «Cosa fare» con la gara; Allenamento (guida: Carico), Recupero (Sonno), Corsa e forza (Chilometri),
+  ognuna col suo grafico grande e gli altri numeri in righe; «Seduta per seduta». Tutto **sempre allo stesso
+  posto**: un dato che manca è «—» col perché, la riga non sparisce.
+- **`GraficoGrande`**: scala tonda (`scala.js`) e il valore toccato in una riga fissa. Col dito il valore resta
+  quando si alza, col mouse torna all'ultimo dato.
+- Sotto i 1100px a tre colonne (iPhone Duo aperto) la frase va sotto il numero e le righe perdono il disegno:
+  affiancata, tagliava l'unità («6,9 o…»).
+- 🔴 **Sonno, battito e variabilità**: una settimana con meno di tre giorni di orologio non fa media, quindi a inizio
+  settimana il numero grande è della **scorsa**, e la frase lo dice (`fraseOrologio` in `quadro.js`). Il grafico invece
+  mostra anche la settimana in corso: senza la frase i due numeri sembravano contraddirsi.
+- **File**: `components/report/` (`ReportUnico`, `TreColonne`, `GraficoGrande`, `Pezzi`, `Grafici`, `useQuadroAtleta`,
   `useGara`), conti puri in `lib/riquadri/` (`quadro.js` li mette insieme).
 - 🔴 **«Cosa fare» è `consiglioDi` (`consiglio.js`): una cosa sola, la più urgente**, e rispetta le Regole
   del coach, soglie e interruttori. Una regola spenta che scatterebbe dà «Nessuna indicazione accesa»,
@@ -271,8 +282,8 @@ avevano due grafiche diverse, e gli sembrava un errore. Il report della **squadr
 - **Un tocco apre il dettaglio** (`CorniceFoglio`). In «Tempo» le attività dell'orologio una per una con
   tutti i numeri, anche fuori programma (richiesta: «non voglio solo media»), e «Grafico, giri e
   parziali» delle corse; in «Chili» lo storico di un esercizio. Entrambi pigri.
-- 🔴 **La fonte resta in pagina** (`Fonte` in `Riquadri.jsx`): la vogliono le linee guida di Garmin.
+- 🔴 **La fonte resta in pagina** (`Fonte` in `TreColonne.jsx`): la vogliono le linee guida di Garmin.
 - La corsa (`&categoria=Running`) si apre da «Corse» e «Chilometri»; con `analisi_corsa` spento il link
-  mostra i riquadri.
+  mostra le tre colonne.
 - **Tolti**: l'elenco di tutti i movimenti con ripetizioni e metri, le altre indicazioni oltre la prima, il
   recap a giorni scelti; sui periodi lunghi le categorie, «Esporta CSV» e «Stampa» (restano nella corsa).

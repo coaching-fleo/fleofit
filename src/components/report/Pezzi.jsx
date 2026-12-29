@@ -16,9 +16,9 @@ const ATTIVITA_IN_VISTA = 10
 export const CARTA = `${CARD} text-left min-w-0`
 export const TOCCO = `${CARTA} transition active:scale-[.985] hover:border-white/20`
 
-export const Valore = ({ t, misura = 'text-[34px]' }) => (
+export const Valore = ({ t, misura = 'text-[34px]', parola = 'text-[25px]' }) => (
   <span className="flex items-baseline gap-1.5 min-w-0">
-    <span className={`${/^\d/.test(t.valore) ? misura : 'text-[25px]'} font-black leading-none tracking-[-.03em] text-white tabular-nums whitespace-nowrap`}><ValoreDurata valore={t.valore} unita="text-[13px] font-bold tracking-normal text-gray-400" /></span>
+    <span className={`${/^\d/.test(t.valore) ? misura : parola} font-black leading-none tracking-[-.03em] text-white tabular-nums whitespace-nowrap`}><ValoreDurata valore={t.valore} unita="text-[13px] font-bold tracking-normal text-gray-400" /></span>
     {t.unita && <span className="text-[13px] font-bold text-gray-400 truncate">{t.unita}</span>}
   </span>
 )

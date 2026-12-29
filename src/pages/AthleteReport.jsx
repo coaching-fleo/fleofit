@@ -102,7 +102,7 @@ function Pagina({ id, role }) {
   const apriScheda = () => navigate(`/athletes/${id}`)
   const crea = () => navigate('/create')
   const corpo = inCorsa ? <Corsa id={id} onNomi={setNomi} onTutti={() => vai({ ...quando, categoria: null, con: null })} /> : (
-    <ReportUnico atletaId={id} dati={dati} oggi={oggi} onRegole={() => setRegoleAperte(true)}
+    <ReportUnico atletaId={id} desktop={desktop} dati={dati} oggi={oggi} onRegole={() => setRegoleAperte(true)}
       periodo={date || (lungo ? `Ultime ${lungo} settimane` : `Settimana ${settimana.etichetta}`)}
       onSeduta={(s) => s.workoutId && navigate(percorsoSeduta(s.workoutId, { atletaId: id, awId: s.id }))}
       onCorsa={analisiCorsa && !esempio ? () => vai({ ...quando, categoria: 'Running' }) : null} />

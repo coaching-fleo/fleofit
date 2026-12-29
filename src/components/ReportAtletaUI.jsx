@@ -1,5 +1,5 @@
 // ReportAtletaUI.jsx — testata e barra del report del singolo atleta sul telefono.
-// Il corpo della pagina (cosa fare, riquadri, sedute) sta in `components/report/`.
+// Il corpo della pagina (cosa fare, tre colonne, sedute) sta in `components/report/`.
 import { ChevronLeft, ChevronRight, User, Plus } from 'lucide-react'
 import { VETRO, META } from '../lib/stiliCard'
 

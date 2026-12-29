@@ -88,6 +88,13 @@ const OROLOGIO = [
   { chiave: 'battito', tipo: 'fc', titolo: 'Battito a riposo', unita: 'bpm', scrivi: intero, fuori: (v, s) => v > s },
   { chiave: 'variabilita', tipo: 'hrv', titolo: 'Variabilità', unita: 'ms', scrivi: intero, fuori: (v, s) => v < s },
 ]
+/** Sotto tre giorni una settimana non fa media: allora il numero è della scorsa, e si dice. */
+function fraseOrologio({ o, m, v, nelPeriodo, guasto }) {
+  if (v == null) return guasto ? 'L’orologio non si legge' : nelPeriodo != null ? 'Servono almeno tre giorni' : 'Serve l’orologio'
+  const paragone = m.abituale == null ? `in media ${o.scrivi(nelPeriodo)}` : `di solito ${o.scrivi(m.abituale)}`
+  const dellaScorsa = m.punti.at(-1).valore == null && m.punti.at(-2)?.valore != null
+  return dellaScorsa ? `Settimana scorsa, ${paragone}` : paragone[0].toUpperCase() + paragone.slice(1)
+}
 function orologio({ giornate, settimane, passi, guasto }) {
   const metriche = metricheOrologio(giornate, settimane)
   const nelleDate = giornate.filter(g => g.giorno >= settimane[0].da && g.giorno <= settimane.at(-1).a)
@@ -100,10 +107,10 @@ function orologio({ giornate, settimane, passi, guasto }) {
     const v = [...(m?.punti ?? [])].reverse().find(p => p.valore != null)?.valore ?? null
     return {
       chiave: o.chiave, titolo: o.titolo, valore: v == null ? null : o.scrivi(v), unita: o.unita,
-      frase: v == null ? (guasto ? 'L’orologio non si legge' : 'Serve l’orologio') : m.abituale == null ? `In media ${o.scrivi(nelPeriodo)}` : `Di solito ${o.scrivi(m.abituale)}`,
+      frase: fraseOrologio({ o, m, v, nelPeriodo, guasto }),
       guarda: v != null && m.soglia != null && o.fuori(v, m.soglia), soglia: m?.soglia ?? null, grafico: 'linea',
       punti: punti(passi, p => media([...mappa].filter(([g]) => nel(g, p)).map(([, x]) => x))), scrivi: o.scrivi, fonte,
-      spiega: 'Il numero grande è la media dell’ultima settimana. La riga tratteggiata è il limite della sua zona normale; «di solito» sono i 28 giorni prima del periodo, «in media» è il periodo intero.',
+      spiega: 'Il numero grande è la media dell’ultima settimana con almeno tre giorni di orologio. La riga tratteggiata è il limite della sua zona normale; «di solito» sono i 28 giorni prima del periodo, «in media» è il periodo intero.',
     }
   })
 }
